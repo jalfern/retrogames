@@ -36,20 +36,23 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="hud"><b>STARRY NIGHT</b><span class="hint"> · painted style · zero-library WebGL2 · drag to look around</span></div>
+<div id="hud"><b>STARRY NIGHT</b><span class="hint"> · <span id="hud-style">painted style</span> · zero-library WebGL2 · drag to look around</span></div>
 <button id="style-switcher" type="button" aria-label="Cycle render style">Cut-paper</button>
 <script>
 (function () {
   'use strict'
 
   // ================================================================ styles
-  const STYLES = [{ id: 'cut-paper', label: 'Cut-paper' }]
+  const STYLES = [{ id: 'cut-paper', label: 'Cut-paper' }, { id: 'brushstroke', label: 'Brushstroke' }]
   const styleParam = new URLSearchParams(location.search).get('style')
   const active = STYLES.find(s => s.id === styleParam) || STYLES[0]
+  const BRUSH = active.id === 'brushstroke'
 
   const styleButton = document.getElementById('style-switcher')
   if (styleButton) {
     styleButton.textContent = active.label
+    const hudStyle = document.getElementById('hud-style')
+    if (hudStyle) hudStyle.textContent = BRUSH ? 'brushstroke style' : 'painted style'
     styleButton.addEventListener('click', () => {
       if (STYLES.length < 2) return
       const i = STYLES.indexOf(active)
@@ -70,6 +73,7 @@
   let sceneTex = null, fbo = null, depthRb = null
 
   // ---- scene helpers
+
   function makeCanvas(w, h) {
     const c = document.createElement('canvas')
     c.width = w; c.height = h
@@ -244,6 +248,7 @@
     uniform vec2 uHalf;
     uniform float uRot;
     uniform float uSway;
+    uniform float uRotV;
     varying vec2 vUv;
     varying float vOpacity;
     void main() {
@@ -255,7 +260,9 @@
       p.x += uSway * (aCorner.y * 0.5 + 0.5);
       vec3 worldPos = uCenter + uRight * p.x + uUp * p.y;
       gl_Position = uProj * (uView * vec4(worldPos, 1.0));
-      vUv = vec2(aCorner.x * 0.5 + 0.5, 0.5 - aCorner.y * 0.5);
+      float cv = cos(uRotV), sv = sin(uRotV);
+      vec2 r = vec2(cv * aCorner.x - sv * aCorner.y, sv * aCorner.x + cv * aCorner.y);
+      vUv = vec2(r.x * 0.5 + 0.5, 0.5 - r.y * 0.5);
       vOpacity = 1.0;
     }`
 
@@ -365,11 +372,125 @@
       gl_FragColor = vec4(col, 1.0);
     }`
 
+  const SKY_FS_BRUSH = `
+    precision highp float;
+    uniform float uTime;
+    uniform int uFocalCount;
+    uniform vec2 uFocals[16];
+    uniform float uFocalR0[16];
+    uniform float uFocalRStep[16];
+    uniform int uFocalRings[16];
+    uniform float uFocalSquash[16];
+    uniform float uFocalPhase[16];
+    varying vec2 vUv;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(234.34, 435.345));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      vec2 local = vec2((vUv.x - 0.5) * 240.0, (0.5 - vUv.y) * 120.0);
+
+      // deep navy — slightly lighter toward the horizon
+      float screenUp = local.y / 60.0;
+      vec3 col = mix(vec3(0.055, 0.10, 0.29), vec3(0.024, 0.040, 0.150), smoothstep(-0.4, 0.9, screenUp));
+
+      // broad faint sweep across the sky
+      col *= 1.0 + 0.035 * sin(local.x * 0.008 + local.y * 0.017 + uTime * 0.03);
+
+      // broad, soft ribbons of muted cobalt sweeping across the sky
+      for (int i = 0; i < 9; i++) {
+        float h = hash21(vec2(float(i) * 7.3, 2.1));
+        float yc = mix(-42.0, 42.0, h);
+        float th = 9.0 + h * 20.0;
+        float slope = (hash21(vec2(float(i) * 3.1, 1.7)) - 0.5) * 0.05;
+        float w = sin(local.x * 0.013 + float(i) * 1.73 + uTime * 0.02) * 2.5;
+        float dy = abs(local.y - yc - slope * local.x + w);
+        float mask = smoothstep(th, th * 0.35, dy);
+        col += vec3(0.075, 0.13, 0.33) * mask * 0.22;
+      }
+
+      // faint straight streaks near the horizon
+      float bandL = sin((local.y + 26.0) * 0.28 + sin(local.x * 0.006 + uTime * 0.04) * 2.0);
+      float strokeL = smoothstep(0.45, 0.95, bandL);
+      col += vec3(0.035, 0.065, 0.15) * strokeL * 0.26 * (1.0 - smoothstep(-58.0, -10.0, local.y));
+
+      // solid focal arcs curving around the swirls, stars and moon
+      for (int i = 0; i < 16; i++) {
+        if (i >= uFocalCount) break;
+        vec2 d = local - uFocals[i];
+        float squash = max(uFocalSquash[i], 0.05);
+        vec2 de = vec2(d.x, d.y / squash);
+        float rr = length(de);
+        float ang = atan(de.y, de.x);
+        float a0 = uFocalPhase[i];
+        float rel = mod(ang - a0, 6.28318);
+        float rCur = uFocalR0[i] + (rel / 6.28318) * (uFocalRStep[i] * float(uFocalRings[i]));
+        float th = 0.9 + 0.2 * sin(rel * 2.0 + a0);
+        float mask = 1.0 - smoothstep(th * 0.7, th * 1.9, abs(rr - rCur));
+        float eye = 1.0 - smoothstep(2.0, 4.5, rr);
+        col += vec3(0.17, 0.24, 0.46) * mask * 0.38;
+        col += vec3(0.85, 0.72, 0.38) * eye * 0.16;
+      }
+
+      float grain = sin(local.x * 0.5 + sin(local.y * 0.31) * 2.2) * sin(local.y * 0.43);
+      col += vec3(0.010) * grain;
+
+      gl_FragColor = vec4(col, 1.0);
+    }`
+
+  const POST_FS_BRUSH = `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 resolution;
+    uniform float bands;
+    uniform float hatchStrength;
+    uniform float vignetteStrength;
+    uniform float inkStrength;
+    uniform vec3 inkColor;
+    varying vec2 vUv;
+    float hash(float n) { return fract(sin(n) * 43758.5453123); }
+    float lumen(vec2 uv) { return dot(texture2D(tDiffuse, uv).rgb, vec3(0.2126, 0.7152, 0.0722)); }
+    void main() {
+      vec2 uv = vUv;
+      vec3 col = texture2D(tDiffuse, uv).rgb;
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      // ink edges
+      float px = 1.5 / resolution.x;
+      float py = 1.5 / resolution.y;
+      float lx = abs(lumen(uv + vec2(px, 0.0)) - lumen(uv - vec2(px, 0.0)));
+      float ly = abs(lumen(uv + vec2(0.0, py)) - lumen(uv - vec2(0.0, py)));
+      float ink = smoothstep(0.055, 0.14, lx + ly);
+      col = mix(col, inkColor, ink * inkStrength);
+      // flat bands
+      float q = 1.0 / bands;
+      float band = floor(lum * bands + 0.5) * q;
+      band = max(band, q * 0.75);
+      col *= band / max(lum, 0.02);
+      // cross-hatch lines
+      float lineIdx = floor(gl_FragCoord.y / 13.0);
+      float phase = hash(lineIdx) * 6.2831;
+      float y = gl_FragCoord.y + sin(uv.x * 18.0 + phase) * 2.4;
+      float stripe = sin(y * 0.483 + phase);
+      float line = smoothstep(0.4, 0.78, abs(stripe));
+      float dark = 1.0 - smoothstep(0.1, 0.55, lum);
+      float hatch = line * hatchStrength * (0.3 + 0.7 * dark);
+      col *= 1.0 - hatch * 0.24;
+      // vignette
+      vec2 d = uv - 0.5;
+      col *= 1.0 - vignetteStrength * dot(d, d) * 3.0;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+
   const P_FIXED = program(FIXED_VS, FIXED_FS)
   const P_GROUND = program(FIXED_VS_GROUND, FIXED_FS_GROUND)
   const P_BILL = program(BILL_VS, BILL_FS)
   const P_SKY = program(BILL_VS, SKY_FS)
   const P_POST = program(POST_VS, POST_FS)
+  const P_SKY_BRUSH = program(BILL_VS, SKY_FS_BRUSH)
+  const P_POST_BRUSH = program(POST_VS, POST_FS_BRUSH)
 
   // buffers
   const cornerBuf = gl.createBuffer()
@@ -517,7 +638,7 @@
     return c
   }
 
-  function hillTexture(spec) {
+  function hillTexture(spec, highlight = false) {
     const W2 = 2048, H2 = 640
     const [c, ctx] = makeCanvas(W2, H2)
     const ridgeY = (x) => H2 * spec.base + Math.sin(x * 0.0038 + spec.phase) * H2 * spec.amp + Math.sin(x * 0.0105 + spec.phase * 2.3) * H2 * spec.amp * 0.55 + Math.sin(x * 0.031 + spec.phase * 4.0) * H2 * spec.amp * 0.28
@@ -546,6 +667,22 @@
       ctx.moveTo(x, y)
       ctx.quadraticCurveTo(x + len / 2, y + (Math.random() - 0.5) * 14, x + len, y + (Math.random() - 0.5) * 9)
       ctx.stroke()
+    }
+    if (highlight) {
+      // bright ridge strokes hugging the silhouette edge
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * W2
+        const y = ridgeY(x) + (Math.random() - 0.5) * 6
+        const len = 55 + Math.random() * 40
+        ctx.strokeStyle = spec.ridge
+        ctx.globalAlpha = 0.55 + Math.random() * 0.35
+        ctx.lineWidth = 5 + Math.random() * 6
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(x - len / 2, y)
+        ctx.lineTo(x + len / 2, y + (Math.random() - 0.5) * 6)
+        ctx.stroke()
+      }
     }
     ctx.restore()
     ctx.globalAlpha = 1
@@ -718,7 +855,181 @@
     return c
   }
 
-  function villageTexture() {
+  function spiralTextureBrush() {
+    const [c, ctx] = makeCanvas(1024, 1024)
+    const cx = 512, cy = 512
+    ctx.lineCap = 'round'
+    const blues = ['#1c3a7e', '#2c529f', '#3c63c0', '#4a76cc', '#33579f', '#22406f']
+    const turns = 3.1, rMax = 440, r0 = 34, steps = 340
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps, t1 = (i + 1) / steps
+      const a0 = t0 * turns * Math.PI * 2, a1 = t1 * turns * Math.PI * 2
+      const rA = r0 + t0 * rMax, rB = r0 + t1 * rMax
+      const isLight = Math.random() < 0.18
+      ctx.strokeStyle = isLight ? (Math.random() < 0.5 ? '#e9e2c8' : '#f5d76e') : blues[Math.floor(Math.random() * blues.length)]
+      ctx.globalAlpha = isLight ? 0.40 + Math.random() * 0.45 : 0.38 + Math.random() * 0.50
+      ctx.lineWidth = 5 + Math.random() * 15
+      ctx.beginPath()
+      ctx.moveTo(cx + Math.cos(a0) * rA, cy + Math.sin(a0) * rA)
+      ctx.quadraticCurveTo(
+        cx + Math.cos((a0 + a1) / 2) * ((rA + rB) / 2 + 8),
+        cy + Math.sin((a0 + a1) / 2) * ((rA + rB) / 2 + 8),
+        cx + Math.cos(a1) * rB,
+        cy + Math.sin(a1) * rB
+      )
+      ctx.stroke()
+    }
+    // bright core
+    ctx.globalAlpha = 0.92
+    ctx.fillStyle = '#fff6d8'
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
+    return c
+  }
+
+  function starTextureBrush() {
+    const [c, ctx] = makeCanvas(256, 256)
+    const cx = 128, cy = 128
+    ctx.lineCap = 'round'
+    // soft warm halo
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 126)
+    g.addColorStop(0, 'rgba(255,246,208,0.90)')
+    g.addColorStop(0.35, 'rgba(255,233,150,0.30)')
+    g.addColorStop(1, 'rgba(255,233,150,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 256, 256)
+    // dashed halo ring arcs
+    for (let i = 0; i < 12; i++) {
+      const a0 = (i / 12) * Math.PI * 2 + Math.random() * 0.3
+      ctx.strokeStyle = '#ffe9a0'
+      ctx.globalAlpha = 0.72
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.arc(cx, cy, 84, a0, a0 + 0.34 + Math.random() * 0.2)
+      ctx.stroke()
+    }
+    // glint strokes — four-point star
+    const rays = [
+      { dx: 0, dy: 1, len: 118, w: 11, col: '#fff6d8', a: 0.95 },
+      { dx: 1, dy: 0, len: 118, w: 11, col: '#fff6d8', a: 0.95 },
+      { dx: 0.707, dy: 0.707, len: 66, w: 7, col: '#ffe9a0', a: 0.85 },
+      { dx: 0.707, dy: -0.707, len: 66, w: 7, col: '#ffe9a0', a: 0.85 },
+      { dx: -0.707, dy: 0.707, len: 66, w: 7, col: '#ffe9a0', a: 0.85 },
+      { dx: -0.707, dy: -0.707, len: 66, w: 7, col: '#ffe9a0', a: 0.85 },
+    ]
+    for (const r of rays) {
+      ctx.strokeStyle = r.col
+      ctx.globalAlpha = r.a
+      ctx.lineWidth = r.w
+      ctx.beginPath()
+      ctx.moveTo(cx - r.dx * r.len * 0.5, cy - r.dy * r.len * 0.5)
+      ctx.lineTo(cx + r.dx * r.len * 0.5, cy + r.dy * r.len * 0.5)
+      ctx.stroke()
+    }
+    // bright core
+    ctx.globalAlpha = 0.95
+    ctx.fillStyle = '#ffe9a0'
+    ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#fff6d8'
+    ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
+    return c
+  }
+
+  function groundStrokeTexture() {
+    const W2 = 1024, H2 = 1024
+    const [c, ctx] = makeCanvas(W2, H2)
+    ctx.fillStyle = '#15251a'
+    ctx.fillRect(0, 0, W2, H2)
+    const strokes = ['#1c3524', '#234a2e', '#0e1f14', '#2c5232', '#19301f']
+    for (let i = 0; i < 300; i++) {
+      ctx.strokeStyle = strokes[Math.floor(Math.random() * strokes.length)]
+      ctx.globalAlpha = 0.20 + Math.random() * 0.40
+      ctx.lineWidth = 3 + Math.random() * 10
+      ctx.lineCap = 'round'
+      const x = Math.random() * W2 - 120
+      const y = Math.random() * H2
+      const len = 90 + Math.random() * 260
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + len, y + (Math.random() - 0.5) * 14)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+    return c
+  }
+
+  function paintedCypressTexture() {
+    const W2 = 512, H2 = 1024
+    const [c, ctx] = makeCanvas(W2, H2)
+    const apexY = 110
+    const centerX = 250
+    const path = new Path2D()
+    path.moveTo(centerX, apexY)
+    for (let y = apexY; y <= H2; y += 8) {
+      const t = (y - apexY) / (H2 - apexY)
+      const w = Math.pow(t, 0.7) * 165 * (1 + 0.11 * Math.sin(y * 0.026 + 0.8) + 0.05 * Math.sin(y * 0.070))
+      path.lineTo(centerX - w, y)
+    }
+    path.lineTo(centerX + 2, H2)
+    for (let y = H2; y >= apexY; y -= 8) {
+      const t = (y - apexY) / (H2 - apexY)
+      const w = Math.pow(t, 0.7) * 172 * (1 + 0.13 * Math.sin(y * 0.023 + 2.1) + 0.06 * Math.sin(y * 0.058))
+      path.lineTo(centerX + w, y)
+    }
+    path.closePath()
+    const grad = ctx.createLinearGradient(0, apexY, 0, H2)
+    grad.addColorStop(0, '#1e3822')
+    grad.addColorStop(1, '#0c1d11')
+    ctx.fillStyle = grad
+    ctx.fill(path)
+    ctx.save()
+    ctx.clip(path)
+    // long vertical green hatch strokes — the flame body
+    const greens = ['#2a5232', '#16301f', '#3a6a3c', '#0e2014']
+    for (let i = 0; i < 280; i++) {
+      const x = 40 + Math.random() * (W2 - 80)
+      const y0 = apexY + Math.random() * (H2 - apexY) * 0.85
+      const len = 80 + Math.random() * 200
+      const sway = (Math.random() - 0.5) * 46
+      ctx.strokeStyle = greens[Math.floor(Math.random() * greens.length)]
+      ctx.globalAlpha = 0.18 + Math.random() * 0.35
+      ctx.lineWidth = 2.5 + Math.random() * 7
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x, y0)
+      ctx.bezierCurveTo(
+        x + sway * 0.25, y0 - len * 0.35,
+        x + sway * 0.60, y0 - len * 0.70,
+        x + sway, y0 - len
+      )
+      ctx.stroke()
+    }
+    // warm brown strokes at the base
+    for (let i = 0; i < 22; i++) {
+      const x = centerX + (Math.random() - 0.5) * 130
+      const y0 = H2 - 30 - Math.random() * 110
+      const len = 30 + Math.random() * 50
+      const sway = (Math.random() - 0.5) * 20
+      ctx.strokeStyle = '#3a2718'
+      ctx.globalAlpha = 0.85
+      ctx.lineWidth = 3 + Math.random() * 5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x, y0)
+      ctx.bezierCurveTo(
+        x + sway * 0.25, y0 - len * 0.35,
+        x + sway * 0.60, y0 - len * 0.70,
+        x + sway, y0 - len
+      )
+      ctx.stroke()
+    }
+    ctx.restore()
+    ctx.globalAlpha = 1
+    return c
+  }
+
+  function villageTexture(painted = false) {
     const W2 = 2048, H2 = 640
     const [c, ctx] = makeCanvas(W2, H2)
     ctx.clearRect(0, 0, W2, H2)
@@ -769,18 +1080,38 @@
       const cx = xPx(wx), cy = yPx(wy)
       const w = wU * scale, h = hU * scale
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 1.55)
-      g.addColorStop(0, 'rgba(255, 214, 106, 0.85)')
-      g.addColorStop(0.55, 'rgba(255, 214, 106, 0.30)')
-      g.addColorStop(1, 'rgba(255, 214, 106, 0)')
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(cx, cy, w * 1.55, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#ffd76a'
-      ctx.beginPath()
-      if (ctx.roundRect) ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 2)
-      else ctx.rect(cx - w / 2, cy - h / 2, w, h)
-      ctx.fill()
+      if (painted) {
+        g.addColorStop(0, 'rgba(255, 233, 164, 0.5)')
+        g.addColorStop(0.55, 'rgba(255, 233, 164, 0.22)')
+        g.addColorStop(1, 'rgba(255, 233, 164, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(cx, cy, w * 1.55, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#ffe9a4'
+        ctx.beginPath()
+        if (ctx.roundRect) ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 2)
+        else ctx.rect(cx - w / 2, cy - h / 2, w, h)
+        ctx.fill()
+        ctx.fillStyle = '#fff9e0'
+        ctx.beginPath()
+        if (ctx.roundRect) ctx.roundRect(cx - w * 0.22, cy - h * 0.22, w * 0.44, h * 0.44, 1.5)
+        else ctx.rect(cx - w * 0.22, cy - h * 0.22, w * 0.44, h * 0.44)
+        ctx.fill()
+      } else {
+        g.addColorStop(0, 'rgba(255, 214, 106, 0.85)')
+        g.addColorStop(0.55, 'rgba(255, 214, 106, 0.30)')
+        g.addColorStop(1, 'rgba(255, 214, 106, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(cx, cy, w * 1.55, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#ffd76a'
+        ctx.beginPath()
+        if (ctx.roundRect) ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 2)
+        else ctx.rect(cx - w / 2, cy - h / 2, w, h)
+        ctx.fill()
+      }
     }
 
     const drawn = []
@@ -874,17 +1205,17 @@
   }
 
   // build textures
-  const TEX_SPIRAL = uploadTexture(spiralTexture())
-  const TEX_STAR = uploadTexture(starTexture())
+  const TEX_SPIRAL = uploadTexture(BRUSH ? spiralTextureBrush() : spiralTexture())
+  const TEX_STAR = uploadTexture(BRUSH ? starTextureBrush() : starTexture())
   const TEX_MOON = uploadTexture(moonTexture())
-  const TEX_GROUND = uploadTexture(groundTexture())
-  const TEX_CYPRESS = uploadTexture(cypressTexture())
-  const TEX_VILLAGE = uploadTexture(villageTexture())
+  const TEX_GROUND = uploadTexture(BRUSH ? groundStrokeTexture() : groundTexture())
+  const TEX_CYPRESS = uploadTexture(BRUSH ? paintedCypressTexture() : cypressTexture())
+  const TEX_VILLAGE = uploadTexture(BRUSH ? villageTexture(true) : villageTexture())
   const TEX_MOUND = uploadTexture(moundTexture())
   const TEX_HILLS = [
-    uploadTexture(hillTexture({ fillTop: '#3a5c9e', fillBottom: '#20355e', base: 0.40, amp: 0.14, phase: 0.7, strokes: ['#3a5c9e', '#27406f', '#40649f'], ridge: '#5478c0' })),
-    uploadTexture(hillTexture({ fillTop: '#2c4580', fillBottom: '#16263f', base: 0.42, amp: 0.17, phase: 2.5, strokes: ['#2e4a80', '#1c2e50', '#34568a'], ridge: '#4a68ae' })),
-    uploadTexture(hillTexture({ fillTop: '#222f52', fillBottom: '#101a2e', base: 0.44, amp: 0.14, phase: 4.4, strokes: ['#22325c', '#101a2e', '#2c4068'], ridge: '#30496f' })),
+    uploadTexture(hillTexture({ fillTop: '#3a5c9e', fillBottom: '#20355e', base: 0.40, amp: 0.14, phase: 0.7, strokes: ['#3a5c9e', '#27406f', '#40649f'], ridge: '#5478c0' }, BRUSH)),
+    uploadTexture(hillTexture({ fillTop: '#2c4580', fillBottom: '#16263f', base: 0.42, amp: 0.17, phase: 2.5, strokes: ['#2e4a80', '#1c2e50', '#34568a'], ridge: '#4a68ae' }, BRUSH)),
+    uploadTexture(hillTexture({ fillTop: '#222f52', fillBottom: '#101a2e', base: 0.44, amp: 0.14, phase: 4.4, strokes: ['#22325c', '#101a2e', '#2c4068'], ridge: '#30496f' }, BRUSH)),
   ]
 
   // ================================================================ scene state
@@ -917,6 +1248,19 @@
     phase: Math.random() * Math.PI * 2,
     speed: 0.7 + Math.random() * 1.3,
   }))
+
+  // focal points for the brushstroke sky shader — swirls, stars, moon
+  const BRUSH_FOCALS = (function () {
+    const arr = [
+
+      { x: BIG_SPIRAL.x, y: BIG_SPIRAL.y, z: BIG_SPIRAL.z, r0: 8, rStep: 4, rings: 2, squash: 0.7, dash: 0, phase: 0.5 },
+      { x: SWIRLS[0].x, y: SWIRLS[0].y, z: SWIRLS[0].z, r0: 6, rStep: 3.5, rings: 2, squash: 0.72, dash: 0, phase: 0.9 },
+      { x: SWIRLS[1].x, y: SWIRLS[1].y, z: SWIRLS[1].z, r0: 6, rStep: 3.5, rings: 2, squash: 0.72, dash: 0, phase: 2.2 },
+      { x: SWIRLS[2].x, y: SWIRLS[2].y, z: SWIRLS[2].z, r0: 5, rStep: 3, rings: 2, squash: 0.7, dash: 0, phase: 3.4 },
+      
+    ]
+    return arr
+  })()
 
   // ================================================================ FBO
   function ensureFBO() {
@@ -951,7 +1295,7 @@
   const cornerLoc = {}, centerLoc = {}, rightLoc = {}, upLoc = {}, halfLoc = {}, rotLoc = {}, swayLoc = {}, opacityLoc = {}, viewLoc = {}, projLoc = {}, texLoc = {}, repeatLoc = {}, fogLoc = {}, fogNearLoc = {}, fogFarLoc = {}, shatterLoc = {}
 
   function loc(p) {
-    const ids = ['uView', 'uProj', 'uCenter', 'uRightW', 'uUpW', 'uHalf', 'uSway', 'uRot', 'uOpacity', 'uTex', 'uRepeat', 'uFogColor', 'uFogNear', 'uFogFar', 'uRight', 'uUp', 'tDiffuse', 'resolution', 'bands', 'hatchStrength', 'vignetteStrength', 'uTime', 'uSwirl', 'uStars', 'uStarCount']
+    const ids = ['uView', 'uProj', 'uCenter', 'uRightW', 'uUpW', 'uHalf', 'uSway', 'uRot', 'uOpacity', 'uTex', 'uRepeat', 'uFogColor', 'uFogNear', 'uFogFar', 'uRight', 'uUp', 'tDiffuse', 'resolution', 'bands', 'hatchStrength', 'vignetteStrength', 'uTime', 'uSwirl', 'uStars', 'uStarCount', 'uFocalCount', 'uFocals', 'uFocalR0', 'uFocalRStep', 'uFocalRings', 'uFocalSquash', 'uFocalPhase', 'uFocalDash', 'uRotV', 'inkStrength', 'inkColor']
     const out = {}
     for (const n of ids) out[n] = gl.getUniformLocation(p, n)
     return out
@@ -961,6 +1305,8 @@
   const L_BILL = loc(P_BILL)
   const L_SKY = loc(P_SKY)
   const L_POST = loc(P_POST)
+  const L_SKY_BRUSH = loc(P_SKY_BRUSH)
+  const L_POST_BRUSH = loc(P_POST_BRUSH)
 
   function setMat4(loc, arr) { gl.uniformMatrix4fv(loc, false, arr) }
 
@@ -1013,6 +1359,45 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuf)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    if (BRUSH) {
+      const V = viewMatrix(pos, b.f, [b.rx, b.ry, b.rz], [b.ux, b.uy, b.uz], b.backup)
+      const P = perspective(FOV, aspect)
+      gl.useProgram(P_SKY_BRUSH)
+      gl.uniformMatrix4fv(L_SKY_BRUSH.uView, false, colMajor(V))
+      gl.uniformMatrix4fv(L_SKY_BRUSH.uProj, false, colMajor(P))
+      gl.uniform3f(L_SKY_BRUSH.uCenter, skyCenter[0], skyCenter[1], skyCenter[2])
+      gl.uniform3f(L_SKY_BRUSH.uRight, b.rx, b.ry, b.rz)
+      gl.uniform3f(L_SKY_BRUSH.uUp, b.ux, b.uy, b.uz)
+      gl.uniform2f(L_SKY_BRUSH.uHalf, 120, 60)
+      gl.uniform1f(L_SKY_BRUSH.uTime, time)
+      const n = BRUSH_FOCALS.length
+      const focalLocal = new Float32Array(32)
+      const focalR0 = new Float32Array(16)
+      const focalRStep = new Float32Array(16)
+      const focalRings = new Int32Array(16)
+      const focalSquash = new Float32Array(16)
+      const focalPhase = new Float32Array(16)
+      for (let i = 0; i < n; i++) {
+        const f = BRUSH_FOCALS[i]
+        const lc = planeLocal([f.x, f.y, f.z])
+        focalLocal[i * 2] = lc[0]
+        focalLocal[i * 2 + 1] = lc[1]
+        focalR0[i] = f.r0
+        focalRStep[i] = f.rStep
+        focalRings[i] = f.rings
+        focalSquash[i] = f.squash
+        focalPhase[i] = f.phase
+      }
+      gl.uniform1i(L_SKY_BRUSH.uFocalCount, n)
+      gl.uniform2fv(L_SKY_BRUSH.uFocals, focalLocal)
+      gl.uniform1fv(L_SKY_BRUSH.uFocalR0, focalR0)
+      gl.uniform1fv(L_SKY_BRUSH.uFocalRStep, focalRStep)
+      gl.uniform1iv(L_SKY_BRUSH.uFocalRings, focalRings)
+      gl.uniform1fv(L_SKY_BRUSH.uFocalSquash, focalSquash)
+      gl.uniform1fv(L_SKY_BRUSH.uFocalPhase, focalPhase)
+      gl.drawArrays(gl.TRIANGLES, 0, 6)
+      return
+    }
     gl.useProgram(P_SKY)
     const V = viewMatrix(pos, b.f, [b.rx, b.ry, b.rz], [b.ux, b.uy, b.uz], b.backup)
     const P = perspective(FOV, aspect)
@@ -1057,6 +1442,7 @@
     gl.uniform3f(L.uUp, b.ux, b.uy, b.uz)
     gl.uniform2f(L.uHalf, half[0], half[1])
     gl.uniform1f(L.uRot, rot)
+    if (L.uRotV) gl.uniform1f(L.uRotV, BRUSH ? rot : 0)
     if (L.uSway) gl.uniform1f(L.uSway, sway)
     gl.uniform1f(L.uOpacity, opacity)
     gl.uniform1i(L.uTex, 0)
@@ -1065,25 +1451,30 @@
 
   // ================================================================ post pass
   const postUniforms = {
-    bands: { value: 6.0 },
-    hatchStrength: { value: 0.42 },
-    vignetteStrength: { value: 0.14 },
+    bands: { value: BRUSH ? 4.5 : 6.0 },
+    hatchStrength: { value: BRUSH ? 1.0 : 0.42 },
+    vignetteStrength: { value: BRUSH ? 0.22 : 0.14 },
+    inkStrength: { value: BRUSH ? 0.85 : 0.0 },
   }
   function renderPost(tDiffTex) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.disable(gl.DEPTH_TEST)
-    gl.useProgram(P_POST)
+    const P = BRUSH ? P_POST_BRUSH : P_POST
+    const L = BRUSH ? L_POST_BRUSH : L_POST
+    gl.useProgram(P)
     gl.bindBuffer(gl.ARRAY_BUFFER, postBuf)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    gl.uniform2f(L_POST.resolution, canvas.width, canvas.height)
+    gl.uniform2f(L.resolution, canvas.width, canvas.height)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, tDiffTex)
     gl.uniform1i(L_POST.tDiffuse, 0)
-    gl.uniform1f(L_POST.bands, postUniforms.bands.value)
-    gl.uniform1f(L_POST.hatchStrength, postUniforms.hatchStrength.value)
-    gl.uniform1f(L_POST.vignetteStrength, postUniforms.vignetteStrength.value)
+    gl.uniform1f(L.bands, postUniforms.bands.value)
+    gl.uniform1f(L.hatchStrength, postUniforms.hatchStrength.value)
+    gl.uniform1f(L.vignetteStrength, postUniforms.vignetteStrength.value)
+    if (L.inkStrength) gl.uniform1f(L.inkStrength, postUniforms.inkStrength.value)
+    if (L.inkColor) gl.uniform3f(L.inkColor, 0.02, 0.027, 0.058)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
     gl.enable(gl.DEPTH_TEST)
   }
@@ -1116,7 +1507,7 @@
     gl.depthFunc(gl.LEQUAL)
     gl.depthMask(true)
     drawFixedPlane(P_GROUND, L_FIXED_GROUND, TEX_GROUND,
-      [0, 0, -14], [1, 0, 0], [0, 0, 1], [60, 26], 0, [1, 1], true, 0)
+      [0, 0, -14], [1, 0, 0], [0, 0, 1], [60, 26], 0, BRUSH ? [9, 9] : [1, 1], true, 0)
     gl.depthMask(false)
 
     gl.enable(gl.DEPTH_TEST)
