@@ -163,6 +163,22 @@ breakable — every pin here has survived a manual mutation.
 
 ## Closed
 
+- #3932 (board ladder 3/4) — **THE GORGE, the vent-assisted crossing**: the
+  wall board (cols 14–26, nine rows off the slab) re-grounds the digest's
+  wind idea inside a proven shape: the solver crosses THROUGH at feet row 22
+  (`proves: dig`, zero-dig exits 0 pinned), and the vent in the wall's east
+  face blows the exit lane east at rows 20–21 — SPIRE's assist law: a
+  tailwind can never strand a board (the exit test runs every tick), so the
+  gust speeds canopies and stragglers TO the door and the pin proves the
+  proof never leans on wind (same script wins with the vent removed). The
+  west pond taxes the dawdle. What this board does NOT ship, honestly: a
+  WINDWARD DELIVERY — gliding a body across a kill-drop onto a far bank.
+  A canopy can only descend, so delivery needs a rim the solver can't
+  weaponise; the first geometry drafted for it (mesa + shaft) deaded the
+  solver's dig road, and a trampoline rim hands the terrain a launch the
+  solver can't avoid riding into the drop. Board 4 or a dedicated follow-up
+  owns that idea; the glide math (windSp 3.4 ÷ floatSp 2.6 ≈ 1.3 cells of
+  drift per row of fall) is recorded here so it doesn't have to be re-derived.
 - #3932 (board ladder 2/4) — **THE ISLE, the warp-declared crossing**: the
   honest gap the trench pair left open now has its home board. A pond two
   rows deep (cols 12–15) splits the spawn bank from the isle, and every pond
