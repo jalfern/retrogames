@@ -171,7 +171,7 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run watchphonecheck
         if: contains(fromJSON(env.KEYS), 'core') || contains(fromJSON(env.KEYS), 'watchui')
-      - run: npm run watchpillcheck
+      - run: node scripts/lib/quarantine.mjs skip watchpillcheck || npm run watchpillcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run feedbackcheck
         if: contains(fromJSON(env.KEYS), 'core')
@@ -357,7 +357,7 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'frogger')
       - run: npm run lint:attract
         if: contains(fromJSON(env.KEYS), 'attract')
-      - run: npm run attractcheck
+      - run: node scripts/lib/quarantine.mjs skip attractcheck || npm run attractcheck
         if: contains(fromJSON(env.KEYS), 'attract')
       - run: npm run lint:comet
         if: contains(fromJSON(env.KEYS), 'comet')

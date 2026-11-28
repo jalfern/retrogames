@@ -36,3 +36,29 @@ export function invalidQuarantine(text) {
 export function isQuarantined(name, entries) {
   return entries.some((e) => name === e.label || name.startsWith(e.label + ' '));
 }
+
+// CLI (#3959): `node scripts/lib/quarantine.mjs skip <label>` exits 0 (and
+// names the debt) when <label> is quarantined behind an open issue — so CI
+// steps that run a check directly (`npm run watchpillcheck`) honour the same
+// #2176 list run-checks.mjs consults. Without a live quarantine entry it exits
+// 1 and the caller runs the check. Until now the list only gated run-checks,
+// while the static job ran quarantined checks raw — every PR to main was
+// held red by a failure main had already consciously hidden.
+if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
+  const [cmd, label] = process.argv.slice(2);
+  if (cmd !== 'skip' || !label) {
+    console.error('usage: quarantine.mjs skip <label>');
+    process.exit(2);
+  }
+  const { readFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  let text = '';
+  try { text = readFileSync(new URL('../quarantine.json', import.meta.url), 'utf8'); } catch { /* no list = nothing quarantined */ }
+  const entries = parseQuarantine(text);
+  const hit = entries.find((e) => label === e.label || label.startsWith(e.label + ' '));
+  if (hit) {
+    console.log(`QUARANTINED ${label} — skipped per #2176 (issue #${hit.issue}${hit.reason ? `: ${hit.reason}` : ''}); remove the entry in the PR that closes it`);
+    process.exit(0);
+  }
+  process.exit(1);
+}

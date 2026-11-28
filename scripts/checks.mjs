@@ -224,6 +224,9 @@ export const MANUAL_CHECKS = [
   // #3648: SNOW GLOBE — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowglobecheck.
   "scripts/snowglobecheck.mjs",
+  // #3939: the portrait fit gate — browser-driven Chromium AND WebKit against
+  // the dev server (WebKit never installs on CI); advisory from the lane: npm run padfitcheck.
+  "scripts/padfitcheck.mjs",
   "scripts/padlinkcheck.mjs",
   // #1712: the human-dataset gate — relaysim round-trip of scripted takes,
   // split purity, verbatim audio and determinism; --mutant proves the split
