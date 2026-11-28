@@ -393,6 +393,70 @@ export const LEVELS = [
             return c.g
         },
     },
+    {
+        name: 'THE VAULT', time: 170,
+        spawn: { x: 4.5, y: 23 }, exit: { x: 34, y: 21 },
+        spawnCount: 10, spawnEvery: 55, need: 6,
+        // #3932 board ladder 4/4 — the TELEPORTED SHORTCUT INSIDE A TRAP.
+        // The vault is a pit whose floor (row 26) sits below anything wood
+        // or feet can climb: three steel-tile walls, the sloped span reaches
+        // two rows (#3908 — “three rows stays out of reach”), and
+        // dig/bomb/climb ship at zero. A full three-row free-fall is the
+        // splat (fd crosses 3 before the landing check — the pinned law of
+        // #3849), so the door in is a one-row step onto a lip col 12–13 at
+        // row 24, then a survivable two-row drop into the deep (cols 14–17).
+        // The trap is honest: the lip is a wall behind (the bank towers one
+        // over it, and walkers never step up), the deep's walls are three
+        // tiles, and even a plank dropped into the deep (a builder CAN span
+        // the lip→floor fall at row 25) tops out at the lip — the bank's
+        // last row stays dirt over wood over air, a two-tile climb that no
+        // mount in the engine answers. What falls in stays in, with ONE
+        // exemption: a maw sunk in the floor (16,26) warps a standing body
+        // onto the LEDGE — the raised bank (top row 22) that towers one
+        // tile over the walking row and is a wall to feet (no step-up) and
+        // to wood (nothing to perch within span reach): the warp is the
+        // only vocabulary that mounts it. The trap's verdict is inverted
+        // honestly: the pit decides the route (every eastbound body drops
+        // in — there is no lip to miss), and the warp is the reward for
+        // reaching the mouth at the floor's far end instead of pacing blind.
+        // Behind the ledge, the SHELF's own two-row moat (cols 31–33, floor
+        // row 24) gates the exit — warped bodies still need the cargo road
+        // at row 23 to walk the wood and mount the lip at col 34, so
+        // `proves: build` rides the board even after the warp, and lemcheck
+        // pins both sharper legs: take the wood and the quota sits stranded
+        // in its moat (exit 0); take the maws and the crowd paces the
+        // vault forever (exit 0). tpHold keeps arrivals off the mate mouth
+        // mid-stride (ISLE's law) and no road ever roofs a sky row, so
+        // neither mouth can seal (#3931). Bar: RETRO.
+        defaultSkill: 'build',
+        skills: { block: 0, bomb: 0, climb: 0, dig: 0, float: 2, build: 12 },
+        proves: ['build'],
+        teleports: [{ x: 16, y: 26, pair: 1 }, { x: 30, y: 22, pair: 0 }],
+        build() {
+            const c = new Carve()
+            c.sky(); c.floor(26)
+            // the west pond: dawdle past the spawn and the drown collects
+            // you (the family's tax, three rows down to the steel).
+            for (let x = 0; x <= 1; x++) c.rect(x, 23, x, 25, WATER)
+            // the vault: the door in is the lip (cols 12–13, surface row 24
+            // — a one-row step-down off the bank) and then a two-row drop
+            // into the deep (cols 14–17 open to the steel floor row 26).
+            // Every eastbound body takes that line; nothing walks around it.
+            c.rect(12, 23, 17, 23, AIR)
+            c.rect(14, 24, 17, 25, AIR)
+            // the ledge: one row over the walking lane, cols 28–34 — a wall
+            // from the pit floor (three tiles), a wall from the walking row
+            // (one tile, and walkers never step up). The mate mouth sits in
+            // its crown so the warp arrives WALKING at the same stride.
+            c.rect(28, 22, 34, 22, DIRT)
+            // the moat: the SHELF's own shape two rows deep off the crown —
+            // floor row 24, both rims two-tile walls, the road at row 23 and
+            // the mount at col 34 the exit stands on. Cargo after the warp:
+            // the shortcut skips the vault, never the carpentry.
+            c.rect(31, 22, 33, 23, AIR)
+            return c.g
+        },
+    },
 ]
 
 export function buildLevel(idx) {

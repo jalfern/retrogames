@@ -1889,6 +1889,57 @@ section('FLOAT-WHILE-DIGGING (#3925: an airborne digger chews straight down)')
     ok(grW.win && grW.exited >= gg.meta.need,
         `#3932: THE GORGE without the vent delivers ${grW.exited}/${gg.meta.need} — the assist has become load-bearing, the proof line is wind-fed`)
 
+    section('THE VAULT (#3932: the teleported shortcut inside a trap — board ladder 4/4)')
+    const vv = buildLevel(7)
+    ok(vv.meta.name === 'THE VAULT', `level 7 is ${vv.meta.name}, not THE VAULT — the ladder slot was taken`)
+    // the vault: the lip (surface row 24, cols 12–13) and the deep — cols
+    // 14–17 open two rows below the lip to the steel floor row 26. Three
+    // tiles of wall under the bank: the span's two-row reach cannot stair it.
+    ok(vv.grid[23 * sim.W + 12] === sim.AIR && vv.grid[24 * sim.W + 12] === sim.DIRT && vv.grid[24 * sim.W + 13] === sim.DIRT,
+        '#3932: THE VAULT lip washed out — the entrance step is gone, the drop is a 3-row splat')
+    ok(vv.grid[24 * sim.W + 14] === sim.AIR && vv.grid[25 * sim.W + 17] === sim.AIR && vv.grid[26 * sim.W + 16] === sim.STEEL,
+        '#3932: THE VAULT deep lost its depth — a row of the pit is fillable and the trap leaks')
+    // the ledge + its moat: the warp destination, and the cargo gate behind it.
+    ok(vv.grid[22 * sim.W + 28] === sim.DIRT && vv.grid[22 * sim.W + 34] === sim.DIRT,
+        '#3932: THE VAULT ledge collapsed — the bank the warp mounts is gone')
+    ok(vv.grid[22 * sim.W + 31] === sim.AIR && vv.grid[23 * sim.W + 33] === sim.AIR && vv.grid[24 * sim.W + 32] === sim.DIRT,
+        '#3932: THE VAULT moat lost depth — the exit gate is fillable on foot')
+    // the pair: pit floor to ledge crown, both skies clear (the #3931 seal
+    // law — if any road ever roofs a mouth the shortcut dies, so pin it dry).
+    const vtps = vv.meta.teleports || []
+    ok(vtps.length === 2 && vtps[0].pair === 1 && vtps[1].pair === 0 &&
+        vtps[0].x === 16 && vtps[0].y === 26 && vtps[1].x === 30 && vtps[1].y === 22,
+        '#3932: THE VAULT pair was rewired — the shortcut must run pit-floor (16,26) to ledge (30,22)')
+    for (const m of vtps) {
+        ok(vv.grid[(m.y - 1) * sim.W + m.x] === sim.AIR && vv.grid[(m.y - 2) * sim.W + m.x] === sim.AIR,
+            `#3932: THE VAULT maw (${m.x},${m.y}) lost its sky — dead steel, the shortcut is sealed`)
+    }
+    // the proof line: the quota warps out of the trap (tp events IN the
+    // replay) and still earns its exit with carpentry (road in the moat).
+    const vr = runSolver(7)
+    let vtp = 0
+    const vrp = sim.replay(vv.meta, vv.grid, vr.cmds, { onTick: (g) => { vtp += g.events.filter(e => e.type === 'tp').length } })
+    ok(vrp.win && vrp.exited >= vv.meta.need,
+        `#3932: replaying THE VAULT script delivers ${vrp.exited}/${vv.meta.need} — the recorded line does not carry the quota`)
+    ok(vtp >= vv.meta.need, `#3932: the replay warps ${vtp} bodies, below the need of ${vv.meta.need} — the escape is not the warp, the board premise is gone`)
+    ok(vr.cmds.some(c => c.skill === 'build'),
+        '#3932: THE VAULT script spends no cargo — the moat crossing is luck, not carpentry')
+    let vroad = 0
+    for (let x = 31; x <= 33; x++) if (vrp.grid[23 * sim.W + x] === sim.PLANK) vroad++
+    ok(vroad === 3, `#3932: the moat road is ${vroad}/3 planks at row 23 — the ledge road is incomplete`)
+    // sharper than the proves loop, both legs: take the wood and the warped
+    // quota dries in its moat…
+    const vr0 = sim.solve(sim.makeGame({ ...vv.meta, skills: { ...vv.meta.skills, build: 0 } }, vv.grid))
+    ok(vr0.exited === 0, `#3932: zero build still delivered ${vr0.exited} — the moat leaks, the ledge is not cargo-gated`)
+    // …take the maws and the vault keeps its verdict: nobody crosses, and
+    // the trap is DRY (paced bodies neither drown nor splat — they stay).
+    const vrT = sim.makeGame({ ...vv.meta, teleports: undefined }, vv.grid)
+    let vpaced = 0
+    while (!vrT.end && vrT.tick < vv.meta.time * 60) { sim.step(vrT); vpaced += vrT.events.filter(e => e.type === 'drown' || e.type === 'splat').length }
+    ok(!vrT.win && vrT.exited === 0,
+        `#3932: without the teleports the board delivered ${vrT.exited} — something besides the warp climbs out of the vault`)
+    ok(vpaced === 0, `#3932: the no-warp vault ate ${vpaced} bodies to drown/splat — the trap is not dry, its verdict hides in the hazard`)
+
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)
