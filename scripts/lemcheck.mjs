@@ -1858,6 +1858,37 @@ section('FLOAT-WHILE-DIGGING (#3925: an airborne digger chews straight down)')
     ok(!rW.win && rW.exited === 0, `#3932: without the teleports the board still delivered ${rW.exited} — something besides the warp crosses the pond`)
 }
 
+    section('THE GORGE (#3932: the vent-assisted crossing — board ladder 3/4)')
+    const gg = buildLevel(6)
+    ok(gg.meta.name === 'THE GORGE', `level 6 is ${gg.meta.name}, not THE GORGE — the ladder slot was taken`)
+    // the wall: nine rows off the slab, sheer both faces from the walking row
+    ok(gg.grid[16 * sim.W + 14] === sim.DIRT && gg.grid[24 * sim.W + 26] === sim.DIRT &&
+        gg.grid[23 * sim.W + 13] === sim.DIRT && gg.grid[23 * sim.W + 27] === sim.DIRT,
+        '#3932: THE GORGE wall lost its foot or its face — the crossing is no longer walled')
+    // the vent: east-bound, mouth off the tunnel (proof line rows 21–22 below
+    // the stream bottom row… the mouth column sits PAST the tunnel exit, and
+    // the stream only ever pushes toward the door — SPIRE's assist law).
+    const gv = (gg.meta.vents || [])[0]
+    ok(gv && gv.dir === 1 && gv.x === 27 && gv.y === 21,
+        '#3932: THE GORGE vent was rewired — the assist must ride the exit lane eastward, mouth at (27,21)')
+    ok(gg.grid[23 * sim.W + 27] === sim.DIRT && gg.grid[23 * sim.W + 30] === sim.DIRT,
+        '#3932: THE GORGE exit lane washed out — the tailwind has no floor under it')
+    // the proof: dig carries the quota, and the recorded script replays it.
+    const gr2 = runSolver(6)
+    ok(gr2.cmds.some(c => c.skill === 'dig'),
+        '#3932: THE GORGE script spends no dig — the crossing is luck, not mining')
+    const grp = sim.replay(gg.meta, gg.grid, gr2.cmds)
+    ok(grp.win && grp.exited >= gg.meta.need,
+        `#3932: replaying THE GORGE script delivers ${grp.exited}/${gg.meta.need} — the recorded line does not carry the quota`)
+    const gr0 = sim.solve(sim.makeGame({ ...gg.meta, skills: { ...gg.meta.skills, dig: 0 } }, gg.grid))
+    ok(gr0.exited === 0, `#3932: zero dig still delivered ${gr0.exited} — the wall leaks, the pick is not load-bearing`)
+    // the assist is real: with the wind removed the same script still wins
+    // (tailwind toward the door can only help — it must never be required),
+    // and with it on, nobody is blown past the exit (SPIRE law).
+    const grW = sim.solve(sim.makeGame({ ...gg.meta, vents: undefined }, gg.grid))
+    ok(grW.win && grW.exited >= gg.meta.need,
+        `#3932: THE GORGE without the vent delivers ${grW.exited}/${gg.meta.need} — the assist has become load-bearing, the proof line is wind-fed`)
+
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)

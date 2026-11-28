@@ -356,6 +356,43 @@ export const LEVELS = [
             return c.g
         },
     },
+    {
+        name: 'THE GORGE', time: 170,
+        spawn: { x: 4.5, y: 23 }, exit: { x: 30, y: 22 },
+        spawnCount: 10, spawnEvery: 55, need: 6,
+        // #3932 board ladder 3/4 — the VENT+FLOAT ASSIST. The wall (cols
+        // 14–26, nine rows of dirt off the slab) towers over the walking lane:
+        // no step-down, nothing to crest — the solver's road is THROUGH at feet
+        // row 22 (chew rows 21–22, floor row 23 stays solid), one digger and
+        // the swarm single file — `proves: dig`; take the pick and the board is
+        // a wall with a crowd at its foot, exits 0. The board's new idea is the
+        // weather on the far side: the vent in the wall's east face blows the
+        // exit lane EAST at rows 20–21 (SPIRE's assist law — a tailwind can
+        // never strand a board: the exit test runs every tick, so the gust
+        // speeds bodies TO the door and past-it is never past-it). Canopies
+        // riding the lane outrun the crowd visibly (3.4 vs 2.3 c/s) and a
+        // parachute loosed near the doorstep is steered home by the same gust
+        // — the original's weather-as-road, inside the family's proven assist
+        // shape. (The full windward DELIVERY — a glide across a kill-drop onto
+        // a far bank — is NOT this board: see the README's honest entry and
+        // the glide math it records.) The west pond taxes the dawdle (the
+        // MASSIF's foot). Bar: RETRO.
+        skills: { block: 0, bomb: 0, climb: 0, dig: 3, float: 2, build: 12 },
+        proves: ['dig'],
+        vents: [{ x: 27, y: 21, dir: 1, reach: 6 }],
+        build() {
+            const c = new Carve()
+            c.sky(); c.floor(25)
+            // the wall: nine rows above the slab, both faces sheer from the
+            // walking row — the pick is the only vocabulary that crosses it
+            // (no climb supply; a >3-row walk-off is the DOOR's splat).
+            c.rect(14, 16, 26, 24, DIRT)
+            // the west pond: the original's tax at the spawn foot — dawdle
+            // west and the drown collects you (the MASSIF's precedent lane).
+            for (let x = 0; x <= 1; x++) c.rect(x, 23, x, 24, WATER)
+            return c.g
+        },
+    },
 ]
 
 export function buildLevel(idx) {
