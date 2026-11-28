@@ -25,10 +25,12 @@ laws (clone purity, search determinism, proven air, searched-line wins five
 seeds), the #3474 waiting-line laws (restore-then-continue hashes, double
 restore, `validRun` junk table), the #3941 big-air laws (tier formula total,
 lazy ollie never pays, pump pays, chain bank, short-flip forfeit, both bot
-lines byte-identical to pre-feature scores) and 30 mutants: letters, gap,
+lines byte-identical to pre-feature scores), the #3941 revert laws (transition
+band edges, trick gate, roll floor, bank-clock restart, flat negative, both bot
+lines byte-identical at the amended pins) and 31 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
-searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl).
+searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -154,6 +156,33 @@ and `airTop` tracks the peak). A clean landing converts amplitude to score:
 
 `RUN_V` is 3: the amplitude fields joined the sim, so waiting lines saved by
 the old shape retire instead of resuming a foreign engine.
+
+## Revert grammar (#3941 slice 2): the line keeps flowing
+
+The genre's connective verb: land a trick **on a transition while rolling** and
+the landing itself pays, chain alive — rails→ramp→air instead of banking out
+the moment the board touches. No new inputs; the landing is the input.
+
+- **The law** (`land()` in `sim.js`): a clean landing where the air carried a
+  trick element (a grab, flip, spin, or a paid big air), the *directional*
+  slope under the board at touchdown ∈ [`TRANS_MIN` 0.30, `TRANS_MAX` 1.60],
+  and speed ≥ `REVERT_SPEED` 4 m/s, commits **REVERT +100** as its own unique.
+  The band is the park's honest geometry: plaza flat (0) never qualifies, and
+  neither do the side-blend cliffs (3+) — those are height-field artefacts,
+  not walls a human carves. `isTransition(slope)` is the exported law.
+- **Flow** — a revert resets `chainClean`, the 0.6 s bank clock: measured, an
+  aged chain banks +36 ticks after the revert landing versus +3 after the same
+  landing on flat. Thirty spare ticks ≈ the reach of the next feature.
+- **Honesty amendment (pin move, this PR):** the grammar is natural enough
+  that BOTH autopilots demonstrate it — each lands exactly one tricked air on
+  the pipe wall mid-line. Pins moved 18910 → **19280** (witness) and
+  20702 → **21940** (searched; its candidate values grew when revert joined
+  the economy). Same wins, zero bails, one revert each; byte-identical from
+  here — moving `REVERT_SPEED`/the band reddens the pins deliberately.
+- `RUN_V` **stays 3** — the revert adds no persistent sim field (the tell is
+  the `REVERT +100` banner via `msg`, the `revert` event, and the cabinet's
+  flick voice + 0.9 s fisheye cut), so waiting lines from slice 1 resume
+  unchanged. `grindcheck` pins the schema holds.
 
 ## Cameras and the run replay (#3225)
 

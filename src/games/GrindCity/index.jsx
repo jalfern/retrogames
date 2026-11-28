@@ -196,6 +196,7 @@ const GrindCityGame = () => {
         // camera: chase · fisheye action cam · replay cam — hard cuts between (#3225)
         let camMode = 'chase'
         let camCut = 0
+        let revertCam = 0            // #3941 slice 2 — a revert earns a fisheye moment
 
         // music bed (#3167): ticks with the sim clock, so pause stops it and
         // the replay (which never runs simTick) stays silent. Attract is softer.
@@ -333,6 +334,7 @@ const GrindCityGame = () => {
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
             else if (e === 'bigair') { AC.playSweep(500, 1050, 0.22, 'triangle', 0.11 * vs); AC.playTone(1046, 0.16, 'sine', 0.09 * vs, 0.14) }   // amplitude pays (#3941)
             else if (e === 'megair') { [784, 1046, 1318].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.1 * vs, i * 0.08)); AC.playSweep(600, 1400, 0.3, 'triangle', 0.1 * vs) }
+            else if (e === 'revert') { AC.playSweep(360, 780, 0.16, 'triangle', 0.1 * vs); AC.playTone(930, 0.12, 'sine', 0.08 * vs, 0.1) }   // the glue verb has its own flick (#3941 slice 2)
             else if (e.startsWith('trick:Manual')) AC.playTone(620, 0.07, 'triangle', 0.08 * vs)
             else if (e.startsWith('trick:')) { AC.playTone(760, 0.06, 'square', 0.07 * vs); AC.playTone(980, 0.08, 'square', 0.06 * vs, 0.05) }
             else if (e.startsWith('land:')) {
@@ -588,6 +590,7 @@ const GrindCityGame = () => {
             for (const e of tickEvents) {
                 sound(e)
                 if (e.startsWith('land:')) camCut = Math.max(camCut, 0.4)   // impact yank
+                if (e === 'revert') revertCam = 0.9   // ride the wall out in the wide lens (#3941)
             }
             tickEvents = []
             if (pad().b && (st.slope > 0.18 || st.grinding) && pumpCd <= 0 && screenRef.current === 'play') {
@@ -698,8 +701,9 @@ const GrindCityGame = () => {
             // Smoothing lives INSIDE a cam mode; crossing modes is a hard cut
             // (snap + white flash + FOV punch), the Tony Hawk transition grammar.
             const grabAir = actor.air && actor.airTrick && actor.airTrick.grab
+            revertCam = Math.max(0, revertCam - DT)
             // big airs earn the fisheye too (#3941): when amplitude pays, sell the air in the wide lens
-            const wantAction = screenRef.current === 'play' && (vst.grinding || vst.manual || grabAir || vst.stall || !!vst.railGrab || vst.airBig)
+            const wantAction = screenRef.current === 'play' && (vst.grinding || vst.manual || grabAir || vst.stall || !!vst.railGrab || vst.airBig || revertCam > 0)
             const wantMode = replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
             camCut = Math.max(0, camCut - DT * 5)

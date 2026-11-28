@@ -36,6 +36,22 @@ export const TRICK_PTS = {
     Manual: 30, Gap: 500, Manual180: 120,
     Feeble: 70, Crooked: 70, Stall: 40,
     'Big Air': 150, 'Mega Air': 150,
+    Revert: 100,
+}
+
+// REVERT (#3941 slice 2 — the genre's glue): land a trick ON a transition,
+// still rolling, and the landing itself pays as its own trick while the chain
+// keeps flowing — the bank clock restarts inside the wall, so the line rides
+// straight into the next feature. A transition here is the directional slope
+// under the board at touchdown: ≥ TRANS_MIN (the plaza at 0 never counts) and
+// ≤ TRANS_MAX (the park's side-blend cliffs at 3+ are geometry artefacts, not
+// walls a human carves). REVERT_SPEED is the "while rolling" floor — parked
+// stalls off a coping pay nothing.
+export const REVERT_SPEED = 4.0
+export const TRANS_MIN = 0.30
+export const TRANS_MAX = 1.60
+export function isTransition(slope) {
+    return Number.isFinite(slope) && slope >= TRANS_MIN && slope <= TRANS_MAX
 }
 
 // BIG AIR (#3941 slice 1 — momentum pays): a launch's amplitude is its apex
@@ -264,6 +280,18 @@ function land(s) {
     const fx = Math.cos(s.heading), fz = Math.sin(s.heading)
     s.speed = Math.max(s.speed * 0.94, Math.abs(s.airVXZ || s.speed))
     s.lastSlope = g.gx * fx + g.gz * fz
+    // REVERT (#3941 slice 2): a trick landed on a transition while rolling is
+    // the genre's connective verb — it pays as its own unique AND restarts the
+    // bank clock, so the line flows rails→ramp→air instead of banking out the
+    // moment the board touches. No new inputs: the landing is the input.
+    const landedTrick = amp !== null ||
+        (at !== null && (at.grab !== null || at.flip !== 0 || Math.abs(at.spin) > 0))
+    if (landedTrick && s.speed >= REVERT_SPEED && isTransition(s.lastSlope)) {
+        addTrick(s, 'Revert', TRICK_PTS.Revert)
+        say(s, `REVERT +${TRICK_PTS.Revert}`)
+        ev(s, 'revert')
+        s.chainClean = 0
+    }
     checkGoals(s)
 }
 
