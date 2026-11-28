@@ -108,8 +108,8 @@ export const ridgeY = (x) => {
 export const cratersFor = (g) => {
     if (!CFG.craterOn) return []
     const out = []
-    for (const c of g.cities) if (!c.alive) out.push({ x: c.x, w: 13, depth: 5, kind: 'city' })
-    for (const b of g.bases) if (!b.alive) out.push({ x: b.x, w: 15, depth: 6, kind: 'base' })
+    for (const c of g.cities) if (!c.alive) out.push({ x: c.x, w: 14, depth: 10, kind: 'city' })
+    for (const b of g.bases) if (!b.alive) out.push({ x: b.x, w: 16, depth: 12, kind: 'base' })
     return out
 }
 
