@@ -163,6 +163,26 @@ breakable — every pin here has survived a manual mutation.
 
 ## Closed
 
+- #3932 (board ladder 4/4) — **THE VAULT, the teleported shortcut inside a
+  trap**: the ladder's last board turns the trap's verdict inside out. The
+  vault (cols 12–17) is entered by a one-row lip step then a survivable
+  two-row drop onto a steel floor row 26 — three tiles below the bank, out
+  of the span's two-row reach and past any mount, with dig/bomb/climb at
+  zero: what falls in stays in, dry (a no-warp run pins drown/splat at 0),
+  with ONE exemption — a maw sunk at (16,26) warps a floor-walking body to
+  its mate on the ledge crown (30,22), a bank one row over the walking lane
+  that feet never mount and wood never reaches. The warp is the only
+  vocabulary up, and the escape is honest: the replay pins tp ≥ need, and
+  behind the ledge the SHELF's own two-row moat gates the exit at col 34 —
+  zero build strands the warped quota in its moat (exit 0, pinned), zero
+  maws leaves the crowd pacing the vault forever (exit 0, pinned). The pair
+  can never ping an arrival back (tpHold, ISLE's law) and no road ever
+  roofs a sky row (seal law pinned dry). Board 4 did NOT ship the windward
+  DELIVERY GORGE deferred to it — the glide math in the entry above says why
+  it needs a shape not yet proven; that idea stays open for a dedicated PR.
+  Lemcheck 511 → **526** (15 VAULT pins); hand-honest: board added with no
+  sim, solver, or UI change — every law it rides is one the trench boards
+  already proved.
 - #3932 (board ladder 3/4) — **THE GORGE, the vent-assisted crossing**: the
   wall board (cols 14–26, nine rows off the slab) re-grounds the digest's
   wind idea inside a proven shape: the solver crosses THROUGH at feet row 22
@@ -176,7 +196,7 @@ breakable — every pin here has survived a manual mutation.
   A canopy can only descend, so delivery needs a rim the solver can't
   weaponise; the first geometry drafted for it (mesa + shaft) deaded the
   solver's dig road, and a trampoline rim hands the terrain a launch the
-  solver can't avoid riding into the drop. Board 4 or a dedicated follow-up
+  solver can't avoid riding into the drop. A dedicated follow-up
   owns that idea; the glide math (windSp 3.4 ÷ floatSp 2.6 ≈ 1.3 cells of
   drift per row of fall) is recorded here so it doesn't have to be re-derived.
 - #3932 (board ladder 2/4) — **THE ISLE, the warp-declared crossing**: the
