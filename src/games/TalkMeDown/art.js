@@ -23,7 +23,13 @@ const P = {
     cream: '#efe6c8', creamLo: '#d8cba4', ink: '#23201a', margin: '#c0392b',
     safe: '#41e05a', lock: '#ff3b30', off: '#2a2d31',
     wire: ['#e8323c', '#3f6ff5', '#f2c93c', '#37c24a', '#e8e8e0', '#232326'],
-    wireHi: ['#ff7a80', '#8fb0ff', '#ffe385', '#86ef95', '#ffffff', '#5a5a60'],
+    wireHi: ['#ff7a80', '#8fb0ff', '#ffe385', '#86ef95', '#ffffff', '#9aa0aa'],
+    // #3950: BLACK on a dark plate vanished (#232326 on near-black read as "no
+    // wire", and lit #5a5a60 read as another grey wire). A black wire now gets
+    // a lighter casing sheath so its silhouette reads, and the lit variant is
+    // lifted past every grey in the frame — dark core, bright sheath = BLACK lit.
+    wireCase: { 5: '#565b63' },
+    wireCaseHi: { 5: '#aeb4bd' },
     key: '#26282d', keyHi: '#3d4047', keyLo: '#15161a',
     led: '#33161a', ledOn: '#ffd23e',
 }
@@ -156,6 +162,15 @@ function stampPlate(g, r, stamp) {
 // every frame draws the same snake.
 function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0) {
     const midY = (y0 + y1) / 2
+    // #3950: casing sheath for dark wires — draw the fat pale path first, the
+    // dark core on top, so BLACK keeps a visible silhouette on the dark plate.
+    const cs = lit ? P.wireCaseHi[color] : P.wireCase[color]
+    if (cs && !pulse) {
+        g.strokeStyle = cs; g.lineWidth = 5
+        g.beginPath(); g.moveTo(x0, y0)
+        g.bezierCurveTo(x0 + sag, midY, x1 + sag, midY, x1, y1)
+        g.stroke()
+    }
     g.strokeStyle = lit ? P.wireHi[color] : P.wire[color]
     g.lineWidth = 3
     if (pulse) { g.strokeStyle = '#ffffff'; g.lineWidth = 4 }
@@ -204,8 +219,20 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
             drawWireShape(g, x, top + 2, x + 2, bot - 2, w.color, lit, pulseWire === i && tick % 12 < 6, sag)
         }
         if (cursorSub === i && !m.solved) {
-            g.fillStyle = tick % 20 < 12 ? '#ffe66b' : '#fff'
-            g.fillRect(x - 4, bot + 6, 9, 3)
+            // #3950: the 9x3 px dash alone was unreadable — players took strikes
+            // without knowing which wire was aimed. Corner brackets now wrap the
+            // aimed wire's whole span (the wire stays visible between corners),
+            // and the seat dash grows. Blink keeps the old two-frame rhythm.
+            const blink = tick % 20 < 12
+            g.fillStyle = blink ? '#ffe66b' : '#fff'
+            g.fillRect(x - 7, bot + 5, 15, 4)
+            g.strokeStyle = blink ? 'rgba(255,230,107,0.85)' : 'rgba(255,255,255,0.85)'
+            g.lineWidth = 1
+            const bt = top + 1, bb = bot - 1
+            g.beginPath()
+            g.moveTo(x - 5, bt + 10); g.lineTo(x - 5, bt); g.lineTo(x + 7, bt)
+            g.moveTo(x + 7, bb - 10); g.lineTo(x + 7, bb); g.lineTo(x - 5, bb)
+            g.stroke()
         }
     })
     g.font = FONT(6); g.fillStyle = '#7d838d'; g.fillText('NEON', r.x + 8, r.y + 14)
