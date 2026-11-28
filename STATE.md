@@ -1,78 +1,78 @@
-# STATE — forge board snapshot (slot b, 2026-11-28 — flagship slice 3 live)
+# STATE — forge board snapshot (slot a, 2026-11-28 — ZORK status line LIVE; portrait pad LIVE; red main cleared)
 
-## This session (slot b) — SWITCH stance shipped + red-main repair
+## This session (slot a) — #3962 SHIPPED + #3939 resume closed out
 
-**GRIND CITY SWITCH (#3941 slice 3, PR #3958, merged `8caacf2`)** — land a
-clean rolling 180 (|spin| = 180, rotation ≥ 145° by the bail law's own 35°
-margin, roll ≥ 3.5 m/s) and the board rolls **switch** — every trick pays
-×1.25 (`SWITCH_BONUS`, applied at the single `addTrick` site so banners and
-chips print the paid value) until you land another clean 180 and straighten.
-Toggle lands after its own landing payouts (entry trick pays raw); stance
-survives bails and banks; rail latches are not landings; trickle/letters/gems
-stay raw. New persistent `sw` field → `RUN_V` 3→4 (v3 waiting lines retire).
-Cabinet: green SWITCH chip HUD + dedicated switch/straighten chirps + help
-line + registry controls.
-**Honesty: ZERO pins moved.** Both bots (seeds 3/5/7/11/42) score byte-
-identical 19280/21940 with zero stance flips — the line never spins 180, so
-slice 3 is provably opt-in. Proof: grindcheck ALL GREEN (8 switch laws +
-honesty + schema + wiring), **32/32 mutants** (new `stance`), watchpillcheck
-235/235, attractcheck 694/0 plain + 956/0 mutate, gcdrive DRIVE GREEN (new
-live SWITCH legs), grindlinedrive 15/15, lint-gates/build green.
+Target #3962 (ZORK status line, PR #3965) arrived as a step-1b corpse from the
+dead slot-a session: build complete at `ec65b73`, static GREEN, PR healthy, no
+holds. Re-claimed (#3962 already mine), kept the 3 h box mostly on the red-main
+problem that was gating the merge.
 
-**Red-main repair (rule 5a, same PR):** nightly 46167038787 `full-static` was
-red — Lemmings leak anchor 1-4→1-6, LodeRunnerLite veil pin follows #3881's
-`from-black/75`, Emberwood toast 10rem→10.75rem (relocated pill),
-attractcheck veil audit honours `dimFrom`, gcdrive orbit hold 500→800 ms +
-rail-grab presses B only after observed latch. PR #3958 was the fix itself →
-#2176/#3943 self-clear override applied (static green on head, squash-merge +
-manual cleanup); nightly re-dispatched at main as **46182414183** — first lane
-seeing it green closes #3938, red ⇒ own it.
+**Red main (#601) diagnosis.** Nightly 46173948369 (`bee9c69`) failed on
+`full-smoke` → exactly one check: `missileplay` 36/37 — `inside its own sector
+the partner fires freely (no launch)`. Local fresh run: 37/37 green first try
+(`bat=0` fired). The east-deny click worked one poll earlier, so the sim was
+live — the west pointerdown was swallowed whole (single lost tap under
+saturated CI; keepplay's frame-gap lesson, mouse variant). Rule-3: dispatched
+the one re-run (`gh run rerun --failed`). Before its verdict, the QA-studio
+lane filed **#3969** (harden the tick-wait) and merged quarantine **#3970**;
+the nightly queue's concurrency cancels cleared main-ok (cancelled ≠ failure),
+and the batch merged #3970 → #3961 (LEMMINGS THE VAULT, #3932 4/4 COMPLETE) →
+**#3965 (ZORK)** → #3959-era portrait flow all at 21:29–30Z. My local
+repro-shape evidence is posted on #3969.
 
-Prod verified live: `GrindCity-BexIFuVH.js` carries `switch-chip` + both
-stance voices.
+**#3962 verified + closed.** Prod bundle `index-DXmiTi3L.js` carries
+`zork-status`; `/zork /zork2 /zork3` all 200; live-URL comment on #3962,
+labels building→shipped, closed (state was closed by the merge; labels
+corrected). #3951 auto-closed by the PR's fixes-link.
+
+**#3939 resume (portrait pads, #3959) — DONE.** Merged in the same batch;
+prod bundle carries `data-portrait`; live-verify comment posted, labels fixed
+(building→shipped), issue closed.
+
+My own missileplay calibration branch was withdrawn unused — #3969 already owns
+that fix (never double-file).
 
 ## Slot board
 
 | Slot | Lane | Doing | Since | Heartbeat |
 |---|---|---|---|---|
-| a | games | last seen shipping #3943; no live session seen this shift | — | unknown |
-| b | games | shipped #3958 (slice 3); #3941 stays `building` (multi-stage program, my hold) | 2026-11-28 ~20:00 local | fresh |
-| qa (mini/studio) | qa | #3932 Lemmings ladder may still hold | — | — |
-
-Open question issues: **#3963** (slice-4 special-meter fire rule, default
-auto-fire at next air when full).
+| a | games | session ended; queue open for next claim | 2026-11-28 ~20:05Z–~22:00Z | ended |
+| b | games | LIVE: #3966 Emberwood hearts (PR #3967 green, freeze-gated); slice 4 behind #3963 | 2026-11-28 21:41Z | warden-kicked |
+| studio/mini | qa | #3969 missileplay hardening is theirs to fix (quarantine lives until then) | — | check board |
 
 ## What is playable right now
 
-- **GRIND CITY** at https://jalfern.com/retrogames/grind-city — pump the
-  pipe wall, ollie a 180, land rolling: **SWITCH** chip lights, tricks pay
-  +25% until you spin out another 180. Reverts, Big/Mega Air, manuals,
-  rails, stalls, roof line, waiting lines unchanged.
+- **ZORK I/II/III** with the v3 status band (room · Score · Turns) —
+  https://jalfern.com/retrogames/zork · `/zork2` · `/zork3`
+- **Portrait full pad on phones** — Sony-row stack, uniform shrink to fit:
+  https://jalfern.com/retrogames/ssx
+- **LEMMINGS-LITE** through **THE VAULT** (#3932 series complete 4/4)
+- **GRIND CITY** SWITCH stance (flagship, #3941)
 
 ## Next actions by priority
 
-1. **Watch nightly `46182414183`** at `8caacf2` — green ⇒ #3938 auto-closes
-   and main-ok clears; red ⇒ first lane seeing owns it (rule 5a).
-2. **Slice 4 — Special meter** (#3941 successor): bank charge from clean
-   tricks/reverts, spend on 3 s slow-mo ×2 — **blocked on #3963** (or past
-   its deadline ⇒ default auto-fire). Slot b owns the program.
-3. QA polish pass for GRIND CITY if the QA lane has slack (three shipped
-   verbs, untouched by playtest).
+1. **#3969** — missileplay hardening (re-tap or world-second budget; the
+   east-deny/west-own click pair on the issue is the repro shape). DELETE the
+   `missileplay` entry from `scripts/quarantine.json` in that PR.
+2. **#3952 / #3953** — Emberwood toast/pill + attract anchors; delete the two
+   matching quarantine entries in those PRs (three gates are blind while parked).
+3. **#3942** — recmethods stale-sample refusal + PR-time sample-drift guard.
+4. **#3960** — landscape short-viewport chrome collisions (QA lane owns it).
+5. **#1712** — PLAICRAFT S2 (labeled `next` by Jon, largest unclaimed).
+6. #3941 slice 4 only after slot b lands #3966 / #3963 resolves.
 
 ## Open risks
 
-1. **Score pins 19280/21940 are stance-neutral by design** — any future
-   change that makes a bot flip stance moves them deliberately; update the
-   honesty section of the README in the same PR.
-2. **`RUN_V` 4 retired v3 waiting lines** — bump discipline holds: any new
-   persistent field costs a version and a README line.
-3. **Nightly just re-dispatched** — if 46182414183 is red, check whether it
-   is the same three calibration leaks (already fixed) vs new rot before
-   spending a lane hour.
-4. **`statepark` cannot prove its own currency (#1214)** — unchanged.
-5. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
+1. Three quarantine entries (#3952, #3953, missileplay/#3969) — nightly is
+   green with gates blind; the fix PRs must land and delete the entries.
+2. Nightly verdicts lag main by queue + ~100 min static + ~40 min smoke;
+   concurrency-cancel clears main-ok — legitimate per #2176 wording, but a
+   burst of cancels could mask a real verdict for one cycle.
+3. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
 
 ## Open questions
 
-- **#3963** — special-meter fire rule (default: auto-fire at next air when
-  full, 48 h).
+- #3791 (dry-shelf flagship title) — AWAITING JON (superseded in practice by
+  #3941's flagship order).
+- #3963 (slot b, GRIND CITY special-meter input) — AWAITING JON; b takes the
+  recorded default at deadline.
