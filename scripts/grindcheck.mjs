@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
@@ -25,7 +25,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -945,23 +945,28 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     // mid-line. The pins moved 18910 → 19280 (witness) and 20702 → 21940
     // (searched, whose richer choices grew when revert joined the economy);
     // same win, zero bails, byte-identical since. (README carries the law.)
+    // #3941 slice 4 amendment: the SPECIAL meter caps at 6 commits — measured
+    // across both lines the bots earn only 4 (witness) and 5 (searched) charges
+    // and NEVER fire. Attract is provably untouched: zero specials, zero pin
+    // moves, the meter fields ride through determinism silently. The spell is
+    // the human pump-line's own — until a bot learns the full vocabulary.
     {
         const wit = makeGame(7, 'run'); wit.phase = 'play'
         const wb = makeBot()
-        let wBig = 0, wBail = 0, wRev = 0, wSw = 0
-        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++ } wit.events.length = 0 }
-        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips',
-            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && stateOf(wit).score === 19280,
-            `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw}`)
+        let wBig = 0, wBail = 0, wRev = 0, wSw = 0, wSp = 0
+        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++; if (e === 'special') wSp++ } wit.events.length = 0 }
+        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials',
+            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && stateOf(wit).score === 19280,
+            `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
         const sb = makeSearchBot()
-        let sBig = 0, sBail = 0, sRev = 0, sSw = 0
-        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips',
-            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && stateOf(sea).score === 21940,
-            `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw}`)
+        let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0
+        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++ } sea.events.length = 0 }
+        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials',
+            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && sSp === 0 && stateOf(sea).score === 21940,
+            `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp}`)
     }
 
     // Schema law: the amplitude fields are part of the waiting-line contract —
@@ -970,10 +975,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: RUN_V is 4 (slice 3 grew `sw`); old shapes without amplitude refuse resume',
-            RUN_V === 4 && validRun(r) &&
+        ok('#3941 schema: RUN_V is 5 (slice 4 grew the meter fields); old shapes without amplitude refuse resume',
+            RUN_V === 5 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
-            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 3; return !validRun(old) })())
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
     }
 
     // Cabinet wiring: live amplitude drives the fisheye, and both tiers have
@@ -1090,13 +1095,14 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     }
 
     // Schema law, slice-2 half: the revert adds NO persistent sim field — the
-    // v3→v4 bump came at slice 3 for the stance flag, never for revert.
+    // v3→v4 bump came at slice 3 for the stance flag, v4→v5 at slice 4 for
+    // the special meter; neither was ever for revert.
     {
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 4',
-            RUN_V === 4 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 5',
+            RUN_V === 5 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
     }
 }
 
@@ -1200,14 +1206,14 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             s.phase === 'tumble' && s.chain.length === 0 && stateOf(s).stance === 'switch')
     }
 
-    // Schema: `sw` is part of the waiting-line shape — RUN_V rides at 4 and a
+    // Schema: `sw` is part of the waiting-line shape — RUN_V rides at 5 and a
     // pack stripped of the stance field refuses the resume.
     {
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: sw joins the sim shape — RUN_V 4, packs without it refuse resume',
-            RUN_V === 4 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+        ok('#3941 schema: sw joins the sim shape — RUN_V 5, packs without it refuse resume',
+            RUN_V === 5 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
     }
 
@@ -1218,6 +1224,232 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         ok('#3941 cabinet wiring: stance drives one honest chip and both flips get voices',
             /data-q="switch-chip"/.test(cab94) && /st\.stance === 'switch'/.test(cab94) &&
             /e === 'switch'/.test(cab94) && /e === 'straighten'/.test(cab94))
+    }
+}
+
+// ── SPECIAL meter (#3941 slice 4): one big line, one spell ────────────────
+// Every clean trick commit deposits +1 charge (a Revert deposits 2); the meter
+// caps at SPECIAL_MAX and a FULL meter waits on the board — the next liftoff
+// spends it and opens SPECIAL_T seconds of ×2 on every trick commit (the
+// auto-fire-at-next-air rule is #3963's recorded default; Jon's word wins).
+// The multiplier joins the SAME single pay() site as SWITCH: raw → ×1.25
+// switch → ×2 special → chain mult on top — so read = commit (#3233) holds
+// through the spell, and the run clock never refunds it (signature 5).
+{
+    ok('#3941 special law: 6-commit meter, 3.0 s spell, ×2 factor',
+        SPECIAL_MAX === 6 && SPECIAL_T === 3.0 && SPECIAL_MULT === 2)
+
+    // Plaza line at (-4, 6) heading +z: pop (steered 180 when flip), land
+    // rolling, then press-and-hold a manual off the DETECTED landing tick.
+    // `sp` pre-fills the meter, `sw` pre-loads the stance — both are pure
+    // economy, physics never reads them, so economy pairs compare clean.
+    const line = ({ flip = false, speed = 10, sp = false, sw = false, hold = 40 } = {}) => {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.sw = sw; s.charge = sp ? SPECIAL_MAX : 0
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = speed
+        const evs = []
+        let k = 0, chip = 0, landAt = -1, fireAt = -1, endAt = -1
+        while (k++ < 400) {
+            let p = {}
+            if (k === 1) p = { a: true, right: flip }
+            else if (landAt >= 0 && k - landAt <= hold) p = { a: true }
+            const wasAir = s.air
+            step(s, p)
+            if (landAt < 0 && wasAir && !s.air && !s.grind) landAt = k + 2
+            if (p.a && s.manual) chip = stateOf(s).manualPts
+            // Mutants `special`/`charge`: the spell never burns / the meter
+            // never fills — every law that leans on the economy or the fire
+            // must see red.
+            if (MUT === 'special' && s.specialT > 0) s.specialT = 0
+            if (MUT === 'charge') s.charge = 0
+            for (const e of s.events) {
+                evs.push(e)
+                if (e === 'special' && fireAt < 0) fireAt = s.tick
+                if (e === 'special:end' && fireAt >= 0) endAt = s.tick
+            }
+            s.events.length = 0
+        }
+        return { s, evs, chip, fireAt, endAt, st: stateOf(s) }
+    }
+    const tricksOf = (r) => r.evs.filter(e => e.startsWith('trick:'))
+
+    // Charge law: the meter counts TRICK COMMITS, nothing else.
+    const base = line({})
+    const baseFlip = line({ flip: true })
+    ok('#3941 special: every paid commit deposits +1 and nothing else charges (letters, trickle, pickups: silent)',
+        base.st.charge === tricksOf(base).length && tricksOf(base).length > 0 &&
+        baseFlip.st.charge === tricksOf(baseFlip).length && baseFlip.st.charge > base.st.charge &&
+        !base.evs.includes('special') && base.st.specialCount === 0,
+        `charge=${base.st.charge}/${tricksOf(base).length} flip=${baseFlip.st.charge}/${tricksOf(baseFlip).length}`)
+
+    // Fire law: a pre-filled meter is honest on the FIRST liftoff, spends
+    // itself once, and the countdown announces its end.
+    const sp = line({ sp: true })
+    ok('#3941 special: a full meter fires on the next liftoff — spends to zero, ONE spell, honest end-chime',
+        sp.fireAt === 1 && sp.evs.filter(e => e === 'special').length === 1 &&
+        Math.abs((sp.endAt - sp.fireAt) - SPECIAL_T * 60) <= 1 && sp.st.specialCount === 1 &&
+        sp.st.charge === tricksOf(sp).length && sp.evs.includes('special:end'),
+        `fire=${sp.fireAt} end=${sp.endAt} charge=${sp.st.charge} n=${sp.st.specialCount}`)
+
+    // The economy pair: identical physics, raw vs ×2 — EVERY commit doubled.
+    const econA = line({ flip: true })
+    const econB = line({ flip: true, sp: true })
+    ok('#3941 special: identical physics — the spell never steers the board',
+        econA.st.x === econB.st.x && econA.st.z === econB.st.z && econA.st.tick === econB.st.tick)
+    const pairOk = (() => {
+        const ta = tricksOf(econA); const tb = tricksOf(econB)
+        if (ta.length !== tb.length || ta.length < 2) return false
+        return ta.every((e, i) => {
+            const n = e.split(':')[1], a = +e.split(':')[2]
+            const nb = tb[i].split(':')[1], b = +tb[i].split(':')[2]
+            return n === nb && b === a * SPECIAL_MULT
+        })
+    })()
+    ok('#3941 special: while the spell burns EVERY trick commit pays exactly ×2 — same line, same tricks',
+        pairOk, `A=${tricksOf(econA)} B=${tricksOf(econB)}`)
+    ok('#3941 special: the manual chip doubles with the spell — read = commit holds through it (#3233)',
+        econB.chip === econA.chip * SPECIAL_MULT && econA.chip > 0, `chipA=${econA.chip} chipB=${econB.chip}`)
+
+    // Stack law: switch and special multiply at the one site — ×1.25 rounds
+    // first, ×2 lands on the rounded value; the order is the law. (No steered
+    // pop here — a completed 180 would TOGGLE the stance at landing; this line
+    // must hold switch the whole way for the pair to mean what it says.)
+    const rawN = line({})
+    const stkA = line({ sw: true })
+    const stkB = line({ sw: true, sp: true })
+    const stackOk = (() => {
+        const ta = tricksOf(rawN); const tb = tricksOf(stkB)
+        if (ta.length !== tb.length || ta.length < 2) return false
+        return ta.every((e, i) => {
+            const n = e.split(':')[1], a = +e.split(':')[2]
+            const nb = tb[i].split(':')[1], b = +tb[i].split(':')[2]
+            return n === nb && b === Math.round(a * SWITCH_BONUS) * SPECIAL_MULT
+        })
+    })()
+    const swOnlyOk = (() => {
+        const ta = tricksOf(rawN); const tc = tricksOf(stkA)
+        if (ta.length !== tc.length || ta.length < 2) return false
+        return ta.every((e, i) => {
+            const n = e.split(':')[1], a = +e.split(':')[2]
+            const nc = tc[i].split(':')[1], c = +tc[i].split(':')[2]
+            return n === nc && c === Math.round(a * SWITCH_BONUS)
+        })
+    })()
+    ok('#3941 special: the spell STACKS on switch — raw ×1.25 (rounded) then ×2, one-site economy',
+        swOnlyOk && stackOk, `raw=${tricksOf(rawN)} sw=${tricksOf(stkA)} stk=${tricksOf(stkB)}`)
+
+    // Window law: the ×2 dies on the tick — a commit AFTER the countdown pays
+    // raw while earlier ones inside the same line paid double.
+    const late = line({ flip: true, sp: true, hold: 220 })
+    const lateRaw = line({ flip: true, hold: 220 })
+    {
+        const ta = tricksOf(lateRaw), tb = tricksOf(late)
+        const doubled = ta.length >= 2 && tb.length === ta.length &&
+            tb[0].split(':')[2] === String(+ta[0].split(':')[2] * SPECIAL_MULT)
+        const rawAgain = ta.length >= 2 && tb.length === ta.length &&
+            tb[tb.length - 1].split(':')[2] === ta[ta.length - 1].split(':')[2]
+        ok('#3941 special: the 3 s window is exact — first tricks inside pay ×2, the late manual after expiry pays raw',
+            doubled && rawAgain, `A=${ta} B=${tb} end=${late.endAt - late.fireAt}`)
+    }
+
+    // Bail law, signature (5): the spell burns with the world — a bail
+    // forfeits the LINE but never refunds the spell's clock.
+    {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.charge = SPECIAL_MAX
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = 10
+        let k = 0, fireAt = -1, spMid = -1
+        while (k++ < 60 && fireAt < 0) { step(s, k === 1 ? { a: true } : {}); if (s.events.includes('special')) fireAt = s.tick; s.events.length = 0 }
+        ok('special entry fired', fireAt === 1, `fire=${fireAt}`)
+        s.chain = ['Spin']; s.chainPts = 40
+        s.grind = { ri: 0, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 40, trickle: 0 }
+        let g = 0, tumbled = false
+        while (g++ < 40) { step(s, {}); if (s.phase === 'tumble') tumbled = true }
+        spMid = s.specialT
+        ok('#3941 special: a bail forfeits the line but the spell keeps burning — the clock never refunds',
+            tumbled && s.chain.length === 0 && spMid > 0 && s.charge === 0 && s.specialCount === 1,
+            `tumbled=${tumbled} spT=${spMid.toFixed(2)} charge=${s.charge}`)
+    }
+
+    // Revert funds double: the flow verb deposits two segments where a grab
+    // deposits one (#3963's economy: charge from clean tricks AND reverts).
+    {
+        const wall = (mode) => {
+            const s = makeGame(5, 'run'); s.phase = 'play'
+            s.x = -41; s.z = 0; s.y = -1.44; s.heading = Math.PI; s.vy = -2.5
+            s.speed = 6; s.air = true
+            s.launchY = s.y; s.airTop = s.y
+            s.airTrick = mode === 'plain'
+                ? { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+                : { t: 0.1, grab: 'Method', flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            s.airVXZ = s.speed
+            s.charge = SPECIAL_MAX - 3   // one grab + one revert is exactly the cap
+            const evs = []
+            let k = 0
+            while (k++ < 200 && !evs.some(e => e.startsWith('bank:'))) {
+                step(s, {})
+                if (MUT === 'charge') s.charge = 0
+                evs.push(...s.events); s.events.length = 0
+            }
+            return { s, evs }
+        }
+        const rev = wall('grab')
+        const flat = wall('plain')
+        ok('#3941 special: a Revert charges the meter DOUBLE where a grab charges one',
+            rev.evs.some(e => e.startsWith('trick:Revert')) && rev.s.charge === SPECIAL_MAX &&
+            rev.evs.includes('special:ready') &&
+            flat.s.charge === SPECIAL_MAX - 3 && !flat.evs.includes('special:ready'),
+            `charge=${rev.s.charge} flat=${flat.s.charge} evs=${rev.evs.filter(e => e.startsWith('trick:'))}`)
+    }
+
+    // The wait-and-fire shape: a meter that FILLS mid-line (two deposits
+    // crossing the cap) says READY on the ground, waits — and fires exactly
+    // at the next liftoff, not one tick before.
+    {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.charge = SPECIAL_MAX - 2
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = 10
+        const evs = []
+        let k = 0, readyAt = -1, fireAt = -1, landAt = -1
+        const pop2 = 90   // past the manual grace — a real second pop
+        while (k++ < 200) {
+            const wasAir = s.air
+            step(s, k === 1 || k === pop2 ? { a: true, right: true } : {})
+            if (landAt < 0 && wasAir && !s.air && !s.grind) landAt = k
+            if (MUT === 'charge') s.charge = 0
+            if (MUT === 'special' && s.specialT > 0) s.specialT = 0
+            for (const e of s.events) {
+                evs.push(e)
+                if (e === 'special:ready' && readyAt < 0) readyAt = s.tick
+                if (e === 'special' && fireAt < 0) fireAt = s.tick
+            }
+            s.events.length = 0
+        }
+        ok('#3941 special: a filling meter says READY once (on the ground), waits, and fires at the NEXT liftoff',
+            readyAt >= landAt && fireAt === pop2 && s.specialCount === 1 &&
+            evs.filter(e => e === 'special:ready').length === 1,
+            `ready=${readyAt} land=${landAt} fire=${fireAt} charge=${s.charge}`)
+    }
+
+    // Schema half: the meter fields join the waiting-line shape at RUN_V 5.
+    {
+        const p = makeGame(9, 'run'); p.phase = 'play'
+        for (let k = 0; k < 60; k++) step(p, {})
+        const r = packRun(p, new Array(p.tick).fill(0))
+        ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 5, packs missing them refuse resume',
+            RUN_V === 5 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
+            (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.charge; return !validRun(old) })() &&
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
+    }
+
+    // Cabinet wiring: the ONE chip, the tint, all three voices, and the
+    // half-speed slow-mo driven by the spell's own clock.
+    {
+        const cabS = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 cabinet wiring: meter chip + warm tint + three voices + half-speed while the spell burns',
+            /data-q="special-meter"/.test(cabS) && /data-q="special-tint"/.test(cabS) &&
+            /e === 'special'/.test(cabS) && /e === 'special:end'/.test(cabS) && /e === 'special:ready'/.test(cabS) &&
+            /sim\.specialT > 0 \? 0\.5 : 1/.test(cabS))
     }
 }
 

@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX } from './sim.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { STEP, bedVoices, landThud, ATTRACT_SFX } from './music.js'
@@ -40,6 +40,7 @@ const MESSAGES = [
     'GEMS +100 · CARRY SPEED UP THE SOUTH WALL — THE ROOF LINE PAYS',
     'A SHORT LINE WITH LETTERS STILL GETS ITS REPLAY',
     'LAND A ROLLING 180 = SWITCH · EVERY TRICK +25% UNTIL YOU STRAIGHTEN',
+    'CLEAN TRICKS CHARGE THE SPECIAL METER · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
 ]
 
 const GrindCityGame = () => {
@@ -64,6 +65,8 @@ const GrindCityGame = () => {
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
         gem: { current: null }, cut: { current: null }, callout: { current: null },
         manual: { current: null }, switchT: { current: null },
+        // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
+        special: { current: null }, tint: { current: null },
         speed: { current: null },
         near: { current: null },
         share: { current: null },
@@ -335,6 +338,12 @@ const GrindCityGame = () => {
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
             else if (e === 'bigair') { AC.playSweep(500, 1050, 0.22, 'triangle', 0.11 * vs); AC.playTone(1046, 0.16, 'sine', 0.09 * vs, 0.14) }   // amplitude pays (#3941)
             else if (e === 'megair') { [784, 1046, 1318].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.1 * vs, i * 0.08)); AC.playSweep(600, 1400, 0.3, 'triangle', 0.1 * vs) }
+            // special meter (#3941 slice 4): the spend is a rising fanfare over a
+            // descending whoosh (the world slowing under a loud board); the
+            // meter-full ping says "one more clean trick".
+            else if (e === 'special') { [659, 830, 987, 1318].forEach((f, i) => AC.playTone(f, 0.12, 'square', 0.1 * vs, i * 0.07)); AC.playSweep(320, 90, 0.5, 'sine', 0.12 * vs) }
+            else if (e === 'special:end') AC.playSweep(1200, 500, 0.18, 'triangle', 0.07 * vs)
+            else if (e === 'special:ready') { AC.playTone(1174, 0.09, 'sine', 0.09 * vs); AC.playTone(1568, 0.12, 'sine', 0.08 * vs, 0.08) }
             else if (e === 'revert') { AC.playSweep(360, 780, 0.16, 'triangle', 0.1 * vs); AC.playTone(930, 0.12, 'sine', 0.08 * vs, 0.1) }   // the glue verb has its own flick (#3941 slice 2)
             else if (e === 'switch') { AC.playSweep(300, 900, 0.18, 'square', 0.09 * vs); AC.playTone(1174, 0.12, 'sine', 0.08 * vs, 0.12) }   // fakie pays — stance flips up (#3941 slice 3)
             else if (e === 'straighten') AC.playSweep(900, 380, 0.14, 'triangle', 0.08 * vs)   // back to regular (#3941 slice 3)
@@ -577,7 +586,12 @@ const GrindCityGame = () => {
 
         const frame = (now) => {
             raf = requestAnimationFrame(frame)
-            acc += Math.min(now - last, 250)
+            // SPECIAL slow-mo (#3941 slice 4): while the spell burns, the world
+            // advances at half real speed — the replay's own half-speed grammar.
+            // Sim ticks and the input log keep their exact order and content, so
+            // replays, waiting lines, shared codes and pins stay byte-identical;
+            // the player just lives inside the trick twice as long.
+            acc += Math.min(now - last, 250) * (sim.specialT > 0 ? 0.5 : 1)
             last = now
             while (acc >= FIXED_DT) {
                 if (!pausedRef.current && !contractHoldsLoop()) (replayMode ? stepReplay() : simTick())
@@ -775,6 +789,26 @@ const GrindCityGame = () => {
                 hud.switchT.current.textContent = 'SWITCH +25%'
                 hud.switchT.current.style.opacity = on ? (0.78 + 0.22 * Math.abs(Math.sin(performance.now() / 380))).toFixed(3) : 0
             }
+            // special meter tell (#3941 slice 4): the ONE chip, three honest voices —
+            // segments show the charge itself, READY repeats the sim's own flag, and
+            // the gold countdown is the exact clock the ×2 pays by (read = commit).
+            if (hud.special.current) {
+                const el = hud.special.current
+                if (st.specialT > 0) {
+                    el.textContent = `SPECIAL ×2 ${st.specialT.toFixed(1)}`
+                    el.style.opacity = (0.8 + 0.2 * Math.abs(Math.sin(performance.now() / 150))).toFixed(3)
+                    el.style.color = '#ffd35e'; el.style.borderColor = 'rgba(255,211,94,.7)'
+                } else if (st.specialReady) {
+                    el.textContent = 'SPECIAL READY'
+                    el.style.opacity = (0.7 + 0.3 * Math.abs(Math.sin(performance.now() / 260))).toFixed(3)
+                    el.style.color = '#7dffb0'; el.style.borderColor = 'rgba(125,255,176,.6)'
+                } else if (st.charge > 0) {
+                    el.textContent = `SPECIAL ${'\u25a0'.repeat(st.charge)}${'\u25a1'.repeat(Math.max(0, SPECIAL_MAX - st.charge))}`
+                    el.style.opacity = '0.85'
+                    el.style.color = '#8fd3ff'; el.style.borderColor = 'rgba(143,211,255,.5)'
+                } else el.style.opacity = '0'
+            }
+            if (hud.tint.current) hud.tint.current.style.opacity = st.specialT > 0 ? (0.10 + 0.05 * Math.abs(Math.sin(performance.now() / 200))).toFixed(3) : '0'
             if (hud.letters.current) {
                 hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
             }
@@ -941,6 +975,11 @@ const GrindCityGame = () => {
                             green, phone-safe right column (SHARE lives on menu
                             screens only, never on play) */}
                         <div ref={hud.switchT} data-q="switch-chip" className="absolute right-3 bottom-16 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 4 — special meter: the ONE chip (segments → READY
+                            → gold ×2 countdown, driven by charge/specialT), over a warm
+                            screen tint that pulses for the spell. Phone-safe column. */}
+                        <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
+                        <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             <div ref={hud.letters} className="font-bold tracking-[0.2em]">
                                 <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>

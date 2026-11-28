@@ -72,6 +72,17 @@ export function landsSwitch(spin, rot, speed) {
     return Math.abs(spin) === 180 && Math.abs(rot) >= SWITCH_MIN_ROT && speed >= SWITCH_SPEED
 }
 
+// SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
+// clean trick commit deposits charge (a Revert, the flow verb, deposits 2) and
+// the meter caps at SPECIAL_MAX. A full meter WAITS on the board — the next
+// liftoff spends it and opens SPECIAL_T seconds of ×2 on every trick commit.
+// Auto-fire at the start of the next air is #3963's recorded default; Jon's
+// word, whenever it lands, wins. The clock never refunds: bails cost the line,
+// not the spell.
+export const SPECIAL_MAX = 6      // paid commits that fill the meter (Reverts count double)
+export const SPECIAL_T = 3.0      // seconds of ×2 once the spell fires
+export const SPECIAL_MULT = 2
+
 export const BIG_RISE = 1.30   // m above launch → BIG AIR
 export const MEGA_RISE = 1.90  // m above launch → MEGA AIR
 export const BIG_PER_M = 220   // pts per metre past the threshold
@@ -109,6 +120,9 @@ export function makeGame(seed = 1, mode = 'run') {
         airTop: 0,             // apex y so far this air — #3941 amplitude peak
         lastAir: null,         // last paid big air {tier, pts, rise} — the HUD can't over-promise
         sw: false,             // #3941 slice 3 — switch stance: land a rolled 180, tricks +25% until straightened
+        charge: 0,             // #3941 slice 4 — special meter: paid commits deposit, liftoff at full spends it
+        specialT: 0,           // seconds of ×2 remaining — 0 = no spell; the chip counts this exact clock down
+        specialCount: 0,       // specials fired this run — the results screen can count the spells
         gapArmed: false, overHole: false,
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
@@ -132,18 +146,45 @@ function say(s, m, t = 1.6) { s.msg = m; s.msgT = t }
 
 const UNIQUE_MULT_CAP = 10
 
-// The switch multiplier lives in ONE place: while the stance holds, every trick
-// commit pays +25%. Callers that print a value print what addTrick RETURNED —
-// read = commit (#3233 chip law), so no banner can over-promise.
-const pay = (s, pts) => (s.sw ? Math.round(pts * SWITCH_BONUS) : pts)
+// The switch multiplier and the special spell live in ONE place. While the
+// stance holds, every trick commit pays +25%; while the spell burns, the
+// (rounded) result doubles again — raw → ×1.25 → ×2 → chain mult on top.
+// Callers that print a value print what addTrick RETURNED — read = commit
+// (#3233 chip law), so no banner can over-promise, spell included.
+const pay = (s, pts) => {
+    if (s.sw) pts = Math.round(pts * SWITCH_BONUS)
+    if (s.specialT > 0) pts *= SPECIAL_MULT
+    return pts
+}
 
 function addTrick(s, name, pts) {
     pts = pay(s, pts)
     s.chainPts += pts
     if (!s.chain.includes(name)) s.chain.push(name)
     s.stats.tricks++
+    // #3941 slice 4: every paid commit deposits charge — economy, not timers
+    // (grind trickle and letters/gems never touch the meter). A Revert funds
+    // double. Crossing the cap says READY once; the spell itself waits for a
+    // liftoff (lift()), and refills during the spell are honest progress.
+    if (s.charge < SPECIAL_MAX) {
+        s.charge = Math.min(SPECIAL_MAX, s.charge + (name === 'Revert' ? 2 : 1))
+        if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')
+    }
     ev(s, `trick:${name}:${pts}`)
     return pts
+}
+
+// One choke for every liftoff — ollie, stall pop, grind exits, drop-away
+// crests: stamp the amplitude base (#3941 slice 1) and spend a full meter on
+// the spell (#3941 slice 4). Charging happens only at commits, so READY can
+// flash on the ground, but the FIRE is always the start of an air.
+function lift(s) {
+    s.launchY = s.y; s.airTop = s.y
+    if (s.charge >= SPECIAL_MAX) {
+        s.charge = 0; s.specialT = SPECIAL_T; s.specialCount++
+        say(s, 'SPECIAL! SCORE ×2', 2)
+        ev(s, 'special')
+    }
 }
 function mult(s) { return Math.min(s.chain.length + 1, UNIQUE_MULT_CAP) }
 
@@ -366,6 +407,12 @@ export function step(s, input, dt = 1 / 60) {
     if (s.bankFlashT > 0) s.bankFlashT -= dt
     if (s.grindCd > 0) s.grindCd -= dt
     if (s.camShake > 0) s.camShake = Math.max(0, s.camShake - dt * 2.2)
+    // the spell burns with the world — it keeps counting through tumbles
+    // (signature 5: the clock never refunds), and its expiry has a voice
+    if (s.specialT > 0) {
+        s.specialT -= dt
+        if (s.specialT <= 0) { s.specialT = 0; ev(s, 'special:end') }
+    }
     const a = !!input.a, b = !!input.b
     const aEdge = a && !s.aPrev
     const bEdge = b && !s.bPrev
@@ -415,7 +462,7 @@ export function step(s, input, dt = 1 / 60) {
             s.stall = null
             s.grindCd = 0.3
             s.air = true; s.vy = 2.8; s.speed = 1.2
-            s.launchY = s.y; s.airTop = s.y   // amplitude base (#3941)
+            lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
             s.chainClean = 0
             ev(s, 'ollie')
@@ -454,7 +501,7 @@ export function step(s, input, dt = 1 / 60) {
             s.grind = null
             s.grindCd = 0.3
             s.air = true; s.vy = OLLIE_VY * 0.9
-            s.launchY = s.y; s.airTop = s.y   // amplitude base (#3941)
+            lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0 }
             s.chainClean = 0
             ev(s, 'ollie')
@@ -463,7 +510,7 @@ export function step(s, input, dt = 1 / 60) {
             s.grind = null
             s.grindCd = 0.4
             s.air = true; s.vy = 1.2
-            s.launchY = s.y; s.airTop = s.y   // amplitude base (#3941)
+            lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = null
             ev(s, 'grind:end')
         }
@@ -592,7 +639,7 @@ export function step(s, input, dt = 1 / 60) {
     if (aEdge && !manualStarted) {   // ollie
         s.air = true
         s.vy = OLLIE_VY + s.speed * 0.16
-        s.launchY = s.y; s.airTop = s.y   // amplitude base (#3941)
+        lift(s)   // amplitude base + spend a full meter (#3941)
         s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180 }
         s.chainClean = 0
         s.chainPts += 10
@@ -609,7 +656,7 @@ export function step(s, input, dt = 1 / 60) {
         if (drop < -(0.06 + 0.55 * s.speed * dt) && s.speed > 3) {
             s.air = true
             s.vy = Math.max(0.4, s.speed * Math.max(0, s.lastSlope) * 0.8)
-            s.launchY = s.y; s.airTop = s.y   // amplitude base (#3941)
+            lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
             s.airVXZ = s.speed
             ev(s, 'launch')
@@ -670,6 +717,10 @@ export function stateOf(s) {
         // switch stance (#3941 slice 3): the ONE HUD tell — the chip reads
         // exactly the flag the economy pays by, so it can never lie.
         stance: s.sw ? 'switch' : 'regular',
+        // special meter (#3941 slice 4): the same honesty — charge is the
+        // meter itself, specialT is the exact clock the ×2 pays by.
+        charge: s.charge, specialReady: s.charge >= SPECIAL_MAX,
+        specialT: Math.round(s.specialT * 10) / 10, specialCount: s.specialCount,
         chain: s.chain.length, chainPts: Math.round(s.chainPts), mult: mult(s),
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
@@ -805,7 +856,9 @@ export function hashState(s) {
 // #3941 slice 1: sim state grows launchY/airTop/lastAir (big-air amplitude) —
 // waiting lines saved by the old shape retire rather than resume a foreign sim.
 // #3941 slice 3: sim state grows `sw` (the switch stance) — v3 packs retire at RUN_V 4.
-export const RUN_V = 4
+// #3941 slice 4: sim state grows charge/specialT/specialCount (special meter)
+// — v4 packs retire at RUN_V 5 rather than resume a meter-blind engine.
+export const RUN_V = 5
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
