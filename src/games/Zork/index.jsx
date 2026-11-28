@@ -6,6 +6,7 @@ import AiBadge from '../../components/AiBadge'
 import { AgentLoop } from '../../ai/loop'
 import { ZorkExplorer } from './agent/explorer'
 import { GAMES } from '../../config/games'
+import { hintLine } from './hints'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { TranscriptSensor } from './sensors/transcript'
 import { effectiveArm, armsForGame, setArm as selectArm, getArm } from '../../ai/arms'
@@ -23,6 +24,11 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
   const [paused, setPaused] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  // #3962: the v3 status line — room left, "Score: N  Turns: M" right, drawn by
+  // the story itself (zvm io.js v3_status, rock-202 TextGrid). Mirrored in a ref
+  // so the harness reads it synchronously like the transcript log.
+  const [statusText, setStatusText] = useState(null)
+  const statusRef = useRef(null)
   // ── STAGE 5a: the first face ────────────────────────────────────────────────
   // The brain has lived in Node since it was written; this is the first time a
   // visitor can press it. `aiOn` is the truth of who owns the keyboard, and
@@ -117,6 +123,10 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
           clear() {
             setLines([])
           },
+          statusLine(text) {
+            statusRef.current = text
+            setStatusText(text)
+          },
           waitForInput(callback) {
             // The machine has finished replying to the previous command: hand that
             // exchange to the sensor before asking for the next one.
@@ -156,7 +166,7 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
               // corpus stays the story's own words.
               setLines(prev => [...prev, {
                 type: 'system',
-                text: 'type commands like LOOK, N, OPEN MAILBOX, INVENTORY — press ? for controls',
+                text: hintLine(route),
               }])
             }
             inputResolverRef.current = callback
@@ -192,7 +202,7 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
 
     loadGame()
     return () => { cancelled = true }
-  }, [storyFile, label])
+  }, [storyFile, label, route])
 
   // Seedless report (#1473): the story file is a static ROM — no seed to pin.
   // tick is elapsed frames; score/done stay honest zeros (the transcript, not a
@@ -459,8 +469,12 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
   useEffect(() => {
     const handlePause = (e) => {
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
-        // Don't capture if user is typing in the input field
-        if (document.activeElement === inputRef.current && !paused) return
+        // #3951: the hint said "? for controls", but the command field owns
+        // focus from boot, and the old guard dropped every `?` it saw there —
+        // the door never opened. An EMPTY prompt means the player means the
+        // hint: open. Mid-command, `?` stays the text it always was.
+        if (!paused && document.activeElement === inputRef.current
+            && String(inputRef.current.value || '').trim() !== '') return
         e.preventDefault()
         setPaused(p => !p)
       }
@@ -522,6 +536,8 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
         }
       },
       transcript: () => logRef.current.join(''),
+      // #3962: the last status band the story painted (room / score / turns).
+      statusLine: () => statusRef.current,
       // `from` matters: the anti-walkthrough gate needs the exchanges since the
       // CLICK, and the boot script's own commands would pollute the corpus — a
       // harness that counts its own scripted nouns as evidence is grading itself.
@@ -566,11 +582,24 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
            className="relative w-full h-full max-w-4xl max-h-full flex flex-col font-mono text-sm sm:text-base"
            style={{ color: '#33ff33', textShadow: '0 0 5px rgba(51, 255, 51, 0.5)' }}>
 
-        {/* Terminal output */}
+        {/* #3962: the status band — the story draws it (v3_status via the
+            rock-202 grid), we only reverse it: room name left, score and turns
+            right, exactly the columns Infocom computed. Rendered from boot so
+            the layout never jumps; empty until the story paints its first. */}
+        <div data-testid="zork-status"
+             className="shrink-0 px-4 py-0.5 select-none whitespace-pre overflow-hidden"
+             style={{ background: '#33ff33', color: '#000', textShadow: 'none' }}>
+          {statusText || '\u00A0'}
+        </div>
+
+        {/* Terminal output — #3962: the transcript rides the BOTTOM of the pane
+            (#3951 item 4): replies sit directly above the prompt instead of a
+            stranded gap in an early game. Long transcripts still scroll. */}
         <div ref={outputRef}
              data-testid="zork-transcript"
              className="flex-1 overflow-y-auto p-4 pb-0 scrollbar-thin"
              style={{ scrollbarColor: '#33ff33 #111' }}>
+          <div className={lines.length ? 'flex flex-col justify-end min-h-full' : undefined}>
           {loading && !error && (
             <div className="animate-pulse">Loading {label}...</div>
           )}
@@ -584,6 +613,7 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
               {line.text || '\u00A0'}
             </div>
           ))}
+          </div>
         </div>
 
         {/* Input line — #2876: the prompt rides the END of the transcript,

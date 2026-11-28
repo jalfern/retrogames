@@ -831,7 +831,9 @@ export const GAMES = [
         // row occupy it, so the fixed watermark opts out.
         footer: 'none',
         description: 'The Wizard of Frobozz. Continue your underground adventure, but beware the capricious Wizard who haunts these depths.',
-        controls: ['Type commands: GO NORTH, TAKE LAMP, OPEN MAILBOX', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game']
+        // #3962: examples must be true of THIS story (zorkstatuscheck replays
+        // them against the tale) — the Barrow holds a sword and a lantern, no mailbox.
+        controls: ['Type commands: TAKE SWORD, TAKE LAMP, GO SOUTH', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game']
     },
     {
         path: '/zork3',
@@ -845,7 +847,8 @@ export const GAMES = [
         // row occupy it, so the fixed watermark opts out.
         footer: 'none',
         description: 'The Dungeon Master. The final chapter of the Zork trilogy. Prove your worth to become the Dungeon Master.',
-        controls: ['Type commands: GO NORTH, TAKE LAMP, OPEN MAILBOX', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game']
+        // #3962: the Endless Stair is dark to the south — the lamp is the story's own first move.
+        controls: ['Type commands: TAKE LAMP, TURN ON LAMP, GO SOUTH', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game']
     },
     {
         path: '/kingsquest',
