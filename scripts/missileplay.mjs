@@ -295,19 +295,25 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
 
     // the sector line refuses a human crossing it — in the sim's own voice
     await ensureSetup({ wave: 0, quiet: true })
-    await waitPlay()
+    const sectorStaged = await waitPlay(180)
+    r.check('the own-sector stage reaches play', !!sectorStaged, 'world never reached play — the taps would land nowhere')
     const box0 = await page.evaluate(() => {
         const r = document.querySelector('canvas[data-mb-stage]').getBoundingClientRect()
         return { left: r.left, top: r.top, w: r.width, h: r.height }
     })
     await page.mouse.click(box0.left + (250 / 256) * box0.w, box0.top + (60 / 224) * box0.h)
-    const refusal = await waitEv((ev) => ev.type === 'denySeat' && ev.seat === 1, 60)
+    const refusal = await waitEv((ev) => ev.type === 'denySeat' && ev.seat === 1, 200)
     r.check('deep east on seat one: the sector says NO in its own voice', !!refusal,
         refusal ? '' : JSON.stringify((await probe()).evLog.slice(-5).map((e) => e.type)))
+    // the tap-fire budget below expects the launch to be observable in the log
+    // AND the tube to have counted it: on a saturated CI box a single 50ms-poll
+    // can lose the frame that pushed the event, so grade both.
+    const fired0 = (await probe()).fired
     await page.mouse.click(box0.left + (54 / 256) * box0.w, box0.top + (60 / 224) * box0.h)
-    const own = await waitEv((ev) => ev.type === 'ifire', 60)
-    r.check('inside its own sector the partner fires freely', !!own && (own.bat === 0 || own.bat === 1),
-        own ? `bat=${own.bat}` : 'no launch')
+    const own = await waitEv((ev) => ev.type === 'ifire', 200)
+    const fired = (await probe()).fired
+    r.check('inside its own sector the partner fires freely', !!own && (own.bat === 0 || own.bat === 1) && fired > fired0,
+        own ? `bat=${own.bat}` : `no launch — fired ${fired0} -> ${fired}, ev=${JSON.stringify((await probe()).evLog.slice(-5).map((e) => e.type))}`)
 
     // seat two: SATURATION lands on the amber east and the autopilot takes
     // the keys nobody is touching
