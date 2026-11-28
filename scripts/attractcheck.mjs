@@ -150,7 +150,7 @@ const REACT_TITLES = [
         slot: '<AttractMessage className="text-amber-100/90 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         wrap: `    'TAP A SKILL BUTTON TO PICK IT',\n`,
-        leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-4 PICK SKILL',\n`,
+        leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-6 PICK SKILL',\n`,
     },
     {
         label: 'MISSILE BATTLE',
@@ -167,6 +167,7 @@ const REACT_TITLES = [
         jsx: 'src/games/LodeRunnerLite/index.jsx',
         mf: 'src/games/LodeRunnerLite/attract.js',
         import: '../src/games/LodeRunnerLite/attract.js',
+        dimFrom: 'bg-black/70',   // demo veil darkened from the /55 default in #3940-era art passes
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         wrap: `    'TAKE EVERY GOLD FOR THE LADDER',\n`,
