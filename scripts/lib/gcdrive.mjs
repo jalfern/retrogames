@@ -244,6 +244,59 @@ try {
         sw.straight.stance === 'regular',
         `chip=${sw.straight.chip.toFixed(2)} ticks=${sw.flipped.tick}→${sw.straight.tick}`)
 
+    // #3941 slice 4 live SPECIAL meter: the chip counts honest segments, a
+    // full meter says READY and WAITS on the ground, and a REAL key pop fires
+    // the spell — gold ×2 countdown on the chip, warm tint on the screen,
+    // and the world measurably at half real rate while the cabinet's own
+    // accumulator halves the feed. One fill buys exactly one spell.
+    const spc = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const chip = () => {
+            const el = document.querySelector('[data-q="special-meter"]')
+            return el ? { txt: el.textContent.trim(), op: Number(el.style.opacity) } : null
+        }
+        const tint = () => {
+            const el = document.querySelector('[data-q="special-tint"]')
+            return el ? Number(el.style.opacity) : -1
+        }
+        g.reset(5)
+        await new Promise(r => setTimeout(r, 200))
+        t.teleport({ x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, charge: 5 })
+        await new Promise(r => setTimeout(r, 200))
+        const segs = chip()
+        const t0 = t.state().tick
+        await new Promise(r => setTimeout(r, 1000))          // baseline real-time tick rate (grounded, no spell)
+        const tickBase = t.state().tick - t0
+        g.step({ a: true, right: true }, 1); g.step({}, 70)   // Spin + Big Air land → meter crosses the cap
+        const ready = { st: t.state(), chip: chip(), tint: tint() }
+        g.release()                                            // back to real rAF pacing — the fire must be a REAL key through live frames
+        await new Promise(r => setTimeout(r, 150))            // let frames paint READY
+        const readyChip = chip()
+        t.press('Space'); await new Promise(r => setTimeout(r, 160)); t.release('Space')   // the pop is a real key
+        const fired = { st: t.state(), chip: chip(), tint: tint() }
+        const t1 = t.state().tick
+        await new Promise(r => setTimeout(r, 1000))          // slow-mo window, measured in real time
+        const tickSpell = t.state().tick - t1
+        const burn = { st: t.state(), chip: chip() }
+        g.release()
+        return { segs, ready: { ...ready, chip2: readyChip }, fired, burn, tickBase, tickSpell }
+    })
+    ok('#3941 live: the chip counts the charge in segments', spc.segs && spc.segs.op > 0 && /\u25a0/.test(spc.segs.txt), JSON.stringify(spc.segs))
+    ok('#3941 live: crossing the cap says SPECIAL READY — on the ground, and it WAITS (no spell without air)',
+        spc.ready.st.charge === 6 && spc.ready.st.specialT === 0 && spc.ready.st.specialCount === 0 &&
+        spc.ready.chip2 && /READY/.test(spc.ready.chip2.txt) && spc.ready.chip2.op > 0.5,
+        `charge=${spc.ready.st.charge} chip=${JSON.stringify(spc.ready.chip2)}`)
+    ok('#3941 live: the next pop fires it — gold ×2 countdown on the chip, warm tint lit',
+        spc.fired.st.specialCount === 1 && spc.fired.st.charge === 0 && spc.fired.st.specialT > 2.4 &&
+        spc.fired.chip && /SPECIAL \u00d72/.test(spc.fired.chip.txt) && spc.fired.tint > 0.02,
+        `spT=${spc.fired.st.specialT} chip=${JSON.stringify(spc.fired.chip)} tint=${spc.fired.tint}`)
+    ok('#3941 live: while the spell burns the world runs at half real speed',
+        spc.tickSpell < spc.tickBase * 0.72 && spc.tickBase >= 20,
+        `ticks/s base=${spc.tickBase} spell=${spc.tickSpell}`)
+    ok('#3941 live: one fill buys exactly one spell — the gold countdown is still burning real-time slow',
+        spc.burn.st.specialCount === 1 && spc.burn.st.specialT > 1.5,
+        `n=${spc.burn.st.specialCount} spT=${spc.burn.st.specialT} charge=${spc.burn.st.charge}`)
+
     // #3374 near-miss live: a run that banks a letter and dies inside the 2 s
     // floor still watches its line — badged. Letter + clock-out via DEV hooks;
     // everything after that is the real screen flow.

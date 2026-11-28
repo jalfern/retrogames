@@ -30,12 +30,16 @@ band edges, trick gate, roll floor, bank-clock restart, flat negative, both bot
 lines byte-identical at the amended pins), the #3941 switch-stance laws
 (completion margin, roll floor, identical-physics economy pair raw vs ×1.25,
 chip read=commit, straighten toggle, slow-roll negative, bail keeps the stance,
-RUN_V 4 old-shape refusal, both bot lines byte-identical with zero flips) and
-32 mutants: letters, gap,
+RUN_V 4 old-shape refusal, both bot lines byte-identical with zero flips), the
+#3941 special-meter laws (cap 6, charge from commits only, revert double,
+full-waits-fires-at-next-liftoff, ×2 economy pair, ×1.25→×2 stack order,
+exact 3 s window, bail never refunds, RUN_V 5 refusal, both bot lines
+byte-identical — the cap keeps attract silent) and
+34 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance).
+stance, special, charge).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -57,6 +61,7 @@ errors.
 | A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
 | steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
+| (no button) | 6 paid commits fill the **SPECIAL meter** (Reverts count 2) — when it's full your next air fires 3 s of slow-motion with **×2 scoring** (#3941) |
 | `?` | how-to-play overlay |
 | `R` (attract, #3474) | resume the waiting line — the run you left mid-page |
 
@@ -228,6 +233,52 @@ reward for steering it around.
 - **Cabinet**: the ONE tell is a green pulsing `SWITCH +25%` chip (right
   column, phone-safe) driven every frame by `stance`; entry gets a rising
   chirp, exit a falling one.
+
+## Special meter (#3941 slice 4): one big line earns a spell
+
+THPS4's payoff loop, ours: tricks fill a meter, and when it's full the next
+air buys you seconds of slow-motion and doubled score — the moment a line
+becomes the run's headline. Inputs unchanged (the meter is earned and
+auto-spent); #3963 asked how it should fire and the recorded default — auto
+at the start of the next air — is what shipped; Jon's word, whenever it
+lands, wins.
+
+- **The law** (`sim.js`): every paid trick commit deposits +1 charge, a
+  **Revert deposits 2** (the flow verb funds the flow spell); the meter caps
+  at `SPECIAL_MAX` 6. Crossing the cap says `SPECIAL READY` once — on the
+  ground, waiting. `lift()`, the one choke every liftoff shares (ollie,
+  stall pop, both grind exits, drop-away crests), spends a full meter:
+  charge → 0, `SPECIAL! SCORE ×2`, event `special`, and a
+  `SPECIAL_T` 3.0 s window. Charges never come from timers or pickups —
+  grind trickle, letters and gems stay raw (slice 3's economy law).
+- **The economy** lives at the same single `pay()` site as SWITCH: raw →
+  ×1.25 (rounded) → **×2** → chain multiplier on top. Callers print what
+  `addTrick` returned, so banners and the manual chip read the doubled truth
+  (read = commit, #3233). The window is exact: a commit lands ×2 while
+  `specialT > 0` and raw the tick after — `grindcheck` pins first-tricks-
+  ×2/late-manual-raw on one line. Bailing forfeits the line but the spell
+  keeps burning: the clock never refunds (THPS4's signature 5).
+- **Honesty**: measured across seeds, both autopilots earn only 4 (witness)
+  and 5 (searched) charges across a WHOLE win line — cap 6 keeps attract
+  provably silent. Pins HOLD at 19280/21940 with the counters now also
+  proving zero specials; the spell is the human pump line's own. The cap is
+  reachable in one strong segment (~gap-grab-spin-air, Manual, rail + Feeble,
+  or two Reverts' worth of flow), so a run can hold two or three spells.
+- **Slow-mo is the cabinet, not the sim**: while `specialT > 0` the frame
+  loop feeds the fixed-timestep accumulator at half rate (the replay's own
+  half-speed grammar). Sim ticks, the pad log, waiting lines and share codes
+  are byte-identical — determinism untouched; the player just lives inside
+  the trick twice as long. The run clock counts world ticks, so the spell
+  costs real run time like the original — signature (5).
+- **Schema**: `charge/specialT/specialCount` join the sim state → `RUN_V`
+  rides **5**; v4 waiting lines retire instead of resuming a meter-blind
+  engine. `packIn` is untouched — no new bits, the replay wire unchanged.
+- **Cabinet**: the ONE tell is the right-column chip — cyan
+  `■▯▯▯▯▯` segments while charging, green `SPECIAL READY` pulse at full,
+  gold `SPECIAL ×2` countdown while the spell burns; a warm radial tint
+  pulses over the screen for the spell; the spend gets a rising fanfare
+  over a descending whoosh, the refill ping and the expiry chirp their own
+  short voices.
 
 ## Cameras and the run replay (#3225)
 
