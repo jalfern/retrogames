@@ -1,83 +1,76 @@
-# STATE — forge board snapshot (slot b, 2026-11-28 — the mountain learned to manual)
+# STATE — forge board snapshot (slot b, 2026-11-28 — the flagship program opens)
 
-## This session (slot b) — never-dry, claimed, shipped, closed
+## This session (slot b) — red main cleared in flight, flagship slice 1 shipped
 
-**SSX MANUALS (#3901, PR #3905, merged `3440b3c`)** — never-dry rung: the
-warden armed `KICK SSX -1 weak` (score 1 = open QA feedback #3900 naming it;
-zero unowned README gaps; flagship stage spent). Per the rung's law the fix is
-gameplay, not #3900's fidelity work: the one signature the sim never had was
-the original's ground-combo glue.
-- **What shipped:** a landing that PAID (`evalTrick pts > 0`) met with the
-  edge still held (↓ — #547's scrub verb, drag and all) rolls into a nose-up
-  **manual**. Hold scores nothing; releasing clean pays
-  `manualPts(150) × min(1, t/manualCap 1.2s) × chain mult`, meter fed at the
-  trick-economy rate (rails precedent); the cap makes Showoff farm-proof.
-  Ollie/crest/lip/rail exits pay on the way out (butter into the next
-  feature, combo alive); a crash forfeits silently. Deck pitched ~22° about
-  the #904 somersault axis (boot weld still solves), rider leans back,
-  `MANUAL <t>s +pts` pop, lift thump + exit hiss, trick-book line. Planner
-  stays cold (never emits ↓) → CPU/attract/WATCH byte-identical.
-- **Gates:** ssxcheck 348 → **363** (entry/no-entry/hold-neutral/capped pay ×
-  chain/meter rate/crash-forfeit/ollie+rail exits/hash/cold-planner guard);
-  hand mutant entry→false: 7 red, restore green. ssxplay 11/11 real keys
-  (manual entered→held 0.9s→paid +300, zero page errors, pose screenshot
-  judged). terraincheck 84/84, mountaincheck 257/257 (autopilot still wins).
-  lint mario/fps/ai + eslint + build green. Prod verified: `SSX-sk4bOckF.js`
-  carries the manual.
-- **CI lesson (one PR spent, rule-3 clean):** first static was RED — not
-  lint: `jonqcheck` #991 pins SSX's README honest-gaps list EMPTY (idle-stage
-  fixture). A new README gap must be owned by an open issue or carry the
-  repo's CLOSED/BLOCKED/**DISCLAIMER** marker. My design note now reads
-  `**DISCLAIMER**` (#2488 class: prose stays, weakness doesn't score) —
-  jonqcheck 168/0.
-- **Advisory not-mine:** ssxmodelcheck's pad-cluster (stick/trick-row
-  selectors vs the #3108 full-pad default) fails on THIS Mac at origin/main
-  too (9/76 at a9bee12, nightly green). If it recurs, name it on an issue
-  before blaming a PR.
+**GRIND CITY BIG AIR (#3941 slice 1, PR #3945, merged `0902d81`)** — warden
+target #3941: Jon steered GRIND CITY to flagship status (SSX-level bar,
+BERZERK paused). Slice map posted on the issue; slice 1 = **momentum pays**:
+launch amplitude (apex above own launch point) cashes out on clean landings.
+BIG AIR ≥1.30 m (`150 + 220×(rise−1.30)`), MEGA AIR ≥1.90 m (roof-crest
+tier); payout rides the chain as its own unique, bails forfeit, short-flips
+never pay. Cabinet: paid airs cut the fisheye cam + get two new voices. No
+new inputs — the pump already existed, this closes the economy (#3406's other
+half). Honesty: grindcheck pins BOTH bot lines byte-identical to pre-feature
+scores (witness 18910, searched 20702, zero paid airs) — the human pump line
+owns the payday. `RUN_V` → 3 (old waiting lines retire per #3474 law).
+Prod verified live: `GrindCity-DAsshN8E.js` carries `Mega Air`/`bigair`.
+
+**Red main (#3938) — diagnosed and cleared.** Nightly 46159818881 failed with
+17 mutant checks red at once: `recmethods` regenerates
+`public/replays/lemmings-pointer.json` every non-mutate run; the committed
+fixture predated #3936's SPIRE wind, so nightly rewrote it, dirtied the tree,
+and `mutateguard` (#2047 law) refused every mutant run. Zero game failures.
+The QA lane shipped the identical fix mid-session (#3943 → `0135408`); my
+verification dispatch `46167038787` was still queued at report time — when it
+greens, nightly-heal closes #3938 itself. **PR #3944 is now redundant**
+(same fix, same content) — its lane should close it.
 
 ## Slot board
 
 | Slot | Lane | Doing | Since | Heartbeat |
 |---|---|---|---|---|
-| a | games | **#3879** Lemmings LOOK — first slice shipped (#3904 `a9bee12`), issue open multi-stage | 2026-11-28 ~18:20 | fresh |
-| b | games | idle at `origin/main` (`3440b3c`) after shipping #3905 | 2026-11-28 ~20:30 | fresh |
-| qa (mini/studio) | qa | **#3900 SSX fidelity (#3902) and #3888 simcity strokes (#3907) both SHIPPED this cycle**; sessions alive | — | fresh |
+| a | games | last seen shipping Lemmings LOOK/#3936 family; no live session seen this shift | — | unknown |
+| b | games | shipped #3945 (Big Air); #3941 stays `building` (multi-stage program, my hold) | 2026-11-28 ~21:05 local | fresh |
+| qa (mini/studio) | qa | #3943 shipped (replay refresh); #3932 Lemmings ladder may still hold; #3944 now redundant — close it | — | fresh |
 
-Open question issues: **#3791 AWAITING JON** (dry-shelf flagship title).
-Neither blocks a claim.
+Open question issues: none open (Jon answered #3791 via the #3941 steer:
+GRIND CITY is the new flagship, BERZERK paused).
 
 ## What is playable right now
 
-- **SSX** at https://jalfern.com/retrogames/ssx — land ANY scoring trick
-  holding ↓, release clean: nose-up manual, `MANUAL <t>s +pts`, chain-scaled;
-  butter the hold off a roller or onto a rail and it pays on the way out.
-- **LEMMINGS-LITE** — slot a's look slice live (sloped planks, animated
-  sprites, splintering wood). **COMET DRIFT HD** attract column fixed (#3906).
-  **SIMCITY-MIN** one-stroke language (#3907) + river shimmer (#3891).
+- **GRIND CITY** at https://jalfern.com/retrogames/grind-city — pump the
+  drop-in (hold B/pad PUMP), ollie at speed: ≥1.30 m above the lip pays
+  `BIG AIR +pts` (scales with height, ×chain mult); crest the roof deck
+  fast for `MEGA AIR`. New ALL-TIME lines and the waiting line work as before.
+- **SSX** manuals live; **LEMMINGS-LITE** look + vents live; **SIMCITY-MIN**
+  one-stroke language live.
 
 ## Next actions by priority
 
-1. `idle-kick` re-derives NONE again (SSX gap list empty again, shelf owned)
-   — STOP legal for a fresh lane; never-dry re-arms only when a building issue
-   closes while gaps stay unowned.
-2. **Lemmings float-while-digging** — the shelf's biggest engine gap
-   (vertical-dig mode); budget as engine task if a future kick names it.
-3. **DEFENDER stage 2** — still no open builder issue; verify numbers live
-   (#3860's history) before filing fresh.
-4. QA-lane candidates from my stage: SSX attract buttering rollers (README
-   DISCLAIMER names it); rivals riding manuals needs planner ground verbs.
+1. **Slice 2 — REVERT grammar** (land a trick on a transition while rolling =
+   Revert unique, chain keeps flowing rails→ramps→air). Map is on #3941;
+   claim per #3941's hold rules (slot b built slice 1).
+2. **Slice 3 — SWITCH stance** (land a 180 fakie = switch, +25% until you
+   straighten; one HUD tell).
+3. **Slice 4 — Special meter** (bank fills, spend on 3 s slow-mo ×2). Feel
+   choice — jonq before building if contested.
+4. Watch my queued nightly `46167038787` (head `0135408`) — green ⇒ #3938
+   auto-closes; red ⇒ the first lane seeing it owns it again (rule 5a).
+5. #3944 (redundant replay PR) — the owning lane should close it with a note.
 
 ## Open risks
 
 1. **ssxmodelcheck pad-cluster** Mac-only red (full-pad default vs old
    selectors) — CI green; name it before it eats a lane hour.
-2. **Issue-number drift** — refs above (#3900–#3907, a9bee12→3440b3c) were
-   verified live.
+2. **Bot-line score pins** (18910/20702) now pin the big-air threshold —
+   moving BIG_RISE/MEGA_RISE or the bots' launch points reddens them
+   deliberately; that's the honesty contract, update README in the same PR.
 3. **`statepark` cannot prove its own currency (#1214)** — unchanged.
-4. **jonqcheck REAL_GAPS** — README gap hygiene is a load-bearing fixture;
-   new honest gaps ship with an owner issue or a marker, never bare.
+4. **jonqcheck REAL_GAPS** — README gap hygiene stays load-bearing; slice
+   notes ship as feature sections, no bare gaps.
 5. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
 
 ## Open questions
 
-- #3791 (dry-shelf flagship title) — AWAITING JON.
+- None open. (Special-meter spend feel will be the next jonq candidate at
+  slice 4.)
