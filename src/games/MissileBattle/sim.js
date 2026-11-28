@@ -7,7 +7,7 @@
 // The whole game state is plain data: the renderer draws it, the planner
 // reads it, the harness clones it. Pixel = sim unit on a 256x224 canvas.
 
-import { WAVES, TARGETS, CITIES, BASES } from './waves.js'
+import { WAVES, WAVES_DUO, TARGETS, CITIES, BASES } from './waves.js'
 
 export const W = 256
 export const H = 224
@@ -39,6 +39,11 @@ export const CFG = {
     seatGate: true,
     retargetOn: true,
     ledgerOn: true,
+    // #3971: duo fights the six-wave square set (two scripts per barrage,
+    // parity even — each defender mans one script of every class). Off, the
+    // duo replays the solo trio and seat 1 burns twice the sky of seat 2;
+    // the PARITY pins in missilecheck go red on that mutant.
+    duoSet: true,
     spans: [[0, 104], [40, 216], [152, 256]],
     // JINK (#2375): the smart bomb reads the sky for a short-fused detonation
     // bearing down on it and commits sideways, away from the blast point. One
@@ -52,8 +57,10 @@ export const CFG = {
     // veteran bombs (waves.js `jinks: 2`) hold a second escape: the wave-3
     // answer to a bomb is no longer memorised at round one. SATURATION still
     // teaches the plain escape, so the player meets the menagerie in order.
-    // A bomb whose last escape ends flashes NAKED (`spent` event).
-    dodgeEsc: { wave: 2, budget: 1, ticks: 18, v: 1.35, cool: 24 },
+    // A bomb whose last escape ends flashes NAKED (`spent` event). Which
+    // waves escalate is the script's class flag (`esc: true`, #3971) — the
+    // number knob is gone so the duo six-wave set escalates by class.
+    dodgeEsc: { budget: 1, ticks: 18, v: 1.35, cool: 24 },
 }
 
 
@@ -81,10 +88,18 @@ export const seatOwnsBase = (g, i) => {
 }
 
 // A wave belongs to a seat; an eliminated seat's turn passes to the survivor.
+// (#3971 note: `out` is 0-based — checking `g.out[s]` handed a fallen seat
+// its own turns back, which the six-wave set made reachable three times per
+// war instead of once.)
 const seatForWave = (g, wave) => {
     const s = (wave % 2) + 1
-    return g.out[s] ? (s === 1 ? 2 : 1) : s
+    return g.out[s - 1] ? (s === 1 ? 2 : 1) : s
 }
+
+// #3971: the duo set is the six-wave square array; solo keeps its frozen
+// trio. Every wave lookup in the sim goes through here, so one switch (and
+// one mutant) moves the whole law.
+export const setFor = (g) => (g.twoP && CFG.duoSet ? WAVES_DUO : WAVES)
 
 // Retarget one script entry onto the active seat's sector by mirroring its
 // column: city k lands in slot k%3 of the defender's three cities; the
@@ -229,10 +244,11 @@ const freshWave = (g, wave) => {
     const ammo = g.twoP ? CFG.ammoWave + CFG.duoAmmo : CFG.ammoWave
     g.bases = BASES.map((x) => ({ x, ammo, alive: true }))
     g.enemies = []; g.intc = []; g.blasts = []
-    // duo: the same named script, retargeted onto the defender's sector (§2
-    // of the #2473 law) — the barrage itself is never re-authored, only the
-    // columns it falls on alternate with the seat.
-    g.queue = structuredClone(WAVES[wave].entries).map((e) => (g.twoP && CFG.retargetOn ? retarget(e, g.seat) : e))
+    // duo: the named script for the wave, retargeted onto the defender's
+    // sector (§2 of the #2473 law) — the barrage itself is never re-authored,
+    // only the columns it falls on alternate with the seat. Duo draws from
+    // the six-wave square set (#3971); solo from the frozen trio.
+    g.queue = structuredClone(setFor(g)[wave].entries).map((e) => (g.twoP && CFG.retargetOn ? retarget(e, g.seat) : e))
     g.fired = 0; g.firedBy = [0, 0, 0]; g.kills = 0
     g.phase = 'banner'; g.pT = CFG.bannerLen
     g.events.push(g.twoP ? { type: 'banner', wave, seat: g.seat, tick: g.tick } : { type: 'banner', wave, tick: g.tick })
@@ -284,7 +300,7 @@ export function step(g, input = {}) {
     if (g.phase === 'clear') {
         g.pT--
         if (g.pT <= 0) {
-            if (g.wave >= WAVES.length - 1) { g.end = 'win'; g.events.push({ type: 'win', tick: g.tick }); return g }
+            if (g.wave >= setFor(g).length - 1) { g.end = 'win'; g.events.push({ type: 'win', tick: g.tick }); return g }
             freshWave(g, g.wave + 1)
         }
         return g
@@ -362,8 +378,10 @@ export function step(g, input = {}) {
         if (e.kind === 'smart' && CFG.dodgeOn) {
             if (e.dodgeT === undefined) {
                 e.dodgeT = 0; e.dodgeCool = 0
-                // #2379 escalation: late-wave bombs play by the tougher table.
-                e.esc = CFG.dodgeEsc && g.wave >= CFG.dodgeEsc.wave ? CFG.dodgeEsc : CFG.dodge
+                // #2379 escalation: the GRAND-BARRAGE class plays by the
+                // tougher table. The flag rides the script, not the index, so
+                // the duo six-wave set escalates by class (#3971).
+                e.esc = CFG.dodgeEsc && setFor(g)[g.wave].esc ? CFG.dodgeEsc : CFG.dodge
                 e.dodgeLeft = e.jinks != null ? e.jinks : e.esc.budget
             }
             if (e.dodgeT > 0) {

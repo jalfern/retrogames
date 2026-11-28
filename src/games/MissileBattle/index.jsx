@@ -22,7 +22,7 @@ import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE } from
 import { plan, decide } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { WAVES } from './waves.js'
+import { WAVES, WAVES_DUO } from './waves.js'
 import { PRESS, MESSAGES } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
@@ -170,7 +170,7 @@ const MissileBattleGame = () => {
                 else if (e.type === 'banner')
                     // #2510 item 1: the seat leaves the toast — the seat CARD
                     // (below) now ceremonies the player; the toast keeps the wave.
-                    say(`${WAVES[e.wave].name} — WAVE ${e.wave + 1}`)
+                    say(`${(gs.twoP ? WAVES_DUO : WAVES)[e.wave].name} — WAVE ${e.wave + 1}`)
                 else if (e.type === 'win') audioController.playSweep(400, 1600, 0.8, 'square', 0.08)
                 else if (e.type === 'lose') audioController.playSweep(300, 60, 1.1, 'sawtooth', 0.1)
             }
@@ -432,7 +432,7 @@ const MissileBattleGame = () => {
             const h = hudRef.current
             if (gs.twoP) {
                 if (h.score) h.score.textContent = `1P ${String(gs.pscore[0]).padStart(6, '0')}  2P ${String(gs.pscore[1]).padStart(6, '0')}`
-                if (h.wave) h.wave.textContent = `${gs.wave + 1}/3 · P${gs.seat}${gs.phase === 'banner' ? ' INCOMING' : ''}${gs.out[0] ? ' · S1✗' : ''}${gs.out[1] ? ' · S2✗' : ''}`
+                if (h.wave) h.wave.textContent = `${gs.wave + 1}/6 · P${gs.seat}${gs.phase === 'banner' ? ' INCOMING' : ''}${gs.out[0] ? ' · S1✗' : ''}${gs.out[1] ? ' · S2✗' : ''}`
             } else {
                 if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
                 if (h.wave) h.wave.textContent = `${gs.wave + 1}/3 ${gs.phase === 'banner' ? 'INCOMING' : ''}`
@@ -607,7 +607,7 @@ const MissileBattleGame = () => {
             mountDbg({
                 title: 'MISSILE BATTLE',
                 getState: () => [
-                    `${WAVES[gs.wave].name}  score ${gs.score}  phase ${gs.phase}  cities ${gs.cities.filter((c) => c.alive).length}/6`,
+                    `${(gs.twoP ? WAVES_DUO : WAVES)[gs.wave].name}  score ${gs.score}  phase ${gs.phase}  cities ${gs.cities.filter((c) => c.alive).length}/6`,
                     `batteries ${gs.bases.map((b) => (b.alive ? b.ammo : 'X')).join('/')}  fired ${gs.fired} [${gs.firedBy.join(',')}]  kills ${gs.kills}`,
                     `reticle ${gs.aim.x.toFixed(0)},${gs.aim.y.toFixed(0)}  in air: ${gs.enemies.map((e) => e.kind[0] + Math.round(e.x) + ',' + Math.round(e.y)).join(' ')}`,
                     `interceptors ${gs.intc.length}  blasts ${gs.blasts.length}  screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}`,
@@ -749,7 +749,7 @@ const MissileBattleGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'DEFENSE HELD' : 'THE MAP WENT DARK'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — all three barrages broken' : ''}</p>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? (end.twoP ? ' — all six waves broken' : ' — all three barrages broken') : ''}</p>
                     {end.twoP && (
                         <p className="mb-3 font-bold tracking-widest" style={{ color: end.winner === 1 ? '#8fd8ff' : '#ffcf8f' }}>
                             1P {end.pscore[0]} · 2P {end.pscore[1]} — PLAYER {end.winner} TOPS THE BOARD

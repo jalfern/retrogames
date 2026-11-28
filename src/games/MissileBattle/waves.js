@@ -12,7 +12,15 @@
 export const CITIES = [54, 82, 110, 146, 174, 202]
 export const BASES = [16, 128, 240]
 export const TARGETS = [...CITIES, ...BASES]
+const W = 256   // canvas width — the scripts' mirror pairs sum to 256
 
+// `esc: true` marks the GRAND-BARRAGE class: smart bombs in these scripts
+// play by the tougher escalation table (#2379). The class carries the
+// escalation, not the index — #3971 put two scripts per barrage into the duo
+// set, so wave NUMBER no longer maps to class; the flag keeps SATURATION
+// teaching the plain escape at every seat and the GRANDs escalating at every
+// seat. Solo behaviour is unchanged (GRAND BARRAGE is still the wave that
+// escalates).
 export const WAVES = [
     {
         name: 'FIRST SALVO',
@@ -62,6 +70,7 @@ export const WAVES = [
     },
     {
         name: 'GRAND BARRAGE',
+        esc: true,
         entries: [
             { t: 45, kind: 'icbm', x0: 16, ti: 0, spd: 255, split: { y: 92, n: 2, spd: 215 } },
             // #2379 — the arcade's yellow bomb both WEAVES and SHEDS: each
@@ -92,3 +101,34 @@ export const WAVES = [
         ],
     },
 ]
+
+// #3971 — SQUARE PARITY. The arcade ran 2P as long as both players stood, so
+// turn parity was never fixed; with three named barrages seat 1 defended waves
+// 1 and 3 while seat 2 got the single middle wave. The duo set is six waves —
+// two scripts per barrage — so each defender mans exactly one script of every
+// class, both ride the same ascending ladder, and the war still ends on a
+// GRAND. Each twin is the mirror ghost of its original: every column flips
+// (x0 → 256 − x0, the scripts' mirror pairs sum to 256) and bombers cruise
+// the other way, while targets, speeds, splits and the drumbeat are identical.
+// After the sector retarget the two scripts fold to the SAME warhead multiset
+// per sector city and the same arc balance the solo economy was tuned against
+// — fairness by construction, not by luck. Solo still plays WAVES; this array
+// is only ever selected when twoP is on (sim.js setFor, CFG.duoSet).
+const mirror = (w) => ({
+    ...w,
+    entries: w.entries.map((e) => ({
+        ...e,
+        x0: W - e.x0,
+        // a true mirror flips the weave too — the same sine phase would drift
+        // both seats the same way and break the symmetry the fairness rests on
+        ...(e.amp ? { amp: -e.amp } : {}),
+        ...(e.kind === 'bomber' ? { vx: -e.vx } : {}),
+        ...(e.split ? { split: { ...e.split } } : {}),
+        ...(e.drops ? { drops: e.drops.map((d) => ({ ...d })) } : {}),
+    })),
+})
+const SALVO_II = { ...mirror(WAVES[0]), name: 'FIRST SALVO II' }
+const SATURATION_II = { ...mirror(WAVES[1]), name: 'SATURATION II' }
+const GRAND_II = { ...mirror(WAVES[2]), name: 'GRAND BARRAGE II' }
+
+export const WAVES_DUO = [WAVES[0], SALVO_II, WAVES[1], SATURATION_II, WAVES[2], GRAND_II]
