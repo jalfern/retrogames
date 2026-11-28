@@ -176,7 +176,7 @@ try {
   r.check('the fixed watermark does not sit on this page', !/JALFERN\.COM/.test(firstScreen),
     'footer mark overlaps the bottom strip (#2876)')
   const barePrompts = () => page.evaluate(() =>
-    [...document.querySelector('[data-testid=zork-transcript]').children]
+    [...document.querySelectorAll('[data-testid=zork-transcript] div')]
       .filter((d) => d.textContent.trim() === '>').length)
   r.check('the transcript shows no bare ">" line (one prompt per turn)', (await barePrompts()) === 0,
     'story prompt and command echo doubled (#2876)')
@@ -205,9 +205,9 @@ try {
   const lookBack = await until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, lookBefore), 30000)
   r.check('a typed command gets a reply', lookBack, 'no exchange after 30 s')
   const afterLook = await page.evaluate(() => ({
-    echoed: [...document.querySelector('[data-testid=zork-transcript]').children]
+    echoed: [...document.querySelectorAll('[data-testid=zork-transcript] div')]
       .filter((d) => d.textContent.trim().toLowerCase() === '> look').length,
-    bare: [...document.querySelector('[data-testid=zork-transcript]').children]
+    bare: [...document.querySelectorAll('[data-testid=zork-transcript] div')]
       .filter((d) => d.textContent.trim() === '>').length,
     logPrompts: (window.__zorkTest.transcript().match(/(^|\n)\s*>\s*$/gm) || []).length,
   }))

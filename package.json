@@ -79,6 +79,7 @@
     "evoprobe": "node scripts/evoprobe.mjs",
     "fpscheck": "node scripts/fpscheck.mjs",
     "zorkcheck": "node scripts/zorkcheck.mjs",
+    "zorkstatuscheck": "node scripts/zorkstatuscheck.mjs",
     "robokitcheck": "node scripts/robokitcheck.mjs",
     "floorbosscheck": "node scripts/floorbosscheck.mjs",
     "floorbossplay": "node scripts/floorbossplay.mjs",
