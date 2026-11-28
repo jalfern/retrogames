@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
@@ -25,7 +25,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -938,25 +938,30 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         `evs=${short.evs.join(',')} score=${short.st.score}`)
 
     // Honesty: both autopilots recite their pre-feature lines — the witness
-    // scores exactly what it scored before Big Air existed, and neither bot
+    // scores exactly what it scored before this slice existed, and neither bot
     // throws a paid air (the search's commit bar was never crossed).
+    // #3941 slice 2 amendment: the REVERT grammar is natural enough that both
+    // bots demonstrate it — each lands exactly one tricked air on the pipe wall
+    // mid-line. The pins moved 18910 → 19280 (witness) and 20702 → 21940
+    // (searched, whose richer choices grew when revert joined the economy);
+    // same win, zero bails, byte-identical since. (README carries the law.)
     {
         const wit = makeGame(7, 'run'); wit.phase = 'play'
         const wb = makeBot()
-        let wBig = 0, wBail = 0
-        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++ } wit.events.length = 0 }
-        ok('#3941 honesty: the witness line is untouched — same win, same score, zero paid airs',
-            stateOf(wit).won && wBig === 0 && wBail === 0 && stateOf(wit).score === 18910,
-            `score=${stateOf(wit).score} big=${wBig}`)
+        let wBig = 0, wBail = 0, wRev = 0
+        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++ } wit.events.length = 0 }
+        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert',
+            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && stateOf(wit).score === 19280,
+            `score=${stateOf(wit).score} big=${wBig} rev=${wRev}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
         const sb = makeSearchBot()
-        let sBig = 0, sBail = 0
-        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line is untouched — same win, same score, zero paid airs',
-            stateOf(sea).won && sBig === 0 && sBail === 0 && stateOf(sea).score === 20702,
-            `score=${stateOf(sea).score} big=${sBig}`)
+        let sBig = 0, sBail = 0, sRev = 0
+        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++ } sea.events.length = 0 }
+        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert',
+            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && stateOf(sea).score === 21940,
+            `score=${stateOf(sea).score} big=${sBig} rev=${sRev}`)
     }
 
     // Schema law: the amplitude fields are part of the waiting-line contract —
@@ -981,6 +986,118 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
 
     // Mutant `ampl` (see skate): the amplitude is stolen mid-air — every
     // paid-air law above must go red.
+}
+
+// ── REVERT (#3941 slice 2): the genre's glue ──────────────────────────────
+// Land a trick ON a transition while rolling → Revert +100 joins the chain and
+// the bank clock restarts, so the line flows into the next feature instead of
+// banking out the moment the board touches. Transition = the directional slope
+// under the board at touchdown, ∈ [0.30, 1.60]: the plaza (0) never qualifies,
+// and neither do the park's side-blend cliffs (3+ geometry artefacts).
+{
+    ok('#3941 revert law: unique at +100, roll floor 4 m/s, transition band [0.30, 1.60]',
+        TRICK_PTS.Revert === 100 && REVERT_SPEED === 4.0 && TRANS_MIN === 0.30 && TRANS_MAX === 1.60)
+    ok('#3941 revert law: flat and cliff are never transitions; the band edges pay',
+        !isTransition(0) && !isTransition(0.29) && isTransition(0.30) && isTransition(1.60) &&
+        !isTransition(1.61) && !isTransition(-0.5) && !isTransition(NaN))
+
+    // Drop onto the pipe's far wall heading west: touchdown slope ≈ 0.50 with
+    // a tricked air at speed — the revert's home wall. `aged` presets a chain
+    // already 0.55 s into its bank clock; `slow` is the roll-floor negative.
+    const wall = (mode, aged, speed = 6) => {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = -41; s.z = 0; s.y = -1.44; s.heading = Math.PI; s.vy = -2.5
+        s.speed = speed; s.air = true
+        s.launchY = s.y; s.airTop = s.y
+        s.airTrick = mode === 'plain'
+            ? { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            : { t: 0.1, grab: 'Method', flip: 0, flipRot: 0, rot: 0, spin: 0 }
+        s.airVXZ = s.speed
+        if (aged) { s.chain = ['Spin']; s.chainPts = 40; s.chainClean = 0.55 }
+        const evs = []
+        let k = 0, revertAt = -1, bankAt = -1, bankPts = 0
+        while (k++ < 200) {
+            step(s, {})
+            // Mutant `revert`: the landing rule is deleted (chain entries and
+            // their points never land) — every law below must go red.
+            if (MUT === 'revert' && s.chain.includes('Revert')) {
+                s.chain = s.chain.filter(n => n !== 'Revert'); s.chainPts -= TRICK_PTS.Revert
+            }
+            for (const e of s.events) {
+                evs.push(e)
+                if (e === 'revert') revertAt = s.tick
+                if (e.startsWith('bank:')) { bankAt = s.tick; bankPts = +e.split(':')[1] }
+            }
+            s.events.length = 0
+            if (bankAt >= 0) break
+        }
+        return { s, evs, revertAt, bankAt, bankPts, st: stateOf(s) }
+    }
+
+    const hit = wall('grab')
+    ok('#3941 revert: a trick landed on a transition while rolling pays Revert into the chain',
+        hit.evs.includes('revert') && hit.evs.includes('trick:Revert:100') && hit.bankPts === 480,
+        `bank=${hit.bankPts} evs=${hit.evs.join(',')}`)
+
+    const noTrick = wall('plain')
+    ok('#3941 revert: an untricked landing on the same wall never pays (the trick gate)',
+        noTrick.revertAt === -1 && !noTrick.evs.some(e => e.startsWith('trick:Revert')),
+        `evs=${noTrick.evs.join(',')}`)
+
+    const slow = wall('grab', false, 3.4)
+    ok('#3941 revert: parked onto the wall (below the roll floor) pays nothing',
+        slow.revertAt === -1 && !slow.evs.some(e => e.startsWith('trick:Revert')),
+        `speed=${slow.s.speed.toFixed(2)} evs=${slow.evs.join(',')}`)
+
+    // The flow law — the pair that IS the grammar: the SAME aged chain banks
+    // ~3 ticks after a non-revert landing, but survives a full fresh 0.6 s
+    // window when the trick hits the wall as a revert. 30 spare ticks of line
+    // is the reach of the next feature.
+    const flowRev = wall('grab', true)
+    const flowFlat = wall('plain', true)
+    ok('#3941 revert: the bank clock restarts in the wall — the line keeps flowing',
+        flowRev.revertAt >= 0 && flowRev.bankAt >= flowRev.revertAt + 30 &&
+        flowFlat.bankAt >= 0 && flowFlat.bankAt < flowRev.bankAt - 20,
+        `revert banks at +${flowRev.bankAt - flowRev.revertAt}, plain banks at ${flowFlat.bankAt}`)
+
+    // Read = commit (#3233 chip law): the banner names exactly what the chain
+    // receives — REVERT +100, no over-promise.
+    ok('#3941 revert: the banner reads what the sim commits',
+        flowRev.evs.includes('trick:Revert:100'))
+
+    // Honest gaps stay honest: the flat plaza keeps banking normally — a Spin
+    // landed on flat ground pays out with no Revert anywhere.
+    {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = 10
+        const evs = []
+        let k = 0
+        while (k++ < 300) {
+            step(s, k === 1 ? { a: true, right: true } : {})
+            evs.push(...s.events); s.events.length = 0
+            if (evs.some(e => e.startsWith('bank:'))) break
+        }
+        ok('#3941 revert: a spun air landed flat pays Spin — no Revert on the plaza',
+            evs.some(e => e.startsWith('trick:Spin')) && !evs.some(e => e.startsWith('trick:Revert')),
+            `evs=${evs.join(',')}`)
+    }
+
+    // Cabinet wiring: the revert gets its own voice and cuts to the action cam.
+    {
+        const cab92 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 cabinet wiring: reverts get a voice and the fisheye cut',
+            /e === 'revert'/.test(cab92) && /revertCam/.test(cab92))
+    }
+
+    // Schema law, slice-2 half: the revert adds NO persistent sim field —
+    // waiting lines saved since slice 1 resume unchanged and RUN_V holds at 3.
+    {
+        const p = makeGame(9, 'run'); p.phase = 'play'
+        for (let k = 0; k < 60; k++) step(p, {})
+        const r = packRun(p, new Array(p.tick).fill(0))
+        ok('#3941 schema: revert adds no state shape — RUN_V holds at 3',
+            RUN_V === 3 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+    }
 }
 
 if (MUT) {
