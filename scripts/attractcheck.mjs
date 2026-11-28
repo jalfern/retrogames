@@ -150,7 +150,7 @@ const REACT_TITLES = [
         slot: '<AttractMessage className="text-amber-100/90 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         wrap: `    'TAP A SKILL BUTTON TO PICK IT',\n`,
-        leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-4 PICK SKILL',\n`,
+        leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-6 PICK SKILL',\n`,
     },
     {
         label: 'MISSILE BATTLE',
@@ -167,6 +167,7 @@ const REACT_TITLES = [
         jsx: 'src/games/LodeRunnerLite/index.jsx',
         mf: 'src/games/LodeRunnerLite/attract.js',
         import: '../src/games/LodeRunnerLite/attract.js',
+        dimFrom: 'from-black/75',   // veil became a gradient in #3881 (old solid /55 default rotted)
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         wrap: `    'TAKE EVERY GOLD FOR THE LADDER',\n`,
@@ -418,8 +419,15 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     ok(block.includes('{MESSAGES}'), `${label}: the attract reads copy from the shared module`)
     ok(block.includes('{PRESS}'), `${label}: the press prompt comes from the shared module`)
     ok(block.includes('animate-pulse'), `${label}: the press prompt blinks`)
-    const dim = block.match(/(?:bg|from)-black\/(\d+)/)
-    ok(!!dim && Number(dim[1]) >= 40, `${label}: the demo dims behind the attract text`, dim ? dim[0] : 'no scrim')
+    // When a label pins its veil (dimFrom), audit the pin itself — a generic
+    // first-scrim scan can be satisfied by an unrelated HUD badge while the
+    // real attract veil goes bright (mutant survivor found on LodeRunnerLite,
+    // whose VAULT badge sits in the block with /40 ahead of the veil).
+    const scrimRe = /(?:bg|from)-black\/(\d+)/
+    const dimOk = dimFrom
+        ? block.includes(dimFrom) && +dimFrom.split('/').pop() >= 40
+        : (() => { const m = block.match(scrimRe); return !!m && +m[1] >= 40 })()
+    ok(dimOk, `${label}: the demo dims behind the attract text`, dimFrom || (block.match(scrimRe) || ['no scrim'])[0])
 
     if (process.argv.includes('--mutate')) {
         const mutants = [

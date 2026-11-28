@@ -39,6 +39,7 @@ const MESSAGES = [
     'BAIL AND THE LINE IS FORFEIT — BANK IT CLEAN',
     'GEMS +100 · CARRY SPEED UP THE SOUTH WALL — THE ROOF LINE PAYS',
     'A SHORT LINE WITH LETTERS STILL GETS ITS REPLAY',
+    'LAND A ROLLING 180 = SWITCH · EVERY TRICK +25% UNTIL YOU STRAIGHTEN',
 ]
 
 const GrindCityGame = () => {
@@ -62,7 +63,7 @@ const GrindCityGame = () => {
         msg: { current: null }, mult: { current: null }, flash: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
         gem: { current: null }, cut: { current: null }, callout: { current: null },
-        manual: { current: null },
+        manual: { current: null }, switchT: { current: null },
         speed: { current: null },
         near: { current: null },
         share: { current: null },
@@ -335,6 +336,8 @@ const GrindCityGame = () => {
             else if (e === 'bigair') { AC.playSweep(500, 1050, 0.22, 'triangle', 0.11 * vs); AC.playTone(1046, 0.16, 'sine', 0.09 * vs, 0.14) }   // amplitude pays (#3941)
             else if (e === 'megair') { [784, 1046, 1318].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.1 * vs, i * 0.08)); AC.playSweep(600, 1400, 0.3, 'triangle', 0.1 * vs) }
             else if (e === 'revert') { AC.playSweep(360, 780, 0.16, 'triangle', 0.1 * vs); AC.playTone(930, 0.12, 'sine', 0.08 * vs, 0.1) }   // the glue verb has its own flick (#3941 slice 2)
+            else if (e === 'switch') { AC.playSweep(300, 900, 0.18, 'square', 0.09 * vs); AC.playTone(1174, 0.12, 'sine', 0.08 * vs, 0.12) }   // fakie pays — stance flips up (#3941 slice 3)
+            else if (e === 'straighten') AC.playSweep(900, 380, 0.14, 'triangle', 0.08 * vs)   // back to regular (#3941 slice 3)
             else if (e.startsWith('trick:Manual')) AC.playTone(620, 0.07, 'triangle', 0.08 * vs)
             else if (e.startsWith('trick:')) { AC.playTone(760, 0.06, 'square', 0.07 * vs); AC.playTone(980, 0.08, 'square', 0.06 * vs, 0.05) }
             else if (e.startsWith('land:')) {
@@ -765,6 +768,13 @@ const GrindCityGame = () => {
                 hud.manual.current.style.transform =
                     `translate(-50%,0) scale(${(1 + Math.max(0, manualPunch) * 0.7).toFixed(3)})`
             }
+            // switch stance tell (#3941 slice 3): the ONE chip — it reads the
+            // exact flag the economy pays by (stanceOf/sim.sw), never promises.
+            if (hud.switchT.current) {
+                const on = st.stance === 'switch'
+                hud.switchT.current.textContent = 'SWITCH +25%'
+                hud.switchT.current.style.opacity = on ? (0.78 + 0.22 * Math.abs(Math.sin(performance.now() / 380))).toFixed(3) : 0
+            }
             if (hud.letters.current) {
                 hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
             }
@@ -927,6 +937,10 @@ const GrindCityGame = () => {
                         <div ref={hud.combo} className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
                         <div ref={hud.flash} className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div ref={hud.manual} className="absolute bottom-36 left-1/2 whitespace-nowrap text-2xl font-black italic tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
+                        {/* #3941 slice 3 — switch stance chip: the single tell,
+                            green, phone-safe right column (SHARE lives on menu
+                            screens only, never on play) */}
+                        <div ref={hud.switchT} data-q="switch-chip" className="absolute right-3 bottom-16 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             <div ref={hud.letters} className="font-bold tracking-[0.2em]">
                                 <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>
