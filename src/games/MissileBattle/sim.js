@@ -45,6 +45,15 @@ export const CFG = {
     // the PARITY pins in missilecheck go red on that mutant.
     duoSet: true,
     spans: [[0, 104], [40, 216], [152, 256]],
+    // #3979 never-dry polish (#3975 item 1): the arcade sat cities and bases on
+    // a mountain-ridge silhouette and every hit left a crater. `ridgeOn` drives
+    // the ground from the flat `groundY` line to the RIDGE height table below;
+    // `craterOn` carves persistent impact scars at destroyed structures. Both
+    // are renderer-only (neither touches game state, so the frozen solo hashes
+    // cannot move); the switches let `missilecheck --mutate` prove each law
+    // load-bearing (flat ground / no craters each turn a TERRAIN pin red).
+    ridgeOn: true,
+    craterOn: true,
     // JINK (#2375): the smart bomb reads the sky for a short-fused detonation
     // bearing down on it and commits sideways, away from the blast point. One
     // committed escape per bomb, then the jink is spent for its lifetime — the
@@ -63,6 +72,46 @@ export const CFG = {
     dodgeEsc: { budget: 1, ticks: 18, v: 1.35, cool: 24 },
 }
 
+
+// ---- terrain (#3979, #3975 item 1) ---------------------------------------
+// The arcade's ground is a vector mountain ridge; cities and bases sit in its
+// saddles. This is a NAMED height table (x, height above `groundY`), not
+// Math.random — the same every replay. Control columns dip to exactly 0 at every
+// city (54,82,110,146,174,202) and base (16,128,240) column so each sprite stays
+// seated exactly where the renderer and the pixel pins already sample; peaks rise
+// between columns and at the screen edges. Pure geometry, zero sim state.
+export const RIDGE = [
+    [0, 26], [16, 0], [35, 18], [54, 0], [68, 14], [82, 0], [96, 16], [110, 0],
+    [119, 13], [128, 0], [137, 13], [146, 0], [160, 18], [174, 0], [188, 14],
+    [202, 0], [221, 20], [240, 0], [256, 26],
+]
+
+// Ground-surface height (a y in canvas units) at column x: the ridge surface,
+// or a flat `groundY` line when `ridgeOn` is off (the pre-polish world).
+export const ridgeY = (x) => {
+    if (!CFG.ridgeOn) return CFG.groundY
+    const cx = x < 0 ? 0 : x > W ? W : x
+    for (let i = 0; i < RIDGE.length - 1; i++) {
+        const [x0, h0] = RIDGE[i], [x1, h1] = RIDGE[i + 1]
+        if (cx >= x0 && cx <= x1) {
+            const t = x1 === x0 ? 0 : (cx - x0) / (x1 - x0)
+            return CFG.groundY - (h0 + (h1 - h0) * t)
+        }
+    }
+    return CFG.groundY
+}
+
+// Craters this wave, derived from state: one scar at the column of every city or
+// battery destroyed since the wave began. Cities/bases rebuild between waves
+// (#2473 law), so a fresh `makeGame` has none and they clear on the rebuild —
+// honest to "craters left this wave." Renderer-only; carries no sim state.
+export const cratersFor = (g) => {
+    if (!CFG.craterOn) return []
+    const out = []
+    for (const c of g.cities) if (!c.alive) out.push({ x: c.x, w: 13, depth: 5, kind: 'city' })
+    for (const b of g.bases) if (!b.alive) out.push({ x: b.x, w: 15, depth: 6, kind: 'base' })
+    return out
+}
 
 // ti indexes TARGETS; a dead target keeps its column (the impact reads as a
 // dud on the rubble — legality never depends on a living victim).

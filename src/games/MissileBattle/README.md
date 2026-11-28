@@ -104,14 +104,40 @@ defender mans two tubes against the whole named barrage; the slack rule
 lowers `ammoWave` and the duo budget follows, and every duo wave still holds
 both sectors at 13/tube (`missilecheck` ALTERNATING section).
 
+## Terrain — the ridge and its craters (#3979)
+
+The arcade sat its cities and bases on a mountain-ridge vector silhouette and
+every hit left a crater. The rebuild shipped with a flat horizon (a ±7px sine
+wobble) and vanishing impacts; #3975 called it, #3979 fixed it.
+
+- **The ridge is data, not noise.** `sim.js` exports a named `RIDGE` control
+  table (x, height above `groundY`) and `ridgeY(x)` interpolates it — deterministic,
+  zero `Math.random`. Control columns dip to **exactly** `groundY` at each city
+  (54/82/110/146/174/202) and battery (16/128/240) column, so every sprite stays
+  seated exactly where the renderer draws it and `missileplay` samples it; peaks
+  (up to 26px) rise between columns and at the screen edges. The renderer fills
+  the silhouette and strokes a faint crest rim.
+- **Craters are state-derived.** `cratersFor(g)` returns one scar at the column
+  of each city/battery destroyed this wave; the renderer carves a scorched notch
+  there. Nothing is stored in game state — the scar is a *reading* of `alive`
+  flags — so the frozen solo `stateHash` cannot move (TERRAIN pin 6 proves flipping
+  both switches leaves the hash byte-identical). Cities/bases rebuild between waves
+  (#2473 law), so craters clear on the rebuild: honest to *this* barrage.
+- **`CFG.ridgeOn` / `CFG.craterOn`** are the mutation switches. `missilecheck
+  --mutate` turns each red (`ridgeOn off` flattens the horizon; `craterOn off`
+  erases the craters), so the polish is load-bearing, not a decorative constant.
+
+The remaining #3975 look shortfalls stay honest gaps below (sky gradient, bomber
+profile) — this PR ships the ground (item 1) only; one feature per PR.
+
 ## Harness
 
 - `npm run missilecheck` (static CI gate): script audit (targets coverable,
   speeds bounded, splits have answer time), frozen `Math.random`, engine pins
   (exact intercept, chain, spans, rebuild, banner), the proven run
   (0 cities lost), **the slack rule** — every wave re-solved with ONE FEWER
-  interceptor in EVERY battery — determinism, and twelve mutants that must die
-  (`--mutate`).
+  interceptor in EVERY battery — determinism, the TERRAIN ridge+crater pins
+  (#3979), and eighteen mutants that must die (`--mutate`).
 - `npm run missileplay` (browser, `smoke` job): real keys only. Arrows are
   HELD (a `press()` fits inside one frame gap — the keepplay lesson), the
   driver leads its shots, sections run on quiet reloaded stages so a scripted
@@ -175,3 +201,18 @@ both sectors at 13/tube (`missilecheck` ALTERNATING section).
   law 2b above: `WAVES_DUO`, mirror-ghost twins, escalation by class flag,
   the `g.out[s]` seat-pass fix, both GRANDs proven holdable at slack, and a
   `duoSet` mutant that dies).
+- The ground is a flat line and impacts vanish — the arcade sat cities and bases
+  on a mountain ridge and left a crater where each fell. — **CLOSED by #3979** (a
+  named deterministic `RIDGE` height table + `ridgeY(x)` lift a mountain silhouette
+  that dips to exactly `groundY` at every structure column (sprites stay seated,
+  solo hashes frozen), and `cratersFor(g)` carves a persistent, state-derived
+  crater at each structure destroyed this wave, clearing on the rebuild.
+  `CFG.ridgeOn`/`craterOn` switches; TERRAIN pins + two mutants in `missilecheck`.)
+- The sky is a flat `#04040c`. The original's vector field read as deep blue-black
+  with a faint vignette; a vertical gradient plus the fixed star field would seat
+  the trails and chain blasts in an atmosphere rather than a void. (Stars exist;
+  the gradient is the open part. Carried from #3975 item 2 — one feature per PR.)
+- The bomber reads as a dart. SATURATION's signature silhouette needs a 2-3
+  segment fuselage and a bomb-bay flash on each `drop`, so "loaded vs emptied" is
+  readable at a glance — the tell the autopilot's deny-the-delivery doctrine leans
+  on. Carried from #3975 item 3.
