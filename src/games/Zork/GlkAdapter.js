@@ -7,6 +7,33 @@
 const evtype_None = 0
 const evtype_LineInput = 3
 const wintype_TextBuffer = 3
+const wintype_TextGrid = 4
+// ifvms/zvm io.js opens the v3 status line as a 1-line TextGrid with rock 202
+// (main=201, upper=203, probe=0). v3_status() redraws it before EVERY read:
+// room shortname left, "Score: N  Turns: M" right. The status law lives there.
+const ROCK_STATUS = 202
+
+// A TextGrid is fixed-width cells addressed by (row, col) — zvm repositions
+// the cursor before every write (pad the row, write the room, jump to the
+// right margin, write the score), so a plain append buffer cannot reproduce
+// the line. The grid keeps it honest.
+function createGrid(width, height) {
+  return {
+    width, height,
+    rows: Array.from({ length: height }, () => new Array(width).fill(' ')),
+    row: 0, col: 0,
+  }
+}
+function gridWrite(grid, text) {
+  for (const ch of String(text)) {
+    if (grid.row >= grid.height) break
+    if (ch === '\n') { grid.row++; grid.col = 0; continue }
+    if (grid.col < grid.width) grid.rows[grid.row][grid.col++] = ch
+  }
+}
+function gridText(grid) {
+  return grid.rows.map(r => r.join('').replace(/\s+$/, '')).join('\n')
+}
 
 const filemode_Write = 0x01
 const filemode_Read = 0x02
@@ -57,6 +84,17 @@ export function createGlk(terminal, savePrefix) {
   const mainStream = mainWindow.str
   currentStream = mainStream
 
+  // #3962: the v3 status line. zvm writes it into the rock-202 grid before
+  // every prompt; capture it and hand each redraw to the terminal as ONE
+  // whole line instead of leaving it in the stream's data sink.
+  let statusGrid = null
+  let lastStatusText = null
+  function emitStatus(force) {
+    if (!statusGrid || !terminal.statusLine) return
+    const t = gridText(statusGrid)
+    if (force || t !== lastStatusText) { lastStatusText = t; terminal.statusLine(t) }
+  }
+
   function flushOutput() {
     if (outputBuffer) {
       terminal.print(outputBuffer)
@@ -65,7 +103,10 @@ export function createGlk(terminal, savePrefix) {
   }
 
   function writeToStream(str, text) {
-    if (str === mainStream || str === currentStream) {
+    if (str.grid) {
+      gridWrite(str.grid, text)
+      if (str.grid === statusGrid) emitStatus()
+    } else if (str === mainStream || str === currentStream) {
       outputBuffer += text
     } else if (str.data) {
       for (let i = 0; i < text.length; i++) str.data.push(text.charCodeAt(i))
@@ -124,16 +165,37 @@ export function createGlk(terminal, savePrefix) {
     glk_window_open(split, method, size, wintype, rock) {
       const win = { type: wintype, rock, input_request_type: null, line_input_buf: null }
       win.str = createStream(rock)
+      if (wintype === wintype_TextGrid) {
+        win.grid = createGrid(80, Math.max(1, size))
+        win.str.grid = win.grid
+        if (rock === ROCK_STATUS) statusGrid = win.grid
+      }
       return win
     },
     glk_window_close(win, result) {
       if (result) { result.set_field(0, win.str.read_count); result.set_field(1, win.str.write_count) }
+      if (win.grid && win.grid === statusGrid) statusGrid = null
     },
     glk_window_get_stream(win) { return win ? win.str : mainStream },
-    glk_window_clear(win) { if (win && win.type === wintype_TextBuffer) terminal.clear() },
+    glk_window_clear(win) {
+      if (win && win.grid) {
+        win.grid.rows = Array.from({ length: win.grid.height }, () => new Array(win.grid.width).fill(' '))
+        win.grid.row = 0; win.grid.col = 0
+        emitStatus()
+      } else if (win && win.type === wintype_TextBuffer) terminal.clear()
+    },
     glk_set_window(win) { if (win) currentStream = win.str },
-    glk_window_get_size(win, w, h) { if (w && w.set_value) w.set_value(80); if (h && h.set_value) h.set_value(24) },
-    glk_window_move_cursor() {},
+    glk_window_get_size(win, w, h) {
+      const gw = win && win.grid ? win.grid.width : 80
+      const gh = win && win.grid ? win.grid.height : 24
+      if (w && w.set_value) w.set_value(gw); if (h && h.set_value) h.set_value(gh)
+    },
+    glk_window_move_cursor(win, col, row) {
+      if (win && win.grid) {
+        win.grid.row = Math.max(0, Math.min(row, win.grid.height - 1))
+        win.grid.col = Math.max(0, Math.min(col, win.grid.width))
+      }
+    },
     glk_window_get_parent() { return mainWindow },
     glk_window_set_arrangement() {},
     glk_window_iterate() { return null },
@@ -175,7 +237,10 @@ export function createGlk(terminal, savePrefix) {
     // Output
     glk_put_char(ch) { outputBuffer += String.fromCharCode(ch) },
     glk_put_char_stream(str, ch) {
-      if (str === mainStream || str === currentStream) outputBuffer += String.fromCharCode(ch)
+      if (str.grid) {
+        gridWrite(str.grid, String.fromCharCode(ch))
+        if (str.grid === statusGrid) emitStatus()
+      } else if (str === mainStream || str === currentStream) outputBuffer += String.fromCharCode(ch)
       else if (str.buf && str.pos < str.buflen) str.buf[str.pos++] = ch
       else if (str.data) str.data.push(ch)
       str.write_count++
@@ -184,7 +249,10 @@ export function createGlk(terminal, savePrefix) {
     glk_put_string_stream(str, text) { writeToStream(str, text) },
     glk_put_buffer(buf) { for (let i = 0; i < buf.length; i++) outputBuffer += String.fromCharCode(buf[i]) },
     glk_put_buffer_stream(str, buf) {
-      if (str === mainStream || str === currentStream) {
+      if (str.grid) {
+        gridWrite(str.grid, String.fromCharCode(...buf))
+        if (str.grid === statusGrid) emitStatus()
+      } else if (str === mainStream || str === currentStream) {
         for (let i = 0; i < buf.length; i++) outputBuffer += String.fromCharCode(buf[i])
       } else if (str.data) {
         for (let i = 0; i < buf.length; i++) str.data.push(buf[i])
