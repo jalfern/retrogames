@@ -60,6 +60,18 @@ export function isTransition(slope) {
 // an ollie at speed (vy grows with speed) or a fast crest launch where the
 // ground drops away. Clean landings only: a bail returns from land() before
 // this pays, and a chain forfeit forfeits it with everything else.
+// SWITCH stance (#3941 slice 3 — depth without new buttons): land a COMPLETED
+// 180 while rolling and the board flips fakie — SWITCH stance: every trick
+// commit pays +25% until another rolling 180 landing straightens it. The
+// completion margin is the bail law's own 35° (|rot| ≥ |spin| − 35): an
+// unfinished spin is already a bail, so "almost switch" cannot exist.
+export const SWITCH_SPEED = 3.5     // m/s — the "while rolling" floor at touchdown
+export const SWITCH_MIN_ROT = 145   // deg — 180 − the 35° short-spin bail margin
+export const SWITCH_BONUS = 1.25
+export function landsSwitch(spin, rot, speed) {
+    return Math.abs(spin) === 180 && Math.abs(rot) >= SWITCH_MIN_ROT && speed >= SWITCH_SPEED
+}
+
 export const BIG_RISE = 1.30   // m above launch → BIG AIR
 export const MEGA_RISE = 1.90  // m above launch → MEGA AIR
 export const BIG_PER_M = 220   // pts per metre past the threshold
@@ -96,6 +108,7 @@ export function makeGame(seed = 1, mode = 'run') {
         launchY: 0,            // y at the moment of launch — #3941 amplitude base
         airTop: 0,             // apex y so far this air — #3941 amplitude peak
         lastAir: null,         // last paid big air {tier, pts, rise} — the HUD can't over-promise
+        sw: false,             // #3941 slice 3 — switch stance: land a rolled 180, tricks +25% until straightened
         gapArmed: false, overHole: false,
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
@@ -119,11 +132,18 @@ function say(s, m, t = 1.6) { s.msg = m; s.msgT = t }
 
 const UNIQUE_MULT_CAP = 10
 
+// The switch multiplier lives in ONE place: while the stance holds, every trick
+// commit pays +25%. Callers that print a value print what addTrick RETURNED —
+// read = commit (#3233 chip law), so no banner can over-promise.
+const pay = (s, pts) => (s.sw ? Math.round(pts * SWITCH_BONUS) : pts)
+
 function addTrick(s, name, pts) {
+    pts = pay(s, pts)
     s.chainPts += pts
     if (!s.chain.includes(name)) s.chain.push(name)
     s.stats.tricks++
     ev(s, `trick:${name}:${pts}`)
+    return pts
 }
 function mult(s) { return Math.min(s.chain.length + 1, UNIQUE_MULT_CAP) }
 
@@ -226,8 +246,8 @@ function commitGrindGrab(s) {
     const g = s.grind
     if (!g || !g.grab) return
     if (g.grabT >= GRAB_COMMIT_T) {
-        addTrick(s, g.grab, TRICK_PTS[g.grab])
-        say(s, `${g.grab.toUpperCase()} GRAB +${TRICK_PTS[g.grab]}`)
+        const paid = addTrick(s, g.grab, TRICK_PTS[g.grab])
+        say(s, `${g.grab.toUpperCase()} GRAB +${paid}`)
     }
     g.grab = null; g.grabT = 0
 }
@@ -254,8 +274,8 @@ function land(s) {
         s.gapArmed = false
         if (s.overHole && s.z >= GAP.z1 - 1.2) {
             s.gapDone = true
-            addTrick(s, 'Gap', TRICK_PTS.Gap)
-            say(s, 'GAP! +500')
+            const paid = addTrick(s, 'Gap', TRICK_PTS.Gap)
+            say(s, `GAP! +${paid}`)
             ev(s, 'gap')
             checkGoals(s)
         }
@@ -267,9 +287,9 @@ function land(s) {
     // law #3233): what the player reads is exactly what the sim commits.
     const amp = bigAir(Math.round((s.airTop - s.launchY) * 100) / 100)
     if (amp) {
-        addTrick(s, amp.tier, amp.pts)
-        s.lastAir = { tier: amp.tier, pts: amp.pts, rise: Math.round((s.airTop - s.launchY) * 100) / 100 }
-        say(s, `${amp.tier.toUpperCase()} +${amp.pts}`)
+        const paid = addTrick(s, amp.tier, amp.pts)
+        s.lastAir = { tier: amp.tier, pts: paid, rise: Math.round((s.airTop - s.launchY) * 100) / 100 }
+        say(s, `${amp.tier.toUpperCase()} +${paid}`)
         ev(s, amp.tier === 'Mega Air' ? 'megair' : 'bigair')
     }
     s.manualT = MANUAL_GRACE   // grace window counted down in grounded step
@@ -287,10 +307,20 @@ function land(s) {
     const landedTrick = amp !== null ||
         (at !== null && (at.grab !== null || at.flip !== 0 || Math.abs(at.spin) > 0))
     if (landedTrick && s.speed >= REVERT_SPEED && isTransition(s.lastSlope)) {
-        addTrick(s, 'Revert', TRICK_PTS.Revert)
-        say(s, `REVERT +${TRICK_PTS.Revert}`)
+        const paid = addTrick(s, 'Revert', TRICK_PTS.Revert)
+        say(s, `REVERT +${paid}`)
         ev(s, 'revert')
         s.chainClean = 0
+    }
+    // SWITCH (#3941 slice 3): a completed 180 landed while rolling flips the
+    // stance — you land fakie, and the board keeps riding switch until another
+    // rolling 180 straightens it. The toggle lands AFTER this landing's own
+    // payouts: the trick that flipped is paid raw; +25% starts next trick.
+    // Rail latches never pass through land(), so a latch is not a landing.
+    if (at && landsSwitch(at.spin, at.rot, s.speed)) {
+        s.sw = !s.sw
+        if (s.sw) { say(s, 'SWITCH! TRICKS +25%', 2); ev(s, 'switch') }
+        else { say(s, 'STRAIGHTENED', 1.4); ev(s, 'straighten') }
     }
     checkGoals(s)
 }
@@ -379,9 +409,8 @@ export function step(s, input, dt = 1 / 60) {
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
-                const pts = TRICK_PTS.Stall + Math.round(st.t * 80)
-                addTrick(s, 'Stall', pts)
-                say(s, `STALL +${pts}`)
+                const paid = addTrick(s, 'Stall', TRICK_PTS.Stall + Math.round(st.t * 80))
+                say(s, `STALL +${paid}`)
             }
             s.stall = null
             s.grindCd = 0.3
@@ -626,9 +655,7 @@ export function stateOf(s) {
         // if released this tick — the same law the commit uses, so the chip can
         // never over-promise. Additive; packIn and the replay wire untouched.
         manualName: s.manual ? (s.manual.spin ? 'MANUAL 180' : 'MANUAL') : null,
-        manualPts: s.manual
-            ? TRICK_PTS[s.manual.spin ? 'Manual180' : 'Manual'] + Math.round(s.manual.t * 70)
-            : 0,
+        manualPts: s.manual ? pay(s, TRICK_PTS[s.manual.spin ? 'Manual180' : 'Manual'] + Math.round(s.manual.t * 70)) : 0,
         grindBal: s.grind ? Math.round(s.grind.bal * 1000) / 1000 : 0,
         railGrab: s.grind && s.grind.grab ? s.grind.grab : null,
         stall: !!s.stall,
@@ -640,6 +667,9 @@ export function stateOf(s) {
         airRise: s.air ? Math.round((s.airTop - s.launchY) * 100) / 100 : 0,
         airBig: s.air && bigAir(s.airTop - s.launchY) !== null,
         lastAir: s.lastAir,
+        // switch stance (#3941 slice 3): the ONE HUD tell — the chip reads
+        // exactly the flag the economy pays by, so it can never lie.
+        stance: s.sw ? 'switch' : 'regular',
         chain: s.chain.length, chainPts: Math.round(s.chainPts), mult: mult(s),
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
@@ -774,7 +804,8 @@ export function hashState(s) {
 // A missing stamp is junk (strict), so a hand-made pack can't dodge the age law.
 // #3941 slice 1: sim state grows launchY/airTop/lastAir (big-air amplitude) —
 // waiting lines saved by the old shape retire rather than resume a foreign sim.
-export const RUN_V = 3
+// #3941 slice 3: sim state grows `sw` (the switch stance) — v3 packs retire at RUN_V 4.
+export const RUN_V = 4
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 

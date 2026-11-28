@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
@@ -25,7 +25,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -948,20 +948,20 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     {
         const wit = makeGame(7, 'run'); wit.phase = 'play'
         const wb = makeBot()
-        let wBig = 0, wBail = 0, wRev = 0
-        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++ } wit.events.length = 0 }
-        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert',
-            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && stateOf(wit).score === 19280,
-            `score=${stateOf(wit).score} big=${wBig} rev=${wRev}`)
+        let wBig = 0, wBail = 0, wRev = 0, wSw = 0
+        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++ } wit.events.length = 0 }
+        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips',
+            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && stateOf(wit).score === 19280,
+            `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
         const sb = makeSearchBot()
-        let sBig = 0, sBail = 0, sRev = 0
-        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert',
-            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && stateOf(sea).score === 21940,
-            `score=${stateOf(sea).score} big=${sBig} rev=${sRev}`)
+        let sBig = 0, sBail = 0, sRev = 0, sSw = 0
+        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++ } sea.events.length = 0 }
+        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips',
+            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && stateOf(sea).score === 21940,
+            `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw}`)
     }
 
     // Schema law: the amplitude fields are part of the waiting-line contract —
@@ -970,10 +970,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: RUN_V bumped to 3; old shape without amplitude fields refuses resume',
-            RUN_V === 3 && validRun(r) &&
+        ok('#3941 schema: RUN_V is 4 (slice 3 grew `sw`); old shapes without amplitude refuse resume',
+            RUN_V === 4 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
-            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 2; return !validRun(old) })())
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 3; return !validRun(old) })())
     }
 
     // Cabinet wiring: live amplitude drives the fisheye, and both tiers have
@@ -1089,14 +1089,135 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             /e === 'revert'/.test(cab92) && /revertCam/.test(cab92))
     }
 
-    // Schema law, slice-2 half: the revert adds NO persistent sim field —
-    // waiting lines saved since slice 1 resume unchanged and RUN_V holds at 3.
+    // Schema law, slice-2 half: the revert adds NO persistent sim field — the
+    // v3→v4 bump came at slice 3 for the stance flag, never for revert.
     {
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: revert adds no state shape — RUN_V holds at 3',
-            RUN_V === 3 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 4',
+            RUN_V === 4 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+    }
+}
+
+// ── SWITCH stance (#3941 slice 3): ride fakie, get paid ────────────────────
+// A COMPLETED 180 landed while rolling toggles the stance — switch tricks pay
+// +25% until another rolling 180 straightens it. The completion margin is the
+// bail law's own 35°: an unfinished spin is already a bail, so half-switches
+// cannot exist. Physics never touch the stance: it is pure economy, and the
+// flip applies AFTER its own landing's payouts (the trick that turned pays raw).
+{
+    ok('#3941 switch law: roll floor 3.5 m/s, 180−35° completion, ×1.25 factor',
+        SWITCH_SPEED === 3.5 && SWITCH_MIN_ROT === 145 && SWITCH_BONUS === 1.25)
+    ok('#3941 switch law: only a completed 180 at speed qualifies — half-spins, slow rolls and junk never',
+        landsSwitch(180, 180, 3.5) && landsSwitch(-180, -145, 9.9) &&
+        !landsSwitch(180, 144.9, 9) && !landsSwitch(180, 180, 3.49) &&
+        !landsSwitch(0, 0, 9) && !landsSwitch(90, 90, 9) &&
+        !landsSwitch(undefined, 0, 9) && !landsSwitch(180, NaN, 9))
+
+    // A human line on the plaza at (-4, 6) heading +z: pop with steer on the
+    // launch tick — the 180 commits mid-air — land rolling, then a manual whose
+    // press and hold are driven off the DETECTED landing tick. Physics are
+    // stance-blind, so a switched run and its raw twin hold the manual for the
+    // exact same number of ticks: raw vs paid is a clean comparison.
+    const line = ({ flip = false, speed = 10, second = 0, sw = false, manual = true }) => {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.sw = sw
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = speed
+        const evs = []
+        let k = 0, chip = 0, hold = -1
+        while (k++ < 500) {
+            let p = {}
+            if (k === 1 || k === second) p = { a: true, right: flip }
+            else if (manual && hold >= 0 && k - hold <= 40) p = { a: true }   // press 2 after landing, hold 40
+            const wasAir = s.air
+            step(s, p)
+            if (manual && wasAir && !s.air && !s.grind && hold < 0) hold = k + 2
+            if (p.a && s.manual) chip = stateOf(s).manualPts
+            if (MUT === 'stance' && s.sw) s.sw = false   // mutant: the stance never persists
+            evs.push(...s.events); s.events.length = 0
+        }
+        return { evs, chip, st: stateOf(s) }
+    }
+
+    const base = line({})
+    const rawEv = base.evs.find(e => e.startsWith('trick:Manual:'))
+    const rawManual = rawEv ? +rawEv.split(':')[2] : -1
+    ok('#3941 switch: a straight, un-steered line never flips — baseline pays raw',
+        !base.evs.includes('switch') && !base.evs.includes('straighten') &&
+        base.st.stance === 'regular' && rawManual > 0 && base.chip === rawManual,
+        `manual=${rawManual}`)
+
+    const ent = line({ flip: true })
+    ok('#3941 switch: a completed 180 landed rolling flips the stance — SWITCH event and the chip says so',
+        ent.evs.includes('switch') && !ent.evs.includes('straighten') && ent.st.stance === 'switch')
+
+    ok('#3941 switch: the flip lands AFTER its own payouts — the Spin and air that turned it pay raw',
+        ent.evs.includes('trick:Spin:40') &&
+        ent.evs.some(e => /^trick:(Big|Mega) Air:/.test(e)))
+
+    const econA = line({ sw: false })
+    const econB = line({ sw: true })
+    ok('#3941 switch: identical physics — the economy never steers the board',
+        econA.st.x === econB.st.x && econA.st.z === econB.st.z && econA.st.tick === econB.st.tick)
+    const pairOk = (() => {
+        const ta = econA.evs.filter(e => e.startsWith('trick:'))
+        const tb = econB.evs.filter(e => e.startsWith('trick:'))
+        if (ta.length !== tb.length || ta.length === 0) return false
+        return ta.every((e, i) => {
+            const [n, a] = [e.split(':')[1], +e.split(':')[2]]
+            const [nb, b] = [tb[i].split(':')[1], +tb[i].split(':')[2]]
+            return n === nb && b === Math.round(a * SWITCH_BONUS)
+        })
+    })()
+    ok('#3941 switch: while switched EVERY trick commit pays exactly +25% — same line, same tricks, each one ×1.25',
+        pairOk, `A=${econA.evs.filter(e => e.startsWith('trick:'))} B=${econB.evs.filter(e => e.startsWith('trick:'))}`)
+    ok('#3941 switch: the manual chip reads exactly what the chain receives while switched (#3233 read=commit)',
+        econB.chip === Math.round(econA.chip * SWITCH_BONUS), `chipA=${econA.chip} chipB=${econB.chip}`)
+
+    const str = line({ flip: true, second: 80, manual: false })
+    ok('#3941 switch: a second rolling 180 straightens — regular again; the toggle is honest both ways',
+        str.evs.includes('switch') && str.evs.includes('straighten') && str.st.stance === 'regular')
+
+    const slow = line({ flip: true, speed: 3 })
+    ok('#3941 switch: a completed 180 landed below the roll floor never flips (parked fakie is not switch)',
+        !slow.evs.includes('switch') && slow.st.stance === 'regular' &&
+        slow.evs.includes('trick:Spin:40'), `evs=${slow.evs.filter(e => e.startsWith('trick:')).join(',')}`)
+
+    // Stance survives the wipe: a bail forfeits the LINE, not the STANCE.
+    {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = 10
+        const evs = []
+        let k = 0
+        while (k++ < 90 && !evs.includes('switch')) { step(s, k === 1 ? { a: true, right: true } : {}); evs.push(...s.events); s.events.length = 0 }
+        ok('switch entry lands switched', s.sw === true, `k=${k}`)
+        s.chain = ['Spin']; s.chainPts = 40
+        s.grind = { ri: 0, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 40, trickle: 0 }
+        let g = 0
+        while (s.phase === 'play' && g++ < 10) step(s, {})   // the washout
+        ok('#3941 switch: a bail forfeits the line but keeps the stance',
+            s.phase === 'tumble' && s.chain.length === 0 && stateOf(s).stance === 'switch')
+    }
+
+    // Schema: `sw` is part of the waiting-line shape — RUN_V rides at 4 and a
+    // pack stripped of the stance field refuses the resume.
+    {
+        const p = makeGame(9, 'run'); p.phase = 'play'
+        for (let k = 0; k < 60; k++) step(p, {})
+        const r = packRun(p, new Array(p.tick).fill(0))
+        ok('#3941 schema: sw joins the sim shape — RUN_V 4, packs without it refuse resume',
+            RUN_V === 4 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+            (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
+    }
+
+    // Cabinet wiring: the chip exists, is driven by the stance, and both flips
+    // have their own voice.
+    {
+        const cab94 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 cabinet wiring: stance drives one honest chip and both flips get voices',
+            /data-q="switch-chip"/.test(cab94) && /st\.stance === 'switch'/.test(cab94) &&
+            /e === 'switch'/.test(cab94) && /e === 'straighten'/.test(cab94))
     }
 }
 
