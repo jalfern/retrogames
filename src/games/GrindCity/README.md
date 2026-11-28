@@ -27,10 +27,15 @@ restore, `validRun` junk table), the #3941 big-air laws (tier formula total,
 lazy ollie never pays, pump pays, chain bank, short-flip forfeit, both bot
 lines byte-identical to pre-feature scores), the #3941 revert laws (transition
 band edges, trick gate, roll floor, bank-clock restart, flat negative, both bot
-lines byte-identical at the amended pins) and 31 mutants: letters, gap,
+lines byte-identical at the amended pins), the #3941 switch-stance laws
+(completion margin, roll floor, identical-physics economy pair raw vs ×1.25,
+chip read=commit, straighten toggle, slow-roll negative, bail keeps the stance,
+RUN_V 4 old-shape refusal, both bot lines byte-identical with zero flips) and
+32 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
-searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert).
+searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
+stance).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -51,6 +56,7 @@ errors.
 | ↓ | crouch / pump (speed down slopes) |
 | A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
+| steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
 | `?` | how-to-play overlay |
 | `R` (attract, #3474) | resume the waiting line — the run you left mid-page |
 
@@ -183,6 +189,45 @@ the moment the board touches. No new inputs; the landing is the input.
   the `REVERT +100` banner via `msg`, the `revert` event, and the cabinet's
   flick voice + 0.9 s fisheye cut), so waiting lines from slice 1 resume
   unchanged. `grindcheck` pins the schema holds.
+
+## Switch stance (#3941 slice 3): ride fakie, get paid
+
+The depth layer without new buttons: land a **completed 180 while rolling** and
+the board flips fakie — SWITCH stance — and every trick commit pays +25% until
+another rolling 180 straightens it. Steer + A is the input; the stance is the
+reward for steering it around.
+
+- **The law** (`land()` in `sim.js`): a clean landing whose air carried a
+  *completed* 180 — |spin| = 180 and |rot| ≥ `SWITCH_MIN_ROT` 145°, the bail
+  law's own 35° margin — at touchdown roll ≥ `SWITCH_SPEED` 3.5 m/s, **toggles
+  the stance**: regular→switch says `SWITCH! TRICKS +25%` (event `switch`),
+  switch→regular says `STRAIGHTENED` (event `straighten`). Because the
+  completion margin *is* the bail margin, an unfinished spin is already a bail:
+  "almost switch" cannot exist. A rail latch never passes through `land()` —
+  latching is not landing.
+- **The economy** lives in ONE place: `addTrick` multiplies by `SWITCH_BONUS`
+  1.25 (rounded) while the stance holds, and every caller prints what
+  `addTrick` returned — banners and the manual chip read the exact paid value
+  (read = commit, #3233). The chain multiplier stacks on top. Trickle (grind
+  sparks, stall holds) and letters/gems/goals stay raw — the bonus is on trick
+  commits, not timers or pickups.
+- **Ordering**: the toggle lands AFTER its own landing's payouts — the Spin/air
+  that turned the board pays raw; +25% starts with the next trick. The stance
+  survives banks, grinds, manuals, stalls and bails — a bail forfeits the
+  line, not the stance. Only a straightening 180 ends it.
+- **Honesty**: measured across seeds 3/5/7/11/42, BOTH autopilot lines still
+  score exactly their pre-slice pins — 19280 (witness) / 21940 (searched) —
+  with **zero** stance flips: the bots' steered pops never complete a 180 at
+  speed, so attract is provably untouched and NO pin moves. Unlike revert,
+  this verb is the human pump line's alone until a bot learns to throw it.
+  `grindcheck` pins the silence.
+- **Schema**: `sw` joins the sim state → `RUN_V` rides **4**; v3 waiting lines
+  retire instead of resuming a stance-blind engine. `stateOf` carries
+  `stance: 'regular' | 'switch'` — the chip can't lie because it reads the
+  same flag the economy pays by.
+- **Cabinet**: the ONE tell is a green pulsing `SWITCH +25%` chip (right
+  column, phone-safe) driven every frame by `stance`; entry gets a rising
+  chirp, exit a falling one.
 
 ## Cameras and the run replay (#3225)
 

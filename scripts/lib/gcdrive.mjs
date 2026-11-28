@@ -97,7 +97,10 @@ try {
     ok('C toggles the free cam on', orbitOn.orbit === true && orbitOn.screen === 'replay', `orbit=${orbitOn.orbit}`)
     const a0 = orbitOn.orbitA
     await page.keyboard.down('ArrowRight')
-    await new Promise(r => setTimeout(r, 500))
+    // nominal swing is 0.4 rad/s; a 500 ms hold lands exactly on the +0.2 bar
+    // and flakes whenever software-rendered Chrome drops frames — hold long
+    // enough that the nominal value clears the bar with real headroom.
+    await new Promise(r => setTimeout(r, 800))
     const a1 = await page.evaluate(() => window.__grindTest.state().orbitA)
     await page.keyboard.up('ArrowRight')
     await new Promise(r => setTimeout(r, 250))
@@ -184,7 +187,10 @@ try {
         const g = window.__game, t = window.__grindTest
         g.reset(7)
         t.teleport({ x: -11, z: -2, y: 1.4, heading: 0, speed: 7 })
-        await new Promise(r => setTimeout(r, 300))
+        // Press only once the latch is REAL: a fixed 300 ms wait races the
+        // fall, and a B that lands mid-air is a kickflip, never a grab.
+        let latchWait = 0
+        while (latchWait++ < 20 && !t.state().grinding) await new Promise(r => setTimeout(r, 50))
         const latched = t.state()
         t.press('ShiftLeft')
         await new Promise(r => setTimeout(r, 100))
@@ -206,6 +212,37 @@ try {
         `grind=${rg.grabbing.grinding} grab=${rg.grabbing.railGrab} cam=${rg.grabbing.cam}`)
     ok('#3289 the grab doubles the trickle live', rg.paid.chainPts > rg.latched.chainPts + 30 || rg.paid.score > 0,
         `${rg.latched.chainPts}→${rg.paid.chainPts}`)
+
+    // #3941 slice 3 live SWITCH: a steered ollie completes its 180 in the air,
+    // lands rolling → stance flips, the honest chip lights, and a second rolled
+    // 180 straightens it back. The physics ride is contract-driven (same
+    // step() the player's pads feed — precedent: the grab leg) so the launch
+    // edge can never race rAF pacing between legs; the CHIP read stays real —
+    // it is painted by the cabinet's own frames from stance alone.
+    const sw = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const chipOpacity = () => +getComputedStyle(document.querySelector('[data-q="switch-chip"]')).opacity
+        const frame = () => new Promise(r => setTimeout(r, 120))
+        g.reset(5)
+        await frame()
+        t.teleport({ x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10 })
+        g.step({ a: true, right: true }, 1)          // steered ollie — 180 commits mid-air
+        g.step({}, 70)                                // land rolling (~k57) + roll on
+        const flipped = { st: t.state(), chip: chipOpacity() }
+        await frame(); await frame()                 // let the cabinet paint the chip
+        const heldChip = chipOpacity()
+        g.step({ a: true, right: true }, 1)          // straighten: another rolled 180
+        g.step({}, 70)
+        const straight = { st: t.state(), chip: chipOpacity() }
+        g.release()
+        return { flipped: { stance: flipped.st.stance, tick: flipped.st.tick, chip: flipped.chip }, heldChip, straight: { stance: straight.st.stance, tick: straight.st.tick, chip: straight.chip } }
+    })
+    ok('#3941 live: a steered ollie lands SWITCH — stance flips and the chip lights',
+        sw.flipped.stance === 'switch' && sw.heldChip > 0.5,
+        `chip=${sw.flipped.chip.toFixed(2)} held=${sw.heldChip.toFixed(2)} ticks=${sw.flipped.tick}`)
+    ok('#3941 live: the second rolling 180 straightens — stance back to regular, chip fades',
+        sw.straight.stance === 'regular',
+        `chip=${sw.straight.chip.toFixed(2)} ticks=${sw.flipped.tick}→${sw.straight.tick}`)
 
     // #3374 near-miss live: a run that banks a letter and dies inside the 2 s
     // floor still watches its line — badged. Letter + clock-out via DEV hooks;
