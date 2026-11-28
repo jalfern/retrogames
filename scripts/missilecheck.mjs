@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, stateHash, CFG, W, SEAT_OF_CITY } from '../src/games/MissileBattle/sim.js'
 import { decide, plan } from '../src/games/MissileBattle/planner.js'
-import { WAVES, TARGETS } from '../src/games/MissileBattle/waves.js'
+import { WAVES, WAVES_DUO, TARGETS } from '../src/games/MissileBattle/waves.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MUT = process.argv.includes('--mutate')
@@ -56,48 +56,78 @@ ok(froze, 'a full three-wave plan runs with Math.random THROWN at the call site'
 // ---------------------------------------------------------------- script audit ----
 section('WAVE SCRIPT AUDIT')
 {
-    let launches = 0, splits = 0, drops = 0, warheads = 0
-    WAVES.forEach((w, wi) => {
+    const auditWave = (w, wi) => {
+        let launches = 0, splits = 0, drops = 0, warheads = 0
         let prevT = -1
         for (const en of w.entries) {
             launches++
-            ok(en.t > prevT, `w${wi}: entry t=${en.t} not after ${prevT}`)
+            ok(en.t > prevT, `${wi}: entry t=${en.t} not after ${prevT}`)
             prevT = en.t
-            ok(en.t >= 0 && en.t < 3000, `w${wi}: entry t=${en.t} outside window`)
+            ok(en.t >= 0 && en.t < 3000, `${wi}: entry t=${en.t} outside window`)
             if (en.kind === 'bomber') {
-                ok(Number.isFinite(en.vx) && en.vx !== 0, `w${wi}: bomber needs vx`)
-                ok(en.y > 10 && en.y < 120, `w${wi}: bomber altitude ${en.y}`)
+                ok(Number.isFinite(en.vx) && en.vx !== 0, `${wi}: bomber needs vx`)
+                ok(en.y > 10 && en.y < 120, `${wi}: bomber altitude ${en.y}`)
                 for (const d of en.drops) {
                     drops++
-                    ok(TARGETS[d.ti] !== undefined && d.t > 0, `w${wi}: bad drop ${JSON.stringify(d)}`)
+                    ok(TARGETS[d.ti] !== undefined && d.t > 0, `${wi}: bad drop ${JSON.stringify(d)}`)
                     warheads++
                 }
             } else {
-                ok(en.x0 >= 0 && en.x0 <= W, `w${wi}: icbm spawn x=${en.x0} off-map`)
-                ok(en.spd >= (CFG.groundY + 4) / CFG.maxVY, `w${wi}: spd ${en.spd} falls faster than maxVY`)
-                ok(TARGETS[en.ti] !== undefined, `w${wi}: target ${en.ti} is not a city or base`)
+                ok(en.x0 >= 0 && en.x0 <= W, `${wi}: icbm spawn x=${en.x0} off-map`)
+                ok(en.spd >= (CFG.groundY + 4) / CFG.maxVY, `${wi}: spd ${en.spd} falls faster than maxVY`)
+                ok(TARGETS[en.ti] !== undefined, `${wi}: target ${en.ti} is not a city or base`)
                 warheads++
                 if (en.split) {
                     splits++
-                    ok(en.split.n >= 2 && en.split.n <= 3, `w${wi}: split n=${en.split.n}`)
-                    ok(en.split.y > 20 && en.split.y < CFG.groundY - 60, `w${wi}: split altitude ${en.split.y} too low to answer`)
+                    ok(en.split.n >= 2 && en.split.n <= 3, `${wi}: split n=${en.split.n}`)
+                    ok(en.split.y > 20 && en.split.y < CFG.groundY - 60, `${wi}: split altitude ${en.split.y} too low to answer`)
                     warheads += en.split.n - 1
                     // the split must happen while the parent is still above killLine
                     const yAt = (en.split.y + 4) / (CFG.groundY + 4) * en.spd
-                    ok(en.spd - yAt > 30, `w${wi}: split leaves under 30 ticks of answer time`)
+                    ok(en.spd - yAt > 30, `${wi}: split leaves under 30 ticks of answer time`)
                 }
             }
         }
-    })
-    ok(launches >= 40, `only ${launches} scripted launches across three barrages`)
-    ok(splits >= 10, `only ${splits} MIRV splits — this is not a saturation game`)
-    ok(drops >= 8, `only ${drops} bomber drops`)
-    console.log(`  ..    ${launches} launches, ${warheads} warheads, ${splits} splitters, ${drops} bomber drops`)
+        return { launches, splits, drops, warheads }
+    }
+    const sum = (a, b) => ({ launches: a.launches + b.launches, splits: a.splits + b.splits, drops: a.drops + b.drops, warheads: a.warheads + b.warheads })
+    const perWave = WAVES.map((w, wi) => auditWave(w, `w${wi}`))
+    const total = perWave.reduce(sum, { launches: 0, splits: 0, drops: 0, warheads: 0 })
+    ok(total.launches >= 40, `only ${total.launches} scripted launches across three barrages`)
+    ok(total.splits >= 10, `only ${total.splits} MIRV splits — this is not a saturation game`)
+    ok(total.drops >= 8, `only ${total.drops} bomber drops`)
+    console.log(`  ..    ${total.launches} launches, ${total.warheads} warheads, ${total.splits} splitters, ${total.drops} bomber drops`)
 
     // every city column must be coverable by some battery even if two die
     for (const t of TARGETS) {
         const cover = CFG.spans.filter(([a, z]) => t >= a && t <= z)
         ok(cover.length >= 1, `target x=${t} is not in ANY battery arc — an unhittable city`)
+    }
+
+    // #3971 SQUARE PARITY — the duo set is six waves, two scripts per
+    // barrage, parity even. The twins pass the SAME audit rules as the
+    // originals and carry the SAME class budget: a fair war means measurable
+    // equal weight, not a softer script for seat 2.
+    {
+        ok(WAVES_DUO.length === 6, `the duo set has ${WAVES_DUO.length} waves — the square array wants six`)
+        ok(WAVES_DUO[0] === WAVES[0] && WAVES_DUO[2] === WAVES[1] && WAVES_DUO[4] === WAVES[2],
+            'the duo set must interleave TWO scripts per barrage (parity even), not stack the trio under three new waves')
+        const twins = WAVES_DUO.filter((w) => !WAVES.includes(w))
+        const tTotals = twins.map((w, ti) => auditWave(w, `t${ti}`))
+        const tsum = tTotals.reduce(sum, { launches: 0, splits: 0, drops: 0, warheads: 0 })
+        console.log(`  ..    twins: ${tsum.launches} launches, ${tsum.warheads} warheads, ${tsum.splits} splitters, ${tsum.drops} bomber drops`)
+        ok(tsum.launches >= 40, `only ${tsum.launches} scripted launches across the twin scripts`)
+        ok(tsum.splits >= 10, `only ${tsum.splits} MIRV splits in the twins — seat 2 gets a lighter game`)
+        ok(tsum.drops >= 8, `only ${tsum.drops} bomber drops in the twins — seat 2 gets a lighter game`)
+        // class-for-class warhead budget within ±2 — the parity the fix exists for
+        for (const [wi, ti] of [[0, 0], [1, 1], [2, 2]]) {
+            const diff = Math.abs(perWave[wi].warheads - tTotals[ti].warheads)
+            ok(diff <= 2, `class ${wi}: the twin carries ${tTotals[ti].warheads} warheads vs the original's ${perWave[wi].warheads} (±2 wants a fair match)`)
+        }
+        // the class flag carries escalation, and both GRAND scripts hold it
+        ok(WAVES[2].esc === true && WAVES_DUO[5].esc === true, 'a GRAND BARRAGE lost its class flag — escalation would stop driving the duo finals')
+        ok(!WAVES_DUO[0].esc && !WAVES_DUO[1].esc && !WAVES_DUO[2].esc && !WAVES_DUO[3].esc,
+            'a non-GRAND duo script carries the esc flag — the menagerie would escalate out of order')
     }
 }
 
@@ -538,12 +568,15 @@ section('MENAGERIE (#2379) — the yellow bomb sheds, veterans double-dodge, bla
 section('ALTERNATING BATTERIES (#2473) — sectors, seats, rescue, ledgers')
 {
     // 1. seats alternate by wave, and every named entry of a duo wave falls
-    //    inside the defender's sector, spawning from the defender's side
+    //    inside the defender's sector, spawning from the defender's side —
+    //    across all SIX waves of the square set (#3971): seat 1 mans the
+    //    originals, seat 2 the twins, three waves each.
     const SECTOR_TI = { 1: [0, 1, 2, 6, 7], 2: [3, 4, 5, 7, 8] }
-    for (let w = 0; w < 3; w++) {
+    for (let w = 0; w < WAVES_DUO.length; w++) {
         const g = makeGame(w, { twoP: true })
         const seat = (w % 2) + 1
         ok(g.seat === seat, `duo wave ${w}: seat is ${g.seat}, the alternation law wants ${seat}`)
+        ok(g.queue.length === WAVES_DUO[w].entries.length, `duo wave ${w} drew the wrong script — ${g.queue.length} entries, the set wants ${WAVES_DUO[w].entries.length}`)
         for (const e of g.queue) {
             if (e.ti >= 0) ok(SECTOR_TI[seat].includes(e.ti), `wave ${w} seat ${seat}: an entry targets ti ${e.ti} — off-sector`)
             ok(seat === 1 ? e.x0 <= W / 2 : e.x0 >= W / 2, `wave ${w} seat ${seat}: spawn column ${e.x0} crosses the border`)
@@ -608,6 +641,16 @@ section('ALTERNATING BATTERIES (#2473) — sectors, seats, rescue, ledgers')
         g.out = [true, false]
         g.phase = 'clear'; g.pT = 1; step(g, {}); step(g, {})
         ok(g.wave === 1 && g.seat === 2, `an eliminated seat returned to the board (wave ${g.wave} seats ${g.seat})`)
+        // #3971: the mirror case — when the EAST seat falls, every later
+        // seat-2 turn belongs to the survivor. (The old `g.out[s]` index let
+        // a fallen seat 2 defend its own turns; the six-wave set exposed it.)
+        const h = makeGame(0, { twoP: true })
+        h.out = [false, true]
+        h.phase = 'clear'; h.pT = 1; step(h, {}); step(h, {})
+        ok(h.seat === 1, `a fallen east seat kept its turn (wave ${h.wave} seats ${h.seat})`)
+        const j = makeGame(0, { twoP: true })
+        j.out = [false, true]
+        for (let k = 0; k < 4; k++) { j.phase = 'clear'; j.pT = 1; step(j, {}); ok(j.seat === 1, `survivor lost wave ${j.wave} to the fallen east seat`) }
     }
 
     // 5. the proven duo run: the autopilot holding BOTH seats, both sectors
@@ -615,6 +658,10 @@ section('ALTERNATING BATTERIES (#2473) — sectors, seats, rescue, ledgers')
     const duoR = plan(makeGame(0, { twoP: true }))
     ok(duoR.ok && duoR.receipts.end === 'win', `the duo autopilot did not win: ${duoR.receipts.end}`)
     for (const w of duoR.receipts.perWave) ok(w.lost === 0, `duo autopilot lost ${w.lost} cities on wave ${w.wave} — a sector fell`)
+    // #3971: the war is SIX waves for duo — two scripts per barrage, and the
+    // win event lands on the second GRAND, not the first.
+    ok(duoR.receipts.perWave.length === 6 && duoR.receipts.perWave.every((p, i) => p.wave === i),
+        `the duo run was ${duoR.receipts.perWave.map((p) => p.wave).join(',')} — the square set wants waves 0..5`)
     const duoG = makeGame(0, { twoP: true })
     {
         const held = new Map()
@@ -624,6 +671,32 @@ section('ALTERNATING BATTERIES (#2473) — sectors, seats, rescue, ledgers')
         ok(duoG.pscore[0] > 0 && duoG.pscore[1] > 0, 'one seat carried the board alone — the wave-credit split is broken')
         ok(stateHash(duoG).includes(`|D${duoG.seat}`), 'the stateHash ignores the duo ledger')
         ok(!stateHash(makeGame(0)).includes('|D'), 'the solo hash carries a duo segment')
+    }
+    // #3971: escalation rides the CLASS flag, not the wave number, so the
+    // duo's FIRST SATURATION script (wave index 2) still TEACHES the plain
+    // escape (baseline jink nets ~9.8px) while its GRAND scripts escalate
+    // (~18.9px). If a twin SATURATION escaped hard, seat 2 would meet the
+    // menagerie out of order.
+    {
+        const jinkDrift = (w) => {
+            const g = toPlay(makeGame(w, { twoP: true }))
+            g.queue.length = 0; g.enemies.length = 0; g.blasts.length = 0; g.intc.length = 0
+            const e = { id: g.nextId++, kind: 'smart', x: 200, px: 200, y: 60, vx: -0.3, vy: 0.5, ti: -1, t: 0,
+                alive: true, split: null, amp: 12, drops: null, spawnAt: g.playT, score: CFG.score.smart }
+            g.enemies.push(e)
+            const tau = 72
+            const tx = e.px + e.vx * tau + Math.sin((e.t + tau) * 0.07) * e.amp
+            const ty = e.y + e.vy * tau
+            g.intc.push({ id: g.nextId++, x: 128, y: 200, tx, ty, vx: (tx - 128) / tau, vy: (ty - 200) / tau, eta: tau, t: 0, bat: 1 })
+            for (let t = 0; t < 110 && e.alive && !(e.dodgeT > 0); t++) step(g, {})
+            const x0 = e.px
+            for (let t = 0; t < 110 && e.alive && e.dodgeT > 0; t++) step(g, {})
+            return Math.abs(e.px - x0)
+        }
+        ok(jinkDrift(2) <= 16, `duo SATURATION (wave 2) escaped ${jinkDrift(2)}px — escalation leaked into the teaching wave`)
+        ok(jinkDrift(3) <= 16, `duo SATURATION II (wave 3) escaped ${jinkDrift(3)}px — the twin teaching wave escalated out of order`)
+        ok(jinkDrift(4) > 16, `duo GRAND BARRAGE (wave 4) escaped only ${jinkDrift(4)}px — the finals lost their escalation`)
+        ok(jinkDrift(5) > 16, `duo GRAND BARRAGE II (wave 5) escaped only ${jinkDrift(5)}px — the twin finals lost their escalation`)
     }
     console.log(`  ..    duo autopilot: ${duoR.receipts.fired} fired, ${duoR.receipts.kills} kills, ledgers ${duoG.pscore.join(' / ')}`)
 }
@@ -753,8 +826,9 @@ section('SLACK RULE — one fewer interceptor in EVERY battery')
         console.log(`  ..    wave ${w} @ ${honest - 1}/battery: ${r.ok ? 'WINS' : 'LOSES'} (${r.receipts.fired} fired, ${r.receipts.citiesLost} lost)`)
     }
     // #2473: the duo mirror — the sector budget follows the knob, and both
-    // sectors must still come through spotless one round lighter everywhere
-    for (let w = 0; w < WAVES.length; w++) {
+    // sectors must still come through spotless one round lighter everywhere.
+    // #3971: the loop runs the SIX-wave square set — every script, both seats.
+    for (let w = 0; w < WAVES_DUO.length; w++) {
         CFG.ammoWave = honest - 1
         const r = plan(makeGame(w, { twoP: true }))
         CFG.ammoWave = honest
@@ -961,6 +1035,16 @@ if (MUT) {
             return g.pscore[0] + g.pscore[1] === g.score && g.pscore[0] > 0
         }
         tryMut('ledgerOn off (kills and bonuses skip the seat columns)', { ledgerOn: false }, ledger)
+    }
+    // 10. #3971 the square-set law: duo fights SIX waves — two scripts per
+    //     barrage, parity even. Fall back to the trio and seat 1 burns twice
+    //     the sky seat 2 does; the six-wave pin must catch that.
+    {
+        const sixWaves = () => {
+            const r = plan(makeGame(0, { twoP: true }))
+            return r.ok && r.receipts.perWave.length === 6
+        }
+        tryMut('duoSet off (duo replays the three-wave trio — 2P parity broken back in)', { duoSet: false }, sixWaves)
     }
 }
 

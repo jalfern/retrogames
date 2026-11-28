@@ -60,6 +60,22 @@ takes turns under the sky. Five features, all honoured:
    yours, reserve stays central) and flips the spawn column (`W − x0`) so a
    seat's wave is the same script mirrored into its own sky. Deterministic,
    replay-stable, still zero-random.
+2b. **Square parity (#3971)**: three waves can't alternate fairly — seat 1
+    defended waves 1 and 3 while seat 2 got the single middle wave. Duo now
+    fights a SIX-wave set (waves.js `WAVES_DUO`): two scripts per barrage,
+    parity even, seat 1 mans the originals (waves 1, 3, 5) and seat 2 the
+    twins (waves 2, 4, 6) — each defender mans one script of every class and
+    both ride the same ascending ladder. Each twin is the **mirror ghost** of
+    its original (`mirror()`: every column flips `x0 → 256 − x0`, bombers
+    cruise the other way, weaves flip `amp → −amp` so the sine mirrors too,
+    while targets, speeds, splits and the drumbeat are identical). After the
+    sector retarget the pair folds to the same warhead multiset per sector
+    city and the same arc balance the solo economy was tuned against —
+    fairness by construction, and `missilecheck` proves both GRANDs hold at
+    slack. The escalation table rides the script's class flag (`esc: true`),
+    not the wave number, so the duo SATURATION pair still teaches the plain
+    escape and both GRANDs escalate. Solo still plays the frozen trio
+    (`CFG.duoSet` switches the whole law; the `duoSet off` mutant must die).
 3. **Per-player ledgers**: kills credit the defender of the wave; the
    wave-clear bonus splits per seat (own tubes, own cities; the reserve's
    leftover rides to whoever defended, since only they could spend it).
@@ -67,7 +83,10 @@ takes turns under the sky. Five features, all honoured:
    wave is OUT — its tubes are manned by the survivor from then on (the
    arcade's carry-the-flag end). The war ends when BOTH sectors go dark;
    reach the end of GRAND BARRAGE and the sole holder (or the higher ledger
-   if both held) tops the board.
+   if both held) tops the board. (#3971 fix while extending to six waves:
+   `seatForWave` checked `g.out[s]` — a 1-based index into the 0-based `out`
+   — so a fallen seat 2 kept defending its own turns; it is `g.out[s - 1]`,
+   pinned both directions in `missilecheck`.)
 5. **CPU seat first** (AGENTS.md multiplayer rule): the menu cycles
    SOLO → YOU + CPU SEAT → 2 HUMAN with **M** (attract only). The autopilot
    drives seat 2 through the same `decide()` that proofs the attract demo,
@@ -152,4 +171,7 @@ both sectors at 13/tube (`missilecheck` ALTERNATING section).
   stood, so turn parity was never fixed — with three named barrages seat 1
   defends waves 1 and 3 while seat 2 gets the single middle wave. A six-wave
   alternating set (two scripts per barrage, parity even) would square it;
-  unscripted work, not a law gap.
+  unscripted work, not a law gap. — **CLOSED by #3971** (the square set is
+  law 2b above: `WAVES_DUO`, mirror-ghost twins, escalation by class flag,
+  the `g.out[s]` seat-pass fix, both GRANDs proven holdable at slack, and a
+  `duoSet` mutant that dies).
