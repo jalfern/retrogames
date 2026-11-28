@@ -302,6 +302,8 @@ for (let i = 0; i < 180; i++) {
 }
 r.info('run finished', `t=${fin.t.toFixed(1)} exited=${fin.exited} dead=${fin.dead}`)
 r.check('the run ENDS on the ledger screen', fin && fin.screen === 'over', `screen=${fin && fin.screen} exited=${fin && fin.exited}`)
+r.check('#3949: the end card offers RETRY (the arcade continue — a lost run must not dead-end at the title)',
+    await page.evaluate(() => !!document.querySelector('[data-lem-retry]')))
 {
     const p = await probe()
     const dom = await page.evaluate(() => document.body.textContent.includes('SURVIVOR LEDGER'))
@@ -648,6 +650,33 @@ await wait(600)
             r.check('a release over nothing assigns nothing',
                 p1.cmds === p0.cmds && p1.skills.climb === p0.skills.climb,
                 `climb ${p0.skills.climb} -> ${p1.skills.climb}`)
+        }
+    }
+
+    // 5. #3949 QUICK TAP — down and up dispatched one after the other, no
+    //    frame between (a light trackpad click). Before the press-latch this
+    //    vanished silently: no preview, no assign, not even a refusal buzz.
+    {
+        let Q = null
+        for (let i = 0; i < 40 && !Q; i++) {
+            const pro = await tprobe()
+            if (pro.screen !== 'play') break
+            const pair = pickPair(pro)
+            if (pair) Q = pair.A
+            else await tpage.waitForTimeout(150)
+        }
+        r.check('touch: an unskilled walker is up for the quick tap', !!Q, Q ? `#${Q.id}` : 'none found')
+        if (Q) {
+            const p0 = await tprobe()
+            const R3 = await stageRect()
+            const qF = (await tprobe()).lemmings.find(l => l.id === Q.id) || Q
+            const sQ = sp(R3, qF)
+            await tDown(sQ.x, sQ.y)
+            await tUp()                                   // zero delay: the press dies between samples
+            await tpage.waitForTimeout(300)
+            const p1 = await tprobe()
+            r.check('#3949: a sub-frame quick tap assigns — the press-latch carries it to the loop',
+                p1.cmds > p0.cmds, `cmds ${p0.cmds} -> ${p1.cmds}`)
         }
     }
 
