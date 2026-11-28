@@ -1263,7 +1263,7 @@ const LemGame = () => {
                 zone (SSX #894 law), so the stage reserves its height up top and
                 the bar never fights the pad for the same pixels. */}
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center"
-                style={{ top: play ? LAYOUT.panelReserve : 0 }} />
+                style={{ top: play ? `calc(${LAYOUT.panelReserve}px + env(safe-area-inset-top))` : 0 }} />
 
             {/* #1637 WATCH — Y seats sim.js's solver; any input takes over.
                 The pill docks ABOVE the skill panel + pad band (the panel owns
@@ -1276,13 +1276,14 @@ const LemGame = () => {
             )}
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-20 left-3 right-3 flex items-center gap-3 text-amber-50 font-mono text-xs">
-                    <span id="lem-lvl" ref={setHud('lvl')} className="font-bold tracking-widest text-sm" />
-                    <div className="w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50">
+                <div className="absolute left-3 right-3 flex items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs flex-nowrap overflow-hidden"
+                    style={{ top: 'calc(146px + env(safe-area-inset-top))' }}>
+                    <span id="lem-lvl" ref={setHud('lvl')} className="font-bold tracking-widest text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0 max-w-[38vw]" />
+                    <div className="w-16 sm:w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50 shrink-0">
                         <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#ffd83d,#e23b3b)', width: '100%' }} />
                     </div>
-                    <span>OUT <span ref={setHud('out')} className="font-bold text-green-300" /></span>
-                    <span className="opacity-80" ref={setHud('left')} />
+                    <span className="whitespace-nowrap shrink-0">OUT <span ref={setHud('out')} className="font-bold text-green-300" /></span>
+                    <span className="opacity-80 whitespace-nowrap shrink-0" ref={setHud('left')} />
                     <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
                         <span ref={setHud('score')}>00000</span>
                     </span>
@@ -1296,8 +1297,8 @@ const LemGame = () => {
                     <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
                     </div>
-                    <div className="absolute inset-x-0 top-8 text-center pointer-events-none">
-                        <h1 className="text-5xl font-black text-green-300" style={{ textShadow: '0 4px 0 #1d4a1d, 0 10px 24px #000' }}>LEMMINGS-LITE</h1>
+                    <div className="absolute inset-x-0 top-24 sm:top-10 text-center pointer-events-none">
+                        <h1 className="text-3xl sm:text-5xl font-black text-green-300" style={{ textShadow: '0 4px 0 #1d4a1d, 0 10px 24px #000' }}>LEMMINGS-LITE</h1>
                         <p className="text-white font-mono font-bold mt-8 animate-pulse">{PRESS}</p>
                         <AttractMessage className="text-amber-100/90 mt-2 px-8" messages={MESSAGES} />
                         <span className="block mt-2 text-green-200/80 font-mono font-bold tracking-wider">{WATCH_ATTRACT_HINT}</span>
@@ -1333,28 +1334,28 @@ const LemGame = () => {
             {play && !paused && (
                 <div
                     data-lem-panel
-                    className="absolute left-0 right-0 z-50 flex items-start justify-center gap-1.5 px-2 pointer-events-auto font-mono"
-                    style={{ top: 'calc(0.5rem + env(safe-area-inset-top))' }}
+                    className="absolute left-0 right-0 z-50 flex items-start justify-start sm:justify-center flex-nowrap gap-0.5 px-1.5 py-1 overflow-x-auto pointer-events-auto font-mono bg-black/85 backdrop-blur-[2px] border-b border-amber-200/25 shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
+                    style={{ top: 'calc(80px + env(safe-area-inset-top))' }}
                 >
                     {SKILLS.map((s) => (
                         <button
                             key={s}
                             data-lem-skill={s}
-                            className="bg-black/60 border border-amber-200/30 rounded px-2 py-1 text-center leading-tight select-none"
+                            className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1 py-0.5 text-center leading-tight select-none"
                         >
-                            <div className="text-[10px] text-amber-100/80 whitespace-nowrap">{SKILL_NAME[s]}</div>
-                            <div ref={setHud('sk_' + s)} className="text-base font-bold text-amber-50" />
+                            <div className="text-[8px] text-amber-100/80 whitespace-nowrap">{SKILL_NAME[s]}</div>
+                            <div ref={setHud('sk_' + s)} className="text-sm font-bold text-amber-50" />
                         </button>
                     ))}
                     <button
                         data-lem-pause="1"
-                        className="bg-black/60 border border-amber-200/30 rounded px-2.5 py-1 text-[11px] font-bold text-amber-50 leading-tight select-none"
+                        className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1.5 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
                     >
                         PAUSE
                     </button>
                     <button
                         data-lem-ff="1"
-                        className="bg-black/60 border border-amber-200/30 rounded px-2.5 py-1 text-[11px] font-bold text-amber-50 leading-tight select-none"
+                        className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1.5 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
                     >
                         FF
                     </button>
