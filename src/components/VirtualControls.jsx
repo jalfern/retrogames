@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useContext } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useContext } from 'react'
 import { dirsFrom, stickVec, STICK_TRAVEL, dpadDirs } from './virtualDir'
 import { PadContext } from './padContext'
 import { padButton, shouldUseStick, waysOf, faceLayout } from './gamepadMap'
@@ -6,6 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
+import { padFitScale, padRowScale } from './padFit'
 import { currentPadType, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
 
@@ -119,6 +120,35 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         }
     }, [])
     const sz = vpadSize(vp.w, vp.h)
+    // #3939 — portrait means the WIDTH (not min-side) is the scarce axis; the
+    // full pad stacks into Sony rows there (see stackFull below).
+    const portrait = vp.h > vp.w
+    // #3939 — fit-to-width. Whatever the pad actually draws must fit between
+    // the safe-area insets; when it doesn't, every cluster shrinks by ONE
+    // uniform factor (padFit law) instead of running off the right edge. The
+    // measurement is DOM-driven so it covers EVERY pad type and game without
+    // duplicating the geometry here; landscape fits at k=1 and stays untouched.
+    const padRef = useRef(null)
+    const fitRef = useRef(1)
+    const measureFit = useCallback(() => {
+        const el = padRef.current
+        if (!el) return
+        const cs = window.getComputedStyle(el)
+        const rect = el.getBoundingClientRect()
+        const usable = rect.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+        const kids = Array.from(el.children).filter((k) => window.getComputedStyle(k).position !== 'fixed')
+        if (!kids.length) return
+        const stack = cs.flexDirection === 'column'
+        const widths = kids.map((k) => k.scrollWidth)
+        const k = stack
+            ? padFitScale(usable, Math.max(...widths))
+            : padRowScale(usable, widths)
+        fitRef.current = k
+        kids.forEach((kid, i) => {
+            kid.style.transform = k < 0.999 ? `scale(${k})` : ''
+            kid.style.transformOrigin = stack || i < kids.length - 1 ? 'bottom left' : 'bottom right'
+        })
+    }, [])
     // Step 5 (#290, feel): the touch pad hides as soon as a keyboard or gamepad is
     // used, and comes back on the next touch.
     const [hidden, setHidden] = useState(false)
@@ -193,6 +223,29 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const [tiltOn, setTiltOn] = useState(false)
     const tiltBase = useRef({ b: 0, g: 0 })
     const tiltSeen = useRef({ b: 0, g: 0 })
+
+    // #3939 — re-fit after every commit that can change what is drawn (pad
+    // type switch, visibility, viewport) and on every viewport move, including
+    // Safari's toolbar collapse (visualViewport), so the pad never sits with
+    // controls off-screen.
+    useLayoutEffect(() => {
+        measureFit()
+        const vv = window.visualViewport
+        window.addEventListener('resize', measureFit)
+        window.addEventListener('orientationchange', measureFit)
+        if (vv) {
+            vv.addEventListener('resize', measureFit)
+            vv.addEventListener('scroll', measureFit)
+        }
+        return () => {
+            window.removeEventListener('resize', measureFit)
+            window.removeEventListener('orientationchange', measureFit)
+            if (vv) {
+                vv.removeEventListener('resize', measureFit)
+                vv.removeEventListener('scroll', measureFit)
+            }
+        }
+    }, [vp, ptype, visible, hidden, secondPad, thirdAction, secondActionProp, diag, skin, measureFit])
 
     const fire = useCallback((code, type) => {
         window.dispatchEvent(new KeyboardEvent(type, {
@@ -877,57 +930,126 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             <path d={d} />
         </svg>
     )
+    const fullDpadBox = (
+        <div
+            data-vc="dpad"
+            ref={dPadRef}
+            className="relative touch-none select-none"
+            style={{ width: dFull, height: dFull }}
+            onTouchStart={dTS}
+            onTouchMove={dTM}
+            onTouchEnd={dTE}
+            onMouseDown={dMD}
+            onMouseMove={dMM}
+            onMouseUp={dMU}
+            onMouseLeave={dMU}
+        >
+            <div className={`absolute top-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowUp')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 19V5M5 12l7-7 7 7', isHeld('ArrowUp'))}</div>
+            <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowDown')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 5v14M19 12l-7 7-7-7', isHeld('ArrowDown'))}</div>
+            <div className={`absolute left-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowLeft')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M19 12H5M12 19l-7-7 7-7', isHeld('ArrowLeft'))}</div>
+            <div className={`absolute right-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowRight')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M5 12h14M12 5l7 7-7 7', isHeld('ArrowRight'))}</div>
+        </div>
+    )
+    const fullStickBox = (
+        <div
+            data-vc="fixedstick"
+            ref={fzZoneRef}
+            className="relative touch-none select-none"
+            style={{ width: sz.stick, height: sz.stick }}
+            onTouchStart={fzTS}
+            onTouchMove={fzTM}
+            onTouchEnd={fzTE}
+            onTouchCancel={fzTE}
+            onMouseDown={fzMD}
+            onMouseMove={fzMM}
+            onMouseUp={fzMU}
+            onMouseLeave={fzMU}
+        >
+            <div
+                className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${STICK_RING}`}
+                style={{ width: STICK_TRAVEL * 2, height: STICK_TRAVEL * 2 }}
+            />
+            <div
+                ref={fzKnobRef}
+                className={`absolute top-1/2 left-1/2 ${KNOB}`}
+                style={{ width: sz.knob, height: sz.knob, transform: 'translate(-50%, -50%)' }}
+            />
+        </div>
+    )
+    const faceGrid = (
+        <div
+            data-vc="facediamond"
+            className="grid items-center justify-items-center"
+            style={{ gridTemplateColumns: `repeat(3, ${btnFull}px)`, gridTemplateRows: `repeat(3, ${Math.round(btnFull * 0.8)}px)` }}
+        >
+            {fxT && fxBtn(fxT, 2, 1, 'bg-white/30', 'bg-white/10')}
+            {fxL && fxBtn(fxL, 1, 2, 'bg-white/30', 'bg-white/10')}
+            {secondAction && (
+                <div
+                    data-vc="b"
+                    data-key={secondAction.code}
+                    style={{ gridColumn: 3, gridRow: 2, width: btnFull, height: btnFull }}
+                    className={`${skinChip(exHeld.has(secondAction.code), 'bg-orange-400/40', 'bg-orange-500/25', 'rounded-full')} touch-none`}
+                    {...exBind(secondAction.code)}
+                >
+                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(secondAction.label || 'B').length) }}>{verbOf(secondAction.label || 'B')}</span>
+                </div>
+            )}
+            {showA && (
+                <div
+                    data-vc="a"
+                    data-key="Space"
+                    style={{ gridColumn: 2, gridRow: 3, width: btnFull, height: btnFull }}
+                    className={`${skinChip(exHeld.has('Space'), 'bg-red-400/40', 'bg-red-500/25', 'rounded-full')} touch-none`}
+                    {...exBind('Space')}
+                >
+                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabel.length) }}>{aLabel}</span>
+                </div>
+            )}
+        </div>
+    )
     const fullLeft = (
         <div className="flex items-end select-none" style={{ gap: sz.gap }}>
             <div className="flex flex-col items-center gap-1">
                 {(shL2 || shL) ? (
                     <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
                 ) : null}
-                <div
-                    data-vc="dpad"
-                    ref={dPadRef}
-                    className="relative touch-none select-none"
-                    style={{ width: dFull, height: dFull }}
-                    onTouchStart={dTS}
-                    onTouchMove={dTM}
-                    onTouchEnd={dTE}
-                    onMouseDown={dMD}
-                    onMouseMove={dMM}
-                    onMouseUp={dMU}
-                    onMouseLeave={dMU}
-                >
-                    <div className={`absolute top-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowUp')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 19V5M5 12l7-7 7 7', isHeld('ArrowUp'))}</div>
-                    <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowDown')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 5v14M19 12l-7 7-7-7', isHeld('ArrowDown'))}</div>
-                    <div className={`absolute left-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowLeft')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M19 12H5M12 19l-7-7 7-7', isHeld('ArrowLeft'))}</div>
-                    <div className={`absolute right-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowRight')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M5 12h14M12 5l7 7-7 7', isHeld('ArrowRight'))}</div>
-                </div>
+                {fullDpadBox}
             </div>
-            <div
-                data-vc="fixedstick"
-                ref={fzZoneRef}
-                className="relative touch-none select-none"
-                style={{ width: sz.stick, height: sz.stick }}
-                onTouchStart={fzTS}
-                onTouchMove={fzTM}
-                onTouchEnd={fzTE}
-                onTouchCancel={fzTE}
-                onMouseDown={fzMD}
-                onMouseMove={fzMM}
-                onMouseUp={fzMU}
-                onMouseLeave={fzMU}
-            >
-                <div
-                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${STICK_RING}`}
-                    style={{ width: STICK_TRAVEL * 2, height: STICK_TRAVEL * 2 }}
-                />
-                <div
-                    ref={fzKnobRef}
-                    className={`absolute top-1/2 left-1/2 ${KNOB}`}
-                    style={{ width: sz.knob, height: sz.knob, transform: 'translate(-50%, -50%)' }}
-                />
-            </div>
+            {fullStickBox}
         </div>
     )
+    // #3939 — the PORTRAIT full pad. Landscape sits wide and fits (and stays
+    // as it is); at phone-portrait widths the two-side layout measured ~530px
+    // on a 390px phone, so everything right of the stick fell off the edge
+    // (Jon's iPhone: "only D-pad + stick usable"). Portrait re-stacks into
+    // the Sony Remote Play arrangement Jon asked for — shoulders top row,
+    // d-pad-in-a-circle left and face-diamond-in-a-circle right, stick circle
+    // below — translucent over the game (no panel, the game doesn't move),
+    // thin light rings, and the whole stack fitted to the width by padFit.
+    const stackFull = tFull && portrait && diamond
+    const faceGridH = Math.round(btnFull * 0.8) * 3
+    const stackRows = stackFull ? (
+        <>
+            {(shL2 || shL || shR || shR2) ? (
+                <div className="flex justify-between items-end select-none" style={{ gap: sz.gap }}>
+                    <div className="flex items-end" style={{ gap: sz.gap }}>{shL2 && shChip(shL2)}{shL && shChip(shL)}</div>
+                    <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
+                </div>
+            ) : null}
+            <div className="flex justify-between items-center select-none" style={{ gap: sz.gap }}>
+                <div className="relative shrink-0" style={{ width: dFull, height: dFull }}>
+                    <span aria-hidden="true" className="absolute rounded-full border border-white/25 pointer-events-none" style={{ left: -8, top: -8, right: -8, bottom: -8 }} />
+                    {fullDpadBox}
+                </div>
+                <div className="relative shrink-0" style={{ width: btnFull * 3, height: faceGridH }}>
+                    <span aria-hidden="true" className="absolute rounded-full border border-white/25 pointer-events-none" style={{ left: 0, right: 0, top: (faceGridH - btnFull * 3) / 2, height: btnFull * 3 }} />
+                    {faceGrid}
+                </div>
+            </div>
+            <div className="flex justify-start select-none">{fullStickBox}</div>
+        </>
+    ) : null
 
     const stickZone = floatMode && (
         <div
@@ -979,9 +1101,16 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             <div
                 data-vc="1"
                 data-skin={skinId}
-                className="fixed left-0 right-0 flex justify-between items-end z-50 pointer-events-auto select-none"
+                data-portrait={stackFull ? 'stack' : undefined}
+                className={`fixed left-0 right-0 flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-auto select-none`}
                 style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
+                ref={padRef}
             >
+                {/* #3939 portrait full pad: Sony rows (shoulders / circles /
+                    stick) instead of the two-side landscape layout, which at
+                    phone-portrait widths ran off the right edge. */}
+                {stackFull ? stackRows : (
+                <>
                 {/* Left control, by CONTROLLER TYPE (#3108): pointer — nothing
                     (the canvas is the surface); tilt — enable/re-centre pill;
                     full — Sony cluster; stick — fixed stick (method) or a
@@ -1121,36 +1250,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         {(shR || shR2) ? (
                             <div className="flex items-end" style={{ gap: sz.gap }}>{shR && shChip(shR)}{shR2 && shChip(shR2)}</div>
                         ) : null}
-                        <div
-                            data-vc="facediamond"
-                            className="grid items-center justify-items-center"
-                            style={{ gridTemplateColumns: `repeat(3, ${btnFull}px)`, gridTemplateRows: `repeat(3, ${Math.round(btnFull * 0.8)}px)` }}
-                        >
-                            {fxT && fxBtn(fxT, 2, 1, 'bg-white/30', 'bg-white/10')}
-                            {fxL && fxBtn(fxL, 1, 2, 'bg-white/30', 'bg-white/10')}
-                            {secondAction && (
-                                <div
-                                    data-vc="b"
-                                    data-key={secondAction.code}
-                                    style={{ gridColumn: 3, gridRow: 2, width: btnFull, height: btnFull }}
-                                    className={`${skinChip(exHeld.has(secondAction.code), 'bg-orange-400/40', 'bg-orange-500/25', 'rounded-full')} touch-none`}
-                                    {...exBind(secondAction.code)}
-                                >
-                                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(secondAction.label || 'B').length) }}>{verbOf(secondAction.label || 'B')}</span>
-                                </div>
-                            )}
-                            {showA && (
-                                <div
-                                    data-vc="a"
-                                    data-key="Space"
-                                    style={{ gridColumn: 2, gridRow: 3, width: btnFull, height: btnFull }}
-                                    className={`${skinChip(exHeld.has('Space'), 'bg-red-400/40', 'bg-red-500/25', 'rounded-full')} touch-none`}
-                                    {...exBind('Space')}
-                                >
-                                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabel.length) }}>{aLabel}</span>
-                                </div>
-                            )}
-                        </div>
+                        {faceGrid}
                     </div>
                 ) : thirdAction ? (
                     <div className="flex items-end select-none" style={{ gap: sz.gap }}>
@@ -1227,6 +1327,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     </div>
                 ) : (
                     <div className="w-2" />
+                )}
+                </>
                 )}
 
                 {/* Second-player pad (local 2P titles) */}
