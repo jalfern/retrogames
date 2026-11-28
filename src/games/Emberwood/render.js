@@ -920,7 +920,14 @@ void main(){
             setTex(d, dr.kind === 'ember' ? `ember/${anim}` : dr.kind)
             d.mesh.position.set(FX(dr.x), dr.y, 5 + Math.sin(tSec * 5 + dr.t * 0.1) * 1.5)
             const dl2 = probeLight(dr.x, dr.y, dark)
-            d.mat.color.setRGB(dl2, dl2, dl2)
+            // #3966 waiting heart: pulses where it lies while the hero is at
+            // full health — the same fuse-pulse idiom as the bomb — so the
+            // kept heal reads without a word.
+            const wating = dr.kind === 'heart' && sim.hero.hp >= sim.hero.max
+            if (wating) {
+                const wp = Math.floor(tSec * 5 + dr.t * 0.1) % 2 === 0 ? 1.9 : 1
+                d.mat.color.setRGB(dl2 * wp, dl2 * (wp > 1 ? 0.7 : 1), dl2 * (wp > 1 ? 0.7 : 1))
+            } else d.mat.color.setRGB(dl2, dl2, dl2)
             d.shadow.position.set(FX(dr.x), dr.y, 0.12)
         }
         for (let i = 0; i < projPool.length; i++) {

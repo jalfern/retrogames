@@ -548,6 +548,13 @@ function spawnDrop(sim, x, y, kind) {
     sim.drops.push({ kind, x, y, t: 0 })
 }
 
+// #3966 waiting hearts: a heart picked up at full health used to vanish
+// through Math.min — a heal spent on nothing. Genre law (the lineage this
+// game descends from): a heart at full health WAITS on the ground — neither
+// magnet nor pickup answers to it while the hero is whole; the moment HP
+// drops it flies in as before. hashState mixes no drops and golden traces
+// capture no drops, so the rule is hash- and trace-neutral by construction;
+// kill schedules and rng consumption are untouched (no sim.rng() here).
 function stepPickups(sim) {
     const h = sim.hero
     for (let i = sim.drops.length - 1; i >= 0; i--) {
@@ -555,6 +562,8 @@ function stepPickups(sim) {
         p.t++
         const dx = h.x - p.x, dy = h.y - p.y
         const d2 = dx * dx + dy * dy
+        const waiting = p.kind === 'heart' && h.hp >= h.max
+        if (waiting) continue
         if (d2 < 20 * 20) { p.x += dx * 0.18; p.y += dy * 0.18 }
         if (d2 < 8 * 8) {
             if (p.kind === 'ember') { sim.score += 1; sim.items._e = (sim.items._e || 0) + 1; emit(sim, 'coin', p.x, p.y) }
