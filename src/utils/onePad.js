@@ -116,13 +116,22 @@ export function normalizePad(raw = {}, method = 'stick') {
     pad.aimLeft = !!r.aimLeft || aq.left
     pad.aimRight = !!r.aimRight || aq.right
 
-    const p = r.pointer || {}
+    let p = r.pointer || {}
+    // #3949: deliver a latched press once — a pointer-method sample is exactly
+    // the reader that can miss a sub-frame tap, so it reports the press's own
+    // down edge here; the next sample reads the release (the gesture commits).
+    if (method === 'pointer' && raw === held && !p.down && pendingPress) {
+        if (Date.now() - pendingPress.at <= PRESS_LATCH_MS)
+            p = { x: pendingPress.x, y: pendingPress.y, down: true, alt: pendingPress.alt }
+        pendingPress = null
+    }
     pad.pointer = {
         x: clamp01(num(p.x)),
         y: clamp01(num(p.y)),
         down: !!p.down,
         alt: !!p.alt,
     }
+    if (raw === held && pad.pointer.down) pressReported = true
     // A pointer game driven by a gamepad stick (no pointer coords yet) parks the
     // cursor at the stick's position; the game turns stick travel into motion.
     if (method === 'pointer' && (pad.x !== 0 || pad.y !== 0) && !(p.x || p.y)) {
@@ -215,18 +224,37 @@ export function setAimVec(x, y) {
     held.ay = dz.y
 }
 
+// #3949 press-latch: pointer events arrive as DOM events, but the pad is
+// SAMPLED — once per frame/tick. A press whose down and up both land between
+// two samples (a quick click, a light trackpad tap; the reported repro is
+// three taps on a Lemmings walker, every one silent) is invisible to the
+// loop, and the shared press-preview-release gesture (#432) commits on the
+// release EDGE — so the tap is dropped with not even a refusal buzz.
+// Latch such a press: the next pointer-method sample of slot 1 reports it
+// once (its own down edge), and the sample after reads the release — the
+// gesture sees exactly what a press held one frame would look like. A press
+// that was reported live never latches; a latch older than half a second is
+// stale (the loop was not sampling — menu, pause, another screen) and dies.
+let pendingPress = null     // { x, y, alt, at } — pressed, released, never reported
+let pressReported = false   // the live press has been reported by some sample
+const PRESS_LATCH_MS = 500
+
 // The pointer (a drag on the canvas for a pointer game): x / y normalized 0..1
 // to the canvas, down = pressed, alt = the second gesture. down false clears it.
 export function setPointer(x, y, down, alt) {
     rawSlot(1).px = numRaw(x)
     rawSlot(1).py = numRaw(y)
+    const px0 = held.pointer.x, py0 = held.pointer.y   // where the pointer stood BEFORE this write
+    if (down && !held.pointer.down) { pressReported = false; pendingPress = null }   // press begins: an older latch is superseded
+    else if (!down && held.pointer.down && !pressReported)     // press vanished unseen: latch it
+        pendingPress = { x: px0, y: py0, alt: !!alt, at: Date.now() }   // AT ITS LAST SEEN SPOT — release calls often zero the coords
     held.pointer.x = clamp01(x)
     held.pointer.y = clamp01(y)
     held.pointer.down = !!down
     held.pointer.alt = !!alt
 }
 
-export function clearHeld() { Object.assign(held, blankPad()) }
+export function clearHeld() { Object.assign(held, blankPad()); pendingPress = null; pressReported = false }
 
 // The one pad for a game of `method` from everything currently held.
 export function currentPad(method) { return normalizePad(held, method) }

@@ -23,6 +23,7 @@ import { LEVELS, buildLevel } from '../src/games/Lemmings/levels.js'
 import { LAYOUT } from '../src/games/Lemmings/layout.js'
 import { PRESS, MESSAGES, demoFloatPick, certifyDemoFloat } from '../src/games/Lemmings/attract.js'
 import * as sim from '../src/games/Lemmings/sim.js'
+import * as padMod from '../src/utils/onePad.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { readFileSync } from 'node:fs'
 
@@ -1939,6 +1940,46 @@ section('FLOAT-WHILE-DIGGING (#3925: an airborne digger chews straight down)')
     ok(!vrT.win && vrT.exited === 0,
         `#3932: without the teleports the board delivered ${vrT.exited} — something besides the warp climbs out of the vault`)
     ok(vpaced === 0, `#3932: the no-warp vault ate ${vpaced} bodies to drown/splat — the trap is not dry, its verdict hides in the hazard`)
+
+section('#3949: the press-latch (sub-frame taps) + first-play promises')
+{
+    // A quick click — down and up between two pad samples — used to vanish:
+    // the pad is SAMPLED, the events are not, and gesture #432 commits on the
+    // release EDGE. The latch lives in onePad's set→sample gap, which is pure
+    // module state: provable here without a browser.
+    padMod.clearHeld()
+    padMod.setPointer(0.4, 0.6, true)
+    padMod.setPointer(0, 0, false)                        // games zero the coords on release
+    const s1 = padMod.currentPad('pointer').pointer      // sample 1 carries the press…
+    const s2 = padMod.currentPad('pointer').pointer      // …sample 2 is its release edge
+    ok(s1.down === true && Math.abs(s1.x - 0.4) < 1e-9 && Math.abs(s1.y - 0.6) < 1e-9,
+        `#3949: a sub-frame tap did not latch (sample=${JSON.stringify(s1)}) — quick clicks vanish again`)
+    ok(s2.down === false, '#3949: the latched press never released — the gesture could not commit it')
+    // A press held across a sample is LIVE: it must not latch an extra cycle.
+    padMod.clearHeld()
+    padMod.setPointer(0.2, 0.3, true)
+    const live = padMod.currentPad('pointer').pointer.down
+    padMod.setPointer(0, 0, false)
+    const after = padMod.currentPad('pointer').pointer.down
+    ok(live === true && after === false, `#3949: a held press latched anyway (live=${live} after=${after}) — taps would double-fire`)
+    // A dpad sample must not eat the latch meant for the pointer loop.
+    padMod.clearHeld()
+    padMod.setPointer(0.9, 0.1, true)
+    padMod.setPointer(0, 0, false)
+    const dp = padMod.currentPad('dpad').pointer.down
+    const pt = padMod.currentPad('pointer').pointer
+    ok(dp === false && pt.down === true, `#3949: a dpad sample ate the pointer latch (dpad=${dp} pointer=${pt.down})`)
+    padMod.clearHeld()
+
+    // The first-play UI the issue asked for, pinned in the file that draws it.
+    const src = readFileSync('src/games/Lemmings/index.jsx', 'utf8')
+    ok(!/WASN T/.test(src), "#3949: the apostrophe went missing again — 'THE COUNT WASN T MET' on the end card")
+    ok(/data-lem-retry/.test(src), '#3949: the RETRY button left the end card — a lost run bounces to the title again')
+    ok(/SAVE \{intro\.need\} → EXIT/.test(src), '#3949: the level-intro card vanished — the goal is invisible to a first-timer')
+    ok(/deathTally\.drown\+\+/.test(src) && /deathTally\.fall\+\+/.test(src) && /deathTally\.boom\+\+/.test(src),
+        '#3949: deaths stopped counting by cause — the end card cannot explain how the run was lost')
+    ok(/Math\.floor\(gs\.tick \/ 18\)/.test(src), '#3949: the exit beacon stopped pulsing — nothing marks the goal on screen')
+}
 
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))

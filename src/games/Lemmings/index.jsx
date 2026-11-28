@@ -78,6 +78,7 @@ const LemGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    const [intro, setIntro] = useState(null)          // #3949: level-intro card ("SAVE n → EXIT")
     const [watching, setWatching] = useState(false) // #1637 WATCH: sim.js solve() assigns the skills
     const watchingRef = useRef(false)
     const screenRef = useRef('attract')
@@ -133,6 +134,9 @@ const LemGame = () => {
         let demoFloats = 0                            // #3853 canopies spent by the attract demo this cycle
         let raf = 0, last = 0, acc = 0
         let runCmds = []                          // player-command log of the live run
+        let deathTally = { drown: 0, fall: 0, boom: 0 }   // #3949: the over card explains WHERE the losses happened (cosmetic ledger)
+        let introUntil = null                     // #3949: goal card shows while gs.tick < this
+        const INTRO_TICKS = 150                   // ~2.5 world-seconds at 60 fps — FF speeds it up, pause waits (world clock, never setTimeout)
         let watchScript = null                    // #1637 the solver's commands for the WATCH seat
         const splashes = []                       // #3828 drown splashes: {x,y,t}
         const cries = []                          // #3844 OH NO! sprites: {x,y,t}
@@ -209,6 +213,9 @@ const LemGame = () => {
             floatPlan = floatFor(levelIdx)          // #3892 parachute grants, certified for this board
             demoFloats = 0                            // #3853 each demo cycle may show its own parachute
             runCmds = []
+            deathTally = { drown: 0, fall: 0, boom: 0 }    // #3949 fresh board, fresh ledger
+            introUntil = gs.tick + INTRO_TICKS             // #3949 announce the goal again
+            setIntro({ name: meta.name, need: meta.need, spawn: meta.spawnCount })
             cursor.x = meta.spawn.x; cursor.y = meta.spawn.y - 1
             selected = defaultSkill(meta)
             watchScript = null                            // #1637 a new level starts in your hands
@@ -286,7 +293,7 @@ const LemGame = () => {
                 }
                 // #3844: every death (fall, drown, bomb) counts one scream and
                 // pops an OH NO! on the corpse. A batch dies = one cry.
-                else if (e.type === 'splat') { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.09); deaths++; pushCry(e.x, e.y) }
+                else if (e.type === 'splat') { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.09); deaths++; deathTally.fall++; pushCry(e.x, e.y) }
                 else if (e.type === 'drown') {
                     // #3828: the original's wet, descending "blub" — a soft
                     // splash followed by a sinking tone, not a harsh splat.
@@ -294,9 +301,9 @@ const LemGame = () => {
                     audioController.playSweep(300, 70, 0.4, 'sine', 0.07)
                     const L = gs.lemmings.find((l) => l.id === e.id)
                     if (L) splashes.push({ x: L.x, y: L.y, t: 0 })
-                    deaths++; pushCry(e.x, e.y)
+                    deaths++; deathTally.drown++; pushCry(e.x, e.y)
                 }
-                else if (e.type === 'boom') { deaths++; pushCry(e.x, e.y) }
+                else if (e.type === 'boom') { deaths++; deathTally.boom++; pushCry(e.x, e.y) }
                 else if (e.type === 'dig') audioController.playNoise(0.06, 0.03)
                 // #3863: wood on wood — the plank's landing knock, a short hammer
                 // strike (mid square) layered over a grit tick, never a thud.
@@ -342,7 +349,8 @@ const LemGame = () => {
             if (won || gs.exited > 0) localStorage.setItem('lemmings.board', JSON.stringify([...board(), entry].sort((a, b) => b.score - a.score).slice(0, 8)))
             setEnd({
                 score: gs.score, out: gs.exited, need: meta.need, won,
-                cause: won ? (levelIdx >= LEVELS.length - 1 ? 'EVERY LEDGE CROSSED' : 'LEVEL CLEARED') : 'THE COUNT WASN T MET',
+                cause: won ? (levelIdx >= LEVELS.length - 1 ? 'EVERY LEDGE CROSSED' : 'LEVEL CLEARED') : "THE COUNT WASN'T MET",
+                lost: { ...deathTally },        // #3949: the card says how the run was lost, not just that it was
                 last: won && levelIdx >= LEVELS.length - 1,
             })
             overAtRef.current = performance.now()
@@ -480,6 +488,7 @@ const LemGame = () => {
                     while (acc >= FIXED_DT * 1000) { doSim(); acc -= FIXED_DT * 1000 }
                 }
             }
+            if (introUntil !== null && gs.tick >= introUntil) { introUntil = null; setIntro(null) }   // #3949: the goal card expires on the WORLD clock
             paint()
             syncHud()
             fit.blit()
@@ -709,6 +718,20 @@ const LemGame = () => {
             ctx.fillRect(ex + TS - 2, ey + 2, 2, TS * 2 - 3)
             ctx.fillStyle = 'rgba(89,224,94,0.35)'
             ctx.fillRect(ex + 2, ey + 3, TS - 4, TS * 2 - 6)  // inner light
+            // #3949: goal beacon — a pixel chevron pumping above the door on the
+            // world clock, so first-time eyes find the exit without a legend.
+            // Deterministic (gs.tick), cosmetic, and every era's arcade marked
+            // its goal with a blink.
+            {
+                const lit = Math.floor(gs.tick / 18) % 2 === 0
+                const bx = ex + Math.round(TS / 2) - 3
+                const by = ey - 9
+                ctx.fillStyle = lit ? '#7dffa0' : '#2f7a3f'
+                ctx.fillRect(bx + 2, by, 2, 1)         // tip
+                ctx.fillRect(bx + 1, by + 1, 4, 1)
+                ctx.fillRect(bx, by + 2, 6, 1)         // wings
+                ctx.fillRect(bx + 2, by + 3, 2, 2)     // stem
+            }
 
             // lemmings
             for (const L of gs.lemmings) {
@@ -970,6 +993,11 @@ const LemGame = () => {
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
+        const retryLevel = () => {                    // #3949: replay the ledge that just beat you
+            loadLevel(levelIdx, true)                 // (the arcade question: continue?)
+            setMode('play')
+            audioController.playSweep(330, 660, 0.2, 'square', 0.07)
+        }
         const selectSkill = (s) => {
             if (screenRef.current !== 'play' || pausedRef.current) return
             selected = s
@@ -994,7 +1022,11 @@ const LemGame = () => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') {
-                if (performance.now() - overAtRef.current > 900) setMode('attract')
+                // #3949: R retries the ledge that just beat you; any other key
+                // still returns to the title (the arcade attract contract).
+                if (performance.now() - overAtRef.current > 900) {
+                    if (code === 'KeyR') retryLevel(); else setMode('attract')
+                }
                 return
             }
             if (pausedRef.current) return
@@ -1049,7 +1081,15 @@ const LemGame = () => {
         const onStageDown = (e) => {
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(); return }
-            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            if (sc === 'over') {
+                // #3949: RETRY on the card restarts the ledge; a tap off it
+                // still goes to the title, after the same 900 ms settle.
+                if (performance.now() - overAtRef.current > 900) {
+                    if (e.target.closest && e.target.closest('[data-lem-retry]')) retryLevel()
+                    else setMode('attract')
+                }
+                return
+            }
             if (sc !== 'play' || pausedRef.current) return
             if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1637 a thumb on the hill takes the wheel
             if (e.target.closest && e.target.closest('[data-lem-panel]')) return   // the panel owns its taps
@@ -1309,7 +1349,18 @@ const LemGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className="text-4xl font-black mb-1">{end.cause}</h2>
-                    <p className="text-lg mb-4">{end.score} pts · {end.out}/{end.need} saved{end.last ? ' · ALL LEDGES CROSSED' : ''}</p>
+                    <p className="text-lg mb-1">{end.score} pts · {end.out}/{end.need} saved{end.last ? ' · ALL LEDGES CROSSED' : ''}</p>
+                    {/* #3949: a missed level used to end without a reason. Say
+                        where the lost lemmings went — that's the lesson. */}
+                    {!end.won && end.lost && (end.lost.drown + end.lost.fall + end.lost.boom) > 0 && (
+                        <p className="text-red-300/90 mb-3 text-sm tracking-wide">
+                            LOST — {[
+                                end.lost.drown > 0 && `${end.lost.drown} WASHED AWAY`,
+                                end.lost.fall > 0 && `${end.lost.fall} FELL`,
+                                end.lost.boom > 0 && `${end.lost.boom} BLASTED`,
+                            ].filter(Boolean).join('  ·  ')}
+                        </p>
+                    )}
                     <div className="bg-black/50 border border-amber-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-green-300 font-bold mb-1 tracking-widest">SURVIVOR LEDGER</div>
                         {board().map((r, i) => (
@@ -1318,7 +1369,15 @@ const LemGame = () => {
                             </div>
                         ))}
                     </div>
-                    <p className="mt-5 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                    {/* #3949: the run should end at the ledge, not at the title. */}
+                    <button
+                        data-lem-retry="1"
+                        className="mt-5 px-8 py-2 bg-[#1a1207]/90 border-2 border-amber-300/60 rounded-lg font-black tracking-widest text-amber-100 select-none"
+                        style={{ textShadow: '0 2px 0 #000' }}
+                    >
+                        RETRY
+                    </button>
+                    <p className="mt-3 animate-pulse font-bold text-xs tracking-wider opacity-80">RETRY = TAP / R — ANY OTHER KEY: TITLE</p>
                 </div>
             )}
 
@@ -1359,6 +1418,23 @@ const LemGame = () => {
                     >
                         FF
                     </button>
+                </div>
+            )}
+
+            {/* #3949: level-intro card — a first-time player could not tell
+                the goal was "get 4 of 9 to the door"; the HUD OUT counter is
+                the only hint. The card states the win condition over the board
+                for the first breath of the level, then fades away on the WORLD
+                clock (never a setTimeout — FF and pause carry it honestly). */}
+            {play && intro && (
+                <div className="absolute inset-x-0 z-[60] flex justify-center pointer-events-none" style={{ top: '44%' }}>
+                    <div className="bg-black/75 border-2 border-green-400/60 rounded-lg px-5 py-3 text-center font-mono shadow-[0_4px_18px_rgba(0,0,0,0.7)]">
+                        <div className="text-[10px] tracking-[0.3em] text-amber-200/80">{intro.name}</div>
+                        <div className="text-xl font-black text-green-300 mt-1" style={{ textShadow: '0 2px 0 #000' }}>
+                            SAVE {intro.need} → EXIT
+                        </div>
+                        <div className="text-[10px] text-white/70 mt-1">GET {intro.need} OF {intro.spawn} TO THE DOOR</div>
+                    </div>
                 </div>
             )}
 
