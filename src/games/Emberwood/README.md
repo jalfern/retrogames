@@ -74,6 +74,16 @@ Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
   blasts monsters). C drinks. Standing at a shopkeeper and pressing A trades.
 - Keys are consumable currency; one mossy door wants the BIG KEY.
 - The husk deflects frontal hits (arrows and steel) — kill it from behind.
+- **#3966 waiting hearts:** a heart drop at full health does **not** vanish.
+  `stepPickups` neither magnet-pulls nor collects a heart while
+  `hp >= max` — it waits where it fell, pulsing (render.js, the bomb-fuse
+  idiom, so "kept for later" reads without a word), and flies in the moment
+  the hero is hurt. Before this, `Math.min(h.max, h.hp + 1)` ate a whole heal
+  on footwear. No rng consumed, kill schedules untouched; `hashState` mixes
+  no drops and golden traces capture none, so the port contract holds —
+  `goldentracecheck` re-derives byte-equal. `emberwoodcheck` gates it:
+  survives-at-full, no-magnet, heals-on-wound, embers-unaffected,
+  hash-neutral-while-whole, determinism double-run.
 - The Maw is armored until its thorn-cycle opens; the Wyrm is scale-cloaked —
   an arrow into the open maw staggers it so the sword can reach the core.
 - Grass respawns nothing (cuts are permanent) but monsters respawn on re-entry

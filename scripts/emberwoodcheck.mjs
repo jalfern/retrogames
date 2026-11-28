@@ -327,6 +327,67 @@ function arcScript(seed) {
     ok(p.route.some(r => r.type === 'plate'), 'the solver pushes the dungeon-1 block onto its plate to open the switch-door')
 }
 
+// ---- #3966 waiting hearts: a heart at full health waits — never wasted ----
+// Rooms are cleared harness-side: contact knockback shoves even an invincible
+// hero (pre-existing engine law), and a drifting hero would test the wrong
+// thing here.
+{
+    const s = createSim(77)
+    spawnRoom(s, 'ow-00', [6, 5])
+    s.enemies.length = 0
+    const h = s.hero
+    ok(h.hp >= h.max, `waiting-hearts: hero is whole at spawn (hp ${h.hp}/${h.max})`)
+    s.drops.length = 0
+    const hx0 = h.x, hy0 = h.y
+    s.drops.push({ kind: 'heart', x: h.x + 6, y: h.y, t: 0 })
+    for (let i = 0; i < 60; i++) stepSim(s, inp({}))
+    const w = s.drops.find((p) => p.kind === 'heart')
+    ok(!!w, 'waiting-hearts: a heart at full health survives a second at the hero’s feet')
+    ok(w && Math.abs(w.x - (hx0 + 6)) < 1e-9 && Math.abs(w.y - hy0) < 1e-9, 'waiting-hearts: a waiting heart is not magnet-pulled')
+    ok(h.hp === h.max && h.x === hx0 && h.y === hy0, 'waiting-hearts: whole hero stays whole and still (no phantom heal)')
+    h.inv = 0; h.hp = h.max - 1
+    let healed = -1
+    for (let i = 0; i < 60; i++) { stepSim(s, inp({})); if (h.hp >= h.max) { healed = i; break } }
+    ok(healed >= 0 && healed < 30, `waiting-hearts: a kept heart heals within ${healed} ticks of the first wound`)
+    ok(!s.drops.some((p) => p.kind === 'heart'), 'waiting-hearts: the kept heal is spent when it lands')
+}
+{ // the guard is heart-only: embers still fly and pay while a heart waits
+    const s = createSim(77)
+    spawnRoom(s, 'ow-00', [6, 5])
+    s.enemies.length = 0
+    const h = s.hero
+    s.drops.length = 0
+    s.drops.push({ kind: 'heart', x: h.x + 4, y: h.y, t: 0 })
+    s.drops.push({ kind: 'ember', x: h.x - 4, y: h.y, t: 0 })
+    const e0 = s.score
+    for (let i = 0; i < 20; i++) stepSim(s, inp({}))
+    ok(s.score === e0 + 1 && !s.drops.some((p) => p.kind === 'ember') && s.drops.some((p) => p.kind === 'heart'),
+        'waiting-hearts: embers still magnet in at full health — only hearts wait')
+}
+{ // port spec holds: a waiting heart contributes nothing to hashState while whole
+    const a = createSim(31), b = createSim(31)
+    spawnRoom(a, 'ow-00', [6, 5]); spawnRoom(b, 'ow-00', [6, 5])
+    a.enemies.length = 0; b.enemies.length = 0
+    a.drops.push({ kind: 'heart', x: a.hero.x + 6, y: a.hero.y, t: 0 })
+    for (let i = 0; i < 120; i++) {
+        stepSim(a, inp({})); stepSim(b, inp({}))
+    }
+    ok(a.drops.length === 1 && hashState(a) === hashState(b),
+        'waiting-hearts: hash-neutral while whole (golden traces / ports see nothing)')
+}
+{ // determinism: the rule consumes no rng — same seed, same trajectory
+    const tr = () => {
+        const s = createSim(91)
+        const out = []
+        for (let i = 0; i < 240; i++) {
+            stepSim(s, inp({ lx: (i % 30 < 15 ? 1 : -1), ly: (i % 53 < 25 ? -1 : 1), ap: i % 13 === 0 }))
+            out.push(hashState(s))
+        }
+        return out.join(',')
+    }
+    ok(tr() === tr(), 'waiting-hearts: double-run determinism holds with waits in the world')
+}
+
 // ---- 5b. #781 stage 2: doors that lead somewhere, signposts, blade tier, new species ----
 {
     // an opened door carries the hero to the next room; a closed one does not
