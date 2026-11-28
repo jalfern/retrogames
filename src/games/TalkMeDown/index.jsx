@@ -1352,8 +1352,16 @@ export default function TalkMeDown() {
                     <div className="font-mono text-xs tracking-widest text-emerald-200/70">{WATCH_ATTRACT_HINT}</div>
                 </div>
             )}
+            {/* #3950: the old viewport offset (bottom 12.5rem, left .75rem — the
+                pad-seat pattern) parked ▶ WATCH ON the module's lower-left: it hid
+                wire 1's lower run and the aim dash under it. The pill now docks
+                top-centre — the chrome bar band the WatchToast already owns:
+                ARCADE/FEEDBACK sit left, PAUSE/PADS right, and the centre column
+                is free chrome at every viewport (portrait keeps it fully above the
+                letterboxed canvas; at 16:9 it only ever touches the empty canvas
+                top margin, never HUD text — #3939 discipline). */}
             {screen === 'play' && !paused && !netUi && (
-                <div className="absolute pointer-events-auto z-50" style={{ bottom: 'calc(12.5rem + var(--sab, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(0.75rem + var(--sat, 0px))', left: '50%', transform: 'translateX(-50%)' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

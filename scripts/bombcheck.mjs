@@ -756,6 +756,27 @@ const ok = (name, cond, extra = '') => {
         const artSrc16 = readFileSync(new URL('../src/games/TalkMeDown/art.js', import.meta.url), 'utf8')
         ok('the back plate draws the pocket and the action hint (source pin)', /IN HAND/.test(artSrc16) && /A PUTS IT BACK/.test(artSrc16) && /A PULLS IT OUT/.test(artSrc16) && /EMPTY SLOT/.test(artSrc16) && /BLOCKED/.test(artSrc16))
     }
+
+    // #3950 first-time-player pins: ▶ WATCH must not park on the module (its
+    // old viewport offset hid wire 1 + the aim dash at 16:9 desktop); BLACK
+    // needs a casing (it vanished on the dark plate); the aimed wire gets
+    // brackets, not just the 9x3px dash.
+    {
+        const vSrc17 = readFileSync(new URL('../src/games/TalkMeDown/index.jsx', import.meta.url), 'utf8')
+        ok('the play WATCH pill docks top-centre chrome, off the module (source pin)',
+            /the chrome bar band the WatchToast already owns/.test(vSrc17) &&
+            /top: 'calc\(0\.75rem \+ var\(--sat, 0px\)\)', left: '50%', transform: 'translateX\(-50%\)'\}?/.test(vSrc17) &&
+            !/bottom: 'calc\(12\.5rem \+ var\(--sab, 0px\)\)', left: 'calc\(0\.75rem \+ var\(--sal, 0px\)\)'/.test(vSrc17))
+        const aSrc17 = readFileSync(new URL('../src/games/TalkMeDown/art.js', import.meta.url), 'utf8')
+        ok('BLACK has a casing sheath and a lifted lit variant (source pin)',
+            /wireCase: \{ 5: '#565b63' \}/.test(aSrc17) &&
+            /wireCaseHi: \{ 5: '#aeb4bd' \}/.test(aSrc17) &&
+            /wireHi: \[[^\]]*'#9aa0aa'\]/.test(aSrc17) &&
+            /const cs = lit \? P\.wireCaseHi\[color\] : P\.wireCase\[color\]/.test(aSrc17))
+        ok('the aimed NEON wire gets corner brackets (source pin)',
+            /const blink = tick % 20 < 12/.test(aSrc17) &&
+            /moveTo\(x - 5, bt \+ 10\); g\.lineTo\(x - 5, bt\); g\.lineTo\(x \+ 7, bt\)/.test(aSrc17))
+    }
 }
 
 console.log(`\nbombcheck: ${pass} pass, ${fail} fail`)
