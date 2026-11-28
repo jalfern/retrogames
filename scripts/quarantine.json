@@ -1,8 +1,6 @@
 {
   "doc": "#2176 — red-main-2h quarantine list. One nightly check may be quarantined (skipped by scripts/run-checks.mjs in both modes) while a red main is fixed properly. Every entry MUST name an OPEN issue: {\"label\": \"<npm alias, or alias -- --mutate>\", \"issue\": <n>, \"reason\": \"<one line>\"}. Entries without an issue number are ignored (with a warning). Remove the entry in the PR that fixes the check.",
   "checks": [
-    { "label": "watchpillcheck", "issue": 3952, "reason": "Emberwood toast no longer clears its pill (regression from #3937); fixed in #3952" },
-    { "label": "attractcheck", "issue": 3953, "reason": "attract anchors drifted (LEMMINGS-LITE copy line, LODE RUNNER-LITE bg-black/55); fixed in #3953" },
     { "label": "missileplay", "issue": 3969, "reason": "partner-fires 'no launch' flake on saturated CI box (nightly 46173948369); 37/37 local at ff029ba — harden tick-wait in #3969" }
   ]
 }
