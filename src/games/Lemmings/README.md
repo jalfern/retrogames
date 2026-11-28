@@ -149,8 +149,9 @@ breakable — every pin here has survived a manual mutation.
   fling a trap tenant from one wall to the other while the plinth wall keeps
   its verdict. The original's map-wide teleports — a pair whose two mouths sit
   on opposite ends of the board, opening shortcuts that re-shape the route —
-  are unowned: they need a board designed around them, where the crossing the
-  solver proves is genuinely decided by the warp rather than sealed under it.
+  shipped in #3932 (THE ISLE: the crossing the solver proves is decided by
+  the warp; see Closed). What stays unowned: mouths that MOVE or switch — a
+  pair you can re-link mid-level is Lemmings 2 territory.
 - Vents blow forever (#3879): no on/off puzzle state — switched gusts are
   Lemmings 2 territory and unowned until the family's next PR. (The other
   half of the old vent gap — walkers ignoring the stream — shipped in #3930;
@@ -162,6 +163,23 @@ breakable — every pin here has survived a manual mutation.
 
 ## Closed
 
+- #3932 (board ladder 2/4) — **THE ISLE, the warp-declared crossing**: the
+  honest gap the trench pair left open now has its home board. A pond two
+  rows deep (cols 12–15) splits the spawn bank from the isle, and every pond
+  law still holds there: water reads walkable and claims the step (#3828),
+  planks refuse it (water is never a shelf, #3866/#3908), and a faller
+  carries no drift — so the ONLY crossing inside the solver's vocabulary is
+  the maw pair (11,23)↔(16,23): arrive walking, leave walking, the crossing
+  ends mid-stride. The proof rides what the warp cannot do — the isle is cut
+  from the mainland by a DRY moat (cols 24–27, steel floor, the SHELF's own
+  laying site), so the warped quota still needs its cargo road at row 24.
+  Zero build strands the crowd ON the island (exit 0, pinned); take the
+  maws away and the crowd drowns at the lip (exit 0, pinned) — both sharper
+  than the `proves: build` loop, plus a replay pin demanding ≥ need `tp`
+  events so the warp sits in the RECORDED line, not merely in the rules. A
+  vent off the bank lip (rows 20–21) carries the player's visible shortcut
+  — a chuted body drifts pond-side — a road the solver can never ride
+  (#3827's no-float law), so the drift never touches a proof.
 - #3932 (board ladder 1/4) — **THE SHELF, the plank-shelf climb-over**: the
   fifth board makes the road do the original's second trick — wood lifts the
   crowd onto terrain feet can't reach. A two-row moat (the sloped span's own

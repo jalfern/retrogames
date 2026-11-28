@@ -1809,6 +1809,55 @@ section('FLOAT-WHILE-DIGGING (#3925: an airborne digger chews straight down)')
     ok(r0.exited === 0, `#3932: zero build still delivered ${r0.exited} — the moat leaks, the climb-over is not cargo-gated`)
 }
 
+// ------------------------------------------------------------- #3932 ----------
+{
+    section('THE ISLE (#3932: the warp-declared crossing — board ladder 2/4)')
+    const { meta, grid } = buildLevel(5)
+    ok(meta.name === 'THE ISLE', `level 5 is ${meta.name}, not THE ISLE — the ladder slot was taken`)
+    // the pond: two full rows of water, and NOTHING solid in its columns
+    // between the surface row and the steel floor — the crossing cannot be
+    // walked, stepped down, or laid over (water is never a shelf).
+    ok(grid[23 * sim.W + 12] === sim.WATER && grid[24 * sim.W + 15] === sim.WATER,
+        '#3932: THE ISLE pond lost depth — a row of the channel is dry and walkable')
+    ok(grid[23 * sim.W + 16] === sim.DIRT && grid[23 * sim.W + 11] === sim.DIRT,
+        '#3932: a maw bank washed out — the lip at col 11 or the isle at col 16 is gone')
+    // the maws: pair intact, both skies clear. If a plank ever covers a sky
+    // row the mouths die (#3931 seal law) and the board's premise is dead.
+    const tps = meta.teleports || []
+    ok(tps.length === 2 && tps[0].pair === 1 && tps[1].pair === 0 && tps[0].x === 11 && tps[1].x === 16,
+        '#3932: THE ISLE teleport pair was rewired — the pond crossing is no longer the board')
+    for (const m of tps) {
+        ok(grid[(m.y - 1) * sim.W + m.x] === sim.AIR && grid[(m.y - 2) * sim.W + m.x] === sim.AIR,
+            `#3932: maw (${m.x},${m.y}) lost its sky — dead steel, the warp crossing is sealed`)
+    }
+    // the dry moat: the cargo gate behind the isle — two rows open to steel,
+    // both rims two-tile walls, exactly the SHELF's laying site.
+    ok(grid[23 * sim.W + 24] === sim.AIR && grid[24 * sim.W + 27] === sim.AIR && grid[25 * sim.W + 26] === sim.STEEL,
+        '#3932: the isle moat lost its depth — the cargo gate is fillable on foot')
+    // the proof line: the quota crosses the POND by warp (tp events in the
+    // replay, not pacing at the lip) AND the MOAT by wood.
+    const r = runSolver(5)
+    let tp = 0
+    const rp = sim.replay(meta, grid, r.cmds, { onTick: (g) => { tp += g.events.filter(e => e.type === 'tp').length } })
+    ok(rp.win && rp.exited >= meta.need,
+        `#3932: replaying THE ISLE script delivers ${rp.exited}/${meta.need} — the recorded line does not carry the quota`)
+    ok(tp >= meta.need, `#3932: the replay warps ${tp} bodies, below the need of ${meta.need} — the crossing is not the warp, the board premise is gone`)
+    ok(r.cmds.some(c => c.skill === 'build'),
+        '#3932: THE ISLE script spends no cargo — the moat crossing is luck, not carpentry')
+    let road = 0
+    for (let x = 24; x <= 27; x++) if (rp.grid[24 * sim.W + x] === sim.PLANK) road++
+    ok(road === 4, `#3932: the moat road is ${road}/4 planks at row 24 — the mainland road is incomplete`)
+    // sharper than the proves loop: zero build strands the quota ON the isle —
+    // the warp still runs, but an island without a bridge exits nobody.
+    const r0 = sim.solve(sim.makeGame({ ...meta, skills: { ...meta.skills, build: 0 } }, grid))
+    ok(r0.exited === 0, `#3932: zero build still delivered ${r0.exited} — the moat leaks, the isle is not cargo-gated`)
+    // and the mirror: take the WARP away and the pond is uncrossable — the
+    // solver drowns its crowd at col 12 (no plank over water, no drift, no
+    // float offer). The exit the wood guards is only reachable by the maws.
+    const rW = sim.solve(sim.makeGame({ ...meta, teleports: undefined }, grid))
+    ok(!rW.win && rW.exited === 0, `#3932: without the teleports the board still delivered ${rW.exited} — something besides the warp crosses the pond`)
+}
+
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)

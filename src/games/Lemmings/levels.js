@@ -302,6 +302,60 @@ export const LEVELS = [
             return c.g
         },
     },
+    {
+        name: 'THE ISLE', time: 170,
+        spawn: { x: 4.5, y: 23 }, exit: { x: 36, y: 22 },
+        spawnCount: 10, spawnEvery: 55, need: 6,
+        // #3932 board ladder 2/4 — THE ISLE, a board the WARP decides. The
+        // README's honest gap for teleports was “a board designed around them,
+        // where the crossing the solver proves is genuinely decided by the
+        // warp rather than sealed under it” — this is that board. Two maws
+        // link the banks of a real pond (cols 12–15, two rows of open water):
+        // the solver's walkers drown at col 12 (water reads walkable and
+        // claims them, #3828/#3859), planks refuse the pond (water is never a
+        // shelf, #3866/#3908), and a faller carries no drift, so NOTHING in
+        // the solver's vocabulary crosses the water except stepping onto the
+        // maw at (11,23) — the whole crowd crosses pond-side by warp, and the
+        // exit sits beyond the isle. The proof rides what the warp cannot do:
+        // the isle is cut from the mainland by a DRY moat (cols 24–27, steel
+        // floor — the SHELF's own laying site), so the quota that lands on
+        // rock still needs a cargo road at row 24 to walk out of it. Take the
+        // wood and the warp still delivers — to an island, and an island with
+        // no bridge is a prison (`proves: build`; lemcheck pins zero-build at
+        // zero exits and pins the warp-events IN the replay: tp ≥ need).
+        // A vent rows 20–21 off the bank lip blows the pond-side shortcut the
+        // board's art shows: a chuted body catches the gust and drifts onto
+        // the isle's face — the player's second road. The solver never offers
+        // FLOATER (#3827 law), so the drift is never in any proof; a bare
+        // body blown off the lip just pays the pond, same as walking.
+        skills: { block: 0, bomb: 0, climb: 0, dig: 0, float: 2, build: 12 },
+        proves: ['build'],
+        vents: [{ x: 11, y: 20, dir: 1, reach: 6 }],
+        teleports: [{ x: 11, y: 23, pair: 1 }, { x: 16, y: 23, pair: 0 }],
+        build() {
+            const c = new Carve()
+            c.sky(); c.floor(25)
+            // the pond: cols 12–15, rows 23–24 — the full two rows, so every
+            // body that steps or falls in is claimed at its own column (law 3
+            // of the #3932 probes: water claims only its own cells; there is
+            // no drift here to borrow). No solver road can lay over it.
+            c.rect(12, 23, 15, 24, WATER)
+            // the isle: cols 16–23, dry to its steel floor; the mate maw sits
+            // at its west lip (16,23) so a warp arrives WALKING, same row,
+            // same direction — the crossing ends mid-stride.
+            c.rect(16, 23, 23, 24, DIRT)
+            // the dry moat: cols 24–27, two rows open to the steel floor —
+            // one-way like the SHELF's (both rims two-tile walls), and the
+            // SHELF's own laying site: bodies off the isle lip fall in and
+            // pace, while a builder spans it at row 24 and the crowd walks
+            // the wood to the mainland's doorstep.
+            c.rect(24, 23, 27, 24, AIR)
+            // the mainland: cols 28–47, the door at col 36 on the surface
+            // row's chest. Overshoot is free land on purpose — the board's
+            // teeth are the pond and the moat, not the last ten tiles.
+            return c.g
+        },
+    },
 ]
 
 export function buildLevel(idx) {
