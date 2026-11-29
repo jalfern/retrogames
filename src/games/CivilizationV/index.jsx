@@ -1075,7 +1075,9 @@ const CivilizationVGame = () => {
                     // #4094 — the silhouette readback: the haze must sit BEHIND the
                     // world. When fog equalled the backdrop the continent dissolved
                     // into it past mid-map and the globe lost its outline.
-                    sky: { fog: view.scene.fog ? view.scene.fog.color.getHex() : null, bg: view.scene.background ? view.scene.background.getHex() : null, near: view.scene.fog ? view.scene.fog.near : null } }),
+                    // #4096 — the backdrop is a gradient + seeded-star texture, not a
+                    // flat colour; report it as a texture marker rather than a hex.
+                    sky: { fog: view.scene.fog ? view.scene.fog.color.getHex() : null, bg: view.scene.background ? (view.scene.background.isTexture ? 'texture' : view.scene.background.getHex()) : null, near: view.scene.fog ? view.scene.fog.near : null } }),
                 start: startPlay, hash: () => stateHash(gs),                 select: (id) => { pending = { select: id } },
                 recenter: () => recenter(),
                 move: (c, r) => { pending = { move: [c, r] } }, settle: () => { pending = { found: true } }, endTurn: () => { pending = { endTurn: true } },
@@ -1187,6 +1189,8 @@ const CivilizationVGame = () => {
 
     function destroyView(v) {
         if (!v || !v.scene) return
+        // #4096: the sky backdrop is a CanvasTexture (not a mesh) — dispose it too
+        if (v.scene.background && v.scene.background.isTexture) v.scene.background.dispose()
         v.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { for (const k of ['map', 'alphaMap']) if (m[k]) m[k].dispose(); m.dispose() }) })
     }
 

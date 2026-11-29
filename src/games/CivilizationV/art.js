@@ -394,9 +394,42 @@ export function createView(gs) {
     // the map: a cold steel-blue a step brighter than the deeper black backdrop
     // (a horizon band to read against), starting past the near field so the
     // relief you look at is the terrain, not the weather.
-    scene.background = new THREE.Color(0x030409)
+    // #4096: the backdrop is the #4096 gradient + seeded-star texture below —
+    // the old flat colour is superseded there.
     const W = CFG.W, RH = CFG.H
     scene.fog = new THREE.Fog(0x0c1728, 90, 170)
+
+    // #4096 art pass: a seeded starfield behind the globe (RALLY #4083 pattern —
+    // a gradient + seeded stars on the backdrop, not a 3D shell). The camera looks
+    // down at the terrain, so 3D points at parallax distance either fall behind the
+    // camera or below the horizon and the void stays flat black; a backdrop texture
+    // reads as the sky the world floats in. The horizon band matches the fog colour
+    // so the globe dissolves INTO the sky instead of into a flat void.
+    {
+        const skyCanvas = document.createElement('canvas')
+        skyCanvas.width = 512; skyCanvas.height = 1024
+        const ctx = skyCanvas.getContext('2d')
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, 1024)
+        skyGrad.addColorStop(0, '#04060a')
+        skyGrad.addColorStop(0.42, '#070d1a')
+        skyGrad.addColorStop(0.72, '#0a1426')
+        skyGrad.addColorStop(1, '#0c1728') // matches the fog colour
+        ctx.fillStyle = skyGrad
+        ctx.fillRect(0, 0, 512, 1024)
+        // seeded stars — static, sparse, but readable on low-contrast screens
+        for (let i = 0; i < 220; i++) {
+            const sx = hash2(i, 11, gs.seed) * 512
+            const sy = hash2(i, 17, gs.seed) * hash2(i, 19, gs.seed) * 1024 * 0.62
+            const big = hash2(i, 23, gs.seed) > 0.85
+            const alpha = 0.35 + hash2(i, 29, gs.seed) * 0.5
+            ctx.fillStyle = `rgba(226,238,255,${alpha})`
+            ctx.fillRect(sx, sy, big ? 2 : 1, big ? 2 : 1)
+            if (big) { ctx.fillStyle = `rgba(226,238,255,${alpha * 0.4})`; ctx.fillRect(sx - 1, sy, 4, 1); ctx.fillRect(sx, sy - 1, 1, 4) }
+        }
+        const skyTex = new THREE.CanvasTexture(skyCanvas)
+        skyTex.colorSpace = THREE.SRGBColorSpace
+        scene.background = skyTex
+    }
 
     const sun = new THREE.DirectionalLight(0xfff2d8, 1.15); sun.position.set(-40, 70, 30); scene.add(sun)
     scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.55))
