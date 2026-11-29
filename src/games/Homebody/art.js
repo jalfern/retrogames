@@ -108,6 +108,32 @@ const P = {
 let _s = 0x5eed80d1
 const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296 }
 
+// #4035 art pass — plank grain for every floor bake (house and wings alike).
+// The walls' 1px darker-stroke language and the lawn's speckle already set the
+// idiom; the plank floor was the one big surface without it. Tile-local hash,
+// NOT the shared rnd — existing bakes shift zero. Three moves, all within the
+// era and the palette: tonal drift (~30% of tiles ride floor2), two horizontal
+// grain streaks, a rare knot with a lit edge under it. Draw-only: sim untouched.
+const plankGrain = (g, x, y, r, c) => {
+    let h = (Math.imul(r + 1, 374761393) + Math.imul(c + 1, 668265263)) >>> 0
+    const spin = () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296 }
+    if (spin() < 0.3) { g.fillStyle = P.floor2; g.fillRect(x + 1, y + 1, TILE - 2, TILE - 2) }   // seams redraw after and keep their lines
+    g.fillStyle = P.floorSeam
+    g.globalAlpha = 0.35
+    for (let i = 0; i < 2; i++) {
+        g.fillRect(x + 2 + Math.floor(spin() * 8), y + 6 + Math.floor(spin() * 22), 5 + Math.floor(spin() * 7), 1)
+    }
+    if (spin() < 0.18) {
+        const kx = x + 4 + Math.floor(spin() * 22), ky = y + 5 + Math.floor(spin() * 20)
+        g.globalAlpha = 0.5
+        g.fillRect(kx, ky, 2, 2)
+        g.globalAlpha = 0.3
+        g.fillStyle = P.floor
+        g.fillRect(kx, ky + 2, 2, 1)
+    }
+    g.globalAlpha = 1
+}
+
 let groundLayer = null
 export function groundCanvas() {
     if (groundLayer) return groundLayer
@@ -130,6 +156,7 @@ export function groundCanvas() {
                 for (let i = 0; i < 4; i++) g.fillRect(x + 2 + (i % 2) * 14, y + 4 + Math.floor(i / 2) * 14, 12, 10)
             } else if (ch === 'F' || ch === 'D') {
                 g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
+                plankGrain(g, x, y, r, c)
                 g.fillStyle = P.floorSeam
                 g.fillRect(x, y, TILE, 1)
                 g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
@@ -184,19 +211,20 @@ function wingCanvas(geom) {
         g.fillRect(x + (r % 2 ? 8 : 20), y + 8, 1, TILE - 8)
         g.fillRect(x, y + 20, TILE, 1)
     }
-    const bakeFloor = (x, y, r) => {
+    const bakeFloor = (x, y, r, c) => {
         g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
+        plankGrain(g, x, y, r, c)   // #4035: same grain language as the house floor — a new room reads native
         g.fillStyle = P.floorSeam
         g.fillRect(x, y, TILE, 1)
         g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
     }
     for (const [r, c] of geom.walls) bakeWall(tileX(c), tileY(r), r)
-    for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r)
+    for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r, c)
     // doorway in the shared wall: planked threshold, slab swung into the room
     {
         const [dr, dc] = geom.door
         const x = tileX(dc), y = tileY(dr)
-        bakeFloor(x, y, dr)
+        bakeFloor(x, y, dr, dc)
         g.fillStyle = P.wallLine; g.fillRect(x, y, 1, TILE); g.fillRect(x + TILE - 1, y, 1, TILE)
         g.fillStyle = '#7a4a28'; g.fillRect(x + 22, y + 3, 4, 26)
         g.fillStyle = '#5f3c22'; g.fillRect(x + 22, y + 3, 4, 1); g.fillRect(x + 22, y + 28, 4, 1)
