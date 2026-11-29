@@ -264,7 +264,12 @@ function makeBillboardGeo(cap) {
     }
     for (const k of Object.keys(attrs)) geo.setAttribute(k, attrs[k])
     geo.instanceCount = 0
-    return { geo, ...attrs }
+    // #4091: hand back the RAW Float32Arrays, not the InstancedBufferAttribute
+    // wrappers. Every producer in this file writes `aPos[i*3] = …`; against an
+    // attribute object those writes landed on JS properties the GPU never sees
+    // (buffers stayed zero), so no sprite, fire, ember or smoke ever drew.
+    // The attributes still own these arrays, so markGeo uploads real data.
+    return { geo, aPos, aSize, aUv, aTint, aSeed }
 }
 
 const BILL_VERT = `

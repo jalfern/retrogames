@@ -1361,20 +1361,38 @@ const MagicCarpetGame = () => {
                 // (burn = 200 is igniteNear's value; the renderer spawns the flames
                 // from hut state) — this only positions the carpet, so the shots are
                 // deterministic. Presentation-only, DEV-only, like every hook.
-                burnScene: (dist = 60) => {
+                burnScene: (dist = 60, alt = 30, radius = 20) => {
                     gs.shield = 1e9 // the wizard's bolt must not rewrite the scene
                     const wm = (v) => ((v % MAP) + MAP) % MAP
                     const wd = (v) => ((v + MAP / 2) % MAP + MAP) % MAP - MAP / 2
-                    const hs = gs.huts.find((h) => !h.dead && !h.ally) || gs.huts.find((h) => !h.dead)
+                    // #4091 take 2: pick the first village the camera can actually
+                    // see — terrain once hid the whole burn behind a ridge — and
+                    // anchor the carpet on a fixed radial so re-anchoring never drifts.
+                    const losClear = (ax, ay, bx, by) => {
+                        for (let t = 0.06; t < 0.94; t += 0.04) {
+                            const x = wm(ax + wd(bx - ax) * t), y = wm(ay + wd(by - ay) * t)
+                            if (sampleH(gs, x, y) + 2.5 > alt) return false
+                        }
+                        return true
+                    }
+                    let hs = null, ux = 1, uy = 0
+                    for (const h of gs.huts) {
+                        if (h.dead) continue
+                        const rx = wd(h.x - MAP / 2), ry = wd(h.y - MAP / 2)
+                        const rd = Math.hypot(rx, ry) || 1
+                        const cx = wm(h.x - (rx / rd) * dist), cy = wm(h.y - (ry / rd) * dist)
+                        if (alt > sampleH(gs, cx, cy) + 4 && alt > sampleH(gs, h.x, h.y) + 2 && losClear(cx, cy, h.x, h.y)) {
+                            hs = h; ux = rx / rd; uy = ry / rd; break
+                        }
+                    }
+                    hs = hs || gs.huts.find((h) => !h.dead)
                     if (!hs) return { err: 'no huts' }
-                    const dx = wd(hs.x - gs.x), dy = wd(hs.y - gs.y)
-                    const d = Math.hypot(dx, dy) || 1
-                    gs.x = wm(hs.x - (dx / d) * dist); gs.y = wm(hs.y - (dy / d) * dist)
-                    gs.alt = 34; gs.yaw = Math.atan2(dy, dx)
+                    gs.x = wm(hs.x - ux * dist); gs.y = wm(hs.y - uy * dist)
+                    gs.alt = alt; gs.yaw = Math.atan2(uy, ux)
                     let n = 0
                     for (const o of gs.huts) {
                         if (o.dead || o.burn > 0) continue
-                        if (Math.hypot(wd(o.x - hs.x), wd(o.y - hs.y)) < 14) { o.burn = 200; n++ }
+                        if (Math.hypot(wd(o.x - hs.x), wd(o.y - hs.y)) < radius) { o.burn = 200; n++ }
                     }
                     return { huts: n, dist, alt: gs.alt, hx: hs.x, hy: hs.y }
                 },
