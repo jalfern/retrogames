@@ -574,11 +574,22 @@ export function updateView(view, gs, extra = {}) {
         let k = sunK(i)
         const fogv = gs.explored[0][i] ? (gs.visible[0][i] ? 1 : 0.52) : 0.0   // in-sight / explored / unexplored(dim world)
         if (animate && (tl.terr === T.OCEAN || tl.terr === T.COAST)) k *= 0.9 + 0.1 * Math.sin(gs.tick * 0.05 + (i % 7))
-        col.setRGB(base[0] * k, base[1] * k, base[2] * k)
-        const owner = tl.owner
-        if (fogv > 0 && owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
-        if (fogv === 0) col.multiplyScalar(0.42)
-        else col.multiplyScalar(fogv >= 1 ? 1 : 0.72)
+        if (fogv === 0) {
+            // #4096 — the unexplored world reads as a shroud, not as a black
+            // mass: cold slate on unseen land, deep steel-blue on unseen sea,
+            // darker than explored and above the unseenMin > 0.10 floor — so
+            // relief, coastlines and forest silhouettes survive the fog.
+            if (tl.terr === T.OCEAN) col.setRGB(0.045, 0.08, 0.15).multiplyScalar(k)
+            else if (tl.terr === T.COAST) col.setRGB(0.06, 0.10, 0.19).multiplyScalar(k)
+            else if (tl.terr === T.MOUNTAIN) col.setRGB(0.185, 0.20, 0.24).multiplyScalar(k)
+            else if (tl.terr === T.HILLS) col.setRGB(0.16, 0.18, 0.22).multiplyScalar(k)
+            else col.setRGB(0.125, 0.145, 0.185).multiplyScalar(k)
+        } else {
+            col.setRGB(base[0] * k, base[1] * k, base[2] * k)
+            const owner = tl.owner
+            if (owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
+            col.multiplyScalar(fogv >= 1 ? 1 : 0.72)
+        }
         // selection reach highlight
         if (extra.reach && extra.reach.has(i) && gs.visible[0][i]) col.lerp(REACHCOL, 0.42)
         // #2075: while a hull is selected, its flag's whole port horizon sits on
@@ -594,8 +605,9 @@ export function updateView(view, gs, extra = {}) {
     const fr = view.forestRefs || (view.forestRefs = collectForest(view, gs))
     for (let n = 0; n < fr.length; n++) {
         const i = fr[n].i
-        const lit = gs.explored[0][i] ? (gs.visible[0][i] ? 1 : 0.72) : 0
-        col.setRGB(0.13, 0.34, 0.16).multiplyScalar(lit)
+        const explored = gs.explored[0][i]
+        if (!explored) col.setRGB(0.10, 0.19, 0.11)   // #4096 dim grey-green, never pure black
+        else col.setRGB(0.13, 0.34, 0.16).multiplyScalar(gs.visible[0][i] ? 1 : 0.72)
         cones.setColorAt(n, col)
     }
     if (cones.instanceColor) cones.instanceColor.needsUpdate = true
