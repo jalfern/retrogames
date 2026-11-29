@@ -116,6 +116,28 @@ export function drawGround(ctx, cityIndex) {
 }
 
 // ------------------------------------------------------------ buildings ----
+// Seeded masonry for the live facades — ART.md §3 (texture, not flat fills),
+// the shelf's own 1px stroke language (cf. TenDeep #3893, LodeRunner #4022):
+// darker mortar courses with staggered vertical joints and sparse lit stone
+// specks, all deterministic (sin-hash, no rng) so a given city never sparkles.
+function masonry(ctx, x, y, w, h, seed) {
+    const course = 15
+    for (let r = 0, ry = y + course; ry < y + h - 2; r++, ry += course) {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)'
+        ctx.fillRect(x, ry, w, 1)
+        let jx = x + ((Math.sin(r * 12.9898 + seed * 0.37) * 43758.5453) % 1 + 1) * 14
+        while (jx < x + w - 4) {
+            ctx.fillRect(jx, ry, 1, course)
+            const hsh = Math.sin(r * 78.233 + jx * 0.61 + seed * 0.11) * 43758.5453
+            jx += 26 + Math.abs(hsh % 1) * 16
+            if (hsh % 1 > 0.45) {
+                ctx.fillStyle = 'rgba(255,255,255,0.05)'
+                ctx.fillRect(jx - 13, ry - course + 3, 11, 4)
+            }
+        }
+    }
+}
+
 export function drawBuildings(ctx, gs, jit) {
     const camX = gs.camX
     const P = pal(gs.cityIndex)
@@ -213,6 +235,9 @@ export function drawBuildings(ctx, gs, jit) {
         g.addColorStop(0, `rgb(${34 + hurt * 8},${26 + hurt * 6},${44 + hurt * 10})`)
         g.addColorStop(1, `rgb(${22 + hurt * 6},${18 + hurt * 4},${30 + hurt * 8})`)
         ctx.fillStyle = g; ctx.fillRect(x, y, b.w, drawH)
+        masonry(ctx, x, y, b.w, drawH, b.x)
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'
+        ctx.fillRect(x, y, 2, drawH)
         ctx.fillStyle = hurt > 0.5 ? '#ff5470' : P.edge
         ctx.fillRect(x - 2, y - 4, b.w + 4, 5)
         ctx.fillStyle = 'rgba(255,255,255,0.22)'
