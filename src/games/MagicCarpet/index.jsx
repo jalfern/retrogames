@@ -1356,6 +1356,28 @@ const MagicCarpetGame = () => {
                     }
                     return { err: 'unknown mode' }
                 },
+                // #4091: hold a burning village in view at cruise altitude for the
+                // bloom-halo before/after shots. The fire itself is the sim's own
+                // (burn = 200 is igniteNear's value; the renderer spawns the flames
+                // from hut state) — this only positions the carpet, so the shots are
+                // deterministic. Presentation-only, DEV-only, like every hook.
+                burnScene: (dist = 60) => {
+                    gs.shield = 1e9 // the wizard's bolt must not rewrite the scene
+                    const wm = (v) => ((v % MAP) + MAP) % MAP
+                    const wd = (v) => ((v + MAP / 2) % MAP + MAP) % MAP - MAP / 2
+                    const hs = gs.huts.find((h) => !h.dead && !h.ally) || gs.huts.find((h) => !h.dead)
+                    if (!hs) return { err: 'no huts' }
+                    const dx = wd(hs.x - gs.x), dy = wd(hs.y - gs.y)
+                    const d = Math.hypot(dx, dy) || 1
+                    gs.x = wm(hs.x - (dx / d) * dist); gs.y = wm(hs.y - (dy / d) * dist)
+                    gs.alt = 34; gs.yaw = Math.atan2(dy, dx)
+                    let n = 0
+                    for (const o of gs.huts) {
+                        if (o.dead || o.burn > 0) continue
+                        if (Math.hypot(wd(o.x - hs.x), wd(o.y - hs.y)) < 14) { o.burn = 200; n++ }
+                    }
+                    return { huts: n, dist, alt: gs.alt, hx: hs.x, hy: hs.y }
+                },
                 digHot: () => {
                     gs.quota = 999999
                     crater(gs, gs.x + Math.cos(gs.yaw) * 70, gs.y + Math.sin(gs.yaw) * 70, 16, 10, 1)

@@ -896,6 +896,14 @@ void main(){
         parts.push({ x, y, z, vx, vy, vz, kind, size, life, maxLife: life, seed: Math.random() * 100, tint })
     }
     const TINT_FIRE = [1.5, 0.62, 0.16], TINT_EMBER = [1.3, 0.5, 0.15], TINT_SMOKE = [0.42, 0.42, 0.46]
+    // #4091: fire-kind emissive gain. A burning village is the game's signature
+    // at cruise height, but fire/ember dots peaked near the bright-pass threshold
+    // (0.9 float / 0.68 byte) and never fed the bloom chain — the village read as
+    // small orange dots with no halo. Push the fire kinds' cores past the threshold
+    // so the existing quarter-res bloom carries the halo; smoke, splash, crumbles,
+    // mana motes, lava and the sun keep their exact current values. Presentation
+    // only: tint is a render-side upload, the sim and its determinism are untouched.
+    const GAIN_FIRE = 2.4, GAIN_EMBER = 1.9, GAIN_FLARE = 2.2
 
     const wrapD = (v) => ((v + MAP / 2) % MAP + MAP) % MAP - MAP / 2
     const heightAt = (gs, x, y) => {
@@ -1314,8 +1322,9 @@ void main(){
             const u = atlas.uv[isSmoke ? 'smoke' : 'dot']
             b.aUv[si * 4] = u.x; b.aUv[si * 4 + 1] = u.yTop; b.aUv[si * 4 + 2] = u.w; b.aUv[si * 4 + 3] = -u.h
             const tint = p.tint || (isSmoke ? TINT_SMOKE : p.kind === 'ember' ? TINT_EMBER : TINT_FIRE)
+            const eg = p.kind === 'fire' ? GAIN_FIRE : p.kind === 'ember' ? GAIN_EMBER : p.kind === 'flare' ? GAIN_FLARE : 1 // #4091
             const alpha = isSmoke ? Math.min(1, age * 4) * (1 - age) * 0.5 : p.kind === 'flare' ? (1 - age) : 1 - age * age
-            b.aTint[si * 4] = tint[0]; b.aTint[si * 4 + 1] = tint[1]; b.aTint[si * 4 + 2] = tint[2]; b.aTint[si * 4 + 3] = alpha
+            b.aTint[si * 4] = tint[0] * eg; b.aTint[si * 4 + 1] = tint[1] * eg; b.aTint[si * 4 + 2] = tint[2] * eg; b.aTint[si * 4 + 3] = alpha
             b.aSeed[si] = p.seed
             if (isSmoke) ns++; else na++
         }
