@@ -1308,6 +1308,18 @@ console.log('— first-time-player readability pass (#2254, source pins) —')
         'attract marquee and watch line ride the canvas at fixed px above the footer band — #4061 supersedes the #2254 percentages: stage-% and outer-% scales disagreed and the WATCH pill clipped both lines (ART.md §6); canvas px cannot drift')
     ok(!/bottom-8 inset-x-0 flex justify-center pointer-events-none"/.test(ui),
         'the wrapper-bottom marquee (footer overlap) cannot come back (#2254 item 5)')
+    // #4064: the verdict aftertaste rides the sheet, not the wrapper — on desktop
+    // letterbox the wrapper's pb-24 line landed below the canvas, in the footer zone.
+    const overSrc = ui.slice(ui.indexOf('const paintOver'), ui.indexOf('const paint ='))
+    ok(/fillText\(prose, W \/ 2, \d+\)/.test(overSrc),
+        'the verdict aftertaste paints on the sheet in canvas px — canvas px sit where they paint (#4061 law, #4064)')
+    ok(/dock seals warm/.test(overSrc) && /warehouse lights go out/.test(overSrc) && /quota is the quota/.test(overSrc),
+        'all three verdict aftertastes survive on the canvas — win/fired/lost (#4064)')
+    const proseY = +(overSrc.match(/fillText\(prose, W \/ 2, (\d+)\)/) || [])[1]
+    ok(proseY > 344 && proseY < 446,
+        `prose lands clear of the steer plate (bottom 344) and the footer band (top 446) — y=${proseY} (#4064)`)
+    ok(!/inset-0 flex items-end justify-center pb-24/.test(ui),
+        'the wrapper-bottom prose (below-canvas on letterbox) cannot come back (#4064)')
 }
 
 // ---- #2546 aisle-clearance rack law — forklift lanes stay serviceable ----

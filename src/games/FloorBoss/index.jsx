@@ -83,7 +83,7 @@ const FloorBossGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
-    const [end, setEnd] = useState(null)
+    const [, setEnd] = useState(null) // #4064: value-only reads left with the wrapper prose; setEnd still flips the sheet's React render
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the proven floor manager runs the shift
@@ -1572,6 +1572,16 @@ const FloorBossGame = () => {
                 ctx.fillText('BRAIN STEERED — TAKE OUT OF TRAIN', W / 2, 336)
                 ctx.textAlign = 'center'
             }
+            // #4064: the verdict aftertaste rides the sheet. The old React line
+            // sat absolute pb-24 on the OUTER wrapper — on desktop letterbox that
+            // is below the canvas, in the page-footer zone. Canvas px sit where
+            // they paint (#4061 law): fixed baseline in the free band between the
+            // steer plate (bottom 344) and the footer band (top 446).
+            const prose = won ? 'The dock seals warm and the chargers glow green.'
+                : gs.end === 'fired' ? 'Three cold orders. The warehouse lights go out behind you.'
+                    : 'Close, but the quota is the quota. Back tomorrow at dusk.'
+            ctx.font = '8px monospace'; ctx.fillStyle = '#8aa6ba'
+            ctx.fillText(prose, W / 2, 364)
             ctx.textAlign = 'left'
         }
 
@@ -1960,13 +1970,8 @@ const FloorBossGame = () => {
                     the WATCH pill clipped both lines; canvas px sit where they paint. */}
             </div>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
-            {screen === 'over' && end && (
-                <div className="absolute inset-0 flex items-end justify-center pb-24 pointer-events-none">
-                    <p className="font-mono text-[11px] text-white/60">
-                        {end.won ? 'The dock seals warm and the chargers glow green.' : end.kind === 'fired' ? 'Three cold orders. The warehouse lights go out behind you.' : 'Close, but the quota is the quota. Back tomorrow at dusk.'}
-                    </p>
-                </div>
-            )}
+            {/* #4064: the verdict aftertaste moved onto the canvas (paintOver) —
+                wrapper-% placement fell below the canvas on desktop letterbox. */}
             {/* #1624 WATCH — the floor runs the proven shift. Bottom-left: the
                 top bar chips and the order rail own the canvas's right side. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
