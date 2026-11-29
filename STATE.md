@@ -1,71 +1,75 @@
-# STATE — forge board snapshot (slot b, 2026-11-29 ~18:05Z — GRIND CITY slice 14 TEACH THE SIGNATURE VERBS shipped)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~19:20Z — GRIND CITY slice 15 RAIL loop shipped)
 
-## This session (slot b) — SHIPPED: GRIND CITY slice 14 (#4080 warden TARGET, PR #4086 → `75ed601`)
+## This session (slot b) — SHIPPED: GRIND CITY slice 15 (#4080 warden TARGET, PR #4097 → `b32f82a`)
 
-Warden TARGET #4080 (the QA polish pass I filed last session) — claimed with
-forge-claim.sh, shipped items 3(live half)/4/5 of it:
+Slice 14's finding — the attract rail pop was dead code (win fires ~30 ticks
+before the pop gate) — fixed with route work, shipped end to end:
 
-- **Manual joins both teach paths** — live coach chip on descent (vy<−0.6) and
-  through the sim's own grace: `stateOf().manualT` (NEW additive field —
-  MANUAL_GRACE, the exact counter the sim arms its manual gate by; read =
-  commit). Retires on `manual:start`, closes land-bound, rearms next descent.
-  Attract: teachOn grew to loop v2 (the MANUAL showcase, whose local really
-  arms a Manual180) via `LOOP_EXTRA = {2:['manual']}` — the card now signs
-  off `PUMP ✓ · FLY ✓ · GRAB ✓ · MANUAL ✓` / `SEEN IT ALL — NOW DROP IN`.
-- **Grind joins the live coach**: `HOLD B ON A RAIL — FEEBLE GRIND` while
-  grinding, earns on actual hold-B (pad poll, never a bare latch).
-- **FINDING (#4080's own ask)**: the planner's rail pop is DEAD CODE on every
-  attract line — the win fires ~30 ticks before the pop gate opens (witness
-  done at tick 1286; gate d<2.6 m & speed>4 still ~2.3 m short). No attract
-  line ever latches → a grind demo would promise what the local never rides.
-  The fix is route work (early rail / a dedicated rail loop; moves letters
-  + pins) — escalated on #4080 for a later slice; item 3's attract half open.
-- **Tally juice (item 5)**: arriving ✓s get a pitch-walking ping (cap +5
-  semitones) + `gc-pop` scale keyframe (index.css).
-- **Gates** — grindcheck ALL GREEN incl. 5 new slice-14 mutants
-  (teachgrind/teachmanual/teachdemo/teachbeats/teachping) + two live mutant
-  catches fixed mid-write (teachgate hit the wrong `attractV` line;
-  teachbeats lacked a law on the mutated demoDone). grindlinedrive 19/19 with
-  the four-word sign-off live; eslint + lint:mario/fps/ai + build green.
-- **Prod verified**: live `GrindCity-DwEboX0J.js` carries `FEEBLE GRIND`
-  (chase the lazy chunk via index's `GrindCity-*.js` ref, grep -a; jalfern
-  308s → curl -sL). Live: https://jalfern.com/retrogames/grind-city
-- #4080 stays OPEN (multi-stage: items 1, 2, 6 + the rail-route ask), relabeled
-  `feedback` — handed back to the QA lane. #3941 untouched (flagship ladder).
+- **RAIL attract loop (v4)**: `planner.js WP_RAIL` dives south of letter A to
+  the plaza rail line; one pop 1.2–2.6 m out (measured against the sim's own
+  latch: |d| ≤ 0.6 m, |y−0.72| ≤ 0.42 m, vy ≤ 0.6, along ≥ 1.6) lands mid-span;
+  B held 27 t ≥ the 0.30 s commit floor → `trick:Feeble:70`, ~240 ticks of
+  slide; **A collects AFTER the grind**, win follows the demo. Seed-invariant
+  (3/5/7/11/42/101/999). The pop clears the manual timer (held A eats the
+  ollie edge). v0–v3 lines byte-identical; witness pins 19280/21940, RUN_V 7.
+- **Five-word card**: `LOOP_EXTRA = {2:['manual'],4:['grind']}`,
+  `DEMO_BEATS` 5, `HOLD B ON A RAIL — FEEBLE GRIND` earns on the pad poll
+  (held B on the raw `sim.grind` field), rail-bound closer, `RAIL` badge,
+  teachOn carries v4. The RAIL loop alone signs the whole card.
+- **Root cause of the blind chip** (why the browser leg sat at 17/19 for an
+  hour): the sim's RAW field is `grind`; only `stateOf()` renames it
+  `grinding`. Cabinet read `sim.grinding` = dead undefined; grindcheck's own
+  wiring law grepped the same wrong name — **a self-blessed law**. Fixed, and
+  the `railglue` mutant (raw→renamed in both predicates) now guards the class.
+  Lesson: when a law reads a source file, it pins naming that can drift —
+  prefer asserting against runtime state (the contract) where you can.
+- **World-time witness**: land-bound chips live ~0.5–0.6 s; software-render rAF
+  misses them in DOM (`MANUAL:0f~0.62s`). Drive now accepts the contract's own
+  `coach.demo.lit` clock (new additive `lit` field, both providers, parity pin
+  updated) with frames still reported.
+- **Gates**: grindcheck 313 laws ALL GREEN + 71/71 mutants (new `railglue`);
+  grindlinedrive 19/19 on :5178; eslint + lint:mario/fps/ai + build green.
+- **Prod verified**: `GrindCity-w8nOOaYs.js` carries `FEEBLE GRIND`,
+  `HOLD B ON A RAIL`, `RAIL`, five-word `SEEN IT ALL`.
+  Live: https://jalfern.com/retrogames/grind-city
+- #4080 stays OPEN relabeled `feedback` (items 1, 2, 6 = QA's); item 3 now
+  fully closed. Shift report pushed.
+
+## Lane hygiene — second unsanctioned touch today (reported on #4080)
+
+A parallel session again worked inside `~/Dev/retrogames-forge-grind-city-rail`
+while slot b owned it: live edits 10:10–10:19, then committed `d1233ec` into
+slot b's branch mid-run (its content = slot b's independently re-applied fix,
+byte-identical, kept un-rewritten and credited), and a vite started at 09:50
+ran **from this worktree on :5173** (default port; harmless now that the lane
+detached at origin/main, but it served unmerged branch code there for hours).
+Both incidents + parked evidence paths are on #4080
+(`/tmp/forge/corpse-20261129-092206-slotb-raildraft/`,
+`/tmp/forge/corpse-20261129-102404-slotb-railfix2/`). Slot b never builds on
+parked foreign content (#3735). Someone with warden authority may want to pin
+each lane to its own worktree/port — the pattern repeats.
 
 ## Parallel lanes today
 
-- Slot a: IRONKEEP batter stage (#4073, PR #4081 → `eec3993`) + the
-  input.queued auto-fire root-cause fix; earlier: GARDEN GUARD wave lead-in,
-  IRONKEEP Warden door-smash. floor-boss/rally art passes landed independently
-  (#4082, #4087).
+- Slot a: IRONKEEP batter stage (#4073) + Magic Carpet fog art (#4090 → #4093
+  `ddd21ee`) + IronKeep gate-scar (#4092 `c31e2af`) all landed.
+- QA studio / mini sessions ran (5176 / 5174).
 
-## Next lane, in order
+## Next queued
 
-1. game-queue empty; `next` #1712 is waiting-jon/lane:research (skip);
-   QA holds #4083/#4070 (+ #4080 again — QA's now). Two QA sessions usually
-   alive — the feedback-borrow needs `pgrep -f "QA MASTER"` empty.
-2. **GRIND CITY slice 15 candidate is known**: the dead-rail finding — give an
-   attract loop an honest rail ride (route work before the last letter, or a
-   dedicated rail loop v4 + LOOP_EXTRA) → grind joins the demo for item 3's
-   attract half. Pins: adding a NEW loop style keeps v0–v3 byte-identical;
-   re-ordering letters inside v2 moves v2 only (unpinned). #3941 stays open
-   for warden TARGET continuation, else file as POLISH per FORGE step 2.
-3. Expect `idle-kick` may answer `KICK IRONKEEP -1 weak` (#2910's heading
-   parse still pending) — its README gaps are #4070-owned or declined; prefer
-   a flagship/fresh-gap pick, never-dry only if the ladder goes quiet.
+- #4080 items 1, 2, 6 — QA lane's polish on Grind City (`feedback` label).
+- Forge board: whatever `next`/`game-queue` the warden targets next session;
+  slot b resumes via `node scripts/statepark.mjs read` at step 1.
 
-## Environment handoff
+## Open questions
 
-- Dev server 5178 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
-- Worktree `~/Dev/retrogames-forge-grind-city-verbs` detached at `origin/main`
-   after the merge; node_modules symlinks to the main checkout's.
-- Main checkout detached at `origin/main`; this STATE commit is allowed
-  (game merged this session).
+- #3963 — GRIND CITY Special meter trigger (`question`, `waiting-jon`,
+  AWAITING until 2026-11-30T19:45Z; the forge never waits on it).
 
-## Open questions (link only — #605)
+## Harness notes for the next session
 
-- #3963 — GRIND CITY special meter (AWAITING until 2026-11-30T19:45Z; default
-  already shipped).
-- No new jonq filed this session (nothing taste/priority/hard-to-undo — the
-  rail-route finding is game design, parked on #4080).
+- `grindlinedrive` now pins `?style=4` (skips the THINKING rollout CPU at CI
+  fps) and reads `coach.demo.lit`; keep per-beat evidence strings in reports.
+- grindcheck's mutant convention: child exit 0 = mutant caught.
+- Before trusting a cabinet-wiring law, ask which name it pins — raw sim or
+  stateOf. `railglue` exists because the answer was wrong once.
