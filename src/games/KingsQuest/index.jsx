@@ -158,22 +158,62 @@ function DosGame({ bundleUrl, label }) {
 
   return (
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
+      <style>{`
+        @keyframes kq-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
+        @keyframes kq-shimmer { 0% { left: -40% } 100% { left: 100% } }
+        @keyframes kq-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(245,179,1,.38), 0 0 44px rgba(245,179,1,.16) } 50% { text-shadow: 0 0 24px rgba(245,179,1,.52), 0 0 64px rgba(245,179,1,.22) } }
+        .kqbtn:hover { border-color: #555 !important; color: #ddd !important }
+        .kqbtn:active { transform: translateY(1px) }
+        .kqsend:hover { background: #1f4620 !important; border-color: #3f8a3f !important }
+        .kqsend:active { transform: translateY(1px) }
+      `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
 
-        {error && (
-          <div className="text-red-400 font-mono text-center p-8">
-            Failed to load game: {error}
-          </div>
-        )}
+        {/* Emulator surface — framed like a console machine, not a floating
+            rectangle. The canvas itself is never restyled: it is the game,
+            sized and drawn by js-dos. */}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
+          <div style={{
+            position: 'relative', flex: 1, borderRadius: 10, overflow: 'hidden',
+            background: '#050505', border: '1px solid #262626',
+            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), 0 0 34px rgba(0,0,0,0.55)',
+          }}>
+            {/* DOS canvas — takes all remaining space */}
+            <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />
 
-        {/* DOS canvas — takes all remaining space */}
-        <div ref={rootRef} style={{ flex: 1, display: error ? 'none' : 'block', minHeight: 0 }} />
+            {/* A boot that can take a minute is not a broken page: while the
+                emulator loads, say so. No fake percentage — only that we wait. */}
+            {loading && !error && (
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(130% 100% at 50% 38%, #0b0d0c 0%, #030303 72%)' }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a8f7a', textTransform: 'uppercase', marginBottom: 16 }}>AGI INTERACTIVE · 1984</div>
+                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.14em', lineHeight: 1.18, textAlign: 'center', color: '#f5b301', animation: 'kq-title-glow 2.6s ease-in-out infinite' }}>KING'S<br />QUEST</h1>
+                <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
+                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 12, color: '#f5b301', animation: 'kq-caret 1s steps(1,end) infinite' }}>▮</span>
+                </div>
+                <div aria-hidden="true" style={{ marginTop: 12, position: 'relative', height: 4, width: 'min(300px, 74%)', borderRadius: 2, background: '#161616', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #f5b301, transparent)', animation: 'kq-shimmer 1.5s linear infinite' }} />
+                </div>
+                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5b5f52', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+              </div>
+            )}
+
+            {/* Error plate — the shell stays alive and says what happened. */}
+            {error && (
+              <div style={{ position: 'absolute', inset: 0, zIndex: 11, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, background: 'radial-gradient(130% 100% at 50% 38%, #0d0505 0%, #050202 72%)' }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#f87171' }}>SIGNAL LOST</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 14, color: '#fca5a5', textAlign: 'center', maxWidth: 460, lineHeight: 1.5 }}>Failed to load game: {error}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#6b7280' }}>Reload the page to retry.</div>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Bottom bar — manual controls only until the brain lands (AI-PLAN §7 stage 6) */}
         {!error && (
           <div style={{
-            flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8,
-            padding: '5px 10px', background: '#0a0a0a', borderTop: '1px solid #222',
+            flexShrink: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8,
+            padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', background: '#0a0a0a', borderTop: '1px solid #222',
           }}>
             {/* The lab switch, visible even with no brain mounted: it states what
                 the title *could* sense, and SWITCH ARM lets a paired A/B run be
@@ -190,7 +230,7 @@ function DosGame({ bundleUrl, label }) {
               { label: '↵', spec: KEY.enter },
               { label: '␣', spec: KEY.space },
             ].map(({ label: l, spec }) => (
-              <button key={l} onClick={() => pressKey(spec)} style={btn}>{l}</button>
+              <button key={l} className="kqbtn" onClick={() => pressKey(spec)} style={btn}>{l}</button>
             ))}
 
             {[
@@ -199,10 +239,10 @@ function DosGame({ bundleUrl, label }) {
               { label: '↓', dir: 'down' },
               { label: '→', dir: 'right' },
             ].map(({ label: l, dir }) => (
-              <button key={l} onClick={() => pressArrow(dir)} style={{ ...btn, color: '#60a5fa', padding: '4px 8px' }}>{l}</button>
+              <button key={l} className="kqbtn" onClick={() => pressArrow(dir)} style={{ ...btn, color: '#60a5fa', padding: '4px 8px' }}>{l}</button>
             ))}
 
-            <form onSubmit={handleSubmit} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <form onSubmit={handleSubmit} style={{ flex: 1, minWidth: 140, display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
               <input
                 ref={inputRef}
@@ -211,12 +251,12 @@ function DosGame({ bundleUrl, label }) {
                 placeholder="type command, tap Send…"
                 autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
                 style={{
-                  flex: 1, background: 'transparent', border: 'none', outline: 'none',
+                  flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',
                   color: '#ccc', fontFamily: 'monospace', fontSize: 15, caretColor: '#fff',
                 }}
               />
-              <button type="submit" style={{
-                background: '#1a3a1a', border: '1px solid #2a6a2a', borderRadius: 6,
+              <button type="submit" className="kqsend" style={{
+                flexShrink: 0, background: '#1a3a1a', border: '1px solid #2a6a2a', borderRadius: 6,
                 color: '#4ade80', fontFamily: 'monospace', fontSize: 13,
                 padding: '5px 14px', cursor: 'pointer',
               }}>
