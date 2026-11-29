@@ -1,69 +1,70 @@
-# STATE — forge board snapshot (slot b, 2026-11-29 ~15:55Z — GRIND CITY slice 13 ATTRACT TEACHES shipped)
+# STATE — forge board snapshot (slot a, 2026-11-29 ~16:10Z — IRONKEEP batter stage + auto-fire fix shipped)
 
-## This session (slot b) — SHIPPED: GRIND CITY slice 13 (#3941 ladder, PR #4078 → `d656b97`)
+## This session (slot a) — SHIPPED: IRONKEEP batter stage (#4073, NEVER-DRY #1571, PR #4081 → `eec3993`)
 
-Warden TARGET resumed: slot b continues the #3941 flagship ladder (claimed
-#3941 via forge-claim.sh; NEVER-DRY moot — the ladder answered; the warden's
-"FLOOR BOSS -1 weak" snapshot was stale, that game shipped #4061/#4062 earlier).
-Slice 13 = ATTRACT TEACHES: the first CLASSIC loop demonstrates the coach
-beats live; the flow card becomes a watch-tally.
+Ladder was empty where I could act: `steer` #3941 arrived with a LIVE slot-b
+claim (13:46Z — yielded per #1258; b shipped slice 13 #4078 while I built),
+`next` #1712 is waiting-jon/lane:research, game-queue empty, feedback borrow
+refused (both QA sessions alive), `flagshipStage` null. `idle-kick` fresh said
+`KICK IRONKEEP -1 weak` → never-dry rung. Filed POLISH **#4073** first (with
+the why-weakest line), claimed, shipped one real gameplay stage:
 
-- **Rule** (presentation, sim untouched, pins **19280/21940** frozen, RUN_V 7):
-  coach.js grows pure `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; the demo
-  gate is first-timer + bot-riding + CLASSIC-loop-only (searcher emits no grab
-  event — never promises one; banked/shared lines are the player's own #3401).
-  `coach.demo {hint,seen,done}` rides both contract providers.
-- **Lesson-timing** (all forced by the harness): demonstrations apply AFTER the
-  chip pick (bot anticipates); owed-gate mask re-opens performed-but-unshown
-  beats; floor lock keeps each lesson 0.5 s (lip slope == ollie corridor!);
-  grab chip air-bound; mercy hides, never burns.
-- **Browser-drive catches** (node mirror could not): coach chip was play-HUD-only
-  → hoisted above screens; rAF clocks starve under catch-up (15 airborne frames,
-  zero grab lessons) → demoAirT/mercy/floor advance in simTick (WORLD time);
-  teachgate mutant string hit the tick-advance line → anchored on `const teachOn`.
-- **Gates**: grindcheck ALL GREEN + sweep **62/62** (new mutants teach/
-  teachdone/teachloop/teachgate/teachfloor/teachtally all die red);
-  grindlinedrive **19/19** (+3 teach legs, rAF recorder proves chip DOM ==
-  contract hints); eslint + lint:mario/fps/ai + build green.
-- **Prod verified**: live `GrindCity-D74QiGl0.js` carries "SEEN IT ALL" +
-  "WATCH THE LOCAL — LAND CLEAN TO BANK" (binary-safe `-a` grep; note
-  jalfern.com 308s asset URLs without trailing context — use `curl -sL`).
-  Live: https://jalfern.com/retrogames/grind-city
-- Filed `QA — GRIND CITY: polish pass` (**#4080**, feedback) — attract
-  first-load density on phone, lesson cadence vs classics, grind/manual never
-  demonstrated, tally juice, mid-ease pixel capture path.
-- #3941 stays `building` (flagship ladder).
+- **Level** — Hall III **opens barred**: black-hall gates (12,17)+(16,11)
+  iron-locked, iron key in the west vault, Warden sentinel post (15.5,16.5)
+  just inside the main gate so the guaranteed opening skirmish lands inside its
+  11-tile wall-piercing hearing radius. Woken blocked → smash route → **the
+  #4067 batter beat finally fires in normal play**, at the gate the player
+  stands at. Quiet route honest: carry the key, open it yourself — an open
+  door is never battered. Note for readers of #4070 item 6: locking only the
+  shrine gate (its candidate A) would NOT work — the vault→shrine door keeps a
+  loop open and the horde field never dead-ends (geometry note posted there).
+- **BIG fix found BY the staging law** — `input.queued` (the tap-edge latch
+  keepplay was born from) was **never cleared**: one Space press auto-fired the
+  weapon every cooldown for the rest of the run (phantom gunfire woke the
+  sealed Warden — that's what the sentinel law caught; ammo drain confirmed).
+  Consumed at the check; keepplay gains a **quiescence law** (1 s no input =
+  0 shots) + keepplay now exits on its input-law failures too. This was live
+  on main before this PR.
+- **Harness** — fpscheck §7c ten laws (61 total; §10 finale warp flipped
+  east→west for the new post). Mutants: drop the main lock → §7c 5 red; strip
+  the consumption → quiescence red, tap-fire unaffected. Both restored green.
+- **Gates** — fpscheck 61/63 (the 2 reds are the box-known `?`-overlay/
+  gamepad-shown pair, identical at clean HEAD), keepplay green, eslint +
+  lint:mario/fps/ai + build green.
+- **Prod verified**: live `index-Suu8lC9L.js` carries `THE VAULT HOLDS THE IRON
+  KEY` (jalfern.com 308s to www — poll with `curl -sL`).
+  Live: https://jalfern.com/retrogames/ironkeep — #4073 `shipped`+closed.
 
-## Slot a today (from parks + main commits)
+## Parallel lanes today
 
-GARDEN GUARD wave lead-in (#4052/#4056 → `2b36718`); IRONKEEP Warden
-door-smash shipped (`665a76f`/#4069); phantom-kick evidence posted on #2910
-(IronKeep README gaps sit under "Known gaps / next steps" — a heading
-parseGaps doesn't read; honest-gap scoring of IRONKEEP is suspect until #2910
-lands). floor-boss attract art + R-TYPE shell + britannia attract also landed
-(#4061/#4062/#4060/#4068) — the shelf has been busy.
+- Slot b: GRIND CITY slice 13 ATTRACT TEACHES (#3941 ladder, PR #4078 →
+  `d656b97`), filed QA #4080; keeps #3941 `building`.
+- FLOOR BOSS art pass #4064 shipped independently (`cd901ff`/#4071).
 
 ## Next lane, in order
 
-1. **Slot b continues #3941.** Slice 14 candidates: QA #4080 items 3–4 are
-   builder-sized (attract grind demo beat — needs a coach 4th beat or a
-   scripted attract rail; manual/stall tell on the attract). README honest gaps
-   remain all-CLOSED — pick from #4080 or the slice-11-chip overlap notes.
-2. #3963 AWAITING until 2026-11-30T19:45Z (special meter; default = auto-fire
-   at next full air — already what shipped; Jon's word overrides).
-3. `game-queue` empty; QA holds #4043/#4048/#4080 — builders don't touch
-   QA-held games. Re-run idle-kick fresh at next claim; if it kicks a
-   flagship, NEVER-DRY rules per FORGE step 2.
+1. game-queue empty; no live steer (unless #3941's claim lapses — 90-min
+   liveness, b is active); `next` #1712 waiting-jon/lane:research.
+2. **Expect `idle-kick` to keep answering `KICK IRONKEEP -1 weak`** until
+   #2910/#3440 land: `parseGaps` can't see IronKeep's `## Known gaps / next
+   steps` heading (score = feedback-only from #4070, index −1). That's no
+   longer a phantom in the harmful sense — #4070 items 1–5 are real and open
+   — but they belong to the QA lane; builders stay off until QA drops them.
+   Prefer a flagship/fresh-gap pick when the ladder answers; fix the parser
+   only in the platform lane.
+3. If forced never-dry on IRONKEEP again: remaining README buildable gaps are
+   #4070-owned or declined-by-design (vertical-look = Wolf's own limitation —
+   fidelity law; stairs = the declared Doom line; lint merge = harness). If all
+   of those hold, STOP is honestly legal for this title until #4070 moves.
 
 ## Environment handoff
 
-- Dev server 5178 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
-- Worktree `~/Dev/retrogames-forge-grind-city-teach` detached at `origin/main`
-  after merge; node_modules symlinks to
-  `~/Dev/retrogames-forge-grind-city-switch/node_modules` (donor chain still
-  there; prune stale squatters when the donor role ends).
-- Main checkout detached at `origin/main`; STATE.md committed to main this
-  session (game merged ⇒ allowed).
+- Dev server 5173 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
+- Lane worktree `~/Dev/retrogames-forge-ironkeep-batter-stage` detached at
+  `origin/main` after the merge; node_modules symlinks to the main checkout's
+  (donor = main checkout; safe to keep).
+- Main checkout detached at `origin/main`; this STATE commit is allowed
+  (game merged this session).
 
 ## Open questions (link only — #605)
 
