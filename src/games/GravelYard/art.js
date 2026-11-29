@@ -14,7 +14,7 @@ const PAL = {
     dirtA: '#b08050', dirtB: '#a07048', rut: '#8a5c38', speck: '#c89868', speckLo: '#7c5030',
     fenceA: '#7a6248', fenceB: '#5a4632', wire: '#c8b890',
     gravel: '#a08658', gravelHi: '#d8bc84', gravelLo: '#5e4628',
-    wet: '#56483a', wetHi: '#8a7048',
+    wet: '#56483a', wetHi: '#8a7048', wetLo: '#3c3226', dampHi: '#c0a070',
     coarse: '#8d7a60', coarseHi: '#b09878', coarseLo: '#5e4c38',
     fines: '#c8a878', finesHi: '#e0c898', finesLo: '#8a7048',
     pit: '#6a4828', pitLo: '#4c3218',
@@ -111,13 +111,26 @@ function build() {
                     const hgt = 4 + u * 6
                     g.fillStyle = 'rgba(24,12,4,0.30)' // long golden-hour shadow
                     g.beginPath(); g.ellipse(TILE / 2 + 4, TILE - 3, 6 + u * 2.5, 3, 0, 0, Math.PI * 2); g.fill()
-                    const base = wet ? PAL.gravelLo : PAL.gravel
-                    const hi = wet ? PAL.wetHi : PAL.gravelHi
+                    const base = wet ? PAL.wetHi : PAL.gravel
+                    const lo = wet ? PAL.wetLo : PAL.gravelLo
+                    const hi = wet ? PAL.dampHi : PAL.gravelHi
                     g.fillStyle = base
                     g.beginPath()
                     g.moveTo(2, TILE - 2)
                     g.lineTo(TILE / 2, TILE - 2 - hgt)
                     g.lineTo(TILE - 2, TILE - 2)
+                    g.closePath()
+                    g.fill()
+                    // #4017 art pass: shaded right flank gives every cone a
+                    // light/shade split — the mound (and its size) reads at a
+                    // glance, and wet cones ride LIGHTER than their damp bed
+                    // (was gravelLo-on-wet: a near-invisible mound exactly
+                    // where the seam says "this load will jam the screen").
+                    g.fillStyle = lo
+                    g.beginPath()
+                    g.moveTo(TILE / 2, TILE - 2 - hgt)
+                    g.lineTo(TILE - 2, TILE - 2)
+                    g.lineTo(TILE / 2 + 1, TILE - 2)
                     g.closePath()
                     g.fill()
                     g.fillStyle = hi
