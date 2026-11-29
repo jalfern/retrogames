@@ -113,6 +113,18 @@ supplies fails the build.
   clock like splashes). Wood breaks loudly: a blast that clears PLANK cells
   throws two-tone chips (mask-before-step compare, gravity, fade) and every
   laying shakes loose nail-dust.
+  #3992 SPEED DIAL (the original's right-panel release gauge): `g.dial`
+  (1–10, home at 5) sets the entry cadence — `dialEvery = spawnEvery × 5 /
+  dial`, so position 5 is byte-identical to every level's designed rate and
+  the needle is purely player-side (`candidates()` never offers it, so every
+  witness, proof and the attract replay ride 5). The needle, its ticks and
+  the numeric readout live in the docked panel (SVG, `index.jsx`); `[` / `]`
+  and the panel −/+ taps turn it (synthesized detent click, pitch rising with
+  the rate); the needle rides `stateHash` (release cadence gates when every
+  body enters) and is copied into the WATCH/PROGNOSIS clones. The original's
+  dial was an absolute lemmings-per-second taper; ours scales the level's own
+  rate so each board keeps its designed default and the knob stays honest on
+  crowds of different sizes.
 - VirtualControls dispatches Arrows/Space; the pad's "A" assigns the selected
   skill; skill buttons ride Digit1–5 / pad slots. DEV hooks:
   `window.__lemTest` (probe/hint/give/teleport/kill) and `exposeGame` per
@@ -127,7 +139,10 @@ npm run lemcheck            # ~2 s, no browser: solve all levels, rule pins
                            # #3863 BUILDER placement/cargo/wood-rules,
                            # #3866 solver-side wood: MASSIF trench road replay,
                            # offer-level pond/deep-hole refusal, block-tamper
-                           # determinism), slack, determinism, readability, #470
+                           # determinism), slack, determinism, readability, #470,
+                           # #3992 SPEED DIAL: home=level rate, clamp (incl. the
+                           # falsy-0 position), cadence law, determinism,
+                           # solver-blindness, load-bearing divergence, UI wiring
 npm run lemcheck -- --mutate  # planted load-bearing CFG bugs, each must go red
 npm run lemcheck -- --map 2 # ASCII view of a level
 npm run dev -- --port 5178 --strictPort   # then:
@@ -135,7 +150,9 @@ npm run lemplay            # real Chrome: keys/taps only, start→play→die→
                           # restart, pond pixels + live drown, Digit5 → FLOATER,
                           # #3863: Digit6 → BUILDER, plank pixel, panel tap,
                           # #3866: solver's BUILDER rides the aim-bot through
-                          # real keys + tan road pixels sampled mid-lay
+                          # real keys + tan road pixels sampled mid-lay,
+                          # #3992: SPEED DIAL keys/thumb/clamp/needle pixels +
+                          # the entry really doubling cadence in the browser
 ```
 
 The `--mutate` suite mutates CFG values only; the drown guard and the float
@@ -145,17 +162,18 @@ breakable — every pin here has survived a manual mutation.
 
 ## Honest gaps
 
-- Teleport PAIRS live inside the trench (#3879): mouth-to-mouth shuttles that
-  fling a trap tenant from one wall to the other while the plinth wall keeps
-  its verdict. The original's map-wide teleports — a pair whose two mouths sit
-  on opposite ends of the board, opening shortcuts that re-shape the route —
-  shipped in #3932 (THE ISLE: the crossing the solver proves is decided by
-  the warp; see Closed). What stays unowned: mouths that MOVE or switch — a
-  pair you can re-link mid-level is Lemmings 2 territory.
-- Vents blow forever (#3879): no on/off puzzle state — switched gusts are
-  Lemmings 2 territory and unowned until the family's next PR. (The other
-  half of the old vent gap — walkers ignoring the stream — shipped in #3930;
-  see Closed.)
+- **BLOCKED** (#3879/#3992): the unowned remainder of the teleport gap is
+  mouths that MOVE or switch — a pair you can re-LINK mid-level. That is a
+  Lemmings 2 mechanic: the 1991 original's teleports are fixed pairs (shipped
+  — map-wide pairs in #3932 THE ISLE, trap-interior shuttles in #3879, see
+  Closed), and a spec-defining L2 source is not in the repo and out of the
+  network boundary, so we do not guess it. Fixed-pair teleports are the game.
+- **BLOCKED** (#3879/#3992): vents blow forever — switched on/off gusts are the
+  unowned remainder, and that too is Lemmings 2 territory (the original's
+  vents run continuously). Same rule as the moving-maw line and the flowing-
+  water DISCLAIMER below: an L2 mechanic whose spec we cannot reach is
+  fidelity-blocked, not an open gap. (The other half of the old vent gap —
+  walkers ignoring the stream — shipped in #3930; see Closed.)
 - **DISCLAIMER** (#3859): water NEVER flows and never will — the 1991
   original's water is static; draining ponds are a Lemmings 2 mechanic.
   What the original DID have, ponds everywhere, shipped in #3859; flowing
