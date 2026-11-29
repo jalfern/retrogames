@@ -140,15 +140,14 @@ else skip('webkit is not installed here — the #3939 acceptance needs it (node 
 // each other. Containers (vc root, actzone, tilt-swipe zone, face-diamond
 // frame, speed column) are skipped — only the leaf targets can cover text.
 const OVERLAP_EPS = 1
-// Rule scope note: WATCH-vs-pad-buttons runs on chromium only. Headless webkit
-// at these landscape sizes renders the full pad as the PORTRAIT stack (~200px
-// tall, reaching y=76) — no placement of WATCH (or the meter, or the trick
-// row) would clear it. That pad-shape defect is VirtualControls territory,
-// filed separately with rect evidence (#3986); the stick arms (small pad) DO run the
-// full rule set on webkit.
+// Note: at these landscape sizes BOTH engines draw the full pad portrait-stacked
+// (shoulders/dpad/stick left, faces right) — measured, not assumed. The pad
+// cluster covering the HUD tiles themselves is VirtualControls territory, filed
+// as #3986; this section proves chrome/tricks/stick/WATCH clear the HUD and the
+// pad's leaf buttons around that stack.
 async function chromeCollisions(engine, label) {
     const browser = await engine.launch()
-    const doPad = label === 'chrome'
+    const doPad = true
     const ARMS = [[734, 283], [812, 375], [852, 393], [390, 844]]
     for (const [w, h] of ARMS) {
         for (const q of ['', '?padtype=stick']) {
