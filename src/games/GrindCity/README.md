@@ -496,6 +496,38 @@ tricks sounding identical to a chain of one.
   park.js): `poses` (library collapses to one pose), `twist` (look-over zeroed),
   `tuck` (knee lift zeroed), `mirror` (switch ignored) — all die red.
 
+## Pose wind-in (#3941 slice 12): tricks ease in like the classics, they don't pop
+
+Slice 10 gave every trick its own silhouette, but the switch still snapped: cruise
+pose one frame, full Indy the next. The classics eased the body into every grab —
+the hand travels, the nose lifts, the knees drive up. Now it does too.
+
+- **Ease, not switch.** `poseSkater` computes the slice-10 style channels
+  (deck tilt/roll, crouch+tuck, torso lean, per-arm pitch/spread/reach/hand height)
+  into a target vector, then renders the blend of where the eye last was and where
+  the pose wants to be. `POSE_WIND` 0.14 s, smoothstep; at 60 fps the grab bites
+  over ~8 frames.
+- **Cache on the rig.** The blend state lives in `rig.pw`: a fresh rig renders the
+  full pose (every slice-10 law, replay rig and ghost stays exact), the cabinet's
+  real clock advances the ease, and clock-less calls (harness drives, contract
+  steps) settle in two steps.
+- **Exits snap.** Cruise keys — grounded and airborne — render bit-exact: the
+  landing squash owns the touchdown, nothing from the trick smears onto the ground,
+  and slice-10's hygiene law keeps its exactness. The ease is entry-only by design.
+- **Physics never eases.** `deckFlip` (the board's actual flip rotation) and the
+  spin look-over progress ride the sim to the last bit even mid-wind — grindcheck
+  proves the first flip frame turns exact while the body catches up.
+- **Harness.** `scripts/grindcheck.mjs` slice-12 laws: mid-blend reads strictly
+  between cruise and full pose on all four channels, the ease completes bit-exact
+  (no permanent lag), clock-less settle, exit snap, flip exactness, and a
+  by-construction grep (the sim never hears about wind-in — pins/schema/RUN_V
+  frozen). Mutants `wind` (ease→1 = pop), `step` (clock-less advance removed) and
+  `snapout` (exit smears) all die: sweep 56/56.
+- **Known limit:** on a machine slow enough that a rendered frame covers a whole
+  wind window (≫250 ms), the ease collapses toward the old snap. That is the
+  fixed-timestep floor (AGENTS gotcha), felt by the harness's software Chrome,
+  never by a phone.
+
 ## City & coach (#3941 slice 11): the plaza has a horizon, the rookie gets a hand (#3964 findings 4+7)
 
 The last two legs of the QA roll-up — the backdrop that made the classics feel
@@ -649,8 +681,11 @@ sees every field the sim can carry.
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see
-  "Pose library" above. Still open on the pose front: trick-entry transitions are
-  instant (no wind-in between cruise and the first pose frame).
+  "Pose library" above.
+- **CLOSED by #3941 slice 12** — ~~Trick-entry transitions are instant (no wind-in
+  between cruise and the first pose frame).~~ Style channels now ease cruise→pose
+  over `POSE_WIND` 0.14 s with the blend cached on the rig; exits snap and the
+  flip/twist ride the sim exact — see "Pose wind-in" above.
 - **CLOSED by #3386** — ~~Saved/shared runs: nothing persists.~~ The record now
   outlives the page. When a bankable beat (`inputLog.length >= REPLAY_MIN`, the
   same gate as the attract bank) also **strictly** beats the stored line

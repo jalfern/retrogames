@@ -500,6 +500,37 @@ export const GRAB_POSES = {
     Melon: { tilt: -0.20, roll: -0.16, hand: 'back', swing: 0.60, lean: 0.16, tuck: 0.15 },
 }
 
+// #3941 slice 12 — pose wind-in. The classics eased every trick: the hand
+// travels to the rail, the nose lifts, the knees drive up — none of it pops.
+// Slice 10's library still snapped cruise → pose on one frame (README honest
+// gap). Now the style channels blend from what the eye last saw to the new
+// pose over POSE_WIND seconds. The cache lives ON THE RIG (rig.pw): the first
+// call on a fresh rig renders the full pose (harness laws see slice-10 exact),
+// the cabinet's real-time clock advances the ease, and harness calls that don't
+// move the clock advance by a fixed step. Cruise states — grounded or airborne
+// — are in SNAP_KEYS: leaving a trick always renders exact (slice-10 hygiene
+// survives; the landing squash owns the exit), and trick poses wind in.
+export const POSE_WIND = 0.14
+export const BASE_KEY = 'base'
+const SNAP_KEYS = new Set([BASE_KEY, 'air'])
+const WIND_STEP = 0.5                       // dt-less calls settle in two calls
+
+// Identity of the currently worn pose. Channels that animate continuously
+// (deckFlip off sim rot, spin twist, sway wobbles) are NOT part of it — they
+// ride the sim exactly and never wind.
+function poseKeyOf(s) {
+    if (s.phase === 'tumble') return 'tumble'
+    if (s.stall) return 'stall'
+    if (s.grind) return 'grind' + (s.grind.grab ? ':g' : '')
+    if (s.air) {
+        const a = s.airTrick
+        if (!a) return 'air'
+        return 'air' + (a.grab ? ':' + a.grab : '') + (a.flip ? '+f' : '') + (a.spin ? '+s' : '')
+    }
+    if (s.manual) return 'manual' + (s.manual.spin ? ':180' : '')
+    return BASE_KEY
+}
+
 /** Pose the rig for the sim state (call every rendered frame). */
 export function poseSkater(rig, s, t, sq = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
@@ -567,24 +598,47 @@ export function poseSkater(rig, s, t, sq = 0) {
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4
         armOut = 1.5
     } else g.rotation.x = 0
-    deck.rotation.x = deckTilt
-    deck.rotation.z = deckRoll
-    deck.rotation.y = deckFlip
+    // ── slice 12: wind targets. Style channels the ease blends, in order:
+    // [deckTilt, deckRoll, crouch+ tuck, torsoLean, armRx0, armRx1, armRz0,
+    // armRz1, armPy0, armPy1]. deckFlip/twist/sway stay raw (they ride the
+    // sim continuously — flipping the board or looking over the shoulder is
+    // physics and progress, not a pose popping on).
+    const lead = s.sw ? 1 : 0, trail = 1 - lead
+    const spread = armOut + sq
+    const rx = [0, 0], rz = [spread, spread], py = [0.66, 0.66]
+    if (hug) { rx[lead] = -0.55; rx[trail] = -0.55 }    // flips pull the arms over the knees
+    if (hands & 1) { rz[lead] = 2.1; py[lead] = 0.42; if (swing) rx[lead] = swing }
+    if (hands & 2) { rz[trail] = 2.1; py[trail] = 0.42; if (swing) rx[trail] = swing }
     const c = s.phase === 'tumble' ? 0.2 : crouch + tuck   // grabs and flips lift the knees (slice 10)
-    legs[0].scale.y = 1 - c * 0.8; legs[1].scale.y = 1 - c * 0.8
-    legs[0].position.y = 0.28 - c * 0.16; legs[1].position.y = 0.28 - c * 0.16
-    arms[0].rotation.z = armOut + sq   // landing pushes the arms wide (#3941 slice 8)
-    arms[1].rotation.z = -(armOut + sq)
+    const T = [deckTilt, deckRoll, c, lean, rx[0], rx[1], rz[0], rz[1], py[0], py[1]]
+    const key = poseKeyOf(s)
+    let pw = rig.pw
+    if (!pw || SNAP_KEYS.has(key)) {
+        // fresh rig or back on base: render the target exactly (no wind from
+        // a pose the eye never saw; landing exits stay crisp under the squash)
+        rig.pw = pw = { key, t, w: 1, from: T.slice(), cur: T.slice() }
+    } else {
+        if (key !== pw.key) { pw.key = key; pw.w = 0; pw.from = pw.cur.slice() }
+        const dtw = t - pw.t; pw.t = t
+        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / POSE_WIND : WIND_STEP))
+        if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
+        else { const e = pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
+    }
+    const D = pw.cur
+    deck.rotation.x = D[0]
+    deck.rotation.z = D[1]
+    deck.rotation.y = deckFlip
+    legs[0].scale.y = 1 - D[2] * 0.8; legs[1].scale.y = 1 - D[2] * 0.8
+    legs[0].position.y = 0.28 - D[2] * 0.16; legs[1].position.y = 0.28 - D[2] * 0.16
+    arms[0].rotation.x = D[4]; arms[1].rotation.x = D[5]
+    arms[0].rotation.z = D[6]; arms[1].rotation.z = -D[7]   // landing pushes the arms wide (#3941 slice 8)
+    arms[0].position.y = D[8]; arms[1].position.y = D[9]
     // slice 10: switch stance mirrors the body on the board — the lead hand in
     // regular is the trail hand in switch. Per-frame resets keep poses from
     // leaking between trick states (the grindcheck drives one rig across states).
-    const lead = s.sw ? 1 : 0, trail = 1 - lead
-    for (let i = 0; i < 2; i++) { arms[i].rotation.x = 0; arms[i].position.y = 0.66; arms[i].position.x = i === 0 ? -0.26 : 0.26 }
-    if (hug) { arms[lead].rotation.x = -0.55; arms[trail].rotation.x = -0.55 }
-    if (hands & 1) reachArm(arms[lead], lead, swing)
-    if (hands & 2) reachArm(arms[trail], trail, swing)
+    for (let i = 0; i < 2; i++) arms[i].position.x = i === 0 ? -0.26 : 0.26
     // torso arch + spin look-over ride every frame (zero when no trick — reset)
-    torso.rotation.x = lean
+    torso.rotation.x = D[3]
     torso.rotation.y = twist * 0.5
     const look = twist * 0.45
     head.rotation.y = look; capTop.rotation.y = look; brim.rotation.y = look
@@ -593,14 +647,6 @@ export function poseSkater(rig, s, t, sq = 0) {
     // wheels spin with speed
     const spin = (s.speed || 0) * 0.06
     for (const w of rig.wheels) w.rotation.y += spin
-}
-
-// One arm reaches down to the deck (rail grabs, air grabs). Side is the arm
-// index — its outward sign is fixed by the rig build (arms[0] hangs at −x).
-function reachArm(a, side, swing) {
-    a.rotation.z = side === 0 ? 2.1 : -2.1
-    a.position.y = 0.42
-    if (swing) a.rotation.x = swing
 }
 
 // ── particles: grind sparks + carving spray ───────────────────────────────

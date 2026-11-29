@@ -28,7 +28,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -891,6 +891,95 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const simSrc11 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the city or the coach; RUN_V stays 7 (schema + pins frozen)',
         !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 7)
+}
+
+// ── #3941 slice 12 — pose wind-in: cruise→pose eases, exits snap, deckFlip rides exact ──
+// The slice-10 library snapped pose on one frame (README honest gap). Now the
+// style channels blend over POSE_WIND seconds from what the eye last saw, with
+// the ease cache ON the rig: fresh rigs render full pose (every slice-10 law
+// stays exact), the cabinet's clock advances the ease, clock-less calls settle
+// in two steps, and returning to base snaps — landing squash owns the exit.
+// Presentation by construction again: sim.js never hears about it (pins frozen).
+// MUT=wind pops the pose (ease→1), MUT=step strands clock-less entries,
+// MUT=snapout smears the landing exit.
+{
+    const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artMut = MUT === 'wind' ? artRaw.replace('pw.w * pw.w * (3 - 2 * pw.w)', '1')
+        : MUT === 'step' ? artRaw.replace('dtw > 0 ? dtw / POSE_WIND : WIND_STEP', 'dtw > 0 ? dtw / POSE_WIND : 0')
+        : MUT === 'snapout' ? artRaw.replace('SNAP_KEYS.has(key)', 'false')
+        : artRaw
+    const dataSrc = artMut
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const AM = artMut === artRaw
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
+    const fakeRig = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const airState = (o = {}) => ({ x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: null, sw: false, ...o })
+    const fakeTrick = (o = {}) => ({ t: 0.4, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0, ...o })
+    const poseSig = r => JSON.stringify([r.g.rotation, r.deck.rotation, r.torso.rotation, r.head.rotation.y,
+        r.brim.position, r.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
+        r.legs.map(l => [l.scale.y, l.position.y])])
+    const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
+    ok('wind has teeth: cache, ease curve, clock-step and base-snap exist verbatim (slice 12)',
+        /export const POSE_WIND = 0\.14/.test(artRaw) && /pw\.w \* pw\.w \* \(3 - 2 \* pw\.w\)/.test(artRaw)
+        && /dtw > 0 \? dtw \/ POSE_WIND : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw))
+    {
+        const r = fakeRig()
+        const grabSt = airState({ airTrick: fakeTrick({ grab: 'Indy' }) })
+        AM.poseSkater(r, airState(), 0)
+        for (let i = 1; i <= 3; i++) AM.poseSkater(r, grabSt, i / 60)
+        const full = poseOf(grabSt).r, cr = poseOf(airState()).r
+        ok('wind-in: three frames after the grab the pose sits strictly between cruise and full — deck tilts, hand travels, knees lift (slice 12)',
+            full.deck.rotation.x < r.deck.rotation.x && r.deck.rotation.x < cr.deck.rotation.x
+            && cr.arms[0].rotation.z < r.arms[0].rotation.z && r.arms[0].rotation.z < full.arms[0].rotation.z
+            && full.arms[0].position.y < r.arms[0].position.y && r.arms[0].position.y < cr.arms[0].position.y
+            && full.legs[0].scale.y < r.legs[0].scale.y && r.legs[0].scale.y < cr.legs[0].scale.y)
+    }
+    {
+        const r = fakeRig()
+        const grabSt = airState({ airTrick: fakeTrick({ grab: 'Melon' }) })
+        AM.poseSkater(r, airState(), 0)
+        for (let i = 1; i <= Math.ceil(AM.POSE_WIND * 60) + 2; i++) AM.poseSkater(r, grabSt, i / 60)
+        ok('ease completes: after POSE_WIND seconds the pose lands bit-exact on the library pose — no permanent lag (slice 12)',
+            poseSig(r) === poseOf(grabSt).sig)
+    }
+    {
+        const r = fakeRig()
+        const grabSt = airState({ airTrick: fakeTrick({ grab: 'Method' }) })
+        AM.poseSkater(r, airState(), 0.5)
+        AM.poseSkater(r, grabSt, 0.5)
+        AM.poseSkater(r, grabSt, 0.5)
+        ok('clock-less calls settle: two same-t calls reach the full pose — replays and harness rigs read true (slice 12)',
+            poseSig(r) === poseOf(grabSt).sig)
+    }
+    {
+        const r = fakeRig()
+        AM.poseSkater(r, airState({ airTrick: fakeTrick({ grab: 'Indy', flip: 1, flipRot: 300, spin: 360, rot: 180 }) }), 0.5)
+        AM.poseSkater(r, airState(), 0.53)
+        ok('exit snaps: landing renders cruise bit-exact — the squash owns the exit, no pose smears onto the ground (slice 12)',
+            poseSig(r) === poseOf(airState()).sig)
+    }
+    {
+        const r = fakeRig()
+        AM.poseSkater(r, airState(), 0)
+        AM.poseSkater(r, airState({ airTrick: fakeTrick({ flip: 1, flipRot: 90 }) }), 1 / 60)
+        ok('deckFlip rides the sim exactly even mid-wind — the board turns to the last bit while the body catches up (slice 12)',
+            r.deck.rotation.y === 90 * Math.PI / 180)
+    }
+    const simSrc12 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('presentation by construction: the sim never hears about wind-in (pins/schema/RUN_V frozen)',
+        !/POSE_WIND|poseKeyOf|WIND_STEP/.test(simSrc12))
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──
