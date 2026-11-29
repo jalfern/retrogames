@@ -76,18 +76,19 @@ export const DEMO_MIN = 0.5          // seconds a demonstrated beat stays readab
 // What each loop can honestly demonstrate (slice 13's honesty law: the chip
 // never promises a move the local never rides). The CLASSIC line pumps, pops
 // and grabs. The MANUAL showcase loop (v2) additionally rides a real manual
-// (#3233), so `manual` joins the lesson there — and only there. Grind stays
-// live-coach-only: no attract line rides a rail — the planner's rail pop sits
-// after the winning tick on every pinned line (#4080's finding, posted on the
-// issue; a rail loop is a route redesign, not a chip change).
+// (#3233), so `manual` joins the lesson there. #4080 slice 15 closes the gap:
+// the RAIL loop (v4) rides the plaza rail with a Feeble hold (planner's
+// WP_RAIL), so `grind` joins the demonstrable set there — no attract loop
+// promises anything its local does not ride. Loop 3 stays out (slice 13's
+// no-grab-promise law for the thinking line, unchanged).
 export const DEMO_BASE = ['pump', 'ollie', 'grab']
-export const LOOP_EXTRA = { 2: ['manual'] }
+export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'] }
 
 // Card-tally: every beat the demo set can ever reach, in lesson order. Honest
 // by construction: each label is a verbatim word of its hint text (grindcheck
 // pins it), so the tally never names a move the chip never said.
-export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual']
-export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL' }
+export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual', 'grind']
+export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
 
 /** Pre-first-run twin of pickHint: same corridors, same priority — only the
  *  lobby lock differs (the demo speaks before the player's first line; the

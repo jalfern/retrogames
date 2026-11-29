@@ -251,8 +251,8 @@ const GrindCityGame = () => {
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
         // rider that searches the real sim at every trick decision (?style=n
         // shifts the rotation origin — the QA drive leg rides v3 at once).
-        const STYLE_N = 4
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING']
+        const STYLE_N = 5
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0
@@ -795,10 +795,14 @@ const GrindCityGame = () => {
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) demoMark('pump')
+            // #4080 slice 15: the RAIL loop really rides the plaza rail — the
+            // same pad-poll predicate the live verb earns on (a held B ON the
+            // rail, never a bare latch), observed on the bot's own input.
+            if (lastInputByBot && input.b && sim.grinding) demoMark('grind')
             // #3941 slice 13: the demo's clocks ride WORLD time (one DT per
             // tick), never rAF frames — a catch-up frame would starve the grab
             // gate and shorten the readability floor on slow displays.
-            if (lastInputByBot && (attractV === 0 || attractV === 2) && coachFlags.started !== 1) {
+            if (lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4) && coachFlags.started !== 1) {
                 demoAirT = sim.air ? demoAirT + DT : 0
                 demoT += DT
                 if (demoId) demoLit[demoId] = (demoLit[demoId] || 0) + DT
@@ -865,8 +869,8 @@ const GrindCityGame = () => {
                 else if (e === 'grab') { markBeat('grab'); demoMark('grab') }
                 // #4080 item 4: a manual started — live retires its lesson, and
                 // in the MANUAL loop the local just demonstrated the beat too.
-                // (Grind is never demo-marked: no attract line rides a rail —
-                // #4080's finding. The live verb earns on the pad poll below.)
+                // (Grind earns its demo on the pad poll in simTick — the verb
+                // is the HOLD, not the latch; #4080 slice 14/15.)
                 else if (e === 'manual:start') { markBeat('manual'); demoMark('manual') }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
@@ -938,12 +942,13 @@ const GrindCityGame = () => {
                 coachId = null
                 // #3941 slice 13: ATTRACT TEACHES — the first CLASSIC loop
                 // demonstrates the beats live to a first-time visitor, at the
-                // same honest gates live play uses; #4080 adds the MANUAL loop,
-                // whose local actually rides a manual (LOOP_EXTRA). Honest gates:
-                // never over a banked/shared line (those are the player's own —
-                // #3401), never after the first drop-in, never in the thinking
-                // loop (its line emits no grab — the chip must not promise one).
-                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2) && coachFlags.started !== 1
+                // same honest gates live play uses; #4080 adds the MANUAL loop
+                // (rides a manual) and slice 15 the RAIL loop (rides the plaza
+                // rail with a feeble — LOOP_EXTRA). Honest gates: never over a
+                // banked/shared line (those are the player's own — #3401),
+                // never after the first drop-in, never in the thinking loop
+                // (its line emits no grab — the chip must not promise one).
+                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
                     // (the bot anticipates — B is already held when the slope
@@ -976,6 +981,10 @@ const GrindCityGame = () => {
                     // #4080 item 4 — land-bound the same way, reading the sim's
                     // own grace counter: the manual lesson closes with its window.
                     if (demoId === 'manual' && !sim.air && sim.manualT <= 0 && (demoSeen.manual !== 1 || (demoLit.manual || 0) >= DEMO_MIN)) demoId = null
+                    // #4080 slice 15 — rail-bound: a promised grind closes with
+                    // its latch (no "HOLD B ON A RAIL" on flat concrete). The
+                    // owed-mask re-opens the lesson at the next honest latch.
+                    if (demoId === 'grind' && !sim.grinding && (demoSeen.grind !== 1 || (demoLit.grind || 0) >= DEMO_MIN)) demoId = null
                     if (el) {
                         if (demoId) {
                             el.textContent = (HINTS.find((h) => h.id === demoId) || HINTS[0]).text
