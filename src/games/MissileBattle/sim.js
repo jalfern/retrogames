@@ -54,6 +54,12 @@ export const CFG = {
     // load-bearing (flat ground / no craters each turn a TERRAIN pin red).
     ridgeOn: true,
     craterOn: true,
+    // SKY ATMOSPHERE (#3975 item 2): the arcade CRT field read as deep blue-black
+    // with a faint horizon bloom, not a flat void. `skyAtmo` switches the sky
+    // gradient layer (SKY below) on/off; scenery only — the renderer paints it,
+    // step() never reads it, so stateHash stays byte-identical either way
+    // (the same law ridge/crater prove at TERRAIN #6).
+    skyAtmo: true,
     // JINK (#2375): the smart bomb reads the sky for a short-fused detonation
     // bearing down on it and commits sideways, away from the blast point. One
     // committed escape per bomb, then the jink is spent for its lifetime — the
@@ -100,6 +106,23 @@ export const ridgeY = (x) => {
     }
     return CFG.groundY
 }
+
+// ---- sky atmosphere (#3975 item 2) ----------------------------------------
+// Named gradient stops (rgb triplets) from zenith to horizon: a deep blue-black
+// field whose lower third blooms brighter toward the ridge — the CRT depth the
+// original vector field had — before returning to the void under the ground.
+// The renderer bakes these ONCE into a static layer; `skyAtmo` off falls back
+// to the pre-polish flat `#04040c`. Furniture, not state: step() never reads it.
+export const SKY = {
+    top: [5, 7, 15],     // zenith — the old void, one shade bluer
+    mid: [9, 15, 34],    // deep blue-black mid-field
+    glow: [18, 34, 66],  // horizon bloom the trails and chain blasts sit in
+    floor: [4, 4, 12],   // #04040c — under the ground line, hidden anyway
+    bloomY: 0.82,        // fraction of H where the bloom peaks (~ the ridge tops)
+}
+export const skyStops = () => (CFG.skyAtmo
+    ? [[0, SKY.top], [0.45, SKY.mid], [SKY.bloomY, SKY.glow], [1, SKY.floor]]
+    : [[0, SKY.floor], [1, SKY.floor]])
 
 // Craters this wave, derived from state: one scar at the column of every city or
 // battery destroyed since the wave began. Cities/bases rebuild between waves

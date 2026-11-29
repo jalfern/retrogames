@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, stateHash, CFG, W, SEAT_OF_CITY, ridgeY, cratersFor, RIDGE } from '../src/games/MissileBattle/sim.js'
+import { makeGame, step, stateHash, CFG, W, SEAT_OF_CITY, ridgeY, cratersFor, RIDGE, skyStops } from '../src/games/MissileBattle/sim.js'
 import { decide, plan } from '../src/games/MissileBattle/planner.js'
 import { WAVES, WAVES_DUO, TARGETS, CITIES, BASES } from '../src/games/MissileBattle/waves.js'
 
@@ -939,6 +939,40 @@ section('TERRAIN — ridge + craters (#3979)')
     ok(cratersFor(gh).length === 1 && ridgeY(CITIES[0]) === CFG.groundY, 'terrain disagrees with live state (crater vs seat)')
 }
 
+section('SKY ATMOSPHERE — gradient + bloom (#3975 item 2)')
+{
+    // 1. named stops form an atmosphere: zenith → horizon strictly brightens,
+    //    and the bloom lifts enough to read — a gradient, not a styled constant.
+    const stops = skyStops()
+    ok(stops.length >= 3, 'the sky gradient has < 3 stops — that is a flat fill with extra steps')
+    const lum = (rgb) => rgb[0] + rgb[1] + rgb[2]
+    ok(stops[0][0] === 0 && stops[stops.length - 1][0] === 1, 'sky stops do not span the frame')
+    ok(stops.every((s, i) => i === 0 || s[0] > stops[i - 1][0]), 'sky stop fractions are out of order')
+    ok(lum(stops[0][1]) < lum(stops[1][1]) && lum(stops[1][1]) < lum(stops[2][1]),
+        'the sky does not deepen toward the horizon — no bloom')
+    ok(lum(stops[2][1]) - lum(stops[0][1]) >= 40, 'the horizon bloom is too faint to read as atmosphere (want >= 40 rgb lift)')
+
+    // 2. honest fallback: skyAtmo off flattens every stop to one colour (the
+    //    pre-polish void) — and being scenery, the switch cannot move stateHash
+    //    (the same frozen-hash law TERRAIN #6 proves for ridge/craters).
+    const g0 = makeGame(0)
+    const h0 = stateHash(g0)
+    const saveS = CFG.skyAtmo
+    CFG.skyAtmo = false
+    ok(new Set(skyStops().map((s) => lum(s[1]))).size === 1, 'skyAtmo off still paints a gradient — the fallback is a lie')
+    const h1 = stateHash(g0)
+    CFG.skyAtmo = saveS
+    ok(h0 === h1, 'skyAtmo moved the stateHash — the sky leaked into sim state')
+
+    // 3. the renderer paints what the spec declares: skyStops baked into a
+    //    layer (linear gradient + radial vignette), drawn every frame. Source
+    //    proof in the watch-gate style — a spec nobody paints is a gap.
+    const jsx = readFileSync(join(HERE, '../src/games/MissileBattle/index.jsx'), 'utf8')
+    ok(/skyStops\(\)/.test(jsx) && /createLinearGradient/.test(jsx), 'the renderer never bakes the sky gradient from skyStops')
+    ok(/createRadialGradient/.test(jsx), 'the sky layer carries no CRT vignette')
+    ok(/drawImage\(skyLayer/.test(jsx), 'the renderer never draws the baked sky layer')
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
@@ -1119,6 +1153,16 @@ if (MUT) {
             return cratersFor(g).length === 1
         }
         tryMut('craterOn off (impacts leave no crater)', { craterOn: false }, craterShows)
+    }
+    // 12. #3975 item 2 sky law: switch the atmosphere off and the stops flatten
+    //     to one uniform colour — the SKY pins above stop seeing a bloom.
+    {
+        const blooms = () => {
+            const s = skyStops()
+            const l = (rgb) => rgb[0] + rgb[1] + rgb[2]
+            return s.length >= 3 && l(s[2][1]) - l(s[0][1]) >= 40
+        }
+        tryMut('skyAtmo off (the sky flattens back to the void)', { skyAtmo: false }, blooms)
     }
 }
 
