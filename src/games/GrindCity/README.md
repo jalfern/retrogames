@@ -908,6 +908,42 @@ touches the store codec, no line survives a reload (`RUN_V` stays 7).
   slot blessings → chatter fills the quiet → keeper unmounts with the till →
   fresh page starts silent.
 
+## Deeper shelf (#3941 slice 19): wall-to-wall stock
+
+The original pro shop (THPS1, PS1/N64 1999) was wall-to-wall licensed brands:
+shelf after shelf, a continuous ladder from bargain to outrageous. Slice 17's
+counter was honest but thin — three tiers per slot. Slice 19 fills the ladder
+gaps with nine new rows, and the whole exercise proves the shelf was built
+right: **no geometry, codec, keeper or cabinet change** — pure catalog data.
+
+- **The wall**: decks 6→9 (`MAPLE DISTRICT` 8◆ raw wood, `PANDA PAL` 14◆
+  blank-and-red street brand, `VIOLET ALLEY` 22◆ glow), helms 3→5 (`SWIM CAP`
+  6◆, `BUCKET HELM` 8◆ — the original's DIY-headgear junk tier), pads 3→5
+  (`SHELL SHINS` 5◆ knee-silhouette orange, `CRASH TEST` 12◆ full silhouette),
+  skates 3→5 (`HIGHWAY HIGH` 7◆ hi-top, `COURT KING` 9◆ hoops holdover).
+  24 rows total; old rungs never renumber, so slice-16/17 receipts stay valid
+  at `validShop` — the codec needs no bump because the lists validate by
+  `gearIn`, not by fixed ids.
+- **The whole wall is real: 249◆** (deck climb 100→144, ≤ `WALLET_CAP`), and
+  a maxed till buying in shelf order lands at exactly 0 with everything worn
+  and `buyback` true. `THE GAME` stays the deck crown — the buy-back gag now
+  flips at the tick the eighth paid deck lands, and the badge-sequence law
+  generates its expectation from the ladder instead of hard-coding a count.
+- **Crowns pinned**: the named-awe tier is still `halo` / `fullkit` / `flats`
+  (law: `buy-top-*` iff the id is its slot's max-cost rung), so nine new
+  rungs entered the wall without moving a crown — and they borrow the slot
+  voices until QA #4115 hands out per-brand lines (that polish stays theirs).
+- **Harness**: +6 laws — density (≥24 rows, ≥9 decks, ≥5/slot) with a dense
+  ladder (no rung doubles the one below), crown pinning, whole-wall exact
+  249◆ + auto-dress + badge-honest, honest refusal (`Short by <true> ◆`) for
+  every paid row through `canBuy`, `buy` and the keeper, mid-tier buy
+  dresses + speaks by slot, and depth-rides-free (`slot.items.map` renders
+  one row per id). Mutants `shelldens` (wall loses a row), `shelfladder`
+  (two rungs tie), `shelfcrown` (crowns lose their names) — all die; sweep
+  86/86. `grindshopdrive` is 41/41: all 24 rows visible in the browser,
+  `IN BUDGET`/`1 ◆ SHORT` on new rungs, `SWIM CAP` buys → `buy-helm`, and
+  `MAPLE` refuses out loud with the true gap at one gem.
+
 ## Cameras and the run replay (#3225)
 
 
@@ -1025,10 +1061,10 @@ sees every field the sim can carry.
   (see "The keeper" above).
 - **CLOSED by #3941 slice 17** — ~~the shop sells decks only.~~ The shelf is
   four slots deep — helms, pads and skates dress the rider, and the socks are
-  an asset. **Still open:** the catalog is three tiers per slot where the
-  original's pro shop was wall-to-wall licensed brands, gear is cosmetic (the
-  classics' pads never stopped a slam either, but there is no gameplay wink
-  at all). A deeper shelf is a future shelf.
+  an asset. The catalog-depth half of that gap closed with **#3941 slice 19**:
+  24 rows wall-to-wall (decks 9, the other slots 5 each). **Still open:** gear
+  is cosmetic — the classics' pads never stopped a slam either, but there is
+  no gameplay wink at all.
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see

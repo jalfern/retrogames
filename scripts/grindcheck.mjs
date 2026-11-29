@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2698,14 +2698,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     if (MUT === 'socksell') shopMut16 = shopRaw16.replace('Math.min(SOCKS_PRICE, WALLET_CAP - shop.wallet)', 'SOCKS_PRICE')
     if (MUT === 'wearauto') shopMut16 = shopRaw16.replace('else next.wear = { ...shop.wear, [slot.key]: id }', 'else next.wear = { ...shop.wear }')
     if (MUT === 'socktype') shopMut16 = shopRaw16.replace("if (typeof o.socks !== 'boolean') return false", 'if (false) return false')
+    // slice 19 mutants: the wall loses a row, and two rungs tie.
+    if (MUT === 'shelldens') shopMut16 = shopRaw16.replace(/^.*HIGHWAY HIGH.*\n/m, '')
+    if (MUT === 'shelfladder') shopMut16 = shopRaw16.replace("MAPLE DISTRICT', cost: 8", "MAPLE DISTRICT', cost: 10")
     const url16 = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('base64')
     const SH = shopMut16 === shopRaw16 ? SHOP : await import(url16(shopMut16))
-    ok('the shelf: six decks, the plaza board free and first, costs strictly up, and the climb tops out at the buy-back gag (total 100)',
-        SH.GEAR.length === 6 && SH.GEAR[0].id === 'plain' && SH.GEAR[0].cost === 0
+    ok('the shelf: nine decks, the plaza board free and first, costs strictly up, and the climb tops out at the buy-back gag (total 144 — slice 19 filled the gaps, the crown stays THE GAME)',
+        SH.GEAR.length === 9 && SH.GEAR[0].id === 'plain' && SH.GEAR[0].cost === 0
         && SH.GEAR.every((g, i) => i === 0 || g.cost > SH.GEAR[i - 1].cost)
-        && SH.GEAR.reduce((t, g) => t + g.cost, 0) === 100
+        && SH.GEAR.reduce((t, g) => t + g.cost, 0) === 144
         && SH.GEAR[SH.GEAR.length - 1].name === 'THE GAME'
-        && new Set(SH.GEAR.map((g) => g.id)).size === 6)
+        && new Set(SH.GEAR.map((g) => g.id)).size === 9)
     ok('store codec honesty v2: every honest card round-trips, and a lying store refuses — bad version, the old flat shape, junk wallet, plain in owned, dupes, wearing what was never bought, a foreign id on a shelf, a board it does not own, non-boolean socks, and a badge that does not match the shelf',
         SH.validShop(SH.freshShop()) && SH.validShop(JSON.parse(SH.packShop(SH.freshShop())))
         && !SH.validShop({ ...SH.freshShop(), v: 3 })
@@ -2756,8 +2759,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         let climb = SH.bankGems(SH.freshShop(), SH.GEAR.reduce((t, g) => t + g.cost, 0)).shop
         const badgeAt = []
         for (const g of SH.GEAR.slice(1)) { climb = SH.buy(climb, g.id); badgeAt.push(climb.buyback) }
-        ok('the homage is a law: four decks wear the plain badge-free face, and THE GAME flips buy-back exactly once — allOwned and the badge agree at every step',
-            badgeAt.join(',') === 'false,false,false,false,true' && climb.wallet === 0
+        ok('the homage is a law: every deck but the crown wears the plain badge-free face, and THE GAME flips buy-back exactly once — allOwned and the badge agree at every step of the climb (the count rides the shelf, slice 19 deepened it)',
+            badgeAt.join(',') === SH.GEAR.slice(1, -1).map(() => 'false').concat('true').join(',') && climb.wallet === 0
             && SH.allOwned(climb) === true && SH.validShop(climb))
     }
     const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -2819,12 +2822,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             h.wallet === 56 && p.wallet === 48 && k.wallet === 44 && d.wallet === 38
             && s17.wear.helm === 'cranium' && s17.wear.pad === 'knees' && s17.wear.skate === 'foam' && s17.deck === 'neon'
             && SH.validShop(s17))
-        ok('slots stay in their lanes: owned gear switches within its slot only, and the THE GAME badge ignores every non-deck purchase — six decks still own the joke',
+        ok('slots stay in their lanes: owned gear switches within its slot only, and the THE GAME badge ignores every non-deck purchase — the whole wall of gear minus the decks still owns nothing of the joke (slice 19 depth included)',
             s17.buyback === false
             && SH.equip(s17, 'cap').wear.helm === 'cap' && SH.equip(s17, 'cap').wear.pad === 'knees'
             && SH.equip(s17, 'plain').deck === 'plain' && SH.equip(s17, 'plain').wear.skate === 'foam'
             && SH.equip(s17, 'halo') === null && SH.buy(s17, 'cranium') === null
-            && (() => { let c = SH.bankGems(SH.freshShop(), 64).shop; for (const id of ['cranium', 'halo', 'knees', 'fullkit', 'foam', 'flats']) c = SH.buy(c, id); return c.buyback === false && SH.allOwned(c) === false && SH.validShop(c) })())
+            && (() => { let c = SH.bankGems(SH.freshShop(), 120).shop; for (const s of SH.SLOTS.filter((x) => x.key !== 'deck')) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n } return c.buyback === false && SH.allOwned(c) === false && SH.validShop(c) && c.wallet === 120 - (30 + 43 + 32) })())
     }
     {
         // the genesis gag: cash the socks in — once, exactly, honestly.
@@ -2875,6 +2878,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         if (MUT === 'keepgreet') keepMut18 = keepRaw18.replace('if (allOwned(shop)) return', 'if (false) return')
         if (MUT === 'keepbuy') keepMut18 = keepRaw18.replace('if (flip) return', 'if (false) return')
         if (MUT === 'keeprefuse') keepMut18 = keepRaw18.replace('Math.max(0, g.cost - (shop?.wallet || 0))', '0')
+        if (MUT === 'shelfcrown') keepMut18 = keepRaw18.replace('{ halo: 1, fullkit: 1, flats: 1 }', '{}')
         // keeper.js leans on shop.js, so a mutant rides a data URL that re-points
         // its one import at the real store module — the mutation stays in memory.
         const keepData = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace("from './shop.js'", `from '${shopUrl}'`)).toString('base64')
@@ -2954,6 +2958,59 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         ok('the keeper chatters only at the counter: the idle timer opens behind shopOpen, re-checks the live ref every beat, and cleans itself up when the till closes',
             /if \(!shopOpen\) return undefined/.test(cab18raw) && /if \(!shopOpenRef\.current\) return/.test(cab18raw)
             && /keeperChatter\(n\+\+\)/.test(cab18raw) && /return \(\) => clearInterval\(t\)/.test(cab18raw))
+    }
+
+    // ── #3941 slice 19 — DEEPER SHELF: wall-to-wall stock ──────────────────
+    {
+        const cab19raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        const allIds19 = SH.SLOTS.flatMap((s) => s.items.map((g) => g.id))
+        const wallCost = SH.SLOTS.reduce((t, s) => t + s.items.reduce((a, g) => a + g.cost, 0), 0)
+        // keeper handle for this block — with the crown mutation re-pointing
+        // its one ./shop.js import at the real store (slice 18's lesson).
+        const keepRaw19 = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
+        let keepMut19 = keepRaw19
+        if (MUT === 'shelfcrown') keepMut19 = keepRaw19.replace('{ halo: 1, fullkit: 1, flats: 1 }', '{}')
+        const shopUrl19 = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
+        const KEEP19 = await import(new URL('../src/games/GrindCity/keeper.js', import.meta.url).href)
+        const KP = keepMut19 === keepRaw19 ? KEEP19 : await import('data:text/javascript;base64,' + Buffer.from(keepMut19.replace("from './shop.js'", `from '${shopUrl19}'`)).toString('base64'))
+        ok('slice 19 wall-to-wall: at least 24 rows in stock — nine decks deep, five tiers at least on helms, pads and skates — every ladder strictly up AND dense (no rung doubles the one below), and no id is shared across the four shelves',
+            SH.SLOTS.reduce((t, s) => t + s.items.length, 0) >= 24
+            && SH.GEAR.length >= 9 && SH.SLOTS.filter((s) => s.key !== 'deck').every((s) => s.items.length >= 5)
+            && SH.SLOTS.every((s) => s.items.every((g, i) => i === 0 || g.cost > s.items[i - 1].cost)
+                && s.items.every((g, i) => i < 2 || g.cost <= s.items[i - 1].cost * 2))
+            && new Set(allIds19).size === allIds19.length)
+        ok('the crowns are pinned: the named-awe tier is exactly the max-cost rung of each non-deck shelf (halo, fullkit, flats) and THE GAME still wears the deck crown — every other row on every shelf speaks by slot, so nine new rungs entered the wall without moving a single crown',
+            SH.gearOf('game').cost === 40
+            && SH.SLOTS.every((s) => {
+                const crown = s.items[s.items.length - 1]
+                if (KP.keeperBuy(crown.id, false).id !== (s.key === 'deck' ? 'buy-deck' : `buy-top-${crown.id}`)) return false
+                return s.items.slice(0, -1).every((g) => KP.keeperBuy(g.id, false).id === `buy-${s.key}`)
+            })
+            && ['halo', 'fullkit', 'flats'].every((id) => KP.keeperBuy(id, false).text.includes(SH.gearOf(id).name)))
+        ok('the whole wall is real stock: one maxed till buys every row in shelf order for an exact 249 ◆ (wallet lands at zero, inside the cap), each purchase dresses its own slot, the store stays valid, and the badge still means decks-only (eight paid decks)',
+            wallCost === 249 && wallCost <= SH.WALLET_CAP
+            && (() => {
+                let c = SH.bankGems(SH.freshShop(), wallCost).shop
+                for (const s of SH.SLOTS) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n }
+                return c.wallet === 0 && c.buyback === true && SH.validShop(c)
+                    && c.deck === 'game' && c.wear.helm === 'halo' && c.wear.pad === 'fullkit' && c.wear.skate === 'flats'
+                    && SH.SLOTS.reduce((t, s) => t + c.owned[s.key].length, 0) === allIds19.length - 4
+            })())
+        ok('new rungs are honest at the till: all nine slice-19 ids exist, cost real gems, refuse an empty wallet through canBuy AND buy(), and each refusal prints its own true shortfall — the deep shelf never oversells',
+            ['maple', 'panda', 'violet', 'swim', 'bucket', 'shell', 'crash', 'hiway', 'court'].every((id) => {
+                const g = SH.gearOf(id)
+                const f = SH.freshShop()
+                return !!g && g.cost > 0 && !SH.canBuy(f, id) && SH.buy(f, id) === null
+                    && KP.keeperRefuse(f, id).text.includes(`Short by ${g.cost} ◆`)
+            }))
+        ok('a mid-tier purchase dresses and speaks like any other: SWIM CAP is bought from an honest six-gem till, lands on the head, and borrows the helm slot voice (brand lines are QA #4115, not invented here)',
+            (() => {
+                const s = SH.buy(SH.bankGems(SH.freshShop(), 6).shop, 'swim')
+                return !!s && s.wallet === 0 && s.wear.helm === 'swim' && SH.validShop(s)
+                    && KP.keeperBuy('swim', false).id === 'buy-helm' && KP.keeperBuy('swim', false).mood === 'happy'
+            })())
+        ok('depth rides free: the till renders its rows straight off the catalog (slot.items mapped to one data-q per id), so twenty-four rows needed no cabinet edit and the act chain above stays the only decision shape',
+            /slot\.items\.map\(\(g\) =>/.test(cab19raw) && /data-q=\{`gear-\$\{g\.id\}`\}/.test(cab19raw))
     }
 }
 

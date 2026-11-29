@@ -13,8 +13,12 @@
 //     refuses honestly, celebrates the socks sale, blesses each slot's buy,
 //     chatters after a quiet beat, unmounts with the till, and starts blank on
 //     every page — contract and bubble agree at every step,
+//   - the deeper shelf (#3941 slice 19): every catalog row renders in the till,
+//     new rungs price honestly, and a mid-tier buy dresses, persists and speaks
+//     by slot just like the founding rows,
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
+import { SLOTS } from '../src/games/GrindCity/shop.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const URL = BASE.includes('style=') ? BASE : BASE + (BASE.includes('?') ? '&' : '?') + 'style=4'
@@ -245,6 +249,44 @@ r.check('the chip reopens the till from the lobby', (await walletLine()) === '�
 await page.keyboard.press('Space')
 await page.waitForTimeout(150)
 r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7')
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+
+// ── slice 19 — DEEPER SHELF: the wall in the browser ──────────────────────
+// one chip open, every row of the deeper catalog real and honest at 7 ◆.
+await page.click('[data-q="shop-chip"]')
+{
+    const ids = SLOTS.flatMap((s) => s.items.map((g) => g.id))
+    r.check('the wall is wall-to-wall: every catalog id renders its own row in the till — nothing on the shelf is invisible to the player',
+        await page.evaluate((list) => list.every((id) => !!document.querySelector(`[data-q="gear-${id}"]`))
+            && document.querySelectorAll('[data-q^="gear-"]').length === list.length, ids),
+        `${ids.length} catalog ids`)
+    r.check('new rungs read honest at seven gems: SWIM CAP IN BUDGET, MAPLE DISTRICT exactly 1 ◆ SHORT',
+        (await rowText('swim')).includes('IN BUDGET') && (await rowText('maple')).includes('1 ◆ SHORT'),
+        `${await rowText('swim')} | ${await rowText('maple')}`)
+    await page.click('[data-q="gear-swim"] [role="button"]')
+    await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'swim', { timeout: 3000 })
+    {
+        const o = await st()
+        const k = o.keeper
+        const kd = await keeperDom()
+        r.check('a mid-tier buy is a first-class buy: SWIM CAP spends 6 (wallet 1), dresses the head, persists, and the keeper blesses it by slot (buy-helm)',
+            o.shop.wallet === 1 && o.shop.owned === 2 && (await shopStore())?.owned.helm.join(',') === 'swim'
+            && (await rowText('swim')).includes('WORN')
+            && k && k.id === 'buy-helm' && k.mood === 'happy' && kd && kd.mood === 'happy',
+            `${JSON.stringify(o.shop)} ${JSON.stringify(k)}`)
+    }
+    await page.click('[data-q="gear-maple"] [role="button"]')
+    await page.waitForTimeout(120)
+    {
+        const o = await st()
+        const kd = await keeperDom()
+        r.check('the deep shelf never oversells: MAPLE at one gem refuses out loud with the true shortfall (Short by 7 ◆), nothing spent',
+            o.keeper && o.keeper.id === 'refuse-short' && o.keeper.mood === 'no'
+            && kd && kd.text.includes('Short by 7 ◆') && o.shop.wallet === 1,
+            `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+    }
+}
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
