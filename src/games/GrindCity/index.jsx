@@ -22,6 +22,7 @@ import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
+import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -73,6 +74,25 @@ const GrindCityGame = () => {
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
     const shopOpenRef = useRef(false)
+    // #3941 slice 18 — the keeper's current line (session-only: speech is not
+    // property, nothing about it crosses the store boundary).
+    const [keeperLine, setKeeperLine] = useState(null)
+    const keeperRef = useRef(null)
+    // #3941 slice 18 — chatter: while the till is open the keeper keeps
+    // talking; every six seconds a fresh bit of shop news re-inks the bubble.
+    // Presentation-only timer — the plaza and the sim keep their own clocks.
+    useEffect(() => {
+        if (!shopOpen) return undefined
+        let n = 1
+        const t = setInterval(() => {
+            if (!shopOpenRef.current) return
+            const line = keeperChatter(n++)
+            keeperRef.current = line
+            setKeeperLine(line)
+            audioController.playTone(392, 0.06, 'triangle', 0.03)
+        }, 6000)
+        return () => clearInterval(t)
+    }, [shopOpen])
     // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
     // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
     // page like the record does); stageSelRef mirrors state for the loop.
@@ -241,14 +261,43 @@ const GrindCityGame = () => {
         const persistShop = () => {
             try { window.localStorage.setItem(SHOP_KEY, packShop(shop)) } catch { /* this visit still shops */ }
         }
-        const openShop = () => { shopOpenRef.current = true; setShopOpen(true); audioController.playTone(520, 0.05, 'square', 0.04) }
+        // #3941 slice 18 — the keeper speaks: every line re-inks the bubble and
+        // gets a mood-keyed synth voice (hello rises, happy climbs a triad, wow
+        // arpeggios, no falls, idle is one soft blip). Lines come from the pure
+        // keeper module; the cabinet only paints them.
+        const keeperVoice = (mood) => {
+            if (mood === 'wow') {
+                audioController.playTone(523, 0.06, 'triangle', 0.05)
+                audioController.playTone(659, 0.06, 'triangle', 0.05, 0.08)
+                audioController.playTone(784, 0.06, 'triangle', 0.05, 0.16)
+                audioController.playTone(1046, 0.1, 'triangle', 0.05, 0.24)
+            } else if (mood === 'happy') {
+                audioController.playTone(587, 0.05, 'square', 0.04)
+                audioController.playTone(740, 0.05, 'square', 0.04, 0.07)
+                audioController.playTone(880, 0.07, 'square', 0.04, 0.14)
+            } else if (mood === 'hello') {
+                audioController.playTone(494, 0.05, 'square', 0.04)
+                audioController.playTone(659, 0.07, 'square', 0.04, 0.07)
+            } else if (mood === 'no') {
+                audioController.playSweep(300, 180, 0.12, 'sawtooth', 0.035)
+            } else {
+                audioController.playTone(392, 0.06, 'triangle', 0.03)
+            }
+        }
+        const say = (line) => { keeperRef.current = line; setKeeperLine(line); keeperVoice(line.mood) }
+        let shopVisits = 0   // opens this session — the keeper remembers the lobby
+        const openShop = () => {
+            shopOpenRef.current = true; setShopOpen(true); shopVisits += 1
+            audioController.playTone(520, 0.05, 'square', 0.04)   // door chime
+            say(keeperGreet(shop, shopVisits))
+        }
         const closeShop = () => { shopOpenRef.current = false; setShopOpen(false) }
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
             const was = shop.buyback
             const n = buy(shop, id)
-            if (!n) { audioController.playTone(170, 0.09, 'square', 0.05); return }   // the till says no
+            if (!n) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, id)); return }   // the till says no, out loud
             shop = n
             persistShop()
             setShopV({ ...shop })
@@ -256,11 +305,13 @@ const GrindCityGame = () => {
             applyWear(rig, wornSet(shop))
             audioController.playTone(660, 0.05, 'square', 0.05)
             audioController.playTone(880, 0.08, 'square', 0.05, 0.06)
-            if (shop.buyback && !was) {
+            const flip = shop.buyback && !was
+            if (flip) {
                 audioController.playTone(523, 0.1, 'triangle', 0.06, 0.16)
                 audioController.playTone(659, 0.1, 'triangle', 0.06, 0.28)
                 audioController.playTone(784, 0.16, 'triangle', 0.06, 0.4)
             }
+            say(keeperBuy(id, flip))
         }
         const doEquip = (id) => {
             const n = equip(shop, id)
@@ -271,18 +322,20 @@ const GrindCityGame = () => {
             applyDeck(rig, styleOf(shop))
             applyWear(rig, wornSet(shop))
             audioController.playTone(560, 0.05, 'square', 0.045)
+            say(keeperEquip(id))
         }
         // The socks beat: cash the born-wearing socks in, once. Bare feet on
         // the plaza until the first pair of skates — the till's oldest joke.
         const doSell = () => {
             const r = sellSocks(shop)
-            if (!r) { audioController.playTone(170, 0.09, 'square', 0.05); return }   // the till says no
+            if (!r) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, 'socks')); return }   // the till says no, out loud
             shop = r.shop
             persistShop()
             setShopV({ ...shop })
             applyWear(rig, wornSet(shop))
             audioController.playTone(440, 0.05, 'square', 0.05)
             audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
+            say(keeperSell())
         }
         hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell }
         // #3941 slice 13: the attract demo — which beats the riding bot has
@@ -1410,7 +1463,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1477,7 +1530,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1716,6 +1769,33 @@ const GrindCityGame = () => {
                 <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
                     <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
                     <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet}</div>
+                    {/* #3941 slice 18 — THE KEEPER: a face behind the counter
+                        (THPS1's pro-shop clerk, plaza idiom — backwards cap,
+                        shades, counter bar). The bubble re-inks with every
+                        event; the mood sets the mouth and the synth voice. */}
+                    {keeperLine && (
+                        <div data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] items-end gap-2 px-1">
+                            <svg viewBox="0 0 40 44" className="h-14 w-[52px] shrink-0 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" aria-hidden="true">
+                                <rect x="8" y="10" width="24" height="20" rx="6" fill="#eab98c" />
+                                <path d="M8 16 Q8 4 20 4 Q32 4 32 16 L32 17 L8 17 Z" fill="#f7a51b" />
+                                <rect x="17" y="6" width="6" height="4" rx="1" fill="#b8741a" />
+                                <rect x="16.5" y="13" width="7" height="3" rx="1" fill="#b8741a" />
+                                <rect x="10" y="19" width="20" height="6" rx="3" fill="#14161d" />
+                                <rect x="12" y="20" width="5" height="2" rx="1" fill="#ffffff" opacity="0.85" />
+                                {keeperLine.mood === 'wow' && <ellipse cx="20" cy="28" rx="3" ry="4" fill="#5c2e1a" />}
+                                {keeperLine.mood === 'happy' && <path d="M14 26 Q20 32 26 26 L26 27 Q20 33 14 27 Z" fill="#5c2e1a" />}
+                                {keeperLine.mood === 'hello' && <path d="M15 27 Q20 31 25 27" stroke="#5c2e1a" strokeWidth="2" fill="none" strokeLinecap="round" />}
+                                {keeperLine.mood === 'no' && <rect x="15" y="27" width="10" height="2" rx="1" fill="#5c2e1a" />}
+                                {keeperLine.mood === 'idle' && <path d="M16 27 Q20 29.5 24 27" stroke="#5c2e1a" strokeWidth="2" fill="none" strokeLinecap="round" />}
+                                <rect x="4" y="36" width="32" height="6" rx="1.5" fill="#6b4f2a" />
+                                <rect x="4" y="36" width="32" height="2" rx="1" fill="#ffd35e" opacity="0.5" />
+                            </svg>
+                            <div className="relative rounded-lg border border-[#ffd35e]/50 bg-black/60 px-3 py-1.5">
+                                <span className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-[#ffd35e]/50 bg-black/60" aria-hidden="true" />
+                                <span data-q="keeper-line" className="text-[10px] font-bold italic tracking-[0.08em] text-[#ffd35e]">{keeperLine.text}</span>
+                            </div>
+                        </div>
+                    )}
                     <div className="mt-3 w-[min(92vw,430px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
                         {SLOTS.map((slot) => (
                             <div key={slot.key} className="space-y-1.5">
@@ -1727,7 +1807,7 @@ const GrindCityGame = () => {
                                     const sellable = isSocks && shopV.socks
                                     const owned = g.cost === 0 ? !sold : shopV.owned[slot.key].includes(g.id)
                                     const afford = canBuy(shopV, g.id)
-                                    const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
+                                    const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : g.cost > 0 ? () => hud.shopFn.current.buy(g.id) : null   // locked rows are tappable on purpose: the till refuses out loud, the short stays short
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (

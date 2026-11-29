@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2762,7 +2762,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     }
     const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction (slices 16+17): the sim never hears about the shop — no wallet, no GEAR, no badge, no slots, no socks; RUN_V 7 stays frozen',
-        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS/i.test(simSrc16) && RUN_V === 7)
+        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS|keeper/i.test(simSrc16) && RUN_V === 7)
     const artRaw16 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     ok('the paint is real: applyDeck dresses deck, grip and wheels from the style, and the rig carries the materials to wear it',
         /export function applyDeck\(rig, style\)/.test(artRaw16)
@@ -2864,6 +2864,96 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /a\.scale\.y = cq > 0\.01 \? 1 \/ cq : 100/.test(artRaw16)
         && /knee\.position\.set\(0\.075, 0\.0, 0\)/.test(artRaw16)
         && /rig\.helmG\.rotation\.y = look/.test(artRaw16))
+    }
+
+    // ── #3941 slice 18 — THE KEEPER: the counter has a face ─────────────────
+    {
+        const shopUrl = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
+        const KEEP18 = await import('../src/games/GrindCity/keeper.js')
+        const keepRaw18 = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
+        let keepMut18 = keepRaw18
+        if (MUT === 'keepgreet') keepMut18 = keepRaw18.replace('if (allOwned(shop)) return', 'if (false) return')
+        if (MUT === 'keepbuy') keepMut18 = keepRaw18.replace('if (flip) return', 'if (false) return')
+        if (MUT === 'keeprefuse') keepMut18 = keepRaw18.replace('Math.max(0, g.cost - (shop?.wallet || 0))', '0')
+        // keeper.js leans on shop.js, so a mutant rides a data URL that re-points
+        // its one import at the real store module — the mutation stays in memory.
+        const keepData = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace("from './shop.js'", `from '${shopUrl}'`)).toString('base64')
+        const KP = keepMut18 === keepRaw18 ? KEEP18 : await import(keepData(keepMut18))
+        const shops18 = {
+            fresh: SH.freshShop(),
+            bare: { ...SH.freshShop(), socks: false },
+            rich: SH.bankGems(SH.freshShop(), 50).shop,
+            reg: SH.buy(SH.bankGems(SH.freshShop(), 10).shop, 'neon'),
+            buyback: (() => { let c = SH.bankGems(SH.freshShop(), 200).shop; for (const g of SH.GEAR) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
+        }
+        const emitted18 = []
+        for (const s of Object.values(shops18)) for (const v of [1, 2]) emitted18.push(KP.keeperGreet(s, v))
+        for (const s of SH.SLOTS) for (const g of s.items) emitted18.push(KP.keeperBuy(g.id, false))
+        emitted18.push(KP.keeperBuy('game', true))
+        for (const s of SH.SLOTS) for (const g of s.items) emitted18.push(KP.keeperEquip(g.id))
+        emitted18.push(KP.keeperSell())
+        emitted18.push(KP.keeperRefuse(shops18.fresh, 'game'), KP.keeperRefuse(shops18.bare, 'socks'))
+        const pool18 = KP.KEEPER_LINES.filter((id) => id.startsWith('chat-')).length
+        for (let n = -4; n < 12; n++) emitted18.push(KP.keeperChatter(n))
+        ok('every line the keeper can speak is a line: id, a legal mood, and text inside the 64-char bubble budget — over every state the greeting reads and every id on every shelf',
+            emitted18.every((l) => l && typeof l.id === 'string' && l.id.length > 0 && KP.KEEPER_MOODS.includes(l.mood) && typeof l.text === 'string' && l.text.length > 0 && l.text.length <= 64))
+        ok('the line registry is exact: it covers every emitted id, carries no dead id, and never lists one twice',
+            emitted18.every((l) => KP.KEEPER_LINES.includes(l.id))
+            && KP.KEEPER_LINES.every((id) => emitted18.some((l) => l.id === id))
+            && new Set(KP.KEEPER_LINES).size === KP.KEEPER_LINES.length)
+        ok('the greeting reads the room, and precedence is law: buyback outranks barefoot AND a fat wallet, barefoot outranks the wallet, the wallet outranks hello; fresh feet meet the new-skater line; the regular gets a shorter welcome the second time past the counter',
+            KP.keeperGreet(shops18.buyback, 1).id === 'greet-buyback' && shops18.buyback.wallet >= 40
+            && KP.keeperGreet({ ...shops18.buyback, socks: false }, 1).id === 'greet-buyback'
+            && KP.keeperGreet({ ...shops18.fresh, socks: false, wallet: 50 }, 1).id === 'greet-barefoot'
+            && KP.keeperGreet(shops18.rich, 1).id === 'greet-rich'
+            && KP.keeperGreet(shops18.fresh, 1).id === 'greet-new'
+            && KP.keeperGreet(shops18.reg, 1).id === 'greet-hi' && KP.keeperGreet(shops18.reg, 2).id === 'greet-back')
+        ok('the till reacts: the buy-back flip outranks every other reaction, the three slot crowns get their own awe (named), everything else speaks by slot — and the same input always gets the same line',
+            KP.keeperBuy('game', true).id === 'buy-flip' && KP.keeperBuy('game', true).mood === 'wow'
+            && KP.keeperBuy('halo', false).id === 'buy-top-halo' && KP.keeperBuy('halo', false).text.includes('HALO CHROME')
+            && KP.keeperBuy('fullkit', false).id === 'buy-top-fullkit' && KP.keeperBuy('flats', false).id === 'buy-top-flats'
+            && KP.keeperBuy('neon', false).id === 'buy-deck' && KP.keeperBuy('cranium', false).id === 'buy-helm'
+            && KP.keeperBuy('knees', false).id === 'buy-pad' && KP.keeperBuy('foam', false).id === 'buy-skate'
+            && emitted18.every((l) => l.mood !== 'wow' || l.id === 'buy-flip' || l.id.startsWith('buy-top-') || l.id === 'greet-buyback')
+            && JSON.stringify(KP.keeperBuy('neon', false)) === JSON.stringify(KP.keeperBuy('neon', false))
+            && JSON.stringify(KP.keeperGreet(shops18.fresh, 1)) === JSON.stringify(KP.keeperGreet(shops18.fresh, 1)))
+        ok('try-ons speak: a board swap, a first fit, and the born-wearing basics getting their own wink',
+            KP.keeperEquip('neon').id === 'equip-deck' && KP.keeperEquip('game').id === 'equip-deck'
+            && KP.keeperEquip('halo').id === 'equip-wear' && KP.keeperEquip('knees').id === 'equip-wear'
+            && KP.keeperEquip('plain').id === 'equip-back' && KP.keeperEquip('cap').id === 'equip-back' && KP.keeperEquip('socks').id === 'equip-back')
+        ok('the no is honest: a refusal prints the TRUE shortfall for the refused gear, and cashing the socks a second time gets its own refusal',
+            KP.keeperRefuse(shops18.fresh, 'neon').text.includes(`Short by ${SH.gearOf('neon').cost} ◆`)
+            && KP.keeperRefuse(SH.bankGems(SH.freshShop(), 8).shop, 'midnight').text.includes(`Short by ${SH.gearOf('midnight').cost - 8} ◆`)
+            && KP.keeperRefuse(shops18.fresh, 'neon').mood === 'no'
+            && KP.keeperRefuse(shops18.bare, 'socks').id === 'refuse-socks' && KP.keeperRefuse(shops18.bare, 'socks').mood === 'no')
+        ok('the sale celebrates itself: the socks line quotes the till\'s own price, and the idle chatter cycles the pool deterministically — negative clocks still land on a legal line',
+            KP.keeperSell().id === 'sell-socks' && KP.keeperSell().text.includes(String(SH.SOCKS_PRICE))
+            && pool18 > 0
+            && (() => { for (let n = 0; n < pool18 * 3; n++) { const a = KP.keeperChatter(n); const b = KP.keeperChatter(n + pool18); if (a.id !== b.id || a.mood !== 'idle' || !KP.KEEPER_LINES.includes(a.id)) return false } return true })()
+            && KP.KEEPER_LINES.filter((id) => id.startsWith('chat-')).every((id) => [0, 1, 2, 3, 4].some((n) => KP.keeperChatter(n).id === id))
+            && KP.keeperChatter(-3).mood === 'idle' && KP.keeperChatter(0).id === KP.keeperChatter(pool18).id)
+        ok('the keeper is pure presentation: no sim, no park, no art, no audio, no DOM from the lines module — and speech is not property: not one keeper word touches the store codec',
+            !/sim\.js|park\.js|art\.js|AudioController|document|window/.test(keepRaw18)
+            && !/keeper/i.test(shopRaw16) && !/keeper/i.test(SH.packShop(SH.freshShop())))
+        const cab18raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        let cab18 = cab18raw
+        if (MUT === 'keeppaint') cab18 = cab18raw.replace('            say(keeperBuy(id, flip))\n', '')
+        ok('the cabinet makes the keeper talk: greet at the door with the visit count, react to buy (flip-aware), equip and sell — and say the no out loud on BOTH refusal paths',
+            /say\(keeperGreet\(shop, shopVisits\)\)/.test(cab18) && /shopVisits \+= 1/.test(cab18)
+            && /say\(keeperBuy\(id, flip\)\)/.test(cab18) && /const flip = shop\.buyback && !was/.test(cab18)
+            && /say\(keeperEquip\(id\)\)/.test(cab18) && /say\(keeperSell\(\)\)/.test(cab18)
+            && (cab18.match(/say\(keeperRefuse\(shop, /g) || []).length === 2
+            && /const say = \(line\) => \{ keeperRef\.current = line; setKeeperLine\(line\); keeperVoice\(line\.mood\) \}/.test(cab18))
+        ok('locked rows still talk: every paid item you cannot yet afford routes its tap to the till (which refuses honestly) instead of dying silently — the act chain keeps its sold→sellable→worn→owned precedence',
+            /const act = sold \? null : sellable \? \(\) => hud\.shopFn\.current\.sell\(\) : worn \? null : owned \? \(\) => hud\.shopFn\.current\.equip\(g\.id\) : g\.cost > 0 \? \(\) => hud\.shopFn\.current\.buy\(g\.id\) : null/.test(cab18raw))
+        ok('the bubble is bolted to the till: keeper block with the mood on the frame, the line in its span, printed only while a line is held',
+            /data-q="keeper" data-mood=\{keeperLine\.mood\}/.test(cab18raw)
+            && /data-q="keeper-line"/.test(cab18raw) && /\{keeperLine && \(/.test(cab18raw))
+        ok('the contract carries the keeper: keeper:{id,mood} additive on BOTH state providers — a drive that can see the till can see who is talking',
+            (cab18raw.match(/keeper: keeperRef\.current \? \{ id: keeperRef\.current\.id, mood: keeperRef\.current\.mood \} : null/g) || []).length === 2)
+        ok('the keeper chatters only at the counter: the idle timer opens behind shopOpen, re-checks the live ref every beat, and cleans itself up when the till closes',
+            /if \(!shopOpen\) return undefined/.test(cab18raw) && /if \(!shopOpenRef\.current\) return/.test(cab18raw)
+            && /keeperChatter\(n\+\+\)/.test(cab18raw) && /return \(\) => clearInterval\(t\)/.test(cab18raw))
     }
 }
 
