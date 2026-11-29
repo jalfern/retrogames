@@ -4,6 +4,7 @@
 
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt } from './park.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 const RANGE = BOUND + 4          // a little beyond the walls
 const STEP = 0.8
@@ -676,4 +677,162 @@ export function stepParticles(p, dt) {
         } else arr[i * 3 + 1] = -50
     }
     p.geo.attributes.position.needsUpdate = true
+}
+
+// ── #3941 slice 11 — the city around the plaza (#3964 finding 7) ──────────
+// Flat dusk towers at r 72–150 (all data + math in ambience.js, pure): beyond
+// every ride line, well inside the sky dome, deep in the fog band so distance
+// fades them the way atmosphere does. One lit-window canvas texture is shared
+// by every tower (cloned per box with its own repeat), so a whole skyline costs
+// one bake. Fog ON: the far towers wash toward the horizon colour — the depth
+// cue the flat gradient dome never gave.
+
+function makeWindowTexture() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 128
+    const g = cv.getContext('2d')
+    g.fillStyle = '#46536b'
+    g.fillRect(0, 0, 64, 128)
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 4; c++) {
+            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 !== 0
+            g.fillStyle = lit ? '#ffe3a1' : '#333d50'
+            g.fillRect(6 + c * 14, 8 + r * 15, 8, 9)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeSignTexture(kind) {
+    const cv = document.createElement('canvas')
+    cv.width = 320; cv.height = 160
+    const g = cv.getContext('2d')
+    g.fillStyle = '#1c2233'
+    g.fillRect(0, 0, 320, 160)
+    g.strokeStyle = '#39415a'; g.lineWidth = 8; g.strokeRect(6, 6, 308, 148)
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    if (kind === 'loud') {
+        g.strokeStyle = '#f2a93c'; g.lineWidth = 10
+        g.beginPath(); g.moveTo(30, 70); g.lineTo(90, 118); g.lineTo(150, 70); g.lineTo(210, 118); g.lineTo(270, 70); g.stroke()
+        g.font = 'italic 900 52px sans-serif'
+        g.fillStyle = '#7dffb0'
+        g.fillText('SKATE LOUD', 160, 44)
+    } else {
+        const grad = g.createLinearGradient(0, 40, 0, 110)
+        grad.addColorStop(0, '#ffe98a'); grad.addColorStop(1, '#f2a93c')
+        g.font = 'italic 900 58px sans-serif'
+        g.fillStyle = 'rgba(0,0,0,.55)'
+        g.fillText('GRIND CITY', 164, 72)
+        g.fillStyle = grad
+        g.fillText('GRIND CITY', 160, 68)
+        g.fillStyle = '#7dffb0'
+        g.fillRect(116, 108, 88, 8)
+        g.fillStyle = '#ff9de2'
+        g.fillRect(136, 122, 48, 6)
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+export function buildCity(scene) {
+    const g = new THREE.Group()
+    const win = makeWindowTexture()
+    SKYLINE.forEach((b) => {
+        const tex = win.clone()
+        tex.needsUpdate = true
+        tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
+        const tint = 0.62 + b.tone * 0.3
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * 0.72, tint * 0.8, tint) })
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
+        m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
+        m.rotation.y = -b.a
+        g.add(m)
+    })
+    // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
+    LAMPS.forEach((l) => {
+        const base = parkHeight(l.x, l.z)
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0x4a4f5a, roughness: 0.6, metalness: 0.5 }))
+        pole.position.set(l.x, base + 2.2, l.z)
+        g.add(pole)
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffd98a }))
+        bulb.position.set(l.x, base + 4.4, l.z)
+        g.add(bulb)
+    })
+    // graffiti signboards on the walls — original paint, code-drawn
+    SIGNS.forEach((s) => {
+        const base = parkHeight(s.x, s.z)
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0x3d424d, roughness: 0.7, metalness: 0.4 }))
+        post.position.set(s.x, base + 1.7, s.z)
+        g.add(post)
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3),
+            new THREE.MeshBasicMaterial({ map: makeSignTexture(s.art), side: THREE.DoubleSide }))
+        board.position.set(s.x, base + 4.1, s.z)
+        board.rotation.y = s.ry
+        g.add(board)
+    })
+    scene.add(g)
+    return g
+}
+
+// Little people and traffic: one small group per actor, positioned every frame
+// by stepLife from ambience.js poses (world clock — so pause freezes the city
+// exactly like the park). ~1.5 m people, tangent-facing cars.
+export function buildLife(scene) {
+    const life = { walkers: [], cars: [] }
+    WALKERS.forEach((w) => {
+        const grp = new THREE.Group()
+        const hue = LIFE_HUES[w.hue % LIFE_HUES.length]
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.16),
+            new THREE.MeshStandardMaterial({ color: 0x3a4258, roughness: 0.9 }))
+        legL.position.set(-0.11, 0.28, 0)
+        const legR = legL.clone(); legR.position.x = 0.11
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28),
+            new THREE.MeshStandardMaterial({ color: hue, roughness: 0.85 }))
+        body.position.y = 0.86
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0xe8c39a, roughness: 0.8 }))
+        head.position.y = 1.32
+        grp.add(legL, legR, body, head)
+        scene.add(grp)
+        life.walkers.push({ g: grp, legL, legR })
+    })
+    CARS.forEach((c) => {
+        const grp = new THREE.Group()
+        const hue = CAR_HUES[c.hue % CAR_HUES.length]
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.6),
+            new THREE.MeshStandardMaterial({ color: hue, roughness: 0.45, metalness: 0.35 }))
+        body.position.y = 0.42
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.7),
+            new THREE.MeshStandardMaterial({ color: 0x2b3140, roughness: 0.3, metalness: 0.2 }))
+        cab.position.set(0, 0.92, -0.2)
+        grp.add(body, cab)
+        scene.add(grp)
+        life.cars.push({ g: grp })
+    })
+    return life
+}
+
+// Advance the city by world clock t: walkers shuffle their circuits (with a
+// step bob + leg swing), cars run the ring road. Pure placement — the sim is
+// never told any of this happened.
+export function stepLife(life, t) {
+    life.walkers.forEach((w, i) => {
+        const p = walkerPose(i, t)
+        w.g.position.set(p.x, p.y + p.bob, p.z)
+        w.g.rotation.y = p.heading
+        w.legL.rotation.x = p.swing * 0.55
+        w.legR.rotation.x = -p.swing * 0.55
+    })
+    life.cars.forEach((c, j) => {
+        const p = carPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+    })
 }
