@@ -16,6 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
+| `shop.js` | **the skate shop (#3941 slice 16)** — the gem wallet, the six-deck shelf, the strict `grindcity.shop.v1` codec, bank/buy/equip rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck` owns the paint. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail). |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
@@ -723,6 +724,55 @@ word finally rides a real rail.
   land-bound chip's whole life (the manual window is ~0.45 s of world time),
   so DOM frames are corroboration, never the law.
 
+## The skate shop (#3941 slice 16): gems outlive the run
+
+THPS2's meta, ours: the game remembers what you collected and lets you spend
+it where everyone can see. `shop.js` is pure (no DOM, no THREE, no sim); the
+cabinet owns the screens and the paint.
+
+- **The shelf** (`GEAR`): six deck paintjobs, costs strictly up —
+  `PLAIN PLAZA` (free, the board the plaza shipped with) → `NEON LINE` 6◆ →
+  `CROOKED CANARY` 10◆ → `FEEBLE GOLD` 18◆ → `MEGA MIDNIGHT` 26◆ →
+  `THE GAME` 40◆. Total climb 100◆ ≈ seven flawless gem runs; the crown
+  price is the homage — own every deck and the badge says
+  `YOU BOUGHT BACK THE GAME` (THPS2's socks gag, worn as a gold line in the
+  shop and a gold chip on the lobby).
+- **The wallet**: the tick a run ends, `checkEnd` — the sim's single finisher,
+  and attract lines return before it, so the bots never shop — banks the run's
+  gems via `bankGems` (floor the odd, ignore negatives, cap 999) and the over
+  card prints `+n ◆ BANKED — m IN THE SHOP` with `n` = what actually landed
+  (read = commit, #3233). A bail keeps what it collected; gems are yours.
+- **The store** (`grindcity.shop.v1`): strict codec like every gc store —
+  version, integer wallet ≤ cap, owned list of clean known ids (no plain, no
+  dupes), deck must be owned, and the badge **must match the shelf either
+  way**: a store that lies about owning everything refuses as hard as one
+  that hides it. Junk falls back to a fresh card; no storage just means the
+  shelf works for the visit (the mutation rides the closure).
+- **The till**: the wallet chip (lobby + over card) opens a full-screen shop;
+  phones get `pointer-events-auto` chip + backdrop-tap close (same bridge as
+  the resume line), keyboard users Tab + Enter, Escape closes. While it's
+  open the window key handler returns early — no key drops you into the
+  plaza mid-shop. Affordability is the truth: `n ◆ SHORT` / `IN BUDGET` /
+  `RIDE THIS` / `RIDING`; a click the till cannot honour spends nothing and
+  answers with the low "no" tone. The chip only appears once there's a
+  reason to look (wallet, owned decks, or the badge) — first-timers keep
+  the clean column (#4080 item 1).
+- **The paint**: buying or equipping calls `applyDeck(rig, styleOf(shop))` —
+  deck, kicks, grip tape and wheels take the GEAR colors (metal/glow nudge
+  the material so gold reads gold) **on the live rig the tick it's paid
+  for**, and at load so yesterday's board rides today. The rival ghost is
+  never painted — it rides the board it actually rode.
+- **Determinism**: the sim never hears about the shop — no new sim state,
+  `RUN_V` stays 7, both bot pins hold (presentation-by-construction law).
+- **Harness**: shelf/codec/till/homage laws at runtime (incl. the
+  lying-badge cases), isolation + wiring laws (bank in checkEnd, paint at
+  three sites, chips bridge through stopPropagation, keys guarded above the
+  drop-in path, contract carries `shop` on both providers), mutants
+  `shopbank` (ignore the cap), `shopspend` (buy without paying) and
+  `shoppaint` (un-apply the paint) — all die red. `npm run grindcheck`;
+  the browser leg is `npm run grindshopdrive` (real Chrome: bank → buy →
+  reload → keys wait, 19/19).
+
 ## Cameras and the run replay (#3225)
 
 
@@ -835,6 +885,10 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
+- **OPEN since #3941 slice 16** — the shop sells decks only. The original's
+  catalog had pads, helmets, wetsuits and skates, and the socks gag needed
+  cash; ours is one slot on a gem wallet. More slots (and the *sell your
+  socks* beat) are a future shelf, not this one.
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see

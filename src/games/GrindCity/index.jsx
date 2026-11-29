@@ -1576,7 +1576,7 @@ const GrindCityGame = () => {
                             only when there's a reason to look — gems in the wallet
                             or the gold badge — so first-timers keep the clean
                             column QA asked for (#4080 item 1). Keyboard: Tab + Enter. */}
-                        {shopV && (shopV.wallet > 0 || shopV.buyback) && (
+                        {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
                             <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
                         )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
@@ -1670,7 +1670,7 @@ const GrindCityGame = () => {
                         <div ref={hud.share} className="mt-2 h-5 text-sm font-black italic tracking-[0.2em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 16 — the shop is loudest right after a run:
                             the gems you just banked are warm. */}
-                        {shopV && (shopV.wallet > 0 || shopV.buyback) && (
+                        {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
                             <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW DECKS</span>
                         )}
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
@@ -1693,9 +1693,9 @@ const GrindCityGame = () => {
                             const act = riding ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
                             const label = riding ? 'RIDING' : owned ? 'RIDE THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
                             return (
-                                <div key={g.id} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${riding ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                <div key={g.id} data-q={`gear-${g.id}`} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${riding ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                     <div className="min-w-0">
-                                        <div data-q={`gear-${g.id}`} className={`truncate text-xs font-black italic tracking-[0.16em] ${owned ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
+                                        <div className={`truncate text-xs font-black italic tracking-[0.16em] ${owned ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
                                         <div className="text-[9px] tracking-[0.14em] text-white/40">{riding ? 'ON THE BOARD NOW' : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`}</div>
                                     </div>
                                     <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${riding ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
