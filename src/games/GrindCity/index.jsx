@@ -15,6 +15,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS } from './sim.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
+import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, ATTRACT_SFX } from './music.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, stepParticles } from './art.js'
 import { GEMS, RAILS } from './park.js'
@@ -70,6 +71,8 @@ const GrindCityGame = () => {
         special: { current: null }, tint: { current: null },
         // #3941 slice 5 — the challenge chip: the live objective, top-right
         chalChip: { current: null },
+        // #3941 slice 6 — the rival chip: the chase line's live score, right column
+        rival: { current: null },
         speed: { current: null },
         near: { current: null },
         share: { current: null },
@@ -99,6 +102,21 @@ const GrindCityGame = () => {
         const roofLine = buildRoofLine(scene)
         const secretHint = buildSecretHint(scene)
         const rig = buildSkater(scene)
+        // #3941 slice 6 — the rival: the same rig grammar in cyan glass. It is
+        // a second skater, not an echo of the player: hoodie + deck recolored,
+        // depth-write off so it reads translucent, no shadow — presence, not a
+        // duplicate. Hidden until a run-mode line starts.
+        const ghostRig = buildSkater(scene)
+        ghostRig.g.traverse(o => {
+            if (!o.isMesh) return
+            o.material.transparent = true
+            o.material.opacity = 0.34
+            o.material.depthWrite = false
+            o.castShadow = false
+            const c = o.material.color.getHex()
+            if (c === 0xd7332e || c === 0x18b9a5) o.material.color.setHex(0x39d7ff)
+        })
+        ghostRig.g.visible = false
         const fx = buildParticles(scene)
 
         const sun = new THREE.DirectionalLight(0xfff3d6, 3.1)
@@ -180,6 +198,16 @@ const GrindCityGame = () => {
         let bestSeed = 0         // #3374: the seed + pad log of that run — attract re-rides them
         let bestLog = []
         let attractIdx = 0
+        // ── rival ghost (#3941 slice 6) ─────────────────────────────────────
+        // A second sim instance re-riding the target line (all-time record ›
+        // session best › witness-bot recital) tick for tick beside the player.
+        // #3225 replay grammar: seed + packed pads, deterministic — so the ghost
+        // demonstrates exactly what that record skated, and the player's own
+        // sim, hash, log, pins and waiting-line schema never see it.
+        let ghostSim = null, ghostLog = [], ghostIdx = 0, ghostSrc = null
+        let ghostAllTick = null, playerAllTick = null
+        let ghostMemo = null
+        let prevGhostProx = false, ghostPingCd = 0
         // #3381: all-time marker (the chip says so when the bank predates this
         // visit), the run-beat-the-record flag for the over card, and the
         // share-flash timer the frame loop decays.
@@ -226,6 +254,10 @@ const GrindCityGame = () => {
             replayNear = false
             orbitOn = false; orbitA = 0.6
             camMode = 'chase'; camCut = 0
+            // #3941 slice 6: leaving the line ends the chase too — the ghost
+            // re-arms only when the next run-mode run starts.
+            ghostSim = null; ghostLog = []; ghostIdx = 0; ghostSrc = null
+            ghostAllTick = null; playerAllTick = null
             // #3381: any way in or out of skating ends the guest ride — a
             // shared line is only ever the load-time demo.
             sharedMode = false
@@ -265,6 +297,8 @@ const GrindCityGame = () => {
             setScreen('play')
             setResult(null)
             saveCd = 0
+            // #3941 slice 6: the resumed run re-arms its chase at the exact tick
+            if (s.mode === 'run') startGhost(s.tick)
             return true
         }
         const resumePending = () => {
@@ -281,6 +315,27 @@ const GrindCityGame = () => {
         }
         hud.resumeFn.current = resumePending   // tap path from the attract chip JSX
 
+        // Arm the rival for a run-mode line. Source priority: the stored
+        // all-time record, else this visit's best line, else the witness-bot
+        // recital (memoised — same fixed seed, so every cold plaza is haunted
+        // by the very same pro line grindcheck pins). `skip` fast-forwards the
+        // chase to the tick a resumed run left from, so pace stays honest.
+        const startGhost = (skip = 0) => {
+            const rv = storedBank
+                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME' }
+                : bestLog.length
+                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST' }
+                    : (ghostMemo || (ghostMemo = (() => { const b = makeBotLine(); return { seed: b.seed, log: b.log, src: 'THE PRO' } })()))
+            ghostSim = makeGame(rv.seed, 'run'); ghostSim.phase = 'play'
+            ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
+            ghostAllTick = null; playerAllTick = null
+            prevGhostProx = false; ghostPingCd = 0
+            for (let i = 0; i < skip && ghostIdx < ghostLog.length && ghostSim.phase === 'play'; i++) {
+                step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
+                if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
+            }
+        }
+
         const startGame = (m) => {
             modeRef.current = m
             clearReplay()
@@ -293,6 +348,12 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             savePending()   // #3470: the new line is the waiting line from tick 0
+            // #3941 slice 6: runs are races — the plaza sends its best rider.
+            if (m === 'run') {
+                startGhost(0)
+                audioController.playTone(980, 0.05, 'square', 0.05)
+                audioController.playTone(1240, 0.07, 'square', 0.05, 0.05)
+            }
             audioController.playTone(660, 0.09, 'square', 0.09)
             audioController.playTone(880, 0.12, 'square', 0.09, 0.09)
         }
@@ -493,6 +554,16 @@ const GrindCityGame = () => {
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
             pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal }))(stateOf(sim)) }
+            // #3941 slice 6 — race card: rival facts as of the tick the run
+            // ended (its score freezes when its own line finishes — both numbers
+            // are what the chip showed, read = commit #3233).
+            if (ghostSim) {
+                pendingResult.rival = { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, src: ghostSrc, allTick: ghostAllTick }
+                pendingResult.playerAllTick = playerAllTick
+                pendingResult.verdict = raceVerdict(
+                    { score: sim.score, letters: Object.keys(sim.letters).length, allTick: playerAllTick },
+                    pendingResult.rival)
+            }
             // #3374: every finished player run folds into the session best —
             // and when it *is* the best, the cabinet banks its seed + pad log so
             // the attract loop can re-ride it. (The log is the whole line: pads
@@ -577,6 +648,16 @@ const GrindCityGame = () => {
             step(sim, input)
             tickEvents.push(...sim.events.splice(0, sim.events.length))
             checkEnd()
+            // rival ghost (#3941 slice 6): the chase ticks with the same clock —
+            // second sim, second rng, events drained silent. The run clock and
+            // every end law stay the player's alone; the ghost just skates.
+            if (ghostSim && !attractMode && screenRef.current === 'play') {
+                if (!ghostSim.done && ghostIdx < ghostLog.length) {
+                    step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
+                    if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
+                }
+                if (playerAllTick === null && Object.keys(sim.letters).length === 5) playerAllTick = sim.tick
+            }
             // #3470 waiting line — every 2 s of live skating leaves a fresh
             // copy in the store, so closing the tab loses at most one lap.
             if (screenRef.current === 'play' && ++saveCd >= 120) { saveCd = 0; savePending() }
@@ -710,6 +791,13 @@ const GrindCityGame = () => {
 
             poseSkater(rig, actor, clock)
 
+            // #3941 slice 6 — the rival rides beside the player, live play only:
+            // attract skates alone, the replay re-lives the player's line solo,
+            // and once the rival's own line finishes, the ghost steps aside.
+            const ghostOn = !!ghostSim && !attractMode && !replayMode && screenRef.current === 'play' && !ghostSim.done
+            ghostRig.g.visible = ghostOn
+            if (ghostOn) poseSkater(ghostRig, ghostSim, clock)
+
             // #3325: the replay free cam — hold arrows to swing the orbit,
             // C toggles. Presentation only: the sim is untouched either way.
             const orbit = replayMode && orbitOn
@@ -830,6 +918,31 @@ const GrindCityGame = () => {
                 el.style.borderColor = goal ? 'rgba(143,211,255,.5)' : 'rgba(255,211,94,.7)'
                 el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
             }
+            // rival ghost tell (#3941 slice 6): the ONE chip — it reads the
+            // ghost sim's live score/letters (the same numbers the verdict pays
+            // out), so it can't over-promise. Pink, under the special meter in
+            // the phone-safe right column; pulses + pings when the rival is on
+            // your tail (< 7 m).
+            if (hud.rival.current) {
+                const el = hud.rival.current
+                if (!ghostSim || attractMode || replayMode || screenRef.current !== 'play') {
+                    el.style.opacity = '0'; prevGhostProx = false
+                } else {
+                    const rl = Object.keys(ghostSim.letters).length
+                    const close = Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) < 7
+                    el.textContent = ghostSim.done
+                        ? `RIVAL \u2713 ${ghostSim.score}`
+                        : `RIVAL ${ghostSim.score} \u00b7 ${rl}/5${close ? ' \u00b7 CLOSE' : ''}`
+                    el.style.color = '#ff9de2'; el.style.borderColor = 'rgba(255,157,226,.6)'
+                    el.style.opacity = close && !ghostSim.done ? (0.78 + 0.22 * Math.abs(Math.sin(performance.now() / 160))).toFixed(3) : '0.85'
+                    if (close && !prevGhostProx && ghostPingCd <= 0) {
+                        AC.playTone(1180, 0.05, 'square', 0.05); AC.playTone(1480, 0.07, 'square', 0.05, 0.05)
+                        ghostPingCd = 90
+                    }
+                    prevGhostProx = close
+                    if (ghostPingCd > 0) ghostPingCd--
+                }
+            }
             if (hud.letters.current) {
                 hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
             }
@@ -890,7 +1003,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), cam: camMode, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0 }),
+                state: () => ({ ...stateOf(sim), cam: camMode, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: pendingResult && pendingResult.rival ? { ...pendingResult.rival, verdict: pendingResult.verdict, pAllTick: pendingResult.playerAllTick } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -948,6 +1061,7 @@ const GrindCityGame = () => {
                     attractMode = false
                     screenRef.current = 'play'
                     setScreen('play')
+                    if (modeRef.current === 'run') startGhost(0)   // #3941 slice 6
                     return stateOf(sim)
                 },
                 tick: (p) => { simTick(p); return stateOf(sim) },
@@ -956,7 +1070,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), seed: sim.seed, hash: hashState(sim), attract: attractMode, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0 }),
+                state: () => ({ ...stateOf(sim), seed: sim.seed, hash: hashState(sim), attract: attractMode, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: pendingResult && pendingResult.rival ? { ...pendingResult.rival, verdict: pendingResult.verdict, pAllTick: pendingResult.playerAllTick } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1002,6 +1116,9 @@ const GrindCityGame = () => {
                         <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
                         <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 6 — rival chip: the chase line's live score,
+                            pink, stacked under the special meter (phone-safe column) */}
+                        <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             <div ref={hud.letters} className="font-bold tracking-[0.2em]">
                                 <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>
@@ -1075,6 +1192,18 @@ const GrindCityGame = () => {
                         </div>
                         {result.best > 0 && <div className="mt-3 text-xs tracking-widest text-white/60">BEST LINE {result.best}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}
+                        {/* #3941 slice 6 — race card: the rival's score at the tick
+                            your run ended, and the verdict law's single verdict. */}
+                        {result.rival && (
+                            <>
+                                <div className={`mt-2 text-lg font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${result.verdict === 'RIVAL AHEAD' ? 'text-white/70' : result.verdict === 'DEAD HEAT \u2014 TIE' ? 'text-white/90' : 'text-[#ff9de2]'}`}>{result.verdict}</div>
+                                <div className="mt-1 text-xs tracking-widest text-white/60">
+                                    RIVAL {result.rival.score} \u00b7 {result.rival.letters}/5 \u00b7 {result.rival.src}
+                                    {result.rival.allTick != null && <> \u00b7 S-K-A-T-E RIVAL {(result.rival.allTick / 60).toFixed(1)}s</>}
+                                    {result.playerAllTick != null && <> / YOU {(result.playerAllTick / 60).toFixed(1)}s</>}
+                                </div>
+                            </>
+                        )}
                         <div ref={hud.share} className="mt-2 h-5 text-sm font-black italic tracking-[0.2em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
                     </div>
