@@ -1682,7 +1682,7 @@ const GrindCityGame = () => {
                 you've bought back the game. Full-screen: taps never fall
                 through to the plaza while the till is open. */}
             {shopOpen && shopV && (
-                <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
+                <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
                     <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
                     <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet}</div>
                     <div className="mt-3 w-[min(92vw,430px)] space-y-1.5">
