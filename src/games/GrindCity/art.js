@@ -481,7 +481,22 @@ export function buildSkater(scene) {
     }
     g.traverse(o => { if (o.isMesh) o.castShadow = true })
     scene.add(g)
-    return { g, deck, legs, arms, torso, head, capTop, brim, wheels }
+    return { g, deck, legs, arms, torso, head, capTop, brim, wheels, mats: { deck: deckMat, grip, wheel: wheelMat } }
+}
+
+// #3941 slice 16 — the skate shop paint, live on the board. The shop passes a
+// GEAR style (shop.js); the rig wears its deck underside, grip tape and wheels.
+// Only the PLAYER rig gets painted — the rival ghost is the park's own record
+// and rides the board it actually rode, whatever the shop sells today.
+export function applyDeck(rig, style) {
+    if (!rig || !rig.mats || !style) return
+    const { deck, grip, wheel } = rig.mats
+    deck.color.setHex(style.deck)
+    deck.metalness = style.metal
+    deck.roughness = 0.55 - 0.3 * style.metal
+    deck.emissive.setHex(style.glow)
+    grip.color.setHex(style.tape)
+    wheel.color.setHex(style.wheels)
 }
 
 // #3941 slice 10 (#3964 finding 6) — the grab pose library. The sim issues

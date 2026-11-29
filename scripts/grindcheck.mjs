@@ -10,6 +10,7 @@ import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } fr
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
+import * as SHOP from '../src/games/GrindCity/shop.js'
 import { readFileSync } from 'node:fs'
 
 const dt = 1 / 60
@@ -28,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'shopbank', 'shopspend', 'shoppaint']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2642,6 +2643,95 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             /makeGame\(seedFromQuery\(\) \?\? freshSeed\(\), m, stageSelRef\.current\)/.test(cab7) &&
             /makeGame\(rv\.seed, 'run', rv\.stage\)/.test(cab7) &&
             /window\.localStorage\.setItem\(STAGES_KEY, packStages\(n\)\)/.test(cab7))
+    }
+}
+
+// ── #3941 slice 16 — THE SKATE SHOP: gems outlive the run ────────────────
+{
+    const shopRaw16 = readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8')
+    let shopMut16 = shopRaw16
+    if (MUT === 'shopbank') shopMut16 = shopRaw16.replace('Math.min(got, WALLET_CAP - shop.wallet)', 'got')
+    if (MUT === 'shopspend') shopMut16 = shopRaw16.replace('wallet: shop.wallet - g.cost', 'wallet: shop.wallet')
+    const url16 = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('base64')
+    const SH = shopMut16 === shopRaw16 ? SHOP : await import(url16(shopMut16))
+    ok('the shelf: six decks, the plaza board free and first, costs strictly up, and the climb tops out at the buy-back gag (total 100)',
+        SH.GEAR.length === 6 && SH.GEAR[0].id === 'plain' && SH.GEAR[0].cost === 0
+        && SH.GEAR.every((g, i) => i === 0 || g.cost > SH.GEAR[i - 1].cost)
+        && SH.GEAR.reduce((t, g) => t + g.cost, 0) === 100
+        && SH.GEAR[SH.GEAR.length - 1].name === 'THE GAME'
+        && new Set(SH.GEAR.map((g) => g.id)).size === 6)
+    ok('store codec honesty: every honest card round-trips, and a lying store refuses — bad version, junk wallet, plain in owned, dupes, a deck it does not own, and a badge that does not match the shelf (either lie)',
+        SH.validShop(SH.freshShop()) && SH.validShop(JSON.parse(SH.packShop(SH.freshShop())))
+        && !SH.validShop({ v: 2, wallet: 4, owned: [], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: -1, owned: [], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 1.5, owned: [], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: SH.WALLET_CAP + 1, owned: [], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 4, owned: ['plain'], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 4, owned: ['neon', 'neon'], deck: 'neon', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 4, owned: ['ghostdeck'], deck: 'plain', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 8, owned: ['neon'], deck: 'feeble', buyback: false })
+        && !SH.validShop({ v: 1, wallet: 0, owned: ['neon', 'canary', 'feeble', 'midnight', 'game'], deck: 'game', buyback: false })
+        && SH.validShop({ v: 1, wallet: 0, owned: ['neon', 'canary', 'feeble', 'midnight', 'game'], deck: 'game', buyback: true }))
+    {
+        // bank lands whole, rounds down, never overflows the cap, and the card
+        // prints what actually landed (read = commit — the +n on the over card).
+        const b1 = SH.bankGems(SH.freshShop(), 7.9)
+        const b2 = SH.bankGems(b1.shop, -3)
+        const b3 = SH.bankGems({ wallet: SH.WALLET_CAP - 4, owned: [], deck: 'plain', buyback: false }, 10)
+        ok('the till: gems bank whole, floor the odd, ignore the negative, and a near-full wallet takes only what fits — `added` is the truth the card says',
+            b1.added === 7 && b1.shop.wallet === 7 && b2.added === 0 && b2.shop.wallet === 7
+            && b3.added === 4 && b3.shop.wallet === SH.WALLET_CAP)
+    }
+    {
+        // spend exactly, never re-buy, never the free board, never unknown;
+        // equip rides only off the shelf; and the badge flips exactly once —
+        // on the tick the last deck is paid for.
+        let s16 = SH.bankGems(SH.freshShop(), 18).shop
+        ok('the rules of the counter: an unaffordable deck says no, the affordable one spends EXACTLY its cost and steps onto it',
+            SH.canBuy(s16, 'canary') === true && SH.canBuy(s16, 'midnight') === false
+            && SH.buy(s16, 'midnight') === null && SH.buy(s16, 'plain') === null && SH.buy(s16, 'nope') === null
+            && (() => { const n = SH.buy(s16, 'canary'); return n && n.wallet === 8 && n.deck === 'canary' && n.owned.includes('canary') && n.buyback === false })())
+        ok('owned is forever: re-buying says no, equipping only your own paint works, junk decks fall back to the plaza board',
+            (() => { const bought = SH.buy(s16, 'canary'); return bought && SH.buy(bought, 'canary') === null })()
+            && SH.equip(s16, 'feeble') === null && SH.equip(s16, 'neon') === null
+            && (() => { const e = SH.equip(s16, 'plain'); return e && e.deck === 'plain' })()
+            && SH.styleOf({ deck: 'ghostdeck' }).id === 'plain')
+        let climb = SH.bankGems(SH.freshShop(), SH.GEAR.reduce((t, g) => t + g.cost, 0)).shop
+        const badgeAt = []
+        for (const g of SH.GEAR.slice(1)) { climb = SH.buy(climb, g.id); badgeAt.push(climb.buyback) }
+        ok('the homage is a law: four decks wear the plain badge-free face, and THE GAME flips buy-back exactly once — allOwned and the badge agree at every step',
+            badgeAt.join(',') === 'false,false,false,false,true' && climb.wallet === 0
+            && SH.allOwned(climb) === true && SH.validShop(climb))
+    }
+    const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('presentation by construction (slice 16): the sim never hears about the shop — no wallet, no GEAR, no badge; RUN_V 7 stays frozen',
+        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet/i.test(simSrc16) && RUN_V === 7)
+    const artRaw16 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    ok('the paint is real: applyDeck dresses deck, grip and wheels from the style, and the rig carries the materials to wear it',
+        /export function applyDeck\(rig, style\)/.test(artRaw16)
+        && /deck\.color\.setHex\(style\.deck\)/.test(artRaw16) && /grip\.color\.setHex\(style\.tape\)/.test(artRaw16)
+        && /wheel\.color\.setHex\(style\.wheels\)/.test(artRaw16) && /mats: \{ deck: deckMat, grip, wheel: wheelMat \}/.test(artRaw16))
+    {
+        const cab16raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        let cab16 = cab16raw
+        if (MUT === 'shoppaint') cab16 = cab16raw.replace('applyDeck(rig, styleOf(shop))\n            audioController.playTone(660', 'audioController.playTone(660')
+        ok('live wiring: checkEnd — the single finisher — banks the run\'s gems once and prints what landed; every purchase persists the store',
+            /const gb = bankGems\(shop, pendingResult\.gems\)/.test(cab16)
+            && /pendingResult\.gemBank = gb\.added/.test(cab16)
+            && /window\.localStorage\.setItem\(SHOP_KEY, packShop\(shop\)\)/.test(cab16))
+        ok('live wiring: the board wears the shop — paint applied at load, on buy, and on equip',
+            (cab16.match(/applyDeck\(rig, styleOf\(shop\)\)/g) || []).length === 3
+            && /doBuy = \(id\) => \{[\s\S]*?applyDeck\(rig, styleOf\(shop\)\)/.test(cab16))
+        ok('phone-safe till: both wallet chips bridge through stopPropagation (never the canvas tap-start), and the open screen swallows taps meant for the plaza',
+            (cab16.match(/data-q="shop-chip"/g) || []).length === 2
+            && /onPointerDown=\{\(e\) => \{ e\.stopPropagation\(\); if \(hud\.shopFn\.current\) hud\.shopFn\.current\.open\(\)/.test(cab16)
+            && /data-q="shop-screen"[\s\S]*?onPointerDown=\{\(\) => \{ if \(hud\.shopFn\.current\) hud\.shopFn\.current\.close\(\)/.test(cab16))
+        ok('keys wait at the counter: the shop guard closes on Escape and sits above the drop-in path, so no key starts a run through an open till',
+            cab16.indexOf('if (shopOpenRef.current) {') > -1
+            && cab16.indexOf('if (shopOpenRef.current) {') < cab16.indexOf('startGame(modeRef.current)')
+            && /if \(shopOpenRef\.current\) \{[\s\S]{0,200}?closeShop\(\)/.test(cab16))
+        ok('the contract carries the shelf: both state providers expose wallet, deck, owned count and the badge (drivers see what riders see)',
+            (cab16.match(/shop: \{ wallet: shop\.wallet, deck: shop\.deck, owned: shop\.owned\.length, buyback: !!shop\.buyback \}/g) || []).length === 2)
     }
 }
 
