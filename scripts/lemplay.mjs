@@ -804,4 +804,64 @@ console.log('\n\x1b[1mSPEED DIAL (#3992): the knob lives, turns, and re-times th
     r.check('dial: zero page errors through the dial lifecycle', errors.length === 0, errors.slice(0, 3).join(' | '))
 }
 
+console.log('\n\x1b[1mNUKE ALL (#4001): the red face arms the swarm with real keys and taps\x1b[0m')
+{
+    // Same contract as the dial legs: act only through page.keyboard / a real
+    // button click, read only through the DEV probe. N must arm every living
+    // body, the carpet must land within about a second of world time, and the
+    // button must be dead while paused and reset by a fresh run.
+    await page.goto(URL, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__lemTest, null, { timeout: 20000 })
+    await key('Space'); await wait(1500)                       // attract → play, let bodies enter
+    let p = await probe()
+    r.check('nuke: the red face rides the panel', !!(await page.$('[data-lem-nuke="1"]')))
+    r.check('nuke: a fresh run has no lit fuses', p.nukes === 0 && p.armed === false, JSON.stringify({ n: p.nukes, a: p.armed }))
+
+    await key('Shift+Slash'); await wait(200)
+    await key('KeyN'); await wait(200)
+    p = await probe()
+    r.check('nuke: N is dead while paused', p.nukes === 0 && p.armed === false, JSON.stringify({ n: p.nukes, a: p.armed }))
+    await key('Shift+Slash'); await wait(150)                  // back to play
+
+    await key('KeyN'); await wait(150)
+    p = await probe()
+    const liveAll = p.lemmings.filter(L => L.live).length
+    // The fuse rides the BODY, not the posture: a converted mid-air body reads
+    // 'fall' (the ground check flips it) yet its panic clock burns — nukeAt is
+    // the armed truth, posture is decoration.
+    const armedLive = p.lemmings.filter(L => L.live && L.nukeAt >= 0).length
+    r.check('nuke: N arms every living body on the panic fuse',
+        p.nukes === 1 && p.armed === true && liveAll > 0 && armedLive === liveAll,
+        `nukes=${p.nukes} armed-bodies=${armedLive}/${liveAll}`)
+
+    // the carpet lands: within a couple of seconds of real time (the fuse is
+    // 1 s of WORLD time) every armed body is dead or the run has ended.
+    const armed = liveAll
+    p = await probe()
+    for (let i = 0; i < 40 && !(p.dead >= armed || p.end); i++) { await wait(300); p = await probe() }
+    const wiped = p.dead >= armed || !!p.end
+    r.check('nuke: the carpet lands — the armed swarm is gone within seconds', wiped, `dead=${p.dead} armed=${armed} end=${p.end}`)
+
+    // drawn-state honesty: the tap kills exactly what it armed, and what the
+    // player sees matches the logical state — the death card is up exactly
+    // when the sim has ended the run. (A mean-luma compare was tried first:
+    // honest for neither direction — corpse sprites and a big sky swamp a
+    // handful of bodies.)
+    await page.evaluate(() => window.__lemTest.start())        // fresh run to redraw the crowd
+    await wait(1500)
+    const pre = await probe()
+    const liveAtTap = pre.lemmings.filter(L => L.live).length
+    const face = await page.$('[data-lem-nuke="1"]')
+    await face.click(); await wait(1600)                        // thumb route + the fuse + the blast
+    p = await probe()
+    const card = !!(await page.$('[data-lem-retry]'))
+    r.check('nuke: a tap on the face arms the swarm', p.nukes >= 1 && p.dead >= liveAtTap, `nukes=${p.nukes} dead=${p.dead} armed=${liveAtTap}`)
+    r.check('nuke: the drawn ending matches the logical one — death card iff the run ended', card === !!p.end, `card=${card} end=${p.end}`)
+    await page.evaluate(() => window.__lemTest.start())
+    await wait(250)
+    p = await probe()
+    r.check('nuke: a fresh run resets the button', p.nukes === 0 && p.armed === false, `nukes=${p.nukes}`)
+    r.check('nuke: zero page errors through the panic lifecycle', errors.length === 0, errors.slice(0, 3).join(' | '))
+}
+
 r.exit(browser)

@@ -1093,6 +1093,20 @@ if (MUT) {
         for (let t = 0; t < 120; t++) sim.step(g)
         return sim.assign(g, 0, 'climb') && g.lemmings[0].flashT > 0
     })
+    // #4001: the panic fuse must stay a fuse that arrives.
+    tryMut('nukeFuse = 60 (panic never arrives)', c => { c.nukeFuse = 60 }, () => {
+        const grid = new Uint8Array(sim.W * sim.H).fill(sim.DIRT)
+        for (let y = 0; y < 6; y++) for (let x = 0; x < sim.W; x++) grid[y * sim.W + x] = sim.AIR
+        const lv = { spawn: { x: 5, y: 4, dir: 1 }, spawnEvery: 10, spawnCount: 5, need: 99, time: 20, skills: { bomb: 0 }, exit: { x: 44, y: 4 } }
+        const g = sim.makeGame(lv, grid)
+        for (let i = 0; i < 5; i++) sim.spawnLemming(g)
+        for (let t = 0; t < 60; t++) sim.step(g)
+        sim.nukeAll(g)
+        let guard = 0
+        while (!g.end && guard++ < 2400) sim.step(g)
+        return g.dead === 5   // at 60 s the level times out with the swarm walking — the audit must go red
+    })
+    tryMut('nukeFuse = 2 (panic slower than a bomber)', c => { c.nukeFuse = 2 }, () => sim.CFG.nukeFuse > 0 && sim.CFG.nukeFuse < sim.CFG.fuse)
     const tryMutL = (name, apply, probe) => {
         const pr = LAYOUT.panelReserve
         const lines = [...MESSAGES]
@@ -2084,6 +2098,157 @@ section('#3992: the SPEED DIAL — release-rate control on the panel')
         ok(/data-lem-dial="down"/.test(src) && /data-lem-dial="up"/.test(src), '#3992: the panel\u2019s \u2212/+ taps left the panel — no thumb route to the dial')
         ok(/setDial\(gs, gs\.dial \+ delta\)/.test(src), '#3992: turnDial stopped calling sim.setDial — the knob is painted but disconnected')
         ok(/dial: gs\.dial/.test(src), '#3992: the needle left the live state — QA cannot see the control')
+    }
+}
+
+section('#4001: NUKE ALL — the original\u2019s red panic button')
+{
+    // Every living body becomes a bomber on the short panic fuse, free of
+    // supply, and the FUSE RIDES THE BODY: a blast that caves the floor out
+    // from under a bomber must not defuse it (walker-style fuses freeze
+    // outside the bomb posture — step()'s armed-sweep is the load-bearing
+    // rule). Player-side vocabulary only: candidates()/solve() never speak
+    // nuke, so every witness, proof and attract replay rides byte-identical.
+    const board = () => {
+        const grid = new Uint8Array(sim.W * sim.H).fill(sim.DIRT)
+        for (let y = 0; y < 6; y++) for (let x = 0; x < sim.W; x++) grid[y * sim.W + x] = sim.AIR
+        return grid
+    }
+    const flat = () => ({
+        spawn: { x: 5, y: 4, dir: 1 }, spawnEvery: 10, spawnCount: 6, need: 99, time: 20,
+        skills: { bomb: 0 }, exit: { x: 44, y: 4 },
+    })
+    const swarm = (n) => {
+        const g = sim.makeGame(flat(), board())
+        for (let i = 0; i < n; i++) sim.spawnLemming(g)
+        for (let t = 0; t < 60; t++) sim.step(g)
+        return g
+    }
+    // 1. all-convert: every live body takes the bomb posture, the panic fuse
+    //    and the grant flash; supply is NOT touched (the original's button is
+    //    free — it burns nothing but the run).
+    {
+        const g = swarm(6)
+        const skills0 = JSON.stringify(g.skills)
+        const armed = sim.nukeAll(g)
+        const live = g.lemmings.filter(L => L.live)
+        ok(armed === true && live.length === 6, '#4001: nuke did not reach a live swarm')
+        ok(live.every(L => L.state === 'bomb' && L.fuseT === 0 && L.nukeAt === g.tick + Math.round(sim.CFG.nukeFuse * 60) && L.flashT > 0),
+            '#4001: a body escaped the conversion (posture/fuse/flash) — the button missed the swarm')
+        ok(JSON.stringify(g.skills) === skills0, '#4001: nuke burned skill supply — the original\u2019s button is free')
+        ok(g.nukes === 1 && g.cmds.some(c => c.tick === g.tick && c.skill === 'nuke'),
+            '#4001: the panic stamp is missing from the command log — replays would forget the button')
+    }
+    // 2. honest refusals: nothing alive, or the run is already over.
+    {
+        const g = sim.makeGame(flat(), board())
+        ok(sim.nukeAll(g) === false && g.nukes === 0 && g.cmds.length === 0,
+            '#4001: nuke fired on an empty board (and logged it) — the refusal is gone')
+        const h = swarm(3); h.end = 'clear'
+        ok(sim.nukeAll(h) === false, '#4001: nuke fired after the run ended')
+        const k = swarm(4)
+        k.lemmings.forEach(L => { L.live = false })
+        ok(sim.nukeAll(k) === false, '#4001: nuke fired with only corpses left')
+    }
+    // 3. the carpet is instant and total: six bodies (spread far past blast
+    //    reach of each other) all detonate on the SAME tick — the panic fuse,
+    //    not the bomber's 1.6 s.
+    {
+        const g = swarm(6)
+        g.lemmings.filter(L => L.live).forEach((L, i) => { L.x = 8 + i * 6; L.y = 6 })
+        const armTick = g.tick
+        sim.nukeAll(g)
+        const ticks = new Set()
+        let guard = 0
+        while (!g.end && guard++ < 2400) { sim.step(g); for (const e of g.events) if (e.type === 'blast') ticks.add(g.tick) }
+        ok(ticks.size === 1 && ticks.has(armTick + Math.round(sim.CFG.nukeFuse * 60)),
+            `#4001: the swarm detonated off-schedule (ticks ${[...ticks].join(',')}) — spread bodies must all fall on the panic fuse`)
+        ok(g.dead === 6 && !g.win, '#4001: six nuked bodies and not six dead — the panic button is a placebo or a mercy')
+    }
+    // 4. the defuse trap: bodies clustered over dirt — the first blast caves
+    //    their floor and the stance flip must NOT freeze their fuses.
+    {
+        const g = swarm(6)
+        const aliveAtArm = g.lemmings.filter(L => L.live).length
+        sim.nukeAll(g)
+        let guard = 0
+        while (!g.end && guard++ < 2400) sim.step(g)
+        ok(g.dead === aliveAtArm, `#4001: ${aliveAtArm - g.dead} clustered bodies survived their own carpet-blast — the stance-frozen defuse trap is back`)
+    }
+    // 5. threshold honesty: a body already on the door crosses during the
+    //    fuse — nuke forfeits the swarm, not the saved.
+    {
+        const g = swarm(4)
+        const exit = g.level.exit
+        g.level = { ...g.level, need: 1 }
+        sim.nukeAll(g)
+        const X = g.lemmings.find(L => L.live)
+        X.x = exit.x; X.y = exit.y + 1; X.vy = 0; X.state = 'fall'; X.fallDist = 0
+        let guard = 0
+        while (!g.end && guard++ < 2400) sim.step(g)
+        ok(g.exited >= 1 && g.win === true, '#4001: a body crossing the threshold while the fuses burned did not count — nuke erased the saved')
+    }
+    // 6. re-arm never extends a lit fuse (panic doesn\u2019t wait).
+    {
+        const g = swarm(2)
+        sim.nukeAll(g)
+        const at = g.lemmings.find(L => L.live).nukeAt
+        for (let t = 0; t < 30; t++) sim.step(g)
+        sim.nukeAll(g)
+        ok(g.nukes === 2 && g.lemmings.every(L => !L.live || L.nukeAt === at),
+            '#4001: pulling nuke again pushed a lit fuse later — panic learned to wait')
+    }
+    // 7. determinism: the same hand replays identical, and replay() speaks
+    //    the nuke stamp (its absence would leave the swarm walking).
+    {
+        const g = sim.makeGame(flat(), board())
+        while (g.spawned < 6) sim.step(g)
+        sim.step(g); sim.step(g)
+        sim.nukeAll(g)
+        const cmds = g.cmds.map(c => ({ ...c }))
+        while (!g.end) sim.step(g)
+        const h1 = sim.stateHash(g)
+        const r1 = sim.replay(flat(), board(), cmds)
+        const r2 = sim.replay(flat(), board(), cmds)
+        ok(r1.dead === g.dead && r1.end === g.end && r1.win === g.win,
+            '#4001: replay did not reproduce the nuke (dead ' + r1.dead + ' vs ' + g.dead + ') — the stamp is decorative')
+        ok(sim.stateHash(r1) === sim.stateHash(r2) && sim.stateHash(r1) === h1,
+            '#4001: a nuke-run replay drifted (hash mismatch) — the contract is broken')
+    }
+    // 8. solver-blind vocabulary: candidates() never offers nuke (nuked and
+    //    clean boards), and no witness script across all boards contains one;
+    //    clean solves never arm a body (byte-identity of every shipped proof).
+    {
+        const n1 = swarm(5)
+        sim.nukeAll(n1)
+        ok(sim.candidates(n1).every(c => sim.SKILLS.includes(c.skill)),
+            '#4001: candidates() speaks nuke — the oracle saw the panic button')
+        const clean = sim.makeGame(flat(), board())
+        ok(sim.candidates(clean).every(c => sim.SKILLS.includes(c.skill)),
+            '#4001: candidates() offered foreign vocabulary on a clean board')
+        let sawNuke = false, cleanArmed = false
+        LEVELS.forEach((lv, i) => {
+            const { meta, grid } = buildLevel(i)
+            const g = sim.makeGame(meta, grid)
+            const r = sim.solve(g)
+            if (r.cmds.some(c => c.skill === 'nuke')) sawNuke = true
+            const w = sim.replay(meta, grid, r.cmds)
+            if (w.lemmings.some(L => L.nukeAt >= 0)) cleanArmed = true
+        })
+        ok(!sawNuke, '#4001: a witness script pulled nuke — the oracle touched player-only vocabulary')
+        ok(!cleanArmed, '#4001: a nuke fuse rides a proof replay — the shipped witness lines are no longer byte-identical')
+    }
+    // 9. the original\u2019s proportions: the panic fuse is a fuse, and it is
+    //    shorter than a bomber\u2019s patience.
+    ok(sim.CFG.nukeFuse > 0 && sim.CFG.nukeFuse < sim.CFG.fuse,
+        '#4001: nukeFuse left the original\u2019s proportion (0 < nukeFuse < fuse) — panic arrived late or never')
+    // 10. the player\u2019s doors exist and are honest in the shell source.
+    {
+        const src = readFileSync('src/games/Lemmings/index.jsx', 'utf8')
+        ok(/KeyN/.test(src), '#4001: the N key left the shell — no keyboard route to the button')
+        ok(/data-lem-nuke="1"/.test(src) && /b\.dataset\.lemNuke/.test(src), '#4001: the red face left the panel — no thumb route to the button')
+        ok(/nukeAll\(gs\)/.test(src), '#4001: the button stopped calling sim.nukeAll — it is painted but disconnected')
+        ok(/nukes: gs\.nukes/.test(src), '#4001: the nuke count left the live state — QA cannot see the button')
     }
 }
 

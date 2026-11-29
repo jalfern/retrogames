@@ -1191,7 +1191,7 @@ const LemGame = () => {
                     armed: gs.lemmings.some((L) => L.live && L.nukeAt >= 0),   // #4001 a nuke fuse is burning
                     end: gs.end, win: gs.win, score: gs.score, hash: stateHash(gs),
                     cmds: runCmds.length, gcmds: gs.cmds.length, board: board(), // #1637 gcmds = solver-line assignments too
-                    lemmings: gs.lemmings.map(L => ({ id: L.id, x: L.x, y: L.y, state: L.state, dir: L.dir, climber: L.climber, digger: L.digger, floater: L.floater, builder: L.builder, flash: L.flashT, live: L.live })),
+                    lemmings: gs.lemmings.map(L => ({ id: L.id, x: L.x, y: L.y, state: L.state, dir: L.dir, climber: L.climber, digger: L.digger, floater: L.floater, builder: L.builder, flash: L.flashT, live: L.live, nukeAt: L.nukeAt })),   // #4001: the lit fuse rides the body — QA must see it
                     planks: (() => { let n = 0; for (let i = 0; i < gs.grid.length; i++) if (gs.grid[i] === PLANK) n++; return n })(),   // #3863 wood on the board
                 }),
                 // The next move the PROVEN solver makes at this point in the

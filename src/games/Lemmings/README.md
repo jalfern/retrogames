@@ -125,6 +125,24 @@ supplies fails the build.
   dial was an absolute lemmings-per-second taper; ours scales the level's own
   rate so each board keeps its designed default and the knob stays honest on
   crowds of different sizes.
+  #4001 NUKE ALL (the original's red panic button): `nukeAll(g)` turns every
+  living body into a bomber on the short panic fuse (`CFG.nukeFuse` = 1.0 s —
+  shorter than the bomber's 1.6 s; free, it burns no supply; no confirmation,
+  no undo — forfeiting is the joke). The fuse rides the BODY (`L.nukeAt`, the
+  detonation tick): walker-style fuses freeze when a stance flip takes the body
+  out of the bomb posture — and a blast caving the floor under a bomber does
+  exactly that — so step()'s armed-sweep detonates every lit body whatever its
+  stance. That sweep is load-bearing: delete it and the clustered-carpet and
+  same-tick pins go red (proved by hand, restored green). The whole swarm
+  falls on the same tick (blast chain spares bombs, so neighbours light on
+  schedule). The stamp rides `cmds` (`{tick,id:-1,skill:'nuke'}`) and
+  `replay()` speaks it, so nuke runs are deterministic like everything else.
+  Player-side only per the #3827/#3992 law: `candidates()` never offers nuke,
+  so every witness, proof and attract replay stays byte-identical. The red
+  face sits leftmost on the panel (original position), key `N`, synthesized
+  alarm-rise; probe exposes `nukes`, `armed`, and per-body `nukeAt` — the
+  armed truth is the body flag, not the posture (a mid-air convert reads
+  'fall' while its clock burns; that misread was a live-law flake).
 - VirtualControls dispatches Arrows/Space; the pad's "A" assigns the selected
   skill; skill buttons ride Digit1–5 / pad slots. DEV hooks:
   `window.__lemTest` (probe/hint/give/teleport/kill) and `exposeGame` per
@@ -143,6 +161,11 @@ npm run lemcheck            # ~2 s, no browser: solve all levels, rule pins
                            # #3992 SPEED DIAL: home=level rate, clamp (incl. the
                            # falsy-0 position), cadence law, determinism,
                            # solver-blindness, load-bearing divergence, UI wiring
+                            # #4001 NUKE ALL: all-convert/free supply, honest
+                            # refusals, same-tick carpet + defuse-trap (the
+                            # body-mounted fuse), threshold honesty, re-arm,
+                            # replay of the nuke stamp, solver-blindness +
+                            # byte-identity, UI wiring
 npm run lemcheck -- --mutate  # planted load-bearing CFG bugs, each must go red
 npm run lemcheck -- --map 2 # ASCII view of a level
 npm run dev -- --port 5178 --strictPort   # then:
@@ -152,13 +175,16 @@ npm run lemplay            # real Chrome: keys/taps only, start→play→die→
                           # #3866: solver's BUILDER rides the aim-bot through
                           # real keys + tan road pixels sampled mid-lay,
                           # #3992: SPEED DIAL keys/thumb/clamp/needle pixels +
-                          # the entry really doubling cadence in the browser
+                           # the entry really doubling cadence in the browser,
+                           # #4001: N/thumb-tap arm every live body (body-mounted
+                           # nukeAt), the carpet lands, death-card iff ended
 ```
 
-The `--mutate` suite mutates CFG values only; the drown guard and the float
-immunity clause were each additionally proved breakable by hand (comment the
-guard out → the matching pins go red, restore → green). Keep sim rules
-breakable — every pin here has survived a manual mutation.
+The `--mutate` suite mutates CFG values only; the drown guard, the float
+immunity clause, and #4001’s armed-fuse sweep were each additionally proved
+breakable by hand (comment the guard out → the matching pins go red, restore
+→ green). Keep sim rules breakable — every pin here has survived a manual
+mutation.
 
 ## Honest gaps
 
