@@ -86,7 +86,7 @@ export function walkerPose(i, t) {
 // A superellipse (|x|^n + |z|^n = R^n, n = 8) is a square with soft corners:
 // every point keeps |x| and |z| ≥ 48.8, so cars pass on the outside of every
 // wall line including the diagonals. Lane offsets split direction of travel.
-const RROAD = 58
+export const RROAD = 58
 const N_ELL = 8
 
 function ringPt(s) {
@@ -122,6 +122,13 @@ export function carPose(j, t) {
         heading: Math.atan2(q.x - p.x, q.z - p.z),
     }
 }
+
+/** Ring-road parameterisation for the renderer: the centre line + its span. */
+export function roadPt(u) {   // u ∈ [0,1) walks the block once
+    return ringPt((((u % 1) + 1) % 1) * peri())
+}
+export const ROAD_IN = 52.5
+export const ROAD_OUT = 63.5
 
 // palette for the little people + cars — sun-faded street colors, original
 export const LIFE_HUES = [0xd76a3c, 0x3c86d7, 0x58b368, 0xb04f9e, 0xe0c04a, 0x7d6be0]

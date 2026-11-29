@@ -863,7 +863,12 @@ const GrindCityGame = () => {
             if (screenRef.current === 'play' && !attractMode) {
                 airT = st.air ? airT + DT : 0
                 const want = pickHint(st.air ? { ...st, airT } : st, { ...coachFlags, ...coachBurn })
-                if (want !== coachId) { coachId = want; coachT = 0 }
+                // Latch through the moment: an approach flickers (speed dips, air
+                // interrupts the corridor) — once a beat is up it stays until the
+                // rider does it, the mercy timer runs out, or a priority beat
+                // (pump > ollie > grab) takes the chip.
+                const shown = want || coachId
+                if (shown !== coachId) { coachId = shown; coachT = 0 }
                 if (coachId) {
                     coachT += DT
                     if (coachT > HINT_TTL) { coachBurn[coachId] = 1; coachId = null }
@@ -1383,7 +1388,7 @@ const GrindCityGame = () => {
                         {coachCard && (
                             <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
-                                <div className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD B DOWNHILL = PUMP · A AT THE LIP = FLY</div>
+                                <div className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD B ON A SLOPE = PUMP · A AT THE LIP = FLY</div>
                                 <div className="max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD A IN THE AIR = GRAB · LAND CLEAN TO BANK</div>
                             </div>
                         )}

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt } from './park.js'
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 const RANGE = BOUND + 4          // a little beyond the walls
 const STEP = 0.8
@@ -740,6 +740,41 @@ function makeSignTexture(kind) {
 
 export function buildCity(scene) {
     const g = new THREE.Group()
+    // The ground the city stands on: the park mesh ends at ±52 m, and the sky
+    // dome's horizon sits above that line — without a floor, towers and traffic
+    // float. A square frame butting exactly onto the park's edge (same plane,
+    // shared border line, no overlap to z-fight) carries everything outward.
+    const F = 180, H = 52
+    const fv = new Float32Array([
+        -F, 0, -F, F, 0, -F, F, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
+        -H, 0, -H, H, 0, -H, H, 0, H, -H, 0, H,    // inner ring = the park's edge
+    ])
+    const fi = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+    const fg = new THREE.BufferGeometry()
+    fg.setAttribute('position', new THREE.BufferAttribute(fv, 3))
+    fg.setIndex(fi)
+    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
+    g.add(ground)
+    // the ring road: a dark band following the block, under both traffic lanes
+    {
+        const N = 120
+        const pos = new Float32Array((N + 1) * 2 * 3)
+        const idx = []
+        let p = 0
+        for (let i = 0; i <= N; i++) {
+            const c = roadPt(i / N)
+            pos[p++] = c.x * (ROAD_IN / RROAD); pos[p++] = 0.02; pos[p++] = c.z * (ROAD_IN / RROAD)
+            pos[p++] = c.x * (ROAD_OUT / RROAD); pos[p++] = 0.02; pos[p++] = c.z * (ROAD_OUT / RROAD)
+        }
+        for (let i = 0; i < N; i++) {
+            const a = i * 2
+            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+        }
+        const rg = new THREE.BufferGeometry()
+        rg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        rg.setIndex(idx)
+        g.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide })))
+    }
     const win = makeWindowTexture()
     SKYLINE.forEach((b) => {
         const tex = win.clone()
