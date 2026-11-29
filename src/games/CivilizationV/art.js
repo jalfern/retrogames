@@ -388,9 +388,15 @@ function buildResources(gs, civ) {
 
 export function createView(gs) {
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x05070f)
+    // #4094 art pass: the void was the world's own colour — fog equal to the
+    // backdrop (0x05070f, near 55) dissolved the continent into flat black past
+    // mid-map, so the globe never kept a silhouette. The haze now sits BEHIND
+    // the map: a cold steel-blue a step brighter than the deeper black backdrop
+    // (a horizon band to read against), starting past the near field so the
+    // relief you look at is the terrain, not the weather.
+    scene.background = new THREE.Color(0x030409)
     const W = CFG.W, RH = CFG.H
-    scene.fog = new THREE.Fog(0x05070f, 55, 120)
+    scene.fog = new THREE.Fog(0x0c1728, 90, 170)
 
     const sun = new THREE.DirectionalLight(0xfff2d8, 1.15); sun.position.set(-40, 70, 30); scene.add(sun)
     scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.55))
