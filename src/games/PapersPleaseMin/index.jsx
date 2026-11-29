@@ -1715,11 +1715,18 @@ const PapersPleaseMinGame = () => {
                     <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
                     </div>
-                    <div className="absolute inset-x-0 top-16 text-center pointer-events-none">
-                        <h1 className="text-4xl font-black" style={{ color: '#e8c15a', textShadow: '2px 0 0 #a33c3c, -2px 0 0 #49b25a, 0 10px 24px #000' }}>PAPERS, PLEASE-MIN</h1>
-                        <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
-                        <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
-                        <span className="block mt-2 text-emerald-300/90 font-mono font-bold tracking-widest text-xs">{WATCH_ATTRACT_HINT}</span>
+                    {/* #4031 art pass: the demo stamps papers right under the title
+                        column, and bg-black/55 alone lets the tan passport bleed
+                        through the press prompt (ART.md #6 — text never rides over
+                        play content). Post the column as its own notice: the same
+                        dark panel the canvas banners use, framed like a wall slip. */}
+                    <div className="absolute inset-x-0 top-16 text-center pointer-events-none flex justify-center">
+                        <div className="px-8 py-4 rounded-sm" style={{ background: 'rgba(8,10,16,0.82)', border: '1px solid rgba(120,140,180,0.28)', boxShadow: '0 0 0 3px rgba(8,10,16,0.5)' }}>
+                            <h1 className="text-4xl font-black" style={{ color: '#e8c15a', textShadow: '2px 0 0 #a33c3c, -2px 0 0 #49b25a, 0 10px 24px #000' }}>PAPERS, PLEASE-MIN</h1>
+                            <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
+                            <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
+                            <span className="block mt-2 text-emerald-300/90 font-mono font-bold tracking-widest text-xs">{WATCH_ATTRACT_HINT}</span>
+                        </div>
                     </div>
                 </>
             )}
