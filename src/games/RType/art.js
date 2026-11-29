@@ -108,28 +108,63 @@ const SPR = has ? {
         g.fillRect(f ? -4 : -2, 7, f ? 4 : 2, 2)
         g.fillStyle = '#ff5a1e'
         g.fillRect(f ? -6 : -3, 7, 2, 2)
+        // #4060 micro-detail at hull size: a fuselage panel line, a rim and
+        // highlight on the cockpit glass, a nose-tip glint, a gun snout
+        g.fillStyle = '#7d9acc'
+        g.fillRect(9, 6, 5, 1)
+        g.fillStyle = '#1e7098'
+        g.fillRect(14, 7, 4, 1) // shadow under the glass
+        g.fillStyle = '#a8ecff'
+        g.fillRect(14, 5, 2, 1) // glass highlight
+        g.fillStyle = '#ff8080'
+        g.fillRect(22, 5, 2, 1) // nose-tip glint
+        g.fillStyle = '#dfe8f8'
+        g.fillRect(24, 7, 2, 1) // gun snout under the nose
     })),
     larva: [0, 1].map((f) => makeSpr(14, 10, (g) => {
+        // #4060 the segmented body reads as plates, not a box: dark belly,
+        // mid plating, lit spine, a seam at the plate join, stub legs that
+        // shuffle with the animation frame — texture at bug size, same silhouette
+        g.fillStyle = '#4a6a18'
+        g.fillRect(1, 2, 12, 7)
         g.fillStyle = '#6f9a26'
-        g.fillRect(1, 2, 12, 6)
+        g.fillRect(1, 2, 12, 5)
         g.fillStyle = '#9ac93c'
         g.fillRect(0, 3, 6, 4)
         g.fillRect(2, 1, 8, 2)
+        g.fillStyle = '#c2e86a'
+        g.fillRect(3, 1, 6, 1) // spine highlight walking the back
         g.fillStyle = '#37501c'
         g.fillRect(4 + (f ? 1 : 0), 3, 2, 4)
         g.fillRect(8 + (f ? 0 : 1), 3, 2, 4)
+        g.fillRect(7, 2, 1, 5) // seam between the two plates
+        g.fillStyle = '#52751e'
+        g.fillRect(3 + (f ? 2 : 0), 8, 2, 1) // stub legs, shuffling
+        g.fillRect(8 + (f ? -1 : 1), 8, 2, 1)
         g.fillStyle = '#ff5a2a' // eye, facing travel (left)
         g.fillRect(0, 4, 2, 2)
+        g.fillStyle = '#ffd8a8'
+        g.fillRect(0, 4, 1, 1) // eye glint
     })),
     pod: [0, 1].map((f) => makeSpr(16, 12, (g) => {
+        // #4060 the sac rounds off: rim shade down the back-right, clipped
+        // corners, a top-lit crown, and the core pulse drifts as it breathes
         g.fillStyle = '#7a3c96'
         g.fillRect(2, 1, 12, 10)
+        g.fillStyle = '#5a2672'
+        g.fillRect(3, 9, 11, 2); g.fillRect(12, 2, 2, 7) // rim shade
+        g.clearRect(2, 1, 1, 1); g.clearRect(13, 1, 1, 1)
+        g.clearRect(2, 10, 1, 1); g.clearRect(13, 10, 1, 1) // clipped corners
         g.fillStyle = '#b46ad0'
         g.fillRect(3, 2, 8, 6); g.fillRect(5, 1, 6, 2)
-        g.fillStyle = '#e090ff'
-        g.fillRect(f ? 6 : 8, 3, 2, 2)
+        g.fillStyle = '#d8a0f0'
+        g.fillRect(5, 1, 4, 1) // top-lit crown
         g.fillStyle = '#2c1436' // nozzle faces left
         g.fillRect(0, 4, 3, 4)
+        g.fillStyle = '#e090ff'
+        g.fillRect(f ? 5 : 8, 3, 3, 3) // core pulse drifts with the animation
+        g.fillStyle = '#f4d8ff'
+        g.fillRect(f ? 5 : 10, 3, 1, 1) // core glint
     })),
     missile: [0, 1].map((f) => makeSpr(12, 6, (g) => {
         g.fillStyle = '#e8e8f0'
@@ -277,12 +312,14 @@ const SPR = has ? {
         g.fillRect(0, bandY + 1, 12, 1)
     })),
     shipIcon: makeSpr(13, 8, (g) => {
+        // #4060 content rides rows 2-5 so the HUD can hang the lives line
+        // under the bottom hairline without clipping at the screen edge
         g.fillStyle = '#e8f0ff'
-        g.fillRect(1, 3, 9, 2)
+        g.fillRect(1, 2, 9, 2)
         g.fillStyle = '#5f7bb8'
-        g.fillRect(4, 5, 6, 2)
+        g.fillRect(4, 4, 6, 2)
         g.fillStyle = '#e03030'
-        g.fillRect(10, 3, 2, 2)
+        g.fillRect(10, 2, 2, 2)
     }),
     // seat two (S4): the 2P livery in the arcade two-player tradition — the
     // wing flips seat one's white/red scheme: deep blue hull, steel wings,
@@ -310,12 +347,13 @@ const SPR = has ? {
         g.fillRect(f ? -6 : -3, 7, 2, 2)
     })),
     shipIconP2: makeSpr(13, 8, (g) => {
+        // #4060 rows 2-5, same shift as seat one's icon
         g.fillStyle = '#c8e4ff'
-        g.fillRect(1, 3, 9, 2)
+        g.fillRect(1, 2, 9, 2)
         g.fillStyle = '#2e5aa8'
-        g.fillRect(4, 5, 6, 2)
+        g.fillRect(4, 4, 6, 2)
         g.fillStyle = '#37d0ff'
-        g.fillRect(10, 3, 2, 2)
+        g.fillRect(10, 2, 2, 2)
     }),
 } : {}
 
@@ -1089,22 +1127,24 @@ export function drawHud(ctx, gs) {
     // field for ~1 s (hotAnn is the sim's juice countdown) — a first-timer
     // learns the rules changed without ever opening the F1 panel.
     if (gs.p1 && gs.p1.hotAnn > 0) drawText(ctx, 'HOT', 120, 8, ((gs.tick >> 2) % 2) ? '#ff7030' : '#7c2810')
-    for (let i = 0; i < Math.min(gs.lives - 1, 5); i++) ctx.drawImage(SPR.shipIcon, 8 + i * 15, H - 12)
+    // #4060 the whole bottom row hangs under the field hairline (rows 217-223):
+    // score row on top, gear row below, the hairline never has ink on it
+    for (let i = 0; i < Math.min(gs.lives - 1, 5); i++) ctx.drawImage(SPR.shipIcon, 8 + i * 15, H - 7)
     // #2980: seat one's own return spells itself over its lives line — the
     // wing carried the stage, the pilot came back with it (one free life)
     if (gs.seatAnn > 0 && gs.seatIn === 1) {
         const px = 8 + Math.min(Math.max(gs.lives - 1, 0), 5) * 15 + 6
-        drawText(ctx, 'PILOT IN', px, H - 12, ((gs.tick >> 2) % 2) ? '#ffe066' : '#6b5a1a')
+        drawText(ctx, 'PILOT IN', px, H - 7, ((gs.tick >> 2) % 2) ? '#ffe066' : '#6b5a1a')
     }
     const wl = gs.ship.weapon === 'wave' ? 'WAVE' : gs.ship.weapon === 'laser' ? 'LASER' : gs.ship.weapon === 'double' ? 'DOUBLE' : 'VULCAN'
     const wcol = gs.ship.weapon === 'wave' ? '#37d0ff' : gs.ship.weapon === 'laser' ? '#ff5a7a' : '#9ac93c'
-    drawText(ctx, wl, 90, H - 12, wcol)
+    drawText(ctx, wl, 90, H - 7, wcol)
     // #2919 option pips: one gold bead per docked orb, riding right behind
     // the arm word — the shield-guns stay readable in the middle of a fight
     const optN = (gs.ship.opts || []).filter((o) => o.docked).length
     for (let i = 0; i < optN; i++) {
         ctx.fillStyle = ((gs.tick >> 3) % 4) === 0 ? '#fff2c0' : '#ffd870'
-        ctx.fillRect(90 + textWidth(wl) + 8 + i * 7, H - 10, 4, 4)
+        ctx.fillRect(90 + textWidth(wl) + 8 + i * 7, H - 5, 4, 4)
     }
     // #2919 the summon names itself at the score field, ember-style (#2906)
     if (gs.optAnn > 0) drawText(ctx, 'OPTIONS', 108, 8, ((gs.tick >> 2) % 2) ? '#ffd870' : '#7c5a10')
@@ -1114,21 +1154,22 @@ export function drawHud(ctx, gs) {
         const gx = Math.max(4, Math.min(W - 32, Math.round(gs.ship.x - gs.camX - 14)))
         drawText(ctx, `+${DUEL.grazeScore}`, gx, Math.max(FIELD_TOP, Math.round(gs.ship.y) - 16), ((gs.tick >> 2) % 2) ? '#7ad64a' : '#2c5018')
     }
-    if (gs.pod) ctx.drawImage(SPR.seed[Math.floor(Date.now() / 90) % 4], 172, H - 14) // the shell rides with you
+    if (gs.pod) ctx.drawImage(SPR.seed[Math.floor(Date.now() / 90) % 4], 302, 8) // #4060 the shell rides top-right, clear of the hairline
     // bit pips (S3): one diamond per chained drone; the full chain spells SHIELD
     for (let i = 0; i < gs.bits.length; i++) {
-        const bx = 200 + i * 10, by = H - 9
+        const bx = 200 + i * 10, by = H - 6
         ctx.fillStyle = gs.bits.length === 4 ? '#7ad64a' : '#46a02a'
         ctx.fillRect(bx + 2, by, 4, 4); ctx.fillRect(bx + 1, by + 1, 6, 2); ctx.fillRect(bx + 3, by - 1, 2, 6)
     }
-    if (gs.bits.length === 4) drawText(ctx, 'SHIELD', 246, H - 12, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
+    if (gs.bits.length === 4) drawText(ctx, 'SHIELD', 246, H - 7, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
     if (gs.ship.weapon === 'wave' || gs.ship.weapon === 'laser') {
-        // charge gauge: three tier boxes (cyan for the crescent, hot for the lance)
+        // charge gauge: three tier boxes (cyan for the crescent, hot for the
+        // lance) — #4060 shifted right off the option pips onto clear ground
         const hot = gs.ship.weapon === 'laser'
         for (let i = 0; i < 3; i++) {
             const lit = gs.ship.charge >= [10, 25, 50][i]
             ctx.fillStyle = lit ? (i === 2 ? (hot ? '#ffe8ee' : '#eaffff') : hot ? '#ff8aa0' : '#8ae8ff') : hot ? '#40121e' : '#1c2c44'
-            ctx.fillRect(140 + i * 10, H - 12, 8, 7)
+            ctx.fillRect(150 + i * 10, H - 7, 8, 7)
         }
     }
     // dual pools (S4): seat two keeps its tickets in a blue row under 1UP
@@ -1168,6 +1209,23 @@ export function drawBanner(ctx, gs) {
         if (gs.tick - gs.wingAt < 130 && gs.tick >= 40) center('PILOT TWO JOINS THE FIGHT', 118, '#6fa8e8')
         else if (gs.wing.out && gs.tick - (gs.wingLostAt || 0) < 110) center('PILOT TWO DOWN', 118, '#8a98b8')
     }
+}
+
+// #4060 the attract card: the demo flies above and below a dark message band,
+// so no hull, larva or round ever shares a row with the attract text. Same
+// slab vocabulary as the GAME OVER card — one message at a time (docs/ART.md).
+const BAND = { top: 112, bot: 188 }
+export function drawAttractPanel(ctx) {
+    ctx.fillStyle = 'rgba(4,6,14,0.92)'
+    ctx.fillRect(0, BAND.top, W, BAND.bot - BAND.top + 1)
+    ctx.fillStyle = '#1c2440' // cabinet-hairline edges, same 1 px as the field
+    ctx.fillRect(0, BAND.top, W, 1)
+    ctx.fillRect(0, BAND.bot, W, 1)
+    ctx.fillStyle = '#2c3c5e' // corner ticks frame the card
+    ctx.fillRect(4, BAND.top + 3, 1, 3); ctx.fillRect(4, BAND.top + 3, 3, 1)
+    ctx.fillRect(W - 5, BAND.top + 3, 1, 3); ctx.fillRect(W - 7, BAND.top + 3, 3, 1)
+    ctx.fillRect(4, BAND.bot - 5, 1, 3); ctx.fillRect(4, BAND.bot - 3, 3, 1)
+    ctx.fillRect(W - 5, BAND.bot - 5, 1, 3); ctx.fillRect(W - 7, BAND.bot - 3, 3, 1)
 }
 
 export function drawAttract(ctx, phase, tick) {
