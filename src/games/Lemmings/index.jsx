@@ -10,7 +10,7 @@
 // Layout: 1. boot/solver cache 2. canvas art (all runtime, no assets)
 // 3. fixed-timestep loop 4. input 5. DEV hook 6. React + HUD.
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
@@ -80,6 +80,9 @@ const LemGame = () => {
     const [end, setEnd] = useState(null)
     const [intro, setIntro] = useState(null)          // #3949: level-intro card ("SAVE n → EXIT")
     const [watching, setWatching] = useState(false) // #1637 WATCH: sim.js solve() assigns the skills
+    // #3947 — px the play-mode WATCH pill is dropped from the static 12rem anchor so it
+    // docks just above the pad, instead of floating mid-page in the empty band.
+    const [pillLift, setPillLift] = useState(0)
     const watchingRef = useRef(false)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
@@ -1296,6 +1299,39 @@ const LemGame = () => {
     }, [])
 
     const play = screen === 'play'
+
+    // #3947 — dock the WATCH pill just above the pad. The static `bottom: 12rem` literal stays
+    // in the source as the law-pinned fallback (watchphonecheck) and as the pre-measure resting
+    // position; the pad's real top edge is measured (ResizeObserver + viewport resize keep it
+    // honest across rotation / URL-bar collapse) and the pill is dropped onto it via
+    // margin-bottom. CSS: an abs-pos element with `bottom: B` and `margin-bottom: M` renders its
+    // border box at B + M above the containing block's bottom edge (the margin shifts the border box
+    // DOWN by −M), so M = (container.bottom − pad.top + 8px gap) − 192 − sab.
+    useLayoutEffect(() => {
+        if (!play) { setPillLift(0); return undefined }
+        const measure = () => {
+            const pad = document.querySelector('[data-vc]')
+            const pill = document.querySelector('[data-watch-toggle]')
+            if (!pad || !pill) { setPillLift(0); return }
+            const container = pill.parentElement.getBoundingClientRect()
+            const padRect = pad.getBoundingClientRect()
+            if (padRect.height <= 0) { setPillLift(0); return }
+            const sab = Math.max(0, (container.bottom - padRect.bottom) - 8) // 0.5rem resting inset
+            const M = Math.round((container.bottom - padRect.top + 8) - 192 - sab)
+            setPillLift(M === 0 ? 0 : M)
+        }
+        measure()
+        const pad = document.querySelector('[data-vc]')
+        const ro = (typeof ResizeObserver !== 'undefined' && pad) ? new ResizeObserver(measure) : null
+        if (ro) ro.observe(pad)
+        window.addEventListener('resize', measure)
+        window.addEventListener('orientationchange', measure)
+        return () => {
+            window.removeEventListener('resize', measure)
+            window.removeEventListener('orientationchange', measure)
+            if (ro) ro.disconnect()
+        }
+    }, [play])
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             {/* #422 item 3 / #3132: the skill panel is DOCKED, not floated — but
@@ -1306,11 +1342,11 @@ const LemGame = () => {
                 style={{ top: play ? `calc(${LAYOUT.panelReserve}px + env(safe-area-inset-top))` : 0 }} />
 
             {/* #1637 WATCH — Y seats sim.js's solver; any input takes over.
-                The pill docks ABOVE the skill panel + pad band (the panel owns
-                the bottom edge here), still riding the safe-area insets. */}
+                #3947: the pill docks just ABOVE the pad (measured lift, see the
+                effect above), riding the safe-area insets like every other edge. */}
             {play && watching && <WatchToast className="absolute z-50" />}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ bottom: 'calc(12rem + var(--sab, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ bottom: 'calc(12rem + var(--sab, 0px))', marginBottom: pillLift, right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
