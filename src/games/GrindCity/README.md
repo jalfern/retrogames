@@ -16,7 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slice 14 grows the honest loop set (`LOOP_EXTRA`) and the tally to four words. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail). |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -58,7 +58,7 @@ stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder,
 recapfold, recaptape, recapwire, poses, twist, tuck, mirror, strollers, lanes,
 sunward, coach, lifewire, wind, step, snapout, teach, teachdone, teachloop,
 teachgate, teachfloor, teachtally, teachgrind, teachmanual, teachdemo,
-teachbeats, teachping).
+teachbeats, teachping, teachrail, railpop, railhold).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -671,6 +671,47 @@ tally arrived in cold silence.
   writing: `teachgate` initially hit the wrong `attractV ===` line — retargeted
   to the teachOn line verbatim). `grindlinedrive` signs off all four ✓ live:
   `SEEN IT ALL — NOW DROP IN` / `PUMP ✓ · FLY ✓ · GRAB ✓ · MANUAL ✓`.
+
+## Ride the rail (#4080 slice 15): the attract demonstrates the grind for real
+
+Slice 14's finding, fixed with route work: the dead rail pop becomes a live
+showcase in a fifth attract loop — style v4, **RAIL** — so the chip's fifth
+word finally rides a real rail.
+
+- **The route** (`planner.js` `WP_RAIL`): same start as the witness (drop-in,
+  T, the gap, E, the pipe with K), but the pipe-exit leg dives south of letter
+  **A** to the plaza rail's line. The latch corridor (±0.6 m of the line)
+  passes 2.4+ m clear of A — the letter never interrupts the ride. One pop at
+  1.2–2.6 m out (measured against the sim's own latch: |d| ≤ 0.6 m,
+  |y − 0.72| ≤ 0.42 m, vy ≤ 0.6, along ≥ 1.6 m/s) lands the board mid-span;
+  the bot holds B 27 ticks (the commit floor is 0.30 s) and releases —
+  **`trick:Feeble:70`** — then the slide runs the rail's full length (~4 s,
+  seed-invariant) and pops off the end. A becomes the post-grind letter:
+  **S-K-A-T-E closes ~300 ticks after the demo, not 30 ticks before it**. The
+  pop clears the manual timer on purpose — A held in the landing grace eats the
+  ollie's edge (the witness's dead window partly for the same reason).
+- **Pinned lines stay pinned**: v0–v3 steer `WP` untouched; the old witness
+  rail gate explicitly refuses v4 (`bot.v !== 4`) and stays dead code by law;
+  the witness/searched pins 19280/21940 and RUN_V 7 hold byte-identical
+  (solitude law).
+- **The card completes**: `LOOP_EXTRA = { 2: ['manual'], 4: ['grind'] }`,
+  `DEMO_BEATS` grows to five, tally `PUMP · FLY · GRAB · MANUAL · GRIND`,
+  `demoDone` requires all five. The RAIL loop alone can sign the whole card —
+  its pump/fly/grab it shares with the classic route, its manual arrives via
+  the post-rail landing grace, and GRIND earns on the *actual B held on the
+  rail* (pad poll, never a bare latch). The chip is rail-bound: no
+  `HOLD B ON A RAIL` rides flat concrete past its floor.
+- **Harness** — slice-15 laws: the ride (latch ~240 ticks of slide, Feeble
+  committed via the **event**, not the held flag; zero bails), the finding
+  pinned (A after the grind, win follows the demo), WP_RAIL isolation (v0–v3
+  byte-stable witness pin), honest sign-off (five words on every seed,
+  grind lit past its floor), the rail-bound closer, cabinet wiring (STYLE_N 5,
+  `RAIL` badge, pad-poll earn, teachOn carries v4), sim solitude. Mutants
+  `teachrail` (grind never enters the loop set), `railpop` (pop gate off) and
+  `railhold` (feeble released below the commit floor) all die red — plus the
+  retargeted `teachgate`/`teachfloor` strings carry the new teachOn shape.
+  `grindlinedrive` waits the four teaching loops and signs off five ✓ live:
+  `PUMP ✓ · FLY ✓ · GRAB ✓ · MANUAL ✓ · GRIND ✓`.
 
 ## Cameras and the run replay (#3225)
 

@@ -39,10 +39,11 @@ await waitForHook()
 r.check('clean plaza offers no resume', (await chip()) === null && (await pending()) === null)
 
 // #3941 slice 13 — ATTRACT TEACHES: a cold first-visit plaza is a lesson.
-// #4080 grew it: the CLASSIC loop rides pump/fly/grab (~21 s), the rotation
-// reaches the MANUAL loop (~50 s in), whose local really arms a manual — the
-// tally completes and the lead flips. Poll until done; the frame recorder
-// proves each lesson rode the chip.
+// #4080 grew it twice: the CLASSIC loop rides pump/fly/grab (~21 s), the
+// MANUAL loop (~45 s in) arms a real manual, and slice 15's RAIL loop (~110 s
+// in, after the thinking loop) latches the plaza rail with a Feeble — the
+// tally completes at five words and the lead flips. Poll until done; the frame
+// recorder proves each lesson rode the chip.
 const cardLead = () => page.evaluate(() => {
     const c = document.querySelector('[data-q="coach-lead"]')
     return c ? c.textContent : null
@@ -51,7 +52,7 @@ const tallyText = () => page.evaluate(() => {
     const t = document.querySelector('[data-q="coach-tally"]')
     return t ? t.textContent.replace(/\s+/g, ' ') : null
 })
-const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL' }
+const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
 const cardLead0 = await cardLead()
 // record every animation frame from here: the writer (the game loop) and this
 // sampler share the frame clock, so a lesson can't slip between polls — and
@@ -68,7 +69,7 @@ await page.evaluate(() => {
     requestAnimationFrame(step)
 })
 let teach = null, teachWait = 0, leadV = cardLead0
-while (teachWait < 100000) {   // two full loops + the manual descent, with CI headroom
+while (teachWait < 200000) {   // four teaching loops ahead of the RAIL sign-off (~115 s world), with CI headroom
     teach = await probe()
     if (teach && teach.coach && teach.coach.demo.done) break
     await page.waitForTimeout(200)
@@ -82,16 +83,16 @@ const litFrames = (kw) => chipLog.filter((e) => e.o === '1' && e.t.includes(kw))
 const hintFrames = (id) => chipLog.filter((e) => e.h === id).length
 console.log('teachlog', chipLog.length, 'frames; air', chipLog.filter((e) => e.a).length, '; off-classic', chipLog.filter((e) => e.v !== 0).length)
 r.check('a cold plaza greets a first-timer with the watch-card', /WATCH THE LOCAL/.test(cardLead0 || ''), cardLead0)
-r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual; floors are world-time, proven per-tick in grindcheck)',
-    ['PUMP', 'FLY', 'GRAB'].every((k) => litFrames(k) >= 4) && litFrames('MANUAL') >= 3,
-    ['PUMP', 'FLY', 'GRAB', 'MANUAL'].map((k) => `${k}:${litFrames(k)}f`).join(' '))
-r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual)',
-    ['pump', 'ollie', 'grab', 'manual'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
-    ['pump', 'ollie', 'grab', 'manual'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))
-r.check('the demo signs off: all four honest beats seen, lead flips, tally checks all four (slice 13 grown by #4080)',
+r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual + slice 15 grind; floors are world-time, proven per-tick in grindcheck)',
+    ['PUMP', 'FLY', 'GRAB'].every((k) => litFrames(k) >= 4) && litFrames('MANUAL') >= 3 && litFrames('GRIND') >= 3,
+    ['PUMP', 'FLY', 'GRAB', 'MANUAL', 'GRIND'].map((k) => `${k}:${litFrames(k)}f`).join(' '))
+r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual + grind)',
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))
+r.check('the demo signs off: all five honest beats seen, lead flips, tally checks all five (slice 13 grown by #4080 twice)',
     !!teach && teach.coach.demo.done && teach.coach.demo.seen.pump === 1 && teach.coach.demo.seen.ollie === 1
-    && teach.coach.demo.seen.grab === 1 && teach.coach.demo.seen.manual === 1
-    && /SEEN IT ALL/.test(leadV || '') && (((await tallyText()) || '').match(/✓/g) || []).length === 4,
+    && teach.coach.demo.seen.grab === 1 && teach.coach.demo.seen.manual === 1 && teach.coach.demo.seen.grind === 1
+    && /SEEN IT ALL/.test(leadV || '') && (((await tallyText()) || '').match(/✓/g) || []).length === 5,
     `lead "${leadV}" tally "${await tallyText()}"`)
 
 // start and skate with real keystrokes
