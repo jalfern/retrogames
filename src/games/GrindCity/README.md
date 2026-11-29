@@ -434,6 +434,37 @@ tricks sounding identical to a chain of one.
   wears it, every trick voice rides it) and two mutants — `squash` (neuters
   the stamp) and `ladder` (pins the voice at base) — both die red.
 
+## The recap card (#3941 slice 9): the run plays back its tape (#3964 findings 3+5)
+
+- **THE TAPE** on the over screen — banked lines, biggest air and best combo,
+  folded from the very event words the sim emits (`trick:NAME:PTS`, `bank:PTS`,
+  `bigair`/`megair` + the `lastAir` stamp). THPS-era scoreboards let you relive
+  the line; before this slice the run ended cold.
+- **recap.js is a pure fold, zero imports** — the sim never mentions it, so the
+  save schema, RUN_V and both bot pins are frozen by construction (the slice 8
+  precedent). Zero deps also means grindcheck can mutate it via a data-URL
+  re-import for pure mutants (`recapfold`, `recaptape`).
+- **Honesty law (the `lastAir` sibling)**: only BANKED points are the run's.
+  An unbaked chain is not a line — the bail ate it, and the card says NO LINES
+  BANKED. Biggest air names a feat (tier + rise), never unbanked points. The
+  best-line total includes the chain multiplier, so it may exceed the sum of its
+  chips — same as an arcade scoreboard.
+- **Fresh-words drain (the bug this slice caught)**: `tickEvents` lives from the
+  sim tick until the rAF frame clears it, so folding the shared buffer
+  re-folds earlier ticks whenever one frame carries more than one simTick (hook
+  drives, sub-60 fps boxes) — the card over-promised 1.3M on a 250-point run.
+  The fold eats the tick's own `sim.events.splice` instead; a text law pins it.
+- **De-crowd (#3964 finding 5)**: the three goals share one line at 1280×720
+  (`✔ SCORE 1200 ✗ S-K-A-T-E ✗ GAP OF THE DAY`) and the block tightens, so the
+  tape card fits with the prompt clear of the pad zone. Rival-line text that
+  rendered as literal backslash-u escapes (raw \u sequences sit in JSX text,
+  which has no escape grammar — only template literals do) now uses real dots.
+- **Harness**: 11 laws (solitude, empty-run blanks, bank-commits-line, grammar,
+  bail-eats-the-tape, biggest-air rise/tiebreak/junk-total, caps-vs-exact
+  totals, overflow chips + junk events, merge-chips, drain-fresh, de-crowd)
+  + 2 wiring laws; mutants `recapfold` (bank never commits), `recaptape`
+  (overflow never truncates), `recapwire` (fold unbound) — all die red.
+
 ## Cameras and the run replay (#3225)
 
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
