@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS } from './sim.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { STEP, bedVoices, landThud, ATTRACT_SFX } from './music.js'
@@ -41,6 +41,7 @@ const MESSAGES = [
     'A SHORT LINE WITH LETTERS STILL GETS ITS REPLAY',
     'LAND A ROLLING 180 = SWITCH · EVERY TRICK +25% UNTIL YOU STRAIGHTEN',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
+    'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
 ]
 
 const GrindCityGame = () => {
@@ -67,6 +68,8 @@ const GrindCityGame = () => {
         manual: { current: null }, switchT: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
         special: { current: null }, tint: { current: null },
+        // #3941 slice 5 — the challenge chip: the live objective, top-right
+        chalChip: { current: null },
         speed: { current: null },
         near: { current: null },
         share: { current: null },
@@ -347,6 +350,10 @@ const GrindCityGame = () => {
             else if (e === 'revert') { AC.playSweep(360, 780, 0.16, 'triangle', 0.1 * vs); AC.playTone(930, 0.12, 'sine', 0.08 * vs, 0.1) }   // the glue verb has its own flick (#3941 slice 2)
             else if (e === 'switch') { AC.playSweep(300, 900, 0.18, 'square', 0.09 * vs); AC.playTone(1174, 0.12, 'sine', 0.08 * vs, 0.12) }   // fakie pays — stance flips up (#3941 slice 3)
             else if (e === 'straighten') AC.playSweep(900, 380, 0.14, 'triangle', 0.08 * vs)   // back to regular (#3941 slice 3)
+            // challenge routing (#3941 slice 5): each objective close rings a
+            // bright rising two-note; the tour close gets the four-note fanfare.
+            else if (e === 'chal:done') { [880, 1174, 1568, 2093].forEach((f, i) => AC.playTone(f, 0.16, 'square', 0.1 * vs, i * 0.09)); AC.playSweep(400, 1600, 0.4, 'triangle', 0.1 * vs) }
+            else if (e.startsWith('chal:')) { AC.playTone(1046, 0.1, 'triangle', 0.1 * vs); AC.playTone(1396, 0.12, 'sine', 0.08 * vs, 0.09) }
             else if (e.startsWith('trick:Manual')) AC.playTone(620, 0.07, 'triangle', 0.08 * vs)
             else if (e.startsWith('trick:')) { AC.playTone(760, 0.06, 'square', 0.07 * vs); AC.playTone(980, 0.08, 'square', 0.06 * vs, 0.05) }
             else if (e.startsWith('land:')) {
@@ -485,7 +492,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal }))(stateOf(sim)) }
             // #3374: every finished player run folds into the session best —
             // and when it *is* the best, the cabinet banks its seed + pad log so
             // the attract loop can re-ride it. (The log is the whole line: pads
@@ -809,6 +816,20 @@ const GrindCityGame = () => {
                 } else el.style.opacity = '0'
             }
             if (hud.tint.current) hud.tint.current.style.opacity = st.specialT > 0 ? (0.10 + 0.05 * Math.abs(Math.sin(performance.now() / 200))).toFixed(3) : '0'
+            // challenge routing tell (#3941 slice 5): the ONE chip — it reads
+            // the same chal/revCount flags the payouts fired by, top-right so
+            // the goal tours the screen with the tour. Honest by construction:
+            // `1/2` mirrors revCount toward TWIN FLOW, nothing else.
+            if (hud.chalChip.current) {
+                const el = hud.chalChip.current
+                const goal = st.chal < CHALLENGES.length ? CHALLENGES[st.chal] : null
+                el.textContent = goal
+                    ? `GOAL ${st.chal + 1}/3 · ${goal.short}${st.chal === 1 ? ` ${Math.min(2, st.chalRev)}/2` : ''}`
+                    : 'CHALLENGE \u2713 3/3'
+                el.style.color = goal ? '#8fd3ff' : '#ffd35e'
+                el.style.borderColor = goal ? 'rgba(143,211,255,.5)' : 'rgba(255,211,94,.7)'
+                el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
+            }
             if (hud.letters.current) {
                 hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
             }
@@ -980,6 +1001,7 @@ const GrindCityGame = () => {
                             screen tint that pulses for the spell. Phone-safe column. */}
                         <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
                         <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             <div ref={hud.letters} className="font-bold tracking-[0.2em]">
                                 <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>
@@ -1049,6 +1071,7 @@ const GrindCityGame = () => {
                             <div>{result.goals.gap ? '✔' : '✗'} GAP OF THE DAY</div>
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
+                            <div className={result.chal >= CHALLENGES.length ? 'font-bold text-[#7dffb0]' : ''}>{result.chal >= CHALLENGES.length ? `✔ CHALLENGE COMPLETE — FULL TOUR +${CHALLENGE_BONUS}` : `CHALLENGE ${result.chal}/${CHALLENGES.length} · ${CHALLENGES[Math.min(result.chal, CHALLENGES.length - 1)].name}`}</div>
                         </div>
                         {result.best > 0 && <div className="mt-3 text-xs tracking-widest text-white/60">BEST LINE {result.best}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}

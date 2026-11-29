@@ -83,6 +83,22 @@ export const SPECIAL_MAX = 6      // paid commits that fill the meter (Reverts c
 export const SPECIAL_T = 3.0      // seconds of ×2 once the spell fires
 export const SPECIAL_MULT = 2
 
+// CHALLENGE ROUTING (#3941 slice 5 — the park tour): a per-run chain of three
+// objectives that walks the line through the whole plaza and cashes the verbs
+// the slices built: 1) a PAID air on a clean gap landing (the trench asks for
+// speed), 2) TWO clean Reverts (the pipe asks twice — flow is a habit, not a
+// fluke), 3) a MEGA AIR ≥1.90 m (the roof deck's crest is the only honest
+// launch that high). Sequential — only the ACTIVE objective completes — and
+// every payout is raw score (outside pay(): pickups stay outside the economy,
+// slice 3's law). Progress survives bails like the stance does; the run is
+// the unit. Completing all three pays CHALLENGE_BONUS once.
+export const CHALLENGES = [
+    { name: 'BIG AIR OVER THE GAP', short: 'GAP BIG AIR', pts: 400 },
+    { name: 'TWIN FLOW · 2 REVERTS', short: 'TWIN REVERTS', pts: 800 },
+    { name: 'MEGA FROM THE ROOF', short: 'ROOF MEGA', pts: 1200 },
+]
+export const CHALLENGE_BONUS = 1500
+
 export const BIG_RISE = 1.30   // m above launch → BIG AIR
 export const MEGA_RISE = 1.90  // m above launch → MEGA AIR
 export const BIG_PER_M = 220   // pts per metre past the threshold
@@ -123,6 +139,8 @@ export function makeGame(seed = 1, mode = 'run') {
         charge: 0,             // #3941 slice 4 — special meter: paid commits deposit, liftoff at full spends it
         specialT: 0,           // seconds of ×2 remaining — 0 = no spell; the chip counts this exact clock down
         specialCount: 0,       // specials fired this run — the results screen can count the spells
+        chal: 0,               // #3941 slice 5 — challenge routing: index of the next objective (CHALLENGES.length = tour done)
+        revCount: 0,           // clean Reverts this run — the counter TWIN FLOW gates on
         gapArmed: false, overHole: false,
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
@@ -219,6 +237,26 @@ function checkGoals(s) {
 }
 const LETTER_SATISFIED = s => s.goalsDone.letters || LETTERS.every(l => s.letters[l.k])
 
+// The one site a challenge objective closes. Raw score — outside pay(), so the
+// spell and the stance never scale it (slice 3's economy law); run mode only,
+// like the SKATE goals. Each closing says its own name on the msg channel and
+// emits `chal:<idx>:<pts>`; the third close adds the tour bonus and emits
+// `chal:done:<pts>` exactly once (chal only ever passes through the length).
+function chalMet(s) {
+    if (s.mode !== 'run') return
+    const c = CHALLENGES[s.chal]
+    if (!c) return
+    s.score += c.pts
+    say(s, `CHALLENGE ${s.chal + 1}/3 — ${c.name} +${c.pts}`, 2.5)
+    ev(s, `chal:${s.chal}:${c.pts}`)
+    s.chal++
+    if (s.chal === CHALLENGES.length) {
+        s.score += CHALLENGE_BONUS
+        say(s, `CHALLENGE COMPLETE! +${CHALLENGE_BONUS}`, 3)
+        ev(s, `chal:done:${CHALLENGE_BONUS}`)
+    }
+}
+
 // ── gems + secret spot (#3246) — optional, never part of the win law ──────
 export const GEM_ALL = (1 << GEMS.length) - 1
 export const gemCount = b => { let n = 0; while (b) { n += b & 1; b >>= 1 } return n }
@@ -311,6 +349,7 @@ function land(s) {
     const h = parkHeight(s.x, s.z)
     s.y = h
     // gap resolution: cleared the trench without touching it
+    let gapThis = false
     if (s.gapArmed) {
         s.gapArmed = false
         if (s.overHole && s.z >= GAP.z1 - 1.2) {
@@ -319,6 +358,7 @@ function land(s) {
             say(s, `GAP! +${paid}`)
             ev(s, 'gap')
             checkGoals(s)
+            gapThis = true
         }
     }
     s.overHole = false
@@ -332,6 +372,12 @@ function land(s) {
         s.lastAir = { tier: amp.tier, pts: paid, rise: Math.round((s.airTop - s.launchY) * 100) / 100 }
         say(s, `${amp.tier.toUpperCase()} +${paid}`)
         ev(s, amp.tier === 'Mega Air' ? 'megair' : 'bigair')
+        // CHALLENGE #1 closes on a PAID air whose same landing cleared the
+        // gap; CHALLENGE #3 on any MEGA — in this park the only honest 1.9 m
+        // launch is the roof-deck crest (grindcheck pins the bot lines throw
+        // neither, so attract stays byte-identical).
+        if (s.chal === 0 && gapThis) chalMet(s)
+        if (s.chal === 2 && amp.tier === 'Mega Air') chalMet(s)
     }
     s.manualT = MANUAL_GRACE   // grace window counted down in grounded step
     ev(s, `land:${Math.min(9, Math.abs(s.vy)).toFixed(1)}`)
@@ -352,6 +398,10 @@ function land(s) {
         say(s, `REVERT +${paid}`)
         ev(s, 'revert')
         s.chainClean = 0
+        // CHALLENGE #2 — flow twice. The counter is per-run and survives bails
+        // (like the stance); only clean transitions feed it.
+        s.revCount++
+        if (s.chal === 1 && s.revCount >= 2) chalMet(s)
     }
     // SWITCH (#3941 slice 3): a completed 180 landed while rolling flips the
     // stance — you land fakie, and the board keeps riding switch until another
@@ -721,6 +771,10 @@ export function stateOf(s) {
         // meter itself, specialT is the exact clock the ×2 pays by.
         charge: s.charge, specialReady: s.charge >= SPECIAL_MAX,
         specialT: Math.round(s.specialT * 10) / 10, specialCount: s.specialCount,
+        // challenge routing (#3941 slice 5): the live objective index (3 = the
+        // whole tour) + the revert count the second objective gates on — the
+        // chip reads the same flags the payouts fired by.
+        chal: s.chal, chalRev: s.revCount,
         chain: s.chain.length, chainPts: Math.round(s.chainPts), mult: mult(s),
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
@@ -858,7 +912,9 @@ export function hashState(s) {
 // #3941 slice 3: sim state grows `sw` (the switch stance) — v3 packs retire at RUN_V 4.
 // #3941 slice 4: sim state grows charge/specialT/specialCount (special meter)
 // — v4 packs retire at RUN_V 5 rather than resume a meter-blind engine.
-export const RUN_V = 5
+// #3941 slice 5: sim state grows chal/revCount (challenge routing)
+// — v5 packs retire at RUN_V 6 rather than resume a goal-blind engine.
+export const RUN_V = 6
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
