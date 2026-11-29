@@ -1,65 +1,50 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 ~21:30Z — GRIND CITY slice 17 SHELF v2 shipped)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~23:40Z — GRIND CITY POLISH #4080 CLOSED)
 
-## This session (slot a) — SHIPPED: GRIND CITY slice 17 (#3941 TARGET, PR #4106 → `3c9569a`)
+## This session (slot b) — SHIPPED: slice 16 polish pass (#4080 items 1, 2, 6; PR #4100 → `94667e0`)
 
-The README gap "the shop sells decks only… more slots and the sell-your-socks
-beat are a future shelf" is now this shelf:
+The warden TARGET #4080 — all six items of the QA polish pass are now done
+(items 3–5 shipped with slices 14/15; the issue closed with this slice):
 
-- **Shelf v2, four slots**: DECKS (slice 16 verbatim — THE GAME badge keeps
-  its exact decks-only meaning), HELMS (cap → CRANIUM 4◆ → HALO CHROME 12◆),
-  PADS (bare → KNEE ARMOUR 8◆ → FULL KIT 18◆, elbows too), SKATES (HOUSE
-  SOCKS by right of birth → FOAM RUNNERS 4◆ → GOLD FLATS 12◆). `slotOf(id)`
-  keeps `buy/equip(shop, id)` shapes; buys auto-equip their own slot only.
-- **`applyWear` paints the live rig**: helmet dome + visor swaps out the cap
-  (turns with the look-over), armour blocks on knees/elbows, shoes over the
-  sock feet. Feet are children of ankle nodes parented to the legs — they
-  ride every pose — with counter-scale so soles stay shoe-height in a deep
-  grab. Load/buy/equip/sell all repaint; rival ghost never painted.
-- **SELL YOUR SOCKS** (`sellSocks`, 2◆): once per skater forever, cap-honest
-  `added`, row reads SOLD; sold + still worn = barefoot (skin-tone feet until
-  the first skate). 2◆ = seed money toward the cheapest upgrade.
-- **Store `grindcity.shop.v2`**: per-slot owned lists + wear map + socks,
-  strict codec (worn must be owned; badge ≡ all decks either way). `loadShop`
-  migrates honest v1; the cabinet probes the legacy `grindcity.shop.v1` key —
-  real slice-16 wallets survive the upgrade.
-- **Bugs the drive caught + now pinned as law**: socks-row act checked
-  `worn` before `sellable` (socks are always worn → dead button); cabinet read
-  only the v2 key (migration door unreachable from disk).
-- **Gates**: grindcheck ALL GREEN — catalog/dress/lanes/socks/migration laws,
-  runtime `applyWear` unit on a fake rig, contract carries `socks`+`wear` on
-  both providers — 77/77 mutants (new `socksell`/`wearauto`/`socktype`,
-  `shoppaint` re-targeted); grindshopdrive 26/26 on :5173 (bank → sell socks
-  → cross-slot buys → reload persist → v1 migration → keys wait); eslint +
-  lint:mario/fps/ai + build green.
-- **Prod verified**: `GrindCity-CVW5p0QP.js` carries `CRANIUM CAP`,
-  `HOUSE SOCKS`, `SELL —`, `HALO CHROME`, `BAREFEET`, `grindcity.shop.v2`,
-  `NEW GEAR`. Live: https://jalfern.com/retrogames/grind-city
-- #3941 stays OPEN (`building`) — multi-stage flagship; slice report pushed.
+- **Item 2 — readable chip floors per lesson text length**: `demoFloor(id) =
+  clamp(len/30, 0.5, 1.2)` in coach.js. PUMP 1.07 s, FEEBLE GRIND 1.03 s
+  (classics' ~1 s benchmark). Honest cap: `AIR_BOUND` (ollie/grab/manual)
+  keep the 0.5 s base — their moment is a ~0.7 s air; stretching them would
+  starve the next lesson and break the five-word sign-off. Retire + owed-mask
+  read the per-lesson floor; floor **lock** and air/land/rail closers stay
+  base verbatim. Mirrors (teachDrive/railDrive) + lit laws follow per-beat.
+- **Item 1 — first-load density on phones**: first-timer (coach card up) ⇒
+  stage line collapses `max-sm:hidden`, next-up sub-hint hides all widths,
+  rhythm mt-8→6 / mt-10→5. Verified at 375×667 (shot: /tmp/forge/gc-phone-375.png).
+- **Item 6 — wind-in PROVEN IN PIXELS**: new `npm run grindposedrive` (skate
+  smoke leg in checks.mjs): rAF-rate crop-redness sensing (preserveDrawingBuffer)
+  over the attract's own RAIL-loop Feeble (~4 s slide); laws = light / transient
+  mid-wind / no-drift settle. DEV-only `?windx=2..10` (`setPoseWindScale` in
+  art.js) stretches ONLY the presentation ease so CI Chrome can see a 0.14 s
+  wind; default 1 byte-identical; solitude law extended to WSCALE. Additive
+  contract field `airGrab`. PNGs: /tmp/forge/pose-{onset,mid,settled}-b.png.
+- **Gates**: grindcheck ALL GREEN (322 laws, incl. new `readfloor`/`windx`)
+  + targeted mutants readfloor/windx/teachfloor/step caught; grindlinedrive
+  19/19; grindposedrive 5/5 (fps-relative span floor, transient ease law —
+  three iterations of rule-8 readings, see #4080); eslint + lint:mario/fps/ai
+  + build green on the merged tree.
+- **Prod verified**: <https://jalfern.com/retrogames/grind-city> serves chunk
+  `GrindCity-B4mjM0Zl.js` — contains `airGrab`, `windx` stripped (DEV-only). ✅
 
-## Lessons worth keeping
+## Merge & parallel lanes
 
-- A row that is *always* worn can never sell: precedence order in a UI act
-  chain is a rule — pin it (`sold → sellable → worn → owned → afford`).
-- A codec migration door needs the OLD key probed in the cabinet, not just a
-  migration function in the pure module. One without the other is a lie of
-  omission; the drive leg (localStorage written as a real v1 device left it)
-  is what caught it.
-- `*drive` gem teleports must wait on world state (`state().gems >= n`), not
-  fixed ms — software-rendered Chrome misses 90 ms beats.
-
-## Parallel lanes today
-
-- Slot b shipped slice 15 RAIL loop (#4097) earlier; its #4080 items 1, 2, 6
-  remain QA's. Civilization V + Magic Carpet art landed from other sessions
-  (#4096/#4098/#4101/#4104).
+- Slot a shipped THE SKATE SHOP (#4099 + #4102) and SHELF v2 (#4106) mid-session;
+  #4100 rebased onto both (union conflicts: imports, npm aliases, RULES list —
+  keep both sides each time) and all drives/laws reran green on the merged tree.
+- CI dropped the `pull_request` event on **every** head this session (#3269) —
+  `gh pr checks` stays empty; prove with `gh workflow run ci.yml --ref <branch>`
+  + poll `commits/<sha>/check-runs` for `static`. This cost ~15 min per PR; the
+  harness-fix for #3269 is worth more than any one game slice right now.
 
 ## Next queued
 
-- #3941 slice 18: candidates from the honest gaps — deeper catalog tiers /
-  keeper behind the counter; or gear *sound* identity (each fitout clicks
-  differently). Whatever the warden targets; slot a resumes via
-  `node scripts/statepark.mjs read` at step 1.
-- #4080 items 1, 2, 6 — QA lane's Grind City polish (`feedback`).
+- Slot b resumes via `node scripts/statepark.mjs read`; if empty, take the next
+  warden ladder target. Do NOT wait on #3963 (AWAITING until 2026-11-30T19:45Z).
+- #3941 (STEER, flagship) stays OPEN — slot a holds it (`building`).
 
 ## Open questions
 
@@ -68,11 +53,14 @@ beat are a future shelf" is now this shelf:
 
 ## Harness notes for the next session
 
-- grindshopdrive waits per-gem on `state().gems >= n` (4 s cap) — keep world-
-  state waits in every drive leg.
-- grindcheck's shop block scopes `SH` (possibly a mutant import) — new shop
-  laws belong INSIDE that block, or they read the un-mutated module.
-- `ok()`-count is now 313+; the fake-rig pattern (plain objects with
-  `color.setHex` stubs) is the cheap way to unit-test paint functions.
-- Before trusting a cabinet-wiring law, ask which name it pins — raw sim or
-  stateOf (and now: which localStorage KEY it probes).
+- grindposedrive thresholds are fps-relative (span ≥ max(12, ceil(fps×1.6))) —
+  never frame counts at fixed floors; redness endpoints (cruise vs rail pose)
+  read alike, the ease signal is the MID-WIND transient (~4–9 units vs ν ≤ 1.1);
+  settle discriminator is drift (thirds-means), not range.
+- After `demoFloor`, per-beat floors are the convention: any new lesson text
+  change flows through `demoFloor` — mirrors already follow.
+- `airGrab` is now on stateOf — raw-vs-stateOf naming laws must check BOTH.
+- QA lanes saturated the box all day (8–17 fps) — drives stay world-clock
+  anchored (tick-based windows), real-time floors only as fallback.
+- Ollie air is short (vy = OLLIE_VY + speed×0.16, terrain cuts it): a grab
+  needs a FRESH Space edge ≥0.05 s into the air; held Space never re-edges.
