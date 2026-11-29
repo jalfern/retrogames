@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET } from './padFit'
 import { currentPadType, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
 
@@ -127,7 +127,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // the safe-area insets; when it doesn't, every cluster shrinks by ONE
     // uniform factor (padFit law) instead of running off the right edge. The
     // measurement is DOM-driven so it covers EVERY pad type and game without
-    // duplicating the geometry here; landscape fits at k=1 and stays untouched.
+    // duplicating the geometry here; every pad keeps the pure width law in
+    // landscape — only the landscape #3986 full pad adds the height leg.
     const padRef = useRef(null)
     const fitRef = useRef(1)
     const measureFit = useCallback(() => {
@@ -140,12 +141,25 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (!kids.length) return
         const stack = cs.flexDirection === 'column'
         const widths = kids.map((k) => k.scrollWidth)
+        // #3986 — landscape full-pad height leg. The width law shrinks toward
+        // the screen's width but never asks how tall the pad is; at 734x283
+        // the ~199px row covered the meter, the SPEED tile and the WATCH pill.
+        // The pad may use at most the bottom half of the screen: the same
+        // padFitScale law at height (usable = the budget, natural = the real
+        // unscaled root height), floored the same way. Every other pad type
+        // and the portrait stack keep the pure width law byte-for-byte.
         const k = stack
             ? padFitScale(usable, Math.max(...widths))
             : padRowScale(usable, widths)
-        fitRef.current = k
+        const fullLandscape = el.dataset.full === '1'
+        const heightBudget = window.innerHeight * VPAD_FULL_HEIGHT_BUDGET
+        const kHeight = fullLandscape
+            ? padFitScale(heightBudget, rect.height)
+            : 1
+        const kFit = Math.min(k, kHeight)
+        fitRef.current = kFit
         kids.forEach((kid, i) => {
-            kid.style.transform = k < 0.999 ? `scale(${k})` : ''
+            kid.style.transform = kFit < 0.999 ? `scale(${kFit})` : ''
             kid.style.transformOrigin = stack || i < kids.length - 1 ? 'bottom left' : 'bottom right'
         })
     }, [])
@@ -1102,6 +1116,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 data-vc="1"
                 data-skin={skinId}
                 data-portrait={stackFull ? 'stack' : undefined}
+                data-full={!stackFull && tFull ? '1' : undefined}
                 className={`fixed left-0 right-0 flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-auto select-none`}
                 style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
                 ref={padRef}
