@@ -24,6 +24,8 @@ import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIM = join(ROOT, 'src/games/RType/sim.js')
+const ART = join(ROOT, 'src/games/RType/art.js')
+const SHELL = join(ROOT, 'src/games/RType/index.jsx')
 const BASE = process.env.RTYPE_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const MUTANT = process.argv.includes('--mutant')
 
@@ -2554,6 +2556,39 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         stateHash(h1) === stateHash(h2), `${stateHash(h1)} vs ${stateHash(h2)}`)
 }
 
+// --------------------------------------------------------- art laws (#4060) ---
+// The QA polish pass leaves three presentation promises behind. The pixel proof
+// runs in the browser leg at the end; these static laws keep the promises
+// cheap and give the mutant run anchors of its own.
+const tones = (s) => new Set(s.match(/#[0-9a-f]{6}/gi) || []).size
+const sprSlice = (src, from, to) => src.slice(src.indexOf(from), src.indexOf(to))
+const larvaTones = (src) => tones(sprSlice(src, 'larva: [0, 1]', '    pod: [0, 1]'))
+const podTones = (src) => tones(sprSlice(src, '    pod: [0, 1]', 'missile: [0, 1]'))
+const shipTones = (src) => tones(sprSlice(src, '    ship: [0, 1]', 'larva: [0, 1]'))
+const cardWired = (src, jsx) =>
+    /export function drawAttractPanel/.test(src) &&
+    /ctx\.fillRect\(0, BAND\.top, W, BAND\.bot - BAND\.top \+ 1\)/.test(src) &&
+    /fillRect\(0, BAND\.top, W, 1\)/.test(src) && /fillRect\(0, BAND\.bot, W, 1\)/.test(src) &&
+    /drawAttractPanel\(ctx\)/.test(jsx)
+const hudClearRow = (src) => {
+    const s = sprSlice(src, 'export function drawHud', 'export function drawBanner')
+    return !/H - (?:[89]|1[0-4])\b/.test(s) && /H - 7\b/.test(s) && /H - 5\b/.test(s) && /H - 6\b/.test(s)
+}
+{
+    const artSrc = readFileSync(ART, 'utf8')
+    const jsxSrc = readFileSync(SHELL, 'utf8')
+    const lc = larvaTones(artSrc)
+    r.check('#4060 the larva is texture, not a box: its two frames paint >=6 distinct tones', lc >= 6, `tones=${lc}`)
+    const pc = podTones(artSrc)
+    r.check('#4060 the S.E.E.D. sac reads round: rim, crown and glint put >=6 tones on it', pc >= 6, `tones=${pc}`)
+    const sc = shipTones(artSrc)
+    r.check('#4060 the hull carries micro-detail: panel line, glass rim + highlight, nose glint, gun snout (>=13 tones)', sc >= 13, `tones=${sc}`)
+    r.check('#4060 the attract card is wired: panel body + hairline edges in art.js, painted under the attract text',
+        cardWired(artSrc, jsxSrc), `panel=${/export function drawAttractPanel/.test(artSrc)} floor=/ctx\.fillRect\(0, BAND\.top/.test(artSrc) edges=/fillRect\(0, BAND\.bot, W, 1\)/.test(artSrc) shell=/drawAttractPanel\(ctx\)/.test(jsxSrc)`)
+    r.check('#4060 the bottom HUD row hangs under the field hairline: no element rides rows H-8..H-14 any more',
+        hudClearRow(artSrc), `clean=${hudClearRow(artSrc)}`)
+}
+
 // ----------------------------------------------------------------- mutant ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -3255,6 +3290,54 @@ if (MUTANT) {
         }
         r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
     }
+    // #4060 art mutants: plant into art.js and let the static art laws answer.
+    const artSrc0 = readFileSync(ART, 'utf8')
+    const jsxSrc0 = readFileSync(SHELL, 'utf8')
+    const artPlants = [
+        {
+            name: 'larva-flat', // the QA call comes back: green box, two slits
+            anchor: "        g.fillStyle = '#4a6a18'\n        g.fillRect(1, 2, 12, 7)\n        g.fillStyle = '#6f9a26'\n        g.fillRect(1, 2, 12, 5)\n        g.fillStyle = '#9ac93c'\n        g.fillRect(0, 3, 6, 4)\n        g.fillRect(2, 1, 8, 2)\n        g.fillStyle = '#c2e86a'\n        g.fillRect(3, 1, 6, 1) // spine highlight walking the back",
+            plant: "        g.fillStyle = '#6f9a26' /* MUTANT(larva-flat): back to one fill */\n        g.fillRect(1, 2, 12, 6)",
+            harm: async () => larvaTones(readFileSync(ART, 'utf8')) < 6
+                ? 'HARM NAMED: the flagship enemy walks the field as a flat green box again — docs/ART.md asks for texture, and every larva on screen answers with one fill'
+                : null,
+        },
+        {
+            name: 'pod-flat', // the sac loses its rim, crown and drifting core
+            anchor: "        g.fillStyle = '#5a2672'\n        g.fillRect(3, 9, 11, 2); g.fillRect(12, 2, 2, 7) // rim shade\n        g.clearRect(2, 1, 1, 1); g.clearRect(13, 1, 1, 1)\n        g.clearRect(2, 10, 1, 1); g.clearRect(13, 10, 1, 1) // clipped corners\n        g.fillStyle = '#b46ad0'\n        g.fillRect(3, 2, 8, 6); g.fillRect(5, 1, 6, 2)\n        g.fillStyle = '#d8a0f0'\n        g.fillRect(5, 1, 4, 1) // top-lit crown\n        g.fillStyle = '#2c1436' // nozzle faces left\n        g.fillRect(0, 4, 3, 4)\n        g.fillStyle = '#e090ff'\n        g.fillRect(f ? 5 : 8, 3, 3, 3) // core pulse drifts with the animation\n        g.fillStyle = '#f4d8ff'\n        g.fillRect(f ? 5 : 10, 3, 1, 1) // core glint",
+            plant: "        g.fillStyle = '#b46ad0' /* MUTANT(pod-flat): rim, crown and glint gone */\n        g.fillRect(3, 2, 8, 6); g.fillRect(5, 1, 6, 2)\n        g.fillStyle = '#2c1436' // nozzle faces left\n        g.fillRect(0, 4, 3, 4)",
+            harm: async () => podTones(readFileSync(ART, 'utf8')) < 6
+                ? 'HARM NAMED: the S.E.E.D. sac squares off flat again — the capture prize reads plastic against the shaded hull that flies beside it'
+                : null,
+        },
+        {
+            name: 'band-open', // the attract card loses its floor
+            anchor: "    ctx.fillStyle = 'rgba(4,6,14,0.92)'\n    ctx.fillRect(0, BAND.top, W, BAND.bot - BAND.top + 1)",
+            plant: "    /* MUTANT(band-open): no floor — the demo flies through the messages */",
+            harm: async () => !cardWired(readFileSync(ART, 'utf8'), jsxSrc0)
+                ? 'HARM NAMED: the autopilot hull flies through the fleet line and the start call again — two messages competing for one row, the exact attract mess QA called out'
+                : null,
+        },
+        {
+            name: 'hud-drop', // the arm word slips back onto the hairline
+            anchor: "    drawText(ctx, wl, 90, H - 7, wcol)",
+            plant: "    drawText(ctx, wl, 90, H - 12, wcol) /* MUTANT(hud-drop): back on the hairline */",
+            harm: async () => !hudClearRow(readFileSync(ART, 'utf8'))
+                ? 'HARM NAMED: the arm word rides the playfield hairline again — HUD letters clipped by the cabinet line, the cramped row QA reported'
+                : null,
+        },
+    ]
+    for (const p of artPlants) {
+        if (!artSrc0.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — art moved; the plant must be re-anchored`); process.exit(2) }
+        writeFileSync(ART, artSrc0.replace(p.anchor, p.plant))
+        let bad
+        try {
+            bad = await p.harm()
+        } finally {
+            writeFileSync(ART, artSrc0)
+        }
+        r.check(`mutant(${p.name}) goes RED: harm named`, bad !== null, bad || 'harm NOT named — mutant survived')
+    }
     console.log('\nmutant run: expected red on the planted line.')
     r.exit()
 }
@@ -3655,6 +3738,75 @@ const browser = await launch()
     r.check("#2980 through the shell: a dark seat one comes home on the loop with one free life — the wingman's fare, on the real HUD",
         gB.cleared === 1 && retP.mode === 'play' && retP.p1out === 0 && retP.lives === 1 && retP.seatIn === 1 && retP.seatAnn > 0,
         `cleared=${gB.cleared} mode=${retP.mode} p1out=${retP.p1out} lives=${retP.lives} seatIn=${retP.seatIn} ann=${retP.seatAnn}`)
+
+    // ---- #4060 the attract card keeps its band clear: through a full message
+    // cycle the demo flies, but no hull, larva or round renders inside the card
+    // — the rows between the messages stay cabinet-dark at every sample.
+    await page.evaluate(() => window.__rTest.setup({ lives: 1, inv: 0, crushShip: true }))
+    let overS = { screen: 'play' }
+    for (let i = 0; i < 30 && overS.screen !== 'over'; i++) { await page.waitForTimeout(100); overS = await page.evaluate(() => window.__rTest.probe()) }
+    await page.waitForTimeout(1000) // past the over-screen guard; any key goes home
+    await page.keyboard.press('Enter')
+    let bandMax = 0, msgPx = 0, tickA = 0, tickB = 0
+    for (let i = 0; i < 70; i++) {
+        const s = await page.evaluate(() => {
+            const p = window.__rTest.probe()
+            if (p.screen !== 'attract') return null
+            const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+            if (!cv) return null
+            const g = cv.getContext('2d')
+            let mx = 0
+            for (const row of [136, 166]) {
+                const d = g.getImageData(0, row, 320, 1).data
+                for (let k = 0; k < d.length; k += 4) { const v = d[k] + d[k + 1] + d[k + 2]; if (v > mx) mx = v }
+            }
+            const md = g.getImageData(40, 124, 240, 7).data
+            let n = 0
+            for (let k = 0; k < md.length; k += 4) if (md[k] > 200 && md[k + 1] > 200 && md[k + 2] > 200) n++
+            return { mx, n, tick: p.tick }
+        })
+        if (s) { if (!tickA) tickA = s.tick; if (s.tick > tickB) tickB = s.tick; if (s.mx > bandMax) bandMax = s.mx; if (s.n > msgPx) msgPx = s.n }
+        await page.waitForTimeout(100)
+    }
+    r.check('#4060 the attract card flies clean: message rows stay cabinet-dark for a full cycle while the demo keeps flying',
+        bandMax <= 150 && tickB - tickA >= 60, `band max=${bandMax} ticks ${tickA}->${tickB}`)
+    r.check('#4060 the card keeps its voice: bright glyphs cross the message rows', msgPx >= 25, `glyph px=${msgPx}`)
+
+    // ---- #4060 the bottom HUD row hangs below the field hairline: with the
+    // shell, orbs, a full bit chain and the charge gauge all lit, row 216 is
+    // still pure cabinet line — the arm word and SHIELD render on the clean
+    // row under it, and the shell icon reports from top-right by the Hi-score.
+    await page.evaluate(() => window.__rTest.start())
+    await page.waitForTimeout(150)
+    await page.evaluate(() => { window.__rTest.setup({ force: true, giveOptions: true, giveBits: true, weapon: 'wave', inv: 999999 }); window.__game.step({}, 4) })
+    await page.waitForTimeout(120)
+    let hud = null
+    try {
+        await page.waitForFunction(() => {
+            const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+            if (!cv) return false
+            const g = cv.getContext('2d')
+            let hairMax = 0
+            const hd = g.getImageData(0, 216, 320, 1).data
+            for (let k = 0; k < hd.length; k += 4) { const v = hd[k] + hd[k + 1] + hd[k + 2]; if (v > hairMax) hairMax = v }
+            const rd = g.getImageData(88, 217, 56, 7).data
+            let arm = 0
+            for (let k = 0; k < rd.length; k += 4) if (rd[k] < 120 && rd[k + 1] > 160 && rd[k + 2] > 200) arm++ // WAVE cyan
+            const sd = g.getImageData(300, 6, 16, 14).data
+            let orb = 0
+            for (let k = 0; k < sd.length; k += 4) if (sd[k] < 140 && sd[k + 1] > 120 && sd[k + 2] > 180) orb++ // seed body
+            const bd = g.getImageData(246, 217, 42, 7).data
+            let sh = 0
+            for (let k = 0; k < bd.length; k += 4) if (bd[k] > 100 && bd[k] < 170 && bd[k + 1] > 180 && bd[k + 2] < 120) sh++ // SHIELD green
+            window.__hud60 = { hairMax, arm, orb, sh }
+            return hairMax <= 150 && arm >= 15 && orb >= 15 && sh >= 12
+        }, { timeout: 4000 })
+        hud = await page.evaluate(() => window.__hud60)
+    } catch {}
+    if (!hud) hud = await page.evaluate(() => window.__hud60 || { hairMax: -1, arm: -1, orb: -1, sh: -1 })
+    r.check('#4060 the hairline stays the hairline: all gear lit, the bottom row hangs clear under it, arm word + SHIELD render, shell rides top-right',
+        hud.hairMax >= 0 && hud.hairMax <= 150 && hud.arm >= 15 && hud.orb >= 15 && hud.sh >= 12,
+        `hairline max=${hud.hairMax} arm=${hud.arm} seed=${hud.orb} shield=${hud.sh}`)
 
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
