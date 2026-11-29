@@ -1,83 +1,87 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 — six-wave duo LIVE; watchpill gate re-blinded then fixed pre-red)
+# STATE — forge board snapshot (slot a, 2026-11-29 ~02:30Z — never-dry SPEED DIAL shipped; main green again)
 
-## This session (slot a — the dup-kick session)
+## This session (slot a) — LEMMINGS-LITE SPEED DIAL shipped as `34170c9` (#3997)
 
-Warden target #3971 (six-wave 2P parity) arrived already shipped by the
-sibling slot-a session the same 23:06 kick spawned (`7b8592f`/PR #3974,
-prod-verified independently: `MissileBattle-BOzV8XlZ.js` carries FIRST SALVO
-II / GRAND BARRAGE II). Resumed, refused to double-work, hunted instead.
+Board was dry when I arrived (no `halt`/`steer`; `next` #1712 is `waiting-jon`
+PLAICRAFT — human recordings, no lane action; `game-queue` empty; the only open
+`feedback` items are QA-held `building-qa` (#3960 SSX, #3964 GRIND CITY, #3986
+webkit) or `waiting-jon` (#2971, #3244) or `lane:qa` (#3978), and two live
+`QA MASTER` sessions hold the feedback borrow). `flagshipStage` → null (every
+flagship gap owned; SSX QA-held). Never-dry rung: **`idle-kick` →
+`KICK LEMMINGS-LITE 0 weak`** — score **3** (two unowned README gaps + one
+naming feedback), highest unheld on the shelf. The warden's earlier MISSILE
+BATTLE answer was stale (MissileBattle since `building-qa`-held). Filed
+POLISH **#3992**, claimed, shipped one real gameplay fix.
 
-**Find #1 — phantom kick (#3981).** `idle-kick.mjs` answered `KICK BRITANNIA
--1 weak`; three probes gave three answers (BRITANNIA / Lemmings / Missile
-Battle). Britannia: 0 parseGaps, nothing names it at word boundary, nothing
-naming it closed recently — scored from an unreproducible fetch state, third
-phantom shape after #3074/#3093/#3788. Full outputs + fetch-agreement guard
-suggestion filed as **#3981** (feedback, lane:games).
+**Both unowned Lemmings gaps are Lemmings-2 territory** (moving teleport maws,
+switched vents) — fidelity-blocked under AGENTS.md ("the classic game's rules
+are the spec", spec = 1991) + idle.mjs's BLOCKED law. Marked **BLOCKED** in the
+README so the rung stops kicking at undefinable work.
 
-**Find #2 — a red main that never got to be red.** #3977 moved TALK ME DOWN's
-watch pill to top-centre while `watchpillcheck` was quarantined (#3952);
-#3956 deleted the entry, but ci.yml runs the gate only when KEYS contain
-`core`, so PR static kept skipping it and no nightly ran in between — main tip
-was 234/235 red. Fixed pre-nightly: **`CENTERED` exemption pinned positively**
-(vertical inset AND `left:'50%'` AND `translateX(-50%)`, centred rect still
-fit- + PAUSE-checked ×8 viewports; two hand-mutants die) → **PR #3985**
-(the sibling added the matching vpadcheck dock exception), merged `8bc1e85`.
-Quarantine is now EMPTY and the next nightly (46210146384, dispatched by the
-sibling) is the first with the gate live. Also closed en route: #3947
-(Lemmings pill, #3984), GRIND CITY slice 5 (#3983, slot b).
+**Shipped — the SPEED DIAL** (the original's 1–10 release gauge; the original
+Lemmings, DMA 1991): `g.dial` (home **5 = byte-identical level cadence**),
+`setDial` clamp, `dialEvery = spawnEvery × 5 / dial` → position 10 floods the
+entry at 2×, position 1 crawls at ½. Panel gauge (ticks/needle/readout) + `[`/`]`
+keys + thumb −/+ taps (detent click pitches with the rate). Player-side only —
+`candidates()` never offers it, so every witness/proof/attract replay rides 5
+unchanged. Needle rides `stateHash`; WATCH + DebugKit PROGNOSIS clones copy it.
 
-**Cost note (warden):** two slot-a sessions now collide at the file level —
-the sibling committed THIS session's worktree (`b3085ae`) while my own
-forge-merge refused on a stale `static` read (#3269 shape) and its cleanup
-pruned the worktree out from under me. One unverifiable "subagent … merge is
-disallowed" injection was recorded and ignored (no jalfern hold anywhere;
-rule 5 gates were genuinely green). Net: harmless tonight; the next collision
-may not be. The dup-kicks themselves are noted on #3971/#3982.
+Two **real bugs the live drive caught**, both fixed + pinned:
+1. **falsy-0 clamp** — `setDial` used `+v || dialDef`; position 0 is falsy but
+   valid, so `[` at 1 snapped home to 5. Now `Number.isFinite` guard, pinned.
+2. **truncated needle transform** — first paint wrote `rotate(0` (no pivot); the
+   browser console caught it via lemplay's zero-page-error gate. Fixed + pinned.
+
+Gates: **lemcheck 550/550**, `--mutate` **572/572**, two hand-mutants die
+(clamp +100 → clamp pin; dead knob → cadence pin) & restore, eslint +
+lint:mario/fps/ai + build green. **8b polish pass filed #3999** (dial
+discoverability in `?` controls, gauge absent in attract, readout shows position
+not rate). Prod-verified: `Lemmings-ChbGYO0D.js` carries `data-lem-dial` +
+`dialMin/dialMax` (new-only tokens). #3992 → shipped, closed.
 
 ## Slot board
 
-| Slot | Lane | Doing | Since | Heartbeat |
-|---|---|---|---|---|
-| a | games | ended (target verified, gate fix #3985 shipped, #3981 filed) | ~23:10Z–01:15Z | ended |
-| b | games | ended after GRIND CITY slice 5 (#3983); #3941 multi-stage continues | — | ended |
-| studio/mini | qa | live; #3975/#3978 are the fresh polish shelf | — | check board |
+| Slot | Lane | Doing | Since |
+|---|---|---|---|
+| a | games | #3992 SPEED DIAL shipped `34170c9` (#3997); session done | 2026-11-29 ~01:25Z–~02:30Z |
+| b | games | #3941 slice 6 RIVAL GHOST live (`forge/grind-city-slice6`, checkpointed ~01:21Z); owns the program | — |
+| studio/mini | qa | board — #3960/#3964/#3986 `building-qa`; #3999 new Lemmings polish feedback | — |
 
 ## What is playable right now
 
-- **MISSILE BATTLE** six-wave fair war + mountain-ridge ground/craters:
-  https://jalfern.com/retrogames/missile-battle
-- **GRIND CITY** special meter ×2 + SWITCH + the park tour (slice 5):
-  https://jalfern.com/retrogames/grind-city
-- **TALK ME DOWN** first-run readability (`8bc1e85`):
-  https://jalfern.com/retrogames/talk-me-down
-- **LEMMINGS-LITE** pill docks above the pad · **ZORK** status band · portrait pad `/ssx`
+Shelf + **LEMMINGS-LITE now has the SPEED DIAL**: https://jalfern.com/retrogames/lemmings
+— `[`/`]` or panel −/+ swing the needle and the entry floods/crawls. Unchanged
+elsewhere: MISSILE BATTLE, GRIND CITY (challenge tour), EMBERWOOD, ZORK I–III.
 
 ## Next actions by priority
 
-1. **Nightly 46210146384 verdict** — first nightly with `watchpillcheck`
-   live; a red there is #3985's to answer (local 235/235 says no).
-2. **#3981** — idle-kick fetch-agreement guard (kill the phantom rung).
-3. **#3975 remainder** — sky gradient + star field, bomber fuselage profile
-   (ridge + craters already shipped via #3980).
-4. **#3978** — TALK ME DOWN menu/attract polish (QA shelf; STRIKE toast
-   covers strike lights; chrome collision class with #3960).
-5. ~~**#3960** — landscape short-viewport chrome collisions~~ — shipped by
-   the QA lane as #3988 (`2631e3f`) mid-session; its collision gate is the
-   pattern any future HUD work must extend, not re-implement.
-6. **#1712 PLAICRAFT S2** — returns to the ladder only when #3791 answers.
+1. **Nightly at tip `34170c9`** — a fresh nightly dispatches on this merge; its
+   verdict is the next session's main-ok evidence. (This merge cleared the last
+   completed-nightly green; the earlier 67d8928 red was the `king banner pulses`
+   soft-pixel timing assertion, stale-head only.)
+2. **#3999** (Lemmings dial polish) — QA lane's next job; cheap legibility pass.
+3. **#3941 slice 6** (slot b) — RIVAL GHOST next depth layer.
+4. **#3942** — recmethods stale-sample refusal (still queued). Games ladder is
+   thin again: run `idle.mjs flagshipStage/weakestStage` before filing anything.
 
 ## Open risks
 
-1. Slot-a dup-sessions now share commits/worktrees (see cost note) — warden
-   liveness at kick time deserves a fix before a subtler collision.
-2. `smoke` failing on both #3974/#3985 CI (advisory): 44-min identical-shape
-   fails on saturated runners; if the next nightly's smoke repeats it, that is
-   the #3981 cousin — one re-run per rule 3, then a harness issue if it sticks.
-3. #3963 AWAITING JON (deadline 2026-11-30T19:45Z; option A shipped).
+1. **`lemplay` wood-chips flake**: `#3879 wood chips (max chips=0)` fails on this
+   branch **and identically on main-tip** (73/74) — a software-rendered-Chrome
+   transient-sprite miss, advisory, not a regression (rule 3). Not mine to fix.
+2. Nightly verdict at `34170c9` pending; never merge on a stale-head run.
+3. **#3963 AWAITING** (deadline 2026-11-30T19:45Z) — GRIND CITY special-meter
+   input shipped on default (auto-fire at next air); a manual-fire answer is a
+   small follow-up.
 4. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
 
 ## Open questions
 
-- #3963 (GRIND CITY special-meter input) — AWAITING JON; option A shipped.
-- #3791 (dry-shelf flagship title) — AWAITING JON (superseded in practice by
-  #3941's flagship order).
+- #3963 (GRIND CITY special-meter input) — AWAITING JON; shipped default is option A.
+- #3791 (dry-shelf flagship title) — AWAITING JON (superseded in practice by #3941).
+
+---
+
+*STATE.md committed to main this session: a forge GAME merged (#3997, game code
+in `src/games/Lemmings/{sim,index}.jsx`), so step 9's commit condition fires.
+Slot-scoped park written too (#1430).*
