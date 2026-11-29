@@ -9,6 +9,7 @@ import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
+import * as COACH from '../src/games/GrindCity/coach.js'
 import { readFileSync } from 'node:fs'
 
 const dt = 1 / 60
@@ -27,7 +28,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -692,7 +693,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         : artRaw
     const dataSrc = artMut
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+        .replace(/from '\.\/(park|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
     const AM = artMut === artRaw
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
@@ -769,6 +770,127 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
         !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+}
+
+// ── #3941 slice 11 — the city around the plaza + the first-run coach (#3964 findings 4+7) ──
+// Presentation-layer again (slice 8/9/10 precedent): sim.js never hears about
+// either module, so the pins/schema/RUN_V stay frozen by construction. Both new
+// modules are dependency-light: coach.js imports nothing (data-URL mutants as-is);
+// ambience.js imports only park.js, which the data URL re-points absolutely.
+{
+    const amRaw = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const amMut = MUT === 'strollers' ? amRaw.replace('const s = u <= L ? u : 2 * L - u', 'const s = u')
+        : MUT === 'lanes' ? amRaw.replace('const r = RROAD + c.lane * 2.2', 'const r = RROAD')
+        : MUT === 'sunward' ? amRaw.replace('const h = d < 0.26 ? 6 + fr(i, 11) * 6 : 8 + Math.pow(fr(i, 7), 1.6) * 34', 'const h = 8 + Math.pow(fr(i, 7), 1.6) * 34')
+        : amRaw
+    const AMB = amMut === amRaw
+        ? await import('../src/games/GrindCity/ambience.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(amMut.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    ok('ambience has teeth: one deterministic hash, zero Math.random, parked inside park.js math (#3964 finding 7)',
+        !/Math\.random/.test(amRaw) && /const fr = /.test(amRaw) && /from '\.\/park\.js'/.test(amRaw))
+    {
+        const okB = AMB.SKYLINE.length >= 20 && AMB.SKYLINE.every(b => [b.a, b.r, b.w, b.dp, b.h].every(Number.isFinite) && b.r >= 70 && b.r <= 152 && b.h >= 5 && b.h <= 44 && b.w > 0 && b.dp > 0)
+        const az = AMB.SKYLINE.map(b => b.a).sort((x, y) => x - y)
+        let mg = 0
+        for (let i = 0; i < az.length; i++) mg = Math.max(mg, az[(i + 1) % az.length] - az[i] + (i === az.length - 1 ? Math.PI * 2 : 0))
+        ok('skyline ring: 20+ towers beyond every ride line, horizon covered with no gap over 0.42 rad (#3964 finding 7)',
+            okB && mg <= 0.42, `${AMB.SKYLINE.length} towers, max gap ${mg.toFixed(2)} rad`)
+        const sunA = Math.atan2(180, -120)
+        const nearSun = AMB.SKYLINE.filter(b => Math.abs(((b.a - sunA + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.26)
+        ok('the sun never gets swallowed: every tower in its azimuth keeps a low profile (#3964 finding 7)',
+            nearSun.length >= 2 && nearSun.every(b => b.h <= 12.5), nearSun.map(b => b.h.toFixed(1)).join('/'))
+    }
+    {
+        let inB = true, seated = true, det = true
+        for (let i = 0; i < AMB.WALKERS.length; i++) for (let t = 0; t < 400; t += 0.7) {
+            const p = AMB.walkerPose(i, t), q = AMB.walkerPose(i, t)
+            if (!(Math.abs(p.x) <= 48 && Math.abs(p.z) <= 48)) inB = false
+            if (p.y !== parkHeight(p.x, p.z)) seated = false
+            if (JSON.stringify(p) !== JSON.stringify(q)) det = false
+        }
+        ok('walkers exist, stay inside the walls and sit exactly on the ridden surface (#3964 finding 7)',
+            AMB.WALKERS.length >= 5 && inB && seated && det, `${AMB.WALKERS.length} walkers`)
+        let reversals = 0
+        AMB.WALKERS.forEach((w, i) => {
+            const L = Math.hypot(w.path[1][0] - w.path[0][0], w.path[1][1] - w.path[0][1])
+            // sample past the turn-around point — exactly at L the walker is at
+            // the far end but not yet facing back (the shuttle's own boundary)
+            const h0 = AMB.walkerPose(i, 0).heading, h1 = AMB.walkerPose(i, (L + 0.5) / w.speed).heading
+            let d = Math.abs(h1 - h0) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d
+            if (Math.abs(d - Math.PI) < 0.01) reversals++
+        })
+        ok('people do their rounds, they do not drift: every circuit doubles back (heading reverses by pi each leg)',
+            reversals === AMB.WALKERS.length, `${reversals}/${AMB.WALKERS.length}`)
+    }
+    {
+        const laneAvg = { f: [], r: [] }
+        let clear = true, finite = true, tangent = true
+        for (let j = 0; j < AMB.CARS.length; j++) {
+            const c = AMB.CARS[j]
+            let rs = 0, n = 0
+            for (let t = 0; t <= 64; t += 0.5) {
+                const p = AMB.carPose(j, t), nx = AMB.carPose(j, t + 0.05)
+                if (!Object.values(p).every(Number.isFinite)) finite = false
+                const m = Math.max(Math.abs(p.x), Math.abs(p.z))
+                if (m < 48.5 || m > 61) clear = false
+                const dx = nx.x - p.x, dz = nx.z - p.z, dl = Math.hypot(dx, dz)
+                if (dl > 1e-6 && (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / dl < 0.99) tangent = false
+                rs += Math.hypot(p.x, p.z); n++
+            }
+            laneAvg[c.lane > 0 ? 'f' : 'r'].push(rs / n)
+        }
+        const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length
+        ok('traffic rings the park outside the walls, faces its motion, and the two directions never share a lane (#3964 finding 7)',
+            AMB.CARS.length >= 4 && finite && clear && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
+            `mean lane radius ${avg(laneAvg.f).toFixed(1)} / ${avg(laneAvg.r).toFixed(1)}`)
+    }
+    // coach — the three beats (coach.js is zero-import: the mutant re-imports itself)
+    const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
+    const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
+    ok('the coach teaches exactly three beats, phone-brief, one mercy timer (#3964 finding 4)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab'
+        && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
+    {
+        const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
+        const F = (o = {}) => ({ started: 1, ...o })
+        ok('beats surface at their moment: a slope asks for the pump, the trench lane for the pop, hanging air for the grab',
+            CO.pickHint(roll({ slope: 0.3 }), F()) === 'pump'
+            && CO.pickHint(roll({ slope: 0.1 }), F()) === 'ollie'
+            && CO.pickHint(roll({ slope: 0.1, heading: 0 }), F()) === null
+            && CO.pickHint(roll({ slope: 0.1, z: 8.5 }), F()) === null
+            && CO.pickHint(roll({ air: true, airT: 0.5 }), F({ pump: 1, ollie: 1 })) === 'grab'
+            && CO.pickHint(roll({ air: true, airT: 0.05 }), F({ pump: 1, ollie: 1 })) === null)
+        ok('speed is the precondition: the pump outranks the other two beats on a hill',
+            CO.pickHint(roll({ slope: 0.3 }), F()) === 'pump')
+        ok('coaching is earned-quiet: demonstrated beats never return, and the pre-first-run lobby belongs to the card',
+            CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1 })) === null
+            && CO.pickHint(roll({ slope: 0.9 }), {}) === null
+            && CO.pickHint(roll({ air: true, airT: 2 }), { pump: 1, ollie: 1 }) === null)
+        ok('pickHint is total: junk state reads as nothing-to-teach, never a throw',
+            CO.pickHint(null, F()) === null && CO.pickHint(undefined, undefined) === null
+            && CO.pickHint(roll({ slope: NaN, x: NaN }), F()) === null
+            && CO.pickHint(roll({ air: true, airT: NaN }), F({ pump: 1, ollie: 1 })) === null
+            && CO.pickHint(roll({ slope: 0.3 }), 'junk') === null)
+    }
+    ok('the hints store is as strict as every other store: only honest 1s survive, unknown keys drop',
+        JSON.stringify(CO.validFlags(null)) === '{}'
+        && JSON.stringify(CO.validFlags({ v: 2, pump: 1 })) === '{}'
+        && JSON.stringify(CO.validFlags({ v: 1, ollie: 1, pump: true, started: 1, junk: 9 })) === '{"ollie":1,"started":1}')
+    ok('a beat is demonstrated by doing it: eatBeat adds only known ids, only as 1s, and never mutates its input',
+        (() => { const f = { started: 1 }; const g = CO.eatBeat(f, 'pump'); const h = CO.eatBeat(g, 'unknown'); return f.pump === undefined && g.pump === 1 && h.pump === 1 && Object.keys(h).length === 2 })())
+    ok('the flow card speaks only to visitors who have never dropped in',
+        CO.wantsCard({}) === true && CO.wantsCard({ pump: 1 }) === true && CO.wantsCard({ started: 1 }) === false)
+    const cab11 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut11 = MUT === 'lifewire' ? cab11.replace('stepLife(life, clock)', ';') : cab11
+    ok('the cabinet wears it: city + life are built and stepped on the world clock, beats retire on the real events, the chip + card exist, state() tells the harness (#3964 findings 4+7)',
+        /buildCity\(scene\)/.test(cabMut11) && /buildLife\(scene\)/.test(cabMut11) && /stepLife\(life, clock\)/.test(cabMut11)
+        && /markBeat\('pump'\)/.test(cabMut11) && /markBeat\('ollie'\)/.test(cabMut11) && /markBeat\('grab'\)/.test(cabMut11)
+        && /grindcity\.hints\.v1/.test(cabMut11) && /data-q="coach"[\s\S]*?data-q="coach-card"|data-q="coach-card"[\s\S]*?data-q="coach"/.test(cabMut11)
+        && (cabMut11.match(/coach: \{ hint: coachId/g) || []).length === 2)
+    const simSrc11 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('presentation by construction: the sim never mentions the city or the coach; RUN_V stays 7 (schema + pins frozen)',
+        !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 7)
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──

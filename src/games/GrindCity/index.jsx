@@ -19,7 +19,8 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags } from './coach.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -59,6 +60,9 @@ const GrindCityGame = () => {
     const [allTime, setAllTime] = useState(false)   // #3381: the chip's bank came from storage
     const [sharedPts, setSharedPts] = useState(null) // #3381: a ?line= guest line rides the attract
     const [pendingV, setPendingV] = useState(null) // #3470: a waiting line offers resume on the attract
+    // #3941 slice 11 (#3964 finding 4): the first-line flow card on the attract,
+    // shown until this device has dropped in once. null = store not read yet.
+    const [coachCard, setCoachCard] = useState(null)
     // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
     // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
     // page like the record does); stageSelRef mirrors state for the loop.
@@ -92,6 +96,8 @@ const GrindCityGame = () => {
         shareFn: { current: null },
         resumeFn: { current: null },
         styleChip: { current: null },
+        // #3941 slice 11 — the coach chip: one beat of the pump→lip→air loop
+        coach: { current: null },
     }).current
 
     useEffect(() => {
@@ -130,6 +136,11 @@ const GrindCityGame = () => {
         })
         ghostRig.g.visible = false
         const fx = buildParticles(scene)
+        // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
+        // skyline towers, lamps and signs against the walls, walkers on circuits
+        // and traffic on a ring road. Backdrop only: no physics, no scoring.
+        buildCity(scene)
+        const life = buildLife(scene)
 
         const sun = new THREE.DirectionalLight(0xfff3d6, 3.1)
         sun.position.set(-40, 55, 40)
@@ -180,6 +191,29 @@ const GrindCityGame = () => {
                 if (validStageStore(o)) { unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked) }
             }
         } catch { /* no storage — the ladder starts at rung 1 */ }
+        // #3941 slice 11 (#3964 finding 4) — the coach's ledger: which beats of
+        // the pump → lip → air loop this device has already demonstrated. Junk
+        // reads as "never"; no storage just means the coach teaches every visit.
+        const HINTS_KEY = 'grindcity.hints.v1'
+        let coachFlags = {}
+        try {
+            const raw = window.localStorage.getItem(HINTS_KEY)
+            if (raw) coachFlags = validFlags(JSON.parse(raw))
+        } catch { /* no storage — teach away */ }
+        setCoachCard(wantsCard(coachFlags))
+        let coachId = null    // hint on screen right now
+        let coachT = 0        // seconds it has been up (HINT_TTL mercy)
+        let coachBurn = {}    // beats that timed out this visit — step aside, never nag
+        let airT = 0          // seconds since liftoff — the grab beat's window
+        const persistCoach = () => {
+            try { window.localStorage.setItem(HINTS_KEY, JSON.stringify({ v: 1, ...coachFlags })) } catch { /* this visit remembers anyway */ }
+        }
+        const markBeat = (id) => {
+            if (attractMode || coachFlags[id] === 1) return
+            coachFlags = eatBeat(coachFlags, id)
+            if (coachId === id) { coachId = null; coachT = 0 }
+            persistCoach()
+        }
 
         let sim = makeGame(sharedLine ? sharedLine.seed : (storedBank ? storedBank.seed : freshSeed()), 'run')
         sim.phase = 'play'          // attract: the autopilot rides behind the title
@@ -326,6 +360,9 @@ const GrindCityGame = () => {
             setScreen('play')
             setResult(null)
             saveCd = 0
+            // the coach's card retires the moment a line of your own starts
+            if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }
+            setCoachCard(false)
             // #3941 slice 6: the resumed run re-arms its chase at the exact tick
             if (s.mode === 'run') startGhost(s.tick)
             return true
@@ -381,6 +418,10 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
+            // #3941 slice 11: dropping in retires the flow card — the coach
+            // chips teach the rest by standing at the park.
+            if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }
+            setCoachCard(false)
             savePending()   // #3470: the new line is the waiting line from tick 0
             // #3941 slice 6: runs are races — the plaza sends its best rider.
             lastRace = null
@@ -777,6 +818,9 @@ const GrindCityGame = () => {
             // sounds (the replay runs silent — classic)
             for (const e of tickEvents) {
                 sound(e)
+                // #3941 slice 11: doing the beat retires the lesson (coach)
+                if (e === 'ollie') markBeat('ollie')
+                else if (e === 'grab') markBeat('grab')
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -794,6 +838,7 @@ const GrindCityGame = () => {
             tickEvents = []
             if (pad().b && (st.slope > 0.18 || st.grinding) && pumpCd <= 0 && screenRef.current === 'play') {
                 AC.playTone(200 + st.speed * 20, 0.05, 'triangle', 0.05); pumpCd = 6
+                if (st.slope > 0.18) markBeat('pump')   // pumped a real slope — beat demonstrated
             }
             if (pumpCd > 0) pumpCd--
             if (screenRef.current === 'play' && st.timeLeft !== lastSec && st.timeLeft < 10 && st.timeLeft > 0) {
@@ -809,6 +854,37 @@ const GrindCityGame = () => {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }
             stepParticles(fx.sparks, DT); stepParticles(fx.spray, DT); stepParticles(fx.burst, DT); stepParticles(fx.dust, DT)
+            // #3941 slice 11 (#3964 finding 7): the city lives on the world
+            // clock — pause freezes it exactly like the park.
+            stepLife(life, clock)
+            // #3941 slice 11 (#3964 finding 4): the coach chip — one beat at a
+            // time, live play only (never attract, never replay). Doing the beat
+            // retires it; an un-followed beat steps aside after the mercy timer.
+            if (screenRef.current === 'play' && !attractMode) {
+                airT = st.air ? airT + DT : 0
+                const want = pickHint(st.air ? { ...st, airT } : st, { ...coachFlags, ...coachBurn })
+                // Latch through the moment: an approach flickers (speed dips, air
+                // interrupts the corridor) — once a beat is up it stays until the
+                // rider does it, the mercy timer runs out, or a priority beat
+                // (pump > ollie > grab) takes the chip.
+                const shown = want || coachId
+                if (shown !== coachId) { coachId = shown; coachT = 0 }
+                if (coachId) {
+                    coachT += DT
+                    if (coachT > HINT_TTL) { coachBurn[coachId] = 1; coachId = null }
+                }
+                const el = hud.coach.current
+                if (el) {
+                    if (coachId) {
+                        el.textContent = (HINTS.find((h) => h.id === coachId) || HINTS[0]).text
+                        el.style.opacity = 1
+                    } else el.style.opacity = 0
+                }
+            } else {
+                const el = hud.coach.current
+                if (el) el.style.opacity = 0
+                coachId = null
+            }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
 
@@ -1116,7 +1192,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1183,7 +1259,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1244,6 +1320,10 @@ const GrindCityGame = () => {
                         {/* Goal/trick banner: below the checklist + inset on phones so it
                             never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}
                         <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-40 text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
+                        {/* #3941 slice 11 (#3964 finding 4) — the coach chip: one
+                            beat of the pump → lip → air loop, centre-bottom above
+                            the pad zone, phone-wide and never over chrome. */}
+                        <div ref={hud.coach} data-q="coach" className="absolute left-1/2 bottom-16 max-w-[92vw] -translate-x-1/2 truncate rounded border border-[#7dffb0]/40 bg-black/45 px-3 py-1 text-center text-[11px] font-black italic tracking-[0.14em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                     </>
                 )}
@@ -1301,6 +1381,16 @@ const GrindCityGame = () => {
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
                             <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em]">LINE WAITS · {pendingV.sim.score} PTS — R / TAP</span>
+                        )}
+                        {/* #3941 slice 11 (#3964 finding 4): a visitor who has
+                            never dropped in gets the line explained in one card —
+                            the three beats, in the order the park asks for them. */}
+                        {coachCard && (
+                            <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
+                                <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
+                                <div className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD B ON A SLOPE = PUMP · A AT THE LIP = FLY</div>
+                                <div className="max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD A IN THE AIR = GRAB · LAND CLEAN TO BANK</div>
+                            </div>
                         )}
                         <div className="mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
                     </div>

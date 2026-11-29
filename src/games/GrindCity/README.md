@@ -14,7 +14,9 @@ the park and every trick name are ours.
 | `planner.js` | **the bot** — rule-based autopilot that follows waypoint bearings, times ollies off ramps and rails, and collects the letters. It drives attract mode *and* proves the park is winnable (`grindcheck` refuses to merge if the bot can't score a win). |
 | `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/balance), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. |
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
-| `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks. |
+| `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
+| `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: three beats (pump → lip → grab), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -493,6 +495,45 @@ tricks sounding identical to a chain of one.
   code via a data-URL re-import that stubs THREE (`poseSkater` uses neither it nor
   park.js): `poses` (library collapses to one pose), `twist` (look-over zeroed),
   `tuck` (knee lift zeroed), `mirror` (switch ignored) — all die red.
+
+## City & coach (#3941 slice 11): the plaza has a horizon, the rookie gets a hand (#3964 findings 4+7)
+
+The last two legs of the QA roll-up — the backdrop that made the classics feel
+like a place, and the loop a first-timer could never find.
+
+- **Ambience** (`ambience.js`, pure): a skyline ring of ~26 dusk towers at
+  r 72–150 m — beyond every ride line, inside the dome, deep in the fog band so
+  distance fades them like atmosphere. Towers in the sun's azimuth clamp low so
+  the disc never gets swallowed. Six walkers patrol circuits that hug the walls,
+  seated exactly on `parkHeight` (a pedestrian uses the ramp, never floats over
+  the bowl). Six cars run a rounded-square ring road at r≈58: a superellipse
+  keeps every point outside the ±48 walls, and the two directions ride separate
+  lanes. `art.js` renders it — one lit-window canvas texture cloned per tower,
+  lamp posts, two graffiti signboards (original paint), and `stepLife(life, t)`
+  on the world clock, so pause freezes the city exactly like the park. A ground
+  frame butts onto the park's ±52 m mesh edge (same plane, shared border — the
+  dome's horizon has no floor of its own) and a dark band carries the ring road.
+- **Coach** (`coach.js`, pure): three beats, in the order the park asks for
+  them — HOLD B ON A SLOPE = PUMP, OLLIE AT THE LIP (the trench approach lane),
+  HOLD A IN THE AIR = GRAB. Each surfaces only while its visible-state gate
+  holds, latches through the flicker of the moment (speed dips, the air itself),
+  and dies when the rider *does* it — the pump predicate, the `ollie` event, the
+  `grab` event — or after an 8 s mercy timer. Flags persist in
+  `grindcity.hints.v1` (strict codec: only honest 1s survive); a visitor who
+  has never dropped in gets a HOW-A-LINE-WORKS card on the attract instead,
+  retired the moment a run starts. No storage = teach every visit, never an
+  error. `state()` carries `coach` so the harness sees what was taught.
+- **Presentation by construction** (slice 8/9/10 precedent): the sim never
+  mentions the city or the coach — `RUN_V` stays 7, pins 19280/21940 hold
+  byte-identical, proven by solitude + wiring laws.
+- **Harness**: ambience laws (skyline coverage + sun gap, walker bounds/seating/
+  determinism/doubling-back, traffic bounds/tangency/two lanes) + coach laws
+  (three beats phone-brief, gated surfaces, pump priority, earned-quiet,
+  totality over junk, strict store codec, eat-beat hygiene, card visibility,
+  cabinet wiring, presentation-by-construction); mutants `strollers` (walkers
+  drift instead of shuttling), `lanes` (traffic merges), `sunward` (towers rise
+  into the sun), `coach` (never teaches), `lifewire` (the city stops moving) —
+  all die red.
 
 ## Cameras and the run replay (#3225)
 
