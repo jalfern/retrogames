@@ -1301,7 +1301,7 @@ export default function CometDriftHD() {
             // #511 item 4: stack, don't fraction — every attract line clears the
             // next by a glyph-aware gap and the long letter-spaced name is
             // squeezed to the corridor between the POS column and the minimap.
-            const A = attractLayout(u, W, H, st.top.length, COURSE.name.length)
+            const A = attractLayout(u, W, H, st.top.length, COURSE.name.length, hudTop(safeTop))
             const fa = (n) => `bold ${Math.max(1, Math.round(n))}px monospace`
             hctx.fillStyle = 'rgba(8,10,22,0.55)'
             hctx.fillRect(0, Math.round(A.band[0]), W, Math.round(A.band[1] - A.band[0]))
@@ -1333,7 +1333,10 @@ export default function CometDriftHD() {
             // boxes flank the measured name, the centre stays the start zone,
             // and a press lights the box so it reads pressable.
             hctx.font = fa(A.sel.fs)
-            const selNameW = hctx.measureText(COURSE.name).width
+            // #4026: flank the DRAWN name — the boxes used to hug only
+            // COURSE.name measured unspaced, so the wider letter-spaced
+            // 'H D · NAME' line spilled over both chevron boxes.
+            const selNameW = realW * fit
             const G = attractSelectGeom(W, H, u, A.sel.y, selNameW / 2)
             selGeomRef.current = G
             const nowP = performance.now()
@@ -1748,7 +1751,7 @@ export default function CometDriftHD() {
             backend: () => backendName,
             view: () => ({ w: cssW, h: cssH, dpr }),
             hud: () => ({ ...hudRects, safeTop }),
-            attract: () => attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length),
+            attract: () => attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length, hudTop(safeTop)),
             selector: () => {
                 const G = selGeomRef.current
                 if (!G) return null

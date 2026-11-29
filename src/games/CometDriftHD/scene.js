@@ -1085,7 +1085,15 @@ export const ATTRACT_UA_MIN = 0.55
 export const ATTRACT_CHAR_W = 0.62
 export const ATTRACT_NAME_LEFT = 70
 export const ATTRACT_NAME_RIGHT = 74
-export function attractLayout(u, W, H, best = 0, nameLen = 13) {
+export function attractLayout(u, W, H, best = 0, nameLen = 13, topClear = 0) {
+    // #4026: the sel line reserved only the caption's glyph box, but the
+    // chevron BOXES (attractSelectGeom, ±SELECT_HH·u around the row) reach a
+    // thumb-height further — at 1280x720 their tops crossed the spaced name,
+    // and the row below never cleared their bottoms either. Reserve the boxes'
+    // half-height on both sides (the boxes ride u, never the shrunk ua).
+    // topClear: the watch hint rides 6u above the band at 9u tall — the band
+    // top must sit below the centre LAP pill (hudTop + 30u) plus that hint.
+    const hh = SELECT_HH * u
     const build = (ua) => {
         const gap = ATTRACT_GAP * ua
         const ft = 30 * ua; const fn = 16 * ua; const fs = 11 * ua
@@ -1093,8 +1101,8 @@ export function attractLayout(u, W, H, best = 0, nameLen = 13) {
         const pbs = Math.min(52 * ua, H * 0.058)
         const title = { fs: ft, y: ft * 0.78 }
         const name = { fs: fn, y: title.y + ft * 0.22 + gap + fn * 0.78 }
-        const sel = { fs: fs, y: name.y + fn * 0.22 + gap * 1.2 + fs * 0.78 }
-        const prev = { top: sel.y + fs * 0.22 + gap * 1.2, size: pbs }
+        const sel = { fs: fs, y: name.y + fn * 0.22 + gap * 1.2 + hh + fs * 0.78 }
+        const prev = { top: sel.y + Math.max(fs * 0.22 + gap * 1.2, hh + gap), size: pbs }
         const msg = { fs: fm, y: prev.top + pbs + gap + fm * 0.78 }
         const bestO = best > 0
             ? { fs: fb, y: msg.y + fm * 0.22 + gap * 0.6 + fb * 0.78, step: fb + 2 * ua }
@@ -1103,7 +1111,7 @@ export function attractLayout(u, W, H, best = 0, nameLen = 13) {
         const blink = { fs: fk, y: lastY + gap + fk * 0.78 }
         return { ua, ft, fn, title, name, sel, prev, msg, best: bestO, blink, bottom: blink.y + fk * 0.22 }
     }
-    const b0 = 0.16 * H; const b1 = 0.78 * H
+    const b0 = Math.max(0.16 * H, topClear + 36 * u + Math.max(8, 9 * u) * 0.78 + 4); const b1 = 0.78 * H
     const pad = 8 * u
     let ua = u
     const full = build(ua)
