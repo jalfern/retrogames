@@ -437,6 +437,11 @@ const FloorBossGame = () => {
             duckSlide.clear(); givenAt.clear(); botAnim.clear(); elbowTeach = null; duckTeach = null; kneeMark = null
         }
 
+        // #4061: one message per slot in the shop window (docs/ART.md §6) — the duel door
+        // alternates with the give-way law in the single chip slot under the ladder, and the
+        // tap window cycles with the door's visibility (D opens the duel whenever it's asked).
+        const attractDuelOpen = () => Math.floor(gs.tick / 150) % 2 === 0
+
         const doSim = () => {
             const sc = screenRef.current
             if (sc === 'attract') {
@@ -1456,17 +1461,22 @@ const FloorBossGame = () => {
                 const manners = +(localStorage.getItem('floorboss.bays') || 0) // #2700: the smoothest floor gets named too
                 ctx.fillText(`BEST RUN: ${board[0].score}${deep > 1 ? ` · DEEPEST SHIFT ${deep}` : ''}${manners > 0 ? ` · BAYS ${manners}` : ''}`, W / 2, 206) // #2346: runs now span the ladder
             }
-            // #2555: the duel door — cyan chip, tappable or D
-            ctx.fillStyle = 'rgba(87,199,255,0.10)'; ctx.fillRect(W / 2 - 110, 236, 220, 24)
-            ctx.strokeStyle = '#57c7ff'; ctx.lineWidth = 1.2; ctx.strokeRect(W / 2 - 110.5, 236.5, 221, 23)
-            ctx.fillStyle = '#9fdcff'; ctx.font = 'bold 9px monospace'
-            ctx.fillText('D — DUEL THE MODEL · TWO SEATS ONE FLOOR', W / 2, 251)
-            // #2700: shop-window grammar card — the give-way is part of the floor's
-            // law now, and the demo floor ducks too (measured seeds, warm clock-in).
-            ctx.fillStyle = 'rgba(120,220,235,0.08)'; ctx.fillRect(W / 2 - 110, 266, 220, 16)
-            ctx.strokeStyle = 'rgba(120,220,235,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(W / 2 - 110.5, 266.5, 221, 15)
-            ctx.fillStyle = '#9fdcff'; ctx.font = 'bold 8px monospace'
-            ctx.fillText('GIVE WAY — CARTS DUCK INTO BAYS AND PASS', W / 2, 277)
+            // #2555 + #4061: the duel door shares its slot with the give-way card — the
+            // fixed stack of two cards + marquee + watch line read as five permanent text
+            // layers over the demo floor (ART.md §6). One slot, cycling.
+            if (attractDuelOpen()) {
+                ctx.fillStyle = 'rgba(87,199,255,0.10)'; ctx.fillRect(W / 2 - 110, 236, 220, 24)
+                ctx.strokeStyle = '#57c7ff'; ctx.lineWidth = 1.2; ctx.strokeRect(W / 2 - 110.5, 236.5, 221, 23)
+                ctx.fillStyle = '#9fdcff'; ctx.font = 'bold 9px monospace'
+                ctx.fillText('D — DUEL THE MODEL · TWO SEATS ONE FLOOR', W / 2, 251)
+            } else {
+                // #2700: shop-window grammar card — the give-way is part of the floor's
+                // law now, and the demo floor ducks too (measured seeds, warm clock-in).
+                ctx.fillStyle = 'rgba(120,220,235,0.08)'; ctx.fillRect(W / 2 - 110, 236, 220, 24)
+                ctx.strokeStyle = 'rgba(120,220,235,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(W / 2 - 110.5, 236.5, 221, 23)
+                ctx.fillStyle = '#9fdcff'; ctx.font = 'bold 8px monospace'
+                ctx.fillText('GIVE WAY — CARTS DUCK INTO BAYS AND PASS', W / 2, 251)
+            }
             ctx.textAlign = 'left'
         }
 
@@ -1748,7 +1758,7 @@ const FloorBossGame = () => {
                 const r = canvas.getBoundingClientRect()
                 const px = ((ev.clientX - r.left) / r.width) * W
                 const py = ((ev.clientY - r.top) / r.height) * H
-                if (px >= W / 2 - 110 && px <= W / 2 + 110 && py >= 236 && py <= 260) { humanStart(true); return } // #1711: consent first, then the duel
+                if (attractDuelOpen() && px >= W / 2 - 110 && px <= W / 2 + 110 && py >= 236 && py <= 260) { humanStart(true); return } // #1711: consent first, then the duel · #4061: only while the door is on its slot
                 humanStart(); return
             }
             if (screenRef.current === 'over' && performance.now() - overAt > 600) {
@@ -1954,6 +1964,15 @@ const FloorBossGame = () => {
                         PRESS Y TO WATCH THE PROVEN SHIFT
                     </div>
                 )}
+                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                    #4061: anchored to the stage, not the outer viewport wrapper — at 24%
+                    of the full column it clipped both marquee lines below it (ART.md §6:
+                    text is never drawn over another message). */}
+                {screen === 'attract' && (
+                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '30%' }}>
+                        <AttractWatchButton />
+                    </div>
+                )}
             </div>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
             {screen === 'over' && end && (
@@ -1966,12 +1985,6 @@ const FloorBossGame = () => {
             {/* #1624 WATCH — the floor runs the proven shift. Bottom-left: the
                 top bar chips and the order rail own the canvas's right side. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
-            )}
             {screen === 'play' && !paused && (
                 <div className="absolute pointer-events-auto z-50" style={{ bottom: 'calc(12.5rem + var(--sab, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
