@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -906,8 +906,9 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
 {
     const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artMut = MUT === 'wind' ? artRaw.replace('pw.w * pw.w * (3 - 2 * pw.w)', '1')
-        : MUT === 'step' ? artRaw.replace('dtw > 0 ? dtw / POSE_WIND : WIND_STEP', 'dtw > 0 ? dtw / POSE_WIND : 0')
+        : MUT === 'step' ? artRaw.replace('dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP', 'dtw > 0 ? dtw / (POSE_WIND * WSCALE) : 0')
         : MUT === 'snapout' ? artRaw.replace('SNAP_KEYS.has(key)', 'false')
+        : MUT === 'windx' ? artRaw.replace('Number.isFinite(v) ? Math.max(1, Math.min(10, v)) : 1', '1')
         : artRaw
     const dataSrc = artMut
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
@@ -934,7 +935,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
     ok('wind has teeth: cache, ease curve, clock-step and base-snap exist verbatim (slice 12)',
         /export const POSE_WIND = 0\.14/.test(artRaw) && /pw\.w \* pw\.w \* \(3 - 2 \* pw\.w\)/.test(artRaw)
-        && /dtw > 0 \? dtw \/ POSE_WIND : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw))
+        && /dtw > 0 \? dtw \/ \(POSE_WIND \* WSCALE\) : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw))
     {
         const r = fakeRig()
         const grabSt = airState({ airTrick: fakeTrick({ grab: 'Indy' }) })
@@ -978,9 +979,30 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         ok('deckFlip rides the sim exactly even mid-wind — the board turns to the last bit while the body catches up (slice 12)',
             r.deck.rotation.y === 90 * Math.PI / 180)
     }
+    // #4080 item 6 — the DEV capture knob: presentation-only scale, clamped,
+    // default 1 (shipped timing), stretches the ease without leaking it.
+    ok('windx knob (#4080 item 6): setPoseWindScale defaults 1, clamps 1..10, rejects junk, and really stretches the ease (restore 1 completes exactly)',
+        AM.poseWindScale() === 1
+        && AM.setPoseWindScale(5) === 5 && AM.poseWindScale() === 5
+        && AM.setPoseWindScale(99) === 10 && AM.setPoseWindScale(0.2) === 1
+        && AM.setPoseWindScale('junk') === 1 && AM.setPoseWindScale(null) === 1
+        && (() => {
+            AM.setPoseWindScale(5)
+            const half = Math.round(AM.POSE_WIND * 5 * 60 * 0.5)
+            const full = Math.ceil(AM.POSE_WIND * 5 * 60)
+            const r = fakeRig()
+            const grabSt = airState({ airTrick: fakeTrick({ grab: 'Indy' }) })
+            AM.poseSkater(r, airState(), 0)
+            for (let i = 1; i <= half; i++) AM.poseSkater(r, grabSt, i / 60)
+            const mid = poseSig(r) !== poseOf(grabSt).sig          // half the stretched wind: still easing
+            AM.setPoseWindScale(1)
+            for (let i = half + 1; i <= full + 2; i++) AM.poseSkater(r, grabSt, i / 60)
+            return mid && poseSig(r) === poseOf(grabSt).sig         // knob off → completes bit-exact, no leak
+        })(),
+        'windx 5 half-wind still easing; restored 1 settles exact')
     const simSrc12 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about wind-in (pins/schema/RUN_V frozen)',
-        !/POSE_WIND|poseKeyOf|WIND_STEP/.test(simSrc12))
+        !/POSE_WIND|poseKeyOf|WIND_STEP|WSCALE|setPoseWindScale/.test(simSrc12))
 }
 
 // ── #3941 slice 13 — ATTRACT TEACHES: the classic first loop demonstrates the coach beats live ──
@@ -990,6 +1012,9 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     let coMut13 = coRaw13
     if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 })', ', started: 0 })')
     if (MUT === 'teachdone') coMut13 = coRaw13.replace('DEMO_BEATS.every', 'DEMO_BEATS.some')
+    // #4080 item 2 — flatten the per-lesson stretch to the base floor: the
+    // readfloor laws go red (pump/grind retire early again).
+    if (MUT === 'readfloor') coMut13 = coRaw13.replace('Math.min(1.2, h.text.length / READ_CPS)', 'DEMO_MIN')
     const CD = coMut13 === coRaw13 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut13).toString('base64'))
     const roll13 = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
     ok('pickDemo speaks to the never-dropped-in lobby at the same honest gates, and never to a demonstrated beat (slice 13)',
@@ -1010,6 +1035,20 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, started: 1 }) === true
         && CD.demoDone(null) === false && CD.demoDone('junk') === false
         && CD.DEMO_MIN >= 0.3 && CD.DEMO_MIN <= 1.5)
+    // #4080 item 2 — readable floor per lesson text length: the two long cards
+    // stretch to the classics' ~1 s benchmark, the air-bound ones stay honest
+    // to the base floor (their moment is shorter than a long prompt).
+    ok('readable floors (#4080 item 2): pump + grind stretch with their text (~1 s), air-bound lessons keep the base, junk reads the base',
+        CD.demoFloor('pump') >= 0.9 && CD.demoFloor('pump') <= 1.2
+        && Math.abs(CD.demoFloor('pump') - CD.HINTS[0].text.length / CD.READ_CPS) < 1e-9
+        && CD.demoFloor('grind') >= 0.9 && CD.demoFloor('grind') > CD.DEMO_MIN
+        && CD.demoFloor('ollie') === CD.DEMO_MIN && CD.demoFloor('grab') === CD.DEMO_MIN && CD.demoFloor('manual') === CD.DEMO_MIN
+        && CD.demoFloor('nope') === CD.DEMO_MIN && CD.demoFloor(undefined) === CD.DEMO_MIN
+        && CD.demoFloor('pump') > CD.demoFloor('grab')          // longer card, longer floor
+        && CD.READ_CPS >= 20 && CD.READ_CPS <= 40
+        && CD.AIR_BOUND.join(',') === 'ollie,grab,manual'
+        && CD.demoFloor('pump') > CD.DEMO_MIN,
+        `pump ${CD.demoFloor('pump').toFixed(2)}s grind ${CD.demoFloor('grind').toFixed(2)}s`)
     // The core law drives the real bots with cabinet-mirror observation: pump
     // lives in the bot input at the live slope mark, ollie + grab are the
     // sim's own events, the chip latches at the gate, stays its floor seconds
@@ -1021,6 +1060,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         let seen = {}, id = null, t = 0, airT = 0, ticks = 0, groundGrab = 0, groundGrind = 0
         const lit = { pump: 0, ollie: 0, grab: 0, manual: 0, grind: 0 }
         const MIN = Math.round(CD.DEMO_MIN * 60)
+        const flr13 = (id) => Math.round(CD.demoFloor(id) * 60)
         while (ticks < 4200 && !s.done) {
             const input = v === 3 ? searchPad(s, bot) : botPad(stateOf(s), bot)
             step(s, input)
@@ -1044,14 +1084,14 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             // cumulative-lit retire after demonstration, mercy hide (no burn).
             airT = st.air ? airT + 1 : 0
             const mask = { ...seen }
-            for (const h of CD.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < MIN) delete mask[h.id]
+            for (const h of CD.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < flr13(h.id)) delete mask[h.id]
             const want = CD.pickDemo(st.air ? { ...st, airT: airT * dt } : st, mask, extra)
             let shown = want || id
             if (id && (lit[id] || 0) < MIN) shown = id
             if (shown !== id) { id = shown; t = 0 }
             if (id) { t += 1; lit[id] = (lit[id] || 0) + 1; if (id === 'grab' && !st.air) groundGrab += 1; if (id === 'grind' && !st.grinding) groundGrind += 1 }
             for (const k of pend) seen = CD.eatBeat(seen, k)
-            if (id && (seen[id] === 1 ? lit[id] >= MIN : t > CD.HINT_TTL * 60)) id = null
+            if (id && (seen[id] === 1 ? lit[id] >= flr13(id) : t > CD.HINT_TTL * 60)) id = null
             if (id === 'grab' && !st.air && (seen.grab !== 1 || (lit.grab || 0) >= MIN)) id = null
             if (id === 'manual' && !st.air && st.manualT <= 0 && (seen.manual !== 1 || (lit.manual || 0) >= MIN)) id = null   // #4080 land-bound
             if (id === 'grind' && !st.grinding && (seen.grind !== 1 || (lit.grind || 0) >= MIN)) id = null   // #4080 slice 15 rail-bound
@@ -1063,8 +1103,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     ok('the CLASSIC attract loop teaches pump + fly + grab on every seed — and never a manual or grind it does not ride (slice 13; #4080 keeps the tally watching)',
         cls.every((r) => r.done && r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.seen.manual === undefined && r.seen.grind === undefined && !CD.demoDone(r.seen)),
         JSON.stringify(cls.map((r) => `${r.seen.pump ? 'P' : '-'}${r.seen.ollie ? 'F' : '-'}${r.seen.grab ? 'G' : '-'}${r.seen.manual ? 'M' : '-'}${r.seen.grind ? 'R' : '-'}`)))
-    ok('nothing gets clipped: every demonstrated beat rides the chip for its full readability floor (slice 13)',
-        cls.every((r) => ['pump', 'ollie', 'grab'].every((id) => r.lit[id] >= Math.round(CD.DEMO_MIN * 60))),
+    ok('nothing gets clipped: every demonstrated beat rides the chip for its full readable floor — per-lesson (#4080 item 2) (slice 13)',
+        cls.every((r) => ['pump', 'ollie', 'grab'].every((id) => r.lit[id] >= Math.round(CD.demoFloor(id) * 60))),
         JSON.stringify(cls[0].lit))
     ok('“HOLD A IN THE AIR” never rides the ground: the grab chip closes with its air, overflow capped at the floor (slice 13 honesty)',
         cls.every((r) => r.groundGrab <= Math.round(CD.DEMO_MIN * 60)),
@@ -1081,7 +1121,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) demoMark('pump')", "stateOf(sim).slope > 0.18) void 0")
     if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
-    if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= DEMO_MIN', '(demoLit[demoId] || 0) >= 999')
+    if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= demoFloor(demoId)', '(demoLit[demoId] || 0) >= 999')
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
     ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail) only, pump observed in the bot input (slice 13; grown #4080)',
         /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4\) && coachFlags\.started !== 1/.test(cab13)
@@ -1090,7 +1130,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         /demoMark\('ollie'\)/.test(cab13) && /demoMark\('grab'\)/.test(cab13)
         && /delete mask\[h\.id\]/.test(cab13)
         && /if \(demoId && \(demoLit\[demoId\] \|\| 0\) < DEMO_MIN\) shown = demoId/.test(cab13)
-        && /demoSeen\[demoId\] === 1 \? \(demoLit\[demoId\] \|\| 0\) >= DEMO_MIN : demoT > HINT_TTL/.test(cab13)
+        && /demoSeen\[demoId\] === 1 \? \(demoLit\[demoId\] \|\| 0\) >= demoFloor\(demoId\) : demoT > HINT_TTL/.test(cab13)
         && /demoId === 'grab' && !sim\.air && \(demoSeen\.grab !== 1 \|\| \(demoLit\.grab \|\| 0\) >= DEMO_MIN\)/.test(cab13))
     ok('teach wiring: the demo clocks ride world time — one DT per tick in simTick, never rAF frames (slice 13)',
         /demoAirT = sim\.air \? demoAirT \+ DT : 0/.test(cab13)
@@ -1184,6 +1224,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const PE = plMut15 === plRaw15 ? { botPad, makeBot } : await import(url15(plMut15))
     const seeds15 = [3, 5, 7, 11, 42]
     const MIN15 = Math.round(C15.DEMO_MIN * 60)
+    const flr15 = (id) => Math.round(C15.demoFloor(id) * 60)
     // The ride, proven on the sim: latch, held feeble, letter A only after the
     // slide, win follows the demo. Runs the module under test (clean or mutant).
     const ride15 = (seed) => {
@@ -1239,21 +1280,21 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             }
             airT = st.air ? airT + 1 : 0
             const mask = { ...seen }
-            for (const h of C15.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < MIN15) delete mask[h.id]
+            for (const h of C15.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < flr15(h.id)) delete mask[h.id]
             const want = C15.pickDemo(st.air ? { ...st, airT: airT / 60 } : st, mask, extra)
             let shown = want || id
             if (id && (lit[id] || 0) < MIN15) shown = id
             if (shown !== id) { id = shown; t = 0 }
             if (id) { t += 1; lit[id] = (lit[id] || 0) + 1; if (id === 'grind' && !st.grinding) groundGrind += 1 }
             for (const k of pend) seen = C15.eatBeat(seen, k)
-            if (id && (seen[id] === 1 ? lit[id] >= MIN15 : t > C15.HINT_TTL * 60)) id = null
+            if (id && (seen[id] === 1 ? lit[id] >= flr15(id) : t > C15.HINT_TTL * 60)) id = null
             if (id === 'grind' && !st.grinding && (seen.grind !== 1 || (lit.grind || 0) >= MIN15)) id = null
         }
         return { seen, lit, groundGrind, done: !!s.done }
     }
     const drives15 = seeds15.map(railDrive)
     ok('the RAIL loop signs the whole card: five words light by the loop end, GRIND earned on the actual B it holds and shown past its floor (slice 15)',
-        drives15.every((r) => C15.demoDone(r.seen) && r.lit.grind >= MIN15),
+        drives15.every((r) => C15.demoDone(r.seen) && r.lit.grind >= flr15('grind')),
         JSON.stringify(drives15.map((r) => C15.DEMO_BEATS.map((id) => (r.seen[id] ? id[0].toUpperCase() : '-')).join('') + ':' + r.lit.grind + 't').join(' ')))
     ok('the grind chip is rail-bound: no "HOLD B ON A RAIL" rides flat concrete past its floor (slice 15 honesty)',
         drives15.every((r) => r.groundGrind === 0),

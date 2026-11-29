@@ -19,8 +19,8 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
-import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
 import { GEMS, RAILS } from './park.js'
 
@@ -304,7 +304,7 @@ const GrindCityGame = () => {
         let demoChirped = false
         const demoMark = (id) => {
             // the riding bot did the beat at its own gate — pending proof. The
-            // chip keeps its DEMO_MIN seconds, then retires (frame law).
+            // chip keeps its demoFloor seconds, then retires (frame law).
             if (!attractMode || coachFlags.started === 1 || demoSeen[id] === 1) return
             demoPend[id] = true
         }
@@ -325,6 +325,10 @@ const GrindCityGame = () => {
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0
+        // #4080 item 6 — DEV capture knob (?windx=2..10): slows only the
+        // presentation wind-in so the pixel sensor can see it on a slow box.
+        // Absent/default = 1 = shipped timing; prod never reads it.
+        if (import.meta.env.DEV) setPoseWindScale(new URLSearchParams(window.location.search).get('windx'))
         let bot = makeAttractBot(style0)
         let attractV = style0           // style rotation (#3233 item 4): classic → flip → grab → think
         let attractMode = true
@@ -1038,13 +1042,15 @@ const GrindCityGame = () => {
                     // (the bot anticipates — B is already held when the slope
                     // arrives): the lesson must still land.
                     const mask = { ...demoSeen }
-                    for (const h of HINTS) if (mask[h.id] === 1 && (demoLit[h.id] || 0) < DEMO_MIN) delete mask[h.id]
+                    for (const h of HINTS) if (mask[h.id] === 1 && (demoLit[h.id] || 0) < demoFloor(h.id)) delete mask[h.id]
                     const want = pickDemo(sim.air ? { ...st, airT: demoAirT } : st, mask, LOOP_EXTRA[attractV] || [])
                     let shown = want || demoId
-                    // Floor lock: a lesson that hasn't hit its readability floor
-                    // cannot be stepped on by the next beat — the lip slope is
-                    // also the ollie corridor, and without the lock the pump
-                    // priority would clip the fly lesson at the pop.
+                    // Floor lock: a lesson that hasn't hit its BASE floor cannot
+                    // be stepped on by the next beat — the lip slope is also the
+                    // ollie corridor, and without the lock the pump priority
+                    // would clip the fly lesson at the pop. (The text-length
+                    // stretch #4080 adds lives in retire/mask, not here: an
+                    // honest moment ending must never starve the next lesson.)
                     if (demoId && (demoLit[demoId] || 0) < DEMO_MIN) shown = demoId
                     if (shown !== demoId) { demoId = shown; demoT = 0 }
                     // Apply this frame's demonstrated beats AFTER the pick, so a
@@ -1057,7 +1063,10 @@ const GrindCityGame = () => {
                     // Retire: demonstrated AND shown its floor (cumulative world
                     // seconds, tick-advanced). An un-followed beat hides at the
                     // mercy timer but never burns — the loop re-arms.
-                    if (demoId && (demoSeen[demoId] === 1 ? (demoLit[demoId] || 0) >= DEMO_MIN : demoT > HINT_TTL)) demoId = null
+                    // #4080 item 2 — retire at the lesson's own readable floor
+                    // (demoFloor: text-length for long-window beats, base for the
+                    // air-bound ones — see coach.js).
+                    if (demoId && (demoSeen[demoId] === 1 ? (demoLit[demoId] || 0) >= demoFloor(demoId) : demoT > HINT_TTL)) demoId = null
                     // Grab is air-bound: a promised grab closes with the air
                     // (no "HOLD A IN THE AIR" while rolling). The owed-mask
                     // re-opens the lesson at the next, genuinely grabbable air.
@@ -1570,17 +1579,23 @@ const GrindCityGame = () => {
                         {sharedPts != null && (
                             <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SHARED LINE · {sharedPts} PTS</div>
                         )}
-                        <div className="mt-8 flex gap-3 text-sm font-bold tracking-widest">
+                        <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest">
                             <span className={`rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN 01</span>
                             <span className={`rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</span>
                         </div>
                         {/* #3941 slice 7 — the career ladder: the rung this run
                             rides. ↑/↓ (or the pad's stick) pick among crowned
                             rungs; the crown is the only key to the next. */}
-                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'}`}>
+                        {/* #4080 item 1 — first-load density on phones: a
+                            first-timer does not pick a stage (and only stage 1
+                            exists for them), so while the coach card is up the
+                            stage line collapses on narrow screens and the
+                            next-up sub-hint hides entirely. After the first
+                            drop-in the career ladder returns everywhere. */}
+                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {stageUnlocked > 0 ? '▲▼ ' : ''}STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}
                         </div>
-                        {stageSel < STAGES.length - 1 && (
+                        {!coachCard && stageSel < STAGES.length - 1 && (
                             <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
                                 {stageUnlocked > stageSel
                                     ? `NEXT UP · ${STAGES[stageSel + 1].name} — ${STAGES[stageSel + 1].blurb}`
@@ -1619,7 +1634,7 @@ const GrindCityGame = () => {
                                 </div>
                             </div>
                         )}
-                        <div className="mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
+                        <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
                     </div>
                 )}
                 {screen === 'over' && result && (

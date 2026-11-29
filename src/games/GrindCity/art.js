@@ -595,6 +595,19 @@ export const BASE_KEY = 'base'
 const SNAP_KEYS = new Set([BASE_KEY, 'air'])
 const WIND_STEP = 0.5                       // dt-less calls settle in two calls
 
+// #4080 item 6 — DEV capture scale: ?windx=n slows ONLY the presentation ease
+// (never the sim, never the clocks) so a 0.14 s wind-in spans enough rAF
+// frames to be seen by the pixel sensor even on a saturated CI box. Default 1:
+// shipped behaviour is byte-identical; the setter lives behind import.meta.env
+// .DEV in the cabinet, and grindposedrive is the only caller.
+let WSCALE = 1
+export function setPoseWindScale(n) {
+    const v = Number(n)
+    WSCALE = Number.isFinite(v) ? Math.max(1, Math.min(10, v)) : 1
+    return WSCALE
+}
+export const poseWindScale = () => WSCALE
+
 // Identity of the currently worn pose. Channels that animate continuously
 // (deckFlip off sim rot, spin twist, sway wobbles) are NOT part of it — they
 // ride the sim exactly and never wind.
@@ -700,7 +713,7 @@ export function poseSkater(rig, s, t, sq = 0) {
     } else {
         if (key !== pw.key) { pw.key = key; pw.w = 0; pw.from = pw.cur.slice() }
         const dtw = t - pw.t; pw.t = t
-        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / POSE_WIND : WIND_STEP))
+        if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP))
         if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
         else { const e = pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }

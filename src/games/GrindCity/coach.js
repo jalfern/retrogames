@@ -73,6 +73,22 @@ export function wantsCard(flags) {
 
 export const DEMO_MIN = 0.5          // seconds a demonstrated beat stays readable
 
+// #4080 item 2 — readable floor PER LESSON TEXT LENGTH. The classics' prompts
+// sit ~1 s; one flat 0.5 s made the longest cards (PUMP = SPEED, FEEBLE GRIND
+// — the genre-defining verbs, and the longest texts) the hardest to finish
+// reading. Glanceable rate on a moving screen ≈ 30 chars/s, clamped so no card
+// ever parks itself on screen. HONEST CAP: the air-bound lessons (ollie, grab,
+// manual) keep the base floor — their honest moment is an air of ~0.7 s world;
+// stretching their chip past the lip or the grace window would starve the next
+// lesson every loop and break the five-word sign-off.
+export const READ_CPS = 30
+export const AIR_BOUND = ['ollie', 'grab', 'manual']
+export function demoFloor(id) {
+    const h = HINTS.find((x) => x.id === id)
+    if (!h || AIR_BOUND.includes(id)) return DEMO_MIN
+    return Math.max(DEMO_MIN, Math.min(1.2, h.text.length / READ_CPS))
+}
+
 // What each loop can honestly demonstrate (slice 13's honesty law: the chip
 // never promises a move the local never rides). The CLASSIC line pumps, pops
 // and grabs. The MANUAL showcase loop (v2) additionally rides a real manual

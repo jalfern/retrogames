@@ -120,7 +120,7 @@ export const SCOPES = {
   // sim is pure and the planner bot is the winnability witness (it must make
   // every goal inside the clock), so the gate needs no browser; gcdrive.mjs is
   // the browser leg and runs on the lane.
-  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true]], smoke: [] },
+  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true]], smoke: ['grindposedrive'] },
 };
 
 // #1575: the explicit manual park. A check script that joins scripts/ with a
