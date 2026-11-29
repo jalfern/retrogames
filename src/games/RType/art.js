@@ -334,7 +334,7 @@ const STARS = (() => {
     const layers = []
     for (let l = 0; l < 3; l++) {
         const arr = []
-        for (let i = 0; i < 26 + l * 14; i++) arr.push({ x: r() * W, y: 20 + r() * (H - 24), b: r() })
+        for (let i = 0; i < 38 + l * 20; i++) arr.push({ x: r() * W, y: 20 + r() * (H - 24), b: r() })
         layers.push(arr)
     }
     return layers
@@ -359,16 +359,34 @@ export function drawBackground(ctx, camX, tick) {
     neb2.addColorStop(1, 'rgba(20,90,120,0)')
     ctx.fillStyle = neb2
     ctx.fillRect(0, 0, W, H)
+    const neb3 = ctx.createRadialGradient(W * 0.82 - (camX * 0.06) % 90, H * 0.62, 8, W * 0.82 - (camX * 0.06) % 90, H * 0.62, 64)
+    neb3.addColorStop(0, 'rgba(150,30,70,0.16)')
+    neb3.addColorStop(1, 'rgba(150,30,70,0)')
+    ctx.fillStyle = neb3
+    ctx.fillRect(0, 0, W, H)
     // three parallax star layers
     const F = [0.18, 0.42, 0.75]
     for (let l = 0; l < 3; l++) {
         for (const st of STARS[l]) {
             const sx = ((st.x - camX * F[l] - tick * 0.02 * (l + 1)) % W + W) % W
             const tw = st.b > 0.85 && ((tick >> 3) + (st.x | 0)) % 7 === 0 ? 1 : 0
+            if (l === 2 && st.b > 0.72) {
+                // brightest stars get a soft 3px halo under the 2px core — the
+                // cabinet's phosphor glow, not a second sprite
+                ctx.fillStyle = 'rgba(200,216,232,0.18)'
+                ctx.fillRect((sx | 0) - 1, (st.y | 0) - 1, 4, 4)
+            }
             ctx.fillStyle = l === 2 ? (tw ? '#ffffff' : '#c8d8e8') : l === 1 ? '#7088a8' : '#3c4c68'
             ctx.fillRect(sx | 0, st.y | 0, l === 2 ? 2 : 1, l === 2 ? (tw ? 2 : 1) : 1)
         }
     }
+    // CRT vignette: corners deepen the way a real cabinet's film does —
+    // felt across the whole frame, no sprites involved
+    const vin = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.98)
+    vin.addColorStop(0, 'rgba(0,0,6,0)')
+    vin.addColorStop(1, 'rgba(0,0,6,0.42)')
+    ctx.fillStyle = vin
+    ctx.fillRect(0, 0, W, H)
     // playfield boundary hairlines (cabinet framing)
     ctx.fillStyle = '#1c2440'
     ctx.fillRect(0, FIELD_TOP - 2, W, 1)
