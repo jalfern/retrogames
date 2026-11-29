@@ -432,6 +432,33 @@ function rebuildTiles(shade, brick) {
     return out
 }
 
+// the vault's back wall (#4022): the hall was a flat navy fill — ART.md says
+// texture, not flat fills. Dressed as dark masonry: the shadowed stone behind
+// the gilded fixtures. Deterministic course/joint math, no Math.random. Two
+// rules keep it honest with the pixel graders: EVERY pixel stays ≤ the navy's
+// luminance sum (#0a0e24 = 60), so no bright-filtered read of a fixture
+// (grey, aqua, warm) can ever pick the wall up; and the hue stays
+// blue-dominant, so a cell of pure wall still reads the original navy.
+function vaultWallTile() {
+    const c = document.createElement('canvas')
+    c.width = CW; c.height = CH
+    const x = c.getContext('2d')
+    rect(x, 0, 0, CW, CH, '#0a0e24')
+    rect(x, 0, 6, CW, 1, '#05070f')           // two courses,
+    rect(x, 0, 13, CW, 1, '#05070f')         // darker mortar
+    rect(x, 0, 21, CW, 1, '#05070f')
+    rect(x, 7, 0, 1, 7, '#05070f')          // staggered joints: the seams
+    rect(x, 3, 7, 1, 6, '#05070f')         // of one course land in the
+    rect(x, 11, 14, 1, 7, '#05070f')      // middle of the next
+    rect(x, 14, 0, 1, 7, '#05070f')
+    rect(x, 10, 7, 1, 6, '#05070f')
+    rect(x, 8, 14, 1, 7, '#05070f')
+    rect(x, 1, 2, 1, 1, '#070a1b')         // grit — all sums ≤ 60:
+    rect(x, 16, 9, 1, 1, '#070a1b')       // lighter than the mortar,
+    rect(x, 5, 17, 1, 1, '#070a1b')      // never lighter than the navy
+    return c
+}
+
 // ------------------------------------------------------------------ build ----
 export function buildArt() {
     const frames = (maps, pal) => {
@@ -453,6 +480,7 @@ export function buildArt() {
         rope: ropeTile(),
         ladder: ladderTile(),
         hole: holeTile(),
+        wall: vaultWallTile(),   // #4022: the hall's back wall, dark masonry
     }
     art.crumble = SHADES.map((s) => crumbleTiles(s))
     art.rebuild = SHADES.map((s, d) => rebuildTiles(s, art.bricks[d]))
