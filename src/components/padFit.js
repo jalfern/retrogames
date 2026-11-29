@@ -10,12 +10,23 @@
 // The law: whatever the pad actually draws must fit the usable width. When it
 // does not, the whole pad shrinks by ONE honest factor (uniform — the Sony
 // proportions survive, nothing is clipped) down to a floor where buttons are
-// still thumbs. Landscape fits at k=1 and renders byte-for-byte as before.
+// still thumbs. Landscape fits the width leg at k=1; the #3986 landscape full
+// pad adds the height leg below — every other pad keeps the width law.
 
 // Minimum breathing room between the two side clusters when squeezed.
 export const VPAD_CLUSTER_GAP = 8
 // A squeezed pad never shrinks below this — below it buttons stop being thumbs.
 export const PAD_FIT_FLOOR = 0.5
+
+// #3986 — the landscape full pad's height budget. The stack-free landscape
+// layout draws one ~199px-tall row over whatever sits above it, and its
+// footprint ignored viewport height entirely: it covered SCORE / SPEED / the
+// boost meter / the WATCH pill. The law: the pad may use at most this fraction
+// of the viewport height — measured against the real (unscaled) root height,
+// the same law shape as the width fit, with the same PAD_FIT_FLOOR floor.
+// The budget is a fraction of height (bottom half at 0.5); portrait and every
+// other pad type keep the pure width law untouched.
+export const VPAD_FULL_HEIGHT_BUDGET = 0.5
 
 // One cluster (or row) into one width.
 export const padFitScale = (usable, natural) => {

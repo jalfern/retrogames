@@ -17,6 +17,12 @@
 //   3. it can be tappable, not just visible — real touch taps on the d-pad
 //      arm, ✕ and the L shoulder reach the game as ArrowUp / Space / KeyZ.
 //
+//   plus (#3986): the landscape full pad's visual footprint fits a height
+//   budget — the same padFitScale law shape applied to the viewport's
+//   height, never below the thumb floor, with a live sweep at 734x283 and
+//   812x375 in BOTH engines asserting zero off-viewport leaves, zero page
+//   errors and a footprint within the budget (ring/origin tolerance).
+//
 // Proof it can fail: forcing padFitScale to `return 1` (the pre-fix law) turns
 // the live portrait arms red — before the fix the probe already showed 6 of 10
 // controls off-screen in both engines at every phone width.
@@ -24,7 +30,7 @@
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR } from '../src/components/padFit.js'
+import { padFitScale, padRowScale, VPAD_CLUSTER_GAP, PAD_FIT_FLOOR, VPAD_FULL_HEIGHT_BUDGET } from '../src/components/padFit.js'
 import { vpadSize } from '../src/components/vpadSize.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -45,6 +51,17 @@ ok(padFitScale(100, 1000) === PAD_FIT_FLOOR, 'the floor stops a 1000px row becom
 ok(padFitScale(0, 100) === 1 && padFitScale(100, 0) === 1, 'degenerate widths are honest (k=1, never NaN)')
 ok(padRowScale(366, [332, 186]) === padFitScale(366, 332 + 186 + VPAD_CLUSTER_GAP),
     'padRowScale = fit over the sum + one gap per pair')
+{
+    // #3986 landscape height leg: the same law shape as the width fit — the
+    // budget is a fraction of the viewport, the natural a 199px row (the
+    // stack-free landscape pad), floored the same way. Portrait and every
+    // other pad type keep the width law untouched.
+    const budget = VPAD_FULL_HEIGHT_BUDGET * 283
+    const kHeight = padFitScale(budget, 199)
+    ok(kHeight > PAD_FIT_FLOOR && kHeight < 1,
+        `the #3986 landscape height leg squeezes a 199px row to k=${kHeight.toFixed(3)} at 734x283 (budget ${budget.toFixed(0)}px)`)
+    ok(padFitScale(0, 199) === 1 && padFitScale(budget, 0) === 1, '#3986 height leg stays degeneracy-honest (k=1, never NaN)')
+}
 {
     // The portrait stack's design law: the widest row (d-pad + gap + face
     // circle) must fit the NARROWEST common phone at full size — the whole
@@ -123,6 +140,61 @@ async function sweep(engine, label) {
     await browser.close()
 }
 
+// ---- 2a. #3986 landscape height-budget arm ------------------------------
+// The #3986 landscape full pad must fit a height budget: its two side
+// clusters draw one ~199px-tall row over whatever sits above it. This arm
+// probes the real rendered pad at the two heights the issue names —
+// 734x283 (worst case) and 812x375 — and asserts the honest visuals: the
+// pad is the landscape full pad (not the portrait stack), every leaf sits
+// on the screen, zero page errors, and the leaf span fits the height budget
+// (named tolerance: the face-grid buttons overshoot the layout box by up to
+// ~6px because the kid's transform origin is its own bottom corner).
+const LANDSCAPE_HEIGHTS = [[734, 283], [812, 375]]
+// Ring/origin tolerance on top of the budget. The face-grid buttons' own
+// ring stroke and the kid's transform origin (its bottom corner) push the
+// a:Space bottom edge ~5.7px below the laid-out kid box — measured identically
+// in both engines (193.2px against 187.5px at 812x375; 145.8px against 141.5px
+// at 734x283). Tolerance is honest, not a hide: the budget is a heuristic,
+// not a pixel contract.
+const VISUAL_TOLERANCE = 8
+
+async function landscapePadFit(engine, label) {
+    const browser = await engine.launch()
+    for (const [w, h] of LANDSCAPE_HEIGHTS) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+        const page = await ctx.newPage()
+        const errs = []
+        page.on('pageerror', (e) => errs.push(String(e)))
+        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.waitForTimeout(1100)
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.waitForTimeout(800)
+        const tag = `${label} ssx ${w}x${h} (#3986)`
+        const rep = await page.evaluate(({ budget }) => {
+            const root = document.querySelector('[data-vc="1"]')
+            const vw = window.innerWidth, vh = window.innerHeight
+            const leaves = [...document.querySelectorAll('[data-vc]')]
+                .filter((el) => el.getAttribute('data-vc') !== '1') // the root is not a leaf
+                .map((el) => ({ id: el.getAttribute('data-vc') + (el.getAttribute('data-key') ? ':' + el.getAttribute('data-key') : ''), r: el.getBoundingClientRect() }))
+                .filter((l) => l.r.width > 0 && l.r.height > 0)
+            const bad = leaves.filter(({ r }) => r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+            return {
+                full: !!(root && root.dataset.full === '1'), stack: !!(root && root.dataset.portrait === 'stack'),
+                n: leaves.length, bad, span: leaves.length ? Math.max(...leaves.map((l) => l.r.bottom)) - Math.min(...leaves.map((l) => l.r.top)) : 0,
+                budget: vh * budget,
+            }
+        }, { budget: VPAD_FULL_HEIGHT_BUDGET })
+        ok(rep.full && !rep.stack, `${tag}: the landscape pad is the full landscape pad (not the portrait stack)`)
+        ok(rep.n > 0, `${tag}: the pad renders (${rep.n} leaves)`)
+        ok(rep.bad.length === 0, `${tag}: 0/${rep.n} leaves outside the viewport${rep.bad.length ? ' — off: ' + rep.bad.map((b) => b.id).join(', ') : ''}`)
+        ok(rep.span <= rep.budget + VISUAL_TOLERANCE,
+            `${tag}: visual footprint ${rep.span.toFixed(0)}px fits the 50% height budget (${rep.budget.toFixed(0)}px) + ${VISUAL_TOLERANCE}px ring tolerance${rep.span > rep.budget + VISUAL_TOLERANCE ? ' — over' : ''}`)
+        ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
+        await ctx.close()
+    }
+    await browser.close()
+}
+
 let haveChromium = true, haveWebkit = true
 try { await chromium.launch().then((b) => b.close()) } catch { haveChromium = false }
 try { await webkit.launch({ timeout: 30000 }).then((b) => b.close()) } catch { haveWebkit = false }
@@ -130,6 +202,10 @@ if (haveChromium) await sweep(chromium, 'chrome')
 else skip('chromium will not launch on this box')
 if (haveWebkit) await sweep(webkit, 'webkit')
 else skip('webkit is not installed here — the #3939 acceptance needs it (node node_modules/playwright-core/cli.js install webkit)')
+if (haveChromium) await landscapePadFit(chromium, 'chrome')
+else skip('chromium will not launch on this box')
+if (haveWebkit) await landscapePadFit(webkit, 'webkit')
+else skip('webkit is not installed here — the #3986 height budget needs it')
 
 // ---- 3. #3960 chrome vs HUD ---------------------------------------
 // Nothing the shell chrome draws may cover HUD text or another control at
