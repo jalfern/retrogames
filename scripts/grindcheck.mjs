@@ -27,7 +27,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -674,6 +674,101 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     // de-crowd (#3964 finding 5): the three goals share one line at 1280×720
     ok('over screen de-crowded: goals on one line — nine rows pushed the prompt into the pad zone (#3964 finding 5)',
         !cab9.includes('COLLECT S-K-A-T-E') && /SCORE \$\{SCORE_GOAL\}/.test(cab9) && /S-K-A-T-E\s+\$\{result\.goals\.gap/.test(cab9))
+}
+
+// ── #3941 slice 10 — pose library: grab silhouettes, spin look-over, flip tuck (#3964 finding 6) ──
+// Every grip the sim throws in the air used to ride one arm and one tilt. The
+// classics gave each its own silhouette; so does the rig now. Presentation-layer
+// by construction (slice 8/9 precedent): sim.js never mentions GRAB_POSES, so
+// the pins/schema/RUN_V are frozen. art.js imports THREE + park.js; the data
+// URL re-import stubs THREE (poseSkater needs neither) so pure mutants
+// re-evaluate real art code (MUT=poses/twist/tuck/mirror).
+{
+    const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artMut = MUT === 'poses' ? artRaw.replace('GRAB_POSES[at.grab] || GRAB_POSES.Indy', 'GRAB_POSES.Indy')
+        : MUT === 'twist' ? artRaw.replace('torso.rotation.y = twist * 0.5', 'torso.rotation.y = 0')
+        : MUT === 'tuck' ? artRaw.replace('crouch + tuck', 'crouch + 0')
+        : MUT === 'mirror' ? artRaw.replace('s.sw ? 1 : 0', '0')
+        : artRaw
+    const dataSrc = artMut
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+    const AM = artMut === artRaw
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
+    // fake rig: poseSkater only writes transforms, so plain objects see them all
+    const fakeRig = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const airState = (o = {}) => ({ x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: null, sw: false, ...o })
+    const fakeTrick = (o = {}) => ({ t: 0.4, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0, ...o })
+    const poseSig = r => JSON.stringify([r.g.rotation, r.deck.rotation, r.torso.rotation, r.head.rotation.y,
+        r.brim.position, r.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
+        r.legs.map(l => [l.scale.y, l.position.y])])
+    const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
+    ok('pose mutants have teeth: the four load-bearing lines exist verbatim in art.js',
+        /GRAB_POSES\[at\.grab\] \|\| GRAB_POSES\.Indy/.test(artRaw) && /torso\.rotation\.y = twist \* 0\.5/.test(artRaw)
+        && /crouch \+ tuck/.test(artRaw) && /s\.sw \? 1 : 0/.test(artRaw))
+    const simSrc10 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const gripNames = ((simSrc10.match(/const grips = \[([^\]]+)\]/) || [, ''])[1]).split(',').map(q => q.trim().replace(/['"]/g, '')).filter(Boolean)
+    ok('pose library covers exactly every grip the sim can throw in the air (#3964 finding 6)',
+        gripNames.length === 4 && gripNames.every(n => !!AM.GRAB_POSES[n]) && Object.keys(AM.GRAB_POSES).length === 4,
+        gripNames.join('/'))
+    {
+        const plain = poseOf(airState()).sig
+        const sigs = gripNames.map(n => poseOf(airState({ airTrick: fakeTrick({ grab: n }) })).sig)
+        ok('grabs read apart: four grips + plain air produce five distinct silhouettes (#3964 finding 6)',
+            new Set([plain, ...sigs]).size === 5)
+    }
+    {
+        const tw = (rot, spin) => poseOf(airState({ airTrick: fakeTrick({ spin, rot }) })).r.torso.rotation.y
+        const a = tw(0, 180), b = tw(90, 180), c = tw(180, 180), d = tw(-90, -180)
+        ok('spin look-over: shoulders wind with rot progress, sit full at completion, mirror with the spin (#3964 finding 6)',
+            a === 0 && Math.abs(b) > 0.15 && c > b && d < 0 && Math.abs(d) === Math.abs(b))
+    }
+    {
+        const pl = poseOf(airState()), fl = poseOf(airState({ airTrick: fakeTrick({ flip: 1, flipRot: 200 }) }))
+        ok('flip tuck: knees come up and arms hug while the board turns — and the deck still rides flipRot exactly',
+            fl.r.legs[0].scale.y < pl.r.legs[0].scale.y && Math.abs(fl.r.arms[0].rotation.z) < Math.abs(pl.r.arms[0].rotation.z)
+            && Math.abs(fl.r.deck.rotation.y - 200 * Math.PI / 180) < 1e-9)
+    }
+    {
+        const reg = poseOf(airState({ airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
+        const swi = poseOf(airState({ sw: true, airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
+        ok('switch mirror: the reaching hand swaps sides on switch stance and the pose reads mirrored (#3964 finding 6)',
+            reg.r.arms[0].position.y === 0.42 && reg.r.arms[1].position.y === 0.66
+            && swi.r.arms[1].position.y === 0.42 && swi.r.arms[0].position.y === 0.66 && reg.sig !== swi.sig)
+    }
+    {
+        const r = fakeRig()
+        AM.poseSkater(r, airState({ airTrick: fakeTrick({ grab: 'Method', flip: 1, flipRot: 300, spin: 360, rot: 180 }) }), 0.5)
+        AM.poseSkater(r, airState(), 0.5)
+        ok('pose hygiene: a maxed trick cannot leak into the next cruise frame (same rig == fresh rig)',
+            poseSig(r) === poseOf(airState()).sig)
+    }
+    {
+        const sigs = [
+            poseOf({ ...airState(), air: false }).sig,
+            poseOf({ ...airState(), air: false, manual: { t: 0.2, spin: false, steer: 1 } }).sig,
+            poseOf({ ...airState(), air: false, manual: { t: 0.2, spin: true, steer: 1 } }).sig,
+            poseOf({ ...airState(), air: false, grind: { grab: false } }).sig,
+            poseOf({ ...airState(), air: false, stall: { bal: 0.5 } }).sig,
+            poseOf({ ...airState(), phase: 'tumble' }).sig,
+        ]
+        ok('grounded vocabulary survives the library — cruise/manual/manual180/grind/stall/tumble read apart',
+            new Set(sigs).size === 6)
+    }
+    const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──
