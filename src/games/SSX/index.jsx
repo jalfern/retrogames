@@ -1351,6 +1351,18 @@ const SSXGame = () => {
         window.addEventListener('retrogames:padtype', on)
         return () => window.removeEventListener('retrogames:padtype', on)
     }, [])
+    // #3960 short chrome — the Safari-toolbar landscape (~283px tall) leaves no
+    // room between the corner chrome strip and the pad bar. Below 420px of
+    // height the HUD compacts: rank+clock share one tile, the WATCH pill rides
+    // up under SPEED, and the trick row centers over the boost meter so no
+    // tile ever sits under chrome, the pad, or another tile.
+    const [compact, setCompact] = useState(() => window.matchMedia('(max-height: 419px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(max-height: 419px)')
+        const on = (e) => setCompact(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
@@ -1359,26 +1371,50 @@ const SSXGame = () => {
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {/* #911: the crevasse flash — the hole hits like an event */}
                 <div ref={setHud('flash')} className="absolute inset-0 bg-cyan-100" style={{ opacity: 0, mixBlendMode: 'screen' }} />
-                <div className="absolute top-2 left-3 bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50">
-                    <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
-                    <div ref={setHud('score')} className="text-2xl font-black text-yellow-200 leading-6">0</div>
-                    <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
-                </div>
-                <div className="absolute top-2 left-1/2 -translate-x-1/2 text-center">
-                    <div ref={setHud('heat')} className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-[11px] tracking-widest text-cyan-100">HEAT 1/3</div>
+                {!compact && (
+                    <div data-hud="score" className="absolute left-3 bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                        <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
+                        <div ref={setHud('score')} className="text-2xl font-black text-yellow-200 leading-6">0</div>
+                        <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
+                    </div>
+                )}
+                <div className="absolute left-1/2 -translate-x-1/2 text-center" style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
+                    <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'flex-col'}`}>
+                        {compact && (
+                            /* #3960 short chrome — score rides the heat strip; the
+                               left band belongs to the tilt stick, which has no room
+                               to share it with a tile at toolbar height. */
+                            <div data-hud="score" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-cyan-50 whitespace-nowrap">
+                                <span className="text-[9px] tracking-widest opacity-70">SCORE </span>
+                                <span ref={setHud('score')} className="text-sm font-black text-yellow-200">0</span>
+                                <span ref={setHud('mult')} className="ml-1 text-[10px] font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</span>
+                            </div>
+                        )}
+                        <div data-hud="heat" ref={setHud('heat')} className={`bg-black/45 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
+                        {/* #3960 short chrome — rank and clock ride the heat strip
+                            so the right column holds only SPEED + WATCH and clears
+                            the pad bar. */}
+                        {compact && (
+                            <div data-hud="rank" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-[10px] tracking-widest text-cyan-100 whitespace-nowrap" ref={setHud('rank')}>P1/6 <span ref={setHud('clock')} className="opacity-90">0:00</span></div>
+                        )}
+                    </div>
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
                 <div ref={setHud('count')} className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
-                <div className="absolute top-2 right-3 text-right">
-                    <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
-                        <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
-                        <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
+                <div data-hud="speed-col" className="absolute right-3 text-right" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    <div data-hud="speed" className={`bg-black/45 border border-cyan-300/30 rounded ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
+                        <div className={`tracking-widest opacity-70 ${compact ? 'text-[8px]' : 'text-[9px]'}`}>SPEED</div>
+                        <div ref={setHud('speed')} className={`font-black ${compact ? 'text-xl leading-5' : 'text-2xl leading-6'}`}>0<span className="text-[10px]"> km/h</span></div>
                     </div>
-                    <div className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('rank')}>P1/6</div>
-                    <div className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('clock')}>0:00</div>
+                    {!compact && (
+                        <>
+                            <div data-hud="rank" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('rank')}>P1/6</div>
+                            <div data-hud="clock" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('clock')}>0:00</div>
+                        </>
+                    )}
                 </div>
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                <div data-hud="meter" className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                     </div>
@@ -1474,9 +1510,9 @@ const SSXGame = () => {
                     data-ssx-stick="1"
                     className="fixed z-[60] rounded-full pointer-events-auto select-none"
                     style={{
-                        left: 'calc(1.5rem + env(safe-area-inset-left))',
-                        bottom: 'calc(8.5rem + env(safe-area-inset-bottom))',
-                        width: 128, height: 128, touchAction: 'none',
+                        left: compact ? 'calc(0.75rem + env(safe-area-inset-left))' : 'calc(1.5rem + env(safe-area-inset-left))',
+                        bottom: compact ? 'calc(6.25rem + env(safe-area-inset-bottom))' : 'calc(8.5rem + env(safe-area-inset-bottom))',
+                        width: compact ? 88 : 128, height: compact ? 88 : 128, touchAction: 'none',
                         background: 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)',
                         border: '1px solid rgba(103,232,249,0.35)',
                         boxShadow: 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)',
@@ -1486,7 +1522,7 @@ const SSXGame = () => {
                     onPointerUp={(e) => { e.preventDefault(); e.stopPropagation(); stickApi.current?.up(e.pointerId) }}
                     onPointerCancel={(e) => { e.stopPropagation(); stickApi.current?.up(e.pointerId) }}
                 >
-                    <div className="absolute left-1/2 top-1/2 rounded-full" style={{ width: 104, height: 104, transform: 'translate(-50%, -50%)', border: '1px solid rgba(103,232,249,0.25)' }} />
+                    <div className="absolute left-1/2 top-1/2 rounded-full" style={{ width: compact ? 72 : 104, height: compact ? 72 : 104, transform: 'translate(-50%, -50%)', border: '1px solid rgba(103,232,249,0.25)' }} />
                     <div className="absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-cyan-300/40" style={{ transform: 'translate(-50%, -50%)' }} />
                     <div
                         data-ssx-stick-knob="1"
@@ -1508,15 +1544,20 @@ const SSXGame = () => {
                 keyboard Z/C and gamepad L1/R1 keep both flips explicit. */}
             {play && !paused && TOUCH_PAD && padTypeUI !== 'full' && (
                 <div
-                    className="fixed z-50 right-0 flex gap-2 pointer-events-auto select-none"
-                    style={{ bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(2rem + env(safe-area-inset-right))' }}
+                    className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
+                    style={compact
+                        // #3960 short chrome — the row sits in the one clear band:
+                        // between the heat strip and the boost meter, centre-screen.
+                        // 44px targets keep that band honest on WebKit metrics.
+                        ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
+                        : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
                 >
                     {[['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']].map(([label, code]) => (
                         <button
                             key={code}
                             data-ssx-trick={code}
                             className={`rounded-full font-bold text-white border border-white/10 shadow-lg backdrop-blur-sm transition-transform ${trickHeld.has(code) ? 'bg-cyan-400/90 scale-95' : 'bg-cyan-600/50'}`}
-                            style={{ width: 52, height: 52, fontSize: 11, touchAction: 'none' }}
+                            style={{ width: compact ? 44 : 52, height: compact ? 44 : 52, fontSize: compact ? 10 : 11, touchAction: 'none' }}
                             onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture?.(e.pointerId); trickApi.current?.(code, true) }}
                             onPointerUp={(e) => { e.preventDefault(); e.stopPropagation(); trickApi.current?.(code, false) }}
                             onPointerCancel={() => trickApi.current?.(code, false)}
@@ -1538,7 +1579,10 @@ const SSXGame = () => {
                 </div>
             )}
             {play && !paused && (
-                <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(11.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                // #3960 compact — dock the full-pad bottom-centre corridor.
+                <div className="fixed z-50 pointer-events-auto" style={compact /* watch-wrapper-corridor */
+                    ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
+                    : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

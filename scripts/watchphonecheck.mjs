@@ -104,8 +104,13 @@ for (const { path, dir } of entries) {
         // clear of the pad: top-anchored, or bottom lifted past the stick's
         // reach (vpadSize: stick ≈ 2.14·btn ≤ 180 px ≈ 11.5rem + margin).
         // Accept both plain rem and the safe-area calc form (#1653p1 law).
+        // Or the #3960 short-viewport centre corridor (left: calc(50% ± …) +
+        // translateX(-50%)) — at compact heights the pad stacks portrait and the
+        // corridor between its clusters is the only clear band; padfitcheck
+        // section 3 proves live, per engine, that it clears every leaf button.
         const b = around.match(/bottom: '(?:calc\()?([\d.]+)rem/)
-        ok(!/bottom:/.test(around) || (b && Number(b[1]) >= 12), `${short}: pill clear of the pad band`)
+        const corridor = /translateX\(-50%\)/.test(around) && /watch-wrapper-corridor/.test(src)
+        ok(!/bottom:/.test(around) || corridor || (b && Number(b[1]) >= 12), `${short}: pill clear of the pad band`)
     }
     // attract button
     if (SKIP_ATTRACT[dir]) {

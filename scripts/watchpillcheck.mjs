@@ -95,6 +95,11 @@ const REQUIRED_INSET = { top: 'sat', right: 'sar', bottom: 'sab', left: 'sal' }
 // ride. The exemption is pinned positively (dock + --sar must be present) so it
 // can never rot into a silent hole.
 const DOCKED = ['Zork']
+// #3960: a CORRIDOR pill docks between the portrait-stacked pad clusters at
+// short landscape heights (centred, bottom-anchored on --sab). Exemption pinned
+// positively — corridor marker + centred transform + --sab-carrying bottom must
+// all be present — and padfitcheck section 3 proves clearance live per engine.
+const CORRIDOR = (src) => /watch-wrapper-corridor/.test(src)
 // #3982: a SYMMETRIC top-centre pill (#3977 moved TALK ME DOWN's here) is a
 // placement no corner anchor can express — `left: 50%` rides no inset because it
 // needs none: the pill's edges sit at 50% ± PILL_W/2 on every viewport, so no
@@ -111,6 +116,12 @@ for (const g of games) {
         rep.check(`${g}: docked pill sits in the strip wrapper (in-flow, --sar still rides)`,
             /<div className="relative">[\s\S]{0,1300}WatchButton on=/.test(src)
             && /right: 'calc\(0\.5rem \+ var\(--sar, 0px\)\)'/.test(src))
+        continue
+    }
+    if (CORRIDOR(src)) {
+        rep.check(`${g}: corridor pill centres the pad gap and rides --sab (#3960)`,
+            /transform: 'translateX\(-50%\)'/.test(src)
+            && /bottom: 'calc\(2rem \+ var\(--sab, 0px\)\)'/.test(src))
         continue
     }
     const i = src.indexOf('WatchButton on=')
