@@ -111,6 +111,10 @@ export const CFG = {
     dialMax: 10,
     dialDef: 5,
     fuse: 1.6,
+    // #4001 NUKE ALL (the original's red panic button): the short panic fuse
+    // every living body takes when the button is pressed — shorter than the
+    // bomber's 1.6 s, so the carpet-blast lands within about a second.
+    nukeFuse: 1.0,
     blast: 1.8,
     blockRange: 1.0,
     flash: 36,
@@ -277,6 +281,7 @@ export function makeGame(level, grid) {
         exited: 0,
         dead: 0,
         drowned: 0,                       // #3828 deaths by water, for HUD/harness honesty
+        nukes: 0,                         // #4001 times the panic button was pressed this run
         cursor: { x: 6.5, y: 18 },
         selected: defaultSkill(level),
         skills: { ...level.skills },
@@ -297,6 +302,7 @@ export function spawnLemming(g) {
         fallDist: 0,
         digT: 0,
         fuseT: -1,
+        nukeAt: -1,                     // #4001: lit panic-fuse detonation tick (the body keeps it through any stance)
         climber: false,
         digger: false,
         floater: false,
@@ -332,6 +338,42 @@ export function setDial(g, v) {
 export const dialEvery = (g) => {
     const every = g.level.spawnEvery * CFG.dialDef / g.dial
     return Number.isInteger(every) ? every : Math.max(1, Math.round(every))
+}
+
+// #4001 NUKE ALL — the 1991 original's red panic button (Lemmings, DMA Design):
+// press it and EVERY living lemming becomes a bomber, regardless of supply, on
+// the short panic fuse (CFG.nukeFuse) — the map carpet-blasts within about a
+// second. The original had no confirmation and no undo: forfeiting the run was
+// the joke, and the save-count rule keeps that honest here (enough saved ends
+// the level the tick the count lands, so only bodies already crossing the
+// threshold can still be rescued after the fuses light). Free like the original
+// — it burns no bomber supply. It logs to cmds ({tick,id:-1,skill:'nuke'}) so
+// a replay reproduces it exactly; replay() fetches the stamp and calls
+// nukeAll the way it fetches assignments. Player-side-only per the #3827/
+// #3992 law: candidates()/solve() never speak nuke, so every witness line,
+// proof and attract replay rides byte-identical.
+//
+// The lit fuse rides the BODY (`L.nukeAt`), not the stance: walker() only
+// advances a fuse while the body is in its bomb posture, and a blast that
+// caves in the floor under a bomber sends it `fall → walk` with the fuse
+// frozen (the shipped chain law's side effect). A nuke whose victims could
+// defuse by falling would not be a nuke — the sweep in step() detonates every
+// armed body at its tick whatever stance it holds. Re-arming never extends a
+// lit fuse (panic doesn't wait), and the whole swarm detonates on the same
+// tick: blast chain-touches its neighbours but a bomb survives the chain to
+// light on schedule, so clustered bodies and spread bodies all fall together.
+export function nukeAll(g) {
+    if (g.end || !g.lemmings.some((L) => L.live)) return false
+    g.nukes++
+    g.cmds.push({ tick: g.tick, id: -1, skill: 'nuke' })
+    const at = g.tick + Math.round(CFG.nukeFuse * 60)
+    for (const L of g.lemmings) {
+        if (!L.live) continue
+        L.state = 'bomb'; L.fuseT = 0; L.flashT = CFG.flash
+        L.nukeAt = L.nukeAt >= 0 ? Math.min(L.nukeAt, at) : at
+    }
+    g.events.push({ type: 'nuke' })
+    return true
 }
 
 export function nearestLemming(g, x, y, maxD = 1.6) {
@@ -428,6 +470,15 @@ export function step(g, cursorTarget = null) {
             L.state = 'fall'; L.fallDist = 0; L.vy = 0
         }
         if (L.live) exitTouch(g, L)
+    }
+
+    // #4001: lit panic fuses go off on schedule, whatever stance the body holds
+    // (see nukeAll — the stance-frozen fuse is why this sweep exists). Id order,
+    // like everything else: each blast chain-touches its neighbours, but an
+    // armed body survives the touch to light on its own tick, so the whole
+    // swarm detonates together.
+    for (const L of g.lemmings) {
+        if (L.live && L.nukeAt >= 0 && g.tick >= L.nukeAt) blast(g, L)
     }
 
     const active = g.lemmings.reduce((n, L) => n + (L.live ? 1 : 0), 0)
@@ -938,7 +989,9 @@ export function replay(level, grid, cmds, opts = {}) {
     }
     while (!g.end && g.tick < (opts.maxTicks || level.time * 60 + 60)) {
         const todo = byTick.get(g.tick)
-        if (todo) for (const c of todo) assign(g, c.id, c.skill)
+        // #4001: a nuke stamp converts the whole swarm, like an assignment it
+        // rides cmds with id -1 — replay must speak the same vocabulary.
+        if (todo) for (const c of todo) (c.skill === 'nuke' ? nukeAll(g) : assign(g, c.id, c.skill))
         step(g)
         if (opts.onTick) opts.onTick(g)
     }

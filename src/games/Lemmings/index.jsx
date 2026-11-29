@@ -23,7 +23,7 @@ import { makeFitCanvas } from '../../utils/fitCanvas'
 import { LEVELS, buildLevel } from './levels.js'
 import { LAYOUT } from './layout.js'
 import { PRESS, MESSAGES, certifyDemoFloat } from './attract.js'
-import { makeGame, step, solve, assign, nearestLemming, stateHash, setDial, dialEvery, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill } from './sim.js'
+import { makeGame, step, solve, assign, nearestLemming, stateHash, setDial, dialEvery, nukeAll, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -1032,6 +1032,17 @@ const LemGame = () => {
                 audioController.playTone(420 + gs.dial * 45, 0.04, 'square', 0.045)
             }
         }
+        // #4001 NUKE ALL: the original's red panic button — key N or the panel
+        // face. No confirmation (the original never asked); the arm is a low
+        // alarm rising as the fuses light, and the carpet-blast narrates itself
+        // with the existing blast voices.
+        const fireNuke = () => {
+            if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return false
+            if (!nukeAll(gs)) { audioController.playTone(140, 0.06, 'sawtooth', 0.05); return false }
+            audioController.playSweep(110, 440, 0.3, 'square', 0.06)
+            audioController.playNoise(0.22, 0.012)
+            return true
+        }
         const togglePause = () => {
             if (screenRef.current !== 'play') return
             pausedRef.current = !pausedRef.current
@@ -1071,6 +1082,8 @@ const LemGame = () => {
             // #3992: [ and ] turn the SPEED DIAL (the original's release gauge).
             if (e.code === 'BracketLeft') { turnDial(-1); return }
             if (e.code === 'BracketRight') { turnDial(+1); return }
+            // #4001: N pulls the original's panic button — every body a bomber.
+            if (e.code === 'KeyN') { fireNuke(); return }
             if (e.code === 'Space' || e.code === 'KeyZ') { applySkill(cursor.x, cursor.y); return }
             keys.add(e.code)
         }
@@ -1087,6 +1100,7 @@ const LemGame = () => {
             e.preventDefault()
             if (b.dataset.lemSkill) selectSkill(b.dataset.lemSkill)
             else if (b.dataset.lemDial) turnDial(b.dataset.lemDial === 'down' ? -1 : +1)
+            else if (b.dataset.lemNuke) fireNuke()
             else if (b.dataset.lemPause) togglePause()
             else if (b.dataset.lemFf) { ffHeld = true; ffId = e.pointerId }
         }
@@ -1174,9 +1188,11 @@ const LemGame = () => {
                     skills: { ...gs.skills },
                     spawned: gs.spawned, exited: gs.exited, dead: gs.dead, drowned: gs.drowned, need: meta.need,
                     dial: gs.dial, dialEvery: dialEvery(gs),   // #3992 SPEED DIAL: needle + live cadence
+                    nukes: gs.nukes,                            // #4001 times the panic button was pulled
+                    armed: gs.lemmings.some((L) => L.live && L.nukeAt >= 0),   // #4001 a nuke fuse is burning
                     end: gs.end, win: gs.win, score: gs.score, hash: stateHash(gs),
                     cmds: runCmds.length, gcmds: gs.cmds.length, board: board(), // #1637 gcmds = solver-line assignments too
-                    lemmings: gs.lemmings.map(L => ({ id: L.id, x: L.x, y: L.y, state: L.state, dir: L.dir, climber: L.climber, digger: L.digger, floater: L.floater, builder: L.builder, flash: L.flashT, live: L.live })),
+                    lemmings: gs.lemmings.map(L => ({ id: L.id, x: L.x, y: L.y, state: L.state, dir: L.dir, climber: L.climber, digger: L.digger, floater: L.floater, builder: L.builder, flash: L.flashT, live: L.live, nukeAt: L.nukeAt })),   // #4001: the lit fuse rides the body — QA must see it
                     planks: (() => { let n = 0; for (let i = 0; i < gs.grid.length; i++) if (gs.grid[i] === PLANK) n++; return n })(),   // #3863 wood on the board
                 }),
                 // The next move the PROVEN solver makes at this point in the
@@ -1487,6 +1503,24 @@ const LemGame = () => {
                     className="absolute left-0 right-0 z-50 flex items-start justify-start sm:justify-center flex-nowrap gap-0.5 px-1.5 py-1 overflow-x-auto pointer-events-auto font-mono bg-black/85 backdrop-blur-[2px] border-b border-amber-200/25 shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
                     style={{ top: 'calc(80px + env(safe-area-inset-top))' }}
                 >
+                    {/* #4001 NUKE ALL — the original's red face, set apart at the
+                        panel's leading edge: press it and every living lemming is a
+                        bomber on a 1 s panic fuse; the carpet-blast is instant and
+                        there is no undo. No confirmation — forfeiting is the joke. */}
+                    <button
+                        data-lem-nuke="1"
+                        aria-label="NUKE ALL"
+                        className="bg-[#7f1d1d]/90 border border-red-400/70 rounded px-1 py-0.5 text-center leading-tight select-none shrink-0"
+                    >
+                        <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" className="mx-auto">
+                            <circle cx="9" cy="7" r="6" fill="#ef4444" />
+                            <path d="M 4.4 4.8 L 7.6 6.4 M 13.6 4.8 L 10.4 6.4" stroke="#450a0a" strokeWidth="1.1" strokeLinecap="round" />
+                            <circle cx="6.8" cy="7.7" r="0.9" fill="#450a0a" />
+                            <circle cx="11.2" cy="7.7" r="0.9" fill="#450a0a" />
+                            <path d="M 6 10.6 Q 9 9 12 10.6" fill="none" stroke="#450a0a" strokeWidth="1.1" strokeLinecap="round" />
+                        </svg>
+                        <div className="text-[8px] font-black text-red-100 whitespace-nowrap">NUKE</div>
+                    </button>
                     {SKILLS.map((s) => (
                         <button
                             key={s}
