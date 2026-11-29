@@ -1071,7 +1071,11 @@ const CivilizationVGame = () => {
                     // the instanced colour buffer the renderer wrote (not a racy pixel read). The
                     // old bug painted every unseen tile the near-black UNSEEN (rgb sum ~0.07); the
                     // dim world keeps the faintest ocean well above 0.10.
-                    unseenMin: (() => { const a = view.hexes.instanceColor && view.hexes.instanceColor.array; if (!a) return null; let m = Infinity, n = 0; for (let i = 0; i < gs.tiles.length; i++) { if (gs.explored[0][i]) continue; const s = a[i * 3] + a[i * 3 + 1] + a[i * 3 + 2]; if (s < m) m = s; n++ } return n ? m : null })() }),
+                    unseenMin: (() => { const a = view.hexes.instanceColor && view.hexes.instanceColor.array; if (!a) return null; let m = Infinity, n = 0; for (let i = 0; i < gs.tiles.length; i++) { if (gs.explored[0][i]) continue; const s = a[i * 3] + a[i * 3 + 1] + a[i * 3 + 2]; if (s < m) m = s; n++ } return n ? m : null })(),
+                    // #4094 — the silhouette readback: the haze must sit BEHIND the
+                    // world. When fog equalled the backdrop the continent dissolved
+                    // into it past mid-map and the globe lost its outline.
+                    sky: { fog: view.scene.fog ? view.scene.fog.color.getHex() : null, bg: view.scene.background ? view.scene.background.getHex() : null, near: view.scene.fog ? view.scene.fog.near : null } }),
                 start: startPlay, hash: () => stateHash(gs),                 select: (id) => { pending = { select: id } },
                 recenter: () => recenter(),
                 move: (c, r) => { pending = { move: [c, r] } }, settle: () => { pending = { found: true } }, endTurn: () => { pending = { endTurn: true } },

@@ -93,6 +93,17 @@ r.check('attract mode is showing', s && s.screen === 'attract')
     const ap = await probe()
     r.check(`attract paints the world — dimmest tile off the colour buffer reads a dim world (unseenMin ${ap.unseenMin != null ? ap.unseenMin.toFixed(3) : 'n/a'})`, ap.unseenMin != null && ap.unseenMin > 0.10)
 }
+{
+    // #4094 silhouette law: the haze must sit behind the world. The old scene
+    // fogged to the exact backdrop colour from near=55 — the continent dissolved
+    // into the void past mid-map. Fog must be distinct from and brighter than
+    // the backdrop, and start past the near field.
+    const ap = await probe()
+    const hx = (n) => ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255)
+    r.check(`haze sits behind the world — fog distinct from and brighter than the backdrop (#4094)`,
+        ap.sky && ap.sky.fog != null && ap.sky.bg != null && ap.sky.fog !== ap.sky.bg && hx(ap.sky.fog) > hx(ap.sky.bg) && ap.sky.near >= 80,
+        ap.sky ? `fog #${ap.sky.fog.toString(16)} bg #${ap.sky.bg.toString(16)} near ${ap.sky.near}` : 'no sky readback')
+}
 r.check(`the world is seeded with barbarian camps (${s.campsAlive})`, s.campsAlive >= 3)
 let aiFound = false
 for (let i = 0; i < 40 && !aiFound; i++) { await wait(700); aiFound = (await probe()).totalCities > 1 }
