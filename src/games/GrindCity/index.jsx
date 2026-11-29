@@ -216,17 +216,21 @@ const GrindCityGame = () => {
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
         let demoSeen = {}
+        let demoLit = {}     // seconds each beat's chip has been on screen
+                             // (the readability floor is per beat, per visit)
+        let demoPend = {}    // beats the rider completed this frame — applied AFTER
+                             // the chip picks, so a beat the bot anticipates (B is
+                             // already held on the slope) still gets its lesson shown
         let demoId = null
         let demoT = 0
         let demoDoneV = false
         let demoSig = ''
         let demoChirped = false
         const demoMark = (id) => {
-            // the riding bot did the beat at its own gate — demonstrated. The
-            // chip stays its DEMO_MIN seconds and then retires (frame law).
+            // the riding bot did the beat at its own gate — pending proof. The
+            // chip keeps its DEMO_MIN seconds, then retires (frame law).
             if (!attractMode || coachFlags.started === 1 || demoSeen[id] === 1) return
-            demoSeen = eatBeat(demoSeen, id)
-            demoDoneV = demoDone(demoSeen)
+            demoPend[id] = true
         }
         const markBeat = (id) => {
             if (attractMode || coachFlags[id] === 1) return
@@ -916,23 +920,42 @@ const GrindCityGame = () => {
                 const teachOn = attractMode && lastInputByBot && attractV === 0 && coachFlags.started !== 1
                 if (teachOn) {
                     airT = st.air ? airT + DT : 0
-                    const want = pickDemo(st.air ? { ...st, airT } : st, demoSeen)
-                    // Latch like the live chip; retire a demonstrated beat only
-                    // after the readability floor, cap an un-followed beat at
-                    // the mercy timer but never burn it — the loop re-arms.
-                    const shown = want || demoId
+                    // Re-open gates for beats performed but never shown readable
+                    // (the bot anticipates — B is already held when the slope
+                    // arrives): the lesson must still land.
+                    const mask = { ...demoSeen }
+                    for (const h of HINTS) if (mask[h.id] === 1 && (demoLit[h.id] || 0) < DEMO_MIN) delete mask[h.id]
+                    const want = pickDemo(st.air ? { ...st, airT } : st, mask)
+                    let shown = want || demoId
+                    // Floor lock: a lesson that hasn't hit its readability floor
+                    // cannot be stepped on by the next beat — the lip slope is
+                    // also the ollie corridor, and without the lock the pump
+                    // priority would clip the fly lesson at the pop.
+                    if (demoId && (demoLit[demoId] || 0) < DEMO_MIN) shown = demoId
                     if (shown !== demoId) { demoId = shown; demoT = 0 }
-                    if (demoId) {
-                        demoT += DT
-                        if (demoSeen[demoId] === 1 ? demoT >= DEMO_MIN : demoT > HINT_TTL) demoId = null
+                    if (demoId) { demoT += DT; demoLit[demoId] = (demoLit[demoId] || 0) + DT }
+                    // Apply this frame's demonstrated beats AFTER the pick, so a
+                    // beat completed the tick its gate opened still gets shown.
+                    for (const h of HINTS) if (demoPend[h.id]) {
+                        demoSeen = eatBeat(demoSeen, h.id)
+                        demoDoneV = demoDone(demoSeen)
                     }
+                    demoPend = {}
+                    // Retire: demonstrated AND shown its floor (cumulative). An
+                    // un-followed beat hides at the mercy timer but never burns
+                    // — the loop re-arms.
+                    if (demoId && (demoSeen[demoId] === 1 ? (demoLit[demoId] || 0) >= DEMO_MIN : demoT > HINT_TTL)) demoId = null
+                    // Grab is air-bound: a promised grab closes with the air
+                    // (no "HOLD A IN THE AIR" while rolling). The owed-mask
+                    // re-opens the lesson at the next, genuinely grabbable air.
+                    if (demoId === 'grab' && !st.air && (demoSeen.grab !== 1 || (demoLit.grab || 0) >= DEMO_MIN)) demoId = null
                     if (el) {
                         if (demoId) {
                             el.textContent = (HINTS.find((h) => h.id === demoId) || HINTS[0]).text
                             el.style.opacity = 1
                         }
                     }
-                } else demoId = null
+                } else { demoId = null; demoPend = {} }
                 // card tally — React state only when it actually moves
                 const sig = `${demoSeen.pump ? 1 : 0}${demoSeen.ollie ? 1 : 0}${demoSeen.grab ? 1 : 0}`
                 if (sig !== demoSig) { demoSig = sig; setDemoV({ seen: { ...demoSeen }, done: demoDoneV }) }

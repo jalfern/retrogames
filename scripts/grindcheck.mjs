@@ -28,7 +28,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -980,6 +980,111 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const simSrc12 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about wind-in (pins/schema/RUN_V frozen)',
         !/POSE_WIND|poseKeyOf|WIND_STEP/.test(simSrc12))
+}
+
+// ── #3941 slice 13 — ATTRACT TEACHES: the classic first loop demonstrates the coach beats live ──
+{
+    // coach.js stays zero-import: the mutant re-imports itself.
+    const coRaw13 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut13 = coRaw13
+    if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 })', ', started: 0 })')
+    if (MUT === 'teachdone') coMut13 = coRaw13.replace('HINTS.every', 'HINTS.some')
+    const CD = coMut13 === coRaw13 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut13).toString('base64'))
+    const roll13 = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
+    ok('pickDemo speaks to the never-dropped-in lobby at the same honest gates, and never to a demonstrated beat (slice 13)',
+        CD.pickDemo(roll13({ slope: 0.3 }), {}) === 'pump'
+        && CD.pickDemo(roll13({ slope: 0.3 }), { pump: 1 }) === 'ollie'
+        && CD.pickDemo(roll13({ air: true, airT: 0.5 }), { pump: 1, ollie: 1 }) === 'grab'
+        && CD.pickDemo(roll13({ air: true, airT: 0.5 }), { pump: 1, ollie: 1, grab: 1 }) === null
+        && CD.pickDemo(roll13({ slope: 0.1, z: 8.5 }), {}) === null
+        && CD.pickDemo(roll13({ slope: NaN, x: NaN, z: NaN }), {}) === null
+        && CD.pickDemo(null, {}) === null && CD.pickDemo(undefined, undefined) === null)
+    ok('the tally words are honest chip words: each label sits verbatim inside its hint (slice 13)',
+        ['pump', 'ollie', 'grab'].every((id, i) => CD.DEMO_LABELS[id] && CD.HINTS[i].text.includes(CD.DEMO_LABELS[id])))
+    ok('demoDone signs off only all three, total over junk; DEMO_MIN is a floor, not a lock (slice 13)',
+        CD.demoDone({}) === false && CD.demoDone({ pump: 1, ollie: 1 }) === false
+        && CD.demoDone({ pump: 1, ollie: 1, grab: 1 }) === true
+        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, started: 1 }) === true
+        && CD.demoDone(null) === false && CD.demoDone('junk') === false
+        && CD.DEMO_MIN >= 0.3 && CD.DEMO_MIN <= 1.5)
+    // The core law drives the real bots with cabinet-mirror observation: pump
+    // lives in the bot input at the live slope mark, ollie + grab are the
+    // sim's own events, the chip latches at the gate, stays its floor seconds
+    // after the beat, and an un-followed gate hides at mercy without burning.
+    const teachDrive = (seed, v) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = v === 3 ? makeSearchBot() : makeBot(v)
+        let seen = {}, id = null, t = 0, airT = 0, ticks = 0, groundGrab = 0
+        const lit = { pump: 0, ollie: 0, grab: 0 }
+        const MIN = Math.round(CD.DEMO_MIN * 60)
+        while (ticks < 4200 && !s.done) {
+            const input = v === 3 ? searchPad(s, bot) : botPad(stateOf(s), bot)
+            step(s, input)
+            const ev = s.events.splice(0, s.events.length)
+            const st = stateOf(s); ticks++
+            // observation = cabinet predicates: pump lives in the bot input at
+            // the live slope mark, ollie + grab are the sim's own events — all
+            // held PENDING and applied after the pick, exactly like the cabinet's
+            // frame, so an anticipated beat still gets its lesson shown.
+            const pend = []
+            if (input.b && st.slope > 0.18 && seen.pump !== 1) pend.push('pump')
+            for (const e of ev) {
+                if (e === 'ollie' && seen.ollie !== 1) pend.push('ollie')
+                else if (e === 'grab' && seen.grab !== 1) pend.push('grab')
+            }
+            // chip = cabinet law: owed-gate re-open (mask), floor lock,
+            // cumulative-lit retire after demonstration, mercy hide (no burn).
+            airT = st.air ? airT + 1 : 0
+            const mask = { ...seen }
+            for (const h of CD.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < MIN) delete mask[h.id]
+            const want = CD.pickDemo(st.air ? { ...st, airT: airT * dt } : st, mask)
+            let shown = want || id
+            if (id && (lit[id] || 0) < MIN) shown = id
+            if (shown !== id) { id = shown; t = 0 }
+            if (id) { t += 1; lit[id] = (lit[id] || 0) + 1; if (id === 'grab' && !st.air) groundGrab += 1 }
+            for (const k of pend) seen = CD.eatBeat(seen, k)
+            if (id && (seen[id] === 1 ? lit[id] >= MIN : t > CD.HINT_TTL * 60)) id = null
+            if (id === 'grab' && !st.air && (seen.grab !== 1 || (lit.grab || 0) >= MIN)) id = null
+        }
+        return { seen, lit, ticks, groundGrab, done: !!s.done, score: s.score }
+    }
+    const seeds13 = [3, 7, 42, 125, 999]
+    const cls = seeds13.map((sd) => teachDrive(sd, 0))
+    ok('the CLASSIC attract loop teaches: every seed demonstrates pump + fly + grab before the line ends (slice 13)',
+        cls.every((r) => r.done && CD.demoDone(r.seen)),
+        JSON.stringify(cls.map((r) => `${r.seen.pump ? 'P' : '-'}${r.seen.ollie ? 'F' : '-'}${r.seen.grab ? 'G' : '-'}`)))
+    ok('nothing gets clipped: every demonstrated beat rides the chip for its full readability floor (slice 13)',
+        cls.every((r) => ['pump', 'ollie', 'grab'].every((id) => r.lit[id] >= Math.round(CD.DEMO_MIN * 60))),
+        JSON.stringify(cls[0].lit))
+    ok('“HOLD A IN THE AIR” never rides the ground: the grab chip closes with its air, overflow capped at the floor (slice 13 honesty)',
+        cls.every((r) => r.groundGrab <= Math.round(CD.DEMO_MIN * 60)),
+        JSON.stringify(cls.map((r) => r.groundGrab)))
+    ok('the flip + grab loops ride all three beats too — a visitor mid-rotation could still learn (slice 13)',
+        seeds13.map((sd) => teachDrive(sd, 1)).every((r) => CD.demoDone(r.seen))
+        && seeds13.map((sd) => teachDrive(sd, 2)).every((r) => CD.demoDone(r.seen)))
+    ok('the thinking loop never promises a grab it never rides: pump + fly yes, grab never — why teaching stays CLASSIC-gated (slice 13 honesty)',
+        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === undefined && r.score === 21940))
+    const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let cab13 = cab13raw
+    if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) demoMark('pump')", "stateOf(sim).slope > 0.18) void 0")
+    if (MUT === 'teachgate') cab13 = cab13raw.replace('attractV === 0 && coachFlags.started !== 1', 'attractV === 3 && coachFlags.started !== 1')
+    if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= DEMO_MIN', '(demoLit[demoId] || 0) >= 999')
+    if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
+    ok('teach wiring: the demo gate is first-timer + bot-riding + classic-loop only, pump observed in the bot input (slice 13)',
+        /const teachOn = attractMode && lastInputByBot && attractV === 0 && coachFlags\.started !== 1/.test(cab13)
+        && /lastInputByBot && input\.b && sim\.phase === 'play' && stateOf\(sim\)\.slope > 0\.18\) demoMark\('pump'\)/.test(cab13))
+    ok('teach wiring: ollie + grab retire on the real events; owed-gate mask, floor lock, floor-retire / mercy-without-burn are law (slice 13)',
+        /demoMark\('ollie'\)/.test(cab13) && /demoMark\('grab'\)/.test(cab13)
+        && /delete mask\[h\.id\]/.test(cab13)
+        && /if \(demoId && \(demoLit\[demoId\] \|\| 0\) < DEMO_MIN\) shown = demoId/.test(cab13)
+        && /demoSeen\[demoId\] === 1 \? \(demoLit\[demoId\] \|\| 0\) >= DEMO_MIN : demoT > HINT_TTL/.test(cab13)
+        && /demoId === 'grab' && !st\.air && \(demoSeen\.grab !== 1 \|\| \(demoLit\.grab \|\| 0\) >= DEMO_MIN\)/.test(cab13))
+    ok('teach wiring: the card wears the live tally, flips its lead at three, and the contract carries coach.demo in both providers (slice 13)',
+        cab13.includes('data-q="coach-tally"') && cab13.includes('data-q="coach-lead"') && /SEEN IT ALL/.test(cab13)
+        && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, done: demoDoneV \}/g) || []).length === 2)
+    const simSrc13 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('presentation by construction: the sim never hears about the demo — schema + RUN_V 7 stay frozen (slice 13)',
+        !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS/.test(simSrc13) && RUN_V === 7)
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──
