@@ -1060,6 +1060,11 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('drop density follows the rain at MY hull (Kai offline, my ski online #3220)', jsx.includes('rainAt(gs, gs.crafts[mySeat()].x, gs.crafts[mySeat()].z)') && jsx.includes('rainVis > 0.3'))
     ok('the crossing gets a wind cue', jsx.includes("e.type === 'rain'") && jsx.includes('sfx.rain(e.on)'))
     ok('the sky rides the same front-pass weather as the hull (#3348 uSky gate)', jsx.includes('const wantStorm = rainAt(gs, gs.crafts[mySeat()].x, gs.crafts[mySeat()].z)') && !jsx.includes('const wantStorm = gs.stage'))
+    // #4125: STORM BAY's ceiling must keep readable cloud structure — the single
+    // sine-band over a near-black gradient read as an unrendered void at eye level.
+    ok('#4125 storm ceiling keeps clod octaves + horizon glow, void band gone',
+        artJs2.includes('stormC *= mix(1.0, cover') && artJs2.includes('glow') &&
+        !artJs2.includes('0.72 + 0.28 * band'))
 }
 
 // --- HUD chrome clearance (#3389): the score column must never sit under chrome ----

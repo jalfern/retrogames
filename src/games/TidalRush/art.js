@@ -21,8 +21,11 @@ export const SKY_TOP = new THREE.Color(0x2e6fd4)
 export const SKY_HORIZON = new THREE.Color(0xcfe6ef)
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.42, 0.72).normalize()
 // STORM BAY palette: bruised sky, leaden horizon, cold flat light
-export const SKY_TOP_STORM = new THREE.Color(0x141a24)
-export const SKY_HORIZON_STORM = new THREE.Color(0x46525e)
+// #4125: the storm used to crush to near-black (#141a24) and read as an
+// unrendered void. Hue-rich ceiling (stormy indigo, not black) over a lit
+// slate horizon — the clouds get their structure in the shader below.
+export const SKY_TOP_STORM = new THREE.Color(0x182238)
+export const SKY_HORIZON_STORM = new THREE.Color(0x5d6f86)
 
 // ---- the sea ---------------------------------------------------------------
 export function makeSea() {
@@ -181,13 +184,25 @@ uniform float uStorm, uFlash;
 void main(){
   vec3 d = normalize(vP);
   float t = pow(clamp(d.y,0.0,1.0), 0.55);
-  vec3 c = mix(mix(uHor, uTop, t), mix(uHorStorm, uTopStorm, t), uStorm);
+  vec3 c = mix(uHor, uTop, t);
   float s = max(dot(d, normalize(uSun)), 0.0);
   c += vec3(1.0,0.92,0.7) * (pow(s, 320.0) * 2.0 + pow(s, 18.0) * 0.35) * (1.0 - uStorm);
-  // storm clouds: slow banding near the horizon + lightning underlight
-  float band = 0.5 + 0.5 * sin(d.x * 9.0 + d.z * 6.0);
-  c = mix(c, c * (0.72 + 0.28 * band), uStorm * smoothstep(0.0, 0.35, d.y));
-  c += vec3(0.9, 0.94, 1.0) * uFlash * (0.5 + 0.5 * band);
+  // #4125 storm ceiling: multi-octave rolling clods (darker bases, brighter
+  // rims), densest toward the horizon, over a silver under-cloud glow band —
+  // weather with readable structure instead of a black void. All mix-gated:
+  // uStorm=0 reproduces the sunny sky exactly.
+  float cl = 0.55 * sin(d.x * 7.0 + d.z * 4.0 + d.y * 3.0)
+           + 0.30 * sin(d.x * 17.0 - d.z * 11.0 - d.y * 5.0)
+           + 0.15 * sin(d.x * 37.0 + d.z * 29.0);
+  cl = 0.5 + 0.5 * cl;
+  float lowf = 1.0 - smoothstep(0.0, 0.5, d.y);          // clods sit heaviest low
+  float cover = mix(0.45, 1.30, cl);                     // dark base .. bright rim
+  vec3 stormC = mix(uHorStorm, uTopStorm, t);
+  stormC *= mix(1.0, cover, 0.5 + 0.5 * lowf);           // strongest at eye level
+  float glow = pow(1.0 - clamp(abs(d.y) * 2.2, 0.0, 1.0), 2.5) * (0.35 + 0.65 * cl);
+  stormC += vec3(0.55, 0.62, 0.72) * glow * 0.5;        // light leaking between clods
+  c = mix(c, stormC, uStorm);
+  c += vec3(0.9, 0.94, 1.0) * uFlash * (0.45 + 0.55 * cl);
   gl_FragColor = vec4(c,1.0);
 }`,
     })
