@@ -46,6 +46,34 @@ export function wantsCard(flags) {
     return !(flags && typeof flags === 'object' && flags.started === 1)
 }
 
+// ── #3941 slice 13: ATTRACT TEACHES ──────────────────────────────────────
+// The classic arcade demo grammar (THPS2 era): the attract loop doesn't just
+// show off — it teaches. While a first-time visitor watches, the riding bot
+// demonstrates the same three beats at the same honest gates live play uses,
+// and the card keeps score of what you've seen. Pure, like the rest of this
+// file: the cabinet owns the timers, the store and the chip; the sim never
+// hears about any of it.
+
+export const DEMO_MIN = 0.5          // seconds a demonstrated beat stays readable
+
+// Card-tally word per beat — short enough for one phone line. Honest by
+// construction: each label is a verbatim word of its hint text (grindcheck
+// pins it), so the tally never names a move the chip never said.
+export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB' }
+
+/** Pre-first-run twin of pickHint: same corridors, same priority — only the
+ *  lobby lock differs (the demo speaks before the player's first line; the
+ *  cabinet gates it to first-timers, so `started` is forced open here). */
+export function pickDemo(st, seen) {
+    return pickHint(st, { ...(seen && typeof seen === 'object' ? seen : {}), started: 1 })
+}
+
+/** All three beats demonstrated this visit? Total over junk. */
+export function demoDone(seen) {
+    const f = seen && typeof seen === 'object' ? seen : {}
+    return HINTS.every((h) => f[h.id] === 1)
+}
+
 /** Decode the store: only 1s survive, everything else reads as "never". */
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}

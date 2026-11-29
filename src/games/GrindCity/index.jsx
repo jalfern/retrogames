@@ -20,7 +20,7 @@ import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
-import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags } from './coach.js'
+import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS } from './coach.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -63,6 +63,10 @@ const GrindCityGame = () => {
     // #3941 slice 11 (#3964 finding 4): the first-line flow card on the attract,
     // shown until this device has dropped in once. null = store not read yet.
     const [coachCard, setCoachCard] = useState(null)
+    // #3941 slice 13: what the attract demo has shown this visit — the card's
+    // live tally (plain local memory; teaching is never persisted, the player's
+    // own beats still earn their own lesson in live play).
+    const [demoV, setDemoV] = useState({ seen: {}, done: false })
     // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
     // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
     // page like the record does); stageSelRef mirrors state for the loop.
@@ -207,6 +211,22 @@ const GrindCityGame = () => {
         let airT = 0          // seconds since liftoff — the grab beat's window
         const persistCoach = () => {
             try { window.localStorage.setItem(HINTS_KEY, JSON.stringify({ v: 1, ...coachFlags })) } catch { /* this visit remembers anyway */ }
+        }
+        // #3941 slice 13: the attract demo — which beats the riding bot has
+        // demonstrated this visit (memory only, never stored: watching is not
+        // practice). demoId/demoT mirror the live chip's latch for the demo.
+        let demoSeen = {}
+        let demoId = null
+        let demoT = 0
+        let demoDoneV = false
+        let demoSig = ''
+        let demoChirped = false
+        const demoMark = (id) => {
+            // the riding bot did the beat at its own gate — demonstrated. The
+            // chip stays its DEMO_MIN seconds and then retires (frame law).
+            if (!attractMode || coachFlags.started === 1 || demoSeen[id] === 1) return
+            demoSeen = eatBeat(demoSeen, id)
+            demoDoneV = demoDone(demoSeen)
         }
         const markBeat = (id) => {
             if (attractMode || coachFlags[id] === 1) return
@@ -761,6 +781,9 @@ const GrindCityGame = () => {
             // live run: attract demos, replays and the ghost never write it.
             // lastAir is stamped the same tick bigair/megair fires (sim.js).
             if (!attractMode && screenRef.current === 'play') foldRecap(recap, fresh, sim.lastAir)
+            // #3941 slice 13: pump lives in the input — the bot holding B on a
+            // real slope (the live predicate, slope > 0.18) demonstrates it.
+            if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) demoMark('pump')
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
@@ -819,8 +842,8 @@ const GrindCityGame = () => {
             for (const e of tickEvents) {
                 sound(e)
                 // #3941 slice 11: doing the beat retires the lesson (coach)
-                if (e === 'ollie') markBeat('ollie')
-                else if (e === 'grab') markBeat('grab')
+                if (e === 'ollie') { markBeat('ollie'); demoMark('ollie') }
+                else if (e === 'grab') { markBeat('grab'); demoMark('grab') }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -884,6 +907,40 @@ const GrindCityGame = () => {
                 const el = hud.coach.current
                 if (el) el.style.opacity = 0
                 coachId = null
+                // #3941 slice 13: ATTRACT TEACHES — the first CLASSIC loop
+                // demonstrates the three beats live to a first-time visitor, at
+                // the same honest gates live play uses. Honest gates: never over
+                // a banked/shared line (those are the player's own — #3401),
+                // never after the first drop-in, never in the thinking loop
+                // (its line emits no grab — the chip must not promise one).
+                const teachOn = attractMode && lastInputByBot && attractV === 0 && coachFlags.started !== 1
+                if (teachOn) {
+                    airT = st.air ? airT + DT : 0
+                    const want = pickDemo(st.air ? { ...st, airT } : st, demoSeen)
+                    // Latch like the live chip; retire a demonstrated beat only
+                    // after the readability floor, cap an un-followed beat at
+                    // the mercy timer but never burn it — the loop re-arms.
+                    const shown = want || demoId
+                    if (shown !== demoId) { demoId = shown; demoT = 0 }
+                    if (demoId) {
+                        demoT += DT
+                        if (demoSeen[demoId] === 1 ? demoT >= DEMO_MIN : demoT > HINT_TTL) demoId = null
+                    }
+                    if (el) {
+                        if (demoId) {
+                            el.textContent = (HINTS.find((h) => h.id === demoId) || HINTS[0]).text
+                            el.style.opacity = 1
+                        }
+                    }
+                } else demoId = null
+                // card tally — React state only when it actually moves
+                const sig = `${demoSeen.pump ? 1 : 0}${demoSeen.ollie ? 1 : 0}${demoSeen.grab ? 1 : 0}`
+                if (sig !== demoSig) { demoSig = sig; setDemoV({ seen: { ...demoSeen }, done: demoDoneV }) }
+                if (demoDoneV && !demoChirped) {
+                    demoChirped = true   // the lesson signed itself: a soft two-tone
+                    AC.playTone(760, 0.06, 'square', 0.045)
+                    AC.playTone(1140, 0.09, 'square', 0.045, 0.07)
+                }
             }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
@@ -1192,7 +1249,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1259,7 +1316,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1384,12 +1441,21 @@ const GrindCityGame = () => {
                         )}
                         {/* #3941 slice 11 (#3964 finding 4): a visitor who has
                             never dropped in gets the line explained in one card —
-                            the three beats, in the order the park asks for them. */}
+                            slice 13 made it live: the demo chip names each beat
+                            at the moment the bot rides it, and this tally keeps
+                            score of what you've watched. */}
                         {coachCard && (
                             <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
-                                <div className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD B ON A SLOPE = PUMP · A AT THE LIP = FLY</div>
-                                <div className="max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">HOLD A IN THE AIR = GRAB · LAND CLEAN TO BANK</div>
+                                <div data-q="coach-lead" className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">{demoV.done ? 'SEEN IT ALL — NOW DROP IN' : 'WATCH THE LOCAL — LAND CLEAN TO BANK'}</div>
+                                <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em]">
+                                    {HINTS.map((h, i) => (
+                                        <span key={h.id}>
+                                            {i > 0 && <span className="text-white/25"> · </span>}
+                                            <span className={demoV.seen[h.id] ? 'text-[#7dffb0]' : 'text-white/35'}>{DEMO_LABELS[h.id]}{demoV.seen[h.id] ? ' ✓' : ''}</span>
+                                        </span>
+                                    ))}
+                                </div>
                             </div>
                         )}
                         <div className="mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
