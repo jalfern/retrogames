@@ -732,9 +732,15 @@ else {
     r.check('a real step onto the throne opens the king fight', !!boss, boss ? 'boss combat' : 'no open door found around the throne')
     if (boss) {
         await wait(600)   // let the slide-in settle; the pulse rides bob and never stops
-        // mean brightness of a fixed box over 48 rAF frames (sampled inside the
-        // callbacks — a busy-loop around getImageData starves the paint): 48
-        // frames span >1 beat (sin(bob/5), period ~31 frames) at any frame rate
+        // mean brightness of a fixed box over a rAF-sampled window (sampled
+        // inside the callbacks — a busy-loop around getImageData starves the
+        // paint). The window spans TWO beats' worth at any frame rate: ≥96
+        // frames AND ≥1.6 s of wall time — a bare frame count aliases when
+        // paint rate drifts off the sample rate (sin(bob/5), period ~31
+        // paints): nightly 46192018416 read 7.7 through the >8 gate, ~40
+        // local runs read 8.5..14, both while the pulse demonstrably rides.
+        // A wider window can only widen a min/max — this never invents a
+        // beat; a frozen banner still fails.
         const swing = ([x, y, w, h]) => page.evaluate(async ([bx, by, bw, bh]) => {
             const d = document.querySelector('canvas[data-deep-view]').getContext('2d')
             const mean = () => {
@@ -744,7 +750,15 @@ else {
                 return s / (a.length / 4)
             }
             let mn = Infinity, mx = -Infinity
-            for (let i = 0; i < 48; i++) {
+            // 96 frames ≈ three beats (period ~31 paints), not 48, AND ≥1.6 s
+            // of wall time: CI Chrome software-renders and the paint chain can
+            // drift off the rAF sample rate, so a bare frame count can
+            // straddle <1 beat and read a full pulse shallow (nightly
+            // 46192018416: swing 7.7 at the 8 gate; ~40 local runs read
+            // 8.5..14). A wider window only ever widens a min/max, so this
+            // cannot invent a pulse — a frozen banner still fails.
+            const t0 = Date.now()
+            for (let i = 0; i < 96 || Date.now() - t0 < 1600; i++) {
                 await new Promise((res) => requestAnimationFrame(res))
                 const v = mean()
                 if (v < mn) mn = v
