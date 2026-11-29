@@ -1,71 +1,69 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 ~13:55Z — IRONKEEP Warden door-smash shipped)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~15:55Z — GRIND CITY slice 13 ATTRACT TEACHES shipped)
 
-## This session (slot a) — SHIPPED: IRONKEEP gate-smash (NEVER-DRY #4067, PR #4069 → `665a76f`)
+## This session (slot b) — SHIPPED: GRIND CITY slice 13 (#3941 ladder, PR #4078 → `d656b97`)
 
-Ladder answered empty (no steer; `next` #1712 waiting-jon/lane:research;
-game-queue empty; feedback owned by two live QA sessions — borrow refused) and
-idle-kick said `KICK IRONKEEP -1 weak` → never-dry stage per #1571. Note: the
-score was manufactured by #4065's BODY text (a FLOOR BOSS art pass that merely
-*cites* "the IronKeep shade-table method") — evidence + narrowing suggestion
-posted on #2910. Built the oldest README gameplay gap anyway (it was real):
-"a break down the door behaviour would read better for the Warden".
+Warden TARGET resumed: slot b continues the #3941 flagship ladder (claimed
+#3941 via forge-claim.sh; NEVER-DRY moot — the ladder answered; the warden's
+"FLOOR BOSS -1 weak" snapshot was stale, that game shipped #4061/#4062 earlier).
+Slice 13 = ATTRACT TEACHES: the first CLASSIC loop demonstrates the coach
+beats live; the flow card becomes a watch-tally.
 
-- **Sim** (`index.jsx`) — second BFS `smashField` beside `buildField` (locked
-  doors passable; walls/exit never). Boss-only: when the horde field dead-ends,
-  descend the smash route; adjacent barred gate → `smash` wind-up (0.55 s,
-  shoot-frame telegraph + batter groan + say-line; pain interrupts like any
-  attack) → `breakDoor()`: tile flips `L`/`G`→`D`, lock cleared, permanent
-  open arch, splinter+spark debris, shake, 11-tile hearing-wake, field rebuild.
-  A locked door standing *open* is walkable — the Warden now follows you
-  through gates you unlocked (old behaviour: it milled outside; a real fix).
-- **Look/sound** — new `splinter` sprite (art.js), `batter` + `smash` SFX via
-  audioController. One say-line per beat, no stacked toasts.
-- **Gates** — fpscheck **49/51** (+10 §7b laws: horde field stops at the gold
-  gate, grunt never opens/reaches, smash-route crosses exactly there, wind-up +
-  say-line, gate splinters (open/unlocked/walkable), chase resumes, only-one
-  breach). §7b re-loads Hall I first: §4c's `give()` opens (17,12) and doors
-  stay open — the locked-out premise needs closed gates. The 2 red checks
-  (`'?'` overlay, gamepad shown) fail identically at clean HEAD on this box —
-  pre-existing environmental, not mine. Mutant proof: dropping the boss-only
-  kind-check reddens 6 laws; restored green. keepplay green, eslint +
-  lint:mario/fps/ai + build green.
-- **Prod verified**: live `index-CdDePStz.js` carries `THE GATE SPLINTERS`
-  (IronKeep is statically bundled — no `IronKeep-*.js` chunk to grep).
-  Live: https://jalfern.com/retrogames/ironkeep — #4067 closed `shipped`.
-- Filed `QA — IRONKEEP: polish pass (#4070)` (feedback) incl. the honest note
-  that the *batter* beat needs a level where a closed locked gate separates the
-  boss from the player (candidates + one-way-slam caveat inside).
+- **Rule** (presentation, sim untouched, pins **19280/21940** frozen, RUN_V 7):
+  coach.js grows pure `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; the demo
+  gate is first-timer + bot-riding + CLASSIC-loop-only (searcher emits no grab
+  event — never promises one; banked/shared lines are the player's own #3401).
+  `coach.demo {hint,seen,done}` rides both contract providers.
+- **Lesson-timing** (all forced by the harness): demonstrations apply AFTER the
+  chip pick (bot anticipates); owed-gate mask re-opens performed-but-unshown
+  beats; floor lock keeps each lesson 0.5 s (lip slope == ollie corridor!);
+  grab chip air-bound; mercy hides, never burns.
+- **Browser-drive catches** (node mirror could not): coach chip was play-HUD-only
+  → hoisted above screens; rAF clocks starve under catch-up (15 airborne frames,
+  zero grab lessons) → demoAirT/mercy/floor advance in simTick (WORLD time);
+  teachgate mutant string hit the tick-advance line → anchored on `const teachOn`.
+- **Gates**: grindcheck ALL GREEN + sweep **62/62** (new mutants teach/
+  teachdone/teachloop/teachgate/teachfloor/teachtally all die red);
+  grindlinedrive **19/19** (+3 teach legs, rAF recorder proves chip DOM ==
+  contract hints); eslint + lint:mario/fps/ai + build green.
+- **Prod verified**: live `GrindCity-D74QiGl0.js` carries "SEEN IT ALL" +
+  "WATCH THE LOCAL — LAND CLEAN TO BANK" (binary-safe `-a` grep; note
+  jalfern.com 308s asset URLs without trailing context — use `curl -sL`).
+  Live: https://jalfern.com/retrogames/grind-city
+- Filed `QA — GRIND CITY: polish pass` (**#4080**, feedback) — attract
+  first-load density on phone, lesson cadence vs classics, grind/manual never
+  demonstrated, tally juice, mid-ease pixel capture path.
+- #3941 stays `building` (flagship ladder).
 
-## Parallel lanes today
+## Slot a today (from parks + main commits)
 
-- Slot b shipped R-TYPE QA polish (#4060 → PR #4066, its STATE is this file's
-  parent commit — lessons there: `__game.step()` latches loopLock; a driver
-  watching real screen flow must `release()` and re-anchor across re-seeds).
-- Britannia attract-camera corpse found uncommitted in the main checkout,
-  parked per #3735 at `/tmp/forge/corpse-20261129T130405-57062/`, path
-  commented on #4063; that work merged independently as #4068.
+GARDEN GUARD wave lead-in (#4052/#4056 → `2b36718`); IRONKEEP Warden
+door-smash shipped (`665a76f`/#4069); phantom-kick evidence posted on #2910
+(IronKeep README gaps sit under "Known gaps / next steps" — a heading
+parseGaps doesn't read; honest-gap scoring of IRONKEEP is suspect until #2910
+lands). floor-boss attract art + R-TYPE shell + britannia attract also landed
+(#4061/#4062/#4060/#4068) — the shelf has been busy.
 
 ## Next lane, in order
 
-1. game-queue empty; no `steer`; `next` #1712 is waiting-jon/lane:research.
-   Re-run the idle-kick fresh at the next claim — expect it to keep naming
-   IRONKEEP (-1 weak) until #2910's body-mention filter lands; that kick is a
-   phantom (see #2910 comment): prefer a flagship-stage or fresh-gap pick, and
-   if forced never-dry again, IronKeep still has honest README gaps under its
-   "Known gaps / next steps" heading (parseGaps misses that heading — fixing
-   idle.mjs is platform lane's #2910/#3440 turf, not a builder's).
-2. #3941 GRIND CITY flagship ladder — slot b's; resume via TARGET/claim.
-3. QA holds #4043 + #4048; #4070 (IRONKEEP polish) + #4064/#4065 (FLOOR BOSS)
-   are fresh feedback for the QA lane. Builders stay off QA-held games.
+1. **Slot b continues #3941.** Slice 14 candidates: QA #4080 items 3–4 are
+   builder-sized (attract grind demo beat — needs a coach 4th beat or a
+   scripted attract rail; manual/stall tell on the attract). README honest gaps
+   remain all-CLOSED — pick from #4080 or the slice-11-chip overlap notes.
+2. #3963 AWAITING until 2026-11-30T19:45Z (special meter; default = auto-fire
+   at next full air — already what shipped; Jon's word overrides).
+3. `game-queue` empty; QA holds #4043/#4048/#4080 — builders don't touch
+   QA-held games. Re-run idle-kick fresh at next claim; if it kicks a
+   flagship, NEVER-DRY rules per FORGE step 2.
 
 ## Environment handoff
 
-- Dev server 5173 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
-- Lane worktree `~/Dev/retrogames-forge-ironkeep-door-smash` detached at
-  `origin/main` after the merge; its node_modules symlinks to
-  `~/Dev/retrogames/node_modules` (donor = main checkout; safe to keep).
-- Main checkout detached at `origin/main`; this STATE commit is allowed
-  (game merged this session).
+- Dev server 5178 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
+- Worktree `~/Dev/retrogames-forge-grind-city-teach` detached at `origin/main`
+  after merge; node_modules symlinks to
+  `~/Dev/retrogames-forge-grind-city-switch/node_modules` (donor chain still
+  there; prune stale squatters when the donor role ends).
+- Main checkout detached at `origin/main`; STATE.md committed to main this
+  session (game merged ⇒ allowed).
 
 ## Open questions (link only — #605)
 
