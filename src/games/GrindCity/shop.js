@@ -9,6 +9,9 @@
 // sell your socks and you've made your first skate money.
 
 export const SHOP_KEY = 'grindcity.shop.v2'
+// yesterday's key: slice 16 lived at v1 — the cabinet probes it when the v2
+// store is absent, so real players keep their wallets across the upgrade.
+export const SHOP_KEY_V1 = 'grindcity.shop.v1'
 export const WALLET_CAP = 999
 export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 
@@ -34,8 +37,8 @@ export const GEAR = [
 // HALO is the slot's flex, the FULL KIT the armored top rung.
 export const HELMS = [
     { id: 'cap', name: 'PLAZA CAP', cost: 0, color: 0xf7a51b, metal: 0 },
-    { id: 'cranium', name: 'CRANIUM CAP', cost: 6, color: 0xe8503a, metal: 0 },
-    { id: 'halo', name: 'HALO CHROME', cost: 14, color: 0xcfd6de, metal: 0.95 },
+    { id: 'cranium', name: 'CRANIUM CAP', cost: 4, color: 0xe8503a, metal: 0 },
+    { id: 'halo', name: 'HALO CHROME', cost: 12, color: 0xcfd6de, metal: 0.95 },
 ]
 export const PADS = [
     { id: 'none', name: 'BARE BONES', cost: 0, color: 0x000000, kit: 0 },

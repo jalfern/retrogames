@@ -21,7 +21,7 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from 
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -231,7 +231,7 @@ const GrindCityGame = () => {
         // mutation rides the closure, only persistence is skipped.
         let shop = freshShop()
         try {
-            const raw = window.localStorage.getItem(SHOP_KEY)
+            const raw = window.localStorage.getItem(SHOP_KEY) ?? window.localStorage.getItem(SHOP_KEY_V1)   // v2 first; yesterday's card at the v1 key still shops
             const loaded = loadShop(raw)   // v2 kept; an honest slice-16 v1 store migrates (slice 17)
             if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
@@ -1712,7 +1712,7 @@ const GrindCityGame = () => {
                                     const sellable = isSocks && shopV.socks
                                     const owned = g.cost === 0 ? !sold : shopV.owned[slot.key].includes(g.id)
                                     const afford = canBuy(shopV, g.id)
-                                    const act = (worn || sold) ? null : sellable ? () => hud.shopFn.current.sell() : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
+                                    const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
