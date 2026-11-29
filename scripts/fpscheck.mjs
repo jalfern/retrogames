@@ -360,6 +360,87 @@ const others = (await st()).doors.filter(d => d.broken)
 await r.check('only the barred gate was broken', others.length === 1 && others[0].x === 10 && others[0].y === 6,
     JSON.stringify(others.map(d => [d.x, d.y])))
 
+// 7c. (#4073) The batter stage: Hall III opens barred. Both gates of the black hall
+// are iron-locked at level start, so the horde field dead-ends at the Warden and the
+// smash route ends at the main gate — the batter beat fires in normal play. The iron
+// key in the west vault keeps the quiet route honest: an open door is never battered.
+await call('gotoLevel', 2)
+await call('setHealth', 9999)
+await call('seed', 4073)
+const gateH3 = async (x, y) => (await st()).doors.find(d => d.x === x && d.y === y) || null
+
+const cMain0 = await gateH3(12, 17), cShrine0 = await gateH3(16, 11)
+await r.check('the black hall opens barred at both gates',
+    !!cMain0 && cMain0.lock === 'L' && cMain0.open === 0 && !!cShrine0 && cShrine0.lock === 'L' && cShrine0.open === 0,
+    JSON.stringify([cMain0, cShrine0]))
+await r.check('the iron key waits in the west vault',
+    (await call('props')).some(p => p.kind === 'keyIron' && p.x < 9 && p.y < 11 && !p.gone),
+    JSON.stringify((await call('props')).filter(p => p.kind === 'keyIron').map(p => [p.x, p.y])))
+
+// Park at the barred main gate: the field cannot reach the Warden, the smash route can.
+await call('warp', 10.5, 17.5, 0)
+await call('step', 10)
+await r.check('the sealed hall dead-ends the horde field at the Warden',
+    (await call('fieldAt', 15, 16)) >= 32767, `field=${await call('fieldAt', 15, 16)}`)
+await r.check('the smash route reaches through the barred gate',
+    (await call('smashAt', 15, 16)) < 32767 && (await call('fieldAt', 12, 17)) >= 32767,
+    `smash=${await call('smashAt', 15, 16)} field(gate)=${await call('fieldAt', 12, 17)}`)
+const cid = (await call('list')).find(e => e.kind === 'boss').id
+const cB0 = await byId(cid)
+await r.check('the Warden sentinels the barred main gate',
+    !!cB0 && Math.hypot(cB0.x - 15.5, cB0.y - 16.5) < 1 && !cB0.awake,
+    cB0 ? `at ${cB0.x},${cB0.y} awake=${cB0.awake}` : 'missing')
+
+await call('wake')
+let cWind = false, cBreak = false, cMsg = ''
+for (let i = 0; i < 80 && !cWind; i++) {
+    await call('step', 4)
+    const w = await byId(cid)
+    if (w && w.state === 'smash') { cWind = true; cMsg = (await st()).msg }
+}
+await r.check('blocked and woken, the Warden batters the main gate', cWind && /BATTERS THE GATE/.test(cMsg), `msg="${cMsg}"`)
+for (let i = 0; i < 40 && !cBreak; i++) {
+    await call('step', 6)
+    const g = await gateH3(12, 17)
+    cBreak = !!g && !!g.broken
+}
+const cMain1 = await gateH3(12, 17)
+await r.check('the barred main gate splinters', !!cMain1 && !!cMain1.broken && cMain1.open >= 1 && cMain1.lock === null, JSON.stringify(cMain1))
+await r.check('the breach is walkable', !(await call('solidAt', 12, 17)))
+let cRe = false
+for (let i = 0; i < 30 && !cRe; i++) {
+    await call('step', 10)
+    const w = await byId(cid)
+    cRe = !!w && Math.hypot(w.x - 10.5, w.y - 17.5) < 3
+}
+await r.check('the Warden pours through the breach', cRe, 'warden never reached the gate mouth')
+const cShrine1 = await gateH3(16, 11)
+await r.check('the shrine gate stays barred (the breach already feeds the chase)',
+    !!cShrine1 && !cShrine1.broken && cShrine1.lock === 'L', JSON.stringify(cShrine1))
+
+// The quiet route is honoured: doors standing open are never battered — the Warden
+// walks the opened gate instead (the key route is a choice, not a missed feature).
+await call('gotoLevel', 2)
+await call('setHealth', 9999)
+await call('seed', 4073)
+await call('openAll')
+await call('wake')
+const qid2 = (await call('list')).find(e => e.kind === 'boss').id
+let cWind2 = false, cQuiet = false
+for (let i = 0; i < 120 && !cQuiet && !cWind2; i++) {
+    await call('step', 4)
+    const w = await byId(qid2)
+    if (w && w.state === 'smash') cWind2 = true
+    cQuiet = !!w && Math.hypot(w.x - 3.5, w.y - 18.5) < 6
+}
+await r.check('an open gate is never battered — the quiet route walks it', !cWind2 && cQuiet,
+    `windup=${cWind2} reached=${cQuiet}`)
+await r.check('the quiet hall keeps every lock on its gates',
+    (await st()).doors.every(d => !d.broken), JSON.stringify((await st()).doors.filter(d => d.broken).map(d => [d.x, d.y])))
+
+// §8 below assumes Hall I (its exit warp and next-hall check) — restore it.
+await call('gotoLevel', 0)
+
 // 8. The exit ends the hall and loads the next one.
 await call('setHealth', 9999)
 await call('warp', 26.5, 7.5, 0)
@@ -389,6 +470,8 @@ await r.check('game over returns to the title', (await st()).mode === 'attract')
 
 // 10. The finale: the Warden must wake when it sees you, be killable by the
 // lancer, and the last exit must end the game rather than hang on the fanfare.
+// (#4073: the Warden now sentinels just inside the barred main gate, so the
+// finale parks east of it and faces west — bolt direction follows the view.)
 await call('freeze', true)
 await call('gotoLevel', 2)
 await call('setHealth', 9999)
@@ -396,7 +479,7 @@ await call('give')
 await call('seed', 5150)
 const boss = (await call('list')).find(e => e.kind === 'boss')
 await r.check('the black hall has a warden', !!boss, boss ? `hp=${boss.hp}` : 'missing')
-await call('warp', 16.5, 16.5, 0)
+await call('warp', 18.5, 16.5, Math.PI)
 await call('step', 40)
 const bwake = (await byId(boss.id))
 await r.check('the warden wakes when it sees you', !!bwake && bwake.awake, `awake=${bwake?.awake}`)
