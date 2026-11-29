@@ -882,6 +882,9 @@ export const GAMES = [
     ,
     {
         path: "/ultima1",
+        // #4130: the DOS pad owns the bottom band — the fixed JALFERN.COM mark
+        // painted over the d-pad/ESC row (#3436 precedent). All five shells.
+        footer: 'none',
         builtBy: 'claude',
         added: '2026-04-12',
         component: Ultima1Game,
@@ -893,6 +896,7 @@ export const GAMES = [
     ,
     {
         path: "/ultima2",
+        footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-03-19',
         component: Ultima2Game,
@@ -904,6 +908,7 @@ export const GAMES = [
     ,
     {
         path: "/ultima4",
+        footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-11',
         component: Ultima4Game,
@@ -915,6 +920,7 @@ export const GAMES = [
     ,
     {
         path: "/ultima3",
+        footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-12',
         component: Ultima3Game,
@@ -926,6 +932,7 @@ export const GAMES = [
     ,
     {
         path: "/ultima5",
+        footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-12',
         component: Ultima5Game,
