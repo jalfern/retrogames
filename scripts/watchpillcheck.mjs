@@ -95,6 +95,15 @@ const REQUIRED_INSET = { top: 'sat', right: 'sar', bottom: 'sab', left: 'sal' }
 // ride. The exemption is pinned positively (dock + --sar must be present) so it
 // can never rot into a silent hole.
 const DOCKED = ['Zork']
+// #3982: a SYMMETRIC top-centre pill (#3977 moved TALK ME DOWN's here) is a
+// placement no corner anchor can express — `left: 50%` rides no inset because it
+// needs none: the pill's edges sit at 50% ± PILL_W/2 on every viewport, so no
+// notch can reach it and the top-right PAUSE column stays clear by symmetry.
+// Like DOCKED (#1663) the exemption is pinned positively — top+--sat AND
+// left:'50%' AND the translateX(-50%) must ALL be present, and the centred
+// rect is still fit-checked + PAUSE-checked per viewport below — so dropping
+// any single part lands in the failed branch, never a silent hole.
+const CENTERED = ['TalkMeDown']
 let worstChromeGap = Infinity, worstChromeGame = ''
 for (const g of games) {
     const src = read(`../src/games/${g}/index.jsx`)
@@ -110,6 +119,33 @@ for (const g of games) {
     const top = OFF(wrapper, 'top'), bottom = OFF(wrapper, 'bottom')
     const right = OFF(wrapper, 'right'), left = OFF(wrapper, 'left')
     if (!rep.check(`${g}: pill wrapper has a parsed edge style`, wrapper.includes('style={{'))) continue
+    // #3982 SYMMETRIC top-centre pill: left:50% + translateX(-50%) needs no
+    // horizontal inset (edges ride 50% ± PILL_W/2). Pinned positively — the
+    // vertical anchor must ride its inset AND left:'50%' AND the transform must
+    // all be present — then the centred rect is fit-checked + PAUSE-checked per
+    // viewport, so dropping any part fails rather than silently skipping.
+    if (CENTERED.includes(g)) {
+        const centredOk = Boolean(top || bottom)
+            && (top ? top.has === 'sat' : bottom.has === 'sab')
+            && /left:\s*'50%'/.test(wrapper)
+            && /transform:\s*'translateX\(-50%\)'\s*[,}]/.test(wrapper)
+        rep.check(`${g}: centred pill pinned (vertical inset + left:'50%' + translateX(-50%))`,
+            centredOk, wrapper.trim().slice(0, 110))
+        if (!centredOk) continue
+        for (const vp of VPS) {
+            const y = top ? vp.sat + top.base : vp.h - (bottom.base + (vp.sab || 0)) - PILL_H
+            const pill = { x: vp.w / 2 - PILL_W / 2, y, w: PILL_W, h: PILL_H }
+            if (!(pill.x >= 0 && pill.y >= vp.sat && pill.x + pill.w <= vp.w && pill.y + pill.h <= vp.h)) {
+                rep.check(`${g}: pill inside ${vp.name}`, false, JSON.stringify(pill))
+            }
+            if (top) {
+                const pz = pauseRect(vp)
+                if (intersect(pill, pz)) rep.check(`${g}: centred pill clears PAUSE on ${vp.name}`, false, JSON.stringify(pill))
+            }
+        }
+        rep.info(`${g} ok (centred)`, `${vpSummary()}`)
+        continue
+    }
     // the wrapper must anchor on one vertical and one horizontal edge, and EVERY
     // anchor must ride its inset. (A mutant that drops --sat must land in the
     // failed branch — silently skipping an unparseable edge was a hole in the
