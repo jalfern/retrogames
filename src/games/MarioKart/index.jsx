@@ -225,7 +225,7 @@ export default function MarioKart() {
                 if (fr > 0) {
                     for (let x = 0; x < W; x++) {
                         const tx = wx | 0; const ty = wy | 0
-                        const c = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0x30a028 : gnd[ty * TX + tx]
+                        const c = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0xff30a028 : gnd[ty * TX + tx]
                         const r = c & 255; const gg = (c >> 8) & 255; const b = (c >> 16) & 255
                         px[o++] = ((r + (FOG_C[0] - r) * fr) | 0) | (((gg + (FOG_C[1] - gg) * fr) | 0) << 8) | (((b + (FOG_C[2] - b) * fr) | 0) << 16) | 0xff000000
                         wx += stepX; wy += stepY
@@ -233,7 +233,7 @@ export default function MarioKart() {
                 } else {
                     for (let x = 0; x < W; x++) {
                         const tx = wx | 0; const ty = wy | 0
-                        px[o++] = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0x30a028 : gnd[ty * TX + tx]
+                        px[o++] = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0xff30a028 : gnd[ty * TX + tx]
                         wx += stepX; wy += stepY
                     }
                 }
@@ -267,7 +267,14 @@ export default function MarioKart() {
                 const s = PP / pr.f
                 const sy = HORIZON + CAM_H * s
                 const sx = W / 2 + pr.l * s
-                const w = Math.min(300, it.w * s * 0.9); const h = Math.min(320, it.h * s * 0.9)
+                // size is 1/f, but never wider than a third of the
+                // canvas: a 300px cap on a 256-ish backing store let the
+                // kart, the trees and the boxes swallow the frame. Scale
+                // is capped by the same 1/f law, just to the frame's
+                // own edge, preserving the sprite's aspect ratio.
+                const capW = Math.round(W * 0.34); const capH = Math.round(H * 0.40)
+                const k = Math.min(s * 0.9, capW / it.w, capH / it.h)
+                const w = it.w * k; const h = it.h * k
                 const bob = it.bob ? Math.sin(g.tick * 0.1 + it.x) * 3 * s : 0
                 if (sx + w < 0 || sx - w > W) continue
                 const ga = it.ghost ? 0.45 : 1
