@@ -549,8 +549,14 @@ const PickRushGame = () => {
                 ctx.fillStyle = '#1a222e'; ctx.fillRect(sh[0], sh[1], sh[2] * 12, sh[3] > 5 ? 14 : 12)
                 for (let k = 0; k < sh[2]; k++) {
                     const boxH = 5 + ((k * 7 + sh[0]) % 4)
+                    const cx = sh[0] + 2 + k * 12
+                    const cy = sh[1] - boxH + 2
                     ctx.fillStyle = ['#22303f', '#2a2a1e', '#1e2c26'][k % 3]
-                    ctx.fillRect(sh[0] + 2 + k * 12, sh[1] - boxH + 2, 9, boxH)
+                    ctx.fillRect(cx, cy, 9, boxH)
+                    // 1px rim — the lamps' glow catches the top edge, the side
+                    // catches cool slate; silhouettes read deep against the void
+                    ctx.fillStyle = 'rgba(255,214,130,0.34)'; ctx.fillRect(cx, cy, 9, 1)
+                    ctx.fillStyle = 'rgba(150,180,205,0.22)'; ctx.fillRect(cx, cy, 1, boxH)
                 }
                 ctx.fillStyle = '#232e3c'; ctx.fillRect(sh[0], sh[1] + 3, sh[2] * 12, 2)
             }
