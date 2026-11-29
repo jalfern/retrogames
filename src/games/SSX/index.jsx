@@ -1579,11 +1579,8 @@ const SSXGame = () => {
                 </div>
             )}
             {play && !paused && (
-                // #3960 compact — the landscape full pad stacks portrait here:
-                // left cluster x0..344, face cluster x536+, leaving a bottom-centre
-                // corridor between them under the boost meter. WATCH docks there,
-                // clear of every leaf button.
-                <div className="fixed z-50 pointer-events-auto" style={compact
+                // #3960 compact — dock the full-pad bottom-centre corridor.
+                <div className="fixed z-50 pointer-events-auto" style={compact /* watch-wrapper-corridor */
                     ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
                     : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
