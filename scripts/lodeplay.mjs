@@ -245,6 +245,27 @@ r.check('the background is the original dark navy (not the old near-black)',
     && bgPx.r + bgPx.g + bgPx.b < 150 && bgPx.r + bgPx.g + bgPx.b > 25,
     JSON.stringify(bgPx))
 
+// 3d — #4022: ART.md's "texture, not flat fills". A pure-air cell reads as
+// dark masonry: mortar joints are present (pixels a shade below the navy),
+// while every pixel stays at-or-darker than the navy's sum (60) — so the
+// hue law above still holds and no bright-filtered fixture read can catch
+// the wall. A flat-fill revert kills this law.
+const wallGrade = await page.evaluate(([x, y]) => {
+    const c = document.querySelector('canvas[data-lode-stage]')
+    const d = c.getContext('2d').getImageData(x * 20 + 3, y * 22 + 3, 14, 16).data
+    let joints = 0, over = 0, n = 0
+    for (let i = 0; i < d.length; i += 4) {
+        const s = d[i] + d[i + 1] + d[i + 2]
+        n++
+        if (s < 50) joints++          // darker than the navy face: mortar/grit
+        if (s > 60) over++           // must never happen (fixture reads stay pure)
+    }
+    return { joints, over, n }
+}, [2, 1])
+r.check('the back wall is dressed masonry, not a flat fill, and never brighter than navy (#4022)',
+    wallGrade && wallGrade.joints >= 20 && wallGrade.over === 0,
+    JSON.stringify(wallGrade))
+
 // 4 — face and push DOWN at spawn: the diagonal brick below opens a live HOLE,
 // which the sim's fuse grows back into brick after the ~5 s hold
 await page.evaluate(() => window.__lodeTest.start(0))

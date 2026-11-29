@@ -353,7 +353,7 @@ const LodeRunnerLiteGame = () => {
 
         // ---------------------------------------------------------------- paint ----
         const paintBg = () => {
-            bgx.fillStyle = '#0a0e24'   // the original's dark navy vault
+            bgx.fillStyle = art.wallPattern || (art.wallPattern = bgx.createPattern(art.wall, 'repeat'))   // #4022: dark masonry, not a flat fill
             bgx.fillRect(0, 0, PXW, PXH)
             const src = screenRef.current === 'attract' && demoG ? demoG : gs
             const now = performance.now()
