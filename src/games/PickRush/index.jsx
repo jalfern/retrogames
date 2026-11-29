@@ -942,17 +942,38 @@ const PickRushGame = () => {
             ctx.fillStyle = near && tick % 16 < 8 ? '#ffd23f' : '#8fa8c0'
             ctx.font = `bold ${near ? 9 : 8}px monospace`
             ctx.fillText(`QUOTA ${gs.correct}/${q}`, VIEW_W / 2, 24)
-            // fuse box
-            ctx.textAlign = 'right'
-            ctx.fillStyle = '#8fa8c0'; ctx.font = 'bold 8px monospace'
-            ctx.fillText('FUSES', VIEW_W - 8, 9)
-            for (let i = 0; i < FUSES; i++) {
-                const alive = i >= gs.warnings
-                const fx = VIEW_W - 12 - i * 11
-                ctx.fillStyle = alive ? (gs.warnings === FUSES - 1 && tick % 24 < 12 ? '#ff9d4f' : '#5dff8f') : '#3a2020'
-                circle(ctx, fx, 17, 3.4); ctx.fill()
-                ctx.strokeStyle = '#0d131b'; ctx.lineWidth = 1; circle(ctx, fx, 17, 3.4); ctx.stroke()
-                if (!alive) { ctx.strokeStyle = '#5c3030'; ctx.beginPath(); ctx.moveTo(fx - 2.4, 15); ctx.lineTo(fx + 2.4, 19); ctx.stroke() }
+            // #4042 — the fuse box docks CENTRE below QUOTA, not in the top-right
+            // corner: the docked WATCH pill hangs over exactly that viewport column
+            // at mid-size windows and buried the FUSES label there (the LL #3566
+            // lesson — a centred row can never reach the right-anchored pill at
+            // any viewport). Same dark-chip language as the wave-pip row; the
+            // #2734 REC beacon rides along, so only chrome sits under the pill's
+            // column now. Painter-only: sim, cadence and semantics unchanged.
+            {
+                const rec = Boolean(episode)
+                const half = rec ? 42 : 31 // half chip width, canvas px (pinned by watchpillcheck)
+                const cx = VIEW_W / 2
+                ctx.fillStyle = 'rgba(8,12,18,0.72)'; ctx.fillRect(cx - half, 27, half * 2, 13)
+                ctx.strokeStyle = 'rgba(96,120,145,0.35)'; ctx.lineWidth = 1
+                ctx.strokeRect(cx - half + 0.5, 27.5, half * 2 - 1, 12)
+                ctx.textAlign = 'right'; ctx.fillStyle = '#8fa8c0'; ctx.font = 'bold 7px monospace'
+                ctx.fillText('FUSES', cx - 5, 36)
+                for (let i = 0; i < FUSES; i++) {
+                    const alive = i >= gs.warnings
+                    const fx = cx + 2 + i * 8
+                    ctx.fillStyle = alive ? (gs.warnings === FUSES - 1 && tick % 24 < 12 ? '#ff9d4f' : '#5dff8f') : '#3a2020'
+                    circle(ctx, fx, 33.5, 2.9); ctx.fill()
+                    ctx.strokeStyle = '#0d131b'; ctx.lineWidth = 1; circle(ctx, fx, 33.5, 2.9); ctx.stroke()
+                    if (!alive) { ctx.strokeStyle = '#5c3030'; ctx.beginPath(); ctx.moveTo(fx - 2.1, 31.7); ctx.lineTo(fx + 2.1, 35.3); ctx.stroke() }
+                }
+                if (rec) {
+                    const lit = tick % 40 < 24
+                    ctx.fillStyle = lit ? '#ff5a4f' : '#5c2622'
+                    circle(ctx, cx + 25, 33.5, 2.6); ctx.fill()
+                    ctx.textAlign = 'left'; ctx.fillStyle = lit ? '#e8a49a' : '#7a4a44'
+                    ctx.font = 'bold 7px monospace'
+                    ctx.fillText('REC', cx + 29, 35.5)
+                }
             }
             // combo
             if (gs.combo >= 2) {
@@ -960,17 +981,9 @@ const PickRushGame = () => {
                 ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'
                 ctx.fillText(`×${gs.combo}`, 92, 22)
             }
-            // #2734 REC beacon — night-shift dashcam: this take is being
-            // stored as a labelled Plaicraft episode. Its blink rides the
-            // house fuse pulse cadence; the dark phase goes ember-dim.
-            if (episode) {
-                const lit = tick % 40 < 24
-                ctx.fillStyle = lit ? '#ff5a4f' : '#5c2622'
-                circle(ctx, VIEW_W - 44, 24, 2.6); ctx.fill()
-                ctx.fillStyle = lit ? '#e8a49a' : '#7a4a44'
-                ctx.font = 'bold 7px monospace'
-                ctx.fillText('REC', VIEW_W - 8, 26)
-            }
+            // #2734 REC beacon — moved Centre with the fuse box in #4042 (above);
+            // its blink still rides the house fuse-pulse cadence, dark phase
+            // ember-dim, and it still only burns while an episode records.
             // wave-progress pips (#2223): one lamp per piece in the wave on the
             // line — still-coming pieces glow ice-blue, pieces that have ridden
             // in go dark, so the burst can be counted before it lands. The row

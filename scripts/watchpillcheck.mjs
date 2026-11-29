@@ -314,6 +314,46 @@ const scEntry = scCfg.slice(scCfg.indexOf("path: '/simcity-min'"), scCfg.indexOf
 rep.check("pin: /simcity-min keeps footer:'none' — the tool strip owns the bottom band (#3882)",
     /path: '\/simcity-min',[\s\S]{0,200}footer: 'none'/.test(scCfg), scEntry.slice(0, 80))
 
+// ---- PickRush #4042 — fuse chip centred; nothing game-inked under the pill ----------
+// The fuse box + REC beacon sat in the canvas top-right corner, and the docked
+// WATCH pill hangs over exactly that viewport column at mid-size windows (QA
+// reproduced FUSES buried at 640x520, REC buried at 700x500). They now ride a
+// centred dark chip below QUOTA — the wave-pip backing language, and the LL
+// #3566 lesson: a centred element cannot reach the right-anchored pill column
+// at any viewport. Pins + a re-derived clearance over every viewport whose
+// stage fits (the collision window included, plus the tightest small-width
+// windows, which are stricter than any real phone landscape).
+const prIdx = read('../src/games/PickRush/index.jsx')
+const PR_HALF_REC = 42, PR_HALF = 31, PR_BAND = [27, 40]  // canvas units (pinned below)
+rep.check('pin: PickRush fuse box + REC left the top-right corner (#4042)',
+    !prIdx.includes("ctx.fillText('FUSES', VIEW_W - 8, 9)") &&
+    !prIdx.includes("ctx.fillText('REC', VIEW_W - 8, 26)"))
+rep.check('pin: PickRush fuse chip is centred with the pinned widths',
+    prIdx.includes('const half = rec ? 42 : 31') &&
+    prIdx.includes('const cx = VIEW_W / 2') &&
+    prIdx.includes("ctx.fillText('FUSES', cx - 5, 36)"))
+const PR_VPS = [
+    ...VPS,
+    { w: 640, h: 520 }, { w: 640, h: 480 }, { w: 700, h: 500 }, { w: 800, h: 600 },
+    { w: 1024, h: 768 }, { w: 1280, h: 720 }, { w: 440, h: 340 }, { w: 320, h: 280 }, { w: 320, h: 240 },
+]
+let prWorst = Infinity, prWorstVp = ''
+for (const vp of PR_VPS) {
+    const sar = vp.sar || 0
+    const stageW = Math.min(vp.w, 900)
+    const s = stageW / 426
+    const top = (vp.h - stageW * 240 / 426) / 2
+    const xoff = (vp.w - stageW) / 2
+    const chip = { x: xoff + (213 - PR_HALF_REC) * s, y: top + PR_BAND[0] * s, w: PR_HALF_REC * 2 * s, h: (PR_BAND[1] - PR_BAND[0]) * s }
+    const pill = { x: vp.w - CHROME_INSET - sar - PILL_W, y: (vp.sat || 0) + 3.5 * REM, w: PILL_W, h: PILL_H }
+    if (intersect(chip, pill)) rep.check(`PickRush fuse chip clears the pill on ${vp.w}x${vp.h}`, false, JSON.stringify({ chip, pill }))
+    const gap = pill.x - (chip.x + chip.w)
+    if (gap < prWorst) { prWorst = gap; prWorstVp = `${vp.w}x${vp.h}` }
+    const pz = pauseRect(vp)
+    if (intersect(chip, pz)) rep.check(`PickRush fuse chip clears PAUSE on ${vp.w}x${vp.h}`, false)
+}
+rep.check(`PickRush fuse chip keeps ≥4px off the pill column everywhere (worst ${prWorst.toFixed(1)}px at ${prWorstVp})`, prWorst >= 4)
+
 // ---- registration audit ---------------------------------------------------------
 for (const [f, why] of [['../package.json', 'npm alias'], ['./checks.mjs', 'CORE table'], ['../.github/workflows/ci.yml', 'static job']]) {
     rep.check(`registration: watchpillcheck in ${why}`, read(f).includes('watchpillcheck'))
