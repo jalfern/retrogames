@@ -480,19 +480,39 @@ export function buildSkater(scene) {
     }
     g.traverse(o => { if (o.isMesh) o.castShadow = true })
     scene.add(g)
-    return { g, deck, legs, arms, head, capTop, brim, wheels }
+    return { g, deck, legs, arms, torso, head, capTop, brim, wheels }
+}
+
+// #3941 slice 10 (#3964 finding 6) — the grab pose library. The sim issues
+// four grips in the air (sim.js `grips`); the classics gave each its own
+// silhouette, and so does the rig. tilt/roll = deck attitude (radians, tilt
+// − is nose-up); hand = which side reaches the deck ('both' for Method) —
+// switch stance mirrors the side at pose time, not here; swing = pitch of the
+// reaching arm (+ toward the tail); lean = torso arch (− bends backward);
+// tuck = knee lift on top of the base crouch. Data-driven so grindcheck can
+// prove every grip reads apart from every other, and a collapsed library
+// (MUT=poses) goes red.
+export const GRAB_POSES = {
+    Indy: { tilt: -0.34, roll: 0.06, hand: 'front', swing: 0.50, lean: 0.14, tuck: 0.10 },
+    Nosegrab: { tilt: 0.14, roll: 0.04, hand: 'front', swing: -1.05, lean: -0.12, tuck: 0.06 },
+    Method: { tilt: -0.58, roll: 0.00, hand: 'both', swing: 0.20, lean: -0.34, tuck: 0.20 },
+    Melon: { tilt: -0.20, roll: -0.16, hand: 'back', swing: 0.60, lean: 0.16, tuck: 0.15 },
 }
 
 /** Pose the rig for the sim state (call every rendered frame). */
 export function poseSkater(rig, s, t, sq = 0) {
-    const { g, deck, legs, arms } = rig
+    const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
     g.rotation.z = 0                                     // reset per frame (spin sway)
     // sq = landing squash depth (#3941 slice 8, landSquash law): the extra
     // crouch the impact stamps, decaying back to cruise in ~300 ms.
     const crouch = (s.stall ? 0.16 : s.manual ? 0.08 : 0.12) + sq
-    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35, grabArm = 0
+    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35
+    // slice 10 (#3964 finding 6) pose-library knobs: lean = torso arch, tuck =
+    // knee lift, twist = spin look-over progress (−1..1), hug = flip arm fold,
+    // swing = pitch of the reaching arm, hands = reach bitmask (1 lead, 2 trail).
+    let lean = 0, tuck = 0, twist = 0, hug = 0, swing = 0, hands = 0
     // manuals: normal and 180 read differently — normal stays low and steady,
     // the 180 leans into the steer with wide arms and a wobbly deck.
     if (s.manual) {
@@ -512,15 +532,26 @@ export function poseSkater(rig, s, t, sq = 0) {
         deckTilt = s.vy > 0 ? -0.22 : 0.15
         const at = s.airTrick
         if (at) {
-            if (at.grab) { grabArm = 1; deckTilt = -0.35 }
-            if (at.flip) deckFlip = (at.flipRot || 0) * Math.PI / 180
+            if (at.grab) {
+                const gp = GRAB_POSES[at.grab] || GRAB_POSES.Indy
+                deckTilt = gp.tilt
+                deckRoll = gp.roll
+                lean = gp.lean
+                tuck = gp.tuck
+                swing = gp.swing
+                hands = gp.hand === 'both' ? 3 : gp.hand === 'back' ? 2 : 1
+            }
+            if (at.flip) { deckFlip = (at.flipRot || 0) * Math.PI / 180; tuck = Math.max(tuck, 0.12); hug = 1 }
+            // spin look-over (#3964 finding 6): shoulders wind and the head turns
+            // into the rotation as rot races toward spin; finished tricks sit full.
+            if (Math.abs(at.spin || 0) > 0) twist = Math.sign(at.spin) * Math.min(1, Math.abs(at.rot || 0) / Math.abs(at.spin))
         }
-        armOut = 0.9
+        armOut = 0.9 - hug * 0.32   // flips pull the arms in over the knees (slice 10)
     }
     if (s.grind) {
         deckRoll = Math.sin(t * 40) * 0.05 + 0.1
         armOut = 1.15
-        if (s.grind.grab) grabArm = 1   // rail grab (#3289): reach down to the deck
+        if (s.grind.grab) hands = hands | 1   // rail grab (#3289): reach down to the deck
     }
     if (s.stall) {
         // tail locked in the coping: nose up, deep crouch, arms tucked, and
@@ -538,15 +569,37 @@ export function poseSkater(rig, s, t, sq = 0) {
     deck.rotation.x = deckTilt
     deck.rotation.z = deckRoll
     deck.rotation.y = deckFlip
-    const c = s.phase === 'tumble' ? 0.2 : crouch
+    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck   // grabs and flips lift the knees (slice 10)
     legs[0].scale.y = 1 - c * 0.8; legs[1].scale.y = 1 - c * 0.8
     legs[0].position.y = 0.28 - c * 0.16; legs[1].position.y = 0.28 - c * 0.16
     arms[0].rotation.z = armOut + sq   // landing pushes the arms wide (#3941 slice 8)
     arms[1].rotation.z = -(armOut + sq)
-    if (grabArm) { arms[0].rotation.z = 2.1; arms[0].position.y = 0.42 } else arms[0].position.y = 0.66
+    // slice 10: switch stance mirrors the body on the board — the lead hand in
+    // regular is the trail hand in switch. Per-frame resets keep poses from
+    // leaking between trick states (the grindcheck drives one rig across states).
+    const lead = s.sw ? 1 : 0, trail = 1 - lead
+    for (let i = 0; i < 2; i++) { arms[i].rotation.x = 0; arms[i].position.y = 0.66; arms[i].position.x = i === 0 ? -0.26 : 0.26 }
+    if (hug) { arms[lead].rotation.x = -0.55; arms[trail].rotation.x = -0.55 }
+    if (hands & 1) reachArm(arms[lead], lead, swing)
+    if (hands & 2) reachArm(arms[trail], trail, swing)
+    // torso arch + spin look-over ride every frame (zero when no trick — reset)
+    torso.rotation.x = lean
+    torso.rotation.y = twist * 0.5
+    const look = twist * 0.45
+    head.rotation.y = look; capTop.rotation.y = look; brim.rotation.y = look
+    brim.position.x = Math.cos(look) * 0.14
+    brim.position.z = Math.sin(look) * 0.14
     // wheels spin with speed
     const spin = (s.speed || 0) * 0.06
     for (const w of rig.wheels) w.rotation.y += spin
+}
+
+// One arm reaches down to the deck (rail grabs, air grabs). Side is the arm
+// index — its outward sign is fixed by the rig build (arms[0] hangs at −x).
+function reachArm(a, side, swing) {
+    a.rotation.z = side === 0 ? 2.1 : -2.1
+    a.position.y = 0.42
+    if (swing) a.rotation.x = swing
 }
 
 // ── particles: grind sparks + carving spray ───────────────────────────────

@@ -465,6 +465,35 @@ tricks sounding identical to a chain of one.
   + 2 wiring laws; mutants `recapfold` (bank never commits), `recaptape`
   (overflow never truncates), `recapwire` (fold unbound) — all die red.
 
+## Pose library (#3941 slice 10): every trick wears its own silhouette (#3964 finding 6)
+
+- **Four grips, four looks.** The sim throws Indy / Nosegrab / Method / Melon in the
+  air; before this slice all four reached with one arm at one fixed tilt — a grab was
+  a name on the HUD, not something you could see. `art.js` now carries `GRAB_POSES`,
+  a keyed library of deck attitude (`tilt`/`roll`), which hand reaches (`hand`),
+  arm pitch (`swing`), torso arch (`lean`) and knee lift (`tuck`). The classics made
+  each grab readable at a glance; now the rig does too.
+- **Spin look-over.** While `rot` races toward `spin`, the shoulders wind (`torso.
+  rotation.y`) and the head + cap turn into the rotation (`twist` = rot/spin, capped
+  at completion, signed by spin direction). A 360 now visibly winds up and finishes.
+- **Flip tuck.** A flip pulls the knees up (`tuck`) and hugs the arms (`armOut −0.32`,
+  pitch −0.55) while the board turns under — the classic watch-it-come-around pose.
+  The deck still rides `flipRot` exactly (no pin touch).
+- **Switch mirror.** `s.sw` flips which hand reaches (`lead = s.sw ? 1 : 0`), so a
+  switch Method reaches with the other arm — stance is legible from the pose alone.
+- **Presentation by construction** (slice 8/9 precedent): `sim.js` never mentions
+  `GRAB_POSES` (solitude law), the cabinet and ghost still drive `poseSkater(rig,
+  actor, clock, visSquash)` (wiring law), so the save schema, RUN_V and both pins
+  (19280 witness / 21940 searched) are frozen. Per-frame resets (`rotation.x`, arm
+  y/x, torso, head, brim) keep trick poses from leaking into the next cruise frame.
+- **Harness**: 9 laws over a fake rig (teeth exist, grip coverage, grabs read apart,
+  spin look-over, flip tuck, switch mirror, pose hygiene, grounded vocabulary,
+  presentation-by-construction); the fake rig sees every transform `poseSkater`
+  writes. `art.js` imports THREE + park.js, so pure mutants re-evaluate real art
+  code via a data-URL re-import that stubs THREE (`poseSkater` uses neither it nor
+  park.js): `poses` (library collapses to one pose), `twist` (look-over zeroed),
+  `tuck` (knee lift zeroed), `mirror` (switch ignored) — all die red.
+
 ## Cameras and the run replay (#3225)
 
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
@@ -576,6 +605,11 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
+- **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
+  one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
+  four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see
+  "Pose library" above. Still open on the pose front: trick-entry transitions are
+  instant (no wind-in between cruise and the first pose frame).
 - **CLOSED by #3386** — ~~Saved/shared runs: nothing persists.~~ The record now
   outlives the page. When a bankable beat (`inputLog.length >= REPLAY_MIN`, the
   same gate as the attract bank) also **strictly** beats the stored line
