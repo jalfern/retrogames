@@ -9,6 +9,9 @@ currency is **acorns**, defenders are critters, every sprite is drawn in code.
   card cooldowns, defenders/enemies/projectiles, scarecrow-mowers, the wave
   machine, level progression + unlocks, the level-clear acorn shower (#2336
   `SHOWER`: seven fast-falling drops that all bank inside the ceremony window),
+  the big-wave lead-in (`WARN_LEAD = 3` — every big wave pushes a `warn` event
+  three seconds before its first spawn, and `bigWaveWarn(g)` reads the dread
+  window; the rule consumes no roll and touches no hashed field, #4052),
   the autopilot `bot`, and `stateHash`.
   Every random comes from one seed (`roll`/LCG); `Math.random()` is never used
   here, so the harness and the attract demo replay byte-identically.
@@ -212,6 +215,28 @@ now sim rules in `sim.js`, presentation in `art.js`:
 Failure-proved: widening the throw threshold (`e.maxHp * 0.5` -> `0.15`) reddens
 three §11 gates; removing the smash branch reddens both smash gates; the
 airborne gate dies if any of the four immunity checks drops. Restored, 122/122.
+
+## The approaching horde — wave lead-in (#4052)
+The lineage tells you before the last big wave hits; the shelf only shouted *as*
+it landed (`bigwave` fired the tick the first goblin spawned). Now every big wave
+warns three world-seconds ahead of its first spawn, as a real rule in the wave
+machine:
+
+- **Rule** — when the upcoming wave is big and `sec >= nextWaveAt − WARN_LEAD`,
+  the wave sets `warned` and pushes `{ t: 'warn' }`; once per wave, never for
+  minors, never during the clear ceremony. No roll is consumed and no hashed
+  field is touched, so every autopilot trajectory, seed hash and win from before
+  #4052 replays unchanged — only the event stream gains one event per level.
+- **What it buys** — a bank, a wall, a held chili: three seconds of *choosing*
+  instead of reacting. The dread window is readable state (`bigWaveWarn(g)`,
+  also carried in the contract `state().warn`).
+- **Look/sound** — on the warning: a low sawtooth rumble + distant noise, the
+  ribbon "A HUGE WAVE IS COMING", the red pulse starting soft with the warning
+  and hardening on arrival, and the HUD bar's big-wave marker grown from a tick
+  into a pennant on a pole that flaps (`g.sec`-driven) through the lead. The
+  attract marquee shows the pennant too; its loop stays silent.
+- **Failure-proved** — dropping the `!warned` guard reddens 3 §12 gates
+  (warn barks every frame); `WARN_LEAD -> 0.2` reddens the contract gate.
 
 ## Notes
 - State is plain JSON (arrays of plain objects), so the contract's

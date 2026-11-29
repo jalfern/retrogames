@@ -31,13 +31,21 @@
 //                  is immune until it lands, and the runt walks, scurries and
 //                  scores on the ground — plus the shell wires all three cues.
 //                  (9 = attract spectacle, 10 = field poses, as below.)
+//   12. #4052    — the wave lead-in: every big wave warns exactly once,
+//                  WARN_LEAD seconds strictly before its first spawn, minors
+//                  never warn, the dread flag lights at the warning and clears
+//                  on arrival, the stream is deterministic, and the shell + HUD
+//                  wire the ribbon and the flapping bar pennant.
 //
 // It also proves IT can fail — by hand, one load-bearing line at a time (the
 // playbook's single broken line; commit nothing while the break is live):
 //   • `PLANTS.chili.radius` -> 0  reddens "Chili Bomb splashes a cluster".
 //   • the throw threshold `e.maxHp * 0.5` -> `0.15` reddens three §11 gates.
 //   • dropping the smash branch reddens both smash gates; removing `fly`
-//     immunity reddens the airborne gate. (All proved red, restored, 122/122.)
+//     immunity reddens the airborne gate.
+//   • dropping the `!next.warned` guard reddens the §12 count gates (the
+//     warning barks every frame); `WARN_LEAD` -> `0.2` reddens the lead gate.
+//     (All proved red, restored, 131/131.)
 //
 // Run:  node scripts/gardencheck.mjs
 
@@ -51,6 +59,7 @@ import {
     occupied, waveProgress, stateHash,
     actAt, toggleTrowel, bankTap,
     seedSpectacle, SPECTACLE_EVERY,
+    WARN_LEAD, bigWaveWarn,
 } from '../src/games/GardenGuard/sim.js'
 import { drawHud, drawTray, drawMower, drawCursor, drawClearCeremony, drawEnemy, drawPlant, drawPlantIcon } from '../src/games/GardenGuard/art.js'
 import { BED, endSteps, endCue } from '../src/games/GardenGuard/sound.js'
@@ -826,6 +835,70 @@ section('WARLORD & IMP (#4045)')
     const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'art.js'), 'utf8')
     check('the giant visibly carries its rider until the throw (cargo in art)',
         /if \(!e\.threw\)/.test(artSrc) && /ENEMIES\.imp\.color/.test(artSrc))
+}
+
+// ---- §12 wave lead-in (#4052): the approaching-horde warning ----------------
+// Every big wave must warn WARN_LEAD seconds before its FIRST spawn — exactly
+// once, strictly ahead, minors never warn, the lifecycle flag matches, and the
+// whole thing stays deterministic. The rule consumes no roll and touches no
+// hashed field, so §3/§11 (autopilot wins, pinned hashes) prove unchanged
+// trajectories ride along; killing the rule reddens gates here.
+section('WAVE LEAD-IN (#4052)')
+{
+    const runLog = (seed) => {
+        const g = newRun(seed)
+        const log = []
+        let t = 0
+        let warnStateAtWarn = null, warnStateAtBig = null, falseBefore = true
+        while (!g.done && t < 60 * 60 * 8) {
+            autoStep(g, DT)
+            const warnNow = bigWaveWarn(g)
+            while (g.events.length) {
+                const e = g.events.shift()
+                if (e.t === 'warn' || e.t === 'bigwave') {
+                    log.push({ kind: e.t, sec: g.sec, lv: g.level, tick: t })
+                    if (e.t === 'warn' && g.level === 1) warnStateAtWarn = warnNow
+                    if (e.t === 'bigwave' && g.level === 1) warnStateAtBig = warnNow
+                }
+            }
+            if (t < 5 && warnNow) falseBefore = false // no dread before the first wave
+            t++
+        }
+        return { log, warnStateAtWarn, warnStateAtBig, falseBefore }
+    }
+    const { log, warnStateAtWarn, warnStateAtBig, falseBefore } = runLog(7)
+    // pin the DESIGN contract, not the constant: a gate that asks WARN_LEAD
+    // what the lead should be stays green when WARN_LEAD mutates. Three world
+    // seconds is what the player experiences — hold it.
+    check('the lead is a playable ~3s by contract', WARN_LEAD >= 2 && WARN_LEAD <= 4, `WARN_LEAD=${WARN_LEAD}`)
+    check('no dread state on the opening frames', falseBefore)
+    check('the warning lights bigWaveWarn and arrival clears it',
+        warnStateAtWarn === true && warnStateAtBig === false)
+    let allOnce = true, allStrict = true, allLead = true
+    for (let lv = 1; lv <= LEVELS.length; lv++) {
+        const w = log.filter((e) => e.kind === 'warn' && e.lv === lv)
+        const b = log.filter((e) => e.kind === 'bigwave' && e.lv === lv)
+        if (w.length !== 1 || b.length !== 1) allOnce = false
+        if (w.length && b.length) {
+            if (b[0].sec <= w[0].sec) allStrict = false
+            const lead = b[0].sec - w[0].sec
+            if (lead < WARN_LEAD - 2 * DT || lead > WARN_LEAD + DT) allLead = false
+        }
+    }
+    check(`every level warns exactly once, at exactly one big wave`, allOnce,
+        `warn=${log.filter((e) => e.kind === 'warn').length} big=${log.filter((e) => e.kind === 'bigwave').length} levels=${LEVELS.length}`)
+    check('the warning is strictly BEFORE the horde spawns', allStrict)
+    check(`lead is ${WARN_LEAD}s (± one frame) on every level`, allLead)
+    check('minor waves never borrow the dread',
+        log.filter((e) => e.kind === 'warn').length === log.filter((e) => e.kind === 'bigwave').length)
+    const a = runLog(7).log.map((e) => `${e.kind}${e.lv}@${e.tick}`).join(',')
+    const b = runLog(7).log.map((e) => `${e.kind}${e.lv}@${e.tick}`).join(',')
+    check('the warn/bigwave stream is deterministic on a seed', a === b)
+    // the shell + HUD wire the dread: a case for the event, and the pennant art
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'index.jsx'), 'utf8')
+    check("the shell handles 'warn' and shows the ribbon", src.includes("case 'warn'") && src.includes("'A HUGE WAVE IS COMING'") && src.includes('bigWaveWarn(g)'))
+    const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'art.js'), 'utf8')
+    check('the HUD bar pins a flapping pennant for the big wave', /w\.warned/.test(artSrc) && /ctx\.moveTo\(fx, pby - 9\)/.test(artSrc))
 }
 
 console.log(`\n=== gardencheck: ${pass} pass, ${fail} fail ===`)

@@ -24,7 +24,7 @@ import {
     FIXED_DT, W, H, ROWS, TRAY_H, GLY, rowY, colX, HOUSE_X,
     tileOf, PLANTS,
     newRun, advance, autoStep, moveCursor, selectCard, cycleCard, toggleTrowel, actAt, bankTap,
-    waveProgress, bigWaveUp, stateHash, bot, seedSpectacle, SPECTACLE_EVERY,
+    waveProgress, bigWaveUp, bigWaveWarn, stateHash, bot, seedSpectacle, SPECTACLE_EVERY,
 } from './sim.js'
 import {
     drawBackground, drawCottage, drawLawn, drawTray, drawPlant, drawEnemy, drawProj,
@@ -164,8 +164,12 @@ const GardenGuardGame = () => {
                         audioController.playTone(150, 0.08, 'triangle', 0.08)
                         if (live) burst(e.x, e.y + 14, 6, '#8a6a3a', 2.2, 'soil')
                         break
+                    case 'warn': // #4052: the horde clears its throat three seconds out — low rumble, distant thunder.
+                        // No toast: the state-driven ribbon owns the centre for the whole lead, and a
+                        // same-word toast under it just doubles the text (seen in the #4052 capture).
+                        audioController.playSweep(140, 92, 0.85, 'sawtooth', 0.09); audioController.playNoise(0.7, 0.04); break
                     case 'wave': audioController.playSweep(300, 520, 0.22, 'square', 0.06); if (live) say(`WAVE ${e.n}`); break
-                    case 'bigwave': audioController.playSweep(220, 120, 0.5, 'sawtooth', 0.1); audioController.playNoise(0.5, 0.12); shake = 14; if (live) say('THE FINAL WAVE'); break
+                    case 'bigwave': audioController.playSweep(220, 120, 0.5, 'sawtooth', 0.1); audioController.playNoise(0.5, 0.12); shake = 14; break // ribbon, not toast — see 'warn'
                     case 'level': if (live && e.level > 1) say(`LEVEL ${e.level} — the raid deepens`); break
                     case 'clear': {
                         audioController.playSweep(440, 940, 0.5, 'square', 0.08)
@@ -287,12 +291,15 @@ const GardenGuardGame = () => {
             // #2336 gap 4: the dance moment — gold wash, sparkle rain and the
             // new-defender card fill the level-clear window on the lawn itself.
             drawClearCeremony(ctx, g)
-            if (!g.done && bigWaveUp(g)) { const a = 0.1 + Math.sin(g.sec * 6) * 0.05; ctx.fillStyle = `rgba(180,28,18,${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H) }
+            // #4052: the red dread-pulse starts WITH the warning (softer lead)
+            // and hardens when the horde actually arrives.
+            if (!g.done && (bigWaveUp(g) || bigWaveWarn(g))) { const a = (bigWaveUp(g) ? 0.1 : 0.055) + Math.sin(g.sec * 6) * 0.045; ctx.fillStyle = `rgba(180,28,18,${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H) }
             drawTray(ctx, g, null, shakeCard.k > 0 ? shakeCard : null)
             drawHud(ctx, g, bigWaveUp(g))
             // banners
             if (g.levelClearAt > 0 && !g.done) banner(ctx, g.level >= 4 ? 'ORCHARD HELD!' : 'LANE HELD — new defender next level', '#fff3cf')
             else if (bigWaveUp(g)) banner(ctx, 'THE FINAL WAVE', '#ffd2c4')
+            else if (bigWaveWarn(g)) banner(ctx, 'A HUGE WAVE IS COMING', '#ffd2c4')
             // #1832: the first-wave how-to line — the attract goal line is easy to
             // miss, so a fresh lawn (each level wipes it) says it until you plant.
             if (live && !g.done && g.levelClearAt <= 0 && g.plants.length === 0 && g.sec < 25) banner(ctx, 'TAP A CARD, THEN TAP A TILE TO PLANT', 'rgba(255,243,214,0.92)', true)
@@ -507,6 +514,7 @@ const GardenGuardGame = () => {
                     plants: gs.plants.length, enemies: gs.enemies.length, spawned: gs.spawned, total: gs.totalSpawns,
                     mowers: gs.mowers.filter(Boolean).length, done: gs.done, unlocked: gs.unlocked.length,
                     cursor: { ...gs.cursor }, sel: gs.sel, trowel: gs.trowel,
+                    big: bigWaveUp(gs), warn: bigWaveWarn(gs), // #4052 lead-in window
                 }) : { screen: screenRef.current, seed },
                 start: (sd) => startPlay(sd),
                 tap: (px, py) => pointerPx(px, py),
@@ -555,7 +563,7 @@ const GardenGuardGame = () => {
                 tick: gs.tick, score: gs.score, done: gs.done || false, seed: gs.seed,
                 level: gs.level, acorns: gs.acorns, plants: gs.plants.length, enemies: gs.enemies.length,
                 spawned: gs.spawned, total: gs.totalSpawns, mowers: gs.mowers.filter(Boolean).length,
-                waveProgress: waveProgress(gs), big: bigWaveUp(gs), cursor: [gs.cursor.r, gs.cursor.c], hash: stateHash(gs),
+                waveProgress: waveProgress(gs), big: bigWaveUp(gs), warn: bigWaveWarn(gs), cursor: [gs.cursor.r, gs.cursor.c], hash: stateHash(gs),
             }
         }
 

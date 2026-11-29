@@ -209,6 +209,7 @@
     "kartcheck": "node scripts/kartcheck.mjs",
     "carpetcheck": "node scripts/carpetcheck.mjs",
     "gardencheck": "node scripts/gardencheck.mjs",
+    "gardendrive": "node scripts/gardendrive.mjs",
     "peoplecheck": "node scripts/peoplecheck.mjs",
     "homebodyqueuecheck": "node scripts/homebodyqueuecheck.mjs",
     "homebodydrive": "node scripts/homebodydrive.mjs",
