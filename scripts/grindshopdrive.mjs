@@ -113,6 +113,19 @@ r.check('the till opens on the card you just earned', (await walletLine()) === '
         && kd && kd.mood === k.keeper.mood && kd.text.includes('Gems off the line'),
         `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
 }
+// #4115 item 1 — the clerk has a body: the portrait is head-and-torso with
+// hands on the bar, not a floating head over a plank.
+r.check('#4115 — the keeper stands behind the counter: portrait viewBox grew to the full body frame',
+    await page.evaluate(() => document.querySelector('[data-q="keeper"] svg')?.getAttribute('viewBox') === '0 0 40 58'))
+// #4115 item 2 — the bubble types: the full line lives in the DOM (the drive
+// reads it mid-reveal), and the clip anim is armed for one step per character.
+r.check('#4115 — the clerk types: gc-type armed on the line at ~40 ms per character, text complete in the DOM',
+    await page.evaluate(() => {
+        const el = document.querySelector('[data-q="keeper-line"]')
+        if (!el || !el.textContent.includes('Gems off the line')) return false
+        const cs = getComputedStyle(el)
+        return cs.animationName === 'gc-type' && Math.abs(parseFloat(cs.animationDuration) * 1000 - el.textContent.length * 40) <= 40
+    }))
 r.check('the shelf is a catalog: all four slot headers render', await page.evaluate(() =>
     ['deck', 'helm', 'pad', 'skate'].every(k => !!document.querySelector(`[data-q="slot-${k}"]`))))
 r.check('the shelf tells the truth: NEON is 4 ◆ short at two gems',
@@ -130,6 +143,22 @@ r.check('a click the till cannot honour spends nothing',
         k.keeper && k.keeper.id === 'refuse-short' && k.keeper.mood === 'no'
         && kd && kd.mood === 'no' && kd.text.includes('Short by 2 ◆'),
         `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
+}
+// #4115 item 4 — a locked row must READ tappable: the press lands on the row
+// (data-press) and the border blinks amber even though this buy will be refused.
+{
+    const press = await page.evaluate(() => {
+        const btn = document.querySelector('[data-q="gear-halo"] [role="button"]')
+        const row = btn.closest('.gc-press')
+        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+        const cs = getComputedStyle(btn)
+        return { attr: row.dataset.press, border: cs.borderTopColor, color: cs.color }
+    })
+    r.check('#4115 — the locked row answers the press: amber under the finger, refused out loud',
+        press.attr === '1' && press.border === 'rgb(255, 179, 71)' && press.color === 'rgb(255, 179, 71)', JSON.stringify(press))
+    await page.waitForTimeout(420)
+    r.check('#4115 — the cue is a blink, not a burn: the amber clears itself',
+        await page.evaluate(() => document.querySelector('[data-q="gear-halo"]').dataset.press == null))
 }
 
 // the socks beat — cash in the born-wearing pair, once
