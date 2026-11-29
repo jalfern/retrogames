@@ -12,7 +12,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore } from './sim.js'
+import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
@@ -43,6 +44,7 @@ const MESSAGES = [
     'LAND A ROLLING 180 = SWITCH · EVERY TRICK +25% UNTIL YOU STRAIGHTEN',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
+    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — THREE RUNGS, THREE LINES, THREE CLOCKS',
 ]
 
 const GrindCityGame = () => {
@@ -56,6 +58,13 @@ const GrindCityGame = () => {
     const [allTime, setAllTime] = useState(false)   // #3381: the chip's bank came from storage
     const [sharedPts, setSharedPts] = useState(null) // #3381: a ?line= guest line rides the attract
     const [pendingV, setPendingV] = useState(null) // #3470: a waiting line offers resume on the attract
+    // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
+    // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
+    // page like the record does); stageSelRef mirrors state for the loop.
+    const [stageSel, setStageSel] = useState(0)
+    const [stageUnlocked, setStageUnlocked] = useState(0)
+    const stageSelRef = useRef(0)
+    const unlockedRef = useRef(0)
     const pausedRef = useRef(false)
     const screenRef = useRef('attract')
     const modeRef = useRef('run')
@@ -71,6 +80,8 @@ const GrindCityGame = () => {
         special: { current: null }, tint: { current: null },
         // #3941 slice 5 — the challenge chip: the live objective, top-right
         chalChip: { current: null },
+        // #3941 slice 7 — the stage chip: which ladder rung this run rides
+        stageChip: { current: null },
         // #3941 slice 6 — the rival chip: the chase line's live score, right column
         rival: { current: null },
         speed: { current: null },
@@ -159,6 +170,15 @@ const GrindCityGame = () => {
         let sharedIdx = 0
         let sharedMode = !!sharedLine
         if (sharedLine) setSharedPts(sharedLine.score)
+        // #3941 slice 7 — career ladder: read how far this device has climbed.
+        // Junk falls back to rung 1; nothing to resume, nothing to fear.
+        try {
+            const raw = window.localStorage.getItem(STAGES_KEY)
+            if (raw) {
+                const o = JSON.parse(raw)
+                if (validStageStore(o)) { unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked) }
+            }
+        } catch { /* no storage — the ladder starts at rung 1 */ }
 
         let sim = makeGame(sharedLine ? sharedLine.seed : (storedBank ? storedBank.seed : freshSeed()), 'run')
         sim.phase = 'play'          // attract: the autopilot rides behind the title
@@ -196,6 +216,7 @@ const GrindCityGame = () => {
         let replayNear = false   // #3374: replayed line was under the 2 s floor (letters saved it)
         let bestLine = null      // #3374: session memory of the best run, shown on attract
         let bestSeed = 0         // #3374: the seed + pad log of that run — attract re-rides them
+        let bestStage = 0        // #3941 slice 7: the rung that best line rode — the ghost re-lives it there
         let bestLog = []
         let attractIdx = 0
         // ── rival ghost (#3941 slice 6) ─────────────────────────────────────
@@ -325,11 +346,13 @@ const GrindCityGame = () => {
         // chase to the tick a resumed run left from, so pace stays honest.
         const startGhost = (skip = 0) => {
             const rv = storedBank
-                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME' }
+                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME', stage: storedBank.stage ?? 0 }
                 : bestLog.length
-                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST' }
-                    : (ghostMemo || (ghostMemo = (() => { const b = makeBotLine(); return { seed: b.seed, log: b.log, src: 'THE PRO' } })()))
-            ghostSim = makeGame(rv.seed, 'run'); ghostSim.phase = 'play'
+                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST', stage: bestStage }
+                    : (ghostMemo || (ghostMemo = (() => { const b = makeBotLine(); return { seed: b.seed, log: b.log, src: 'THE PRO', stage: 0 } })()))
+            // #3941 slice 7: re-live the record on ITS rung — stage money was
+            // earned under stage rules, so the ghost skates the same ones.
+            ghostSim = makeGame(rv.seed, 'run', rv.stage); ghostSim.phase = 'play'
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
             ghostAllTick = null; playerAllTick = null
             prevGhostProx = false; ghostPingCd = 0
@@ -342,7 +365,9 @@ const GrindCityGame = () => {
         const startGame = (m) => {
             modeRef.current = m
             clearReplay()
-            sim = makeGame(seedFromQuery() ?? freshSeed(), m)
+            // #3941 slice 7: the lobby's rung is the run's rung (free skate
+            // rides the whole park on its own clock; the stage chip hides).
+            sim = makeGame(seedFromQuery() ?? freshSeed(), m, stageSelRef.current)
             sim.phase = 'play'
             bot = makeBot()
             attractMode = false
@@ -385,6 +410,28 @@ const GrindCityGame = () => {
             modeRef.current = modeRef.current === 'run' ? 'free' : 'run'
             setMode(modeRef.current)
             audioController.playTone(520 + d * 120, 0.05, 'square', 0.07)
+        }
+
+        // #3941 slice 7 — pick a career rung on the lobby (↑/↓). Locked rungs
+        // simply aren't in the rotation: the crown is the only key. With rung 1
+        // the only option the arrows click — nothing to pick, nothing to lose.
+        const cycleStage = (d) => {
+            const top = unlockedRef.current
+            if (top <= 0) { audioController.playTone(300, 0.05, 'square', 0.05); return }
+            const n = (stageSelRef.current + d + top + 1) % (top + 1)
+            stageSelRef.current = n
+            setStageSel(n)
+            audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
+        }
+
+        // A crowned tour unlocks the next rung (and the ladder outlives the
+        // page). Storage failures never break the ride — the session is still
+        // unlocked, the next crown retries the write.
+        const unlockStage = (n) => {
+            if (n <= unlockedRef.current) return
+            unlockedRef.current = n
+            setStageUnlocked(n)
+            try { window.localStorage.setItem(STAGES_KEY, packStages(n)) } catch { /* this visit still knows */ }
         }
 
         // ── sound per sim event ─────────────────────────────────────────────
@@ -484,6 +531,7 @@ const GrindCityGame = () => {
             if (pausedRef.current) return
             if (screenRef.current === 'attract') {
                 if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
+                if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage(c === 'ArrowUp' ? 1 : -1); return }   // #3941 slice 7: pick the rung
                 if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
                 if (c === 'Space' || c.startsWith('Arrow') || /^Key/.test(c)) { startGame(modeRef.current); return }
             } else if (screenRef.current === 'replay') {
@@ -558,7 +606,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
             // #3941 slice 6 — race card: rival facts as of the tick the run
             // ended (its score freezes when its own line finishes — both numbers
             // are what the chip showed, read = commit #3233).
@@ -587,6 +635,7 @@ const GrindCityGame = () => {
                 if (inputLog.length >= REPLAY_MIN) {
                     bestSeed = sim.seed
                     bestLog = inputLog.slice()
+                    bestStage = sim.stage   // #3941 slice 7: the ghost re-lives the record on its own rung
                     attractIdx = 0
                     // #3381: this visit just skated the best line, so the
                     // ALL-TIME marker waits for a later load. If the line also
@@ -596,7 +645,7 @@ const GrindCityGame = () => {
                     setAllTime(false)
                     const storedRec = storedBank && { score: storedBank.score, letters: storedBank.letters, won: storedBank.won }
                     if (beatsLine(storedRec, cand)) {
-                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won }
+                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won, stage: bestStage }
                         try { window.localStorage.setItem(STORE_KEY, JSON.stringify(storedBank)) } catch { /* no storage — the session remembers anyway */ }
                         if (pendingResult) pendingResult.allTime = true
                     }
@@ -653,6 +702,15 @@ const GrindCityGame = () => {
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
             step(sim, input)
             tickEvents.push(...sim.events.splice(0, sim.events.length))
+            // #3941 slice 7 — a crowned tour unlocks the next rung the moment
+            // it lands (the ladder survives the page; run mode is where the
+            // sim emits `stage:<n>:clear` at all).
+            for (const e of tickEvents) {
+                if (e.startsWith('stage:') && e.endsWith(':clear')) {
+                    const n = Number.parseInt(e.slice(6, -6), 10)
+                    if (Number.isInteger(n)) unlockStage(Math.min(n + 1, STAGES.length - 1))
+                }
+            }
             // rival ghost (#3941 slice 6): the chase ticks with the same clock —
             // second sim, second rng, events drained silent. Observed BEFORE
             // checkEnd so the race card carries the full end-tick facts. The
@@ -914,15 +972,32 @@ const GrindCityGame = () => {
             // challenge routing tell (#3941 slice 5): the ONE chip — it reads
             // the same chal/revCount flags the payouts fired by, top-right so
             // the goal tours the screen with the tour. Honest by construction:
-            // `1/2` mirrors revCount toward TWIN FLOW, nothing else.
+            // the progress tail mirrors the exact objProgress the gate closes
+            // on (#3941 slice 7 generalised what used to be hard-coded
+            // twin-revert: same numbers on stage 0, any ×N goal reads honest).
             if (hud.chalChip.current) {
                 const el = hud.chalChip.current
-                const goal = st.chal < CHALLENGES.length ? CHALLENGES[st.chal] : null
+                const objs = STAGES[st.stage]?.objs ?? CHALLENGES
+                const goal = st.chal < objs.length ? objs[st.chal] : null
+                const prog = st.objProgress && st.objProgress.need > 1 ? ` ${st.objProgress.have}/${st.objProgress.need}` : ''
                 el.textContent = goal
-                    ? `GOAL ${st.chal + 1}/3 · ${goal.short}${st.chal === 1 ? ` ${Math.min(2, st.chalRev)}/2` : ''}`
-                    : 'CHALLENGE \u2713 3/3'
+                    ? `GOAL ${st.chal + 1}/${objs.length} · ${goal.short}${prog}`
+                    : `CHALLENGE \u2713 ${objs.length}/${objs.length}`
                 el.style.color = goal ? '#8fd3ff' : '#ffd35e'
                 el.style.borderColor = goal ? 'rgba(143,211,255,.5)' : 'rgba(255,211,94,.7)'
+                el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
+            }
+            // career stage tell (#3941 slice 7): the ONE chip naming the rung —
+            // gold while the ladder has rungs left to crown, green once the
+            // night's rung is cleared. Reads st.stage/stageClear, nothing else.
+            if (hud.stageChip.current) {
+                const el = hud.stageChip.current
+                const sg = STAGES[st.stage] ?? STAGES[0]
+                el.textContent = st.stageClear
+                    ? `STAGE ${st.stage + 1} \u2713 ${sg.short}`
+                    : `STAGE ${st.stage + 1}/${STAGES.length} \u00b7 ${sg.short}`
+                el.style.color = st.stageClear ? '#7dffb0' : '#ffd35e'
+                el.style.borderColor = st.stageClear ? 'rgba(125,255,176,.6)' : 'rgba(255,211,94,.5)'
                 el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
             }
             // rival ghost tell (#3941 slice 6): the ONE chip — it reads the
@@ -1122,6 +1197,7 @@ const GrindCityGame = () => {
                             screen tint that pulses for the spell. Phone-safe column. */}
                         <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
                         <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
@@ -1177,6 +1253,19 @@ const GrindCityGame = () => {
                             <span className={`rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN 01</span>
                             <span className={`rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</span>
                         </div>
+                        {/* #3941 slice 7 — the career ladder: the rung this run
+                            rides. ↑/↓ (or the pad's stick) pick among crowned
+                            rungs; the crown is the only key to the next. */}
+                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'}`}>
+                            {stageUnlocked > 0 ? '▲▼ ' : ''}STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}
+                        </div>
+                        {stageSel < STAGES.length - 1 && (
+                            <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
+                                {stageUnlocked > stageSel
+                                    ? `NEXT UP · ${STAGES[stageSel + 1].name} — ${STAGES[stageSel + 1].blurb}`
+                                    : `CROWN THE ${STAGES[stageSel].short} TOUR TO UNLOCK ${STAGES[stageSel + 1].name}`}
+                            </div>
+                        )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
@@ -1195,7 +1284,22 @@ const GrindCityGame = () => {
                             <div>{result.goals.gap ? '✔' : '✗'} GAP OF THE DAY</div>
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
-                            <div className={result.chal >= CHALLENGES.length ? 'font-bold text-[#7dffb0]' : ''}>{result.chal >= CHALLENGES.length ? `✔ CHALLENGE COMPLETE — FULL TOUR +${CHALLENGE_BONUS}` : `CHALLENGE ${result.chal}/${CHALLENGES.length} · ${CHALLENGES[Math.min(result.chal, CHALLENGES.length - 1)].name}`}</div>
+                            {(() => {
+                                const objs = STAGES[result.stage ?? 0]?.objs ?? CHALLENGES
+                                const done = result.chal >= objs.length
+                                return (
+                                    <div className={done ? 'font-bold text-[#7dffb0]' : ''}>{done ? `✔ CHALLENGE COMPLETE — FULL TOUR +${CHALLENGE_BONUS}` : `CHALLENGE ${result.chal}/${objs.length} · ${objs[Math.min(result.chal, objs.length - 1)].name}`}</div>
+                                )
+                            })()}
+                            {/* #3941 slice 7 — the crown line: the rung, and the
+                                door its tour just opened. */}
+                            {(() => {
+                                const sg = STAGES[result.stage ?? 0] ?? STAGES[0]
+                                const next = STAGES[(result.stage ?? 0) + 1]
+                                return result.stageClear
+                                    ? <div className="font-black text-[#ffd35e]">{`STAGE ${(result.stage ?? 0) + 1} CLEAR — ${next ? `${next.name} UNLOCKED` : 'LADDER COMPLETE'}`}</div>
+                                    : <div className="text-white/50">{`STAGE ${(result.stage ?? 0) + 1}/${STAGES.length} · ${sg.short}`}</div>
+                            })()}
                         </div>
                         {result.best > 0 && <div className="mt-3 text-xs tracking-widest text-white/60">BEST LINE {result.best}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}

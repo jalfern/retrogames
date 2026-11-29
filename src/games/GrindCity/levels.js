@@ -1,0 +1,72 @@
+// GRIND CITY — career stages (#3941 slice 7): the shelf gets a ladder.
+//
+// The genre's backbone is a pro-mode run through numbered levels — each level
+// re-times the clock and re-aims the objective set, so the same park asks for a
+// different line every visit. Three stages ship here, all riding the SAME
+// physical plaza (park.js stays one height field — the geometry pins stay
+// byte-identical): the stage layer is rules, not terrain.
+//
+// Stage 0 is today's game, unchanged — the default of every entry point, so
+// both autopilot pins and every slice-1..6 law keep their exact numbers.
+// Each stage owns a three-objective tour whose gates recombine the verbs the
+// earlier slices built (revert, switch, special, rail-grab, stall, secret,
+// gem, big/mega air). Objectives close SEQUENTIALLY on live counters
+// (slice 5's law), pay RAW (outside pay()), and crowning a tour unlocks the
+// next stage — progress persists in localStorage (grindcity.stages.v1), so
+// the ladder survives the page like the record does.
+//
+// Objective ids are data; sim.js owns the gate for each id (OBJ_MET) and the
+// target counts (OBJ_TARGETS). Every id must exist there — grindcheck pins
+// the tables total, so no stage can ship a goal nothing can close.
+
+export const STAGES = [
+    {
+        name: 'DOWNTOWN PLAZA',
+        short: 'PLAZA',
+        time: 120,               // == RUN_TIME: stage 0 is the pre-slice-7 run itself
+        blurb: 'THE ORIGINAL LINE',
+        objs: [
+            { id: 'gapAir',   name: 'BIG AIR OVER THE GAP',    short: 'GAP BIG AIR',  pts: 400 },
+            { id: 'twinRev',  name: 'TWIN FLOW · 2 REVERTS',   short: 'TWIN REVERTS', pts: 800 },
+            { id: 'roofMega', name: 'MEGA FROM THE ROOF',      short: 'ROOF MEGA',    pts: 1200 },
+        ],
+    },
+    {
+        name: 'SUNSET BASIN',
+        short: 'BASIN',
+        time: 110,
+        blurb: 'THE SECRETS — find them before the light dies',
+        objs: [
+            { id: 'secret',   name: 'OFF THE MAP · SECRET SPOT',  short: 'SECRET SPOT', pts: 500 },
+            { id: 'spell',    name: 'CAST A SPELL · FIRE A SPECIAL', short: 'CAST SPELL', pts: 700 },
+            { id: 'railGrab', name: 'HOLD THE LINE · RAIL GRAB',  short: 'RAIL GRAB',  pts: 900 },
+        ],
+    },
+    {
+        name: 'MIDNIGHT MEGA',
+        short: 'MEGA',
+        time: 100,
+        blurb: 'THE HARD LINE — fakie, stalls, double air',
+        objs: [
+            { id: 'switch2', name: 'FAKIE PAYDAY · 2 SWITCH TRICKS', short: 'SWITCH ×2', pts: 600 },
+            { id: 'stall2',  name: 'STALL & GO · 2 COPING STALLS',   short: 'STALL ×2',  pts: 1000 },
+            { id: 'mega2',   name: 'DOUBLE DECKER · 2 MEGA AIRS',    short: 'MEGA ×2',   pts: 1400 },
+        ],
+    },
+]
+
+// How many of each objective the sim must accrue before it closes. All the
+// "×2" goals need two honest commits; the one-offs need one real event.
+export const OBJ_TARGETS = {
+    gapAir: 1, twinRev: 2, roofMega: 1,
+    secret: 1, spell: 1, railGrab: 1,
+    switch2: 2, stall2: 2, mega2: 2,
+}
+
+// Crown bonus — every tour crowns the same as slice 5's tour money.
+export const STAGE_BONUS = 1500
+
+// Clamped stage index: junk (missing, NaN, out of range) falls back to 0, so
+// every consumer can trust what makeGame/restore hands it.
+export const clampStage = (n) =>
+    Number.isInteger(n) && n >= 0 && n < STAGES.length ? n : 0

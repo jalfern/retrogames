@@ -4,6 +4,7 @@
 // drawn park (park.js is the single surface).
 
 import { parkHeight, gradAt, RAILS, LETTERS, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen } from './park.js'
+import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 const G = 9.8 * 1.35            // game gravity (snappier than real)
 const MAXV = 11.5              // m/s ground speed ceiling
@@ -85,19 +86,15 @@ export const SPECIAL_MULT = 2
 
 // CHALLENGE ROUTING (#3941 slice 5 — the park tour): a per-run chain of three
 // objectives that walks the line through the whole plaza and cashes the verbs
-// the slices built: 1) a PAID air on a clean gap landing (the trench asks for
-// speed), 2) TWO clean Reverts (the pipe asks twice — flow is a habit, not a
-// fluke), 3) a MEGA AIR ≥1.90 m (the roof deck's crest is the only honest
-// launch that high). Sequential — only the ACTIVE objective completes — and
+// the slices built. Sequential — only the ACTIVE objective completes — and
 // every payout is raw score (outside pay(): pickups stay outside the economy,
 // slice 3's law). Progress survives bails like the stance does; the run is
 // the unit. Completing all three pays CHALLENGE_BONUS once.
-export const CHALLENGES = [
-    { name: 'BIG AIR OVER THE GAP', short: 'GAP BIG AIR', pts: 400 },
-    { name: 'TWIN FLOW · 2 REVERTS', short: 'TWIN REVERTS', pts: 800 },
-    { name: 'MEGA FROM THE ROOF', short: 'ROOF MEGA', pts: 1200 },
-]
-export const CHALLENGE_BONUS = 1500
+// #3941 slice 7: the tour table lives in levels.js as the STAGE ladder.
+// Stage 0's objs ARE slice 5's tour — same names, same shorts, same money —
+// so every slice-5 law and both autopilot pins read the identical numbers.
+export const CHALLENGES = STAGES[0].objs
+export const CHALLENGE_BONUS = STAGE_BONUS
 
 export const BIG_RISE = 1.30   // m above launch → BIG AIR
 export const MEGA_RISE = 1.90  // m above launch → MEGA AIR
@@ -117,7 +114,13 @@ function rnd(s) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
-export function makeGame(seed = 1, mode = 'run') {
+export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
+    // #3941 slice 7: the career stage. Stage 0 is the pre-slice-7 game —
+    // default of every old call site, so both autopilot pins keep their exact
+    // numbers. Junk stage indices clamp to 0 (levels.js clampStage), so a
+    // hand-edited store can never index a missing stage.
+    const stIdx = clampStage(stageIdx)
+    const st = STAGES[stIdx]
     const s = {
         seed, mode, tick: 0, score: 0, done: false, won: false,
         phase: 'menu',            // menu | play | tumble | over
@@ -141,13 +144,19 @@ export function makeGame(seed = 1, mode = 'run') {
         specialCount: 0,       // specials fired this run — the results screen can count the spells
         chal: 0,               // #3941 slice 5 — challenge routing: index of the next objective (CHALLENGES.length = tour done)
         revCount: 0,           // clean Reverts this run — the counter TWIN FLOW gates on
+        // #3941 slice 7 — career stages: which ladder rung this run rides,
+        // whether its tour crowned, and the live counters the new objective
+        // gates read (each survives bails — the line dies, the progress stays).
+        stage: stIdx,
+        stageClear: false,
+        railGrabCnt: 0, megaCnt: 0, stallCnt: 0, swTrickCnt: 0,
         gapArmed: false, overHole: false,
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
         bailT: 0,
         letters: {}, gapDone: false, goalsDone: { score: false, letters: false, gap: false },
         gemBits: 0, gemsAll: false, secretFound: false,   // #3246: optional objects
-        timeLeft: mode === 'run' ? RUN_TIME : FREE_TIME,
+        timeLeft: mode === 'run' ? st.time : FREE_TIME,
         msg: null, msgT: 0,
         rng: seed >>> 0,
         events: [],             // drained by art/sound each frame
@@ -188,7 +197,10 @@ function addTrick(s, name, pts) {
         s.charge = Math.min(SPECIAL_MAX, s.charge + (name === 'Revert' ? 2 : 1))
         if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')
     }
+    // #3941 slice 7 — SWITCH ×2 counts paid trick commits made in stance.
+    if (s.sw) s.swTrickCnt++
     ev(s, `trick:${name}:${pts}`)
+    chalCheck(s)   // counter objectives (spell/switch/stall/rail… ) close the tick they complete
     return pts
 }
 
@@ -202,6 +214,7 @@ function lift(s) {
         s.charge = 0; s.specialT = SPECIAL_T; s.specialCount++
         say(s, 'SPECIAL! SCORE ×2', 2)
         ev(s, 'special')
+        chalCheck(s)   // CAST A SPELL closes the tick the spell fires (#3941 slice 7)
     }
 }
 function mult(s) { return Math.min(s.chain.length + 1, UNIQUE_MULT_CAP) }
@@ -242,19 +255,65 @@ const LETTER_SATISFIED = s => s.goalsDone.letters || LETTERS.every(l => s.letter
 // like the SKATE goals. Each closing says its own name on the msg channel and
 // emits `chal:<idx>:<pts>`; the third close adds the tour bonus and emits
 // `chal:done:<pts>` exactly once (chal only ever passes through the length).
+// #3941 slice 7: the crown also stamps `stage:<n>:clear` — the cabinet reads
+// that event as the unlock and persists the ladder (levels.js).
 function chalMet(s) {
     if (s.mode !== 'run') return
-    const c = CHALLENGES[s.chal]
+    const c = tourOf(s)[s.chal]
     if (!c) return
     s.score += c.pts
     say(s, `CHALLENGE ${s.chal + 1}/3 — ${c.name} +${c.pts}`, 2.5)
     ev(s, `chal:${s.chal}:${c.pts}`)
     s.chal++
-    if (s.chal === CHALLENGES.length) {
+    if (s.chal === tourOf(s).length) {
         s.score += CHALLENGE_BONUS
         say(s, `CHALLENGE COMPLETE! +${CHALLENGE_BONUS}`, 3)
         ev(s, `chal:done:${CHALLENGE_BONUS}`)
+        s.stageClear = true
+        ev(s, `stage:${s.stage}:clear`)
     }
+}
+
+// ── CAREER STAGES (#3941 slice 7) ──────────────────────────────────────────
+// Which tour this run rides, and the live count toward an objective id. Gates
+// read COUNTERS, not one-shot events: the line can bank the gem, burn the
+// spell or throw the mega early, and when its objective becomes active the
+// progress is still there — sequential never traps the player. Every
+// counter survives bails like the stance and the slice-5 tour did.
+export const tourOf = (s) => STAGES[clampStage(s.stage ?? 0)].objs
+
+const objCount = (s, id) => ({
+    gapAir: s.gapDone ? 1 : 0, twinRev: s.revCount, roofMega: s.megaCnt,
+    secret: s.secretFound ? 1 : 0, spell: s.specialCount, railGrab: s.railGrabCnt,
+    switch2: s.swTrickCnt, stall2: s.stallCnt, mega2: s.megaCnt,
+}[id] ?? 0)
+
+// Landing-context gates (ctx is stamped by land() only): slice 5's law is that
+// objective 1 closes on a PAID air whose SAME landing cleared the gap — that
+// pairing lives in the tick, so it can't be a run-long counter. roofMega is
+// "a MEGA landed"; mega2 just wants two of them (counter).
+const OBJ_CTX = {
+    gapAir: (s, x) => x.gap === true && x.paidAir === true,
+    roofMega: (s, x) => x.mega === true,
+}
+
+// The single close-check. Counter objectives evaluate on their live totals;
+// context objectives only ever close inside land()'s tick. Sequential law:
+// only the ACTIVE objective is consulted, exactly once per call.
+function chalCheck(s, ctx = null) {
+    if (s.mode !== 'run') return
+    const c = tourOf(s)[s.chal]
+    if (!c) return
+    if (OBJ_CTX[c.id]) { if (ctx && OBJ_CTX[c.id](s, ctx)) chalMet(s); return }
+    if (objCount(s, c.id) >= (OBJ_TARGETS[c.id] ?? 1)) chalMet(s)
+}
+
+// Progress for the HUD chip — the same table the close reads (read = commit,
+// #3233): what the chip counts is exactly what the payout gates by.
+export const objProgress = (s) => {
+    const c = tourOf(s)[s.chal]
+    if (!c) return null
+    return { id: c.id, have: Math.min(OBJ_TARGETS[c.id] ?? 1, objCount(s, c.id)), need: OBJ_TARGETS[c.id] ?? 1 }
 }
 
 // ── gems + secret spot (#3246) — optional, never part of the win law ──────
@@ -288,6 +347,7 @@ function collectPretty(s) {
         s.score += SECRET_BONUS
         say(s, 'OFF THE MAP! SECRET SPOT +250', 3)
         ev(s, 'secret')
+        chalCheck(s)   // OFF THE MAP closes the tick the bowl is found (#3941 slice 7)
     }
 }
 
@@ -325,6 +385,7 @@ function commitGrindGrab(s) {
     const g = s.grind
     if (!g || !g.grab) return
     if (g.grabT >= GRAB_COMMIT_T) {
+        s.railGrabCnt++   // HOLD THE LINE counts held rail grabs (#3941 slice 7)
         const paid = addTrick(s, g.grab, TRICK_PTS[g.grab])
         say(s, `${g.grab.toUpperCase()} GRAB +${paid}`)
     }
@@ -375,9 +436,10 @@ function land(s) {
         // CHALLENGE #1 closes on a PAID air whose same landing cleared the
         // gap; CHALLENGE #3 on any MEGA — in this park the only honest 1.9 m
         // launch is the roof-deck crest (grindcheck pins the bot lines throw
-        // neither, so attract stays byte-identical).
-        if (s.chal === 0 && gapThis) chalMet(s)
-        if (s.chal === 2 && amp.tier === 'Mega Air') chalMet(s)
+        // neither, so attract stays byte-identical). #3941 slice 7: the close
+        // decision moved to the end-of-land chalCheck (stage-aware gates);
+        // this counter additionally feeds DOUBLE DECKER (stage 2).
+        if (amp.tier === 'Mega Air') s.megaCnt++
     }
     s.manualT = MANUAL_GRACE   // grace window counted down in grounded step
     ev(s, `land:${Math.min(9, Math.abs(s.vy)).toFixed(1)}`)
@@ -399,9 +461,9 @@ function land(s) {
         ev(s, 'revert')
         s.chainClean = 0
         // CHALLENGE #2 — flow twice. The counter is per-run and survives bails
-        // (like the stance); only clean transitions feed it.
+        // (like the stance); only clean transitions feed it. Slice 7: the close
+        // itself rides the end-of-land chalCheck.
         s.revCount++
-        if (s.chal === 1 && s.revCount >= 2) chalMet(s)
     }
     // SWITCH (#3941 slice 3): a completed 180 landed while rolling flips the
     // stance — you land fakie, and the board keeps riding switch until another
@@ -413,6 +475,10 @@ function land(s) {
         if (s.sw) { say(s, 'SWITCH! TRICKS +25%', 2); ev(s, 'switch') }
         else { say(s, 'STRAIGHTENED', 1.4); ev(s, 'straighten') }
     }
+    // #3941 slice 7 — landing-context objectives: GAP BIG AIR wants the paid
+    // air AND the clean gap in THIS tick (the pairing lives in the landing);
+    // ROOF MEGA wants a MEGA touchdown. Sequential + raw pay unchanged.
+    chalCheck(s, { gap: gapThis, paidAir: amp !== null, mega: amp !== null && amp.tier === 'Mega Air' })
     checkGoals(s)
 }
 
@@ -506,6 +572,7 @@ export function step(s, input, dt = 1 / 60) {
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
+                s.stallCnt++   // STALL & GO counts committed pops (#3941 slice 7)
                 const paid = addTrick(s, 'Stall', TRICK_PTS.Stall + Math.round(st.t * 80))
                 say(s, `STALL +${paid}`)
             }
@@ -733,6 +800,10 @@ export function step(s, input, dt = 1 / 60) {
         if (s.chainClean > CHAIN_BANK_T) bank(s)
     }
 
+    // #3941 slice 7 — counter objectives close within one tick of completing,
+    // wherever the progress landed this tick (latency law, grindcheck-pinned).
+    chalCheck(s)
+
     s.aPrev = a; s.bPrev = b
     return s
 }
@@ -775,6 +846,11 @@ export function stateOf(s) {
         // whole tour) + the revert count the second objective gates on — the
         // chip reads the same flags the payouts fired by.
         chal: s.chal, chalRev: s.revCount,
+        // career stages (#3941 slice 7): the ladder rung, its tour length, the
+        // crown flag, and the ACTIVE objective's live progress — all read from
+        // the same tables the gates close by (read = commit, #3233).
+        stage: s.stage, tourLen: tourOf(s).length, stageClear: !!s.stageClear,
+        objProgress: objProgress(s),
         chain: s.chain.length, chainPts: Math.round(s.chainPts), mult: mult(s),
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
@@ -886,6 +962,20 @@ export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b
     && Number.isInteger(b.score) && b.score >= 0
     && Number.isInteger(b.letters) && b.letters >= 0 && b.letters <= 5
     && typeof b.won === 'boolean'
+    // #3941 slice 7: banks may name the stage they were skated on so the rival
+    // ghost re-lives the record on ITS ladder rung. v1 banks predate the field —
+    // honest absence means stage 0 (the only stage that existed); a junk value
+    // is refused like any other corruption.
+    && (b.stage === undefined || (Number.isInteger(b.stage) && b.stage >= 0 && b.stage < STAGES.length))
+
+// ── career ladder persistence (#3941 slice 7) — the shelf remembers how far
+// you climbed. `unlocked` = highest reachable stage index; a crown raises it.
+// Read is as strict as every other store here: junk falls back to rung 0.
+export const STAGES_KEY = 'grindcity.stages.v1'
+export const packStages = (unlocked) =>
+    JSON.stringify({ v: 1, unlocked: Math.max(0, Math.min(STAGES.length - 1, unlocked)) })
+export const validStageStore = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && o.v === 1
+    && Number.isInteger(o.unlocked) && o.unlocked >= 0 && o.unlocked < STAGES.length
 
 export function hashState(s) {
     let h = 2166136261
@@ -914,7 +1004,10 @@ export function hashState(s) {
 // — v4 packs retire at RUN_V 5 rather than resume a meter-blind engine.
 // #3941 slice 5: sim state grows chal/revCount (challenge routing)
 // — v5 packs retire at RUN_V 6 rather than resume a goal-blind engine.
-export const RUN_V = 6
+// #3941 slice 7: sim state grows stage/stageClear/railGrabCnt/megaCnt/
+// stallCnt/swTrickCnt (career stages) — v6 packs retire at RUN_V 7 rather
+// than resume a ladder-blind engine.
+export const RUN_V = 7
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -950,6 +1043,8 @@ export function validRun(r) {
     if (s.seed !== r.seed || s.mode !== r.mode || s.tick !== r.tick) return false
     if (r.log.length !== s.tick) return false    // the log spans the run from tick 0 — exact, not approximate
     if (s.phase !== 'play' || s.done !== false || s.won !== false) return false
+    if (!Number.isInteger(s.stage) || s.stage < 0 || s.stage >= STAGES.length) return false
+    if (typeof s.stageClear !== 'boolean') return false
     if (!Number.isInteger(s.rng) || s.rng < 0) return false
     if (s.score < 0 || s.timeLeft < 0) return false
     for (const k of ['x', 'y', 'z', 'heading', 'speed', 'vy', 'lastSlope', 'chainPts']) {

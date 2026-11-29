@@ -37,9 +37,13 @@ export function makeBotLine(seed = RIVAL_SEED) {
  *  ghost live (it re-steps the log itself), but grindcheck uses this to PROVE
  *  the re-sim identity: same seed + same pads ⇒ same score, same letters, and
  *  the same tick on which S-K-A-T-E closed. A ghost that raced differently from
- *  the record was never a ghost. */
-export function raceFrom(seed, log) {
-    const s = makeGame(seed, 'run'); s.phase = 'play'
+ *  the record was never a ghost.
+ *  #3941 slice 7: pass the record's stage so the ghost re-lives the tour money
+ *  it actually earned — a stage-2 record re-run under stage-0 rules would race
+ *  a lower score than the one it recorded. Omitted/old banks mean stage 0,
+ *  which is byte-identical to slice 6's behaviour. */
+export function raceFrom(seed, log, stage = 0) {
+    const s = makeGame(seed, 'run', stage); s.phase = 'play'
     let allTick = null
     for (let i = 0; i < log.length && s.phase === 'play'; i++) {
         step(s, unpackIn(log[i])); s.events.length = 0
