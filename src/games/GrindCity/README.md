@@ -37,12 +37,17 @@ exact 3 s window, bail never refunds, RUN_V 5 refusal, both bot lines
 byte-identical — the cap keeps attract silent), the #3941 challenge-routing
 laws (objective values 400/800/1200 + 1500 crown, the full tour rides, one
 tour per run, bonuses RAW under switch, strictly sequential, free skate
-silent, tour survives a bail, RUN_V 6 / v5 packs retire) and
-35 mutants: letters, gap,
+silent, tour survives a bail, RUN_V 6 / v5 packs retire), the #3941 rival-ghost
+laws (fallback rival recites the witness at its pinned score, deterministic bot
+pads, re-sim identity — score/letters/all-five tick ride the record, truncated
+logs pay fewer, the seven-case verdict table, sim-shape isolation at RUN_V 6,
+cabinet gating: run-mode arm · simTick step · attract/replay excluded · resume
+fast-forward) and
+37 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance, special, charge, chal).
+stance, special, charge, chal, ghost, verdict).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -53,7 +58,10 @@ line, a junk code booting clean, and #3394: attract riding the thinking bot
 (`?style=3`, planning + committing live, scoring, never tumbling). The #3474
 waiting line gets its own browser leg: `npm run grindlinedrive` — real skate,
 reload, visible `LINE WAITS` chip, real `R` resumes the exact tick, zero page
-errors.
+errors. The #3941 slice 6 ghost has six legs too: cold-store run arms `THE PRO`,
+the pink chip paints live DOM, the rival ticks and scores while you skate, the
+same record re-lives identically run over run, the over-screen race card carries
+a real verdict, and attract skates alone (no ghost, no stale card).
 
 ## Controls
 
@@ -318,6 +326,38 @@ compound into a line.
   `revCount`, gold `CHALLENGE ✓ 3/3` after the crown. Each close rings a
   bright two-note; the crown gets the four-note fanfare. The results screen
   carries the tour line (`CHALLENGE 2/3 · …` / `✔ CHALLENGE COMPLETE`).
+
+## Rival ghost (#3941 slice 6): the park races its own record
+
+Every run is a race. A translucent cyan rival re-lives the *target line* beside
+you for the whole run — not an AI making decisions, but the recorded line itself
+re-simulated (the #3225 replay grammar run live): the stored all-time record, or
+this visit's best line, or — for a cold plaza — the witness bot's recited line at
+a fixed seed, so every fresh visitor is haunted by the very same pro that
+`grindcheck` grades.
+
+- **The law** (`ghost.js`): the rival's facts come from the ghost sim's own
+  re-simulated state — score, letters, and the exact tick it closed S-K-A-T-E
+  (`allTick`). `raceVerdict` is total and never flatters the player:
+  **OUTRAN AND OUTSCORING** (both), **OUTPACED THE RIVAL** (score), **FASTER TO
+  S-K-A-T-E** (letters strictly earlier — a rival that never finished loses the
+  speed leg outright), **DEAD HEAT — TIE**, **RIVAL AHEAD**. The over card
+  reports the verdict plus the rival's numbers *as of the tick your run ended*.
+- **Proximity pressure**: within 7 m the chip pulses pink `RIVAL {score} ·
+  {n}/5 · CLOSE` and a two-note ping lands once (throttled 1.5 s) — the rival
+  on your tail is a sound you learn to fear. When the rival's own line finishes,
+  the ghost steps aside and the chip freezes: `RIVAL ✓ {score}`.
+- **Isolation**: the ghost is a *second sim instance* the cabinet steps inside
+  `simTick` (gated to run mode, live play — never attract, never replay). The
+  player sim gains no field, so `RUN_V` stays **6**, waiting lines, share codes
+  and `packIn` are untouched, and both bot pins hold byte-identical. Resumed
+  runs fast-forward the chase to the resume tick, so pace stays honest.
+  Res facts are observed *before* `checkEnd`, so the end tick itself counts
+  (found by the live drive).
+- **Honesty**: the fallback rival recites exactly the graded witness line —
+  `grindcheck` pins `makeBotLine()` to score 19280 / won / all letters, and
+  re-sim identity laws prove the ghost races what the record rode (a truncated
+  log pays fewer; the facts read the pads, not a script).
 
 ## Cameras and the run replay (#3225)
 
