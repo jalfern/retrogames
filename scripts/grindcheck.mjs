@@ -2943,7 +2943,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && /say\(keeperBuy\(id, flip\)\)/.test(cab18) && /const flip = shop\.buyback && !was/.test(cab18)
             && /say\(keeperEquip\(id\)\)/.test(cab18) && /say\(keeperSell\(\)\)/.test(cab18)
             && (cab18.match(/say\(keeperRefuse\(shop, /g) || []).length === 2
-            && /const say = \(line\) => \{ keeperRef\.current = line; setKeeperLine\(line\); keeperVoice\(line\.mood\) \}/.test(cab18))
+            && /const say = \(line\) => keeperSay\(line\)/.test(cab18) && /keeperRef\.current = line/.test(cab18)
+            && /setKeeperLine\(line\)/.test(cab18) && /audioController\.playTone\(f,/.test(cab18))   // #4115: the talking moved into keeperSay (type + blips + flap); the law pins the wiring, not the old one-liner
         ok('locked rows still talk: every paid item you cannot yet afford routes its tap to the till (which refuses honestly) instead of dying silently — the act chain keeps its sold→sellable→worn→owned precedence',
             /const act = sold \? null : sellable \? \(\) => hud\.shopFn\.current\.sell\(\) : worn \? null : owned \? \(\) => hud\.shopFn\.current\.equip\(g\.id\) : g\.cost > 0 \? \(\) => hud\.shopFn\.current\.buy\(g\.id\) : null/.test(cab18raw))
         ok('the bubble is bolted to the till: keeper block with the mood on the frame, the line in its span, printed only while a line is held',

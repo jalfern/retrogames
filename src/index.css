@@ -135,6 +135,71 @@ select,
   }
 }
 
+/* #4115 keeper polish — the clerk has a body and talks. `gc-sway` rocks the
+   whole keeper (shoulders rise); `gc-bob` counter-bobs the head so the pair
+   never reads as one frozen decal. Both are presentation-only: the sim never
+   sees them. */
+@keyframes gc-sway {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes gc-bob {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+/* Typewriter reveal (#4115 item 2): the full line stays in the DOM — the drive
+   reads it mid-type — only the clip advances. The index sets steps() to the
+   character count so one step lands per glyph. */
+@keyframes gc-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Mouth flap (#4115 item 2): one open/close per voice blip; the index runs it
+   at the blip cadence for the length of the line. */
+@keyframes gc-flap {
+
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  50% {
+    transform: scaleY(0.15);
+  }
+}
+
+/* Press cue (#4115 item 4): locked rows route to the till and the till refuses
+   out loud — the border blips amber under the finger even when the buy fails,
+   so the row reads tappable before it reads refused. The button carries its
+   own border utility class, hence the descendant rule. */
+.gc-press[data-press="1"],
+.gc-press[data-press="1"] span[role="button"] {
+  border-color: #ffb347;
+  color: #ffb347;
+}
+
 @keyframes lobby-shake {
 
   0%,

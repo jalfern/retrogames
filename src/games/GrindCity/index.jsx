@@ -3,7 +3,7 @@
 // seeded, 60 Hz), the autopilot in ./planner.js, the look in ./art.js. This
 // file only paints, listens and makes noise.
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
@@ -23,6 +23,20 @@ import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkate
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
+
+// #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
+// identity stays stable): one glyph per TYPE_MS, one voice blip per BLIP_MS.
+// KEEPER_NOTES gives every mood a contour; blips ride the whole line, so a
+// long "no" falls for as long as it takes to say.
+const TYPE_MS = 40
+const BLIP_MS = 160
+const KEEPER_NOTES = {
+    wow: [523, 659, 784, 1046],
+    happy: [587, 740, 880],
+    hello: [494, 659, 784],
+    no: [300, 260, 220, 180],
+    idle: [392],
+}
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -78,6 +92,33 @@ const GrindCityGame = () => {
     // property, nothing about it crosses the store boundary).
     const [keeperLine, setKeeperLine] = useState(null)
     const keeperRef = useRef(null)
+    // #4115 item 2 — the clerk TALKS: the bubble types (~40 ms/char), the
+    // mood's notes ride the whole line at one blip per four characters, and
+    // the mouth flaps on that same cadence. The full text stays in the DOM
+    // (grindshopdrive reads it mid-type; the reveal is the clip-path anim in
+    // index.css). Presentation-only: keeper.js stays pure, and no timer
+    // outlives the line, the till, or the page.
+    const talkTimers = useRef([])
+    const [keeperTalk, setKeeperTalk] = useState({ uid: 0, dur: 0, blips: 0 })
+    const clearTalk = useCallback(() => { talkTimers.current.forEach(clearTimeout); talkTimers.current = [] }, [])
+    const keeperSay = useCallback((line) => {
+        keeperRef.current = line
+        setKeeperLine(line)
+        clearTalk()
+        const chars = Math.max(1, line.text.length)
+        const dur = chars * TYPE_MS
+        const blips = Math.max(1, Math.round(dur / BLIP_MS))
+        const notes = KEEPER_NOTES[line.mood] || KEEPER_NOTES.idle
+        for (let i = 0; i < blips; i++) {
+            const f = notes[Math.floor((i * notes.length) / blips)]   // the contour rides the whole line, not just its start
+            talkTimers.current.push(setTimeout(() => {
+                if (line.mood === 'no') audioController.playSweep(f, Math.max(140, f - 60), 0.08, 'sawtooth', 0.03)
+                else audioController.playTone(f, 0.05, line.mood === 'wow' || line.mood === 'idle' ? 'triangle' : 'square', line.mood === 'idle' ? 0.03 : 0.04)
+            }, i * BLIP_MS))
+        }
+        setKeeperTalk((t) => ({ uid: t.uid + 1, dur, blips }))   // uid re-keys the bubble + mouth so the anims restart per line
+    }, [clearTalk])
+    useEffect(() => () => clearTalk(), [clearTalk])
     // #3941 slice 18 — chatter: while the till is open the keeper keeps
     // talking; every six seconds a fresh bit of shop news re-inks the bubble.
     // Presentation-only timer — the plaza and the sim keep their own clocks.
@@ -86,12 +127,10 @@ const GrindCityGame = () => {
         let n = 1
         const t = setInterval(() => {
             if (!shopOpenRef.current) return
-            const line = keeperChatter(n++)
-            keeperRef.current = line
-            setKeeperLine(line)
-            audioController.playTone(392, 0.06, 'triangle', 0.03)
+            keeperSay(keeperChatter(n++))
         }, 6000)
         return () => clearInterval(t)
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- keeperSay is stable (refs + setters only); the till's opening is the clock
     }, [shopOpen])
     // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
     // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
@@ -261,37 +300,18 @@ const GrindCityGame = () => {
         const persistShop = () => {
             try { window.localStorage.setItem(SHOP_KEY, packShop(shop)) } catch { /* this visit still shops */ }
         }
-        // #3941 slice 18 — the keeper speaks: every line re-inks the bubble and
-        // gets a mood-keyed synth voice (hello rises, happy climbs a triad, wow
-        // arpeggios, no falls, idle is one soft blip). Lines come from the pure
-        // keeper module; the cabinet only paints them.
-        const keeperVoice = (mood) => {
-            if (mood === 'wow') {
-                audioController.playTone(523, 0.06, 'triangle', 0.05)
-                audioController.playTone(659, 0.06, 'triangle', 0.05, 0.08)
-                audioController.playTone(784, 0.06, 'triangle', 0.05, 0.16)
-                audioController.playTone(1046, 0.1, 'triangle', 0.05, 0.24)
-            } else if (mood === 'happy') {
-                audioController.playTone(587, 0.05, 'square', 0.04)
-                audioController.playTone(740, 0.05, 'square', 0.04, 0.07)
-                audioController.playTone(880, 0.07, 'square', 0.04, 0.14)
-            } else if (mood === 'hello') {
-                audioController.playTone(494, 0.05, 'square', 0.04)
-                audioController.playTone(659, 0.07, 'square', 0.04, 0.07)
-            } else if (mood === 'no') {
-                audioController.playSweep(300, 180, 0.12, 'sawtooth', 0.035)
-            } else {
-                audioController.playTone(392, 0.06, 'triangle', 0.03)
-            }
-        }
-        const say = (line) => { keeperRef.current = line; setKeeperLine(line); keeperVoice(line.mood) }
+        // #3941 slice 18 — the keeper speaks; #4115 gave the voice a mouth:
+        // lines come from the pure keeper module, and the cabinet paints them
+        // with the typing bubble + blip cadence + flap (keeperSay, component
+        // scope, so the chatter timer shares one talking path).
+        const say = (line) => keeperSay(line)
         let shopVisits = 0   // opens this session — the keeper remembers the lobby
         const openShop = () => {
             shopOpenRef.current = true; setShopOpen(true); shopVisits += 1
             audioController.playTone(520, 0.05, 'square', 0.04)   // door chime
             say(keeperGreet(shop, shopVisits))
         }
-        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false) }
+        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk() }   // the clerk stops mid-syllable when the customer leaves
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
@@ -1774,25 +1794,46 @@ const GrindCityGame = () => {
                         shades, counter bar). The bubble re-inks with every
                         event; the mood sets the mouth and the synth voice. */}
                     {keeperLine && (
-                        <div data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] items-end gap-2 px-1">
-                            <svg viewBox="0 0 40 44" className="h-14 w-[52px] shrink-0 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" aria-hidden="true">
-                                <rect x="8" y="10" width="24" height="20" rx="6" fill="#eab98c" />
-                                <path d="M8 16 Q8 4 20 4 Q32 4 32 16 L32 17 L8 17 Z" fill="#f7a51b" />
-                                <rect x="17" y="6" width="6" height="4" rx="1" fill="#b8741a" />
-                                <rect x="16.5" y="13" width="7" height="3" rx="1" fill="#b8741a" />
-                                <rect x="10" y="19" width="20" height="6" rx="3" fill="#14161d" />
-                                <rect x="12" y="20" width="5" height="2" rx="1" fill="#ffffff" opacity="0.85" />
-                                {keeperLine.mood === 'wow' && <ellipse cx="20" cy="28" rx="3" ry="4" fill="#5c2e1a" />}
-                                {keeperLine.mood === 'happy' && <path d="M14 26 Q20 32 26 26 L26 27 Q20 33 14 27 Z" fill="#5c2e1a" />}
-                                {keeperLine.mood === 'hello' && <path d="M15 27 Q20 31 25 27" stroke="#5c2e1a" strokeWidth="2" fill="none" strokeLinecap="round" />}
-                                {keeperLine.mood === 'no' && <rect x="15" y="27" width="10" height="2" rx="1" fill="#5c2e1a" />}
-                                {keeperLine.mood === 'idle' && <path d="M16 27 Q20 29.5 24 27" stroke="#5c2e1a" strokeWidth="2" fill="none" strokeLinecap="round" />}
-                                <rect x="4" y="36" width="32" height="6" rx="1.5" fill="#6b4f2a" />
-                                <rect x="4" y="36" width="32" height="2" rx="1" fill="#ffd35e" opacity="0.5" />
+                        <div key={keeperTalk.uid} data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] items-end gap-2 px-1">
+                            {/* #4115 item 1 — the keeper has a BODY: shoulders
+                                fill the frame, sleeves reach over the bar and the
+                                hands rest on its lip (THPS1's clerk leans on his
+                                counter). The whole figure sways; the head
+                                counter-bobs so the pair breathes. */}
+                            <svg viewBox="0 0 40 58" className="h-16 w-11 shrink-0 animate-[gc-sway_3.2s_ease-in-out_infinite] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" aria-hidden="true">
+                                <g className="animate-[gc-bob_3.2s_ease-in-out_infinite_reverse]">
+                                    <rect x="8" y="10" width="24" height="20" rx="6" fill="#eab98c" />
+                                    <path d="M8 16 Q8 4 20 4 Q32 4 32 16 L32 17 L8 17 Z" fill="#f7a51b" />
+                                    <rect x="17" y="6" width="6" height="4" rx="1" fill="#b8741a" />
+                                    <rect x="16.5" y="13" width="7" height="3" rx="1" fill="#b8741a" />
+                                    <rect x="10" y="19" width="20" height="6" rx="3" fill="#14161d" />
+                                    <rect x="12" y="20" width="5" height="2" rx="1" fill="#ffffff" opacity="0.85" />
+                                    {/* the mood mouth, flapping per blip while the line types */}
+                                    <g style={{ transformBox: 'fill-box', transformOrigin: 'center', animation: keeperTalk.blips ? `gc-flap ${BLIP_MS}ms ease-in-out ${keeperTalk.blips}` : 'none' }}>
+                                        {keeperLine.mood === 'wow' && <ellipse cx="20" cy="28" rx="3" ry="4" fill="#5c2e1a" />}
+                                        {keeperLine.mood === 'happy' && <path d="M14 26 Q20 32 26 26 L26 27 Q20 33 14 27 Z" fill="#5c2e1a" />}
+                                        {keeperLine.mood === 'hello' && <path d="M15 27 Q20 31 25 27" stroke="#5c2e1a" strokeWidth="2.5" fill="none" strokeLinecap="round" />}
+                                        {keeperLine.mood === 'no' && <rect x="15" y="26.75" width="10" height="2.5" rx="1.25" fill="#5c2e1a" />}
+                                        {keeperLine.mood === 'idle' && <path d="M16 27 Q20 29.5 24 27" stroke="#5c2e1a" strokeWidth="2.5" fill="none" strokeLinecap="round" />}
+                                    </g>
+                                </g>
+                                {/* torso + sleeves sit behind the counter… */}
+                                <rect x="9" y="28" width="22" height="22" rx="6" fill="#2b3152" />
+                                <rect x="9" y="36" width="22" height="2" fill="#ffd35e" opacity="0.35" />
+                                <rect x="2.5" y="30" width="8" height="12" rx="4" fill="#232840" />
+                                <rect x="29.5" y="30" width="8" height="12" rx="4" fill="#232840" />
+                                {/* …and the hands land on the bar's lip */}
+                                <rect x="2" y="44" width="36" height="8" rx="2" fill="#6b4f2a" />
+                                <rect x="2" y="44" width="36" height="2" rx="1" fill="#ffd35e" opacity="0.5" />
+                                <rect x="5" y="41.5" width="9" height="4.5" rx="2.2" fill="#eab98c" />
+                                <rect x="26" y="41.5" width="9" height="4.5" rx="2.2" fill="#eab98c" />
                             </svg>
                             <div className="relative rounded-lg border border-[#ffd35e]/50 bg-black/60 px-3 py-1.5">
                                 <span className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-[#ffd35e]/50 bg-black/60" aria-hidden="true" />
-                                <span data-q="keeper-line" className="text-[10px] font-bold italic tracking-[0.08em] text-[#ffd35e]">{keeperLine.text}</span>
+                                {/* #4115 item 2 — typed reveal: full text in the DOM, one glyph per step.
+                                    inline-block is load-bearing: clip-path on a multi-line *inline* paints
+                                    only the first fragment in Chrome — the box must be one fragment. */}
+                                <span data-q="keeper-line" className="inline-block max-w-full text-[10px] font-bold italic tracking-[0.08em] text-[#ffd35e]" style={{ animation: keeperTalk.dur ? `gc-type ${keeperTalk.dur}ms steps(${keeperLine.text.length}, end) both` : 'none' }}>{keeperLine.text}</span>
                             </div>
                         </div>
                     )}
@@ -1811,12 +1852,15 @@ const GrindCityGame = () => {
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
-                                        <div key={g.id} data-q={`gear-${g.id}`} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                        <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                             <div className="min-w-0">
                                                 <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
                                                 <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}</div>
                                             </div>
-                                            <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${worn ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
+                                            {/* #4115 item 4 — every route to the till answers the press: the row
+                                                blinks amber under the finger even when the buy is refused, so a
+                                                locked row reads tappable before it reads refused. */}
+                                            <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); const row = e.currentTarget.parentElement; row.dataset.press = '1'; setTimeout(() => { delete row.dataset.press }, 240); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${worn ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
                                         </div>
                                     )
                                 })}
