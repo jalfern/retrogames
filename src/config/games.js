@@ -1420,6 +1420,10 @@ export const GAMES = [
             buttons: [{ label: 'BOOST', code: 'ShiftLeft' }],
             reason: 'the left thumb IS the handlebar — push soft to rail a gate, push hard to throw the ski sideways; throttle rides the stick up-line, B burns the sprint',
         },
+        // #4129: the game's own bottom band (toast row + sprint bar + legend) and
+        // the attract copy both sit bottom-centre — the shared JALFERN.COM footer
+        // painted across both (Frogger #3436 precedent: the game owns its bottom band).
+        footer: 'none',
         builtBy: 'forge',
         added: '2026-11-24',
         visibility: 'private',

@@ -93,6 +93,13 @@ const TidalRushGame = () => {
         renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2))
 
         const scene = new THREE.Scene()
+        // #4129 item 2: the headlands ring the bay at ~R=210 — WITHOUT
+        // scene fog they sat fully saturated against the sky at the far
+        // shore, reading as a flat silhouette band behind the sea. The sea
+        // shader fogs by its own formula; everything else (headlands,
+        // beach, buoys) rides a FogExp2 keyed to the same storm blend the
+        // sea uses, so the shore blends into the horizon the same way.
+        scene.fog = new THREE.FogExp2(0xcfe6ef, 0.0044)
         const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1600)
         scene.add(camera)
         const lights = makeLights()
@@ -570,6 +577,13 @@ const TidalRushGame = () => {
             sea.mat.uniforms.uFogCol.value.setRGB(
                 0.81 + (0.27 - 0.81) * stormBlend, 0.90 + (0.32 - 0.90) * stormBlend, 0.94 + (0.37 - 0.94) * stormBlend,
             )
+            // #4129 item 2: same grid the sea fogs by (exp2, tuned to land at
+            // ~55% at the headlands) — headlands fade into the haze instead of
+            // sitting as flat-shaded domes.
+            scene.fog.color.setRGB(
+                0.81 + (0.27 - 0.81) * stormBlend, 0.90 + (0.32 - 0.90) * stormBlend, 0.94 + (0.37 - 0.94) * stormBlend,
+            )
+            scene.fog.density = 0.0044 + (0.0085 - 0.0044) * stormBlend
             sky.userData.mat.uniforms.uStorm.value = stormBlend
             sky.userData.mat.uniforms.uFlash.value = gs.flash
             sunLight.intensity = 2.0 * (1 - stormBlend * 0.62) + gs.flash * 2.2
@@ -649,8 +663,13 @@ const TidalRushGame = () => {
                 if (bellSpot && Math.hypot(k.x - bellSpot.x, k.z - bellSpot.z) < 16) { bellCool = 5; sfx.bell() }
             }
 
+            // #4129 item 4: attract is a SOLO demo — the menu advertises Kai
+            // alone, so the rival hulls ride the sim but the frame never shows
+            // them (one rider, one wake, one honest chase cam). Play draws all.
+            const attractSolo = screenRef.current === 'attract'
             gs.crafts.forEach((c, i) => {
                 const m = skiMeshes[i]
+                m.root.visible = attractSolo ? i === mySeat() : true
                 m.root.position.set(c.x, c.y, c.z)
                 m.root.rotation.y = c.heading + (c.airborne ? c.spin : 0)
                 // #3276: the pitch verbs ride the tilt group — flip over the bow
@@ -743,19 +762,32 @@ const TidalRushGame = () => {
                 }
                 return nearest >= 7 ? 1 : (0.35 + 0.65 * (nearest / 7))
             })
-            wakes.forEach((w, i) => wakeStep(w, DT, stormBlend, wakeBudgets[i]))
+            wakes.forEach((w, i) => {
+                const vis = attractSolo ? i === mySeat() : true
+                w.mesh.visible = vis
+                w.glowMesh.visible = vis
+                wakeStep(w, DT, stormBlend, wakeBudgets[i])
+            })
 
             // chase-cam: sit behind and low over the water, FOV rides speed.
             // #3220: it follows MY hull — guests ride MAKO/TUNDRA, the bay
             // belongs to whoever is at the bar.
             const p = gs.crafts[mySeat()]
+            // #4129 item 4: attract composes a HIGH sky band — the camera hangs
+            // off the hull and looks past it, so the title/copy stack sits in an
+            // empty sky region and the demo hull rides the low frame clear of it.
+            // Play keeps the low chase view exactly as it was: the problem is
+            // only the lobby.
+            const attractMode = attractSolo
             const fx = Math.sin(p.heading), fz = Math.cos(p.heading)
             const behind = 9.2 - Math.min(2, p.speed * 0.06)
             const cx = p.x - fx * behind, cz = p.z - fz * behind
             const waveY = mixHeight(cx, cz, t, gs.seaCur, gs.seaTarget, frontW(cx, cz, gs.front))
             const tx = cx
             const tz = cz
-            const ty = Math.max(waveY + 2.6, p.y + 2.4)
+            const ty = attractMode
+                ? Math.max(waveY + 3.9, p.y + 4.0)
+                : Math.max(waveY + 2.6, p.y + 2.4)
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
             const k = 1 - Math.exp(-4.2 * DT)
             camPos.x += (tx - camPos.x) * k
@@ -766,7 +798,7 @@ const TidalRushGame = () => {
                 camPos.y += (Math.random() - 0.5) * 0.05
             }
             camera.position.copy(camPos)
-            camera.lookAt(p.x + fx * 5.5, p.y + 1.1, p.z + fz * 5.5)
+            camera.lookAt(p.x + fx * 5.5, p.y + (attractMode ? 1.2 : 1.1), p.z + fz * 5.5)
             const wantFov = 60 + Math.min(14, p.speed * 0.85)
             camera.fov += (wantFov - camera.fov) * 0.06
             camera.updateProjectionMatrix()
@@ -1307,24 +1339,40 @@ const TidalRushGame = () => {
                     <div ref={setHud('rank')} className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm">P1/3</div>
                     <div ref={setHud('clock')} className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm">0:00.0</div>
                 </div>
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-56">
+                {/* #4129 item 3: bottom band, rebuilt as a stack of clearly-
+                    separated rows — the misjudge toast is its OWN alarm row
+                    above the sprint bar (cf #4010's alarm-row pattern), never
+                    a line that wraps onto the legend; the legend is two
+                    deliberate lines; the shared JALFERN.COM footer is opted
+                    out of (registry `footer: 'none'`) so the chrome no longer
+                    stacks a fifth line under it. */}
+                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                    <div ref={setHud('pen')} className="mx-auto w-fit mb-1.5 px-3 py-1 border border-red-400/60 bg-black/70 rounded text-[10px] font-black tracking-widest text-red-300 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
                     </div>
-                    <div className="text-center text-[9px] tracking-widest text-cyan-200/70 mt-1">SPRINT — hold BOOST · AIR: BRAKE FLIP / BRAKE+GAS HANDSTAND</div>
-                    <div ref={setHud('pen')} className="text-center text-xs font-black tracking-widest text-red-300 mt-1 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
+                    <div className="text-center text-[8px] tracking-normal text-cyan-200/70 mt-1 leading-snug">
+                        <div>SPRINT — HOLD BOOST</div>
+                        <div>AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND</div>
+                    </div>
                 </div>
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                /* #4129 item 4: the text stack rides the SKY region (the camera
+                   looks past the demo hull), so no copy sits on the hull. The
+                   blanket bg-black/45 becomes a veil: dark at the top for
+                   legibility, clear at the bottom so the bay and the hull
+                   read. `justify-start` + pt-[4vh] anchors the stack to the
+                   sky, not to mid-frame. */
+                <div className="absolute inset-0 flex flex-col items-center justify-start text-center px-6 pt-[4vh] pb-4 pointer-events-none bg-gradient-to-b from-black/70 via-black/15 to-transparent">
                     <h1 className="text-6xl font-black italic mb-2 text-white" style={{ textShadow: '4px 0 0 #0a7fb8, -4px 0 0 #ff5a3c, 0 12px 30px #000' }}>TIDAL RUSH</h1>
                     <div className="flex items-center gap-4 mb-2">
                         <button type="button" onClick={() => pickBay('sunny')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'sunny' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>SUNNY BAY</button>
                         <button type="button" onClick={() => pickBay('storm')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-cyan-300/25 text-cyan-200/45'}`}>STORM BAY</button>
                     </div>
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-6">{bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK</p>
-                    <AttractMessage className="mb-6 text-cyan-50/85" messages={MESSAGES} />
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK</p>
+                    <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
             )}
