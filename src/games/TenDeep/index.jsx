@@ -1007,11 +1007,15 @@ const TenDeepGame = () => {
             })
             if (gs.combat && gs.combat.boss) {
                 // the crown's warning: the banner pulses on the beat and the
-                // field dims with it, so the words cut through the dark
+                // field dims with it, so the words cut through the dark.
+                // #3991: the throb is the whole point — full 0.30..1.00 range
+                // so the swing stays provable on CI's software rasterizer,
+                // where the old 0.45 amplitude measured 7.7 px against the
+                // check's >8 (tendeepplay's banner box, run 46192018416).
                 const pulse = 0.5 + 0.5 * Math.sin(bob / 5)
                 ctx.fillStyle = `rgba(4,0,10,${(0.1 + 0.14 * pulse).toFixed(3)})`
                 ctx.fillRect(0, 0, W, 150)
-                ctx.fillStyle = `rgba(255,82,82,${(0.55 + 0.45 * pulse).toFixed(3)})`
+                ctx.fillStyle = `rgba(255,82,82,${(0.3 + 0.7 * pulse).toFixed(3)})`
                 ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'
                 ctx.fillText('THE HOLLOW KING — NO FLIGHT', 128, 14)
             }
