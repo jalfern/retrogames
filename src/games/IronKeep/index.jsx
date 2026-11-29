@@ -17,7 +17,7 @@ import { audioController } from '../../utils/AudioController'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
-import { buildArt, toCanvas, drawText, textWidth, rng } from './art'
+import { buildArt, toCanvas, drawText, textWidth, rng, hex } from './art'
 import { LEVELS, WALL_TEX } from './levels'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 
@@ -119,7 +119,7 @@ const IronKeepGame = () => {
         const owned = [true, false, false]
         const keys = { G: false, I: false }
         let mode = 'attract'           // attract | play | dying | dead | clear | win
-        let cool = 0, kick = 0, flash = 0, shake = 0, hurtT = 0, dieT = 0, clearT = 0
+        let cool = 0, kick = 0, flash = 0, gateFlash = 0, shake = 0, hurtT = 0, dieT = 0, clearT = 0
         let bob = 0, bobAmp = 0, flick = 0, clock = 0, msgT = 0, msg = ''
         let frameMs = 0, frameN = 0, frameMax = 0
         let frozen = false               // harness: stop the loop, drive update() by hand
@@ -188,7 +188,7 @@ const IronKeepGame = () => {
             health = 100
             if (!keep) { ammo = 20; lives = 3; score = 0; owned[0] = true; owned[1] = false; owned[2] = false; keys.G = false; keys.I = false; weapon = 0 }
             else if (weapon === 2 && !owned[2]) weapon = 0
-            cool = 0; kick = 0; flash = 0; shake = 0; hurtT = 0; dieT = 0; clearT = 0
+            cool = 0; kick = 0; flash = 0; gateFlash = 0; shake = 0; hurtT = 0; dieT = 0; clearT = 0
             bossAliveRef.current = enemies.some(e => e.kind === 'boss')
             say(L.hint)
         }
@@ -251,6 +251,7 @@ const IronKeepGame = () => {
             d.open = 1; d.target = 1
             grid[d.y] = grid[d.y].slice(0, d.x) + 'D' + grid[d.y].slice(d.x + 1)
             shake = Math.max(shake, 7)
+            gateFlash = 1
             sfx('smash')
             spawnParts(d.x + 0.5, d.y + 0.5, 0.55, 10, 'splinter', 2.2)
             spawnParts(d.x + 0.5, d.y + 0.5, 0.55, 5, 'spark', 1.8)
@@ -472,6 +473,7 @@ const IronKeepGame = () => {
             if (shake > 0) shake = Math.max(0, shake - dt * 14)
             if (kick > 0) kick = Math.max(0, kick - dt * 7)
             if (flash > 0) flash = Math.max(0, flash - dt)
+            if (gateFlash > 0) gateFlash = Math.max(0, gateFlash - dt * 9)
             if (cool > 0) cool = Math.max(0, cool - dt)
 
             // doors slide
@@ -831,10 +833,15 @@ const IronKeepGame = () => {
                 const stepX = rdx < 0 ? -1 : 1, stepY = rdy < 0 ? -1 : 1
                 let sdx = rdx < 0 ? (px - mapX) * ddx : (mapX + 1 - px) * ddx
                 let sdy = rdy < 0 ? (py - mapY) * ddy : (mapY + 1 - py) * ddy
-                let side = 0, hit = 0, guard = 0
+                let side = 0, hit = 0, guard = 0, gateDist = 0, gateTX = 0, gateTY = 0
                 while (!hit && guard++ < 90) {
                     if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0 } else { sdy += ddy; mapY += stepY; side = 1 }
                     if (mapX < 0 || mapY < 0 || mapX >= W || mapY >= HH) { hit = 2; break }
+                    const d = doorOf(mapX, mapY)
+                    if (d && d.broken && gateDist === 0) {
+                        gateDist = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy)
+                        gateTX = mapX; gateTY = mapY
+                    }
                     if (isSolid(mapX, mapY)) hit = 1
                 }
                 const dist = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy)
@@ -868,6 +875,26 @@ const IronKeepGame = () => {
                     if (t > 63) t = 63
                     buf[y * RW + x] = sh[t * 64 + texX]
                     ty += tstep
+                }
+
+                // A smashed gate leaves a lasting scar: a scorched lip hanging from the
+                // top of the opening with a jagged lower edge — the charred frame of the
+                // archway. The ray already passed through the gate (non-solid), so the
+                // wall behind it is painted — overlay the lip at the gate's band,
+                // clipped to the viewport. Deterministic per tile + column, so the
+                // silhouette doesn't shimmer.
+                if (gateDist > 0) {
+                    const gLineH = RH / gateDist
+                    const gTop = Math.round(horizon - gLineH / 2)
+                    const gBot = Math.round(horizon + gLineH / 2)
+                    if (gBot > 0 && gTop < RH) {
+                        const jag = Math.sin(gateTX * 127.1 + gateTY * 311.7 + x * 0.71) * 43758.5453
+                        const jig = jag - Math.floor(jag)
+                        const hdrH = Math.min(44, Math.max(16, Math.round(gLineH * (0.13 + jig * 0.12))))
+                        const hdrBot = Math.min(gBot, Math.max(0, gTop) + hdrH)
+                        for (let y = Math.max(0, gTop); y < hdrBot; y++) buf[y * RW + x] = hex('#150c06')
+                        if (hdrBot < gBot) buf[hdrBot * RW + x] = hex('#c97a2e')
+                    }
                 }
 
                 // A half-open door leaves a see-through gap in the top of its band. The
@@ -994,6 +1021,12 @@ const IronKeepGame = () => {
                 ctx.fillStyle = g2
                 ctx.fillRect(0, 0, RW, RH)
             }
+            // Gate-smash ember flash: one short, warm burst over the whole viewport.
+            if (gateFlash > 0.01) {
+                ctx.fillStyle = `rgba(255, 226, 168, ${(gateFlash * 0.42).toFixed(3)})`
+                ctx.fillRect(0, 0, RW, RH)
+            }
+
             // torch vignette (cheap depth cue around the viewport edges)
             ctx.fillStyle = 'rgba(0,0,0,0.20)'
             ctx.fillRect(0, 0, RW, 3); ctx.fillRect(0, RH - 3, RW, 3)
@@ -1341,6 +1374,9 @@ const IronKeepGame = () => {
                 // Remove every enemy from the scene (controlled render probes): a corpse
                 // still draws a sinking sprite, so killAll is not enough for a clean gap.
                 clearEnemies: () => { const n = enemies.length; enemies.length = 0; return n },
+                // Remove every flying particle (render probes of the smash): splinters
+                // drawn at the gate mouth paint over the scorched-lip band.
+                clearParts: () => { parts.length = 0 },
                 list: () => enemies.map(e => ({ id: e.id, kind: e.kind, x: +e.x.toFixed(2), y: +e.y.toFixed(2), hp: e.hp, state: e.state, awake: !!e.awake })),
                 props: () => props.map(p => ({ kind: p.kind, x: p.x, y: p.y, gone: p.gone })),
                 fieldAt: (x, y) => field[y * W + x],
@@ -1362,6 +1398,10 @@ const IronKeepGame = () => {
                 // Hold door i at open fraction v (open+target together so it stops sliding):
                 // the only way to pin a *mid*-slide frame deterministically for the renderer.
                 setDoor: (i, v) => { const d = doors[i]; if (!d) return null; d.open = v; d.target = v; return { open: +d.open.toFixed(3), target: +d.target.toFixed(3) } },
+                // Break the given gate in place (DEV-only, for renderer probes of the
+                // scorched-arch trace and the ember flash). Goes through the real
+                // breakDoor, so it is what the play path does.
+                breakDoor: (i = 0) => { const d = doors[i]; if (!d) return null; breakDoor(d); return { broken: !!d.broken, x: d.x, y: d.y } },
                 // The live framebuffer as a flat [row*RW+col] array of RGBA-packed u32.
                 // Renders first: when the loop is frozen (fpscheck drives it with step(),
                 // which only advances the sim), a passive read returns the *last* rendered

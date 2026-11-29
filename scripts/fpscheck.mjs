@@ -258,6 +258,31 @@ await r.check('gold door opens with the key', !!gold2 && gold2.open > 0.5, JSON.
         `near-ceiling mean lum=${mean.toFixed(1)} sd=${sd.toFixed(1)} (flat soot gives ~19 mean; the vault bake is ~50 with rib/seam relief)`)
 }
 
+// 4f. Smashed gates leave a scorched-arch trace: a dark charred lip hanging in the
+// opening with an ember line along its lower edge — the scar of the batter. The
+// raycaster passes through a broken gate (non-solid) and hits the wall behind it,
+// so the framebuffer holds that far wall; the lip band sits on top of it. Break the
+// courtyard door (door[0] at (11,17)) from 2.5 tiles while facing it and read the
+// raw framebuffer: the lip and ember palette colors must be present in the band.
+// The enemy/particle layers are cleared first so nothing else paints those colors.
+{
+    const RW = 320, RH = 200
+    const { hex } = await import('../src/games/IronKeep/art.js')
+    await call('warp', 8.5, 17.5, 0)            // courtyard, facing door[0] at (11,17)
+    await call('clearEnemies')
+    await call('breakDoor', 0)                   // the real play path — not a render stub
+    await call('clearParts')                     // splinter billboards would paint over the lip
+    const b = await call('pixels')              // pixels() renders the frozen state
+    const lip = hex('#150c06'), ember = hex('#c97a2e')
+    let lipN = 0, emberN = 0
+    for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+        if (b[y * RW + x] === lip) lipN++
+        else if (b[y * RW + x] === ember) emberN++
+    }
+    await r.check('a smashed gate leaves a scorched lip', lipN > 300 && emberN > 30,
+        `lip=${lipN} ember=${emberN} — empty opening or a missing lip band goes red`)
+}
+
 // 5. Hitscan: three bolts into a legionary at close range must put him down.
 await call('warp', 5.5, 19.0, -Math.PI / 2)
 const gid = await call('spawn', 'grunt', 5.5, 16.0)
