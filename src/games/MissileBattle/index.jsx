@@ -18,7 +18,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE } from './sim.js'
+import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, ridgeY, cratersFor } from './sim.js'
 import { plan, decide } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -36,7 +36,8 @@ const provenRun = () => {
 
 // deterministic skyline — Math.random is a sim crime, and the renderer
 // keeps the frame identical between the demo and the real run
-const SKY = Array.from({ length: 40 }, (_, i) => 186 - (Math.sin(i * 2.7) * 4 + Math.sin(i * 0.9) * 3))
+// The ground is now the named RIDGE table in sim.js (#3979), sampled live via
+// ridgeY(x) so a `ridgeOn` mutant flattens the horizon in the renderer too.
 const STARS = Array.from({ length: 46 }, (_, i) => [(i * 97) % W, ((i * 61) % 150) + 4, 0.25 + ((i * 13) % 10) / 12])
 
 // #2379 — blasts are MATERIAL, not one warm memory: the interceptor's
@@ -268,13 +269,29 @@ const MissileBattleGame = () => {
             }
             ctx.save(); ctx.translate(sx, sy)
 
-            // ground skyline + cities + batteries
+            // ground skyline + cities + batteries. The ridge is sampled from
+            // sim.js's named RIDGE table via ridgeY(x): a mountain silhouette
+            // with the nine structures seated in its saddles (ridgeY drops to
+            // exactly groundY at each column), flattening to a line if a
+            // `ridgeOn` mutant is live.
             ctx.fillStyle = '#101c2e'
-            ctx.beginPath(); ctx.moveTo(0, H)
-            SKY.forEach((y, i) => ctx.lineTo(i * (W / 39), y))
-            ctx.lineTo(W, H); ctx.closePath(); ctx.fill()
+            ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, ridgeY(0))
+            for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ridgeY(x))
+            ctx.lineTo(W, ridgeY(W)); ctx.lineTo(W, H); ctx.closePath(); ctx.fill()
+            ctx.strokeStyle = 'rgba(70,104,168,0.5)'; ctx.lineWidth = 1
+            ctx.beginPath(); for (let x = 0; x <= W; x += 2) { const y = ridgeY(x); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y) } ctx.stroke()
             ctx.fillStyle = '#1c2c44'
             ctx.fillRect(0, CFG.groundY, W, H - CFG.groundY)
+            // persistent impact craters (#3979): a scorched notch carved into the
+            // ridge at each structure destroyed this wave. Cities rebuild between
+            // waves, so these scars are the record of THIS barrage.
+            for (const cr of cratersFor(gs)) {
+                const rx = cr.w * 0.5, ry = cr.depth * 0.5
+                ctx.fillStyle = '#04050b'
+                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = 'rgba(150,86,58,0.55)'
+                ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, 0, Math.PI); ctx.stroke()
+            }
             for (const c of gs.cities) drawCity(c.x, c.alive)
             gs.bases.forEach((b, i) => drawBattery(b, i))
             // #2473 duo: the map is a border — cyan west, amber east, the

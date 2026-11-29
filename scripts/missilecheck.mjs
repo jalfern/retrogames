@@ -15,9 +15,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, stateHash, CFG, W, SEAT_OF_CITY } from '../src/games/MissileBattle/sim.js'
+import { makeGame, step, stateHash, CFG, W, SEAT_OF_CITY, ridgeY, cratersFor, RIDGE } from '../src/games/MissileBattle/sim.js'
 import { decide, plan } from '../src/games/MissileBattle/planner.js'
-import { WAVES, WAVES_DUO, TARGETS } from '../src/games/MissileBattle/waves.js'
+import { WAVES, WAVES_DUO, TARGETS, CITIES, BASES } from '../src/games/MissileBattle/waves.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MUT = process.argv.includes('--mutate')
@@ -883,6 +883,62 @@ section('DETERMINISM')
     ok(da.end === 'win', `the duo determinism run ended ${da.end} (want win)`)
 }
 
+// ------------------------------------------------------------------ terrain ----
+// #3979 (never-dry polish, #3975 item 1): the ground is a deterministic
+// mountain ridge, not a flat line, and destroyed structures leave a persistent
+// crater this wave. Both are renderer-only; the pins prove the geometry is real,
+// seats every sprite where the pixel sampler expects, and carries no sim state.
+section('TERRAIN — ridge + craters (#3979)')
+{
+    // 1. named, deterministic height table: no Math.random, every value finite.
+    let finite = true
+    for (let x = -8; x <= W + 8; x++) if (!Number.isFinite(ridgeY(x))) finite = false
+    ok(finite, 'ridgeY returned a non-finite height across the map')
+    const once = Array.from({ length: W + 1 }, (_, x) => ridgeY(x))
+    const twice = Array.from({ length: W + 1 }, (_, x) => ridgeY(x))
+    ok(JSON.stringify(once) === JSON.stringify(twice), 'the ridge changed between reads — it is not deterministic')
+
+    // 2. it is a real ridge: peaks rise a body above the horizon between columns.
+    const peaks = RIDGE.filter((r) => r[1] > 0)
+    const maxRise = Math.max(...RIDGE.map((r) => r[1]))
+    ok(peaks.length >= 8, `only ${peaks.length} ridge peaks — that is still a flat line, not a skyline`)
+    ok(maxRise >= 18, `the tallest peak is ${maxRise}px — too flat to read as mountains (want >= 18)`)
+
+    // 3. every structure sits exactly ON the ridge: at each city/base column the
+    //    surface equals groundY, so sprites and the pixel pins never move.
+    ok(CITIES.every((x) => ridgeY(x) === CFG.groundY), 'a city column does not sit on the ridge surface')
+    ok(BASES.every((x) => ridgeY(x) === CFG.groundY), 'a battery column does not sit on the ridge surface')
+
+    // 4. craters derive from state: none on a fresh board, one per structure
+    //    destroyed, at that structure's column, and they persist while dead.
+    const fresh = makeGame(0)
+    ok(cratersFor(fresh).length === 0, 'a fresh wave already shows craters')
+    fresh.cities[0].alive = false
+    fresh.bases[2].alive = false
+    const cr = cratersFor(fresh)
+    ok(cr.length === 2, `two structures fell but ${cr.length} craters show`)
+    ok(cr.some((c) => c.x === CITIES[0]) && cr.some((c) => c.x === BASES[2]), 'a crater is not at the column that fell')
+    ok(JSON.stringify(cratersFor(fresh)) === JSON.stringify(cr), 'craters flicker between reads')
+
+    // 5. craters clear on the rebuild: cities/bases come back = craters gone,
+    //    so the scar is honest to THIS wave, not the whole war.
+    const next = makeGame(1)
+    ok(cratersFor(next).length === 0, 'craters survived into a rebuilt wave')
+
+    // 6. the ridge/craters are scenery only: they read state but never write it,
+    //    so flipping both switches off leaves stateHash byte-identical (#2473's
+    //    frozen-solo-hash law — the terrain cannot leak a field into the hash).
+    const gh = makeGame(0)
+    gh.cities[0].alive = false
+    const h0 = stateHash(gh)
+    const saveR = CFG.ridgeOn, saveC = CFG.craterOn
+    CFG.ridgeOn = false; CFG.craterOn = false
+    const h1 = stateHash(gh)
+    CFG.ridgeOn = saveR; CFG.craterOn = saveC
+    ok(h0 === h1, 'the terrain switches moved the stateHash — ridge/crater leaked into sim state')
+    ok(cratersFor(gh).length === 1 && ridgeY(CITIES[0]) === CFG.groundY, 'terrain disagrees with live state (crater vs seat)')
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
@@ -1045,6 +1101,24 @@ if (MUT) {
             return r.ok && r.receipts.perWave.length === 6
         }
         tryMut('duoSet off (duo replays the three-wave trio — 2P parity broken back in)', { duoSet: false }, sixWaves)
+    }
+    // 11. #3979 terrain laws: the ridge must actually lift the horizon, and a
+    //     fallen structure must actually leave a crater. Flatten either one and
+    //     the TERRAIN pins above go red — the polish is load-bearing, not a
+    //     decorative constant that survives being switched off.
+    {
+        const peaksRise = () => {
+            let high = 0
+            for (let x = 0; x <= W; x++) if (ridgeY(x) < CFG.groundY - 12) high++
+            return high > 40      // real mountains lift a wide stretch of horizon
+        }
+        tryMut('ridgeOn off (the ground flattens back to a line)', { ridgeOn: false }, peaksRise)
+        const craterShows = () => {
+            const g = makeGame(0)
+            g.cities[0].alive = false
+            return cratersFor(g).length === 1
+        }
+        tryMut('craterOn off (impacts leave no crater)', { craterOn: false }, craterShows)
     }
 }
 
