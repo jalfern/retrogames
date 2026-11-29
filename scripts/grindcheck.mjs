@@ -8,6 +8,7 @@ import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
+import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { readFileSync } from 'node:fs'
 
 const dt = 1 / 60
@@ -26,7 +27,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -567,6 +568,99 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
+}
+
+// ── #3941 slice 9 — run-end recap card + over-screen de-crowd (#4018, #3964 findings 3+5) ──
+// The tape: banked lines, biggest air, best combo — folded from the very event
+// words the sim emits. Presentation-layer by design (slice 8 precedent): the
+// sim must NOT mention recap, and recap.js must import nothing, so the save
+// schema / RUN_V / pins are frozen by construction. recap.js is dependency-free,
+// so pure mutants re-import it from a data URL (MUT=recapfold/recaptape).
+{
+    const recapSrc = readFileSync(new URL('../src/games/GrindCity/recap.js', import.meta.url), 'utf8')
+    const recapMut = MUT === 'recapfold' ? recapSrc.replace('Number.isInteger(pts) && pts > 0 && r.curN > 0', 'Number.isInteger(pts) && pts > 0 && false')
+        : MUT === 'recaptape' ? recapSrc.replaceAll('RECAP_MAX_SHOWN', '99')
+        : recapSrc
+    const RM = recapMut === recapSrc
+        ? { newRecap, foldRecap, recapSummary, mergeTricks, recapText }
+        : await import('data:text/javascript;base64,' + Buffer.from(recapMut).toString('base64'))
+    ok('recap solitude: the sim never carries the tape and recap.js imports nothing (schema/pins frozen by construction)',
+        !/\brecap\b/i.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && !/^import /m.test(recapSrc))
+    // empty run: honest blanks
+    {
+        const rc = RM.recapSummary(RM.newRecap())
+        const t = RM.recapText(rc)
+        ok('recap: an untouched run says NO LINES BANKED / NOT YET (never a phantom line)',
+            rc.lines === 0 && rc.banked === 0 && rc.bestLine === null && rc.bestAir === null
+            && t[0] === 'THE TAPE — NO LINES BANKED' && t[1] === 'BIGGEST AIR — NOT YET')
+    }
+    // one banked line, incl. repeat merge in the card text
+    {
+        const r = RM.foldRecap(RM.newRecap(), ['trick:KERRYT:40', 'trick:KERRYT:40', 'bank:88'], null)
+        const rc = RM.recapSummary(r)
+        const t = RM.recapText(rc)
+        ok('recap: bank commits the line — count, banked, best line, merged chips (#3964 finding 3)',
+            rc.lines === 1 && rc.banked === 88 && rc.bankTricks === 2
+            && rc.bestLine.pts === 88 && rc.bestLine.n === 2
+            && t[0] === 'THE TAPE — 2 TRICKS · 1 LINES · 88 BANKED'
+            && t[1] === 'BEST LINE 88 — KERRYT×2 +80', t && JSON.stringify(t))
+    }
+    // bail eats the tape: tricks without a bank are nobody's line
+    {
+        const rc = RM.recapSummary(RM.foldRecap(RM.newRecap(), ['trick:KERRYT:40', 'trick:KERRYT:40', 'bail'], null))
+        ok('recap: an unbaked chain is not a line — the bail ate it, the card says so (#3964 finding 3)',
+            rc.lines === 0 && rc.banked === 0 && rc.bankTricks === 0 && rc.bestLine === null)
+    }
+    // biggest air: rise rules, points break ties, junk never overwrites
+    {
+        let r = RM.foldRecap(RM.newRecap(), ['bigair'], { tier: 'Big Air', pts: 60, rise: 2.1 })
+        r = RM.foldRecap(r, ['megair'], { tier: 'Mega Air', pts: 150, rise: 2.1 })
+        r = RM.foldRecap(r, ['bigair'], { tier: 'Big Air', pts: 40, rise: 1.2 })
+        r = RM.foldRecap(r, ['bigair'], null)
+        const rc = RM.recapSummary(r)
+        const t = RM.recapText(rc)
+        ok('recap: biggest air tracks rise, points break the tie, stale/junk air never chases it',
+            rc.bestAir.tier === 'Mega Air' && rc.bestAir.rise === 2.1
+            && t.includes('BIGGEST AIR MEGA AIR · 2.1m'))
+    }
+    // caps bound the card, not the truth
+    {
+        let r = RM.newRecap()
+        for (let i = 0; i < 30; i++) r = RM.foldRecap(r, ['trick:T1:10', 'bank:10'], null)
+        const rc = RM.recapSummary(r)
+        let q = RM.newRecap()
+        for (let i = 0; i < 20; i++) q = RM.foldRecap(q, [`trick:T${i}:10`], null)
+        q = RM.foldRecap(q, ['bank:200'], null)
+        ok('recap: caps bound the card, totals stay exact — 30 lines bank 300, a 20-trick line keeps its count',
+            rc.lines === 24 && rc.banked === 300 && rc.bankTricks === 30
+            && q.lines[0].n === 20 && q.lines[0].tricks.length === 16)
+    }
+    // overflow text + junk events
+    {
+        let r = RM.newRecap()
+        for (let i = 0; i < 7; i++) r = RM.foldRecap(r, [`trick:T${i}:10`], null)
+        r = RM.foldRecap(r, ['bank:70'], null)
+        const t = RM.recapText(RM.recapSummary(r))
+        const j = RM.recapSummary(RM.foldRecap(RM.newRecap(), ['bank:', 'bank:x', 'trick:', 'trick:X:0', 'trick:X:-5', 7, null, 'bigair'], null))
+        ok('recap: long lines show five chips + the count, junk events fold to nothing',
+            t[1].endsWith('+2 MORE') && !t[1].includes('T5')
+            && j.lines === 0 && j.banked === 0 && j.bestAir === null)
+        const m = RM.mergeTricks([{ name: 'A', pts: 1 }, { name: 'A', pts: 2 }, { name: 'B', pts: 4 }, { name: 'A', pts: 8 }])
+        ok('merge chips: consecutive repeats fold, separated ones stay separate',
+            m.length === 3 && m[0].n === 2 && m[0].pts === 3 && m[2].name === 'A' && m[2].n === 1)
+    }
+    // cabinet wiring: fresh tape at start, live fold at the drain, carried at end, rendered on the over screen
+    const cab9 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const src9 = MUT === 'recapwire' ? cab9.replace('foldRecap(recap, tickEvents, sim.lastAir)', ';') : cab9
+    ok('recap wired: fresh tape per run, live fold gated to the player run, summary rides the result, card renders (#4018)',
+        /recap = newRecap\(\)/.test(src9)
+        && /if \(!attractMode && screenRef\.current === 'play'\) foldRecap\(recap, tickEvents, sim\.lastAir\)/.test(src9)
+        && /recap: recapSummary\(recap\)/.test(src9)
+        && /recapText\(result\.recap\)/.test(src9))
+    // de-crowd (#3964 finding 5): the three goals share one line at 1280×720
+    ok('over screen de-crowded: goals on one line — nine rows pushed the prompt into the pad zone (#3964 finding 5)',
+        !cab9.includes('COLLECT S-K-A-T-E') && /SCORE \$\{SCORE_GOAL\}/.test(cab9) && /S-K-A-T-E\s+\$\{result\.goals\.gap/.test(cab9))
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──

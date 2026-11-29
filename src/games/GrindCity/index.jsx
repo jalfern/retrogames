@@ -18,6 +18,7 @@ import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
+import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles } from './art.js'
 import { GEMS, RAILS } from './park.js'
 
@@ -379,6 +380,7 @@ const GrindCityGame = () => {
             setScreen('play')
             setResult(null)
             saveCd = 0
+            recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
             savePending()   // #3470: the new line is the waiting line from tick 0
             // #3941 slice 6: runs are races — the plaza sends its best rider.
             lastRace = null
@@ -578,6 +580,9 @@ const GrindCityGame = () => {
         let roofCalloutT = 0
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
+        // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
+        // best combo. Presentation state only: the sim never carries it.
+        let recap = newRecap()
         const camPos = new THREE.Vector3(6, 4, -38)
         const camLook = new THREE.Vector3()
 
@@ -610,7 +615,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
             // #3941 slice 6 — race card: rival facts as of the tick the run
             // ended (its score freezes when its own line finishes — both numbers
             // are what the chip showed, read = commit #3233).
@@ -706,6 +711,10 @@ const GrindCityGame = () => {
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
             step(sim, input)
             tickEvents.push(...sim.events.splice(0, sim.events.length))
+            // #3941 slice 9 (#4018) — the tape rolls only for the player's own
+            // live run: attract demos, replays and the ghost never write it.
+            // lastAir is stamped the same tick bigair/megair fires (sim.js).
+            if (!attractMode && screenRef.current === 'play') foldRecap(recap, tickEvents, sim.lastAir)
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
@@ -1295,10 +1304,13 @@ const GrindCityGame = () => {
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70">
                         <div className="text-5xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">{result.won ? 'YOU RULE!' : 'RUN OVER'}</div>
                         <div className="mt-3 text-3xl font-bold text-white">{result.score} PTS</div>
-                        <div className="mt-4 space-y-1 text-sm tracking-widest text-white/85">
-                            <div>{result.goals.score ? '✔' : '✗'} SCORE TARGET {SCORE_GOAL}</div>
-                            <div>{result.goals.letters ? '✔' : '✗'} COLLECT S-K-A-T-E</div>
-                            <div>{result.goals.gap ? '✔' : '✗'} GAP OF THE DAY</div>
+                        {/* #3941 slice 9 (#4018, #3964 finding 5) — the three goals
+                            share one line at 1280×720; nine stacked rows pushed the
+                            prompt toward the pad zone. */}
+                        <div className="mt-2 text-sm tracking-widest text-white/85">
+                            {`${result.goals.score ? '✔' : '✗'} SCORE ${SCORE_GOAL}   ${result.goals.letters ? '✔' : '✗'} S-K-A-T-E   ${result.goals.gap ? '✔' : '✗'} GAP OF THE DAY`}
+                        </div>
+                        <div className="mt-1 space-y-1 text-sm tracking-widest text-white/85">
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
                             {(() => {
@@ -1318,6 +1330,20 @@ const GrindCityGame = () => {
                                     : <div className="text-white/50">{`STAGE ${(result.stage ?? 0) + 1}/${STAGES.length} · ${sg.short}`}</div>
                             })()}
                         </div>
+                        {/* #3941 slice 9 (#4018, #3964 finding 3) — the tape:
+                            the run's banked lines, biggest air and best combo.
+                            The strings are recapText's (grindcheck laws). */}
+                        {(() => {
+                            const rc = recapText(result.recap)
+                            if (!rc) return null
+                            return (
+                                <div className="mt-3 rounded border border-[#ffd35e]/30 bg-black/45 px-4 py-2">
+                                    {rc.map((t) => (
+                                        <div key={t} className={`whitespace-nowrap text-xs font-bold tracking-[0.14em] ${t.startsWith('THE TAPE') ? 'text-[#ffd35e]' : 'text-white/80'}`}>{t}</div>
+                                    ))}
+                                </div>
+                            )
+                        })()}
                         {result.best > 0 && <div className="mt-3 text-xs tracking-widest text-white/60">BEST LINE {result.best}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}
                         {/* #3941 slice 6 — race card: the rival's facts as of the
