@@ -112,6 +112,7 @@ const IronKeepGame = () => {
         const doorAt = new Map()       // y*W+x -> door
         let enemies = [], props = [], shots = [], parts = []
         let field = null               // BFS distance field to the player
+        let smashField = null         // the Warden's route: same field, locked doors passable
         let px = 2, py = 2, pang = 0
         let health = 100, ammo = 20, lives = 3, score = 0, kills = 0, killTotal = 0
         let weapon = 0
@@ -174,6 +175,7 @@ const IronKeepGame = () => {
             killTotal = enemies.length
             kills = 0
             field = new Int16Array(W * HH)
+            smashField = new Int16Array(W * HH)
             fieldTick = 0
             health = 100
             if (!keep) { ammo = 20; lives = 3; score = 0; owned[0] = true; owned[1] = false; owned[2] = false; keys.G = false; keys.I = false; weapon = 0 }
@@ -230,6 +232,27 @@ const IronKeepGame = () => {
             return opened
         }
 
+        // A gate the Warden has broken stops being a door with a lock: the tile
+        // becomes a plain open arch (grid char 'D'), the panel is gone, and the
+        // horde field flows through from now on — the shortcut the boss punched
+        // stays open for the player too. The crash wakes whoever hears it, using
+        // the same 11-tile gunfire-hearing rule.
+        function breakDoor(d) {
+            d.broken = true
+            d.lock = null
+            d.open = 1; d.target = 1
+            grid[d.y] = grid[d.y].slice(0, d.x) + 'D' + grid[d.y].slice(d.x + 1)
+            shake = Math.max(shake, 7)
+            sfx('smash')
+            spawnParts(d.x + 0.5, d.y + 0.5, 0.55, 10, 'splinter', 2.2)
+            spawnParts(d.x + 0.5, d.y + 0.5, 0.55, 5, 'spark', 1.8)
+            say('THE GATE SPLINTERS')
+            for (const o of enemies) {
+                if (o.state === 'idle' && Math.hypot(o.x - d.x - 0.5, o.y - d.y - 0.5) < 11) { o.awake = true; o.state = 'active'; o.t = 0 }
+            }
+            buildField()
+        }
+
         // ---------------------------------------------------------- line of sight
         function los(x0, y0, x1, y1) {
             const dx = x1 - x0, dy = y1 - y0
@@ -264,31 +287,40 @@ const IronKeepGame = () => {
         // ------------------------------------------------------------- AI field
         // BFS from the player over walkable tiles. Enemies then walk downhill, which
         // gives genuine corridor pathing (greedy steering gets stuck on every corner).
+        // A second field — the Warden's smash route — treats *locked* doors as
+        // passable, so the boss can find the gate it will batter instead of milling
+        // outside the horde field forever (#4067). The horde field stays locked-out:
+        // "a locked door genuinely stops the horde" is level law, and the level
+        // audit relies on it; only the Warden reads the second field.
         let fieldTick = 0
         const Q = new Int32Array(4096)
-        function buildField() {
-            field.fill(32767)
+        function bfs(f, passLocked) {
+            f.fill(32767)
             const sx = px | 0, sy = py | 0
             if (sx < 0 || sy < 0 || sx >= W || sy >= HH) return
             let head = 0, tail = 0
-            field[sy * W + sx] = 0
+            f[sy * W + sx] = 0
             Q[tail++] = sy * W + sx
             while (head < tail && tail < Q.length) {
                 const c = Q[head++]
                 const cx = c % W, cy = (c / W) | 0
-                const d = field[c] + 1
+                const d = f[c] + 1
                 for (let k = 0; k < 4; k++) {
                     const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0)
                     const ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0)
                     if (nx < 0 || ny < 0 || nx >= W || ny >= HH) continue
                     const ch = grid[ny][nx]
-                    if (ch !== '.' && ch !== 'D') continue     // locked doors stop the horde
+                    if (ch !== '.' && ch !== 'D' && !(passLocked && (ch === 'L' || ch === 'G'))) continue
                     const i = ny * W + nx
-                    if (field[i] <= d) continue
-                    field[i] = d
+                    if (f[i] <= d) continue
+                    f[i] = d
                     Q[tail++] = i
                 }
             }
+        }
+        function buildField() {
+            bfs(field, false)
+            bfs(smashField, true)
         }
 
         // --------------------------------------------------------------- audio
@@ -306,6 +338,8 @@ const IronKeepGame = () => {
                 case 'bite': a.playSweep(180, 60, 0.16, 'square', 0.2 * vol); a.playNoise(0.1, 0.16 * vol); break
                 case 'door': a.playSweep(90, 190, 0.45, 'triangle', 0.14 * vol); a.playNoise(0.3, 0.05 * vol); break
                 case 'locked': a.playTone(120, 0.16, 'square', 0.16 * vol); a.playTone(90, 0.2, 'square', 0.12 * vol); break
+                case 'batter': a.playSweep(58, 44, 0.55, 'square', 0.14 * vol); a.playNoise(0.14, 0.04 * vol); break
+                case 'smash': a.playNoise(0.3, 0.34 * vol); a.playSweep(95, 28, 0.4, 'sawtooth', 0.26 * vol); a.playTone(70, 0.22, 'square', 0.18 * vol); break
                 case 'pick': a.playTone(660, 0.06, 'square', 0.12 * vol); a.playTone(990, 0.09, 'square', 0.1 * vol); break
                 case 'gun': a.playNoise(0.05, 0.09 * vol); a.playSweep(240, 90, 0.1, 'square', 0.07 * vol); break
                 case 'empty': a.playTone(150, 0.05, 'square', 0.1 * vol); break
@@ -545,6 +579,20 @@ const IronKeepGame = () => {
                     continue
                 }
 
+                // gate-smash wind-up (#4067): the raised frame + the battering groan
+                // are the telegraph — same law as attacks, no hidden beats.
+                if (e.state === 'smash') {
+                    e.moving = false
+                    e.t -= dt
+                    if (e.t <= 0) {
+                        e.state = 'active'
+                        const g = e.gate
+                        e.gate = null
+                        if (g && !g.broken && g.open < 0.98) breakDoor(g)
+                    }
+                    continue
+                }
+
                 // ---- where to walk. Downhill on the BFS field when the lane is
                 // blocked, straight in when it is clear, and never past `hold`
                 // (marksmen stop to shoot instead of crowding the crosshair).
@@ -564,9 +612,54 @@ const IronKeepGame = () => {
                         const v = field[ny * W + nx]
                         if (v < best) { best = v; bx = nx; by = ny }
                     }
-                    if (bx < 0) continue
-                    tx = bx + 0.5; ty = by + 0.5
-                    e.moving = true
+                    if (bx < 0) {
+                        // The Warden is not locked out (#4067): when the horde field
+                        // dead-ends at a barred gate, follow the smash route to the
+                        // gate and batter it. The horde keeps milling — the field the
+                        // grunt chases on still treats locked doors as walls.
+                        if (e.kind !== 'boss') continue
+                        const sv = smashField[cy * W + cx]
+                        if (sv >= 32767) continue
+                        let gate = null, gv = sv
+                        for (let k = 0; k < 8; k++) {
+                            const ox = NBX[k], oy = NBY[k]
+                            if (ox && oy && (isSolid(cx + ox, cy) || isSolid(cx, cy + oy))) continue
+                            const nx = cx + ox, ny = cy + oy
+                            if (nx < 0 || ny < 0 || nx >= W || ny >= HH) continue
+                            const ch = grid[ny][nx]
+                            if (ch !== 'L' && ch !== 'G') continue
+                            const dd = doorOf(nx, ny)
+                            if (!dd || dd.broken || dd.open >= 0.98) continue
+                            const v = smashField[ny * W + nx]
+                            if (v < gv) { gv = v; gate = dd }
+                        }
+                        if (gate) {
+                            e.state = 'smash'; e.t = 0.55; e.gate = gate
+                            sfx('batter', Math.max(0.2, 1 - Math.hypot(gate.x + 0.5 - px, gate.y + 0.5 - py) / 16))
+                            say('THE WARDEN BATTERS THE GATE')
+                            continue
+                        }
+                        // still short of the gate: downhill on the smash route.
+                        // A locked door standing *open* (the player's key) is walkable.
+                        let sbx = -1, sby = -1, sb = sv
+                        for (let k = 0; k < 8; k++) {
+                            const ox = NBX[k], oy = NBY[k]
+                            if (ox && oy && (isSolid(cx + ox, cy) || isSolid(cx, cy + oy))) continue
+                            const nx = cx + ox, ny = cy + oy
+                            if (nx < 0 || ny < 0 || nx >= W || ny >= HH) continue
+                            const ch = grid[ny][nx]
+                            const dd = (ch === 'L' || ch === 'G') ? doorOf(nx, ny) : null
+                            if (!(ch === '.' || ch === 'D' || (dd && dd.open >= 0.98))) continue
+                            const v = smashField[ny * W + nx]
+                            if (v < sb) { sb = v; sbx = nx; sby = ny }
+                        }
+                        if (sbx < 0) continue
+                        tx = sbx + 0.5; ty = sby + 0.5
+                        e.moving = true
+                    } else {
+                        tx = bx + 0.5; ty = by + 0.5
+                        e.moving = true
+                    }
                 } else if (dist > (e.fire === 'bite' ? 0.6 : e.hold)) {
                     e.moving = true
                 }
@@ -816,7 +909,7 @@ const IronKeepGame = () => {
                 const s = art.sprites[dead ? e.kind + 'Corpse' : e.kind]
                 if (!s) continue
                 const frame = dead ? 'base'
-                    : e.state === 'attack' ? (e.fire === 'bite' ? 'bite' : 'shoot')
+                    : e.state === 'attack' || e.state === 'smash' ? (e.fire === 'bite' ? 'bite' : 'shoot')
                         : (e.awake && e.moving ? 'run' : 'stand')
                 const v = s.variants[frame] || s.variants.stand || s.variants.base
                 if (!v) continue
@@ -1202,7 +1295,7 @@ const IronKeepGame = () => {
                     mode, level: li, levelName: LEVELS[li].name, x: px, y: py, ang: pang,
                     health, ammo, lives, score, keys: { ...keys }, weapon, owned: owned.slice(),
                     enemies: enemies.filter(e => e.state !== 'dead').length,
-                    kills, killTotal, doors: doors.map(d => ({ x: d.x, y: d.y, open: +d.open.toFixed(2), lock: d.lock })),
+                    kills, killTotal, doors: doors.map(d => ({ x: d.x, y: d.y, open: +d.open.toFixed(2), lock: d.lock, broken: !!d.broken })),
                     wallAhead: at((px + Math.cos(pang) * 0.6) | 0, (py + Math.sin(pang) * 0.6) | 0),
                     frameMs: +frameMs.toFixed(2), frameMax: +frameMax.toFixed(2),
                     msg, msgT: +msgT.toFixed(2), fog: LEVELS[li].fog,
@@ -1239,6 +1332,7 @@ const IronKeepGame = () => {
                 list: () => enemies.map(e => ({ id: e.id, kind: e.kind, x: +e.x.toFixed(2), y: +e.y.toFixed(2), hp: e.hp, state: e.state, awake: !!e.awake })),
                 props: () => props.map(p => ({ kind: p.kind, x: p.x, y: p.y, gone: p.gone })),
                 fieldAt: (x, y) => field[y * W + x],
+                smashAt: (x, y) => smashField[y * W + x],
                 los: (x0, y0, x1, y1) => los(x0, y0, x1, y1),
                 solidAt: (x, y) => isSolid(x | 0, y | 0),
                 seed: (n) => { seed = n | 0; rand = rng(seed) },
