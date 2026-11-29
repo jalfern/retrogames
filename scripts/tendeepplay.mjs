@@ -743,13 +743,19 @@ else {
         // beat; a frozen banner still fails.
         const swing = ([x, y, w, h]) => page.evaluate(async ([bx, by, bw, bh]) => {
             const d = document.querySelector('canvas[data-deep-view]').getContext('2d')
-            const mean = () => {
+            // mean = brightness; red = mean(R−G). The crown's dimming overlay is
+            // near-neutral (rgba(4,0,10)), so it scales R and G alike — R−G of the
+            // backdrop barely moves. Only the banner glyphs (rgba(255,82,82,a),
+            // R−G = 173a) ride the text alpha. red-swing therefore proves the
+            // TEXT throbs, not merely that the box dims (#3995).
+            const stats = () => {
                 const a = d.getImageData(bx, by, bw, bh).data
-                let s = 0
-                for (let i = 0; i < a.length; i += 4) s += a[i] + a[i + 1] + a[i + 2]
-                return s / (a.length / 4)
+                let s = 0, rg = 0
+                for (let i = 0; i < a.length; i += 4) { s += a[i] + a[i + 1] + a[i + 2]; rg += a[i] - a[i + 1] }
+                const n = a.length / 4
+                return [s / n, rg / n]
             }
-            let mn = Infinity, mx = -Infinity
+            let mn = Infinity, mx = -Infinity, rmn = Infinity, rmx = -Infinity
             // 96 frames ≈ three beats (period ~31 paints), not 48, AND ≥1.6 s
             // of wall time: CI Chrome software-renders and the paint chain can
             // drift off the rAF sample rate, so a bare frame count can
@@ -760,17 +766,20 @@ else {
             const t0 = Date.now()
             for (let i = 0; i < 96 || Date.now() - t0 < 1600; i++) {
                 await new Promise((res) => requestAnimationFrame(res))
-                const v = mean()
+                const [v, rv] = stats()
                 if (v < mn) mn = v
                 if (v > mx) mx = v
+                if (rv < rmn) rmn = rv
+                if (rv > rmx) rmx = rv
             }
-            return { mn, mx }
+            return { mn, mx, rmn, rmx }
         }, [x, y, w, h])
         // the banner box holds only the warning text; the field box is the
         // top-left strip the gradient alone owns — the king's 112 px plate
         // starts at y~27, the banner text at x~47, the bob never reaches up
         const banner = await swing([50, 4, 156, 12])
         r.check('the king banner pulses (text brightness swings with the beat)', banner.mx - banner.mn > 8, `mean ${banner.mn.toFixed(1)}..${banner.mx.toFixed(1)}`)
+        r.check('king banner TEXT pulses in isolation (red minus green survives backdrop dim)', banner.rmx - banner.rmn > 3, `redness ${banner.rmn.toFixed(1)}..${banner.rmx.toFixed(1)}`)
         const field = await swing([4, 2, 32, 18])
         r.check('the field dims under the crown (brightness swings with the beat)', field.mx - field.mn > 4, `mean ${field.mn.toFixed(1)}..${field.mx.toFixed(1)}`)
     }
