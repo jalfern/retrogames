@@ -10,6 +10,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import VirtualControls from '../../components/VirtualControls'
 import { useRotateHint } from '../../components/useRotateHint'
 import PauseOverlay from '../../components/PauseOverlay'
@@ -62,8 +63,19 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
         renderer.setSize(W(), H(), false)
         renderer.shadowMap.enabled = !LITE
         renderer.setClearColor(0x10151f)
+        renderer.toneMapping = THREE.ACESFilmicToneMapping
+        renderer.toneMappingExposure = 1.0
+
+        // #4124 art pass: environment reflections + tone map. Without an
+        // env sample the metalness on steel/crate/can does nothing and the
+        // scene reads flat — the PMREM room is the cheap, in-code lift.
+        const pmrem = new THREE.PMREMGenerator(renderer)
+        const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+        pmrem.dispose()
 
         const scene = new THREE.Scene()
+        scene.environment = envMap
+        scene.environmentIntensity = 0.4
         scene.fog = new THREE.Fog(0x10151f, 2.2, 4.0)
         const cam = new THREE.PerspectiveCamera(46, W() / H(), 0.05, 12)
         const CAM_BASE = [0.12, 1.52, 1.18]
