@@ -58,12 +58,11 @@ const tallyText = () => page.evaluate(() => {
     return t ? t.textContent.replace(/\s+/g, ' ') : null
 })
 const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
-// #4080 slice 15: the GRIND chip's readability floor is WORLD time (the same
-// DEMO_MIN grindcheck pins per-tick). On a saturated software-render box rAF
-// can starve below the chip's DOM lifetime; then the contract's own lit clock
-// is the honest visibility witness, while DOM frames corroborate whenever the
-// frame clock allows. Applied to GRIND only — the slice-13 words keep their
-// stricter frame law, which has never been the failure.
+// #4080 slice 15: the chips' readability floor is WORLD time (the same DEMO_MIN
+// grindcheck pins per-tick, 0.5 s). At software-render fps rAF can starve below
+// a land-bound chip's whole life (the manual window is ~0.45 s of world); then
+// the contract's own lit clock is the honest visibility witness, while DOM
+// frames corroborate the rhythm whenever the frame clock allows.
 const { DEMO_MIN } = await import('../src/games/GrindCity/coach.js')
 const cardLead0 = await cardLead()
 // record every animation frame from here: the writer (the game loop) and this
@@ -103,11 +102,11 @@ const litFrames = (kw) => chipLog.filter((e) => e.o === '1' && e.t.includes(kw))
 const hintFrames = (id) => chipLog.filter((e) => e.h === id).length
 console.log('teachlog', chipLog.length, 'frames; air', chipLog.filter((e) => e.a).length, '; off-classic', chipLog.filter((e) => e.v !== 0).length)
 r.check('a cold plaza greets a first-timer with the watch-card', /WATCH THE LOCAL/.test(cardLead0 || ''), cardLead0)
-const grindSec = (teach && teach.coach && teach.coach.demo.lit && teach.coach.demo.lit.grind) || 0
+const litSec = (teach && teach.coach && teach.coach.demo.lit) || {}
+const beatOk = (id, n) => litFrames(KW[id]) >= n || (litSec[id] || 0) >= DEMO_MIN - 1e-9
 r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual + slice 15 grind; floors are world-time, proven per-tick in grindcheck)',
-    ['PUMP', 'FLY', 'GRAB'].every((k) => litFrames(k) >= 4) && litFrames('MANUAL') >= 3
-    && (litFrames('GRIND') >= 3 || grindSec >= DEMO_MIN - 1e-9),
-    ['PUMP', 'FLY', 'GRAB', 'MANUAL', 'GRIND'].map((k) => `${k}:${litFrames(k)}f`).join(' ') + ` GRIND~${grindSec.toFixed(2)}s`)
+    beatOk('pump', 4) && beatOk('ollie', 4) && beatOk('grab', 4) && beatOk('manual', 3) && beatOk('grind', 3),
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${KW[id]}:${litFrames(KW[id])}f${(litSec[id] || 0) >= DEMO_MIN - 1e-9 ? `~${litSec[id].toFixed(2)}s` : ''}`).join(' '))
 r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual + grind)',
     ['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
     ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))

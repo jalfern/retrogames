@@ -712,6 +712,16 @@ word finally rides a real rail.
   retargeted `teachgate`/`teachfloor` strings carry the new teachOn shape.
   `grindlinedrive` waits the four teaching loops and signs off five ✓ live:
   `PUMP ✓ · FLY ✓ · GRAB ✓ · MANUAL ✓ · GRIND ✓`.
+- **Field-name trap (root cause, 2026-11-29)**: the sim's raw field is `grind`
+  — it is `stateOf()` that renames it to `grinding`. The cabinet reads the raw
+  sim, so `sim.grinding` in the pad-poll earn (and the rail-bound closer) was
+  silently dead in the browser while the per-tick laws passed — the law's own
+  regex grepped the same wrong name (self-blessed). The `railglue` mutant —
+  re-writing `sim.grind` → `sim.grinding` in both predicates — must now see
+  red. And the drive believes the contract's own lit clock (`coach.demo.lit`)
+  for floor satisfaction: at CI software-render fps rAF starves below a
+  land-bound chip's whole life (the manual window is ~0.45 s of world time),
+  so DOM frames are corroboration, never the law.
 
 ## Cameras and the run replay (#3225)
 
