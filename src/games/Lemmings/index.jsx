@@ -998,7 +998,7 @@ const LemGame = () => {
             if (hud.lvl) hud.lvl.textContent = `${levelIdx + 1}. ${meta.name}`
             // #3992: the SPEED DIAL — needle sweeps the face with the needle
             // position, the readout names the live release cadence.
-            if (hud.dial) hud.dial.setAttribute('transform', `rotate(${(gs.dial - CFG.dialDef) * 18}`)
+            if (hud.dial) hud.dial.setAttribute('transform', `rotate(${(gs.dial - CFG.dialDef) * 18} ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`)
             if (hud.dialNum) hud.dialNum.textContent = String(gs.dial)
         }
 
@@ -1492,7 +1492,7 @@ const LemGame = () => {
                                     <text x={t.lab.x.toFixed(2)} y={(t.lab.y + 1).toFixed(2)} fontSize="3.4" fill="#fde68a" textAnchor="middle" fontFamily="monospace">{t.v}</text>
                                 </g>
                             ))}
-                            <g ref={setHud('dial')} transform={`rotate(${(CFG.dialDef - CFG.dialDef) * 18} ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`}>
+                            <g ref={setHud('dial')} transform={`rotate(0 ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`}>
                                 <line x1={DIAL_PIVOT.x} y1={DIAL_PIVOT.y} x2={DIAL_PIVOT.x} y2={DIAL_PIVOT.y - 13} stroke="#fcd34d" strokeWidth="1.6" />
                             </g>
                             <circle cx={DIAL_PIVOT.x} cy={DIAL_PIVOT.y} r="1.6" fill="#fcd34d" />

@@ -736,4 +736,72 @@ await wait(600)
     r.check('sound: zero page errors through the sound lifecycle', errors.length === 0, errors.slice(0, 3).join(' | '))
 }
 
+console.log('\n\x1b[1mSPEED DIAL (#3992): the knob lives, turns, and re-times the entry\x1b[0m')
+{
+    // The needle is only real if a key press moves it AND the world answers.
+    // Everything here acts through page.keyboard / button clicks — the same
+    // events a thumb makes — and reads state only through the DEV probe.
+    await page.goto(URL, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__lemTest, null, { timeout: 20000 })
+    await key('Space'); await wait(400)                       // attract → play
+    let p = await probe()
+    r.check('dial: the gauge rides the panel', !!(await page.$('svg[aria-hidden="true"]')))
+    r.check('dial: home position is 5 at the level cadence', p.dial === 5 && p.dialEvery === 44, `dial=${p.dial} every=${p.dialEvery}`)
+
+    await key('BracketRight'); await wait(120)
+    p = await probe()
+    r.check('dial: ] turns the needle up', p.dial === 6, `dial=${p.dial}`)
+    await key('BracketLeft'); await key('BracketLeft'); await wait(120)
+    p = await probe()
+    r.check('dial: [ turns it down two notches', p.dial === 4, `dial=${p.dial}`)
+    for (let i = 0; i < 14; i++) await key('BracketLeft')
+    await wait(250)                                        // let the throttled HUD catch the needle up
+    p = await probe()
+    r.check('dial: [ clamps at 1', p.dial === 1, `dial=${p.dial}`)
+
+    const needle = await page.evaluate(() => {
+        const g = [...document.querySelectorAll('svg g[transform]')].find(el => (el.getAttribute('transform') || '').startsWith('rotate('))
+        return g ? g.getAttribute('transform') : null
+    })
+    r.check('dial: the painted needle sits at the clamp', !!needle && /rotate\(-72/.test(needle), String(needle))
+
+    // the thumb route: the panel + button
+    const plus = await page.$('[data-lem-dial="up"]')
+    await plus.click(); await wait(120)
+    p = await probe()
+    r.check('dial: the panel + button turns the needle', p.dial === 2, `dial=${p.dial}`)
+
+    // the world answers: at dial 10 the entry runs at 22 ticks per body —
+    // measure it over real frames (sim clock, not wall clock).
+    for (let i = 0; i < 8; i++) await key('BracketRight')
+    await wait(150)
+    p = await probe()
+    r.check('dial: pinned at the face 10', p.dial === 10 && p.dialEvery === 22, `dial=${p.dial} every=${p.dialEvery}`)
+    const t0 = await probe()
+    await wait(5000)
+    const t1 = await probe()
+    const bodies = t1.spawned - t0.spawned
+    // Sampled at the probe's 90 ms HUD throttle, the boundary joins are
+    // ±0.5 s noisy; the window still separates 22 (dial 10) from 44 (home)
+    // by a mile, which is the claim.
+    const perBody = bodies > 0 ? (t1.tick - t0.tick) / bodies : 999
+    r.check('dial: the entry really doubles speed (ticks/body ≈ 22, far under the 44 default)',
+        bodies >= 4 && perBody < 38 && perBody > 12,
+        `measured ${perBody.toFixed(1)} ticks/body over ${bodies} bodies (dialEvery=${p.dialEvery})`)
+
+    // the needle pauses with the world and resets with the run
+    await key('Shift+Slash'); await wait(200)
+    await key('BracketRight'); await key('BracketRight'); await wait(150)
+    p = await probe()
+    r.check('dial: keys are dead while paused', p.dial === 10, `dial=${p.dial}`)
+    await key('Shift+Slash'); await wait(150)                  // back to play
+    p = await probe()
+    r.check('dial: resume keeps the needle where the player left it', p.dial === 10, `dial=${p.dial}`)
+    await page.evaluate(() => window.__lemTest.start())
+    await wait(250)
+    p = await probe()
+    r.check('dial: a fresh run sits home at 5', p.dial === 5, `dial=${p.dial}`)
+    r.check('dial: zero page errors through the dial lifecycle', errors.length === 0, errors.slice(0, 3).join(' | '))
+}
+
 r.exit(browser)

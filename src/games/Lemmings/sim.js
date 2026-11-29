@@ -317,7 +317,10 @@ export function spawnLemming(g) {
 // proof and the attract replay ride dial 5 and stay byte-identical. Emits
 // only on a real change, so the shell clicks the detent without strobing.
 export function setDial(g, v) {
-    const d = Math.max(CFG.dialMin, Math.min(CFG.dialMax, Math.round(+v || CFG.dialDef)))
+    // NB: `||` would send position 0 (falsy but VALID — it clamps to the
+    // face) home to the default; only true non-numeric garbage reads as home.
+    const n = Number.isFinite(+v) ? +v : CFG.dialDef
+    const d = Math.max(CFG.dialMin, Math.min(CFG.dialMax, Math.round(n)))
     if (d === g.dial) return false
     g.dial = d
     g.events.push({ type: 'dial', dial: d })

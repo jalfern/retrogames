@@ -2004,6 +2004,8 @@ section('#3992: the SPEED DIAL — release-rate control on the panel')
         ok(sim.setDial(g, -5) && g.dial === sim.CFG.dialMin, `#3992: under-range did not clamp to ${sim.CFG.dialMin} (dial=${g.dial})`)
         ok(sim.setDial(g, 10) && sim.setDial(g, 10) === false && g.dial === sim.CFG.dialMax,
             '#3992: a no-op turn reported a change — the detent would click twice and the hash would lie')
+        ok(sim.setDial(g, 0) && g.dial === sim.CFG.dialMin,
+            `#3992: a clamp-to-zero snapped home instead of the face (dial=${g.dial}) — the position 0 is falsy but VALID`)
         ok(sim.setDial(g, 'x') && g.dial === sim.CFG.dialDef, `#3992: garbage did not land home at ${sim.CFG.dialDef} (dial=${g.dial})`)
     }
     // 3. cadence law: the interval between consecutive entries tracks the
