@@ -6,7 +6,7 @@
 // frozen, RUN_V 7). Lines are session-only — speech is not property, so no
 // store version moves for a joke.
 
-import { GEAR, SLOTS, SOCKS_PRICE, allOwned, wornSet } from './shop.js'
+import { GEAR, SLOTS, SOCKS_PRICE, allOwned, fullyDressed, wornSet } from './shop.js'
 
 export const KEEPER_MOODS = ['hello', 'happy', 'no', 'wow', 'idle']
 
@@ -16,12 +16,26 @@ const GAME_COST = (GEAR.find((g) => g.id === 'game') || { cost: 40 }).cost
 
 const ownedCount = (shop) => SLOTS.reduce((n, s) => n + ((shop?.owned?.[s.key]) || []).length, 0)
 
+/** #4121 item 6 — the fitout read. A skater in paid helm, pads AND shoes
+ *  LOOKS the part, and the counter says so: at the door (below) and the tick
+ *  the fitout completes (keeperBuy). Mood wow, but it still loses to the
+ *  buy-back flip — the joke stays the loudest thing in the store. */
+export function keeperCombo(shop) {
+    if (!fullyDressed(shop)) return null
+    return { id: 'greet-fitout', mood: 'wow', text: 'Helm, pads and real shoes — you look the part today.' }
+}
+
 /** The greeting, by context. PRECEDENCE IS A RULE, pinned by grindcheck:
- *  buyback > barefoot > rich > new > regular. (The socks row learned this the
- *  hard way in slice 17 — a UI decision chain that checks late checks never.) */
+ *  buyback > barefoot > fitout > rich > new > regular. (The socks row learned this the
+ *  hard way in slice 17 — a UI decision chain that checks late checks never.)
+ *  Fitout sits under barefoot by construction (sock feet are the free tier, so a
+ *  barefoot skater never qualifies) and over the wallet: reading what someone WEARS
+ *  beats reading what they carry (#4121 item 6). */
 export function keeperGreet(shop, visit) {
     if (allOwned(shop)) return { id: 'greet-buyback', mood: 'wow', text: 'The whole wall is yours. Thanks for keeping the plaza alive.' }
     if (wornSet(shop).barefoot) return { id: 'greet-barefoot', mood: 'no', text: 'No shoes, no skating in here. Those socks were worth two gems.' }
+    const dressed = keeperCombo(shop)
+    if (dressed) return dressed
     if ((shop?.wallet || 0) >= GAME_COST) return { id: 'greet-rich', mood: 'happy', text: 'Enough gems for the whole wall. You know what that does, right?' }
     if (ownedCount(shop) === 0 && shop?.socks) return { id: 'greet-new', mood: 'hello', text: 'First time at the counter? Gems off the line buy the gear.' }
     return { id: visit > 1 ? 'greet-back' : 'greet-hi', mood: 'hello', text: visit > 1 ? 'Back again? The shelf remembered you.' : 'Welcome to the shop at the end of the line.' }
@@ -29,12 +43,26 @@ export function keeperGreet(shop, visit) {
 
 const TOP_RUNGS = { halo: 1, fullkit: 1, flats: 1 } // slot crowns (deck's crown is the buy-back flip)
 
+// #4121 item 3 — the two hero decks speak for themselves. These are the decks
+// the poster is printed on: NEON glows after dark, MEGA MIDNIGHT is the rung
+// right under THE GAME. Named lines, mood happy — the wow tier stays the
+// crowns' alone, and every other deck keeps the by-slot voice.
+const HERO_DECKS = {
+    neon: 'NEON LINE glows after dark — the night shift is yours.',
+    midnight: 'MEGA MIDNIGHT — the plaza goes quiet for that plank.',
+}
+
 /** A purchase spoke. `flip` = the buy-back badge landed with this very buy,
  *  which outranks every other reaction — the joke is the loudest thing in
- *  the store. Top rungs get their own line; everything else speaks by slot. */
-export function keeperBuy(id, flip) {
+ *  the store. `fit` = this buy COMPLETED the fitout (helm+pads+skates all
+ *  paid, #4121 item 6) — the rarest beat under the flip, above even the
+ *  crowns. Top rungs get their own awe; the hero decks theirs; everything
+ *  else speaks by slot. */
+export function keeperBuy(id, flip, fit) {
     if (flip) return { id: 'buy-flip', mood: 'wow', text: 'You bought back the GAME. The plaza salutes you.' }
+    if (fit) return { id: 'buy-fitout', mood: 'wow', text: 'And that is the full fitout. Helm, pads, shoes — go wreck it.' }
     if (TOP_RUNGS[id]) return { id: `buy-top-${id}`, mood: 'wow', text: `${(GEAR.concat(SLOTS.flatMap((s) => s.items)).find((g) => g.id === id) || {}).name || id} — top of its shelf. Respect.` }
+    if (HERO_DECKS[id]) return { id: `buy-hero-${id}`, mood: 'happy', text: HERO_DECKS[id] }
     const slot = SLOTS.find((s) => s.items.some((g) => g.id === id))
     const bySlot = {
         deck: 'That graphic will turn heads at the hub stairs.',
@@ -83,8 +111,9 @@ export function keeperChatter(n) {
 }
 
 export const KEEPER_LINES = [
-    'greet-buyback', 'greet-barefoot', 'greet-rich', 'greet-new', 'greet-back', 'greet-hi',
-    'buy-flip', 'buy-top-halo', 'buy-top-fullkit', 'buy-top-flats',
+    'greet-buyback', 'greet-barefoot', 'greet-fitout', 'greet-rich', 'greet-new', 'greet-back', 'greet-hi',
+    'buy-flip', 'buy-fitout', 'buy-top-halo', 'buy-top-fullkit', 'buy-top-flats',
+    'buy-hero-neon', 'buy-hero-midnight',
     'buy-deck', 'buy-helm', 'buy-pad', 'buy-skate',
     'equip-back', 'equip-deck', 'equip-wear', 'sell-socks',
     'refuse-socks', 'refuse-short',

@@ -17,11 +17,11 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
@@ -45,6 +45,46 @@ const freshSeed = () => (Date.now() ^ Math.round(performance.now() * 1024)) >>> 
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 const PRESS = 'PRESS ANY KEY OR TAP'
+// #4121 item 5 — the shelf shows its gear. One 24px icon per row, painted
+// from the row's OWN catalog fields (no second palette to drift): a deck is
+// its plank + grip tape + wheels, with a rim in its own colour when it glows;
+// a helm is a dome + brim; pads are knee-and-shin blocks, and BARE BONES
+// (kit 0) reads outlined-only; a skate is a boot over its sole. Chrome rows
+// (metal ≥ 0.4) catch a glint. Sold rows dim. The icon is decoration — the
+// row text stays the truth — and each carries its gear id for the drive.
+const hx = (n) => `#${(n >>> 0).toString(16).padStart(6, '0').slice(-6)}`
+const GearIcon = ({ slotKey, g, dim }) => (
+    <svg data-q={`icon-${g.id}`} viewBox="0 0 24 24" className={`h-6 w-6 shrink-0 ${dim ? 'opacity-30' : ''}`} aria-hidden="true">
+        {slotKey === 'deck' && (<>
+            {g.glow > 0 && <rect x="0.5" y="5.5" width="23" height="13" rx="6.5" fill="none" stroke={hx(g.deck)} strokeWidth="1.4" opacity="0.45" />}
+            <rect x="2" y="7" width="20" height="10" rx="5" fill={hx(g.deck)} />
+            <rect x="5" y="9.5" width="14" height="5" rx="2.5" fill={hx(g.tape)} />
+            {g.metal >= 0.4 && <rect x="5.5" y="9.8" width="6" height="1.4" rx="0.7" fill="#ffffff" opacity="0.5" />}
+            <circle cx="7.5" cy="19" r="1.7" fill={hx(g.wheels)} />
+            <circle cx="16.5" cy="19" r="1.7" fill={hx(g.wheels)} />
+        </>)}
+        {slotKey === 'helm' && (<>
+            <path d="M4.5 14.5 Q4.5 4.5 12 4.5 Q19.5 4.5 19.5 14.5 Z" fill={hx(g.color)} />
+            <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
+            <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />
+            {g.metal >= 0.4 && <path d="M7.5 12.5 Q8 7.5 11.5 6.8" stroke="#ffffff" strokeWidth="1.4" fill="none" opacity="0.6" strokeLinecap="round" />}
+        </>)}
+        {slotKey === 'pad' && (g.kit > 0 ? (<>
+            <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+            <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+            <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="#000000" opacity="0.22" />
+            <rect x="7" y="4.6" width="4.5" height="1.4" rx="0.7" fill="#ffffff" opacity="0.4" />
+        </>) : (<>
+            <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.28" />
+            <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.28" />
+        </>))}
+        {slotKey === 'skate' && (<>
+            <path d="M4.5 5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 6.5 Z" fill={hx(g.color)} />
+            <rect x="3" y="14.5" width="18" height="3.5" rx="1.75" fill={hx(g.sole)} />
+            {g.metal >= 0.4 && <rect x="6" y="7.6" width="5.5" height="1.3" rx="0.65" fill="#ffffff" opacity="0.55" />}
+        </>)}
+    </svg>
+)
 // #3233 tail: the replay's presentation-only speed toggle — 1× → 2× → 0.5× (F).
 // Never touches the sim or the log; airborne slo-mo still stacks on top.
 const cycleReplaySpeed = (s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1)
@@ -101,14 +141,19 @@ const GrindCityGame = () => {
     const talkTimers = useRef([])
     const [keeperTalk, setKeeperTalk] = useState({ uid: 0, dur: 0, blips: 0 })
     const clearTalk = useCallback(() => { talkTimers.current.forEach(clearTimeout); talkTimers.current = [] }, [])
-    const keeperSay = useCallback((line) => {
+    // #4121 item 7 — the shelf keys the voice: pass the clicked row's slot and
+    // the mood's contour transposes by that shelf's root (music.js), so the ear
+    // learns which shelf a click came from. Greet/chatter pass nothing and stay
+    // on the natural root; deck sits at 0, so deck clicks are unchanged.
+    const keeperSay = useCallback((line, slotKey) => {
         keeperRef.current = line
         setKeeperLine(line)
         clearTalk()
         const chars = Math.max(1, line.text.length)
         const dur = chars * TYPE_MS
         const blips = Math.max(1, Math.round(dur / BLIP_MS))
-        const notes = KEEPER_NOTES[line.mood] || KEEPER_NOTES.idle
+        const mul = Math.pow(2, (KEEPER_SLOT_KEYS[slotKey] || 0) / 12)
+        const notes = (KEEPER_NOTES[line.mood] || KEEPER_NOTES.idle).map((f) => Math.round(f * mul))
         for (let i = 0; i < blips; i++) {
             const f = notes[Math.floor((i * notes.length) / blips)]   // the contour rides the whole line, not just its start
             talkTimers.current.push(setTimeout(() => {
@@ -304,7 +349,7 @@ const GrindCityGame = () => {
         // lines come from the pure keeper module, and the cabinet paints them
         // with the typing bubble + blip cadence + flap (keeperSay, component
         // scope, so the chatter timer shares one talking path).
-        const say = (line) => keeperSay(line)
+        const say = (line, slotKey) => keeperSay(line, slotKey)
         let shopVisits = 0   // opens this session — the keeper remembers the lobby
         const openShop = () => {
             shopOpenRef.current = true; setShopOpen(true); shopVisits += 1
@@ -316,8 +361,9 @@ const GrindCityGame = () => {
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
             const was = shop.buyback
+            const dressedWas = fullyDressed(shop)   // #4121 item 6 — did this buy COMPLETE the fitout?
             const n = buy(shop, id)
-            if (!n) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, id)); return }   // the till says no, out loud
+            if (!n) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, id), slotOf(id)?.key); return }   // the till says no, out loud
             shop = n
             persistShop()
             setShopV({ ...shop })
@@ -326,12 +372,13 @@ const GrindCityGame = () => {
             audioController.playTone(660, 0.05, 'square', 0.05)
             audioController.playTone(880, 0.08, 'square', 0.05, 0.06)
             const flip = shop.buyback && !was
+            const fit = !dressedWas && fullyDressed(shop)
             if (flip) {
                 audioController.playTone(523, 0.1, 'triangle', 0.06, 0.16)
                 audioController.playTone(659, 0.1, 'triangle', 0.06, 0.28)
                 audioController.playTone(784, 0.16, 'triangle', 0.06, 0.4)
             }
-            say(keeperBuy(id, flip))
+            say(keeperBuy(id, flip, fit), slotOf(id)?.key)
         }
         const doEquip = (id) => {
             const n = equip(shop, id)
@@ -342,20 +389,20 @@ const GrindCityGame = () => {
             applyDeck(rig, styleOf(shop))
             applyWear(rig, wornSet(shop))
             audioController.playTone(560, 0.05, 'square', 0.045)
-            say(keeperEquip(id))
+            say(keeperEquip(id), slotOf(id)?.key)
         }
         // The socks beat: cash the born-wearing socks in, once. Bare feet on
         // the plaza until the first pair of skates — the till's oldest joke.
         const doSell = () => {
             const r = sellSocks(shop)
-            if (!r) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, 'socks')); return }   // the till says no, out loud
+            if (!r) { audioController.playTone(170, 0.09, 'square', 0.05); say(keeperRefuse(shop, 'socks'), 'skate'); return }   // the till says no, out loud
             shop = r.shop
             persistShop()
             setShopV({ ...shop })
             applyWear(rig, wornSet(shop))
             audioController.playTone(440, 0.05, 'square', 0.05)
             audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
-            say(keeperSell())
+            say(keeperSell(), 'skate')
         }
         hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell }
         // #3941 slice 13: the attract demo — which beats the riding bot has
@@ -1853,9 +1900,13 @@ const GrindCityGame = () => {
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
                                         <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
-                                            <div className="min-w-0">
-                                                <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
-                                                <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}</div>
+                                            {/* #4121 item 5 — the gear beside its name, like the original's shop */}
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                                <GearIcon slotKey={slot.key} g={g} dim={sold} />
+                                                <div className="min-w-0">
+                                                    <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
+                                                    <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}</div>
+                                                </div>
                                             </div>
                                             {/* #4115 item 4 — every route to the till answers the press: the row
                                                 blinks amber under the finger even when the buy is refused, so a

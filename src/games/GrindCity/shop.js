@@ -230,3 +230,12 @@ export const wornSet = (shop) => ({
     skate: gearIn('skate', shop?.wear?.skate) || SKATES[0],
     barefoot: shop ? !shop.socks && shop.wear.skate === 'socks' : false,
 })
+
+/** The fitout law (#4121 item 6): helm, pads AND skates all above the free
+ *  tier — what it takes to "look the part". Derived, never stored: it reads
+ *  what the skater actually wears, so dropping back to the cap or the bare
+ *  basics undresses. The sock feet cost nothing, so barefoot never qualifies. */
+export const fullyDressed = (shop) => ['helm', 'pad', 'skate'].every((k) => {
+    const g = gearIn(k, shop?.wear?.[k])
+    return !!g && g.cost > 0
+})
