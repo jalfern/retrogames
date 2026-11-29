@@ -19,8 +19,9 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, applyDeck, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
+import { GEAR, SHOP_KEY, freshShop, validShop, packShop, bankGems, canBuy, buy, equip, styleOf } from './shop.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -67,6 +68,11 @@ const GrindCityGame = () => {
     // live tally (plain local memory; teaching is never persisted, the player's
     // own beats still earn their own lesson in live play).
     const [demoV, setDemoV] = useState({ seen: {}, done: false })
+    // #3941 slice 16 — the skate shop: `shopV` mirrors the loop's live shop
+    // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
+    const [shopV, setShopV] = useState(null)   // null = store not read yet
+    const [shopOpen, setShopOpen] = useState(false)
+    const shopOpenRef = useRef(false)
     // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
     // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
     // page like the record does); stageSelRef mirrors state for the loop.
@@ -99,6 +105,9 @@ const GrindCityGame = () => {
         shareChip: { current: null },
         shareFn: { current: null },
         resumeFn: { current: null },
+        // #3941 slice 16 — the shop bridge (same pattern as share/resume):
+        // the attract/over chips and the shop screen call into the loop.
+        shopFn: { current: null },
         styleChip: { current: null },
         // #3941 slice 11 — the coach chip: one beat of the pump→lip→air loop
         coach: { current: null },
@@ -216,6 +225,50 @@ const GrindCityGame = () => {
         const persistCoach = () => {
             try { window.localStorage.setItem(HINTS_KEY, JSON.stringify({ v: 1, ...coachFlags })) } catch { /* this visit remembers anyway */ }
         }
+        // #3941 slice 16 — the skate shop ledger: gems outlive the run. A junk
+        // store falls back to a fresh card (every gc store earns its trust);
+        // with no storage at all the shelf still works for this visit — the
+        // mutation rides the closure, only persistence is skipped.
+        let shop = freshShop()
+        try {
+            const raw = window.localStorage.getItem(SHOP_KEY)
+            if (raw) { const o = JSON.parse(raw); if (validShop(o)) shop = o }
+        } catch { /* no storage — a fresh card waits at the counter */ }
+        setShopV({ ...shop })
+        applyDeck(rig, styleOf(shop))   // yesterday's purchase rides today's board
+        const persistShop = () => {
+            try { window.localStorage.setItem(SHOP_KEY, packShop(shop)) } catch { /* this visit still shops */ }
+        }
+        const openShop = () => { shopOpenRef.current = true; setShopOpen(true); audioController.playTone(520, 0.05, 'square', 0.04) }
+        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false) }
+        // Buying paints the live rig the tick it's paid for — the shop joy is
+        // wearing it out the door. The buy-back badge earns its own jingle.
+        const doBuy = (id) => {
+            const was = shop.buyback
+            const n = buy(shop, id)
+            if (!n) { audioController.playTone(170, 0.09, 'square', 0.05); return }   // the till says no
+            shop = n
+            persistShop()
+            setShopV({ ...shop })
+            applyDeck(rig, styleOf(shop))
+            audioController.playTone(660, 0.05, 'square', 0.05)
+            audioController.playTone(880, 0.08, 'square', 0.05, 0.06)
+            if (shop.buyback && !was) {
+                audioController.playTone(523, 0.1, 'triangle', 0.06, 0.16)
+                audioController.playTone(659, 0.1, 'triangle', 0.06, 0.28)
+                audioController.playTone(784, 0.16, 'triangle', 0.06, 0.4)
+            }
+        }
+        const doEquip = (id) => {
+            const n = equip(shop, id)
+            if (!n) return
+            shop = n
+            persistShop()
+            setShopV({ ...shop })
+            applyDeck(rig, styleOf(shop))
+            audioController.playTone(560, 0.05, 'square', 0.045)
+        }
+        hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip }
         // #3941 slice 13: the attract demo — which beats the riding bot has
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
@@ -599,6 +652,12 @@ const GrindCityGame = () => {
         const onKeyDown = (ev) => {
             const c = ev.code
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) ev.preventDefault()
+            // #3941 slice 16 — the till is open: the plaza waits. Escape closes;
+            // nothing else reaches the game (no accidental drop-in mid-shop).
+            if (shopOpenRef.current) {
+                if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) closeShop()
+                return
+            }
             if (c === 'Escape' || c === 'Backquote' || c === 'Slash' && ev.shiftKey) {
                 if (screenRef.current !== 'attract') {
                     pausedRef.current = !pausedRef.current
@@ -688,6 +747,13 @@ const GrindCityGame = () => {
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
             pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
+            // #3941 slice 16 — gems you grabbed are yours for good: banked once,
+            // at the tick the run ends. checkEnd is the sim's single finisher and
+            // attract lines returned above, so the bots never shop; a bail keeps
+            // what it collected. The over card prints the number that landed.
+            const gb = bankGems(shop, pendingResult.gems)
+            if (gb.added > 0) { shop = gb.shop; persistShop(); setShopV({ ...shop }) }
+            pendingResult.gemBank = gb.added
             // #3941 slice 6 — race card: rival facts as of the tick the run
             // ended (its score freezes when its own line finishes — both numbers
             // are what the chip showed, read = commit #3233).
@@ -1319,7 +1385,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.length, buyback: !!shop.buyback }, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1386,7 +1452,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.length, buyback: !!shop.buyback }, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1505,6 +1571,14 @@ const GrindCityGame = () => {
                                     : `CROWN THE ${STAGES[stageSel].short} TOUR TO UNLOCK ${STAGES[stageSel + 1].name}`}
                             </div>
                         )}
+                        {/* #3941 slice 16 — the till: gems outlive the run and the
+                            shop opens from here (and from the over card). It shows
+                            only when there's a reason to look — gems in the wallet
+                            or the gold badge — so first-timers keep the clean
+                            column QA asked for (#4080 item 1). Keyboard: Tab + Enter. */}
+                        {shopV && (shopV.wallet > 0 || shopV.buyback) && (
+                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
+                        )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
@@ -1544,6 +1618,9 @@ const GrindCityGame = () => {
                         </div>
                         <div className="mt-1 space-y-1 text-sm tracking-widest text-white/85">
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
+                            {/* #3941 slice 16 — the banked truth: what this run added
+                                to the wallet, and what the wallet now holds. */}
+                            {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
                             {(() => {
                                 const objs = STAGES[result.stage ?? 0]?.objs ?? CHALLENGES
@@ -1591,10 +1668,45 @@ const GrindCityGame = () => {
                             </>
                         )}
                         <div ref={hud.share} className="mt-2 h-5 text-sm font-black italic tracking-[0.2em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 16 — the shop is loudest right after a run:
+                            the gems you just banked are warm. */}
+                        {shopV && (shopV.wallet > 0 || shopV.buyback) && (
+                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW DECKS</span>
+                        )}
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
                     </div>
                 )}
             </div>
+            {/* #3941 slice 16 — SKATE SHOP: gems banked from every run, six
+                decks on the shelf, and the classic promise — own them all and
+                you've bought back the game. Full-screen: taps never fall
+                through to the plaza while the till is open. */}
+            {shopOpen && shopV && (
+                <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
+                    <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
+                    <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet}</div>
+                    <div className="mt-3 w-[min(92vw,430px)] space-y-1.5">
+                        {GEAR.map((g) => {
+                            const owned = g.id === 'plain' || shopV.owned.includes(g.id)
+                            const riding = shopV.deck === g.id
+                            const afford = canBuy(shopV, g.id)
+                            const act = riding ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
+                            const label = riding ? 'RIDING' : owned ? 'RIDE THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
+                            return (
+                                <div key={g.id} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${riding ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                    <div className="min-w-0">
+                                        <div data-q={`gear-${g.id}`} className={`truncate text-xs font-black italic tracking-[0.16em] ${owned ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
+                                        <div className="text-[9px] tracking-[0.14em] text-white/40">{riding ? 'ON THE BOARD NOW' : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`}</div>
+                                    </div>
+                                    <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${riding ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
+                                </div>
+                            )
+                        })}
+                    </div>
+                    {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
+                    <div className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
+                </div>
+            )}
             <VirtualControls visible={screen === 'play' && !paused} />
             {paused && <PauseOverlay game={entry} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
