@@ -2726,6 +2726,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             (cab16.match(/data-q="shop-chip"/g) || []).length === 2
             && /onPointerDown=\{\(e\) => \{ e\.stopPropagation\(\); if \(hud\.shopFn\.current\) hud\.shopFn\.current\.open\(\)/.test(cab16)
             && /data-q="shop-screen"[\s\S]*?onPointerDown=\{\(\) => \{ if \(hud\.shopFn\.current\) hud\.shopFn\.current\.close\(\)/.test(cab16))
+        ok('the till is a solid plate: no translucent wash over the screens behind it (the over card once bled through the shop at 85% black)',
+            /data-q="shop-screen"[^\n]*bg-\[#0a0a12\]/.test(cab16)
+            && !/data-q="shop-screen"[^\n]*bg-black\/\d/.test(cab16))
         ok('keys wait at the counter: the shop guard closes on Escape and sits above the drop-in path, so no key starts a run through an open till',
             cab16.indexOf('if (shopOpenRef.current) {') > -1
             && cab16.indexOf('if (shopOpenRef.current) {') < cab16.indexOf('startGame(modeRef.current)')
