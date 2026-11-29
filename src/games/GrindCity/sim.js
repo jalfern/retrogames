@@ -817,6 +817,13 @@ export function stateOf(s) {
         heading: Math.round(s.heading * 1000) / 1000, speed: Math.round(s.speed * 100) / 100,
         vy: Math.round(s.vy * 100) / 100, slope: Math.round(s.lastSlope * 1000) / 1000,
         air: !!s.air, grinding: !!s.grind, manual: !!s.manual,
+        // #4080 item 4: the LIVE landing-grace counter (MANUAL_GRACE, armed at
+        // every touchdown and counted down on the ground) — stateOf is the
+        // presentation channel and additive by precedent (`manualPts`, `squash`
+        // and the whole slice-11 teach view ride it; hashState hashes the raw
+        // sim, so RUN_V, pins and the replay wire stay frozen). The teach chip
+        // reads the same counter the sim arms the manual gate by.
+        manualT: Math.round(Math.max(0, s.manualT) * 1000) / 1000,
     // flip tell (#3233 item 4): read-only — hashState hashes the sim, not this
     airFlip: !!(s.air && s.airTrick && s.airTrick.flip),
         // manual identity (#3233 tail): the live name + the value it WOULD pay

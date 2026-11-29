@@ -1,26 +1,32 @@
-// GRIND CITY — the first-run coach (#3941 slice 11, #3964 finding 4).
-// The classics taught by standing at the park: pump, pop, grab — three beats,
-// shown at the moment they apply and never repeated once demonstrated. Pure
-// module: decides from the VISIBLE state only (stateOf shape + a cabinet-tracked
-// air timer), total over junk, no DOM. The cabinet owns the timer, the store
-// (grindcity.hints.v1) and the chip; the sim never hears about any of this.
+// GRIND CITY — the first-run coach (#3941 slice 11, #3964 finding 4; #4080 slice 14).
+// The classics taught by standing at the park: pump, pop, grab — plus the two
+// signature extra verbs the genre teaches explicitly: the manual on landing and
+// the rail grind (slice 14). Five beats, shown at the moment they apply and never
+// repeated once demonstrated. Pure module: decides from the VISIBLE state only
+// (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
+// counter, exposed on stateOf), total over junk, no DOM.
+// The cabinet owns the timers, the store (grindcity.hints.v1) and the chip; the
+// sim never hears about any of this.
 
 export const HINT_TTL = 8            // seconds of mercy before a hint steps aside
 
-// One hint per beat of the pump → transition → air loop, phone-brief text.
+// One hint per beat of the pump → transition → air → landing → rail loop,
+// phone-brief text.
 export const HINTS = [
     { id: 'pump', text: 'HOLD B ON A SLOPE — PUMP = SPEED' },
     { id: 'ollie', text: 'OLLIE AT THE LIP — FLY THE GAP' },
     { id: 'grab', text: 'HOLD A IN THE AIR — GRAB IT' },
+    { id: 'manual', text: 'TAP A AS YOU LAND — MANUAL' },
+    { id: 'grind', text: 'HOLD B ON A RAIL — FEEBLE GRIND' },
 ]
 
 const fin = (v) => Number.isFinite(v)
 const rolling = (st) => !st.air && !st.grinding && !st.stall && !st.manual
 
 /** Which hint (id) the rider needs this frame, or null. `st` is the visible
- *  state (stateOf + {airT}) and `flags` the demonstrated-beat record
- *  ({pump,ollie,grab,started} — missing means never). Ordered: pump first —
- *  speed is the precondition for the other two beats. */
+ *  state (stateOf, incl. {airT}) and `flags` the demonstrated-beat record
+ *  ({pump,ollie,grab,manual,grind,started} — missing means never). Ordered:
+ *  pump first — speed is the precondition for the other beats. */
 export function pickHint(st, flags) {
     if (!st || typeof st !== 'object' || st.phase !== 'play') return null
     const f = flags && typeof flags === 'object' ? flags : {}
@@ -31,6 +37,17 @@ export function pickHint(st, flags) {
         && fin(x) && fin(z) && x > -6 && x < 13.5 && z > 0 && z < 6.5
         && fin(h) && Math.sin(h) > 0.45) return 'ollie'
     if (!f.grab && st.air && fin(st.airT) && st.airT > 0.12) return 'grab'
+    // #4080 item 4 — the manual, taught at the two honest moments: falling
+    // toward a landing (the grab beat keeps the earlier part of the air), and
+    // through `st.manualT` — the sim's own landing-grace counter, the exact
+    // window a press still turns into a manual (read = commit, #3233). When
+    // the window shuts the gate shuts: the beat rearms on the next descent
+    // rather than nagging a rider who missed it.
+    if (!f.manual && ((st.air && fin(st.vy) && st.vy < -0.6)
+        || (!st.air && !st.grinding && !st.stall && !st.manual && fin(st.manualT) && st.manualT > 0))) return 'manual'
+    // #4080 item 3 — the rail under the board is the moment for the lip grab;
+    // the gate is purely the visible latch (the sim emits `grind:start` on it).
+    if (!f.grind && st.grinding) return 'grind'
     return null
 }
 
@@ -49,35 +66,51 @@ export function wantsCard(flags) {
 // ── #3941 slice 13: ATTRACT TEACHES ──────────────────────────────────────
 // The classic arcade demo grammar (THPS2 era): the attract loop doesn't just
 // show off — it teaches. While a first-time visitor watches, the riding bot
-// demonstrates the same three beats at the same honest gates live play uses,
-// and the card keeps score of what you've seen. Pure, like the rest of this
-// file: the cabinet owns the timers, the store and the chip; the sim never
-// hears about any of it.
+// demonstrates the coach beats at the same honest gates live play uses, and the
+// card keeps score of what you've seen. Pure, like the rest of this file: the
+// cabinet owns the timers, the store and the chip; the sim never hears about
+// any of it.
 
 export const DEMO_MIN = 0.5          // seconds a demonstrated beat stays readable
 
-// Card-tally word per beat — short enough for one phone line. Honest by
-// construction: each label is a verbatim word of its hint text (grindcheck
+// What each loop can honestly demonstrate (slice 13's honesty law: the chip
+// never promises a move the local never rides). The CLASSIC line pumps, pops
+// and grabs. The MANUAL showcase loop (v2) additionally rides a real manual
+// (#3233), so `manual` joins the lesson there — and only there. Grind stays
+// live-coach-only: no attract line rides a rail — the planner's rail pop sits
+// after the winning tick on every pinned line (#4080's finding, posted on the
+// issue; a rail loop is a route redesign, not a chip change).
+export const DEMO_BASE = ['pump', 'ollie', 'grab']
+export const LOOP_EXTRA = { 2: ['manual'] }
+
+// Card-tally: every beat the demo set can ever reach, in lesson order. Honest
+// by construction: each label is a verbatim word of its hint text (grindcheck
 // pins it), so the tally never names a move the chip never said.
-export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB' }
+export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual']
+export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL' }
 
 /** Pre-first-run twin of pickHint: same corridors, same priority — only the
  *  lobby lock differs (the demo speaks before the player's first line; the
- *  cabinet gates it to first-timers, so `started` is forced open here). */
-export function pickDemo(st, seen) {
-    return pickHint(st, { ...(seen && typeof seen === 'object' ? seen : {}), started: 1 })
+ *  cabinet gates it to first-timers, so `started` is forced open here).
+ *  `extra` = the ids THIS attract loop genuinely rides (LOOP_EXTRA); beats
+ *  outside the loop's honest set never promise themselves into the chip. */
+export function pickDemo(st, seen, extra = []) {
+    const id = pickHint(st, { ...(seen && typeof seen === 'object' ? seen : {}), started: 1 })
+    return DEMO_BASE.concat(extra).includes(id) ? id : null
 }
 
-/** All three beats demonstrated this visit? Total over junk. */
+/** Every demonstrable beat shown across this visit's loops? Total over junk. */
 export function demoDone(seen) {
     const f = seen && typeof seen === 'object' ? seen : {}
-    return HINTS.every((h) => f[h.id] === 1)
+    return DEMO_BEATS.every((id) => f[id] === 1)
 }
 
-/** Decode the store: only 1s survive, everything else reads as "never". */
+/** Decode the store: only 1s survive, everything else reads as "never".
+ *  Additive keys (#4080 slice 14): v1 stores without `manual`/`grind` are
+ *  honest stores — those beats simply never demonstrated. */
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

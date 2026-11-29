@@ -20,7 +20,7 @@ import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
-import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS } from './coach.js'
+import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -196,7 +196,8 @@ const GrindCityGame = () => {
             }
         } catch { /* no storage — the ladder starts at rung 1 */ }
         // #3941 slice 11 (#3964 finding 4) — the coach's ledger: which beats of
-        // the pump → lip → air loop this device has already demonstrated. Junk
+        // the pump → lip → air → landing → rail loop this device has already
+        // demonstrated (#4080 slice 14 grew the loop by manual + grind). Junk
         // reads as "never"; no storage just means the coach teaches every visit.
         const HINTS_KEY = 'grindcity.hints.v1'
         let coachFlags = {}
@@ -209,6 +210,9 @@ const GrindCityGame = () => {
         let coachT = 0        // seconds it has been up (HINT_TTL mercy)
         let coachBurn = {}    // beats that timed out this visit — step aside, never nag
         let airT = 0          // seconds since liftoff — the grab beat's window
+        // #4080 item 4: the manual beat's window is the SIM's own landing
+        // grace — both chip paths read `sim.manualT` (read = commit: the
+        // prompt can never outlive the press that turns into a manual).
         const persistCoach = () => {
             try { window.localStorage.setItem(HINTS_KEY, JSON.stringify({ v: 1, ...coachFlags })) } catch { /* this visit remembers anyway */ }
         }
@@ -227,6 +231,7 @@ const GrindCityGame = () => {
         let demoT = 0
         let demoDoneV = false
         let demoSig = ''
+        let demoPingN = 0    // tally words already pinged (#4080 item 5)
         let demoChirped = false
         const demoMark = (id) => {
             // the riding bot did the beat at its own gate — pending proof. The
@@ -793,7 +798,7 @@ const GrindCityGame = () => {
             // #3941 slice 13: the demo's clocks ride WORLD time (one DT per
             // tick), never rAF frames — a catch-up frame would starve the grab
             // gate and shorten the readability floor on slow displays.
-            if (lastInputByBot && attractV === 0 && coachFlags.started !== 1) {
+            if (lastInputByBot && (attractV === 0 || attractV === 2) && coachFlags.started !== 1) {
                 demoAirT = sim.air ? demoAirT + DT : 0
                 demoT += DT
                 if (demoId) demoLit[demoId] = (demoLit[demoId] || 0) + DT
@@ -858,6 +863,11 @@ const GrindCityGame = () => {
                 // #3941 slice 11: doing the beat retires the lesson (coach)
                 if (e === 'ollie') { markBeat('ollie'); demoMark('ollie') }
                 else if (e === 'grab') { markBeat('grab'); demoMark('grab') }
+                // #4080 item 4: a manual started — live retires its lesson, and
+                // in the MANUAL loop the local just demonstrated the beat too.
+                // (Grind is never demo-marked: no attract line rides a rail —
+                // #4080's finding. The live verb earns on the pad poll below.)
+                else if (e === 'manual:start') { markBeat('manual'); demoMark('manual') }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -876,6 +886,7 @@ const GrindCityGame = () => {
             if (pad().b && (st.slope > 0.18 || st.grinding) && pumpCd <= 0 && screenRef.current === 'play') {
                 AC.playTone(200 + st.speed * 20, 0.05, 'triangle', 0.05); pumpCd = 6
                 if (st.slope > 0.18) markBeat('pump')   // pumped a real slope — beat demonstrated
+                if (st.grinding) markBeat('grind')       // #4080: held B ON the rail — the feeble verb, performed
             }
             if (pumpCd > 0) pumpCd--
             if (screenRef.current === 'play' && st.timeLeft !== lastSec && st.timeLeft < 10 && st.timeLeft > 0) {
@@ -910,6 +921,10 @@ const GrindCityGame = () => {
                     coachT += DT
                     if (coachT > HINT_TTL) { coachBurn[coachId] = 1; coachId = null }
                 }
+                // #4080 item 4 — land-bound like slice 13's grab is air-bound:
+                // once the sim's own grace counter shuts, "as you land" is past.
+                // The beat stays unburned and re-arms on the next descent.
+                if (coachId === 'manual' && (st.grinding || st.stall || (!st.air && st.manualT <= 0))) coachId = null
                 const el = hud.coach.current
                 if (el) {
                     if (coachId) {
@@ -922,19 +937,20 @@ const GrindCityGame = () => {
                 if (el) el.style.opacity = 0
                 coachId = null
                 // #3941 slice 13: ATTRACT TEACHES — the first CLASSIC loop
-                // demonstrates the three beats live to a first-time visitor, at
-                // the same honest gates live play uses. Honest gates: never over
-                // a banked/shared line (those are the player's own — #3401),
-                // never after the first drop-in, never in the thinking loop
-                // (its line emits no grab — the chip must not promise one).
-                const teachOn = attractMode && lastInputByBot && attractV === 0 && coachFlags.started !== 1
+                // demonstrates the beats live to a first-time visitor, at the
+                // same honest gates live play uses; #4080 adds the MANUAL loop,
+                // whose local actually rides a manual (LOOP_EXTRA). Honest gates:
+                // never over a banked/shared line (those are the player's own —
+                // #3401), never after the first drop-in, never in the thinking
+                // loop (its line emits no grab — the chip must not promise one).
+                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
                     // (the bot anticipates — B is already held when the slope
                     // arrives): the lesson must still land.
                     const mask = { ...demoSeen }
                     for (const h of HINTS) if (mask[h.id] === 1 && (demoLit[h.id] || 0) < DEMO_MIN) delete mask[h.id]
-                    const want = pickDemo(sim.air ? { ...st, airT: demoAirT } : st, mask)
+                    const want = pickDemo(sim.air ? { ...st, airT: demoAirT } : st, mask, LOOP_EXTRA[attractV] || [])
                     let shown = want || demoId
                     // Floor lock: a lesson that hasn't hit its readability floor
                     // cannot be stepped on by the next beat — the lip slope is
@@ -957,6 +973,9 @@ const GrindCityGame = () => {
                     // (no "HOLD A IN THE AIR" while rolling). The owed-mask
                     // re-opens the lesson at the next, genuinely grabbable air.
                     if (demoId === 'grab' && !sim.air && (demoSeen.grab !== 1 || (demoLit.grab || 0) >= DEMO_MIN)) demoId = null
+                    // #4080 item 4 — land-bound the same way, reading the sim's
+                    // own grace counter: the manual lesson closes with its window.
+                    if (demoId === 'manual' && !sim.air && sim.manualT <= 0 && (demoSeen.manual !== 1 || (demoLit.manual || 0) >= DEMO_MIN)) demoId = null
                     if (el) {
                         if (demoId) {
                             el.textContent = (HINTS.find((h) => h.id === demoId) || HINTS[0]).text
@@ -965,8 +984,16 @@ const GrindCityGame = () => {
                     }
                 } else { demoId = null; demoPend = {} }
                 // card tally — React state only when it actually moves
-                const sig = `${demoSeen.pump ? 1 : 0}${demoSeen.ollie ? 1 : 0}${demoSeen.grab ? 1 : 0}`
-                if (sig !== demoSig) { demoSig = sig; setDemoV({ seen: { ...demoSeen }, done: demoDoneV }) }
+                const sig = DEMO_BEATS.map((id) => (demoSeen[id] ? 1 : 0)).join('')
+                if (sig !== demoSig) {
+                    // #4080 item 5 — juice: every arriving ✓ gets a short ping
+                    // whose pitch walks up with the count (capped, never shrill).
+                    const litN = sig.split('').reduce((n, c) => n + (c === '1' ? 1 : 0), 0)
+                    if (litN > demoPingN) AC.playTone(620 * Math.pow(2, Math.min(litN - 1, 5) / 12), 0.05, 'square', 0.05)
+                    demoPingN = litN
+                    demoSig = sig
+                    setDemoV({ seen: { ...demoSeen }, done: demoDoneV })
+                }
                 if (demoDoneV && !demoChirped) {
                     demoChirped = true   // the lesson signed itself: a soft two-tone
                     AC.playTone(760, 0.06, 'square', 0.045)
@@ -1481,10 +1508,10 @@ const GrindCityGame = () => {
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
                                 <div data-q="coach-lead" className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85">{demoV.done ? 'SEEN IT ALL — NOW DROP IN' : 'WATCH THE LOCAL — LAND CLEAN TO BANK'}</div>
                                 <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em]">
-                                    {HINTS.map((h, i) => (
-                                        <span key={h.id}>
+                                    {DEMO_BEATS.map((id, i) => (
+                                        <span key={id}>
                                             {i > 0 && <span className="text-white/25"> · </span>}
-                                            <span className={demoV.seen[h.id] ? 'text-[#7dffb0]' : 'text-white/35'}>{DEMO_LABELS[h.id]}{demoV.seen[h.id] ? ' ✓' : ''}</span>
+                                            <span className={`inline-block ${demoV.seen[id] ? 'text-[#7dffb0] animate-[gc-pop_0.35s_ease-out]' : 'text-white/35'}`}>{DEMO_LABELS[id]}{demoV.seen[id] ? ' ✓' : ''}</span>
                                         </span>
                                     ))}
                                 </div>

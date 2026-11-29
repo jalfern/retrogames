@@ -16,7 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: three beats (pump → lip → grab), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slice 14 grows the honest loop set (`LOOP_EXTRA`) and the tally to four words. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -50,11 +50,15 @@ clamp, objectives sequential on live counters — banked progress survives bails
 bonuses RAW outside pay(), one tour per run, free skate silent on every rung,
 the 600/1000/1400 stage-2 hard tour rides, objProgress read=commit, the
 stages-store codec + RUN_V 7 / junk-stage refusal, cabinet pick/unlock wiring) and
-41 mutants: letters, gap,
+41+26 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder).
+stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder,
+recapfold, recaptape, recapwire, poses, twist, tuck, mirror, strollers, lanes,
+sunward, coach, lifewire, wind, step, snapout, teach, teachdone, teachloop,
+teachgate, teachfloor, teachtally, teachgrind, teachmanual, teachdemo,
+teachbeats, teachping).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -618,7 +622,58 @@ live play will use (the THPS2-era attract-teach grammar).
   all die red. `grindlinedrive` gained the browser leg: cold plaza → all
   three chips lit → done + flipped lead + ✓×3, zero page errors.
 
+## Teach the signature verbs (#4080 slice 14): the manual lands in the lesson, the rail gets its tell
+
+The QA pass #4080 found the two signature verbs missing from everything a
+first-timer sees: the manual existed (and the MANUAL loop rode one!) but no
+teach path ever named it, and the rail grind was invisible — plus the watch-
+tally arrived in cold silence.
+
+- **Manual joins BOTH teach paths.** Live coach: the chip opens on the descent
+  (`vy < −0.6`, after the grab beat keeps the earlier air) and stays through
+  the sim's own landing grace — read from `stateOf().manualT`, the very
+  counter the sim arms its manual gate by (read = commit; `stateOf` grew the
+  field additively, `hashState`/RUN_V/pins untouched). It retires on
+  `manual:start`; it closes land-bound (slice 13's air-bind pattern) when the
+  grace shuts, and rearms on the next descent — it never nags a missed line.
+- **The demo gate grows to the honest loops.** Teach stays CLASSIC (loop 0)
+  plus the MANUAL showcase (loop 2), whose local really arms a Manual180
+  (#3233) — `LOOP_EXTRA = { 2: ['manual'] }` extends each loop's demo set,
+  and `pickDemo` still refuses any beat outside it. The tally is
+  PUMP · FLY · GRAB · MANUAL: loops 0–1 fill the first three, loop 2 closes
+  the card with a real demonstration. Loop 3 stays out (slice 13's
+  no-grab-promise law unchanged).
+- **Grind joins the live coach only.** `HOLD B ON A RAIL — FEEBLE GRIND`
+  surfaces while `grinding` is true and earns on the *actual* hold-B (the pad
+  poll, never a bare latch) — teaching the #3289 vocabulary at the moment the
+  rail is under the board. The demo must not show it, and here is the
+  finding #4080 asked for: **the planner's rail pop is dead code on every
+  attract line** — the win fires ~30 ticks before the pop gate opens
+  (witness done at tick 1286, gate at d<2.6 m & speed>4 still ~2.3 m short),
+  so no pinned line ever latches. A rail demo needs a route redesign (early
+  rail or delayed win) — that touches letters order and the pins, escalated
+  on #4080, not faked from the chip side.
+- **Tally juice (#4080 item 5).** Every arriving ✓ gets a short square ping
+  whose pitch walks a semitone per beat (capped at +5, flat past the cap —
+  the chainLadder grammar), and the word pops in with a `gc-pop` scale
+  keyframe (PS1 scoreboard weight). The completion two-tone keeps its place.
+- **Presentation by construction** — the sim never hears about the coach
+  (`manualT` is its own pre-existing MANUAL_GRACE law), pins 19280/21940 and
+  RUN_V 7 byte-identical (solitude law), waiting-line schema untouched.
+  `validFlags` grows additively (`manual`/`grind` keys; v1 stores without them
+  stay honest stores — those beats simply never demonstrated).
+- **Harness** — slice-14 laws: manual gates (descent + grace, total over
+  junk), never-outlives-the-action closers, grind live-gate + demo-exclusion,
+  LOOP_EXTRA honesty + demo-promise totality, additive store codec, read=commit
+  on the grace counter, wiring (live pick/retire/close, demo extra + bind,
+  ping + pop + keyframe), sim solitude. Mutants `teachgrind`, `teachmanual`,
+  `teachdemo`, `teachbeats`, `teachping` all die red (and one live catch while
+  writing: `teachgate` initially hit the wrong `attractV ===` line — retargeted
+  to the teachOn line verbatim). `grindlinedrive` signs off all four ✓ live:
+  `SEEN IT ALL — NOW DROP IN` / `PUMP ✓ · FLY ✓ · GRAB ✓ · MANUAL ✓`.
+
 ## Cameras and the run replay (#3225)
+
 
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
 crossing is a snap + white flash + FOV punch — the Tony Hawk transition
