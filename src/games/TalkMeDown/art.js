@@ -94,8 +94,9 @@ export function drawPanelShell(g) {
     g.fillStyle = P.plateHi; g.fillRect(PANEL.x + 128, PANEL.y + 8, 116, 2); g.fillRect(PANEL.x + 128, PANEL.y + 8, 2, 24)
     g.font = FONT(6); g.fillStyle = '#5c626c'
     g.fillText('SERIAL: SEE BACK', PANEL.x + 134, PANEL.y + 23)
-    // bolt
-    const bx = PANEL.x + 256, by = PANEL.y + 20
+    // bolt — #4010: lifted into the hardware row (rel 1..23) so the alarm
+    // row (toast band, rel 25..47) passes below it without truncating the hex
+    const bx = PANEL.x + 256, by = PANEL.y + 12
     g.fillStyle = '#8a8f98'; g.beginPath()
     for (let i = 0; i < 6; i++) {
         const a = Math.PI / 6 + i * Math.PI / 3
@@ -108,10 +109,11 @@ export function drawPanelShell(g) {
     for (let i = 0; i < 9; i++) { g.fillStyle = P.off; g.fillRect(PANEL.x + 288 + i * 12, PANEL.y + 14, 8, 8) }
     // strike breakers
     for (let i = 0; i < 3; i++) { g.fillStyle = '#1c1e22'; g.fillRect(PANEL.x + 372 + i * 0, PANEL.y, 0, 0); g.beginPath(); g.arc(PANEL.x + 380 - i * 14, PANEL.y + 18, 5, 0, 7); g.fillStyle = '#20242a'; g.fill() }
-    // labels
+    // labels — #4010: stepped down one row (baseline rel 54) so the alarm
+    // row above them (rel 27..47, the drawBanner band) is never a strike cluster
     g.font = FONT(7); g.fillStyle = '#9aa0aa'
-    g.fillText('BOMB  SQUAD', PANEL.x + 12, PANEL.y + 48)
-    g.fillText('STRIKES', PANEL.x + 336, PANEL.y + 48)
+    g.fillText('BOMB  SQUAD', PANEL.x + 12, PANEL.y + 54)
+    g.fillText('STRIKES', PANEL.x + 336, PANEL.y + 54)
 }
 
 export function drawLeds(g, n) {
@@ -123,7 +125,7 @@ export function drawLeds(g, n) {
 }
 
 export function drawBoltColor(g, c) {
-    const bx = PANEL.x + 256, by = PANEL.y + 20
+    const bx = PANEL.x + 256, by = PANEL.y + 12 // #4010: matches drawPanelShell's lifted bolt
     g.fillStyle = P.wire[c]; g.beginPath()
     for (let i = 0; i < 6; i++) {
         const a = Math.PI / 6 + i * Math.PI / 3
@@ -726,7 +728,7 @@ export function drawBack(g, batteries, tick, serial = 'XX0X0', held = 0, trayIn 
 export function drawFlipHint(g, pulse, tick) {
     g.font = FONT(7)
     g.fillStyle = pulse && tick % 16 < 10 ? '#ffd23e' : '#8a9098'
-    g.fillText('^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 48)
+    g.fillText('^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 54) // #4010: rides the stepped label row
 }
 
 // ---- chrome bits -----------------------------------------------------------
@@ -773,9 +775,18 @@ export function drawCallLine(g, buf, tick) {
     g.fillText(`CALL> ${buf}${caret}`.slice(0, 42), PANEL.x + 14, y + 14)
 }
 
-export function drawBanner(g, text, ok, tick) {
+// #4010: the STRIKE/hint toast rides its own alarm row between the hardware
+// strip and the label row, centered over the PANEL (not the canvas — the old
+// screen-center spilled 62px onto the manual page). It must never cover the
+// cluster it names: breaker lamps (rel y13..23) and the STRIKES label row,
+// which stepped down with it (rel y49..54). bannerRect is pure geometry so
+// bombcheck can prove the bands stay clear for every toast text.
+export function bannerRect(text) {
     const w = Math.min(300, 120 + text.length * 7)
-    const x = (W - w) / 2, y = 40
+    return { x: PANEL.x + (PANEL.w - w) / 2, y: PANEL.y + 27, w, h: 18 }
+}
+export function drawBanner(g, text, ok, tick) {
+    const { x, y, w } = bannerRect(text)
     g.fillStyle = '#0a0d0b'; g.fillRect(x - 2, y - 2, w + 4, 22)
     g.fillStyle = ok ? '#123a1f' : '#3a1414'
     g.fillRect(x, y, w, 18)

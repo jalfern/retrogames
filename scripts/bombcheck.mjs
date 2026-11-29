@@ -779,5 +779,44 @@ const ok = (name, cond, extra = '') => {
     }
 }
 
+// ---- #4010: toast bands — STRIKE/hint toasts never cover the STRIKES cluster
+{
+    const { bannerRect, PANEL } = await import('../src/games/TalkMeDown/art.js')
+    // panel chrome the toast may not touch: breaker lamps + stepped label row,
+    // grown 1px on each side so the 2px toast border keeps real clearance
+    const cluster = [
+        { x: PANEL.x + 335, y: PANEL.y + 48, w: 60, h: 8, why: 'STRIKES label row' },
+        { x: PANEL.x + 344, y: PANEL.y + 10, w: 44, h: 16, why: 'breaker lamps' },
+    ]
+    const texts = [
+        'STRIKE! WRONG WIRE', 'STRIKE! WRONG GLYPH', `STRIKE! ${'X'.repeat(34)}`,
+        'THEIR PAGE TO TURN', 'READ RULE M2', 'HEARD: CUT GREEN',
+        `HEARD: "${'Y'.repeat(20)}" -> ?`, 'LINK DESYNC — RESYNCING',
+    ]
+    let bandOk = true, bandBad = ''
+    for (const t of texts) {
+        const b = bannerRect(t)
+        for (const c of cluster) {
+            if (b.x < c.x + c.w && b.x + b.w > c.x && b.y < c.y + c.h && b.y + b.h > c.y) {
+                bandOk = false; bandBad = `"${t.slice(0, 24)}" covers ${c.why}`
+            }
+        }
+        if (b.x < PANEL.x + 4 || b.x + b.w > PANEL.x + PANEL.w - 4) {
+            bandOk = false; bandBad = `"${t.slice(0, 24)}" leaks off the panel`
+        }
+    }
+    ok('toasts sit clear of the STRIKES cluster and stay inside the panel (#4010)', bandOk, bandBad)
+    // and the banner band must still sit above the module bay (rel 64)
+    const tallest = bannerRect('X'.repeat(60))
+    ok('the alarm row never reaches the module bay (#4010)',
+        tallest.y + tallest.h + 2 <= PANEL.y + 64, `banner bottom ${tallest.y + tallest.h}`)
+    // the bolt hex lives in the hardware row now — the toast passing rel 25..47
+    // must not truncate it (a clipped symmetric shape reads as a render glitch)
+    const aSrc = readFileSync(new URL('../src/games/TalkMeDown/art.js', import.meta.url), 'utf8')
+    const boltLifts = (aSrc.match(/by = PANEL\.y \+ 12/g) || []).length
+    ok('the bolt hex is lifted into the hardware row in both painters (#4010)',
+        boltLifts === 2, `found ${boltLifts} lifted bolt anchors`)
+}
+
 console.log(`\nbombcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
