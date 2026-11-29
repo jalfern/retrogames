@@ -47,7 +47,9 @@ currency is **acorns**, defenders are critters, every sprite is drawn in code.
 ## Defenders (unlock order)
 Daisy (economy) · Squirrel (shooter) · **L2** Hedgerow (wall) · **L3** Chili Bomb
 (splash) · **L4** Frostcap (slow) · **L5** Pumpkin Catapult (lob).
-Enemies: Grunt · Sprinter · Pup (swarm) · Brute · **Warlord** (final-wave boss).
+Enemies: Grunt · Sprinter · Pup (swarm) · Brute · **Warlord** (final-wave boss —
+it *smashes* defenders and hurls an **Imp** once hurt past half health) · Imp
+(its thrown rider; see the #4045 pass below).
 Five levels; clearing one rains an acorn shower, dances a new-defender card on
 the lawn (#2336), wipes, hands a sunlight cache, and unlocks the next defender;
 the last ends with the Warlord.
@@ -72,6 +74,11 @@ npm run gardencheck                 # pure Node: boot + core rules + winnable on
                                     # + the #2336 field poses (5 gates: every field plant
                                     #   paints >= 1.5x the icon's drawing ops, six distinct
                                     #   signatures, the catapult band draws back, determinism)
+                                    # + the #4045 Warlord & Imp (13 gates: one-thud smash vs
+                                    #   the Grunt's nibble, the once-only half-health throw
+                                    #   deep past the front, flight immunity + mortal landing,
+                                    #   the runt's sixth silhouette + widest ear
+                                    #   flare, determinism, shell + art wiring)
 npm run dev                        # then, another shell:
 CONTRACT_ONLY=garden-guard npm run contractcheck   # window.__game contract, determinism
 ```
@@ -133,8 +140,9 @@ Failure-proved: short-circuiting `drawClearCeremony` and dropping the `shower`
 event reddens 4 of the 12 gates (shower fires, glitter, big card, final wash).
 
 ## Goblin posture (#2336 gap 5)
-The five raiders used to be one round blob at five sizes. `art.js` now carries a
-`POSE` table — per-type body proportions, head-set, leg stride/gait rate and ear
+The five raiders used to be one round blob at five sizes. `art.js` now carries
+a `POSE` table (#4045 added the sixth — **Imp**, a low, wide, huge-eared
+scurrier among them) — per-type body proportions, head-set, leg stride/gait rate and ear
 size, with the face (eyes/teeth/ears) hanging off the head-set so the pose
 carries it: the **Grunt** stands upright (ry>rx), the **Sprinter** runs low and
 long with a deep forward pitch and a red scarf streaming behind it, the **Pup**
@@ -169,6 +177,41 @@ pose: producers breathe, shooters recoil + flash, bombs swell with the fuse, and
 the Pumpkin Catapult's band draws back on the sim clock. Presentation-only — the
 sim never sees it. Failure-proved: stamping `drawPlantIcon` back into the
 `drawPlant` pose helper reddens the ops-ratio, liveness and source gates.
+
+## The giant's verbs — smash & Imp throw (#4045)
+The lineage defines its lumbering boss by two mechanics the shelf was missing:
+it never *nibbles* (the club ends defenders outright), and once hurt past half
+health it hurls the little **Imp** off its back deep behind your line. Both are
+now sim rules in `sim.js`, presentation in `art.js`:
+
+- **Smash** — in `enemiesStep`, a Warlord reaching a plant destroys it the same
+  tick (`eatP.hp = 0`, `smash` event with tile x,y,r) and plants its feet for a
+  0.7 s swing recovery (`e.swT`). A 340hp Hedgerow — ~15 s of Grunt nibbling —
+  is one thud. The mechanic is the giant's alone: every other raider still eats
+  with `dps` (gate-proved), so walls keep their meaning against the small fry.
+- **Throw** — `damage()` is the only choke point: the first time a Warlord drops
+  to ≤ half its bulk (and stays alive) `throwImp()` pushes the Imp on an arc —
+  2.2–3.4 columns deep, same lane, `landX` clamped out of the house. Once per
+  giant (`e.threw`); a giant killed above half — or mid-kill — throws nothing.
+- **Flight** — an airborne Imp (`fly > 0`) is its own branch in `enemiesStep`
+  (it walks nothing, eats nothing, and never reaches the house); `damage`, the
+  shooters' targeting test, `projStep` and the mower sweep all skip it, so the
+  arc is true immunity and the line resumes the moment it lands. On the ground
+  it is ordinary: hp 28, speed 46, nibbles daisies, scores 20.
+- **Look** — `POSE.imp` (low, wide scuttle, the widest ear flare on the shelf —
+  §8 now pins six silhouettes), a tumbler rotation + ground-shrinking shadow
+  while airborne, the giant carries the runt on its back until it throws
+  (`!e.threw`), and its club visibly slams on the smash frames.
+- **Sound** — `smash` (deep thud + noise + splinters, screen dip), `throw`
+  (rising whoosh), `land` (soft thud), and a high squeak for the runt's kill.
+- **Determinism kept** — arc distance and both `roll`s ride the sim LCG; garden-
+  check §11 replays a scripted boss fight and pins hash + landing tile. The
+  autopilot still clears all five levels on five seeds — the Imp is depth, not
+  a wall (hp 28; two acorns and it's mulch).
+
+Failure-proved: widening the throw threshold (`e.maxHp * 0.5` -> `0.15`) reddens
+three §11 gates; removing the smash branch reddens both smash gates; the
+airborne gate dies if any of the four immunity checks drops. Restored, 122/122.
 
 ## Notes
 - State is plain JSON (arrays of plain objects), so the contract's

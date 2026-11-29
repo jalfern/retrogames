@@ -533,6 +533,9 @@ const POSE = {
     pup:      { rx: 0.82, ry: 0.74, hx: -0.30, hy: -0.52, stride: 3.6, legRate: 1.7, ear: 1.35 },
     brute:    { rx: 0.94, ry: 0.76, hx: -0.30, hy: -0.44, stride: 7,   legRate: 1,   ear: 0.9 },
     warlord:  { rx: 0.68, ry: 0.95, hx: -0.35, hy: -0.66, stride: 6,   legRate: 1,   ear: 1.05 },
+    // #4045: the runt scuttles — lower and quicker than the Sprinter, ears the
+    // biggest flare on the shelf (an Imp is all ears and nerve).
+    imp:      { rx: 0.90, ry: 0.58, hx: -0.38, hy: -0.44, stride: 5.5, legRate: 2.2, ear: 1.5 },
 }
 export function drawEnemy(ctx, e, t) {
     const def = ENEMIES[e.id]
@@ -547,15 +550,23 @@ export function drawEnemy(ctx, e, t) {
     if (heavy) bob = e.eat ? Math.sin(t * 11) * 2.4 : Math.sin(ph) * 3.2
     else if (sprint) bob = e.eat ? Math.sin(t * 18) * 2 : Math.sin(ph * 2) * 1.4
     else if (type === 'pup') bob = e.eat ? Math.sin(t * 16) * 1.6 : Math.sin(ph * 1.7) * 1.8
+    else if (type === 'imp') bob = e.eat ? Math.sin(t * 20) * 1.3 : Math.sin(ph * 2.3) * 1.5 // a quick little skitter
     else bob = e.eat ? Math.sin(t * 16) * 2 : Math.sin(ph) * 2.2
     // Sprinter pitches deep into the run; the Warlord stands tall; eaters lunge
-    let lean = e.eat ? 0.12 : (sprint ? -0.18 : type === 'warlord' ? 0 : heavy ? 0.05 : 0)
+    let lean = e.eat ? 0.12 : (sprint ? -0.18 : type === 'warlord' ? 0 : type === 'imp' ? -0.15 : heavy ? 0.05 : 0)
+    // #4045: a thrown Imp belongs to the arc — it tumbles forward over the lawn
+    // while its shadow shrinks on the ground beneath, so the height reads at a
+    // glance (the flight itself is the sim's; this is only what it looks like).
+    const flying = e.fly > 0
+    const flyP = flying ? 1 - Math.max(0, e.fly) / e.flyDur : 0
+    const lift = flying ? -Math.sin(flyP * Math.PI) * 38 : 0
     ctx.save(); ctx.translate(e.x, cy + bob)
-    ctx.rotate(lean)
     const slowed = e.slowT > 0
     const flash = type === 'warlord' ? '#3f6b22' : def.color
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, def.r * 0.7, def.r * 0.8, 5, 0, 0, 7); ctx.fill()
+    // shadow — the flyP taper sells the airtime
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, def.r * 0.7, def.r * 0.8 * (1 - flyP * 0.45), 5 * (1 - flyP * 0.4), 0, 0, 7); ctx.fill()
+    ctx.rotate(lean + (flying ? ph * 1.3 : 0))
+    if (flying) ctx.translate(0, lift)
     // brute ground-shake dust at each footfall (the dip of the bob)
     if (heavy && !e.eat && Math.sin(ph) < -0.72) {
         ctx.fillStyle = 'rgba(120,90,55,0.32)'
@@ -610,6 +621,25 @@ export function drawEnemy(ctx, e, t) {
         ctx.beginPath(); ctx.moveTo(ex - hr * 1.1, ey - hr * 0.6); ctx.lineTo(ex - hr * 2.0, ey - hr * 1.4); ctx.lineTo(ex - hr * 0.8, ey - hr * 0.9); ctx.closePath(); ctx.fill()
         ctx.beginPath(); ctx.moveTo(ex + hr * 0.7, ey - hr * 0.8); ctx.lineTo(ex + hr * 1.3, ey - hr * 1.5); ctx.lineTo(ex + hr * 1.1, ey - hr * 0.6); ctx.closePath(); ctx.fill()
         ctx.fillStyle = '#5a3a1c'; rr(ctx, -def.r * 1.5, -def.r * 0.4, def.r * 0.5, def.r * 1.0, 4); ctx.fill() // shield
+        // #4045: the club — the giant's actual signature. It rides raised over
+        // the shoulder while it stalks; the frame it lands on is the smash.
+        ctx.strokeStyle = '#6b4a24'; ctx.lineCap = 'round'; ctx.lineWidth = def.r * 0.26
+        const sw = e.swT > 0
+        ctx.beginPath()
+        ctx.moveTo(def.r * 0.75, -def.r * 0.15)
+        ctx.lineTo(def.r * (sw ? 1.55 : 1.45), def.r * (sw ? 0.72 : -1.0))
+        ctx.stroke()
+        ctx.fillStyle = sw ? '#8a5c2a' : '#7c5228'
+        ctx.beginPath(); ctx.arc(def.r * (sw ? 1.58 : 1.48), def.r * (sw ? 0.78 : -1.06), def.r * 0.24, 0, 7); ctx.fill()
+        // #4045: the rider — until the half-health throw, the Imp clings to its
+        // back, ears and all. The silhouette says "this one has spare parts".
+        if (!e.threw) {
+            ctx.fillStyle = ENEMIES.imp.color
+            ctx.beginPath(); ctx.ellipse(def.r * 0.82, -def.r * 0.5, def.r * 0.22, def.r * 0.3, 0.3, 0, 7); ctx.fill() // body
+            ctx.beginPath(); ctx.arc(def.r * 0.72, -def.r * 0.92, def.r * 0.26, 0, 7); ctx.fill() // head
+            ctx.beginPath(); ctx.moveTo(def.r * 0.58, -def.r * 1.05); ctx.lineTo(def.r * 0.44, -def.r * 1.4); ctx.lineTo(def.r * 0.7, -def.r * 1.14); ctx.closePath(); ctx.fill() // ear
+            ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.arc(def.r * 0.62, -def.r * 0.95, def.r * 0.07, 0, 7); ctx.fill() // pinprick eye
+        }
     } else if (e.id === 'sprinter') {
         ctx.fillStyle = '#e6f08a'; ctx.beginPath(); ctx.moveTo(def.r * 0.6, 0); ctx.lineTo(def.r * 1.1, -def.r * 0.3); ctx.lineTo(def.r * 1.0, def.r * 0.3); ctx.closePath(); ctx.fill() // motion tuft
         ctx.strokeStyle = '#d9534f'; ctx.lineWidth = 3; ctx.lineCap = 'round' // scarf streaming behind the run

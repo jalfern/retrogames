@@ -23,23 +23,31 @@
 //                  shower inside the ~3s window, the gold+card ceremony paints
 //                  (mock canvas) only on a clear, never on the final level's
 //                  unlock, deterministically, and the shell wires lawn + attract.
-//   8. #2336     — goblin posture: five raiders, five silhouettes at a glance —
+//   8. #2336     — goblin posture: six raiders, six silhouettes at a glance —
 //                  per-type body proportions, ear size, gait and the sprinter's
 //                  streaming scarf, all pinned from mock-canvas recordings.
+//   11. #4045    — the giant's verbs: the Warlord SMASHES defenders outright
+//                  (never nibbles), hurls its Imp once at half health, the arc
+//                  is immune until it lands, and the runt walks, scurries and
+//                  scores on the ground — plus the shell wires all three cues.
+//                  (9 = attract spectacle, 10 = field poses, as below.)
 //
-// It also proves IT can fail: run with `--mutant` and one load-bearing rule
-// (the breach-does-not-lose) is flipped; the harness must go red on it. This is
-// the single hand-broken line the playbook asks for (no full mutant suite here).
+// It also proves IT can fail — by hand, one load-bearing line at a time (the
+// playbook's single broken line; commit nothing while the break is live):
+//   • `PLANTS.chili.radius` -> 0  reddens "Chili Bomb splashes a cluster".
+//   • the throw threshold `e.maxHp * 0.5` -> `0.15` reddens three §11 gates.
+//   • dropping the smash branch reddens both smash gates; removing `fly`
+//     immunity reddens the airborne gate. (All proved red, restored, 122/122.)
 //
-// Run:  node scripts/gardencheck.mjs  [--mutant]
+// Run:  node scripts/gardencheck.mjs
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-    FIXED_DT, W, H, ROWS, COLS, colX, rowY, tileOf,
+    FIXED_DT, W, H, ROWS, COLS, colX, rowY, tileOf, HOUSE_X,
     LEVELS, CARD_ORDER, SHOWER, ENEMIES, PLANTS,
-    newRun, advance, autoStep, plant, spawnEnemy,
+    newRun, advance, autoStep, plant, spawnEnemy, throwImp,
     occupied, waveProgress, stateHash,
     actAt, toggleTrowel, bankTap,
     seedSpectacle, SPECTACLE_EVERY,
@@ -573,8 +581,10 @@ section('GOBLIN POSTURE (#2336)')
     check('the Grunt\'s ears stay a low sweep by comparison (<= 0.25r)',
         S.grunt.poke <= 0.25, `poke=${S.grunt.poke.toFixed(2)}`)
     const asps = Object.values(S).map((s) => Math.round(s.asp * 100) / 100)
-    check('five raiders, five silhouettes (body proportions distinct at 2dp)',
-        new Set(asps).size === 5, JSON.stringify(asps))
+    check('six raiders, six silhouettes (body proportions distinct at 2dp)',
+        new Set(asps).size === 6, JSON.stringify(asps))
+    check('the Imp\'s ears flare widest of all (>= 0.45 body-radii above its body)',
+        S.imp.poke >= 0.45, `poke=${S.imp.poke.toFixed(2)}`)
     const scarf = S.sprinter.c.strokes.filter((s) => s.style === '#d9534f')
     check('the Sprinter trails a scarf streaming behind the run (>= 14px)',
         scarf.length === 1 && scarf[0].x1 - scarf[0].x0 >= 14, JSON.stringify(scarf))
@@ -688,6 +698,134 @@ section('FIELD POSES (#2336)')
     const body = artSrc.slice(artSrc.indexOf('export function drawPlant(ctx'), artSrc.indexOf('// ----------------------------------------------------------- goblins ----'))
     check('the lawn draws the portrait pose, not the small icon',
         body.includes('drawCardPose') && !body.includes('drawPlantIcon'))
+}
+
+// ---- 11. #4045 — the giant's verbs: smash + Imp throw -----------------------
+section('WARLORD & IMP (#4045)')
+{
+    // The lineage's boss is defined by two mechanics the shelf was missing: it
+    // does not nibble (the club ends defenders outright), and at half health it
+    // throws its rider deep. Breaking the throw threshold or the smash branch
+    // reddens gates 1–5; stripping fly-immunity reddens 6–7.
+    const fresh = (seed) => {
+        const g = newRun(seed); g.level = 5
+        for (const k of Object.keys(g.cd)) g.cd[k] = 0
+        g.acorns = 9999
+        return g
+    }
+
+    // 1. smash, not nibble: a 340hp Hedgerow — which stalls a Grunt for ~15s —
+    // is one thud under the club.
+    const g1 = fresh(41)
+    plant(g1, 'hedge', 1, 5)
+    spawnEnemy(g1, 'warlord', 1)
+    const w1 = g1.enemies[g1.enemies.length - 1]; w1.x = colX(6) + 20
+    const wall0 = g1.plants.find((p) => p.type === 'hedge').hp
+    let smashEv = null
+    for (let i = 0; i < 60 * 12 && !smashEv; i++) { advance(g1, DT); smashEv = g1.events.find((e) => e.t === 'smash') || null }
+    check('the Warlord SMASHES a Hedgerow outright (full-hp wall, one thud)',
+        !!smashEv && wall0 >= 330 && !g1.plants.some((p) => p.type === 'hedge'),
+        `smash=${!!smashEv} wall0=${wall0}`)
+    check('the smash event carries the tile x,y,r (shell splinters)',
+        !!smashEv && smashEv.x != null && smashEv.y != null && smashEv.r === 1, JSON.stringify(smashEv))
+
+    // 2. the mechanic is the giant's alone: a Grunt still nibbles the same wall.
+    const g2 = fresh(43)
+    plant(g2, 'hedge', 0, 5)
+    spawnEnemy(g2, 'grunt', 0)
+    g2.enemies[0].x = colX(6)
+    for (let i = 0; i < 60 * 2; i++) advance(g2, DT)
+    const wall2 = g2.plants.find((p) => p.type === 'hedge')
+    check('a Grunt still nibbles (smash is Warlord-only, walls still matter)',
+        !!wall2 && wall2.hp > 0 && wall2.hp < 340, `hp=${wall2 ? wall2.hp : 'gone'}`)
+
+    // 3. half-health throw, once: one squirrel bite past half the bulk and the
+    // runt leaves the shoulder — and never a second time, not even on death.
+    const g3 = fresh(47)
+    plant(g3, 'squirrel', 2, 3); g3.plants[0].cool = 0
+    spawnEnemy(g3, 'warlord', 2)
+    const w3 = g3.enemies[g3.enemies.length - 1]
+    w3.x = colX(7); w3.hp = ENEMIES.warlord.hp * 0.5 + 5 // next 22-dmg acorn tips it
+    let throwEv = null
+    for (let i = 0; i < 60 * 8 && !throwEv; i++) { advance(g3, DT); throwEv = g3.events.find((e) => e.t === 'throw') || null }
+    const imp3 = g3.enemies.find((e) => e.id === 'imp')
+    check('hurt past half, the Warlord hurls its Imp (once, mid-fight)',
+        !!throwEv && !!imp3 && w3.threw === 1, `threw=${w3.threw} imp=${!!imp3}`)
+    check('the throw event carries x,y,r; the arc reaches deep past the front',
+        !!throwEv && throwEv.x != null && throwEv.y != null && throwEv.r === 2
+        && !!imp3 && imp3.landX < imp3.x - ENEMIES.warlord.r && imp3.landX > HOUSE_X,
+        JSON.stringify(throwEv))
+    w3.hp = 2
+    for (let i = 0; i < 60 * 4 && g3.enemies.includes(w3); i++) advance(g3, DT)
+    check('a dead giant throws nothing else (one rider per Warlord)',
+        !g3.enemies.some((e) => e.id === 'imp' && e !== imp3) && g3.events.filter((e) => e.t === 'throw').length === 1,
+        `throws=${g3.events.filter((e) => e.t === 'throw').length}`)
+    check('a Warlord killed above half health never throws', (() => {
+        const gx = fresh(49)
+        spawnEnemy(gx, 'warlord', 4); const wx = gx.enemies[gx.enemies.length - 1]; wx.x = 90
+        for (let i = 0; i < 60 * 8 && gx.enemies.includes(wx); i++) advance(gx, DT) // mower claim, hp intact 700
+        return gx.enemies.every((e) => e.id !== 'imp') && !wx.threw
+    })())
+
+    // 4. the arc is immunity: shots pass under the flight, death resumes on the
+    // ground. A squirrel on the landing lane holds fire, then kills the runt.
+    const g4 = fresh(53)
+    plant(g4, 'squirrel', 0, 3); g4.plants[0].cool = 0
+    throwImp(g4, { id: 'warlord', r: 0, x: colX(6), threw: 0 })
+    const imp4 = g4.enemies[g4.enemies.length - 1]
+    imp4.x0 = colX(6); imp4.landX = colX(4) + 30; imp4.fly = imp4.flyDur
+    let hpAtLand = -1, landTick = -1, killedTick = -1
+    for (let i = 0; i < 60 * 10; i++) {
+        advance(g4, DT)
+        if (landTick < 0 && g4.events.some((e) => e.t === 'land' && e.r === 0)) { landTick = i; hpAtLand = imp4.hp }
+        if (landTick >= 0 && killedTick < 0 && !g4.enemies.includes(imp4)) { killedTick = i; break }
+    }
+    check('airborne: shooters hold fire and the runt is untouched until it lands',
+        landTick > 20 && hpAtLand === ENEMIES.imp.hp, `landTick=${landTick} hp=${hpAtLand}`)
+    check('on the ground the runt is mortal — the line kills it and it scores',
+        killedTick > 0 && g4.score >= ENEMIES.imp.score && g4.events.some((e) => e.t === 'kill' && e.id === 'imp'),
+        `killedTick=${killedTick} score=${g4.score}`)
+
+    // 5. and it works like home: land beside an unset guard post and it nibbles.
+    const g5 = fresh(61)
+    plant(g5, 'daisy', 1, 1)
+    throwImp(g5, { id: 'warlord', r: 1, x: colX(4), threw: 0 })
+    const imp5 = g5.enemies[g5.enemies.length - 1]
+    imp5.x0 = colX(4); imp5.landX = colX(2) + 10; imp5.fly = 0.4; imp5.flyDur = 0.4
+    let nibbled = false
+    for (let i = 0; i < 60 * 8 && !nibbled; i++) { advance(g5, DT); nibbled = g5.plants.length && g5.plants[0].hp < PLANTS.daisy.hp }
+    check('a landed Imp nibbles the economy like any raider', nibbled)
+
+    // 6. determinism: the throw rides the sim LCG — same seed, same runt, same
+    // landing tile, same final hash.
+    const bossRun = (seed) => {
+        const g = fresh(seed)
+        for (let c = 0; c <= 4; c++) { plant(g, 'squirrel', 2, c); g.cd.squirrel = 0 }
+        spawnEnemy(g, 'warlord', 2)
+        g.enemies[g.enemies.length - 1].x = colX(7)
+        g.enemies[g.enemies.length - 1].hp = ENEMIES.warlord.hp * 0.5 + 5
+        let th = null
+        for (let i = 0; i < 60 * 12; i++) {
+            advance(g, DT)
+            if (!th) {
+                const ev = g.events.find((e) => e.t === 'throw')
+                const im = g.enemies.find((x) => x.id === 'imp')
+                if (ev && im) th = `@${ev.x.toFixed(1)}->${Math.round(im.landX)}`
+            }
+        }
+        return `${stateHash(g)}:${th || 'no-throw'}`
+    }
+    const bossSig = bossRun(67)
+    check('boss fight is deterministic (same seed -> same throw tile, same hash)',
+        bossSig === bossRun(67) && bossSig.includes('->'), bossSig)
+
+    // 7. the shell wires all three verbs + the runt's squeak.
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'index.jsx'), 'utf8')
+    check('the shell handles smash/throw/land + the Imp kill note',
+        src.includes("case 'smash'") && src.includes("case 'throw'") && src.includes("case 'land'") && src.includes('imp: 480'))
+    const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'art.js'), 'utf8')
+    check('the giant visibly carries its rider until the throw (cargo in art)',
+        /if \(!e\.threw\)/.test(artSrc) && /ENEMIES\.imp\.color/.test(artSrc))
 }
 
 console.log(`\n=== gardencheck: ${pass} pass, ${fail} fail ===`)
