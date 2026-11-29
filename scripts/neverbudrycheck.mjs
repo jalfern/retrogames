@@ -28,7 +28,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { parseGaps, parseRegistry, weakestStage, heldDirs } from './lib/idle.mjs'
+import { parseGaps, parseRegistry, weakestStage, heldDirs, heldGames, ownsGap } from './lib/idle.mjs'
 import { validateAsk, titleAskBlocked, unlabeledQuestions, UNLABELED_FLAG } from './lib/jonq.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -150,6 +150,31 @@ ok(weakestStage({ games: [], qaIssues: [], heldDirs: [] }) === null,
 'an empty shelf answers null — ONLY then is STOP legal')
 ok(heldDirs(GS, [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === 'Held',
 'heldDirs skips titles a building/building-qa issue is inside')
+
+// ---- punctuation twins must not break a hold or ownership (#4120) ----
+// 2026-11-29 22:10–22:29Z: #4117 titled `QA — Q-BERT: art & fidelity pass`
+// (feedback + building-qa) while the registry label is `Q*BERT`; norm()
+// preserved the punctuation difference, heldDirs missed the hold, and
+// idle-kick answered `KICK Q*BERT -1 weak` — aiming builder slot b at the
+// exact game the QA mini merged its art pass on minutes later (#4118).
+// fold() — #3788's law for the named count — must apply to holds and
+// game-name ownership too. Direction: folding is monotone widening; it can
+// only ADD holds and ADD ownership, never rekindle a suppressed gap.
+ok(heldDirs([{ dir: 'QBert', label: 'Q*BERT', gaps: [] }], [{ labels: ['building-qa'], title: 'QA — Q-BERT: art & fidelity pass', body: '' }]).join() === 'QBert',
+'#4120: a punctuation-twin title holds the game — `Q-BERT` titles hold `Q*BERT` labels')
+ok(weakestStage({ games: [{ dir: 'QBert', label: 'Q*BERT', gaps: [] }],
+    qaIssues: [{ title: 'QA — Q-BERT: art & fidelity pass', body: 'fix reads src/games/QBert/index.jsx — the center HUD pair', labels: ['feedback', 'building-qa'] }],
+    heldDirs: heldDirs([{ dir: 'QBert', label: 'Q*BERT', gaps: [] }], [{ labels: ['feedback', 'building-qa'], title: 'QA — Q-BERT: art & fidelity pass', body: 'fix reads src/games/QBert/index.jsx — the center HUD pair' }]),
+}) === null,
+'#4120 warden replay: the #4117 shelf answers null — the named count fires through the body dir-mention (qbert) while the title twin hides the hold; only the fold catches it. Never `KICK Q*BERT -1 weak` while a building-qa issue holds the game')
+ok(heldGames([{ title: 'POLISH — double·dragon: fist feel' }]).includes('DOUBLE DRAGON'),
+'#4120: heldGames folds twin punctuation too — a flagged flagship title keeps its hold')
+ok(ownsGap([{ title: 'QA — Q-BERT: polish', body: 'the flip colors stutter' }], 'Q*BERT', 'the flip colors stutter') === true,
+'#4120: ownsGap matches the game name across punctuation twins — a twin-titled issue can own its gaps')
+ok(ownsGap([{ title: 'QA — PONG: polish', body: 'the flip colors stutter' }], 'Q*BERT', 'the flip colors stutter') === false,
+'#4120 boundary: folding names, not guesses — an issue about another game owns nothing here')
+ok(heldDirs([{ dir: 'Pong', label: 'PONG', gaps: [] }], [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === '',
+'#4120 boundary: folding must not phantom-hold — a title holding HELD GAME does not hold PONG')
 
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
 // `### Restored in …` subsections inside Honest gaps are shipped history. The

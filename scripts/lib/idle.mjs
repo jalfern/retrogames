@@ -30,6 +30,20 @@ export const FLAGSHIP_DIRS = {
 
 const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 
+// #4120: punctuation fold — the #3788 law ("punctuation is folded to spaces
+// first so `qa(contra):` still names CONTRA") applied to the matchers it
+// skipped. Holds and gap-ownership compare issue titles against registry
+// names; with punctuation preserved, twin spellings break them silently:
+// the registry label `Q*BERT` vs a QA title writing `Q-BERT` missed the
+// building-qa hold (2026-11-29, #4117) and idle-kick aimed slot b at the
+// exact game QA was inside — phantom `KICK Q*BERT -1 weak`, the score
+// produced entirely by the issue that held the game. Folding is a strict
+// widening: any norm-substring match survives it (fold is substring-
+// monotone), so it can only ADD holds and ADD ownership — the same safe
+// asymmetry #3074 documents. It can never rekindle a suppressed gap or
+// release a held game.
+const fold = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
+
 // Parse a game README's "## Honest gaps" section into ordered gap strings.
 // Top-level "- " bullets are gaps; indented continuation lines and sub-bullets
 // belong to the gap they follow ("oldest" = first in README order).
@@ -104,12 +118,14 @@ export function parseGaps(md) {
 // ambiguous the builder treats the gap as owned — polish is QA's lane and this
 // stage exists only for what QA has not reached (FORGE.md step 2).
 export function ownsGap(qaIssues, game, gap, handleLen = 40) {
-    const handle = norm(gap).slice(0, handleLen)
+    // #4120: fold both sides — a verbatim handle always survives the fold,
+    // twin punctuation ("Q*BERT" label vs `Q-BERT` title) now matches too.
+    const handle = fold(gap).slice(0, handleLen)
     if (!handle) return true
-    const gameName = norm(game)
+    const gameName = fold(game)
     return qaIssues.some((q) => {
         const text = `${q.title || ''} ${q.body || ''}`
-        const n = norm(text)
+        const n = fold(text)
         return n.includes(gameName) && n.includes(handle)
     })
 }
@@ -123,7 +139,8 @@ export function heldGames(buildingQaIssues) {
         // while bodies are exactly where why-weakest derivations verbatim-name
         // the SKIPPED candidates ("SSX/Emberwood/COMET/Myst gap-free"). Body
         // matching phantom-held every quoted title out of idle-kick.
-        (q) => norm(q.title || '').includes(norm(g))))
+        // #4120: fold both sides — twin punctuation must not miss a hold.
+        (q) => fold(q.title || '').includes(fold(g))))
 }
 
 // Pick the flagship polish stage. gapsByGame: { <FLAGSHIPS name>: string[] }
@@ -302,8 +319,11 @@ export function heldDirs(games, issues) {
         const lbl = q.labels || []
         if (!lbl.includes('building') && !lbl.includes('building-qa')) return false
         // #2571: title-only, same law as heldGames — bodies quote ladders.
-        const n = norm(q.title || '')
-        return (g.label && n.includes(norm(g.label))) || n.includes(dirWords(g.dir)) || n.includes(norm(g.dir))
+        // #4120: fold both sides — a title writing `Q-BERT` must hold the
+        // registry label `Q*BERT`; norm preserved the punctuation difference
+        // and the phantom kick fired at the game QA was inside.
+        const n = fold(q.title || '')
+        return (g.label && n.includes(fold(g.label))) || n.includes(fold(dirWords(g.dir))) || n.includes(fold(g.dir))
     })).map((g) => g.dir)
 }
 
