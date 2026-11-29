@@ -506,5 +506,24 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     ok('state stays probe-ready mid-race (laps integer, progress fraction 0..1, 5 seeds)', bad === '', bad)
 }
 
+// #4077 art law — chrome clearance: the shared pills (ARCADE/FEEDBACK top-left,
+// PAUSE/PADS top-right, docked WATCH pill under them, centered footer at the
+// bottom) overlay the canvas at fit; every HUD text row must live OUTSIDE those
+// bands. Static scan (the sim has no DOM): the y literals ARE the law.
+{
+    const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
+    const startLineY = +(rx.match(/fillText\(startLine, W \/ 2, (\d+)\)/) || [])[1] || -1
+    ok('attract start line sits BELOW the WATCH pill band (y 189–205)', startLineY >= 214 && startLineY <= 230, `y=${startLineY}`)
+    const hintY = +(rx.match(/Y: WATCH THE PACENOTE ROUTE', W \/ 2, (\d+)\)/) || [])[1] || -1
+    ok('attract WATCH hint is its own row under the start line', hintY > startLineY && hintY <= 240, `y=${hintY}`)
+    const cardY = +(rx.match(/ctx\.fillRect\(6, (\d+), 118, cardH \+ 9\)/) || [])[1] || -1
+    ok('pace card plate starts below the ARCADE/FEEDBACK pills (y>27)', cardY >= 30, `y=${cardY}`)
+    ok('NOTES label + call rows ride inside the moved card', /fillText\('NOTES', 12, (4\d)\)/.test(rx) && /fillText\(label, 12, (4\d|5\d) \+ i \* 13\)/.test(rx))
+    const lapY = +(rx.match(/LAP \$\{[^}]*\}\/\$\{g\.LAPS\}`, W - 10, (\d+)\)/) || [])[1] || -1
+    ok('LAP/time cluster starts below the docked WATCH pill (y>45)', lapY >= 50, `y=${lapY}`)
+    ok('progress strip rides under the card, not under the pills', /const stripY = (\d+) \+ cardH \+ 3/.test(rx) && +rx.match(/const stripY = (\d+) \+ cardH/)[1] >= 30)
+    ok('first-seconds help line clears the centered footer zone (was H−10)', /fillText\(hint, W \/ 2, H - (3\d|4\d)\)/.test(rx))
+}
+
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
