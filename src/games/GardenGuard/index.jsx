@@ -164,10 +164,12 @@ const GardenGuardGame = () => {
                         audioController.playTone(150, 0.08, 'triangle', 0.08)
                         if (live) burst(e.x, e.y + 14, 6, '#8a6a3a', 2.2, 'soil')
                         break
-                    case 'warn': // #4052: the horde clears its throat three seconds out — low rumble, distant thunder
-                        audioController.playSweep(140, 92, 0.85, 'sawtooth', 0.09); audioController.playNoise(0.7, 0.04); if (live) say('A HUGE WAVE IS COMING'); break
+                    case 'warn': // #4052: the horde clears its throat three seconds out — low rumble, distant thunder.
+                        // No toast: the state-driven ribbon owns the centre for the whole lead, and a
+                        // same-word toast under it just doubles the text (seen in the #4052 capture).
+                        audioController.playSweep(140, 92, 0.85, 'sawtooth', 0.09); audioController.playNoise(0.7, 0.04); break
                     case 'wave': audioController.playSweep(300, 520, 0.22, 'square', 0.06); if (live) say(`WAVE ${e.n}`); break
-                    case 'bigwave': audioController.playSweep(220, 120, 0.5, 'sawtooth', 0.1); audioController.playNoise(0.5, 0.12); shake = 14; if (live) say('THE FINAL WAVE'); break
+                    case 'bigwave': audioController.playSweep(220, 120, 0.5, 'sawtooth', 0.1); audioController.playNoise(0.5, 0.12); shake = 14; break // ribbon, not toast — see 'warn'
                     case 'level': if (live && e.level > 1) say(`LEVEL ${e.level} — the raid deepens`); break
                     case 'clear': {
                         audioController.playSweep(440, 940, 0.5, 'square', 0.08)
@@ -512,6 +514,7 @@ const GardenGuardGame = () => {
                     plants: gs.plants.length, enemies: gs.enemies.length, spawned: gs.spawned, total: gs.totalSpawns,
                     mowers: gs.mowers.filter(Boolean).length, done: gs.done, unlocked: gs.unlocked.length,
                     cursor: { ...gs.cursor }, sel: gs.sel, trowel: gs.trowel,
+                    big: bigWaveUp(gs), warn: bigWaveWarn(gs), // #4052 lead-in window
                 }) : { screen: screenRef.current, seed },
                 start: (sd) => startPlay(sd),
                 tap: (px, py) => pointerPx(px, py),
