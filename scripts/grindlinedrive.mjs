@@ -58,12 +58,13 @@ const tallyText = () => page.evaluate(() => {
     return t ? t.textContent.replace(/\s+/g, ' ') : null
 })
 const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
-// #4080 slice 15: the chips' readability floor is WORLD time (the same DEMO_MIN
-// grindcheck pins per-tick, 0.5 s). At software-render fps rAF can starve below
-// a land-bound chip's whole life (the manual window is ~0.45 s of world); then
-// the contract's own lit clock is the honest visibility witness, while DOM
-// frames corroborate the rhythm whenever the frame clock allows.
-const { DEMO_MIN } = await import('../src/games/GrindCity/coach.js')
+// #4080 slice 15+: the chips' readability floor is WORLD time, per lesson
+// (#4080 item 2: demoFloor stretches the long cards to ~1 s; the air-bound ones
+// keep the 0.5 s base grindcheck pins per-tick). At software-render fps rAF can
+// starve below a land-bound chip's whole life (the manual window is ~0.45 s of
+// world); then the contract's own lit clock is the honest visibility witness,
+// while DOM frames corroborate the rhythm whenever the frame clock allows.
+const { demoFloor } = await import('../src/games/GrindCity/coach.js')
 const cardLead0 = await cardLead()
 // record every animation frame from here: the writer (the game loop) and this
 // sampler share the frame clock, so a lesson can't slip between polls — and
@@ -77,7 +78,7 @@ await page.evaluate(() => {
         window.__teachLog.push({ h: d.hint, o: el ? el.style.opacity : 'x', t: el ? el.textContent || '' : '', a: s.air, v: s.attractStyle })
         if (d && d.done && !window.__doneAt) window.__doneAt = performance.now()
         // the LAST earned beat still owes its readability floor after the
-        // sign-off lands (it re-promises until shown DEMO_MIN) — keep
+        // sign-off lands (it re-promises until shown its floor) — keep
         // recording past done so its DOM proof can complete.
         if (!(d && d.done && performance.now() - (window.__doneAt || 0) > 2500)) requestAnimationFrame(step)
     }
@@ -89,7 +90,7 @@ while (teachWait < 200000) {   // four teaching loops ahead of the RAIL sign-off
     if (teach && teach.coach && teach.coach.demo.done) {
         // wait out the last beat's visibility floor before leaving the clock
         const L = teach.coach.demo.lit || {}
-        if (['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (L[id] || 0) >= DEMO_MIN - 1e-9)) break
+        if (['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (L[id] || 0) >= demoFloor(id) - 1e-9)) break
     }
     await page.waitForTimeout(200)
     teachWait += 200
@@ -103,10 +104,10 @@ const hintFrames = (id) => chipLog.filter((e) => e.h === id).length
 console.log('teachlog', chipLog.length, 'frames; air', chipLog.filter((e) => e.a).length, '; off-classic', chipLog.filter((e) => e.v !== 0).length)
 r.check('a cold plaza greets a first-timer with the watch-card', /WATCH THE LOCAL/.test(cardLead0 || ''), cardLead0)
 const litSec = (teach && teach.coach && teach.coach.demo.lit) || {}
-const beatOk = (id, n) => litFrames(KW[id]) >= n || (litSec[id] || 0) >= DEMO_MIN - 1e-9
-r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual + slice 15 grind; floors are world-time, proven per-tick in grindcheck)',
+const beatOk = (id, n) => litFrames(KW[id]) >= n || (litSec[id] || 0) >= demoFloor(id) - 1e-9
+r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen at its per-lesson readable floor (slice 13 + #4080 manual/grind/item-2; floors are world-time, proven per-tick in grindcheck)',
     beatOk('pump', 4) && beatOk('ollie', 4) && beatOk('grab', 4) && beatOk('manual', 3) && beatOk('grind', 3),
-    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${KW[id]}:${litFrames(KW[id])}f${(litSec[id] || 0) >= DEMO_MIN - 1e-9 ? `~${litSec[id].toFixed(2)}s` : ''}`).join(' '))
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${KW[id]}:${litFrames(KW[id])}f${(litSec[id] || 0) >= demoFloor(id) - 1e-9 ? `~${litSec[id].toFixed(2)}s` : ''}`).join(' '))
 r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual + grind)',
     ['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
     ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))

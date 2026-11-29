@@ -531,7 +531,51 @@ the hand travels, the nose lifts, the knees drive up. Now it does too.
 - **Known limit:** on a machine slow enough that a rendered frame covers a whole
   wind window (≫250 ms), the ease collapses toward the old snap. That is the
   fixed-timestep floor (AGENTS gotcha), felt by the harness's software Chrome,
-  never by a phone.
+  never by a phone. — *#4080 item 6:* the capture side of this limit is closed
+  by the DEV `?windx` knob + `grindposedrive` (see slice 16).
+
+## Slice 16 (#4080 items 1, 2, 6): readable floors, a quieter first phone load, and pixels that watch the ease
+
+The QA polish pass, builder's hand.
+
+- **Item 2 — readable floor per lesson text length** (`coach.js`
+  `demoFloor(id) = clamp(text.length / READ_CPS, DEMO_MIN, 1.2)`, READ_CPS 30
+  glanceable chars/s): the two long cards — PUMP = SPEED (32 chars → 1.07 s)
+  and FEEBLE GRIND (31 → 1.03 s) — sit at the classics' ~1 s benchmark.
+  **Honest cap:** the air-bound lessons (ollie, grab, manual — `AIR_BOUND`)
+  keep the 0.5 s base: their honest moment is a ~0.7 s air, and stretching
+  their chip past the lip or the landing grace would starve the next lesson
+  every loop and break the five-word sign-off. The cabinet's generic retire
+  and the owed-mask read `demoFloor(id)`; the floor *lock* and the air/land/
+  rail closers stay at the base verbatim (an honest moment ending must never
+  starve the next beat). `teachDrive`/`railDrive` mirrors + every lit-floor
+  law follow per-beat; new mutant `readfloor` flattens the stretch and dies.
+- **Item 1 — first-load density on phones.** While the coach card is up (a
+  first-timer, who has exactly one stage available), the stage-select line
+  collapses on `max-sm` viewports and the next-up/crown sub-hint hides at all
+  widths; vertical rhythm tightens one step (RUN/FREE mt-8→6, marquee
+  mt-10→5). After the first drop-in the career ladder returns everywhere.
+  Verified pixel-honest at 375×667.
+- **Item 6 — the wind-in PROVEN IN PIXELS** (`scripts/grindposedrive.mjs`,
+  `npm run grindposedrive`, registered as the skate scope's smoke leg): a
+  rAF-rate pixel sensor inside the page (`preserveDrawingBuffer` already on)
+  reads a skater-centred crop's redness against the world tick while the
+  attract's own RAIL loop (`?style=4`, zero input) latches the Feeble. The
+  ~4 s slide gives a settle window no terrain can eat. Claims: light (buffer
+  alive), ease (crop content keeps re-shaping through the stretched wind —
+  floor 2.5ν against the rolling noise), settle (no drift: a held pose
+  wobbles symmetrically, an ease leak is a trend). **`?windx=n`** (DEV-only,
+  clamped 1..10, default 1 = shipped byte-identical) slows ONLY the
+  presentation ease so the 0.14 s wind spans visible frames even on a
+  saturated CI Chrome (`art.js` `setPoseWindScale`; the sim never hears —
+  solitude law extended to WSCALE). Three PNGs land in /tmp/forge as the
+  human pass. New mutant `windx` (knob dead) dies.
+- **Additive contract field:** `airGrab` (the live air-grab name) joins
+  `stateOf` beside `railGrab` — presentation channel, RUN_V 7 frozen.
+- **Gates this slice:** grindcheck ALL GREEN (316 laws) + targeted mutants
+  `windx`/`readfloor`/`teachfloor`/`step` caught; `grindlinedrive` 19/19
+  with the widened floors live (PUMP ~1.13 s, GRIND ~1.05 s on the contract
+  clock); `grindposedrive` 5/5; eslint + lint:mario/fps/ai + build green.
 
 ## City & coach (#3941 slice 11): the plaza has a horizon, the rookie gets a hand (#3964 findings 4+7)
 

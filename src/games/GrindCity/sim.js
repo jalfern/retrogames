@@ -833,6 +833,10 @@ export function stateOf(s) {
         manualPts: s.manual ? pay(s, TRICK_PTS[s.manual.spin ? 'Manual180' : 'Manual'] + Math.round(s.manual.t * 70)) : 0,
         grindBal: s.grind ? Math.round(s.grind.bal * 1000) / 1000 : 0,
         railGrab: s.grind && s.grind.grab ? s.grind.grab : null,
+        // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
+        // presentation-channel additive like railGrab above — hashState hashes
+        // the raw sim, so RUN_V, pins and the replay wire stay frozen.
+        airGrab: s.air && s.airTrick && s.airTrick.grab ? s.airTrick.grab : null,
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,
