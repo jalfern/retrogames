@@ -19,7 +19,8 @@
 //   4. weakestStage behaves: most-unowned-gaps loses (weakest = worst),
 //      held titles skipped, QA-owned gaps discounted, ties to the older
 //      title, an empty shelf answers null (only then is STOP legal); and
-//      frozen (`waiting-jon`) feedback suppresses but never weakens (#3074).
+//      frozen (`waiting-jon`) feedback suppresses but never weakens (#3074),
+//      and an idle-kick meta-issue is not weakness of the game it cites (#3981).
 //   5. the registry really enumerates (the pick must come from the shelf
 //      as it is, not from memory), and the alias + CORE entry exist so CI
 //      actually runs this file.
@@ -64,6 +65,9 @@ const kickWired = (t) => /flagshipStage\(/.test(t) && /\|\|\s*weakestStage\(/.te
 const idleExports = (t) => /export function weakestStage/.test(t) && /export function parseRegistry/.test(t)
     && /export function heldDirs/.test(t)
 const idleDeclinesFrozen = (t) => /includes\('waiting-jon'\)/.test(t)
+// #3981: the phantom's reporter must not weaken the game it cites — the
+// weakestStage named-count must carry the meta-issue decline.
+const idleDeclinesPhantom = (t) => /idle-kick\/i\.test\(q\.title/.test(t) && /\\bKICK\\s\+\[A-Z0-9\]\/\.test\(q\.title/.test(t)
 // #3479: the import regex must carry the default-alias branch — a shelf that
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
@@ -84,6 +88,7 @@ ok(rungDemands(forgeMd), 'the rung must demand a why-weakest line and exclude re
 ok(kickWired(kick), 'idle-kick.mjs must answer KICK ... weak via weakestStage after flagshipStage')
 ok(idleExports(idleLib), 'lib/idle.mjs must export weakestStage + parseRegistry + heldDirs')
 ok(idleDeclinesFrozen(idleLib), "weakestStage's named count must decline `waiting-jon` feedback (#3074 — an unactionable item is not weakness)")
+ok(idleDeclinesPhantom(idleLib), "weakestStage's named count must decline idle-kick meta-issues (#3981 — a report about the kick naming its own game is not weakness)")
 ok(wardenNeverAsks(warden), 'warden.sh files a question — the warden never asks; only sessions ask, via jonq')
 ok(wardenNeverDryRung(warden), 'warden 4b must name the never-dry kick (#1571)')
 ok(jonqRefusesDry(jonqLib), 'validateAsk must refuse dry-queue asks (DRY_QUEUE_SHAPE)')
@@ -133,6 +138,14 @@ ok(weakestStage({ games: [
     { dir: 'Contra', label: 'CONTRA', gaps: [] },
 ], qaIssues: [{ title: 'qa(contra): trainable-adapter polish pass', body: 'REC-chip verify', labels: ['feedback'] }], heldDirs: [] }).dir === 'Contra',
 '#3788 boundary: punctuation-adjoined names still count — `qa(contra):` names CONTRA')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: [] },
+], qaIssues: [{ title: 'idle-kick: phantom KICK PONG -1 weak from a self-naming title (#1571 third shape)', body: 'the kick aimed at PONG but no gap and no real feedback name it', labels: ['feedback', 'lane:games'] }], heldDirs: [] }) === null,
+'#3981: an idle-kick meta-issue is not weakness of the game it cites — the verdict quote `KICK <GAME>` is self-naming; an otherwise-dry shelf stays STOP-legal (the shape that kept KICK BRITANNIA -1 weak alive after its cause was gone)')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: [] },
+], qaIssues: [{ title: 'QA — PONG: kickback feel is dead', body: 'KICK off the wall feels mushy', labels: ['feedback'] }], heldDirs: [] }).dir === 'Pong',
+'#3981 boundary: real feedback about kicking still weakens — the decline is title-shaped (an `idle-kick:` reporter or an uppercase verdict quote); a `QA — <GAME>:` finding survives whatever its body says')
 ok(weakestStage({ games: [], qaIssues: [], heldDirs: [] }) === null,
 'an empty shelf answers null — ONLY then is STOP legal')
 ok(heldDirs(GS, [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === 'Held',
@@ -208,7 +221,7 @@ if (process.argv.includes('--mutant')) {
     const spec = {
         forge: [forgeMd, [rungPresent, rungAfterFlagship, stopOnFlagshipsGone, rungDemands]],
         kick: [kick, [kickWired]],
-        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleParsesDefaults]],
+        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleParsesDefaults]],
         warden: [warden, [wardenNeverAsks, wardenNeverDryRung]],
         jonqLib: [jonqLib, [jonqRefusesDry, jonqCapsTitle, flagIsRobotShaped]],
         jonqCli: [jonqCli, [cliChecksCap, sweepFlagsUnlabeled]],
@@ -222,6 +235,7 @@ if (process.argv.includes('--mutant')) {
         ['why-weakest bar removed', 'forge', (t) => t.replace(/why-weakest/g, 'nice')],
         ['idle-kick stops at flagships', 'kick', (t) => t.replace(/\n\s*\|\| weakestStage\([\s\S]*?\)\n/, '\n')],
         ['waiting-jon filter removed (#3074)', 'idleLib', (t) => t.replace("includes('waiting-jon')", "includes('never-jon')")],
+        ['phantom-meta decline removed (#3981)', 'idleLib', (t) => t.replace("if (/idle-kick/i.test(q.title || '') || /\\bKICK\\s+[A-Z0-9]/.test(q.title || '')) return false", '')],
         ['registry drops default imports (#3479)', 'idleLib', (t) => t.replace('(?:\\{[^}]*\\}|\\w+)', '(?:\\{[^}]*\\})')],
         ['warden files questions again', 'warden', (t) => t.replace('ACTIONS+=("questions:$N")', 'node "$REPO/scripts/jonq.mjs" ask --lane games --title t --question "queue empty, what next?" --option a --option b --default a; ACTIONS+=("questions:$N")')],
         ['warden forgets the rung', 'warden', (t) => t.replace(/IDLE NEVER-DRY KICK \(#869[^)]*\)/, 'IDLE FLAGSHIP KICK (#869)')],
