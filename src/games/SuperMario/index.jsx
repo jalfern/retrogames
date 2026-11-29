@@ -2541,13 +2541,13 @@ const SuperMarioGame = () => {
                 {ui.screen === 'none' && watching && <WatchToast className="absolute z-50" />}
 
                 {ui.screen === 'none' && !paused && (
-                    <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                         <WatchButton on={watching} />
                     </div>
                 )}
 
                 {ui.screen === 'none' && noGuide && !watching && (
-                    <div className="absolute left-1/2 -translate-x-1/2 z-50 bg-amber-400/90 border border-amber-100 text-amber-950 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none whitespace-nowrap" style={{ top: 'calc(6.75rem + var(--sat, 0px))' }}>
+                    <div className="absolute left-1/2 -translate-x-1/2 z-50 bg-amber-400/90 border border-amber-100 text-amber-950 font-mono text-[11px] font-bold tracking-widest px-3 py-1 rounded-full shadow-lg pointer-events-none whitespace-nowrap" style={{ top: 'calc(8rem + var(--sat, 0px))' }}>
                         {`${NO_GUIDE.toUpperCase()} HERE — PRESS Y IN 1-1`}
                     </div>
                 )}

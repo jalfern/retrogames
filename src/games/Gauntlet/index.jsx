@@ -1652,7 +1652,7 @@ const GauntletGame = () => {
                 <WatchToast className="z-50" />
             )}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} /> {/* online play keeps the wire in charge — the Y press no-ops there */}
                 </div>
             )}

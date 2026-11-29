@@ -905,10 +905,11 @@ const DashGame = () => {
                 sat right on the spawn cells) for the whole run. It now HIDES
                 while a human drives: seating is the attract pill, the PAUSE
                 overlay's WATCH row (#1656 paths), or Y; the pill reappears
-                docked at the fleet chrome convention (3.5rem under PAUSE) as
-                the ◼ TAKE switch while the prover digs. */}
+                docked at the fleet chrome convention (4.75rem under PAUSE — #4048:
+                the column's PADS pill owns 2.75rem, so the pill docks clear of it)
+                as the ◼ TAKE switch while the prover digs. */}
             {screen === 'play' && !paused && watching && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on />
                 </div>
             )}

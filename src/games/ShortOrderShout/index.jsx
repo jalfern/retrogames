@@ -1652,7 +1652,7 @@ export default function ShortOrderShout() {
             {uiScreen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1637 WATCH — the proven line crew takes every seat; any input takes over. */}
             {uiScreen === 'play' && !paused && !netUi && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

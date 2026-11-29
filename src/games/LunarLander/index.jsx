@@ -601,7 +601,7 @@ const LunarLanderGame = () => {
             </div>
             {/* #1637 WATCH — the proven pilot lands the legs; any input takes over. */}
             {screen === 'play' && watching && (
-                <WatchToast className="absolute z-50 top-[calc(7.25rem + var(--sat, 0px))]" />
+                <WatchToast className="absolute z-50 top-[calc(8rem + var(--sat, 0px))]" />
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
@@ -610,7 +610,7 @@ const LunarLanderGame = () => {
                 </div>
             )}
             {screen === 'play' && !paused && !replayMode && !labMode && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

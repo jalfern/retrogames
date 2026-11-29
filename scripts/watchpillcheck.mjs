@@ -12,6 +12,9 @@
 // parsed straight out of the shipped source (the pins below). Computed
 // margins, not eyeballed ones. The "does it look nice" capture stays the QA
 // lane's job on a healthy node (#1650 lineage) — everything here is law.
+// #4048 adds the PADS rect: the fleet dock moved 3.5→4.75rem so pills no
+// longer hang through the PADS pill's band, and the toast default followed
+// one notch (6.75→8rem) to keep its gap over the lifted pill.
 import { Report } from './lib/harness.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 
@@ -58,7 +61,7 @@ const btn = read('../src/components/WatchButton.jsx')
 rep.check('pin: WatchButton size 112x44 matches model',
     btn.includes('minWidth: 112, height: 44'))
 rep.check('pin: toast default rides --sat',
-    /style=\{\{ top: 'calc\(6\.75rem \+ var\(--sat, 0px\)\)'/.test(btn))
+    /style=\{\{ top: 'calc\(8rem \+ var\(--sat, 0px\)\)'/.test(btn))
 rep.check('pin: toast clamps to 94vw and wraps (no nowrap)',
     btn.includes('max-w-[94vw]') && btn.includes('whitespace-normal') && !btn.includes('whitespace-nowrap'))
 const TOAST_TEXT = 'WATCHING — THE PROVEN ROUTE · ANY INPUT TAKES OVER'
@@ -83,11 +86,31 @@ const OFF = (s, key) => {
     return m ? { base: parseFloat(m[1]) * REM, has: m[2] } : null
 }
 
+// #4048: the filter must catch BOTH renderings — `<WatchButton on={` (the
+// fleet) and `<WatchButton on />` (BoulderDash's TAKE switch, which hid from
+// this law for 800 PRs because the old literal filter demanded `on=`).
+const PILL_USE = /<WatchButton on[ ={]/
 const games = readdirSync(new URL('../src/games/', import.meta.url), { withFileTypes: true })
     .filter((d) => d.isDirectory())
-    .filter((d) => read(`../src/games/${d.name}/index.jsx`).includes('WatchButton on='))
+    .filter((d) => PILL_USE.test(read(`../src/games/${d.name}/index.jsx`)))
     .map((d) => d.name)
 rep.check('shelf: every watching title still renders the pill', games.length >= 48, `${games.length} games`)
+
+// ---- PADS pill column (#4048) -----------------------------------------------
+// The shell's PADS pill (LinkPads) anchors the right column at 2.75rem —
+// PAUSE row below, toast above. A pill docked at the old 3.5rem default hung
+// straight through its band (y56-100 vs y44-73): every watching game clipped
+// `PA…S`. The fleet now docks at 4.75rem (GardenGuard #4037's local fix made
+// the house pattern), and this rect makes the clip unforgivable shelf-wide.
+// PADS_W is deliberately generous: the CONNECTED pill ("PADS 4G7K · P1~ P2~")
+// is the widest state; the vertical law is what the clip was, and a wide rect
+// keeps right-anchored pills honest about the column they share.
+const lp = read('../src/components/LinkPads.jsx')
+const PADS_W = 176, PADS_H = 29
+const PADS_DOCK = "top: 'calc(2.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))"
+rep.check('pin: PADS pill rides 2.75rem + --sat/--sar in all three states (#4048)',
+    lp.split(PADS_DOCK).length - 1 >= 3)
+const padsRect = (vp) => ({ x: vp.w - CHROME_INSET - (vp.sar || 0) - PADS_W, y: 2.75 * REM + vp.sat, w: PADS_W, h: PADS_H })
 
 const REQUIRED_INSET = { top: 'sat', right: 'sar', bottom: 'sab', left: 'sal' }
 // #1663: a DOCKED pill sits inside an in-flow chrome band (Zork's status strip)
@@ -110,6 +133,7 @@ const CORRIDOR = (src) => /watch-wrapper-corridor/.test(src)
 // any single part lands in the failed branch, never a silent hole.
 const CENTERED = ['TalkMeDown']
 let worstChromeGap = Infinity, worstChromeGame = ''
+let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {
     const src = read(`../src/games/${g}/index.jsx`)
     if (DOCKED.includes(g)) {
@@ -124,7 +148,7 @@ for (const g of games) {
             && /bottom: 'calc\(2rem \+ var\(--sab, 0px\)\)'/.test(src))
         continue
     }
-    const i = src.indexOf('WatchButton on=')
+    const i = src.search(PILL_USE)
     const before = src.slice(Math.max(0, i - 600), i).split('\n')
     const wrapper = before.reverse().find((l) => l.includes('style={{')) || ''
     const top = OFF(wrapper, 'top'), bottom = OFF(wrapper, 'bottom')
@@ -186,6 +210,12 @@ for (const g of games) {
             const gap = pill.y - (pz.y + pz.h)
             if (gap < worstChromeGap) { worstChromeGap = gap; worstChromeGame = `${g}/${vp.name}` }
             if (intersect(pill, pz)) rep.check(`${g}: pill clears PAUSE on ${vp.name}`, false, `gap ${gap}`)
+            // #4048 — the same column carries the PADS pill; a docked pill must
+            // sit below it, never through it.
+            const pd = padsRect(vp)
+            const pgap = pill.y - (pd.y + pd.h)
+            if (pgap < worstPadsGap) { worstPadsGap = pgap; worstPadsGame = `${g}/${vp.name}` }
+            if (intersect(pill, pd)) rep.check(`${g}: pill clears PADS on ${vp.name}`, false, `gap ${pgap}`)
         }
     }
     rep.info(`${g} ok`, `${vpSummary()}`)
@@ -193,6 +223,11 @@ for (const g of games) {
 // top-right pills all clear PAUSE with a thumb gap on every modelled viewport
 rep.check(`all top-right pills clear PAUSE with ≥${GAP}px gap (worst ${worstChromeGap}px, ${worstChromeGame})`,
     worstChromeGap >= GAP)
+// #4048: the dock sits below the PADS band on every modelled viewport — the
+// house dock is 4.75rem, PADS ends at 2.75rem+29px, so the real worst gap is
+// 3px; zero is the law, and a game re-dropping to 3.5rem lands here red.
+rep.check(`all top-right pills clear PADS on every viewport (worst ${worstPadsGap}px, ${worstPadsGame})`,
+    worstPadsGap >= 0)
 
 function vpSummary() { return `${VPS.length} viewports` }
 
@@ -213,16 +248,17 @@ for (const g of games) {
             !/\btop-\d/.test(line))
     }
     // the game's own pill, for toast-vs-pill clearance
-    const pi = src.indexOf('WatchButton on=')
+    const pi = src.search(PILL_USE)
     const pw = pi >= 0 ? src.slice(Math.max(0, pi - 600), pi).split('\n').reverse().find((l) => l.includes('style={{')) || '' : ''
     const pTop = OFF(pw, 'top'), pBottom = OFF(pw, 'bottom')
     for (const vp of VPS) {
-        const y = (clsTop || styTop ? parseFloat((clsTop || styTop)[1]) * REM : 6.75 * REM) + vp.sat
+        const y = (clsTop || styTop ? parseFloat((clsTop || styTop)[1]) * REM : 8 * REM) + vp.sat
         const bandW = Math.min(toastTextW, vp.w * 0.94)
         const h = toastTextW > vp.w * 0.94 ? TOAST_H2 : TOAST_H1
         const toast = { x: (vp.w - bandW) / 2, y, w: bandW, h }
         if (intersect(toast, pauseRect(vp))) rep.check(`${g}: toast clears PAUSE on ${vp.name}`, false)
         if (intersect(toast, feedbackRect(vp))) rep.check(`${g}: toast clears FEEDBACK on ${vp.name}`, false)
+        if (intersect(toast, padsRect(vp))) rep.check(`${g}: toast clears PADS on ${vp.name}`, false)
         if (toast.y + toast.h > vp.h) rep.check(`${g}: toast inside ${vp.name}`, false)
         if (pTop) {
             const pill = { x: vp.w - 0.75 * REM - (vp.sar || 0) - PILL_W, y: vp.sat + pTop.base, w: PILL_W, h: PILL_H }
@@ -281,7 +317,7 @@ for (const vp of VPS) {
     else { W = 256; H = Math.min(576, Math.max(224, Math.round(256 * vp.h / vp.w))) }
     const s = Math.min(vp.w / W, vp.h / H)
     const yoff = (vp.h - H * s) / 2
-    const pill = { x: vp.w - 0.75 * REM - (vp.sar || 0) - PILL_W, y: vp.sat + 3.5 * REM, w: PILL_W, h: PILL_H }
+    const pill = { x: vp.w - 0.75 * REM - (vp.sar || 0) - PILL_W, y: vp.sat + 4.75 * REM, w: PILL_W, h: PILL_H }
     const hud = { x: (vp.w - W * s) / 2 + (W - 48) * s, y: yoff + 4 * s, w: 38 * s, h: 23 * s }
     const vertGap = hud.y + hud.h <= pill.y ? pill.y - (hud.y + hud.h) : hud.y - (pill.y + pill.h)
     if (intersect(hud, pill)) rep.check(`MarioKart place text clears pill on ${vp.name}`, false, JSON.stringify({ hud, pill }))
@@ -345,7 +381,7 @@ for (const vp of PR_VPS) {
     const top = (vp.h - stageW * 240 / 426) / 2
     const xoff = (vp.w - stageW) / 2
     const chip = { x: xoff + (213 - PR_HALF_REC) * s, y: top + PR_BAND[0] * s, w: PR_HALF_REC * 2 * s, h: (PR_BAND[1] - PR_BAND[0]) * s }
-    const pill = { x: vp.w - CHROME_INSET - sar - PILL_W, y: (vp.sat || 0) + 3.5 * REM, w: PILL_W, h: PILL_H }
+    const pill = { x: vp.w - CHROME_INSET - sar - PILL_W, y: (vp.sat || 0) + 4.75 * REM, w: PILL_W, h: PILL_H }
     if (intersect(chip, pill)) rep.check(`PickRush fuse chip clears the pill on ${vp.w}x${vp.h}`, false, JSON.stringify({ chip, pill }))
     const gap = pill.x - (chip.x + chip.w)
     if (gap < prWorst) { prWorst = gap; prWorstVp = `${vp.w}x${vp.h}` }
