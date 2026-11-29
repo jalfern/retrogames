@@ -1000,6 +1000,7 @@ const LemGame = () => {
             // position, the readout names the live release cadence.
             if (hud.dial) hud.dial.setAttribute('transform', `rotate(${(gs.dial - CFG.dialDef) * 18} ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`)
             if (hud.dialNum) hud.dialNum.textContent = String(gs.dial)
+            if (hud.dialRate) hud.dialRate.textContent = `${(60 / dialEvery(gs)).toFixed(1)}/sec`
         }
 
         // ---------- input ----------
@@ -1404,6 +1405,29 @@ const LemGame = () => {
                     <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
                     </div>
+
+                    {/* #3999 — the SPEED DIAL is a real part of the game: a static
+                        gauge home at 5 on the attract screen, so the intro tells
+                        the player what is on offer before they ever start. Needle
+                        is static at home, caption static; the live needle and
+                        the live rate paint themselves in play. */}
+                    <div className="absolute left-3 bottom-4 pointer-events-none select-none" aria-hidden="true">
+                        <div className="text-[9px] font-mono tracking-[0.2em] text-amber-200/85 mb-0.5">SPEED DIAL · {CFG.dialDef}</div>
+                        <svg width="64" height="38" viewBox="0 0 40 24" className="opacity-80">
+                            <path d="M 6 18 A 14 14 0 0 1 34 18" fill="none" stroke="#fbbf24" strokeOpacity="0.45" strokeWidth="1.2" />
+                            {DIAL_TICKS.map((t) => (
+                                <g key={t.v}>
+                                    <line x1={t.a1.x.toFixed(2)} y1={t.a1.y.toFixed(2)} x2={t.a2.x.toFixed(2)} y2={t.a2.y.toFixed(2)} stroke="#fde68a" strokeOpacity="0.8" strokeWidth="0.8" />
+                                    <text x={t.lab.x.toFixed(2)} y={(t.lab.y + 1).toFixed(2)} fontSize="3.4" fill="#fde68a" textAnchor="middle" fontFamily="monospace">{t.v}</text>
+                                </g>
+                            ))}
+                            <g transform={`rotate(0 ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`}>
+                                <line x1={DIAL_PIVOT.x} y1={DIAL_PIVOT.y} x2={DIAL_PIVOT.x} y2={DIAL_PIVOT.y - 13} stroke="#fcd34d" strokeWidth="1.6" />
+                            </g>
+                            <circle cx={DIAL_PIVOT.x} cy={DIAL_PIVOT.y} r="1.6" fill="#fcd34d" />
+                            <text x={DIAL_PIVOT.x} y="23" fontSize="5.6" fill="#fde68a" textAnchor="middle" fontFamily="monospace" fontWeight="bold">{CFG.dialDef}</text>
+                        </svg>
+                    </div>
                     <div className="absolute inset-x-0 top-24 sm:top-10 text-center pointer-events-none">
                         <h1 className="text-3xl sm:text-5xl font-black text-green-300" style={{ textShadow: '0 4px 0 #1d4a1d, 0 10px 24px #000' }}>LEMMINGS-LITE</h1>
                         <p className="text-white font-mono font-bold mt-8 animate-pulse">{PRESS}</p>
@@ -1484,6 +1508,7 @@ const LemGame = () => {
                         >
                             −
                         </button>
+                        <div className="flex flex-col items-center shrink-0">
                         <svg width="48" height="29" viewBox="0 0 40 24" aria-hidden="true" className="shrink-0">
                             <path d="M 6 18 A 14 14 0 0 1 34 18" fill="none" stroke="#fbbf24" strokeOpacity="0.45" strokeWidth="1.2" />
                             {DIAL_TICKS.map((t) => (
@@ -1500,6 +1525,8 @@ const LemGame = () => {
                                 <tspan ref={setHud('dialNum')}>{CFG.dialDef}</tspan>
                             </text>
                         </svg>
+                        <div ref={setHud('dialRate')} className="font-mono text-[6px] leading-[1.15] text-amber-200/90 whitespace-nowrap select-none" />
+                        </div>
                         <button
                             data-lem-dial="up"
                             className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
