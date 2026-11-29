@@ -294,6 +294,72 @@ const d1 = hd ? Math.hypot(hd.x - 3.5, hd.y - 20.5) : -1
 await r.check('hound paths to you through a door with no LOS', hd && d1 < 3,
     `${d0.toFixed(1)} -> ${d1.toFixed(1)} tiles, awake=${hd?.awake}`)
 
+// 7b. The Warden breaks down locked doors (#4067), and nothing else does.
+// Reload Hall I first: 4c gave the player keys and opened the (17,12) gate, and
+// doors stay open — this law needs the great hall genuinely sealed. Player parks
+// inside; the gate at (10,6) is the barred one with corridor floor on both sides
+// ((9,6) west, (11,6) east).
+await call('gotoLevel', 0)
+await call('setHealth', 9999)
+await call('warp', 13.5, 6.5, Math.PI)
+const gateOpen = async () => {
+    const dd = (await st()).doors.find(d => d.x === 10 && d.y === 6)
+    return dd || null
+}
+
+// Law: the horde is still locked out — a grunt outside the gold gate never
+// opens it, and the horde field still treats the gate as a wall.
+const qid = await call('spawn', 'grunt', 9.5, 6.5)
+await r.check('the horde field still stops at the gold gate', (await call('fieldAt', 9, 6)) >= 32767,
+    `field=${await call('fieldAt', 9, 6)}`)
+await call('wake')
+await call('step', 600)
+let gd = await gateOpen()
+await r.check('the horde never breaks a locked door', !!gd && gd.open === 0 && !gd.broken, JSON.stringify(gd))
+const q = await byId(qid)
+await r.check('…and never reaches the hall', q && Math.hypot(q.x - 13.5, q.y - 6.5) > 2, `d=${q?.x.toFixed(1)},${q?.y.toFixed(1)}`)
+
+// The Warden reads the smash route: the same tile is reachable through the gate.
+await r.check('the smash route crosses where the horde field stops',
+    (await call('smashAt', 9, 6)) < 32767 && (await call('fieldAt', 9, 6)) >= 32767,
+    `smash=${await call('smashAt', 9, 6)} field=${await call('fieldAt', 9, 6)}`)
+const wid = await call('spawn', 'boss', 9.5, 6.5)
+await call('wake')
+
+// Wind-up is telegraphed, then the gate is gone.
+let sawWindup = false, broke = false, windMsg = ''
+for (let i = 0; i < 40 && !sawWindup; i++) {
+    await call('step', 4)
+    const w = await byId(wid)
+    if (w && w.state === 'smash') { sawWindup = true; windMsg = (await st()).msg }
+}
+await r.check('the Warden winds up before the blow', sawWindup, `msg="${windMsg}"`)
+await r.check('the battering is announced', /BATTERS THE GATE/.test(windMsg), `msg="${windMsg}"`)
+for (let i = 0; i < 40 && !broke; i++) {
+    await call('step', 6)
+    gd = await gateOpen()
+    broke = !!gd && gd.broken
+}
+await r.check('the gate splinters open', broke && gd.open >= 1 && gd.lock === null, JSON.stringify(gd))
+await r.check('a broken gate is walkable', !(await call('solidAt', 10, 6)))
+
+// …and the chase resumes through the gap.
+for (let i = 0; i < 30; i++) {
+    await call('step', 10)
+    const w = await byId(wid)
+    if (w && Math.hypot(w.x - 13.5, w.y - 6.5) < 3) break
+}
+const wEnd = await byId(wid)
+await r.check('the Warden comes through after all', wEnd && wEnd.state !== 'dead'
+    && Math.hypot(wEnd.x - 13.5, wEnd.y - 6.5) < 3, `d=${wEnd ? Math.hypot(wEnd.x - 13.5, wEnd.y - 6.5).toFixed(1) : 'gone'}`)
+
+// Law: a Warden that can reach you on the horde route never touches a door —
+// the *other* gold gate (17,12) was opened honestly by the key earlier, and
+// no other door shows a breach.
+const others = (await st()).doors.filter(d => d.broken)
+await r.check('only the barred gate was broken', others.length === 1 && others[0].x === 10 && others[0].y === 6,
+    JSON.stringify(others.map(d => [d.x, d.y])))
+
 // 8. The exit ends the hall and loads the next one.
 await call('setHealth', 9999)
 await call('warp', 26.5, 7.5, 0)

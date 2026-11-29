@@ -120,6 +120,15 @@ fireballs, keeps its distance), the Warden (3-shot fan, 220hp, charges).
 
 - **Wake** on line of sight, or on gunfire within 11 tiles, or when a nearby ally is
   hit. Once awake, always awake.
+- **The Warden breaks down locked doors** (#4067): when the horde BFS says the boss
+  can't reach you, it descends a second field — the *smash route*, the same BFS with
+  locked doors passable — walks to the nearest barred gate, winds up (shoot frame +
+  battering groan + say-line, 0.55 s; pain interrupts it like any attack) and the
+  gate is gone: `breakDoor` flips the tile to a plain open `D`, clears the lock,
+  throws splinters/sparks, shakes the screen, wakes whoever hears it (the 11-tile
+  gunfire-hearing rule), and rebuilds the fields. The break is permanent and the
+  shortcut stays open for the player too. The horde field never crosses a locked
+  door, so the level law survives: only the Warden comes through.
 - **Pathing is a BFS distance field** from the player, recomputed every 8 frames and
   on tile change; enemies walk downhill toward the lowest neighbour. Greedy
   "steer at the player" gets stuck on the first corner — `fpscheck` has a dedicated
@@ -167,7 +176,7 @@ DEV-only (`import.meta.env.DEV`), so every check must target `npm run dev`.
 start() state() step(n) freeze(b) seed(n) warp(x,y[,ang]) look(a) input(k,v)
 give() setWeapon(i) setAmmo(n) setHealth(n) spawn(kind,x,y)->id shoot() hurt(n)
 say(t) gotoLevel(i) clearNow() openAll() killAll() wake() list() props()
-los(x0,y0,x1,y1) solidAt(x,y) fieldAt(x,y) art() perf()
+los(x0,y0,x1,y1) solidAt(x,y) fieldAt(x,y) smashAt(x,y) art() perf()
 ```
 
 - `freeze(true)` stops the rAF loop; `step(n)` then advances the simulation exactly
@@ -178,10 +187,13 @@ los(x0,y0,x1,y1) solidAt(x,y) fieldAt(x,y) art() perf()
 - `give()` deliberately does **not** touch health. It used to, which made a check
   fail with "hound is missing" when the real story was "the player died and the hall
   reloaded".
+- `state().doors[i]` carries `broken` (#4067), and `smashAt(x,y)` reads the Warden's
+  locked-doors-passable route — with `fieldAt` it pins the two-field law in one line:
+  finite through a gate the horde field sees as a wall.
 
 ## Harness — `npm run fpscheck`
 
-39 checks. Geometry half runs in node (it imports `levels.js` directly — no DOM
+51 checks (§7b adds ten gate-smash laws, #4067). Geometry half runs in node (it imports `levels.js` directly — no DOM
 there); gameplay half drives Chrome through `openGame(browser, { hook: '__keepTest' })`,
 the generalised sibling of `openMario`.
 
@@ -191,6 +203,7 @@ the generalised sibling of `openMario`.
 | Shell | attract first, lone Shift must not start, `?` opens/closes the pause overlay, gamepad hidden on menus / shown in play |
 | Simulation | wall is impassable (stops at 9.69 of the 9.72 limit), forward motion, door slides open on push, gold door refuses then accepts the key and says so |
 | Combat | bolts wound then kill and score, pickups resupply, **hound paths 10 tiles with no LOS**, Warden wakes and dies to the Lancer |
+| Gate-smash (#4067) | horde field stops at a gold gate and a grunt never opens it, **the smash route crosses where the horde field stops**, telegraphed wind-up + say-line, gate splinters (open, unlocked, walkable), chase resumes through the gap, only the barred gate is broken |
 | Flow | exit clears the hall and loads the next, death spends a life and restarts, last exit reaches `win` (not a hang), frame budget, zero page errors |
 | Audio | the analyser tap shows signal while the dungeon track plays (same idea as `audcheck`) |
 
@@ -220,8 +233,9 @@ that bug violates — a tap registers, and the cooldown still throttles (2–3 s
    and sprite math consistently — do it as one change or not at all.
 - **No stairs, slopes, or multi-height sectors** — that is the Doom line, and this
   engine deliberately does not cross it.
-- **Enemies never handle locked doors**: they stop and mill about. Correct, but a
-  "break down the door" behaviour would read better for the Warden.
+- **Only the Warden handles locked doors** (#4067 broke the boss through): the horde
+  still stops and mills. Grunt "ram the door" behaviour would be noise anyway — the
+  gate-break is the boss's signature.
 - **Floor cast is stride-2** and the far-row cutoff (`FOG * 1.25`) can leave a faint
   band at the horizon in long halls.
 - **Sprites are 16×24.** Deliberately chunky; point-blank enemies are blocks of pixels.

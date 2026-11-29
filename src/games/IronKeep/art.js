@@ -422,6 +422,13 @@ const SPRITES = {
     spark: () => pickup(6, 6, g => {
         g.ell(3, 3, 2, 2, C.emberL); g.px(3, 3, C.white); g.px(0, 3, C.ember); g.px(5, 3, C.ember)
     }),
+    // gate splinters — thrown by the Warden's door-smash (index.jsx breakDoor):
+    // short timber shards, lit face + dark underside so they read as wood chips.
+    splinter: () => pickup(8, 6, g => {
+        g.line(0, 4, 4, 1, C.wood); g.px(4, 1, C.woodL)
+        g.line(3, 5, 7, 3, C.woodD); g.px(7, 3, C.wood)
+        g.px(1, 2, C.woodL)
+    }),
 }
 
 export const SPRITE_META = {
@@ -437,7 +444,7 @@ export const SPRITE_META = {
     keyIron: { worldH: 0.32 }, chest: { worldH: 0.38 }, goblet: { worldH: 0.32 },
     banner: { worldH: 0.44 }, repeater: { worldH: 0.3 }, launcher: { worldH: 0.34 },
     bolt: { worldH: 0.16 }, fireball: { worldH: 0.3 }, blood: { worldH: 0.14 },
-    spark: { worldH: 0.16 },
+    spark: { worldH: 0.16 }, splinter: { worldH: 0.2 },
 }
 
 // -------------------------------------------------------------- first-person
