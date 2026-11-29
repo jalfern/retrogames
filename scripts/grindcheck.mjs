@@ -579,7 +579,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
 {
     const recapSrc = readFileSync(new URL('../src/games/GrindCity/recap.js', import.meta.url), 'utf8')
     const recapMut = MUT === 'recapfold' ? recapSrc.replace('Number.isInteger(pts) && pts > 0 && r.curN > 0', 'Number.isInteger(pts) && pts > 0 && false')
-        : MUT === 'recaptape' ? recapSrc.replaceAll('RECAP_MAX_SHOWN', '99')
+        : MUT === 'recaptape' ? recapSrc.replace('merged.slice(0, RECAP_MAX_SHOWN)', 'merged')
         : recapSrc
     const RM = recapMut === recapSrc
         ? { newRecap, foldRecap, recapSummary, mergeTricks, recapText }
@@ -603,8 +603,14 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         ok('recap: bank commits the line — count, banked, best line, merged chips (#3964 finding 3)',
             rc.lines === 1 && rc.banked === 88 && rc.bankTricks === 2
             && rc.bestLine.pts === 88 && rc.bestLine.n === 2
-            && t[0] === 'THE TAPE — 2 TRICKS · 1 LINES · 88 BANKED'
+            && t[0] === 'THE TAPE — 2 TRICKS · 1 LINE · 88 BANKED'
             && t[1] === 'BEST LINE 88 — KERRYT×2 +80', t && JSON.stringify(t))
+    }
+    // singular grammar on a one-trick single line
+    {
+        const t = RM.recapText(RM.recapSummary(RM.foldRecap(RM.newRecap(), ['trick:KERRYT:40', 'bank:80'], null)))
+        ok('recap: grammar matches the facts — one trick, one line',
+            t[0] === 'THE TAPE — 1 TRICK · 1 LINE · 80 BANKED')
     }
     // bail eats the tape: tricks without a bank are nobody's line
     {
@@ -652,12 +658,19 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     }
     // cabinet wiring: fresh tape at start, live fold at the drain, carried at end, rendered on the over screen
     const cab9 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const src9 = MUT === 'recapwire' ? cab9.replace('foldRecap(recap, tickEvents, sim.lastAir)', ';') : cab9
+    const src9 = MUT === 'recapwire' ? cab9.replace('foldRecap(recap, fresh, sim.lastAir)', ';') : cab9
     ok('recap wired: fresh tape per run, live fold gated to the player run, summary rides the result, card renders (#4018)',
         /recap = newRecap\(\)/.test(src9)
-        && /if \(!attractMode && screenRef\.current === 'play'\) foldRecap\(recap, tickEvents, sim\.lastAir\)/.test(src9)
+        && /if \(!attractMode && screenRef\.current === 'play'\) foldRecap\(recap, fresh, sim\.lastAir\)/.test(src9)
         && /recap: recapSummary\(recap\)/.test(src9)
-        && /recapText\(result\.recap\)/.test(src9))
+        && /recapText\(result\.recap\)/.test(cab9))
+    // the fold must consume ONLY the tick's fresh splice — tickEvents lives on
+    // until the rAF drain, so folding the shared buffer would re-fold earlier
+    // ticks (hook drives and every sub-60 fps box; the card must not over-promise).
+    ok('recap drain: the fold eats this tick\'s fresh words, never the shared tickEvents buffer (#4018)',
+        /const fresh = sim\.events\.splice\(0, sim\.events\.length\)/.test(cab9)
+        && /tickEvents\.push\(\.\.\.fresh\)/.test(cab9)
+        && !/foldRecap\(recap, tickEvents/.test(cab9))
     // de-crowd (#3964 finding 5): the three goals share one line at 1280×720
     ok('over screen de-crowded: goals on one line — nine rows pushed the prompt into the pad zone (#3964 finding 5)',
         !cab9.includes('COLLECT S-K-A-T-E') && /SCORE \$\{SCORE_GOAL\}/.test(cab9) && /S-K-A-T-E\s+\$\{result\.goals\.gap/.test(cab9))

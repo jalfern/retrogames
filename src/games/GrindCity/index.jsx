@@ -710,11 +710,16 @@ const GrindCityGame = () => {
             lastInputByBot = attractMode && !bankedPad && !inputOverride
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
             step(sim, input)
-            tickEvents.push(...sim.events.splice(0, sim.events.length))
+            // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents
+            // accumulates until the rAF frame drains it, so folding the shared
+            // array would re-fold earlier ticks on every tick after the first
+            // (hook spam and sub-60 fps both; the card must never over-promise).
+            const fresh = sim.events.splice(0, sim.events.length)
+            tickEvents.push(...fresh)
             // #3941 slice 9 (#4018) — the tape rolls only for the player's own
             // live run: attract demos, replays and the ghost never write it.
             // lastAir is stamped the same tick bigair/megair fires (sim.js).
-            if (!attractMode && screenRef.current === 'play') foldRecap(recap, tickEvents, sim.lastAir)
+            if (!attractMode && screenRef.current === 'play') foldRecap(recap, fresh, sim.lastAir)
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
@@ -1352,8 +1357,8 @@ const GrindCityGame = () => {
                             <>
                                 <div className={`mt-2 text-lg font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${result.verdict === 'RIVAL AHEAD' ? 'text-white/70' : result.verdict === 'DEAD HEAT \u2014 TIE' ? 'text-white/90' : 'text-[#ff9de2]'}`}>{result.verdict}</div>
                                 <div className="mt-1 text-xs tracking-widest text-white/60">
-                                    RIVAL {result.rival.score} \u00b7 {result.rival.letters}/5 \u00b7 {result.rival.src}
-                                    {result.rival.allTick != null && <> \u00b7 S-K-A-T-E RIVAL {(result.rival.allTick / 60).toFixed(1)}s</>}
+                                    RIVAL {result.rival.score} · {result.rival.letters}/5 · {result.rival.src}
+                                    {result.rival.allTick != null && <> · S-K-A-T-E RIVAL {(result.rival.allTick / 60).toFixed(1)}s</>}
                                     {result.playerAllTick != null && <> / YOU {(result.playerAllTick / 60).toFixed(1)}s</>}
                                 </div>
                             </>
