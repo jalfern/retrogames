@@ -701,10 +701,10 @@ const IronRingGame = () => {
                 hctx.fillStyle = `rgba(255,255,255,${pulse.toFixed(2)})`
                 hctx.fillText('PRESS ANY KEY', W / 2, H * 0.42)
                 hctx.fillStyle = 'rgba(200,190,255,0.85)'
-                hctx.fillText(MESSAGES[attractMsg % MESSAGES.length], W / 2, H * 0.85)
+                hctx.fillText(MESSAGES[attractMsg % MESSAGES.length], W / 2, H * 0.78)
                 ui(Math.max(10, H * 0.02))
                 hctx.fillStyle = 'rgba(160,150,220,0.8)'
-                hctx.fillText(net.active ? `ROOM ${net.code || '····'}` : '1 ARCADE LADDER     2 LOCAL 2P', W / 2, H * 0.92)
+                hctx.fillText(net.active ? `ROOM ${net.code || '····'}` : '1 ARCADE LADDER     2 LOCAL 2P', W / 2, H * 0.845)
                 // #1663 discoverability on the title card, under the coin line
                 // (net rooms own no guide — the seat rule is cpu-ladder only).
                 if (!net.active) {
@@ -719,10 +719,17 @@ const IronRingGame = () => {
                 hctx.textAlign = 'center'
                 hctx.fillStyle = '#ffd23e'
                 hctx.fillText(p2Picked ? 'PLAYER 2 — CHOOSE' : net.active ? (net.role === 'host' ? 'HOST — CHOOSE' : 'GUEST — CHOOSE') : 'SELECT YOUR FIGHTER', W / 2, H * 0.12)
-                const cw = Math.min(W * 0.26, H * 0.52), ch = cw * 0.74
+                ui(Math.max(11, H * 0.021))
+                hctx.fillStyle = 'rgba(255,255,255,0.9)'
+                hctx.fillText(net.active
+                    ? (net.role === 'host'
+                        ? (hostSelect.waiting ? `ROOM ${net.code} — AWAITING CHALLENGER'S PICK…` : `ROOM ${net.code} — SPACE: FIGHT`)
+                        : 'WAITING FOR HOST…')
+                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'ARCADE LADDER'} — 1/2 SWITCH · ARROWS · SPACE`, W / 2, H * 0.185)
+                const cw = Math.min(W * 0.26, H * 0.42), ch = cw * 0.74
                 ROSTER.forEach((rd, i) => {
                     const col = i % 3, row = Math.floor(i / 3)
-                    const x = W / 2 - cw * 1.55 + col * (cw * 1.05), y = H * 0.2 + row * (ch * 1.1)
+                    const x = W / 2 - cw * 1.55 + col * (cw * 1.05), y = H * 0.235 + row * (ch * 1.08)
                     hctx.fillStyle = '#141026'; hctx.fillRect(x, y, cw, ch)
                     hctx.strokeStyle = i === cursor ? '#ffd23e' : '#3a2f58'
                     hctx.lineWidth = i === cursor ? 3 : 1
@@ -739,14 +746,6 @@ const IronRingGame = () => {
                     hctx.fillStyle = 'rgba(190,180,240,0.85)'
                     hctx.fillText(rd.tag, x + cw / 2, y + ch * 0.97)
                 })
-                ui(Math.max(11, H * 0.021))
-                hctx.textAlign = 'center'
-                hctx.fillStyle = 'rgba(255,255,255,0.9)'
-                hctx.fillText(net.active
-                    ? (net.role === 'host'
-                        ? (hostSelect.waiting ? `ROOM ${net.code} — AWAITING CHALLENGER'S PICK…` : `ROOM ${net.code} — SPACE: FIGHT`)
-                        : 'WAITING FOR HOST…')
-                    : `MODE: ${mode === 'local' ? (p2Picked ? 'P2 PICK' : 'P1 PICK') : 'ARCADE LADDER'} — 1/2 SWITCH · ARROWS · SPACE`, W / 2, H * 0.965)
             }
             if (scr === 'champion') {
                 hctx.fillStyle = 'rgba(6,4,14,0.6)'; hctx.fillRect(0, 0, W, H)
