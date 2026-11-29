@@ -422,8 +422,12 @@ function drawBombView(g, gs, now, opts = {}) {
         // #1831: the role line lived at y=172 — behind the gauge face, so a
         // newcomer couldn't read which hand holds and which seats. It rides
         // below the dial now; the P-chips under the bars carry the YOU tag.
+        // #4085: it used to sit at y=298 — 2px below the PRESSURE label —
+        // so the two centered lines double-printed into mush, in the live
+        // VENT screen and in the attract camera's zoom. It now clears the
+        // label below the dial and the case bottom edge.
         g.fillStyle = C.label; g.font = '10px "Press Start 2P", monospace'
-        g.fillText(`P${st.holder + 1} HOLDS  ·  P${2 - st.holder} SEATS`, cx, 298)
+        g.fillText(`P${st.holder + 1} HOLDS  ·  P${2 - st.holder} SEATS`, cx, 311)
         // #1932: first-vent coaching pulses — the bar that must be pinned
         // rings amber for its holder until it IS pinned (release brings the
         // ring back: the ring IS the "keep it down" lesson), and the dial
