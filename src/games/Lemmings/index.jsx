@@ -1401,6 +1401,11 @@ const LemGame = () => {
             {screen === 'attract' && (
                 <>
                     <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+                    {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+                    <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
+                        <AttractWatchButton />
+                    </div>
+
                     {/* #3999 — the SPEED DIAL is a real part of the game: a static
                         gauge home at 5 on the attract screen, so the intro tells
                         the player what is on offer before they ever start. Needle
@@ -1422,10 +1427,6 @@ const LemGame = () => {
                             <circle cx={DIAL_PIVOT.x} cy={DIAL_PIVOT.y} r="1.6" fill="#fcd34d" />
                             <text x={DIAL_PIVOT.x} y="23" fontSize="5.6" fill="#fde68a" textAnchor="middle" fontFamily="monospace" fontWeight="bold">{CFG.dialDef}</text>
                         </svg>
-                    </div>
-                    {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-                    <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
-                        <AttractWatchButton />
                     </div>
                     <div className="absolute inset-x-0 top-24 sm:top-10 text-center pointer-events-none">
                         <h1 className="text-3xl sm:text-5xl font-black text-green-300" style={{ textShadow: '0 4px 0 #1d4a1d, 0 10px 24px #000' }}>LEMMINGS-LITE</h1>
