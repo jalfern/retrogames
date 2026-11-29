@@ -167,8 +167,11 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
         ok(!/\btype: '/.test(blockOf('/lemmings')), 'LEMMINGS grant keeps the derived pointer default')
         const lem = readFileSync(new URL('../src/games/Lemmings/index.jsx', import.meta.url), 'utf8')
         ok(!/bottom: 'calc\(0\.5rem \+ env\(safe-area-inset-bottom\)\)'/.test(lem), 'LEMMINGS skill panel left the pad zone (#3132)')
-        ok(/top: 'calc\(0\.5rem \+ env\(safe-area-inset-top\)\)'/.test(lem), 'LEMMINGS panel docks at the top edge (#3132)')
-        ok(/top: play \? LAYOUT\.panelReserve : 0/.test(lem), 'LEMMINGS stage reserve moved with the panel (#3132)')
+        // #3948 docked the panel further down under the shared chrome: 0.5rem
+        // became a fixed 80px, and the stage reserve became a px calc. The audit
+        // is unchanged — panel top-anchored with the inset, reserve rides it.
+        ok(/top: 'calc\(80px \+ env\(safe-area-inset-top\)\)'/.test(lem), 'LEMMINGS panel docks at the top edge (#3132, #3948 chrome dock)')
+        ok(/top: play \? `calc\(\$\{LAYOUT\.panelReserve\}px \+ env\(safe-area-inset-top\)\)` : 0/.test(lem), 'LEMMINGS stage reserve moved with the panel (#3132, #3948 chrome dock)')
         const verbs = ["label: 'BLOCK', code: 'Digit1'", "code: 'Digit2', pad: 2", "code: 'Digit3', pad: 3", "code: 'Digit4', pad: 5"]
         ok(verbs.every((v) => blockOf('/lemmings').includes(v)), 'LEMMINGS full diamond carries BLOCK/BOMB/CLIMB + R DIG (#3132)')
         ok(/reads: \['pointer', 'a', 'b'\]/.test(blockOf('/lemmings')), 'LEMMINGS pad shows ✕ ACT + ○ BLOCK in full (#3132)')
