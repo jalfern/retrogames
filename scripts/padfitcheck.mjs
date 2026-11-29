@@ -131,5 +131,76 @@ else skip('chromium will not launch on this box')
 if (haveWebkit) await sweep(webkit, 'webkit')
 else skip('webkit is not installed here — the #3939 acceptance needs it (node node_modules/playwright-core/cli.js install webkit)')
 
+// ---- 3. #3960 chrome vs HUD ---------------------------------------
+// Nothing the shell chrome draws may cover HUD text or another control at
+// any viewport height — the short landscape with the Safari toolbar shown
+// (734x283) is the worst case. SSX is the densest HUD in the arcade, so it
+// carries the gate: chrome (nav/feedback/watch), the game's own trick buttons
+// and the pad's tappable buttons must not overlap any [data-hud] box, nor
+// each other. Containers (vc root, actzone, tilt-swipe zone, face-diamond
+// frame, speed column) are skipped — only the leaf targets can cover text.
+const OVERLAP_EPS = 1
+// Rule scope note: WATCH-vs-pad-buttons runs on chromium only. Headless webkit
+// at these landscape sizes renders the full pad as the PORTRAIT stack (~200px
+// tall, reaching y=76) — no placement of WATCH (or the meter, or the trick
+// row) would clear it. That pad-shape defect is VirtualControls territory,
+// filed separately with rect evidence (#3986); the stick arms (small pad) DO run the
+// full rule set on webkit.
+async function chromeCollisions(engine, label) {
+    const browser = await engine.launch()
+    const doPad = label === 'chrome'
+    const ARMS = [[734, 283], [812, 375], [852, 393], [390, 844]]
+    for (const [w, h] of ARMS) {
+        for (const q of ['', '?padtype=stick']) {
+            const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+            const page = await ctx.newPage()
+            await page.goto(`${BASE}/ssx${q}`, { waitUntil: 'load' })
+            await page.waitForTimeout(1100)
+            await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+            await page.waitForTimeout(700)
+            const tag = `${label} ssx${q} ${w}x${h}`
+            const rep = await page.evaluate(({ eps, doPad }) => {
+                const skipVc = new Set(['1', 'actzone', 'stick', 'facediamond'])
+                const skipHud = new Set(['speed-col'])
+                const rects = (sel, tag, attr) => [...document.querySelectorAll(sel)]
+                    .map((el) => {
+                        const id = attr ? (el.getAttribute(attr) || '') : ''
+                        if (attr && skipVc.has(id)) return null
+                        const r = el.getBoundingClientRect()
+                        if (r.width <= 0 || r.height <= 0) return null
+                        return { tag, id: tag + ':' + id, l: r.left, t: r.top, rgt: r.right, b: r.bottom, el }
+                    }).filter(Boolean)
+                // Chrome + the game's own controls. The pad cluster itself
+                // (dpad/stick/faces) vs HUD is #3108 pad geometry, a separate
+                // standing question — the #3960 rule covers the chrome pills,
+                // the trick row, the tilt stick, and WATCH-over-BST.
+                const controls = [
+                    ...rects('[data-nav]', 'nav', 'data-nav'), ...rects('[data-feedback="open"]', 'fb', null),
+                    ...rects('[data-watch-toggle]', 'watch', null), ...rects('[data-ssx-stick]', 'ssxstick', null),
+                    ...rects('[data-ssx-trick]', 'trick', 'data-ssx-trick'),
+                ]
+                const padBtns = rects('[data-vc]', 'vc', 'data-vc')
+                const hud = rects('[data-hud]', 'hud', 'data-hud').filter((d) => !skipHud.has(d.id.slice(4)))
+                const hit = (a, b) => a.l < b.rgt - eps && b.l < a.rgt - eps && a.t < b.b - eps && b.t < a.b - eps
+                const out = []
+                for (const c of controls) for (const d of hud) if (hit(c, d)) out.push(`${c.id} over ${d.id}`)
+                for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
+                    const a = controls[i], b = controls[j]
+                    if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+                    if (hit(a, b)) out.push(`${a.id} over ${b.id}`)
+                }
+                for (const wt of doPad ? controls.filter((c) => c.tag === 'watch') : []) for (const p of padBtns) if (hit(wt, p)) out.push(`${wt.id} over ${p.id}`)
+                return { n: controls.length, m: hud.length, pad: doPad, out }
+            }, { eps: OVERLAP_EPS, doPad })
+            ok(rep.n > 0 && rep.m > 0, `${tag}: chrome (${rep.n}) and HUD (${rep.m}) both rendered`)
+            ok(rep.out.length === 0, `${tag}: no chrome/control covers HUD text or another control${rep.pad ? ' or the pad' : ''}${rep.out.length ? ' — ' + rep.out.join('; ') : ''}`)
+            await ctx.close()
+        }
+    }
+    await browser.close()
+}
+if (haveChromium) await chromeCollisions(chromium, 'chrome')
+if (haveWebkit) await chromeCollisions(webkit, 'webkit')
+
 console.log(fails ? `PADFITCHECK red — ${fails} failed${skips ? `, ${skips} skipped` : ''}` : `PADFITCHECK green — portrait and landscape fit in ${haveChromium ? 'chromium' : ''}${haveChromium && haveWebkit ? ' and ' : ''}${haveWebkit ? 'webkit' : ''}${skips ? ` (${skips} skipped)` : ''}`)
 process.exit(fails ? 1 : 0)
