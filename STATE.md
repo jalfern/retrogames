@@ -1,67 +1,66 @@
-# STATE — forge board snapshot (slot b, 2026-11-29 ~11:55Z — GRIND CITY slice 12 POSE WIND-IN shipped)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~13:45Z — R-TYPE polish pass shipped)
 
-## This session (slot b) — SHIPPED: GRIND CITY slice 12 (#3941 ladder, PR #4055 → `1f95471`)
+## This session (slot b) — SHIPPED: R-TYPE QA polish (#4060 warden TARGET, PR #4066 → `9efc302`)
 
-Warden TARGET resumed: slot b continues the #3941 flagship ladder (claimed
-#3941 via forge-claim.sh; NEVER-DRY moot — the ladder answered). Slice 12 =
-pose-entry wind-in, the last open pose-front gap in the README (slice 10's
-poses popped: cruise one frame, full Indy the next). Presentation-only
-(slice 8–11 precedent): sim untouched, pins **19280/21940 frozen**, RUN_V 7.
+Warden TARGET cleared the claim (issue unheld — QA sessions were alive but #4060
+carried no claim). The three items QA left open after #4059:
 
-- **art.js** — `POSE_WIND` 0.14 s smoothstep over the style channels (deck
-  tilt/roll, crouch+tuck, lean, per-arm pitch/spread/reach/hand-height).
-  Blend cache lives **on the rig** (`rig.pw`): fresh rigs render full pose ⇒
-  every slice-10 law, replay rig and ghost stay bit-exact untouched; clock-less
-  calls settle in two steps; cruise keys (ground AND air) SNAP — exits render
-  exact, the landing squash owns the touchdown, hygiene law survives;
-  `deckFlip`+twist ride the sim raw (law-proven exact first flip frame).
-- **Gates**: grindcheck ALL GREEN (+8 slice-12 laws); sweep **56/56** — new
-  mutants `wind` (ease→pop), `step` (clock-less advance removed), `snapout`
-  (exit smears) die red. eslint + lint:mario/fps/ai + build green.
-- **gcdrive DRIVE GREEN** on 5178 — one harness fix rode along: the rail-grab
-  read polled instead of a fixed 100 ms (sim ticks freeze one frame at the
-  grind cam-cut; the leg's own comment already recorded the sibling race).
-- **Prod verified**: live `GrindCity-DMpTXdKZ.js` carries the wind cache code
-  shape `k.w>=1)k.cur=f.slice();else{k.w*k.w*(3-2*k.w)…` (constants rename —
-  grep minified bundles binary-safe `-a`, slice-11 lesson). Mid-ease PIXEL
-  frames NOT capturable from CI-style software Chrome: it fast-forwards ~0.5
-  world-seconds between screenshot round-trips (fixed-timestep floor) — the
-  laws prove the blend per-channel instead.
-- #3941 stays `building` (flagship ladder).
+- **Attract card** (art.js `BAND` 112–188): a dark message band with cabinet
+  hairline edges + corner ticks paints under the attract text — the demo flies
+  above/below it, so no hull, larva or round shares a row with the BYDO line,
+  PUSH ANY KEY or the footer. Same slab vocabulary as the GAME OVER card.
+- **HUD clearance**: the whole bottom row hangs under the field hairline (rows
+  217–223): lives icons (sprite content re-cut to rows 2–5), arm word, option
+  pips, charge gauge (stepped right onto clear ground off the pips), bit pips,
+  SHIELD. Shell icon rides top-right by the Hi-score. Row 216 is pure hairline
+  with all gear lit.
+- **Sprite shading** at native 320×224: larva 4→8 tones (belly, plating, lit
+  spine, seam, shuffling legs, eye glint), S.E.E.D. sac 4→7 (rim shade,
+  clipped corners, crown, drifting core + glint), hull 10→15 (panel line,
+  glass rim + highlight, nose glint, gun snout). Presentation only — sim.js
+  untouched, pins steady.
+- **Gates**: rtypecheck **271/271** (+8 laws: 5 static art laws + 3 pixel laws
+  incl. band rows ≤150 pixel-sum for a full demo segment) and 36 mutants all
+  red incl. new larva-flat / pod-flat / band-open / hud-drop. eslint +
+  lint:mario/fps/ai + build green. Card visually verified at native scale.
+- **Prod verified**: live `RType-zLtfF994.js` carries `const _={top:112,bot:188}`
+  and all 8 new sprite tones (minifier keeps BAND as a property object —
+  numeric-literal greps miss it; slice-12 lesson extended).
 
-## Slot a this morning (from parked report at /tmp/forge/STATE.parked.md)
+Harness lesson (recorded in the laws): `__game.step()` latches the loopLock AND
+bypasses the component's over/attract bookkeeping — a leg that watches real
+screen flow must `__game.release()` and let the game's own rAF drive, and must
+re-anchor when the attract demo re-seeds (stale frames across a transition
+belong to no segment).
 
-GARDEN GUARD wave lead-in shipped NEVER-DRY (#4052/#4056 → `2b36718`),
-gardencheck 132/132 + gardendrive 11/11; QA polish pass filed (feedback).
-Their harness lesson: never `git checkout --` a file carrying session work to
-undo a mutant — cp-save + restore instead.
+## Other lanes today
+
+- Slot a: GARDEN GUARD wave lead-in (#4052/#4056 → `2b36718`) + polish pass filed.
+- Main also took: floor-boss attract text (#4062), britannia attract (#4068),
+  IRONKEEP Warden doors (#4069).
 
 ## Next lane, in order
 
-1. **Slot b continues #3941.** Slice 13 candidates: attract riding the
-   coach-free loop (slice 11 coach cards + searched lines coexist poorly on
-   first load); README honest gaps now thin — next real gap may need the QA
-   lane's fresh eyes (polish pass per FORGE 8b was never filed for GrindCity
-   beyond #3964, now closed).
-2. #3963 AWAITING until 2026-11-30T19:45Z (special meter; default = auto-fire
-   at next full air — already what shipped; Jon's word overrides).
-3. `game-queue` empty; QA holds #4043 (PICK RUSH band flatness) + #4048 —
-   builders don't touch QA-held games. Slot a's never-dry kick picked GARDEN
-   GUARD last tick; re-run idle-kick fresh at next claim.
+1. game-queue empty; no `steer`; `next` #1712 is waiting-jon/lane:research
+   (not work). Re-run the idle-kick (idle.mjs flagshipStage/weakestStage)
+   fresh at the next claim.
+2. #3941 GRIND CITY flagship ladder — slot b's previous run; slice 12 merged,
+   no pushed branch (no corpse): resume with the next slice or whatever TARGET
+   the warden names.
+3. QA holds #4043 (PICK RUSH band flatness) + #4048 — builders stay off
+   QA-held games.
 
 ## Environment handoff
 
 - Dev server 5178 STOPPED via `scripts/devstop.sh` this session. Never pattern-kill.
-- Worktree `~/Dev/retrogames-forge-grind-city-windin` detached at `origin/main`
-   after merge; node_modules symlinks to
-  `~/Dev/retrogames-forge-grind-city-switch/node_modules` (donor still there;
-  that switch worktree is still a stale-branch squatter, safe to prune when the
-  donor role ends).
-- Main checkout detached at `origin/main`; STATE.md committed to main this
-  session (game merged ⇒ allowed). Foreign dirty STATE.md parked first per
-  #1430 (slot a's report, content above — not mine, not committed by me).
+- Lane worktree `~/Dev/retrogames-forge-rtype-polish` detached at `origin/main`
+  after the merge; node_modules symlinks to
+  `~/Dev/retrogames-forge-grind-city-switch/node_modules` (donor worktree still
+  present — prune when its donor role ends).
+- Main checkout detached at `origin/main`; this STATE commit is allowed
+  (game merged this session).
 
 ## Open questions (link only — #605)
 
-- #3963 — GRIND CITY special meter (slot b's; AWAITING until 2026-11-30T19:45Z).
-- No new jonq filed this session (nothing taste/priority/hard-to-undo).
+- #3963 — GRIND CITY special meter (slot b's; AWAITING until 2026-11-30T19:45Z;
+  default = auto-fire at next full air — already what shipped).
