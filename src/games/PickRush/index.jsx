@@ -597,12 +597,24 @@ const PickRushGame = () => {
         const paintFloor = () => {
             ctx.fillStyle = '#141a22'; ctx.fillRect(0, BIN_TOP + 40, VIEW_W, VIEW_H - BIN_TOP - 40)
             ctx.fillStyle = '#1a222c'; ctx.fillRect(0, FLOOR_Y, VIEW_W, VIEW_H - FLOOR_Y)
-            // hazard stripe
+            // hazard stripe — flat fills read as slabs; outline every slab in the
+            // house 1px hairline (the same stroke language the bins, tag plates
+            // and REPLAY wire use) so the band reads as part of the frame.
             for (let x = -16; x < VIEW_W + 16; x += 12) {
-                ctx.fillStyle = '#c8a11c'
-                ctx.beginPath(); ctx.moveTo(x, FLOOR_Y); ctx.lineTo(x + 6, FLOOR_Y); ctx.lineTo(x + 12, VIEW_H); ctx.lineTo(x + 6, VIEW_H); ctx.closePath(); ctx.fill()
+                ctx.beginPath(); ctx.moveTo(x, FLOOR_Y); ctx.lineTo(x + 6, FLOOR_Y); ctx.lineTo(x + 12, VIEW_H); ctx.lineTo(x + 6, VIEW_H); ctx.closePath()
+                ctx.fillStyle = '#c8a11c'; ctx.fill()
             }
             ctx.fillStyle = 'rgba(10,14,20,0.55)'; ctx.fillRect(0, FLOOR_Y + 3, VIEW_W, VIEW_H - FLOOR_Y - 3)
+            for (let x = -16; x < VIEW_W + 16; x += 12) {
+                ctx.beginPath(); ctx.moveTo(x, FLOOR_Y); ctx.lineTo(x + 6, FLOOR_Y); ctx.lineTo(x + 12, VIEW_H); ctx.lineTo(x + 6, VIEW_H); ctx.closePath()
+                ctx.strokeStyle = '#0d131b'; ctx.lineWidth = 1; ctx.stroke()
+            }
+            // the belt/stripe seam: a 1px wire across the band's top edge with a
+            // rivet every 36px — the far wall's riveted-panel hairline, echoed.
+            ctx.strokeStyle = 'rgba(120,146,176,0.5)'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(0, FLOOR_Y); ctx.lineTo(VIEW_W, FLOOR_Y); ctx.stroke()
+            ctx.fillStyle = 'rgba(160,180,205,0.8)'
+            for (let x = 18; x < VIEW_W; x += 36) ctx.fillRect(x, FLOOR_Y - 1.5, 2, 2)
         }
 
         const paintBelt = (tick) => {
