@@ -407,17 +407,26 @@ const MarbleRushGame = () => {
                 if (s0 > 1.001) bm.userData.ring.scale.setScalar(s0 + (1 - s0) * 0.18)
             }
 
-            // chase-cam along the ribbon. On a fall it lags behind and tilts
-            // DOWN onto the tumbling marble, so the miss reads as drama:
-            // chrome spinning against the open sky with the shelf receding.
+            // chase-cam: trail the marble along the travel axis, look ahead.
+            // The back point used to clamp to s = 0 and ride ~4.8 m over the
+            // surface, so at the start of the run the marble sat directly under
+            // the camera and mid-run it projects at the frame's bottom edge —
+            // the whole subject of the game was out of frame. Trailing relative
+            // to the marble itself puts it in the lower third, clear of the
+            // footer and chrome. On a fall the camera drops onto the marble
+            // so the miss reads as drama: chrome spinning against the open sky.
             const dk = gs.falling ? Math.min(1, -gs.y / 3) : 0
             const look = course.pointOf(Math.min(course.len, gs.s + 6), gs.u * 0.55, gs.y + 1)
-            const back = course.pointOf(Math.max(0, gs.s - 7.2), gs.u * 0.7, gs.y + 3.6)
-            const tx = back.x + nx * 1.2
-            // sink so the camera hangs just above the falling marble — its line
-            // of sight clears the deck and the chrome reads against open sky
-            const ty = gs.falling ? Math.min(back.y + 1.2 + gs.y * 0.55, p.y + 2.4) : back.y + 1.2 + gs.y * 0.55
-            const tz = back.z + nz * 1.2
+            const sinH = Math.sin(h)
+            const cosH = Math.cos(h)
+            const sideX = cosH
+            const sideZ = -sinH
+            const tOff = 0.7 * gs.u - gs.u
+            const tx = p.x - sinH * 7.2 + nx * 1.2 + sideX * tOff
+            const tz = p.z - cosH * 7.2 + nz * 1.2 + sideZ * tOff
+            // falling: hold just above the tumbling marble; normal: hold low
+            // over the deck, eased upward with hooding height
+            const ty = gs.falling ? p.y + 2.4 : p.y + 2.1 + gs.y * 0.55
             if (gs.falling) lookGoal.set(p.x, p.y + mr, p.z)
             else lookGoal.set(look.x, look.y, look.z)
             if (!camInit) { camPos.set(tx, ty, tz); lookSmooth.copy(lookGoal); camInit = true }
@@ -647,7 +656,7 @@ const MarbleRushGame = () => {
             <div ref={stageRef} className="absolute inset-0" />
 
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 bg-black/45 border border-sky-300/30 rounded px-3 py-1.5 text-sky-50">
+                <div className="absolute top-[5rem] left-3 bg-black/45 border border-sky-300/30 rounded px-3 py-1.5 text-sky-50">
                     <div ref={setHud('stage')} className="text-[11px] tracking-widest font-bold">SHELF 1/10</div>
                     <div ref={setHud('best')} className="text-[10px] tracking-widest text-amber-200/90">PAR</div>
                 </div>
@@ -655,7 +664,7 @@ const MarbleRushGame = () => {
                     <div ref={setHud('pop')} className="text-xl font-black text-amber-200 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f80, 2px 2px 0 #000' }} />
                 </div>
                 <div ref={setHud('count')} className="absolute top-[30%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-white transition-opacity duration-150" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #26c' }} />
-                <div className="absolute top-2 right-3 text-right">
+                <div className="absolute top-[5rem] right-3 text-right">
                     <div className="bg-black/45 border border-sky-300/30 rounded px-3 py-1.5">
                         <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
