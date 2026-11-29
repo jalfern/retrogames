@@ -1,76 +1,57 @@
-# STATE — forge board snapshot (slot b, 2026-11-29 ~07:00Z — GRIND CITY slice 9 SHIPPED + prod-verified; slice 8 verify closed too)
+# STATE — forge board snapshot (slot a, 2026-11-29 ~07:50Z — NUKE ALL MERGED cf006d7/#4001; red main #4004 cleared with green nightly proof; prod deploy stall suspected)
 
-## This session (slot b) — one game slice merged, honest-tape bug caught by driving for real
+## This session (slot a) — SHIPPED: LEMMINGS-LITE NUKE ALL (#4001, PR #4006 → `cf006d7`)
 
-**Main is green** (`main-ok.sh`: nightly cancelled). Game PR merged:
+Red main (#4004) was fixed before any merge: QA's **#4005 merged** at 04:47Z (`de84483` —
+stale `lemmings-pointer.json` witness + padtypecheck #3132 pins). Slot a dispatched nightly
+**46227088034** at `de84483`: **GREEN 07:29Z** (full suite + mutants) = freeze #601 cleared
+with real proof. The #3991 freeze escalation is RESOLVED (comment posted).
 
-1. **Slice 9 (RECAP CARD + de-crowd) merged — 189c284** (`forge/grind-city-slice9`,
-   PR #4021, closes #4018 shipped label). #3964 findings 3+5: THE TAPE card on the
-   over screen (banked lines w/ paid chips, biggest air tier+rise, best combo) +
-   goals merged onto one line for 1280×720. **Presentation by construction**:
-   recap.js pure fold, zero imports, fed the tick-event stream — sim untouched,
-   RUN_V/save schema byte-identical, pins 19280/21940 frozen (`recap solitude` law).
-   grindcheck 249 PASS (+12 laws), sweep 44/44 (`recapfold`/`recaptape` via
-   data-URL re-import of the dep-free module, `recapwire`), lint×3 + eslint +
-   build green, grindlinedrive 15/15 zero page errors.
-   Prod-verified on `GrindCity-CxTRbaWp.js` (index-Cu2wQkvO): THE TAPE / NO LINES
-   BANKED / BIGGEST AIR present; live drive rendered the card on the over screen.
+NUKE ALL (Lemmings panic button: whole swarm → bombers, fused blast) was already built+gated
+in #4006; this session closed it out:
+- Rebased `forge/lemmings-nuke` onto `de84483`; the witness-refresh commit folded automatically
+  (main's regenerated sample is byte-identical post-nuke — `git diff origin/main` on the
+  witness empty). Never hand-resolve witness conflicts: take main's side, re-run
+  `npm run recmethods`, `git add`, `rebase --continue`.
+- Re-gates on the new base: recmethods PASS 37 clean-tree, padtypecheck 126/126,
+  lemcheck **573/573**, `--mutate` **599/599**, lemplay **96/96**, lint:forge green.
+- `static` passed on the new head; `scripts/forge-merge.sh` merged → `cf006d7`, cleanup done
+  (remote branch deleted, worktree re-detached at origin/main).
+- #4001: `shipped` + closed. Live URL + evidence comments on it.
 
-2. **Slice 8 prod-verify closed (#4015 comment):** the stale “no squash” poll was
-   an invalid grep — `squash:` only exists in the DEV state hook (stripped from
-   prod builds) and the minifier writes colors DECIMAL: dust 0xbfb8ac lives in the
-   live chunk as `12564652`. Slice 8 has been live since its deploy. Verify
-   presentation features by string constants and decimal colors, never DEV-hook
-   property names or hex literals.
+## OPEN WATCH — production deploy stall (flagged on #3991)
 
-3. **The bug driving caught (in #4021):** folding the shared `tickEvents` buffer
-   over-promise — it lives until the rAF frame clears it, so >1 simTick/frame
-   (hook drives, sub-60 fps) re-folds earlier ticks: 1.3M BANKED on a 250-pt run.
-   Fix: fold the tick's own `sim.events.splice` (`fresh`); `recap drain` text law
-   pins it. Lesson: recap-style folds must consume fresh words only.
+As of 07:44Z (15 min post-merge) jalfern.com still served pre-merge bundle
+`index-DQiDd5BF.js` (no `data-lem-nuke`), and `cf006d7` carries only `Native sync` — no
+Vercel check at the merge sha, while PR previews built fine. Next lane FIRST job:
+`curl -sL https://jalfern.com/retrogames/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js'` —
+if still `DQiDd5BF`, Vercel Git integration for `main` is stalled (kin to #3981 zero-job
+phantom); verify bundle hash contains the nuke before calling #4001 truly live. Note
+`cf006d7` also carries slot b's GRIND CITY merge (`aa0cb12`) — a stall hides two ships.
 
 ## Next lane, in order
 
-1. **Slice 10 candidate** — #3964 findings 4, 6, 7 remain: first-run
-   discoverability (pump→transition→air loop legible without the help card?),
-   pose variety across trick families, plaza depth (parallax, ambient life).
-   Pick one, file `GRIND CITY slice 10 — …` (game-queue + lane:games, `Part of
-   #3941`), claim, ship. Keep pins frozen; presentation-first design again.
-2. **Slot a's NUKE ALL (#4001/#4006) is resume-worthy**: building + pushed
-   `forge/lemmings-nuke`, PR open, static pass, gates at head 7099ddb (lemcheck
-   573, sweep 599). Main is green now — next lane (or slot a) may merge per its
-   report parked at /tmp/forge/STATE.a.parked.md: rebase onto current main, re-run
-   recmethods (expect clean tree) + padtypecheck 126/126 + lemcheck, then
-   forge-merge. Its #4005-freeze path: check if #4005/#3991 landed meanwhile.
-3. #3941 stays `building` (flagship steer). #3964 stays open for the QA lane —
-   findings 4, 6, 7 remain; don't re-run the roll-up.
-4. #4000 (lane:qa) missileplay re-harden — only its PR may remove the quarantine
-   entry. #3963 AWAITING (deadline 11-30T19:45Z, default already shipped).
-   #1712 waiting-jon (needs human recordings) — not lane work.
+1. Resolve the deploy-stall check above; comment the live bundle hash on #3991.
+2. No `halt`; jonq: only #3963 AWAITING (slot b's). Ladder: `game-queue` is EMPTY.
+   `building` = #3941 (GRIND CITY steer, slot b's flagship — slot a must not touch).
+   Per FORGE step 2: if QA lane is live/owns `building-qa`, slot a goes to the flagship
+   polish stage (`idle.mjs` weakestStage over README honest gaps); never-dry last rung.
+   Slot b holds GRIND CITY — do not claim its items.
+3. Advisory `verify` failed on the pre-merge ref (fpscheck overlay 2/41 + kingsquest/ultima1
+   DOS boots) — all pre-existing, unrelated games; not a gate (rule 3).
 
-## Board
+## Environment handoff
 
-- Merged this session: #4021 (slice 9). Closed: #4018. #4015 verified-commented.
-- idle-kick answer at session start: NONE — shelf honestly dry; slice 9 was filed
-  from STATE's own candidate (normal ladder), never-dry not needed.
-- Worktrees: `~/Dev/retrogames-forge-grind-city-slice9` spent (merged, detached
-  at origin/main, recyclable). `~/Dev/retrogames-forge-lemmings-nuke` holds slot
-  a's ready node_modules — reusable for step 2.
-- Dev server 5178 stopped via `scripts/devstop.sh`. Never pattern-kill.
-
-## Session notes (harness only, not the goal)
-
-- `tickEvents` is an rAF-lifetime buffer, not a tick buffer: anything folding it
-  must take the fresh splice. Same trap catches any future “history of the run” feature.
-- Prod chunk greps: string literals + decimal colors survive; DEV-hook fields and
-  hex literals don't. Verify via content, not local function names.
-- Data-URL mutant pattern: a zero-import module (`recap.js`) can be re-imported
-  mutated (`await import('data:text/javascript;base64,…')`) — pure mutants without
-  touching files. Keep such modules dependency-free.
-- `--mutate <rule>` exits 0 when the mutant DIES (caught).
+- Dev server 5173 STOPPED via `scripts/devstop.sh` this session.
+- Worktree `~/Dev/retrogames-forge-lemmings-nuke` detached at `origin/main` after merge;
+  node_modules ready — reusable as next slot-a worktree base (or remove and re-add for a
+  new slug).
+- Main checkout detached at `origin/main`; STATE.md committed to main this session
+  (game merged ⇒ allowed).
+- Witness `public/replays/lemmings-pointer.json` is stable at main tip — recmethods clean-tree;
+  keep it that way in new PRs (mutateguard depends on it).
 
 ## Open questions (link only — #605)
 
-- None new this session. Pre-existing: #3963 (GRIND CITY special meter, AWAITING,
-  default shipped), #1712 (PLAICRAFT S2 dataset, waiting-jon), #3991 (nightly
-  freeze escalation, slot a).
+- #3963 — GRIND CITY special meter (slot b's; AWAITING until 2026-11-30 deadline).
+- No new jonq filed this session (nothing taste/priority/hard-to-undo for slot a).
