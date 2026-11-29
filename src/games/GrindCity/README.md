@@ -944,6 +944,52 @@ right: **no geometry, codec, keeper or cabinet change** — pure catalog data.
   `IN BUDGET`/`1 ◆ SHORT` on new rungs, `SWIM CAP` buys → `buy-helm`, and
   `MAPLE` refuses out loud with the true gap at one gem.
 
+## Keeper round 2 (#4121): hero lines, gear previews, the fitout read, shelf keys
+
+The follow-up round to #4115/#4119 — four beats at the counter, all
+presentation (the sim and the store codec never hear about any of it;
+`RUN_V` stays 7):
+
+- **Hero decks speak** (`keeperBuy`): `NEON LINE` and `MEGA MIDNIGHT` — the
+  poster decks — get their own named lines (`buy-hero-*`, mood happy). The
+  precedence chain is now `flip > fitout > crown(buy-top-*) > hero > slot`;
+  every other deck keeps `buy-deck`. (This is the first slice of the
+  per-brand-line polish #4115 deferred; the other seven decks stay on slot
+  voices.)
+- **The fitout read** (`shop.js: fullyDressed` — helm + pads + skates all
+  cost > 0, derived from what is WORN, never stored): the greet answers a
+  dressed customer with `greet-fitout` (mood wow; outranks `rich`/`new`/
+  `regular`, loses to `buyback`; can never co-fire with barefoot — sock
+  feet are the free tier), and the purchase that **completes** the fitout
+  (not dressed before the buy, dressed after) speaks `buy-fitout`.
+  Equipping among already-owned gear never fakes it — the beat is wired
+  only into `doBuy`.
+- **Gear previews** (`GearIcon`, index.jsx): every shelf row shows a 24px
+  icon painted from the catalog fields themselves — deck plank + grip tape +
+  wheels (+ glow rim when `glow`, chrome glint when `metal ≥ 0.4`), helm
+  dome + darker brim, pad knee/shin blocks (BARE BONES, kit 0, stays an
+  outline), skate boot over its sole. Solid pad blocks carry a light outline
+  so dark armour reads on black rows. One source of truth: the icons have no
+  palette of their own, and each svg carries `data-q="icon-<id>"` for drives.
+- **Per-shelf sound keys** (`music.js: KEEPER_SLOT_KEYS`): `keeperSay(line,
+  slotKey)` transposes the mood contour by the shelf's root — deck 0 (deck
+  clicks byte-identical to before), helm +3, pad +5, skate +7 (the bed's
+  A–C–D–E run) — so the ear learns which shelf a click came from. Buy,
+  equip, both refusals and the sock sale carry their key; greet and chatter
+  keep the natural root.
+- **Harness**: fitout truth table (fresh/two-paid/dressed/undress-each-way),
+  greet precedence through the fitout (incl. dressed+rich → wow, dressed+
+  buyback → buyback), buy precedence through flip/fitout/crown/hero, the
+  wow-mood whitelist, the key table (four roots distinct mod 12, deck 0),
+  transposition + key-passing wiring, icon wiring (one component, catalog
+  fields, per-id data-q). Mutants `keephero` (heroes demoted to slot voice),
+  `keepfitout` (buy stops reading the fitout), `keepfitgreet` (greet stops
+  reading it), `keepslotkeys` (roots flatten to one key) — all die.
+  `grindshopdrive` is 52/52: 24 icons in the browser, catalog colours paint
+  the NEON/CRANIUM icons and BARE BONES stays outlined, NEON buys → named
+  hero line, mid-fitout buys stay by-slot, the completing buy says the wow,
+  and walking back in greets the fitout.
+
 ## Cameras and the run replay (#3225)
 
 

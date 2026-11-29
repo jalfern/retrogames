@@ -16,9 +16,12 @@
 //   - the deeper shelf (#3941 slice 19): every catalog row renders in the till,
 //     new rungs price honestly, and a mid-tier buy dresses, persists and speaks
 //     by slot just like the founding rows,
+//   - keeper round 2 (#4121): every row shows its own 24px preview painted from
+//     the catalog's colours, the hero decks name themselves, and the buy that
+//     completes the fitout gets the wow — then the keeper greets it,
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { SLOTS } from '../src/games/GrindCity/shop.js'
+import { SLOTS, freshShop, bankGems, buy, packShop } from '../src/games/GrindCity/shop.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const URL = BASE.includes('style=') ? BASE : BASE + (BASE.includes('?') ? '&' : '?') + 'style=4'
@@ -315,6 +318,82 @@ await page.click('[data-q="shop-chip"]')
             && kd && kd.text.includes('Short by 7 ◆') && o.shop.wallet === 1,
             `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
     }
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+
+// ── #4121 keeper round 2 — previews, hero lines, the fitout read ─────────
+await page.click('[data-q="shop-chip"]')
+{
+    const ids = SLOTS.flatMap((s) => s.items.map((g) => g.id))
+    r.check('#4121 — the shelf looks like a shop: every row carries its own 24px preview icon, exactly one per catalog id',
+        await page.evaluate((list) => list.every((id) => {
+            const row = document.querySelector(`[data-q="gear-${id}"]`)
+            const ic = row && row.querySelector(`svg[data-q="icon-${id}"]`)
+            return !!ic && ic.getAttribute('viewBox') === '0 0 24 24'
+        }) && document.querySelectorAll('[data-q^="icon-"]').length === list.length, ids),
+        `${await page.evaluate(() => document.querySelectorAll('[data-q^="icon-"]').length)} icons / ${ids.length} rows`)
+    r.check('#4121 — the previews paint straight from the catalog: NEON carries its underside, tape and wheel colours, CRANIUM its helm red, and BARE BONES (kit 0) stays an outline — nothing solid painted',
+        await page.evaluate(() => {
+            const paint = (id) => [...document.querySelectorAll(`[data-q="icon-${id}"] *`)]
+                .flatMap((n) => [n.getAttribute('fill'), n.getAttribute('stroke')].filter(Boolean))
+            const neon = paint('neon'); const cranium = paint('cranium'); const bare = paint('none')
+            return neon.includes('#7dffb0') && neon.includes('#102018') && neon.includes('#36e0ff')
+                && cranium.includes('#e8503a')
+                && bare.length > 0 && bare.every((f) => f === 'none' || f === '#ffffff')
+        }))
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+// honest seeds: the drive paints its own stores, then reloads through the real load door
+const seedV2 = async (shop) => {
+    await page.evaluate((raw) => { try { window.localStorage.setItem('grindcity.shop.v2', raw) } catch { /* no store */ } }, packShop(shop))
+    await page.reload()
+    await waitForHook()
+    await page.waitForTimeout(250)
+}
+// hero decks speak for themselves
+await seedV2(bankGems(freshShop(), 20).shop)
+await page.click('[data-q="shop-chip"]')
+await page.click('[data-q="gear-neon"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'neon', { timeout: 3000 })
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4121 — the hero deck takes its own headline: buy-hero-neon, mood happy, NEON LINE named in the bubble (not the generic plank line)',
+        o.keeper && o.keeper.id === 'buy-hero-neon' && o.keeper.mood === 'happy'
+        && kd && kd.text.includes('NEON LINE') && kd.text.includes('night shift'), `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+// the fitout: fourteen gems buy the cheapest paid helm+pads+skates (13 ◆) — the
+// third purchase completes the fitout and gets the wow, and walking back in
+// greets it (a gem left in the pocket keeps the chip lit: a 0-wallet lobby
+// honestly hides the till — existing law, not this slice)
+await seedV2(bankGems(freshShop(), 14).shop)
+await page.click('[data-q="shop-chip"]')
+for (const [id, expect, slotKey, wornId] of [['cranium', 'buy-helm', 'helm', 'cranium'], ['shell', 'buy-pad', 'pad', 'shell']]) {
+    await page.click(`[data-q="gear-${id}"] [role="button"]`)
+    await page.waitForFunction(([k, v]) => window.__grindTest.state().shop.wear[k] === v, [slotKey, wornId], { timeout: 3000 })
+    const o = await st()
+    r.check(`#4121 — mid-fitout buys still speak by slot (${expect}): no premature wow`,
+        o.keeper && o.keeper.id === expect && o.keeper.mood === 'happy', JSON.stringify(o.keeper))
+}
+await page.click('[data-q="gear-foam"] [role="button"]')
+await page.waitForTimeout(150)
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4121 — the completing buy gets the wow: buy-fitout on the contract, mood wow, and the bubble names the full fitout',
+        o.keeper && o.keeper.id === 'buy-fitout' && o.keeper.mood === 'wow'
+        && kd && kd.text.includes('fitout') && kd.text.includes('go wreck it'), `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+await page.click('[data-q="shop-chip"]')
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4121 — the keeper reads the fitout on the way back in: greet-fitout, mood wow, "you look the part" — worn beats carried',
+        o.keeper && o.keeper.id === 'greet-fitout' && o.keeper.mood === 'wow'
+        && kd && kd.text.includes('look the part'), `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
 }
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)

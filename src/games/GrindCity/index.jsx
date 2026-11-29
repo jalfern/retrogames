@@ -70,8 +70,8 @@ const GearIcon = ({ slotKey, g, dim }) => (
             {g.metal >= 0.4 && <path d="M7.5 12.5 Q8 7.5 11.5 6.8" stroke="#ffffff" strokeWidth="1.4" fill="none" opacity="0.6" strokeLinecap="round" />}
         </>)}
         {slotKey === 'pad' && (g.kit > 0 ? (<>
-            <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} />
-            <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} />
+            <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+            <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="#000000" opacity="0.22" />
             <rect x="7" y="4.6" width="4.5" height="1.4" rx="0.7" fill="#ffffff" opacity="0.4" />
         </>) : (<>
