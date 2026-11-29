@@ -575,7 +575,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase === 'play' && !paused && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

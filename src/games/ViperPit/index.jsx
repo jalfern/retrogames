@@ -1562,7 +1562,7 @@ const ViperPitGame = () => {
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && !desync && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

@@ -974,7 +974,7 @@ const MissileCommandGame = () => {
                     #3630 slice 2: hidden in hot-seat — there the gunner owns seat 2. */}
                 {!attractUi && watching && <WatchToast className="fixed z-50" />}
                 {!attractUi && !paused && !twoP && (
-                    <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(3.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                         <WatchButton on={watching} />
                     </div>
                 )}
