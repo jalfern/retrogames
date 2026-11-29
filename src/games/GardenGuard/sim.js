@@ -57,6 +57,10 @@ export const ENEMIES = {
     pup: { id: 'pup', name: 'Pup', hp: 34, speed: 34, r: 18, dps: 14, score: 6, color: '#9ecb5a' },
     brute: { id: 'brute', name: 'Brute', hp: 150, speed: 12, r: 30, dps: 40, score: 40, color: '#5d8a34' },
     warlord: { id: 'warlord', name: 'Warlord', hp: 700, speed: 9, r: 40, dps: 80, score: 600, color: '#3f6b22' },
+    // #4045: the Warlord's thrown rider. The lineage's Imp is a threat by depth,
+    // not by muscle — it lands behind the shooting line and nibbles the economy,
+    // so it must be small in hp and big in nerve.
+    imp: { id: 'imp', name: 'Imp', hp: 28, speed: 46, r: 14, dps: 12, score: 20, color: '#b9d46a' },
 }
 export const LEVELS = [
     { pool: ['grunt', 'sprinter'], waves: 3, perWave: 2 },
@@ -308,10 +312,37 @@ export function spawnEnemy(g, type, lane) {
     g.enemies.push({ id: type, r: lane, x: SPAWN_X + roll(g) * 26, hp: def.hp, maxHp: def.hp, slow: 1, slowT: 0, anim: roll(g) * 6, eat: 0 })
 }
 
+// #4045: the half-health throw, once per Warlord. The lineage hurls its rider
+// ~2–3 tiles deep — past the front line, into the economy. Same lane (the club
+// arm swings forward, not sideways); distance rolls on the sim LCG so every
+// replay lands the same runt on the same tile.
+export function throwImp(g, e) {
+    e.threw = 1
+    const def = ENEMIES.imp
+    const flyDur = 0.7 + roll(g) * 0.2
+    const landX = Math.max(HOUSE_X + CW * 0.6, e.x - (CW * 2.2 + roll(g) * CW * 1.2))
+    g.enemies.push({ id: 'imp', r: e.r, x: e.x, x0: e.x, landX, fly: flyDur, flyDur, hp: def.hp, maxHp: def.hp, slow: 1, slowT: 0, anim: roll(g) * 6, eat: 0 })
+    g.events.push({ t: 'throw', x: e.x, y: rowY(e.r) - 30, r: e.r })
+}
+
 function enemiesStep(g, dt) {
     for (const e of g.enemies) {
         e.anim += dt * (6 + ENEMIES[e.id].speed * 0.2)
         if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 1 }
+        // #4045: the smash is a commitment — the club comes down and the Warlord
+        // plants its feet for the swing. A fraction of a second of recovery keeps
+        // it a *siege* beat (each defender costs one thud, not the whole row).
+        if (e.swT > 0) { e.swT -= dt; continue }
+        // #4045: an airborne Imp belongs to the arc, not the lawn — it walks no
+        // step, bites nothing, and cannot be touched until it lands (see damage/
+        // projStep/targeting, which all honour fly).
+        if (e.fly > 0) {
+            e.fly -= dt
+            const fr = 1 - Math.max(0, e.fly) / e.flyDur
+            e.x = e.x0 + (e.landX - e.x0) * fr
+            if (e.fly <= 0) { e.fly = 0; e.x = e.landX; g.events.push({ t: 'land', x: e.x, y: rowY(e.r), r: e.r }) }
+            continue
+        }
         // find the plant it is eating (nearest defender at or left of its front)
         const def = ENEMIES[e.id]
         let eatP = null
@@ -322,6 +353,17 @@ function enemiesStep(g, dt) {
             if (px <= e.x + 6 && px >= e.x - CW * 0.6) { if (!eatP || px > colX(eatP.c)) eatP = p }
         }
         if (eatP) {
+            if (e.id === 'warlord') {
+                // #4045: the big one does not nibble. In the lineage the boss's
+                // signature is the club — the defender under it is simply gone
+                // (340hp walls included). dps stays on the sheet for the sound
+                // of the bite; the giant's bite is a different verb.
+                eatP.hp = 0
+                e.eat = 1
+                e.swT = 0.7
+                g.events.push({ t: 'smash', x: colX(eatP.c), y: rowY(e.r), r: e.r })
+                continue
+            }
             e.eat = 1
             eatP.hp -= def.dps * dt
             continue
@@ -351,7 +393,7 @@ function defendersStep(g, dt) {
     for (const p of g.plants) {
         const def = PLANTS[p.type]
         if (def.kind === 'shooter' || def.kind === 'frost') {
-            const target = g.enemies.some((e) => e.r === p.r && e.x > colX(p.c) - 8 && e.hp > 0)
+            const target = g.enemies.some((e) => e.r === p.r && e.x > colX(p.c) - 8 && e.hp > 0 && !(e.fly > 0))
             p.cool -= dt
             if (target && p.cool <= 0) {
                 p.cool = def.rate
@@ -387,7 +429,7 @@ function projStep(g, dt) {
         if (pr.kind === 'lob') pr.lobT += dt
         if (pr.kind === 'lob') pr.y = rowY(pr.r) - Math.sin(Math.min(1, pr.x / 300) * Math.PI) * 40
         for (const e of g.enemies) {
-            if (e.r !== pr.r || e.hp <= 0) continue
+            if (e.r !== pr.r || e.hp <= 0 || e.fly > 0) continue
             if (Math.abs(e.x - pr.x) <= ENEMIES[e.id].r + 6) {
                 if (pr.splash) {
                     g.events.push({ t: 'splat', x: pr.x, y: pr.y })
@@ -406,7 +448,14 @@ function projStep(g, dt) {
     g.projs = g.projs.filter((p) => !p.dead)
 }
 
-function damage(g, e, dmg) { e.hp -= dmg; if (e.hp <= 0 && !e.dead) { e.dead = true; g.score += ENEMIES[e.id].score; g.events.push({ t: 'kill', id: e.id, x: e.x, y: rowY(e.r) }) } }
+function damage(g, e, dmg) {
+    if (e.fly > 0) return // the arc is immunity; ground rules resume on landing
+    e.hp -= dmg
+    // #4045: hurt past half its bulk and the giant answers with its rider —
+    // exactly once, mid-air kills included (a corpse throws nothing).
+    if (e.id === 'warlord' && !e.threw && e.hp > 0 && e.hp <= e.maxHp * 0.5) throwImp(g, e)
+    if (e.hp <= 0 && !e.dead) { e.dead = true; g.score += ENEMIES[e.id].score; g.events.push({ t: 'kill', id: e.id, x: e.x, y: rowY(e.r) }) }
+}
 
 function cleanDead(g) {
     g.plants = g.plants.filter((p) => p.hp > 0)
@@ -418,7 +467,7 @@ function mowerStep(g, dt) {
         if (g.mowerRun[r] > 0) {
             g.mowerRun[r] += dt * 520
             const mx = g.mowerRun[r]
-            for (const e of g.enemies) if (e.r === r && e.x <= mx + 30) damage(g, e, 100000)
+            for (const e of g.enemies) if (e.r === r && e.x <= mx + 30 && !(e.fly > 0)) damage(g, e, 100000)
             cleanDead(g)
             if (mx > W + 80) g.mowerRun[r] = 0 // the scarecrow has crossed off-screen
         }

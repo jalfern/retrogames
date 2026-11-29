@@ -148,6 +148,22 @@ const GardenGuardGame = () => {
                     case 'boom': audioController.playNoise(0.42, 0.16); shake = 10; if (live) burst(e.x, e.y, 26, '#ff8a3a', 5); break
                     case 'mow': audioController.playNoise(0.5, 0.14); audioController.playSweep(160, 120, 0.4, 'sawtooth', 0.08); shake = 8; if (live) burst(HOUSE_X + 130, rowY(e.r), 14, '#c9c9d2', 4); break
                     case 'breach': audioController.playSweep(320, 80, 0.5, 'sawtooth', 0.12); shake = 12; if (live) burst(HOUSE_X + 10, rowY(e.r), 22, '#e23b2e', 4); break
+                    // #4045: the giant's verbs. The smash is heavier than any
+                    // bite — a thud you feel in the chest, splintered green, and
+                    // the whole screen dips.
+                    case 'smash':
+                        audioController.playNoise(0.28, 0.16); audioController.playTone(85, 0.2, 'square', 0.14)
+                        shake = Math.max(shake, 9)
+                        if (live) { burst(e.x, e.y, 12, '#5f8f3f', 3.6); burst(e.x, e.y + 10, 8, '#6b4a2a', 3, 'soil') }
+                        break
+                    case 'throw': // the runt leaves the shoulder with a whoop of air
+                        audioController.playSweep(220, 560, 0.3, 'triangle', 0.09)
+                        if (live) burst(e.x, e.y, 8, '#c9d94a', 3)
+                        break
+                    case 'land':
+                        audioController.playTone(150, 0.08, 'triangle', 0.08)
+                        if (live) burst(e.x, e.y + 14, 6, '#8a6a3a', 2.2, 'soil')
+                        break
                     case 'wave': audioController.playSweep(300, 520, 0.22, 'square', 0.06); if (live) say(`WAVE ${e.n}`); break
                     case 'bigwave': audioController.playSweep(220, 120, 0.5, 'sawtooth', 0.1); audioController.playNoise(0.5, 0.12); shake = 14; if (live) say('THE FINAL WAVE'); break
                     case 'level': if (live && e.level > 1) say(`LEVEL ${e.level} — the raid deepens`); break
@@ -168,7 +184,7 @@ const GardenGuardGame = () => {
                         audioController.playTone(980, 0.06, 'triangle', 0.03)
                         break
                     case 'kill': {
-                        const gruntBase = { grunt: 220, sprinter: 300, pup: 360, brute: 120, warlord: 90 }[e.id] || 240
+                        const gruntBase = { grunt: 220, sprinter: 300, pup: 360, brute: 120, warlord: 90, imp: 480 }[e.id] || 240
                         audioController.playSweep(gruntBase, gruntBase * 0.5, 0.16, 'sawtooth', 0.05)
                         if (live) burst(e.x, e.y, 9, '#8fce5a', 3)
                         break
