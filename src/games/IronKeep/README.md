@@ -103,6 +103,11 @@ it slides. Making the draw and the collision read one value is the whole trick.
 Pushing a door opens it (mobile-friendly: no "use" required); locked doors refuse and
 name the key. Enemies shove unlocked doors open on the way through, and the BFS field
 treats `D` as passable but never `L`/`G` — so a locked door genuinely stops the horde.
+Hall III **opens barred** (#4073): its two gates are iron-locked and the iron key sits
+in the west vault, which is what finally gives the Warden's gate-smash a stage to
+perform on (see Enemies). Note that unlocking leaves the tile `L` — the horde field
+never flows through a player-opened locked door (the Warden's smash route does, at
+`open >= 0.98`); a *broken* gate rewrites the tile to `D` and flows for everyone.
 
 A *half*-open door leaves a see-through gap in the top of its band, and the single DDA
 stops at the door tile — so without care that gap would show the near side's floor/
@@ -129,6 +134,15 @@ fireballs, keeps its distance), the Warden (3-shot fan, 220hp, charges).
   gunfire-hearing rule), and rebuilds the fields. The break is permanent and the
   shortcut stays open for the player too. The horde field never crosses a locked
   door, so the level law survives: only the Warden comes through.
+- **…and now the batter actually fires in normal play** (#4073): shipped levels left
+  every gate open or unlocked-it-yourself, so the smash route dead-ended at nothing
+  and the signature beat stayed a harness-only feature. Hall III opens barred (both
+  gates iron-locked, `L`), and the Warden **sentinels just inside the main gate**
+  (15.5,16.5 — was the far end) so the guaranteed opening skirmish lands inside its
+  11-tile wall-piercing hearing radius. Woken blocked, it walks the smash route and
+  splinters the gate you are standing in front of. The iron key in the west vault
+  keeps the choice honest: open it yourself and the Warden walks the open gate
+  instead — a door standing open is never battered (§7c pins both routes).
 - **Pathing is a BFS distance field** from the player, recomputed every 8 frames and
   on tile change; enemies walk downhill toward the lowest neighbour. Greedy
   "steer at the player" gets stuck on the first corner — `fpscheck` has a dedicated
@@ -152,6 +166,14 @@ fireballs, keeps its distance), the Warden (3-shot fan, 220hp, charges).
 Bolts are hitscan: segment-vs-circle against every enemy, nearest hit inside the wall
 distance from a DDA cast; 14% crit for double damage. The Lancer is a real projectile
 (`shots[]`) that detonates on walls and enemies.
+
+**Tap edges are consumed, never latched** (#4073): `input.queued` exists because a
+quick Space tap can begin and end between two 60 Hz samples (the bug `keepplay` was
+born from). But it used to be set at keydown and cleared *nowhere* — one press left
+the weapon auto-firing every cooldown for the rest of the run. update() now clears
+the latch at the check, and keepplay asserts the corollary: a second of no input
+puts exactly zero rounds downrange. (Symptom that gave it away: a harness law for a
+sealed hall saw its Warden woken by phantom gunfire three rooms away.)
 
 ## Layout gotcha (shared component)
 
@@ -193,7 +215,8 @@ los(x0,y0,x1,y1) solidAt(x,y) fieldAt(x,y) smashAt(x,y) art() perf()
 
 ## Harness — `npm run fpscheck`
 
-51 checks (§7b adds ten gate-smash laws, #4067). Geometry half runs in node (it imports `levels.js` directly — no DOM
+51 + 10 checks (§7b adds the ten gate-smash laws #4067, §7c the ten batter-stage
+laws #4073). Geometry half runs in node (it imports `levels.js` directly — no DOM
 there); gameplay half drives Chrome through `openGame(browser, { hook: '__keepTest' })`,
 the generalised sibling of `openMario`.
 
@@ -204,6 +227,7 @@ the generalised sibling of `openMario`.
 | Simulation | wall is impassable (stops at 9.69 of the 9.72 limit), forward motion, door slides open on push, gold door refuses then accepts the key and says so |
 | Combat | bolts wound then kill and score, pickups resupply, **hound paths 10 tiles with no LOS**, Warden wakes and dies to the Lancer |
 | Gate-smash (#4067) | horde field stops at a gold gate and a grunt never opens it, **the smash route crosses where the horde field stops**, telegraphed wind-up + say-line, gate splinters (open, unlocked, walkable), chase resumes through the gap, only the barred gate is broken |
+| Batter stage (#4073) | black hall opens barred at both gates, iron key in the vault, horde field dead-ends at the sentinel Warden, the route crosses the bar, wind-up → splinter → chase through the breach at the gate the player stands at, shrine gate stays barred, and the quiet key-route is proven never to batter |
 | Flow | exit clears the hall and loads the next, death spends a life and restarts, last exit reaches `win` (not a hang), frame budget, zero page errors |
 | Audio | the analyser tap shows signal while the dungeon track plays (same idea as `audcheck`) |
 
@@ -222,9 +246,11 @@ npm run shot -- --url http://localhost:5173/retrogames/ironkeep \
 path. A keydown+keyup that both land between two 60Hz samples never reaches
 `update()` under `step(n)`, yet happens constantly in a browser: a quick Space tap
 was silently doing nothing and every check stayed green. `scripts/keepplay.mjs` walks,
-taps, runs and strafes with real keyboard events only, and asserts the two invariants
-that bug violates — a tap registers, and the cooldown still throttles (2–3 shots from
-6 fast taps, not 0 and not 6). If you touch input handling, run both.
+taps, runs and strafes with real keyboard events only, and asserts the three invariants
+that class of bug violates — a tap registers, the cooldown still throttles (2–3 shots
+from 6 fast taps, not 0 and not 6), and the gun falls silent after the last tap
+(#4073's auto-fire leak passed the first two for months; only the quiescence law
+catches it). If you touch input handling, run both.
 
 ## Known gaps / next steps
 
@@ -233,9 +259,11 @@ that bug violates — a tap registers, and the cooldown still throttles (2–3 s
    and sprite math consistently — do it as one change or not at all.
 - **No stairs, slopes, or multi-height sectors** — that is the Doom line, and this
   engine deliberately does not cross it.
-- **Only the Warden handles locked doors** (#4067 broke the boss through): the horde
+- ~~**Only the Warden handles locked doors** (#4067 broke the boss through): the horde
   still stops and mills. Grunt "ram the door" behaviour would be noise anyway — the
-  gate-break is the boss's signature.
+  gate-break is the boss's signature.~~ #4073 gave the beat its stage: Hall III opens
+  barred, the Warden sentinels the main gate, and the batter fires in normal play
+  (see Enemies). Milling grunts stay by design — the break is the boss's signature.
 - **Floor cast is stride-2** and the far-row cutoff (`FOG * 1.25`) can leave a faint
   band at the horizon in long halls.
 - **Sprites are 16×24.** Deliberately chunky; point-blank enemies are blocks of pixels.
