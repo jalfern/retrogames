@@ -259,10 +259,10 @@ const QBertGame = () => {
             PA.text5(ctx, `1 ${String(s.players[0].score).padStart(6, '0')}`, 4, 3, on1 ? PA.chrome.active : PA.chrome.inactive, 1)
             PA.text5(ctx, `2 ${String(s.players[1].score).padStart(6, '0')}`, 4, 11, on2 ? PA.chrome.active : PA.chrome.inactive, 1)
             const lv = `ROUND ${s.level}`
-            PA.text5(ctx, lv, W / 2 - textWidth(lv, 1) / 2, 3, PA.chrome.round, 1)
+            PA.text5(ctx, lv, W / 2 - textWidth(lv, 2) / 2, 2, PA.chrome.round, 2)
             const left = 28 - neededCubes(s).length
             const pr = `${left}/28`
-            PA.text5(ctx, pr, W / 2 - textWidth(pr, 1) / 2, 11, PA.chrome.left, 1)
+            PA.text5(ctx, pr, W / 2 - textWidth(pr, 2) / 2, 13, PA.chrome.left, 2)
             for (let i = 0; i < s.players[s.active].lives; i++) PA.lifeGlyph(ctx, W - 8 - (i + 1) * 9, 3)
         }
 
