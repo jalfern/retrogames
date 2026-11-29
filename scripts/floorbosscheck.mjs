@@ -1304,7 +1304,8 @@ console.log('— first-time-player readability pass (#2254, source pins) —')
     ok(/t\.kind === 'toRack' \|\| t\.kind === 'toStock'/.test(ui) && /\(dx \/ len\) \* 14/.test(ui),
         'a selected bot draws a guide line to its target, started outside its own cell (#2254 item 4)')
     // attract marquee anchored to the canvas, above the footer band
-    ok(/bottom-\[20%\]/.test(ui) && /bottom-\[15%\]/.test(ui), 'attract marquee and watch line are anchored to the stage, clear of the footer (#2254 item 5)')
+    ok(/fillText\('PRESS Y TO WATCH THE PROVEN SHIFT'/.test(ui) && /FB_ATTRACT\[Math\.floor\(tick \/ 156\) % FB_ATTRACT\.length\]/.test(ui),
+        'attract marquee and watch line ride the canvas at fixed px above the footer band — #4061 supersedes the #2254 percentages: stage-% and outer-% scales disagreed and the WATCH pill clipped both lines (ART.md §6); canvas px cannot drift')
     ok(!/bottom-8 inset-x-0 flex justify-center pointer-events-none"/.test(ui),
         'the wrapper-bottom marquee (footer overlap) cannot come back (#2254 item 5)')
 }
@@ -2013,6 +2014,11 @@ console.log('— manners polish (#2700, source pins + attract sweep) —')
     ok(/gs\.ev\.length = 0 \/\/ no minute of stale events/.test(ui), 'the warm-up drains stale events — no minute of sound bursts into the painter (#2700)')
     ok(/GIVE WAY — CARTS DUCK INTO BAYS AND PASS/.test(ui), 'the attract card sells the new grammar in the shop window (#2700)')
     ok(/warmAttract\(\) \/\/ #2700: the first shop-window/.test(ui), 'the mount demo is warm too — the very first loop a visitor sees ducks (#2700)')
+    // #4061 (art pass): the shop window shows one message per slot (docs/ART.md §6)
+    ok(/const attractDuelOpen = \(\) => Math\.floor\(gs\.tick \/ 150\) % 2 === 0/.test(ui), '#4061: duel door cycles on a shared slot — one shop-window message at a time')
+    ok(/attractDuelOpen\(\) && px >= W \/ 2 - 110/.test(ui), '#4061: the duel tap window cycles with the door (no invisible tappable chip)')
+    ok(!/fillRect\(W \/ 2 - 110, 266/.test(ui), '#4061: the fixed second card under the duel chip cannot come back (five stacked texts was the bug)')
+    ok(/bottom: '24%'/.test(ui), '#4061: the attract WATCH pill keeps its pad-zone-legal outer anchor (watchphonecheck) — the marquee lines moved to the canvas instead')
     const simSrc = readFileSync(new URL('../src/games/FloorBoss/sim.js', import.meta.url), 'utf8')
     ok(!simSrc.includes('#2700'), 'the sim is untouched — manners live painter-side, the engine law stays byte-law (#1917)')
     // honest sweep: every shop-window seed must deliver its duck while a visitor watches
