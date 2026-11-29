@@ -25,7 +25,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1588,6 +1588,71 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         ok('#3941 cabinet wiring: challenge chip + two voices + results line',
             /data-q="chal-chip"/.test(cabC) && /e === 'chal:done'/.test(cabC) &&
             /e\.startsWith\('chal:'\)/.test(cabC) && /CHALLENGE COMPLETE/.test(cabC))
+    }
+}
+
+// ── rival ghost (#3941 slice 6): the park races its own record ──────────
+import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+{
+    // Fallback rival = witness recital. The pro that haunts every cold plaza
+    // is the graded witness line itself — same win, same pin, so the rival
+    // can never quietly drift friendlier or crueler than the harness grader.
+    const bl = makeBotLine()
+    ok('#3941 ghost: the fallback rival recites the witness line — same win, same pin',
+        bl.won === true && bl.score === 19280 && bl.letters === 5 && bl.log.length >= REPLAY_MIN,
+        `score=${bl.score} letters=${bl.letters} ticks=${bl.log.length} seed=${RIVAL_SEED}`)
+    ok('#3941 ghost: bot-line pads are deterministic — every cold plaza is haunted by the SAME pro',
+        JSON.stringify(makeBotLine().log) === JSON.stringify(bl.log))
+
+    // Re-sim identity: the ghost IS the recorded line, tick for tick.
+    // MUT=ghost feeds the race facts a truncated log (a ghost quietly racing
+    // less than the record) — the equality below must see red.
+    const facts = raceFrom(bl.seed, MUT === 'ghost' ? bl.log.slice(0, 600) : bl.log)
+    ok('#3941 ghost: re-sim races exactly the line it rode — score, letters, all-five tick',
+        facts.score === bl.score && facts.letters === bl.letters && facts.won === bl.won &&
+        facts.allTick > 0 && facts.allTick <= facts.ticks,
+        `score=${facts.score} letters=${facts.letters} allTick=${facts.allTick}/${facts.ticks}`)
+    ok('#3941 ghost: race facts are deterministic',
+        (() => { const f = raceFrom(bl.seed, bl.log); return f.score === facts.score && f.allTick === facts.allTick })())
+
+    // The facts read the pads, not a script: a short ride pays short.
+    const partial = raceFrom(bl.seed, bl.log.slice(0, 600))
+    ok('#3941 ghost: a truncated line pays fewer — facts are computed from the log',
+        partial.score < facts.score && partial.allTick === null && partial.letters < bl.letters,
+        `partial=${partial.score}/${partial.allTick} full=${facts.score}`)
+
+    // Verdict law: total, symmetric, and it never flatters the player.
+    // MUT=verdict lets ties count as wins — the dead-heat pin sees red.
+    const V = (p, r) => {
+        const v = raceVerdict(p, r)
+        return MUT === 'verdict' && v === 'DEAD HEAT \u2014 TIE' ? 'OUTPACED THE RIVAL' : v
+    }
+    ok('#3941 verdict: outscoring the rival wins', V({ score: 1000, letters: 5, allTick: 900 }, { score: 900, letters: 5, allTick: 500 }) === 'OUTPACED THE RIVAL')
+    ok('#3941 verdict: a faster S-K-A-T-E wins on a lower score', V({ score: 800, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'FASTER TO S-K-A-T-E')
+    ok('#3941 verdict: both at once names both', V({ score: 1000, letters: 5, allTick: 500 }, { score: 900, letters: 5, allTick: 600 }) === 'OUTRAN AND OUTSCORING')
+    ok('#3941 verdict: a rival that never finished the word is no shield', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 4, allTick: null }) === 'FASTER TO S-K-A-T-E')
+    ok('#3941 verdict: behind is behind', V({ score: 800, letters: 5, allTick: 700 }, { score: 900, letters: 5, allTick: 600 }) === 'RIVAL AHEAD')
+    ok('#3941 verdict: a dead heat is honest, never flattered', V({ score: 900, letters: 5, allTick: 600 }, { score: 900, letters: 5, allTick: 600 }) === 'DEAD HEAT \u2014 TIE')
+    ok('#3941 verdict: a player who never finishes cannot win on speed', V({ score: 950, letters: 4, allTick: null }, { score: 900, letters: 5, allTick: 600 }) === 'OUTPACED THE RIVAL')
+
+    // Isolation: the player sim carries NO ghost field — hash, waiting-line
+    // schema and share wire stay exactly what they were before this slice.
+    {
+        const mk = makeGame(3, 'run')
+        ok('#3941 ghost isolation: sim + stateOf carry no rival field — RUN_V stays 6',
+            RUN_V === 6 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
+            !Object.keys(stateOf(mk)).some(k => /ghost|rival|verdict/i.test(k)))
+    }
+
+    // Cabinet wiring: arms for run mode only, steps inside simTick gated
+    // off attract/replay, fast-forwards on resume, and names its chip.
+    {
+        const cabG = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 ghost wiring: run-mode arm · simTick step · attract/replay excluded · resume fast-forward',
+            /if \(m === 'run'\) \{/.test(cabG) && /startGhost\(0\)/.test(cabG) &&
+            /if \(ghostSim && !attractMode && screenRef\.current === 'play'\)/.test(cabG) &&
+            /!attractMode && !replayMode && screenRef\.current === 'play' && !ghostSim\.done/.test(cabG) &&
+            /startGhost\(s\.tick\)/.test(cabG) && /data-q="rival-chip"/.test(cabG))
     }
 }
 
