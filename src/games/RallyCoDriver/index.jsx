@@ -43,6 +43,19 @@ const SC = 1.1            // world units -> px
 const CY = H * 0.62       // the car's screen row
 const KM_PER_UNIT = 0.15 * 3.6 * 60 // v (units/tick) -> km/h at 60 Hz
 
+// #4083 night depth — the void is a graded dusk, not a flat fill, and the
+// roadside scenery catches the headlights within reach. All screen-space
+// presentation; sim.js is never touched here.
+const NIGHT_SKY = ['#0b1322', '#070c16', '#05070d', '#04060a'] // far -> near (rule 3: skies have gradients)
+const HORIZON_GLOW = 'rgba(96,118,158,0.16)' // dusk band where the sky meets the far tree-line
+const STAR_MIN_A = 0.2 // low-contrast screens must still read the stars
+const LIT_TREE = '#1e2a3b' // moon/headlight rim on the road-facing flank
+const LIT_ROCK = '#202938'
+const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
+const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
+const HEADLIGHT_RANGE = 110 // world units the cones genuinely reach
+const headLit = (d) => (d <= 0 ? 1 : Math.max(0, 1 - d / HEADLIGHT_RANGE))
+
 const G = GAMES.find((g) => g.label === 'RALLY CO-DRIVER')
 
 const ATTRACT_MSGS = [
@@ -755,22 +768,58 @@ export default function RallyCoDriver() {
             return d
         }
 
+        // the sky over a stage: seeded, so the stars are the same stars all
+        // stage (and every replay). Kept to the top band, where the glow reads
+        // as a distant horizon; size and alpha give them a little hierarchy.
+        const starsCache = new Map()
+        const starsFor = (seed) => {
+            let s = starsCache.get(seed)
+            if (!s) {
+                const rng = mulberry32((seed ^ 0xa17c5) | 0)
+                s = []
+                for (let i = 0; i < 30; i++) {
+                    const big = rng()
+                    s.push({
+                        x: Math.floor(rng() * W),
+                        y: Math.floor(2 + rng() * rng() * (H * 0.36)),
+                        s: big > 0.88 ? 2 : 1,
+                        a: STAR_MIN_A + rng() * 0.5,
+                    })
+                }
+                starsCache.set(seed, s)
+            }
+            return s
+        }
+
         const drawWorld = (g, brake = false) => {
             const car = g.car
             const p0 = stageAt(g.stage, car.s)
             const nx0 = -Math.sin(p0.heading), ny0 = Math.cos(p0.heading)
             cam = { x: p0.x + nx0 * car.lat, y: p0.y + ny0 * car.lat }
 
-            // night ground
-            ctx.fillStyle = '#060910'
+            // night ground: graded dusk (rule 3 — skies have gradients) with a
+            // faint horizon glow and a seeded star field that actually reads.
+            // The whole sky dims with the weather's fog so mist/rain swallow it.
+            const skyL = Math.max(0.35, Math.min(1, (g.w && g.w.fog) || 1))
+            const gsky = ctx.createLinearGradient(0, 0, 0, H)
+            gsky.addColorStop(0, NIGHT_SKY[0])
+            gsky.addColorStop(0.38, NIGHT_SKY[1])
+            gsky.addColorStop(0.72, NIGHT_SKY[2])
+            gsky.addColorStop(1, NIGHT_SKY[3])
+            ctx.fillStyle = gsky
             ctx.fillRect(0, 0, W, H)
-            // faint star field (static, cheap)
-            ctx.fillStyle = 'rgba(200,210,235,0.05)'
-            for (let i = 0; i < 24; i++) {
-                const sx = ((i * 733 + 91) % W)
-                const sy = ((i * 389 + 57) % H)
-                ctx.fillRect(sx, sy, 1, 1)
+            const glow = ctx.createLinearGradient(0, 0, 0, 34)
+            glow.addColorStop(0, HORIZON_GLOW)
+            glow.addColorStop(1, 'rgba(96,118,158,0)')
+            ctx.globalAlpha = skyL
+            ctx.fillStyle = glow
+            ctx.fillRect(0, 0, W, 34)
+            for (const st of starsFor(g.seed)) {
+                ctx.globalAlpha = st.a * skyL
+                ctx.fillStyle = '#cfd9ee'
+                ctx.fillRect(st.x, st.y, st.s, st.s)
             }
+            ctx.globalAlpha = 1
 
             const pts = roadPts(g)
             // fog cut: everything past it simply does not exist
@@ -842,9 +891,15 @@ export default function RallyCoDriver() {
                     ctx.lineTo(sx - dirx * 2 * q + ny * 3 * q * c.dir, sy - diry * 2 * q + nx * 3 * q * c.dir)
                     ctx.closePath()
                     ctx.fill()
+                    const hlc = headLit(cd)
+                    if (hlc > 0.08) { // reflective tips burn when the lights reach them
+                        ctx.globalAlpha = fogAlpha(cd) * hlc
+                        ctx.fillStyle = SPEC_CHEVRON
+                        ctx.fillRect(Math.round(sx + dirx * 2.4 * q), Math.round(sy + diry * 2.4 * q), 1, 1)
+                    }
                 }
             }
-            // reflector posts (#1427): severity-scaled amber mouth warns, white
+            // reflector posts (#1427): severity-scaled amber mouth warns,
             // exit count-markers past the apex, and matched pairs at true crests.
             // Pure data (postsFor, rallycheck-pinned); fog decides what exists.
             if (!g._posts) g._posts = postsFor(g.stage)
@@ -856,10 +911,19 @@ export default function RallyCoDriver() {
                 const p2 = stageAt(g.stage, p.s)
                 const nx = -Math.sin(p2.heading), ny = Math.cos(p2.heading)
                 ctx.globalAlpha = a
-                ctx.fillStyle = p.kind === 'amber' ? '#ffb03a' : p.kind === 'exit' ? '#dcd8cc' : '#8f9aab'
+                const col = p.kind === 'amber' ? '#ffb03a' : p.kind === 'exit' ? '#dcd8cc' : '#8f9aab'
+                ctx.fillStyle = col
+                const hlp = headLit(pd)
                 for (const sd of (p.side === 0 ? [-1, 1] : [p.side])) {
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p2.x + nx * sd * (ROAD_HALF + 4), p2.y + ny * sd * (ROAD_HALF + 4))
                     ctx.fillRect(sx - 1, sy - 1, 2, 2)
+                    if (hlp > 0.08) { // the reflector burns a hot core up close
+                        ctx.globalAlpha = a * hlp
+                        ctx.fillStyle = POST_CORE
+                        ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 1, 1)
+                        ctx.globalAlpha = a
+                        ctx.fillStyle = col
+                    }
                 }
             }
             ctx.globalAlpha = 1
@@ -876,14 +940,32 @@ export default function RallyCoDriver() {
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * it.side * it.off, p.y + ny * it.side * it.off)
                     ctx.globalAlpha = a
                     const k = it.size
+                    // which way the car (and its headlights) sit from this prop
+                    const lit = Math.sign(worldToScreen(ctx, cam.x, cam.y, p.x, p.y)[0] - sx) || 1
+                    const hl = headLit(d)
                     if (it.kind === 'tree') {
                         ctx.fillStyle = '#0c1119'
                         ctx.beginPath()
                         ctx.moveTo(sx, sy - 9 * k); ctx.lineTo(sx - 2.5 * k, sy); ctx.lineTo(sx + 2.5 * k, sy)
                         ctx.closePath(); ctx.fill()
+                        if (hl > 0.05) { // road-facing flank catches the lights
+                            ctx.globalAlpha = a * hl
+                            ctx.fillStyle = LIT_TREE
+                            ctx.beginPath()
+                            ctx.moveTo(sx + lit * 0.7 * k, sy - 7.6 * k)
+                            ctx.lineTo(sx + lit * 2.5 * k, sy); ctx.lineTo(sx + lit * 1.1 * k, sy)
+                            ctx.closePath(); ctx.fill()
+                            ctx.globalAlpha = a
+                        }
                     } else if (it.kind === 'rock') {
                         ctx.fillStyle = '#10151f'
                         ctx.fillRect(sx - 2 * k, sy - 1.5 * k, 4 * k, 3 * k)
+                        if (hl > 0.05) { // lit crown toward the road
+                            ctx.globalAlpha = a * hl
+                            ctx.fillStyle = LIT_ROCK
+                            ctx.fillRect(lit > 0 ? sx : sx - 2 * k, sy - 1.5 * k, 2 * k, 1.5 * k)
+                            ctx.globalAlpha = a
+                        }
                     } else {
                         ctx.fillStyle = '#0e1420'
                         ctx.fillRect(sx - k, sy - k, 2.2 * k, 1.8 * k)
@@ -927,8 +1009,8 @@ export default function RallyCoDriver() {
                 const end = pts[Math.min(visIdx, pts.length - 1)]
                 const [ex, ey] = worldToScreen(ctx, cam.x, cam.y, end.cx, end.cy)
                 const grad = ctx.createRadialGradient(ex, ey, 6, ex, ey, 90)
-                grad.addColorStop(0, 'rgba(6,9,16,0.9)')
-                grad.addColorStop(1, 'rgba(6,9,16,0)')
+                grad.addColorStop(0, 'rgba(13,20,36,0.88)') // the wall matches the dusk, so the road dissolves into haze, not under a dark curtain
+                grad.addColorStop(1, 'rgba(13,20,36,0)')
                 ctx.fillStyle = grad
                 ctx.fillRect(ex - 90, ey - 90, 180, 180)
             }
