@@ -61,3 +61,11 @@ export function chainLadder(n) {
 // Pure + total: finite gains scale proportionally; street play is untouched.
 export const ATTRACT_SFX = 0.55
 export const sfxGain = (g, attract) => g * (attract ? ATTRACT_SFX : 1)
+
+// #4121 item 7 — the till's shelf keys. Every keeper line rides its mood
+// contour (KEEPER_NOTES), but the ROOT says which shelf the click came from:
+// deck 0 (every deck click sounds byte-identical to before), helm +3, pad +5,
+// skate +7 — the A-minor run of the bed (A–C–D–E), four roots distinct by
+// ear, small enough that no contour goes shrill. Greet and chatter carry no
+// slot and stay on the natural root.
+export const KEEPER_SLOT_KEYS = { deck: 0, helm: 3, pad: 5, skate: 7 }
