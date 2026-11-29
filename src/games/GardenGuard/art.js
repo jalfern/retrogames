@@ -763,9 +763,21 @@ export function drawHud(ctx, g, bigUp) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; rr(ctx, pxx, pby, pbw, pbh, 5); ctx.fill()
     const frac = Math.min(1, (g.spawned) / Math.max(1, g.totalSpawns))
     ctx.fillStyle = bigUp ? '#e23b2e' : '#7cb042'; rr(ctx, pxx, pby, Math.max(pbh, pbw * frac), pbh, 5); ctx.fill()
-    // wave flag markers
+    // wave markers — minors get a tick; the big wave gets a pennant (#4052):
+    // a flag on a pole that flaps through the warn lead-in, warning painted
+    // where the horde will crest. g.sec drives the flap; state drives the rest.
     let acc = 0
-    for (const w of g.waves) { acc += w.entries.length; const fx = pxx + pbw * (acc / Math.max(1, g.totalSpawns)); ctx.fillStyle = w.big ? '#e23b2e' : '#4a7228'; ctx.fillRect(fx - 1, pby - 3, 2, 6) }
+    for (const w of g.waves) {
+        acc += w.entries.length
+        const fx = pxx + pbw * (acc / Math.max(1, g.totalSpawns))
+        if (!w.big) { ctx.fillStyle = '#4a7228'; ctx.fillRect(fx - 1, pby - 3, 2, 6); continue }
+        const lead = w.warned && !w.started
+        const flap = lead ? 0.55 + 0.45 * Math.sin((g.sec || 0) * 9) : 1
+        ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.moveTo(fx, pby + pbh); ctx.lineTo(fx, pby - 9); ctx.stroke()
+        ctx.fillStyle = `rgba(226,59,46,${(lead ? 0.45 + 0.55 * flap : 1).toFixed(3)})`
+        ctx.beginPath(); ctx.moveTo(fx, pby - 9); ctx.lineTo(fx + 7 + flap * 2, pby - 6.5); ctx.lineTo(fx, pby - 4); ctx.closePath(); ctx.fill()
+    }
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pxx + pbw * frac, pby + pbh / 2, 4, 0, 7); ctx.fill()
     ctx.strokeStyle = bigUp ? '#e23b2e' : 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.5; ctx.stroke()
     // scarecrow-mower pips: one per lane — gold while armed, grey once spent (#1832)

@@ -73,6 +73,9 @@ export const LEVELS = [
 // the level-clear acorn shower (#2336 gap 4): drops × value, exported so the
 // ceremony gates can pin the payout.
 export const SHOWER = { n: 7, val: 25 }
+// #4052: how far ahead of a big wave's first spawn the "approaching" warning
+// lands — the lineage's dread beat: hear it, then hold three seconds of prep.
+export const WARN_LEAD = 3
 
 // ------------------------------------------------------------ rng ----
 export const roll = (g) => { g.rs = (Math.imul(g.rs, 1664525) + 1013904223) >>> 0; return g.rs / 4294967296 }
@@ -171,7 +174,7 @@ function buildWaves(g, level) {
             }
             entries.push({ type, lane: Math.floor(roll(g) * ROWS) % ROWS, gap: 0.6 + roll(g) * 1.1 })
         }
-        waves.push({ entries, big, started: false, spawnAt: 0, i: 0 })
+        waves.push({ entries, big, started: false, spawnAt: 0, i: 0, warned: 0 })
     }
     return waves
 }
@@ -288,6 +291,15 @@ function waveMachine(g, dt) {
     void dt
     if (g.levelClearAt > 0) return
     const next = g.waves[g.waveIdx]
+    // #4052: the lineage's dread beat — BEFORE a big wave spawns, the horde
+    // announces itself (warn = WARN_LEAD world-seconds ahead of the first
+    // goblin, so the player banks, walls and holds the chili for the cluster).
+    // The rule consumes no roll and touches no hashed field: trajectories and
+    // hashes are untouched, only the event stream gains one 'warn' per level.
+    if (next && !next.started && next.big && !next.warned && g.sec >= g.nextWaveAt - WARN_LEAD) {
+        next.warned = 1
+        g.events.push({ t: 'warn' })
+    }
     if (next && !next.started && g.sec >= g.nextWaveAt) {
         next.started = true
         next.spawnAt = g.sec
@@ -511,6 +523,13 @@ export function waveProgress(g) {
 export function bigWaveUp(g) {
     const cur = g.waves[g.waveIdx]
     return !!(cur && cur.big && cur.started)
+}
+
+// #4052: true through the lead-in — the warned big wave has not spawned its
+// first goblin yet. Presentation (ribbon, pulse, pennant flap) hangs off this.
+export function bigWaveWarn(g) {
+    const cur = g.waves[g.waveIdx]
+    return !!(cur && cur.big && cur.warned && !cur.started)
 }
 
 // ------------------------------------------------------------- bot ----
