@@ -42,22 +42,37 @@ const KIND_COLOR = { crate: '#b98a4a', can: '#9fb8c8', coil: '#c07a3e' }
 const ITEM_DRAW = {
     // top-down cargo, drawn centered — crate / tin / copper coil
     crate: (ctx, x, y, s = 1) => {
-        ctx.fillStyle = '#8a6434'; ctx.fillRect(x - 5 * s, y - 5 * s, 10 * s, 10 * s)
-        ctx.fillStyle = '#b98a4a'; ctx.fillRect(x - 4.4 * s, y - 4.4 * s, 8.8 * s, 8.8 * s)
+        // two-tone body: a darker base rim + the lighter top face
+        ctx.fillStyle = '#6a4c26'; ctx.fillRect(x - 5 * s, y - 5 * s, 10 * s, 10 * s)
+        ctx.fillStyle = '#8a6434'; ctx.fillRect(x - 4 * s, y - 4 * s, 8 * s, 8 * s)
+        ctx.fillStyle = '#b98a4a'; ctx.fillRect(x - 3 * s, y - 3 * s, 6 * s, 6 * s)
+        // top-light edge highlight — a pale strip along the lit top face
+        ctx.fillStyle = '#e0c090'; ctx.fillRect(x - 3 * s, y - 3 * s, 6 * s, 1.2 * s)
+        // 1px darker base line along the bottom edge of the top face
+        ctx.fillStyle = '#54390f'; ctx.fillRect(x - 3 * s, y + 1.8 * s, 6 * s, 1.2 * s)
         ctx.strokeStyle = '#e8d9b8'; ctx.lineWidth = 1
-        ctx.beginPath(); ctx.moveTo(x, y - 4.4 * s); ctx.lineTo(x, y + 4.4 * s); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(x, y - 3 * s); ctx.lineTo(x, y + 3 * s); ctx.stroke()
     },
     can: (ctx, x, y, s = 1) => {
         ctx.fillStyle = '#6e8494'; ctx.beginPath(); ctx.arc(x, y, 4.4 * s, 0, Math.PI * 2); ctx.fill()
         ctx.fillStyle = '#c8d8e4'; ctx.beginPath(); ctx.arc(x, y, 3.2 * s, 0, Math.PI * 2); ctx.fill()
         ctx.strokeStyle = '#3e5568'; ctx.lineWidth = 1
         ctx.beginPath(); ctx.arc(x, y, 4.4 * s, 0, Math.PI * 2); ctx.stroke()
+        // top-light edge highlight — a bright arc across the upper rim
+        ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = 1.2 * s
+        ctx.beginPath(); ctx.arc(x, y, 3.2 * s, -2.5, -0.7); ctx.stroke()
+        // 1px darker base line — a darker arc along the bottom rim
+        ctx.strokeStyle = '#24384a'; ctx.lineWidth = 1.2 * s
+        ctx.beginPath(); ctx.arc(x, y, 4 * s, 0.4, Math.PI - 0.4); ctx.stroke()
     },
     coil: (ctx, x, y, s = 1) => {
         ctx.strokeStyle = '#a05f28'; ctx.lineWidth = 2.6 * s
         ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0, Math.PI * 2); ctx.stroke()
         ctx.strokeStyle = '#e0954e'; ctx.lineWidth = 1.4 * s
         ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0.5, 3.6); ctx.stroke()
+        // top-light edge highlight — a bright arc across the upper ring
+        ctx.strokeStyle = '#f0c088'; ctx.lineWidth = 1.2 * s
+        ctx.beginPath(); ctx.arc(x, y, 3.6 * s, -2.6, -0.5); ctx.stroke()
     },
 }
 const drawItem = (ctx, kind, x, y, s = 1) => (ITEM_DRAW[kind] || ITEM_DRAW.crate)(ctx, x, y, s)
@@ -655,9 +670,16 @@ const FloorBossGame = () => {
 
         const paintOutbound = (tick) => {
             for (const o of OUT_CELLS) {
-                ctx.fillStyle = '#16301f'; ctx.fillRect(PX(o.x), PY(o.y), TILE, TILE)
+                const px = PX(o.x), py = PY(o.y)
+                // two-tone body: a darker base + the lighter lit top face
+                ctx.fillStyle = '#12251b'; ctx.fillRect(px, py, TILE, TILE)
+                ctx.fillStyle = '#1b3d2a'; ctx.fillRect(px + 1, py + 1, TILE - 2, 9)
+                // top-light edge highlight along the lit top face
+                ctx.fillStyle = 'rgba(93,255,143,0.55)'; ctx.fillRect(px + 2, py + 2, TILE - 4, 1.5)
+                // 1px darker base line along the bottom of the pad
+                ctx.fillStyle = '#0d1c13'; ctx.fillRect(px + 1, py + TILE - 2.5, TILE - 2, 1.5)
                 ctx.strokeStyle = 'rgba(93,255,143,0.5)'; ctx.lineWidth = 1.5
-                ctx.strokeRect(PX(o.x) + 2, PY(o.y) + 2, TILE - 4, TILE - 4)
+                ctx.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4)
             }
             // staging — items stacked at the pad
             gs.staging.slice(0, 8).forEach((k, i) => {
@@ -678,6 +700,10 @@ const FloorBossGame = () => {
                 ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x + 3, y + 4, TILE - 2, TILE - 2)
                 ctx.fillStyle = '#20303c'; ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2)
                 ctx.fillStyle = '#2b4152'; ctx.fillRect(x + 1, y + 1, TILE - 2, 5)
+                // top-light edge highlight along the lit top face
+                ctx.fillStyle = '#3a5468'; ctx.fillRect(x + 1, y + 1, TILE - 2, 1.5)
+                // 1px darker base line along the bottom of the body
+                ctx.fillStyle = '#101c25'; ctx.fillRect(x + 1, y + TILE - 2.5, TILE - 2, 1.5)
                 // #2555: owner tint on the frame — green is yours, cyan is the
                 // model's, the classic orange is the house's legacy racks.
                 ctx.strokeStyle = r.owner === 0 ? '#5dff8f' : r.owner === 1 ? '#57c7ff' : '#c96a1f'; ctx.lineWidth = 2
@@ -939,6 +965,9 @@ const FloorBossGame = () => {
                 ctx.fillStyle = edge; ctx.fillRect(-9, -8, 18, 16)
                 ctx.fillStyle = body; ctx.fillRect(-8, -7, 16, 14)
                 ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(-8, -7, 16, 3)
+                // 1px darker base line along the bottom edge of the body
+                ctx.fillStyle = b.broken ? '#241a17' : b.jam ? '#5c3a12' : '#0f343e'
+                ctx.fillRect(-8, 6, 16, 1)
                 // #2254 item 1: a bright rim so haulers never read as dark crates
                 if (!b.broken && !b.jam) { ctx.strokeStyle = '#7fe9f5'; ctx.lineWidth = 1; ctx.strokeRect(-8.5, -7.5, 17, 15) }
                 // wheel nubs
