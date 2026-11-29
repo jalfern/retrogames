@@ -1,0 +1,64 @@
+// ── rival ghost (#3941 slice 6): the park races its own record ─────────────
+// Every run gets a translucent rival riding the target line — your stored
+// all-time record, else this visit's best, else the witness bot's recited
+// line. The ghost is NOT part of the player sim: it is a second sim instance
+// the cabinet re-steps from the target line's own seed + pad log (the exact
+// #3225 replay grammar), so the player's hash, pins, waiting lines and share
+// codes are untouched — and the rival can never lie about what it skated,
+// because it IS the recorded line, re-lived tick for tick.
+//
+// Pure module: no DOM, no three.js, no randomness beyond sim.js's seeded rng.
+
+import { makeGame, step, stateOf, packIn, unpackIn } from './sim.js'
+import { makeBot, botPad } from './planner.js'
+
+/** Fixed seed for the witness-bot fallback rival — every plaza without a
+ *  record is haunted by the SAME pro line, and grindcheck pins its score to
+ *  the witness pin (19280), so the fallback can't drift into friendlier or
+ *  crueler territory unnoticed. */
+export const RIVAL_SEED = 0x6C1
+
+/** Recite the planner's line into a pad log — the fallback rival. Same call
+ *  shape grindcheck's witness drive uses (botPad(stateOf(s), bot)), so the
+ *  ghost's line is provably the graded witness line, byte for byte. */
+export function makeBotLine(seed = RIVAL_SEED) {
+    const s = makeGame(seed, 'run'); s.phase = 'play'
+    const bot = makeBot()
+    const log = []
+    while (!s.done && log.length < 120 * 60 + 600) {
+        const p = botPad(stateOf(s), bot)
+        log.push(packIn(p))
+        step(s, p); s.events.length = 0
+    }
+    return { seed, log, score: s.score, letters: Object.keys(s.letters).length, won: !!s.won }
+}
+
+/** Re-live a recorded line and report its race facts. The cabinet tracks the
+ *  ghost live (it re-steps the log itself), but grindcheck uses this to PROVE
+ *  the re-sim identity: same seed + same pads ⇒ same score, same letters, and
+ *  the same tick on which S-K-A-T-E closed. A ghost that raced differently from
+ *  the record was never a ghost. */
+export function raceFrom(seed, log) {
+    const s = makeGame(seed, 'run'); s.phase = 'play'
+    let allTick = null
+    for (let i = 0; i < log.length && s.phase === 'play'; i++) {
+        step(s, unpackIn(log[i])); s.events.length = 0
+        if (allTick === null && Object.keys(s.letters).length === 5) allTick = s.tick
+    }
+    return { seed, ticks: s.tick, score: s.score, letters: Object.keys(s.letters).length, won: !!s.won, allTick }
+}
+
+/** The verdict law (#3941 slice 6): two ways to win the race — outscoring the
+ *  rival, or landing all five letters strictly faster (an allTick of null means
+ *  the rival never completed S-K-A-T-E, which the player's completion beats by
+ *  definition). Total: every pair resolves to exactly one verdict, and a tie is
+ *  a tie — the chip may never flatter the player. */
+export function raceVerdict(p, r) {
+    const byScore = p.score > r.score
+    const bySpeed = p.allTick !== null && (r.allTick === null || p.allTick < r.allTick)
+    if (byScore && bySpeed) return 'OUTRAN AND OUTSCORING'
+    if (byScore) return 'OUTPACED THE RIVAL'
+    if (bySpeed) return 'FASTER TO S-K-A-T-E'
+    if (p.score === r.score && p.letters === r.letters) return 'DEAD HEAT — TIE'
+    return 'RIVAL AHEAD'
+}
