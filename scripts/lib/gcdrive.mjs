@@ -193,7 +193,10 @@ try {
         while (latchWait++ < 20 && !t.state().grinding) await new Promise(r => setTimeout(r, 50))
         const latched = t.state()
         t.press('ShiftLeft')
-        await new Promise(r => setTimeout(r, 100))
+        // Same lesson as the latch wait above: sim ticks freeze for a frame at
+        // the grind cam-cut, so the grab flag lands 2-3 ticks late. Poll it.
+        let grabWait = 0
+        while (grabWait++ < 12 && !t.state().railGrab) await new Promise(r => setTimeout(r, 25))
         const grabbing = t.state()
         for (let i = 0; i < 8; i++) {
             const st = t.state()
