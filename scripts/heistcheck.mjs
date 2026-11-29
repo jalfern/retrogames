@@ -17,6 +17,7 @@
 import { LEVELS, CELL, at, T, reachFrom, pathBetween, dumpLevel, blocksMove, blocksSight, worldOf, CELL_NAME } from '../src/games/RaccoonHeist/levels.js'
 import { losWorld, coneAlign, detectRate, hears, nextWaypoint, moveProfile, tally, coverOf, lightAt, castWorld } from '../src/games/RaccoonHeist/stealth.js'
 import { CREW } from '../src/games/RaccoonHeist/levels.js'
+import { readFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)
 const MUT = args.includes('--mutate')
@@ -326,6 +327,22 @@ section('ART BUILD — the real world builder, headless')
         ok(world.vaults?.length === marksOf(LEVELS[li], 'V').length, `job ${li + 1}: vault doors built ${world.vaults?.length} vs ${marksOf(LEVELS[li], 'V').length} marks`)
         console.log(`  job ${li + 1}: built in ${Date.now() - t0} ms — ${meshes} meshes / ${Math.round(tris)} tris / ${world.props.length} props`)
     }
+}
+
+// --------------------------------------------------- attract title well (#4110) ----
+// The attract text never rides raw scenery: TitleCard paints a dark radial scrim
+// behind its two text clusters (at 1280×720 the lit brick facade and the open
+// dumpster lid live under that type), and both clusters stack above it. Pinned at
+// the source because Node cannot read pixels — the pixel proof is docs/shots/4110
+// (before/after). Delete the scrim or drop a cluster below it: this goes red.
+{
+    section('ATTRACT TITLE WELL — #4110')
+    const src = readFileSync(new URL('../src/games/RaccoonHeist/index.jsx', import.meta.url), 'utf8')
+    const card = src.slice(src.indexOf('function TitleCard'), src.indexOf('function BriefCard'))
+    ok(card.includes('function TitleCard') && card.length > 200, 'TitleCard exists between its neighbours')
+    ok(/radial-gradient/.test(card), 'TitleCard paints a radial scrim well behind the attract text')
+    ok((card.match(/absolute inset-0/g) || []).length >= 2, 'the scrim spans the whole overlay, not one corner')
+    ok((card.match(/text-center relative/g) || []).length === 2, 'both text clusters sit above the scrim')
 }
 
 // ------------------------------------------------------------- mutation mode -----

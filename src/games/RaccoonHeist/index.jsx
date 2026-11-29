@@ -1019,7 +1019,20 @@ function CrouchButton({ inputRef }) {
 function TitleCard() {
     return (
         <div className="absolute inset-0 flex flex-col items-center justify-between pt-[7vh] pb-[24vh] px-5 pointer-events-none">
-            <div className="text-center">
+            {/* #4110 — the attract text earns its own well. Without it the foot of
+                RACCOON crossed the lit brick facade and the hint lines rode the open
+                dumpster lid (papers-please #4033, tetris #4107: same disease). A soft
+                radial scrim per text cluster; edges stay transparent so the diorama
+                keeps breathing. Same ink as the brief/result plates (#08131d family). */}
+            <div
+                className="absolute inset-0"
+                style={{
+                    background:
+                        'radial-gradient(115% 42% at 50% 21%, rgba(6,15,25,0.78), rgba(6,15,25,0) 70%),' +
+                        'radial-gradient(95% 24% at 50% 71%, rgba(6,15,25,0.72), rgba(6,15,25,0) 74%)',
+                }}
+            />
+            <div className="text-center relative">
                 <p className="font-mono text-[9px] sm:text-[11px] tracking-[0.42em] text-cyan-200/70 mb-2">JALFERN ARCADE PRESENTS</p>
                 <h1
                     className="font-mono font-black leading-[0.86] text-[min(15vw,5.6rem)] text-[#f3e7c8]"
@@ -1033,7 +1046,7 @@ function TitleCard() {
                 </p>
             </div>
 
-            <div className="text-center">
+            <div className="text-center relative">
                 <p className="font-mono text-[11px] sm:text-sm tracking-[0.3em] text-[#ffb45c] animate-pulse">
                     TAP / PRESS ANY KEY TO START
                 </p>
