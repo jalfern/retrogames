@@ -154,6 +154,14 @@ const IronKeepGame = () => {
             return true
         }
         function say(t) { msg = t; msgT = 2.6 }
+        // Every path into consciousness treats the Warden the same: LOS (in the loop),
+        // gunfire and a neighbour's pain (#4073 bars Hall III's gates, so hearing is
+        // how the finale usually starts — the drums must not depend on the path).
+        function wakeOne(e) {
+            if (e.awake || e.state === 'dead') return
+            e.awake = true; e.state = 'active'; e.t = 0
+            if (e.kind === 'boss') { bossAliveRef.current = true; audioController.startMusic('siege'); say('THE WARDEN WAKES') }
+        }
 
         let eid = 0                    // stable ids so the harness can track one enemy
         function loadLevel(i, keep) {
@@ -377,7 +385,7 @@ const IronKeepGame = () => {
                 spawnParts(hx ?? e.x, hy ?? e.y, 0.5, 3, 'blood', 1.2)
                 // gunfire and pain bring the neighbours
                 for (const o of enemies) {
-                    if (o !== e && o.state !== 'dead' && Math.hypot(o.x - e.x, o.y - e.y) < 9) { o.awake = true; if (o.state === 'idle') { o.state = 'active'; o.t = 0 } }
+                    if (o !== e && o.state !== 'dead' && Math.hypot(o.x - e.x, o.y - e.y) < 9) wakeOne(o)
                 }
             }
         }
@@ -419,7 +427,7 @@ const IronKeepGame = () => {
             }
             // discharge wakes whoever can hear it
             for (const e of enemies) {
-                if (e.state === 'idle' && Math.hypot(e.x - px, e.y - py) < 11) { e.awake = true; e.state = 'active'; e.t = 0 }
+                if (e.state === 'idle' && Math.hypot(e.x - px, e.y - py) < 11) wakeOne(e)
             }
         }
 
@@ -553,8 +561,7 @@ const IronKeepGame = () => {
                 const dist = Math.hypot(px - e.x, py - e.y)
                 const clear = los(e.x, e.y, px, py)
                 if (!e.awake && dist < e.sight && clear) {
-                    e.awake = true; e.state = 'active'; e.t = 0
-                    if (e.kind === 'boss') { bossAliveRef.current = true; audioController.startMusic('siege'); say('THE WARDEN WAKES') }
+                    wakeOne(e)
                 }
                 e.ang = Math.atan2(py - e.y, px - e.x)
                 if (!e.awake) { e.moving = false; continue }

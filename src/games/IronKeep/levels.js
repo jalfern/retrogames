@@ -100,7 +100,7 @@ const L2 = {
 const L3 = {
     name: 'III · THE BLACK HALL',
     short: 'BLACK HALL',
-    hint: 'THE WARDEN WILL NOT MOVE ASIDE',
+    hint: 'THE VAULT HOLDS THE IRON KEY',
     w: 34, h: 22,
     fog: 0.7,
     rooms: [
@@ -110,10 +110,14 @@ const L3 = {
         { x: 13, y: 3, w: 8, h: 7, wall: '*' },      // shrine
         { x: 24, y: 3, w: 8, h: 8, wall: '|' },      // throne room (exit)
     ],
+    // The Black Hall opens barred (#4073): both gates are iron-locked, so the horde
+    // field genuinely dead-ends at the Warden and the smash route ends at the main
+    // gate. The iron key in the west vault keeps the quiet route honest — open it
+    // yourself on your own terms and the Warden never touches a standing door.
     corridors: [
-        { x: 11, y: 17, w: 3, h: 1, wall: '#', door: [12, 17] },
+        { x: 11, y: 17, w: 3, h: 1, wall: '#', door: [12, 17], lock: 'L' },
         { x: 5, y: 11, w: 1, h: 4, wall: '%', door: [5, 12] },
-        { x: 16, y: 10, w: 1, h: 3, wall: '*', door: [16, 11] },
+        { x: 16, y: 10, w: 1, h: 3, wall: '*', door: [16, 11], lock: 'L' },
         { x: 27, y: 11, w: 1, h: 2, wall: '|', door: [27, 11], lock: 'G' },
         { x: 9, y: 6, w: 4, h: 1, wall: '*', door: [10, 6] },
     ],
@@ -121,12 +125,17 @@ const L3 = {
     props: [
         ['bolts', 4.5, 16.5], ['potion', 8.5, 16.5], ['grunt', 8.5, 19.5],
         ['hound', 5.5, 20.5], ['potion', 2.5, 15.5],
-        ['boss', 22.5, 15.5],
+        // The Warden sentinels just inside the barred main gate (#4073), so the
+        // guaranteed opening skirmish (approach hound, vault mage) lands inside its
+        // 11-tile wall-piercing hearing radius: wake blocked → smash route → the
+        // batter beat fires in normal play, at the gate the player is standing at.
+        ['boss', 15.5, 16.5],
         ['mage', 16.5, 19.5], ['mage', 27.5, 19.5],
-        ['grunt', 15.5, 15.5], ['grunt', 25.5, 14.5], ['grunt', 28.5, 16.5],
+        ['grunt', 18.5, 15.5], ['grunt', 25.5, 14.5], ['grunt', 28.5, 16.5],
         ['hound', 19.5, 20.5], ['hound', 24.5, 20.5],
         ['bolts', 14.5, 13.5], ['potion', 29.5, 13.5],
         ['mage', 4.5, 6.5], ['grunt', 7.5, 9.5], ['chest', 3.5, 5.5],
+        ['keyIron', 6.5, 8.5],
         ['bolts', 6.5, 4.5], ['potion', 7.5, 6.5],
         ['mage', 14.5, 5.5], ['mage', 18.5, 5.5], ['hound', 17.5, 8.5],
         ['keyGold', 15.5, 4.5], ['goblet', 19.5, 4.5], ['banner', 13.5, 8.5],
