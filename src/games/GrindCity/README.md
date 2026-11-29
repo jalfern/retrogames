@@ -16,7 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
-| `shop.js` | **the skate shop (#3941 slice 16)** — the gem wallet, the six-deck shelf, the strict `grindcity.shop.v1` codec, bank/buy/equip rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck` owns the paint. |
+| `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail). |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
@@ -773,6 +773,55 @@ cabinet owns the screens and the paint.
   the browser leg is `npm run grindshopdrive` (real Chrome: bank → buy →
   reload → keys wait, 19/19).
 
+## Shelf v2 — dress the skater (#3941 slice 17): the counter sells the whole fitout
+
+The create-a-skater genesis gag, made mechanical: you start in your socks, and
+the shop is now four slots deep. Still presentation-by-construction — `shop.js`
+stays pure, the sim never hears about any of it, `RUN_V` stays 7.
+
+- **Four slots** (`SLOTS`): `DECKS` (slice 16, verbatim — the buy-back joke
+  keeps its exact meaning and stays decks-only), `HELMS` (born in the
+  `PLAZA CAP` → `CRANIUM CAP` 4◆ → `HALO CHROME` 12◆), `PADS` (bare knees →
+  `KNEE ARMOUR` 8◆ → `FULL KIT` 18◆, FULL KIT arms the elbows too), `SKATES`
+  (`HOUSE SOCKS` by right of birth → `FOAM RUNNERS` 4◆ → `GOLD FLATS` 12◆).
+  Every slot: free first item, costs strictly up inside the slot, ids unique
+  across the catalog. `slotOf(id)` drives everything — `buy`/`equip` keep
+  their slice-16 `(shop, id)` shape.
+- **Buys dress you**: `buy` auto-equips its own slot (and only its slot —
+  law); `applyWear(rig, wornSet(shop))` runs at load, buy, equip and the sock
+  sale: the helmet dome + visor replaces the cap (and turns with the
+  look-over), armour blocks sit on knees and elbows, shoes cover the sock
+  feet. Feet hang off ankle nodes parented to the legs — every pose carries
+  them — and the nodes counter-scale the crouch squash so a sole stays
+  shoe-height in a deep grab.
+- **SELL YOUR SOCKS** (`sellSocks`, `SOCKS_PRICE` 2): once per skater,
+  forever — `socks:false` is stamped in the store and the row reads `SOLD`.
+  Sold socks + still wearing them = **barefoot** (`wornSet().barefoot`,
+  derived in one place), and bare feet take the skin tone back until the
+  first skate is bought. Two gems is exactly the gap between a first visit's
+  two-gem first line and the cheapest paid upgrade — seed money with a smirk.
+- **Store v2** (`grindcity.shop.v2`): `{ v:2, wallet, socks, deck, buyback,
+  owned:{deck,helm,pad,skate}, wear:{helm,pad,skate} }`, strict as ever —
+  per-slot id lists, worn items must be owned, socks boolean, badge still
+  equals all-decks either-way. `loadShop` is the door: v2 kept, honest v1
+  **migrates** (wallet/decks/board/badge carry, new slots born-wearing,
+  socks on), junk returns null. The cabinet probes `SHOP_KEY` then the legacy
+  `SHOP_KEY_V1`, so slice-16 players keep their wallets.
+- **The till** grows slot headers and per-slot wording (`RIDING` stays true
+  for decks; `WORN` for the rest); the list scrolls (`max-h-[60vh]`) — rows
+  below the fold once were the slice-16 six; eleven rows need the scroller.
+  **Bug the drive caught**: the socks row's act checked `worn` before
+  `sellable` — and socks are always worn — so the button was dead; the
+  precedence now pins in the wiring law (`sold → sellable → worn → owned → afford`).
+- **Harness**: catalog/dress/lanes laws, the socks trio (once, cap-honest,
+  barefoot derived), a runtime `applyWear` unit on a fake rig (helm swaps the
+  cap, kit ≥1 knees / =2 elbows, sock→shoe→skin), migration laws (v1 walks,
+  lies refuse), contract now carries `socks` + `wear` on both providers, and
+  new mutants `socksell` (socks ignore the cap), `wearauto` (buys stop
+  equipping), `socktype` (codec skips socks) — all die red. `npm run
+  grindcheck`; `npm run grindshopdrive` is 26/26 (bank → sell socks →
+  cross-slot buys → reload persist → v1 migration → keys wait).
+
 ## Cameras and the run replay (#3225)
 
 
@@ -885,10 +934,13 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
-- **OPEN since #3941 slice 16** — the shop sells decks only. The original's
-  catalog had pads, helmets, wetsuits and skates, and the socks gag needed
-  cash; ours is one slot on a gem wallet. More slots (and the *sell your
-  socks* beat) are a future shelf, not this one.
+- **CLOSED by #3941 slice 17** — ~~the shop sells decks only.~~ The shelf is
+  four slots deep — helms, pads and skates dress the rider, and the socks are
+  an asset. **Still open:** the catalog is three tiers per slot where the
+  original's pro shop was wall-to-wall licensed brands, gear is cosmetic (the
+  classics' pads never stopped a slam either, but there is no gameplay wink
+  at all), and there's no face behind the counter. A deeper shelf and a shop
+  keeper are future shelves.
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see
