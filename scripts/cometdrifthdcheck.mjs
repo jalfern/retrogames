@@ -1688,6 +1688,52 @@ console.log('attract stack (#511 item 4 — glyph-box stacking, fitted name corr
         'roomy desktop keeps the shipped scale untouched (no needless shrink)')
 }
 
+// #4026 (QA art pass, first art(comet-drift-hd) law family): the 1280x720
+// attract screen collided in three places the #511 stack never modelled —
+// the watch hint rode OVER the centre LAP pill (hint baseline 103 vs pill
+// bottom 106), the chevron boxes (±SELECT_HH·u around the sel row) cut
+// through the spaced name line, and the boxes flanked COURSE.name measured
+// UNSPACED so the drawn 'H D · NAME' spilled over both. These laws reserve
+// the pill + hint above the band, the box half-height around the sel line,
+// and pin that index.jsx flanks the DRAWN (fitted) name.
+console.log('attract column v2 (#4026 — watch pill, chevron boxes, drawn name):')
+{
+    const AS = await import('file://' + SCENE + '?t=' + (Date.now() + 11))
+    const { attractLayout: AL2, attractSelectGeom: ASG2, SELECT_HH: HH2, SELECT_GAP: SG2, hudTop: HT2 } = AS
+    ok(typeof AL2 === 'function' && AL2(2, 1280, 720, 3, 13, 160).band[0] === 160 + 36 * 2 + 18 * 0.78 + 4
+        && AL2(2, 1280, 720, 3, 13).band[0] === 0.16 * 720,
+        'attractLayout honours the HUD top-clearance, default keeps the old band')
+    const S2 = readFileSync(SHARD, 'utf8')
+    ok(S2.includes('attractLayout(u, W, H, st.top.length, COURSE.name.length, hudTop(safeTop))')
+        && S2.includes('attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length, hudTop(safeTop))'),
+        'both attract layouts (draw + DEV hook) pass the safe-area HUD top')
+    ok(S2.includes('const selNameW = realW * fit'),
+        'the chevron boxes flank the drawn, fitted name — not an unspaced measure')
+    const V2 = [[1280, 720], [640, 426], [840, 420], [390, 844], [320, 480], [1512, 982], [768, 1024]]
+    let pillOk = true; let boxOk = true; let flankOk = true; let wp = 99; let wb = 99; let wf = 99
+    for (const [w, h] of V2) {
+        const u = Math.max(0.85, Math.min(2, Math.min(h / 240, w / 420) * (h > w * 1.4 ? Math.min(1.3, h / 560) : 1)))
+        const T0 = HT2(0)
+        for (const len of [12, 17]) {
+            const A = AL2(u, w, h, 3, len, T0)
+            const hintTop = A.band[0] - Math.max(6, 6 * u) - Math.max(8, 9 * u) * 0.78
+            wp = Math.min(wp, hintTop - (T0 + 30 * u)); if (hintTop < T0 + 30 * u + 2) pillOk = false
+            const hh = HH2 * u
+            wb = Math.min(wb, A.sel.y - hh - (A.name.y + A.name.fs * 0.25))
+            if (A.sel.y - hh < A.name.y + A.name.fs * 0.25 + 2) boxOk = false
+            if (A.prev.top < A.sel.y + hh + 2) boxOk = false
+            const nameHalf = A.name.estW * A.name.fit / 2
+            const g = ASG2(w, h, u, Math.round(A.sel.y), nameHalf)
+            const edge = Math.max(g.left[0] + g.hw, w - (g.right[0] - g.hw))
+            wf = Math.min(wf, w / 2 - nameHalf - edge)
+            if (w / 2 - nameHalf - edge < 0.5) flankOk = false
+        }
+    }
+    ok(pillOk, `the WATCH hint clears the LAP pill on ${V2.length} viewports (worst +${wp.toFixed(1)}px)`)
+    ok(boxOk, `chevron boxes clear the spaced name and the preview row on every viewport (worst +${wb.toFixed(1)}px)`)
+    ok(flankOk, `chevron boxes never touch the fitted name corridor (worst +${wf.toFixed(1)}px)`)
+}
+
 // #478 item 9 heal mutant: disarm the self-heal — the device-loss gates MUST
 // go red under this run (the race must die with the backend, which it mustn't).
 const HL2LINE = "if (disposed || backendName !== 'webgl2') return"
