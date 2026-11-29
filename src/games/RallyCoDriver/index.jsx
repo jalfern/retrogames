@@ -1028,11 +1028,13 @@ export default function RallyCoDriver() {
             // pace card: the ONLY thing the driver knows about corners
             const cardH = 14 + Math.min(4, g.card.length) * 13
             ctx.fillStyle = 'rgba(4,7,13,0.72)'
-            ctx.fillRect(6, 6, 118, cardH + 9)
+            // chrome clearance (#4077): the ARCADE + FEEDBACK pills overlay the
+            // canvas top-left (y 5–27 at fit) — the card starts below that band
+            ctx.fillRect(6, 32, 118, cardH + 9)
             ctx.font = 'bold 8px monospace'
             ctx.fillStyle = '#8b93a3'
             ctx.textAlign = 'left'
-            ctx.fillText('NOTES', 12, 15)
+            ctx.fillText('NOTES', 12, 41)
             g.card.slice(-4).forEach((n, i) => {
                 const age = g.tick - n.t
                 const a = Math.max(0.25, Math.min(1, 1.4 - age / 500))
@@ -1042,11 +1044,11 @@ export default function RallyCoDriver() {
                 ctx.globalAlpha = a
                 ctx.fillStyle = n.crest ? '#ffb03a' : n.dir < 0 ? '#7ec8ff' : n.dir > 0 ? '#ffd27e' : '#dcd8cc'
                 ctx.font = 'bold 10px monospace'
-                ctx.fillText(label, 12, 28 + i * 13)
+                ctx.fillText(label, 12, 54 + i * 13)
                 ctx.fillStyle = '#8b93a3'
                 ctx.font = '9px monospace'
-                if (d != null) ctx.fillText(`${Math.max(0, Math.round(d))}m`, 62, 28 + i * 13)
-                if (n.via === 'voice') { ctx.fillStyle = '#7ee0a3'; ctx.fillText('♪', 96, 28 + i * 13) }
+                if (d != null) ctx.fillText(`${Math.max(0, Math.round(d))}m`, 62, 54 + i * 13)
+                if (n.via === 'voice') { ctx.fillStyle = '#7ee0a3'; ctx.fillText('♪', 96, 54 + i * 13) }
             })
             ctx.globalAlpha = 1
             // lap-progress strip (#1407): the corners already driven, colored by
@@ -1054,7 +1056,7 @@ export default function RallyCoDriver() {
             const prog = st.progress
             if (prog && prog.total > 0) {
                 const tickW = 3, gap = 1
-                const stripY = 6 + cardH + 3
+                const stripY = 32 + cardH + 3
                 for (let i = 0; i < prog.total; i++) {
                     if (i < prog.done.length) {
                         const d = prog.done[i].dir
@@ -1073,17 +1075,19 @@ export default function RallyCoDriver() {
                 ctx.fillStyle = g.weather === 'rain' ? '#7ec8ff' : g.weather === 'mist' ? '#a9b8d8' : '#8b93a3'
                 ctx.fillText(`${stName} · ${g.weather.toUpperCase()}`, W / 2, 15)
             }
-            // lap + time
+            // lap + time — chrome clearance (#4077): PAUSE/PADS ride y 5–27 and
+            // the docked WATCH pill y≈28–45 on the right column — the whole
+            // cluster starts under them
             ctx.textAlign = 'right'
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = '#dcd8cc'
-            ctx.fillText(`LAP ${Math.min(g.lapsDone + 1, g.LAPS)}/${g.LAPS}`, W - 10, 16)
+            ctx.fillText(`LAP ${Math.min(g.lapsDone + 1, g.LAPS)}/${g.LAPS}`, W - 10, 58)
             ctx.font = 'bold 12px monospace'
-            ctx.fillText(fmtTime(st.score), W - 10, 30)
+            ctx.fillText(fmtTime(st.score), W - 10, 72)
             if (best.t != null) {
                 ctx.font = '9px monospace'
                 ctx.fillStyle = '#8b93a3'
-                ctx.fillText(`BEST ${fmtTime(best.t)}`, W - 10, 42)
+                ctx.fillText(`BEST ${fmtTime(best.t)}`, W - 10, 84)
             }
             // next time-control countdown (#1427): the honest distance to the
             // flyspeaker — road position, not hidden stage truth
@@ -1091,7 +1095,7 @@ export default function RallyCoDriver() {
                 const dCtl = Math.round(distAhead(g.stage, g.car.s, g.control))
                 ctx.font = '9px monospace'
                 ctx.fillStyle = '#6f7a8c'
-                ctx.fillText(`S${g.controlMs.length + 1} IN ${dCtl}`, W - 10, best.t != null ? 54 : 42)
+                ctx.fillText(`S${g.controlMs.length + 1} IN ${dCtl}`, W - 10, best.t != null ? 96 : 84)
             }
             // lap-line banner: the crossing + the split of the lap just done
             if (banner.until > g.tick) {
@@ -1159,7 +1163,7 @@ export default function RallyCoDriver() {
                 ctx.textAlign = 'center'
                 ctx.font = '9px monospace'
                 ctx.fillStyle = 'rgba(220,216,204,0.75)'
-                ctx.fillText(hint, W / 2, H - 10)
+                ctx.fillText(hint, W / 2, H - 35)
             }
             // the say() line: one message, never over the HUD corners
             if (performance.now() < sayUntil) {
@@ -1202,12 +1206,12 @@ export default function RallyCoDriver() {
             const startLine = net.active
                 ? (net.role === 'host' ? 'HOST: R STAGE · T WEATHER · SPACE KICKS' : 'GUEST: WAITING FOR THE HOST TO KICK…')
                 : 'PRESS ANY KEY · TAP TO START'
-            ctx.fillText(startLine, W / 2, 208)
+            ctx.fillText(startLine, W / 2, 222)
             // #1663 discoverability (solo only — the wire owns the seats online).
             if (!net.active) {
                 ctx.font = '9px monospace'
                 ctx.fillStyle = 'rgba(126,200,255,0.75)'
-                ctx.fillText('Y: WATCH THE PACENOTE ROUTE', W / 2, 224)
+                ctx.fillText('Y: WATCH THE PACENOTE ROUTE', W / 2, 235)
             }
             ctx.textAlign = 'left'
         }
