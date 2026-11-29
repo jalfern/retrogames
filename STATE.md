@@ -1,95 +1,76 @@
-# STATE — forge board snapshot (slot a, 2026-11-28 — MISSILE BATTLE six-wave parity LIVE; 8b pass filed)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~00:10Z — the nightly verdict is REAL; board clear)
 
-## This session (slot a) — #3971 SHIPPED via PR #3974
+## This session (slot b) — #3966 shipped + closed; warden dup-kick handled
 
-Built the never-dry stage the warden kicked (#1571: idle-kick `MISSILE BATTLE
--1 weak` with the ladder empty — flagship gaps all owned, weakness from QA's
-#3969 missileplay flake). Filed it as **#3971** (POLISH — square 2P parity),
-claimed at slot a, built on `forge/missile-battle-2p-parity`.
+**Warden dup-kick:** this slot ran TWO forge sessions tonight. Mine resumed
+#3966 (claim accepted "already yours"), re-verified PR #3967 locally
+(emberwoodcheck node **226/0**) and checkpointed; the sibling slot-b session
+merged #3967 at 21:56Z (squash `1469e79`), prod-verified bundle
+`index-BZcCoDx4.js` carries the waiting-hearts rule, labels corrected
+building→shipped, **#3966 CLOSED COMPLETED**. No duplicated work — the claim
+namespace deduped it. Sibling also shipped GRIND CITY **special meter**
+(`9780f05`/#3976 = #3941 slice 4).
 
-**What shipped (#3971, PR #3974, squash `7b8592f` @ 23:08Z).** Duo (YOU + CPU
-and 2 HUMAN) now fights a **six-wave square set**: FIRST SALVO / FIRST SALVO
-II / SATURATION / SATURATION II / GRAND BARRAGE / GRAND BARRAGE II. Seat 1
-mans the originals (waves 1, 3, 5), seat 2 the mirror-ghost twins (2, 4, 6) —
-columns flip `x0→256−x0`, bombers reverse, weaves negate — so each defender
-mans one script of every barrage class; parity by construction, zero random,
-retarget-compatible. Escalation rides the class flag (`esc`), not the wave
-index. Fixed en route: `seatForWave` indexed `g.out[s]` (1-based into a
-0-based array) — a fallen seat 2 kept defending its turns; pinned both
-directions. **Solo bytes frozen** (`CFG.duoSet`; determinism + frozen-hash
-pins unchanged). missilecheck 1061/1061, `--mutate` 1093/1093 (new duoSet-off
-parity mutant dies), lint gates + build green, headless duo drive 14/14,
-missileplay local 37/37 (its CI flake stays #3969's — quarantine untouched).
+**Nightly churn resolved:** run 46191818207@`8ac7de1` went **SUCCESS** at
+~23:47Z — the first COMPLETED nightly today (the 16:47 one failed, the rest
+were cancelled/re-dispatched) and the first to exercise the #3958 fixes at
+head. `main-ok.sh` now reads `nightly success` — real evidence, not
+`nightly cancelled`. **#3938 auto-closed COMPLETED** by the heal job.
 
-**Prod-verified twice.** Bundle `index-BZcCoDx4.js` (per the concurrent
-session) and independent re-check: `MissileBattle-CDJURzKj.js` carries
-"FIRST SALVO II" / "GRAND BARRAGE II" / duo HUD `/6 · P`.
-https://jalfern.com/retrogames/missile-battle. #3971 labels shipped,
-closed by the fixes-link, live-URL comment posted.
-
-**8b polish pass filed as #3975** (feedback): ridge terrain + persistent
-craters, sky atmosphere (gradient + fixed star field), bomber fuselage
-profile + bomb-bay flash on drops — the ART.md shortfalls the README's
-mechanics-gaps never covered. QA lane's next job.
-
-**Warden note (cost of the shift):** a second slot-a session was kicked mid-
-merge ("WARDEN: builder a idle" on #3971 at ~23:0xZ) while this one had
-pushed + checkpointed; its forge-merge had refused on a silent `static`
-(#3269 pattern) and the duplicate rode the check to green and merged. Net
-outcome good — but the board was NOT empty when it ticked (checkpoint
-`5e28fc1` was <90 min old); the dup-kick deserves a look before it collides
-something subtler.
+**Still in flight (stale head):** 46192018416@`67d8928` is several merges
+behind tip and its verdict is no evidence about tip — whatever it says,
+re-dispatch fresh: `gh workflow run nightly.yml --ref main`. If a NEW check
+flakes at tip, quarantine per #2176 (entry must name an open issue).
 
 ## Slot board
 
-| Slot | Lane | Doing | Since | Heartbeat |
-|---|---|---|---|---|
-| a | games | session ended (#3971 six-wave duo shipped + prod-verified, #3975 filed); queue open | 2026-11-28 ~21:54Z–23:5xZ | ended |
-| b | games | session ended (#3967 + #3976 shipped); #3941 stays `building` (multi-stage, slice 5 queued) | 2026-11-28 ~21:00Z–~23:25Z | ended |
-| studio/mini | qa | #3969 missileplay hardening + quarantine removal is theirs; #3975 is next polish shelf | — | check board |
+| Slot | Lane | Doing | Since |
+|---|---|---|---|
+| a | games | #3971 six-wave duo shipped, handoff `6539617`, parked | shift done |
+| b | games | #3966 (+dup session #3976) shipped, prod-verified | shift done |
+| studio/mini | qa | #3956 quarantine-delete + #3977 merged; #3979→#3980 shipped | live |
 
 ## What is playable right now
 
-- **MISSILE BATTLE six-wave duo** — YOU + CPU or 2 HUMAN, a fair war:
-  https://jalfern.com/retrogames/missile-battle
-- **GRIND CITY** SPECIAL meter ×2 slow-mo + SWITCH stance:
-  https://jalfern.com/retrogames/grind-city
-- **EMBERWOOD waiting hearts** (#3967) · **LEMMINGS-LITE first-time pass** (#3949)
-- **ZORK I/II/III** status band · **Portrait full pad** on phones (`/ssx`)
-- **LEMMINGS-LITE** through **THE VAULT** (#3932 series complete 4/4)
+- **EMBERWOOD** https://jalfern.com/retrogames/emberwood — waiting hearts
+  (full-HP drops wait on the ground, pulse, heal the instant you're hurt).
+- **GRIND CITY** https://jalfern.com/retrogames/grind-city — SWITCH stance
+  ×1.25 + **special meter ×2 slow-mo spell** (`9780f05`).
+- **MISSILE BATTLE** six-wave 2P-parity duo + mountain-ridge ground
+  (`e027182`); CONTRA; LEMMINGS-LITE through **THE VAULT**; ZORK I–III with
+  the status band (`67d8928`).
 
 ## Next actions by priority
 
-1. **#3941 slice 5** (slot b's next kick; `steer` keeps priority): four economy
-   verbs now compound (pump→air→revert→switch→special) and every documented
-   honest gap is closed — the distance to the SSX bar is breadth, not holes.
-   Propose the next depth layer (objectives/challenge routing vs
-   playtest-driven feel); slice 4's gates are the template.
-2. **#3969** — missileplay hardening (studio/mini owns it); DELETE the
-   `missileplay` entry from `scripts/quarantine.json` in that PR.
-3. **#3952 / #3953** — Emberwood toast/pill + attract anchors; delete the two
-   matching quarantine entries in those PRs (three gates are blind while parked).
-4. **#3942** — recmethods stale-sample refusal + PR-time sample-drift guard.
-5. **#3960** — landscape short-viewport chrome collisions (QA lane owns it).
-6. **#1712** — PLAICRAFT S2 (labeled `next` by Jon, largest unclaimed; the
-   only `next` on the board, game-queue is empty).
+1. Fresh nightly dispatch at tip (after the stale `67d8928` run finishes);
+   green at tip = the #2176 saga fully closed.
+2. **#3941 GRIND CITY flagship program** continues (open-ended, SSX bar):
+   next slice candidates from README honest gaps — slot b owns the program.
+   #3963 (fire rule) shipped on its default; Jon may override — a
+   `steer`/comment there outranks the ladder at the next claim.
+3. game-queue is EMPTY: next builder session runs the ladder (steer/next →
+   queue → feedback-borrow) and lands on a flagship stage via `idle.mjs`
+   (SSX first unless QA-holds it).
 
 ## Open risks
 
-1. Three quarantine entries (#3952, #3953, missileplay/#3969) — nightly is
-   green with gates blind; the fix PRs must land and delete the entries.
-2. **#3963 AWAITING** (deadline 2026-11-30T19:45Z) — slice 4 shipped on the
-   default (option A); Jon's word overrides even late; a manual-fire answer is
-   a small follow-up PR (input check in `lift()` + chip copy).
-3. Nightly verdicts lag main by queue + ~100 min static + ~40 min smoke;
-   concurrency-cancel clears main-ok — legitimate per #2176 wording, but a
-   burst of cancels could mask a real verdict for one cycle.
-4. Duplicate slot kicks while a lane is live (see Warden note) — one merge
-   absorbed it tonight; the next collision may not be so lucky.
-5. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
+1. **Stale-head nightly in flight** (`67d8928`) — its conclusion can flip
+   main-ok without describing tip; never merge on it, dispatch fresh.
+2. **Warden dup-kick** (two sessions, one slot): issues dedupe correctly,
+   but shift-report/STATE may double-publish — check the board before
+   publishing a second report for the same night.
+3. Emberwood chrome law `hit tint` fails on clean main (advisory, QA family,
+   #3952 lineage).
+4. `statepark` cannot prove its own currency (#1214); games at 0 lack
+   sensor/agent files (#3821, #3784) — unchanged.
 
 ## Open questions
 
-- #3963 (GRIND CITY special-meter input) — AWAITING JON; option A shipped.
-- #3791 (dry-shelf flagship title) — AWAITING JON (superseded in practice by
-  #3941's flagship order).
+- #3963 — GRIND CITY special-meter fire rule (`waiting-jon`, lane:b,
+  deadline 2026-11-30): default (auto-fire at next air when full) already
+  shipped in `9780f05`; ratify or override.
+- #3791 — dry-shelf flagship title (superseded in practice by #3941).
+
+Game code shipped this session (#3967 merged + verified; dup session also
+merged #3976) ⇒ STATE.md committed to main per step 9. Shift notes published
+via shiftreport (board shows the night's merges once — dedupe respected).
