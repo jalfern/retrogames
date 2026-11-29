@@ -14,7 +14,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
-import AttractMessage from '../../components/AttractMessage'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
@@ -1477,6 +1476,13 @@ const FloorBossGame = () => {
                 ctx.fillStyle = '#9fdcff'; ctx.font = 'bold 8px monospace'
                 ctx.fillText('GIVE WAY — CARTS DUCK INTO BAYS AND PASS', W / 2, 251)
             }
+            // #4061: marquee + watch line ride the canvas — fixed px between the card
+            // column and the footer band (446), clear of the pill's outer 24% anchor at
+            // every viewport height (the old stage-% lines painted under it).
+            ctx.font = 'bold 9px monospace'; ctx.fillStyle = 'rgba(165,227,240,0.85)'
+            ctx.fillText(FB_ATTRACT[Math.floor(tick / 156) % FB_ATTRACT.length], W / 2, 372)
+            ctx.font = '8px monospace'; ctx.fillStyle = 'rgba(159,220,255,0.7)' // #1663: static, never cycles away
+            ctx.fillText('PRESS Y TO WATCH THE PROVEN SHIFT', W / 2, 390)
             ctx.textAlign = 'left'
         }
 
@@ -1949,30 +1955,9 @@ const FloorBossGame = () => {
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-black select-none">
             <div ref={stageRef} className="relative w-full max-w-[800px] aspect-[800/520]">
-                {/* #2254 item 5: the attract lines anchored to the wrapper, not the
-                    letterboxed canvas, and sat over the footer. Inside the stage they
-                    scale with the canvas; % heights keep them above the footer band
-                    (the canvas footer starts at 446/520 ≈ 14% from the bottom). */}
-                {screen === 'attract' && (
-                    <div className="absolute bottom-[20%] inset-x-0 flex justify-center pointer-events-none z-10">
-                        <AttractMessage messages={FB_ATTRACT} ms={2600} className="text-cyan-200/80" />
-                    </div>
-                )}
-                {/* #1663 discoverability: the watch line is static, never cycles away. */}
-                {screen === 'attract' && (
-                    <div className="absolute bottom-[15%] inset-x-0 flex justify-center pointer-events-none z-10 font-mono text-[10px] tracking-widest text-cyan-200/70">
-                        PRESS Y TO WATCH THE PROVEN SHIFT
-                    </div>
-                )}
-                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
-                    #4061: anchored to the stage, not the outer viewport wrapper — at 24%
-                    of the full column it clipped both marquee lines below it (ART.md §6:
-                    text is never drawn over another message). */}
-                {screen === 'attract' && (
-                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '30%' }}>
-                        <AttractWatchButton />
-                    </div>
-                )}
+                {/* #2254 item 5 → #4061: the marquee and the watch line ride the canvas
+                    (paintAttract). Stage-% vs outer-% placement disagreed on desktop —
+                    the WATCH pill clipped both lines; canvas px sit where they paint. */}
             </div>
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
             {screen === 'over' && end && (
@@ -1985,6 +1970,12 @@ const FloorBossGame = () => {
             {/* #1624 WATCH — the floor runs the proven shift. Bottom-left: the
                 top bar chips and the order rail own the canvas's right side. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {screen === 'attract' && (
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                    <AttractWatchButton />
+                </div>
+            )}
             {screen === 'play' && !paused && (
                 <div className="absolute pointer-events-auto z-50" style={{ bottom: 'calc(12.5rem + var(--sab, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
