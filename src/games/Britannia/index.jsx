@@ -1174,7 +1174,12 @@ const BritanniaGame = () => {
 
         const drawAttract = () => {
             const t = attractTick
-            const camX = (t * 0.6) % (MAPW * TILE), camY = (t * 0.27) % (MAPW * TILE)
+            // The attract camera circles the pilgrimage's own land — a cold
+            // start should see the landmass and one moongate, not the map's
+            // empty corner. The anchor sits over the first gates' country;
+            // a slow two-sine wobble keeps it breathing without drifting off.
+            const camX = Math.min(MAPW * TILE - VIEW_W, Math.max(0, 85 * TILE - VIEW_W / 2 + Math.sin(t / 190) * 140 + Math.sin(t / 520) * 60))
+            const camY = Math.min(MAPW * TILE - VIEW_H, Math.max(0, 70 * TILE - VIEW_H / 2 + Math.sin(t / 260 + 1.3) * 90 + Math.sin(t / 610) * 40))
             const x0 = Math.floor(camX / TILE), y0 = Math.floor(camY / TILE)
             const ox = -(((camX % TILE) + TILE) % TILE), oy = -(((camY % TILE) + TILE) % TILE)
             for (let ry = 0; ry <= VIEW_H / TILE + 1; ry++) {
@@ -1182,8 +1187,24 @@ const BritanniaGame = () => {
                     drawTile(x0 + rx, y0 + ry, ox + rx * TILE, oy + ry * TILE, t)
                 }
             }
+            // The gates stand in the attract screen too — the first thing a
+            // cold start sees is the promise the pilgrimage keeps.
+            const n = night()
+            for (let i = 0; i < gates.length; i++) {
+                const g = gates[i]
+                const sx = g.x * TILE - camX, sy = g.y * TILE - camY
+                if (sx < -40 || sy < -40 || sx > VIEW_W + 40 || sy > VIEW_H + 40) continue
+                const pulse = 0.55 + 0.25 * Math.sin(t / 9 + i)
+                ctx.fillStyle = 'rgba(16,70,88,0.55)'
+                ctx.beginPath(); ctx.arc(sx + 16, sy + 16, 15 + 2 * Math.sin(t / 7 + i), 0, 7); ctx.fill()
+                ctx.fillStyle = `rgba(120,230,255,${Math.min(0.94, pulse * (0.55 + 0.45 * n) + 0.28).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(sx + 16, sy + 16, 11 + 2 * Math.sin(t / 7 + i), 0, 7); ctx.fill()
+                ctx.strokeStyle = `rgba(240,255,255,${0.6 + 0.35 * n})`
+                ctx.lineWidth = 2
+                ctx.beginPath(); ctx.arc(sx + 16, sy + 16, 7, t / 12, t / 12 + 4.6); ctx.stroke()
+            }
             drawAmbient(t, camX, camY)
-            ctx.fillStyle = 'rgba(4,6,18,0.55)'
+            ctx.fillStyle = 'rgba(4,6,18,0.4)'
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             ctx.textAlign = 'center'
             ctx.fillStyle = '#e8d9a0'
