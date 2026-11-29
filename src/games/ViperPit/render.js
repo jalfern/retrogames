@@ -663,6 +663,17 @@ export function buildStage(scene, stage) {
     const particles = new THREE.Points(pGeo, pMat)
     grp.add(particles)
 
+    // Per-stage key/rim/fog: the stage data always carried these but the pit
+    // scene never read them — every pit lit the fighters as silhouettes. These
+    // lights ride the stage group, so a stage rebuild retires them whole.
+    const key = new THREE.DirectionalLight(stage.key, stage.keyI * 2.3)
+    key.position.set(4.5, 7.5, 6.5)
+    grp.add(key)
+    const rim = new THREE.DirectionalLight(stage.rim, 1.7)
+    rim.position.set(-5, 4.5, -6.5)
+    grp.add(rim)
+    scene.fog = new THREE.FogExp2(stage.fog, stage.fogD)
+
     scene.add(grp)
     return { grp, crowd, lamps, particles, vel, stage, molten: moltenFx, rain: rainFx, sweep: sweepFx, mid: midFx }
 }
@@ -676,7 +687,7 @@ export function createScene(canvas) {
     const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 120)
     cam.position.set(0, 2.4, 13)
 
-    scene.add(new THREE.HemisphereLight(0x30364a, 0x0c0a08, 0.55))
+    scene.add(new THREE.HemisphereLight(0x3a4258, 0x161009, 1.35))
 
     const sparks = []
     const sparkGeo = new THREE.SphereGeometry(0.12, 6, 5)
