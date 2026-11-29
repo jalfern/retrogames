@@ -34,12 +34,15 @@ RUN_V 4 old-shape refusal, both bot lines byte-identical with zero flips), the
 #3941 special-meter laws (cap 6, charge from commits only, revert double,
 full-waits-fires-at-next-liftoff, ×2 economy pair, ×1.25→×2 stack order,
 exact 3 s window, bail never refunds, RUN_V 5 refusal, both bot lines
-byte-identical — the cap keeps attract silent) and
-34 mutants: letters, gap,
+byte-identical — the cap keeps attract silent), the #3941 challenge-routing
+laws (objective values 400/800/1200 + 1500 crown, the full tour rides, one
+tour per run, bonuses RAW under switch, strictly sequential, free skate
+silent, tour survives a bail, RUN_V 6 / v5 packs retire) and
+35 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance, special, charge).
+stance, special, charge, chal).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -279,6 +282,42 @@ lands, wins.
   pulses over the screen for the spell; the spend gets a rising fanfare
   over a descending whoosh, the refill ping and the expiry chirp their own
   short voices.
+
+## Challenge routing (#3941 slice 5): the park tour
+
+The park now has a *route with stakes*: a per-run chain of three objectives
+that walks the whole plaza and asks for a different skill each — THPS's goal
+mode, in our grammar. The tour pays raw money and proves the four verbs
+compound into a line.
+
+- **The three objectives** (`sim.js`, `CHALLENGES`): **1) BIG AIR OVER THE
+  GAP** — land a *paid* air (≥1.30 m, slice 1) on a landing that clears the
+  trench clean: speed off the run-up, one pop that does both jobs. **+400**.
+  **2) TWIN FLOW · 2 REVERTS** — the pipe asks twice: two clean Reverts
+  (slice 2) in one run. Flow is a habit, not a fluke. **+800**. **3) MEGA
+  FROM THE ROOF** — a ≥1.90 m air; in this park the roof-deck crest (the
+  second line) is the only honest launch that high. **+1200**. Clearing all
+  three crowns the run: **CHALLENGE COMPLETE +1500**.
+- **The law** (`chalMet`): **sequential** — only the ACTIVE objective closes
+  (reverts + a mega with objective 1 open close nothing), bonuses are **raw**
+  score outside `pay()` (slice 3's economy law: the stance and the spell scale
+  tricks, never pickups — `grindcheck` pins the tour identical under switch
+  while the Reverts pay ×1.25), and the crown fires **exactly once**
+  (`chal` passes through the length on its way up). Run mode only, like the
+  SKATE goals. Progress **survives a bail** like the stance: the line dies,
+  the tour does not.
+- **Honesty**: the gates sit above what the autopilots produce — both bots
+  throw zero paid airs, exactly ONE revert and zero mega, so attract is
+  provably untouched: pins HOLD at 19280/21940 with a zero-challenge counter
+  now proving it. The tour is the human's own park tour.
+- **Schema**: `chal` (next objective index, 3 = crowned) + `revCount` join the
+  sim state → `RUN_V` rides **6**; v5 waiting lines retire instead of
+  resuming an objective-blind engine.
+- **Cabinet**: the ONE tell is a top-right chip — `GOAL 1/3 · GAP BIG AIR`
+  while objective 1 is open, `GOAL 2/3 · TWIN REVERTS 1/2` mirroring
+  `revCount`, gold `CHALLENGE ✓ 3/3` after the crown. Each close rings a
+  bright two-note; the crown gets the four-note fanfare. The results screen
+  carries the tour line (`CHALLENGE 2/3 · …` / `✔ CHALLENGE COMPLETE`).
 
 ## Cameras and the run replay (#3225)
 
