@@ -2868,14 +2868,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     // ── #3941 slice 18 — THE KEEPER: the counter has a face ─────────────────
     {
-        const keepUrl = new URL('../src/games/GrindCity/keeper.js', import.meta.url).href
+        const shopUrl = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
         const KEEP18 = await import('../src/games/GrindCity/keeper.js')
         const keepRaw18 = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
         let keepMut18 = keepRaw18
         if (MUT === 'keepgreet') keepMut18 = keepRaw18.replace('if (allOwned(shop)) return', 'if (false) return')
         if (MUT === 'keepbuy') keepMut18 = keepRaw18.replace('if (flip) return', 'if (false) return')
         if (MUT === 'keeprefuse') keepMut18 = keepRaw18.replace('Math.max(0, g.cost - (shop?.wallet || 0))', '0')
-        const KP = keepMut18 === keepRaw18 ? KEEP18 : await import(keepUrl + '?mut=1')
+        // keeper.js leans on shop.js, so a mutant rides a data URL that re-points
+        // its one import at the real store module — the mutation stays in memory.
+        const keepData = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace("from './shop.js'", `from '${shopUrl}'`)).toString('base64')
+        const KP = keepMut18 === keepRaw18 ? KEEP18 : await import(keepData(keepMut18))
         const shops18 = {
             fresh: SH.freshShop(),
             bare: { ...SH.freshShop(), socks: false },
@@ -2941,6 +2944,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && /say\(keeperEquip\(id\)\)/.test(cab18) && /say\(keeperSell\(\)\)/.test(cab18)
             && (cab18.match(/say\(keeperRefuse\(shop, /g) || []).length === 2
             && /const say = \(line\) => \{ keeperRef\.current = line; setKeeperLine\(line\); keeperVoice\(line\.mood\) \}/.test(cab18))
+        ok('locked rows still talk: every paid item you cannot yet afford routes its tap to the till (which refuses honestly) instead of dying silently — the act chain keeps its sold→sellable→worn→owned precedence',
+            /const act = sold \? null : sellable \? \(\) => hud\.shopFn\.current\.sell\(\) : worn \? null : owned \? \(\) => hud\.shopFn\.current\.equip\(g\.id\) : g\.cost > 0 \? \(\) => hud\.shopFn\.current\.buy\(g\.id\) : null/.test(cab18raw))
         ok('the bubble is bolted to the till: keeper block with the mood on the frame, the line in its span, printed only while a line is held',
             /data-q="keeper" data-mood=\{keeperLine\.mood\}/.test(cab18raw)
             && /data-q="keeper-line"/.test(cab18raw) && /\{keeperLine && \(/.test(cab18raw))

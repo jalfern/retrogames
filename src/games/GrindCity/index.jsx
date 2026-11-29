@@ -1807,7 +1807,7 @@ const GrindCityGame = () => {
                                     const sellable = isSocks && shopV.socks
                                     const owned = g.cost === 0 ? !sold : shopV.owned[slot.key].includes(g.id)
                                     const afford = canBuy(shopV, g.id)
-                                    const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
+                                    const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : g.cost > 0 ? () => hud.shopFn.current.buy(g.id) : null   // locked rows are tappable on purpose: the till refuses out loud, the short stays short
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (

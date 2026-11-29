@@ -9,6 +9,10 @@
 //     page, and the store carries socks + wear in v2 shape,
 //   - an honest slice-16 v1 store migrates on load — wallet, decks, badge,
 //   - keys wait at the counter (Space never starts a run through an open till),
+//   - the keeper (#3941 slice 18): greets by context with pinned precedence,
+//     refuses honestly, celebrates the socks sale, blesses each slot's buy,
+//     chatters after a quiet beat, unmounts with the till, and starts blank on
+//     every page — contract and bubble agree at every step,
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -41,6 +45,12 @@ const rowText = (id) => page.evaluate((gid) => {
     const row = document.querySelector(`[data-q="gear-${gid}"]`)
     return row ? row.textContent.replace(/\s+/g, ' ') : ''
 }, id)
+// #3941 slice 18 — the keeper: contract and bubble must agree, every event.
+const keeperDom = () => page.evaluate(() => {
+    const k = document.querySelector('[data-q="keeper"]')
+    const l = document.querySelector('[data-q="keeper-line"]')
+    return k && l ? { mood: k.getAttribute('data-mood'), text: l.textContent.trim() } : null
+})
 // skate a line: DEV teleport onto gems (collection still runs through the real
 // sim's proximity law), then force the clock to expire for an honest finish.
 const skateGems = async (gems, total) => {
@@ -75,6 +85,8 @@ await waitForHook()
     const f = await st()
     r.check('a fresh device has no wallet and no chip — first-timers never see a till',
         f.shop.wallet === 0 && (await chipText()) === null)
+    r.check('speech is not property: before the till has been opened, the keeper holds no line (not across a reload either)',
+        f.keeper === null, JSON.stringify(f.keeper))
     r.check('the skater is born dressed for the part: socks on, cap on, board plain',
         f.shop.socks === true && f.shop.wear.helm === 'cap' && f.shop.wear.pad === 'none'
         && f.shop.wear.skate === 'socks' && f.shop.deck === 'plain', JSON.stringify(f.shop))
@@ -93,6 +105,14 @@ r.check('the store round-trips the banked wallet in v2 shape',
 // open the till from the chip (real pointer)
 await page.click('[data-q="shop-chip"]')
 r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2', await walletLine())
+{
+    const k = await st()
+    const kd = await keeperDom()
+    r.check('the keeper greets the first timer and means it: greet-new on the contract, hello on the frame, and the bubble prints the greeting',
+        k.keeper && k.keeper.id === 'greet-new' && k.keeper.mood === 'hello'
+        && kd && kd.mood === k.keeper.mood && kd.text.includes('Gems off the line'),
+        `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
+}
 r.check('the shelf is a catalog: all four slot headers render', await page.evaluate(() =>
     ['deck', 'helm', 'pad', 'skate'].every(k => !!document.querySelector(`[data-q="slot-${k}"]`))))
 r.check('the shelf tells the truth: NEON is 4 ◆ short at two gems',
@@ -103,6 +123,14 @@ await page.click('[data-q="gear-foam"] [role="button"]')
 await page.waitForTimeout(120)
 r.check('a click the till cannot honour spends nothing',
     (await st()).shop.wallet === 2 && (await shopStore())?.wallet === 2)
+{
+    const k = await st()
+    const kd = await keeperDom()
+    r.check('the keeper says the no out loud, and says the true price of it: refuse-short, mood no, "Short by 2 ◆" — the honest gap between wallet and price',
+        k.keeper && k.keeper.id === 'refuse-short' && k.keeper.mood === 'no'
+        && kd && kd.mood === 'no' && kd.text.includes('Short by 2 ◆'),
+        `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
+}
 
 // the socks beat — cash in the born-wearing pair, once
 r.check('the socks row invites the sale: BORN IN THEM — CASH IN',
@@ -118,24 +146,51 @@ await page.waitForFunction(() => window.__grindTest.state().shop.socks === false
     r.check('the sale stamps the store — the gag never comes back', (await shopStore())?.socks === false, JSON.stringify(await shopStore()))
     r.check('four gems in pocket and the shelf knows it: CRANIUM reads IN BUDGET',
         (await rowText('cranium')).includes('IN BUDGET'), await rowText('cranium'))
+    const kd = await keeperDom()
+    r.check('the sock sale gets its own celebration: sell-socks, mood happy, and the bubble quotes the two gems it just paid',
+        o.keeper && o.keeper.id === 'sell-socks' && o.keeper.mood === 'happy'
+        && kd && kd.mood === 'happy' && kd.text.includes('gems for the socks'),
+        `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
 }
 
 // close (keyboard) and shop some more on the next visit
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 r.check('Escape closes the till back to the plaza', (await walletLine()) === null)
+r.check('the keeper goes home with the till: the whole counter block unmounts, no stray bubble over the plaza', (await keeperDom()) === null)
 
 // run 2: four more gems → wallet 8
 await skateGems([[-40, -16], [18, -14], [30, 14], [-16, 9]], 8)
 
 await page.click('[data-q="shop-chip"]')
+{
+    const k = await st()
+    const kd = await keeperDom()
+    r.check('the keeper reads the room on the way back in: sold socks and still barefoot outranks the fat wallet — greet-barefoot, mood no',
+        k.keeper && k.keeper.id === 'greet-barefoot' && k.keeper.mood === 'no'
+        && kd && kd.mood === 'no' && kd.text.includes('No shoes'),
+        `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
+}
 // buy across two slots — the shelf v2 signature
 await page.click('[data-q="gear-foam"] [role="button"]')
 await page.waitForFunction(() => window.__grindTest.state().shop.wear.skate === 'foam', { timeout: 3000 })
 r.check('FOAM RUNNERS: 4 spent, shoes on the feet the tick they are paid for',
     (await st()).shop.wallet === 4 && (await rowText('foam')).includes('WORN'), await rowText('foam'))
+{
+    const k = await st()
+    const kd = await keeperDom()
+    r.check('the purchase gets its slot-specific blessing: buy-skate, mood happy, first push promised',
+        k.keeper && k.keeper.id === 'buy-skate' && k.keeper.mood === 'happy'
+        && kd && kd.mood === 'happy' && kd.text.includes('first push'),
+        `${JSON.stringify(k.keeper)} ${JSON.stringify(kd)}`)
+}
 await page.click('[data-q="gear-cranium"] [role="button"]')
 await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'cranium', { timeout: 3000 })
+{
+    const k = await st()
+    r.check('the helm buys its own headline: buy-helm, mood happy (the keeper never re-uses a slot line across slots)',
+        k.keeper && k.keeper.id === 'buy-helm' && k.keeper.mood === 'happy', JSON.stringify(k.keeper))
+}
 {
     const o = await st()
     const s2 = await shopStore()
@@ -170,11 +225,23 @@ await waitForHook()
     r.check('an honest slice-16 store walks through: 7 ◆, NEON riding, the new slots born-wearing',
         o4.shop.wallet === 7 && o4.shop.deck === 'neon' && o4.shop.owned === 1 && o4.shop.socks === true
         && o4.shop.wear.helm === 'cap' && o4.shop.wear.skate === 'socks', JSON.stringify(o4.shop))
+    r.check('and the keeper starts the fresh page with nothing to say — no line survives the reload', o4.keeper === null, JSON.stringify(o4.keeper))
 }
 
 // keys wait at the counter: Space at an open till must not drop in
 await page.click('[data-q="shop-chip"]')
 r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7', await walletLine())
+{
+    const k = await st()
+    r.check('a returning customer with a deck on the shelf gets the short welcome: greet-hi (not the new-skater speech)',
+        k.keeper && k.keeper.id === 'greet-hi' && k.keeper.mood === 'hello', JSON.stringify(k.keeper))
+    await page.waitForFunction(() => window.__grindTest.state().keeper && window.__grindTest.state().keeper.id.startsWith('chat-'), { timeout: 9000 }).catch(() => {})
+    const kc = await st()
+    const kcd = await keeperDom()
+    r.check('and if the customer browses, the keeper fills the quiet: an idle chatter line takes the bubble, mood idle, DOM agreeing',
+        kc.keeper && kc.keeper.id.startsWith('chat-') && kc.keeper.mood === 'idle'
+        && kcd && kcd.mood === 'idle' && kcd.text.length > 0, JSON.stringify(kc.keeper))
+}
 await page.keyboard.press('Space')
 await page.waitForTimeout(150)
 r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7')
