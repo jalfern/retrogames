@@ -127,8 +127,9 @@ wobble) and vanishing impacts; #3975 called it, #3979 fixed it.
   --mutate` turns each red (`ridgeOn off` flattens the horizon; `craterOn off`
   erases the craters), so the polish is load-bearing, not a decorative constant.
 
-The remaining #3975 look shortfalls stay honest gaps below (sky gradient, bomber
-profile) — this PR ships the ground (item 1) only; one feature per PR.
+This PR ships the ground (item 1) only; one feature per PR — the other two
+#3975 shortfalls followed as their own PRs (sky gradient #3990, bomber profile
+#4007) and are marked CLOSED with evidence below.
 
 ## Harness
 
@@ -212,7 +213,15 @@ profile) — this PR ships the ground (item 1) only; one feature per PR.
   with a faint vignette; a vertical gradient plus the fixed star field would seat
   the trails and chain blasts in an atmosphere rather than a void. (Stars exist;
   the gradient is the open part. Carried from #3975 item 2 — one feature per PR.)
+  — **CLOSED by #3990** (the gap shipped but stayed open in this list for a week:
+  a named `SKY` stop spec in `sim.js` — zenith → mid → horizon bloom → floor —
+  behind a `CFG.skyAtmo` scenery switch with a frozen-hash law, baked ONCE into a
+  static layer plus a radial CRT vignette; `SKY ATMOSPHERE` pins + a `skyAtmo off`
+  mutant in `missilecheck`. *Lesson: close the README gap in the PR that ships it
+  — a stale gap text re-fires `weakestStage` into a phantom never-dry kick (#4025).*)
 - The bomber reads as a dart. SATURATION's signature silhouette needs a 2-3
   segment fuselage and a bomb-bay flash on each `drop`, so "loaded vs emptied" is
   readable at a glance — the tell the autopilot's deny-the-delivery doctrine leans
-  on. Carried from #3975 item 3.
+  on. Carried from #3975 item 3. — **CLOSED by #4007** (segmented hull/belly/nose
+  with cockpit + bomb-bay flash on each drop, same one-feature-per-PR lane; also
+  left its gap text behind — closed here for honesty).
