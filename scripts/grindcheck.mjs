@@ -28,7 +28,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1096,7 +1096,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && /if \(demoId\) demoLit\[demoId\] = \(demoLit\[demoId\] \|\| 0\) \+ DT/.test(cab13))
     ok('teach wiring: the card wears the live tally, flips its lead at complete, and the contract carries coach.demo in both providers (slice 13)',
         cab13.includes('data-q="coach-tally"') && cab13.includes('data-q="coach-lead"') && /SEEN IT ALL/.test(cab13)
-        && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, done: demoDoneV \}/g) || []).length === 2)
+        && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, lit: \{ \.\.\.demoLit \}, done: demoDoneV \}/g) || []).length === 2)
     const simSrc13 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about the demo — schema + RUN_V 7 stay frozen (slice 13)',
         !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS|DEMO_BEATS|LAND_PROMPT|gc-pop/.test(simSrc13) && RUN_V === 7)
@@ -1258,11 +1258,18 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         drives15.every((r) => r.groundGrind === 0),
         JSON.stringify(drives15.map((r) => r.groundGrind)))
     const cab15raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('cabinet wiring: five named loops with RAIL last, grind earns on the attract pad poll, the loop gate carries v4, and the closer is rail-bound',
-        /const STYLE_N = 5/.test(cab15raw) && /'THINKING', 'RAIL'/.test(cab15raw)
-        && /lastInputByBot && input\.b && sim\.grinding\) demoMark\('grind'\)/.test(cab15raw)
-        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4\) && coachFlags\.started !== 1/.test(cab15raw)
-        && /demoId === 'grind' && !sim\.grinding && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15raw))
+    // railglue: re-write the raw field to stateOf's rename (`grinding`) — dead
+    // undefined on the sim, so the earn never marks AND the rail-bound closer
+    // kills the promise the tick it opens. This is the exact 2026-11-29 browser
+    // bug; the law must read the sim's RAW name, never stateOf's.
+    const cab15 = MUT === 'railglue'
+        ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
+        : cab15raw
+    ok('cabinet wiring: five named loops with RAIL last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4, and the closer is rail-bound',
+        /const STYLE_N = 5/.test(cab15) && /'THINKING', 'RAIL'/.test(cab15)
+        && /lastInputByBot && input\.b && sim\.grind\) demoMark\('grind'\)/.test(cab15)
+        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4\) && coachFlags\.started !== 1/.test(cab15)
+        && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
         !/LOOP_EXTRA|pickDemo|demoMark|WP_RAIL/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         && RUN_V === 7)
