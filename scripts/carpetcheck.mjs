@@ -393,6 +393,33 @@ r.check('seed 8 → different hash', stateHash(d1) !== stateHash(d3))
             'source pin')
     }
     {
+        // #4088 art pass — SKY OWNS THE HORIZON. Cruise frames showed the sky's
+        // bottom third empty: scatter pinned at 0.06 regardless of elevation,
+        // veils gated ~12° up, and a smooth gradient that bands on 8-bit. The
+        // dome now leans the broad scatter warm toward the horizon, lifts its
+        // veils off the skyline, and dithers the gradient. Source pins + twin
+        // (the #1622 no-pixels family).
+        const src = await readFile(new URL('../src/games/MagicCarpet/renderer.js', import.meta.url), 'utf8')
+        r.check('#4088 sky: the broad sun scatter is horizon-weighted (double strength at eye level, old 0.06 at zenith) and sun-tracking',
+            src.includes('* (0.06 + 0.10 * (1.0 - el));') &&
+            !src.includes('pow(max(sd, 0.0), 3.0) * 0.06;'),
+            'source pin')
+        r.check('#4088 sky: both veil layers lift off the horizon line (≤0.02 gate) — the old 0.0→0.22/0.3 rises are banned',
+            src.includes('smoothstep(0.01, 0.10, d.y)') &&
+            src.includes('smoothstep(0.01, 0.14, d.y)') &&
+            !src.includes('smoothstep(0.0, 0.22, d.y)') && !src.includes('smoothstep(0.0, 0.3, d.y)'),
+            'source pin')
+        r.check('#4088 sky: the dome dithers one sub-perceptual stop (kills gradient banding; sub-water included)',
+            src.includes('gl_FragCoord.xy, vec2(12.9898, 78.233))') &&
+            src.includes(') - 0.5) * 0.006;'),
+            'source pin')
+        const glow = (sd, el) => Math.pow(Math.max(sd, 0), 3) * (0.06 + 0.1 * (1 - el))
+        r.check('#4088 sky twin: sun-locked and horizon-leaning — zero off-bearing, horizon beats zenith 2.6×, nothing washes at sunset-free zenith',
+            glow(0, 0) === 0 && glow(-1, 0) === 0 &&
+            Math.abs(glow(1, 0) / glow(1, 1) - 2.667) < 0.01,
+            `h/z ${(glow(1, 0) / glow(1, 1)).toFixed(3)}`)
+    }
+    {
         const simS = await readFile(new URL('../src/games/MagicCarpet/sim.js', import.meta.url), 'utf8')
         const renS = await readFile(new URL('../src/games/MagicCarpet/renderer.js', import.meta.url), 'utf8')
         r.check('#1764 item 4 stage 2: diveable sea floor in sim.js (dry law intact, old blanket floor banned) and the underwater mix in the composite',

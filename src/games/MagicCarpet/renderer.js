@@ -610,13 +610,20 @@ void main(){
     float sd = dot(d, normalize(uSunDir));
     col += uSunCol * pow(max(sd, 0.0), 900.0) * 1.4;
     col += uSunCol * pow(max(sd, 0.0), 14.0) * 0.22;
-    col += uSunCol * pow(max(sd, 0.0), 3.0) * 0.06;
+    // #4088 art pass: the broad scatter leans warm toward the horizon (the
+    // (1-el) weight doubles it at eye level, fades to the old 0.06 at zenith),
+    // so the skyline on the sun's bearing glows instead of sitting one cold
+    // band. Tracking sun direction keeps it honest as the camera turns.
+    col += uSunCol * pow(max(sd, 0.0), 3.0) * (0.06 + 0.10 * (1.0 - el));
     vec2 cp = d.xz / max(abs(d.y) + 0.18, 0.18);
     float c = fbm3(cp * 1.15 + vec2(uWorldTime * 0.0002, uWorldTime * 0.0001));
     float c2 = fbm3(cp * 2.4 + vec2(-uWorldTime * 0.00035, uWorldTime * 0.00023) + 9.1);
     float fine = fbm2(cp * 5.5 + vec2(uWorldTime * 0.0005, -uWorldTime * 0.0003));
-    float cov = smoothstep(0.56 - uCloudMix * 0.12, 0.80, c) * smoothstep(0.0, 0.22, d.y) * (1.0 - smoothstep(0.55, 1.0, d.y) * 0.35);
-    float cov2 = smoothstep(0.58 - uCloudMix * 0.1, 0.84, c2) * smoothstep(0.0, 0.3, d.y);
+    // #4088 art pass: the veils used to start ~12° up, leaving the sky's bottom
+    // third — what every cruise frame shows — empty. They now lift off the
+    // horizon line (thin at the skyline, full body a little higher).
+    float cov = smoothstep(0.56 - uCloudMix * 0.12, 0.80, c) * smoothstep(0.01, 0.10, d.y) * (1.0 - smoothstep(0.55, 1.0, d.y) * 0.35);
+    float cov2 = smoothstep(0.58 - uCloudMix * 0.1, 0.84, c2) * smoothstep(0.01, 0.14, d.y);
     col = mix(col, uCloudCol * (0.78 + 0.34 * fine), cov2 * uCloudMix * 0.55);
     // #1764 item 5 stage 6: the primary painted layer steps back (domeKeep) —
     // the bodies are the cumulus now; the dome keeps a thinner veil behind them.
@@ -625,6 +632,9 @@ void main(){
     // deep teal, sun reduced to a wavering shaft overhead (light through waves).
     float shaft = pow(max(0.0, d.y), 1.5) * (0.5 + 0.5 * sin(d.x * 9.0 + uWorldTime * 0.11) * sin(d.z * 7.0 - uWorldTime * 0.08));
     col = mix(col, mix(vec3(0.015, 0.07, 0.12), vec3(0.10, 0.26, 0.30), shaft), uSub);
+    // #4088 art pass: ±0.75/255 dither — the dome gradient is so smooth it
+    // bands on 8-bit captures/phones; noise one stop below perception kills it.
+    col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.006;
     gl_FragColor = vec4(col, 1.0);
 }
 `,
