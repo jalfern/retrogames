@@ -1016,6 +1016,13 @@ const PickRushGame = () => {
             ctx.font = 'bold 8px monospace'; ctx.fillStyle = '#8fa8c0'
             ctx.fillText('NIGHT SHIFT SORTING CO. — EST. 19XX', VIEW_W / 2, 116 + bob)
             ctx.globalAlpha = 1
+            // #4038 ticket panel: the three lower attract lines rode the bin row with no
+            // backing — the blue seats line sat on the lit CRATE/CAN/COIL tag plates.
+            // Back the stack in the sign's own language (dark plate, dim wire border);
+            // painter-only, the demo still runs behind and beside it.
+            ctx.fillStyle = 'rgba(10,14,20,0.88)'; ctx.fillRect(VIEW_W / 2 - 152, 139, 304, 54)
+            ctx.strokeStyle = '#3a4c60'; ctx.lineWidth = 1
+            ctx.strokeRect(VIEW_W / 2 - 151.5, 139.5, 303, 53)
             if (tick % 60 < 40) {
                 ctx.font = 'bold 11px monospace'; ctx.fillStyle = '#ffffff'
                 ctx.fillText('PRESS ANY KEY / TAP TO CLOCK IN', VIEW_W / 2, 150)
