@@ -120,7 +120,10 @@ export function drawScorePop (ctx, x, y, v, t) {
 export function drawHall (ctx, hall, x, y) {
     ctx.save()
     const rows = Math.min(3, hall.length)
-    const ph = rows ? 14 + rows * 10 : 16
+    // #3070: the empty plate carries a second line at y+12 with an 8px
+    // font (y+12..y+20) — it needs the plate to reach it. Non-empty plates
+    // keep 14 + rows*10 as-is.
+    const ph = rows ? 14 + rows * 10 : 22
     ctx.fillStyle = 'rgba(6,10,4,0.82)'
     ctx.fillRect(x, y, 100, ph)
     ctx.strokeStyle = '#ffd23c'
