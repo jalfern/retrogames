@@ -1,5 +1,6 @@
 // GRIND CITY — the skate shop (#3941 slice 16, #4080's "come back for it" gap;
-// shelf v2 from slice 17: the store dresses the skater, not just the board).
+// shelf v2 from slice 17: the store dresses the skater, not just the board;
+// slice 19 deepens it: 24 rows, wall-to-wall, ladder gaps filled).
 // THPS's meta, ours: the gems you grab outlive the run. A strict, tiny store
 // (grindcity.shop.v2) holds a gem wallet, four gear slots — decks, helms,
 // pads, skates — what you own per slot and what you're wearing; the cabinet
@@ -22,11 +23,18 @@ export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 // buy-back gag. Colors are the art's own language: deck underside + grip tape
 // + wheels, `metal`/`glow` nudge the material so gold reads gold and midnight
 // hums.
+// Slice 19 fills the ladder gaps (wall-to-wall, see the deeper-shelf note):
+// maple reads raw wood, panda is a blank-and-red street brand, violet hums
+// between feeble gold and mega midnight. The old rungs never renumber —
+// yesterday's receipts stay honest.
 export const GEAR = [
     { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0 },
     { id: 'neon', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22 },
+    { id: 'maple', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0 },
     { id: 'canary', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0 },
+    { id: 'panda', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0 },
     { id: 'feeble', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200 },
+    { id: 'violet', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050 },
     { id: 'midnight', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44 },
     { id: 'game', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00 },
 ]
@@ -38,16 +46,22 @@ export const GEAR = [
 export const HELMS = [
     { id: 'cap', name: 'PLAZA CAP', cost: 0, color: 0xf7a51b, metal: 0 },
     { id: 'cranium', name: 'CRANIUM CAP', cost: 4, color: 0xe8503a, metal: 0 },
+    { id: 'swim', name: 'SWIM CAP', cost: 6, color: 0x36e0ff, metal: 0 },        // slice 19: the pro-shop junk-brand classic
+    { id: 'bucket', name: 'BUCKET HELM', cost: 8, color: 0x9aa4b0, metal: 0.4 },  // hardware-store armour, DIY era
     { id: 'halo', name: 'HALO CHROME', cost: 12, color: 0xcfd6de, metal: 0.95 },
 ]
 export const PADS = [
     { id: 'none', name: 'BARE BONES', cost: 0, color: 0x000000, kit: 0 },
+    { id: 'shell', name: 'SHELL SHINS', cost: 5, color: 0xf7a51b, kit: 1 },        // slice 19: half-kit before the knee armour
     { id: 'knees', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1 },
+    { id: 'crash', name: 'CRASH TEST', cost: 12, color: 0x7dffb0, kit: 2 },        // slice 19: the full silhouette at a friendly price
     { id: 'fullkit', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2 },
 ]
 export const SKATES = [
     { id: 'socks', name: 'HOUSE SOCKS', cost: 0, color: 0xeef1f5, sole: 0xc9ced6, metal: 0 },
     { id: 'foam', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0 },
+    { id: 'hiway', name: 'HIGHWAY HIGH', cost: 7, color: 0xffd35e, sole: 0x2a2410, metal: 0 },  // slice 19: hi-top, road-trip yellow
+    { id: 'court', name: 'COURT KING', cost: 9, color: 0xffffff, sole: 0xe8503a, metal: 0.1 },   // slice 19: the basketball holdover
     { id: 'flats', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85 },
 ]
 
