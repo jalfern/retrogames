@@ -946,8 +946,16 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     const src = readFileSync(new URL('../src/games/Lemmings/index.jsx', import.meta.url), 'utf8')
     ok(/pointerGesture\(/.test(src) && /setPointer\(/.test(src), 'lemmings: runs the shared gesture and writes the one pad pointer')
     ok(!/cycleSkill/.test(src), 'lemmings: CYCLE is gone (the panel picks the skill)')
-    ok(/makeFitCanvas\(/.test(src) && !/window\.addEventListener\('resize'/.test(src),
-        'lemmings: sized by the shared fit shell (ResizeObserver), no window.resize')
+    // #3984 added one exception, pinned positively: the WATCH-pill dock
+    // re-measures itself above the pad, so it carries a resize listener — but
+    // ONLY the dock's `measure` callback, and only alongside the ResizeObserver
+    // that drives it. Canvas sizing stays owned by makeFitCanvas: any other
+    // resize handler (or one without its observer) lands here red.
+    const resizeAll = src.match(/window\.addEventListener\('resize',\s*[\w$]+\)/g) || []
+    const dockMeasure = /new ResizeObserver\(measure\)/.test(src)
+        && resizeAll.every((m) => /,\s*measure\)$/.test(m))
+    ok(/makeFitCanvas\(/.test(src) && (resizeAll.length === 0 || dockMeasure),
+        'lemmings: sized by the shared fit shell (ResizeObserver), resize only for the pinned pill dock')
     ok(/data-lem-panel/.test(src) && /data-lem-skill/.test(src), 'lemmings: the original bottom panel (skill bar with counts)')
     ok(/PAUSE/.test(src) && /ffHeld/.test(src), 'lemmings: PAUSE + FAST-FORWARD on the panel')
     ok(/ffId = e\.pointerId/.test(src), 'lemmings: FF releases by pointer id (a slide-off release cannot leave 3x stuck)')
