@@ -24,9 +24,25 @@ export const WP = [
 // v = 2 rides a MANUAL after the gap landing — the classic line never arms one
 // (the gap choreography blocks it); manuals can't bail, and the chip shows it.
 // Showcase only — the graded win line, letters and every bail law are untouched.
+// v = 4 is the RAIL loop (#4080 slice 15) — see WP_RAIL: it rides the plaza
+// rail with a feeble hold, so the grind is demonstrated for real.
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, rFired: false }
 }
+
+// #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
+// is the last letter, and letter A sits on the pipe-exit leg ~30 ticks BEFORE
+// the rail pop gate can open — so no pinned attract line ever latched. WP_RAIL
+// keeps the same start but dives south of A to the plaza rail's line: the latch
+// corridor (±0.6 m) passes 2.4+ m clear of the letter, the feeble slide is the
+// demo, and A becomes the post-grind letter — S-K-A-T-E closes AFTER the rail
+// (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
+// as they are: the witness/searched pins and the finding itself stay untouched.
+export const WP_RAIL = WP.slice(0, 7).concat([
+    { x: -12.8, z: -4.2, r: 1.0 },   // pop zone — aims the fall at mid-rail
+    { x: -12, z: -1, r: 1.9 },       // letter A — the post-grind letter
+    { x: -2, z: 12, r: 5.0 },       // cruise tail
+])
 
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
@@ -45,6 +61,10 @@ function botInner(st, bot) {
     if (st.grinding) {
         if (st.grindBal > 0.12) pad.left = true
         if (st.grindBal < -0.12) pad.right = true
+        // #4080 slice 15 — the RAIL loop signs the feeble: hold B ~0.45 s on
+        // the latch (the sim's commit floor is 0.30 s), then release and let
+        // the slide run out. The grab damps the balance drift — steady hold.
+        if (bot.v === 4 && bot.gb < 27) { pad.b = true; bot.gb++ }
         bot.wasAir = false
         bot.wasGrind = true
         return pad
@@ -87,8 +107,24 @@ function botInner(st, bot) {
     }
 
     // rail entry: pop before the middle so the fall lands on the rail
-    if (bot.i === 7 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
+    // (dead on v0–v3 since #4080's finding — the win fires ~30 ticks earlier;
+    // v4 owns its own honest pop below, this line stays byte-stable for the pins)
+    if (bot.v !== 4 && bot.i === 7 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
         bot.rpulse = 2
+    }
+    // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
+    // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
+    // 5.2) is 1.2–2.6 m ahead: the ollie's descent crosses the line mid-span
+    // while falling (the sim's own latch: |d| < 0.6 m, |y − 0.72| ≤ 0.42 m,
+    // vy ≤ 0.6, along-rail speed ≥ 1.6) — measured latching, seed-invariant.
+    // The manual timer clears at the pop: A held in the landing grace eats the
+    // edge the ollie needs (the witness pop fired inside a dead window partly
+    // for this reason). Single-shot — a missed pop resumes the route honest.
+    if (bot.v === 4 && !bot.rFired && bot.i === 7 && !st.air && st.speed > 3.5 &&
+        bot.seq < 0 && bot.gseq === 0 && Math.cos(st.heading) > 0.4 &&
+        st.x < -9 && st.x > -16) {
+        const dl = (0.8 * st.x - st.z + 5.2) / 1.2806   // signed, negative = approach side
+        if (dl < -1.2 && dl > -2.6) { bot.rpulse = 2; bot.m = 0; bot.rFired = true }
     }
     if (bot.rpulse > 0) { pad.a = true; bot.rpulse-- }
 
@@ -101,9 +137,9 @@ function botInner(st, bot) {
     }
     if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
 
-    // steer toward waypoint
+    // steer toward waypoint (v4 rides its own route — WP_RAIL)
     if (bot.i < WP.length) {
-        const w = WP[bot.i]
+        const w = (bot.v === 4 ? WP_RAIL : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))

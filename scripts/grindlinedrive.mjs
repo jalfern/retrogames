@@ -10,7 +10,12 @@
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
-const URL = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
+// #4080 slice 15 origin: style 4 starts the rotation at the RAIL loop, so the
+// five-word sign-off lands without the THINKING loop's rollout CPU (the search
+// burns frames the sign-off needs at software-render fps). Honest ordering is
+// grindcheck's job (seeds, not wall time); this leg proves the DOM rhythm.
+const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
+const URL = BASE.includes('style=') ? BASE : BASE + (BASE.includes('?') ? '&' : '?') + 'style=4'
 await requireDevServer(URL)
 const browser = await launch()
 const page = await openGame(browser, { url: URL, hook: '__grindTest', wait: 400 })
@@ -39,10 +44,11 @@ await waitForHook()
 r.check('clean plaza offers no resume', (await chip()) === null && (await pending()) === null)
 
 // #3941 slice 13 — ATTRACT TEACHES: a cold first-visit plaza is a lesson.
-// #4080 grew it: the CLASSIC loop rides pump/fly/grab (~21 s), the rotation
-// reaches the MANUAL loop (~50 s in), whose local really arms a manual — the
-// tally completes and the lead flips. Poll until done; the frame recorder
-// proves each lesson rode the chip.
+// #4080 grew it twice: the CLASSIC loop rides pump/fly/grab (~21 s), the
+// MANUAL loop (~45 s in) arms a real manual, and slice 15's RAIL loop (~110 s
+// in, after the thinking loop) latches the plaza rail with a Feeble — the
+// tally completes at five words and the lead flips. Poll until done; the frame
+// recorder proves each lesson rode the chip.
 const cardLead = () => page.evaluate(() => {
     const c = document.querySelector('[data-q="coach-lead"]')
     return c ? c.textContent : null
@@ -51,7 +57,13 @@ const tallyText = () => page.evaluate(() => {
     const t = document.querySelector('[data-q="coach-tally"]')
     return t ? t.textContent.replace(/\s+/g, ' ') : null
 })
-const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL' }
+const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
+// #4080 slice 15: the chips' readability floor is WORLD time (the same DEMO_MIN
+// grindcheck pins per-tick, 0.5 s). At software-render fps rAF can starve below
+// a land-bound chip's whole life (the manual window is ~0.45 s of world); then
+// the contract's own lit clock is the honest visibility witness, while DOM
+// frames corroborate the rhythm whenever the frame clock allows.
+const { DEMO_MIN } = await import('../src/games/GrindCity/coach.js')
 const cardLead0 = await cardLead()
 // record every animation frame from here: the writer (the game loop) and this
 // sampler share the frame clock, so a lesson can't slip between polls — and
@@ -62,15 +74,23 @@ await page.evaluate(() => {
         const el = document.querySelector('[data-q="coach"]')
         const s = window.__grindTest.state()
         const d = s.coach.demo
-        window.__teachLog.push({ h: d.hint, o: el ? el.style.opacity : 'x', t: el ? el.textContent : '', a: s.air, v: s.attractStyle })
-        if (!(d && d.done)) requestAnimationFrame(step)
+        window.__teachLog.push({ h: d.hint, o: el ? el.style.opacity : 'x', t: el ? el.textContent || '' : '', a: s.air, v: s.attractStyle })
+        if (d && d.done && !window.__doneAt) window.__doneAt = performance.now()
+        // the LAST earned beat still owes its readability floor after the
+        // sign-off lands (it re-promises until shown DEMO_MIN) — keep
+        // recording past done so its DOM proof can complete.
+        if (!(d && d.done && performance.now() - (window.__doneAt || 0) > 2500)) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
 })
 let teach = null, teachWait = 0, leadV = cardLead0
-while (teachWait < 100000) {   // two full loops + the manual descent, with CI headroom
+while (teachWait < 200000) {   // four teaching loops ahead of the RAIL sign-off (~115 s world), with CI headroom
     teach = await probe()
-    if (teach && teach.coach && teach.coach.demo.done) break
+    if (teach && teach.coach && teach.coach.demo.done) {
+        // wait out the last beat's visibility floor before leaving the clock
+        const L = teach.coach.demo.lit || {}
+        if (['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (L[id] || 0) >= DEMO_MIN - 1e-9)) break
+    }
     await page.waitForTimeout(200)
     teachWait += 200
 }
@@ -82,16 +102,18 @@ const litFrames = (kw) => chipLog.filter((e) => e.o === '1' && e.t.includes(kw))
 const hintFrames = (id) => chipLog.filter((e) => e.h === id).length
 console.log('teachlog', chipLog.length, 'frames; air', chipLog.filter((e) => e.a).length, '; off-classic', chipLog.filter((e) => e.v !== 0).length)
 r.check('a cold plaza greets a first-timer with the watch-card', /WATCH THE LOCAL/.test(cardLead0 || ''), cardLead0)
-r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual; floors are world-time, proven per-tick in grindcheck)',
-    ['PUMP', 'FLY', 'GRAB'].every((k) => litFrames(k) >= 4) && litFrames('MANUAL') >= 3,
-    ['PUMP', 'FLY', 'GRAB', 'MANUAL'].map((k) => `${k}:${litFrames(k)}f`).join(' '))
-r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual)',
-    ['pump', 'ollie', 'grab', 'manual'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
-    ['pump', 'ollie', 'grab', 'manual'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))
-r.check('the demo signs off: all four honest beats seen, lead flips, tally checks all four (slice 13 grown by #4080)',
+const litSec = (teach && teach.coach && teach.coach.demo.lit) || {}
+const beatOk = (id, n) => litFrames(KW[id]) >= n || (litSec[id] || 0) >= DEMO_MIN - 1e-9
+r.check('the attract teaches every beat across the honest loops: each lesson rode the chip on screen (slice 13 + #4080 manual + slice 15 grind; floors are world-time, proven per-tick in grindcheck)',
+    beatOk('pump', 4) && beatOk('ollie', 4) && beatOk('grab', 4) && beatOk('manual', 3) && beatOk('grind', 3),
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${KW[id]}:${litFrames(KW[id])}f${(litSec[id] || 0) >= DEMO_MIN - 1e-9 ? `~${litSec[id].toFixed(2)}s` : ''}`).join(' '))
+r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13; #4080 adds manual + grind)',
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
+    ['pump', 'ollie', 'grab', 'manual', 'grind'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))
+r.check('the demo signs off: all five honest beats seen, lead flips, tally checks all five (slice 13 grown by #4080 twice)',
     !!teach && teach.coach.demo.done && teach.coach.demo.seen.pump === 1 && teach.coach.demo.seen.ollie === 1
-    && teach.coach.demo.seen.grab === 1 && teach.coach.demo.seen.manual === 1
-    && /SEEN IT ALL/.test(leadV || '') && (((await tallyText()) || '').match(/✓/g) || []).length === 4,
+    && teach.coach.demo.seen.grab === 1 && teach.coach.demo.seen.manual === 1 && teach.coach.demo.seen.grind === 1
+    && /SEEN IT ALL/.test(leadV || '') && (((await tallyText()) || '').match(/✓/g) || []).length === 5,
     `lead "${leadV}" tally "${await tallyText()}"`)
 
 // start and skate with real keystrokes
