@@ -525,5 +525,24 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     ok('first-seconds help line clears the centered footer zone (was H−10)', /fillText\(hint, W \/ 2, H - (3\d|4\d)\)/.test(rx))
 }
 
+// #4083 art law — night depth: the void is graded dusk (rule 3), stars are
+// seeded and readable, and roadside kit catches the headlights. Static scan
+// (the sim has no canvas truth): these tokens ARE the law — anchored on the
+// DRAW sites, not the declarations, so ripping a feature out reddens its law.
+{
+    const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
+    ok('night void is a vertical dusk gradient, not a flat fill (rule 3)', /ctx\.createLinearGradient\(0, 0, 0, H\)/.test(rx) && !/ctx\.fillStyle = '#060910'/.test(rx))
+    ok('a horizon glow band tops the void', /addColorStop\(0, HORIZON_GLOW\)/.test(rx) && /ctx\.createLinearGradient\(0, 0, 0, 34\)/.test(rx))
+    ok('the sky dims with the weather fog (mist/rain swallow it)', /ctx\.globalAlpha = st\.a \* skyL/.test(rx) && /Math\.max\(0\.35, Math\.min\(1, \(g\.w && g\.w\.fog\)/.test(rx))
+    ok('stars are seeded per stage with a readable alpha floor', /starsFor\(g\.seed\)/.test(rx) && /a: STAR_MIN_A \+ rng\(\)/.test(rx) && !/i \* 733/.test(rx))
+    ok('stars draw in their own core colour (not an inherited fill)', /ctx\.fillStyle = '#cfd9ee'/.test(rx))
+    ok('stars stay in the sky band (top 36% of canvas)', /H \* 0\.36/.test(rx))
+    ok('trees are two-tone: road-facing lit flank inside headlight reach', /ctx\.fillStyle = LIT_TREE/.test(rx) && /const hl = headLit\(d\)/.test(rx))
+    ok('rocks get a lit crown', /ctx\.fillStyle = LIT_ROCK/.test(rx))
+    ok('chevron boards burn a reflective tip spec', /ctx\.fillStyle = SPEC_CHEVRON/.test(rx))
+    ok('reflector posts burn a hot core up close', /ctx\.fillStyle = POST_CORE/.test(rx))
+    ok('the fog wall matches the dusk (road dissolves into haze)', /rgba\(13,20,36,0\.88\)/.test(rx) && !/rgba\(6,9,16,0\.9\)/.test(rx))
+}
+
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
