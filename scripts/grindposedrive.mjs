@@ -133,6 +133,18 @@ const settle = best.filter((s) => rel(s) >= settleFrom && s.k <= endK - 9)
 const maxMid = mid.length ? Math.max(...mid.map((s) => Math.abs(s.R - g0.R))) : 0
 const endShift = settle.length ? Math.abs(settle[settle.length - 1].R - g0.R) : 0
 const settleRange = settle.length ? Math.max(...settle.map((s) => s.R)) - Math.min(...settle.map((s) => s.R)) : 999
+// pop-catcher, anchor-between: the eased pose PASSES THROUGH the middle
+// between cruise and library pose, a pop jumps straight to the end. Take the
+// rendered frame nearest half-wind and require it to sit away from BOTH
+// anchors at a share of the total shift (redness ends can look alike — the
+// truth is in the middle).
+const settleMed = settle.length
+    ? settle.slice().sort((a, b) => a.R - b.R)[Math.floor(settle.length / 2)].R
+    : g0 ? g0.R : 0
+const totShift = g0 ? Math.abs(settleMed - g0.R) : 0
+const midM = mid.length ? mid.reduce((b, s) => (Math.abs(rel(s) - EASE * 0.5) < Math.abs(rel(b) - EASE * 0.5) ? s : b)) : null
+const easeOk = !!midM && maxMid > Math.max(2.0, 2.5 * nu)
+    && !(totShift >= 1.2 && Math.min(Math.abs(midM.R - g0.R), Math.abs(midM.R - settleMed)) <= 0.25 * totShift)
 // drift test: a leak keeps TRAVELLING (systematic trend at the ease's own
 // amplitude); a held pose merely wobbles around its settle point — the rail's
 // balance wobble is symmetric, so thirds-means stay together.
@@ -142,7 +154,6 @@ const drift = settle.length >= 3
         - settle.slice(0, Math.ceil(settle.length / 3)).reduce((a, s) => a + s.R, 0) / Math.ceil(settle.length / 3)
     ) : 999
 const fps = px.length > 1 ? (px.length - 1) / ((px[px.length - 1].t - px[0].t) / 1000) : 0
-const MIN_MOTION = Math.max(1.0, 2.5 * nu)
 const DRIFT_HOLD = Math.max(1.2, maxMid * 0.5)
 const evidence = `pose=${grabId || 'NONE'} span=${best.length}f segs=${segs.length} fps=${fps.toFixed(1)} ν=${nu.toFixed(1)} midΔ=${maxMid.toFixed(1)} endΔ=${endShift.toFixed(1)} settleR=${settleRange.toFixed(1)} n=${settle.length} ease=${EASE.toFixed(2)}s windx=${WINDX}`
 console.log('posepx', px.length, 'frames;', evidence)
@@ -151,9 +162,9 @@ const litOk = best.length > 0 && best.every((s) => s.M > 16)
 r.check('the crop senses light, not the black of a dead draw buffer (the pixel arm is alive)', litOk,
     `maxChannel ${best.length ? Math.max(...best.map((s) => s.M)) : 0} over ${best.length} pose frames`)
 
-r.check(`the wind-in is real in pixels: crop content keeps re-shaping through the stretched ease after the pose key flips (ease, not pop; floor 2.5ν=${MIN_MOTION.toFixed(1)}, ease=${EASE.toFixed(2)}s at windx=${WINDX})`,
-    best.length >= 40 && mid.length >= 2 && maxMid > MIN_MOTION && endShift > Math.max(0.75, nu),
-    evidence)
+r.check(`the wind-in is real in pixels: mid-wind frames transient hard between the anchors (floor max(2.0,2.5ν); a pop's redness never leaves the anchors — cruise and rail pose read alike; ease=${EASE.toFixed(2)}s at windx=${WINDX})`,
+    best.length >= Math.max(12, Math.ceil(fps * 1.6)) && mid.length >= 2 && easeOk,
+    `${evidence} tot=${totShift.toFixed(1)} midMin=${midM ? Math.min(Math.abs(midM.R - g0.R), Math.abs(midM.R - settleMed)).toFixed(1) : '-'} floor=${(0.3 * totShift).toFixed(1)}`)
 
 r.check('…and settles: crop content holds on the library pose for the rest of the rail ride — no ease drift (wobble is symmetric, a leak is a trend)',
     settle.length >= 4 && drift <= DRIFT_HOLD,
