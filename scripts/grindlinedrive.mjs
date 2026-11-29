@@ -38,6 +38,60 @@ await waitForHook()
 
 r.check('clean plaza offers no resume', (await chip()) === null && (await pending()) === null)
 
+// #3941 slice 13 — ATTRACT TEACHES: a cold first-visit plaza is a lesson.
+// The CLASSIC loop rides ~15 s of world time; poll until all three beats are
+// demonstrated — the chip speaks the live words at the honest gates, each
+// lesson rides its floor, the card's tally fills and its lead flips at 3/3.
+const cardLead = () => page.evaluate(() => {
+    const c = document.querySelector('[data-q="coach-lead"]')
+    return c ? c.textContent : null
+})
+const tallyText = () => page.evaluate(() => {
+    const t = document.querySelector('[data-q="coach-tally"]')
+    return t ? t.textContent.replace(/\s+/g, ' ') : null
+})
+const KW = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB' }
+const cardLead0 = await cardLead()
+// record every animation frame from here: the writer (the game loop) and this
+// sampler share the frame clock, so a lesson can't slip between polls — and
+// the frame count per lesson is the visibility proof itself.
+await page.evaluate(() => {
+    window.__teachLog = []
+    const step = () => {
+        const el = document.querySelector('[data-q="coach"]')
+        const s = window.__grindTest.state()
+        const d = s.coach.demo
+        window.__teachLog.push({ h: d.hint, o: el ? el.style.opacity : 'x', t: el ? el.textContent : '', a: s.air, v: s.attractStyle })
+        if (!(d && d.done)) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+})
+let teach = null, teachWait = 0, leadV = cardLead0
+while (teachWait < 30000) {
+    teach = await probe()
+    if (teach && teach.coach && teach.coach.demo.done) break
+    await page.waitForTimeout(200)
+    teachWait += 200
+}
+// the lead flip is a React commit — give it a beat after the done flag lands
+await page.waitForTimeout(350)
+leadV = await cardLead()
+const chipLog = await page.evaluate(() => window.__teachLog)
+const litFrames = (kw) => chipLog.filter((e) => e.o === '1' && e.t.includes(kw)).length
+const hintFrames = (id) => chipLog.filter((e) => e.h === id).length
+console.log('teachlog', chipLog.length, 'frames; air', chipLog.filter((e) => e.a).length, '; off-classic', chipLog.filter((e) => e.v !== 0).length)
+r.check('a cold plaza greets a first-timer with the watch-card', /WATCH THE LOCAL/.test(cardLead0 || ''), cardLead0)
+r.check('the attract teaches every beat: each lesson rode the chip on screen (slice 13; floors are world-time, proven per-tick in grindcheck)',
+    ['PUMP', 'FLY', 'GRAB'].every((k) => litFrames(k) >= 4),
+    ['PUMP', 'FLY', 'GRAB'].map((k) => `${k}:${litFrames(k)}f`).join(' '))
+r.check('chip DOM and contract agree: hints seen match lit frames beat-for-beat (slice 13)',
+    ['pump', 'ollie', 'grab'].every((id) => (hintFrames(id) > 0) === (litFrames(KW[id]) > 0)),
+    ['pump', 'ollie', 'grab'].map((id) => `${id}:${hintFrames(id)}f`).join(' '))
+r.check('the demo signs off: seen all three, lead flips, tally checks all three (slice 13)',
+    !!teach && teach.coach.demo.done && teach.coach.demo.seen.pump === 1 && teach.coach.demo.seen.ollie === 1 && teach.coach.demo.seen.grab === 1
+    && /SEEN IT ALL/.test(leadV || '') && (((await tallyText()) || '').match(/✓/g) || []).length === 3,
+    `lead "${leadV}" tally "${await tallyText()}"`)
+
 // start and skate with real keystrokes
 await page.keyboard.press('Space')
 await page.waitForTimeout(200)

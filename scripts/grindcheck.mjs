@@ -1067,7 +1067,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) demoMark('pump')", "stateOf(sim).slope > 0.18) void 0")
-    if (MUT === 'teachgate') cab13 = cab13raw.replace('attractV === 0 && coachFlags.started !== 1', 'attractV === 3 && coachFlags.started !== 1')
+    if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && attractV === 0', 'const teachOn = attractMode && lastInputByBot && attractV === 3')
     if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= DEMO_MIN', '(demoLit[demoId] || 0) >= 999')
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
     ok('teach wiring: the demo gate is first-timer + bot-riding + classic-loop only, pump observed in the bot input (slice 13)',
@@ -1078,7 +1078,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && /delete mask\[h\.id\]/.test(cab13)
         && /if \(demoId && \(demoLit\[demoId\] \|\| 0\) < DEMO_MIN\) shown = demoId/.test(cab13)
         && /demoSeen\[demoId\] === 1 \? \(demoLit\[demoId\] \|\| 0\) >= DEMO_MIN : demoT > HINT_TTL/.test(cab13)
-        && /demoId === 'grab' && !st\.air && \(demoSeen\.grab !== 1 \|\| \(demoLit\.grab \|\| 0\) >= DEMO_MIN\)/.test(cab13))
+        && /demoId === 'grab' && !sim\.air && \(demoSeen\.grab !== 1 \|\| \(demoLit\.grab \|\| 0\) >= DEMO_MIN\)/.test(cab13))
+    ok('teach wiring: the demo clocks ride world time — one DT per tick in simTick, never rAF frames (slice 13)',
+        /demoAirT = sim\.air \? demoAirT \+ DT : 0/.test(cab13)
+        && /if \(demoId\) demoLit\[demoId\] = \(demoLit\[demoId\] \|\| 0\) \+ DT/.test(cab13))
     ok('teach wiring: the card wears the live tally, flips its lead at three, and the contract carries coach.demo in both providers (slice 13)',
         cab13.includes('data-q="coach-tally"') && cab13.includes('data-q="coach-lead"') && /SEEN IT ALL/.test(cab13)
         && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, done: demoDoneV \}/g) || []).length === 2)

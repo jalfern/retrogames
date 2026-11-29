@@ -16,7 +16,7 @@ the park and every trick name are ours.
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: three beats (pump → lip → grab), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: three beats (pump → lip → grab), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -566,6 +566,57 @@ like a place, and the loop a first-timer could never find.
   drift instead of shuttling), `lanes` (traffic merges), `sunward` (towers rise
   into the sun), `coach` (never teaches), `lifewire` (the city stops moving) —
   all die red.
+
+## Attract teaches (#3941 slice 13): the plaza teaches the line before you drop in
+
+The first-time attract is not just a demo — the CLASSIC loop demonstrates the
+coach beats live: the same chip, at the same honest gates, in the same words
+live play will use (the THPS2-era attract-teach grammar).
+
+- **When** — `attractMode && lastInputByBot && attractV === 0 && !started`:
+  never over a banked or shared line (those are the player's own, the #3401
+  law), never after the first drop-in, never in the thinking loop — the
+  searched line emits no grab event at all (grindcheck proves it across
+  seeds), so the chip must not promise grabs there. The chip element itself
+  hoists above the screens (it spoke only inside the play HUD before —
+  attract could not render it at all; the drive caught exactly that).
+- **Lesson-timing laws** (three of them, each forced by the drive):
+  demonstrations apply *after* the chip pick in the same frame — the bot
+  anticipates, B already held when the slope arrives, and the beat must still
+  teach; an owed-gate mask re-opens the gate for beats performed but never
+  shown readable (the pump lesson then rides the landing wall as well as the
+  lip); a floor lock lets nothing step on a lesson younger than
+  `DEMO_MIN` 0.5 s — the lip slope *is* the ollie corridor, so pump priority
+  would otherwise clip the fly lesson at the pop. The grab chip is
+  air-bound: no "HOLD A IN THE AIR" while rolling — it closes with its air
+  and re-arms at the next, genuinely grabbable one. An un-followed beat hides
+  at the mercy timer but never burns: the loop re-arms. All three clocks —
+  `demoAirT`, the mercy timer and the per-beat floor — advance in `simTick`,
+  one `DT` per tick: rAF-frame clocks under software-render catch-up starve
+  the grab gate (the drive once logged fifteen airborne frames and not one
+  grab lesson) and shorten the floor.
+- **The card is a live watch-tally** — `FIRST LINE? / WATCH THE LOCAL —
+  LAND CLEAN TO BANK / PUMP · FLY · GRAB`: each word lights green ✓ as its
+  beat is demonstrated on screen; at three the lead flips to
+  `SEEN IT ALL — NOW DROP IN` with a soft two-tone. `DEMO_LABELS`
+  (PUMP/FLY/GRAB) are each a verbatim word of their hint's chip text —
+  grindcheck pins it — so the tally never names a move the chip never said.
+- **Demonstrations are memory** — `demoSeen` is never persisted: watching is
+  not practice, and the player's own first line still gets the live slice-11
+  coaching, store and all, unchanged.
+- **Presentation by construction** — the sim never hears about the demo:
+  `RUN_V` stays 7, pins 19280/21940 byte-identical (solitude law). The
+  contract carries `coach.demo {hint, seen, done}` in both providers.
+- **Harness** — slice-13 laws: pickDemo gates + junk totality, honest labels,
+  demoDone totality, the CLASSIC loop teaches P+F+G on every seed, every beat
+  rides the chip ≥ its floor, the grab chip never touches the ground, flip
+  and grab loops complete too, the searcher demonstrates pump+fly and never
+  grabs, wiring (gate / mask / lock / retire / air-bind / tally / contract×2),
+  sim solitude. Mutants `teach` (never speaks), `teachdone` (one beat signs
+  off), `teachloop` (pump never observed), `teachgate` (teaches the thinking
+  loop), `teachfloor` (lessons never retire), `teachtally` (card goes blind)
+  all die red. `grindlinedrive` gained the browser leg: cold plaza → all
+  three chips lit → done + flipped lead + ✓×3, zero page errors.
 
 ## Cameras and the run replay (#3225)
 
