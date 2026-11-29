@@ -7,7 +7,8 @@
 // here, so this driver walks, taps, runs and strafes like a person would and
 // reports what the simulation says happened.
 //
-// It asserts only "no page errors"; everything else is a number to read.
+// It asserts no page errors plus the two input laws below (tap-fire and
+// quiescence); everything else is a number to read.
 //
 // Usage: npm run keepplay [-- --url <url>]
 
@@ -49,6 +50,16 @@ const fired = before.ammo - tapped.ammo
 console.log(`  ${fired >= 2 && fired <= 3 ? 'PASS' : 'FAIL'} tap-fire      ` +
     `${fired} shots from 6 taps at 0.42s cooldown (want 2-3: latched, throttled)`)
 
+// Quiescence (#4073): after the last tap the weapon must go silent. `input.queued`
+// once latched forever — one Space press auto-fired every cooldown until the bolts
+// ran dry (fpscheck §7c caught that phantom noise waking enemies across sealed
+// gates). A second of no input must put exactly zero rounds downrange.
+await page.waitForTimeout(1200)
+const quiet = await st()
+const leak = tapped.ammo - quiet.ammo
+console.log(`  ${leak === 0 ? 'PASS' : 'FAIL'} quiescence   ` +
+    `${leak} shot(s) after the last tap (want 0: no auto-fire)`)
+
 // Run + strafe (Shift + D + forward), the diagonal that must slide along walls.
 await down('ShiftLeft'); await down('KeyD'); await down('ArrowUp')
 await page.waitForTimeout(1400)
@@ -56,6 +67,9 @@ await up('ArrowUp'); await up('KeyD'); await up('ShiftLeft')
 line('run+strafe', await st())
 
 await page.screenshot({ path: 'scripts/.shots/keep-live.png' })
-console.log('\n' + (errors.length ? `FAILED — ${errors.length} page error(s):\n  ` + errors.slice(0, 3).join('\n  ') : 'no page errors'))
+const fails = errors.length + (fired >= 2 && fired <= 3 ? 0 : 1) + (leak === 0 ? 0 : 1)
+console.log('\n' + (fails
+    ? `FAILED — ${fails} problem(s) (tap-fire=${fired} want 2-3, post-tap shots=${leak} want 0, page errors=${errors.length})`
+    : 'input laws hold — no page errors'))
 await browser.close()
-process.exit(errors.length ? 1 : 0)
+process.exit(fails ? 1 : 0)

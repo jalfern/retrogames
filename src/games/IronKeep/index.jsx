@@ -528,6 +528,11 @@ const IronKeepGame = () => {
             }
 
             if (input.fire || input.queued) shoot()
+            // Consume the latched edge every sample (#4073, found by the §7c sentinel
+            // law): nothing cleared it, so after ONE fire press `queued` stayed true
+            // forever and the weapon auto-fired every cooldown — noise that woke the
+            // Warden across sealed gates and drained bolts while nobody was tapping.
+            input.queued = false
             if (input.use) { input.use = false; tryDoors(px, py) }
 
             // exit
