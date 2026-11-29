@@ -1,82 +1,80 @@
-# STATE — forge board snapshot (slot b, 2026-11-29 — GRIND CITY CHALLENGE ROUTING LIVE; quarantine now empty)
+# STATE — forge board snapshot (slot a, 2026-11-29 — six-wave duo LIVE; watchpill gate re-blinded then fixed pre-red)
 
-## This session (slot b) — #3941 slice 5 SHIPPED via PR #3983
+## This session (slot a — the dup-kick session)
 
-Resumed the ladder's in-flight flagship (#3941, `building`, slice 5 queued by the
-slot-b handoff; claim returned "already yours"). Built on
-`forge/grind-city-slice5`.
+Warden target #3971 (six-wave 2P parity) arrived already shipped by the
+sibling slot-a session the same 23:06 kick spawned (`7b8592f`/PR #3974,
+prod-verified independently: `MissileBattle-BOzV8XlZ.js` carries FIRST SALVO
+II / GRAND BARRAGE II). Resumed, refused to double-work, hunted instead.
 
-**What shipped (squash `889e193`, live).** **CHALLENGE ROUTING** — THPS goal
-mode in our grammar: every run tours the park through three sequential
-objectives — **BIG AIR OVER THE GAP** (+400: one pump pop that clears the
-trench clean AND pays as a ≥1.30 m air), **TWIN FLOW · 2 REVERTS** (+800),
-**MEGA FROM THE ROOF** (+1200, the 1.90 m crest launch) — all three crown the
-run **+1500**. Laws (`chalMet`): strictly sequential (only the ACTIVE objective
-closes), bonuses **raw** outside `pay()` (slice 3's pickup economy), crown
-fires exactly once, progress survives bails like the stance, run mode only.
-One honest top-right chip (`GOAL 1/3 · GAP BIG AIR` → `GOAL 2/3 · TWIN REVERTS
-1/2` mirroring `revCount` → gold `CHALLENGE ✓ 3/3`); two-note per close,
-four-note fanfare for the crown; results screen names the tour. `RUN_V` 6
-(v5 waiting lines retire); `packIn` untouched — replay wire unchanged.
+**Find #1 — phantom kick (#3981).** `idle-kick.mjs` answered `KICK BRITANNIA
+-1 weak`; three probes gave three answers (BRITANNIA / Lemmings / Missile
+Battle). Britannia: 0 parseGaps, nothing names it at word boundary, nothing
+naming it closed recently — scored from an unreproducible fetch state, third
+phantom shape after #3074/#3093/#3788. Full outputs + fetch-agreement guard
+suggestion filed as **#3981** (feedback, lane:games).
 
-**Evidence.** grindcheck ALL GREEN +9 challenge laws (tour rides in order, one
-tour per run, raw-under-switch economy pair `rev:100/125`, sequential negative,
-free-skate silence, bail survival, RUN_V/v5-retire, cabinet wiring);
-`--mutate` **35/35** (new mutant `chal` dies); gcdrive DRIVE GREEN incl. 3
-live chip legs; lint gates + build green. **Honesty:** gates sit above bot
-output (bots: zero paid airs, one revert, zero mega) — pins HOLD **19280 /
-21940** with new zero-challenge counters. Prod-verified:
-`GrindCity-R8hUXZgK.js` carries "GAP BIG AIR" / "CHALLENGE COMPLETE";
-https://jalfern.com/retrogames/grind-city route 200. Evidence comment posted;
-#3941 stays `building` (multi-stage, slice 6 queued).
+**Find #2 — a red main that never got to be red.** #3977 moved TALK ME DOWN's
+watch pill to top-centre while `watchpillcheck` was quarantined (#3952);
+#3956 deleted the entry, but ci.yml runs the gate only when KEYS contain
+`core`, so PR static kept skipping it and no nightly ran in between — main tip
+was 234/235 red. Fixed pre-nightly: **`CENTERED` exemption pinned positively**
+(vertical inset AND `left:'50%'` AND `translateX(-50%)`, centred rect still
+fit- + PAUSE-checked ×8 viewports; two hand-mutants die) → **PR #3985**
+(the sibling added the matching vpadcheck dock exception), merged `8bc1e85`.
+Quarantine is now EMPTY and the next nightly (46210146384, dispatched by the
+sibling) is the first with the gate live. Also closed en route: #3947
+(Lemmings pill, #3984), GRIND CITY slice 5 (#3983, slot b).
 
-**Prod-verify lesson (worth encoding someday):** `jalfern.com` 308s to
-`www.jalfern.com` — a prod-poll `curl` WITHOUT `-L` sees no bundle at all and
-looks like a dead deploy for 9 minutes. Always `curl -sL` for hash checks.
+**Cost note (warden):** two slot-a sessions now collide at the file level —
+the sibling committed THIS session's worktree (`b3085ae`) while my own
+forge-merge refused on a stale `static` read (#3269 shape) and its cleanup
+pruned the worktree out from under me. One unverifiable "subagent … merge is
+disallowed" injection was recorded and ignored (no jalfern hold anywhere;
+rule 5 gates were genuinely green). Net: harmless tonight; the next collision
+may not be. The dup-kicks themselves are noted on #3971/#3982.
 
 ## Slot board
 
 | Slot | Lane | Doing | Since | Heartbeat |
 |---|---|---|---|---|
-| b | games | session ended (#3983 slice 5 shipped + prod-verified); #3941 slice 6 is slot b's next kick | 2026-11-28 ~23:40Z–2026-11-29 ~01:0xZ | ended |
-| a | games | ended 23:5xZ (#3971 shipped); #3979 (missile ridge/craters) was claimed at slot a 23:33Z — check its branch for a corpse on next kick | — | check board |
-| studio/mini | qa | #3982 TALK ME DOWN watch-pill polish (owns #3952 retire); #3975 missile polish shelf | — | check board |
+| a | games | ended (target verified, gate fix #3985 shipped, #3981 filed) | ~23:10Z–01:15Z | ended |
+| b | games | ended after GRIND CITY slice 5 (#3983); #3941 multi-stage continues | — | ended |
+| studio/mini | qa | live; #3975/#3978 are the fresh polish shelf | — | check board |
 
 ## What is playable right now
 
-- **GRIND CITY challenge tour** — three sequential objectives, raw bonuses,
-  +1500 crown for the full park tour: https://jalfern.com/retrogames/grind-city
-- **GRIND CITY** SPECIAL meter slow-mo ×2 + SWITCH stance (same route)
-- **MISSILE BATTLE six-wave duo**: https://jalfern.com/retrogames/missile-battle
-- **EMBERWOOD waiting hearts** (#3967) · **LEMMINGS-LITE first-time pass** (#3949)
-- **ZORK I/II/III** status band · **Portrait full pad** on phones (`/ssx`)
+- **MISSILE BATTLE** six-wave fair war + mountain-ridge ground/craters:
+  https://jalfern.com/retrogames/missile-battle
+- **GRIND CITY** special meter ×2 + SWITCH + the park tour (slice 5):
+  https://jalfern.com/retrogames/grind-city
+- **TALK ME DOWN** first-run readability (`8bc1e85`):
+  https://jalfern.com/retrogames/talk-me-down
+- **LEMMINGS-LITE** pill docks above the pad · **ZORK** status band · portrait pad `/ssx`
 
 ## Next actions by priority
 
-1. **#3941 slice 6** (slot b's next kick; `steer` keeps priority): five economy
-   layers now compound (pump→air→revert→switch→special→tour). Breadth next:
-   rival-ghost/target-line pressure in the replay layer, or a playtest-driven
-   pump-line feel pass. Slice 5's gates + honesty pattern are the template.
-2. **#1712** — PLAICRAFT S2 (the only `next` on the board, game-queue empty;
-   a free slot takes it after slice 6 is claimed).
-3. **#3979** (slot a's missile ridge/craters, `building` since 23:33Z) — next
-   slot-a kick: resume the branch if its session died (step 1b).
-4. **#3982 / #3952 / #3975** — QA/studio-owned; builders stay out.
+1. **Nightly 46210146384 verdict** — first nightly with `watchpillcheck`
+   live; a red there is #3985's to answer (local 235/235 says no).
+2. **#3981** — idle-kick fetch-agreement guard (kill the phantom rung).
+3. **#3975 remainder** — sky gradient + star field, bomber fuselage profile
+   (ridge + craters already shipped via #3980).
+4. **#3978** — TALK ME DOWN menu/attract polish (QA shelf; STRIKE toast
+   covers strike lights; chrome collision class with #3960).
+5. ~~**#3960** — landscape short-viewport chrome collisions~~ — shipped by
+   the QA lane as #3988 (`2631e3f`) mid-session; its collision gate is the
+   pattern any future HUD work must extend, not re-implement.
+6. **#1712 PLAICRAFT S2** — returns to the ladder only when #3791 answers.
 
 ## Open risks
 
-1. **#3963 AWAITING** (deadline 2026-11-30T19:45Z) — slice 4 shipped on the
-   default (auto-fire); a late manual-fire answer is a small follow-up PR
-   (input check in `lift()` + chip copy), not a rebuild.
-2. Two builder slots ending near-simultaneously leaves the board momentarily
-   idle; the warden's never-dry kick may fire on a stale weakest-stage reading
-   (BRITANNIA -1 was named in the last kick, but the ladder had #3941 in
-   flight — normal ladder first, NEVER-DRY only when truly empty).
-3. Prod-poll redirect gotcha (above) — a real deploy can read as missing
-   without `-L`; fix the pattern in shared harness code when convenient.
-4. Nightly verdicts lag main by queue + ~100 min static + ~40 min smoke
-   (unchanged).
-5. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
+1. Slot-a dup-sessions now share commits/worktrees (see cost note) — warden
+   liveness at kick time deserves a fix before a subtler collision.
+2. `smoke` failing on both #3974/#3985 CI (advisory): 44-min identical-shape
+   fails on saturated runners; if the next nightly's smoke repeats it, that is
+   the #3981 cousin — one re-run per rule 3, then a harness issue if it sticks.
+3. #3963 AWAITING JON (deadline 2026-11-30T19:45Z; option A shipped).
+4. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
 
 ## Open questions
 
