@@ -48,11 +48,11 @@ clamp, objectives sequential on live counters — banked progress survives bails
 bonuses RAW outside pay(), one tour per run, free skate silent on every rung,
 the 600/1000/1400 stage-2 hard tour rides, objProgress read=commit, the
 stages-store codec + RUN_V 7 / junk-stage refusal, cabinet pick/unlock wiring) and
-39 mutants: letters, gap,
+41 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance, special, charge, chal, ghost, verdict, stage, tour).
+stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -406,6 +406,33 @@ OBJ_TARGETS, STAGE_BONUS, clampStage).
   tick) — both die red. Both bot lines stay byte-identical because the bots
   ride stage 0 by default: the witness pin 19280 and searched pin 21940 hold
   untouched at RUN_V 7.
+
+## Squash & ladder (#3941 slice 8): the eye lands, the ear climbs (#3964 findings 1–2)
+
+The QA roll-up #3964 found the two places where the presentation trailed the
+sim: hard landings sold by ear and camera but not by eye, and a chain of five
+tricks sounding identical to a chain of one.
+
+- **Landing squash + dust** — `landSquash(v)` (music.js, the visual twin of
+  `landThud`): impact |vy| ≥ 1.5 stamps a crouch depth (capped 0.30) that the
+  cabinet decays back to cruise over ~300 ms of world time. `poseSkater` adds
+  it to the cruise crouch (legs compress, arms push wide) while `dust()`
+  (art.js, fourth particle pool) kicks grey concrete puffs off the deck behind
+  the board, cloud size scaled with impact. Gentle rolls (< 1.5) squash
+  nothing — cruising stays clean.
+- **Chain pitch ladder** — `chainLadder(n)` (music.js): the generic trick
+  two-tone walks one semitone per extra chain trick, capped at +5 (flat past
+  the cap, never shrill; manuals ride the same multiplier). n = 1 is
+  byte-identical to the pre-slice 760/980 voice — the first trick of every
+  line sounds exactly as before.
+- **Presentation layer by law**: squash lives in a cabinet-side timer, never in
+  the sim — no `stateOf` field, no RUN_V bump, no waiting-line retirement; the
+  save schema and both bot pins are untouched by construction. The exposed
+  state carries `squash` (rounded) so the browser drive can see the stamp.
+- **Harness**: 6 laws (squash monotonic/cap/deadzone/junk-total, ladder
+  first-trick identity/climb/cap-flat/junk-total) + 2 wiring laws (the rig
+  wears it, every trick voice rides it) and two mutants — `squash` (neuters
+  the stamp) and `ladder` (pins the voice at base) — both die red.
 
 ## Cameras and the run replay (#3225)
 
