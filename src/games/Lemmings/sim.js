@@ -97,6 +97,19 @@ export const CFG = {
     // cadence, never a strobe, and facing maws can never ping a lemming
     // through the world faster than one stride per warp.
     tpHold: 90,
+    // #3992 SPEED DIAL (the original's right-panel release gauge, 1–10):
+    // the world cadence is `spawnEvery × DIAL_DEF / dial`, so dial 5 sits the
+    // needle exactly on the level's own release rate (every witness, proof and
+    // attract replay rides it byte-identical) and the player turns the entry
+    // faster or slower mid-run like the 1991 original. The original's dial was
+    // an absolute lemmings-per-second taper; ours is the level's own rate
+    // scaled by the needle (position 10 = 2× the level rate, position 1 a
+    // half-rate crawl), so every level keeps its designed default and the
+    // dial stays honest on boards built around different crowds. The division
+    // is exact whenever the level rate divides, so spawns land on whole ticks.
+    dialMin: 1,
+    dialMax: 10,
+    dialDef: 5,
     fuse: 1.6,
     blast: 1.8,
     blockRange: 1.0,
@@ -244,7 +257,7 @@ export const hash = (s) => {
 }
 
 export function stateHash(g) {
-    let s = `${g.tick}|${g.exited}|${g.dead}|${g.score}`
+    let s = `${g.tick}|${g.exited}|${g.dead}|${g.score}|d${g.dial}`   // #3992: the needle gates when bodies enter — it rides the hash
     for (const L of g.lemmings) s += `|${L.id}:${L.state[0]}${L.dir}${L.x.toFixed(3)}${L.y.toFixed(3)}`
     for (let i = 0; i < g.grid.length; i++) s += String.fromCharCode(48 + g.grid[i])
     return hash(s)
@@ -260,6 +273,7 @@ export function makeGame(level, grid) {
         win: false,
         score: 0,
         spawned: 0,
+        dial: CFG.dialDef,              // #3992 SPEED DIAL: release-rate needle (1–10, 5 = the level's own cadence)
         exited: 0,
         dead: 0,
         drowned: 0,                       // #3828 deaths by water, for HUD/harness honesty
@@ -295,6 +309,26 @@ export function spawnLemming(g) {
     })
     g.spawned++
     g.events.push({ type: 'spawn', id: g.lemmings.length - 1 })
+}
+
+// #3992 SPEED DIAL — turn the release gauge. Clamped to the face (1–10, the
+// original's dial range). The needle is a PLAYER command, not solver
+// vocabulary: candidates()/solve() never touch it, so every witness line,
+// proof and the attract replay ride dial 5 and stay byte-identical. Emits
+// only on a real change, so the shell clicks the detent without strobing.
+export function setDial(g, v) {
+    const d = Math.max(CFG.dialMin, Math.min(CFG.dialMax, Math.round(+v || CFG.dialDef)))
+    if (d === g.dial) return false
+    g.dial = d
+    g.events.push({ type: 'dial', dial: d })
+    return true
+}
+
+// The live release cadence in ticks: spawnEvery scaled by the needle, exact
+// division kept when it divides (every shipped level rate does).
+export const dialEvery = (g) => {
+    const every = g.level.spawnEvery * CFG.dialDef / g.dial
+    return Number.isInteger(every) ? every : Math.max(1, Math.round(every))
 }
 
 export function nearestLemming(g, x, y, maxD = 1.6) {
@@ -357,7 +391,7 @@ export function step(g, cursorTarget = null) {
     const lv = g.level
 
     if (cursorTarget) g.cursor = { x: cursorTarget.x, y: cursorTarget.y }
-    if (g.spawned < lv.spawnCount && g.tick % lv.spawnEvery === 0) spawnLemming(g)
+    if (g.spawned < lv.spawnCount && g.tick % dialEvery(g) === 0) spawnLemming(g)   // #3992: cadence rides the SPEED DIAL (5 = lv.spawnEvery)
 
     for (const L of g.lemmings) {
         if (!L.live) continue

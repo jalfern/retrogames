@@ -1981,6 +1981,110 @@ section('#3949: the press-latch (sub-frame taps) + first-play promises')
     ok(/Math\.floor\(gs\.tick \/ 18\)/.test(src), '#3949: the exit beacon stopped pulsing — nothing marks the goal on screen')
 }
 
+section('#3992: the SPEED DIAL — release-rate control on the panel')
+{
+    // The original's 1–10 gauge, faithful to the 1991 rulebook: the player
+    // turns it mid-run and the ENTRY re-times. The witness is that it must
+    // not touch the oracle — the needle is player-side vocabulary only, and
+    // every proof, witness and attract replay rides position 5 unchanged.
+    const mk = (i) => { const { meta, grid } = buildLevel(i); return sim.makeGame(meta, grid) }
+    const spawnTicks = (g, cap) => {
+        const t = []
+        while (!g.end && g.tick < cap) { sim.step(g); if (g.events.some(e => e.type === 'spawn')) t.push(g.tick) }
+        return t
+    }
+    // 1. byte-identity at the default — the needle's home position is every
+    //    shipped level's own cadence, so existing proofs ride untouched.
+    ok(LEVELS.every((lv, i) => sim.dialEvery(mk(i)) === lv.spawnEvery),
+        '#3992: dial 5 is no longer the levels\u2019 own cadence — the shipped witness lines shift')
+    // 2. clamp: the face runs 1\u201310 (the original\u2019s dial); garbage reads as home.
+    {
+        const g = mk(0)
+        ok(sim.setDial(g, 99) && g.dial === sim.CFG.dialMax, `#3992: over-range did not clamp to ${sim.CFG.dialMax} (dial=${g.dial})`)
+        ok(sim.setDial(g, -5) && g.dial === sim.CFG.dialMin, `#3992: under-range did not clamp to ${sim.CFG.dialMin} (dial=${g.dial})`)
+        ok(sim.setDial(g, 10) && sim.setDial(g, 10) === false && g.dial === sim.CFG.dialMax,
+            '#3992: a no-op turn reported a change — the detent would click twice and the hash would lie')
+        ok(sim.setDial(g, 'x') && g.dial === sim.CFG.dialDef, `#3992: garbage did not land home at ${sim.CFG.dialDef} (dial=${g.dial})`)
+    }
+    // 3. cadence law: the interval between consecutive entries tracks the
+    //    needle exactly (round(spawnEvery×5/d) — whole ticks, and exact for
+    //    every shipped rate), and it strictly shortens as the dial climbs.
+    //    Absolute phase is not pinned: with integer ticks and a mid-run turn
+    //    the first spawn of a crawl can land a little past the default beat,
+    //    which players read as speed, not drift. A dead knob dies here.
+    {
+        const lv = LEVELS[0]
+        let bad = false, strict = true
+        let prevFirst = null
+        for (let d = sim.CFG.dialMin; d <= sim.CFG.dialMax; d++) {
+            const g = mk(0); sim.setDial(g, d)
+            const t = spawnTicks(g, 500)
+            const every = lv.spawnEvery * sim.CFG.dialDef / d
+            const want = Number.isInteger(every) ? every : Math.max(1, Math.round(every))
+            const first = t[1] - t[0]
+            if (first !== want) { bad = true; break }
+            if (prevFirst !== null && !(first < prevFirst)) strict = false
+            prevFirst = first
+        }
+        ok(!bad, '#3992: a dial position released off-cadence — the knob does not re-time the entry')
+        ok(strict, '#3992: some notch left the interval unchanged — the knob has dead stops')
+    }
+    // 4. determinism: the same hand on the knob replays to the same hash.
+    {
+        const hand = (g) => {
+            sim.setDial(g, 8)
+            let last = -1
+            while (!g.end && g.tick < 600) {
+                sim.step(g)
+                const s = g.events.filter(e => e.type === 'spawn')
+                if (s.length && g.spawned !== last) { last = g.spawned; if (g.spawned === 3) sim.setDial(g, 4) }
+            }
+            return { spawn: g.spawned, hash: sim.stateHash(g) }
+        }
+        const r1 = hand(mk(0)), r2 = hand(mk(0))
+        ok(r1.spawn === r2.spawn && r1.hash === r2.hash,
+            `#3992: a dial-turning run is nondeterministic (${r1.hash} vs ${r2.hash}) — the needle broke the contract`)
+    }
+    // 5. the needle is solver-blind vocabulary: candidates() never offers a
+    //    turn, so the oracle still wins the witness\u2019s way.
+    {
+        const t = mk(0); t.dial = 2
+        const offers = sim.candidates(t).map(c => c.skill)
+        ok(offers.every(s => sim.SKILLS.includes(s)),
+            `#3992: candidates() offered non-skill vocabulary (${offers.join(',')}) — the solver sees the knob`)
+    }
+    // 6. the needle is load-bearing physics: the witness script replayed at
+    //    dial 10 must NOT reproduce the witness outcome — bodies enter on a
+    //    different clock, so the recorded line lands somewhere else.
+    {
+        const { meta, grid } = buildLevel(0)
+        const r = sim.solve(sim.makeGame(meta, grid))
+        const base = sim.replay(meta, grid, r.cmds)
+        const g = sim.makeGame(meta, grid)
+        sim.setDial(g, 10)
+        const byTick = new Map()
+        for (const c of r.cmds) {
+            if (!byTick.has(c.tick)) byTick.set(c.tick, [])
+            byTick.get(c.tick).push(c)
+        }
+        while (!g.end && g.tick < meta.time * 60 + 60) {
+            const todo = byTick.get(g.tick)
+            if (todo) for (const c of todo) sim.assign(g, c.id, c.skill)
+            sim.step(g)
+        }
+        ok(!g.win || g.exited !== r.exited || g.score !== r.score || sim.stateHash(g) !== sim.stateHash(base),
+            '#3992: the witness replayed identical at dial 10 — the needle never touched the world')
+    }
+    // 7. the player\u2019s door exists and is honest in the shell source.
+    {
+        const src = readFileSync('src/games/Lemmings/index.jsx', 'utf8')
+        ok(/BracketLeft/.test(src) && /BracketRight/.test(src), '#3992: the [ / ] keys left the shell — no keyboard route to the dial')
+        ok(/data-lem-dial="down"/.test(src) && /data-lem-dial="up"/.test(src), '#3992: the panel\u2019s \u2212/+ taps left the panel — no thumb route to the dial')
+        ok(/setDial\(gs, gs\.dial \+ delta\)/.test(src), '#3992: turnDial stopped calling sim.setDial — the knob is painted but disconnected')
+        ok(/dial: gs\.dial/.test(src), '#3992: the needle left the live state — QA cannot see the control')
+    }
+}
+
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach(f => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)

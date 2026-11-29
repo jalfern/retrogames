@@ -23,7 +23,7 @@ import { makeFitCanvas } from '../../utils/fitCanvas'
 import { LEVELS, buildLevel } from './levels.js'
 import { LAYOUT } from './layout.js'
 import { PRESS, MESSAGES, certifyDemoFloat } from './attract.js'
-import { makeGame, step, solve, assign, nearestLemming, stateHash, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill } from './sim.js'
+import { makeGame, step, solve, assign, nearestLemming, stateHash, setDial, dialEvery, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -31,6 +31,18 @@ const TS = 8                                   // internal pixels per tile
 const CW = W * TS
 const CH = H * TS
 const FF_SPEED = 3                             // fast-forward: world seconds per real second
+
+// #3992 SPEED DIAL geometry: the original's 1–10 release gauge, redrawn for
+// the docked panel. Ticks fan −90°..+90° (18° apart, the needle's sweep); the
+// pivot sits at (20,18) in the 40×24 face. Static numbers — the needle is the
+// only moving part (a rotate transform the HUD paints from gs.dial).
+const DIAL_PIVOT = { x: 20, y: 18 }
+const DIAL_TICKS = Array.from({ length: CFG.dialMax - CFG.dialMin + 1 }, (_, i) => {
+    const v = CFG.dialMin + i
+    const a = ((v - CFG.dialDef) * 18 - 90) * Math.PI / 180
+    const P = (r) => ({ x: DIAL_PIVOT.x + Math.cos(a) * r, y: DIAL_PIVOT.y + Math.sin(a) * r })
+    return { v, a1: P(11), a2: P(15), lab: P(8.4) }
+})
 
 const planCache = new Map()
 const planFor = (idx) => {
@@ -247,7 +259,7 @@ const LemGame = () => {
             const g2 = makeGame(meta, gs.grid)
             Object.assign(g2, {
                 tick: gs.tick, t: gs.t, exited: gs.exited, dead: gs.dead,
-                spawned: gs.spawned, skills: { ...gs.skills },
+                spawned: gs.spawned, skills: { ...gs.skills }, dial: gs.dial,
             })
             g2.lemmings = structuredClone(gs.lemmings)
             const r = solve(g2)
@@ -984,6 +996,10 @@ const LemGame = () => {
                 if (btn) btn.style.borderColor = selected === s && screenRef.current === 'play' ? '#fcd34d' : ''
             }
             if (hud.lvl) hud.lvl.textContent = `${levelIdx + 1}. ${meta.name}`
+            // #3992: the SPEED DIAL — needle sweeps the face with the needle
+            // position, the readout names the live release cadence.
+            if (hud.dial) hud.dial.setAttribute('transform', `rotate(${(gs.dial - CFG.dialDef) * 18}`)
+            if (hud.dialNum) hud.dialNum.textContent = String(gs.dial)
         }
 
         // ---------- input ----------
@@ -1005,6 +1021,15 @@ const LemGame = () => {
             if (screenRef.current !== 'play' || pausedRef.current) return
             selected = s
             audioController.playTone(520 + SKILLS.indexOf(selected) * 90, 0.05, 'square', 0.05)
+        }
+        // #3992 SPEED DIAL: turn the release gauge (keys [ / ], panel −/+ taps).
+        // The detent click rides the needle — a short square blip whose pitch
+        // climbs with the release rate, quiet enough to sit under the swarm.
+        const turnDial = (delta) => {
+            if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return
+            if (setDial(gs, gs.dial + delta)) {
+                audioController.playTone(420 + gs.dial * 45, 0.04, 'square', 0.045)
+            }
         }
         const togglePause = () => {
             if (screenRef.current !== 'play') return
@@ -1042,6 +1067,9 @@ const LemGame = () => {
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (SKILL_KEY[e.code]) { selectSkill(SKILL_KEY[e.code]); return }
+            // #3992: [ and ] turn the SPEED DIAL (the original's release gauge).
+            if (e.code === 'BracketLeft') { turnDial(-1); return }
+            if (e.code === 'BracketRight') { turnDial(+1); return }
             if (e.code === 'Space' || e.code === 'KeyZ') { applySkill(cursor.x, cursor.y); return }
             keys.add(e.code)
         }
@@ -1057,6 +1085,7 @@ const LemGame = () => {
             if (!b) return
             e.preventDefault()
             if (b.dataset.lemSkill) selectSkill(b.dataset.lemSkill)
+            else if (b.dataset.lemDial) turnDial(b.dataset.lemDial === 'down' ? -1 : +1)
             else if (b.dataset.lemPause) togglePause()
             else if (b.dataset.lemFf) { ffHeld = true; ffId = e.pointerId }
         }
@@ -1143,6 +1172,7 @@ const LemGame = () => {
                     aim: gest.aim ? { id: gest.aim.id, skill: selected } : null,
                     skills: { ...gs.skills },
                     spawned: gs.spawned, exited: gs.exited, dead: gs.dead, drowned: gs.drowned, need: meta.need,
+                    dial: gs.dial, dialEvery: dialEvery(gs),   // #3992 SPEED DIAL: needle + live cadence
                     end: gs.end, win: gs.win, score: gs.score, hash: stateHash(gs),
                     cmds: runCmds.length, gcmds: gs.cmds.length, board: board(), // #1637 gcmds = solver-line assignments too
                     lemmings: gs.lemmings.map(L => ({ id: L.id, x: L.x, y: L.y, state: L.state, dir: L.dir, climber: L.climber, digger: L.digger, floater: L.floater, builder: L.builder, flash: L.flashT, live: L.live })),
@@ -1215,6 +1245,7 @@ const LemGame = () => {
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: !!gs.end,
                     seed: levelIdx, level: meta.name, exited: gs.exited, dead: gs.dead, spawned: gs.spawned,
+                    dial: gs.dial,   // #3992 SPEED DIAL needle (harness-visible like every control)
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
@@ -1231,7 +1262,7 @@ const LemGame = () => {
                     if (!gs) return ['(no level mounted yet)']
                     const rows = [
                         `need ${gs.exited}/${meta.need}  dead ${gs.dead}  live ${gs.lemmings.filter(l => l.live).length}  spawn ${gs.spawned}/${meta.spawnCount}`,
-                        `stock blk${gs.skills.block} bmb${gs.skills.bomb} clm${gs.skills.climb} dig${gs.skills.dig} flt${gs.skills.float} bld${gs.skills.build}  tick ${gs.tick}  end ${gs.end || '-'}`,
+                        `stock blk${gs.skills.block} bmb${gs.skills.bomb} clm${gs.skills.climb} dig${gs.skills.dig} flt${gs.skills.float} bld${gs.skills.build}  tick ${gs.tick}  end ${gs.end || '-'}  dial ${gs.dial}`,
                     ]
                     for (const L of gs.lemmings.filter(l => l.live).slice(0, 10)) {
                         rows.push(`#${L.id} ${L.state}${L.climber ? 'C' : ''}${L.digger ? 'D' : ''}${L.builder ? 'B' : ''} (${L.x.toFixed(1)},${L.y.toFixed(0)})`)
@@ -1244,7 +1275,7 @@ const LemGame = () => {
                         const g2 = makeGame(meta, gs.grid)
                         Object.assign(g2, {
                             tick: gs.tick, t: gs.t, exited: gs.exited, dead: gs.dead,
-                            spawned: gs.spawned, skills: { ...gs.skills },
+                            spawned: gs.spawned, skills: { ...gs.skills }, dial: gs.dial,
                         })
                         g2.lemmings = structuredClone(gs.lemmings)
                         const r = solve(g2)
@@ -1442,6 +1473,40 @@ const LemGame = () => {
                             <div ref={setHud('sk_' + s)} className="text-sm font-bold text-amber-50" />
                         </button>
                     ))}
+                    {/* #3992 SPEED DIAL — the original's release gauge: ticks,
+                        needle, readout, and −/+ taps (keyboard [ / ]). Turning
+                        it re-times the entry: cadence = level rate × 5 / dial,
+                        so 5 is the level's designed release, 10 doubles it. */}
+                    <div className="flex items-center gap-0.5 select-none">
+                        <button
+                            data-lem-dial="down"
+                            className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
+                        >
+                            −
+                        </button>
+                        <svg width="48" height="29" viewBox="0 0 40 24" aria-hidden="true" className="shrink-0">
+                            <path d="M 6 18 A 14 14 0 0 1 34 18" fill="none" stroke="#fbbf24" strokeOpacity="0.45" strokeWidth="1.2" />
+                            {DIAL_TICKS.map((t) => (
+                                <g key={t.v}>
+                                    <line x1={t.a1.x.toFixed(2)} y1={t.a1.y.toFixed(2)} x2={t.a2.x.toFixed(2)} y2={t.a2.y.toFixed(2)} stroke="#fde68a" strokeOpacity="0.8" strokeWidth="0.8" />
+                                    <text x={t.lab.x.toFixed(2)} y={(t.lab.y + 1).toFixed(2)} fontSize="3.4" fill="#fde68a" textAnchor="middle" fontFamily="monospace">{t.v}</text>
+                                </g>
+                            ))}
+                            <g ref={setHud('dial')} transform={`rotate(${(CFG.dialDef - CFG.dialDef) * 18} ${DIAL_PIVOT.x} ${DIAL_PIVOT.y})`}>
+                                <line x1={DIAL_PIVOT.x} y1={DIAL_PIVOT.y} x2={DIAL_PIVOT.x} y2={DIAL_PIVOT.y - 13} stroke="#fcd34d" strokeWidth="1.6" />
+                            </g>
+                            <circle cx={DIAL_PIVOT.x} cy={DIAL_PIVOT.y} r="1.6" fill="#fcd34d" />
+                            <text x={DIAL_PIVOT.x} y="23" fontSize="5.6" fill="#fde68a" textAnchor="middle" fontFamily="monospace" fontWeight="bold">
+                                <tspan ref={setHud('dialNum')}>{CFG.dialDef}</tspan>
+                            </text>
+                        </svg>
+                        <button
+                            data-lem-dial="up"
+                            className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
+                        >
+                            +
+                        </button>
+                    </div>
                     <button
                         data-lem-pause="1"
                         className="bg-[#1a1207]/90 border border-amber-200/40 rounded px-1.5 py-0.5 text-[10px] font-bold text-amber-50 leading-tight select-none"
