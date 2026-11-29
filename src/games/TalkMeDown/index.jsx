@@ -48,7 +48,7 @@ const URL_TOUCH = typeof window !== 'undefined' && /[?&]touch=1/.test(window.loc
 // already uses, so the wide/narrow pair is deterministic in every boot mode.
 const URL_NO_TOUCH = typeof window !== 'undefined' && /[?&]touch=0/.test(window.location.search)
 const ATTRACT_MSGS = [
-    'ONE SEES THE BOMB',
+    'DEFUSE IT WITH WORDS', // #3978: was 'ONE SEES THE BOMB' — verbatim dupe of the subtitle
     'THE OTHER HOLDS THE MANUAL',
     'NEITHER CAN WIN ALONE',
     'V = MIC: SHOUT "CUT RED"',
@@ -57,7 +57,7 @@ const ATTRACT_MSGS = [
     'UP AT MODULE 1 TILTS THE BOMB OVER',
     'A ON THE BACK PULLS A BATTERY OUT',
     `CLEAR ${QUOTA_BOMBS} BOMBS = SQUAD CHIEF`,
-    'FIND A SQUAD — ONE BOMBS, ONE READS (?net=host)',
+    'ONE BOMBS, ONE READS (?net=host)', // #3978: trimmed to fit the marquee band
 ]
 
 // #1473: honor ?seed=N so a filed feedback report's seed replays this exact
@@ -628,7 +628,9 @@ export default function TalkMeDown() {
                 return
             }
             if (screenRef.current === 'select') {
-                if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { selectRef.current = selectRef.current === 1 ? 2 : 1; sfx.move() }
+                // #3978: the rows are stacked, so UP/DOWN is the honest wording —
+                // both pairs toggle (LEFT/RIGHT keeps the muscle memory alive).
+                if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { selectRef.current = selectRef.current === 1 ? 2 : 1; sfx.move() }
                 if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); humanStart(humanSeed(), selectRef.current) }
                 return
             }
@@ -923,21 +925,26 @@ export default function TalkMeDown() {
                 if (hud.pulse && --hud.pulse.t <= 0) hud.pulse = null
             } else if (screenRef.current === 'attract') {
                 const a = attractRef.current
-                if (a) drawBombView(g, a, tick)
+                // #3978: the demo's "BOMB DOWN!" flash prints into the marquee
+                // band — on attract the title owns that strip, so the demo
+                // never fires it (cosmetic only; the demo's own sim continues).
+                if (a) { a.clearFlash = 0; drawBombView(g, a, tick) }
                 g.fillStyle = 'rgba(10,8,14,0.62)'; g.fillRect(0, 0, ART.W, ART.H)
                 // #1373: the GLYPH keys in the demo panel fight the title —
                 // silhouette the marquee band so the name always reads clean.
+                // #3978: the band grew to 82 px — the rotating tip line lives
+                // INSIDE it now, so it never prints over the GLYPH tiles.
                 g.fillStyle = 'rgba(6,4,10,0.72)'
-                g.fillRect(124, 104, 372, 64)
+                g.fillRect(124, 104, 372, 82)
                 g.fillStyle = '#3a1f2a'
-                g.fillRect(124, 104, 372, 1); g.fillRect(124, 167, 372, 1)
+                g.fillRect(124, 104, 372, 1); g.fillRect(124, 185, 372, 1)
                 g.font = '24px "Press Start 2P", monospace'; g.fillStyle = '#ffd23e'
                 g.fillText('TALK ME DOWN', 150, 130)
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = '#ff6a5e'
                 g.fillText('ONE SEES THE BOMB  ·  ONE HOLDS THE MANUAL', 132, 156)
                 if (now - msgAtRef.current > 2600) { msgAtRef.current = now; msgIdxRef.current = (msgIdxRef.current + 1) % ATTRACT_MSGS.length }
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#7dffb0'
-                g.fillText(ATTRACT_MSGS[msgIdxRef.current], (ART.W - ATTRACT_MSGS[msgIdxRef.current].length * 9) / 2, 210)
+                g.fillText(ATTRACT_MSGS[msgIdxRef.current], (ART.W - ATTRACT_MSGS[msgIdxRef.current].length * 9) / 2, 178)
                 if (!net.active && tick % 60 < 36) {
                     g.fillStyle = '#fff'
                     g.fillText('ANY KEY / TAP', 250, 260)
@@ -952,14 +959,14 @@ export default function TalkMeDown() {
                 g.fillStyle = selectRef.current === 2 ? '#7dffb0' : '#6b6f77'
                 g.fillText('2P  YOU + MANUAL PLAYER (WASD+F)', 130, 200)
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = '#9aa0aa'
-                g.fillText('LEFT / RIGHT PICK   SPACE START', 180, 260)
+                g.fillText('UP / DOWN PICK   SPACE START', 188, 260)
                 g.fillText('V = MIC (SOLO OR 2P)', 240, 284)
                 // #1373: spell the seat-2 keyboard out on screen — nobody
                 // should have to read a README to know their other half's keys.
                 g.fillStyle = '#7dffb0'
                 g.fillText('P2 KEYS: WASD MOVE · F FLAG', 176, 308)
                 g.fillStyle = '#9aa0aa'
-                g.fillText('^ TILTS THE BOMB OVER - COUNT ITS BATTERIES', 132, 332)
+                g.fillText('^ TILTS THE BOMB OVER - COUNT ITS BATTERIES', 132, 320)
             }
             if (screenRef.current === 'over' && gsRef.current && gsRef.current.done) {
                 const t = Math.floor((now - overAtRef.current) / 16)
