@@ -18,7 +18,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, ridgeY, cratersFor } from './sim.js'
+import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, ridgeY, cratersFor, skyStops } from './sim.js'
 import { plan, decide } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -39,6 +39,12 @@ const provenRun = () => {
 // The ground is now the named RIDGE table in sim.js (#3979), sampled live via
 // ridgeY(x) so a `ridgeOn` mutant flattens the horizon in the renderer too.
 const STARS = Array.from({ length: 46 }, (_, i) => [(i * 97) % W, ((i * 61) % 150) + 4, 0.25 + ((i * 13) % 10) / 12])
+
+// #3975 item 2 — the sky is an ATMOSPHERE, not a void: named stops (sim SKY)
+// baked once into a static layer with a faint CRT vignette, so the trails and
+// chain blasts sit in a deep blue-black field with horizon bloom instead of flat
+// black. Deterministic furniture: zero per-frame gradient cost, zero sim state.
+let skyLayer = null
 
 // #2379 — blasts are MATERIAL, not one warm memory: the interceptor's
 // white-hot flare, the chain pop's gold, the city plume's brick ember, the
@@ -260,8 +266,23 @@ const MissileBattleGame = () => {
             if (shake > 0) { shake *= 0.86; if (shake < 0.4) shake = 0 }
             if (denyFlash > 0) denyFlash--
             if (relight > 0) relight--
-            ctx.fillStyle = '#04040c'
-            ctx.fillRect(0, 0, W, H)
+            // sky — gradient atmosphere baked once (#3975 item 2); skyAtmo off
+            // falls back to the pre-polish flat void.
+            if (!skyLayer) {
+                skyLayer = document.createElement('canvas')
+                skyLayer.width = W; skyLayer.height = H
+                const sc = skyLayer.getContext('2d')
+                const gr = sc.createLinearGradient(0, 0, 0, H)
+                for (const [p, rgb] of skyStops()) gr.addColorStop(p, `rgb(${rgb.join(',')})`)
+                sc.fillStyle = gr
+                sc.fillRect(0, 0, W, H)
+                const vg = sc.createRadialGradient(W / 2, H * 0.44, H * 0.3, W / 2, H * 0.5, H * 0.75)
+                vg.addColorStop(0, 'rgba(0,0,0,0)')
+                vg.addColorStop(1, 'rgba(2,2,8,0.42)')
+                sc.fillStyle = vg
+                sc.fillRect(0, 0, W, H)
+            }
+            ctx.drawImage(skyLayer, 0, 0)
             const tk = gs.tick
             for (const [x, y0, sp] of STARS) {
                 ctx.fillStyle = sp > 0.8 ? '#7d8bbf' : '#333c63'
