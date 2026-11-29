@@ -108,6 +108,7 @@ const MissileBattleGame = () => {
         const evLog = []
         const parts = []
         const trails = new Map()
+        const bayFlashes = []
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -137,7 +138,10 @@ const MissileBattleGame = () => {
                 }
                 else if (e.type === 'split') audioController.playTone(340, 0.06, 'sawtooth', 0.03)
                 else if (e.type === 'jink') audioController.playSweep(760, 240, 0.14, 'triangle', 0.035)
-                else if (e.type === 'drop') audioController.playTone(180, 0.05, 'triangle', 0.03)
+                else if (e.type === 'drop') {
+                    audioController.playTone(180, 0.05, 'triangle', 0.03)
+                    bayFlashes.push({ x: e.x, y: e.y, t: 7 })
+                }
                 else if (e.type === 'launch') audioController.playTone(e.kind === 'bomber' ? 140 : 240, 0.04, 'triangle', 0.02)
                 else if (e.type === 'cityHit') { say('CITY LOST'); audioController.playSweep(220, 40, 0.5, 'sawtooth', 0.09); burst(e.x, CFG.groundY - 4, 16, '#ff5d5d'); shake = 7 }
                 else if (e.type === 'baseHit') { say('BATTERY KNOCKED OUT'); audioController.playSweep(180, 50, 0.4, 'square', 0.08); shake = 6 }
@@ -375,7 +379,35 @@ const MissileBattleGame = () => {
                 ctx.stroke()
                 ctx.globalAlpha = 1
                 ctx.fillStyle = col
-                if (e.kind === 'bomber') { ctx.fillRect(e.x - 6, e.y - 1, 12, 3); ctx.fillRect(e.x - 2, e.y - 3, 4, 2) }
+                if (e.kind === 'bomber') {
+                    // #3989: a 2-3 segment profile, not a dart — tail fin, hull, nose, cockpit,
+                    // belly line, and the loaded-vs-emptied tell: pips under the hull for each
+                    // remaining drop, none when the bay is empty (fuselage reads darker).
+                    const dir = e.vx < 0 ? -1 : 1
+                    const load = e.drops ? e.drops.filter(d => !d.done).length : 0
+                    const empty = e.drops && load === 0
+                    const hull = empty ? '#3f7f96' : '#59f2ff'
+                    const belly = empty ? '#2a5560' : '#2b8ea0'
+                    const nose = empty ? '#5fa0ae' : '#d8fbff'
+                    const cockpit = empty ? '#12314a' : '#114a5a'
+                    ctx.fillStyle = belly
+                    ctx.fillRect(dir > 0 ? e.x - 7 : e.x + 4, e.y - 5, 3, 3) // tail fin
+                    ctx.fillStyle = hull
+                    ctx.fillRect(e.x - 6, e.y - 2, 12, 4)
+                    ctx.fillStyle = belly
+                    ctx.fillRect(e.x - 6, e.y + 1, 12, 1) // belly line
+                    ctx.fillStyle = nose
+                    ctx.fillRect(dir > 0 ? e.x + 6 : e.x - 9, e.y - 1, 3, 2) // nose, at travel end
+                    ctx.fillStyle = cockpit
+                    ctx.fillRect(dir > 0 ? e.x + 2 : e.x - 5, e.y - 3, 3, 2) // cockpit toward nose
+                    if (load > 0) { // pips under the belly: one per remaining drop
+                        ctx.fillStyle = '#a8f0ff'
+                        let pipX = e.x - (load * 3 - 1) / 2
+                        for (let i = 0; i < load; i++) {
+                            ctx.fillRect(pipX + i * 3, e.y + 3, 2, 2)
+                        }
+                    }
+                }
                 else if (e.kind === 'smart') {
                     ctx.beginPath(); ctx.arc(e.x, e.y, 3, 0, Math.PI * 2); ctx.fill()
                     if (e.dodgeT > 0) { // #2375 the jink streak — the escape reads on screen
@@ -399,6 +431,19 @@ const MissileBattleGame = () => {
                 else ctx.fillRect(e.x - 1.5, e.y - 3, 3, 6)
             }
             for (const id of trails.keys()) if (!liveIds.has(id)) trails.delete(id)
+
+            // bomb-bay flash on each drop event: a bright blink under the bay that
+            // fades over 7 frames (renderer-only — the sim owns the drop, not the flash)
+            for (let i = bayFlashes.length - 1; i >= 0; i--) {
+                const f = bayFlashes[i]
+                f.t--
+                if (f.t <= 0) { bayFlashes.splice(i, 1); continue }
+                const a = f.t / 7
+                ctx.fillStyle = `rgba(190,246,255,${(a * 0.9).toFixed(3)})`
+                ctx.fillRect(f.x - 3, f.y + 2, 6, 2)
+                ctx.fillStyle = `rgba(255,255,255,${(a * 0.7).toFixed(3)})`
+                ctx.fillRect(f.x - 1, f.y + 2, 2, 2)
+            }
 
             // interceptors + blasts
             for (const m of gs.intc) {
