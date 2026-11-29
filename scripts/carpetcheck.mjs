@@ -4476,4 +4476,38 @@ await pBrowser.close()
         seam.hurt && seam.hp === 6, `hp -${seam.hp} (raw subtraction misses this)`)
 }
 
+// ---- #4103: FIRE STAYS FIRE AT CLOSE RANGE (QA).
+// #4091 pushed the fire channels past the bright-pass so the burning village
+// would finally bloom — and over-corrected: at gain 2.4 the core was
+// (3.60, 1.49, 0.38), green above BOTH thresholds (0.9 hdr / 0.68 byte), so
+// overlapping particles + bloom clipped every channel to 1 and a two-hut burn
+// read as white sky-lantern globes at 30u. The law: the red product saturates
+// alone (halo feeds), the green product stays under the byte threshold, blue
+// near a third of it — dense overlap clamps orange, never white. Flames also
+// outrank round globes (taller-than-wide) and the burst flash stays village-sized.
+// Mutation guide: (1) raise FIRE_GAIN.fire until tint[1]×gain > 0.68 → hue law red;
+// (2) drop FIRE_GAIN.fire under 0.9/tint[0] → halo law red; (3) stretchY → 1.0 or
+// burstFlare → 7 → shape law red; (4) re-inline any literal at a use site → wiring law red.
+{
+    const R = await import('../src/games/MagicCarpet/renderer.js')
+    const src = await readFile(new URL('../src/games/MagicCarpet/renderer.js', import.meta.url), 'utf8')
+    const { FIRE_TINT, EMBER_TINT, FIRE_GAIN, FIRE_SHAPE } = R
+    const fp = (i) => FIRE_TINT[i] * FIRE_GAIN.fire
+    const ep = (i) => EMBER_TINT[i] * FIRE_GAIN.ember
+    r.check('#4103 fire cores stay hue-safe — green under both bright-pass thresholds, blue a third of red, at any stack density',
+        fp(1) <= 0.68 && fp(2) <= 0.25 && ep(1) <= 0.68 && ep(2) <= 0.25,
+        `fire=(${fp(0).toFixed(2)},${fp(1).toFixed(2)},${fp(2).toFixed(2)}) ember=(${ep(0).toFixed(2)},${ep(1).toFixed(2)},${ep(2).toFixed(2)})`)
+    r.check('#4103 the halo survives — red still clears both thresholds with margin, 2× over its own green',
+        fp(0) >= 1.2 && ep(0) >= 0.9 && fp(0) / fp(1) >= 2 && FIRE_GAIN.flare >= 1.2,
+        `fire r ${fp(0).toFixed(2)} / g ${fp(1).toFixed(2)}, ember r ${ep(0).toFixed(2)}, flare gain ${FIRE_GAIN.flare}`)
+    r.check('#4103 flames are taller than wide and the burst flash fits the village',
+        FIRE_SHAPE.stretchY >= 1.2 && FIRE_SHAPE.stretchY <= 2 && FIRE_SHAPE.burstFlare >= 3 && FIRE_SHAPE.burstFlare <= 5.5,
+        JSON.stringify(FIRE_SHAPE))
+    r.check('#4103 the law is the code — render sites read the exported values, no re-inlined literals',
+        src.includes('GAIN_FIRE = FIRE_GAIN.fire') && src.includes('GAIN_EMBER = FIRE_GAIN.ember') &&
+        src.includes('GAIN_FLARE = FIRE_GAIN.flare') && src.includes('FIRE_SHAPE.burstFlare') &&
+        src.includes('FIRE_SHAPE.stretchY') && src.includes('TINT_FIRE = FIRE_TINT'),
+        'use sites rewired to the exported law')
+}
+
 r.exit()

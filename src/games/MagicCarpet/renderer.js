@@ -272,6 +272,17 @@ function makeBillboardGeo(cap) {
     return { geo, aPos, aSize, aUv, aTint, aSeed }
 }
 
+// #4103 — the fire hue law, as data (carpetcheck pins it). A fire core is
+// tint × gain, stacked additively and pushed through the bright-pass bloom
+// (thresholds 0.9 hdr / 0.68 byte). Hue survives stacking only while green
+// and blue stay under the byte threshold — then red saturates first and the
+// core reads orange at any overlap density. Gains must also keep red clearly
+// over both thresholds, or the halo the fires feed dies (#4091).
+export const FIRE_TINT = [1.5, 0.62, 0.16]
+export const EMBER_TINT = [1.3, 0.5, 0.15]
+export const FIRE_GAIN = { fire: 1.05, ember: 1.05, flare: 1.4 }
+export const FIRE_SHAPE = { burstFlare: 5, stretchY: 1.4 }
+
 const BILL_VERT = `
 uniform vec3 uRight; uniform vec3 uUp; uniform vec3 uFwd; uniform vec3 uCamPos; uniform float uFogD;
 attribute vec3 aPos; attribute vec2 aSize; attribute vec4 aUv; attribute vec4 aTint; attribute float aSeed;
@@ -900,7 +911,7 @@ void main(){
         if (parts.length >= CAP_P - 8) parts.shift()
         parts.push({ x, y, z, vx, vy, vz, kind, size, life, maxLife: life, seed: Math.random() * 100, tint })
     }
-    const TINT_FIRE = [1.5, 0.62, 0.16], TINT_EMBER = [1.3, 0.5, 0.15], TINT_SMOKE = [0.42, 0.42, 0.46]
+    const TINT_FIRE = FIRE_TINT, TINT_EMBER = EMBER_TINT, TINT_SMOKE = [0.42, 0.42, 0.46]
     // #4091: fire-kind emissive gain. A burning village is the game's signature
     // at cruise height, but fire/ember dots peaked near the bright-pass threshold
     // (0.9 float / 0.68 byte) and never fed the bloom chain — the village read as
@@ -908,7 +919,15 @@ void main(){
     // so the existing quarter-res bloom carries the halo; smoke, splash, crumbles,
     // mana motes, lava and the sun keep their exact current values. Presentation
     // only: tint is a render-side upload, the sim and its determinism are untouched.
-    const GAIN_FIRE = 2.4, GAIN_EMBER = 1.9, GAIN_FLARE = 2.2
+    // #4103: retune of the #4091 gains. At 2.4 a fire core was (3.60, 1.49, 0.38)
+    // — green crossed BOTH bright-pass thresholds (0.9 hdr / 0.68 byte), so bloom
+    // whitened the whole orb: overlapping particles read as sky-lantern globes at
+    // 30u. Hue-safe stacking keeps the fire-channel green under both thresholds and
+    // blue near a third of it: the red channel saturates (hot core), bloom carries
+    // an orange halo, and even dense overlap clamps to orange, never white. The
+    // red product still sits ~2× over the byte threshold, so #4091's cruise-height
+    // halo is untouched. Values exported so carpetcheck can pin the hue law.
+    const GAIN_FIRE = FIRE_GAIN.fire, GAIN_EMBER = FIRE_GAIN.ember, GAIN_FLARE = FIRE_GAIN.flare
 
     const wrapD = (v) => ((v + MAP / 2) % MAP + MAP) % MAP - MAP / 2
     const heightAt = (gs, x, y) => {
@@ -931,7 +950,7 @@ void main(){
         for (let i = 0; i < Math.max(2, n / 3); i++) {
             spawn(x, h + 2 + Math.random() * 2, y, 'smoke', (Math.random() - 0.5) * 0.8, 0.7 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8, 2.6 + Math.random() * 2, 90 + Math.random() * 60)
         }
-        spawn(x, h + 1.5, y, 'flare', 0, 0, 0, 7, 12, col)
+        spawn(x, h + 1.5, y, 'flare', 0, 0, 0, FIRE_SHAPE.burstFlare, 12, col) // #4103: 7 read as a lantern globe at 30u
     }
 
     // #1646: the original crumbled creatures into ash where they fell. Cold
@@ -1323,7 +1342,11 @@ void main(){
             if (si >= CAP_P) continue
             b.aPos[si * 3] = p.x; b.aPos[si * 3 + 1] = p.y; b.aPos[si * 3 + 2] = p.z
             const sc = p.size * (p.kind === 'flare' ? 1 + age * 1.5 : isSmoke ? 0.6 + age * 1.6 : 1 - age * 0.55)
-            b.aSize[si * 2] = sc; b.aSize[si * 2 + 1] = sc
+            // #4103: flames read taller than wide — a stack of round additive
+            // dots makes a lantern globe, a stack of rising ellipses reads as a
+            // fire column. Fire-only; embers/ash keep their round spark shape.
+            const sy = p.kind === 'fire' ? sc * FIRE_SHAPE.stretchY : sc
+            b.aSize[si * 2] = sc; b.aSize[si * 2 + 1] = sy
             const u = atlas.uv[isSmoke ? 'smoke' : 'dot']
             b.aUv[si * 4] = u.x; b.aUv[si * 4 + 1] = u.yTop; b.aUv[si * 4 + 2] = u.w; b.aUv[si * 4 + 3] = -u.h
             const tint = p.tint || (isSmoke ? TINT_SMOKE : p.kind === 'ember' ? TINT_EMBER : TINT_FIRE)
