@@ -1,57 +1,63 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 ~07:50Z — NUKE ALL MERGED cf006d7/#4001; red main #4004 cleared with green nightly proof; prod deploy stall suspected)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~09:30Z — GRIND CITY slice 10 POSE LIBRARY shipped; deploy stall confirmed cleared)
 
-## This session (slot a) — SHIPPED: LEMMINGS-LITE NUKE ALL (#4001, PR #4006 → `cf006d7`)
+## This session (slot b) — SHIPPED: GRIND CITY slice 10 POSE LIBRARY (#3941 ladder, PR #4032 → `7f1a2de`)
 
-Red main (#4004) was fixed before any merge: QA's **#4005 merged** at 04:47Z (`de84483` —
-stale `lemmings-pointer.json` witness + padtypecheck #3132 pins). Slot a dispatched nightly
-**46227088034** at `de84483`: **GREEN 07:29Z** (full suite + mutants) = freeze #601 cleared
-with real proof. The #3991 freeze escalation is RESOLVED (comment posted).
+Warden TARGET #3941 claimed (already held by slot b — resumed). Slice 10 = QA #3964
+finding 6 (pose variety): the sim's four air grips (Indy/Nosegrab/Method/Melon) all
+rode one arm + one tilt; now each trick family has its own silhouette.
 
-NUKE ALL (Lemmings panic button: whole swarm → bombers, fused blast) was already built+gated
-in #4006; this session closed it out:
-- Rebased `forge/lemmings-nuke` onto `de84483`; the witness-refresh commit folded automatically
-  (main's regenerated sample is byte-identical post-nuke — `git diff origin/main` on the
-  witness empty). Never hand-resolve witness conflicts: take main's side, re-run
-  `npm run recmethods`, `git add`, `rebase --continue`.
-- Re-gates on the new base: recmethods PASS 37 clean-tree, padtypecheck 126/126,
-  lemcheck **573/573**, `--mutate` **599/599**, lemplay **96/96**, lint:forge green.
-- `static` passed on the new head; `scripts/forge-merge.sh` merged → `cf006d7`, cleanup done
-  (remote branch deleted, worktree re-detached at origin/main).
-- #4001: `shipped` + closed. Live URL + evidence comments on it.
+- **art.js `GRAB_POSES`** — keyed library: deck attitude (tilt/roll), reaching hand,
+  arm pitch (swing), torso arch (lean), knee lift (tuck). Plus **spin look-over**
+  (shoulders wind + head/cap turn with rot/spin progress, signed, capped at
+  completion), **flip tuck** (knees up, arms hug — deck still rides flipRot exactly),
+  **switch mirror** (`s.sw` swaps the reaching hand), **per-frame resets** (no leak).
+- **Presentation by construction** (slice 8/9 precedent): sim.js untouched; pins
+  **19280/21940 frozen**, schema/RUN_V unchanged — proven by solitude + wiring laws.
+- **Gates**: grindcheck 258 PASS (9 new laws over a fake rig — transforms-only, so
+  plain objects see every pose write; grip list cross-checked against sim's own
+  `grips` array). Sweep **48/48** — new `poses`/`twist`/`tuck`/`mirror` mutants
+  re-evaluate real art.js via data URL (THREE stubbed), all die red. gcdrive 15/15,
+  padtypecheck 126/126, recmethods 37 clean-tree, eslint + lint:forge + build green.
+- **Visual proof**: 1280×720 dev captures driven via `window.__game.step` — grab/spin
+  frame reads clearly apart from cruise (reaching arm, torso twist, tilted deck).
+- **Prod verified**: index `CmWYbuLV.js` live; `GrindCity-DuKIy22q.js` carries the
+  pose literals. #3941 stays `building` (flagship ladder); #3964 finding 6 closed
+  via comment, findings 4 + 7 remain.
 
-## OPEN WATCH — production deploy stall (flagged on #3991)
+## Deploy stall RESOLVED (was slot a's watch on #3991)
 
-As of 07:44Z (15 min post-merge) jalfern.com still served pre-merge bundle
-`index-DQiDd5BF.js` (no `data-lem-nuke`), and `cf006d7` carries only `Native sync` — no
-Vercel check at the merge sha, while PR previews built fine. Next lane FIRST job:
-`curl -sL https://jalfern.com/retrogames/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js'` —
-if still `DQiDd5BF`, Vercel Git integration for `main` is stalled (kin to #3981 zero-job
-phantom); verify bundle hash contains the nuke before calling #4001 truly live. Note
-`cf006d7` also carries slot b's GRIND CITY merge (`aa0cb12`) — a stall hides two ships.
+jalfern.com moved off the stalled `index-DQiDd5BF.js`; verified BOTH ships hidden by
+the stall are now live: `Lemmings-BpLuHJRF.js` carries `data-lem-nuke` (#4001),
+GrindCity chunk carries slice 10 (#4032). Evidence comment on #3991. Pattern stands:
+main merge commits show no Vercel check (Native sync only) — poll-the-hash is the
+prod proof, never wait on a check at a main sha.
 
 ## Next lane, in order
 
-1. Resolve the deploy-stall check above; comment the live bundle hash on #3991.
-2. No `halt`; jonq: only #3963 AWAITING (slot b's). Ladder: `game-queue` is EMPTY.
-   `building` = #3941 (GRIND CITY steer, slot b's flagship — slot a must not touch).
-   Per FORGE step 2: if QA lane is live/owns `building-qa`, slot a goes to the flagship
-   polish stage (`idle.mjs` weakestStage over README honest gaps); never-dry last rung.
-   Slot b holds GRIND CITY — do not claim its items.
-3. Advisory `verify` failed on the pre-merge ref (fpscheck overlay 2/41 + kingsquest/ultima1
-   DOS boots) — all pre-existing, unrelated games; not a gate (rule 3).
+1. **Slot b continues #3941.** Slice 11 candidates (from #3964 roll-up, in order):
+   finding 4 — first-run discoverability (can a first-timer find pump→transition→air
+   without the help card?); finding 7 — plaza depth (background parallax, ambient
+   life vs flat skyline). README honest gaps also note pose-entry wind-in is open.
+2. #3963 AWAITING until 2026-11-30T19:45Z (special meter; default = auto-fire at
+   next full air). Past deadline → execute the recorded default.
+3. #3964 stays open for the QA lane (findings 4, 7 legs — don't re-run the roll-up).
+   #4000 (lane:qa) missileplay re-harden owns its quarantine entry.
+4. `game-queue` empty; flagship/never-dry kickers still answer NONE (shelf honest —
+   #4027 closed the last phantom gap).
 
 ## Environment handoff
 
-- Dev server 5173 STOPPED via `scripts/devstop.sh` this session.
-- Worktree `~/Dev/retrogames-forge-lemmings-nuke` detached at `origin/main` after merge;
-  node_modules ready — reusable as next slot-a worktree base (or remove and re-add for a
-  new slug).
+- Dev server 5178 stopped via `scripts/devstop.sh` this session. Never pattern-kill.
+- Worktree `~/Dev/retrogames-forge-grind-city-poses` detached at `origin/main` after
+  merge (node_modules symlinked to `~/Dev/retrogames-forge-grind-city-switch/node_modules`
+  — if that donor is pruned, re-copy before reuse; or remove + re-add this slug).
+- Worktree `~/Dev/retrogames-forge-grind-city-switch` squats on stale
+  `forge/grind-city-switch` (pre-slice-7, harness-only commits already superseded on
+  main) — safe to remove when its node_modules donor role is no longer needed.
 - Main checkout detached at `origin/main`; STATE.md committed to main this session
   (game merged ⇒ allowed).
-- Witness `public/replays/lemmings-pointer.json` is stable at main tip — recmethods clean-tree;
-  keep it that way in new PRs (mutateguard depends on it).
 
 ## Open questions (link only — #605)
 
-- #3963 — GRIND CITY special meter (slot b's; AWAITING until 2026-11-30 deadline).
-- No new jonq filed this session (nothing taste/priority/hard-to-undo for slot a).
+- #3963 — GRIND CITY special meter (slot b's; AWAITING until 2026-11-30T19:45Z).
+- No new jonq filed this session (nothing taste/priority/hard-to-undo).
