@@ -449,7 +449,7 @@ if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={MESSAGES}', 'messages={[MESSAGES[0]]}'],
         ['a second rules slot stacks over the demo', ATTRACT.JX, ATTRACT.STACK, `${ATTRACT.STACK}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
-        ['the demo stops dimming', ATTRACT.JX, 'bg-black/55', 'bg-black/0'],
+        ['the demo stops dimming', ATTRACT.JX, 'bg-black/40', 'bg-black/0'],
         ['the press prompt stops blinking', ATTRACT.JX, 'animate-pulse', 'opacity-100'],
         ['a message wraps the pane again', ATTRACT.MF, ATTRACT.MSG, `    'THE NES RULESET: DAS 16/6, SOFT DROP EVERY TWO FRAMES, NO HARD DROP, NO HOLD, NO KICKS',\n`],
         ['a harness leak lands in a visible line', ATTRACT.MF, `    'A NEW LEVEL EVERY 10 LINES',\n`, `    'tetrischeck.mjs audits the gravity table',\n`],
