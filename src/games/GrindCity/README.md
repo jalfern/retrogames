@@ -17,6 +17,7 @@ the park and every trick name are ours.
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
+| `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail). |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
@@ -866,6 +867,47 @@ stays pure, the sim never hears about any of it, `RUN_V` stays 7.
   grindcheck`; `npm run grindshopdrive` is 26/26 (bank → sell socks →
   cross-slot buys → reload persist → v1 migration → keys wait).
 
+## The keeper (#3941 slice 18): the counter has a face
+
+THPS1's pro shop had a clerk who talked; the till finally does too. Still
+presentation-by-construction — `keeper.js` is pure (imports only `shop.js`;
+no sim, park, art, audio, DOM), and **speech is not property**: no keeper word
+touches the store codec, no line survives a reload (`RUN_V` stays 7).
+
+- **Greeting, by context** (`keeperGreet(shop, visit)`), precedence pinned by
+  law (the socks-row lesson): `buyback > barefoot > rich ≥ wallet vs new vs
+  regular` — buy-back salutes, bare feet get scolded ("No shoes…"), 40+ ◆
+  gets the buy-back tease (threshold reads `GEAR`, never duplicated), a first
+  wallet meets the new-skater line, repeat customers get the short welcome.
+- **Reactions**: `keeperBuy(id, flip)` — flip (badge lands with this buy)
+  outranks everything, slot crowns (`halo`/`fullkit`/`flats`) get named awe,
+  the rest speak by slot; `keeperEquip` (board swap / first fit / born-wearing
+  wink); `keeperSell` quotes the socks price; `keeperRefuse(shop, id)` prints
+  the TRUE shortfall, and re-cashing socks is its own refusal. `keeperChatter(n)`
+  cycles a five-line idle pool, deterministic, negative clocks wrap honestly.
+- **Locked rows talk**: the act chain's tail changed from `afford ? buy : null`
+  to `g.cost > 0 ? buy : null` — taps on gear you can't yet afford reach the
+  till, `canBuy` honestly refuses (buzzer + `refuse-short` line), nothing is
+  spent. The sold→sellable→worn→owned prefix is unchanged and still pinned.
+- **The cabinet**: `say(line)` stores the line (ref + state) and plays a
+  mood-keyed synth voice (hello rises, happy climbs a triad, wow arpeggios,
+  no falls, idle one soft blip). An SVG clerk (backwards plaza cap with
+  strap, shades with glint, counter bar) sits atop the till with a speech
+  bubble; `data-mood` swaps the mouth (O / grin / smile / flat / smirk).
+  While the till is open a 6 s timer re-inks the bubble with chatter (guarded
+  by `shopOpen` + the live ref, cleaned up on close — presentation timer,
+  never a sim clock). Contract: `keeper:{id,mood}` additive on BOTH providers.
+- **Harness**: line-shape + registry-bijection (every emitted id registered,
+  no dead ids), greeting precedence, flip-outranks-all + determinism, honest
+  refuse (true shortfall), chatter cycle, pure-presentation + speech-not-
+  property, cabinet wiring, bubble DOM, contract ×2, chatter-timer guard, and
+  locked-row wiring. Mutants `keepgreet` (greet stops reading the badge),
+  `keepbuy` (flip ignored), `keeprefuse` (shortfall lies 0), `keeppaint`
+  (buys stop speaking) — all die. `grindshopdrive` is 37/37: greet-new →
+  honest refusal → sock celebration → barefoot greeting outranks the wallet →
+  slot blessings → chatter fills the quiet → keeper unmounts with the till →
+  fresh page starts silent.
+
 ## Cameras and the run replay (#3225)
 
 
@@ -978,13 +1020,15 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
+- **CLOSED by #3941 slice 18** — ~~there's no face behind the counter.~~ The
+  keeper greets by context, refuses honestly and chatters while you browse
+  (see "The keeper" above).
 - **CLOSED by #3941 slice 17** — ~~the shop sells decks only.~~ The shelf is
   four slots deep — helms, pads and skates dress the rider, and the socks are
   an asset. **Still open:** the catalog is three tiers per slot where the
   original's pro shop was wall-to-wall licensed brands, gear is cosmetic (the
   classics' pads never stopped a slam either, but there is no gameplay wink
-  at all), and there's no face behind the counter. A deeper shelf and a shop
-  keeper are future shelves.
+  at all). A deeper shelf is a future shelf.
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see
