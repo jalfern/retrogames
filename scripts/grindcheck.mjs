@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
@@ -25,7 +25,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -953,20 +953,20 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     {
         const wit = makeGame(7, 'run'); wit.phase = 'play'
         const wb = makeBot()
-        let wBig = 0, wBail = 0, wRev = 0, wSw = 0, wSp = 0
-        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++; if (e === 'special') wSp++ } wit.events.length = 0 }
-        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials',
-            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && stateOf(wit).score === 19280,
-            `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp}`)
+        let wBig = 0, wBail = 0, wRev = 0, wSw = 0, wSp = 0, wChal = 0
+        while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++; if (e === 'special') wSp++; if (e.startsWith('chal:')) wChal++ } wit.events.length = 0 }
+        ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials, zero challenges',
+            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19280,
+            `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
         const sb = makeSearchBot()
-        let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0
-        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials',
-            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && sSp === 0 && stateOf(sea).score === 21940,
-            `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp}`)
+        let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0, sChal = 0
+        while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++; if (e.startsWith('chal:')) sChal++ } sea.events.length = 0 }
+        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials, zero challenges',
+            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && sSp === 0 && sChal === 0 && stateOf(sea).score === 21940,
+            `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp} chal=${sChal}`)
     }
 
     // Schema law: the amplitude fields are part of the waiting-line contract —
@@ -975,8 +975,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: RUN_V is 5 (slice 4 grew the meter fields); old shapes without amplitude refuse resume',
-            RUN_V === 5 && validRun(r) &&
+        ok('#3941 schema: RUN_V is 6 (slice 5 grew the challenge fields); old shapes without amplitude refuse resume',
+            RUN_V === 6 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
     }
@@ -1101,8 +1101,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 5',
-            RUN_V === 5 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 6',
+            RUN_V === 6 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
     }
 }
 
@@ -1212,8 +1212,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: sw joins the sim shape — RUN_V 5, packs without it refuse resume',
-            RUN_V === 5 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+        ok('#3941 schema: sw joins the sim shape — RUN_V 6, packs without it refuse resume',
+            RUN_V === 6 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
     }
 
@@ -1436,8 +1436,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 5, packs missing them refuse resume',
-            RUN_V === 5 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
+        ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 6, packs missing them refuse resume',
+            RUN_V === 6 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.charge; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
     }
@@ -1450,6 +1450,144 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             /data-q="special-meter"/.test(cabS) && /data-q="special-tint"/.test(cabS) &&
             /e === 'special'/.test(cabS) && /e === 'special:end'/.test(cabS) && /e === 'special:ready'/.test(cabS) &&
             /sim\.specialT > 0 \? 0\.5 : 1/.test(cabS))
+    }
+}
+
+// ── CHALLENGE ROUTING (#3941 slice 5): the park tour ──────────────────────
+// Three sequential objectives per run — 1) a PAID air on a clean gap landing
+// (speed over the trench), 2) TWO clean Reverts (flow twice), 3) a MEGA AIR
+// (the roof-deck payoff). Bonuses are raw score, outside pay() — the slice-3
+// economy law stands (the stance/spell scale tricks, never pickups). Strictly
+// sequential: only the ACTIVE objective closes. Progress survives bails like
+// the stance does; the tour bonus fires exactly once. Run mode only.
+{
+    ok('#3941 challenge law: three objectives — 400/800/1200 raw + a 1500 tour bonus',
+        CHALLENGES.length === 3 && CHALLENGES[0].pts === 400 && CHALLENGES[1].pts === 800 &&
+        CHALLENGES[2].pts === 1200 && CHALLENGE_BONUS === 1500)
+
+    // Scenarios follow the proven shapes (skate('megajump')'s drop-away
+    // stamp, the revert's pipe-wall site, the plaza crest); terrain probes
+    // pinned every landing zone flat (h 0, slope 0), so no scenario leaks an
+    // unintended Revert into the counters.
+    const T = ({ mode = 'run', sw = false } = {}) => {
+        const s = makeGame(5, mode); s.phase = 'play'; s.sw = sw
+        const evs = []
+        const drain = () => { evs.push(...s.events); s.events.length = 0 }
+        const fly = () => { step(s, {}); if (MUT === 'chal') s.chal = 0; drain() }
+        const gapAir = () => {   // objective 1's honest shape: BIG AIR + GAP, same landing
+            s.x = 0; s.z = 2.4; s.y = parkHeight(0, 2.4) + 0.2; s.heading = Math.PI / 2
+            s.speed = 11; s.vy = 6.6; s.air = true; s.launchY = s.y; s.airTop = s.y
+            s.airVXZ = s.speed; s.airTrick = { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            let k = 0; while (k++ < 400 && s.air) fly()
+        }
+        const flow = () => {     // objective 2's honest shape: a tricked landing on the pipe wall
+            s.x = -41; s.z = 0; s.y = -1.44; s.heading = Math.PI; s.vy = -2.5
+            s.speed = 6; s.air = true; s.launchY = s.y; s.airTop = s.y
+            s.airTrick = { t: 0.1, grab: 'Method', flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            s.airVXZ = s.speed
+            let k = 0, got = false
+            while (k++ < 400 && !got) {
+                step(s, {}); if (MUT === 'chal') s.chal = 0
+                for (const e of s.events) { evs.push(e); if (e === 'revert') got = true }
+                s.events.length = 0
+            }
+            return got
+        }
+        const roofMega = () => { // objective 3's shape, expressed as a crest launch
+            s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.speed = 10
+            s.air = true; s.vy = 7.3; s.launchY = s.y; s.airTop = s.y; s.airVXZ = s.speed
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            let k = 0; while (k++ < 400 && s.air) fly()
+        }
+        return { s, evs, gapAir, flow, roofMega, drain,
+            chal: () => evs.filter(e => e.startsWith('chal:')) }
+    }
+
+    // The full tour, in order.
+    {
+        const t = T()
+        t.gapAir(); t.flow(); t.flow(); t.roofMega()
+        ok('#3941 challenge: the tour rides — gap big air, twin reverts, roof mega, then the crown',
+            t.chal().join(',') === 'chal:0:400,chal:1:800,chal:2:1200,chal:done:1500' &&
+            stateOf(t.s).chal === 3 && stateOf(t.s).chalRev === 2, t.chal().join(','))
+        // One tour per run: more objective-feeding tricks after the crown stay quiet.
+        const before = t.evs.length
+        t.flow(); t.roofMega()
+        ok('#3941 challenge: one tour per run — completed objectives never re-fire',
+            !t.evs.slice(before).some(e => e.startsWith('chal:')),
+            t.evs.slice(before).filter(e => e.startsWith('chal:')).join(','))
+    }
+
+    // Economy law: the bonuses are RAW — the stance scales the tricks around
+    // them, never the tour money (slice 3's pickup law, asserted at both sites).
+    {
+        const A = T(); A.gapAir(); A.flow(); A.flow(); A.roofMega()
+        const B = T({ sw: true }); B.gapAir(); B.flow(); B.flow(); B.roofMega()
+        const revA = A.evs.filter(e => e.startsWith('trick:Revert'))
+        const revB = B.evs.filter(e => e.startsWith('trick:Revert'))
+        ok('#3941 challenge: bonuses pay RAW under switch — tour identical while the tricks pay ×1.25',
+            A.chal().join(',') === B.chal().join(',') && revA.length === 2 &&
+            revA.every(e => e === 'trick:Revert:100') && revB.every(e => e === 'trick:Revert:125'),
+            `A=${A.chal()} rev=${revA} revB=${revB}`)
+    }
+
+    // Sequential law: the same tricks with objective 1 OPEN close nothing —
+    // the tour is a route, not a checklist of unrelated events.
+    {
+        const t = T()
+        t.flow(); t.flow(); t.roofMega()
+        ok('#3941 challenge: strictly sequential — reverts and a mega never skip the open gap-air objective',
+            t.chal().length === 0 && t.s.chal === 0 && stateOf(t.s).chalRev === 2,
+            `chal=${t.chal().join(',')} rev=${stateOf(t.s).chalRev}`)
+    }
+
+    // Mode law: free skate keeps the plaza for itself — the tour is run money.
+    {
+        const t = T({ mode: 'free' })
+        t.gapAir(); t.flow(); t.flow(); t.roofMega()
+        ok('#3941 challenge: free skate never pays the tour',
+            t.chal().length === 0 && t.s.chal === 0, t.chal().join(','))
+    }
+
+    // Bail law: progress rides through the tumble — the line dies, the tour
+    // does not (the stance law again, this time for the objective counter).
+    {
+        const t = T()
+        t.gapAir()                                      // objective 1 met — TWIN FLOW opens
+        t.flow()                                        // revCount 1
+        t.s.chain = ['Spin']; t.s.chainPts = 40         // a bail with a line on the board
+        t.s.grind = { ri: 0, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 40, trickle: 0 }
+        let k = 0
+        while (k++ < 60 && t.s.phase !== 'tumble') { step(t.s, {}); if (MUT === 'chal') t.s.chal = 0; t.drain() }
+        k = 0
+        while (k++ < 120 && t.s.phase !== 'play') { step(t.s, {}); if (MUT === 'chal') t.s.chal = 0; t.drain() }
+        const before = t.evs.length
+        const tumbledBack = t.s.phase === 'play'
+        t.flow()                                        // revCount 2 — the objective closes after the wreck
+        ok('#3941 challenge: the tour survives a bail — progress rides through the tumble like the stance',
+            tumbledBack && t.s.revCount === 2 && t.evs.slice(before).includes('chal:1:800') && t.s.chal === 2,
+            `back=${tumbledBack} rev=${t.s.revCount} chal=${t.s.chal}`)
+    }
+
+    // Schema: the challenge fields join the waiting-line shape at RUN_V 6 —
+    // v5 packs retire rather than resume an objective-blind engine.
+    {
+        const p = makeGame(9, 'run'); p.phase = 'play'
+        for (let k = 0; k < 60; k++) step(p, {})
+        const r = packRun(p, new Array(p.tick).fill(0))
+        ok('#3941 schema: chal/revCount join the sim shape — RUN_V 6, v5 packs retire',
+            RUN_V === 6 && 'chal' in r.sim && 'revCount' in r.sim &&
+            (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.chal; return !validRun(old) })() &&
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 5; return !validRun(old) })())
+    }
+
+    // Cabinet wiring: the ONE chip, both voices, the honest counter, and the
+    // results line that names the tour.
+    {
+        const cabC = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 cabinet wiring: challenge chip + two voices + results line',
+            /data-q="chal-chip"/.test(cabC) && /e === 'chal:done'/.test(cabC) &&
+            /e\.startsWith\('chal:'\)/.test(cabC) && /CHALLENGE COMPLETE/.test(cabC))
     }
 }
 

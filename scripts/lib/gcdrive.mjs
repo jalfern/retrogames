@@ -297,6 +297,37 @@ try {
         spc.burn.st.specialCount === 1 && spc.burn.st.specialT > 1.5,
         `n=${spc.burn.st.specialCount} spT=${spc.burn.st.specialT} charge=${spc.burn.st.charge}`)
 
+    // #3941 slice 5 live challenge chip: the chip names the objective the run
+    // is on, mirrors the revert counter toward TWIN FLOW, and turns gold after
+    // the crown — live DOM painted by the cabinet's own frames reading the
+    // exact chal/revCount flags the payouts fired by (the sim laws are Node's;
+    // this leg proves the tell is honest and wired).
+    const chalLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const chip = () => {
+            const el = document.querySelector('[data-q="chal-chip"]')
+            return el ? { txt: el.textContent.trim(), op: Number(el.style.opacity) } : null
+        }
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(5)
+        t.start()
+        await frame(); await frame()
+        const open = chip()                                    // live run — objective 1 open
+        t.teleport({ chal: 1, revCount: 1 })
+        await frame()
+        const twin = chip()                                  // progress mirrored
+        t.teleport({ chal: 3 })
+        await frame()
+        const crown = chip()
+        return { open, twin, crown }
+    })
+    ok('#3941 live: the challenge chip names the open objective on a live run',
+        chalLeg.open && chalLeg.open.op > 0.5 && /GOAL 1\/3 \u00b7 GAP BIG AIR/.test(chalLeg.open.txt), JSON.stringify(chalLeg.open))
+    ok('#3941 live: the chip mirrors the revert counter toward TWIN FLOW',
+        chalLeg.twin && /GOAL 2\/3 \u00b7 TWIN REVERTS 1\/2/.test(chalLeg.twin.txt), JSON.stringify(chalLeg.twin))
+    ok('#3941 live: after the crown the chip turns to the gold completion line',
+        chalLeg.crown && /CHALLENGE \u2713 3\/3/.test(chalLeg.crown.txt), JSON.stringify(chalLeg.crown))
+
     // #3374 near-miss live: a run that banks a letter and dies inside the 2 s
     // floor still watches its line — badged. Letter + clock-out via DEV hooks;
     // everything after that is the real screen flow.
