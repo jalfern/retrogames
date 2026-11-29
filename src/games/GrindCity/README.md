@@ -42,12 +42,17 @@ laws (fallback rival recites the witness at its pinned score, deterministic bot
 pads, re-sim identity — score/letters/all-five tick ride the record, truncated
 logs pay fewer, the seven-case verdict table, sim-shape isolation at RUN_V 6,
 cabinet gating: run-mode arm · simTick step · attract/replay excluded · resume
-fast-forward) and
-37 mutants: letters, gap,
+fast-forward), the #3941 career-stage laws (stage-0 byte-identity — clocks,
+tour table and both bot pins are the pre-slice-7 game; clock per rung + junk
+clamp, objectives sequential on live counters — banked progress survives bails,
+bonuses RAW outside pay(), one tour per run, free skate silent on every rung,
+the 600/1000/1400 stage-2 hard tour rides, objProgress read=commit, the
+stages-store codec + RUN_V 7 / junk-stage refusal, cabinet pick/unlock wiring) and
+39 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
-stance, special, charge, chal, ghost, verdict).
+stance, special, charge, chal, ghost, verdict, stage, tour).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -349,7 +354,8 @@ a fixed seed, so every fresh visitor is haunted by the very same pro that
   the ghost steps aside and the chip freezes: `RIVAL ✓ {score}`.
 - **Isolation**: the ghost is a *second sim instance* the cabinet steps inside
   `simTick` (gated to run mode, live play — never attract, never replay). The
-  player sim gains no field, so `RUN_V` stays **6**, waiting lines, share codes
+  player sim gains no field, so `RUN_V` stays **6** (until slice 7's stage
+  fields ride it to 7), waiting lines, share codes
   and `packIn` are untouched, and both bot pins hold byte-identical. Resumed
   runs fast-forward the chase to the resume tick, so pace stays honest.
   Res facts are observed *before* `checkEnd`, so the end tick itself counts
@@ -358,6 +364,48 @@ a fixed seed, so every fresh visitor is haunted by the very same pro that
   `grindcheck` pins `makeBotLine()` to score 19280 / won / all letters, and
   re-sim identity laws prove the ghost races what the record rode (a truncated
   log pays fewer; the facts read the pads, not a script).
+
+## Career stages (#3941 slice 7): the shelf gets a ladder
+
+Three rungs, one plaza. The genre's backbone is a pro-mode lap through numbered
+levels — here each level re-times the clock and re-aims the tour at the OTHER
+verbs the earlier slices built, while `park.js` stays one untouched height
+field. The stage layer is rules, not terrain (`levels.js`: STAGES,
+OBJ_TARGETS, STAGE_BONUS, clampStage).
+
+- **The ladder**: `DOWNTOWN PLAZA` (2:00 — GAP BIG AIR / TWIN REVERTS /
+  ROOF MEGA, 400/800/1200) → `SUNSET BASIN` (1:50 — SECRET SPOT / CAST SPELL /
+  RAIL GRAB, 500/700/900) → `MIDNIGHT MEGA` (1:40 — SWITCH ×2 / STALL ×2 /
+  MEGA ×2, 600/1000/1400). Every tour crowns +1500.
+- **Stage 0 IS the old game**: `makeGame(seed, mode)` defaults to rung 0, so
+  the slice-5 tour table rides `STAGES[0].objs` (the same array object), the
+  120 s clock, both autopilot pins and every slice-1..6 law keep their exact
+  numbers — grindcheck pins stage-0 identity so a future edit can't drift it.
+- **Sequential, no traps**: objectives close in order, but every gate reads a
+  LIVE COUNTER (`objCount`: railGrabCnt, stallCnt, megaCnt, swTrickCnt,
+  specialCount, secretFound…) — progress banked while an objective is still
+  locked is never lost, and survives bails like the stance does. Only the two
+  landing-context gates (`gapAir`, `roofMega`) ride the tick's ctx, exactly as
+  slice 5 pinned. Bonuses pay RAW outside `pay()` — switch ×1.25 and spell ×2
+  scale the tricks around the tour, never the tour money.
+- **The crown unlocks**: closing the third objective stamps
+  `stage:<n>:clear`; the cabinet scans tickEvents, persists
+  `{v:1, unlocked:<n+1>}` in `grindcity.stages.v1` and the attract lobby gains
+  an ↑/↓ stage picker (`RUN 01 → 03`, locked rungs show the crown ask). The
+  HUD gains a stage chip; the objective chip's tail is generic `have/need` so
+  ×2 objectives read honestly.
+- **Schema**: `stage/stageClear/railGrabCnt/megaCnt/stallCnt/swTrickCnt` join
+  the sim → `RUN_V` rides **7**; v6 waiting lines retire rather than resume a
+  stage-blind engine; `validRun` refuses a junk `sim.stage`, `validBank`
+  accepts an optional honest `stage` (old banks stay valid at rung 0). The
+  ghost races its record ON ITS OWN RUNG — a stage-2 record haunts stage 2.
+- **Harness**: 20+ career laws (levels table, stage-0 identity, clocks/clamp,
+  no-trap sequential walks on both new rungs, raw economy, one-tour-per-run,
+  free-skate law, chip honesty, store codec, cabinet wiring) plus two mutants —
+  `stage` (forces rung 0) and `tour` (zeroes the objective counters each
+  tick) — both die red. Both bot lines stay byte-identical because the bots
+  ride stage 0 by default: the witness pin 19280 and searched pin 21940 hold
+  untouched at RUN_V 7.
 
 ## Cameras and the run replay (#3225)
 

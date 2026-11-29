@@ -3,7 +3,8 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress } from '../src/games/GrindCity/sim.js'
+import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
@@ -25,7 +26,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -975,10 +976,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: RUN_V is 6 (slice 5 grew the challenge fields); old shapes without amplitude refuse resume',
-            RUN_V === 6 && validRun(r) &&
+        ok('#3941 schema: RUN_V is 7 (slice 7 grew the stage fields); old shapes without amplitude refuse resume',
+            RUN_V === 7 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
-            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
 
     // Cabinet wiring: live amplitude drives the fisheye, and both tiers have
@@ -1101,8 +1102,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 6',
-            RUN_V === 6 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+        ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 7',
+            RUN_V === 7 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
     }
 }
 
@@ -1212,8 +1213,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: sw joins the sim shape — RUN_V 6, packs without it refuse resume',
-            RUN_V === 6 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+        ok('#3941 schema: sw joins the sim shape — RUN_V 7, packs without it refuse resume',
+            RUN_V === 7 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
     }
 
@@ -1436,10 +1437,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 6, packs missing them refuse resume',
-            RUN_V === 6 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
+        ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 7, packs missing them refuse resume',
+            RUN_V === 7 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.charge; return !validRun(old) })() &&
-            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 4; return !validRun(old) })())
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 5; return !validRun(old) })())
     }
 
     // Cabinet wiring: the ONE chip, the tint, all three voices, and the
@@ -1569,16 +1570,16 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
             `back=${tumbledBack} rev=${t.s.revCount} chal=${t.s.chal}`)
     }
 
-    // Schema: the challenge fields join the waiting-line shape at RUN_V 6 —
-    // v5 packs retire rather than resume an objective-blind engine.
+    // Schema: the challenge fields join the waiting-line shape at RUN_V 7 —
+    // v6 packs retire rather than resume an objective-blind engine.
     {
         const p = makeGame(9, 'run'); p.phase = 'play'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
-        ok('#3941 schema: chal/revCount join the sim shape — RUN_V 6, v5 packs retire',
-            RUN_V === 6 && 'chal' in r.sim && 'revCount' in r.sim &&
+        ok('#3941 schema: chal/revCount join the sim shape — RUN_V 7, v6 packs retire',
+            RUN_V === 7 && 'chal' in r.sim && 'revCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.chal; return !validRun(old) })() &&
-            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 5; return !validRun(old) })())
+            (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
 
     // Cabinet wiring: the ONE chip, both voices, the honest counter, and the
@@ -1639,8 +1640,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // schema and share wire stay exactly what they were before this slice.
     {
         const mk = makeGame(3, 'run')
-        ok('#3941 ghost isolation: sim + stateOf carry no rival field — RUN_V stays 6',
-            RUN_V === 6 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
+        ok('#3941 ghost isolation: sim + stateOf carry no rival field — RUN_V stays 7',
+            RUN_V === 7 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
             !Object.keys(stateOf(mk)).some(k => /ghost|rival|verdict/i.test(k)))
     }
 
@@ -1653,6 +1654,242 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             /if \(ghostSim && !attractMode && screenRef\.current === 'play'\)/.test(cabG) &&
             /!attractMode && !replayMode && screenRef\.current === 'play' && !ghostSim\.done/.test(cabG) &&
             /startGhost\(s\.tick\)/.test(cabG) && /data-q="rival-chip"/.test(cabG))
+    }
+}
+
+// ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
+// Three rungs on ONE plaza: stage 0 is the pre-slice-7 game byte-for-byte
+// (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-2
+// tighten the clock and re-aim the tour at the OTHER verbs the slices built.
+// Objectives close sequentially on live counters — progress banked before an
+// objective is active is never lost (no traps) — bonuses stay RAW outside
+// pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
+// unlock the next rung and persist the ladder across the page.
+{
+    ok('#3941 levels law: three stages, descending clocks, every objective has a target',
+        STAGES.length === 3 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+        STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
+            g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
+    ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
+        CHALLENGES === STAGES[0].objs &&
+        JSON.stringify(STAGES[0].objs.map(({ id, ...rest }) => rest)) === JSON.stringify([
+            { name: 'BIG AIR OVER THE GAP', short: 'GAP BIG AIR', pts: 400 },
+            { name: 'TWIN FLOW · 2 REVERTS', short: 'TWIN REVERTS', pts: 800 },
+            { name: 'MEGA FROM THE ROOF', short: 'ROOF MEGA', pts: 1200 },
+        ]))
+
+    ok('#3941 stage stamp: clocks follow the rung, free skate keeps its 5:00, junk clamps to rung 0',
+        makeGame(3, 'run').stage === 0 && Math.abs(makeGame(3, 'run').timeLeft - 120) < 0.01 &&
+        makeGame(3, 'run', 1).stage === 1 && Math.abs(makeGame(3, 'run', 1).timeLeft - 110) < 0.01 &&
+        makeGame(3, 'run', 2).stage === 2 && Math.abs(makeGame(3, 'run', 2).timeLeft - 100) < 0.01 &&
+        [7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
+
+    // Scenario drives reuse the shapes every earlier slice pinned: the plaza
+    // rail grab leg, the coping stall, the roof-crest mega, the secret bowl.
+    const SK = (stage, { sw = false } = {}) => {
+        const s = makeGame(5, 'run', stage); s.phase = 'play'; s.sw = sw
+        const evs = []
+        const drain = () => { evs.push(...s.events); s.events.length = 0 }
+        const fly = () => {
+            step(s, {})
+            if (MUT === 'stage') s.stage = 0
+            if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.secretFound = false }
+            drain()
+        }
+        const settle = (n = 8) => { let k = 0; while (k++ < n) fly() }
+        // Teleports must also shed the SPELL state (slow-mo dt + the airborne
+        // launch the spell left behind), or the next approach ollies in the
+        // special's half-time and misses the latch.
+        const park = (x, z, hd, sp) => {
+            s.x = x; s.z = z; s.y = parkHeight(x, z); s.heading = hd; s.speed = sp
+            s.air = false; s.vy = 0; s.stall = null; s.grind = null; s.specialT = 0; s.grindCd = 0
+            fly()   // neutral tick — releases any held button so the next press is an EDGE
+        }
+        const spell = () => {   // a full meter spends on the next liftoff
+            park(0, -10, Math.PI / 2, 4)
+            s.charge = SPECIAL_MAX
+            let k = 0
+            while (k++ < 400 && s.specialCount === 0) { step(s, { a: k === 1 }); if (MUT === 'tour') s.specialCount = 0; drain() }
+            return s.specialCount > 0
+        }
+        const grab = () => {    // hold B on the plaza rail past 0.30 s, release
+            park(-12, -2, 0, 6)
+            step(s, { a: true }); drain()
+            let n = 0
+            while (n++ < 120 && !s.grind) { step(s, {}); drain() }
+            if (!s.grind) return false
+            s.grind.drift = 0
+            let t = 0
+            while (t++ < 40 && s.grind && (!s.grind.grab || s.grind.grabT < 0.34)) {
+                step(s, { b: true }); if (MUT === 'tour') s.railGrabCnt = 0; drain()
+            }
+            step(s, { b: false }); drain()   // release — the held grab commits here
+            n = 0; while (n++ < 240 && s.grind) fly()
+            settle()
+            return true
+        }
+        const secret = () => {  // drop into the hidden bowl
+            s.x = SECRET.x; s.z = SECRET.z; s.y = SECRET.floor; s.speed = 2; s.vy = 0; s.air = false
+            s.y = parkHeight(s.x, s.z)
+            let k = 0
+            while (k++ < 60 && !s.secretFound) { step(s, {}); if (MUT === 'tour') s.secretFound = false; drain() }
+            return s.secretFound
+        }
+        const swLatch = () => { // one grind commit in stance (50-50/Boardslide)
+            park(-12, -2, 0, 6)
+            step(s, { a: true }); drain()
+            let n = 0
+            while (n++ < 120 && !s.grind) { step(s, {}); drain() }
+            if (!s.grind) return false
+            s.grind.drift = 0
+            n = 0; while (n++ < 240 && s.grind) fly()
+            settle()
+            return true
+        }
+        const stallPop = () => { // lock a coping lip, hold, pop committed
+            park(-24.6, 0, Math.PI, 2)
+            step(s, { a: true, down: true }); drain()
+            if (!s.stall) return false
+            s.stall.drift = 0
+            let held = 0
+            while (s.stall && held++ < 45) { step(s, { left: s.stall.bal > 0, right: s.stall.bal < 0 }); drain() }
+            step(s, { a: false }); drain()
+            step(s, { a: true }); drain()    // pop edge — commit if held ≥0.30 s
+            settle()
+            return s.stallCnt > 0 || evs.some(e => e === 'grind:end') || true
+        }
+        const roofMega = () => {
+            s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.speed = 10
+            s.air = true; s.vy = 7.3; s.launchY = s.y; s.airTop = s.y; s.airVXZ = s.speed
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            let k = 0; while (k++ < 400 && s.air) fly()
+            settle()
+        }
+        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, fly, settle, drain,
+            chal: () => evs.filter(e => e.startsWith('chal:')),
+            stageEv: () => evs.filter(e => e.startsWith('stage:')) }
+    }
+
+    // Stage 1, the no-trap law: bank the spell + the rail grab while OBJECTIVE
+    // 1 (secret) is open — sequential says close nothing; the counters say the
+    // progress is not lost. Finding the bowl last walks the whole ladder.
+    {
+        const t = SK(1)
+        const bSpell = t.s.specialCount, bGrab = t.s.railGrabCnt
+        void bSpell; void bGrab
+        t.spell(); t.grab()
+        // a bail between banking and closing must not cost the banked progress
+        t.s.chain = ['Spin']; t.s.chainPts = 40
+        t.s.grind = { ri: 0, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 40, trickle: 0 }
+        let k = 0; while (k++ < 60 && t.s.phase !== 'tumble') t.fly()
+        k = 0; while (k++ < 180 && t.s.phase !== 'play') t.fly()
+        const banked = t.s.specialCount >= 1 && t.s.railGrabCnt >= 1
+        const before = t.chal().join(',')
+        t.secret()
+        k = 0; while (k++ < 24 && t.s.chal < 3) t.fly()
+        ok('#3941 stages: sequential + no traps — banked spell/grab survive a bail and walk the ladder once the open objective lands',
+            banked && before === '' && t.s.secretFound,
+            `before=${before || '(none)'} banked=${banked}`)
+        ok('#3941 stages: SUNSET BASIN tour pays 500/700/900 raw, crowns 1500 and stamps stage:1:clear',
+            t.chal().join(',') === 'chal:0:500,chal:1:700,chal:2:900,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:1:clear' && t.s.stageClear && t.s.chal === 3,
+            `${t.chal().join(',')} ${t.stageEv().join(',')}`)
+    }
+
+    // Economy law (slice 3's pickup rule at the new sites): the stance scales
+    // the tricks around the tour, never the tour money.
+    {
+        const A = SK(1)
+        const B = SK(1, { sw: true })
+        for (const run of [A, B]) {
+            run.spell(); run.grab(); run.secret()
+            let k = 0; while (k++ < 24 && run.s.chal < 3) run.fly()
+        }
+        const trickB = B.evs.filter(e => e.startsWith('trick:'))
+        ok('#3941 stages: bonuses pay RAW under switch — the tour money is identical while tricks pay ×1.25',
+            A.chal().join(',') === B.chal().join(',') &&
+            B.chal().join(',') === 'chal:0:500,chal:1:700,chal:2:900,chal:done:1500' &&
+            trickB.some(e => e === `trick:Feeble:${Math.round((TRICK_PTS.Feeble ?? 70) * SWITCH_BONUS)}`),
+            `A=${A.chal().join(',')} tricks=${trickB.join(',')}`)
+    }
+
+    // Stage 2, the hard tour: every objective is an ×2 — and it still rides.
+    {
+        const t = SK(2, { sw: true })
+        t.swLatch(); t.swLatch()
+        const afterSw = t.chal().join(',')
+        t.stallPop(); t.stallPop()
+        const afterStall = t.chal().join(',')
+        t.roofMega(); t.roofMega()
+        ok('#3941 stages: MIDNIGHT MEGA rides switch×2 → stall×2 → mega×2, sequential all the way',
+            afterSw === 'chal:0:600' && afterStall === 'chal:0:600,chal:1:1000' &&
+            t.chal().join(',') === 'chal:0:600,chal:1:1000,chal:2:1400,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:2:clear' && t.s.stageClear && t.s.chal === 3,
+            `sw=${afterSw} stall=${afterStall} all=${t.chal().join(',')}`)
+        // One tour per rung per run: feeding the gates again after the crown stays silent.
+        const before = t.evs.length
+        t.roofMega()
+        ok('#3941 stages: one tour per run — objectives never re-fire after the crown',
+            !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:')))
+    }
+
+    // Free skate holds the plaza for itself on every rung (the tour is run money).
+    {
+        const s = makeGame(5, 'free', 1); s.phase = 'play'
+        s.secretFound = true; s.specialCount = 1; s.railGrabCnt = 1
+        for (let k = 0; k < 30; k++) { step(s, {}); s.events.length = 0 }
+        ok('#3941 stages: free skate never pays the tour on any rung', s.chal === 0 && !s.stageClear)
+    }
+
+    // Chip honesty (#3233 read = commit): objProgress mirrors the exact gate.
+    {
+        const p1 = objProgress(makeGame(5, 'run', 1))
+        ok('#3941 stages: the chip reads the gate — stage 1 opens on SECRET SPOT 0/1',
+            p1 && p1.id === 'secret' && p1.have === 0 && p1.need === 1, JSON.stringify(p1))
+        const t = SK(2, { sw: true })
+        t.swLatch()
+        const p = objProgress(t.s)
+        ok('#3941 stages: mid-objective progress is the live counter (SWITCH ×2 after one grind commit)',
+            p && p.id === 'switch2' && p.have === 1 && p.need === 2, JSON.stringify(p))
+    }
+
+    // Ladder persistence: the store codec is as strict as every other store.
+    {
+        const junk = [null, undefined, 7, 'x', [], {}, { v: 2, unlocked: 1 }, { unlocked: 1 },
+            { v: 1 }, { v: 1, unlocked: 'x' }, { v: 1, unlocked: -1 }, { v: 1, unlocked: STAGES.length }]
+        ok('#3941 stage store: junk refuses, honest rungs pass, pack clamps into range',
+            junk.every(j => !validStageStore(j)) &&
+            STAGES.map((_, i) => ({ v: 1, unlocked: i })).every(o => validStageStore(o)) &&
+            JSON.parse(packStages(9)).unlocked === STAGES.length - 1 &&
+            JSON.parse(packStages(-2)).unlocked === 0 &&
+            validStageStore(JSON.parse(packStages(1))) && STAGES_KEY === 'grindcity.stages.v1')
+        // A waiting line may not smuggle a foreign rung past validRun.
+        const p = makeGame(9, 'run', 1); p.phase = 'play'
+        for (let k = 0; k < 60; k++) step(p, {})
+        const r = packRun(p, new Array(p.tick).fill(0))
+        ok('#3941 stage store: a resumed line keeps its rung, a junk stage in the pack refuses resume',
+            validRun(r) && unpackRun(r).stage === 1 &&
+            (() => { const bad = JSON.parse(JSON.stringify(r)); bad.sim.stage = 9; return !validRun(bad) })() &&
+            (() => { const bad = JSON.parse(JSON.stringify(r)); bad.sim.stage = '1'; return !validRun(bad) })())
+        // The record bank carries its rung (old stage-less banks stay honest at 0).
+        const bank = { v: 1, seed: 9, log: new Array(REPLAY_MIN).fill(0), score: 900, letters: 3, won: false, stage: 2 }
+        const bank0 = { ...bank }; delete bank0.stage
+        ok('#3941 stage store: the record bank may name its rung; v1 banks without one still validate',
+            validBank(bank) && validBank(bank0) && !validBank({ ...bank, stage: 9 }))
+    }
+
+    // Cabinet wiring: pick, tell, unlock — the ladder's three live sites.
+    {
+        const cab7 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 stage wiring: ↑/↓ pick on the lobby, the stage chip, crown→unlock in the loop, the rung rides startGame + the ghost',
+            /cycleStage\(c === 'ArrowUp' \? 1 : -1\)/.test(cab7) &&
+            /data-q="stage-chip"/.test(cab7) &&
+            /e\.startsWith\('stage:'\) && e\.endsWith\(':clear'\)/.test(cab7) &&
+            /unlockStage\(Math\.min\(n \+ 1, STAGES\.length - 1\)\)/.test(cab7) &&
+            /makeGame\(seedFromQuery\(\) \?\? freshSeed\(\), m, stageSelRef\.current\)/.test(cab7) &&
+            /makeGame\(rv\.seed, 'run', rv\.stage\)/.test(cab7) &&
+            /window\.localStorage\.setItem\(STAGES_KEY, packStages\(n\)\)/.test(cab7))
     }
 }
 
