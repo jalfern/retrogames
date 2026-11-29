@@ -1,19 +1,27 @@
-// GRIND CITY — the skate shop (#3941 slice 16, #4080's "come back for it" gap).
-// THPS2's meta, ours: the gems you grab outlive the run. A strict, tiny store
-// (grindcity.shop.v1) holds a gem wallet, the decks you own and the one you
-// ride; the cabinet owns the timers and the paint, the sim never hears about
-// any of this (presentation-by-construction — RUN_V stays 7).
-// The homage is the point: own every deck and you have bought back the game.
+// GRIND CITY — the skate shop (#3941 slice 16, #4080's "come back for it" gap;
+// shelf v2 from slice 17: the store dresses the skater, not just the board).
+// THPS's meta, ours: the gems you grab outlive the run. A strict, tiny store
+// (grindcity.shop.v2) holds a gem wallet, four gear slots — decks, helms,
+// pads, skates — what you own per slot and what you're wearing; the cabinet
+// owns the timers and the paint, the sim never hears about any of this
+// (presentation-by-construction — RUN_V stays 7).
+// The homage is doubled: own every deck and you have bought back the game;
+// sell your socks and you've made your first skate money.
 
-export const SHOP_KEY = 'grindcity.shop.v1'
+export const SHOP_KEY = 'grindcity.shop.v2'
+// yesterday's key: slice 16 lived at v1 — the cabinet probes it when the v2
+// store is absent, so real players keep their wallets across the upgrade.
+export const SHOP_KEY_V1 = 'grindcity.shop.v1'
 export const WALLET_CAP = 999
+export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 
-// Six paintjobs, costs strictly up. `plain` is the board the plaza shipped
-// with — free, always owned, never asked for. The paid tiers climb the
-// game's own trick vocabulary (Crooked/Feeble are the lip grabs, Mega the
-// air, Midnight the top rung) and the crown price is the buy-back gag.
-// Colors are the art's own language: deck underside + grip tape + wheels,
-// `metal`/`glow` nudge the material so gold reads gold and midnight hums.
+// Decks — slice 16, verbatim. Six paintjobs, costs strictly up. `plain` is the
+// board the plaza shipped with — free, always owned, never asked for. The paid
+// tiers climb the game's own trick vocabulary (Crooked/Feeble are the lip
+// grabs, Mega the air, Midnight the top rung) and the crown price is the
+// buy-back gag. Colors are the art's own language: deck underside + grip tape
+// + wheels, `metal`/`glow` nudge the material so gold reads gold and midnight
+// hums.
 export const GEAR = [
     { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0 },
     { id: 'neon', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22 },
@@ -23,36 +31,125 @@ export const GEAR = [
     { id: 'game', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00 },
 ]
 
-export const gearOf = (id) => GEAR.find((g) => g.id === id) || null
+// Slice 17 — the rest of the counter. Every slot opens with what the skater
+// was born wearing (cost 0, always owned, never sold): the plaza cap, bare
+// knees and the socks. Paid tiers stay inside the art's palette; the chrome
+// HALO is the slot's flex, the FULL KIT the armored top rung.
+export const HELMS = [
+    { id: 'cap', name: 'PLAZA CAP', cost: 0, color: 0xf7a51b, metal: 0 },
+    { id: 'cranium', name: 'CRANIUM CAP', cost: 4, color: 0xe8503a, metal: 0 },
+    { id: 'halo', name: 'HALO CHROME', cost: 12, color: 0xcfd6de, metal: 0.95 },
+]
+export const PADS = [
+    { id: 'none', name: 'BARE BONES', cost: 0, color: 0x000000, kit: 0 },
+    { id: 'knees', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1 },
+    { id: 'fullkit', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2 },
+]
+export const SKATES = [
+    { id: 'socks', name: 'HOUSE SOCKS', cost: 0, color: 0xeef1f5, sole: 0xc9ced6, metal: 0 },
+    { id: 'foam', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0 },
+    { id: 'flats', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85 },
+]
+
+// The four slots, in shelf order. `free` is the born-wearing id — never
+// sellable, never in `owned`, always equip-able.
+export const SLOTS = [
+    { key: 'deck', label: 'DECKS', items: GEAR, free: 'plain', wearWord: 'RIDING' },
+    { key: 'helm', label: 'HELMS', items: HELMS, free: 'cap', wearWord: 'WORN' },
+    { key: 'pad', label: 'PADS', items: PADS, free: 'none', wearWord: 'WORN' },
+    { key: 'skate', label: 'SKATES', items: SKATES, free: 'socks', wearWord: 'WORN' },
+]
+export const slotOf = (id) => SLOTS.find((s) => s.items.some((g) => g.id === id)) || null
+export const gearIn = (slotKey, id) => (SLOTS.find((s) => s.key === slotKey)?.items || []).find((g) => g.id === id) || null
+export const gearOf = (id) => (slotOf(id)?.items || []).find((g) => g.id === id) || null
 export const isKnown = (id) => gearOf(id) !== null
 
-/** The shop a fresh device gets: an empty wallet and the plaza's own board.
- *  Carries its version so it passes the same strict codec every store must. */
-export const freshShop = () => ({ v: 1, wallet: 0, owned: [], deck: 'plain', buyback: false })
+/** The shop a fresh device gets: an empty wallet, the plaza board, the cap and
+ *  the socks. Carries its version so it passes the same strict codec every
+ *  store must. */
+export const freshShop = () => ({
+    v: 2, wallet: 0, socks: true, deck: 'plain', buyback: false,
+    owned: { deck: [], helm: [], pad: [], skate: [] },
+    wear: { helm: 'cap', pad: 'none', skate: 'socks' },
+})
 
-/** Is this deck on this shop card? `plain` is owned by right of birth. */
-export const owns = (shop, id) => id === 'plain' || !!(shop && Array.isArray(shop.owned) && shop.owned.includes(id))
+/** Is this item on this shop card? Born-wearing gear owns it by right. */
+export const owns = (shop, id) => {
+    const slot = slotOf(id)
+    if (!slot) return false
+    if (id === slot.free) return true
+    return !!(shop && shop.owned && Array.isArray(shop.owned[slot.key]) && shop.owned[slot.key].includes(id))
+}
 
-/** Every paid deck on the shelf? The badge may only mean this. */
+/** Every paid deck on the shelf? The THE GAME badge may only mean this —
+ *  slice 17 adds slots, it does not move the buy-back joke. */
 export const allOwned = (shop) => GEAR.every((g) => owns(shop, g.id))
 
-/** Strict read: a store may be missing, never lying. Junk reads as null so
- *  the cabinet falls back to a fresh shop (every gc store earns its trust). */
-export function validShop(o) {
-    if (!o || typeof o !== 'object' || o.v !== 1) return false
-    if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return false
-    if (!Array.isArray(o.owned)) return false
+const okList = (arr, slot) => {
+    if (!Array.isArray(arr)) return false
     const seen = new Set()
-    for (const id of o.owned) {
-        if (!isKnown(id) || id === 'plain' || seen.has(id)) return false
+    for (const id of arr) {
+        if (gearIn(slot.key, id) === null || id === slot.free || seen.has(id)) return false
         seen.add(id)
     }
+    return true
+}
+
+/** Strict read of the CURRENT version: a store may be missing, never lying.
+ *  Junk reads as null so the cabinet falls back to a fresh shop (every gc
+ *  store earns its trust). An older honest v1 is junk *here* — migrateShop /
+ *  loadShop are the door it actually walks through. */
+export function validShop(o) {
+    if (!o || typeof o !== 'object' || o.v !== 2) return false
+    if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return false
+    if (typeof o.socks !== 'boolean') return false
+    if (!o.owned || typeof o.owned !== 'object') return false
+    for (const slot of SLOTS) if (!okList(o.owned[slot.key], slot)) return false
     if (!isKnown(o.deck) || !owns(o, o.deck)) return false
+    if (!o.wear || typeof o.wear !== 'object') return false
+    if (!gearIn('helm', o.wear.helm) || !owns(o, o.wear.helm)) return false
+    if (!gearIn('pad', o.wear.pad) || !owns(o, o.wear.pad)) return false
+    if (!gearIn('skate', o.wear.skate) || !owns(o, o.wear.skate)) return false
     if (typeof o.buyback !== 'boolean' || o.buyback !== allOwned(o)) return false
     return true
 }
 
-export const packShop = (s) => JSON.stringify({ v: 1, wallet: s.wallet, owned: s.owned, deck: s.deck, buyback: s.buyback })
+/** Honest slice-16 stores still speak to us: wallet, decks and the badge carry
+ *  over; the new slots open born-wearing and the socks stay on. Junk v1
+ *  returns null — the same trust bar, one version back. */
+export function migrateShop(o) {
+    if (!o || typeof o !== 'object' || o.v !== 1) return null
+    if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return null
+    if (!Array.isArray(o.owned)) return null
+    const seen = new Set()
+    for (const id of o.owned) {
+        if (gearIn('deck', id) === null || id === 'plain' || seen.has(id)) return null
+        seen.add(id)
+    }
+    if (!gearIn('deck', o.deck) || (o.deck !== 'plain' && !seen.has(o.deck))) return null
+    if (typeof o.buyback !== 'boolean' || o.buyback !== GEAR.every((g) => owns({ owned: { deck: o.owned } }, g.id))) return null
+    return {
+        v: 2, wallet: o.wallet, socks: true, deck: o.deck, buyback: o.buyback,
+        owned: { deck: [...o.owned], helm: [], pad: [], skate: [] },
+        wear: { helm: 'cap', pad: 'none', skate: 'socks' },
+    }
+}
+
+/** The load door: parse what's in storage, keep v2, migrate honest v1, and
+ *  answer null for anything that lies. */
+export function loadShop(raw) {
+    if (typeof raw !== 'string') return null
+    let o
+    try { o = JSON.parse(raw) } catch { return null }
+    if (validShop(o)) return o
+    return migrateShop(o)
+}
+
+export const packShop = (s) => JSON.stringify({
+    v: 2, wallet: s.wallet, socks: s.socks, deck: s.deck, buyback: s.buyback,
+    owned: { deck: s.owned.deck, helm: s.owned.helm, pad: s.owned.pad, skate: s.owned.skate },
+    wear: { helm: s.wear.helm, pad: s.wear.pad, skate: s.wear.skate },
+})
 
 /** Bank the gems this run grabbed — once, at the end, whole. A wallet at the
  *  cap takes nothing; `added` is what actually landed, so the card can say
@@ -64,25 +161,58 @@ export function bankGems(shop, n) {
     return { shop: { ...shop, wallet: shop.wallet + added }, added }
 }
 
+/** The genesis gag, made liquid: cash in the socks you were born in. Once
+ *  per skater, forever — the money is seed money, and until the first pair
+ *  of skates the plaza sees bare feet. A wallet too full to hold the price
+ *  says no, so `added` never lies about what the till handed over. */
+export function sellSocks(shop) {
+    if (!shop.socks) return null
+    const added = Math.min(SOCKS_PRICE, WALLET_CAP - shop.wallet)
+    if (added <= 0) return null
+    return { shop: { ...shop, wallet: shop.wallet + added, socks: false }, added }
+}
+
 export const canBuy = (shop, id) => {
     const g = gearOf(id)
     return !!g && g.cost > 0 && !owns(shop, id) && shop.wallet >= g.cost
 }
 
-/** Buy and ride it — the classic shop joy is wearing it out the door. The
- *  buy-back badge flips exactly here: the tick the last deck is paid for. */
+/** Buy and wear it — the classic shop joy is leaving the store dressed. The
+ *  purchase auto-equips its own slot (and only its slot); the buy-back badge
+ *  still means decks-only and flips exactly on the tick the last deck lands. */
 export function buy(shop, id) {
     if (!canBuy(shop, id)) return null
+    const slot = slotOf(id)
     const g = gearOf(id)
-    const next = { ...shop, wallet: shop.wallet - g.cost, owned: [...shop.owned, id], deck: id }
+    const next = {
+        ...shop,
+        wallet: shop.wallet - g.cost,
+        owned: { ...shop.owned, [slot.key]: [...shop.owned[slot.key], id] },
+    }
+    if (slot.key === 'deck') next.deck = id
+    else next.wear = { ...shop.wear, [slot.key]: id }
     next.buyback = allOwned(next)
     return next
 }
 
-/** Switch paint — only off the shelf you actually own. */
+/** Switch gear — only off the shelf you actually own; the deck slot rides on
+ *  the slice-16 `deck` field so drivers keep reading it. */
 export function equip(shop, id) {
-    return owns(shop, id) ? { ...shop, deck: id } : null
+    if (!owns(shop, id)) return null
+    const slot = slotOf(id)
+    if (slot.key === 'deck') return { ...shop, deck: id }
+    return { ...shop, wear: { ...shop.wear, [slot.key]: id } }
 }
 
 /** The paintjob the rider wears right now; junk falls back to the plaza. */
 export const styleOf = (shop) => gearOf(shop && shop.deck) || GEAR[0]
+
+/** What the rig wears besides the board — resolved once per paint call. With
+ *  the socks sold and still wearing them, the feet read barefoot: `barefoot`
+ *  is the art's switch, derived here so the rule lives in one place. */
+export const wornSet = (shop) => ({
+    helm: gearIn('helm', shop?.wear?.helm) || HELMS[0],
+    pad: gearIn('pad', shop?.wear?.pad) || PADS[0],
+    skate: gearIn('skate', shop?.wear?.skate) || SKATES[0],
+    barefoot: shop ? !shop.socks && shop.wear.skate === 'socks' : false,
+})

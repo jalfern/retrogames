@@ -449,15 +449,36 @@ export function buildSkater(scene) {
     }
     g.add(deck)
 
-    const skin = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.8 })
+    const skin = new THREE.MeshStandardMaterial({ color: SKIN_HEX, roughness: 0.8 })
     const hoodie = new THREE.MeshStandardMaterial({ color: 0xd7332e, roughness: 0.85 })
     const denim = new THREE.MeshStandardMaterial({ color: 0x2c4a7c, roughness: 0.9 })
     const cap = new THREE.MeshStandardMaterial({ color: 0xf7a51b, roughness: 0.7 })
-
-    const legs = []
+    // slice 17 — the shop dresses the skater: feet with changeable socks/
+    // shoes, knee + elbow armour, and a helmet dome that replaces the cap.
+    // All children of the limbs they ride, so every pose carries them; the
+    // ankle node undoes the crouch squash (legs scale y by 1−c·0.8 around
+    // their centre) so a shoe sole stays shoe-height in a deep grab.
+    const footMat = new THREE.MeshStandardMaterial({ color: 0xeef1f5, roughness: 0.9 })
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.95 })
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.8 })
+    const helmMat = new THREE.MeshStandardMaterial({ color: 0xe8503a, roughness: 0.55, metalness: 0 })
+    const legs = [], ankles = [], knees = [], elbows = []
     for (const sx of [-1, 1]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), denim)
         leg.position.set(sx * 0.12, 0.28, sx * 0.16)
+        const ankle = new THREE.Group()
+        ankle.position.set(0, -0.21, 0)
+        leg.add(ankle); ankles.push(ankle)
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.075, 0.12), footMat)
+        foot.position.set(0.05, 0.012, 0.02 * sx)
+        ankle.add(foot)
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.02, 0.13), soleMat)
+        sole.position.set(0.05, -0.016, 0.02 * sx)
+        ankle.add(sole)
+        const knee = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.115), padMat)
+        knee.position.set(0.075, 0.0, 0)
+        knee.visible = false
+        leg.add(knee); knees.push(knee)
         g.add(leg); legs.push(leg)
     }
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.2), hoodie)
@@ -477,17 +498,37 @@ export function buildSkater(scene) {
     for (const sx of [-1, 1]) {
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.4, 0.09), hoodie)
         arm.position.set(sx * 0.26, 0.66, 0.05)
+        const elbow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.1), padMat)
+        elbow.position.set(0.045, 0.08, 0)
+        elbow.visible = false
+        arm.add(elbow); elbows.push(elbow)
         g.add(arm); arms.push(arm)
     }
+    // helmet dome + visor: parked off, shown instead of the cap when a helm
+    // is worn (applyWear). Tracks the look-over with the head, like the cap.
+    const helmG = new THREE.Group()
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.152, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), helmMat)
+    dome.position.set(0, head.position.y + 0.03, 0.05)
+    helmG.add(dome)
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.045, 0.2), helmMat)
+    visor.position.set(0.15, head.position.y + 0.05, 0.05)
+    helmG.add(visor)
+    helmG.visible = false
+    g.add(helmG)
     g.traverse(o => { if (o.isMesh) o.castShadow = true })
     scene.add(g)
-    return { g, deck, legs, arms, torso, head, capTop, brim, wheels, mats: { deck: deckMat, grip, wheel: wheelMat } }
+    return {
+        g, deck, legs, arms, torso, head, capTop, brim, wheels, helmG, ankles, knees, elbows,
+        mats: { deck: deckMat, grip, wheel: wheelMat, foot: footMat, sole: soleMat, pad: padMat, helm: helmMat },
+    }
 }
 
 // #3941 slice 16 — the skate shop paint, live on the board. The shop passes a
 // GEAR style (shop.js); the rig wears its deck underside, grip tape and wheels.
 // Only the PLAYER rig gets painted — the rival ghost is the park's own record
 // and rides the board it actually rode, whatever the shop sells today.
+export const SKIN_HEX = 0xd9a066 // the skater's bare feet (sold the socks, #3941 slice 17)
+
 export function applyDeck(rig, style) {
     if (!rig || !rig.mats || !style) return
     const { deck, grip, wheel } = rig.mats
@@ -497,6 +538,30 @@ export function applyDeck(rig, style) {
     deck.emissive.setHex(style.glow)
     grip.color.setHex(style.tape)
     wheel.color.setHex(style.wheels)
+}
+
+// #3941 slice 17 — the rest of the fitout. `worn` is the resolved set from
+// shop.js `wornSet`: helm (dome over the cap, or the cap stays), pads
+// (knees for the KNEE KIT, knees+elbows for FULL KIT), skates (socks,
+// shoes — or barefoot once the socks are cashed in). Every piece already
+// hangs on the rig; this only flips visibility and colours, never geometry.
+export function applyWear(rig, worn) {
+    if (!rig || !rig.mats || !worn) return
+    const m = rig.mats
+    if (rig.helmG) {
+        m.helm.color.setHex(worn.helm.color)
+        m.helm.metalness = worn.helm.metal
+        m.helm.roughness = 0.55 - 0.3 * worn.helm.metal
+        rig.helmG.visible = worn.helm.id !== 'cap'
+        rig.capTop.visible = worn.helm.id === 'cap'
+        rig.brim.visible = worn.helm.id === 'cap'
+    }
+    m.pad.color.setHex(worn.pad.color)
+    for (const k of rig.knees || []) k.visible = worn.pad.kit >= 1
+    for (const e of rig.elbows || []) e.visible = worn.pad.kit >= 2
+    m.foot.color.setHex(worn.barefoot ? SKIN_HEX : worn.skate.color)
+    m.sole.color.setHex(worn.barefoot ? SKIN_HEX : worn.skate.sole)
+    m.foot.metalness = worn.skate.metal
 }
 
 // #3941 slice 10 (#3964 finding 6) — the grab pose library. The sim issues
@@ -645,6 +710,11 @@ export function poseSkater(rig, s, t, sq = 0) {
     deck.rotation.y = deckFlip
     legs[0].scale.y = 1 - D[2] * 0.8; legs[1].scale.y = 1 - D[2] * 0.8
     legs[0].position.y = 0.28 - D[2] * 0.16; legs[1].position.y = 0.28 - D[2] * 0.16
+    // slice 17: the ankle nodes undo the squash so shoes hold their height and
+    // soles keep sitting on the tape through a deep grab (fake rigs in
+    // grindcheck pose tests carry no ankles — optional here, law elsewhere).
+    const cq = 1 - D[2] * 0.8
+    if (rig.ankles) for (const a of rig.ankles) a.scale.y = cq > 0.01 ? 1 / cq : 100
     arms[0].rotation.x = D[4]; arms[1].rotation.x = D[5]
     arms[0].rotation.z = D[6]; arms[1].rotation.z = -D[7]   // landing pushes the arms wide (#3941 slice 8)
     arms[0].position.y = D[8]; arms[1].position.y = D[9]
@@ -657,6 +727,7 @@ export function poseSkater(rig, s, t, sq = 0) {
     torso.rotation.y = twist * 0.5
     const look = twist * 0.45
     head.rotation.y = look; capTop.rotation.y = look; brim.rotation.y = look
+    if (rig.helmG) rig.helmG.rotation.y = look   // slice 17: the dome turns with the head
     brim.position.x = Math.cos(look) * 0.14
     brim.position.z = Math.sin(look) * 0.14
     // wheels spin with speed

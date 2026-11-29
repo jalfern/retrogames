@@ -1,9 +1,13 @@
-// grindshopdrive — #3941 slice 16 in real Chrome: the claims only a browser
+// grindshopdrive — #3941 slice 16+17 in real Chrome: the claims only a browser
 // can make. grindcheck owns the shop math; this leg proves the loop players feel:
 //   - gems collected in a run bank into the wallet the tick the run ends,
-//   - the wallet chip lights, the till opens from it, and a purchase spends
-//     exactly the price, equips the deck, and paints the live rig,
-//   - the shelf survives the page (store round-trip through the UI),
+//   - the wallet chip lights, the till opens from it, and the shelf speaks in
+//     four slots — decks, helms, pads, skates,
+//   - the socks beat: cash the born-wearing socks in, once, and the till says
+//     SOLD forever,
+//   - purchases spend exactly, auto-equip their own slot, persist through the
+//     page, and the store carries socks + wear in v2 shape,
+//   - an honest slice-16 v1 store migrates on load — wallet, decks, badge,
 //   - keys wait at the counter (Space never starts a run through an open till),
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
@@ -31,18 +35,25 @@ const bankLine = () => page.evaluate(() => {
     return b ? b.textContent.replace(/\s+/g, ' ').trim() : null
 })
 const shopStore = () => page.evaluate(() => {
-    try { return JSON.parse(window.localStorage.getItem('grindcity.shop.v1')) } catch { return null }
+    try { return JSON.parse(window.localStorage.getItem('grindcity.shop.v2')) } catch { return null }
 })
+const rowText = (id) => page.evaluate((gid) => {
+    const row = document.querySelector(`[data-q="gear-${gid}"]`)
+    return row ? row.textContent.replace(/\s+/g, ' ') : ''
+}, id)
 // skate a line: DEV teleport onto gems (collection still runs through the real
 // sim's proximity law), then force the clock to expire for an honest finish.
 const skateGems = async (gems, total) => {
     await page.evaluate(() => window.__grindTest.start())
     await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
     for (const [x, z] of gems) {
+        const want = await page.evaluate(() => window.__grindTest.state().gems) + 1
         await page.evaluate(([xx, zz]) => {
             window.__grindTest.teleport({ x: xx, z: zz, y: 0.2, heading: 0, speed: 0 })
         }, [x, z])
-        await page.waitForTimeout(90)
+        // wait on the world, not the wall: software-rendered Chrome can miss a
+        // fixed-ms beat, but collection lands within a few ticks of proximity
+        await page.waitForFunction((n) => window.__grindTest.state().gems >= n, want, { timeout: 4000 }).catch(() => {})
     }
     const s = await st()
     r.check(`the line collects ${gems.length} gems through the real gate`, s.gems === gems.length, `gems ${s.gems}`)
@@ -54,12 +65,20 @@ const skateGems = async (gems, total) => {
     return o
 }
 
-// clean slate for the till
-await page.evaluate(() => { try { window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ } })
+// clean slate for the till — both store generations
+await page.evaluate(() => {
+    try { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ }
+})
 await page.reload()
 await waitForHook()
-r.check('a fresh device has no wallet and no chip — first-timers never see a till',
-    (await st()).shop.wallet === 0 && (await chipText()) === null)
+{
+    const f = await st()
+    r.check('a fresh device has no wallet and no chip — first-timers never see a till',
+        f.shop.wallet === 0 && (await chipText()) === null)
+    r.check('the skater is born dressed for the part: socks on, cap on, board plain',
+        f.shop.socks === true && f.shop.wear.helm === 'cap' && f.shop.wear.pad === 'none'
+        && f.shop.wear.skate === 'socks' && f.shop.deck === 'plain', JSON.stringify(f.shop))
+}
 
 // run 1: two far-corner gems → bank 2
 await skateGems([[-40, -16], [18, -14]], 2)
@@ -67,65 +86,98 @@ const b1 = await bankLine()
 r.check('the over card prints what landed', (b1 || '').includes('+2'), b1)
 r.check('the wallet chip lights: 2 ◆ and an open invite', (await chipText())?.includes('2') === true, await chipText())
 const s1 = await shopStore()
-r.check('the store round-trips the banked wallet', s1 && s1.v === 1 && s1.wallet === 2 && s1.deck === 'plain', JSON.stringify(s1))
+r.check('the store round-trips the banked wallet in v2 shape',
+    s1 && s1.v === 2 && s1.wallet === 2 && s1.deck === 'plain' && s1.socks === true
+    && s1.wear.skate === 'socks', JSON.stringify(s1))
 
 // open the till from the chip (real pointer)
 await page.click('[data-q="shop-chip"]')
 r.check('the till opens on the card you just earned', (await walletLine()) === '◆ 2', await walletLine())
-const afford1 = await page.evaluate(() => [...document.querySelectorAll('[data-q^="gear-"]')]
-    .map((n) => ({ id: n.dataset.q, txt: n.textContent.replace(/\s+/g, ' ') })))
-const neonRow = afford1.find((n) => n.id === 'gear-neon')
+r.check('the shelf is a catalog: all four slot headers render', await page.evaluate(() =>
+    ['deck', 'helm', 'pad', 'skate'].every(k => !!document.querySelector(`[data-q="slot-${k}"]`))))
 r.check('the shelf tells the truth: NEON is 4 ◆ short at two gems',
-    (neonRow?.txt || '').includes('4 ◆ SHORT') && (neonRow?.txt || '').includes('6'), neonRow?.txt)
+    (await rowText('neon')).includes('4 ◆ SHORT') && (await rowText('neon')).includes('6'), await rowText('neon'))
 
 // unaffordable clicks change nothing
-await page.click('[data-q="gear-neon"] [role="button"]')
+await page.click('[data-q="gear-foam"] [role="button"]')
 await page.waitForTimeout(120)
 r.check('a click the till cannot honour spends nothing',
     (await st()).shop.wallet === 2 && (await shopStore())?.wallet === 2)
 
-// close (keyboard) and buy on the next visit
+// the socks beat — cash in the born-wearing pair, once
+r.check('the socks row invites the sale: BORN IN THEM — CASH IN',
+    (await rowText('socks')).includes('SELL — 2 ◆'), await rowText('socks'))
+await page.click('[data-q="gear-socks"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.socks === false, { timeout: 3000 })
+{
+    const o = await st()
+    const dom = await rowText('socks')
+    r.check('socks sold: +2 ◆ exactly, the row says SOLD, and bare feet step onto the plaza',
+        o.shop.wallet === 4 && o.shop.socks === false && dom.includes('SOLD') && dom.includes('BAREFEET'),
+        `wallet ${o.shop.wallet} row ${dom}`)
+    r.check('the sale stamps the store — the gag never comes back', (await shopStore())?.socks === false, JSON.stringify(await shopStore()))
+    r.check('four gems in pocket and the shelf knows it: CRANIUM reads IN BUDGET',
+        (await rowText('cranium')).includes('IN BUDGET'), await rowText('cranium'))
+}
+
+// close (keyboard) and shop some more on the next visit
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 r.check('Escape closes the till back to the plaza', (await walletLine()) === null)
 
-// run 2: four more gems → wallet 6, enough for NEON
-await skateGems([[-40, -16], [18, -14], [30, 14], [-16, 9]], 6)
+// run 2: four more gems → wallet 8
+await skateGems([[-40, -16], [18, -14], [30, 14], [-16, 9]], 8)
 
 await page.click('[data-q="shop-chip"]')
-r.check('at six gems the shelf says IN BUDGET',
-    (await page.evaluate(() => {
-        const row = document.querySelector('[data-q="gear-neon"]')
-        return row ? row.textContent.replace(/\s+/g, ' ') : ''
-    })).includes('IN BUDGET'))
-await page.click('[data-q="gear-neon"] [role="button"]')
-await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'neon', { timeout: 3000 })
-const o2 = await st()
-const s2 = await shopStore()
-r.check('the purchase: exactly 6 spent, NEON owned and riding, store stamped',
-    o2.shop.wallet === 0 && o2.shop.deck === 'neon' && o2.shop.owned === 1
-    && s2 && s2.wallet === 0 && s2.deck === 'neon' && s2.owned.join(',') === 'neon',
-    `state ${JSON.stringify(o2.shop)} store ${JSON.stringify(s2)}`)
-r.check('the bought deck reads RIDING on the receipt',
-    (await page.evaluate(() => {
-        const row = document.querySelector('[data-q="gear-neon"]')
-        return row ? row.textContent.replace(/\s+/g, ' ') : ''
-    })).includes('RIDING'))
+// buy across two slots — the shelf v2 signature
+await page.click('[data-q="gear-foam"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.wear.skate === 'foam', { timeout: 3000 })
+r.check('FOAM RUNNERS: 4 spent, shoes on the feet the tick they are paid for',
+    (await st()).shop.wallet === 4 && (await rowText('foam')).includes('WORN'), await rowText('foam'))
+await page.click('[data-q="gear-cranium"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'cranium', { timeout: 3000 })
+{
+    const o = await st()
+    const s2 = await shopStore()
+    r.check('a visit buys across slots: helm and skates both worn, deck untouched, each price spent exactly',
+        o.shop.wallet === 0 && o.shop.wear.helm === 'cranium' && o.shop.wear.skate === 'foam'
+        && o.shop.deck === 'plain' && o.shop.owned === 2, JSON.stringify(o.shop))
+    r.check('the v2 store carries the whole fitout', s2 && s2.wallet === 0 && s2.socks === false
+        && s2.wear.helm === 'cranium' && s2.wear.skate === 'foam' && s2.owned.helm.join(',') === 'cranium'
+        && s2.owned.skate.join(',') === 'foam', JSON.stringify(s2))
+}
 
-// the paint rides: reload, the board remembers the purchase
+// the fitout rides: reload, the skater remembers
 await page.reload()
 await waitForHook()
-const o3 = await st()
-r.check('the shelf outlives the page: wallet 0, NEON riding, badge honest',
-    o3.shop.wallet === 0 && o3.shop.deck === 'neon' && o3.shop.owned === 1 && o3.shop.buyback === false,
-    JSON.stringify(o3.shop))
+{
+    const o3 = await st()
+    r.check('the shelf outlives the page: wallet 0, both purchases still worn, socks still gone, badge honest',
+        o3.shop.wallet === 0 && o3.shop.wear.helm === 'cranium' && o3.shop.wear.skate === 'foam'
+        && o3.shop.socks === false && o3.shop.owned === 2 && o3.shop.buyback === false,
+        JSON.stringify(o3.shop))
+}
+
+// the v1 door: yesterday's store migrates today — wallet, decks and all
+await page.evaluate(() => {
+    try { window.localStorage.setItem('grindcity.shop.v1', JSON.stringify({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }))
+        ; window.localStorage.removeItem('grindcity.shop.v2') } catch { /* no store */ }
+})
+await page.reload()
+await waitForHook()
+{
+    const o4 = await st()
+    r.check('an honest slice-16 store walks through: 7 ◆, NEON riding, the new slots born-wearing',
+        o4.shop.wallet === 7 && o4.shop.deck === 'neon' && o4.shop.owned === 1 && o4.shop.socks === true
+        && o4.shop.wear.helm === 'cap' && o4.shop.wear.skate === 'socks', JSON.stringify(o4.shop))
+}
 
 // keys wait at the counter: Space at an open till must not drop in
 await page.click('[data-q="shop-chip"]')
-r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 0', await walletLine())
+r.check('the chip reopens the till from the lobby', (await walletLine()) === '◆ 7', await walletLine())
 await page.keyboard.press('Space')
 await page.waitForTimeout(150)
-r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 0')
+r.check('Space at the till does not start a run', (await st()).screen !== 'play' && (await walletLine()) === '◆ 7')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
