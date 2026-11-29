@@ -258,6 +258,17 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
             // #3093: same law — a fix owned by a hand-run lane (`lane:manual`)
             // is weakness no automatic lane may act on.
             if ((q.labels || []).includes('lane:manual')) return false
+            // #3981: the phantom's own reporter is not weakness. Meta-issues
+            // about the kick machinery quote the verdict (`KICK <GAME> …` in
+            // caps, the kick's output format) or open with `idle-kick:` — and
+            // the quote names its own game, so a filed phantom keeps manufacturing
+            // itself after its real cause is fixed: on 2026-11-29, once the
+            // unreproducible fetch state was gone, `node scripts/idle-kick.mjs`
+            // still answered `KICK BRITANNIA -1 weak` — score 1, named entirely
+            // by #3981's title. A game cannot be weak because an issue exists
+            // about kicking it. Title-only (same law as #2571/#3074: titles are
+            // the shape); real feedback (`QA — <GAME>: …`) never matches.
+            if (/idle-kick/i.test(q.title || '') || /\bKICK\s+[A-Z0-9]/.test(q.title || '')) return false
             // #3788: word-boundary naming. Substring matching manufactured a
             // phantom `KICK CONTRA -1 weak` on 2026-11-27 — a QA issue said
             // "parity-pinned art-kit contract", and "contract" CONTAINS
