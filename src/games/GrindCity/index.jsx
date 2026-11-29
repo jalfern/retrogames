@@ -19,9 +19,9 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, applyDeck, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { GEAR, SHOP_KEY, freshShop, validShop, packShop, bankGems, canBuy, buy, equip, styleOf } from './shop.js'
+import { SLOTS, SHOP_KEY, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet } from './shop.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -232,10 +232,12 @@ const GrindCityGame = () => {
         let shop = freshShop()
         try {
             const raw = window.localStorage.getItem(SHOP_KEY)
-            if (raw) { const o = JSON.parse(raw); if (validShop(o)) shop = o }
+            const loaded = loadShop(raw)   // v2 kept; an honest slice-16 v1 store migrates (slice 17)
+            if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
         setShopV({ ...shop })
         applyDeck(rig, styleOf(shop))   // yesterday's purchase rides today's board
+        applyWear(rig, wornSet(shop))   // …and the rest of the fitout does too
         const persistShop = () => {
             try { window.localStorage.setItem(SHOP_KEY, packShop(shop)) } catch { /* this visit still shops */ }
         }
@@ -251,6 +253,7 @@ const GrindCityGame = () => {
             persistShop()
             setShopV({ ...shop })
             applyDeck(rig, styleOf(shop))
+            applyWear(rig, wornSet(shop))
             audioController.playTone(660, 0.05, 'square', 0.05)
             audioController.playTone(880, 0.08, 'square', 0.05, 0.06)
             if (shop.buyback && !was) {
@@ -266,9 +269,22 @@ const GrindCityGame = () => {
             persistShop()
             setShopV({ ...shop })
             applyDeck(rig, styleOf(shop))
+            applyWear(rig, wornSet(shop))
             audioController.playTone(560, 0.05, 'square', 0.045)
         }
-        hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip }
+        // The socks beat: cash the born-wearing socks in, once. Bare feet on
+        // the plaza until the first pair of skates — the till's oldest joke.
+        const doSell = () => {
+            const r = sellSocks(shop)
+            if (!r) { audioController.playTone(170, 0.09, 'square', 0.05); return }   // the till says no
+            shop = r.shop
+            persistShop()
+            setShopV({ ...shop })
+            applyWear(rig, wornSet(shop))
+            audioController.playTone(440, 0.05, 'square', 0.05)
+            audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
+        }
+        hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell }
         // #3941 slice 13: the attract demo — which beats the riding bot has
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
@@ -1385,7 +1401,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.length, buyback: !!shop.buyback }, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1452,7 +1468,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.length, buyback: !!shop.buyback }, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -1671,7 +1687,7 @@ const GrindCityGame = () => {
                         {/* #3941 slice 16 — the shop is loudest right after a run:
                             the gems you just banked are warm. */}
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
-                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW DECKS</span>
+                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP — NEW GEAR</span>
                         )}
                         <div className="mt-6 animate-pulse text-sm font-bold tracking-[0.4em] text-[#ffd35e]">SPACE — BACK TO THE PLAZA · S — SHARE</div>
                     </div>
@@ -1685,23 +1701,32 @@ const GrindCityGame = () => {
                 <div data-q="shop-screen" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0a0a12] font-mono select-none" onPointerDown={() => { if (hud.shopFn.current) hud.shopFn.current.close() }}>
                     <div className="text-3xl font-black italic tracking-[0.25em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">SKATE SHOP</div>
                     <div data-q="shop-wallet" className={`mt-1 text-sm font-black italic tracking-[0.2em] ${shopV.buyback ? 'text-[#ffd700]' : 'text-[#7dffb0]'}`}>◆ {shopV.wallet}</div>
-                    <div className="mt-3 w-[min(92vw,430px)] space-y-1.5">
-                        {GEAR.map((g) => {
-                            const owned = g.id === 'plain' || shopV.owned.includes(g.id)
-                            const riding = shopV.deck === g.id
-                            const afford = canBuy(shopV, g.id)
-                            const act = riding ? null : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
-                            const label = riding ? 'RIDING' : owned ? 'RIDE THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
-                            return (
-                                <div key={g.id} data-q={`gear-${g.id}`} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${riding ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
-                                    <div className="min-w-0">
-                                        <div className={`truncate text-xs font-black italic tracking-[0.16em] ${owned ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
-                                        <div className="text-[9px] tracking-[0.14em] text-white/40">{riding ? 'ON THE BOARD NOW' : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`}</div>
-                                    </div>
-                                    <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${riding ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
-                                </div>
-                            )
-                        })}
+                    <div className="mt-3 w-[min(92vw,430px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+                        {SLOTS.map((slot) => (
+                            <div key={slot.key} className="space-y-1.5">
+                                <div data-q={`slot-${slot.key}`} className="text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
+                                {slot.items.map((g) => {
+                                    const worn = (slot.key === 'deck' ? shopV.deck : shopV.wear[slot.key]) === g.id
+                                    const isSocks = g.id === 'socks'
+                                    const sold = isSocks && !shopV.socks
+                                    const sellable = isSocks && shopV.socks
+                                    const owned = g.cost === 0 ? !sold : shopV.owned[slot.key].includes(g.id)
+                                    const afford = canBuy(shopV, g.id)
+                                    const act = (worn || sold) ? null : sellable ? () => hud.shopFn.current.sell() : owned ? () => hud.shopFn.current.equip(g.id) : afford ? () => hud.shopFn.current.buy(g.id) : null
+                                    const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
+                                    const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
+                                    return (
+                                        <div key={g.id} data-q={`gear-${g.id}`} className={`flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                            <div className="min-w-0">
+                                                <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
+                                                <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}</div>
+                                            </div>
+                                            <span role="button" tabIndex={act ? 0 : -1} onPointerDown={(e) => { e.stopPropagation(); if (act) act() }} onKeyDown={(e) => { if (act && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act() } }} className={`pointer-events-auto shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${worn ? 'border-[#ffd35e] text-[#ffd35e]' : act ? 'border-[#7dffb0]/60 text-[#7dffb0]' : 'border-white/15 text-white/30'}`}>{label}</span>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        ))}
                     </div>
                     {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
                     <div className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
