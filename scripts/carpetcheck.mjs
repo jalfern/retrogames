@@ -154,6 +154,25 @@ r.check('seed 8 → different hash', stateHash(d1) !== stateHash(d3))
             `drift ${drift}: tint w1 ${tints[0].toFixed(2)} → w${LEVELS.length} ${tints[LEVELS.length - 1].toFixed(2)}, ${new Set(tints).size}/${arcs} arc tints, ${painted.size}/${LEVELS.length} distinct zeniths`)
     }
     {
+        // #4090: fog must SINK below the sky, not fuse into it. The dome horizon
+        // and the fog were literally the same value (applyPalette copied fog into
+        // uHorizon), so land dissolving into fog met the sky with Δ≈9–28/765 —
+        // no skyline, flat world. Law: a distinct, brighter horizon band per world.
+        const src = await readFile(new URL('../src/games/MagicCarpet/renderer.js', import.meta.url), 'utf8')
+        const hex = (re) => [...src.matchAll(re)].map((m) => parseInt(m[1], 16))
+        const fogs = hex(/fog: (0x[0-9a-f]{6})/g)
+        const hors = hex(/horizon: (0x[0-9a-f]{6})/g)
+        const ch = (v, s) => (v >> s) & 255
+        const luma = (v) => 0.2126 * ch(v, 16) + 0.7152 * ch(v, 8) + 0.0722 * ch(v, 0)
+        const sep = hors.map((h, i) => Math.abs(ch(h, 16) - ch(fogs[i], 16)) + Math.abs(ch(h, 8) - ch(fogs[i], 8)) + Math.abs(ch(h, 0) - ch(fogs[i], 0)))
+        const lgap = hors.map((h, i) => luma(h) - luma(fogs[i]))
+        r.check('#4090 the skyline survives the fuse — every world ships a distinct horizon band (sky horizon is never fog: ΔRGB ≥ 48 per world, and the band reads ≥ 18 luma brighter than the fog land sinks into)',
+            fogs.length === 3 && hors.length === 3 &&
+            src.includes('uHorizon.value.copy(v3(p.horizon))') && !src.includes('uHorizon.value.copy(v3(p.fog))') &&
+            sep.every((s) => s >= 48) && lgap.every((g) => g >= 18),
+            `Δ ${sep.join('/')} (floor 48), luma gap ${lgap.map((g) => g.toFixed(1)).join('/')} (floor 18)`)
+    }
+    {
         // #2449 item 3: DEEP-ARC OFFENSIVE — wiz fights at quota-805/725 HP ran
         // minutes because the wizard cast one aimed 55-tick bolt in EVERY world
         // while his HP climbed +15 a world (the original's late wizards threw

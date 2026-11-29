@@ -40,23 +40,29 @@ float aerialG(float dist, float y, float camY){ return smoothstep(${FOG_NEAR}.0,
 
 // Per-world atmospheres: same rules, three skies. Colors are authored as final
 // sRGB (ColorManagement is disabled for this renderer's lifetime).
+// #4090: the sky's horizon band (dome `horizon`) and the fog that lands dissolve
+// into (terrain/entities/clouds `fog`) are deliberately SEPARATE values — fog is
+// the denser, deeper medium the land settles into, the horizon stays the bright
+// sky band. When they were the same color (fog was copied to both) the skyline
+// vanished at the merge (measured Δ≈9–28/765 across the join) and the world read
+// flat; the grid-edge fuse law (#1764-5s5) still dissolves land into FOG at 0.92.
 const PAL = [
     {
-        zenith: 0x1d3a72, horizon: 0x9fc0d8, fog: 0x92b2cc, sun: 0xfff2c8,
+        zenith: 0x1d3a72, horizon: 0x9fc0d8, fog: 0x8aa4c2, sun: 0xfff2c8,
         sunAz: 2.1, sunEl: 0.62,
         deep: 0x123f78, shallow: 0x3f88c8, foam: 0xd6eaf4,
         sand: 0xcfae6e, grassA: 0x52913a, grassB: 0x33691e, rock: 0x7c6d57, snow: 0xe9eef4,
         cloud: 0xdfe8f2, cloudMix: 0.55,
     },
     {
-        zenith: 0x2a1038, horizon: 0xc05838, fog: 0xa05848, sun: 0xffb060,
+        zenith: 0x2a1038, horizon: 0xc05838, fog: 0x8e4a3e, sun: 0xffb060,
         sunAz: 2.45, sunEl: 0.16,
         deep: 0x2c1740, shallow: 0x6a3450, foam: 0xd89878,
         sand: 0xa87050, grassA: 0x5f4a22, grassB: 0x3e3214, rock: 0x6a4a3c, snow: 0xd8b8a8,
         cloud: 0xc07058, cloudMix: 0.42,
     },
     {
-        zenith: 0x2a4a80, horizon: 0xc8dcec, fog: 0xc0d4e6, sun: 0xf0f6ff,
+        zenith: 0x2a4a80, horizon: 0xc8dcec, fog: 0xa4b8d4, sun: 0xf0f6ff,
         sunAz: 1.6, sunEl: 0.5,
         deep: 0x24486e, shallow: 0x6ea0c8, foam: 0xeaf4fc,
         sand: 0xb2bec6, grassA: 0xa8bcc0, grassB: 0x86a0a8, rock: 0x7c8894, snow: 0xf2f6fa,
@@ -1352,7 +1358,7 @@ void main(){
         tUniforms.uRock.value.copy(v3(p.rock))
         tUniforms.uSnow.value.copy(v3(p.snow))
         sUniforms.uZenith.value.copy(zin)
-        sUniforms.uHorizon.value.copy(v3(p.fog))
+        sUniforms.uHorizon.value.copy(v3(p.horizon)) // #4090: the sky band keeps its own color; fog sinks below it
         sUniforms.uCloudCol.value.copy(v3(p.cloud))
         sUniforms.uCloudMix.value = p.cloudMix
         sunAz = p.sunAz; sunEl = p.sunEl
