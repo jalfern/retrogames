@@ -17,8 +17,8 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, ATTRACT_SFX } from './music.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, stepParticles } from './art.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX } from './music.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, buildParticles, buildSecretHint, emit, burst, dust, stepParticles } from './art.js'
 import { GEMS, RAILS } from './park.js'
 
 const FIXED_DT = 1000 / 60
@@ -255,6 +255,10 @@ const GrindCityGame = () => {
         // camera: chase · fisheye action cam · replay cam — hard cuts between (#3225)
         let camMode = 'chase'
         let camCut = 0
+        // #3941 slice 8 — landing squash depth for the rig (landSquash law
+        // stamps it at touchdown, the frame loop eases it back to 0). Purely
+        // visual: the sim never carries it, pins and save schema untouched.
+        let visSquash = 0
         let revertCam = 0            // #3941 slice 2 — a revert earns a fisheye moment
 
         // music bed (#3167): ticks with the sim clock, so pause stops it and
@@ -467,8 +471,8 @@ const GrindCityGame = () => {
             // bright rising two-note; the tour close gets the four-note fanfare.
             else if (e === 'chal:done') { [880, 1174, 1568, 2093].forEach((f, i) => AC.playTone(f, 0.16, 'square', 0.1 * vs, i * 0.09)); AC.playSweep(400, 1600, 0.4, 'triangle', 0.1 * vs) }
             else if (e.startsWith('chal:')) { AC.playTone(1046, 0.1, 'triangle', 0.1 * vs); AC.playTone(1396, 0.12, 'sine', 0.08 * vs, 0.09) }
-            else if (e.startsWith('trick:Manual')) AC.playTone(620, 0.07, 'triangle', 0.08 * vs)
-            else if (e.startsWith('trick:')) { AC.playTone(760, 0.06, 'square', 0.07 * vs); AC.playTone(980, 0.08, 'square', 0.06 * vs, 0.05) }
+            else if (e.startsWith('trick:Manual')) { const { k } = chainLadder(sim.chain.length); AC.playTone(620 * k, 0.07, 'triangle', 0.08 * vs) }
+            else if (e.startsWith('trick:')) { const { f1, f2 } = chainLadder(sim.chain.length); AC.playTone(f1, 0.06, 'square', 0.07 * vs); AC.playTone(f2, 0.08, 'square', 0.06 * vs, 0.05) }   // pitch walks with the chain (#3941 slice 8)
             else if (e.startsWith('land:')) {
                 const v = parseFloat(e.split(':')[1]) || 3
                 AC.playNoise(0.09, Math.min(0.28, 0.05 + v * 0.03) * vs)
@@ -759,7 +763,18 @@ const GrindCityGame = () => {
             // sounds (the replay runs silent — classic)
             for (const e of tickEvents) {
                 sound(e)
-                if (e.startsWith('land:')) camCut = Math.max(camCut, 0.4)   // impact yank
+                if (e.startsWith('land:')) {
+                    camCut = Math.max(camCut, 0.4)   // impact yank
+                    // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
+                    // crouch stamped by the landSquash law, dust off the deck.
+                    const lv = parseFloat(e.split(':')[1]) || 0
+                    const sq = landSquash(lv)
+                    if (sq > 0) {
+                        visSquash = sq
+                        const hx = Math.cos(vst.heading), hz = Math.sin(vst.heading)
+                        dust(fx.dust, vst.x, vst.y + 0.02, vst.z, -hx, -hz, lv)
+                    }
+                }
                 if (e === 'revert') revertCam = 0.9   // ride the wall out in the wide lens (#3941)
             }
             tickEvents = []
@@ -779,7 +794,9 @@ const GrindCityGame = () => {
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }
-            stepParticles(fx.sparks, DT); stepParticles(fx.spray, DT); stepParticles(fx.burst, DT)
+            stepParticles(fx.sparks, DT); stepParticles(fx.spray, DT); stepParticles(fx.burst, DT); stepParticles(fx.dust, DT)
+            // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
+            if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
 
             // letters: spin + hide collected (the replay watches them pop again)
             letterObjs.forEach((l, i) => {
@@ -854,7 +871,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock)
+            poseSkater(rig, actor, clock, visSquash)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -1085,7 +1102,7 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
-                state: () => ({ ...stateOf(sim), cam: camMode, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, cam: camMode, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -1152,7 +1169,7 @@ const GrindCityGame = () => {
                 // may be restored any number of times (#381 — unpackRun deep-copies).
                 snapshot: () => packRun(sim, inputLog),
                 restore: (p) => { resumeInto(p); return stateOf(sim) },
-                state: () => ({ ...stateOf(sim), seed: sim.seed, hash: hashState(sim), attract: attractMode, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, seed: sim.seed, hash: hashState(sim), attract: attractMode, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }

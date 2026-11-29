@@ -484,12 +484,14 @@ export function buildSkater(scene) {
 }
 
 /** Pose the rig for the sim state (call every rendered frame). */
-export function poseSkater(rig, s, t) {
+export function poseSkater(rig, s, t, sq = 0) {
     const { g, deck, legs, arms } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
     g.rotation.z = 0                                     // reset per frame (spin sway)
-    const crouch = s.stall ? 0.16 : s.manual ? 0.08 : 0.12
+    // sq = landing squash depth (#3941 slice 8, landSquash law): the extra
+    // crouch the impact stamps, decaying back to cruise in ~300 ms.
+    const crouch = (s.stall ? 0.16 : s.manual ? 0.08 : 0.12) + sq
     let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35, grabArm = 0
     // manuals: normal and 180 read differently — normal stays low and steady,
     // the 180 leans into the steer with wide arms and a wobbly deck.
@@ -539,8 +541,8 @@ export function poseSkater(rig, s, t) {
     const c = s.phase === 'tumble' ? 0.2 : crouch
     legs[0].scale.y = 1 - c * 0.8; legs[1].scale.y = 1 - c * 0.8
     legs[0].position.y = 0.28 - c * 0.16; legs[1].position.y = 0.28 - c * 0.16
-    arms[0].rotation.z = armOut
-    arms[1].rotation.z = -armOut
+    arms[0].rotation.z = armOut + sq   // landing pushes the arms wide (#3941 slice 8)
+    arms[1].rotation.z = -(armOut + sq)
     if (grabArm) { arms[0].rotation.z = 2.1; arms[0].position.y = 0.42 } else arms[0].position.y = 0.66
     // wheels spin with speed
     const spin = (s.speed || 0) * 0.06
@@ -558,7 +560,26 @@ export function buildParticles(scene) {
         scene.add(pts)
         return { pts, pool: Array.from({ length: n }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), head: 0, geo }
     }
-    return { sparks: mk(220, 0xffc850, 0.14), spray: mk(160, 0xe8ecf0, 0.16), burst: mk(120, 0x8dffc0, 0.16) }
+    return { sparks: mk(220, 0xffc850, 0.14), spray: mk(160, 0xe8ecf0, 0.16), burst: mk(120, 0x8dffc0, 0.16), dust: mk(140, 0xbfb8ac, 0.18) }
+}
+
+// #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a
+// low grey puff off the deck behind the board. Concrete, not the white carving
+// spray and not the green gem burst — the ground reacting. power is the
+// impact |vy|: heavier landings throw a bigger cloud.
+export function dust(p, x, y, z, dirX, dirZ, power) {
+    const n = 8 + Math.min(8, Math.round(power * 2))
+    for (let k = 0; k < n; k++) {
+        const it = p.pool[p.head]
+        p.head = (p.head + 1) % p.pool.length
+        const a = Math.random() * Math.PI * 2
+        const sp = 0.6 + Math.random() * 1.2
+        it.life = 0.45 + Math.random() * 0.3
+        it.x = x + (Math.random() - 0.5) * 0.3; it.y = y + 0.04; it.z = z + (Math.random() - 0.5) * 0.3
+        it.vx = dirX * power * 0.5 + Math.cos(a) * sp
+        it.vy = 0.7 + Math.random() * 1.1
+        it.vz = dirZ * power * 0.5 + Math.sin(a) * sp
+    }
 }
 
 // Radial pickup burst (#3233) — gems vanish, sparks fly outward in every

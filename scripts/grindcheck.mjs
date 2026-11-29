@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
+import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain } from '../src/games/GrindCity/music.js'
 import { readFileSync } from 'node:fs'
 
 const dt = 1 / 60
@@ -26,7 +26,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour']
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -521,6 +521,52 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     // contract must expose it so the browser drive can see attract vs street gain.
     ok('sfx duck wired into sound() + contract (#3379)',
         /const vs = attractMode \? ATTRACT_SFX : 1/.test(src) && /sfxDuck:/.test(cab) && /0\.07 \* vs/.test(src) && /0\.11 \* vs/.test(src))
+}
+
+// ── #3941 slice 8 — landing squash + dust, chain pitch ladder (#3964 findings 1–2) ──
+// The eye lands too, and the ear climbs the chain. Presentation-layer laws by
+// design: the sim must NOT carry squash (pins + save schema stay frozen) —
+// these laws prove the depth law behaves AND the cabinet actually wears it.
+{
+    let sqMono = true
+    let prevSq = -1
+    for (let k = 0; k <= 9; k += 0.5) {
+        const d = landSquash(k)
+        if (!(d >= 0 && d <= 0.30)) sqMono = false
+        if (d < prevSq) sqMono = false
+        prevSq = d
+    }
+    ok('land squash: deeper crouch out of heavier air, capped, nothing before 1.5 (#3964 finding 1)',
+        sqMono && landSquash(1.4) === 0 && landSquash(9) >= 0.28 && landSquash(9) <= 0.30,
+        `v5=${landSquash(5).toFixed(3)} v9=${landSquash(9).toFixed(3)}`)
+    ok('land squash: total — junk squashes nothing',
+        landSquash(undefined) === 0 && landSquash(NaN) === 0 && landSquash(-4) === 0 && landSquash(99) <= 0.30)
+    ok('chain ladder: first trick is byte-identical to the pre-slice voice (#3964 finding 2)',
+        chainLadder(1).k === 1 && chainLadder(1).f1 === 760 && chainLadder(1).f2 === 980)
+    let climb = true
+    for (let n = 2; n <= 10; n++) {
+        const a = chainLadder(n - 1), b = chainLadder(n)
+        if (!(b.f1 >= a.f1 && b.f2 >= a.f2)) climb = false
+    }
+    ok('chain ladder: pitch walks up with the chain, capped at +5 semitones, flat past the cap',
+        climb && chainLadder(6).f1 === chainLadder(10).f1
+        && Math.abs(chainLadder(2).f1 / 760 - Math.pow(2, 1 / 12)) < 1e-9
+        && chainLadder(6).f1 < 1400,
+        `n2=${chainLadder(2).f1.toFixed(0)}Hz n6=${chainLadder(6).f1.toFixed(0)}Hz`)
+    ok('chain ladder: total — junk rides the base voice',
+        chainLadder(undefined).f1 === 760 && chainLadder(0).f1 === 760 && chainLadder(-3).f1 === 760 && chainLadder(2.5).f1 === 760)
+    const cab8 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const art8 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const src8 = MUT === 'squash' ? cab8.replace('landSquash(lv)', '0')
+        : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
+        : cab8
+    ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash\)/.test(src8)
+        && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
+    ok('ladder wired: every trick voice rides it (#3964 finding 2)',
+        /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──

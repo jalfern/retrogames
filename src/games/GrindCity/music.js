@@ -32,6 +32,29 @@ export function landThud(v) {
     return { f: Math.max(58, 172 - k * 13), g: Math.min(0.24, 0.05 + k * 0.022), d: 0.10 + k * 0.012 }
 }
 
+// #3941 slice 8 (#3964 finding 1) — the VISUAL twin of landThud: more air in
+// = deeper crouch out. v is the same |vy| the land event carries (0..9). The
+// eye needs what the ear and camera already get: the rider compresses for
+// ~300 ms while dust kicks off the deck. Gentle touches (v < 1.5 — rolling
+// over a joint) squash nothing, so cruising stays clean. Pure + total: junk
+// squashes nothing. Returned depth is added to the cruise crouch by the rig.
+export function landSquash(v) {
+    const k = Math.max(0, Math.min(9, isFinite(v) ? v : 0))
+    return k < 1.5 ? 0 : Math.min(0.30, (k - 1.5) * 0.043)
+}
+
+// #3941 slice 8 (#3964 finding 2) — chain pitch ladder: the HUD chain chip
+// climbs but the ear doesn't follow — every trick played the fixed 760/980
+// two-tone. n is the live chain length (the trick that just banked counts),
+// so the tone walks one semitone per extra trick up to +5 and holds — a
+// musical escalation, never shrill. n = 1 is byte-identical to the pre-slice
+// voice: the first trick of every line sounds exactly as it did before.
+export function chainLadder(n) {
+    const step = Math.max(0, Math.min(5, (Number.isInteger(n) ? n : 1) - 1))
+    const k = Math.pow(2, step / 12)
+    return { k, f1: 760 * k, f2: 980 * k }
+}
+
 // #3379: attract ducks the bed to 0.6, so the banked line's SFX must duck too —
 // otherwise the replayed win jingle (6× square @ g0.11) and the bail sit at full
 // street volume over a ducked bed and the lobby ends up louder than the game.
