@@ -26,8 +26,9 @@ export const GEAR = [
 export const gearOf = (id) => GEAR.find((g) => g.id === id) || null
 export const isKnown = (id) => gearOf(id) !== null
 
-/** The shop a fresh device gets: an empty wallet and the plaza's own board. */
-export const freshShop = () => ({ wallet: 0, owned: [], deck: 'plain', buyback: false })
+/** The shop a fresh device gets: an empty wallet and the plaza's own board.
+ *  Carries its version so it passes the same strict codec every store must. */
+export const freshShop = () => ({ v: 1, wallet: 0, owned: [], deck: 'plain', buyback: false })
 
 /** Is this deck on this shop card? `plain` is owned by right of birth. */
 export const owns = (shop, id) => id === 'plain' || !!(shop && Array.isArray(shop.owned) && shop.owned.includes(id))
