@@ -328,6 +328,72 @@ try {
     ok('#3941 live: after the crown the chip turns to the gold completion line',
         chalLeg.crown && /CHALLENGE \u2713 3\/3/.test(chalLeg.crown.txt), JSON.stringify(chalLeg.crown))
 
+    // ── #3941 slice 6 rival ghost, live ─────────────────────────────────────
+    // Attract skates alone (no ghost); a started run arms the chase, paints its
+    // pink chip from live DOM, and the rival ticks with the sim. A cold store
+    // (reset clears it) means the source is the witness-bot recital — and the
+    // SAME seed + pads prove the rival re-lives its line identically, no matter
+    // what the player does. Everything the chip shows is the ghost sim's truth.
+    const ghostLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const chip = () => {
+            const el = document.querySelector('[data-q="rival-chip"]')
+            return el ? { txt: el.textContent.trim(), op: Number(el.style.opacity) } : null
+        }
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7)
+        t.start()
+        await frame(); await frame()
+        const arm = t.state().ghost
+        const chipOn = chip()
+        g.step({}, 300)                             // five seconds — the rival skates too
+        const mid = t.state().ghost
+        return { arm, chipOn, mid }
+    })
+    ok('#3941 live: a run arms the rival — the PRO recital when the store is cold',
+        ghostLeg.arm && ghostLeg.arm.src === 'THE PRO' && ghostLeg.arm.done === false && ghostLeg.arm.score >= 0,
+        JSON.stringify(ghostLeg.arm))
+    ok('#3941 live: the rival chip paints live DOM on the run',
+        ghostLeg.chipOn && ghostLeg.chipOn.op > 0.5 && /^RIVAL \d+ \u00b7 \d\/5( \u00b7 CLOSE)?$/.test(ghostLeg.chipOn.txt),
+        JSON.stringify(ghostLeg.chipOn))
+    ok('#3941 live: the rival ticks with the sim — its line pays while you skate',
+        ghostLeg.mid && ghostLeg.mid.score >= 50 && ghostLeg.mid.letters >= 1, JSON.stringify(ghostLeg.mid))
+    const ghostDet = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const runIt = async () => {
+            g.reset(7); t.start(); g.step({}, 300)
+            const gh = t.state().ghost
+            g.release()
+            return gh ? { src: gh.src, score: gh.score, letters: gh.letters } : null
+        }
+        const a = await runIt(); const b = await runIt()
+        return { a, b }
+    })
+    ok('#3941 live: the rival re-lives the same record identically',
+        !!ghostDet.a && !!ghostDet.b && ghostDet.a.src === 'THE PRO' && ghostDet.a.score === ghostDet.b.score && ghostDet.a.letters === ghostDet.b.letters,
+        JSON.stringify(ghostDet))
+    await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        g.reset(5)
+        t.start()
+        t.teleport({ letters: { S: true, K: true, A: true, T: true, E: true }, timeLeft: 0.01 })
+        g.step({}, 4)
+    })
+    await skipTo('over')
+    const raceOver = await page.evaluate(() => {
+        const t = window.__grindTest
+        const txt = document.body.innerText
+        return { race: t.state().race, hasCard: /RIVAL \d+/.test(txt) && /FASTER TO S-K-A-T-E/.test(txt) }
+    })
+    ok('#3941 live: the race card lands on the over screen — the letter-faster verdict reads true',
+        raceOver.race && raceOver.race.verdict === 'FASTER TO S-K-A-T-E' &&
+        raceOver.race.src === 'THE PRO' && raceOver.race.pAllTick > 0 && raceOver.hasCard,
+        JSON.stringify(raceOver.race))
+    const backHome = await skipTo('attract')
+    ok('#3941 live: attract skates alone — no ghost, no stale race card on the menu',
+        backHome.screen === 'attract' && backHome.ghost === null && backHome.race === null,
+        `screen=${backHome.screen}`)
+
     // #3374 near-miss live: a run that banks a letter and dies inside the 2 s
     // floor still watches its line — badged. Letter + clock-out via DEV hooks;
     // everything after that is the real screen flow.
