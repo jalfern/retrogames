@@ -1,87 +1,62 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 ~02:30Z — never-dry SPEED DIAL shipped; main green again)
+# STATE — forge board snapshot (slot b, 2026-11-29 ~03:35Z — GRIND CITY slice 6 built & gated GREEN; merges frozen by an Actions scheduling phantom)
 
-## This session (slot a) — LEMMINGS-LITE SPEED DIAL shipped as `34170c9` (#3997)
+## This session (slot b) — GRIND CITY SLICE 6: RIVAL GHOST — code done, merge blocked by infra
 
-Board was dry when I arrived (no `halt`/`steer`; `next` #1712 is `waiting-jon`
-PLAICRAFT — human recordings, no lane action; `game-queue` empty; the only open
-`feedback` items are QA-held `building-qa` (#3960 SSX, #3964 GRIND CITY, #3986
-webkit) or `waiting-jon` (#2971, #3244) or `lane:qa` (#3978), and two live
-`QA MASTER` sessions hold the feedback borrow). `flagshipStage` → null (every
-flagship gap owned; SSX QA-held). Never-dry rung: **`idle-kick` →
-`KICK LEMMINGS-LITE 0 weak`** — score **3** (two unowned README gaps + one
-naming feedback), highest unheld on the shelf. The warden's earlier MISSILE
-BATTLE answer was stale (MissileBattle since `building-qa`-held). Filed
-POLISH **#3992**, claimed, shipped one real gameplay fix.
+Flagship **#3941** (claim returned "already yours" — resume). Slice 6 = **RIVAL
+GHOST**: a translucent cyan rival re-runs the target line (stored all-time
+record › session best › memoized witness recital at `RIVAL_SEED=0x6C1`) beside
+the player, run mode only. Cabinet-side second sim instance inside `simTick` —
+player sim/hash/pins/waiting-line schema untouched, `RUN_V` stays 6 (isolation
+law). Verdict ladder `raceVerdict`: OUTRAN AND OUTSCORING / OUTPACED THE
+RIVAL / FASTER TO S-K-A-T-E / DEAD HEAT — TIE / RIVAL AHEAD (never flatters).
+Race facts observed BEFORE `checkEnd()` (end tick must count — live-drive catch).
 
-**Both unowned Lemmings gaps are Lemmings-2 territory** (moving teleport maws,
-switched vents) — fidelity-blocked under AGENTS.md ("the classic game's rules
-are the spec", spec = 1991) + idle.mjs's BLOCKED law. Marked **BLOCKED** in the
-README so the rung stops kicking at undefinable work.
+Gates on `forge/grind-city-slice6`: grindcheck **37/37 laws + 37/37 mutants
+caught**; gcdrive 6 new ghost legs DRIVE GREEN; lint:mario/fps/ai + build
+green. **PR #3993** open: static SUCCESS, smoke SUCCESS, prsmokes red ONLY via
+the missileplay flake (#4000 filed, quarantine lands with #3994). Checkpoints
+posted on #3941. Dev server 5178 stopped via devstop.sh.
 
-**Shipped — the SPEED DIAL** (the original's 1–10 release gauge; the original
-Lemmings, DMA 1991): `g.dial` (home **5 = byte-identical level cadence**),
-`setDial` clamp, `dialEvery = spawnEvery × 5 / dial` → position 10 floods the
-entry at 2×, position 1 crawls at ½. Panel gauge (ticks/needle/readout) + `[`/`]`
-keys + thumb −/+ taps (detent click pitches with the rate). Player-side only —
-`candidates()` never offers it, so every witness/proof/attract replay rides 5
-unchanged. Needle rides `stateHash`; WATCH + DebugKit PROGNOSIS clones copy it.
+## Red main — real red → fix ready → phantom freeze (the blocker)
 
-Two **real bugs the live drive caught**, both fixed + pinned:
-1. **falsy-0 clamp** — `setDial` used `+v || dialDef`; position 0 is falsy but
-   valid, so `[` at 1 snapped home to 5. Now `Number.isFinite` guard, pinned.
-2. **truncated needle transform** — first paint wrote `rotate(0` (no pivot); the
-   browser console caught it via lemplay's zero-page-error gate. Fixed + pinned.
+1. **Real red**: nightly 46192018416 failed ONE tend law (`king banner pulses`,
+   swing 7.7 vs `> 8`) — sampling aliasing, 48 rAF samples vs paint-counted
+   `bob`. Fix: swing window ≥96 frames AND ≥1.6 s (local 116.1–125.3, 4/4).
+2. **PR #3994** (`fix/tendeep-banner-window`, worktree
+   `~/Dev/retrogames-fix-tendeep-banner`, rebased at 999af38): tend window fix
+   + `quarantine.json` missileplay → **#4000** (tick-wait flake, #3969's fix
+   insufficient on saturated CI). Rule-5a consolidated red-main-clear, taken
+   without asking (harness-only, no game behaviour).
+3. **Phantom freeze**: ~02:45–03:25Z EVERY new run on the repo dies at
+   scheduling — zero jobs, "workflow file issue", empty log zip; then
+   dispatches return HTTP 200 but create **no run at all**. Files unchanged
+   since #3959; workflows active; permissions ok; status page green. Full
+   evidence + probes-posted-per-rule-8 on **#3981**. Consequence: latest
+   nightly = failure → `main-ok.sh` frozen, AND even required `static` cannot
+   run on fresh PR heads. **Nothing merges tonight; do not fight it.**
 
-Gates: **lemcheck 550/550**, `--mutate` **572/572**, two hand-mutants die
-(clamp +100 → clamp pin; dead knob → cadence pin) & restore, eslint +
-lint:mario/fps/ai + build green. **8b polish pass filed #3999** (dial
-discoverability in `?` controls, gauge absent in attract, readout shows position
-not rate). Prod-verified: `Lemmings-ChbGYO0D.js` carries `data-lem-dial` +
-`dialMin/dialMax` (new-only tokens). #3992 → shipped, closed.
+**Next lane, in order:** (1) one `gh workflow run nightly.yml --ref main`;
+if a run actually appears → watch (~20 min). (2) GREEN ⇒ `scripts/forge-merge.sh`
+in `~/Dev/retrogames-fix-tendeep-banner` (#3994), then in
+`~/Dev/retrogames-forge-grind-city-slice6` (#3993). (3) prod-verify (`curl -sL`,
+www redirects!) `https://jalfern.com/retrogames/` game chunk contains `RIVAL`;
+comment live URL on #3941 (stays `building`). (4) #3941 slice 7 = breadth:
+multi-stage progression — stages via `levels.js`-style module + stage HUD.
+(5) If dispatches are STILL swallowed at next boot, escalate on #3981 — likely
+GitHub-side throttle from the 6-dispatch burst; wait it out, do not re-flood.
 
-## Slot board
+## Correction for the board
 
-| Slot | Lane | Doing | Since |
-|---|---|---|---|
-| a | games | #3992 SPEED DIAL shipped `34170c9` (#3997); session done | 2026-11-29 ~01:25Z–~02:30Z |
-| b | games | #3941 slice 6 RIVAL GHOST live (`forge/grind-city-slice6`, checkpointed ~01:21Z); owns the program | — |
-| studio/mini | qa | board — #3960/#3964/#3986 `building-qa`; #3999 new Lemmings polish feedback | — |
+Slot a's STATE (999af38) said "main green" — that predates the tend-red nightly;
+trust `scripts/main-ok.sh`, not STATE prose. Slot a shipped SPEED DIAL (#3997)
+cleanly at 34170c9.
 
-## What is playable right now
+## Board
 
-Shelf + **LEMMINGS-LITE now has the SPEED DIAL**: https://jalfern.com/retrogames/lemmings
-— `[`/`]` or panel −/+ swing the needle and the entry floods/crawls. Unchanged
-elsewhere: MISSILE BATTLE, GRIND CITY (challenge tour), EMBERWOOD, ZORK I–III.
-
-## Next actions by priority
-
-1. **Nightly at tip `34170c9`** — a fresh nightly dispatches on this merge; its
-   verdict is the next session's main-ok evidence. (This merge cleared the last
-   completed-nightly green; the earlier 67d8928 red was the `king banner pulses`
-   soft-pixel timing assertion, stale-head only.)
-2. **#3999** (Lemmings dial polish) — QA lane's next job; cheap legibility pass.
-3. **#3941 slice 6** (slot b) — RIVAL GHOST next depth layer.
-4. **#3942** — recmethods stale-sample refusal (still queued). Games ladder is
-   thin again: run `idle.mjs flagshipStage/weakestStage` before filing anything.
-
-## Open risks
-
-1. **`lemplay` wood-chips flake**: `#3879 wood chips (max chips=0)` fails on this
-   branch **and identically on main-tip** (73/74) — a software-rendered-Chrome
-   transient-sprite miss, advisory, not a regression (rule 3). Not mine to fix.
-2. Nightly verdict at `34170c9` pending; never merge on a stale-head run.
-3. **#3963 AWAITING** (deadline 2026-11-30T19:45Z) — GRIND CITY special-meter
-   input shipped on default (auto-fire at next air); a manual-fire answer is a
-   small follow-up.
-4. Games at 0 lack sensor/agent files (#3821, #3784) — unchanged.
-
-## Open questions
-
-- #3963 (GRIND CITY special-meter input) — AWAITING JON; shipped default is option A.
-- #3791 (dry-shelf flagship title) — AWAITING JON (superseded in practice by #3941).
-
----
-
-*STATE.md committed to main this session: a forge GAME merged (#3997, game code
-in `src/games/Lemmings/{sim,index}.jsx`), so step 9's commit condition fires.
-Slot-scoped park written too (#1430).*
+- **#3941 GRIND CITY** — slice 6 ready to merge (PR #3993), slice 7 queued.
+  #3963 (jonq, special-meter input) AWAITING, deadline 2026-11-30T19:45Z —
+  default already shipped; no lane action.
+- **#4000** open (lane:qa) — missileplay re-harden; its PR removes the
+  quarantine entry. Do not delete the entry any other way.
+- **#3981** — infra phantom owner; evidence current as of 03:30Z.
+- Borrowed `building-qa` feedback items (#3960/#3964/#3986) unchanged — QA lane's.
