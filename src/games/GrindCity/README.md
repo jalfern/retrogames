@@ -1303,8 +1303,8 @@ Two old shames in one slice. First: `land()` paid a grab, `tryLatch()` ate it �
 grab on the way to a rail and the +60 vanished, so grabbing was *punished*
 near steel. New law (`sim.js`, inside `tryLatch`): the rail is a landing
 surface — a grab registered in this air pays at the latch, same pool, same
-uniqueness law, exact parity with what concrete pays. Flips and spins at a
-latch remain unpaid: honest gap, recorded below — this slice is the grab.
+uniqueness law, exact parity with what concrete pays. **Closed by slice 26:**
+flips and spins at a latch now pay too (see "Flip into the latch" below).
 
 Second: since slice 24 the six card words needed loops 4+5 together. Now
 loop 5 performs the whole sentence itself:
@@ -1326,11 +1326,42 @@ loop 5 performs the whole sentence itself:
   CLASSIC and RAIL never can — the sign-off is earned, not decorative. A
   player's own run can seal too (the live pad poll stamps the same tracker).
 
-Honest gaps left: flips/spins into a latch still pay nothing (the parity fix
-is grab-only); the seal's grind word counts the held B, so a first-time
+Honest gaps left: the seal's grind word counts the held B, so a first-time
 visitor sees the GRIND *chip* only where `LOOP_EXTRA` allows it (loop 4) —
 loop 5's lip verb is performed and sealed, its chip is SPOT's (slice 24's
-gate order, unchanged).
+gate order, unchanged). **Closed by slice 26:** ~~flips/spins into a latch pay
+nothing (the parity fix was grab-only)~~ — the rail now pays a finished flip or
+spin at land()'s margins (see "Flip into the latch" below).
+
+## Flip into the latch (#3941 slice 26): the rail pays finished board tricks
+
+Slice 25 proved the rail is a landing surface for grabs. This slice makes it one
+for the board's rotation tricks too. `land()` pays a completed flip (+Flip) and a
+completed spin (+Spin) — but a rail latch never passes through `land()` (latching
+is not landing), so until now `tryLatch` paid *only* the grab: a kickflip into a
+rail, or a 360 onto a rail, scored the grind and silently dropped the rotation
+you'd actually thrown.
+
+New law (`sim.js`, inside `tryLatch`, after the grab): a flip or spin that
+**finished** before the deck caught the rail banks here at land()'s own
+completion margins — spin pays when `|rot| ≥ |spin| − 35 − padDeg`, flip when
+`|flipRot| ≥ 300 − padDeg` (same constants, same `padDeg = rig.land × RIG_LAND`
+survive-margin as the concrete landing). Kickflip-to-rail and 360-to-rail now
+double-score — the genre's rail-approach verbs.
+
+The rail stays a **forgiving catch**: a rotation *still turning* when the rail
+arrives neither pays nor bails — it just rides the rail. Hard concrete bails a
+short rotation (that all-or-nothing law lives in `land()` and is untouched), so
+the rail reads as the softer surface it is. Honest residual, recorded below: the
+rail forgiving an unfinished rotation differs from concrete bailing one — a
+deliberate, faithful soft-catch, not the concrete bail law.
+
+The witness line (score 19280) and the searched line (21940) are byte-identical
+across this change — the attract never flips or spins into a rail, so the added
+payout is a player-only verb. `grindcheck` adds four laws (flip-latch pays Flip,
+spin-latch pays Spin, the forgiving rail pays neither for a short rotation, a
+bare ollie banks only the grind) plus a margin-source law; the `fliplatcheat`
+mutant (the sim eats a finished board trick before the latch) dies on two red.
 
 ## Cameras and the run replay (#3225)
 

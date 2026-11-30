@@ -33,7 +33,7 @@ if (MUTI > -1 && !MUT) {
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
-        'latcheat', 'sealhold', 'sealgate', 'sealamnesia']
+        'latcheat', 'fliplatcheat', 'sealhold', 'sealgate', 'sealamnesia']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -3732,11 +3732,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         JSON.stringify(lines25.map((d) => `crooked${d.crooked}/rg${d.railGrab}`).join(' ')))
     const simRaw25 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const simSrc25 = MUT === 'latcheat'
-        ? simRaw25.replace('if (s.airTrick && s.airTrick.grab) addTrick(s, s.airTrick.grab, TRICK_PTS.Grab)', '/*eaten*/')
+        ? simRaw25.replace('if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)', '/*eaten*/')
         : simRaw25
-    ok('#3941 slice 25 the latch law is written where the grind begins — grabs pay there, and nothing else leaks through (flips/spins at a latch stay the recorded honest gap)',
-        /if \(s\.airTrick && s\.airTrick\.grab\) addTrick\(s, s\.airTrick\.grab, TRICK_PTS\.Grab\)/.test(simSrc25)
-        && !/airTrick\.(spin|flip)/.test(simSrc25.slice(simSrc25.indexOf('function tryLatch'), simSrc25.indexOf('function tryLatch') + 2200)))
+    ok('#3941 slice 25 the latch is where the grind begins — the grab pays inside tryLatch, at the moment the rail catches the board',
+        /function tryLatch/.test(simSrc25)
+        && /if \(at\.grab\) addTrick\(s, at\.grab, TRICK_PTS\.Grab\)/.test(simSrc25))
     const plRaw25 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     const plSrc25 = MUT === 'sealhold' ? plRaw25.replace('(bot.v === 4 || bot.v === 5) && bot.gb < 27', '(bot.v === 4) && bot.gb < 27') : plRaw25
     ok('#3941 slice 25 planner wiring: v5 arms its grab window at the pop (gb2 single-shot), presses it as a real air edge, and shares the slice-15 lip-hold across v4 and v5',
@@ -3753,6 +3753,60 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /DEMO_BEATS\.every\(\(id\) => loopSeen\[id\] === 1\)/.test(cab25)
         && /ALL SIX IN ONE LINE — YOUR TURN/.test(cab25)
         && /ONE LINE · ALL SIX ✓/.test(cab25))
+}
+
+// ── #3941 slice 26 — FLIP INTO THE LATCH: the rail pays finished board tricks ──
+// The rail is a landing surface (slice 25 proved it for grabs). So it pays the
+// board's rotation tricks too — a flip or spin that FINISHED before the deck
+// caught the rail banks at land()'s own margins (kickflip-to-rail, 360-to-rail).
+// The rail stays a forgiving catch: a rotation still turning when the rail
+// arrives neither pays nor bails — it just rides the rail. Hard concrete bails a
+// short rotation; that all-or-nothing law lives in land() and is untouched here.
+{
+    // kind: 'flip' (kickflip completes), 'spin' (180 completes), 'short'
+    // (rotation frozen mid-turn), 'bare' (no board trick — control).
+    const intoLatch = (kind) => {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = -12; s.z = -2; s.y = parkHeight(-12, -2); s.heading = 0; s.speed = 6
+        step(s, { a: true })                              // ollie toward the plaza rail
+        let t = 0, sawFlip = false, sawSpin = false, latchAt = -1
+        while (!s.grind && t++ < 160) {
+            const at = s.airTrick
+            if (at) {
+                if (kind === 'flip') { at.flip = 1; at.flipDir = 1; at.flipRot = Math.max(at.flipRot, 300) }
+                else if (kind === 'spin') { at.spin = 180; at.spinDir = 1; at.rot = 180 }   // rot=spin → heading holds the rail line
+                else if (kind === 'short') { at.flip = 1; at.flipDir = 1; at.flipRot = 120 }
+                // fliplatcheat: the sim eats a finished board trick before the
+                // rail arrives — the pay has nothing to pay (the pre-slice-26 sim).
+                if (MUT === 'fliplatcheat') {
+                    if (at.flip !== 0 && Math.abs(at.flipRot) >= 300) at.flip = 0
+                    if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35) at.spin = 0
+                }
+            }
+            step(s, {})
+            const evs = s.events.splice(0, s.events.length)
+            for (const e of evs) {
+                if (typeof e !== 'string') continue
+                if (e.startsWith('trick:Flip:')) sawFlip = true
+                else if (e.startsWith('trick:Spin:')) sawSpin = true
+            }
+        }
+        latchAt = t
+        return { grind: !!s.grind, sawFlip, sawSpin, latchAt }
+    }
+    const fl = intoLatch('flip'), sp = intoLatch('spin'), sh = intoLatch('short'), br = intoLatch('bare')
+    ok('#3941 slice 26 FLIP INTO THE LATCH: a kickflip that finishes before the board catches the rail banks a Flip AND starts the grind — the rail pays a finished flip exactly as concrete does',
+        fl.grind && fl.sawFlip, JSON.stringify(fl))
+    ok('#3941 slice 26 360 TO THE LATCH: a completed spin into the rail banks a Spin AND starts the grind',
+        sp.grind && sp.sawSpin, JSON.stringify(sp))
+    ok('#3941 slice 26 the forgiving rail: a rotation still turning when the rail arrives rides the rail and pays neither the flip nor a bail (a short rotation on hard concrete bails — that law lives in land(), untouched)',
+        sh.grind && !sh.sawFlip, JSON.stringify(sh))
+    ok('#3941 slice 26 bare-approach honesty: a plain ollie into the rail banks only the grind — the flip/spin pay is for the finished rotation, not for arriving',
+        br.grind && !br.sawFlip && !br.sawSpin, JSON.stringify(br))
+    const simRaw26 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2600)
+    ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad)',
+        /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*300/.test(tl26))
 }
 
 if (MUT) {
