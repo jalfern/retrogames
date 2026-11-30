@@ -1029,6 +1029,57 @@ Harness: `npm run grindcheck` (+10 slice-20 laws; mutants `rigpop`,
 `npm run grindshopdrive` (+5 legs: shelf prints its stats, paid kit rigs
 the live run, the chip lights with exact units and never rides barefoot).
 
+## The stair-set spot (#3941 slice 21): DOWN & DOWN
+
+THPS1's parks were built around **spots** — a named obstacle line with its
+own reward, not just a scatter of points. The plaza gained one: a stair-set
+descending from the bank to a low ledge, with a manual pad at the foot, and
+the SPOT LINE — grind the stair rail, land it out, start a manual, +600.
+
+- **the spot**: bank → 1.2 m ledge (`LEDGE_Y`) → three down stairs (0.4 m
+  risers on 1.0 m treads — treads wide enough for the heightfield sampler's
+  0.8 m grid to see every step) → manual pad, at x 15.5–21, z −13.5…1.0.
+  The heightfield branches in `park.js` carry it; `SPOT`/`SPOT_PAD` are the
+  boxes, and `art.js` tints the pad faded teal so the eye finds the foot.
+- **latch law shaped the rails**: `tryLatch` catches only near ollie apex
+  (`vy ≤ 0.6`, `|dy| ≤ 0.42`, `d ≤ 0.6`), rails must sit ~0.4 m under a
+  moderate roll's apex. A handrail following the stairs is therefore
+  unlatchable from the bank — the spot instead carries **two `spot:true`
+  rails**: a diagonal pad rail across the stair run (`stair`, y 0.72) and a
+  lip rail along the ledge edge (`ledge`, y 1.85). Both are appended last to
+  `RAILS` so stored `grind.ri` indexes in replays stay valid.
+- **the law** (`sim.js`): arms when a `spot:true` rail latches (`spotArmed`);
+  landing off it sets `spotOut`; starting a manual while
+  `spotArmed && spotOut && chain.length > 0` pays `SPOT_LINE_PTS` (600) once
+  per run (`spotDone`). Bail on either rail or bank death clears the arm —
+  you skate the line or you don't. Raw 600, once per run, never scaled by
+  the rig (a spot is architecture, not merchandise).
+- **the tells**: a HUD chip walks the sentence — `SPOT · GRIND IT → LAND OUT
+  +600` → `SPOT · LAND IT → MANUAL +600` → gold `SPOT LINE ✓ +600` with a
+  chord; the run card carries `⛵ SPOT LINE +600 · GRIND → LAND → MANUAL`.
+- **RUN_V 8→9**: sim state grew `spotArmed/spotOut/spotDone`; v8 waiting
+  lines retire once at deploy (same codified shape rule as before).
+
+Harness: `npm run grindcheck` (+12 slice-21 laws — geometry, tread law, the
+latch law on both rails, the win line on seeds 5/7/11/23/42, re-arm, no-
+grind refusal, bail and bank death, raw economy, zero-flag witness, schema,
+chip/card/audio text; mutants `spotpay`, `spotarm`, `spotfree`, `spotbank`,
+`spotonce`, `spottext` all die) and `npm run grindshopdrive` (+5 legs: the
+stair rail latches in real Chrome, the chip arms without paying early, the
+landing flips the verb, the manual banks the line gold, the card carries it).
+The deterministic sentence drive (roll from the bank, 4-tick ollie at z ≥ −2.45,
+land, 8-tick manual) pays exactly +600 with zero bails on every checked seed.
+In the browser the ride is witnessed by an in-page rAF recorder (chip text per
+phase) and the manual press fires from the recorder the frame the landing shows
+— the 0.22 s manual grace is world time, and an IPC round trip on software
+Chrome can eat it whole.
+
+Honest residuals: the `ledge` lip rail is picky to latch (its y is the hard
+edge of the apex window — the `stair` rail is the intended line and the
+sentence never needs the lip); the 600 never scales, so late-game economy
+treats it as one flat wink; and the sentence never appears in the attract
+loop's searches (the bot doesn't know the spot exists yet).
+
 ## Cameras and the run replay (#3225)
 
 

@@ -32,6 +32,18 @@ export const ROOF_Y = 2.5
 // reward for players who skate past the edge of the map they can see.
 export const SECRET = { x: 26, z: 6, r: 4.5, floor: -2.4 }
 
+// THE SPOT (#3941 slice 21): the plaza's first real THPS spot — a cluster
+// where several obstacles chain into one sentence instead of one feature per
+// line. Bank up to a 1.2 m ledge, ollie its lip into the stair handrail,
+// land out, manual across the pad. Down-3: 0.4 m risers × 1.0 m treads —
+// 1.0 m treads because the terrain mesh samples parkHeight on a 0.8 m grid
+// and coarser steps are the finest geometry it can carry honestly (the
+// painted stair is the ridden stair). x 15.5 onward keeps the cluster clear
+// of the kicker's paint band (x ≤ 15.2) and 4 m east of every bot line.
+export const LEDGE_Y = 1.2
+export const SPOT = { x0: 15.5, x1: 21.0, bankZ0: -13.5, bankZ1: -9.5, lipZ: -5.5, footZ: -2.5 }
+export const SPOT_PAD = { x0: 15.5, x1: 21.0, z0: -2.5, z1: 1.0 }
+
 /** Park surface height at (x, z). Every feature blends to its neighbours. */
 export function parkHeight(x, z) {
     let h = 0
@@ -62,6 +74,23 @@ export function parkHeight(x, z) {
     // Secret bowl (#3246) — hidden east of the plaza, off every driven line
     const r3 = ((x - SECRET.x) / SECRET.r) ** 2 + ((z - SECRET.z) / SECRET.r) ** 2
     if (r3 < 1) h += SECRET.floor * Math.pow(1 - r3, 0.7)
+    // THE SPOT (#3941 slice 21) — bank → ledge → down-3 stairs → manual pad,
+    // east of the kicker. The x-ends fade with the same band the whole park
+    // uses; every z-stage meets its neighbour at an equal height (top of the
+    // bank = deck, foot of the stairs = plaza), so physics and mesh share one
+    // honest surface. Steps drop over the back 70 % of each tread: a flat
+    // landing lip up front, a steep nosing behind it, like poured concrete.
+    const sx = band(x, SPOT.x0, SPOT.x0 + 0.6, SPOT.x1 - 0.6, SPOT.x1)
+    if (sx > 0) {
+        if (z > SPOT.bankZ0 && z < SPOT.bankZ1) h += LEDGE_Y * ss(0, 1, (z - SPOT.bankZ0) / (SPOT.bankZ1 - SPOT.bankZ0)) * sx
+        if (z >= SPOT.bankZ1 && z <= SPOT.lipZ) h += LEDGE_Y * sx
+        if (z > SPOT.lipZ && z < SPOT.footZ) {
+            const tread = (SPOT.footZ - SPOT.lipZ) / 3
+            const i = Math.min(2, Math.floor((z - SPOT.lipZ) / tread))
+            const f = (z - SPOT.lipZ) / tread - i
+            h += (LEDGE_Y - (LEDGE_Y / 3) * (i + ss(0.3, 1, f))) * sx
+        }
+    }
     return h
 }
 
@@ -98,6 +127,16 @@ export const RAILS = [
     { id: 'pipe-near', ax: -25, ay: 0.06, az: -20, bx: -25, by: 0.06, bz: 8, kind: 'coping' },
     { id: 'pipe-far', ax: -45, ay: 0.06, az: -20, bx: -45, by: 0.06, bz: 8, kind: 'coping' },
     { id: 'roof', ax: -26, ay: ROOF_Y + 0.7, az: 14.3, bx: -10, by: ROOF_Y + 0.7, bz: 14.3, kind: 'coping' },
+    // THE SPOT (#3941 slice 21) — appended last so every stored grind.ri in
+    // replay logs and waiting lines keeps pointing at the same rail. The
+    // `spot` flag marks the two rails the SPOT LINE sentence gates on.
+    // Heights are set by the latch law, not by aesthetics: tryLatch catches
+    // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.42), so a rail sits ~0.4 m
+    // below the apex a moderate roll throws — the plaza rail's own geometry.
+    // `stair` runs diagonally across the pad below the stairs (the plaza
+    // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck.
+    { id: 'stair', ax: 14.8, ay: 0.72, az: -0.6, bx: 20.4, by: 0.72, bz: 1.8, kind: 'rail', spot: true },
+    { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true },
 ]
 
 export function railAt(rail, t) {

@@ -19,6 +19,9 @@
 //   - keeper round 2 (#4121): every row shows its own 24px preview painted from
 //     the catalog's colours, the hero decks name themselves, and the buy that
 //     completes the fitout gets the wow — then the keeper greets it,
+//   - the SPOT LINE (#3941 slice 21): the stair rail really latches, the chip
+//     walks its sentence unpaid, the manual at the foot banks +600 gold, and
+//     the run card carries the line,
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 import { SLOTS, freshShop, bankGems, buy, packShop } from '../src/games/GrindCity/shop.js'
@@ -455,6 +458,109 @@ const chipRig = () => page.evaluate(() => {
     r.check('barefoot stays barefoot: a cold card rides zero units and the rig chip never lights',
         b.rig.pop === 0 && b.rig.save === 0 && b.saveLeft === 0 && c2 && Number(c2.op) === 0,
         JSON.stringify({ rig: b.rig, c2 }))
+}
+
+/* SPOT LINE (#3941 slice 21): the stair-set spot's chip arms in the real
+   browser, the line pays on the manual out, and the run card carries it.
+   Geometry mirrors the sim's sentence drive exactly (grindcheck spotDrive):
+   roll the stair line from the deck, ollie at z >= -2.45, land out, manual.
+   The ride is witnessed by an in-page rAF recorder — cross-process polling
+   can miss a 2 s grind behind an exhausted evaluate queue; rAF samples every
+   frame the player's eyes see, and the chip text is caught per phase. */
+{
+    // self-defence: an open till swallows every key (the slice-16 law), and a
+    // keeper leg earlier in the ride can leave it mounted — the gear rows are
+    // the DOM proof. Close it before skating, whatever came before.
+    if (await page.evaluate(() => !!document.querySelector('[data-q^="gear-"]'))) {
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(150)
+    }
+    // and drop focus: the till chip is a role=button whose Space handler
+    // stops propagation — focus parked on it from earlier till legs would eat
+    // every ollie this leg presses
+    await page.evaluate(() => { if (document.activeElement) document.activeElement.blur() })
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    await page.evaluate(() => {
+        window.__spotRec = { grind: 0, out: 0, done: 0, armedText: '', outText: '', paidText: '', trace: [] }
+        const chip = () => {
+            const el = document.querySelector('[data-q="spot-chip"]')
+            return el ? el.textContent.replace(/\s+/g, ' ').trim() : null
+        }
+        let n = 0
+        const f = () => {
+            if (n++ % 3 === 0) {
+                const q = window.__grindTest.state()
+                if (window.__spotRec.trace.length < 50) window.__spotRec.trace.push({ z: Math.round(q.z * 10) / 10, y: Math.round(q.y * 100) / 100, sp: Math.round(q.speed * 10) / 10, tl: Math.round(q.timeLeft), air: q.air, g: q.grinding, scr: q.screen })
+                if (q.grinding) {
+                    window.__spotRec.grind++
+                    if (!window.__spotRec.armedText) window.__spotRec.armedText = chip() || ''
+                }
+                if (q.spotOut && !q.grinding && !q.air) {
+                    window.__spotRec.out++
+                    if (!window.__spotRec.outText) window.__spotRec.outText = chip() || ''
+                    // the manual grace after landing is MANUAL_GRACE = 0.22 s
+                    // of WORLD time — an IPC round trip can eat it whole. Fire
+                    // the press in-page the tick the landing shows, through the
+                    // same keysRef a real key feeds; 0.13 s is ~8 world ticks.
+                    if (!window.__spotRec.manualFired && window.__grindTest.press) {
+                        window.__spotRec.manualFired = true
+                        window.__grindTest.press('Space')
+                        setTimeout(() => window.__grindTest.release('Space'), 130)
+                    }
+                }
+                if (q.spotDone) {
+                    window.__spotRec.done = 1
+                    if (!window.__spotRec.paidText) window.__spotRec.paidText = chip() || ''
+                }
+                if (q.screen !== 'play') return
+            }
+            requestAnimationFrame(f)
+        }
+        requestAnimationFrame(f)
+    })
+    await page.evaluate(() => window.__grindTest.teleport({ x: 15.6, z: -10, y: 1.2, heading: Math.PI / 2, speed: 5 }))
+    // ollie as the stair rail arrives — watch the world clock, not the wall:
+    // software Chrome drops beats but the sim is fixed-step
+    await page.waitForFunction(() => window.__grindTest.state().z >= -2.45, { timeout: 4000 })
+    // hold well past a frame: on software Chrome a render spike can span a
+    // short press, and the sim only sees the ollie on a tick that samples
+    // the held key (250 ms > worst observed frame)
+    await page.keyboard.down('Space')
+    await page.waitForTimeout(250)
+    await page.keyboard.up('Space')
+    const latch = await page.waitForFunction(() => window.__spotRec.grind > 0, { timeout: 4000 })
+        .then(() => true).catch(() => false)
+    const landed = await page.waitForFunction(() => window.__spotRec.out > 0, { timeout: 4000 })
+        .then(() => true).catch(() => false)
+    const c1 = await page.evaluate(() => ({ ...window.__spotRec }))
+    if (!latch) console.log('TRACE', JSON.stringify(c1.trace))
+    r.check('the stair set is skateable for real: rolling the line, an ollie latches the stair rail in the browser',
+        latch, `grind frames ${c1.grind}`)
+    r.check('the spot chip arms at the stair set and never pays early: GRIND IT, +600, no tick',
+        /SPOT/.test(c1.armedText) && c1.armedText.includes('+600') && !c1.armedText.includes('✓'), JSON.stringify(c1.armedText))
+    r.check('landed out at the foot: the chip switches verb to LAND IT → MANUAL, still unpaid',
+        landed && /LAND IT/.test(c1.outText) && c1.outText.includes('+600') && !c1.outText.includes('✓'),
+        JSON.stringify({ landed, outText: c1.outText }))
+    // and the manual at the foot banks it: SPOT LINE +600, gold chip
+    await page.keyboard.down('Space')
+    await page.waitForTimeout(250)
+    await page.keyboard.up('Space')
+    const paid = await page.waitForFunction(() => window.__spotRec.done > 0, { timeout: 3000 })
+        .then(() => true).catch(() => false)
+    const c2 = await page.evaluate(() => { const { trace, ...rec } = window.__spotRec; const { chain: c, manualT: mt, spotArmed: ar, spotOut: ou, speed: sp, z: zz } = window.__grindTest.state(); return { ...rec, fin: { c, mt, ar, ou, sp, zz } } })
+    if (!paid) console.log('SPOTREC', JSON.stringify(c2))
+    r.check('the line pays for real: manual out of the stair set lands SPOT LINE +600 on the gold chip',
+        paid && /SPOT LINE/.test(c2.paidText) && c2.paidText.includes('+600'), JSON.stringify({ paid, paidText: c2.paidText }))
+    // and it rides to the scoresheet
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.01, speed: 0 }))
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'over', { timeout: 4000 })
+    const card = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="spot-line"]')
+        return el ? el.textContent.replace(/\s+/g, ' ').trim() : null
+    })
+    r.check('the run card carries the line: SPOT LINE +600 · GRIND → LAND → MANUAL',
+        !!card && card.includes('SPOT LINE') && card.includes('+600'), JSON.stringify(card))
 }
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
