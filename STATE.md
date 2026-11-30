@@ -1,39 +1,36 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 35 WALL PLANT shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 36 NAMED GRABS shipped)
 
-## This session (slot a) — GRIND CITY flagship, slice 35 WALL PLANT shipped (`929c185`, PR #4242)
+## This session (slot a) — GRIND CITY flagship, slice 36 NAMED GRABS shipped (`fa94f90`, PR #4244)
 
-README gaps were spent, so the gap was recorded fresh: since the drop-in the
-walls were a dead surface — climb one and gravity takes the whole toll back.
-Slice 35 gives them a verb. Press A grounded with `slope ≥ PLANT_SLOPE` 0.70
-at `speed ≥ PLANT_SPEED` 3.0: the climb converts (`vy = OLLIE_VY +
-0.9·speed·slope + rig pop`; the ollie keeps 0.16·speed) and the ride pays
-(`speed ×KEEP` 0.45). Pays clean-landing only (`land()` below the bail
-return): raw `120 + 30·speed·slope`, through the one `pay()` choke, chain +
-meter like any trick, Revert-eligible when the landing still rolls. Geometry
-proved the pins safe: pipe walls peak ~0.56, kickers ~0.63 — below the gate;
-the quarterpipe (0.86+) and rims are player terrain.
+Closed a gap first recorded by this slice, open since the pose library
+(slice 10): four grab silhouettes were drawn, but which name the HUD spoke was
+trick-counter roulette (`grips[s.stats.tricks % 4]`) — the rider saw and was
+paid for a pose they never asked for. Slice 36 gives the reach an author:
+direction + A picks the grab (UP = Method arch, LEFT = Nosegrab, RIGHT =
+Melon, plain A stays Indy — genre default, no muscle memory in debt); the
+press tick says `{NAME} GRAB` on the msg wire (named while the air holds, not
+just paid at the concrete); names are grips, not travel — switch never flips
+them. All four pay `TRICK_PTS.Grab` alike through the one `pay()` choke:
+authorship, not economy (the classics' per-grab pricing + frontside/backside
+tags recorded as the honest residual in the README).
 
-Coach eighth beat `A ON THE WALL — PLANT = BIG AIR`, gate last, mirrors the
-sim gate verbatim, retires on `plant:paid` (read = commit). Off the demo sets
-— no loop rides it, no loop names it (slice-13 honesty). Pose: deep nose-up
-stick moment 0.35 s; thud + pop voices. DEV cheat `__dbg.act('plant')` added
-for QA/RL.
-
-Proof: grindcheck ALL GREEN, sweep **153/153** (+14 laws, +4 mutants
-plantgain/plantpay/plantfloor/plantgate — plantgate caught by the source law;
-the attract's lip presses sit on flat ground). Pins **byte-identical**:
-witness **19380/t1035**, searched **20702/t1023**, five seeds, plant silent
-in every attract line. RUN_V stays 11 (plant rides airTrick — no new pack
-shape). Browser leg green via contract + real keys: tax ratio 0.43, meter
-charges on payout, `flags.plant === 1`, zero page errors. Prod verified:
-`GrindCity-BRCPTLUe.js` carries `plant:paid`.
+Proof: grindcheck ALL GREEN, sweep **157/157** (+6 laws, +4 mutants
+grabname/grabswap/grabscore/grabsay all die), pins **byte-identical**
+(witness 19380/t1035, searched 20702/t1023, five seeds), RUN_V stays 11.
+Slice-10's grips law re-grounded honestly: names now derive from the naming
+ternary itself, not a deleted array. New browser leg `npm run grindgrabdrive`
+**8/8** — real Chrome, real keys: all four names commit (`state.airGrab`), the
+HUD prints them, the bank pays ≥60, bail + restart, zero page errors. Prod
+verified: `GrindCity--prRZreV.js` carries the ternary + voice.
+Live https://jalfern.com/retrogames/grind-city.
 
 ## Next queued
 
 - #3941 stays `building` (multi-stage; PRs say "Part of #3941"). README
-  honest-gaps list spent again — next session run `idle.mjs` honestly for the
-  next weakest gap on the shelf, or record+close a new flagship gap if one is
-  genuinely open.
+  honest-gaps list spent again — next session run `idle.mjs` honestly
+  (`flagshipStage`/`weakestStage` both returned null today) for the next
+  weakest gap, or record+close a new flagship gap if one is genuinely open
+  (two slices now read the game honestly and found verbs: 35 plant, 36 names).
 - Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
 
 ## Open questions
@@ -46,26 +43,26 @@ charges on payout, `flags.plant === 1`, zero page errors. Prod verified:
 
 - Slot b: JOUST feet-grab shipped earlier today (`93721c2`); their shelf read
   says flagship gaps spent — dry-queue STOP legal there (ask throttle #3791).
-- QA studio: grind polish #3964; centipede art merged (`25d69fb`). A QA
-  session was live on port 5174 this whole shift.
+- QA studio: grind polish #3964; centipede art merged; a polarity night-sky
+  art PR (#4246) merged onto main mid-session (another hand — not this lane).
 
 ## Harness notes for the next session
 
-- **Absent summary = crash, again confirmed.** A law referenced sim exports not
-  imported at grindcheck's top — the CLEAN path evaluates the literal and dies,
-  the mutated branches never touch it. Run the clean suite once (expect ALL
-  GREEN) before backgrounding any sweep.
-- **Browser actuations: use tick-invariant ratios, not vy.** Software-rAF
-  frames catch up 2–5 sim ticks, so sampled vy between press and first air
-  frame is a lottery; the plant's KEEP tax reads the same every tick after
-  launch (air speed is constant) — drive legs assert `airSpeed/pressSpeed`.
-- grindcheck: **497 laws / 153 mutants** (~8 min sweep — background it).
-  Pins (slice-33, unchanged by 34/35): witness **19380/t1035**, searched
-  **20702/t1023**; commits record PRE-step ticks (262/331). sim **RUN_V is
-  11** — do not hardcode older values (slice 35 briefly confused it).
-- Coach laws enumerated "seven beats" until slice 35 re-grounded them to
-  eight; if a slice grows the coach again, the ids-list law and the
-  earned-quiet hill clause are the two that bite.
+- **`waitForFunction` predicates run in the PAGE.** A predicate closing over a
+  script-local (`${want}` interpolation lands in the function *body*, which is
+  re-stringified and eval'd in the browser) throws `want is not defined` every
+  poll and silently kills DOM asserts. Pass expectations as the ARG
+  (`waitForFunction((t) => …, want)`). Grindcheck's own data-URL sim import
+  already knew this; Playwright's poll loop bites the same way.
+- **Real keys need WORLD-time holds.** 60 ms down-holds fall between rAF
+  samples on a loaded box (the slice-35 tick-invariance note, keyboard
+  edition): hold ≥150 ms, and prefer sticky facts (a committed name sits in
+  `airTrick`/chain) over sampled ones (vy).
+- **`addTrick` credits `chainPts`, not `score`** — the bank is the score
+  moment (~1.5–2 s after the last trick). Browser legs poll the bank delta.
+- grindcheck: **503 laws / 157 mutants** (~8 min sweep — background it; run
+  the CLEAN pass once to ALL GREEN first). Pins unchanged by 34/35/36:
+  witness **19380/t1035**, searched **20702/t1023**; sim **RUN_V is 11**.
 - Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
   Slot-a dev port 5173; stop ONLY `scripts/devstop.sh 5173`. After pushes,
   `gh workflow run ci.yml --ref <branch>` (#3269).
