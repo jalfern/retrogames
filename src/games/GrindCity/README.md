@@ -1741,14 +1741,17 @@ reason to: a kick priced from inside a rollout is already in every base, and
 choosing when to crouch is the drive law's earned route knowledge, exactly
 like pump.
 
-Harness: `npm run grindcheck` (+5 slice-32 laws — mirror real (planner line
+Harness: `npm run grindcheck` (+6 slice-32 laws — mirror real (planner line
 + pump gate + tick order), three-module teaching speed, never-over-promise
 (0 presses at or above 5, five seeds), the kick load-bearing (80+ granted
-ticks, plaza exit ≥ 4.5, 20702/t1089 win), and the thinker earns its own
-word) and three mutants (`thinkpush` deletes the line, `thinkfast` loosens
-the teaching speed to 9, `thinkair` drops the air gate). The searched pin
-moves with the clock: **20702/tick 1089**, re-grounded honestly (score
-identical; the mirror shortened the line, physics untouched).
+ticks, plaza exit ≥ 4.5, 20702/t1089 win), the thinker earns its own word,
+and the grounded mirror) and two mutants (`thinkpush` deletes the line,
+`thinkfast` loosens the teaching speed). `thinkair` (deleting the air gate)
+was tried and **dropped as redundant**: v3 never flies low and slow over
+dead flat, so the un-gated press is invisible on every seed — slice 31's
+reach-clause lesson again; the grounded law stays as the structural pin. The
+searched pin moves with the clock: **20702/tick 1089**, re-grounded honestly
+(score identical; the mirror shortened the line, physics untouched).
 
 ## Honest gaps
 

@@ -39,7 +39,7 @@ if (MUTI > -1 && !MUT) {
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
         'pushchip', 'pushbase', 'pushearn', 'sealword',
         'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow',
-        'thinkpush', 'thinkfast', 'thinkair']
+        'thinkpush', 'thinkfast']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -4463,9 +4463,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         ? srchRaw32.replace(PUSH_LINE, ';')
         : MUT === 'thinkfast'
             ? srchRaw32.replace(PUSH_LINE, PUSH_LINE.replace('s.speed < 5', 's.speed < 9'))
-            : MUT === 'thinkair'
-                ? srchRaw32.replace(PUSH_LINE, PUSH_LINE.replace('&& !s.air', ''))
-                : srchRaw32
+            : srchRaw32
     const SR32 = srchMut32 === srchRaw32
         ? { makeSearchBot, searchPad }
         : await import(
@@ -4513,6 +4511,24 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
         [7, 3, 42].every((sd) => v3Presses(sd).earn >= 40))
+
+    // Schedule words may tap b mid-air (flips are made of them) — but the
+    // reflex lives in drive(), and drive never crouches for air. Watch only
+    // the ticks with no schedule in force: every b press there is the drive
+    // law itself, and it must be grounded.
+    ok('#3941 slice 32 the mirror stays grounded — on schedule-free ticks the thinker never presses B mid-air (a structural pin: v3 flies fast or off slopes, so an un-gated reflex is invisible on the line — thinkair was dropped for exactly this, slice 31\'s reach-clause lesson; this law is what catches a future edit at the place it DOES bite)',
+        [7, 3, 42].every((sd) => {
+            const g = makeGame(sd, 'run'); g.phase = 'play'; const b = SR32.makeSearchBot()
+            let k = 0, airPress = 0
+            while (!g.done && k++ < 7200) {
+                const wasAir = g.air
+                const p = SR32.searchPad(g, b)
+                const driveOnly = b.sched === null
+                step(g, p)
+                if (driveOnly && wasAir && p.b) airPress++
+            }
+            return airPress === 0
+        }))
 }
 
 if (MUT) {
