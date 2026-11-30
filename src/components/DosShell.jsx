@@ -247,13 +247,19 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
                 </div>
                 <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5d5a4e', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
+                    ships eight bar verbs (~585px at these metrics), and a 560px
+                    box stranded `· T TALK` alone. Widened so the bar line sits on
+                    one line at desktop width; phones keep wrapping, but only at
+                    verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
+                    legitimately wraps — the wider box just balances its halves. */}
                 {legend && (
-                  <div aria-hidden="true" style={{ marginTop: 18, maxWidth: 560, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: 18, maxWidth: 700, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
                     {legend}
                   </div>
                 )}
                 {sheetLegend && (
-                  <div aria-hidden="true" style={{ marginTop: 10, maxWidth: 660, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: 10, maxWidth: 720, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
                     {sheetLegend}
                   </div>
                 )}
