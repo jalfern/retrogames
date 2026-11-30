@@ -163,6 +163,16 @@ void main(){
         fragmentShader: `
 varying vec3 vW; varying float vH; varying float vShore; varying vec3 vN;
 uniform vec3 uSun; uniform vec3 uCam; uniform float uTime;
+// deterministic value noise (sin-hash, no RNG): bilinear over a unit lattice.
+float vnoise(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+    float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 void main(){
     vec3 v = normalize(uCam - vW);
     float fres = pow(1.0 - max(dot(vN, v), 0.0), 3.0);
@@ -172,10 +182,17 @@ void main(){
     vec3 col = mix(mix(deep, mid, smoothstep(0.0,0.5,fres)), shal, vShore);
     vec3 r = reflect(-uSun, vN);
     float spec = pow(max(dot(r, v), 0.0), 90.0);
-    col += vec3(1.0,0.95,0.8) * spec * (0.9 + 0.4 * sin(vW.x * 0.7 + uTime * 3.0));
-    float crest = smoothstep(0.52, 0.78, vH) * (1.0 - vShore);
+    float glint = clamp(0.7 + 0.5 * sin(vW.x * 0.7 + uTime * 3.0) + 0.6 * vnoise(vW.xz * 0.22 - vec2(uTime * 0.5)), 0.0, 1.4);
+    col += vec3(1.0,0.95,0.8) * spec * glint;
+    // whitecaps (#4159): the bare height threshold painted EVERY crest of the
+    // long Gerstner rows full-width — broad flat stripes. Crests now pass a
+    // raised band and break into drifting patches under seeded value noise,
+    // and the foam carries a blue-white tint with fine-scale grain.
+    float clumps = clamp(vnoise(vW.xz * 0.006 + vec2(uTime * 0.004, uTime * 0.0026)) * 1.8 - 0.95, 0.0, 1.0);
+    float crest = smoothstep(3.4, 4.6, vH) * (1.0 - vShore) * clumps;
     float lace = vShore * smoothstep(0.4, 0.16, abs(sin(vW.x * 0.06 + vW.z * 0.05 - uTime * 0.9)));
-    col = mix(col, vec3(0.96), clamp(crest + lace, 0.0, 1.0));
+    vec3 foam = vec3(0.93, 0.97, 0.99) * (0.8 + 0.2 * vnoise(vW.xz * 0.4));
+    col = mix(col, foam, clamp(crest + lace, 0.0, 1.0));
     gl_FragColor = vec4(col, 1.0);
 }`,
     })
