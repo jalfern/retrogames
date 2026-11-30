@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime } from '../src/games/GrindCity/music.js'
+import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
@@ -31,7 +31,8 @@ if (MUTI > -1 && !MUT) {
     let died = 0
     const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
-        'savebank', 'savecash', 'savecap', 'savedep', 'savewire']
+        'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
+        'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2943,8 +2944,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && emitted18.every((l) => l.mood !== 'wow' || l.id === 'buy-flip' || l.id === 'buy-fitout' || l.id === 'greet-fitout' || l.id.startsWith('buy-top-') || l.id === 'greet-buyback')
             && JSON.stringify(KP.keeperBuy('maple', false)) === JSON.stringify(KP.keeperBuy('maple', false))
             && JSON.stringify(KP.keeperGreet(shops18.fresh, 1)) === JSON.stringify(KP.keeperGreet(shops18.fresh, 1)))
-        ok('try-ons speak: a board swap, a first fit, and the born-wearing basics getting their own wink',
-            KP.keeperEquip('neon').id === 'equip-deck' && KP.keeperEquip('game').id === 'equip-deck'
+        ok('try-ons speak: a branded board names itself (#4173), an unbranded swap still speaks by slot, and the born-wearing basics get their own wink',
+            KP.keeperEquip('neon').id === 'equip-hero-neon' && KP.keeperEquip('game').id === 'equip-deck'
+            && KP.keeperEquip('canary').id === 'equip-deck'
             && KP.keeperEquip('halo').id === 'equip-wear' && KP.keeperEquip('knees').id === 'equip-wear'
             && KP.keeperEquip('plain').id === 'equip-back' && KP.keeperEquip('cap').id === 'equip-back' && KP.keeperEquip('socks').id === 'equip-back')
         ok('the no is honest: a refusal prints the TRUE shortfall for the refused gear, and cashing the socks a second time gets its own refusal',
@@ -3069,6 +3071,61 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && /data-q=\{`slot-\$\{slot\.key\}`\} className="md:col-span-2/.test(cab26)
                 && /w-\[min\(92vw,430px\)\] md:w-\[min\(92vw,640px\)\]/.test(cab26)
                 && /data-q="shop-shelf"/.test(cab26) && /data-q="shop-exit"/.test(cab26))
+        }
+
+        // ── #4173 — polish pass: the clerk reacts to try-ons, the swap rings
+        // from its shelf, the rack hangs graphics, the wall keeps its headers,
+        // the till carries its clerk, and SOLD gets its moment ──────────────
+        {
+            const HEROES73 = ['neon', 'midnight']
+            const keepRaw73 = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
+            const keepMut73 = MUT === 'keeptryon' ? keepRaw73.replace('if (BRAND_TRYONS[id]) return', 'if (false) return') : keepRaw73
+            const K73 = keepMut73 === keepRaw73 ? KP : await import('data:text/javascript;base64,' + Buffer.from(keepMut73.replace("from './shop.js'", `from '${shopUrl19}'`)).toString('base64'))
+            ok('#4173 — the deep shelf answers the fitting room: every branded row greets a re-wear by name — the two hero decks as equip-hero-*, the nine deep-shelf brands as equip-brand-* — happy (the basics-wink and the crowns stay as they were), naming its catalog name inside the 64-char bubble, all eleven lines distinct, registered in the contract, and the same input always gets the same line',
+                [...HEROES73, ...BRANDS26].every((id) => { const g = SH.gearOf(id); const l = K73.keeperEquip(id); return !!g && l.id === `${HEROES73.includes(id) ? 'equip-hero' : 'equip-brand'}-${id}` && l.mood === 'happy' && l.text.includes(g.name) && l.text.length <= 64 })
+                && [...HEROES73.map((id) => `equip-hero-${id}`), ...BRANDS26.map((id) => `equip-brand-${id}`)].every((id) => K73.KEEPER_LINES.includes(id))
+                && new Set([...HEROES73, ...BRANDS26].map((id) => K73.keeperEquip(id).text)).size === HEROES73.length + BRANDS26.length
+                && HEROES73.every((id) => JSON.stringify(K73.keeperEquip(id)) === JSON.stringify(K73.keeperEquip(id))))
+            ok('#4173 — precedence under the mirror is unmoved: the born-wearing basics still wink equip-back, the crowns and the unbranded rows still speak by slot — brands answer the try-on only between those two beats',
+                ['plain', 'cap', 'none', 'socks'].every((id) => K73.keeperEquip(id).id === 'equip-back')
+                && ['game', 'canary', 'feeble'].every((id) => K73.keeperEquip(id).id === 'equip-deck')
+                && ['halo', 'fullkit', 'flats', 'cranium', 'knees', 'foam'].every((id) => K73.keeperEquip(id).id === 'equip-wear'))
+            const musRaw73 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+            const musMut73 = MUT === 'equipchime' ? musRaw73.replace('return { k, f: 560 * k }', 'return { k, f: 560 }') : musRaw73
+            const M73 = musMut73 === musRaw73 ? { equipChime, KEEPER_SLOT_KEYS, buyChime } : await import('data:text/javascript;base64,' + Buffer.from(musMut73).toString('base64'))
+            ok('#4173 — the fitting room walks the wall: the equip chime rides the same shelf root + rung ladder as the buy chime (each shelf climbs stepwise, the same tier rings differently per shelf keyed off KEEPER_SLOT_KEYS), every step stays inside one octave above the base, junk reads k 1, deck rung 0 is byte-identical to the old flat ding, and the swap keeps its own base under the buy pair (560 vs 660 — a try-on never sounds like a sale)',
+                SH.SLOTS.every((s) => s.items.every((g, i) => i === 0 || M73.equipChime(s.key, i).f > M73.equipChime(s.key, i - 1).f))
+                && SH.SLOTS.every((s) => Math.abs(M73.equipChime(s.key, 1).k - Math.pow(2, (M73.KEEPER_SLOT_KEYS[s.key] + 1) / 12)) < 1e-9)
+                && SH.SLOTS.every((s) => M73.equipChime(s.key, s.items.length - 1).k < 2)
+                && M73.equipChime('deck', 0).f === 560 && M73.equipChime('nope', -3).k === 1 && M73.equipChime('deck', NaN).k === 1 && M73.equipChime('deck', 2.5).k === 1
+                && M73.buyChime('deck', 0).f1 === 660 && M73.buyChime('deck', 0).f2 === 880)
+            let cab73 = cab19raw
+            if (MUT === 'deckmarks') cab73 = cab73.replace('{DECK_MARKS[g.id] || null}', '{null}')
+            if (MUT === 'stickyheads') cab73 = cab73.replace('sticky top-0 z-10', 'relative z-10')
+            const css73 = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+            const cabSold = MUT === 'soldflash' ? cab19raw.replace('            setSoldFlash(true)   // #4173 — the row deflates the tick the money lands\n', '') : cab19raw
+            ok('#4173 — the cabinet rings the swap: doEquip computes the chime from the row\'s slot and rung and plays the single transposed tap, the music import carries equipChime beside buyChime, and the refusals keep their flat low no',
+                /const ek = equipChime\(slotOf\(id\)\?\.key, Math\.max\(0, slotOf\(id\)\?\.items\.findIndex\(\(g\) => g\.id === id\) \?\? 0\)\)/.test(cab19raw)
+                && /audioController\.playTone\(560 \* ek\.k, 0\.05, 'square', 0\.045\)/.test(cab19raw)
+                && /buyChime, equipChime \} from '\.\/music\.js'/.test(cab19raw)
+                && (cab19raw.match(/audioController\.playTone\(170, 0\.09, 'square', 0\.05\)/g) || []).length === 2)
+            const deckPaid73 = SH.GEAR.filter((g) => g.cost > 0).map((g) => g.id)
+            const marksBlock73 = cab73.slice(cab73.indexOf('const DECK_MARKS = {'), cab73.indexOf('const GearIcon'))
+            ok('#4173 — the rack hangs graphics: DECK_MARKS gives every paid deck its own signature at 24px (every paid id on the deck shelf keys a mark, the born-wearing board wears none) and the icon still paints over its honest plank fields with the gear-id hook the drive reads',
+                deckPaid73.every((id) => new RegExp(`\\b${id}: [(<]`).test(marksBlock73))
+                && !/\bplain:/.test(marksBlock73)
+                && (MUT !== 'deckmarks' ? /\{DECK_MARKS\[g\.id\] \|\| null\}/.test(cab73) : false)
+                && /data-q=\{`icon-\$\{g\.id\}`\}/.test(cab73))
+            ok('#4173 — the wall keeps its headers and carries its clerk: every rack header is sticky to the shelf top on a solid plate of the screen\'s own ink (rows slide under, the label never scrolls away), and the keeper block rides the till width — 430px on phones, 640px at md, no narrower than the wall it talks over',
+                /data-q=\{`slot-\$\{slot\.key\}`\} className="md:col-span-2 sticky top-0 z-10 -mx-1 bg-\[#0a0a12\]/.test(cab73)
+                && /data-q="keeper" data-mood=\{keeperLine\.mood\} className="mt-2 flex w-\[min\(92vw,430px\)\] md:w-\[min\(92vw,640px\)\]/.test(cab19raw))
+            ok('#4173 — SOLD gets its moment: the sale fires a one-shot flash (set on the sell tick, cleared on a timer, reset when the till closes so a reopen never replays a dead sale), the flash drives a deflate on the row and a strike line that draws across it, the name keeps its strikethrough after the flash is gone, and both keyframes live in the sheet',
+                /setSoldFlash\(true\)/.test(cabSold) && /soldFlashTimer\.current = setTimeout\(\(\) => setSoldFlash\(false\), 600\)/.test(cabSold)
+                && /clearTimeout\(soldFlashTimer\.current\); setSoldFlash\(false\)/.test(cabSold)
+                && /\$\{sold && soldFlash \? 'animate-\[gc-sold_0\.45s_ease-out\]' : ''\}/.test(cabSold)
+                && /data-q="sold-strike"/.test(cabSold) && /origin-left bg-\[#ff5ea8\]\/80 animate-\[gc-strike_0\.35s_ease-out\]/.test(cabSold)
+                && /line-through decoration-\[#ff5ea8\]\/70 decoration-2/.test(cabSold)
+                && /@keyframes gc-sold/.test(css73) && /@keyframes gc-strike/.test(css73))
         }
     }
 

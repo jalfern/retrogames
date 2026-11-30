@@ -1215,6 +1215,48 @@ Honest residuals: the bank rides the chain economy, so a line that never banks
 never funds — mirrors the multiplier's law, deliberate; and the pocket is per
 run, never stored between runs (the tape stays barefoot).
 
+## Shop polish (#4173): the mirror talks, the till walks, the rack hangs graphics
+
+QA polish pass after #4126 — the six things a five-second look at THPS1's pro
+shop still noticed as missing:
+
+- **Brand try-ons** (`keeper.js`): the clerk reacts to the fitting-room mirror,
+  not just the till. `keeperEquip` answers hero decks as `equip-hero-<id>` and
+  the nine deep-shelf brands as `equip-brand-<id>` — happy mood, catalog name
+  quoted, 64-char bubble. Precedence under the basics-wink (`equip-back` is
+  still the rarest beat), over the slot lines; crowns and unbranded rows keep
+  speaking by slot. The line registry grew additively — 11 new ids, no dead id.
+- **`equipChime(slotKey, rung)`** (`music.js`): the swap rings from its shelf.
+  Same law shape as `buyChime` — slot root (`KEEPER_SLOT_KEYS`) + tier rung,
+  capped inside one octave, junk reads k 1 — but on the equip base 560 as a
+  single tap: a try-on never sounds like a sale (660/880 two-tone stays the
+  buy's). Deck rung 0 is byte-identical to the pre-slice ding.
+- **`DECK_MARKS`** (`index.jsx`): the rack hangs graphics, not swatches. Every
+  paid deck earns 1–3 signature marks at 24px over its honest plank fields:
+  NEON's lane, maple grain, CANARY wing, PANDA red split + eyes, FEEBLE grit
+  hatch, VIOLET sparkles, MIDNIGHT moon + stars, THE GAME crown. PLAIN wears
+  no mark — the born-wearing board has no brand to advertise. The drive reads
+  exact child counts (board + tape + wheels + glow + glint + marks) so a
+  silent mark deletion goes red.
+- **Sticky rack headers**: the DECKS/HELMS/PADS/SKATES labels are `sticky
+  top-0` on a solid plate of the screen's own ink (`#0a0a12`) — rows slide
+  under, you always know which rack you're in, and the #4126 two-column grid
+  law is untouched (`md:col-span-2` still leads the class list).
+- **The till carries its clerk**: the keeper block rides the till width —
+  `md:w-[min(92vw,640px)]` — so the bubble is never narrower than the wall
+  it talks over.
+- **SOLD gets its moment**: the socks sale fires a one-shot `soldFlash` (set
+  on the sell tick, cleared on a 600 ms timer, reset by `closeShop` — a
+  reopen never replays a dead sale). The flash deflates the row
+  (`gc-sold`) while a pink strike draws across it (`gc-strike`); the name
+  keeps its strikethrough after the flash as the truth that stays.
+
+Harness: `grindcheck` +7 laws / +5 mutants (`keeptryon`, `equipchime`,
+`deckmarks`, `stickyheads`, `soldflash`); `grindshopdrive` +12 browser legs
+(mirror lines, precedence in the browser, sticky plate + bubble geometry,
+marks child counts, the flash, and the no-replay law). `npm run grindcheck`,
+`npm run grindshopdrive` (needs `npm run dev`).
+
 ## Cameras and the run replay (#3225)
 
 
@@ -1329,6 +1371,10 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
+- **Still open after #4173:** only the deck rack hangs per-brand graphics —
+  helm, pad and skate rows share one silhouette per slot (the swim cap reads
+  like the halo, the hi-top like the court king). The deck marks law makes the
+  pattern cheap to extend; the marks still owe the other three racks.
 - **CLOSED by #3941 slice 20** — ~~gear is cosmetic — no gameplay wink at
   all.~~ Paid kit now earns `rig` units (pop/roll/land/save — see "The rig
   wink" below). **CLOSED by #3941 slice 22** — ~~the wink is flat — rung ×

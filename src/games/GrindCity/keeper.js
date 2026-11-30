@@ -91,11 +91,39 @@ export function keeperBuy(id, flip, fit) {
     return { id: `buy-${slot ? slot.key : 'gear'}`, mood: 'happy', text: bySlot[slot ? slot.key : 'deck'] || 'Off the shelf, onto the skater.' }
 }
 
+// #4173 — the deep shelf finds its voice a second time: the original's clerk
+// reacts to the TRY-ON too, not just the till. Every branded row (the two hero
+// decks and the nine deep-shelf brands) greets a re-wear by name — "back
+// again" variants of the purchase lines, same laws: mood happy, the catalog
+// name quoted, 64-char bubble budget, id mirrors the buy tier (`equip-hero-*`
+// / `equip-brand-*`). Precedence under the basics-wink, over the slot lines:
+// the born-wearing wink stays the rarest beat, and the crowns and unbranded
+// rows keep speaking by slot (their awe is the crown's, not the clerk's).
+const HERO_TRYONS = {
+    neon: 'NEON LINE back underfoot — the night shift knows you.',
+    midnight: 'MEGA MIDNIGHT again — the plaza goes quiet for you.',
+}
+const BRAND_TRYONS = {
+    maple: 'MAPLE DISTRICT — honest wood, back for another season?',
+    panda: 'PANDA PAL — the blank-and-red split rides again.',
+    violet: 'VIOLET ALLEY — humming back onto your board.',
+    swim: 'SWIM CAP back on — pool speed, plaza streets.',
+    bucket: 'BUCKET HELM — DIY armour, fitted and ready.',
+    shell: 'SHELL SHINS — half the armour, all the style, again.',
+    crash: 'CRASH TEST — back out there to walk away again.',
+    hiway: 'HIGHWAY HIGH — hi-tops back on the road.',
+    court: 'COURT KING — re-signed, not retired.',
+}
+
 /** Try-on of something already owned. Putting the born-wearing basics back on
- *  gets its own wink — the keeper has seen this before. */
+ *  gets its own wink — the keeper has seen this before. Since #4173 the
+ *  branded rows answer the fitting-room mirror by name (see HERO_TRYONS /
+ *  BRAND_TRYONS); everything else still speaks by slot. */
 export function keeperEquip(id) {
     const slot = SLOTS.find((s) => s.items.some((g) => g.id === id))
     if (slot && id === slot.free) return { id: 'equip-back', mood: 'idle', text: 'Back to the basics. They never let you down.' }
+    if (HERO_TRYONS[id]) return { id: `equip-hero-${id}`, mood: 'happy', text: HERO_TRYONS[id] }
+    if (BRAND_TRYONS[id]) return { id: `equip-brand-${id}`, mood: 'happy', text: BRAND_TRYONS[id] }
     if (slot && slot.key === 'deck') return { id: 'equip-deck', mood: 'happy', text: 'Different plank, same legs.' }
     return { id: 'equip-wear', mood: 'happy', text: 'Out of the box, onto the skater.' }
 }
@@ -135,6 +163,8 @@ export const KEEPER_LINES = [
     ...Object.keys(BRANDS).map((id) => `buy-brand-${id}`),
     'buy-deck', 'buy-helm', 'buy-pad', 'buy-skate',
     'equip-back', 'equip-deck', 'equip-wear', 'sell-socks',
+    ...Object.keys(HERO_TRYONS).map((id) => `equip-hero-${id}`),
+    ...Object.keys(BRAND_TRYONS).map((id) => `equip-brand-${id}`),
     'refuse-socks', 'refuse-short',
     ...CHATTER.map((c) => c.id),
 ]

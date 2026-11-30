@@ -28,7 +28,7 @@
 //     the run card carries the line,
 //   - zero page errors across the whole ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { SLOTS, freshShop, bankGems, buy, packShop } from '../src/games/GrindCity/shop.js'
+import { SLOTS, freshShop, bankGems, buy, packShop, gearOf } from '../src/games/GrindCity/shop.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const URL = BASE.includes('style=') ? BASE : BASE + (BASE.includes('?') ? '&' : '?') + 'style=4'
@@ -692,6 +692,97 @@ const chipRig = () => page.evaluate(() => {
     })
     r.check('the run card carries the line: SPOT LINE +600 · GRIND → LAND → MANUAL',
         !!card && card.includes('SPOT LINE') && card.includes('+600'), JSON.stringify(card))
+}
+
+// ── #4173 — polish pass in the browser: the wall keeps its headers, the clerk
+// rides the till width, the rack hangs graphics, branded try-ons speak, and the
+// socks sale gets its one-shot strike (chime + bijection laws are grindcheck's;
+// these are the claims only a driven page can make) ─────────────────────────
+await seedV2(bankGems(freshShop(), 300).shop)
+await page.click('[data-q="shop-chip"]')
+await page.waitForTimeout(200)
+{
+    const geo = await page.evaluate(() => {
+        const shelf = document.querySelector('[data-q="shop-shelf"]')
+        shelf.scrollTop = 160
+        const sr = shelf.getBoundingClientRect()
+        const hd = document.querySelector('[data-q="slot-deck"]')
+        const hr = hd.getBoundingClientRect()
+        const st = getComputedStyle(hd)
+        const kr = document.querySelector('[data-q="keeper"]').getBoundingClientRect()
+        return { stuck: Math.abs(hr.top - sr.top) < 2, pos: st.position, solid: st.backgroundColor === 'rgb(10, 10, 18)', kw: Math.round(kr.width), sw: Math.round(sr.width), scrollable: shelf.scrollHeight > shelf.clientHeight }
+    })
+    r.check('#4173 — the wall keeps its headers and carries its clerk: scrolled 160px the DECKS plate sticks to the till top on solid ink (rows slide under, the label stays), and the keeper bubble rides the till width — no narrower than the wall it talks over',
+        geo.stuck && geo.pos === 'sticky' && geo.solid && geo.scrollable && geo.kw === geo.sw && geo.sw >= 640, JSON.stringify(geo))
+    const marks = { neon: 1, maple: 2, canary: 2, panda: 3, feeble: 1, violet: 2, midnight: 3, game: 1 }
+    const kids = await page.evaluate((m) => {
+        const out = { plain: document.querySelectorAll('[data-q="icon-plain"] *').length }
+        for (const id of Object.keys(m)) out[id] = document.querySelectorAll(`[data-q="icon-${id}"] *`).length
+        return out
+    }, marks)
+    const expect = (id) => 4 + (gearOf(id).glow ? 1 : 0) + (gearOf(id).metal >= 0.4 ? 1 : 0) + marks[id]
+    r.check('#4173 — the rack hangs graphics: every paid deck paints its brand marks over the honest plank (exact child count = board + tape + wheels + glow + glint + marks, derived from the catalog), and the born-wearing PLAIN stays a bare board',
+        kids.plain === 4 && Object.keys(marks).every((id) => kids[id] === expect(id)), JSON.stringify(kids))
+}
+for (const [id, expectId] of [['panda', 'buy-brand-panda'], ['maple', 'buy-brand-maple']]) {
+    await page.click(`[data-q="gear-${id}"] [role="button"]`)
+    await page.waitForTimeout(150)
+    const o = await st()
+    r.check(`#4173 — the buying clerk still names brands (${id}): ${expectId} on the contract, happy on the frame`,
+        o.keeper && o.keeper.id === expectId && o.keeper.mood === 'happy', JSON.stringify(o.keeper))
+}
+await page.click('[data-q="gear-panda"] [role="button"]')
+await page.waitForTimeout(150)
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4173 — the fitting-room mirror talks: re-wearing PANDA PAL from the shelf answers equip-brand-panda (happy, the brand named in the bubble) and the board actually changes',
+        o.keeper && o.keeper.id === 'equip-brand-panda' && o.keeper.mood === 'happy'
+        && kd && kd.text.includes('PANDA PAL') && o.shop.deck === 'panda' && (await shopStore())?.deck === 'panda',
+        `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+}
+await page.click('[data-q="gear-plain"] [role="button"]')
+await page.waitForTimeout(150)
+{
+    const o = await st()
+    r.check('#4173 — the basics-wink still outranks the brands: back to PLAIN PLAZA is equip-back, mood idle — the mirror-law precedence holds in the browser',
+        o.keeper && o.keeper.id === 'equip-back' && o.keeper.mood === 'idle', JSON.stringify(o.keeper))
+}
+await page.click('[data-q="gear-swim"] [role="button"]')
+await page.waitForTimeout(150)
+await page.click('[data-q="gear-bucket"] [role="button"]')
+await page.waitForTimeout(150)
+await page.click('[data-q="gear-swim"] [role="button"]')
+await page.waitForTimeout(150)
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4173 — the mirror talks off the board too: SWIM CAP back on the head answers equip-brand-swim and the wear slot really moves',
+        o.keeper && o.keeper.id === 'equip-brand-swim' && o.shop.wear.helm === 'swim' && kd && kd.text.includes('SWIM CAP'),
+        `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+}
+await page.click('[data-q="gear-socks"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.socks === false, { timeout: 3000 })
+{
+    const juice = await page.evaluate(() => {
+        const strike = document.querySelector('[data-q="sold-strike"]')
+        const row = document.querySelector('[data-q="gear-socks"]')
+        const name = row && row.querySelector('.truncate')
+        return { strike: !!strike, anim: row ? getComputedStyle(row).animationName : null, struck: name ? getComputedStyle(name).textDecorationLine === 'line-through' : false }
+    })
+    r.check('#4173 — SOLD gets its moment in the browser: the tick the money lands, a strike line paints across the row, the deflate animation runs, and the name takes its strikethrough',
+        juice.strike && juice.anim === 'gc-sold' && juice.struck, JSON.stringify(juice))
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(700)
+await page.click('[data-q="shop-chip"]')
+await page.waitForTimeout(200)
+{
+    const replay = await page.evaluate(() => {
+        const row = document.querySelector('[data-q="gear-socks"]')
+        const name = row && row.querySelector('.truncate')
+        return { strike: !!document.querySelector('[data-q="sold-strike"]'), struck: name ? getComputedStyle(name).textDecorationLine === 'line-through' : false }
+    })
+    r.check('#4173 — a reopen never replays a dead sale: the strike is gone with its flash, but the truth stays on the row (SOLD still struck through)',
+        !replay.strike && replay.struck, JSON.stringify(replay))
 }
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

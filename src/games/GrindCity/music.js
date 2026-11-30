@@ -82,3 +82,17 @@ export function buyChime(slotKey, rung) {
     const k = Math.pow(2, step / 12)
     return { k, f1: 660 * k, f2: 880 * k }
 }
+
+// #4173 — the fitting room learns the wall too: equip rode one fixed 560 Hz
+// while #4121 had already keyed the keeper's voice and #4126 the buy chime to
+// the shelves. equipChime walks the SAME root + rung ladder as buyChime, but
+// on the equip base 560 and as a single tap — the buy keeps its two-tone pair,
+// so a swap still sounds lighter than a sale. Same laws: one octave max above
+// the base, junk reads k 1, and deck rung 0 is byte-identical to the old flat
+// ding (the pre-slice equip voice never had a key; now only it and the deck
+// shelf sound the same, because the deck sits at root 0).
+export function equipChime(slotKey, rung) {
+    const step = Math.min(12, (KEEPER_SLOT_KEYS[slotKey] || 0) + Math.max(0, Number.isInteger(rung) ? rung : 0))
+    const k = Math.pow(2, step / 12)
+    return { k, f: 560 * k }
+}

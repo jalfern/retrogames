@@ -190,6 +190,35 @@ select,
   }
 }
 
+/* Sold-row juice (#4173): the tick the socks money lands, the row deflates
+   once (a held breath out) while a pink strike draws left-to-right through it.
+   One-shot by the cabinet's soldFlash flag — reopening the till never replays
+   a sale that already happened. Presentation-only, like every gc anim. */
+@keyframes gc-sold {
+
+  0% {
+    transform: scale(1) translateY(0);
+  }
+
+  35% {
+    transform: scale(0.985) translateY(1px);
+  }
+
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes gc-strike {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* Press cue (#4115 item 4): locked rows route to the till and the till refuses
    out loud — the border blips amber under the finger even when the buy fails,
    so the row reads tappable before it reads refused. The button carries its
