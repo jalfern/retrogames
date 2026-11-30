@@ -185,9 +185,13 @@ const JoustGame = () => {
             for (const g of s.segs) {
                 if (g.gone) continue
                 const crumbled = g.crumble && g.rideT > 40
+                // The ground row kisses the lava wells — give it the warm sandstone
+                // variant (hot underlight from the pits) so the most-touched surface
+                // reads apart from the cold floating ledges. Paint-only (#4180).
+                const heat = g.y < LAVA_TOP && g.crumble ? g.rideT / 100 : g.y === GROUND_Y ? 0.5 : 0
                 for (let x = g.x0; x < g.x1; x += 16) {
                     const w = Math.min(16, g.x1 - x)
-                    ctx.drawImage(stoneTile(crumbled, g.y < LAVA_TOP && g.crumble ? g.rideT / 100 : 0), x, g.y, w, 8)
+                    ctx.drawImage(stoneTile(crumbled, heat), x, g.y, w, 8)
                 }
             }
             // eggs
@@ -276,7 +280,9 @@ const JoustGame = () => {
                 while (acc >= SIM_MS) {
                     acc -= SIM_MS
                     if (screenRef.current === 'attract' && demo) {
-                        step(demo, plan(demo))
+                        // #4180: the attract overlay owns the centre column — the
+                        // demo idles in the open wings, never behind the text.
+                        step(demo, plan(demo, true))
                         if (demo.end) buildDemo()
                         handleEvents(demo, false)
                     } else if (screenRef.current === 'play' && gs && !gs.end) {
