@@ -47,6 +47,7 @@ const letterKeyCode = (ch) => ch.toUpperCase().charCodeAt(0)
 
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
+  const surfaceRef = useRef(null)
   const inputRef = useRef(null)
   const [paused, setPaused] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -75,6 +76,22 @@ function DosShell({ bundleUrl, label, keys = [] }) {
       unexposeFeedbackState()
     }
   }, [bundleUrl])
+
+  // Compact boot card: short surfaces (phones, small windows) shrink the
+  // cold-boot rhythm so the ORIGIN/title/legend rows fit instead of being
+  // clipped top and bottom by the centered overlay.
+  const [surfaceH, setSurfaceH] = useState(0)
+  useEffect(() => {
+    const el = surfaceRef.current
+    if (!el) return undefined
+    const update = () => setSurfaceH(el.clientHeight)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const compact = surfaceH > 0 && surfaceH < 500
+  const tiny = surfaceH > 0 && surfaceH < 400
 
   // '?' toggles the shared PauseOverlay (arcade convention, AGENTS step 2).
   useEffect(() => {
@@ -223,7 +240,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             rectangle (#4130, the KingsQuest #4113 pattern applied to the
             shared Ultima shell). The canvas is never restyled: it is the
             game, sized and drawn by js-dos. */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
+        <div ref={surfaceRef} style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
           <div style={{
             position: 'relative', flex: 1, borderRadius: 10, overflow: 'hidden',
             background: '#04060a', border: '1px solid #232a36',
@@ -237,16 +254,18 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 only that we wait. */}
             {loading && !error && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
-                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a7f6a', textTransform: 'uppercase', marginBottom: 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
-                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
-                <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
-                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
+                <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#8a7f6a', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
+                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(19px, 5vw, 32px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
+                <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
+                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
                 </div>
-                <div aria-hidden="true" style={{ marginTop: 12, position: 'relative', height: 4, width: 'min(300px, 74%)', borderRadius: 2, background: '#12141c', overflow: 'hidden' }}>
+                <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, position: 'relative', height: compact ? 3 : 4, width: compact ? 'min(230px, 62%)' : 'min(300px, 74%)', borderRadius: 2, background: '#12141c', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
                 </div>
-                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 12, letterSpacing: '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                {!tiny && (
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                )}
                 {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                     ships eight bar verbs (~585px at these metrics), and a 560px
                     box stranded `· T TALK` alone. Widened so the bar line sits on
@@ -254,12 +273,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
                 {legend && (
-                  <div aria-hidden="true" style={{ marginTop: 18, maxWidth: 700, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {legend}
                   </div>
                 )}
                 {sheetLegend && (
-                  <div aria-hidden="true" style={{ marginTop: 10, maxWidth: 720, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 8 : 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {sheetLegend}
                   </div>
                 )}
@@ -305,7 +324,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               data-dos="pad"
               style={{
                 flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6,
-                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', background: '#0a0a0a',
+                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8, background: '#0a0a0a',
                 borderTop: '1px solid #222',
               }}
             >
