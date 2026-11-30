@@ -427,6 +427,12 @@ void runAuto
             src.includes('world.skyDimDir(t, camera.position.x') && src.includes('skyMat.uniforms.uStormDir.value.set(sd.x, sd.y, sd.z)'))
         r.check('the sky shader dims on the camera-relative bearing (and the fixed east vector is gone)',
             src.includes('dot(normalize(uStormDir), normalize(vW - uCam))') && !src.includes('dot(normalize(vec3(0.86,0.34,-0.06))'))
+        // #4159 sea fidelity: whitecaps must be noise-patched crests, not the
+        // full-width stripe bug (bare threshold mixing one flat white).
+        r.check('whitecaps break into patches — crest gated by value noise above a crest-level band (#4159)',
+            src.includes('vnoise(vW.xz * 0.006') && src.includes('smoothstep(3.4, 4.6, vH) * (1.0 - vShore) * clumps'))
+        r.check('foam carries a blue-white tint, not flat white (#4159)',
+            src.includes('vec3(0.93, 0.97, 0.99)') && !src.includes('mix(col, vec3(0.96)'))
     }
 
 // --------------------------------------------------- juice (#3138) ----
