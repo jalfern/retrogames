@@ -236,15 +236,70 @@ const AdventureGame = () => {
         // =============================================
         // DRAWING
         // =============================================
+        // Texture helpers — seeded, pure functions of the room and cell
+        // (no dice, no wall clock): the renderer never consumes the sim's
+        // stream, and replays stay byte-identical.
+        const lighten = (hex, amount = 35) => {
+            const r = Math.min(255, parseInt(hex.slice(1, 3), 16) + amount)
+            const g = Math.min(255, parseInt(hex.slice(3, 5), 16) + amount)
+            const b = Math.min(255, parseInt(hex.slice(5, 7), 16) + amount)
+            return `rgb(${r},${g},${b})`
+        }
+
+        // A cheap deterministic hash (room id + cell coords) → [0, 1).
+        // Stable per room and cell, so a screenshot and a frame 1,000 feel
+        // like the same floor.
+        const speckleHash = (seed, x, y) => {
+            let h = (seed * 2654435761 + x * 97 * 1234 + y * 57 * 789) % 2147483647
+            h = Math.imul(h ^ (h >>> 13), 1274126177)
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967295
+        }
+
         const drawRoom = (room) => {
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
-            // Draw walls
-            ctx.fillStyle = room.bg === COLORS.black ? '#222222' : darken(room.bg)
+            // Seeded speckle on the floor — grain, never random. The dark
+            // flecks stay inside the room's own hue (darker bg) so the wall
+            // and floor read as one material with depth, not two flat fills.
+            for (let gy = 0; gy < GH; gy += 12) {
+                for (let gx = 0; gx < GW; gx += 12) {
+                    const h = speckleHash(room.id, gx, gy)
+                    if (h < 0.12) {
+                        ctx.fillStyle = room.bg === COLORS.black ? '#1a1a1a' : darken(room.bg, 28)
+                        ctx.fillRect(gx + ((h * 67) | 0) % 9 + 2, gy + ((h * 113) | 0) % 9 + 2, 2, 1)
+                    } else if (h > 0.82 && h < 0.9) {
+                        ctx.fillStyle = room.bg === COLORS.black ? '#3d3d3d' : lighten(room.bg, 30)
+                        ctx.fillRect(gx + ((h * 43) | 0) % 8 + 3, gy + ((h * 83) | 0) % 8 + 3, 2, 1)
+                    }
+                }
+            }
+
+            // Draw walls — with a one-pixel light strip along each wall's
+            // INNER edge (facing the walkable room, as the cart's lit
+            // stone read from above), so the walls have a top-lit edge
+            // instead of being a flat dark rectangle on the field.
+            const wallBase = room.bg === COLORS.black ? '#333333' : darken(room.bg)
+            const wallLight = room.bg === COLORS.black ? '#4d4d4d' : lighten(darken(room.bg), 26)
             for (const wall of room.walls) {
-                ctx.fillStyle = room.bg === COLORS.black ? '#333333' : darken(room.bg)
+                ctx.fillStyle = wallBase
                 ctx.fillRect(wall.x, wall.y, wall.w, wall.h)
+                ctx.fillStyle = wallLight
+                if (wall.w >= wall.h) {
+                    // Horizontal wall — light along the side that faces the room
+                    if (wall.y <= 1) {
+                        ctx.fillRect(wall.x, wall.y + wall.h - 1, wall.w, 1)
+                    } else if (wall.y >= GH - wall.h - 1) {
+                        ctx.fillRect(wall.x, wall.y, wall.w, 1)
+                    }
+                } else {
+                    // Vertical wall — light along the side that faces the room
+                    if (wall.x <= 1) {
+                        ctx.fillRect(wall.x + wall.w - 1, wall.y, 1, wall.h)
+                    } else if (wall.x >= GW - wall.w - 1) {
+                        ctx.fillRect(wall.x, wall.y, 1, wall.h)
+                    }
+                }
             }
 
             // Draw gate (portcullis)
@@ -293,12 +348,21 @@ const AdventureGame = () => {
                     ctx.fillRect(doorX, SIDE_GAP_Y + SIDE_GAP_H - 2, WALL_T, 2)
                 }
             }
+
+            // Vignette — the corners fall away so the room reads as lit from
+            // the middle. Same 1993-era effect ArenaArchery/Arkanoid carry:
+            // a gentle radial falloff, no gradient-wash on the sprites.
+            const vg = ctx.createRadialGradient(GW / 2, GH * 0.4, GH * 0.34, GW / 2, GH * 0.4, GW * 0.78)
+            vg.addColorStop(0, 'rgba(0,0,0,0)')
+            vg.addColorStop(1, 'rgba(0,0,0,0.26)')
+            ctx.fillStyle = vg
+            ctx.fillRect(0, 0, GW, GH)
         }
 
-        const darken = (hex) => {
-            const r = Math.max(0, parseInt(hex.slice(1, 3), 16) - 40)
-            const g = Math.max(0, parseInt(hex.slice(3, 5), 16) - 40)
-            const b = Math.max(0, parseInt(hex.slice(5, 7), 16) - 40)
+        const darken = (hex, amount = 40) => {
+            const r = Math.max(0, parseInt(hex.slice(1, 3), 16) - amount)
+            const g = Math.max(0, parseInt(hex.slice(3, 5), 16) - amount)
+            const b = Math.max(0, parseInt(hex.slice(5, 7), 16) - amount)
             return `rgb(${r},${g},${b})`
         }
 
