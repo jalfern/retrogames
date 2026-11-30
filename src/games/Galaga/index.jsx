@@ -136,34 +136,53 @@ const GalagaGame = () => {
 
         // ---------------------------------------------------------------- paint ----
         // Original insect enemy (invented, era palette, integer pixels): a striped
-        // body with an antennae'd head flanked by a pair of shaded wings that FLAP
-        // between two frames. Replaces the old flat two-block "brick" so a diving
-        // bee reads as a bee at a glance (docs/ART.md bars #1 and #2).
+        // body with an antennae'd head flanked by a pair of tapered, sheened wings
+        // that FLAP between two frames. The silhouette is thin and tall — 4px body,
+        // 5px wings, 2px badge — so the swarm reads as winged ships, not gold bricks
+        // (docs/ART.md bars #1 and #3).
         const drawBee = (x, y, f) => {
             const flap = f % 14 < 7 ? 0 : 1
-            const wy = y - 4 + flap            // wings lift 1px on the tucked frame
-            const reach = flap ? 5 : 8        // wing span: wide, then tucked
+            const reach = flap ? 3 : 4          // wing span: wide, then tucked
+            const wy = y - 4 + flap * 2
+            // Dark silhouette behind the body first — the bee holds its edge against the night sky.
+            ctx.fillStyle = '#0e0a06'
+            ctx.fillRect(x - 2, y - 6, 4, 10)
+            // Wings — each a flat, 5px-tall plate abutting the badge on both sides: rim on top,
+            // a pale sheen row, gold face; the outer 2 columns drop to 3 rows (tapered tip).
+            // Short and thick — the swarm reads as insect wings, not a brick (docs/ART.md bar #1).
             for (const s of [-1, 1]) {
-                const ox = s < 0 ? x - reach : x + 1
-                ctx.fillStyle = '#c98a12'                       // deep-gold rim
-                ctx.fillRect(ox, wy, reach + 1, 7)
-                ctx.fillStyle = '#ffd23f'                       // gold wing face
-                ctx.fillRect(ox + (s < 0 ? 1 : 0), wy + 1, reach - 1, 5)
-                ctx.fillStyle = '#fff7c9'                       // sheen along the top
-                ctx.fillRect(ox + (s < 0 ? 2 : 1), wy + 2, Math.max(reach - 3, 1), 1)
+                const ox = s < 0 ? x - 3 - reach : x + 2
+                for (let i = 0; i <= reach; i++) {
+                    const tall = i >= reach - 1 ? 3 : 5
+                    const cy = wy + (i >= reach - 1 ? 1 : 0)
+                    const cx = ox + i
+                    ctx.fillStyle = '#8a6a1a'                    // deep-gold rim
+                    ctx.fillRect(cx, cy, 1, tall)
+                    ctx.fillStyle = '#ffd23f'                    // gold wing face (galactplay samples this)
+                    ctx.fillRect(cx, cy + 1, 1, tall - 1)
+                    ctx.fillStyle = '#fff3b0'                    // sheen row under the rim
+                    ctx.fillRect(cx, cy + 1, 1, 1)
+                }
             }
-            ctx.fillStyle = '#2a1508'                         // head
-            ctx.fillRect(x - 2, y - 6, 4, 3)
-            ctx.fillStyle = '#1a0e05'                         // antennae tips
-            ctx.fillRect(x - 3, y - 7, 1, 1); ctx.fillRect(x + 2, y - 7, 1, 1)
-            ctx.fillStyle = '#ff8f1f'                         // thorax (distinct from wing gold)
-            ctx.fillRect(x - 2, y - 3, 4, 4)
-            ctx.fillStyle = '#2a1508'                         // abdomen band
-            ctx.fillRect(x - 2, y + 1, 4, 1)
-            ctx.fillStyle = '#ffb347'                         // abdomen
-            ctx.fillRect(x - 2, y + 2, 4, 2)
-            ctx.fillStyle = '#2a1508'                         // tail tip
-            ctx.fillRect(x - 1, y + 4, 2, 1)
+            // Antennae posts + tips (2px above the head)
+            ctx.fillStyle = '#241208'
+            ctx.fillRect(x - 2, y - 8, 1, 2); ctx.fillRect(x + 1, y - 8, 1, 2)
+            ctx.fillStyle = '#3a2008'
+            ctx.fillRect(x - 2, y - 9, 1, 1); ctx.fillRect(x + 1, y - 9, 1, 1)
+            // Head (4px) with two eye dots
+            ctx.fillStyle = '#1a0e05'
+            ctx.fillRect(x - 2, y - 6, 4, 2)
+            ctx.fillStyle = '#ffd23f'
+            ctx.fillRect(x - 1, y - 5, 1, 1); ctx.fillRect(x, y - 5, 1, 1)
+            // Thorax (distinct from wing gold)
+            ctx.fillStyle = '#ff8f1f'
+            ctx.fillRect(x - 2, y - 4, 4, 2)
+            // Abdomen — orange bands with dark gaps, then a tail tip
+            ctx.fillStyle = '#ffb347'
+            ctx.fillRect(x - 2, y - 2, 4, 1); ctx.fillRect(x - 2, y, 4, 1)
+            ctx.fillStyle = '#2a1508'
+            ctx.fillRect(x - 2, y - 1, 4, 1); ctx.fillRect(x - 2, y + 1, 4, 1)
+            ctx.fillRect(x - 1, y + 2, 2, 1)
         }
         // #3384 shared fleet stroke language: the bee's rim→face→sheen plate,
         // reused by boss/flag so one pixel+stroke grammar runs across the swarm
