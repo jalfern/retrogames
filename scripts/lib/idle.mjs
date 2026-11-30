@@ -215,6 +215,13 @@ export function parseRegistry(text) {
         if (imp) {
             const alias = line.match(/import\s+(\w+)\s+from/)?.[1]
             if (alias) aliasToDir.set(alias, imp[1])
+            // #4142: named imports bind many components to one dir
+            // (`import { ZorkI, ZorkII } from '../games/Zork'`) — map every
+            // binding, the first label then sticks (one shelf entry per dir).
+            else for (const nm of (line.match(/\{([^}]*)\}/)?.[1] || '').split(',')) {
+                const n = nm.trim().split(/\s+as\s+/).pop().trim()
+                if (n) aliasToDir.set(n, imp[1])
+            }
             if (!seen.has(imp[1])) { seen.add(imp[1]); out.push({ dir: imp[1], label: null }) }
             continue
         }
@@ -227,10 +234,14 @@ export function parseRegistry(text) {
     // Route entries are multi-line objects; scan the whole text so a
     // `component: X,` on one line and its `label: '…'` several lines down
     // still pair up (line-based matching silently labeled nothing, #1571).
-    for (const m of String(text || '').matchAll(/component:\s*(\w+)\s*,\s*(?:[\w:'\s\[\]{}.,-]*?\n\s*)?label:\s*'([^']+)'/g)) {
+    // #4142: BOTH quote styles. The js-dos block registers `label: "ULTIMA I"`
+    // with double quotes; the single-quote-only regex silently dropped 8/93
+    // labels, so those titles scored under raw dir identifiers (`ultima1`) and
+    // Roman-numeral issue titles could neither hold nor name them.
+    for (const m of String(text || '').matchAll(/component:\s*(\w+)\s*,\s*(?:[\w:'"\s\[\]{}.,-]*?\n\s*)?label:\s*(?:'([^']+)'|"([^"]+)")/g)) {
         const dir = aliasToDir.get(m[1])
         const hit = dir && out.find((g) => g.dir === dir)
-        if (hit && hit.label == null) hit.label = m[2]
+        if (hit && hit.label == null) hit.label = m[2] || m[3]
     }
     return out
 }
@@ -255,9 +266,28 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
         if (held.has(norm(g.dir))) continue
         const name = g.label || dirWords(g.dir)
         if (/^demos?\b/i.test(name)) continue
-        const gaps = (g.gaps || []).filter((x) => !ownsGap(qaIssues, name, x))
-        const words = norm(name)
+        // #4142: ownership ORs the game's name variants (label / camel-split /
+        // raw dir). Before this fix `name` was all ownsGap ever saw; once labels
+        // parse (#4142 fix A), an issue that owned the gap by dir-form reference
+        // (`art(ultima4)` in prose) must KEEP owning it. Ownership may only
+        // grow — no suppressed gap rekindles (#3074 law).
+        const owned = (x) => ownsGap(qaIssues, name, x)
+            || ownsGap(qaIssues, dirWords(g.dir), x)
+            || ownsGap(qaIssues, g.dir, x)
+        const gaps = (g.gaps || []).filter((x) => !owned(x))
+        // #4142: TWO naming channels. Prose names (the registry label, and a
+        // camel-split dir that actually splits — "GrindCity" → "grind city")
+        // name from title+body, the #3788 law. Unsplit dir identifiers
+        // ("ultima1") are code spellings: in issue bodies they appear as
+        // commit-scope quotes — #4140's "no `art(ultima2)` commit exists" and
+        // "(#4130, `art(ultima1)`)" scored ULTIMA I entirely on one — and a
+        // quoted identifier is not a game mention. Titles name their own game
+        // (#2571 law), so identifiers keep title-only power.
+        const prose = []
+        const ident = [norm(g.dir)]
+        if (g.label) prose.push(norm(g.label))
         const dwords = dirWords(g.dir)
+        ;(dwords.includes(' ') ? prose : ident).push(dwords)
         // #3074: a `waiting-jon` feedback names weakness no lane may act on.
         // The library's own law — BLOCKED gaps ("a gap no lane may build is
         // not weakness") and #2488's DISCLAIMER rule — declines unactionable
@@ -296,8 +326,9 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
             // suppressed gap or an unheld-but-adjacent title.
             const n = norm(`${q.title || ''} ${q.body || ''}`).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')
             const nb = ` ${n} `
-            return (words.length > 2 && nb.includes(` ${words} `))
-                || (dwords.length > 3 && nb.includes(` ${dwords} `))
+            const nt = ` ${norm(q.title || '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')} `
+            return prose.some((w) => w.length > 2 && nb.includes(` ${w} `))
+                || ident.some((w) => w.length > 3 && nt.includes(` ${w} `))
         }).length
         const score = gaps.length + named
         if (score > 0 && (!best || score > best.score)) {
