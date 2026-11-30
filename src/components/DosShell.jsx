@@ -169,18 +169,68 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const arrow = { ...btn, color: '#60a5fa', padding: '4px 8px' }
   const cmd = { ...btn, color: '#fbbf24', minWidth: 30, padding: '4px 7px' }
 
+  // Boot-card identity (#4130). The five shells are one component, but each
+  // title should greet you as itself: label carries the numeral, the map is
+  // the release year facts. Palette is ours — antique copper + ivory on a
+  // cold blue-black, the dark-fantasy mood of the series' box art without
+  // borrowing any of it. (KingsQuest's amber bezel stays that game's look.)
+  const numeral = (label || '').replace(/^ULTIMA\s*/i, '').trim()
+  const bootYear = { I: '1981', II: '1982', III: '1983', IV: '1985', V: '1988' }[numeral] || '1981'
+
   return (
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
+      <style>{`
+        @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
+        @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
+        @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(214,171,113,.34), 0 0 44px rgba(214,171,113,.14) } 50% { text-shadow: 0 0 24px rgba(214,171,113,.5), 0 0 64px rgba(214,171,113,.2) } }
+        .dosbtn:hover { border-color: #5c5142 !important; color: #e8dcc8 !important }
+        .dosbtn:active { transform: translateY(1px) }
+        .dossend:hover { background: #24331f !important; border-color: #4c7a3f !important }
+        .dossend:active { transform: translateY(1px) }
+      `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
 
-        {error && (
-          <div className="text-red-400 font-mono text-center p-8">
-            Failed to load game: {error}
-          </div>
-        )}
+        {/* Emulator surface — a framed CRT-ish machine, not a floating
+            rectangle (#4130, the KingsQuest #4113 pattern applied to the
+            shared Ultima shell). The canvas is never restyled: it is the
+            game, sized and drawn by js-dos. */}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
+          <div style={{
+            position: 'relative', flex: 1, borderRadius: 10, overflow: 'hidden',
+            background: '#04060a', border: '1px solid #232a36',
+            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), 0 0 34px rgba(0,0,0,0.55)',
+          }}>
+            {/* DOS canvas — takes all remaining space */}
+            <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />
 
-        {/* DOS canvas — takes all remaining space */}
-        <div ref={rootRef} style={{ flex: 1, display: error ? 'none' : 'block', minHeight: 0 }} />
+            {/* A boot that can take a minute is not a broken page: greet the
+                player by title while the emulator loads. No fake percentage —
+                only that we wait. */}
+            {loading && !error && (
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)' }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a7f6a', textTransform: 'uppercase', marginBottom: 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
+                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
+                <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
+                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
+                </div>
+                <div aria-hidden="true" style={{ marginTop: 12, position: 'relative', height: 4, width: 'min(300px, 74%)', borderRadius: 2, background: '#12141c', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
+                </div>
+                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5d5a4e', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+              </div>
+            )}
+
+            {/* Error plate — the shell stays alive and says what happened. */}
+            {error && (
+              <div style={{ position: 'absolute', inset: 0, zIndex: 11, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, background: 'radial-gradient(130% 100% at 50% 38%, #0d0705 0%, #050302 72%)' }}>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#f87171' }}>SIGNAL LOST</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 14, color: '#fca5a5', textAlign: 'center', maxWidth: 460, lineHeight: 1.5 }}>Failed to load game: {error}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#6b7280' }}>Reload the page to retry.</div>
+              </div>
+            )}
+          </div>
+        </div>
 
         {!error && (
           <>
@@ -196,6 +246,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 {SHEET_KEYS.map((ch) => (
                   <button
                     key={ch}
+                    className="dosbtn"
                     onClick={() => (letterKeyCode(ch) >= 65 ? tapLetter(ch) : tapDigit(ch))}
                     style={{ ...cmd, minWidth: 0, padding: '6px 0', fontSize: 14 }}
                   >{ch}</button>
@@ -215,25 +266,26 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             >
               <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
                 <span />
-                <button style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
+                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
                 <span />
-                <button style={arrow} onClick={() => tapKey(KEY.left, 220)}>←</button>
+                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.left, 220)}>←</button>
                 <span />
-                <button style={arrow} onClick={() => tapKey(KEY.right, 220)}>→</button>
+                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.right, 220)}>→</button>
                 <span />
-                <button style={arrow} onClick={() => tapKey(KEY.down, 220)}>↓</button>
+                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.down, 220)}>↓</button>
                 <span />
               </div>
 
               {keys.map((ch) => (
-                <button key={ch} data-doskey={ch} style={cmd} onClick={() => tapLetter(ch)}>{ch}</button>
+                <button key={ch} data-doskey={ch} className="dosbtn" style={cmd} onClick={() => tapLetter(ch)}>{ch}</button>
               ))}
 
-              <button style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
-              <button style={btn} onClick={() => tapKey(KEY.enter)}>↵</button>
-              <button style={btn} onClick={() => tapKey(KEY.space)}>␣</button>
+              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
+              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>↵</button>
+              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>␣</button>
               <button
                 data-dos="sheet-toggle"
+                className="dosbtn"
                 aria-expanded={sheetOpen}
                 onClick={() => setSheetOpen((s) => !s)}
                 style={{ ...btn, color: sheetOpen ? '#fde68a' : '#aaa', borderColor: sheetOpen ? '#a16207' : '#444' }}
@@ -252,7 +304,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     color: '#ccc', fontFamily: 'monospace', fontSize: 15, caretColor: '#fff',
                   }}
                 />
-                <button type="submit" style={{
+                <button type="submit" className="dossend" style={{
                   flexShrink: 0, background: '#1a3a1a', border: '1px solid #2a6a2a', borderRadius: 6,
                   color: '#4ade80', fontFamily: 'monospace', fontSize: 13,
                   padding: '5px 14px', cursor: 'pointer',
