@@ -2051,26 +2051,34 @@ const SuperMarioGame = () => {
         }
 
         const drawHUD = () => {
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'
-            ctx.fillText('MARIO', 16, 14)
-            ctx.fillText(String(score).padStart(6, '0'), 16, 26)
-            // coin
-            ctx.fillStyle = C.coin; ctx.fillRect(96, 18, 6, 8)
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.fillText('x' + String(coins).padStart(2, '0'), 106, 26)
+            // Dark scoreboard strip (NES look) so text/icons stay legible over
+            // parallax clouds and tiles. Kept off the DOM WATCH pill's top-right
+            // zone: TIME column ends at x=206.
+            ctx.fillStyle = '#000000'
+            ctx.fillRect(0, 0, VIEW_W, 31)
+            const white = C.white
+            ctx.font = 'bold 10px monospace'
+            // MARIO + score (left)
+            ctx.fillStyle = white; ctx.textAlign = 'left'
+            ctx.fillText('MARIO', 8, 13)
+            ctx.fillText(String(score).padStart(6, '0'), 8, 25)
+            // coin icon + count
+            ctx.fillStyle = C.coin; ctx.fillRect(58, 17, 6, 8)
+            ctx.fillStyle = white
+            ctx.fillText('x' + String(coins).padStart(2, '0'), 68, 25)
+            // WORLD + level (center)
             ctx.textAlign = 'center'
-            ctx.fillText('WORLD', 160, 14)
-            ctx.fillText(level.id, 160, 26)
+            ctx.fillText('WORLD', 122, 13)
+            ctx.fillText(level.id, 122, 25)
+            // lives: mini red-hat head + count (center-right)
+            ctx.fillStyle = C.marioRed; ctx.fillRect(146, 17, 6, 5)
+            ctx.fillStyle = C.marioSkin; ctx.fillRect(147, 22, 4, 3)
+            ctx.fillStyle = white; ctx.textAlign = 'left'
+            ctx.fillText('x' + lives, 156, 25)
+            // TIME (right; kept clear of the DOM WATCH pill)
             ctx.textAlign = 'right'
-            ctx.fillText('TIME', 240, 14)
-            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 240, 26)
-            // lives
-            ctx.textAlign = 'left'
-            ctx.fillStyle = C.marioRed; ctx.fillRect(150, 18, 6, 5)
-            ctx.fillStyle = C.marioSkin; ctx.fillRect(151, 23, 4, 3)
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.fillText('x' + lives, 160, 26)
+            ctx.fillText('TIME', 206, 13)
+            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 206, 25)
         }
 
         const centerText = (lines, y0 = VIEW_H / 2 - (lines.length - 1) * 8) => {
