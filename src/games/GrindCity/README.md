@@ -12,7 +12,7 @@ the park and every trick name are ours.
 | `park.js` | **the surface** — one analytic height field `parkHeight(x,z)` + normals, plus `RAILS`, `LETTERS`, `GAP`, `spawn()`. The renderer builds its meshes from the same math the physics rides, so the board can never sink into or float over visible geometry. |
 | `sim.js` | **pure rules** — `step(state, input)` advances one fixed tick; no DOM, no three.js, no randomness (a seeded run replays identically). Ground-following riding, ollie/grab/kickflip, manuals, rail auto-latch, rail grabs, coping stalls, combo scoring, bails, the S-K-A-T-E goals, run clock. |
 | `planner.js` | **the bot** — rule-based autopilot that follows waypoint bearings, times ollies off ramps and rails, and collects the letters. It drives attract mode *and* proves the park is winnable (`grindcheck` refuses to merge if the bot can't score a win). |
-| `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/balance), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. |
+| `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/push/balance — slice 32 closed the mirror's last hole), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. |
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
@@ -1626,7 +1626,8 @@ every seed (push stamped at its spawn crawl). Loop v3 sometimes coasts a long
 flat while holding pump across the bottom and gets pushed by accident —
 teachOn never opens on v3, so the thinker never gets promised a verb it
 never kicks on purpose (the searcher's own carry stays honest gap #1's
-re-grind).
+re-grind). *(Both clauses since amended: slice 31 shipped the carry; slice
+32 teaches the thinker to kick on purpose — see "Thinker pushes" below.)*
 
 No sim change: RUN_V 11 frozen, witness 19280/tick 1203 and searched
 21940/tick 1428 byte-identical — a teacher touches presentation only.
@@ -1688,7 +1689,8 @@ The new searched line: commits the off=6 flip (the candidate whose rollout
 *reports* letter E), banks Flip+Gap+E+K+A, lands soft (widest touchdown
 swing < 30°), and wins at **20702/tick 1140** — fewer points than the old
 greedy 21940 by design: the letter line gives up chain depth and buys the
-win path. Zero bails, five seeds, seed-invariant.
+win path. Zero bails, five seeds, seed-invariant. (Tick is 1089 as of slice
+32 — the score pin holds, the clock shortened; see *Thinker pushes* below.)
 
 Harness: `npm run grindcheck` (+7 slice-31 laws — carry twin + one-place
 source, letter-share unit on the exported `searchValue`, swing-debt units
@@ -1697,8 +1699,56 @@ the same step), letters-over-chains commit (off=6 flip, E banked, win,
 seed-invariant ×5), soft-touchdown consistency on the live v3 line, and the
 load-bearing horizon) and five mutants (`carryroll`, `skewsched`,
 `lettercheap`, `softowe`, `postnarrow`). Slice-29's "searched byte-identical"
-honesty law is retired by design and replaced by the 20702/1140 pin; the
-slice-29 witness law keeps its shape at 19380/1103.
+honesty law is retired by design and replaced by the 20702/1140 pin (since
+slice 32: 20702/1089); the slice-29 witness law keeps its shape at
+19380/1103.
+
+## Thinker pushes (#3941 slice 32): the attract rides the verb it names
+
+Slice 29 gave the sim push; slice 30 named it on the chip. The thinking
+attract still never kicked *on purpose* — its honest gap, since the day it
+opened: `drive()` mirrors the planner's steering, pump and grind balance,
+and it mirrored everything **except** planner's slice-29 push press. Every
+candidate and every base was therefore priced on a line that crawls the
+plazas before the pump catches — and a probe through the exported value law
+confirmed nothing was there to commit: at every flat the searched line meets,
+a push gains Δvalue ≈ +3 against the commit margin of 40 (the line crosses
+most flats at 6–10 m/s, above the cap; where it is slow, the payoff is
+carry, not a trick). Push was never missing from the *search* because push
+is not a trick to search — it is a drive law the mirror dropped.
+
+**The fix is one line** (`search.js`, `drive()`): press B where planner
+presses — `|lastSlope| < 0.18 && speed < 5 && grounded`, verbatim from
+planner's push press, placed right after the pump gate. The gates stay
+disjoint (`x > 0.18` vs `|x| < 0.18`: one crouch, one verb), the teaching
+speed matches the coach chip's gate (slice 30's `speed < 5` — one verb,
+three modules, one number), and every kick the sim grants is pressed
+(`|lastSlope| ≤ gm`). The residual is the planner's own: exactly one press
+per line lands on a cross-slope where the board refuses to kick — the
+`|slope|` view cannot see magnitude, and a press at a refusal costs nothing.
+
+**What the line gained.** Physics untouched (witness byte-frozen at
+**19380/tick 1103**), score untouched: **20702** on every seed — but the
+THINKING rider now audibly crouches and kicks off the stalled drop-in plaza
+(**83 granted kick-ticks** a run, plaza leaves at **4.62 m/s** where it used
+to crawl out at 3.75), and the line finishes at **tick 1089 — 51 ticks
+earlier**, beating the frozen witness clock for the first time. The cabinet's
+own pad-poll predicate (`demoMark('push')` — held B, flat, grounded, under
+the cap) fires on the v3 line, so the attract demonstrates the verb the chip
+names: read = ride, now from the inside. Zero bails, five seeds,
+seed-invariant. Push never joins the *candidate* space — the search has no
+reason to: a kick priced from inside a rollout is already in every base, and
+choosing when to crouch is the drive law's earned route knowledge, exactly
+like pump.
+
+Harness: `npm run grindcheck` (+5 slice-32 laws — mirror real (planner line
++ pump gate + tick order), three-module teaching speed, never-over-promise
+(0 presses at or above 5, five seeds), the kick load-bearing (80+ granted
+ticks, plaza exit ≥ 4.5, 20702/t1089 win), and the thinker earns its own
+word) and three mutants (`thinkpush` deletes the line, `thinkfast` loosens
+the teaching speed to 9, `thinkair` drops the air gate). The searched pin
+moves with the clock: **20702/tick 1089**, re-grounded honestly (score
+identical; the mirror shortened the line, physics untouched).
 
 ## Honest gaps
 
@@ -1711,14 +1761,19 @@ slice-29 witness law keeps its shape at 19380/1103.
   0.10 is held — loosening turn-drag too would re-roll the pipe lines a
   second time in one slice, and the letter-corridor proof budget says one
   physics change per re-grind.
-- **Open since #3941 slice 29:** the coach chips never name the push, and the
+- ~~**Open since #3941 slice 29:** the coach chips never name the push, and the
   thinking attract (loop v3) never kicks — its route lives in rollouts, and
-  push-on-flat there changes every candidate's value. **Closed by #3941 slice
-  30 for the chips and every taught loop:** PUSH OFF is a named, gated,
-  demonstrated seventh word (see "Teach the push" below). **Still honest:** v3
-  still never kicks on purpose — its route is priced in rollouts that never
-  learn the verb; the only push it rides is an accident of holding pump across
-  a long flat, and teachOn keeps the lesson away from that loop.
+  push-on-flat there changes every candidate's value.~~ **Closed by #3941
+  slice 30 for the chips and every taught loop:** PUSH OFF is a named, gated,
+  demonstrated seventh word (see "Teach the push" below). **Closed by #3941
+  slice 32 for the thinker:** drive() mirrors planner's push press verbatim —
+  the v3 line now kicks on purpose (83 granted ticks, plaza exits at 4.62
+  instead of 3.75, wins at 20702/tick 1089, 51t earlier; see "Thinker
+  pushes" below). **Still honest:** push stays out of the *candidate* space
+  by design — it is a drive law priced into every base, not a trick to
+  search; and the mirrored `|slope|` view still carries one press per line
+  onto a cross-slope where the board refuses (the planner's own residual,
+  free of cost).
 
 - **Still open after #4173:** only the deck rack hangs per-brand graphics —
   helm, pad and skate rows share one silhouette per slot (the swim cap reads
