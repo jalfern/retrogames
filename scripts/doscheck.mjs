@@ -99,7 +99,29 @@ for (const n of [1, 2, 3, 4, 5]) {
     r.check(`ultima${n}: boot legend covers every bar verb`,
       barKeys.length >= 6 && missing.length === 0,
       `bar=${barKeys.join('')} missing=${missing.join('') || '-'}`)
+    // #4145 — the sheet line must have content of its own: registry letters
+    // beyond the bar (own entry only — cut at the next `path:` so a neighbor's
+    // verbs can't pad this title's count). Gut a title's controls and this pin
+    // goes red instead of the sheet line silently going vacuous.
+    const nextAt = gamesSrc.indexOf('path:', at + label.length)
+    const ownBlock = nextAt > at ? gamesSrc.slice(at, nextAt) : ctrlBlock
+    const own = new Set()
+    for (const c of ownBlock.matchAll(/"([A-Z]): |'([A-Z]): /g)) own.add(c[1] || c[2])
+    const deep = [...own].filter((k) => !barKeys.includes(k))
+    r.check(`ultima${n}: registry names verbs beyond the bar (sheet line non-empty)`,
+      deep.length >= 1, `bar=${barKeys.join('')} sheet=${deep.join('') || '-'}`)
   }
+  // #4145 — the sheet-verb line: teaches every registry letter the bar omits,
+  // from the SAME per-title controls as the bar legend, and pairs are nbsp-bound
+  // so the card wraps between verbs, never mid-pair ("· Z" / "ZTATS" was the
+  // before-shot). Mutants: drop the line → renders red; build it from a shared
+  // map → builds red; join pairs with a plain space → nbsp red.
+  const sheetBuilds = /Object\.keys\(verbWords\)/.test(shellSrc) && /!keys\.includes\(ch\)/.test(shellSrc)
+  const sheetRenders = /sheetLegend &&/.test(shellSrc) && />\s*\{sheetLegend\}\s*</.test(shellSrc)
+  r.check('dosshell: boot card also teaches the sheet verbs (registry letters minus the bar)',
+    sheetBuilds && sheetRenders, `builds=${sheetBuilds} renders=${sheetRenders}`)
+  r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
+    /\\u00A0/.test(shellSrc), 'nbsp pairing present')
 }
 
 const until = (page, fn, secs, arg) =>

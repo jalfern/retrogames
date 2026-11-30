@@ -188,7 +188,23 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     const m = /^([A-Z]): (.+)$/.exec(c)
     if (m && !verbWords[m[1]]) verbWords[m[1]] = m[2].split(/[\s/(]+/)[0].toUpperCase()
   }
-  const legend = keys.map((ch) => (verbWords[ch] ? `${ch} ${verbWords[ch]}` : null)).filter(Boolean).join(' · ')
+  // Pairs are nbsp-bound (#4145): a line break can land between verbs but
+  // never between a key and its word — the before-shot wrapped "· Z" / "ZTATS".
+  const nb = '\u00A0'
+  const verbPair = (ch) => `${ch}${nb}${verbWords[ch]}`
+  const legend = keys.map((ch) => (verbWords[ch] ? verbPair(ch) : null)).filter(Boolean).join(' · ')
+  // Sheet verbs (#4145). ULTIMA III answers eighteen single-key verbs; the bar
+  // carries eight and the ⌨ sheet the rest — but the sheet is 36 unlabeled
+  // letters, so the cold boot taught only half the wall. The card has the
+  // minute or two, so teach the whole game: every registry letter the bar
+  // omits, in registry order, dimmer below the bar line and prefixed with the
+  // ⌨ glyph so it reads as the sheet's key. Same per-title truth law as
+  // #4140 — words come from THIS title's own controls (U1 S=Steal, U4
+  // S=Search), and titles with no letter verbs (KQ, Zork) simply stay quiet.
+  const sheetLegend = (() => {
+    const rest = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map(verbPair)
+    return rest.length ? `\u2328${nb}${rest.join(' · ')}` : ''
+  })()
 
   return (
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
@@ -234,6 +250,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 {legend && (
                   <div aria-hidden="true" style={{ marginTop: 18, maxWidth: 560, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
                     {legend}
+                  </div>
+                )}
+                {sheetLegend && (
+                  <div aria-hidden="true" style={{ marginTop: 10, maxWidth: 660, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                    {sheetLegend}
                   </div>
                 )}
               </div>
