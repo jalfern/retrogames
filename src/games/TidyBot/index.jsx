@@ -39,6 +39,7 @@ const TIDY_ATTRACT = [
     'APPLES IN THE WASHER? WRONG STOW — RESCUE IT AND RE-STOW',
     'TOSS A PLATE ONTO THE TILES AND IT SHATTERS (−40)',
     'GENTLE PLACES PAY TIDY POINTS — THROWN JAMS PAY LESS',
+    'PRESS T FOR PAPERCRAFT MODE — A CUT-PAPER LOOK AT THE HOUSE',
     'TAP OR CLICK THE FLOOR — THE BOT GLIDES THERE AROUND THE DOORS',
     'CARRY TWO AT ONCE — GRAB A SECOND, PLACE THEM ONE BY ONE',
     'TAP AN ITEM ON AN OPEN RACK — B PULLS OUT THAT ONE',
@@ -801,11 +802,18 @@ const TidyBotGame = () => {
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-black select-none">
             <div ref={stageRef} className="relative w-full max-w-[720px] aspect-[320/240]" style={{ imageRendering: 'pixelated' }} />
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
-            <div className="absolute bottom-1 left-2 font-mono text-[10px] text-amber-200/60 pointer-events-none">
-                <span ref={setHud('levelTag')}>KITCHEN / LIGHT DRIZZLE</span> · A: use · B: toss/pull · tap floor to glide · tap rack item to aim · T: style
-            </div>
-            {/* #3078 SKINS — the look toggle; classic is the default, papercraft the reimagine */}
-            {!paused && (
+            {/* #4134 art pass: one short centered line clear of the pads, and it clocks
+                out of attract — the rotating attract copy already teaches the verbs, and
+                stacked over the STYLE pill + WATCH pill it broke ART.md bar 6. */}
+            {screen !== 'attract' && (
+                <div className="absolute bottom-1 inset-x-0 text-center font-mono text-[10px] text-amber-200/60 pointer-events-none whitespace-nowrap">
+                    <span ref={setHud('levelTag')}>KITCHEN / LIGHT DRIZZLE</span> · A USE · B TOSS · T SKIN
+                </div>
+            )}
+            {/* #3078 SKINS — the look toggle; classic is the default, papercraft the reimagine.
+                #4134: clocks out of attract — it printed straight across the "Y — WATCH THE
+                PROVEN ROUTE" hint line there; the rotating copy teaches T instead. */}
+            {!paused && screen !== 'attract' && (
                 <button
                     type="button"
                     aria-label="toggle art style"
