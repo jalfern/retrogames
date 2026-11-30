@@ -70,8 +70,21 @@ const PolarityGame = () => {
         const evLog = []
         const parts = []
         const tele = []
+        // Deterministic sky — seeded mulberry32 (decoration only; the sim
+        // never sees it). One star per cell, sized and tinted for a 224x288
+        // arcade glance: a 96-star field reads as a starlit night, not a void.
+        const skyRng = (() => { let seed = 0x9a31; return () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })()
         const stars = []
-        for (let i = 0; i < 50; i++) stars.push([Math.random() * W, Math.random() * H, 0.2 + Math.random() * 0.9])
+        for (let i = 0; i < 96; i++) {
+            const big = i < 6, mid = i >= 6 && i < 19
+            stars.push({
+                x: skyRng() * W, y0: skyRng() * H, sp: 0.2 + skyRng() * 0.9,
+                size: big ? 2.6 : mid ? 2.0 : 1.4,
+                base: 0.35 + skyRng() * 0.6,
+                tone: skyRng() < 0.16 ? '#ffe3c4' : skyRng() < 0.5 ? '#cfeaff' : '#ffffff',
+                ph: skyRng() * Math.PI * 2, rate: 0.05 + skyRng() * 0.08,
+            })
+        }
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -190,14 +203,38 @@ const PolarityGame = () => {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             if (shake > 0) shake *= 0.85; if (shake < 0.4) shake = 0
-            ctx.fillStyle = '#05060f'
+            // Sky: a deep vertical gradient with a soft aurora wash up top and
+            // a faint purple pool low down — layered fills, the era's flat
+            // look over black, not one flat fill.
+            const sky = ctx.createLinearGradient(0, 0, 0, H)
+            sky.addColorStop(0, '#0d1226')
+            sky.addColorStop(0.55, '#070a18')
+            sky.addColorStop(1, '#04050d')
+            ctx.fillStyle = sky
+            ctx.fillRect(0, 0, W, H)
+            const wash = ctx.createRadialGradient(W * 0.5, 30, 4, W * 0.5, 30, 165)
+            wash.addColorStop(0, 'rgba(88,110,196,0.18)')
+            wash.addColorStop(1, 'rgba(88,110,196,0)')
+            ctx.fillStyle = wash
+            ctx.fillRect(0, 0, W, H)
+            const pool = ctx.createRadialGradient(W * 0.72, H * 0.94, 4, W * 0.72, H * 0.94, 130)
+            pool.addColorStop(0, 'rgba(126,58,180,0.14)')
+            pool.addColorStop(1, 'rgba(126,58,180,0)')
+            ctx.fillStyle = pool
             ctx.fillRect(0, 0, W, H)
             const tk = gs.tick
-            for (const [x, y0, sp] of stars) {
-                const y = (y0 + tk * sp * 0.35) % H
-                ctx.fillStyle = sp > 0.75 ? '#7d8bbf' : '#333c63'
-                ctx.fillRect(x, y, 1.4, 1.4)
+            for (const st of stars) {
+                const y = (st.y0 + tk * st.sp * 0.35) % H
+                ctx.globalAlpha = st.base * (0.55 + 0.45 * Math.sin(tk * st.rate + st.ph))
+                ctx.fillStyle = st.tone
+                ctx.fillRect(st.x, y, st.size, st.size)
             }
+            ctx.globalAlpha = 1
+            const vign = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.25, W / 2, H * 0.5, H * 0.88)
+            vign.addColorStop(0, 'rgba(0,0,0,0)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.42)')
+            ctx.fillStyle = vign
+            ctx.fillRect(0, 0, W, H)
             ctx.save(); ctx.translate(sx, sy)
             // telegraphs: the promise the script made warnT ticks ago
             for (const t of tele) {
