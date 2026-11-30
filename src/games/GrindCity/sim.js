@@ -598,10 +598,23 @@ function tryLatch(s) {
         // #3941 slice 25 — GRAB THE LATCH: the rail is a landing surface too.
         // land() pays a registered grab; until now tryLatch ate it — grabbing
         // on the way to a rail lost the points a bare landing would have paid.
-        // The grab pays here exactly as it pays on concrete (same pool, same
-        // uniqueness law). Flips/spins at a latch are untouched — recorded
-        // honest gap; this slice is the grab.
-        if (s.airTrick && s.airTrick.grab) addTrick(s, s.airTrick.grab, TRICK_PTS.Grab)
+        // #3941 slice 26 — FLIP INTO THE LATCH: the rail pays the board's
+        // rotation tricks too. A flip or spin that FINISHED before the deck
+        // caught the rail banks here at land()'s own completion margins (kick-
+        // flip to rail, 360 to rail — the genre's rail-approach verbs), same
+        // pool, same uniqueness law. The margins reuse land()'s constants so
+        // "a finished trick pays the rail exactly what it pays concrete" is one
+        // law, not two. The rail stays a forgiving catch: a rotation STILL
+        // turning when the rail arrives neither pays nor bails — it just rides
+        // the rail. Hard concrete bails a short rotation; that all-or-nothing
+        // law lives in land() and is untouched here.
+        if (s.airTrick) {
+            const at = s.airTrick
+            const padDeg = s.rig.land * RIG_LAND
+            if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
+            if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, 'Spin', TRICK_PTS.Spin)
+            if (at.flip !== 0 && Math.abs(at.flipRot) >= 300 - padDeg) addTrick(s, 'Flip', TRICK_PTS.Flip)
+        }
         s.airTrick = null
         s.stats.grinds++
         if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)
