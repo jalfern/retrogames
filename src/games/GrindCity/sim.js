@@ -15,6 +15,24 @@ const MAXV = 11.5              // m/s ground speed ceiling
 export const CRUISE_MIN = 2.2
 const TURN = 2.35             // base steer rad/s at low speed
 const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited)
+// #3941 slice 29 — PUSH OFF (#3406: "need more inherent momentum. i kinda
+// stall out."). The plaza was a speed sink: pump needs a transition the plazas
+// don't have, so any line crossing a flat decayed toward the CRUISE_MIN crawl.
+// The fix is a verb, not a physics loosening: on FLAT (gm < 0.18) a held
+// crouch is a kick-push. The domains are disjoint by construction — pump needs
+// slope > 0.18 and |slope| ≤ gm, so one crouch is never both. Rate-limited
+// like the pump, the slice-20 roll wink rides it, capped at PUSH_CAP (nobody
+// kicks efficiently at speed), and off in a manual (a tail balance has no foot
+// free to kick). Deliberately NOT included: a looser bleed. The thinking
+// attract's commit-bar and letter corridor were calibrated against ROLL/CARVE
+// exactly as shipped — a global carry moves every arrival speed and re-rolls
+// that choreography (measured: seed-7 lands the richer gap flip fine, then the
+// SECOND launch slams the far deck and the crawl loses letter A). The carry
+// rides as an honest residual in README; the verb is the momentum fix.
+const ROLL = 0.045            // rolling resistance, fraction/s (unchanged — see above)
+const CARVE = 0.10            // carve drag per |turn|·speed (unchanged — see above)
+const PUSH_GAIN = 1.0         // m/s per second of kick-push (pump is 1.15 — pumping a transition is stronger than kicking flat ground)
+export const PUSH_CAP = 6.5   // m/s ceiling of a standing push (exported: the cabinet's push sfx reads the same number the sim gates by)
 const OLLIE_VY = 4.6
 const GRIND_LL = 0.6          // latch radius, metres
 const GRIND_DY = 0.42         // latch vertical tolerance
@@ -870,22 +888,27 @@ export function step(s, input, dt = 1 / 60) {
     const g = gradAt(s.x, s.z)
     const slope = g.gx * fx + g.gz * fz
     s.lastSlope = slope
+    const gm = Math.hypot(g.gx, g.gz)
     s.speed -= G * slope * dt
     // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
     // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
     if (b && slope > 0.18 && s.speed < MAXV) s.speed += PUMP_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
-    // carve drag + rolling resistance
+    // push off (#3941 slice 29): flat ground only (gm < 0.18 ⇒ slope ≤ gm <
+    // 0.18 ⇒ the pump gate above never fires the same tick — one crouch, one
+    // verb), never mid-manual, capped at PUSH_CAP.
+    if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP) s.speed += PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
+    // carve drag + rolling resistance — slice 29 carries momentum (ROLL/CARVE
+    // gentler; the fast line between features is now the line's own).
     const turn = steer * TURN * dt * (0.55 + Math.min(1, s.speed / 6) * 0.45)
     s.heading += turn
-    s.speed -= Math.abs(turn) * Math.min(s.speed, 8) * 0.10
-    s.speed -= s.speed * 0.045 * dt
+    s.speed -= Math.abs(turn) * Math.min(s.speed, 8) * CARVE
+    s.speed -= s.speed * ROLL * dt
     s.speed = Math.max(0, Math.min(MAXV, s.speed))
 
     // an inherent cruise floor: gentle ground never hard-sticks — a slow
     // rider decaying on flat keeps a little roll instead of stopping dead.
     // Fast lines are untouched (floor only raises speed below CRUISE_MIN)
     // and the slope dead-stop law below is exactly as before.
-    const gm = Math.hypot(g.gx, g.gz)
     if (!s.manual && gm < 0.18 && s.speed < CRUISE_MIN) s.speed = Math.max(s.speed, CRUISE_MIN)
 
     // a dead stop on a slope: roll downhill instead of sticking

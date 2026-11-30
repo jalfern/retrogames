@@ -206,6 +206,14 @@ function botInner(st, bot) {
     // pump the transitions
     if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
 
+    // #3941 slice 29 — PUSH OFF: a stalled flat crawl was the complaint itself
+    // (#3406), so the autopilot kicks too — slow, flat, grounded, not mid-
+    // grind. st.slope is the signed view along the heading; the sim gates push
+    // on gradient magnitude, so |slope| here never asks for a push the sim
+    // would grant less of (whenever the sim allows it, |slope| ≤ gm < 0.18 and
+    // this presses). Pump and push can never share a tick — disjoint gates.
+    if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
+
     if (bot.cool > 0) bot.cool--
     return pad
 }

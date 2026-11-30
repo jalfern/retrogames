@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -125,7 +125,7 @@ const cycleReplaySpeed = (s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1)
 const MESSAGES = [
     'RUN 01 · SCORE TARGET · S-K-A-T-E · THE GAP',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
-    'B = PUMP SLOPES · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
+    'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
     'HOLD B ON A RAIL = FEEBLE / CROOKED · ARROW-KEY TO BALANCE',
     '↓+A AT A LIP = STALL · LEAN THE METER · PRESS A TO POP',
     'OLLIE ONTO A RAIL TO GRIND · STEER TO BALANCE',
@@ -1181,7 +1181,9 @@ const GrindCityGame = () => {
                 if (e === 'revert') revertCam = 0.9   // ride the wall out in the wide lens (#3941)
             }
             tickEvents = []
-            if (pad().b && (st.slope > 0.18 || st.grinding) && pumpCd <= 0 && screenRef.current === 'play') {
+            // slice 29: the kick-push earns its own crouch click — flat, slow,
+            // grounded, cap not reached — same tone family as the pump.
+            if (pad().b && (st.slope > 0.18 || st.grinding || (!st.air && !st.manual && Math.abs(st.slope) < 0.18 && st.speed < PUSH_CAP)) && pumpCd <= 0 && screenRef.current === 'play') {
                 AC.playTone(200 + st.speed * 20, 0.05, 'triangle', 0.05); pumpCd = 6
                 if (st.slope > 0.18) markBeat('pump')   // pumped a real slope — beat demonstrated
                 if (st.grinding) markBeat('grind')       // #4080: held B ON the rail — the feeble verb, performed

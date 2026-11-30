@@ -35,7 +35,8 @@ if (MUTI > -1 && !MUT) {
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
         'latcheat', 'fliplatcheat', 'sealhold', 'sealgate', 'sealamnesia',
         'spotscal', 'spotdepth', 'spotcap', 'spotvis', 'spotchip', 'spotcard',
-        'lipcatch']
+        'lipcatch',
+        'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -3354,13 +3355,22 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
     ok('#3941 slice 20 ROLL: pumping the drop-in on top skates pulls measurably ahead of the barefoot twin — same seed, same held B',
         (() => {
-            const drive = (rig) => {
+            // Re-grounded by slice 29: the old probe read the twins' instantaneous
+            // speed after 365 ticks of the full drop-in route, and slice 29's push
+            // verb shifted the phase enough for the twins to end mid-slope at
+            // different parts of the line. The law is the same — held B on a pump
+            // face pays more on rolled wheels — but the twin now climbs the far
+            // pipe wall head-on: uniform gm ≥ 0.28 the whole climb, so it is the
+            // pump's own domain (push is flat-only; the pump gate fires the whole
+            // way) and nothing else touches the delta. Deterministic, phase-free.
+            const climb = (rig) => {
                 const s = S20.makeGame(5, 'run'); s.phase = 'play'
                 if (rig) S20.applyRig(s, rig)
-                for (let i = 0; i < 365; i++) S20.step(s, IN(false, true))
+                s.x = -40; s.z = 0; s.y = parkHeight(-40, 0); s.heading = Math.PI; s.speed = 4.5; s.vy = 0; s.air = false
+                for (let i = 0; i < 60; i++) S20.step(s, IN(false, true))
                 return stateOf(s)
             }
-            const bare = drive(null), rolled = drive({ roll: 4 })
+            const bare = climb(null), rolled = climb({ roll: 4 })
             return bare.phase === 'play' && rolled.phase === 'play' && rolled.speed - bare.speed > 0.06 && rolled.speed - bare.speed < 1.5
         })())
     ok('#3941 slice 20 SAVE: a lid eats the FIRST slam — chain dies (rules), rider keeps feet (0.45 s up not 1.15), `save` clacks its own event — and the second slam is a full tumble',
@@ -3990,6 +4000,135 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         /const dyDown = r\.lip \? GRIND_DY \+ LIP_DOWN : GRIND_DY/.test(simRaw28)
         && /id: 'ledge'[^}]*\blip: true\b/.test(parkRaw28)
         && (parkRaw28.match(/\blip: true\b/g) || []).length === 1)
+}
+
+// ── PUSH OFF (#3941 slice 29) — the plazas finally have a verb (#3406:
+// "need more inherent momentum. i kinda stall out."). A held crouch on FLAT
+// (gm < 0.18) is a kick-push: PUSH_GAIN 1.0 m/s² (pump is 1.15 — pumping a
+// transition beats kicking flat ground), capped at PUSH_CAP 6.5 (nobody kicks
+// efficiently at speed), off mid-manual, and the slice-20 roll wink rides the
+// gain. The domains are disjoint by construction — pump needs slope > 0.18
+// while push needs the gradient magnitude < 0.18, and |slope| ≤ gm, so one
+// crouch is never both. The bleed (ROLL/CARVE) is deliberately UNTOUCHED:
+// the thinking attract's commit-bar and letter corridor were calibrated
+// against it (measured — a looser bleed makes the flip line reach the far
+// deck only to lose letter A in the post-landing crawl; the carry rides as
+// README honest residual). The reciting bots kick stalled crawls, so the
+// witness line finishes 83 ticks earlier at the SAME frozen score, and the
+// searched line is byte-identical — the thinkers never learned the verb.
+{
+    const simRaw29 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const planRaw29 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const PUSH_CAP29 = 6.5
+    const simMut29 = MUT === 'pushoff'
+        ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (false && b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)')
+        : MUT === 'pushcap'
+            ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && !s.manual && gm < 0.18 && s.speed < MAXV)')
+            : MUT === 'pushslope'
+                ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && !s.manual && gm < 1.9 && s.speed < PUSH_CAP)')
+                : MUT === 'pushmanual'
+                    ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && gm < 0.18 && s.speed < PUSH_CAP)')
+                    : MUT === 'pushroll'
+                        ? simRaw29.replace('PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt', 'PUSH_GAIN * dt')
+                        : simRaw29
+    const S29 = simMut29 === simRaw29 ? { makeGame, step, stateOf, applyRig } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut29
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const planMut29 = MUT === 'pushwitness'
+        ? planRaw29.replace('st.speed < 5 && !st.air && !st.grinding', 'st.speed < 0 && !st.air && !st.grinding')
+        : planRaw29
+    const P29 = planMut29 === planRaw29 ? { makeBot, botPad } : await import(
+        'data:text/javascript;base64,' + Buffer.from(planMut29).toString('base64'))
+    const IN29 = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, ...o })
+    const FLAT29 = { x: -24, z: -12 }   // the pipe's dead-flat floor aimed south down
+    // the pipe axis into the open south-west deck — 30+ m of gm = 0, a metre clear
+    // of the pipe rails' line (x −25/−45)
+    const plant29 = (sd, over = {}) => {
+        const s = S29.makeGame(sd, 'run'); s.phase = 'play'
+        s.x = FLAT29.x; s.z = FLAT29.z; s.y = parkHeight(s.x, s.z)
+        s.heading = -Math.PI / 2; s.speed = 3; s.vy = 0; s.air = false
+        Object.assign(s, over)
+        return s
+    }
+    const pushRun29 = (sd, secs, on, over = {}) => {
+        const s = plant29(sd, over)
+        let t = 0; const n = Math.round(secs * 60)
+        while (t++ < n) S29.step(s, IN29({ ...over.pad, b: on }))
+        return s.speed
+    }
+
+    ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.0 m/s per second from a crawl, seed-invariant, and no coast does it',
+        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 0.8 && d <= 1.2 }),
+        JSON.stringify([5, 7, 11, 23, 42].map((sd) => (pushRun29(sd, 1, true) - pushRun29(sd, 1, false)).toFixed(2))))
+
+    ok('#3941 slice 29 the push is capped — long-held kicks converge to PUSH_CAP 6.5 and never cross it (momentum is earned, not free speed), while a board already above the cap coasts exactly as if B were never pressed',
+        (() => {
+            let mx = 0
+            const s = plant29(7); let t = 0
+            while (t++ < 600) { S29.step(s, IN29({ b: true })); mx = Math.max(mx, s.speed) }
+            const highOn = (() => { const s = plant29(7, { speed: 8 }); for (let u = 0; u < 60; u++) S29.step(s, IN29({ b: true })); return s.speed })()
+            const highOff = (() => { const s = plant29(7, { speed: 8 }); for (let u = 0; u < 60; u++) S29.step(s, IN29()) ; return s.speed })()
+            return mx <= PUSH_CAP29 + 0.05 && mx >= PUSH_CAP29 - 0.08 && highOn === highOff
+        })(), 'cap + above-cap silence')
+
+    ok('#3941 slice 29 one crouch, one verb — on a steep face B never pushes: riding down the far pipe wall (gm ≥ 0.28 the whole way) is byte-identical to coast, half a second of descent, zero added speed',
+        (() => {
+            const face = (on) => { const s = plant29(7, { x: -44, z: 0, y: parkHeight(-44, 0), heading: 0, speed: 2 }); for (let t = 0; t < 30; t++) S29.step(s, IN29({ b: on })); return s.speed }
+            const dOn = face(true), dOff = face(false)
+            return dOn === dOff && dOn > 2
+        })(), 'slope exclusion — push is flat-only')
+
+    ok('#3941 slice 29 a tail balance has no foot free to kick — mid-manual B never adds speed (byte-identical decay), and mid-air B is a grab/flip input, never a push',
+        (() => {
+            const man = (on) => { const s = plant29(7, { manual: { t: 0.1 } }); for (let t = 0; t < 60; t++) S29.step(s, IN29({ a: true, b: on })); return s.speed }
+            const air = (on) => { const s = plant29(7, { air: true, vy: 4.6, airTrick: { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }, airVXZ: 3 }); for (let t = 0; t < 30; t++) S29.step(s, IN29({ b: on })); return s.speed }
+            return man(true) === man(false) && air(true) === air(false)
+        })())
+
+    ok('#3941 slice 29 nicer wheels push harder — the roll rung rides the push exactly like the pump (slice 20 wink units), measurably more speed from the same kicks',
+        [5, 7, 42].every((sd) => {
+            const rigPush = (roll) => { const s = S29.makeGame(sd, 'run'); s.phase = 'play'; S29.applyRig(s, { roll }); s.x = FLAT29.x; s.z = FLAT29.z; s.y = parkHeight(s.x, s.z); s.heading = -Math.PI / 2; s.speed = 3; s.vy = 0; s.air = false; for (let t = 0; t < 120; t++) S29.step(s, IN29({ b: true })); return s.speed }
+            const d = rigPush(1) - rigPush(0)
+            return d >= 0.02 && d <= 0.09
+        }))
+
+    ok('#3941 slice 29 the law lives in one place each — sim gates push with `b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP` next to the untouched pump gate `slope > 0.18`, and the bot press mirrors it (`st.speed < 5 && !st.air && !st.grinding`)',
+        /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP\)/.test(simRaw29)
+        && /if \(b && slope > 0\.18 && s\.speed < MAXV\)/.test(simRaw29)
+        && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
+
+    ok('#3941 slice 29 honesty — the witness line still scores EXACTLY 19280 with the same win shape (zero bails, one revert, zero paid airs), and it finishes at tick 1203: the stalled crawls between features are 83 ticks shorter',
+        (() => {
+            const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
+            let t = 0, bail = 0, big = 0, rev = 0
+            while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
+            return S29.stateOf(w).score === 19280 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1203
+        })(), 'frozen score, faster line')
+
+    ok('#3941 slice 29 honesty — the thinking attract never learned the verb: its line is byte-identical at 21940/tick 1428 (the bleed constants that its commit-bar was calibrated against are untouched)',
+        (() => {
+            const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
+            return stateOf(se).score === 21940 && stateOf(se).won && t === 1428
+        })(), 'searchers push nothing yet')
+
+    ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
+        [1, 2, 3, 4, 5].every((v) => {
+            const s = S29.makeGame(7, 'run'); s.phase = 'play'; const b = P29.makeBot(v)
+            let t = 0, bail = 0, sig = false
+            while (!s.done && t++ < 7200) {
+                S29.step(s, P29.botPad(S29.stateOf(s), b))
+                for (const e of s.events) {
+                    if (e === 'bail') bail++
+                    if ((v === 1 && e === 'flip') || (v === 2 && e === 'manual:start') || (v === 3 && e === 'revert') ||
+                        (v === 4 && e === 'grind:start') || (v === 5 && e === 'spot:line')) sig = true
+                }
+                s.events.length = 0
+            }
+            return sig && bail === 0 && s.won
+        }))
 }
 
 if (MUT) {
