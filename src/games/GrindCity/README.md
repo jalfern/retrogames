@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: five beats (pump → lip → grab → manual → grind), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail). |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: six beats (pump → lip → grab → manual → grind → spot), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -747,6 +747,8 @@ word finally rides a real rail.
   the post-rail landing grace, and GRIND earns on the *actual B held on the
   rail* (pad poll, never a bare latch). The chip is rail-bound: no
   `HOLD B ON A RAIL` rides flat concrete past its floor.
+  *(amended by slice 24: the card grew to six — SPOT is loop 5's word, so
+  the RAIL loop signs five of six and no single loop signs the whole card.)*
 - **Harness** — slice-15 laws: the ride (latch ~240 ticks of slide, Feeble
   committed via the **event**, not the held flag; zero bails), the finding
   pinned (A after the grind, win follows the demo), WP_RAIL isolation (v0–v3
@@ -1171,8 +1173,8 @@ Chrome can eat it whole.
 Honest residuals: the `ledge` lip rail is picky to latch (its y is the hard
 edge of the apex window — the `stair` rail is the intended line and the
 sentence never needs the lip); the 600 never scales, so late-game economy
-treats it as one flat wink; and the sentence never appears in the attract
-loop's searches (the bot doesn't know the spot exists yet).
+treats it as one flat wink. ~~the sentence never appears in the attract
+loop's searches~~ — **closed by slice 24** (the SPOT loop performs it, below).
 
 ## Save banks (#3941 slice 23): pads are protection the run can earn
 
@@ -1256,6 +1258,42 @@ Harness: `grindcheck` +7 laws / +5 mutants (`keeptryon`, `equipchime`,
 (mirror lines, precedence in the browser, sticky plate + bubble geometry,
 marks child counts, the flash, and the no-replay law). `npm run grindcheck`,
 `npm run grindshopdrive` (needs `npm run dev`).
+## The sentence rides attract (#3941 slice 24): SPOT, the sixth word
+
+Slice 21 paid the SPOT LINE in live play; a first-time visitor could watch a
+hundred attract loops and never see it. Slice 24 makes the attract teach it
+for real: attract **style v5 (SPOT)** rides the stair spot line through the
+sim, and the teach card grows a sixth word.
+
+- **the line** (`planner.js`, `WP_SPOT`): drop-in speed → the Trench gap →
+  letter E → the far east plaza → an ollie fired deep in the SW turn so the
+  airborne heading-sweep apex lands on the `stair` rail's line (Boardslide,
+  travel −1, ~2 s) → land out → manual. `spot:line` banks **+600 at t=760**,
+  seed-invariant (3/5/7/11/42), zero bails, then the run keeps riding.
+- **the win follows the sentence**: the closing letters ride the pipe, not a
+  flat crawl — at the 2.2 m/s speed floor the bot's steering authority can't
+  hold a 1.5 m line over 26 m (it drifts ~2 m past letter A; that finding is
+  what shaped the route). Post-demo the line dives the pipe mouth, banks
+  letter K off the far-wall U-turn (the slice-15 coping ollie gate extends to
+  v5 @ `i===9`), and sprints the east exit through letter A — the win fires
+  at t=1915, always after the demo. Slice 15's ordering trick at park scale.
+- **the card** (`coach.js`, `index.jsx`): `HINTS` gains `GRIND IT, LAND IT —
+  SPOT LINE +600` (34 chars — the phone-brief cap holds); `pickHint` speaks
+  it at the sim's own arm flag, *above* the grind gate (a spot rail is more
+  than a rail); `LOOP_EXTRA` 5:[`spot`] — loop 5 promises nothing its local
+  doesn't ride (it Boardslides without a grab, and never says GRIND);
+  `DEMO_BEATS` signs off on six words, and the RAIL loop still lights five —
+  never the sixth. The word earns off the sim's own event (`spot:line`).
+- **isolation**: v0–v4 never read `WP_SPOT`; the grind-end waypoint advance
+  is version-gated; the witness (19280) and searched (21940) pins are
+  byte-stable. `grindcheck` adds a cabinet-mirror SPOT drive (chip rings at
+  the arm, reads past its floor, money before the win) and three mutants —
+  `spotpop`, `spotloop`, `spotteach` — all die.
+
+Honest residuals: loop 5 shows four card words (pump/ollie/manual/spot — its
+gap air never grabs and it never grabs the rail), so no single loop signs the
+whole card; the six words close across loops 4+5. The drive leg
+(`grindlinedrive`) must catch loop 5 in-browser to prove the word renders.
 
 ## Cameras and the run replay (#3225)
 
