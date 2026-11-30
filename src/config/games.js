@@ -618,6 +618,11 @@ export const GAMES = [
     },
     {
         path: '/zelda',
+        // #4250 art pass — the HUD band + canvas bottom band are the game's own
+        // (the sand where Link walks) and the fixed JALFERN.COM footer painted
+        // semi-transparent over it in play, both viewports — the entry opts the
+        // footer out (Frogger #3436 precedent).
+        footer: 'none',
         tapStart: true,
         pad: { layout: 'stick', buttons: [{ label: 'B', code: 'KeyX' }], analog: false, supports: ['stick', 'full'], reason: '#3132 chrome audit — HUD band moved to the canvas top strip (NES position), clear of the pad zone; full = d-pad+stick walk, ✕ sword (Space) · ○ B bomb' },
         builtBy: 'forge',

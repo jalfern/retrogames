@@ -4,9 +4,14 @@
 // provable. This suite never asserts a single lucky victory — it asserts the
 // CONTRACTS the route runs on (spans, ledgers, determinism, the bomb-crack
 // physics, and the slack rule), plus a scripted slay of the crack wall.
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
 import { makeGame, step, stateHash } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 let pass = 0, fail = 0
 const ok = (c, m) => { if (c) { pass++; console.log('ok   ', m) } else { fail++; console.log('FAIL ', m) } }
@@ -120,6 +125,20 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(s.price === 5, `slack shop price is ${s.price}`)
     const r = plan({ slack: true })
     ok(r.ticks > 100, `slack autopilot walks too (${r.ticks} ticks, ${r.result})`)
+}
+
+// ---- 0. readability overlay (#4250 art pass) ──────────────────────────────
+{
+    // The fixed JALFERN.COM footer watermark + ZELDA label (App.jsx Layout)
+    // centres at the viewport bottom and paints OVER the sand band where
+    // Link walks — play, at 1280x720 and 440x420. ZELDA's canvas owns its
+    // bottom band, so the entry opts the footer out (Frogger #3436 precedent).
+    const reg = readFileSync(join(HERE, '..', 'src', 'config', 'games.js'), 'utf8').replace(/\/\/.*$/gm, '')
+    const at = reg.indexOf("path: '/zelda'")
+    ok(at >= 0, 'zelda missing from the registry')
+    const nextPath = reg.indexOf("path: '", at + 1)
+    const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+    ok(/footer:\s*'none'/.test(block), "zelda footer over the canvas bottom band: entry must set footer: 'none' (drops the JALFERN.COM watermark + label off the playfield)")
 }
 
 // ---- 7. death is survivable (respawn contract) -----------------------------
