@@ -567,7 +567,7 @@ if (process.argv.includes('--mutant')) {
             '**CLOSED by #3530**:',
             '**Bonus life (#3530):**'],
         ['src/games/SpaceInvaders/README.md', 'the drop BLOCKED marker is stripped (#3582 phantom gap returns)',
-            '**BLOCKED:** the cabinet\'s drop',
+            '**BLOCKED**: the cabinet\'s drop',
             'The cabinet\'s drop'],
     ]
     for (const [F, what, from, to] of MUTANTS) {
