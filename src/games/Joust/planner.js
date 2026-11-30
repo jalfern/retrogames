@@ -4,8 +4,15 @@
 // inputs). Rules, in strict order: dodge the hand, escape the lava, grab the
 // egg, joust the rider — and the joust only ever from above, because the
 // lower lance loses.
+//
+// #4182 adds the last rule: a collision LOOK-AHEAD. The reactive window saw
+// a foe only once the meeting was already level — a bounder hopping up into
+// the pilot's column arrived unseen and won the joust by a hair (wave 3).
+// So the pilot flies its own next second in a cloned world: candidate
+// courses (hold, climb, side-step) run through the REAL sim and the one that
+// survives the meeting — best still winning it — is the one it takes.
 
-import { W, LAVA_TOP, CFG, wrapDelta, groundTopAt } from './sim.js'
+import { W, LAVA_TOP, CFG, wrapDelta, groundTopAt, step } from './sim.js'
 
 const inPit = (gs, x) => groundTopAt(gs, x) === null
 
@@ -42,7 +49,129 @@ function nearestEgg(gs, rd) {
     return best
 }
 
-export function planRider(gs, rd, idlePad = false) {
+// the reflexes shared by the pilot and its inner look-ahead sims: the troll
+// hand eats riders standing under it; a pit under the feet means bail up.
+function handTarget(gs, rd) {
+    let hit = null
+    for (const h of gs.hands) {
+        if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 34 && rd.y > h.y - 26) {
+            hit = { tx: h.x + (wrapDelta(rd.x - h.x) >= 0 ? 64 : -64), ty: 84 }
+        }
+    }
+    return hit
+}
+
+function lavaTarget(gs, rd) {
+    if (inPit(gs, rd.x) && rd.y > 118) {
+        const left = searchSolid(gs, rd.x, -1)
+        const right = searchSolid(gs, rd.x, 1)
+        const dl = left === null ? 1e9 : Math.abs(wrapDelta(left - rd.x))
+        const dr = right === null ? 1e9 : Math.abs(wrapDelta(right - rd.x))
+        let tx = dl <= dr ? left : right
+        if (tx === null) tx = rd.x
+        return { tx, ty: Math.min(rd.y, 118) }
+    }
+    return null
+}
+
+// travel like the original: sideways happens on a lean — glide down the
+// tilt, flap only when the target is ABOVE us. (An earlier build flapped
+// to steer and the net lift pinned the mount to the ceiling: it hovered
+// at y=12 for a whole wave while eggs fell past it.)
+function steerTo(rd, tx, ty) {
+    const out = { l: false, r: false, f: false }
+    const dx = wrapDelta(tx - rd.x)
+    const desiredA = Math.max(-0.8, Math.min(0.8, dx * 0.02))
+    if (rd.a < desiredA - 0.06) out.r = true
+    else if (rd.a > desiredA + 0.06) out.l = true
+
+    const predict = rd.y + rd.vy * 14
+    out.f = predict > ty + 4
+    if (rd.onGround && Math.abs(dx) < 30 && predict > ty - 40) out.f = true
+    if (rd.onGround && ty < rd.y - 20) out.f = true
+    return out
+}
+
+// ---- collision look-ahead (#4182) -------------------------------------------
+// Fly a candidate course in a throwaway copy of the world for LOOK ticks and
+// score what comes back: dying is catastrophic, a won joust or a banked egg
+// is worth the detour. The copy runs the REAL sim, so bounder sit-hop
+// timing, seeking hunters, hands, lava and crumble all answer honestly — no
+// second physics model to drift. Determinism holds: the clone and the input
+// sequence are pure functions of the snapshot.
+const LOOK = 60
+
+function innerInput(igs, id, tx, ty) {
+    const rd = igs.players[id].rider
+    if (!rd || rd.state !== 'alive') return null
+    const haz = handTarget(igs, rd) || lavaTarget(igs, rd)
+    const t = haz || { tx, ty }
+    return steerTo(rd, t.tx, t.ty)
+}
+
+function pinInput(id, inp) {
+    return id === 0
+        ? { l: inp.l, r: inp.r, f: inp.f }
+        : { l2: inp.l, r2: inp.r, f2: inp.f }
+}
+
+// exported for scripts/joustcheck.mjs: the laws interrogate the look-ahead
+// directly (would THIS world pick the surviving course?).
+export function simCourse(gs, id, tx, ty) {
+    let score = 0
+    const igs = structuredClone(gs)
+    for (let t = 0; t < LOOK; t++) {
+        const rd = igs.players[id].rider
+        if (!rd || rd.state !== 'alive' || igs.end) break
+        const inp = innerInput(igs, id, tx, ty)
+        if (!inp) break
+        step(igs, pinInput(id, inp))
+        for (const e of igs.events) {
+            if (e.t === 'death' && e.by === id) score -= 1000 + (LOOK - t) // sooner deaths weigh more
+            else if (e.t === 'joustwin' && e.by === id) score += 150
+            else if (e.t === 'eggget' && e.by === id) score += 60
+            else if (e.t === 'clear') score += 300
+        }
+        igs.events.length = 0
+    }
+    return score
+}
+
+export function bestCourse(gs, id, rd, tx, ty) {
+    // worth a sim only if something hostile can actually reach us soon
+    let near = false
+    for (const e of gs.riders) {
+        if (e.state !== 'hunt') continue
+        if (Math.abs(wrapDelta(e.x - rd.x)) < 96 && Math.abs(e.y - rd.y) < 96) { near = true; break }
+    }
+    if (!near) return { tx, ty }
+    const courses = [
+        [tx, ty, 0],
+        [tx, Math.max(16, ty - 36), 6], // gain height: turn the meeting into OUR joust
+        [tx, Math.min(ty + 44, 196), 6], // dive under a descending foe (bounders sit when they land)
+        [tx - 70, Math.min(ty, 150), 14], // leave the column early, left / right
+        [tx + 70, Math.min(ty, 150), 14],
+        [tx - 70, Math.max(16, ty - 26), 18], // diagonal outs: column + height
+        [tx + 70, Math.max(16, ty - 26), 18],
+        [tx - 70, Math.min(ty + 34, 196), 18], // … and column + depth (under a diver)
+        [tx + 70, Math.min(ty + 34, 196), 18],
+    ]
+    // absolute altitudes, independent of where the baseline sits: the wave-3
+    // ambush taught that the surviving line can be the ceiling itself, and a
+    // relative-only candidate list loses it the moment the baseline moves.
+    if (ty > 40) courses.push([tx, 20, 10], [tx - 70, 20, 20], [tx + 70, 20, 20])
+    if (ty < 150) courses.push([tx, 176, 10])
+    let best = null
+    let bv = -1e9
+    for (const [cx0, cy, w] of courses) {
+        const cx = ((cx0 % W) + W) % W
+        const v = simCourse(gs, id, cx, cy) - w
+        if (v > bv) { bv = v; best = { tx: cx, ty: cy } }
+    }
+    return best || { tx, ty }
+}
+
+export function planRider(gs, rd, id = 0, idlePad = false) {
     const out = { l: false, r: false, f: false }
     if (!rd || rd.state !== 'alive') return out
     let tx = W / 2
@@ -57,25 +186,25 @@ export function planRider(gs, rd, idlePad = false) {
 
     // 1. hands: the troll hand eats riders standing under it
     let dodging = false
-    for (const h of gs.hands) {
-        if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 34 && rd.y > h.y - 26) {
-            tx = h.x + (wrapDelta(rd.x - h.x) >= 0 ? 64 : -64)
-            ty = 84
-            dodging = true
-        }
+    let hard = false // hand/lava are hard reflexes: the look-ahead defers to them
+    const hand = handTarget(gs, rd)
+    if (hand) {
+        tx = hand.tx
+        ty = hand.ty
+        dodging = true
+        hard = true
     }
 
     // 2. lava: if the floor under us is a pit and we are low, bail up and
     // sideways toward the nearest solid
-    if (!dodging && inPit(gs, rd.x) && rd.y > 118) {
-        const left = searchSolid(gs, rd.x, -1)
-        const right = searchSolid(gs, rd.x, 1)
-        const dl = left === null ? 1e9 : Math.abs(wrapDelta(left - rd.x))
-        const dr = right === null ? 1e9 : Math.abs(wrapDelta(right - rd.x))
-        tx = dl <= dr ? left : right
-        if (tx === null) tx = rd.x
-        ty = Math.min(rd.y, 118)
-        dodging = true
+    if (!dodging) {
+        const lava = lavaTarget(gs, rd)
+        if (lava) {
+            tx = lava.tx
+            ty = lava.ty
+            dodging = true
+            hard = true
+        }
     }
 
     // 3. threat: a rider that will arrive AT or ABOVE our lance. Geometry:
@@ -129,20 +258,38 @@ export function planRider(gs, rd, idlePad = false) {
         }
     }
 
-    // never finish a vector BELOW an outstretched hand: hold above its tip
+    // 6. look-ahead (#4182): a foe will not wait for the reactive window —
+    // fly the candidate courses one second ahead and take the one that
+    // survives the meeting. Runs after the aim rules so the courses inherit
+    // the pilot's intent (threat escape, egg, joust, cruise) as its
+    // baseline — when the escape was already the best course, it stays.
+    if (!hard) {
+        const c = bestCourse(gs, id, rd, tx, ty)
+        tx = c.tx
+        ty = c.ty
+    }
+
+    // never finish a vector below an outstretched hand: hold above its tip
     // and dive when it sinks (detouring sideways lost eggs; hovering above
     // the column is safe — the hand only eats riders below the tip)
-    if (!dodging) {
+    if (!hard) {
         for (const h of gs.hands) {
             if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)
         }
     }
 
     // 5. never land crooked: when the floor is close and falling, unwind
-    // the tilt with a counter-press before the feet arrive
-    if (!dodging && rd.vy > 0.3) {
+    // the tilt with a counter-press before the feet arrive. Landing safety
+    // outranks every course (#4182: look-ahead sidesteps and hand bails aim
+    // far, and a mount that lands at 0.69 rad eats the crash rule) — it
+    // still defers to a hand whose kill column our landing spot sits in.
+    if (rd.vy > 0.3) {
         const g = groundTopAt(gs, rd.x)
-        if (g && g.y - (rd.y + CFG.foot) < 36 && Math.abs(rd.a) > 0.12) {
+        let handNear = false
+        for (const h of gs.hands) {
+            if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 12) handNear = true // the kill column is ±9
+        }
+        if (g && g.y - (rd.y + CFG.foot) < 36 && Math.abs(rd.a) > 0.12 && (!hard || !handNear)) {
             if (rd.a > 0) { out.l = true } else { out.r = true }
             out.f = true
             return out
@@ -154,31 +301,19 @@ export function planRider(gs, rd, idlePad = false) {
     const gtx = groundTopAt(gs, tx)
     if (gtx && ty > gtx.y - CFG.foot - 2) ty = gtx.y - CFG.foot - 2
 
-    const dx = wrapDelta(tx - rd.x)
-    // travel like the original: sideways happens on a lean — glide down the
-    // tilt, flap only when the target is ABOVE us. (An earlier build flapped
-    // to steer and the net lift pinned the mount to the ceiling: it hovered
-    // at y=12 for a whole wave while eggs fell past it.)
-    const desiredA = Math.max(-0.8, Math.min(0.8, dx * 0.02))
-    if (rd.a < desiredA - 0.06) out.r = true
-    else if (rd.a > desiredA + 0.06) out.l = true
-
-    const predict = rd.y + rd.vy * 14
-    out.f = predict > ty + 4
-    if (rd.onGround && Math.abs(dx) < 30 && predict > ty - 40) out.f = true
-    if (rd.onGround && ty < rd.y - 20) out.f = true
-    return out
+    const course = steerTo(rd, tx, ty)
+    return course
 }
 
 export function plan(gs, idlePad = false) {
     const inp = {}
     const p1 = gs.players[0]
     const r1 = p1 && p1.rider
-    const a = planRider(gs, r1, idlePad)
+    const a = planRider(gs, r1, 0, idlePad)
     inp.l = a.l; inp.r = a.r; inp.f = a.f
     const p2 = gs.players[1]
     if (p2) {
-        const b = planRider(gs, p2.rider, idlePad)
+        const b = planRider(gs, p2.rider, 1, idlePad)
         inp.l2 = b.l; inp.r2 = b.r; inp.f2 = b.f
     }
     return inp
