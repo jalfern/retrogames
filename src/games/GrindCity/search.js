@@ -12,12 +12,25 @@
 // pure function of the sim state, so attract stays deterministic end to end.
 //
 // The witness line (planner v0) is untouched — grindcheck still grades exactly
-// that bot. This is style v3, the fourth attract loop's rider.
+// that bot. This is style v3, the fourth attract loop's rider. And since
+// #3941 slice 40 it rides the ground ladder too: held-steer Manual candidates,
+// proven through the same rollout — the thinking loop says 360! 540! 720! for
+// real.
 
 import { step, unpackIn, CARVE, TURN } from './sim.js'
 import { WP } from './planner.js'
 
 const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts ride 60 Hz)
+
+// #3941 slice 40 — schedule steer is AUTHORITY, not an OR. When a word names a
+// direction, it replaces the waypoint steer for that tick (drive() homes on the
+// next waypoint and reverses against a held spin — slice 38's proof); words that
+// name no direction leave route steering untouched. One merge, used by rollout
+// AND both live overlay sites, so proof always equals execution.
+const steerMerge = (p, w) => {
+    if (w.left && !w.right) { p.left = true; p.right = false }
+    else if (w.right && !w.left) { p.right = true; p.left = false }
+}
 
 /** Full copy of a live sim state — every field sim.step mutates. Rollouts
  *  mutate clones only; grindcheck pins that a search never touches the live
@@ -110,6 +123,21 @@ const manualSched = (off, hold) => {
     for (let t = 0; t < hold; t++) w.push(16)
     return w
 }
+// #3941 slice 40 — the manual LADDER (slice 38's ground 360+). Press A at `off`
+// (the landing grace), capture steer from relative tick 1 and hold it through the
+// rung ticks (each held tick keeps the extension hold alive); release A when the
+// final half-turn completes, banking the named size. Rungs derive from the sim's
+// own numbers: commit ~t 0.35 (relative 21), MANUAL_SPIN_RATE 400°/s → 27 ticks
+// per half-turn → rungs at relative ~48/75/102, completions at ~75/102/129.
+// steerLen covers the LAST rung it asks for; aLen presses until the completion
+// tick so the bank lands the named Manual (360 = 2 halves, 720 = 4).
+const ladderSched = (off, dir, steerLen, aLen) => {
+    const w = []
+    for (let t = 0; t < off; t++) w.push(0)
+    const st = dir > 0 ? 2 : 1   // packIn: left 1, right 2 — steer AND A together
+    for (let t = 0; t < aLen; t++) w.push(16 | (t >= 1 && t < steerLen ? st : 0))
+    return w
+}
 
 // kind → { candidates: word[][], horizon, grace } . Order matters: the scan
 // is first-max (ties fall to the EARLIER candidate) so the choice is stable.
@@ -139,9 +167,22 @@ function candidates(s, bot) {
         return { kind: 'rail', cands: c, hz: 180, need: 'grind' }
     }
     // manual off a landing: press inside the grace window, hold, release.
+    // #3941 slice 40: the ladder rungs join the candidate space — the plain
+    // manuals keep their moments (order is first-max, ties fall earlier), and
+    // the horizon grows to 240 so the commit can SEE a 720 bank and the clock
+    // the ride spends after it (slice-31 doctrine: the view must reach the
+    // law's whole aftermath, or the commit is blind).
     if (bot.wasAirLanded && s.manualT > 0 && !s.manual && !s.air && bot.cool === 0 && !bot.mDone) {
         bot.mDone = true
-        return { kind: 'manual', cands: [manualSched(2, 25), manualSched(2, 45), manualSched(6, 40)], hz: 110 }
+        const c = []
+        for (const dir of [1, -1]) {
+            c.push(ladderSched(0, dir, 49, 77))      // Manual360
+            c.push(ladderSched(2, dir, 49, 77))
+            c.push(ladderSched(0, dir, 76, 103))      // Manual540
+            c.push(ladderSched(0, dir, 103, 130))      // Manual720
+            c.push(ladderSched(2, dir, 103, 130))
+        }
+        return { kind: 'manual', cands: [manualSched(2, 25), manualSched(2, 45), manualSched(6, 40), ...c], hz: 240 }
     }
     return null
 }
@@ -164,6 +205,13 @@ export function rollout(s0, bot0, words, hz) {
     // #3941 slice 33 — burn: the m/s this rollout scrubs into carve drag,
     // the sim's own drag quantity (CARVE·|turn|·min(v,8)) counted on ground
     // ticks — air/grind/stall ticks return from step before the drag line.
+    // #3941 slice 40 re-ground: ticks where a manual is SPINNING are exempt.
+    // SCRUB_K prices the clock cost the horizon truncates — but a held steer in
+    // a manual spin isn't route steering, it's the trick verb (the board pivots
+    // on the tail; that drag is trick-execution, and the slice-40 widened
+    // manual horizon measures the ride's clock cost INSIDE the window now).
+    // Charging the visible half again is the double-count slice 33's own
+    // derivation refused. Exempt in base and candidates alike — symmetric law.
     let burn = 0
     for (let t = 0; t < hz; t++) {
         const d = drive(c, b)
@@ -173,8 +221,9 @@ export function rollout(s0, bot0, words, hz) {
             d.a = d.a || w.a
             d.b = d.b || w.b
             d.down = d.down || w.down
+            steerMerge(d, w)
         }
-        if (!c.air && !c.grind && !c.stall) {
+        if (!c.air && !c.grind && !c.stall && !(c.manual && c.manual.spin)) {
             const st = (d.right ? 1 : 0) - (d.left ? 1 : 0)
             burn += CARVE * Math.abs(st) * TURN * DT * (0.55 + Math.min(1, c.speed / 6) * 0.45) * Math.min(c.speed, 8)
         }
@@ -266,6 +315,7 @@ export function searchPad(s, bot) {
             p.a = p.a || w.a
             p.b = p.b || w.b
             p.down = p.down || w.down
+            steerMerge(p, w)
         }
         if (bot.sc >= bot.sched.length) { bot.sched = null; bot.sc = 0 }
         return p
@@ -307,6 +357,7 @@ export function searchPad(s, bot) {
                     p.a = p.a || w.a
                     p.b = p.b || w.b
                     p.down = p.down || w.down
+                    steerMerge(p, w)
                 }
                 return p
             }

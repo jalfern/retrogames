@@ -12,7 +12,7 @@ the park and every trick name are ours.
 | `park.js` | **the surface** — one analytic height field `parkHeight(x,z)` + normals, plus `RAILS`, `LETTERS`, `GAP`, `spawn()`. The renderer builds its meshes from the same math the physics rides, so the board can never sink into or float over visible geometry. |
 | `sim.js` | **pure rules** — `step(state, input)` advances one fixed tick; no DOM, no three.js, no randomness (a seeded run replays identically). Ground-following riding, ollie/grab/kickflip, manuals, rail auto-latch, rail grabs, coping stalls, combo scoring, bails, the S-K-A-T-E goals, run clock. |
 | `planner.js` | **the bot** — rule-based autopilot that follows waypoint bearings, times ollies off ramps and rails, and collects the letters. It drives attract mode *and* proves the park is winnable (`grindcheck` refuses to merge if the bot can't score a win). |
-| `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/push/balance — slice 32 closed the mirror's last hole), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. |
+| `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/push/balance — slice 32 closed the mirror's last hole), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. Since slice 40 the schedule carries STEER bits with authority (`steerMerge` — the word's direction replaces waypoint steer for that tick, identically in proof and execution) and the manual decision holds ladder candidates: the thinker rides Manual360/540/720 when the rollout proves it. |
 | `music.js` | **the bed (#3167)** — the original A-minor groove + the landing-pitch law, as pure data. The cabinet schedules it from its sim ticks, so pause stops it and the replay runs silent. |
 | `art.js` | three.js scene — park mesh from `park.js`, sky + sun glare, rails, floating gold letters, the skater rig (`buildSkater`/`poseSkater`), particle sparks, and the city (#3941 slice 11: `buildCity`/`buildLife`/`stepLife`). |
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
@@ -2053,19 +2053,84 @@ the ladder actually grows.
   the chip retires; a third manual stays silent while `360!` still speaks and
   the ladder still pays. 7/7, zero page errors.
 
+## Teach the hold (#3941 slice 40): the thinker rides the ladder
+
+Slice 38 grew the ground ladder; slice 39 named it. Both said the same honest
+residual: the ask is LIVE-play-only — "no attract loop rides an extension (the
+bots' waypoint steer kills the hold), so a watcher learns `360!` only by ear
+from a bot's never-reaching line… That stays true until a planner learns to
+hold — route work, not chip work." This is that route work: the THINKING rider
+(v3) learned to hold, and the attract now speaks the whole ladder for real.
+
+- **Schedule steer becomes authority** (`search.js`, `steerMerge`): a word that
+  names a direction REPLACES the waypoint steer for that tick (drive() homes on
+  the next waypoint and reverses against a held spin — slice 38's own proof of
+  player-onlyness; an OR-merge could never survive it). Words that name no
+  direction leave route steering untouched. One helper, merged at all three
+  word-sites — rollout proof, live schedule overlay, commit word[0] — because
+  the first build shipped proof-with-steer and execution-without: the line
+  looked proved, rode blind, and lost 358 points. Proof IS execution (#3941
+  slice 31) now extends to the steer channel.
+- **The candidate space grows rungs** (`ladderSched`): A from `off`, steer at
+  relative tick 1 through the last rung, A released when the final half-turn
+  completes — rung arithmetic derived from the sim's own constants
+  (`MANUAL_SPIN_RATE` 400°/s → 27 ticks per half-turn; commit ~21, rungs
+  ~48/75/102, completions ~75/102/129). 360/540/720 × phases {0,2} × both
+  dirs, beside the plain manuals (first-max keeps ties falling to the plainer,
+  earlier schedule).
+- **The manual horizon widens 110→240**: slice-31 doctrine — a commit must SEE
+  its aftermath. At 110 the Manual720 bank hadn't even landed; the searcher was
+  blind to the ride it was being offered.
+- **The burn law re-grounded** (`rollout`): ticks where a manual is SPINNING
+  are exempt from SCRUB_K pricing. The exemption is the slice-33 derivation
+  applied honestly, not a tilt toward ladders: SCRUB_K prices the clock cost the
+  horizon truncates, and the widened horizon now measures a ladder's clock
+  inside the window (the ride's +253 ticks are visible in `pts`/`disp`/`ticks`
+  themselves). Double-charging the visible half silently vetoed every ladder:
+  measured, the proven 720 rode +984 pts over base and still LOST the value
+  scan by 14 to the plain manual — burn 1.81 vs base 0.79 at ×250 per m/s.
+  Exempt in base and candidates alike (symmetric; `burnblind` mutant dies).
+- **What the attract now does, five seeds identical**: off the gap landing the
+  searcher proves and commits the 720 — says `360!` `540!` `720!`, banks
+  `Manual720` (+541 on seed 7) — and still wins: searched pin moves
+  **20342/t1023 → 20602/t1276**. The economics: trick bank +483 (541 vs the
+  old `Manual` 58), minus 223 — the rotated arrival lands the following
+  chains' clock later. The ride PAYS 253 ticks for a trick; momentum is the
+  currency, and here the trick is worth it. Witness (planner v0) stays
+  19380/t1035, zero extends, byte-identical: the hold is route knowledge in
+  the searcher, not physics. RUN_V stays 11; coach, card and watch-roster are
+  untouched (v3 performs, teaches nothing — slice 13's gate stands, `manspin`
+  stays out of LOOP_EXTRA and the seven-word card stays frozen).
+- **Harness**: +7 laws (authority single-helper three sites + planner untaught;
+  candidate-space shape + horizon; rung arithmetic from the sim constants;
+  burn-exempt single-place + the committed ride's excess burn under 0.9 m/s
+  with bank visible in-horizon; five-seed RIDES pin incl. zero spin:extend;
+  the ear test — 360!/540!/720! spoken and every extend inside the committed
+  schedule; sim-plumbing-free + witness classic). grindcheck **546 laws / 181
+  mutants ALL GREEN** — six new: `holdsteal` (live overlay drops authority),
+  `proofblind` (rollout drops it — the exact bug caught mid-build),
+  `ladderblind` (horizon back to 110), `burnblind` (spin ticks re-charged),
+  `laddercut` (steer windows shortened before each rung), `noladder` (rungs
+  leave the space). A direction-flip mutant was tried and DROPPED: the park is
+  steering-mirror-symmetric for this line (byte-identical score both ways) —
+  never ship an undead mutant.
+
 ## Honest gaps
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
   beat names the ask at its honest windows (arm + hold-alive), earns on the paid
-  extend, and retires quiet (see "Teach the ask" above). **Still honest:** the
-  ground ladder caps at Manual720 (the air ceiling) — the classics' 5 s balance
-  cap does the same work; a bigger ask would be a bigger number, not a bigger
-  verb. And the ask is LIVE-play-only: no attract loop rides an extension (the
-  bots' waypoint steer kills the hold — slice 38's player-only proof), so a
-  watcher learns `360!` only by ear from a bot's never-reaching line; the chip
-  itself waits for the player's own board. That stays true until a planner
-  learns to hold — route work, not chip work.
+  extend, and retires quiet (see "Teach the ask" above). ~~And the ask is
+  LIVE-play-only: no attract loop rides an extension… That stays true until a
+  planner learns to hold~~ — **Closed by #3941 slice 40:** the thinking attract
+  holds and rides the whole ladder — `360! 540! 720!` banked Manual720, five
+  seeds identical (see "Teach the hold" above). **Still honest:** the ground
+  ladder caps at Manual720 (the air ceiling) — the classics' 5 s balance cap
+  does the same work; a bigger ask would be a bigger number, not a bigger verb.
+  And the classic loops still never hold (the planner recites waypoint lines —
+  homed steer reverses against the spin), so the chip's teaching roster and the
+  seven-word card stay exactly as slice 39 froze them; the ladder performs on
+  v3 only, where nothing is taught from the card.
 - **Recorded by #3941 slice 37 (the issue carried it since the slice-36
   wrap), deliberately NOT closed:** spins are named by SIZE (`Spin 360`,
   `Spin 540`) but not by direction — the classics price the same rotation
