@@ -286,8 +286,22 @@ const PongGame = () => {
         }
 
         const draw = () => {
-            // Clear background (Black)
-            ctx.fillStyle = '#000000'
+            // #4153-art — the cabinet field: a soft charcoal-to-black wash and
+            // a quiet radial vignette, so the table reads as a lit machine, not
+            // a dead void. Pure canvas dressing — no geometry, size or colour of
+            // the table itself changes.
+            const fieldGrad = ctx.createLinearGradient(0, 0, 0, state.height)
+            fieldGrad.addColorStop(0, '#0d0f15')
+            fieldGrad.addColorStop(1, '#04050a')
+            ctx.fillStyle = fieldGrad
+            ctx.fillRect(0, 0, state.width, state.height)
+            const vignette = ctx.createRadialGradient(
+                state.width / 2, state.height / 2, Math.min(state.width, state.height) * 0.4,
+                state.width / 2, state.height / 2, Math.max(state.width, state.height) * 0.85
+            )
+            vignette.addColorStop(0, 'rgba(0,0,0,0)')
+            vignette.addColorStop(1, 'rgba(0,0,0,0.42)')
+            ctx.fillStyle = vignette
             ctx.fillRect(0, 0, state.width, state.height)
 
             ctx.fillStyle = '#ffffff'
@@ -299,13 +313,16 @@ const PongGame = () => {
             // Draw Ball
             ctx.fillRect(state.ball.x, state.ball.y, 8, 8)
 
-            // Draw Net (Optional dashed line)
+            // Draw Net (Optional dashed line) — brighter than the old #333 so
+            // the mid-table read survive the vignette.
+            ctx.save()
             ctx.beginPath()
             ctx.setLineDash([10, 15])
             ctx.moveTo(state.width / 2, 0)
             ctx.lineTo(state.width / 2, state.height)
-            ctx.strokeStyle = '#333333' // Very subtle net (dark grey)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.17)'
             ctx.stroke()
+            ctx.restore()
 
             // Score numerals — the original's big faint digits, kept on screen
             // through the quit screen like the table kept showing them.
