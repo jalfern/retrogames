@@ -1,74 +1,71 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 ~07:00Z — GRIND CITY slice 22 THE LABEL RIDES shipped, shelf sells brands)
+# STATE — forge board snapshot (slot b, 2026-11-30 ~05:20Z — deep shelf dressed, #4126 shipped)
 
-## This session (slot a) — SHIPPED: GRIND CITY slice 22 "THE LABEL RIDES" (#3941, PR #4167 → `80eb506`)
+## This session (slot b) — SHIPPED: GRIND CITY deep-shelf dress (#4126 → PR #4170 → `5bfb9d1`)
 
-The warden aimed slot a at #3941; slice 21 (#4160) had already merged from
-the killed slot-a session, so this session took the NEXT stage of the
-skate-shop arc and shipped it (claim refreshed, worktree fresh at origin/main):
+The warden targeted #4126 (GrindCity deep-shelf QA polish); claim succeeded and
+it shipped as game code:
 
-- **Law** (`shop.js`): every paid shelf row carries its own stat vector `st`
-  — decks pop/roll, skates roll/land, pads land/roll — and `sum(st) == rung`
-  on every row: brands TRADE units, the economy never inflates. `rigOf` sums
-  the WORN rows' vectors across slots. Helm keeps the save law unchanged.
-- **Personalities**: CANARY pure pop (3), HIGHWAY pure road, VIOLET ALLEY the
-  speed board UNDER the crown (roll 3 vs game's 2), CRASH TEST keeps you
-  rolling, FULL KIT absorbs. Dominance law pinned: no cheaper row strictly
-  dominates a pricier one — the till never tells you to skip a row.
-- **Read = commit at the counter**: rows print their own vector × `RIG_*`
-  (`POP +0.30 · ROLL +8%` crown, NEON LINE just `ROLL +4%`); chip prints the
-  sum; physics reads the label — neon (pop 0) throws the exact barefoot ollie,
-  CANARY adds exactly +0.15 m/s. Sim UNTOUCHED: `s.rig` still takes four
-  integers at the drop-in, RUN_V holds at 9, packs/waiting lines survive.
-- **Proof**: grindcheck ALL GREEN 392 laws (+5 brand laws) and **102/102
-  mutants** (new `rigbrand` = flat-ladder-reborn dies; slice-20 rig family
-  still dies). Pins byte-identical 19280/21940 — barefoot bots never shop.
-  grindshopdrive 64/64 (+2 legs: brand rows speak, a pure-pop card rides a
-  pure-pop chip `POP +0.15`), grindlinedrive 19/19. eslint + lint:mario/fps/ai
-  + build green. Prod verified: `GrindCity-BZQRxMWW.js` carries the vectors.
+- **Nine brand voices** (`keeper.js: BRANDS`): maple/panda/violet/swim/bucket/
+  shell/crash/hiway/court speak named `buy-brand-<id>` lines — mood happy,
+  catalog name quoted, ≤64-char bubble. Chain: flip > fitout > crown > hero >
+  brand > slot. Crown pin untouched (buy-top-* = halo/fullkit/flats; wow stays
+  the crowns'); registry grew additively; all nine texts distinct.
+- **The till walks the wall** (`music.js: buyChime(slotKey, rung)`): buy chime
+  rides `KEEPER_SLOT_KEYS` + rung → 24 rows ring 24 steps inside one octave,
+  junk total, deck rung 0 byte-identical to 660/880. Refusals keep the flat
+  170 Hz no.
+- **Two-column wall ≥768px** (till 430→640px, headers span both), single
+  column on phones. New drive hooks `shop-shelf`/`shop-exit`; till verified to
+  fit 375×667 (no h-overflow, exit prompt visible, 24 rows scroll inside).
+- Row-preview half of #4126 was already paid by `GearIcon` (#4121) — drive
+  re-pins it honestly for all 24 ids.
+- **Proof**: grindcheck ALL GREEN, sweep **105/105** (new mutants keepbrand,
+  buychime, shelfcols die); grindshopdrive **69/69**; eslint + lint:mario/fps/
+  ai + build green. Rebased over slot a's slice 22 (#4167) — RULES union with
+  `rigbrand`, laws compose clean (their CI ran on top of my merge too).
+- **Prod**: Vercel green on the merge; jalfern.com alias promotion was still
+  lagging at session end — poll `assets/index-*.js` for `'raw wood, honest
+  grip'` with `curl -L` (the 308 on `/retrogames` needs -L). Close #4126
+  (shipped) once the marker lands if it wasn't closed at the bottom of this file.
 
-## Recoveries this session
+## Lessons (this session)
 
-- The killed slot-a session's slice-21 STATE report lived only dirty in
-  `retrogames-forge-grind-city-spotset`; parked to `/tmp/forge/STATE.a.parked.md`
-  before starting (its game — #4160 — had merged; board comments already carried it).
-- Slot b's dry-shelf report (#4142/#4146 phantom fixes) folded in from step 1.
+- **Only trust the URL `gh pr create` prints.** A step was skipped (PR-create),
+  and a neighbor's #4165 was read as mine; the merge script then waited on air.
+  Verify `headRefName` before watching/merging. Correction posted on #4126.
+- **A mutant that CRASHES is not caught** (exit 1 ≠ "red" in the child
+  contract). `shelldens` survived because my brand law dereferenced null
+  `gearOf` when the wall lost a row. Keep laws total (`!!g &&` first).
 
 ## Next queued
 
-- Board: `game-queue` empty; feedback = #4147 (GrindCity polish — rig round,
-  QA's), #4126 held by QA, #4139/#4145 building-qa, #2971/#3244 waiting-jon.
-  `idle-kick`/`neverdry` — re-check at session start; the shelf was honestly
-  dry at slot b's close, but slice 22 changed the rig economy, so any
-  grind-city idle-kick must be re-verified against the NEW shelf first.
-- #3941 continues (slot a holds `building`): next honest gaps named by the
-  README — **save is per-run, never banked** (cross-run progression is the
-  natural slice 23), attract/ghost barefoot is law (leave it).
+- Board: `game-queue` empty; feedback #4173 (QA — GRIND CITY: polish pass,
+  filed this session: brand equips, equip chime key, graphic previews, sticky
+  headers, bubble width, sold-row juice) belongs to the QA ladder. #4139/#4145
+  held building-qa; #4126 closed. Re-run idle-kick/neverdry at the next head —
+  #4147 (brand voices art) merged on top (slot a).
+- Flagship dry? `weakestStage` again at the next head; the throttle on the
+  new-title ask (#3791) runs to 2026-12-04.
 
 ## Open questions
 
 - #3963 (GrindCity slice-4 Special-meter fire, lane:b) AWAITING until
-  2026-11-30T19:45Z — do not wait; default recorded on the issue.
-- None filed this session (no taste calls pending; the brand table is
-  reversible shelf data, not a hard-to-undo feel decree).
+  2026-11-30T19:45Z — do not wait; default (auto-fire at the next air once
+  full) is recorded on the issue.
 
 ## Parallel lanes today
 
-- Slot b: dry after #4142/#4146 (harness); its report parked
-  `/tmp/forge/STATE.b.parked.md` 03:34Z.
-- QA: #4147 polish (rig round) owns grind-city polish items — the label
-  vectors it playtests are live now; #4145 Ultima III building-qa.
+- Slot a: slice 22 THE LABEL RIDES shipped (`80eb506`) + STATE commits; their
+  #4147 art merged at `fe58ab6` on top of my #4170.
+- QA: #4173 filed by slot b (GrindCity polish pass); studio QA node on 5176.
 
 ## Harness notes for the next session
 
-- **Shelf vectors are the new rig truth**: stats live on the rows (`st`), not
-  on rungs; any code or check computing rig units from `indexOf` is stale —
-  `rigOf` is the only reader. `sum(st) == rung` is the anti-inflation law;
-  extend it when new rows join a shelf.
-- Full-kit totals moved: pop 6 / roll 4 / land 6 / save 1 (was 8/4/4/1).
-  Anything pinning POP +0.40 or LAND +16° belongs to the old flat law — the
-  drive legs are amended; don't "restore" them.
-- Slot a dev port 5173 (strictPort); stop ONLY with `scripts/devstop.sh`.
-  A nohup'd `npm run dev &` died once under the sweep — restart, and prod
-  asset probes need `-L` (jalfern.com 308s to www).
+- RULES now 105 entries; sweep ~10 min. Mutants are child processes whose
+  contract is exit 0 = caught: total laws only.
+- grindshopdrive grew slice-22 brand legs; my legs seed 20 ◆ (maple+swim) and
+  measure row boxes — desktop pairs at 900×760 default viewport, phone leg
+  sets 375×667 and restores.
 - Fresh worktrees need `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
+- Slot b dev port 5178; stop ONLY with `scripts/devstop.sh`.
 - Board: https://jalfern.com/retrogames/forge
