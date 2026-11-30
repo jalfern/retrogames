@@ -1082,6 +1082,12 @@ const GrindCityGame = () => {
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }
+            // #3941 slice 30: every taught loop really kicks its stalled flats
+            // (slice 29's planner press) — the push earns its card word the same
+            // pad-poll way pump does, on the flat twin of the live gate: B held,
+            // grounded, off-manual, |slope| < 0.18, below the kick's cap.
+            if (lastInputByBot && input.b && sim.phase === 'play' && !sim.air && !sim.grind && !sim.manual
+                && Math.abs(stateOf(sim).slope) < 0.18 && sim.speed < PUSH_CAP) { demoMark('push'); loopSeen.push = 1 }
             // #4080 slice 15: the RAIL loop really rides the plaza rail — the
             // same pad-poll predicate the live verb earns on (a held B ON the
             // rail, never a bare latch), observed on the bot's own input. The
@@ -1187,6 +1193,12 @@ const GrindCityGame = () => {
                 AC.playTone(200 + st.speed * 20, 0.05, 'triangle', 0.05); pumpCd = 6
                 if (st.slope > 0.18) markBeat('pump')   // pumped a real slope — beat demonstrated
                 if (st.grinding) markBeat('grind')       // #4080: held B ON the rail — the feeble verb, performed
+                // #3941 slice 30 — kicked a real flat (same visible twin of the
+                // sim's push gate): the seventh word is demonstrated by doing it.
+                if (!st.air && !st.grinding && !st.manual && Math.abs(st.slope) < 0.18 && st.speed < PUSH_CAP) {
+                    markBeat('push')
+                    loopSeen.push = 1    // slice 25: the player's line can carry the seventh word too
+                }
                 if (st.slope > 0.18) loopSeen.pump = 1    // slice 25: the player's own line can seal too
                 if (st.grinding) loopSeen.grind = 1
             }
@@ -1330,7 +1342,7 @@ const GrindCityGame = () => {
             if (loopSealT > 0) {
                 loopSealT -= DT
                 const sealEl = hud.coach.current
-                if (sealEl) { sealEl.textContent = 'ALL SIX IN ONE LINE — YOUR TURN'; sealEl.style.opacity = 1 }
+                if (sealEl) { sealEl.textContent = 'ALL SEVEN IN ONE LINE — YOUR TURN'; sealEl.style.opacity = 1 }
             }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
@@ -1910,7 +1922,7 @@ const GrindCityGame = () => {
                                     ))}
                                 </div>
                                 {demoV.sealed > 0 && (
-                                    <div data-q="coach-seal" className="mt-1 text-[10px] font-black tracking-[0.14em] text-[#ffd166]">ONE LINE · ALL SIX ✓</div>
+                                    <div data-q="coach-seal" className="mt-1 text-[10px] font-black tracking-[0.14em] text-[#ffd166]">ONE LINE · ALL SEVEN ✓</div>
                                 )}
                             </div>
                         )}

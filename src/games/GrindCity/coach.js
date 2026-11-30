@@ -1,8 +1,9 @@
 // GRIND CITY — the first-run coach (#3941 slice 11, #3964 finding 4; #4080 slice 14).
 // The classics taught by standing at the park: pump, pop, grab — plus the two
 // signature extra verbs the genre teaches explicitly: the manual on landing and
-// the rail grind (slice 14). Five beats, shown at the moment they apply and never
-// repeated once demonstrated. Pure module: decides from the VISIBLE state only
+// the rail grind (slice 14), and since slice 30 the push off flat ground.
+// Seven beats, shown at the moment they apply and never repeated once
+// demonstrated. Pure module: decides from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
 // The cabinet owns the timers, the store (grindcity.hints.v1) and the chip; the
@@ -19,6 +20,9 @@ export const HINTS = [
     { id: 'manual', text: 'TAP A AS YOU LAND — MANUAL' },
     { id: 'grind', text: 'HOLD B ON A RAIL — FEEBLE GRIND' },
     { id: 'spot', text: 'GRIND IT, LAND IT — SPOT LINE +600' },
+    // #3941 slice 30 — the push, named. The slice-29 verb had no lesson: riders
+    // found it by accident or not at all (the #3406 complaint's other half).
+    { id: 'push', text: 'HOLD B ON FLAT — PUSH OFF' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -26,8 +30,10 @@ const rolling = (st) => !st.air && !st.grinding && !st.stall && !st.manual
 
 /** Which hint (id) the rider needs this frame, or null. `st` is the visible
  *  state (stateOf, incl. {airT}) and `flags` the demonstrated-beat record
- *  ({pump,ollie,grab,manual,grind,spot,started} — missing means never). Ordered:
- *  pump first — speed is the precondition for the other beats. */
+ *  ({pump,ollie,grab,manual,grind,spot,push,started} — missing means never).
+ *  Ordered: pump first — speed is the precondition for the other beats; the
+ *  push LAST — strictly additive, it only fills the silent flat crawls where
+ *  no other beat's moment is open. */
 export function pickHint(st, flags) {
     if (!st || typeof st !== 'object' || st.phase !== 'play') return null
     const f = flags && typeof flags === 'object' ? flags : {}
@@ -55,6 +61,16 @@ export function pickHint(st, flags) {
     // FEEBLE GRIND card keeps those moments.
     if (!f.spot && st.spotArmed) return 'spot'
     if (!f.grind && st.grinding) return 'grind'
+    // #3941 slice 30 — the push taught at its own moment: the stalled flat.
+    // The gate mirrors the planner's honest press (|slope| < 0.18, speed < 5,
+    // grounded, off-manual — `rolling` covers air/grind/stall/manual), so the
+    // lesson shows exactly where slice 29's verb gains speed. The sim grants
+    // the push below its own cap 6.5; promising it only under 5 can never
+    // over-promise (read = commit — the teach never exceeds the law). And
+    // placed last, no beat that already had a chip loses one: the push fills
+    // the silent crawls, never steals a corridor.
+    if (!f.push && rolling(st) && fin(st.slope) && Math.abs(st.slope) < 0.18
+        && fin(st.speed) && st.speed < 5) return 'push'
     return null
 }
 
@@ -106,14 +122,21 @@ export function demoFloor(id) {
 // no-grab-promise law for the thinking line, unchanged). #3941 slice 24 opens
 // the SPOT LINE to loop 5 — the SPOT loop rides the stair rail spot line for
 // real (planner's WP_SPOT), so the sentence's own words join the tally there.
-export const DEMO_BASE = ['pump', 'ollie', 'grab']
+// #3941 slice 30: `push` joins the BASE because every loop teaching still runs
+// (v0/v2/v4/v5 — teachOn) rides the planner pad, and the planner really kicks
+// its stalled flat crawls (slice 29): the word is performed on every taught
+// loop from the spawn crawl. Loops 1 and 3 are never taught at all (teachOn),
+// so the thinker's occasional long flat under a held pump press never gets a
+// chip — teaching stays gated to the loops that kick.
+export const DEMO_BASE = ['pump', 'ollie', 'grab', 'push']
 export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }
 
-// Card-tally: every beat the demo set can ever reach, in lesson order. Honest
-// by construction: each label is a verbatim word of its hint text (grindcheck
-// pins it), so the tally never names a move the chip never said.
-export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot']
-export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND', spot: 'SPOT' }
+// Card-tally: every beat the demo set can ever reach, in lesson order — speed
+// verbs first (pump the slope, push the flat), then the air, then the rails.
+// Honest by construction: each label is a verbatim word of its hint text
+// (grindcheck pins it), so the tally never names a move the chip never said.
+export const DEMO_BEATS = ['pump', 'push', 'ollie', 'grab', 'manual', 'grind', 'spot']
+export const DEMO_LABELS = { pump: 'PUMP', push: 'PUSH', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND', spot: 'SPOT' }
 
 /** Pre-first-run twin of pickHint: same corridors, same priority — only the
  *  lobby lock differs (the demo speaks before the player's first line; the
@@ -137,6 +160,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }
