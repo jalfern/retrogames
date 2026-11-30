@@ -1029,6 +1029,48 @@ Harness: `npm run grindcheck` (+10 slice-20 laws; mutants `rigpop`,
 `npm run grindshopdrive` (+5 legs: shelf prints its stats, paid kit rigs
 the live run, the chip lights with exact units and never rides barefoot).
 
+## The label rides (#3941 slice 22): brands are verbs
+
+Slice 20's wink was flat — every rung paid one unit, every row a ladder
+step. THPS1's create-a-pro sold boards **by brand**: each row had its own
+stats, so a cheap popper could out-ride a pricier cruiser at its own game.
+The shelf now carries a stat vector per row (`st`) — the label sells what
+the physics buys:
+
+- **brands trade, never inflate**: every paid row spends exactly its rung
+  worth of units across stats (`sum(st) == rung`, pinned in `grindcheck`),
+  so personality lives inside an economy that never inflates. CANARY is pure
+  pop (3), HIGHWAY pure road (roll 2, pop 0), VIOLET ALLEY keeps the speed
+  niche under the crown (roll 3 vs THE GAME's 2), CRASH TEST keeps you
+  rolling after a slam (land 1, roll 2), FULL KIT absorbs everything
+  (land 4). Decks carry pop/roll, skates roll/land, pads land/roll; the
+  helm's line stays the save law — protection, not personality.
+- **no board does everything** — law: no cheaper row strictly dominates a
+  pricier one on its shelf. A cheaper brand always keeps a stat the pricier
+  one traded away, so the till never tells you to skip a row.
+- **the kit stacks flavor**: `rigOf` sums the WORN rows' vectors across
+  slots — canary + hiway + shell rides pop 3 / roll 2 / land 1; the full
+  top fitout is pop 6 · roll 4 · land 6 · save 1. The same 16-unit budget
+  slice 20 sold, now mixed by dress code: full pads buy +8° of bail margin
+  over the old flat crown.
+- **label = commit**: every row prints its own vector × the sim's `RIG_*`
+  numbers (crown `POP +0.30 · ROLL +8%`, NEON LINE just `ROLL +4%`), the
+  chip prints the sum — row copy, chip and physics read the same integers
+  (#3233 extended from the chip to the shelf).
+- **physics reads the label, not the ladder**: the sim is untouched —
+  `s.rig` still receives four integers at the drop-in — but they now come
+  off the brands. The neon board (which sells no pop) throws the exact
+  barefoot ollie; CANARY adds exactly +0.15 m/s. RUN_V holds at 9; packs,
+  waiting lines and every pin survive untouched.
+- **barefoot by construction**: free rows carry no vector, junk stores read
+  zero, and the bots never shop — witness/searched pins byte-identical.
+
+Harness: `npm run grindcheck` (+5 brand laws — sum==rung, personalities,
+dominance, cross-slot stack, label-physics; new mutant `rigbrand` reroutes
+every unit into pop — the flat ladder reborn — and dies; the slice-20 rig
+family still dies too) and `npm run grindshopdrive` (+2 legs: brand rows
+print their own lines, a pure-pop card rides a pure-pop chip).
+
 ## The stair-set spot (#3941 slice 21): DOWN & DOWN
 
 THPS1's parks were built around **spots** — a named obstacle line with its
@@ -1194,10 +1236,13 @@ sees every field the sim can carry.
 
 - **CLOSED by #3941 slice 20** — ~~gear is cosmetic — no gameplay wink at
   all.~~ Paid kit now earns `rig` units (pop/roll/land/save — see "The rig
-  wink" below). **Still honest:** the wink is flat — rung × constant, no
-  brand quirks; the save is per-run, never banked; attract showcases and the
-  rival ghost replay their lines barefoot (winks are of the run, not of the
-  tape); the classics' pads still never stopped a slam *this loudly*.
+  wink" below). **CLOSED by #3941 slice 22** — ~~the wink is flat — rung ×
+  constant, no brand quirks.~~ Rows carry brand stat vectors: CANARY pops,
+  HIGHWAY rolls, ALLEY is the speed board, the till never sells a row a
+  cheaper one dominates (see "The label rides" below). **Still honest:**
+  the save is per-run, never banked; attract showcases and the rival ghost
+  replay their lines barefoot (winks are of the run, not of the tape); the
+  classics' pads still never stopped a slam *this loudly*.
 - **CLOSED by #3941 slice 18** — ~~there's no face behind the counter.~~ The
   keeper greets by context, refuses honestly and chatters while you browse
   (see "The keeper" above).

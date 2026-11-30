@@ -329,10 +329,16 @@ await page.click('[data-q="shop-chip"]')
         const fullkit = await rowText('fullkit'), flats = await rowText('flats')
         const cap = await rowText('cap'), plain = await rowText('plain')
         const none = await rowText('none'), socks = await rowText('socks')
-        r.check('the paid rows speak their stats: the crown deck prints POP +0.40, a paid helm sells the save, the full kit its degrees, the flats their roll',
-            game.includes('POP +0.40') && cranium.includes('SAVE ×1 / RUN')
-            && fullkit.includes('LAND +16°') && flats.includes('ROLL +16%'),
+        r.check('the paid rows speak their stats: the crown deck prints POP +0.30 · ROLL +8%, a paid helm sells the save, the full kit its degrees, the flats their roll and land',
+            game.includes('POP +0.30') && game.includes('ROLL +8%') && cranium.includes('SAVE ×1 / RUN')
+            && fullkit.includes('LAND +16°') && flats.includes('ROLL +8%') && flats.includes('LAND +8°'),
             `${game} | ${cranium} | ${fullkit} | ${flats}`)
+        const canaryRow = await rowText('canary'), hiwayRow = await rowText('hiway'), neonRow = await rowText('neon')
+        r.check('#3941 slice 22 brand lines sell personalities the ladder can\'t: CANARY is pure pop (POP +0.15, no roll), HIGHWAY is pure road (ROLL +8%, no pop), NEON LINE opens the shelf with one unit of roll',
+            canaryRow.includes('POP +0.15') && !/ROLL/.test(canaryRow)
+            && hiwayRow.includes('ROLL +8%') && !/POP/.test(hiwayRow)
+            && neonRow.includes('ROLL +4%') && !/POP/.test(neonRow),
+            `${canaryRow} | ${hiwayRow} | ${neonRow}`)
         const bareLine = (t) => !/POP|SAVE|LAND \+|ROLL \+/.test(t)
         r.check('born-wearing rows carry no wink line — the cap that saves nobody is silent about saving',
             bareLine(cap) && bareLine(plain) && bareLine(none) && bareLine(socks),
@@ -439,14 +445,14 @@ const chipRig = () => page.evaluate(() => {
     await page.evaluate(() => window.__grindTest.start())
     await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
     const w = await st()
-    r.check('the whole fitout rigs the run: stateOf carries pop 8 / save 1 / land 4 / roll 4 and the save is in the pocket at the drop-in',
-        w.rig.pop === 8 && w.rig.save === 1 && w.rig.land === 4 && w.rig.roll === 4 && w.saveLeft === 1 && w.saveCnt === 0,
+    r.check('the whole fitout rigs the run: stateOf carries pop 6 / save 1 / land 6 / roll 4 and the save is in the pocket at the drop-in (#3941 slice 22 labels)',
+        w.rig.pop === 6 && w.rig.save === 1 && w.rig.land === 6 && w.rig.roll === 4 && w.saveLeft === 1 && w.saveCnt === 0,
         JSON.stringify({ rig: w.rig, saveLeft: w.saveLeft, saveCnt: w.saveCnt }))
     await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
     const c1 = await chipRig()
     r.check('the rig chip rides the line: POP · ROLL · LAND and SAVE READY, printed in the exact units the sim pays by',
-        c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.40') && c1.text.includes('ROLL +16%')
-        && c1.text.includes('LAND +16°') && c1.text.includes('SAVE READY'),
+        c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.30') && c1.text.includes('ROLL +16%')
+        && c1.text.includes('LAND +24°') && c1.text.includes('SAVE READY'),
         JSON.stringify(c1))
     await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
@@ -458,6 +464,31 @@ const chipRig = () => page.evaluate(() => {
     r.check('barefoot stays barefoot: a cold card rides zero units and the rig chip never lights',
         b.rig.pop === 0 && b.rig.save === 0 && b.saveLeft === 0 && c2 && Number(c2.op) === 0,
         JSON.stringify({ rig: b.rig, c2 }))
+}
+
+// #3941 slice 22 — the label rides one board: a canary-only card pays its
+// pure-pop vector and nothing else — no roll, no land, no save on the chip.
+{
+    const canaryKit = {
+        v: 2, wallet: 5, socks: true, deck: 'canary', buyback: false,
+        owned: { deck: ['canary'], helm: [], pad: [], skate: [] },
+        wear: { helm: 'cap', pad: 'none', skate: 'socks' },
+    }
+    await page.evaluate((k) => { window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k)) }, canaryKit)
+    await page.reload()
+    await waitForHook()
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    const bw = await st()
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
+    const cb = await chipRig()
+    r.check('a pure-pop board rides a pure-pop line: the canary card reads pop 3 on state and the chip prints ONLY POP +0.15 — the label is the whole story (#3941 slice 22)',
+        bw.rig.pop === 3 && bw.rig.roll === 0 && bw.rig.land === 0 && bw.rig.save === 0
+        && cb && Number(cb.op) > 0 && cb.text === 'POP +0.15',
+        JSON.stringify({ rig: bw.rig, cb }))
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.reload()
+    await waitForHook()
 }
 
 /* SPOT LINE (#3941 slice 21): the stair-set spot's chip arms in the real
