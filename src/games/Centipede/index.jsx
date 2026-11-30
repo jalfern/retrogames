@@ -36,6 +36,10 @@ const CentipedeGame = () => {
         const PLAYER_SPEED = 4
         const BULLET_SPEED = 8
         const CENTIPEDE_SPEED = 2
+        // The arcade marquee — a solid strip at the top of the field, title
+        // left and score right. Nothing lives in it: the column spawns just
+        // below it, so the column is never drawn over the score.
+        const MARQUEE_H = 32
 
         let state = {
             width: 0,
@@ -205,10 +209,10 @@ const CentipedeGame = () => {
             // #3631 — the wave the field rebuilds on sets the column's pace.
             const spd = waveSpeed(wave)
             // Head
-            state.centipedes.push({ x: state.width / 2, y: 0, vx: CENTIPEDE_SPEED, vy: 0, head: true, spd })
+            state.centipedes.push({ x: state.width / 2, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: true, spd })
             // Body
             for (let i = 1; i < 10; i++) {
-                state.centipedes.push({ x: state.width / 2 - i * CELL_SIZE, y: 0, vx: CENTIPEDE_SPEED, vy: 0, head: false, spd })
+                state.centipedes.push({ x: state.width / 2 - i * CELL_SIZE, y: MARQUEE_H, vx: CENTIPEDE_SPEED, vy: 0, head: false, spd })
             }
         }
 
@@ -993,7 +997,7 @@ const CentipedeGame = () => {
                 }
                 // Legs
                 ctx.strokeStyle = segColor
-                if (Math.floor(Date.now() / 100) % 2 === 0) {
+                if (Math.floor(state.frame / 6) % 2 === 0) {
                     ctx.beginPath(); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x - 4, c.y + 12); ctx.stroke();
                     ctx.beginPath(); ctx.moveTo(c.x + 16, c.y + 8); ctx.lineTo(c.x + 20, c.y + 12); ctx.stroke();
                 } else {
@@ -1073,14 +1077,20 @@ const CentipedeGame = () => {
                 }
             })
 
-            // UI — title + score right, spare lives bottom-left (arcade layout)
+            // Marquee — the solid strip the arcade owns at the top: solid
+            // background, hairline divider, title left and score right on it.
+            // Nothing else is drawn on the band, so the column never covers it.
+            ctx.fillStyle = '#101017'
+            ctx.fillRect(0, 0, state.width, MARQUEE_H)
+            ctx.fillStyle = '#26262e'
+            ctx.fillRect(0, MARQUEE_H - 1, state.width, 1)
             ctx.fillStyle = 'white'
             ctx.font = '14px monospace'
             ctx.textAlign = 'left'
-            ctx.fillText("CENTIPEDE", 10, 20)
+            ctx.fillText("CENTIPEDE", 10, 21)
             if (!isAttractMode) {
                 ctx.textAlign = 'right'
-                ctx.fillText(`SCORE ${state.score}`, state.width - 10, 20)
+                ctx.fillText(`SCORE ${state.score}`, state.width - 10, 21)
                 ctx.textAlign = 'left'
                 for (let i = 0; i < Math.max(0, lives - 1); i++) {
                     ctx.beginPath()
