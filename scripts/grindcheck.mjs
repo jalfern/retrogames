@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
@@ -44,7 +44,8 @@ if (MUTI > -1 && !MUT) {
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
         'plantgain', 'plantpay', 'plantfloor', 'plantgate',
-        'grabname', 'grabswap', 'grabscore', 'grabsay']
+        'grabname', 'grabswap', 'grabscore', 'grabsay',
+        'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -5007,6 +5008,189 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, searchPad(s, bot))
             return s.score === 20702 && s.tick === 1023 && s.won
+        }))
+}
+
+// ── HOLD-TO-SPIN (#3941 slice 37) — big airs ask, the park answers ─────────
+{
+    const simRaw37 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const KILL_LINE = /if \(sd !== Math\.sign\(at\.spin\)\) at\.hold = false/
+    const EXT_BODY = /else if \(Math\.abs\(at\.rot\) >= Math\.abs\(at\.spin\)\) \{\s*at\.spin \+= 180 \* Math\.sign\(at\.spin\)/
+    const simMut37 = MUT === 'spinhold'
+        ? simRaw37.replace(KILL_LINE, 'if (!s) at.hold = false')
+        : MUT === 'spinext'
+            ? simRaw37.replace('at.spin += 180 * Math.sign(at.spin)', 'at.spin += 90 * Math.sign(at.spin)')
+            : MUT === 'spinprice'
+                ? simRaw37.replace('export const spinPts = (spin) => TRICK_PTS.Spin * spinHalfTurns(spin)', 'export const spinPts = () => TRICK_PTS.Spin')
+                : MUT === 'spinname'
+                    ? simRaw37.replace('export const spinName = (spin) => { const n = spinHalfTurns(spin); return n <= 1 ? \'Spin\' : `Spin ${n * 180}` }', 'export const spinName = () => \'Spin\'')
+                    : MUT === 'spinbnd'
+                        ? simRaw37.replace(EXT_BODY, 'else if (Math.abs(at.rot) >= Math.abs(at.spin) - 60) {\n                    at.spin += 180 * Math.sign(at.spin)')
+                        : simRaw37
+    const S37 = simMut37 === simRaw37
+        ? { makeGame, step, TRICK_PTS, RUN_V, spinName, spinPts, spinHalfTurns }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut37
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // A settled air over the plaza with a fresh takeoff-commit (spin + hold wired
+    // exactly as the ollie branch builds them), ridden with a steer schedule:
+    // holdFor = ticks of steer held after the press tick (null = through landing).
+    // Returns the wire, the spoken msgs, what the chain paid and the bail verdict.
+    const spinAir = (dir = 'right', holdFor = null, seed = 7, vy = 8.5) => {
+        const s = S37.makeGame(seed, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        s.x = gx; s.z = gz; s.y = parkHeight(gx, gz) + 0.01; s.vy = vy
+        s.speed = 6; s.heading = 0; s.air = true
+        s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: dir === 'right' ? 180 : -180, hold: true }
+        const wire = []; const msgs = []
+        let lastMsg = s.msg
+        const tick = (pad) => {
+            const n0 = s.events.length
+            S37.step(s, pad)
+            wire.push(...s.events.slice(n0))
+            if (s.msg && s.msg !== lastMsg) { msgs.push(s.msg); lastMsg = s.msg }
+        }
+        tick({ [dir]: true })   // hold starts on the first airborne tick
+        let t = 1
+        const samples = []
+        while (t++ < 400 && s.air) {
+            tick(holdFor === null || t <= holdFor ? { [dir]: true } : {})
+            if (s.airTrick) samples.push({ spin: s.airTrick.spin, rot: s.airTrick.rot })
+        }
+        return { s, wire: wire.join(' '), msgs, chain: s.chain.join('+'), samples }
+    }
+    // live ollie press on flat ground — proves the takeoff wiring itself end to end
+    const liveOllie = (dir = 'right', holdFor = null, seed = 7) => {
+        const s = S37.makeGame(seed, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        s.x = gx; s.z = gz; s.y = parkHeight(gx, gz); s.vy = 0
+        s.speed = 6; s.heading = 0; s.air = false
+        const wire = []; const msgs = []
+        let lastMsg = s.msg
+        const tick = (pad) => {
+            const n0 = s.events.length
+            S37.step(s, pad)
+            wire.push(...s.events.slice(n0))
+            if (s.msg && s.msg !== lastMsg) { msgs.push(s.msg); lastMsg = s.msg }
+        }
+        tick({ a: true, [dir]: true })
+        const committed = s.airTrick ? { spin: s.airTrick.spin, hold: s.airTrick.hold } : null
+        let t = 0
+        while (t++ < 400 && s.air) tick(holdFor === null || t <= holdFor ? { [dir]: true } : {})
+        return { s, committed, wire: wire.join(' '), msgs, chain: s.chain.join('+') }
+    }
+
+    ok('#3941 slice 37 the verb lives in one gated block — hold+spin guard, the release kill, and the boundary extend sit at ONE site in the air step, and BOTH commit sites carry the hold flag at takeoff',
+        /if \(at\.hold && at\.spin !== 0\) \{/.test(simRaw37) && KILL_LINE.test(simRaw37) && EXT_BODY.test(simRaw37)
+        && (simRaw37.match(/hold: steer !== 0/g) || []).length === 2)
+
+    ok('#3941 slice 37 takeoff commits like it always did — steer·180 with the hold armed; a tap (steer released before the boundary) pays the OLD bytes: name Spin, price Spin base, no extend word',
+        (() => {
+            const t = liveOllie('right', 1)
+            return t.committed.spin === 180 && t.committed.hold === true
+                && !t.wire.includes('spin:extend')
+                && t.chain.includes('Spin') && !t.chain.includes('Spin 360')
+                && t.wire.includes(`trick:Spin:${S37.TRICK_PTS.Spin}`)
+        })())
+
+    ok('#3941 slice 37 hold asks, the air answers — steer held THROUGH the half-turn boundary extends the target another 180, speaks the number on the msg wire and fires spin:extend',
+        (() => {
+            const r = spinAir('right', 40)
+            return r.wire.includes('spin:extend') && r.msgs.includes('360!')
+                && r.chain.includes('Spin 360') && r.wire.includes(`trick:Spin 360:${S37.TRICK_PTS.Spin * 2}`)
+        })())
+
+    ok('#3941 slice 37 release freezes — steer down after the boundary stops the ask: the target stays 360, no second extend, and the clean landing pays Spin 360 once',
+        (() => {
+            const r = spinAir('right', 40)
+            const ext = (r.wire.match(/spin:extend/g) || []).length
+            return ext === 1 && r.chain.includes('Spin 360') && !r.chain.includes('Spin 540') && !r.wire.includes('BAILED')
+        })())
+
+    ok('#3941 slice 37 the boundary is the half-turn — the grow happens ONLY at |rot| ≥ 180; a fraction-early extension (any 120–179 commit) is named on the tick it would happen',
+        (() => {
+            const r = spinAir('right', 40)
+            const i = r.samples.findIndex((p) => Math.abs(p.spin) >= 360)
+            return i > 0 && Math.abs(r.samples[i].rot) >= 180
+        })())
+
+    ok('#3941 slice 37 release is forever — dropping steer puts the hold down for the WHOLE air: re-pressing the same direction later cannot re-arm it (the freeze survives the finger, so a clean 360 stays a 360 and never chains into a doomed 540)',
+        (() => {
+            const s = S37.makeGame(7, 'run'); s.phase = 'play'
+            s.x = 0; s.z = -10; s.y = parkHeight(0, -10) + 0.01; s.vy = 8.5
+            s.speed = 6; s.heading = 0; s.air = true
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 180, hold: true }
+            const wire = []
+            const tick = (pad) => { const n0 = s.events.length; S37.step(s, pad); wire.push(...s.events.slice(n0)) }
+            let t = 0
+            while (t++ < 400 && s.air) tick(t <= 40 ? { right: true } : t <= 50 ? {} : { right: true })
+            const w = wire.join(' ')
+            return (w.match(/spin:extend/g) || []).length === 1 && s.chain.join('+').includes('Spin 360') && !s.chain.join('+').includes('Spin 540')
+        })())
+
+    ok('#3941 slice 37 reverse kills — steer flipped the OTHER way after an extend puts the hold down for the rest of the air (target frozen at 360, pays once)',
+        (() => {
+            const s = S37.makeGame(7, 'run'); s.phase = 'play'
+            s.x = 0; s.z = -10; s.y = parkHeight(0, -10) + 0.01; s.vy = 8.5
+            s.speed = 6; s.heading = 0; s.air = true
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 180, hold: true }
+            const wire = []
+            const tick = (pad) => { const n0 = s.events.length; S37.step(s, pad); wire.push(...s.events.slice(n0)) }
+            let t = 0
+            while (t++ < 400 && s.air) tick(t <= 40 ? { right: true } : { left: true})
+            const w = wire.join(' ')
+            return (w.match(/spin:extend/g) || []).length === 1 && s.chain.join('+').includes('Spin 360') && !s.chain.join('+').includes('Spin 540')
+        })())
+
+    ok('#3941 slice 37 the risk is the law it already had — a small air (vy 5.46) held too long extends to 360, concrete arrives short of the margin and BAILED fires; no spin pays, chain forfeit',
+        (() => {
+            const r = liveOllie('right', null, 7)   // flat-ground pop: hang ≈ 50 t, rot tops ~283 < 325
+            return r.wire.includes('bail') && r.msgs.some((m) => m.startsWith('BAILED')) && !r.chain.includes('Spin')
+        })())
+
+    ok('#3941 slice 37 economy rides the one choke — Spin 360 pays 2× base raw and ×1.25 in stance through pay() (read = commit); the n = 1 name and price stay the old bytes',
+        S37.spinName(180) === 'Spin' && S37.spinPts(180) === S37.TRICK_PTS.Spin
+        && S37.spinName(-360) === 'Spin 360' && S37.spinPts(540) === S37.TRICK_PTS.Spin * 3 && S37.spinHalfTurns(720) === 4
+        && (() => {
+            const s = S37.makeGame(7, 'run'); s.phase = 'play'
+            s.sw = true
+            s.x = 0; s.z = -10; s.y = parkHeight(0, -10) + 0.01; s.vy = 8.5
+            s.speed = 6; s.heading = 0; s.air = true
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 180, hold: true }
+            let t = 0
+            while (t++ < 400 && s.air) S37.step(s, t <= 40 ? { right: true } : {})
+            return s.chain.join('+').includes('Spin 360')
+                && s.events.some((e) => e === `trick:Spin 360:${Math.round(S37.TRICK_PTS.Spin * 2 * 1.25)}`)
+        })())
+
+    ok('#3941 slice 37 the switch law keeps its 180 — landsSwitch refuses every extended target (a 360 lands regular), and a clean paid 360 never flips the stance',
+        landsSwitch(360, 360, 8) === false && landsSwitch(-540, -540, 8) === false && landsSwitch(180, 145, 8) === true
+        && (() => {
+            const r = spinAir('right', 40)
+            return r.s.sw === false && r.chain.includes('Spin 360')
+        })())
+
+    ok('#3941 slice 37 naming and price read from ONE pair of helpers at BOTH pay sites — concrete and rail share spinName/spinPts verbatim (rail-pays-concrete stays one law)',
+        (simRaw37.match(/addTrick\(s, spinName\(at\.spin\), spinPts\(at\.spin\)\)/g) || []).length === 2
+        && !/addTrick\(s, 'Spin', TRICK_PTS\.Spin\)/.test(simRaw37))
+
+    ok('#3941 slice 37 player-only by construction — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends. Witness 19380/t1035 and searched 20702/t1023 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11',
+        S37.RUN_V === 11
+        && [7, 3, 42, 101, 999].every((sd) => {
+            const s = S37.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeBot()
+            let t = 0; let ext = 0
+            while (!s.done && t++ < 120 * 60) { const n0 = s.events.length; S37.step(s, botPad(stateOf(s), bot)); ext += s.events.slice(n0).filter((e) => e === 'spin:extend').length }
+            return s.score === 19380 && s.tick === 1035 && s.won && ext === 0
+        })
+        && [7, 3, 42, 101, 999].every((sd) => {
+            const s = S37.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeSearchBot()
+            let t = 0; let ext = 0
+            while (!s.done && t++ < 120 * 60) { const n0 = s.events.length; S37.step(s, searchPad(s, bot)); ext += s.events.slice(n0).filter((e) => e === 'spin:extend').length }
+            return s.score === 20702 && s.tick === 1023 && s.won && ext === 0
         }))
 }
 

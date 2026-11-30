@@ -149,6 +149,24 @@ export function landsSwitch(spin, rot, speed) {
     return Math.abs(spin) === 180 && Math.abs(rot) >= SWITCH_MIN_ROT && speed >= SWITCH_SPEED
 }
 
+// HOLD-TO-SPIN (#3941 slice 37 — the classics' rotation verb): the park always
+// HAD the air time — G = 9.8·1.35 and the 340°/s spin rate mean any air with
+// vy ≳ 7 m/s hangs long enough for 360°+ (kicker and plant airs reach 11+) —
+// it just never let you ASK: spin committed `steer·180` at takeoff, full stop.
+// THPS (1999) drives rotation with a HELD direction: keep holding and the board
+// keeps turning, release and the committed target freezes. Extending happens at
+// a half-turn boundary (the trick is always a whole multiple of 180°), only
+// while steer is CONTINUOUSLY held toward the spin direction — a released or
+// reversed steer kills the hold for the rest of the air. Bail law is untouched:
+// landing short of the extended target by > 35° (+ pad) bails exactly where the
+// old 180-commit bailed short — the risk is the reward's twin, not a new rule.
+// Economy rides the single pay() choke, so stance and spell scale it like every
+// other trick (read = commit, #3233). n = 1 keeps the old name and price
+// byte-identical — 'Spin' at 40; bigger commits earn their own word.
+export const spinHalfTurns = (spin) => Math.round(Math.abs(spin) / 180)
+export const spinName = (spin) => { const n = spinHalfTurns(spin); return n <= 1 ? 'Spin' : `Spin ${n * 180}` }
+export const spinPts = (spin) => TRICK_PTS.Spin * spinHalfTurns(spin)
+
 // SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
 // clean trick commit deposits charge (a Revert, the flow verb, deposits 2) and
 // the meter caps at SPECIAL_MAX. A full meter WAITS on the board — the next
@@ -207,7 +225,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         grind: null,             // {ri,t,vt,bal,drift,name,grab,grabT,trickle}
         stall: null,             // {ri,rt,t,bal,drift,trickle} — tail-in on a coping lip (#3289)
         manual: null,            // {t,spin}
-        airTrick: null,          // {t,grab,flip,flipDir,spin,spinDir,rot,flipRot,spaceWas}
+        airTrick: null,          // {t,grab,flip,flipDir,spin,hold,rot,flipRot}
         manualT: 0,
         grindCd: 0,
         airVXZ: 0,             // scratch: speed at the last launch (read falsy-safe; declared so the #3470 snapshot schema sees every field step() can carry)
@@ -541,7 +559,7 @@ function land(s) {
         if (!bailedAir && Math.abs(at.spin) > 0 && Math.abs(at.rot) < Math.abs(at.spin) - 35 - padDeg) bailedAir = true
         if (!bailedAir) {
             if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
-            if (Math.abs(at.spin) > 0) addTrick(s, 'Spin', TRICK_PTS.Spin)
+            if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
             if (at.flip !== 0) addTrick(s, 'Flip', TRICK_PTS.Flip)
         }
         s.airTrick = null
@@ -681,7 +699,7 @@ function tryLatch(s) {
             const at = s.airTrick
             const padDeg = s.rig.land * RIG_LAND
             if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
-            if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, 'Spin', TRICK_PTS.Spin)
+            if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
             if (at.flip !== 0 && Math.abs(at.flipRot) >= 300 - padDeg) addTrick(s, 'Flip', TRICK_PTS.Flip)
         }
         s.airTrick = null
@@ -758,7 +776,7 @@ export function step(s, input, dt = 1 / 60) {
             s.grindCd = 0.3
             s.air = true; s.vy = 2.8; s.speed = 1.2
             lift(s)   // amplitude base + spend a full meter (#3941)
-            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, hold: false }
             s.chainClean = 0
             ev(s, 'ollie')
         }
@@ -836,6 +854,23 @@ export function step(s, input, dt = 1 / 60) {
             }
             if (bEdge && at.flip === 0) { at.flip = 1; at.flipDir = s.speed > 5 ? 1 : -1; ev(s, 'flip') }
             if (at.flip !== 0) at.flipRot += dt * 1020 * at.flipDir
+            // HOLD-TO-SPIN (#3941 slice 37): steer held CONTINUOUSLY toward the
+            // committed spin keeps asking — at each half-turn boundary the target
+            // extends another 180 and the HUD speaks the new number. Releasing
+            // (or flipping) steer kills the hold for this air and freezes the
+            // target; the air then behaves exactly like the old commit did.
+            // The bots never see this verb: their airborne steer points at the
+            // next waypoint, and a half-turn of heading sweep reverses that
+            // error against the spin — hold dies before the boundary tick.
+            if (at.hold && at.spin !== 0) {
+                const sd = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+                if (sd !== Math.sign(at.spin)) at.hold = false
+                else if (Math.abs(at.rot) >= Math.abs(at.spin)) {
+                    at.spin += 180 * Math.sign(at.spin)
+                    say(s, `${Math.abs(at.spin)}!`)
+                    ev(s, 'spin:extend')
+                }
+            }
             const spinTarget = at.spin
             if (spinTarget !== 0 && Math.abs(at.rot) < Math.abs(spinTarget)) {
                 at.rot += dt * 340 * Math.sign(spinTarget)
@@ -974,14 +1009,14 @@ export function step(s, input, dt = 1 / 60) {
             s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
             s.speed *= PLANT_KEEP
             lift(s)   // amplitude base + spend a full meter (#3941)
-            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
             s.chainClean = 0
             s.chainPts += 10
             ev(s, 'plant')
         } else {
             s.vy = OLLIE_VY + s.speed * 0.16 + s.rig.pop * RIG_POP
             lift(s)   // amplitude base + spend a full meter (#3941)
-            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180 }
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0 }
             s.chainClean = 0
             s.chainPts += 10
             ev(s, 'ollie')
@@ -999,7 +1034,7 @@ export function step(s, input, dt = 1 / 60) {
             s.air = true
             s.vy = Math.max(0.4, s.speed * Math.max(0, s.lastSlope) * 0.8)
             lift(s)   // amplitude base + spend a full meter (#3941)
-            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, hold: false }
             s.airVXZ = s.speed
             ev(s, 'launch')
         } else {
@@ -1062,6 +1097,9 @@ export function stateOf(s) {
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
         airGrab: s.air && s.airTrick && s.airTrick.grab ? s.airTrick.grab : null,
+        // #3941 slice 37: the held-spin target on the state wire — QA legs read
+        // what the rider committed (and whether the hold grew it) while airborne.
+        airSpin: s.air && s.airTrick ? s.airTrick.spin : 0,
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,
