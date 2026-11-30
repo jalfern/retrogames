@@ -1815,6 +1815,10 @@ const GrindCityGame = () => {
                 },
                 actions: [
                     { label: 'fly gap', run: () => { sim.x = 4; sim.z = 3; sim.y = 1; sim.heading = Math.PI / 2; sim.speed = 8 } },
+                    // #3941 slice 35: the WALL PLANT stage — mid-climb on the
+                    // south quarterpipe with honest pump speed. QA drives the
+                    // press-and-payout through the contract from here.
+                    { label: 'plant', run: () => { sim.x = -15; sim.z = 9; sim.y = 0; sim.heading = Math.PI / 2; sim.speed = 6 } },
                     { label: 'rail', run: () => { sim.x = -11; sim.z = -2; sim.y = 1.4; sim.heading = 0; sim.speed = 7 } },
                     { label: 'pipe', run: () => { sim.x = -30; sim.z = 0; sim.y = -1; sim.heading = Math.PI; sim.speed = 8 } },
                     { label: 'lip', run: () => { sim.x = -24.6; sim.z = 0; sim.y = 0; sim.heading = Math.PI; sim.speed = 2 } },
