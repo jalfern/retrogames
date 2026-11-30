@@ -855,8 +855,13 @@ const SuperMarioGame = () => {
             ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'
             ctx.fillText('MARIO', 16, 14)
             ctx.fillText(String(score).padStart(6, '0'), 16, 26)
-            // coin
-            ctx.fillStyle = C.coin; ctx.fillRect(96, 18, 6, 8)
+            // coin — the HUD icon shares the world coin's 4-frame spin, so the
+            // counter reads as the same object the player collects
+            const cf = Math.floor(tick / 6) % 4
+            const cw = [6, 3, 1, 3][cf]
+            const cx = 96 + ((6 - cw) >> 1)
+            ctx.fillStyle = C.coin; ctx.fillRect(cx, 18, cw, 8)
+            if (cw > 2) { ctx.fillStyle = C.coinDark; ctx.fillRect(cx, 20, cw - 1, 4) }
             ctx.fillStyle = level.bg === 'under' ? C.white : C.white
             ctx.fillText('x' + String(coins).padStart(2, '0'), 106, 26)
             ctx.textAlign = 'center'
@@ -865,10 +870,21 @@ const SuperMarioGame = () => {
             ctx.textAlign = 'right'
             ctx.fillText('TIME', 240, 14)
             ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 240, 26)
-            // lives
+            // lives — a mini Mario head in the same pixel language as drawMario
+            // (hat + brim, skin face, eye, sideburn, moustache), so the counter
+            // reads as Mario rather than an abstract red blob against the sky.
             ctx.textAlign = 'left'
-            ctx.fillStyle = C.marioRed; ctx.fillRect(150, 18, 6, 5)
-            ctx.fillStyle = C.marioSkin; ctx.fillRect(151, 23, 4, 3)
+            const hx = 148, hy = 17
+            ctx.fillStyle = C.marioRed
+            ctx.fillRect(hx + 1, hy, 6, 2)          // crown
+            ctx.fillRect(hx, hy + 2, 8, 1)          // brim
+            ctx.fillRect(hx, hy + 3, 1, 2)          // sideburn
+            ctx.fillStyle = C.marioSkin
+            ctx.fillRect(hx + 1, hy + 3, 6, 3)      // face
+            ctx.fillStyle = C.black
+            ctx.fillRect(hx + 5, hy + 3, 1, 2)      // eye
+            ctx.fillStyle = C.marioShoe
+            ctx.fillRect(hx + 1, hy + 6, 6, 1)      // moustache
             ctx.fillStyle = level.bg === 'under' ? C.white : C.white
             ctx.fillText('x' + lives, 160, 26)
         }
