@@ -191,6 +191,10 @@ Mid-game feel, from the issue list (QA polish pass):
 - **Attract losing moment** — ART.md attract law: the demo no longer loops
   wave 1 forever. The route dies on waves 3-9 across the WITNESS seeds;
   the attract holds its own GAME OVER beat ~2.5 s before restarting.
+- **Clean attract band (#4186 art pass)** — the demo's live SCORE/HI red
+  header ghosted digits between the big title glyphs through the dim
+  (text under text, ART.md rule 6). Attract suppresses the world header;
+  its own GAME OVER beat reports SCORE & WAVE, so nothing is hidden.
 
 Skipped from #1906 (deliberate): per-row explosion sprites and cluster
 bunker-nibble. One shot eating ONE brick is the load-bearing law behind
