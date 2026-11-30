@@ -8,6 +8,7 @@ import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, validMoves, bfsDir,
 import { attractFrame, DIM } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
+import { fitStage } from '../../utils/fitCanvas'
 
 // Touch devices have no arrow keys — the attract prompt must say TAP, not keys (#420).
 const TOUCH = typeof window !== 'undefined' &&
@@ -117,6 +118,20 @@ const PacmanGame = () => {
         let viewWidth = 0, viewHeight = 0
         const resize = () => {
             if (containerRef.current && canvas) {
+                // #4190 — the stage fits the viewport, not just the width cap:
+                // `w-full max-w-[600px] aspect-[3/4]` grew to 600×800 on short
+                // landscape windows and the flex-centered spill clipped the
+                // SCORE/lives row under the shelf pills and the ROUND/fruit row
+                // off-screen. fitStage caps width by height too (the p-4 shell
+                // leaves −32px); portrait phones answer the same as before.
+                const parent = containerRef.current.parentElement
+                if (parent) {
+                    const sw = fitStage(parent.clientWidth - 32, parent.clientHeight - 32)
+                    if (sw > 0) {
+                        containerRef.current.style.width = `${sw}px`
+                        containerRef.current.style.height = `${sw * 4 / 3}px`
+                    }
+                }
                 const { width, height } = containerRef.current.getBoundingClientRect()
                 const dpr = window.devicePixelRatio || 1
                 canvas.width = width * dpr
@@ -732,46 +747,50 @@ const PacmanGame = () => {
 
             ctx.restore()
 
-            // HUD (drawn in screen space, outside map transform)
-            const hudY = (viewHeight - mapHeight * scale) / 2
-            ctx.fillStyle = '#ffffff'
-            ctx.font = '14px monospace'
-            ctx.textAlign = 'left'
-            ctx.fillText(`SCORE: ${gs.score}`, (viewWidth - mapWidth * scale) / 2, hudY - 6)
-            ctx.textAlign = 'right'
-            const hudRight = (viewWidth + mapWidth * scale) / 2
-            for (let i = 0; i < lives; i++) {
-                ctx.fillStyle = '#ffff00'
-                ctx.beginPath()
-                ctx.arc(hudRight - 10 - i * 18, hudY - 10, 6, 0.3, Math.PI * 2 - 0.3)
-                ctx.lineTo(hudRight - 10 - i * 18, hudY - 10)
-                ctx.fill()
-            }
-            // #3661: the arcade marks the round with the fruit at the bottom —
-            // the icon of the kind this round will drop.
-            const hudBottom = hudY + mapHeight * scale + 14
-            const hudLeft = (viewWidth - mapWidth * scale) / 2
-            ctx.textAlign = 'left'
-            ctx.fillStyle = stageFlash > 0 ? '#ffe14a' : '#9aa4b2'
-            // #3678: bell/key rounds (round 7+) lift the label + icon so a
-            // first-timer can tell a bell from a key at arm's length on a
-            // phone. Rounds 1-6 keep the exact 12px/icon-at-+78 floor — the
-            // identity check pins that pixel floor unchanged.
-            const legible = round >= 7
-            if (legible) {
-                ctx.font = `${stageFlash > 0 ? 20 : 18}px monospace`
-                ctx.fillText(`ROUND ${round}`, hudLeft, hudBottom + 4)
-                const labelW = ctx.measureText(`ROUND ${round}`).width
-                const iconX = hudLeft + labelW + 16
-                ctx.save()
-                ctx.translate(iconX, hudBottom)
-                ctx.scale(1.7, 1.7)
-                drawFruit(ctx, 0, 0, fruitForRound(round).kind)
-                ctx.restore()
-            } else {
-                ctx.font = `${stageFlash > 0 ? 14 : 12}px monospace`
-                ctx.fillText(`ROUND ${round}`, hudLeft, hudBottom + 4)
-                drawFruit(ctx, hudLeft + 78, hudBottom, fruitForRound(round).kind)
+            // HUD (drawn in screen space, outside map transform). #4190: attract
+            // never draws it — the demo's score/lives/round are not the player's
+            // (the invaders precedent #4186: no phantom SCORE rides the attract).
+            if (!isAttractMode) {
+                const hudY = (viewHeight - mapHeight * scale) / 2
+                ctx.fillStyle = '#ffffff'
+                ctx.font = '14px monospace'
+                ctx.textAlign = 'left'
+                ctx.fillText(`SCORE: ${gs.score}`, (viewWidth - mapWidth * scale) / 2, hudY - 6)
+                ctx.textAlign = 'right'
+                const hudRight = (viewWidth + mapWidth * scale) / 2
+                for (let i = 0; i < lives; i++) {
+                    ctx.fillStyle = '#ffff00'
+                    ctx.beginPath()
+                    ctx.arc(hudRight - 10 - i * 18, hudY - 10, 6, 0.3, Math.PI * 2 - 0.3)
+                    ctx.lineTo(hudRight - 10 - i * 18, hudY - 10)
+                    ctx.fill()
+                }
+                // #3661: the arcade marks the round with the fruit at the bottom —
+                // the icon of the kind this round will drop.
+                const hudBottom = hudY + mapHeight * scale + 14
+                const hudLeft = (viewWidth - mapWidth * scale) / 2
+                ctx.textAlign = 'left'
+                ctx.fillStyle = stageFlash > 0 ? '#ffe14a' : '#9aa4b2'
+                // #3678: bell/key rounds (round 7+) lift the label + icon so a
+                // first-timer can tell a bell from a key at arm's length on a
+                // phone. Rounds 1-6 keep the exact 12px/icon-at-+78 floor — the
+                // identity check pins that pixel floor unchanged.
+                const legible = round >= 7
+                if (legible) {
+                    ctx.font = `${stageFlash > 0 ? 20 : 18}px monospace`
+                    ctx.fillText(`ROUND ${round}`, hudLeft, hudBottom + 4)
+                    const labelW = ctx.measureText(`ROUND ${round}`).width
+                    const iconX = hudLeft + labelW + 16
+                    ctx.save()
+                    ctx.translate(iconX, hudBottom)
+                    ctx.scale(1.7, 1.7)
+                    drawFruit(ctx, 0, 0, fruitForRound(round).kind)
+                    ctx.restore()
+                } else {
+                    ctx.font = `${stageFlash > 0 ? 14 : 12}px monospace`
+                    ctx.fillText(`ROUND ${round}`, hudLeft, hudBottom + 4)
+                    drawFruit(ctx, hudLeft + 78, hudBottom, fruitForRound(round).kind)
+                }
             }
         }
 

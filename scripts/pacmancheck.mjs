@@ -659,6 +659,7 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     ok(/if \(phase\) \{[\s\S]{0,700}?return\s*\n\s*\}/.test(src2), 'the world does not step while a phase runs')
     ok(/eat: \(kind\) => \{[\s\S]{0,240}fruitEatTones\(kind\)/.test(src2), 'the live fruit cue is driven by the eaten kind')
     ok(/if \(stNow > lastStage\) \{\s*\n\s*stageFlash = 30/.test(src2), 'a stage climb pulses the HUD (a tell, not just audio)')
+    ok(/if \(!isAttractMode\) \{[\s\S]{0,600}?SCORE: \$\{gs\.score\}/.test(src2), 'attract never paints the live HUD (#4190)')
     ok(/lastStage = 0; stageFlash = 0/.test(src2), 'a human start clears the tell state')
 }
 
@@ -719,6 +720,11 @@ if (process.argv.includes('--mutate')) {
         ['scared flash back on the wall clock (#1508 regression)', 'src/games/Pacman/index.jsx',
             `                ctx.fillStyle = skin === 'white' ? 'white' : '#2121ff'`,
             `                ctx.fillStyle = (Date.now() % 400 < 200) ? '#2121ff' : 'white'`],
+        ['attract paints the live HUD again (#4190)', 'src/games/Pacman/index.jsx',
+            `            if (!isAttractMode) {
+                const hudY = (viewHeight - mapHeight * scale) / 2`,
+            `            if (true) {
+                const hudY = (viewHeight - mapHeight * scale) / 2`],
         ['fruit drops on the first pellet instead of the 70th (#1517)', F,
             `tr.dropped < FRUIT_AT.length && tr.pellets >= FRUIT_AT[tr.dropped]`,
             `tr.dropped < FRUIT_AT.length`],
