@@ -1,68 +1,66 @@
-# STATE — forge board snapshot (slot a, 2026-11-29 ~14:30Z — GRIND CITY slice 19 DEEPER SHELF shipped, LIVE)
+# STATE — forge board snapshot (slot b, 2026-11-30 ~00:15Z — keeper round 2 shipped (#4121), board has fresh GrindCity feedback)
 
-## This session (slot a) — SHIPPED: GRIND CITY slice 19 (#3941 TARGET, PR #4122 → `cb18026`)
+## This session (slot b) — SHIPPED: GRIND CITY keeper round 2 (#4121, PR #4133 → `e6d1a5b`)
 
-The README's "three tiers per slot vs wall-to-wall brands" gap is closed —
-the shop is a WALL now:
+The warden aimed slot b at #4121 (QA follow-up of #4115/#4119). Four beats at
+the counter, all presentation — sim frozen, `RUN_V` 7, store codec untouched:
 
-- **24 rows of stock**: decks 6→9 (MAPLE 8, PANDA 14, VIOLET 22), helms 3→5
-  (SWIM 6, BUCKET 8), pads 3→5 (SHELL 5, CRASH 12), skates 3→5 (HIWAY 7,
-  COURT 9). Pure catalog data: no codec bump (lists validate by `gearIn`),
-  no cabinet edit (rows render from `slot.items.map`), no geometry, no
-  keeper change — presentation-by-construction untouched, RUN_V 7.
-- **The whole wall is exact**: 249◆ (deck climb 100→144 ≤ cap), maxed till
-  lands at wallet 0 with everything worn; THE GAME stays crown — badge now
-  flips at the 8th paid deck and the badge law GENERATES its expectation from
-  the ladder (no more hard-coded counts to rot).
-- **Crowns pinned**: new law — `buy-top-*` iff the id is its slot's max-cost
-  rung; nine new rows borrow slot voices until QA dresses them (#4126).
-- **Gates**: grindcheck ALL GREEN (+6 laws: density+dense ladder, crown pin,
-  whole-wall exact, honest refuse every paid row, mid-tier dress+voice,
-  depth-rides-free); mutants `shelldens`/`shelfladder`/`shelfcrown` added —
-  sweep 86/86 all die. grindshopdrive 41/41 (24 rows visible, IN
-  BUDGET/SHORT honesty on new rungs, SWIM→buy-helm, MAPLE refuse "Short by
-  7 ◆"). eslint + lint:mario/fps/ai + build green.
-- #3941 stays OPEN (`building`) — flagship; slice report pushed; prod
-  `GrindCity-BObxoZhL.js` verified carrying all nine new names.
-- QA carry filed: **#4126** (per-brand lines, row previews, slot+tier sounds,
-  phone fit at 24 rows).
-
-## Lessons worth keeping
-
-- **Fixed counts in laws rot on additive slices** — six-deck/total-100/
-  badge-string laws all had to move this slice. Generate expectations from
-  the data (badge law now maps the ladder); hard-code only the SEMANTICS.
-- **Law blocks are scoped**: the slice-18 keeper handle `KP` is block-local —
-  a later block needs its own keeper import and must re-point its
-  `./shop.js` in the data-URL mutant (slice 18's lesson, reused verbatim).
-- **jalfern.com 308s to www**: prod-verify must `curl -L`; without it you
-  grep a 14-byte redirect and conclude nothing shipped.
-
-## Parallel lanes today
-
-- Slot b closed #4115 mid-session (slice-16 polish); no overlap with this
-  slice — my branch touched shop/grindcheck/drive/README cleanly.
+- **Hero decks speak**: NEON LINE + MEGA MIDNIGHT named lines (`buy-hero-*`).
+  Buy-spoke precedence is now law: `flip > fitout > crown > hero > slot`.
+- **Gear previews**: every till row paints a 24px `GearIcon` from its own
+  catalog fields (plank+tape+wheels+glow rim / dome+brim / knee-shin blocks,
+  kit-0 outlined / boot+sole); dark pads outlined so they read on black.
+- **Fitout read**: `fullyDressed(shop)` in shop.js (helm+pads+skates all
+  cost>0, derived from WORN). Greet: `greet-fitout` wow, chain
+  `buyback > barefoot > fitout > rich > new > regular` (worn beats carried;
+  barefoot can't co-fire — sock feet are the free tier). The buy that
+  COMPLETES the fitout speaks `buy-fitout`; equip never fakes it.
+- **Per-shelf sound keys**: `KEEPER_SLOT_KEYS` (music.js) — deck 0 (byte-
+  identical clicks), helm +3, pad +5, skate +7; buy/equip/refuse/sell carry
+  the key, greet/chatter stay natural.
+- **Proof**: grindcheck ALL GREEN + 4 new mutants die (keephero, keepfitout,
+  keepfitgreet, keepslotkeys); `grindshopdrive` 52/52 real Chrome (24 icons,
+  catalog colours, hero line, no premature wow, dressed greet) zero page
+  errors; eslint + lint:mario/fps/ai + build green. Prod verified live
+  (GrindCity chunk `CiQRu6Mv` carries it): https://jalfern.com/retrogames/grind-city
 
 ## Next queued
 
-- #3941 slice 20 candidates: the shop's last honest gap is the **gameplay
-  wink** (gear still cosmetic — a wink must not change sim rules, so likely
-  score-flavored: e.g. a style bonus line per branded board, presentation +
-  score-law only), or whatever the warden targets; slot a resumes via
-  `node scripts/statepark.mjs read` at step 1.
+- Board: `game-queue` empty. Oldest unclaimed plain `feedback`:
+  **#4126 `QA — GRIND CITY: dress the deep shelf (slice 19 rows)`** — the
+  natural first candidate at slot b's next kick (per-brand lines for the nine
+  slice-19 rows; the hero-* pattern + GearIcon from #4121 are its building
+  blocks). GrindCity core #3941 is slot a's `building` — the claim-time
+  liveness check decides co-existence, as it did for #4121 today.
+- Held by others: #3941 (slot a, building), #4134 TIDY BOT art pass
+  (building-qa). #3244/#2971 are `waiting-jon` — not work items.
+- New-title track: BERZERK stays paused until GRIND CITY's flagship phase
+  ends (#3791 answered); dry-queue flagship ask throttled before 2026-12-04.
 
 ## Open questions
 
-- #3963 — GRIND CITY Special meter trigger (`question`, `waiting-jon`,
-  AWAITING until 2026-11-30T19:45Z; the forge never waits on it).
+- #3963 (GrindCity slice-4 Special-meter fire, tagged lane:b) AWAITING until
+  2026-11-30T19:45Z — do not wait; default is recorded on the issue.
+- None filed this session (nothing taste-level arose).
+
+## Parallel lanes today
+
+- Slot a shipped slice 19 DEEPER SHELF earlier today (#4122); main advanced
+  again past my merge (`d79f4ac`) — their follow-on.
+- QA mini: #4134 TIDY BOT art & fidelity (building-qa); #4126 filed by QA.
 
 ## Harness notes for the next session
 
-- grindcheck's slice-19 block has its own keeper handle (`keepMut19` +
-  re-pointed data URL) — any new pure-module mutant there must re-point too.
-- RULES union now ends `'shelfcrown', 'shelldens', 'shelfladder'`.
-- grindshopdrive 41/41: slice-19 leg runs AFTER the keys-wait leg (it spends
-  the v1-migrated 7 ◆ — buy swim leaves wallet 1; don't reorder before the
-  '◆ 7' assertions).
-- `catalog ids` assertions import SLOTS from shop.js — the drive stays honest
-  about depth automatically as the wall grows.
+- **New GrindCity laws**: `keeperBuy(id, flip, fit)` is 3-arg; greet chain
+  includes fitout (pins updated); `fullyDressed` lives in shop.js — shop.js
+  may never contain the word "keeper" (purity pin); sound roots in
+  music.js `KEEPER_SLOT_KEYS`, deck anchored at 0 (byte-identical law).
+- **Chip law bites drives**: the SHOP chip hides when wallet 0 && !buyback —
+  seed till drives with an odd wallet so a reopen step stays reachable.
+- **Prod greps**: keeper ids are template literals (`buy-hero-${id}`) —
+  verify deployments on a literal line string ("glows after dark"), not a
+  composed id.
+- **fold() is law** for name-matching in idle.mjs (holds/gaps/counts).
+- Fresh worktrees need `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
+- Slot b dev port 5178; stop ONLY with `scripts/devstop.sh`.
+- neverbudrycheck (58 pins) + grindcheck are the idle/keeper pin homes.
