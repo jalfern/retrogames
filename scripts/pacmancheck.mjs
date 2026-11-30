@@ -290,6 +290,9 @@ console.log('scared flash: two-stage tell on the world timer')
     const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/scaredSkin\(\s*powerTimer\s*\)/.test(src), 'drawGhost colours the scared ghost from the timer')
     ok(!/Date\.now\(\) % 400 < 200\) \? '#2121ff'/.test(src), 'the scared flash left the wall clock')
+    // #4193 (ART.md bar #2): the skirt flap must ride the WORLD tick — the same
+    // law as the fruit blink (#1517) — so pause freezes mid-step and replays match.
+    ok(/Math\.floor\(tickN \/ 12\) % 2 \? \[6, 5, 6, 5, 6\] : \[5, 6, 5, 6, 5\]/.test(src), 'the ghost skirt flaps 2-frame on the world timer (#4193)')
 }
 
 // ------------------------------------------------------- fruit (#1517) ----

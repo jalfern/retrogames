@@ -494,10 +494,18 @@ const PacmanGame = () => {
                 ctx.fillStyle = color
                 ctx.strokeStyle = 'white'
             }
+            // #4193 (ART.md bar #2 — everything that moves animates): the hem
+            // zigzag flips which teeth hang low while ghosts roam — a 2-frame
+            // flap keyed off WORLD ticks, so a paused frame freezes mid-step like
+            // every other world animation and replays stay deterministic. The
+            // dead state above and the scared face below are untouched.
+            const hemY = Math.floor(tickN / 12) % 2 ? [6, 5, 6, 5, 6] : [5, 6, 5, 6, 5]
             ctx.beginPath()
             ctx.arc(0, -2, 6, Math.PI, 0)
             ctx.lineTo(6, 6)
-            ctx.lineTo(4, 5); ctx.lineTo(2, 6); ctx.lineTo(0, 5); ctx.lineTo(-2, 6); ctx.lineTo(-4, 5); ctx.lineTo(-6, 6)
+            let hemX = 4
+            for (const hy of hemY) { ctx.lineTo(hemX, hy); hemX -= 2 }
+            ctx.lineTo(-6, 6)
             ctx.lineTo(-6, -2)
             ctx.fill()
 
@@ -874,7 +882,11 @@ const PacmanGame = () => {
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
                     phase: phase, phaseT: phaseT, // #3667: the round-lift machine, visible to QA
-                    ghosts: ghosts.map(g => ({ type: g.type, x: g.x, y: g.y, state: g.state })),
+                    // #4193: dir/progress ride along so QA can locate the DRAWN
+                    // ghost exactly (the hem-flap proof), not just its tile
+                    ghosts: ghosts.map(g => ({ type: g.type, x: g.x, y: g.y, state: g.state,
+                        dir: g.dir ? { x: g.dir.x, y: g.dir.y } : null, nextDir: g.nextDir ? { x: g.nextDir.x, y: g.nextDir.y } : null,
+                        progress: g.progress })),
                 }),
             }
         }
