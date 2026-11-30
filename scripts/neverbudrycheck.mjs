@@ -20,7 +20,9 @@
 //      held titles skipped, QA-owned gaps discounted, ties to the older
 //      title, an empty shelf answers null (only then is STOP legal); and
 //      frozen (`waiting-jon`) feedback suppresses but never weakens (#3074),
-//      and an idle-kick meta-issue is not weakness of the game it cites (#3981).
+//      and an idle-kick meta-issue is not weakness of the game it cites
+//      (#3981), and naming is title-only — a pass body quoting sibling
+//      titles scores nobody (#4146).
 //   5. the registry really enumerates (the pick must come from the shelf
 //      as it is, not from memory), and the alias + CORE entry exist so CI
 //      actually runs this file.
@@ -219,6 +221,26 @@ ok(weakestStage({ games: [{ dir: 'Ultima1', label: 'ULTIMA I', gaps: ['the comba
     qaIssues: [{ title: 'QA — SPACE INVADERS: residue', body: 'ultima1: the combat HUD is bare too', labels: ['feedback'] }],
     heldDirs: [] }) === null,
 '#4142: ownership ORs the dir spelling — an issue referencing `ultima1` keeps owning the gap now the label parses (ownership may only grow, #3074)')
+
+// ---- sibling references in pass bodies are not weakness (#4146) -----------
+// 2026-11-30 ~01:40Z, minutes after #4144: `KICK ULTIMA IV -1 weak` again.
+// ULTIMA IV had zero gaps and NO issue titling it — #4145 `QA — ULTIMA III`
+// (the QA e″ rotation) wrote "oldest cohort on the shelf alongside Ultima
+// IV/V" and the body channel scored every quoted sibling. On series shelves
+// (ULTIMA I–V, ZORK I–III) every pass would phantom-kick its siblings
+// forever. Fix: named-count title-only — #2571's own law, extended to the
+// last body channel. Direction: removes false weakness only; ownership and
+// holds keep title+body substring matching (#3074).
+ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }, { dir: 'Ultima5', label: 'ULTIMA V', gaps: [] }],
+    qaIssues: [{ title: 'QA — ULTIMA III: art & fidelity pass',
+        body: 'Never-passed title picked by the FORGE-QA e″ rotation: no `art(ultima3)` commit exists — oldest cohort on the shelf alongside Ultima IV/V).',
+        labels: ['feedback', 'building-qa', 'lane:qa'] }],
+    heldDirs: [] }) === null,
+'#4146 warden replay: a ULTIMA III pass body quoting Ultima IV/V names neither — never `KICK ULTIMA IV -1 weak` from a sibling reference')
+ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }],
+    qaIssues: [{ title: 'QA — ULTIMA IV: the battle screen is plain', body: 'sprites and palette, see src/games/Ultima4', labels: ['feedback'] }],
+    heldDirs: [] }).dir === 'Ultima4',
+'#4146 boundary: a real complaint still weakens — title-named feedback keeps its full power whatever the body channel lost')
 
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
 // `### Restored in …` subsections inside Honest gaps are shipped history. The
