@@ -260,8 +260,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
                   <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
                 </div>
-                <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, position: 'relative', height: compact ? 3 : 4, width: compact ? 'min(230px, 62%)' : 'min(300px, 74%)', borderRadius: 2, background: '#12141c', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
+                <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 5 : 6, width: compact ? 'min(260px, 72%)' : 'min(320px, 70%)', borderRadius: 3, background: 'linear-gradient(180deg, #161a24 0%, #0c0f16 100%)', boxShadow: 'inset 0 0 0 1px #20283a, inset 0 1px 3px rgba(0,0,0,0.65)', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: 'linear-gradient(90deg, transparent 0%, #d6ab71 38%, #f3dca9 50%, #d6ab71 62%, transparent 100%)', boxShadow: '0 0 10px rgba(214,171,113,0.6), 0 0 26px rgba(214,171,113,0.3)', animation: 'dos-shimmer 1.3s linear infinite' }} />
                 </div>
                 {!tiny && (
                   <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
