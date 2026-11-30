@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: six beats (pump → lip → grab → manual → grind → spot), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -1323,12 +1323,14 @@ loop 5 performs the whole sentence itself:
   reads CROOKED (travel −1), commits past the 0.30 s floor and pays its own
   +70; HOLD THE LINE counts the westbound grab.
 - **THE SEAL** (`index.jsx`): a per-loop tracker stamped only by the words'
-  own predicates (bot's held B on slope/rail, the sim's events), reset with
-  every loop and cleared by any bail. When ONE line has performed all six
-  beats, the chip speaks `ALL SIX IN ONE LINE — YOUR TURN` (~2.4 s, two-tone)
-  and the flow card wears `ONE LINE · ALL SIX ✓`. Loop 5 seals every seed;
-  CLASSIC and RAIL never can — the sign-off is earned, not decorative. A
-  player's own run can seal too (the live pad poll stamps the same tracker).
+  own predicates (bot's held B on slope/rail/flat-push, the sim's events),
+  reset with every loop and cleared by any bail. When ONE line has performed
+  all seven beats, the chip speaks `ALL SEVEN IN ONE LINE — YOUR TURN`
+  (~2.4 s, two-tone) and the flow card wears `ONE LINE · ALL SEVEN ✓`
+  (slice 30 grew the card from six). Loop 5 seals every seed (the push rides
+  its spawn crawl); CLASSIC and RAIL never can — the sign-off is earned, not
+  decorative. A player's own run can seal too (the live pad poll stamps the
+  same tracker).
 
 Honest gaps left: the seal's grind word counts the held B, so a first-time
 visitor sees the GRIND *chip* only where `LOOP_EXTRA` allows it (loop 4) —
@@ -1598,6 +1600,45 @@ that phase, so the pump-vs-barefoot comparison now climbs the far pipe wall
 head-on (uniform gm, pump-only domain) — same law, deterministic probe. No
 RUN_V change (no new sim state).
 
+## Teach the push (#3941 slice 30): the verb gets its name
+
+Slice 29 put the kick-push under the board; nobody taught it. Riders either
+found it by accident or never found it — the discoverability half of #3406.
+This slice names it: the coach gains a seventh beat, `HOLD B ON FLAT — PUSH
+OFF`, spoken at its honest moment — the stalled flat: `rolling && |slope| <
+0.18 && speed < 5` (`coach.js`, gate last). Never over-promised: the sim
+grants the kick to any grounded crouch below `PUSH_CAP` 6.5, so every moment
+the chip names is a moment the board gains speed (read = commit).
+
+Strictly additive: the push gate sits LAST in `pickHint`, so no beat that
+already had a chip loses one — the ollie corridor, pump slope, hanging air,
+falling manual, armed spot and live rail all keep their moments (law pins the
+priority with every older gate open). Earned-quiet like every beat: doing it
+(`markBeat('push')` on a held B on the flat, player pad) retires it.
+
+Attract teaches it where it is real: `push` joins `DEMO_BASE`, because every
+loop teaching still runs (v0/v2/v4/v5 — `teachOn`) rides the planner pad and
+really kicks its crawls — measured: the word is performed AND shown past its
+0.83 s readable floor on all four loops, five seeds, zero bails (the spawn
+crawl alone lights it by tick ~50). The card, tally, pitch-walking ping and
+both seal strings grow SIX→SEVEN; loop 5 still signs `ALL SEVEN IN ONE LINE`
+every seed (push stamped at its spawn crawl). Loop v3 sometimes coasts a long
+flat while holding pump across the bottom and gets pushed by accident —
+teachOn never opens on v3, so the thinker never gets promised a verb it
+never kicks on purpose (the searcher's own carry stays honest gap #1's
+re-grind).
+
+No sim change: RUN_V 11 frozen, witness 19280/tick 1203 and searched
+21940/tick 1428 byte-identical — a teacher touches presentation only.
+Harness: `npm run grindcheck` (+8 slice-30 laws — the gate truth-table, the
+strict-additivity priority, never-over-promised source economy, the honest
+seven-word card, taught-loops-kick-and-show ×4 loops ×5 seeds, the v3
+accident-but-never-promised honesty, cabinet wiring on both pads, and the
+frozen-lines-present law) and four mutants (`pushchip`, `pushbase`,
+`pushearn`, `sealword`); `teachbeats` re-armed (its `HINTS.every` replace
+was set-equivalent to `DEMO_BEATS` — it now shrinks to `DEMO_BASE`). The
+store codec grows additively (`push` rides `grindcity.hints.v1`; old stores
+stay honest).
 ## Honest gaps
 
 - **Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
@@ -1611,8 +1652,13 @@ RUN_V change (no new sim state).
   future ticks) is the honest next stage, not a threshold tweak.
 - **Open since #3941 slice 29:** the coach chips never name the push, and the
   thinking attract (loop v3) never kicks — its route lives in rollouts, and
-  push-on-flat there changes every candidate's value. The reciting loops show
-  the verb; v3 still crawls its flats.
+  push-on-flat there changes every candidate's value. **Closed by #3941 slice
+  30 for the chips and every taught loop:** PUSH OFF is a named, gated,
+  demonstrated seventh word (see "Teach the push" below). **Still honest:** v3
+  still never kicks on purpose — its route is priced in rollouts that never
+  learn the verb; the only push it rides is an accident of holding pump across
+  a long flat, and teachOn keeps the lesson away from that loop.
+
 - **Still open after #4173:** only the deck rack hangs per-brand graphics —
   helm, pad and skate rows share one silhouette per slot (the swim cap reads
   like the halo, the hi-top like the court king). The deck marks law makes the
