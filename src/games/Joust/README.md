@@ -56,10 +56,11 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 55 checks — physics literals, joust
+npm run joustcheck    # Node, no browser: 68 checks — physics literals, joust
                       # rule, egg chain, wrap, hands, lava, crumble, wave
-                      # ledger recomputed event-by-event, autopilot clears
-                      # waves 1-2, hash-for-hash determinism, egg-blind pilot
+                      # ledger recomputed event-by-event, the autopilot wins
+                      # all five waves, the frozen wave-3 ambush world (#4182),
+                      # hash-for-hash determinism, egg-blind pilot
                       # proof that the hatch chain is live, and the SFX table
                       # (every event class present, no two share a recipe, the
                       # growl / wing-flap / egg-tinkle are the pinned timbres)
@@ -74,18 +75,18 @@ npm run lint:joust    # the scoped eslint gate (also runs in CI `static`)
 Fail-proven: inverting the joust sign (`diff < -CFG.joustTol`) turns
 `joustcheck` red 9 ways.
 
-## Known gaps (queued for the QA polish pass)
+## Honest gaps
 
-- The autopilot clears waves 1–2 and dies in wave 3; the attract demo
-  therefore loops the first two waves' worth. A pilot that wins all five is
-  polish, not shipping-blocking (the ledger + wave-5 content are in the sim
-  and the harness pins the roster). A QA trace pinned the death to a *bounder*
-  joust — before wave 3's hunters even spawn: a foe starts below and to the
-  side, dives up into our column, and the threat model only wakes inside 44 px
-  (already dead-even). The dodge model has no "foe below, climbing into my
-  column" case; a naive one trades the joust loss for a crooked-landing crash
-  or parks the rider under a rising hand. Winning five cleanly wants a
-  collision look-ahead (the Spy Hunter approach), not one more reactive rule.
+- ~~The autopilot clears waves 1–2 and dies in wave 3; the attract demo
+  therefore loops the first two waves' worth.~~ **CLOSED by #4182**: the
+  pilot now carries a collision look-ahead (`planner.js` flies 13 candidate
+  courses through a cloned live sim for one second and takes the line that
+  survives, preferring one that wins the joust). The wave-3 bounder ambush
+  that killed the reactive pilot — a foe rising from below into the column,
+  unseen until the meeting was already lance-height — is frozen in
+  `joustcheck` as a tick-2870 snapshot: the old planner dies +39 ticks in,
+  the new one survives, and the demo pilot now wins all five waves
+  (hash-for-hash deterministic). Costs ~0.3 ms/tick in Node.
 - Hands do not punish riders *above* the tip while sinking; the tip-only kill
   rule is simpler and readable.
 
@@ -99,10 +100,29 @@ banks them, left resting they hatch into the next-stronger rider. Terrain
 (ledges, lava pits, troll-hand columns) is data (`waves.js`), which is what
 lets `npm run joustcheck` pin the joust rule, the hatch timer, crumble
 timing and the wave score ledger before a browser exists; the attract demo
-is `planner.js`'s own proven run (it clears waves 1-2; the pilot ceiling-pin
+is `planner.js`'s own proven run (since #4182 it wins all five waves — see
+Honest gaps; the pilot ceiling-pin
 bug and its fix are documented in the game README). Verify with
 `npm run joustcheck` (`static` gate) and `npm run joustdive` (Chrome, real
 keys; advisory tier).
+
+## The look-ahead (#4182)
+
+`planRider` picks its aim with rules (hand > lava > threat > egg > joust),
+then `bestCourse` re-thinks it: every candidate course is flown for 60 ticks
+in a `structuredClone`d world driven by the REAL `step()` (so bounder
+sit-hop timing, seekers, hands, lava and crumble all answer honestly — no
+second physics model to drift). Deaths cost 1000+ (earlier worse), a won
+joust 150, an egg 60; a small deviation weight keeps the pilot from
+wandering when nothing threatens. Candidates include absolute altitudes
+(ceiling/floor lines), not just baseline offsets — the wave-3 lesson was
+that the surviving line can be the ceiling itself and a relative-only list
+loses it when the baseline moves. Hand and lava bails are *hard* reflexes:
+the look-ahead defers to them. Crooked-landing unwind now outranks every
+soft aim (it fires during threat escapes too, unless the landing spot sits
+in an outstretched hand's kill column). `simCourse`/`bestCourse` are
+exported so `joustcheck` can interrogate the choice directly; the whole
+thing is pure — the determinism pin holds.
 
 ## Golden traces (#2402 — the Apple TV port spec)
 

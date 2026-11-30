@@ -12,7 +12,7 @@
 import {
     makeGame, step, stateHash, WAVES,
 } from '../src/games/Joust/sim.js'
-import { plan } from '../src/games/Joust/planner.js'
+import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/Joust/attract.js'
@@ -315,7 +315,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
 }
 
 const A = waveRun()
-r.check('the autopilot clears at least two waves (the game can be won by its own demo pilot)', A.maxWave >= 2, `reached wave ${A.maxWave + 1} in ${Math.round(A.t / 60)}s of world time`)
+r.check('the autopilot wins the game outright — all five waves (#4182: the reactive pilot died in wave 3 to a bounder ambush)', A.gs.end === 'win', `reached wave ${A.maxWave + 1} in ${Math.round(A.t / 60)}s of world time, end=${A.gs.end}`)
 r.check('the autopilot banks the joust score, not just survival', A.gs.players[0].score >= 1000, `score=${A.gs.players[0].score}`)
 r.check('the wave ledger adds up event-by-event against the final score', A.gs.total === A.ledger, `total=${A.gs.total} ledger=${A.ledger}`)
 r.check('the pilot collects eggs (the chain is part of the win)', A.collected >= 3, `collected=${A.collected}, hatched=${A.hatched}`)
@@ -362,6 +362,48 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
     r.check('eggs left by an egg-blind pilot really do hatch mid-run (the chain is live)', sawHunterFromEgg >= 1, `hatched=${sawHunterFromEgg}`)
 }
 
+// ------------------------------------------ wave-3 ambush / look-ahead (#4182) ----
+// The reactive pilot's fatal flaw, frozen to the frame: this is the live
+// world at tick 2870 of the pilot's own wave-3 run (captured off the
+// pre-#4182 planner). The bounder below-left sits 25 ticks from its hop,
+// the rider closes at full tilt, and the 44 px threat window never wakes
+// before the lance-height meeting — the old planner dies +39 ticks in,
+// which is why the attract demo looped two waves ever after. The
+// look-ahead pilot flies the SAME world and must survive.
+const AMBUSH = {"tick":2870,"wave":2,"phase":"play","phaseT":0,"pending":null,"rider":{"x":163.4651,"y":72.574158,"vx":-0.873226,"vy":1.36876,"a":-0.122,"onGround":false,"state":"alive","deadT":0,"invuln":0,"flapT":0,"kind":null,"sitT":0,"delay":0,"entryVY":0},"segs":[{"x0":0,"x1":96,"y":204,"kind":"ground","rideT":0,"gone":false},{"x0":160,"x1":256,"y":204,"kind":"ground","rideT":0,"gone":false},{"x0":24,"x1":80,"y":146,"kind":"plat","crumble":true,"rideT":0,"gone":false},{"x0":176,"x1":232,"y":146,"kind":"plat","crumble":true,"rideT":0,"gone":false}],"hands":[{"x":52,"period":280,"phase":0,"outY":150,"y":150,"out":true},{"x":128,"period":280,"phase":93,"outY":150,"y":191.771429,"out":true},{"x":204,"period":280,"phase":186,"outY":150,"y":218,"out":false}],"riders":[{"x":69.158321,"y":133,"vx":0,"vy":0,"a":0,"onGround":true,"state":"hunt","deadT":0,"invuln":0,"flapT":0,"kind":"bounder","sitT":25,"delay":0,"entryVY":0.55},{"x":192,"y":15.15,"vx":0,"vy":0,"a":0,"onGround":false,"state":"enter","deadT":0,"invuln":0,"flapT":0,"kind":"bounder","sitT":0,"delay":0,"entryVY":0.55},{"x":128,"y":-14,"vx":0,"vy":0,"a":0,"onGround":false,"state":"wait","deadT":0,"invuln":0,"flapT":0,"kind":"bounder","sitT":0,"delay":127,"entryVY":0.55},{"x":40,"y":-14,"vx":0,"vy":0,"a":0,"onGround":false,"state":"wait","deadT":0,"invuln":0,"flapT":0,"kind":"hunter","sitT":0,"delay":347,"entryVY":0.55},{"x":216,"y":-14,"vx":0,"vy":0,"a":0,"onGround":false,"state":"wait","deadT":0,"invuln":0,"flapT":0,"kind":"hunter","sitT":0,"delay":467,"entryVY":0.55}],"eggs":[]}
+function ambushWorld() {
+    const gs = makeGame({ players: 1 })
+    let t = 0
+    while (gs.tick < AMBUSH.tick && !gs.end && t < 60 * 60 * 15) { step(gs, plan(gs)); gs.events.length = 0; t++ }
+    const s = JSON.parse(JSON.stringify(AMBUSH)) // fresh copies; laws must not mutate the constant
+    Object.assign(gs, { wave: s.wave, phase: s.phase, phaseT: s.phaseT, pending: s.pending })
+    gs.players[0].rider = s.rider
+    gs.segs = s.segs
+    gs.hands = s.hands
+    gs.riders = s.riders
+    gs.eggs = s.eggs
+    return gs
+}
+{
+    const gs = ambushWorld()
+    const lives0 = gs.players[0].lives
+    let diedAt = -1
+    for (let t = 0; t < 90 && gs.players[0].lives === lives0 && !gs.end; t++) {
+        step(gs, plan(gs))
+        gs.events.length = 0
+        if (gs.players[0].lives < lives0) diedAt = t
+    }
+    r.check('the frozen wave-3 ambush no longer kills the pilot (#4182: the old planner died +39)', diedAt < 0, diedAt < 0 ? 'survived 90 ticks' : `died +${diedAt} ticks`)
+}
+{
+    const gs = ambushWorld()
+    const rd = gs.players[0].rider
+    const foe = gs.riders.find((e) => e.state === 'hunt')
+    const doomed = simCourse(gs, 0, foe.x, foe.y + 4) // naive: fly at the bounder's line
+    const c = bestCourse(gs, 0, rd, foe.x, foe.y + 4)
+    const esc = simCourse(gs, 0, c.tx, c.ty)
+    r.check('the look-ahead picks a WINNING line over flying at the ambusher (#4182)', esc > doomed && esc >= 150, `naive ${doomed} vs pick (${c.tx.toFixed(0)},${c.ty.toFixed(0)}) ${esc}`)
+}
 // ------------------------------------------------------------ sound table ----
 // The cabinet's SFX had grain — a growl, a wing-flap crash, an egg-tinkle. The
 // flat one-beep-per-event was the gap. sounds.js maps each event class to a
@@ -431,6 +473,9 @@ if (process.argv.includes('--mutate')) {
         ['the press prompt stops blinking', ATTRACT.JX, 'animate-pulse', 'opacity-100'],
         ['a message wraps the pane again', ATTRACT.MF, ATTRACT.MSG, `    'THE LOWER LANCE LOSES THE JOUST, AND MEETING A RIDER DEAD-EVEN SENDS YOU BOTH INTO THE LAVA',\n`],
         ['a harness leak lands in a visible line', ATTRACT.MF, `    'PRESS 2 FOR TWO RIDERS',\n`, `    'joustcheck.mjs audits the wave ledger',\n`],
+        ['#4182 the look-ahead never flies (near-gate inverted)', 'src/games/Joust/planner.js', 'if (!near) return { tx, ty }', 'if (near) return { tx, ty }'],
+        ['#4182 the course scorer craves death instead of fearing it', 'src/games/Joust/planner.js', 'score -= 1000 + (LOOK - t) // sooner deaths weigh more', 'score += 1000 + (LOOK - t) // sooner deaths weigh more'],
+        ['#4182 the ceiling outs drop off the candidate list', 'src/games/Joust/planner.js', 'if (ty > 40) courses.push([tx, 20, 10], [tx - 70, 20, 20], [tx + 70, 20, 20])', ''],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
@@ -442,7 +487,7 @@ if (process.argv.includes('--mutate')) {
         else r.check(`mutant dies: ${name}`, false, 'child passed despite the bug')
         pull(file)
     }
-    r.check(`all ${MUTANTS.length} attract mutants die`, died === MUTANTS.length, `${died}/${MUTANTS.length}`)
+    r.check(`all ${MUTANTS.length} mutants die`, died === MUTANTS.length, `${died}/${MUTANTS.length}`)
 }
 
 r.exit()
