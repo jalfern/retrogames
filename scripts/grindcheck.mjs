@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -3159,6 +3159,24 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 const strict = ['pop', 'roll', 'land'].some((k) => (pt[k] || 0) > (gt[k] || 0))
                 return !(ge && strict)
             }))))
+    // #4147 (slice 23): the brand speaks first on the shelf — every PAID row
+    // carries its own wink voice (non-empty, distinct, <= 24 chars, and free
+    // of the stat words so it can never be mistaken for the units), the free
+    // rows stay silent, and the cabinet prints the voice ahead of the numbers.
+    const cab23raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab23 = MUT === 'rigvoice' ? cab23raw.replace('`${g.voice} · ${wink}`', '`${wink}`') : cab23raw
+    ok('#4147 slice 23: every paid row brands its wink — a distinct, short, unit-free voice per brand, born-wearing rows carry none, the cabinet prints voice then units',
+        SHOP.SLOTS.every((sl) => {
+            const paid = sl.items.filter((g) => g.cost > 0)
+            if (paid.length === 0) return false
+            const voices = paid.map((g) => g.voice)
+            return paid.every((g) => g.voice && typeof g.voice === 'string' && g.voice.length <= 24
+                && !/\b(?:POP|ROLL|LAND|SAVE)\b|×/i.test(g.voice))
+                && voices.every((v, i) => voices.indexOf(v) === i)
+                && sl.items.every((g) => (g.cost === 0) === !g.voice)
+        })
+        && /const winkLine = wink/.test(cab23)
+        && /\$\{g\.voice\} · \$\{wink\}/.test(cab23))
     ok('#3941 slice 22 the kit stacks flavor across slots: canary + hiway + shell rides pop 3 / roll 2 / land 1, and the full top fitout is exact — pop 6 / save 1 / land 6 / roll 4',
         (() => {
             let s = SHOP.bankGems(SHOP.freshShop(), 999).shop

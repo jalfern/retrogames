@@ -1970,6 +1970,9 @@ const GrindCityGame = () => {
                                     // stat line the physics pays by (read = commit #3233) — the row's
                                     // own `st` vector × the sim's RIG_* numbers, brand personality and
                                     // all. Helms keep the save law; born-wearing rows carry no wink.
+                                    // #4147 (slice 23): the brand speaks first — the `voice` is its own
+                                    // promise, the units stay the sim's exact integers. Adjectives are
+                                    // brand voice, numbers are read = commit.
                                     const winkStat = (k, txt) => (g.st && g.st[k] ? txt(g.st[k]) : null)
                                     const wink = sold ? null : slot.key === 'helm'
                                         ? (g.cost > 0 ? 'SAVE ×1 / RUN' : null)
@@ -1978,6 +1981,7 @@ const GrindCityGame = () => {
                                             winkStat('roll', (n) => `ROLL +${Math.round(n * RIG_ROLL * 100)}%`),
                                             winkStat('land', (n) => `LAND +${n * RIG_LAND}°`),
                                         ].filter(Boolean).join(' · ') || null
+                                    const winkLine = wink ? (g.voice ? `${g.voice} · ${wink}` : wink) : null
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
                                         <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
@@ -1986,7 +1990,7 @@ const GrindCityGame = () => {
                                                 <GearIcon slotKey={slot.key} g={g} dim={sold} />
                                                 <div className="min-w-0">
                                                     <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
-                                                    <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}{wink ? <span className="text-[#ffd35e]/90"> · {wink}</span> : null}</div>
+                                                    <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}{winkLine ? <span className="text-[#ffd35e]/90"> · {winkLine}</span> : null}</div>
                                                 </div>
                                             </div>
                                             {/* #4115 item 4 — every route to the till answers the press: the row
