@@ -394,6 +394,8 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
         '#1906 WATCH re-aim tell: a target tick blinks over the cannon between kills')
     ok(/attractOver > 150/.test(jsx),
         '#1906 attract holds its GAME OVER beat ~2.5 s (ART.md attract law: show losing too)')
+    ok(/if \(!isAttractMode\) \{[\s\S]{0,240}SCORE \$\{String\(world\.score\)\.padStart\(4, '0'\)\}/.test(jsx),
+        '#4186 attract suppresses the red SCORE/HI header — no ghost digits under the title (ART.md rule 6)')
 }
 
 // ---------- 13. #3573 machine-step granularity: the wall ticks, never slides ----------
@@ -558,11 +560,14 @@ if (process.argv.includes('--mutant')) {
         [J, 'the boom freezes on one frame (#3582 blink deleted, ART.md die law)',
             'SPR.boomA : SPR.boomB',
             'SPR.boomA : SPR.boomA'],
+        [J, 'the attract loses its clean band — SCORE/HI ghost under the title again (#4186 guard inverted)',
+            'if (!isAttractMode) {\n                ctx.fillStyle = \'#ff3b30\'',
+            'if (isAttractMode) {\n                ctx.fillStyle = \'#ff3b30\''],
         ['src/games/SpaceInvaders/README.md', 'the bonus-life CLOSED marker is stripped (#3582 phantom gap returns)',
             '**CLOSED by #3530**:',
             '**Bonus life (#3530):**'],
         ['src/games/SpaceInvaders/README.md', 'the drop BLOCKED marker is stripped (#3582 phantom gap returns)',
-            '**BLOCKED:** the cabinet\'s drop',
+            '**BLOCKED**: the cabinet\'s drop',
             'The cabinet\'s drop'],
     ]
     for (const [F, what, from, to] of MUTANTS) {

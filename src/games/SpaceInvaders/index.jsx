@@ -353,12 +353,18 @@ const SpaceInvadersGame = () => {
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, GW, GH)
 
-            // original-style score header (red zone of the overlay)
-            ctx.fillStyle = '#ff3b30'
-            ctx.font = '8px monospace'
-            ctx.textAlign = 'left'
-            ctx.fillText(`SCORE ${String(world.score).padStart(4, '0')}`, 40, 10)
-            ctx.fillText(`HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10)
+            // original-style score header (red zone of the overlay). On the
+            // attract screen the title lives in this band — the demo's live
+            // SCORE/HI row ghosted red digits between the big glyphs through
+            // the dim (text under text, ART.md rule 6) — so attract keeps the
+            // band clean: its own GAME OVER beat reports SCORE & WAVE anyway.
+            if (!isAttractMode) {
+                ctx.fillStyle = '#ff3b30'
+                ctx.font = '8px monospace'
+                ctx.textAlign = 'left'
+                ctx.fillText(`SCORE ${String(world.score).padStart(4, '0')}`, 40, 10)
+                ctx.fillText(`HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10)
+            }
 
             // invaders, marching 2-frame animation; overlay zone colors
             const frame = Math.floor(world.tick / 16) % 2
