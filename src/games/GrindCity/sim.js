@@ -1145,6 +1145,14 @@ export function stateOf(s) {
         airSpin: s.air && s.airTrick ? s.airTrick.spin : 0,
         // #3941 slice 38: the manual's live committed target (mirror of airSpin)
         manualTarget: s.manual ? (s.manual.target || 0) : 0,
+        // #3941 slice 39: the two windows the teach chip names the ask by,
+        // presentation-channel additive like manualTarget above (hashState hashes
+        // the raw sim — RUN_V, pins and the replay wire stay frozen). arm = steer
+        // can still commit this manual (capture window t < 0.6 s, slice-38's own
+        // constants); hold = the continuous steer that buys the next half-turn is
+        // still alive.
+        manualArm: s.manual ? !s.manual.spin && s.manual.t < 0.6 : false,
+        manualHold: s.manual ? !!s.manual.hold : false,
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,

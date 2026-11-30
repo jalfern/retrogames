@@ -46,7 +46,8 @@ if (MUTI > -1 && !MUT) {
         'plantgain', 'plantpay', 'plantfloor', 'plantgate',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
-        'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire']
+        'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
+        'teachspin', 'teacharm', 'teachhold', 'teachcap', 'teachwire', 'teachearn', 'spintally']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -886,8 +887,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly eight beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant'
+    ok('the coach teaches exactly nine beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,manspin'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -5362,6 +5363,187 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             while (!s.done && t++ < 120 * 60) { S38.step(s, searchPad(s, bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
             return s.score === 20342 && s.tick === 1023 && s.won && ext === 0
         }))
+}
+
+// ── TEACH THE ASK (#3941 slice 39) — the coach names the manual spin ladder ──
+{
+    const coRaw39 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut39 = coRaw39
+    if (MUT === 'teachspin') coMut39 = coRaw39.replace("return 'manspin'", 'return null')
+    if (MUT === 'teacharm') coMut39 = coRaw39.replace('st.manualArm === true', 'false')
+    if (MUT === 'teachhold') coMut39 = coRaw39.replace('st.manualHold === true', 'true')
+    if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < 720', 'Math.abs(st.manualTarget) < 900')
+    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
+    const C39 = coMut39 === coRaw39 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut39).toString('base64'))
+
+    const simRaw39 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut39 = MUT === 'teachwire'
+        ? simRaw39.replace('manualHold: s.manual ? !!s.manual.hold : false,', 'manualHold: false,')
+        : simRaw39
+    const S39 = simMut39 === simRaw39
+        ? { makeGame, step, stateOf, hashState, RUN_V, MANUAL_SPIN_MAX }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut39
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    const cabRaw39 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut39 = MUT === 'teachearn'
+        ? cabRaw39.replace("else if (e === 'manual:extend') markBeat('manspin')", ';')
+        : cabRaw39
+
+    // the wire-side mirror of the gate — the exact shape the chip obeys
+    const gateOpen = (w) => !!w.manual && (w.manualArm === true
+        || (w.manualHold === true && Math.abs(w.manualTarget) < 720))
+    const SPENT = { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1, plant: 1 }
+    const armed = { phase: 'play', manual: true, manualArm: true, manualHold: false, manualTarget: 0 }
+    const live = (target) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: target })
+
+    // flat-ground manual rider (slice-38 staging) that ALSO mirrors the coach
+    // gate tick-by-tick off the wire; reports the open-window shape + events.
+    const teachRun = ({ steerOf = () => 1, stopAfter = null } = {}) => {
+        const s = S39.makeGame(9, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -14; s.y = 0; s.heading = 0; s.speed = 6
+        const tick = (pad) => { S39.step(s, pad); return s.events.splice(0) }   // drain (#1170)
+        let t = 0
+        tick({ a: true }); while (t++ < 40 && !s.air) tick({ a: true }); while (t++ < 200 && s.air) tick({ a: true }); tick({ a: false })
+        tick({ a: true })                                                          // manual starts
+        const opens = []; const wires = []; let k = 0; const evAll = []
+        while (s.manual && k++ < 400) {
+            const sd = steerOf(k)
+            const pad = (stopAfter !== null && k >= stopAfter) ? {}
+                : { a: true, ...(sd === 1 ? { right: true } : sd === -1 ? { left: true } : {}) }
+            evAll.push(...tick(pad))
+            if (s.manual) {                                   // mirror the wire only while the manual is live
+                const w = S39.stateOf(s)
+                opens.push(gateOpen(w))
+                wires.push({ arm: w.manualArm, hold: w.manualHold, target: w.manualTarget })
+            }
+        }
+        return { opens, wires, ev: evAll.join(' '), s, ticks: k }
+    }
+
+    ok('#3941 slice 39 the ask has a beat and honest words — manspin joins the roster NINTH, phone-brief, naming the full verb: steer commits, the hold grows it, and 360! is the HUD\'s own answer (slice-38 vocabulary)',
+        C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'STEER + HOLD IN A MANUAL — 360!' && h.text.length <= 34)
+        && C39.HINTS.at(-1).id === 'manspin')
+
+    ok('#3941 slice 39 gate truth-table — the arm window (steer can still commit) and the hold-alive window under the cap (steer still buys the next half-turn) name manspin; a released steer, the 720 cap, no manual, junk inputs and a spent beat all stay silent',
+        C39.pickHint(armed, SPENT) === 'manspin'
+        && C39.pickHint(live(180), SPENT) === 'manspin' && C39.pickHint(live(-540), SPENT) === 'manspin'
+        && C39.pickHint({ phase: 'play', manual: true, manualArm: false, manualHold: false, manualTarget: 180 }, SPENT) === null
+        && C39.pickHint(live(720), SPENT) === null && C39.pickHint(live(-720), SPENT) === null
+        && C39.pickHint({ phase: 'play', manual: false, manualArm: true, manualHold: true, manualTarget: 180 }, SPENT) === null
+        && C39.pickHint({ phase: 'play', manual: true, manualArm: 'x', manualHold: 'y', manualTarget: NaN }, SPENT) === null
+        && C39.pickHint(armed, { ...SPENT, manspin: 1 }) === null)
+
+    ok('#3941 slice 39 earned-quiet — the beat retires when the ladder actually grew: eatBeat(manspin) blocks every gate shape, and the store codec carries the key additively (old stores stay honest stores: never demonstrated)',
+        (() => {
+            const f = C39.eatBeat({ started: 1 }, 'manspin')
+            return f.manspin === 1 && C39.pickHint(armed, { ...SPENT, ...f }) === null && C39.pickHint(live(360), { ...SPENT, ...f }) === null
+                && C39.validFlags({ v: 1, manspin: 1 }).manspin === 1
+                && JSON.stringify(C39.validFlags({ v: 1, manspin: 'x' })) === '{}'
+                && JSON.stringify(C39.validFlags({ v: 2, manspin: 1 })) === '{}'
+                && JSON.stringify(C39.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
+        })())
+
+    ok('#3941 slice 39 read = commit on the hold window — held steer keeps the chip up from the manual\'s first tick to the LAST honest ask: the wire speaks arm then hold, the first manual:extend lands while the gate is still open (the ask is payable while named), and the window shuts EXACTLY at the 720 cap — no tick of promising what the ladder cannot pay',
+        (() => {
+            const r = teachRun({})
+            const openCount = r.opens.filter(Boolean).length
+            const gap = r.opens.findIndex((o, i) => i > 0 && o && !r.opens[i - 1])   // re-open after a close = honesty leak
+            const firstExt = (() => {
+                const s = S39.makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = 0; s.heading = 0; s.speed = 6
+                const tk = (p) => { S39.step(s, p); const e = s.events.splice(0); return e.includes('manual:extend') }
+                let t = 0; tk({ a: true }); while (t++ < 40 && !s.air) tk({ a: true }); while (t++ < 200 && s.air) tk({ a: true }); tk({ a: false }); tk({ a: true })
+                let k = 0; while (s.manual && k++ < 400) if (tk({ a: true, right: true })) return k
+                return -1
+            })()
+            return r.opens[0] === true && gap === -1 && r.opens.at(-1) === false
+                && firstExt > 0 && firstExt <= openCount
+                && r.wires.some((w) => w.arm) && r.wires.some((w) => w.hold && w.target === 180)
+                && r.wires.at(-1).target === 720 && r.wires.at(-1).hold === true   // cap closes the ask while the steer is STILL held
+        })())
+
+    ok('#3941 slice 39 the released ask shuts at the commit tick — a TAP rider gets the chip only while steer could still latch the spin (the arm window), and the wire dies the tick the hold does; no extend is ever promised after the release',
+        (() => {
+            const r = teachRun({ steerOf: (k) => (k <= 6 ? 1 : 0), stopAfter: 60 })
+            const lastOpen = r.opens.lastIndexOf(true)
+            const commitK = r.wires.findIndex((w) => w.target === 180) + 1
+            return lastOpen >= 1 && lastOpen === commitK - 2 && !r.ev.includes('manual:extend')
+                && r.opens.slice(commitK - 1).every((o) => o === false)
+        })())
+
+    ok('#3941 slice 39 every arm tick is honest — a steer pressed at ANY open tick of the window (first, middle, the tick before the capture shuts) still commits the spin and completes the 180 (slice-38 latch): the chip never names a press that cannot pay',
+        [1, 8, 15, 20].every((pk) => {
+            const s = S39.makeGame(9, 'run'); s.phase = 'play'
+            s.x = 10; s.z = -14; s.y = 0; s.heading = 0; s.speed = 6
+            const tk = (p) => { S39.step(s, p); return s.events.splice(0) }
+            let t = 0; tk({ a: true }); while (t++ < 40 && !s.air) tk({ a: true }); while (t++ < 200 && s.air) tk({ a: true }); tk({ a: false }); tk({ a: true })
+            let k = 0; const ev = []
+            while (s.manual && k++ < 300) ev.push(...tk(k === pk ? { a: true, right: true } : k <= 55 ? { a: true } : {}))
+            return ev.join(' ').includes('trick:Manual180')
+        }))
+
+    ok('#3941 slice 39 un-followed beats never burn — a plain manual opens the ask (arm) and shuts it when the capture window dies WITHOUT emitting an extend (nothing to earn on), so the next armed manual re-arms the lesson; the burn rides only the paid extend',
+        (() => {
+            const r = teachRun({ steerOf: () => 0, stopAfter: 40 })
+            return r.opens[0] === true && r.opens.lastIndexOf(true) < r.opens.length - 1
+                && !r.ev.includes('manual:extend')
+                && C39.pickHint(armed, { ...SPENT }) === 'manspin'   // still teachable after a missed line
+        })())
+
+    ok('#3941 slice 39 strictly additive (slice-30 doctrine) — every older beat keeps its own moment with the ninth gate live: pump slope, ollie corridor, hanging air, falling manual, landing grace, armed spot, live rail, stalled flat and steep climb each still name themselves, and the live manual — owned by nobody older — is the ask\'s',
+        C39.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.5, speed: 6 }, { started: 1 }) === 'pump'
+        && C39.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0, speed: 6, x: 4, z: 3, heading: Math.PI / 2 }, { started: 1, pump: 1 }) === 'ollie'
+        && C39.pickHint({ phase: 'play', air: true, vy: -0.2, airT: 0.3, grinding: false, stall: false, manual: false, slope: 0, speed: 6 }, { started: 1, pump: 1, ollie: 1 }) === 'grab'
+        && C39.pickHint({ phase: 'play', air: true, vy: -1.2, airT: 0.3, grinding: false, stall: false, manual: false, slope: 0, speed: 6 }, { started: 1, pump: 1, ollie: 1, grab: 1 }) === 'manual'
+        && C39.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, manualT: 0.1, slope: 0, speed: 6 }, { started: 1, pump: 1, ollie: 1, grab: 1 }) === 'manual'
+        && C39.pickHint({ phase: 'play', spotArmed: true, slope: 0, speed: 6 }, { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1 }) === 'spot'
+        && C39.pickHint({ phase: 'play', grinding: true, slope: 0, speed: 6 }, { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, spot: 1 }) === 'grind'
+        && C39.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0, speed: 3 }, { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, spot: 1, grind: 1 }) === 'push'
+        && C39.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.9, z: 3, x: 4, speed: 4 }, { started: 1, pump: 1, ollie: 1, grab: 1 }) === 'plant')
+
+    ok('#3941 slice 39 the cap is the ceiling of the ask too — the sim exports MANUAL_SPIN_MAX 720 and the coach\'s constant mirrors it (slice-35 doctrine): gate silent at ±720, open at ±540',
+        S39.MANUAL_SPIN_MAX === 720
+        && C39.pickHint(live(720), SPENT) === null && C39.pickHint(live(540), SPENT) === 'manspin'
+        && C39.pickHint(live(-720), SPENT) === null && C39.pickHint(live(-540), SPENT) === 'manspin')
+
+    ok('#3941 slice 39 the demo never speaks it (slice-13 honesty) — the bots emit zero manual:extend (slice 38\'s player-only proof), so manspin stays out of every honest loop set: pickDemo refuses it even inside the MANUAL loop, and the seven-word card is byte-frozen',
+        C39.pickDemo(armed, {}, ['manual']) === null
+        && C39.pickDemo(live(180), {}, ['manual', 'grind', 'spot', 'pump', 'ollie', 'grab', 'push']) === null
+        && JSON.stringify(C39.DEMO_BASE) === '["pump","ollie","grab","push"]'
+        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
+        && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
+
+    ok('#3941 slice 39 the wires speak and the physics never moved — manualArm/manualHold are presentation-channel mirrors (true only inside a live manual\'s honest windows), RUN_V stays 11, the sim never hears the beat\'s name, and both attract lines are byte-stable at their pinned scores',
+        (() => {
+            const out = S39.stateOf(S39.makeGame(9, 'run'))
+            const r = teachRun({ steerOf: (k) => (k <= 6 ? 1 : 0), stopAfter: 40 })
+            const midArm = r.wires[0]; const midHold = r.wires.find((w) => w.hold)
+            return out.manualArm === false && out.manualHold === false
+                && midArm.arm === true && midArm.hold === false && !!midHold === false   // tap never reaches hold-alive
+                && S39.RUN_V === 11 && !/manspin/.test(simRaw39)
+        })()
+        && (() => {
+            const s = S39.makeGame(7, 'run'); s.phase = 'play'
+            const bot = makeBot(); let t = 0
+            while (!s.done && t++ < 120 * 60) S39.step(s, botPad(S39.stateOf(s), bot))
+            return s.score === 19380 && s.tick === 1035 && s.won
+        })()
+        && (() => {
+            const s = S39.makeGame(7, 'run'); s.phase = 'play'
+            const bot = makeSearchBot(); let t = 0
+            while (!s.done && t++ < 120 * 60) S39.step(s, searchPad(s, bot))
+            return s.score === 20342 && s.tick === 1023 && s.won
+        })())
+
+    ok('#3941 slice 39 the cabinet wires the verb honestly — the chip retires ONLY on the paid extend (`manual:extend` → markBeat, never the commit), the live closer mirrors the gate so the ask never outlives its window, the attract teach-gate keeps its exact loop roster (manspin never taught on screen), and the coach stays presentation-pure: it imports no sim',
+        /=== 'manual:extend'\) markBeat\('manspin'\)/.test(cabMut39)
+        && /coachId === 'manspin'/.test(cabRaw39)
+        && cabRaw39.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1')
+        && !/from '\.\/sim\.js'/.test(coRaw39))
 }
 
 if (MUT) {

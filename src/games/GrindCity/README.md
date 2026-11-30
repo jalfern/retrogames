@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -51,7 +51,15 @@ tour table and both bot pins are the pre-slice-7 game; clock per rung + junk
 clamp, objectives sequential on live counters — banked progress survives bails,
 bonuses RAW outside pay(), one tour per run, free skate silent on every rung,
 the 600/1000/1400 stage-2 hard tour rides, objProgress read=commit, the
-stages-store codec + RUN_V 7 / junk-stage refusal, cabinet pick/unlock wiring) and
+stages-store codec + RUN_V 7 / junk-stage refusal, cabinet pick/unlock wiring),
+the #3941 teach-the-ask laws (nine-beat roster, gate truth-table — arm window,
+hold-alive window, released/cap/junk silence, read = commit drives proving the
+chip is up exactly while steer can commit or extend, the released ask shutting at
+the commit tick, every-open-tick honesty, re-arm without burn, earned-quiet +
+additive store codec, strict additivity against all eight older moments, the cap
+mirroring MANUAL_SPIN_MAX, demo-refusal with the seven-word card byte-frozen,
+presentation wires and byte-stable pins at RUN_V 11, cabinet earn-on-extend +
+live closer) and
 41+26 mutants: letters, gap,
 replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
@@ -60,7 +68,8 @@ stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder,
 recapfold, recaptape, recapwire, poses, twist, tuck, mirror, strollers, lanes,
 sunward, coach, lifewire, wind, step, snapout, teach, teachdone, teachloop,
 teachgate, teachfloor, teachtally, teachgrind, teachmanual, teachdemo,
-teachbeats, teachping, teachrail, railpop, railhold).
+teachbeats, teachping, teachrail, railpop, railhold, teachspin, teacharm,
+teachhold, teachcap, teachwire, teachearn, spintally).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -1994,14 +2003,69 @@ landing-press manual tapped clean completes 180 and never asks; held steer grows
 the wire 180→360 with the HUD speaking `360!`, release finishes the 360 (chip
 renames on completion) and 540 is never asked; reverse kills; zero page errors.
 
+## Teach the ask (#3941 slice 39): the ladder gets its name
+
+Slice 38 grew the ground ladder; nobody taught it (the honest gap it recorded:
+"the coach names the manual but not the held-steer ask"). Slice 30 named the
+push; this names the ask — `STEER + HOLD IN A MANUAL — 360!`, the ninth coach
+beat (`manspin`), spoken at the manual's two honest windows and earned only when
+the ladder actually grows.
+
+- **The gate** (`coach.js`, placed LAST — slice-30 doctrine, strictly additive):
+  `manual && (arm || hold-alive)`. ARM = the manual is uncommitted and still
+  inside the steer-capture window (t < 0.6 s — measured: a press at ANY open tick
+  latches, even k=20/t=0.334, and the spin still commits at t > 0.35 and
+  completes). HOLD-ALIVE = the committed hold still buys the next half-turn
+  (`manualHold && |manualTarget| < 720`). Read = commit both ways: the chip is
+  up exactly when the named ask moves the board — a released steer shuts it the
+  commit tick (TAP rider: open k=1..20, silent from k=21), the 720 cap shuts it
+  while the steer is STILL held (the ceiling ends the ask, not the hand).
+- **Earned-quiet**: retiring rides `manual:extend` — the paid half-turn, never
+  the 180 commit alone. An un-followed beat never burns (slice 13 grammar): the
+  plain manual opens the ask on arm and shuts it when the capture window dies;
+  the next armed manual re-arms it. Persisted additively in
+  `grindcity.hints.v1` (old stores stay honest stores).
+- **Demo EXCLUDED** (slice-35 plant's live-only shape): the bots emit zero
+  `manual:extend` (slice 38's player-only proof), so `manspin` joins no
+  `LOOP_EXTRA`, `pickDemo` refuses it, and the seven-word watch-card is pinned
+  byte-frozen — the attract never promises an extension it cannot ride.
+- **Presentation by construction**: two additive wires `manualArm`/`manualHold`
+  (mirrors of slice 38's `manualTarget`; `hashState` hashes the raw sim), so
+  RUN_V stays 11, `packIn` is untouched, and both attract pins hold
+  byte-identical — witness 19380/t1035, searched 20342/t1023 (re-proven inside
+  the slice's own laws). The cabinet's live closer mirrors the gate verbatim;
+  the chip retires on the earn, quiet forever after.
+- **Harness**: +12 laws (beat+words, gate truth-table incl. junk totality,
+  earned-quiet + codec, read=commit on the hold window incl. the cap-as-ceiling,
+  released-ask shuts at commit, every-arm-tick honesty (press k=1/8/15/20 all
+  commit and complete), re-arm unburned, strict additivity vs all eight older
+  moments, cap mirror of `MANUAL_SPIN_MAX`, demo-refusal + card freeze, wires +
+  frozen pins, cabinet earn/closer) and 7 mutants — `teachspin` (never speaks),
+  `teacharm` (the commit window goes mute), `teachhold` (promises after
+  release), `teachcap` (promises past 720), `teachwire` (the hold wire dies),
+  `teachearn` (retires on nothing), `spintally` (the demo steals the word) —
+  all die red, verified individually. grindcheck **539 laws / 175 mutants ALL
+  GREEN**.
+- **Browser leg** `npm run grindspincoach`: real Chrome, real keys, cold store —
+  the chip's DOM text names the ask during the tap's arm window; the tap closes
+  it at the commit tick with no `360!` and the beat unspent; the second (held)
+  manual re-arms, extends to 360, and `flags.manspin` flips AT target 360 as
+  the chip retires; a third manual stays silent while `360!` still speaks and
+  the ladder still pays. 7/7, zero page errors.
+
 ## Honest gaps
 
-- **Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
-  manual but not the held-steer ask — the seven beats stay seven words (slice
-  30's posture), and the boundary voice (`360!`) is the lesson at its honest
-  moment; a rookie who never holds steer never sees the ladder. And the ground
-  ladder caps at Manual720 (the air ceiling) — the classics' 5 s balance cap
-  does the same work; a bigger ask would be a bigger number, not a bigger verb.
+- ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
+  manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
+  beat names the ask at its honest windows (arm + hold-alive), earns on the paid
+  extend, and retires quiet (see "Teach the ask" above). **Still honest:** the
+  ground ladder caps at Manual720 (the air ceiling) — the classics' 5 s balance
+  cap does the same work; a bigger ask would be a bigger number, not a bigger
+  verb. And the ask is LIVE-play-only: no attract loop rides an extension (the
+  bots' waypoint steer kills the hold — slice 38's player-only proof), so a
+  watcher learns `360!` only by ear from a bot's never-reaching line; the chip
+  itself waits for the player's own board. That stays true until a planner
+  learns to hold — route work, not chip work.
 - **Recorded by #3941 slice 37 (the issue carried it since the slice-36
   wrap), deliberately NOT closed:** spins are named by SIZE (`Spin 360`,
   `Spin 540`) but not by direction — the classics price the same rotation
