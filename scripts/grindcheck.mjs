@@ -41,7 +41,8 @@ if (MUTI > -1 && !MUT) {
         'pushchip', 'pushbase', 'pushearn', 'sealword',
         'carryroll', 'skewsched', 'softowe',
         'thinkpush', 'thinkfast',
-        'carvehalve', 'carveburn', 'burnfact']
+        'carvehalve', 'carveburn', 'burnfact',
+        'helmrows', 'padrows', 'skaterows']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -4662,6 +4663,51 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             }
             return ticks.length === 2 && ticks[0] === 262 && ticks[1] === 331
         }))
+}
+
+// ── RACK SILHOUETTES (#3941 slice 34) — all four racks hang brands ────────
+{
+    const cab34raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let cab34 = cab34raw
+    if (MUT === 'helmrows') cab34 = cab34.replace('HELM_ROWS[g.id] ? HELM_ROWS[g.id](g) : (', 'false ? null : (')
+    if (MUT === 'padrows') cab34 = cab34.replace('PAD_ROWS[g.id] ? PAD_ROWS[g.id](g) : (', 'false ? null : (')
+    if (MUT === 'skaterows') cab34 = cab34.replace('SKATE_ROWS[g.id] ? SKATE_ROWS[g.id](g) : <path', 'false ? null : <path')
+    const entry34 = (block, id) => {
+        const s = block.indexOf(`${id}: (g) =>`)
+        return s < 0 ? '' : block.slice(s, block.indexOf('</>),', s) + 5)
+    }
+    const RACKS34 = [
+        { key: 'helm', map: 'HELM_ROWS', block: cab34.slice(cab34.indexOf('const HELM_ROWS = {'), cab34.indexOf('const PAD_ROWS = {')), paid: SHOP.HELMS.filter((g) => g.cost > 0).map((g) => g.id), free: 'cap' },
+        { key: 'pad', map: 'PAD_ROWS', block: cab34.slice(cab34.indexOf('const PAD_ROWS = {'), cab34.indexOf('const SKATE_ROWS = {')), paid: SHOP.PADS.filter((g) => g.cost > 0).map((g) => g.id), free: 'none' },
+        { key: 'skate', map: 'SKATE_ROWS', block: cab34.slice(cab34.indexOf('const SKATE_ROWS = {'), cab34.indexOf('const GearIcon')), paid: SHOP.SKATES.filter((g) => g.cost > 0).map((g) => g.id), free: 'socks' },
+    ]
+    ok('#3941 slice 34 every paid row on the three late racks keys its own shape — the #4173 doctrine extended to the whole wall (helm, pad and skate rows shared one silhouette per slot: the swim cap read like the halo, the hi-top like the court king) — and the born-wearing basics key none, they ride the slot default like PLAIN',
+        RACKS34.every(({ block, paid, free }) => paid.every((id) => new RegExp(`\\b${id}: \\(g\\) =>`).test(block))
+            && !new RegExp(`\\b${free}: \\(g\\) =>`).test(block)))
+    ok('#3941 slice 34 the rack hangs it: GearIcon paints each row through its map with the honest slot default as fallback, the sole/glint still come from the row\'s own fields, and the gear-id hook the drive reads survives',
+        /HELM_ROWS\[g\.id\] \? HELM_ROWS\[g\.id\]\(g\) : \(/.test(cab34)
+        && /PAD_ROWS\[g\.id\] \? PAD_ROWS\[g\.id\]\(g\) : \(/.test(cab34)
+        && /SKATE_ROWS\[g\.id\] \? SKATE_ROWS\[g\.id\]\(g\) : <path/.test(cab34)
+        && /<rect x="3" y="14\.5" width="18" height="3\.5" rx="1\.75" fill=\{hx\(g\.sole\)\}/.test(cab34)
+        && /g\.metal >= 0\.4 && <path d="M7\.5 12\.5/.test(cab34)
+        && /data-q=\{`icon-\$\{g\.id\}`\}/.test(cab34))
+    ok('#3941 slice 34 the silhouettes say their names: SWIM has no brim bar at all (the pool line where every helmet keeps its), HALO floats a ring over the dome, the HI-TOPS climb past the ankle the sock boot stops at (2.5 and 3.2 vs the default 5), SHELL is one plate down to the ankle (no two-block knee gap), KNEES is the round cap, FULL KIT carries a third pad, and FLATS ride low where the boots rise',
+        !/y="14\.5" width="19"/.test(entry34(RACKS34[0].block, 'swim'))
+        && /<ellipse/.test(entry34(RACKS34[0].block, 'halo'))
+        && /M4\.5 2\.5 L4\.5 14\.5/.test(entry34(RACKS34[2].block, 'hiway'))
+        && /M4\.5 3\.2 L4\.5 14\.5/.test(entry34(RACKS34[2].block, 'court'))
+        && !/y="13\.5"/.test(entry34(RACKS34[1].block, 'shell')) && /V18\.4/.test(entry34(RACKS34[1].block, 'shell'))
+        && /r="6\.6"/.test(entry34(RACKS34[1].block, 'knees'))
+        && (entry34(RACKS34[1].block, 'fullkit').match(/<circle/g) || []).length === 2
+        && /M4\.5 8\.4/.test(entry34(RACKS34[2].block, 'flats')))
+    ok('#3941 slice 34 no two rows wear the same shape, and the paint stays honest: within every rack the paid entries are pairwise distinct, and every custom body fills its main shape from the row\'s OWN catalog field (hx(g.color)) — the silhouette is the brand\'s, the colors are still the ledger\'s',
+        RACKS34.every(({ block, paid }) => new Set(paid.map((id) => entry34(block, id))).size === paid.length
+            && paid.every((id) => entry34(block, id).includes('hx(g.color)'))))
+    ok('#3941 slice 34 presentation by construction: a wardrobe change touches no physics — RUN_V stays 11, the catalog fields that drive the paint (color/sole/metal/kit) are untouched constants, and the sim\'s rig units still come only from the st vectors, never from a silhouette',
+        RUN_V === 11
+        && SHOP.HELMS.every((g) => 'color' in g && 'metal' in g) && SHOP.PADS.every((g) => 'color' in g && 'kit' in g) && SHOP.SKATES.every((g) => 'color' in g && 'sole' in g && 'metal' in g)
+        && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'swim'), 'fullkit'), 0).shop).save === 1
+        && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'halo'), 'fullkit'), 0).shop).land === 4)
 }
 
 if (MUT) {

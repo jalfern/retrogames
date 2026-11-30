@@ -1796,6 +1796,37 @@ live line, carry-the-pins, decisions-unchanged) + 3 mutants (`carvehalve`
 back-rates the constant, `carveburn` mutes the charge, `burnfact` zeroes the
 rollout fact). Existing pin laws re-grounded at the sites named in the diff.
 
+## Rack silhouettes (#3941 slice 34): the whole wall hangs brands
+
+#4173 gave the deck rack its marks; the honest gap since was that helm, pad and
+skate rows still shared one silhouette per slot — the swim cap read like the
+halo, the hi-top like the court king. This slice extends the doctrine to the
+whole wall: `HELM_ROWS`, `PAD_ROWS` and `SKATE_ROWS` (next to `DECK_MARKS` in
+the cabinet) key every paid row on the three late racks to its own shape at
+24px. The paint law is unchanged — each body fills from the row's OWN catalog
+fields (`hx(g.color)`, the sole, the metal glint); only the SILHOUETTE is the
+brand's, and the born-wearing rows ride the slot default exactly as PLAIN
+wears no mark. Helms: CRANIUM keel + twin vents + riveted brim, SWIM a brimless
+skullcap (the brim bar is the whole tell), BUCKET a flat-top flowerpot with a
+bail handle, HALO a ring floating over the dome. Pads: SHELL one long plate to
+the ankle, KNEES a round hard cap with twin straps, CRASH hazard chevrons on
+both blocks, FULL KIT a third (elbow) pad and vents. Skates: FOAM puffy collar
++ swoosh, HIWAY and COURT hi-tops that climb past the sock-boot line (the
+court adds its padded ankle circle and crossed laces in its own sole-red),
+FLATS a low profile with a gold toe cap.
+
+Presentation by construction: RUN_V stays 11, the sim still hears nothing of
+the wardrobe, and the rig units still come only from the `st` vectors — both
+pins byte-stable. Harness: +5 slice-34 laws (paid ids key rows / basics don't,
+the rack hangs it — GearIcon calls each row's shape with the honest fallback —
+the shapes say their names, pairwise-distinct + honest paint, physics frozen)
+and three mutants (`helmrows`, `padrows`, `skaterows`). The lesson this slice
+re-earned: a regex law passes while the browser throws — the maps hold
+functions, and `MAP[id] || default` renders the FUNCTION as a React child.
+grindshopdrive caught it (`Functions are not valid as a React child` + the
+#4121 preview law); the consumption law now pins the call-site shape
+(`MAP[id] ? MAP[id](g) : default`) so the tooth returns.
+
 ## Honest gaps
 
 - ~~**Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
@@ -1824,10 +1855,13 @@ rollout fact). Existing pin laws re-grounded at the sites named in the diff.
   onto a cross-slope where the board refuses (the planner's own residual,
   free of cost).
 
-- **Still open after #4173:** only the deck rack hangs per-brand graphics —
+- ~~**Still open after #4173:** only the deck rack hangs per-brand graphics —
   helm, pad and skate rows share one silhouette per slot (the swim cap reads
   like the halo, the hi-top like the court king). The deck marks law makes the
-  pattern cheap to extend; the marks still owe the other three racks.
+  pattern cheap to extend; the marks still owe the other three racks.~~
+  **Closed by #3941 slice 34:** all three racks hang brands now — every paid
+  row on helm, pad and skate carries its own silhouette, painted from its own
+  catalog fields (see "Rack silhouettes" above).
 - **CLOSED by #3941 slice 20** — ~~gear is cosmetic — no gameplay wink at
   all.~~ Paid kit now earns `rig` units (pop/roll/land/save — see "The rig
   wink" below). **CLOSED by #3941 slice 22** — ~~the wink is flat — rung ×
