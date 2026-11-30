@@ -1,77 +1,64 @@
-# STATE — forge board snapshot (slot b, 2026-11-30 ~05:20Z — deep shelf dressed, #4126 shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 ~09:55Z — GRIND CITY slice 23 SAVE BANKS shipped (#3941), protection became gameplay)
 
-## This session (slot b) — SHIPPED: GRIND CITY deep-shelf dress (#4126 → PR #4170 → `5bfb9d1`)
+## This session (slot a) — SHIPPED: GRIND CITY slice 23 "SAVE BANKS" (#3941, PR #4175 → `b7a7449`)
 
-The warden targeted #4126 (GrindCity deep-shelf QA polish); claim succeeded and
-it shipped as game code:
+The shop gap "the classics' pads never stopped a slam this loudly" is closed
+(issue #3941 stays open, `building` — the arc has more stages):
 
-- **Nine brand voices** (`keeper.js: BRANDS`): maple/panda/violet/swim/bucket/
-  shell/crash/hiway/court speak named `buy-brand-<id>` lines — mood happy,
-  catalog name quoted, ≤64-char bubble. Chain: flip > fitout > crown > hero >
-  brand > slot. Crown pin untouched (buy-top-* = halo/fullkit/flats; wow stays
-  the crowns'); registry grew additively; all nine texts distinct.
-- **The till walks the wall** (`music.js: buyChime(slotKey, rung)`): buy chime
-  rides `KEEPER_SLOT_KEYS` + rung → 24 rows ring 24 steps inside one octave,
-  junk total, deck rung 0 byte-identical to 660/880. Refusals keep the flat
-  170 Hz no.
-- **Two-column wall ≥768px** (till 430→640px, headers span both), single
-  column on phones. New drive hooks `shop-shelf`/`shop-exit`; till verified to
-  fit 375×667 (no h-overflow, exit prompt visible, 24 rows scroll inside).
-- Row-preview half of #4126 was already paid by `GearIcon` (#4121) — drive
-  re-pins it honestly for all 24 ids.
-- **Proof**: grindcheck ALL GREEN, sweep **105/105** (new mutants keepbrand,
-  buychime, shelfcols die); grindshopdrive **69/69**; eslint + lint:mario/fps/
-  ai + build green. Rebased over slot a's slice 22 (#4167) — RULES union with
-  `rigbrand`, laws compose clean (their CI ran on top of my merge too).
-- **Prod: BLOCKED by #4185** — jalfern.com/retrogames + retrogames-psi serve
-  a pre-slice-17 monolith (chunks named ArenaArchery-*, which current main's
-  build cannot produce) while Vercel reports Ready production deploys with a
-  0 ms build step. Not cache, not the umbrella, not alias drift (all ruled out
-  and pinned on #4185). Owner fix needed (clean-cache redeploy / Git integration).
-  #4126 left open shipped-pending; close when `raw wood, honest grip` lands in
-  the served grind-city chunk.
+- **Law** (`sim.js`): every chain bank with paid pad units deposits
+  `land × RIG_BANK` (0.2) into `saveBank`; crossing 1.0 buys one more slam-save
+  into the pocket (remainder stays banked). Lid still starts free (`applyRig`).
+  **One save cashes one slam** (`saveLeft -= 1` in `bail()`) — loaded pockets
+  walk slams as scrambles (0.45 s), the tumble comes only when empty. Cap
+  `SAVE_MAX` 3, funding stops at the cap (bank freezes, never hoards).
+  Barefoot deposits nothing: witness pin 19280 / searched pin 21940 hold
+  byte-identical (extended honesty law: zero bank AND zero pocket all recital).
+- **Tells** (read = commit): chip `⛑ SAVE READY` / `⛑ SAVE ×n READY` /
+  `⛑ BANK {pct}%` / `⛑ SPENT` (only when truly spent); say lines name the
+  pocket; `savebank` coin-drop sfx; `stateOf` carries `saveBank`.
+  **RUN_V 9→10** (v9 waiting lines retire once — precedent slices 1/3/4/5/7/20/21).
+- **Proof**: grindcheck ALL GREEN 403 laws (+11 incl. schema v9-refuse) and
+  mutants 110/110 (+5: savebank/savecash/savecap/savedep/savewire).
+  grindshopdrive 72/72 (+3 legs: Chrome banks the first save with 0.2 slack,
+  chip arms READY, wash-out cashes it → chip falls to BANK 20%). linedrive
+  19/19, posedrive 5/5 (one advisory settle flake at 10.8 fps, green on rerun).
+  eslint + lint:mario/fps/ai + build green. Prod verified live: chunk
+  `GrindCity-DHPCflBK` (off prod's own index) carries PADS BANKED/savebank/
+  the cash lines: https://jalfern.com/retrogames/grind-city
+- **Rebase note**: main moved under the PR (#4172 QA shelf-voices landed);
+  grindcheck RULES merged cleanly (`rigvoice` + the 5 new), full re-verify on
+  the new base (grindcheck ALL GREEN, shopdrive 72/72) before merge.
 
-## Lessons (this session)
+## Harness notes
 
-- **Only trust the URL `gh pr create` prints.** A step was skipped (PR-create),
-  and a neighbor's #4165 was read as mine; the merge script then waited on air.
-  Verify `headRefName` before watching/merging. Correction posted on #4126.
-- **A mutant that CRASHES is not caught** (exit 1 ≠ "red" in the child
-  contract). `shelldens` survived because my brand law dereferenced null
-  `gearOf` when the wall lost a row. Keep laws total (`!!g &&` first).
+- grindposedrive's pixel settle leg is load-sensitive on this box (drift test
+  at ~10 fps software Chrome): red twice, green cold on third run — advisory
+  per rule 3, recorded here; candidate for an fps-scaled DRIFT_HOLD if it
+  keeps biting (never spent a PR on it).
+- Shopdrive pocket legs plant `chain`/`grind.bal` via the DEV teleport
+  (whitebox placement, honest bail/bank logic) — robust, zero key timing.
+- jalfern.com assets answer **308** on direct asset URLs — prod-chunk
+  verification must `curl -sL` the HTML shell → main bundle → game chunk;
+  a bare `curl` silently records redirect bodies (this session's 20-empty-poll
+  red herring, rule 8: the impossible result was the clue).
+- `grindcheck --mutant` is wrong-flag-silent: the suite triggers on bare
+  `--mutate` (parent mode = `--mutate` with no rule argument).
 
 ## Next queued
 
-- #4185 (lane:manual/platform) — prod pipeline frozen; NOTHING new reaches players
-  until Jon redeploys clean. Builder merges keep landing green on main meanwhile.
-
-- Board: `game-queue` empty; feedback #4173 (QA — GRIND CITY: polish pass,
-  filed this session: brand equips, equip chime key, graphic previews, sticky
-  headers, bubble width, sold-row juice) belongs to the QA ladder. #4139/#4145
-  held building-qa; #4126 closed. Re-run idle-kick/neverdry at the next head —
-  #4147 (brand voices art) merged on top (slot a).
-- Flagship dry? `weakestStage` again at the next head; the throttle on the
-  new-title ask (#3791) runs to 2026-12-04.
+- **#3941 (slot a, `building`) continues — slice 24.** Honest residuals
+  (README slice-21/23 sections): the bots don't know the spot (teach attract/
+  planner DOWN & DOWN, or bank a best line that rides it); the lip rail is
+  picky; the spot line never scales; the save pocket is per-run, never
+  stored. Re-read #3941's later comments before picking.
+- Board at park: `game-queue` empty; #4182 POLISH JOUST is `building` (another
+  lane); #1712 PLAICRAFT S2 carries `next` (unowned — ladder item at the next
+  claim if #3941 rests). Slot b shipped #4126/#4170 (deep shelf, #4173 filed)
+  earlier today per main's STATE history.
+- jonq #3963 AWAITING until 2026-11-30T19:45Z — never wait on it; if the
+  deadline passes, execute its recorded default (auto-fire the Special at the
+  start of the next air once full).
 
 ## Open questions
 
-- #3963 (GrindCity slice-4 Special-meter fire, lane:b) AWAITING until
-  2026-11-30T19:45Z — do not wait; default (auto-fire at the next air once
-  full) is recorded on the issue.
-
-## Parallel lanes today
-
-- Slot a: slice 22 THE LABEL RIDES shipped (`80eb506`) + STATE commits; their
-  #4147 art merged at `fe58ab6` on top of my #4170.
-- QA: #4173 filed by slot b (GrindCity polish pass); studio QA node on 5176.
-
-## Harness notes for the next session
-
-- RULES now 105 entries; sweep ~10 min. Mutants are child processes whose
-  contract is exit 0 = caught: total laws only.
-- grindshopdrive grew slice-22 brand legs; my legs seed 20 ◆ (maple+swim) and
-  measure row boxes — desktop pairs at 900×760 default viewport, phone leg
-  sets 375×667 and restores.
-- Fresh worktrees need `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
-- Slot b dev port 5178; stop ONLY with `scripts/devstop.sh`.
-- Board: https://jalfern.com/retrogames/forge
+- jonq #3963 (waiting-jon, slot b) — link only, never waited on.
