@@ -82,7 +82,7 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 |---|---|
 | ← → | steer |
 | ↓ | crouch / pump (speed down slopes) |
-| A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) |
+| A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) · **A on a steep wall (≥0.7)** = WALL PLANT — the climb converts into pop (#3941) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
 | steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
 | (no button) | 6 paid commits fill the **SPECIAL meter** (Reverts count 2) — when it's full your next air fires 3 s of slow-motion with **×2 scoring** (#3941) |
@@ -1827,8 +1827,55 @@ grindshopdrive caught it (`Functions are not valid as a React child` + the
 #4121 preview law); the consumption law now pins the call-site shape
 (`MAP[id] ? MAP[id](g) : default`) so the tooth returns.
 
+## Wall plant (#3941 slice 35): the steep walls are verbs
+
+Gap first, honest: since the drop-in, the park's walls were a dead surface.
+Climb a bowl rim or the south quarterpipe and gravity takes the whole toll
+back — the higher you rode, the more you paid, and nothing rewarded the ride.
+The SSX-era answer to *what do you do on a wall* is one word: plant.
+
+`step()`'s ollie branch splits. Press A while grounded with `slope ≥
+PLANT_SLOPE` (0.70 — steeper than any carve: the south quarterpipe peaks
+near 0.86, bowl rims run steeper still, while the pipe walls top at ~0.56
+and the kicker at ~0.63, so every lip the bot pops stays an ollie) and
+`speed ≥ PLANT_SPEED` (3.0 — you drive into a wall; a crawl is not a plant).
+The board plants: the **climb converts** — `vy = OLLIE_VY + 0.9·speed·slope
++ rig pop` (the ollie keeps only `0.16·speed`) — and the horizontal ride pays
+for the height (`speed ×PLANT_KEEP` 0.45). Off the wall: a pump-fed quarterpipe
+climb plants 2.85 m/s faster than a flat pop and catches MEGA AIR on the way
+down.
+
+Money like every other trick: `WallPlant` pays at a **clean landing** (a bail
+returns from `land()` above the payout line) — raw `120 + 30·speed·slope`,
+through the single `pay()` choke so stance ×1.25 and the spell ×2 ride it,
+read = commit. It joins the chain, funds the SPECIAL meter, and counts as a
+landed trick for the Revert when the landing is still rolling on a transition
+— the rarest form, because the plant's own pop usually carries the rider over
+the crest (recorded honest below). Paid decks raise it (rig pop rides the
+convert: +0.40 exact at the crown).
+
+No new persistent state — the plant rides `airTrick` (`plant`, `plantPts`), so
+**RUN_V 11, both pins and the replay wire stay frozen**: witness v0
+19380/t1035 and searched v3 20702/t1023 byte-identical on all five seeds, and
+`plant` never appears in any attract line (grindcheck pins it). The coach
+gains its eighth beat, `A ON THE WALL — PLANT = BIG AIR`, gated last
+(slice-30 doctrine — strictly additive) and mirroring the sim gate verbatim,
+earned-quiet on the `plant:paid` commit, not the launch press. The demo set
+does NOT teach it: no attract loop rides a 0.70 wall, so no loop may name it
+(slice 13's honesty law). The stick thuds (`plant`), the payout pops
+(`plant:paid`) — the convert you can hear.
+
 ## Honest gaps
 
+- ~~**Open since the drop-in, first recorded by this slice:** the walls paid
+  nothing — climbing one was pure debt, and the game had no wall verb.~~
+  **Closed by #3941 slice 35:** the WALL PLANT — A on a ≥0.70 wall at ≥3 m/s
+  converts the climb into pop and pays it at a clean landing (see "Wall plant"
+  above). **Still honest:** the plant's pop usually carries the rider OVER the
+  crest, so a Revert straight out of a plant needs the roll line's speed and a
+  landing still climbing — legal and pinned, but rare in this park's geometry;
+  and no attract loop rides plant-steep walls, so the verb stays player-only
+  (the coach chip names it, the demo never promises it).
 - ~~**Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
   never touch a button for — is still the old bleed (`ROLL` 0.045/s, `CARVE`
   0.10).~~ **Closed by #3941 slice 31:** ROLL halves (0.0225) — the plazas

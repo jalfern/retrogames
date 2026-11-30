@@ -3,7 +3,8 @@
 // signature extra verbs the genre teaches explicitly: the manual on landing and
 // the rail grind (slice 14), and since slice 30 the push off flat ground.
 // Seven beats, shown at the moment they apply and never repeated once
-// demonstrated. Pure module: decides from the VISIBLE state only
+// demonstrated (slice 35 adds the eighth: the plant). Pure module: decides
+// from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
 // The cabinet owns the timers, the store (grindcity.hints.v1) and the chip; the
@@ -23,6 +24,9 @@ export const HINTS = [
     // #3941 slice 30 — the push, named. The slice-29 verb had no lesson: riders
     // found it by accident or not at all (the #3406 complaint's other half).
     { id: 'push', text: 'HOLD B ON FLAT — PUSH OFF' },
+    // #3941 slice 35 — the wall, named. The park's steepest surfaces (pipe
+    // walls, the south quarterpipe) reach 1.6 m/m; since slice 35 they pay.
+    { id: 'plant', text: 'A ON THE WALL — PLANT = BIG AIR' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -71,6 +75,15 @@ export function pickHint(st, flags) {
     // the silent crawls, never steals a corridor.
     if (!f.push && rolling(st) && fin(st.slope) && Math.abs(st.slope) < 0.18
         && fin(st.speed) && st.speed < 5) return 'push'
+    // #3941 slice 35 — the plant taught at its own moment: mid-climb on a
+    // STEEP wall. The gate mirrors the sim's verb verbatim (grounded, off
+    // manual, slope ≥ 0.70, speed ≥ 3 — the exact press the sim converts), so
+    // the chip never promises a pop the board won't give (read = commit).
+    // Placed last, slice-30 doctrine: no beat that already had a chip loses
+    // one. The wall moments belong to nobody else — the pump beat speaks until
+    // demonstrated; after that the steep climb is the plant's to name.
+    if (!f.plant && rolling(st) && fin(st.slope) && st.slope >= 0.70
+        && fin(st.speed) && st.speed >= 3) return 'plant'
     return null
 }
 
@@ -160,6 +173,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

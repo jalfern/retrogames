@@ -664,6 +664,14 @@ export function poseSkater(rig, s, t, sq = 0) {
         deckTilt = s.vy > 0 ? -0.22 : 0.15
         const at = s.airTrick
         if (at) {
+            // Plant (#3941 slice 35): the stick moment stays on the screen a
+            // beat — board pressed deep nose-up like it just kicked off the
+            // wall, arm out. Then the flight grammar takes over as usual.
+            if (at.plant && at.t < 0.35) {
+                deckTilt = -0.72
+                swing = Math.max(swing, 0.55)
+                lean = -0.18
+            }
             if (at.grab) {
                 const gp = GRAB_POSES[at.grab] || GRAB_POSES.Indy
                 deckTilt = gp.tilt
