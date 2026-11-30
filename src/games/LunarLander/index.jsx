@@ -346,8 +346,13 @@ const LunarLanderGame = () => {
         }
 
         const drawHud = () => {
-            text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, W / 2, 14, 10, '#e9f7ff', 2)
-            text(`×${gs.mult}  LEM ${gs.cycle}/${TARGET_CYCLES}`, W / 2, 28, 8, '#8fa3d8')
+            // #3566's one-line rule for attract: the demo lives in the frame, the
+            // title owns the band — the live SCORE/LEM readouts of a demo nobody
+            // steers stay home in play mode, where the real score lives.
+            if (screenRef.current !== 'attract') {
+                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, W / 2, 14, 10, '#e9f7ff', 2)
+                text(`×${gs.mult}  LEM ${gs.cycle}/${TARGET_CYCLES}`, W / 2, 28, 8, '#8fa3d8')
+            }
             // #3566 — the landing gauges ride the centred banner, not the corners:
             // the FEEDBACK/PADS chrome covers the corner zones at every viewport,
             // and the corner readouts were exactly the numbers that matter at
