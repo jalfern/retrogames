@@ -239,7 +239,8 @@ const owe = landOwe
 // that through pts/disp; the law charges the half it truncates: SCRUB_K 250
 // per excess m/s. Soft-owe's shape exactly: a cost the view clips, priced.
 export const SCRUB_K = 250
-export const burnOwe = (r, base) => Math.max(0, r.burn - (base ? base.burn : 0))
+// || 0 keeps facts without a burn (synthetic probes, older call sites) exact.
+export const burnOwe = (r, base) => Math.max(0, (r.burn || 0) - (base ? base.burn || 0 : 0))
 const value = (r, base) => r.pts + LETTER_FUTURE * r.letters + (r.grindHit ? 120 : 0) +
     1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks - LAND_K * owe(r) -
     SCRUB_K * burnOwe(r, base)

@@ -39,7 +39,8 @@ if (MUTI > -1 && !MUT) {
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
         'pushchip', 'pushbase', 'pushearn', 'sealword',
         'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow',
-        'thinkpush', 'thinkfast']
+        'thinkpush', 'thinkfast',
+        'carvehalve', 'carveburn', 'burnfact']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -405,7 +406,7 @@ function drive(seed) {
 // rollouts never touch the live board, the line is deterministic, air is only
 // committed when the search PROVES it, and the searched line wins — banked
 // deeper than the witness (a Flip the script never throws).
-import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
+import { makeSearchBot, searchPad, rollout, cloneSim, burnOwe, SCRUB_K } from '../src/games/GrindCity/search.js'
 import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/GrindCity/search.js'
 {
     // Purity: searchPad may not touch the live state — a leaky clone is
@@ -4136,20 +4137,20 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /if \(b && slope > 0\.18 && s\.speed < MAXV\)/.test(simRaw29)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
 
-    ok('#3941 slice 29 honesty — the witness line keeps its win shape under slice 31\'s carry: EXACTLY 19380 (the looser bleed pays +100 more air on the far wall — same zero bails, one revert, zero paid airs), finishing at tick 1103: 183 ticks shorter than the pre-29 line — push plus inherent carry, no stalls left to show',
+    ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 19380 (fixed trick amounts — no trick banks twice), finishing at tick 1035 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show',
         (() => {
             const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
             let t = 0, bail = 0, big = 0, rev = 0
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
-            return S29.stateOf(w).score === 19380 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1103
+            return S29.stateOf(w).score === 19380 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1035
         })(), 'frozen shape, carried line')
 
-    ok('#3941 slice 31 honesty, re-grounded by slice 32 — the searched line keeps its score EXACTLY 20702 (the pushed plaza banks the same tricks) but now finishes at tick 1089, 51 ticks shorter: the thinker rides the carry AND kicks — no crawl left on the flats. Wins clean, zero bails',
+    ok('#3941 slice 31 honesty, re-grounded by slices 32/33 — the searched line keeps its score EXACTLY 20702 (the pushed plaza banks the same tricks; the released brake adds carry, not points) but now finishes at tick 1023 (was 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails',
         (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0, bail = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
-            return stateOf(se).score === 20702 && stateOf(se).won && bail === 0 && t === 1089
+            return stateOf(se).score === 20702 && stateOf(se).won && bail === 0 && t === 1023
         })(), 'the searcher rides the carry too — and pushes')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
@@ -4285,7 +4286,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /loopSeen\.push = 1    \/\/ slice 25: the player's line can carry the seventh word too/.test(cab30)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
-    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19380/tick 1103, searched 20702/tick 1089 (slice 32 pushed the plaza — score unchanged, 51t shorter) — the frozen attract still never learns a lesson it cannot show',
+    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19380/tick 1035, searched 20702/tick 1023 (slice 33 released the carve — scores unchanged, 68/66t shorter) — the frozen attract still never learns a lesson it cannot show',
         RUN_V === 11
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
@@ -4295,13 +4296,13 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 for (const e of w.events) { if (e === 'revert') rev++; if (e === 'bail') bail++ }
                 w.events.length = 0
             }
-            return stateOf(w).score === 19380 && stateOf(w).won && rev === 1 && bail === 0 && t === 1103
+            return stateOf(w).score === 19380 && stateOf(w).won && rev === 1 && bail === 0 && t === 1035
         })()
         && (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 20702 && stateOf(se).won && t === 1089
+            return stateOf(se).score === 20702 && stateOf(se).won && t === 1023
         })())
 }
 
@@ -4503,10 +4504,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 32 never over-promises — every flat-grounded press the thinker makes happens below the teaching speed 5 (0 presses at or above it, any seed), the coach-grade honesty carried into the autopilot',
         [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over === 0))
 
-    ok('#3941 slice 32 the kick is real and load-bearing — 80+ granted kick-ticks a run, the drop-in plaza leaves at 4.6 m/s (was 3.75 crawling), and the line still WINS at exactly 20702: pushing buys the clock, not the score (tick 1089, 51t earlier, five seeds identical)',
+    ok('#3941 slice 32 the kick is real and load-bearing — 80+ granted kick-ticks a run, the drop-in plaza leaves at 4.6 m/s (was 3.75 crawling), and the line still WINS at exactly 20702: pushing buys the clock, not the score (tick 1023 — clock re-grounded by slice 33\'s released carve, score identical, five seeds)',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 80 && r.sp51 >= 4.5 && r.score === 20702 && r.won && r.t === 1089
+            return r.grant >= 80 && r.sp51 >= 4.5 && r.score === 20702 && r.won && r.t === 1023
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
     ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
@@ -4528,6 +4529,136 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 if (driveOnly && wasAir && p.b) airPress++
             }
             return airPress === 0
+        }))
+}
+
+// ── RELEASED CARVE (#3941 slice 33) — the brake is the board's, not the park's ─
+// Slice 31 halved ROLL and held CARVE 0.10 as the honest residual (one physics
+// factor per re-grind). Measured this slice, that residual was the pipe lines'
+// biggest bill: CARVE burned 4.37 m/s off the witness line and 2.41 off the v3
+// pipe leg alone — a parking-meter tax on merely steering a line, when real
+// carving brakes ON PURPOSE (a skater slashes across the deck to kill speed).
+// Slice 33 spends it: CARVE halves to 0.05 (0.10 was picked before slice 31's
+// carry existed), and the searcher's value law gains the bill it never saw —
+// rollout reports the m/s its steering scrubs, and candidates that brake beyond
+// the base line owe SCRUB_K per excess m/s (soft-owe's shape: a cost the
+// horizon truncates, priced). Both pins re-ground honestly: scores byte-identical
+// (19380 / 20702 — fixed trick amounts), clocks shortened by the carry the
+// lines keep: witness t1103→1035, searched t1089→1023, five seeds identical.
+{
+    const simRaw33 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const srchRaw33 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
+    const simMut33 = MUT === 'carvehalve'
+        ? simRaw33.replace('export const CARVE = 0.05', 'export const CARVE = 0.10')
+        : simRaw33
+    const S33 = simMut33 === simRaw33 ? { makeGame, step, stateOf, CARVE } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut33
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const srchMut33 = MUT === 'carveburn'
+        ? srchRaw33.replace('export const SCRUB_K = 250', 'export const SCRUB_K = 0')
+        : MUT === 'burnfact'
+            ? srchRaw33.replace('burn += CARVE * Math.abs(st)', 'burn += 0 * Math.abs(st)')
+            : srchRaw33
+    const SR33 = srchMut33 === srchRaw33
+        ? { makeSearchBot, searchPad, rollout, searchValue, burnOwe, SCRUB_K, cloneSim }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(srchMut33
+                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+
+    ok('#3941 slice 33 the brake is halved in exactly one place — CARVE 0.05 exported from sim (the searcher reads the SAME constant), the drag line still multiplies |turn|·min(v,8)·CARVE, and TURN rides out for the mirror',
+        (simRaw33.match(/export const CARVE = 0\.05/g) || []).length === 1
+        && !/const CARVE = 0\.10/.test(simRaw33)
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE/.test(simRaw33)
+        && /export const TURN = 2\.35/.test(simRaw33))
+
+    ok('#3941 slice 33 the brake is ALIVE — a one-second full-lock carve from 8 m/s on the flat bleeds 1.05 m/s (band ±0.10, seeds invariant): slashing still kills speed hard (≈5× the coast), the pipe line just keeps what it doesn\'t slash away',
+        [5, 7, 11, 23, 42].every((sd) => {
+            const s = S33.makeGame(sd, 'run'); s.phase = 'play'
+            s.x = -24; s.z = -12; s.y = parkHeight(-24, -12)
+            s.heading = -Math.PI / 2; s.speed = 8; s.vy = 0; s.air = false
+            for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: true, up: false, down: false, a: false, b: false })
+            const bleed = 8 - s.speed
+            return bleed > 0.95 && bleed < 1.15
+        }))
+
+    ok('#3941 slice 33 coast is not braking — the same second untouched keeps 0.18 m/s (band ±0.04): the bleed above is the carve\'s, not the ground\'s, and at the old 0.10 rate the slash would bleed ~1.9 (outside the alive-and-halved band above)',
+        [5, 7, 42].every((sd) => {
+            const s = S33.makeGame(sd, 'run'); s.phase = 'play'
+            s.x = -24; s.z = -12; s.y = parkHeight(-24, -12)
+            s.heading = -Math.PI / 2; s.speed = 8; s.vy = 0; s.air = false
+            for (let t = 0; t < 60; t++) S33.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const bleed = 8 - s.speed
+            return bleed > 0.14 && bleed < 0.22
+        }))
+
+    ok('#3941 slice 33 excess scrub is priced — 0.25 m/s braked beyond the base costs exactly SCRUB_K 250 × 0.25 in the value law, braking up to the base is free, with no reference line the whole burn is excess (and facts without burn stay exact — || 0 guard)',
+        SR33.SCRUB_K === 250
+        && (() => {
+            const base = { bail: false, grindHit: false, gap: false, land: false, vyDown: 0, swing: 0, letters: 0, pts: 0, disp: 10, ticks: 100, burn: 0.40 }
+            const extra = { ...base, burn: 0.65 }
+            const under = { ...base, burn: 0.25 }
+            return Math.abs((SR33.searchValue(extra, base) - SR33.searchValue(base, base)) + 250 * 0.25) < 1e-9
+                && SR33.searchValue(under, base) === SR33.searchValue(base, base)
+                && Math.abs(SR33.burnOwe({ burn: 0.65 }) - 0.65) < 1e-9
+                && Math.abs((SR33.searchValue({ ...base, burn: undefined }, base) - SR33.searchValue(base, base))) < 1e-9
+        })())
+
+    // The bite on the real line: at the gap commit the chosen schedule steers
+    // (lands crooked, corrections to E) so it scrubs more than the no-trick
+    // base — the charge fires on the line every attract rides — yet the commit
+    // survives it: the law prices the brake, it does not veto the trick.
+    ok('#3941 slice 33 the bill fires on the live line — rolled from the seed-7 gap commit, the schedule the thinker chose scrubs more than the base (burnOwe > 0, charge applied) and STILL clears the +40 commit margin: the law bites, the line holds',
+        (() => {
+            const g = S33.makeGame(7, 'run'); g.phase = 'play'
+            const b = SR33.makeSearchBot()
+            let k = 0, commitState = null, words = null
+            while (!g.done && k++ < 7200) {
+                const had = b.sched !== null
+                const pre = SR33.cloneSim(g)
+                const p = SR33.searchPad(g, b)
+                if (!had && b.sched) { commitState = pre; words = b.sched.slice() }
+                S33.step(g, p)
+                if (commitState) break
+            }
+            if (!commitState) return false
+            const base = SR33.rollout(commitState, b, [], 320)
+            const r = SR33.rollout(commitState, b, words, 320)
+            return base.burn > 0 && r.burn > base.burn
+                && SR33.burnOwe(r, base) > 0
+                && SR33.searchValue(r, base) > SR33.searchValue(base, base) + 40
+        })())
+
+    ok('#3941 slice 33 carry the pins keep — witness 19380/tick 1035 and searched 20702/tick 1023, five seeds, both scores byte-identical to the slice-32 pins: the released brake buys 68/66 ticks of clock and zero points (tricks are fixed amounts — momentum shows up as time)',
+        [3, 7, 42, 125, 999].every((sd) => {
+            const w = S33.makeGame(sd, 'run'); w.phase = 'play'
+            const bw = makeBot(0)
+            let k = 0
+            while (!w.done && k++ < 7200) S33.step(w, botPad(S33.stateOf(w), bw))
+            const s = S33.makeGame(sd, 'run'); s.phase = 'play'
+            const bs = SR33.makeSearchBot()
+            let j = 0
+            while (!s.done && j++ < 7200) S33.step(s, SR33.searchPad(s, bs))
+            return w.score === 19380 && w.tick === 1035 && !!w.won
+                && s.score === 20702 && s.tick === 1023 && !!s.won
+        }))
+
+    // Decisions unchanged: the charge never flipped a commit — the same two
+    // schedules at the same ticks (gap t263, manual t332), all five seeds.
+    ok('#3941 slice 33 the priced brake never distorts a decision — the v3 line commits exactly twice, the gap pop at t263 and the manual at t332 (five seeds identical): margins at the gap re-measured ≥ 58 pts over the runner-up AFTER the charge, the line decides the same tricks with the bill in view',
+        [3, 7, 42, 125, 999].every((sd) => {
+            const g = S33.makeGame(sd, 'run'); g.phase = 'play'
+            const b = SR33.makeSearchBot()
+            let k = 0
+            const ticks = []
+            while (!g.done && k++ < 7200) {
+                const had = b.sched !== null
+                const p = SR33.searchPad(g, b)
+                if (!had && b.sched) ticks.push(g.tick)
+                S33.step(g, p)
+            }
+            return ticks.length === 2 && ticks[0] === 263 && ticks[1] === 332
         }))
 }
 
