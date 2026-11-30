@@ -2,8 +2,8 @@
 // The classics taught by standing at the park: pump, pop, grab — plus the two
 // signature extra verbs the genre teaches explicitly: the manual on landing and
 // the rail grind (slice 14), and since slice 30 the push off flat ground.
-// Seven beats, shown at the moment they apply and never repeated once
-// demonstrated (slice 35 adds the eighth: the plant). Pure module: decides
+// Shown at the moment they apply and never repeated once demonstrated (slice 35
+// adds the eighth: the plant; slice 39 the ninth: the manual's spin ask). Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
@@ -27,6 +27,11 @@ export const HINTS = [
     // #3941 slice 35 — the wall, named. The park's steepest surfaces (pipe
     // walls, the south quarterpipe) reach 1.6 m/m; since slice 35 they pay.
     { id: 'plant', text: 'A ON THE WALL — PLANT = BIG AIR' },
+    // #3941 slice 39 — the held-steer ask, named. Slice 38 grew the ground
+    // ladder (steer completes the 180, holding rides 360/540/720) but nobody
+    // taught it: the chip says it in the manual's own vocabulary — steer
+    // commits, the hold grows it, `360!` is what the HUD will answer.
+    { id: 'manspin', text: 'STEER + HOLD IN A MANUAL — 360!' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -34,7 +39,7 @@ const rolling = (st) => !st.air && !st.grinding && !st.stall && !st.manual
 
 /** Which hint (id) the rider needs this frame, or null. `st` is the visible
  *  state (stateOf, incl. {airT}) and `flags` the demonstrated-beat record
- *  ({pump,ollie,grab,manual,grind,spot,push,started} — missing means never).
+ *  ({pump,ollie,grab,manual,grind,spot,push,plant,manspin,started} — missing means never).
  *  Ordered: pump first — speed is the precondition for the other beats; the
  *  push LAST — strictly additive, it only fills the silent flat crawls where
  *  no other beat's moment is open. */
@@ -84,6 +89,18 @@ export function pickHint(st, flags) {
     // demonstrated; after that the steep climb is the plant's to name.
     if (!f.plant && rolling(st) && fin(st.slope) && st.slope >= 0.70
         && fin(st.speed) && st.speed >= 3) return 'plant'
+    // #3941 slice 39 — the held-steer ask, taught at its two honest windows
+    // (slice 14's twin-gate shape): ARM = the manual is uncommitted and still
+    // inside the steer-capture window (t < 0.6 s — a press here still commits
+    // the spin), and LIVE = the committed hold still buys the next half-turn
+    // (steer held continuously toward the spin, target under the ladder's cap
+    // — mirrors MANUAL_SPIN_MAX 720 verbatim, slice-35 constant doctrine).
+    // Read = commit: the chip is up exactly while the named ask moves the
+    // board; at the cap, on a released steer or after the arm shuts, the ask
+    // is dead and the gate shuts with it (no over-promise). Placed LAST,
+    // slice-30 doctrine — the live manual is a moment no older beat owns.
+    if (!f.manspin && st.manual && (st.manualArm === true
+        || (st.manualHold === true && fin(st.manualTarget) && Math.abs(st.manualTarget) < 720))) return 'manspin'
     return null
 }
 
@@ -173,6 +190,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'manspin', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, MANUAL_SPIN_MAX } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -1271,6 +1271,12 @@ const GrindCityGame = () => {
                 // No demoMark: no attract loop rides walls at plant slope, so
                 // no loop may name it (slice 13's honesty law).
                 else if (e === 'plant:paid') markBeat('plant')
+                // #3941 slice 39: the manual's spin ask is demonstrated by the
+                // ladder GROWING, not by the commit — read = commit: the chip
+                // retires on `manual:extend` (the paid half-turn), never on the
+                // 180 alone. No demoMark: no attract line ever extends (slice 38's
+                // player-only proof), so no loop may name it (slice 13's honesty).
+                else if (e === 'manual:extend') markBeat('manspin')
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -1338,6 +1344,12 @@ const GrindCityGame = () => {
                 // once the sim's own grace counter shuts, "as you land" is past.
                 // The beat stays unburned and re-arms on the next descent.
                 if (coachId === 'manual' && (st.grinding || st.stall || (!st.air && st.manualT <= 0))) coachId = null
+                // #3941 slice 39 — the ask never outlives its window: it shuts the
+                // tick it dies (manual over, steer released/reversed, or the 720 cap
+                // reached — the exact mirror of the gate). Un-followed beats stay
+                // unburned and re-arm at the next armed manual (slice 13 grammar).
+                if (coachId === 'manspin' && !(st.manual && (st.manualArm === true
+                    || (st.manualHold === true && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)))) coachId = null
                 const el = hud.coach.current
                 if (el) {
                     if (coachId) {
