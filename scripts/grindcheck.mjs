@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -3091,27 +3091,68 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         'data:text/javascript;base64,' + Buffer.from(simMut20
             .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
             .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    // rigbrand (#3941 slice 22): reroute every label unit into pop — the
+    // flat ladder reborn; the brand/personality/niche/stack laws must see red.
+    const shopRaw22 = readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8')
+    const shopMut22 = MUT === 'rigbrand' ? shopRaw22.replace('acc[k] += g.st[k] || 0', 'acc.pop += g.st[k] || 0') : shopRaw22
+    const SH22 = shopMut22 === shopRaw22 ? SHOP : await import(
+        'data:text/javascript;base64,' + Buffer.from(shopMut22).toString('base64'))
 
     ok('#3941 slice 20 barefoot by birth: a fresh sim rides zero wink units, no save in the pocket, and the winks ship as bare rungs on state',
         (() => {
             const j = stateOf(makeGame(7, 'run'))
             return j.rig.pop === 0 && j.rig.roll === 0 && j.rig.save === 0 && j.rig.land === 0 && j.saveLeft === 0 && j.saveCnt === 0
         })())
-    ok('#3941 slice 20 rungs are the units: the born-wearing shelf winks nothing, the full top fitout reads pop 8 / save 1 / land 4 / roll 4 — one unit per rung above the freebie',
+    ok('#3941 slice 22 the label rides: every paid row spends exactly its rung worth of units across stats — sum(st) == rung, brands TRADE, the economy never inflates — free rows sell no vector and paid rows do',
+        SHOP.SLOTS.filter((s) => s.key !== 'helm').every((s) => s.items.every((g, i) => {
+            const t = Object.values(g.st || {}).reduce((a, b) => a + b, 0)
+            return t === i && (i === 0 ? !g.st : !!g.st)
+        })))
+    ok('#3941 slice 22 brands have personalities: CANARY is pure pop (rigOf wears pop 3 / roll 0), HIGHWAY is pure road (roll 2 / pop 0), the crown tops pop at 6 yet VIOLET ALLEY keeps the speed niche (roll 3) — no board does everything',
         (() => {
-            const z = SHOP.rigOf(SHOP.freshShop())
-            const top = SHOP.SLOTS.reduce((c, s) => SHOP.buy(c, s.items[s.items.length - 1].id) || c, SHOP.bankGems(SHOP.freshShop(), 999).shop)
-            const r = SHOP.rigOf(top)
-            return z.pop === 0 && z.roll === 0 && z.save === 0 && z.land === 0
-                && r.pop === SHOP.GEAR.length - 1 && r.save === 1 && r.land === SHOP.PADS.length - 1 && r.roll === SHOP.SKATES.length - 1
+            const worn = (id) => { const s = SHOP.bankGems(SHOP.freshShop(), 999).shop; const n = SHOP.buy(s, id); return SH22.rigOf(n) }
+            const canary = worn('canary'), hiway = worn('hiway'), game = worn('game'), violet = worn('violet')
+            return canary.pop === 3 && canary.roll === 0
+                && hiway.roll === 2 && hiway.pop === 0
+                && game.pop === 6 && violet.roll === game.roll + 1
+        })())
+    ok('#3941 slice 22 no cheaper row dominates a pricier one on its shelf: whatever the price, a cheaper brand always keeps a stat the pricier one traded away — the shelf never tells you to skip a row',
+        SHOP.SLOTS.filter((s) => s.key !== 'helm').every((s) => s.items.every((g, i) =>
+            s.items.slice(0, i).every((p) => {
+                const gt = g.st || {}, pt = p.st || {}
+                const ge = ['pop', 'roll', 'land'].every((k) => (pt[k] || 0) >= (gt[k] || 0))
+                const strict = ['pop', 'roll', 'land'].some((k) => (pt[k] || 0) > (gt[k] || 0))
+                return !(ge && strict)
+            }))))
+    ok('#3941 slice 22 the kit stacks flavor across slots: canary + hiway + shell rides pop 3 / roll 2 / land 1, and the full top fitout is exact — pop 6 / save 1 / land 6 / roll 4',
+        (() => {
+            let s = SHOP.bankGems(SHOP.freshShop(), 999).shop
+            for (const id of ['canary', 'hiway', 'shell']) s = SHOP.buy(s, id) || s
+            const mid = SH22.rigOf(s)
+            const top = SHOP.SLOTS.reduce((c, sl) => SHOP.buy(c, sl.items[sl.items.length - 1].id) || c, SHOP.bankGems(SHOP.freshShop(), 999).shop)
+            const r = SH22.rigOf(top)
+            return mid.pop === 3 && mid.roll === 2 && mid.land === 1 && mid.save === 0
+                && r.pop === 6 && r.save === 1 && r.land === 6 && r.roll === 4
+        })())
+    ok('#3941 slice 22 physics reads the label, not the ladder: the neon board (which sells only roll) throws the SAME first ollie as barefoot, while CANARY adds exactly 0.15 m/s — POP +N on the row is the whole story',
+        (() => {
+            const vy = (rig) => {
+                const s = S20.makeGame(5, 'run'); s.phase = 'play'
+                if (rig) S20.applyRig(s, rig)
+                S20.step(s, IN(true))
+                return stateOf(s).vy
+            }
+            const neon = SH22.rigOf(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 999).shop, 'neon'))
+            const canary = SH22.rigOf(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 999).shop, 'canary'))
+            return Math.abs(vy(neon) - vy(null)) < 0.001 && Math.abs(vy(canary) - vy(null) - 0.15) < 0.005
         })())
     ok('#3941 slice 20 the plaza cap saves nobody: rung 0 on the head pays no save even with the rest of the wall worn — and junk stores ride barefoot',
         (() => {
             const s = SHOP.bankGems(SHOP.freshShop(), 999).shop
             const paid = SHOP.buy(SHOP.buy(SHOP.buy(s, 'game'), 'fullkit'), 'flats')
-            const r = SHOP.rigOf(paid)
-            const junk = SHOP.rigOf({ v: 9, nope: true })
-            return r.pop === SHOP.GEAR.length - 1 && r.save === 0 && r.land === SHOP.PADS.length - 1 && r.roll === SHOP.SKATES.length - 1
+            const r = SH22.rigOf(paid)
+            const junk = SH22.rigOf({ v: 9, nope: true })
+            return r.pop === 6 && r.save === 0 && r.land === 6 && r.roll === 4
                 && junk.pop === 0 && junk.roll === 0 && junk.save === 0 && junk.land === 0
         })())
     ok('#3941 slice 20 applyRig is junk-safe: NaN, negatives and strings read zero, a fat save flag lands exactly one, null strips the rig',
@@ -3204,11 +3245,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
     const cab20raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cab20 = MUT === 'rigtext' ? cab20raw.replace("'SAVE ×1 / RUN'", "''") : cab20raw
-    ok('#3941 slice 20 read = commit at the counter and the chip: shelf rows print the exact units the physics pays by (POP/ROLL/LAND off the RIG_* constants, the helm sells the save by name), and the rig chip rides play and replay only',
+    ok('#3941 slice 22 (and 20) read = commit at the counter and the chip: shelf rows print the row\'s own stat vector × the RIG_* constants, the helm sells the save by name, and the rig chip rides play and replay only',
         /SAVE ×1 \/ RUN/.test(cab20)
-        && /POP \+\$\{\(rung \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
-        && /ROLL \+\$\{Math\.round\(rung \* RIG_ROLL \* 100\)\}%/.test(cab20)
-        && /LAND \+\$\{rung \* RIG_LAND\}/.test(cab20)
+        && /g\.st && g\.st\[k\]/.test(cab20)
+        && /POP \+\$\{\(n \* RIG_POP\)\.toFixed\(2\)\}/.test(cab20)
+        && /ROLL \+\$\{Math\.round\(n \* RIG_ROLL \* 100\)\}%/.test(cab20)
+        && /LAND \+\$\{n \* RIG_LAND\}/.test(cab20)
         && /rg\.pop \* RIG_POP/.test(cab20)
         && /screenRef\.current === 'play' \|\| screenRef\.current === 'replay'/.test(cab20)
         && /data-q="rig-chip"/.test(cab20))
