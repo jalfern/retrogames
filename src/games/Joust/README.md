@@ -31,8 +31,15 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
    hard way: net lift while steering pinned the autopilot to the ceiling for
    a whole wave while eggs fell past it.
 4. **Hazards.** Lava kills anything with feet past y=212 over a pit; troll
-   hands eat riders below their tip; landing crooked (>0.87*0.6 rad ≈ 30°)
-   is a crash; ledges marked crumble fall 100 ticks into any ride.
+   hands eat riders below their tip — and (since #4206) *sinking* riders
+   whose feet cross the tip, because the cabinet's hand catches the feet, not
+   the centre; riders rising through the column stay legal. Landing crooked
+   (>0.87*0.6 rad ≈ 30°) is a crash; ledges marked crumble fall 100 ticks
+   into any ride.
+5. **Credit.** A terrain kill pays 50 **only while a rider is alive** to be
+   the hand's target (`targetOf`); the kill event carries the amount actually
+   credited, so the popup and the score can never disagree (#4206 — a bounder
+   walking into lava during a respawn used to wave a phantom +50).
 
 ## Honest deviations from the cabinet (ledger)
 
@@ -56,11 +63,12 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 68 checks — physics literals, joust
-                      # rule, egg chain, wrap, hands, lava, crumble, wave
-                      # ledger recomputed event-by-event, the autopilot wins
-                      # all five waves, the frozen wave-3 ambush world (#4182),
-                      # hash-for-hash determinism, egg-blind pilot
+npm run joustcheck    # Node, no browser: 73 checks — physics literals, joust
+                      # rule, egg chain, wrap, hands (tip kill, sinking feet-grab,
+                      # feet-clear + rising crossings, terrain credit #4206), lava,
+                      # crumble, wave ledger recomputed event-by-event, the
+                      # autopilot wins all five waves, the frozen wave-3 ambush
+                      # world (#4182), hash-for-hash determinism, egg-blind pilot
                       # proof that the hatch chain is live, and the SFX table
                       # (every event class present, no two share a recipe, the
                       # growl / wing-flap / egg-tinkle are the pinned timbres)
@@ -87,8 +95,16 @@ Fail-proven: inverting the joust sign (`diff < -CFG.joustTol`) turns
   `joustcheck` as a tick-2870 snapshot: the old planner dies +39 ticks in,
   the new one survives, and the demo pilot now wins all five waves
   (hash-for-hash deterministic). Costs ~0.3 ms/tick in Node.
-- Hands do not punish riders *above* the tip while sinking; the tip-only kill
-  rule is simpler and readable.
+- ~~Hands do not punish riders *above* the tip while sinking; the tip-only kill
+  rule is simpler and readable.~~ **CLOSED by #4206**: the hand now catches a
+  sinking rider whose feet (`CFG.foot`) cross an outstretched tip in the same
+  ±9 column — matching the cabinet, whose rising hand catches the feet, not the
+  centre. Riders rising through the column and riders with feet clear of the tip
+  are untouched; the pilot's bail trigger was rewritten to respect the arrest
+  distance that costs (net lift 0.067 px/t² against a tip that climbs 1 px/tick
+  during the brake), so the autopilot still clears all five waves. Kill events
+  now report the **credited** points, fixing the phantom +50 popup for terrain
+  kills during a respawn.
 
 ## Joust
 

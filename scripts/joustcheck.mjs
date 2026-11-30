@@ -220,6 +220,70 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     play(gs)
     r.check('the troll hand eats a rider below its tip', rd.state === 'dead', `cause=hand`)
 }
+{ // #4206 — the cabinet's hand catches the FEET: a sinking rider above the
+    // tip with feet past it is grabbed; the tip-only centre rule let riders
+    // hover legs-in-hand. Rising crossings stay legal.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    const tip = h.y
+    const rd = gs.players[0].rider
+    Object.assign(rd, { x: h.x, y: tip - 8, vx: 0, vy: 0.5, a: 0, invuln: 0 }) // centre 8 above, feet 2 below
+    play(gs)
+    r.check('#4206 the hand grabs a sinking rider whose feet cross the tip', rd.state === 'dead', `cause=hand y=${rd.y.toFixed(1)} tip=${h.y.toFixed(1)}`)
+}
+{
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    const tip = h.y
+    const rd = gs.players[0].rider
+    Object.assign(rd, { x: h.x, y: tip - 16, vx: 0, vy: 0.2, a: 0, invuln: 0 }) // feet ~6 px clear of the tip
+    play(gs)
+    r.check('#4206 a sinking rider with feet clear of the tip survives', rd.state === 'alive', `y=${rd.y.toFixed(1)} tip=${h.y.toFixed(1)}`)
+}
+{
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    const tip = h.y
+    const rd = gs.players[0].rider
+    Object.assign(rd, { x: h.x, y: tip - 8, vx: 0, vy: -0.5, a: 0, invuln: 0 }) // rising through the column, feet past tip
+    play(gs)
+    r.check('#4206 a rising rider crosses the column untouched', rd.state === 'alive', `vy=${rd.vy.toFixed(2)} y=${rd.y.toFixed(1)}`)
+}
+{ // #4206 — kill events report what was CREDITED. A bounder walking into lava
+    // while the rider is dead/respawning pays nobody; the old event lied +50
+    // (popup included) and the ledger audit counted it.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    const rd = gs.players[0].rider
+    Object.assign(rd, { x: 128, y: 205, vx: 0, vy: 1, a: 0, invuln: 0 }) // over the wave-1 pit (96..160)
+    play(gs) // rider dies in lava first: nobody aboard from here on
+    const b = gs.riders.find((e) => e.kind === 'bounder')
+    Object.assign(b, { state: 'hunt', x: 128, y: 203, vx: 0, vy: 1 })
+    gs.events.length = 0
+    play(gs)
+    const ev = gs.events.find((e) => e.t === 'kill' && e.cause === 'terrain')
+    r.check('#4206 a terrain kill with no rider aboard credits nobody', ev && ev.pts === 0 && gs.players[0].score === 0, `pts=${ev ? ev.pts : 'no-event'} score=${gs.players[0].score}`)
+}
+{
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    Object.assign(gs.players[0].rider, { x: 30, y: 60, vx: 0, vy: 0, a: 0, invuln: 999 })
+    const b = gs.riders.find((e) => e.kind === 'bounder')
+    Object.assign(b, { state: 'hunt', x: 128, y: 203, vx: 0, vy: 1 })
+    gs.events.length = 0
+    play(gs)
+    const ev = gs.events.find((e) => e.t === 'kill' && e.cause === 'terrain')
+    r.check('#4206 a terrain kill while the rider lives still pays +50', ev && ev.pts === 50 && gs.players[0].score === 50, `pts=${ev ? ev.pts : 'no-event'} score=${gs.players[0].score}`)
+}
 {
     const gs = makeGame({ players: 1 })
     toPlay(gs)
@@ -302,7 +366,11 @@ function waveRun(maxTick = 60 * 60 * 15) {
         step(gs, plan(gs))
         t++
         for (const e of gs.events) {
-            if (e.t === 'kill') ledger += e.cause === 'terrain' ? 50 : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
+            // terrain kills credit the rider only while someone is alive to be
+            // the target (killRider's cred rule) — the event's pts is the
+            // honest amount actually credited (#4206: a bounder walking into
+            // lava during a respawn pays nobody, popup included).
+            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
             if (e.t === 'eggget') { ledger += 100; collected++ }
             if (e.t === 'clear') ledger += e.bonus
             if (e.t === 'hatch') hatched++
@@ -476,6 +544,11 @@ if (process.argv.includes('--mutate')) {
         ['#4182 the look-ahead never flies (near-gate inverted)', 'src/games/Joust/planner.js', 'if (!near) return { tx, ty }', 'if (near) return { tx, ty }'],
         ['#4182 the course scorer craves death instead of fearing it', 'src/games/Joust/planner.js', 'score -= 1000 + (LOOK - t) // sooner deaths weigh more', 'score += 1000 + (LOOK - t) // sooner deaths weigh more'],
         ['#4182 the ceiling outs drop off the candidate list', 'src/games/Joust/planner.js', 'if (ty > 40) courses.push([tx, 20, 10], [tx - 70, 20, 20], [tx + 70, 20, 20])', ''],
+        ['#4206 the grab rule reverts to tip-only centre', 'src/games/Joust/sim.js', 'if (rd.y > h.y || (rd.vy > 0 && rd.y + CFG.foot > h.y))', 'if (rd.y > h.y)'],
+        ['#4206 the grab ignores the sink direction (sweeps rising riders too)', 'src/games/Joust/sim.js', '(rd.vy > 0 && rd.y + CFG.foot > h.y)', '(rd.y + CFG.foot > h.y)'],
+        ['#4206 the feet-clause reaches 8 px too deep (misses the grazing grab)', 'src/games/Joust/sim.js', 'rd.y + CFG.foot > h.y)', 'rd.y + CFG.foot > h.y + 8)'],
+        ['#4206 kill events lie about credit again', 'src/games/Joust/sim.js', 'pts: cred ? pts : 0', 'pts: pts'],
+        ['#4206 the aim clamp reverts to centre-only, feet dive into the column', 'src/games/Joust/planner.js', 'if (h.out && ty + CFG.foot > h.y - 2 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - CFG.foot - 12)', 'if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

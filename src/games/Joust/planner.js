@@ -51,10 +51,19 @@ function nearestEgg(gs, rd) {
 
 // the reflexes shared by the pilot and its inner look-ahead sims: the troll
 // hand eats riders standing under it; a pit under the feet means bail up.
+// #4206: the sim grabs a sinking rider whose FEET cross the tip. A glide at
+// vy needs vy/0.067 ticks of net-lift flap to arrest, overruns vy²/(2·0.067)
+// px — and the hand rises ~1 px/tick throughout, closing the gap by that
+// stopping time as well. Bail while feet + that total would reach the tip;
+// the old centre-only trigger started the arrest far too low to finish it.
 function handTarget(gs, rd) {
     let hit = null
+    const sink = Math.max(0, rd.vy)
+    const stopT = sink / 0.067
+    const reach = sink * sink / 0.134 + stopT
     for (const h of gs.hands) {
-        if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 34 && rd.y > h.y - 26) {
+        if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 34 &&
+            (rd.y > h.y - 26 || rd.y + CFG.foot + reach > h.y - 4)) {
             hit = { tx: h.x + (wrapDelta(rd.x - h.x) >= 0 ? 64 : -64), ty: 84 }
         }
     }
@@ -269,12 +278,13 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
         ty = c.ty
     }
 
-    // never finish a vector below an outstretched hand: hold above its tip
-    // and dive when it sinks (detouring sideways lost eggs; hovering above
-    // the column is safe — the hand only eats riders below the tip)
+    // never finish a vector with the FEET below an outstretched hand: hold
+    // the feet clear of its tip and dive when it sinks (detouring sideways
+    // lost eggs; hovering above the column is safe — the hand eats riders
+    // below its tip, and since #4206 a sinking rider's feet too)
     if (!hard) {
         for (const h of gs.hands) {
-            if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)
+            if (h.out && ty + CFG.foot > h.y - 2 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - CFG.foot - 12)
         }
     }
 

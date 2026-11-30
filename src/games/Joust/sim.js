@@ -368,7 +368,12 @@ export function step(gs, input = {}) {
         const rd = p.rider
         if (!rd || rd.state !== 'alive' || rd.invuln > 0) continue
         for (const h of gs.hands) {
-            if (h.out && Math.abs(wrapDelta(rd.x - h.x)) < 9 && rd.y > h.y) { hurtPlayer(gs, p, 'hand'); break }
+            if (!h.out || Math.abs(wrapDelta(rd.x - h.x)) >= 9) continue
+            // #4206: the cabinet's hand catches the feet — a rider sinking with
+            // feet past the tip is grabbed even while their centre floats above
+            // it (the old tip-only centre rule let you hover legs-in-hand).
+            // Riders crossing the column while rising stay untouched.
+            if (rd.y > h.y || (rd.vy > 0 && rd.y + CFG.foot > h.y)) { hurtPlayer(gs, p, 'hand'); break }
         }
         if (rd.state === 'alive' && rd.y + CFG.foot >= LAVA_TOP && inPit(gs, rd.x)) hurtPlayer(gs, p, 'lava')
     }
@@ -480,7 +485,11 @@ function killRider(gs, e, cause, owner) {
         bumpLife(gs, cred)
     }
     gs.killsThisWave++
-    gs.events.push({ t: 'kill', kind: e.kind, x: e.x, y: e.y, cause, pts })
+    // #4206: the event carries what was actually CREDITED, not what the kill
+    // was nominally worth — a bounder walking into lava while the rider is
+    // dead/respawning credits nobody, and the popup must not promise +50
+    // the score never gains (the wave-ledger audit was counting it too).
+    gs.events.push({ t: 'kill', kind: e.kind, x: e.x, y: e.y, cause, pts: cred ? pts : 0 })
     const nk = nextEggKind(e.kind)
     if (nk && cause !== 'terrain') {
         gs.eggDrops++
