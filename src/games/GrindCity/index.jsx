@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -199,6 +199,10 @@ const GrindCityGame = () => {
         special: { current: null }, tint: { current: null },
         // #3941 slice 5 — the challenge chip: the live objective, top-right
         chalChip: { current: null },
+        // #3941 slice 21 — the spot chip: the SPOT LINE sentence's live ask
+        // (grind → land out → manual), read off the same three flags the
+        // payout gates by.
+        spotChip: { current: null },
         // #3941 slice 7 — the stage chip: which ladder rung this run rides
         stageChip: { current: null },
         // #3941 slice 6 — the rival chip: the chase line's live score, right column
@@ -760,6 +764,7 @@ const GrindCityGame = () => {
             else if (e.startsWith('letter:')) AC.playTone(1046, 0.14, 'sine', 0.13 * vs)
             else if (e === 'gem') { AC.playTone(1318, 0.09, 'triangle', 0.1 * vs); AC.playTone(1760, 0.12, 'triangle', 0.08 * vs, 0.07) }
             else if (e === 'gems:all') [1046, 1318, 1568, 2093].forEach((f, i) => AC.playTone(f, 0.12, 'square', 0.1 * vs, i * 0.09))
+            else if (e === 'spot:line') { AC.playTone(784, 0.1, 'square', 0.1 * vs); AC.playTone(1046, 0.1, 'square', 0.1 * vs, 0.08); AC.playTone(1568, 0.16, 'square', 0.09 * vs, 0.16); AC.playSweep(600, 1500, 0.32, 'triangle', 0.08 * vs) }
             else if (e === 'secret') { AC.playSweep(300, 900, 0.35, 'triangle', 0.1 * vs); AC.playTone(1245, 0.2, 'sine', 0.09 * vs, 0.3) }
             else if (e.startsWith('goal:')) { AC.playTone(523, 0.1, 'square', 0.1 * vs); AC.playTone(659, 0.1, 'square', 0.1 * vs, 0.09); AC.playTone(784, 0.2, 'square', 0.1 * vs, 0.18) }
             else if (e === 'win') { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.11 * vs, i * 0.11)) }
@@ -901,7 +906,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear, spotDone: j.spotDone }))(stateOf(sim)) }
             // #3941 slice 16 — gems you grabbed are yours for good: banked once,
             // at the tick the run ends. checkEnd is the sim's single finisher and
             // attract lines returned above, so the bots never shop; a bail keeps
@@ -1461,6 +1466,22 @@ const GrindCityGame = () => {
                 el.style.borderColor = goal ? 'rgba(143,211,255,.5)' : 'rgba(255,211,94,.7)'
                 el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
             }
+            // spot sentence tell (#3941 slice 21): the ONE chip — it reads the
+            // same spotArmed/spotOut/spotDone flags the payout gates by
+            // (read = commit, #3233). The ask names the sentence and its
+            // money; once paid, the gold check rides the rest of the run
+            // like the stage crown rides the ladder.
+            if (hud.spotChip.current) {
+                const el = hud.spotChip.current
+                el.textContent = st.spotDone
+                    ? `SPOT LINE \\u2713 +${SPOT_LINE_PTS}`
+                    : st.spotOut
+                        ? `SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}`
+                        : `SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}`
+                el.style.color = st.spotDone ? '#ffd35e' : '#7dffb0'
+                el.style.borderColor = st.spotDone ? 'rgba(255,211,94,.7)' : 'rgba(125,255,176,.55)'
+                el.style.opacity = st.spotArmed && st.phase === 'play' ? '0.85' : '0'
+            }
             // career stage tell (#3941 slice 7): the ONE chip naming the rung —
             // gold while the ladder has rungs left to crown, green once the
             // night's rung is cleared. Reads st.stage/stageClear, nothing else.
@@ -1591,6 +1612,7 @@ const GrindCityGame = () => {
                     { label: 'lip', run: () => { sim.x = -24.6; sim.z = 0; sim.y = 0; sim.heading = Math.PI; sim.speed = 2 } },
                     { label: 'roof', run: () => { sim.x = -15; sim.z = 6; sim.y = 0; sim.heading = Math.PI / 2; sim.speed = 10.5 } },
                     { label: 'secret', run: () => { sim.x = 26; sim.z = 6; sim.y = -1; sim.heading = 0; sim.speed = 3 } },
+                    { label: 'spot', run: () => { sim.x = 18.25; sim.z = -12; sim.y = 0.4; sim.heading = Math.PI / 2; sim.speed = 4 } },
                     { label: 'roofgrind', run: () => { sim.x = -18; sim.z = 14.0; sim.y = 3.2; sim.heading = 0; sim.speed = 6.5; sim.air = true; sim.vy = 0; } },
                     { label: 'secretcue', run: () => { sim.x = 17.5; sim.z = 6; sim.y = 0; sim.heading = 0; sim.speed = 1.2 } },
                     { label: 'bail', run: () => { sim.airTrick = { t: 0, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0 }; sim.vy = -14 } },
@@ -1684,6 +1706,7 @@ const GrindCityGame = () => {
                         <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
@@ -1806,6 +1829,7 @@ const GrindCityGame = () => {
                         <div className="mt-1 space-y-1 text-sm tracking-widest text-white/85">
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
                             {result.saveCnt > 0 && <div data-q="save-count" className="font-bold text-[#ffd35e]">⛑ SLAMS SAVED ×{result.saveCnt}</div>}
+                            {result.spotDone && <div data-q="spot-line" className="font-bold text-[#ffd3e4]">⛵ SPOT LINE +{SPOT_LINE_PTS} · GRIND → LAND → MANUAL</div>}
                             {/* #3941 slice 16 — the banked truth: what this run added
                                 to the wallet, and what the wallet now holds. */}
                             {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}

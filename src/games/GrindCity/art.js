@@ -3,7 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD } from './park.js'
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 const RANGE = BOUND + 4          // a little beyond the walls
@@ -33,6 +33,13 @@ function concreteColor(x, z, y, out) {
     // mod-park accents: kicker faces get a warm tint
     if (x > 10 && x < 15.2 && z > -8 && z < 4.6 && y > 0.15) { r = 0.86; gr = 0.42; b = 0.20 }
     if (x > -3.5 && x < 13.5 && y > 0.15 && y < 1.1 && z > 1 && z < 4.6) { r = 0.86; gr = 0.42; b = 0.20 }
+    // THE SPOT (#3941 slice 21): the manual pad wears a faded teal mat — the
+    // flat ground at the foot of the stairs where the sentence ends. Paint
+    // only: the sim never sees colour; the spot's honest edge is its geometry.
+    if (x > SPOT_PAD.x0 && x < SPOT_PAD.x1 && z > SPOT_PAD.z0 && z < SPOT_PAD.z1) {
+        const d = Math.min(1, Math.min(x - SPOT_PAD.x0, SPOT_PAD.x1 - x, z - SPOT_PAD.z0, SPOT_PAD.z1 - z) / 0.35)
+        r = r + (0.34 - r) * 0.55 * d; gr = gr + (0.62 - gr) * 0.55 * d; b = b + (0.58 - b) * 0.55 * d
+    }
     // low-frequency mottling (~2.5 m cells, ±6%) — vertex colours hold ONLY the
     // broad strokes: at the 0.8 m mesh grid, finer noise bakes into flat blocks
     // (the #3233 "reads flat up close" diagnosis). Fine detail lives in the texture.

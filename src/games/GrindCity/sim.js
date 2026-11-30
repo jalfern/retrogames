@@ -181,6 +181,10 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         rig: { pop: 0, roll: 0, save: 0, land: 0 },
         saveLeft: 0,
         saveCnt: 0,
+        // spot sentence (#3941 slice 21): armed by locking a spot rail, out
+        // once the rider lands after it, paid the first manual that closes
+        // the sentence in the same live chain.
+        spotArmed: false, spotOut: false, spotDone: false,
         letters: {}, gapDone: false, goalsDone: { score: false, letters: false, gap: false },
         gemBits: 0, gemsAll: false, secretFound: false,   // #3246: optional objects
         timeLeft: mode === 'run' ? st.time : FREE_TIME,
@@ -255,6 +259,7 @@ function bank(s) {
     ev(s, `bank:${pts}`)
     s.bankFlashT = 1.2; s.bankFlashPts = pts
     s.chain = []; s.chainPts = 0; s.chainClean = 0
+    s.spotArmed = false; s.spotOut = false       // banking ends the sentence too (#21)
     checkGoals(s)
 }
 
@@ -351,6 +356,14 @@ const GEM_DY = 2.2
 const GEM_RUN_BONUS = 1500
 const SECRET_BONUS = 250
 
+// SPOT LINE (#3941 slice 21): the genre's sentence — lock a rail at the spot,
+// land out of it, put a manual down — pays raw, once per run. The gem-run law
+// applies unchanged: money outside pay(), so the stance and the spell never
+// scale it; it is the run's, never banked; and it is optional — the win law
+// never needs the spot. The sentence lives or dies with the chain: a bank
+// between the grind and the manual ends it, and a bail always does.
+export const SPOT_LINE_PTS = 600
+
 function collectPretty(s) {
     for (let i = 0; i < GEMS.length; i++) {
         if (s.gemBits & (1 << i)) continue
@@ -388,6 +401,7 @@ function bail(s, why) {
         s.saveLeft = 0; s.saveCnt++
         s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
         s.chain = []; s.chainPts = 0; s.chainClean = 0
+        s.spotArmed = false; s.spotOut = false   // the sentence dies with the line (#21)
         s.phase = 'tumble'; s.bailT = RIG_SAVE_T
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
@@ -398,6 +412,7 @@ function bail(s, why) {
     s.phase = 'tumble'; s.bailT = 1.15
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.chain = []; s.chainPts = 0; s.chainClean = 0
+    s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
     s.camShake = 1
     say(s, why)
@@ -522,6 +537,10 @@ function land(s) {
         if (s.sw) { say(s, 'SWITCH! TRICKS +25%', 2); ev(s, 'switch') }
         else { say(s, 'STRAIGHTENED', 1.4); ev(s, 'straighten') }
     }
+    // SPOT LINE lands out (#3941 slice 21): the first touchdown after a spot
+    // grind is the sentence's middle beat. Latches never pass through land(),
+    // so this only ever fires after the rail has actually been left.
+    if (s.spotArmed && !s.spotOut) s.spotOut = true
     // #3941 slice 7 — landing-context objectives: GAP BIG AIR wants the paid
     // air AND the clean gap in THIS tick (the pairing lives in the landing);
     // ROOF MEGA wants a MEGA touchdown. Sequential + raw pay unchanged.
@@ -556,6 +575,7 @@ function tryLatch(s) {
         s.y = p.y
         s.airTrick = null
         s.stats.grinds++
+        if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)
         addTrick(s, s.grind.name, TRICK_PTS[s.grind.name])
         say(s, s.grind.name.toUpperCase())
         ev(s, 'grind:start')
@@ -765,6 +785,16 @@ export function step(s, input, dt = 1 / 60) {
         s.chainClean = 0
         s.speed *= 0.96
         ev(s, 'manual:start')
+        // SPOT LINE pays (#3941 slice 21): grind a spot rail → land out →
+        // manual, all in one live chain. Raw money outside pay() — the gem
+        // law: stance ×1.25 and spell ×2 never scale it — once per run, and
+        // the results screen prints off the same flag this paid by.
+        if (s.spotArmed && s.spotOut && !s.spotDone && s.chain.length > 0) {
+            s.spotDone = true
+            s.score += SPOT_LINE_PTS
+            say(s, `SPOT LINE! GRIND → LAND → MANUAL +${SPOT_LINE_PTS}`, 2.8)
+            ev(s, 'spot:line')
+        }
     }
 
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
@@ -915,6 +945,10 @@ export function stateOf(s) {
         // save still in the pocket — the chip reads the same numbers the
         // physics paid by (read = commit, #3233).
         rig: { ...s.rig }, saveLeft: s.saveLeft, saveCnt: s.saveCnt,
+        // spot sentence (#3941 slice 21): the three flags the payout gates by,
+        // exposed exactly as the sim carries them (read = commit, #3233) —
+        // the chip shows the live ask, the results screen the earned line.
+        spotArmed: !!s.spotArmed, spotOut: !!s.spotOut, spotDone: !!s.spotDone,
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
         timeLeft: Math.round(s.timeLeft * 10) / 10,
@@ -1072,7 +1106,10 @@ export function hashState(s) {
 // than resume a ladder-blind engine.
 // #3941 slice 20: sim state grows rig/saveLeft/saveCnt (the rig wink) —
 // v7 packs retire at RUN_V 8 rather than resume a wink-blind engine.
-export const RUN_V = 8
+// #3941 slice 21: sim state grows spotArmed/spotOut/spotDone (the SPOT
+// LINE sentence) — v8 packs retire at RUN_V 9 rather than resume a
+// spot-blind engine.
+export const RUN_V = 9
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -1110,6 +1147,7 @@ export function validRun(r) {
     if (s.phase !== 'play' || s.done !== false || s.won !== false) return false
     if (!Number.isInteger(s.stage) || s.stage < 0 || s.stage >= STAGES.length) return false
     if (typeof s.stageClear !== 'boolean') return false
+    if (typeof s.spotArmed !== 'boolean' || typeof s.spotOut !== 'boolean' || typeof s.spotDone !== 'boolean') return false
     if (!Number.isInteger(s.rng) || s.rng < 0) return false
     if (s.score < 0 || s.timeLeft < 0) return false
     for (const k of ['x', 'y', 'z', 'heading', 'speed', 'vy', 'lastSlope', 'chainPts']) {
