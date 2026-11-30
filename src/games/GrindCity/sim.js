@@ -820,8 +820,18 @@ export function step(s, input, dt = 1 / 60) {
             at.t += dt
             if (at.grab && !a) { at.grabOut = (at.grabOut || 0) + dt }
             if (!at.grab && aEdge && at.t > 0.05) {
-                const grips = ['Indy', 'Nosegrab', 'Method', 'Melon']
-                at.grab = grips[s.stats.tricks % grips.length]
+                // #3941 slice 36 — NAMED GRABS: the classics let you CHOOSE the
+                // grab with a direction modifier at the reach (THPS, 1999). The
+                // pose library (slice 10) already drew all four silhouettes;
+                // until now the name was trick-counter roulette — the rider saw
+                // a pose they never asked for. Directions steer authorship, not
+                // physics: UP arches the back (Method), LEFT reaches the nose,
+                // RIGHT tucks the knee (Melon), a plain A stays Indy, the genre
+                // default. All pay TRICK_PTS.Grab alike — the name is yours,
+                // not a price (authorship law). Names are grips, not travel:
+                // switch stance never flips them.
+                at.grab = input.up ? 'Method' : input.left ? 'Nosegrab' : input.right ? 'Melon' : 'Indy'
+                say(s, `${at.grab.toUpperCase()} GRAB`)
                 ev(s, 'grab')
             }
             if (bEdge && at.flip === 0) { at.flip = 1; at.flipDir = s.speed > 5 ? 1 : -1; ev(s, 'flip') }
