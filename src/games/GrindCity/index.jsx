@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -371,10 +371,13 @@ const GrindCityGame = () => {
             shop = n
             persistShop()
             setShopV({ ...shop })
+            // #4126 — the till walks the wall: the chime rides the row's shelf
+            // key AND its rung, so 24 rows ring 24 steps (never one flat ding).
+            const ch = buyChime(slotOf(id)?.key, Math.max(0, slotOf(id)?.items.findIndex((g) => g.id === id) ?? 0))
             applyDeck(rig, styleOf(shop))
             applyWear(rig, wornSet(shop))
-            audioController.playTone(660, 0.05, 'square', 0.05)
-            audioController.playTone(880, 0.08, 'square', 0.05, 0.06)
+            audioController.playTone(660 * ch.k, 0.05, 'square', 0.05)
+            audioController.playTone(880 * ch.k, 0.08, 'square', 0.05, 0.06)
             const flip = shop.buyback && !was
             const fit = !dressedWas && fullyDressed(shop)
             if (flip) {
@@ -1946,10 +1949,14 @@ const GrindCityGame = () => {
                             </div>
                         </div>
                     )}
-                    <div className="mt-3 w-[min(92vw,430px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+                    {/* #4126 — the wall reads like a wall: at ≥768px the till
+                        widens and every shelf sets its rows in two columns (the
+                        original's rack), with the slot header spanning both.
+                        Phones keep the honest single column. */}
+                    <div data-q="shop-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
                         {SLOTS.map((slot) => (
-                            <div key={slot.key} className="space-y-1.5">
-                                <div data-q={`slot-${slot.key}`} className="text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
+                            <div key={slot.key} className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
+                                <div data-q={`slot-${slot.key}`} className="md:col-span-2 text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
                                 {slot.items.map((g) => {
                                     const worn = (slot.key === 'deck' ? shopV.deck : shopV.wear[slot.key]) === g.id
                                     const isSocks = g.id === 'socks'
@@ -1993,7 +2000,7 @@ const GrindCityGame = () => {
                         ))}
                     </div>
                     {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
-                    <div className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
+                    <div data-q="shop-exit" className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>
             )}
             <VirtualControls visible={screen === 'play' && !paused} />
