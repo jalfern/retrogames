@@ -134,9 +134,10 @@ export const RAILS = [
     // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.42), so a rail sits ~0.4 m
     // below the apex a moderate roll throws — the plaza rail's own geometry.
     // `stair` runs diagonally across the pad below the stairs (the plaza
-    // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck.
+    // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck
+    // (flagged `lip` — it catches a rider rolling the ledge deck, #3941 slice 28).
     { id: 'stair', ax: 14.8, ay: 0.72, az: -0.6, bx: 20.4, by: 0.72, bz: 1.8, kind: 'rail', spot: true },
-    { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true },
+    { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true, lip: true },
 ]
 
 export function railAt(rail, t) {
