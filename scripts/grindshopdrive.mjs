@@ -19,6 +19,10 @@
 //   - keeper round 2 (#4121): every row shows its own 24px preview painted from
 //     the catalog's colours, the hero decks name themselves, and the buy that
 //     completes the fitout gets the wow — then the keeper greets it,
+//   - the dressed shelf (#4126): the nine slice-19 rungs speak brand lines,
+//     the shelf stands as a two-column wall at ≥768px, the whole till fits a
+//     phone at 375×667, and the buy chime walks by shelf root + tier rung
+//     (the pitch law itself is grindcheck's),
 //   - the SPOT LINE (#3941 slice 21): the stair rail really latches, the chip
 //     walks its sentence unpaid, the manual at the foot banks +600 gold, and
 //     the run card carries the line,
@@ -305,10 +309,10 @@ await page.click('[data-q="shop-chip"]')
         const o = await st()
         const k = o.keeper
         const kd = await keeperDom()
-        r.check('a mid-tier buy is a first-class buy: SWIM CAP spends 6 (wallet 1), dresses the head, persists, and the keeper blesses it by slot (buy-helm)',
+        r.check('a mid-tier buy is a first-class buy: SWIM CAP spends 6 (wallet 1), dresses the head, persists, and the keeper names its brand (buy-brand-swim — #4126)',
             o.shop.wallet === 1 && o.shop.owned === 2 && (await shopStore())?.owned.helm.join(',') === 'swim'
             && (await rowText('swim')).includes('WORN')
-            && k && k.id === 'buy-helm' && k.mood === 'happy' && kd && kd.mood === 'happy',
+            && k && k.id === 'buy-brand-swim' && k.mood === 'happy' && kd && kd.mood === 'happy' && kd.text.includes('SWIM CAP'),
             `${JSON.stringify(o.shop)} ${JSON.stringify(k)}`)
     }
     await page.click('[data-q="gear-maple"] [role="button"]')
@@ -390,17 +394,73 @@ await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'neon'
 }
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
+
+// ── #4126 — DRESSED SHELF: brand voices, the two-column wall, phone fit ─────
+await seedV2(bankGems(freshShop(), 20).shop)
+await page.click('[data-q="shop-chip"]')
+await page.click('[data-q="gear-maple"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'maple', { timeout: 3000 })
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4126 — the deep shelf speaks: MAPLE takes its own brand line — buy-brand-maple, happy, MAPLE DISTRICT in the bubble (not the generic plank)',
+        o.keeper && o.keeper.id === 'buy-brand-maple' && o.keeper.mood === 'happy'
+        && kd && kd.text.includes('MAPLE DISTRICT'), `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
+}
+await page.click('[data-q="gear-swim"] [role="button"]')
+await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === 'swim', { timeout: 3000 })
+{
+    const o = await st(); const kd = await keeperDom()
+    r.check('#4126 — and a brand off another shelf speaks its own words, not maple\'s: buy-brand-swim, SWIM CAP named, exactly 6 spent on top of maple\'s 8',
+        o.keeper && o.keeper.id === 'buy-brand-swim' && o.keeper.mood === 'happy'
+        && kd && kd.text.includes('SWIM CAP') && o.shop.wallet === 6, `${JSON.stringify(o.shop)} ${JSON.stringify(o.keeper)}`)
+}
+{
+    const cols = await page.evaluate(() => {
+        const row = (id) => { const r = document.querySelector(`[data-q="gear-${id}"]`).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) } }
+        const shelf = document.querySelector('[data-q="shop-shelf"]')
+        return { plain: row('plain'), neon: row('neon'), maple: row('maple'),
+            hdrW: Math.round(document.querySelector('[data-q="slot-deck"]').getBoundingClientRect().width),
+            shelfW: Math.round(shelf.getBoundingClientRect().width), vw: window.innerWidth }
+    })
+    r.check('#4126 — at desktop width the shelf stands as a wall: deck rows pair up two to a line and the DECKS header spans both columns',
+        cols.vw >= 768 && cols.plain.y === cols.neon.y && cols.plain.x < cols.neon.x
+        && cols.maple.y > cols.neon.y && cols.hdrW > cols.neon.x - cols.plain.x + 100,
+        JSON.stringify(cols))
+}
+await page.setViewportSize({ width: 375, height: 667 })
+await page.waitForTimeout(200)
+{
+    const fit = await page.evaluate(() => {
+        const shelf = document.querySelector('[data-q="shop-shelf"]')
+        const row = (id) => { const r = document.querySelector(`[data-q="gear-${id}"]`).getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) } }
+        return { docW: document.documentElement.scrollWidth, plain: row('plain'), neon: row('neon'),
+            exitBottom: Math.round(document.querySelector('[data-q="shop-exit"]').getBoundingClientRect().bottom),
+            scrollable: shelf.scrollHeight > shelf.clientHeight, vh: window.innerHeight,
+            wallet: !!document.querySelector('[data-q="shop-wallet"]') }
+    })
+    r.check('#4126 — the till fits a phone at 375×667: no horizontal overflow, one honest column, wallet on top, the exit prompt on screen, and the 24 rows scroll inside the till',
+        fit.docW <= 375 && fit.plain.x === fit.neon.x && fit.plain.y !== fit.neon.y
+        && fit.exitBottom <= fit.vh && fit.scrollable && fit.wallet, JSON.stringify(fit))
+    const scrolled = await page.evaluate(() => { const s = document.querySelector('[data-q="shop-shelf"]'); s.scrollTop = 240; return s.scrollTop > 0 })
+    r.check('#4126 — deep rows stay behind the counter: the shelf window scrolls to them and no scroll starts a run',
+        scrolled && (await st()).screen !== 'play')
+}
+await page.setViewportSize({ width: 900, height: 760 })
+await page.waitForTimeout(150)
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+
 // the fitout: fourteen gems buy the cheapest paid helm+pads+skates (13 ◆) — the
 // third purchase completes the fitout and gets the wow, and walking back in
 // greets it (a gem left in the pocket keeps the chip lit: a 0-wallet lobby
 // honestly hides the till — existing law, not this slice)
 await seedV2(bankGems(freshShop(), 14).shop)
 await page.click('[data-q="shop-chip"]')
-for (const [id, expect, slotKey, wornId] of [['cranium', 'buy-helm', 'helm', 'cranium'], ['shell', 'buy-pad', 'pad', 'shell']]) {
+for (const [id, expect, slotKey, wornId] of [['cranium', 'buy-helm', 'helm', 'cranium'], ['shell', 'buy-brand-shell', 'pad', 'shell']]) {
     await page.click(`[data-q="gear-${id}"] [role="button"]`)
     await page.waitForFunction(([k, v]) => window.__grindTest.state().shop.wear[k] === v, [slotKey, wornId], { timeout: 3000 })
     const o = await st()
-    r.check(`#4121 — mid-fitout buys still speak by slot (${expect}): no premature wow`,
+    r.check(`#4121 — mid-fitout buys still speak their own voice, slot or brand (${expect}): no premature wow`,
         o.keeper && o.keeper.id === expect && o.keeper.mood === 'happy', JSON.stringify(o.keeper))
 }
 await page.click('[data-q="gear-foam"] [role="button"]')

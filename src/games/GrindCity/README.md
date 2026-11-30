@@ -931,8 +931,8 @@ right: **no geometry, codec, keeper or cabinet change** — pure catalog data.
   generates its expectation from the ladder instead of hard-coding a count.
 - **Crowns pinned**: the named-awe tier is still `halo` / `fullkit` / `flats`
   (law: `buy-top-*` iff the id is its slot's max-cost rung), so nine new
-  rungs entered the wall without moving a crown — and they borrow the slot
-  voices until QA #4115 hands out per-brand lines (that polish stays theirs).
+  rungs entered the wall without moving a crown — they borrowed the slot
+  voices until **#4126** handed out per-brand lines (see "Dressed shelf").
 - **Harness**: +6 laws — density (≥24 rows, ≥9 decks, ≥5/slot) with a dense
   ladder (no rung doubles the one below), crown pinning, whole-wall exact
   249◆ + auto-dress + badge-honest, honest refusal (`Short by <true> ◆`) for
@@ -989,6 +989,42 @@ presentation (the sim and the store codec never hear about any of it;
   the NEON/CRANIUM icons and BARE BONES stays outlined, NEON buys → named
   hero line, mid-fitout buys stay by-slot, the completing buy says the wow,
   and walking back in greets the fitout.
+
+## Dressed shelf (#4126): brand voices, the walked till, the two-column wall
+
+QA #4126 dressed the deep shelf — the three signatures slice 19's data-only
+pass owed, all presentation (the sim and the store codec never hear about it):
+
+- **Nine brand voices** (`keeper.js: BRANDS`): every slice-19 rung speaks for
+  itself — `buy-brand-maple/panda/violet/swim/bucket/shell/crash/hiway/court`,
+  mood happy, each line quoting its catalog name inside the 64-char bubble.
+  Precedence grew one rung at the same tier as the heroes:
+  `flip > fitout > crown(buy-top-*) > hero > brand > slot`. The crown-pin law
+  is untouched (`buy-top-*` remains halo/fullkit/flats only, the wow tier
+  stays the crowns' alone), and the line registry grows additively over the
+  nine new ids.
+- **The till walks the wall** (`music.js: buyChime(slotKey, rung)`): the buy
+  chime rides `KEEPER_SLOT_KEYS` (deck 0 … skate 7) PLUS the row's rung, so
+  24 rows ring 24 steps — a shelf climbs stepwise, the same tier rings
+  different per shelf, everything stays inside one octave (max step 11), junk
+  reads k 1, and deck rung 0 is byte-identical to the pre-slice 660/880.
+  `doBuy` computes the chime before it paints; the refusals keep their flat
+  170 Hz no.
+- **The wall reads like a wall**: each shelf lays its rows in a CSS grid —
+  one column on phones, two at ≥768px (`md:grid-cols-2`, header spans both),
+  till widening 430→640px. Verified at 375×667: no horizontal overflow, one
+  honest column, wallet on top, exit prompt on screen, the 24 rows scrolling
+  inside the till (`data-q="shop-shelf"`, exit `data-q="shop-exit"`). The
+  row-preview half of #4126 was already paid by `GearIcon` (#4121) — the
+  drive re-pins all 24 icons painted from the catalog.
+- **Harness**: brand law (nine named lines, distinct, ≤64, registries exact),
+  the crown pin extended to the brand tier, the chime law (monotone per rung,
+  root = shelf key, tops < an octave, junk total, base pair exact) and both
+  wirings. Mutants `keepbrand` (brands demoted to slot voice), `buychime`
+  (the walk loses its rung term), `shelfcols` (the wall collapses to one
+  column) — all die; sweep 93/93. `grindshopdrive` is 67/67: MAPLE and SWIM
+  speak their brands with their own words, rows pair up at desktop width and
+  stack single at 375×667 with the till fitting the screen end to end.
 
 ## Rig wink (#3941 slice 20): the paid kit earns it
 

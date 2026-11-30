@@ -52,17 +52,35 @@ const HERO_DECKS = {
     midnight: 'MEGA MIDNIGHT — the plaza goes quiet for that plank.',
 }
 
+// #4126 — the deep shelf finds its voice. Slice 19 raised nine new rungs that
+// borrowed the plain slot line; every brand now speaks for itself. Same laws as
+// the hero decks: mood happy (the wow tier stays the crowns'), the line quotes
+// the catalog name, 64-char bubble budget, id `buy-brand-<id>`. The crown-pin
+// law is untouched — buy-top-* remains halo/fullkit/flats only.
+const BRANDS = {
+    maple: 'MAPLE DISTRICT — raw wood, honest grip.',
+    panda: 'PANDA PAL — black, white and street red.',
+    violet: 'VIOLET ALLEY — hums between gold and midnight.',
+    swim: 'SWIM CAP — the pool deck taught you speed.',
+    bucket: 'BUCKET HELM — hardware-store armour, DIY soul.',
+    shell: 'SHELL SHINS — half the armour, all the style.',
+    crash: 'CRASH TEST — walk away from every stair set.',
+    hiway: 'HIGHWAY HIGH — hi-tops built for the road trip.',
+    court: 'COURT KING — basketball retired, skating hired.',
+}
+
 /** A purchase spoke. `flip` = the buy-back badge landed with this very buy,
  *  which outranks every other reaction — the joke is the loudest thing in
  *  the store. `fit` = this buy COMPLETED the fitout (helm+pads+skates all
  *  paid, #4121 item 6) — the rarest beat under the flip, above even the
- *  crowns. Top rungs get their own awe; the hero decks theirs; everything
- *  else speaks by slot. */
+ *  crowns. Top rungs get their own awe; the hero decks and the deep-shelf
+ *  brands (#4126) speak for themselves; everything else speaks by slot. */
 export function keeperBuy(id, flip, fit) {
     if (flip) return { id: 'buy-flip', mood: 'wow', text: 'You bought back the GAME. The plaza salutes you.' }
     if (fit) return { id: 'buy-fitout', mood: 'wow', text: 'And that is the full fitout. Helm, pads, shoes — go wreck it.' }
     if (TOP_RUNGS[id]) return { id: `buy-top-${id}`, mood: 'wow', text: `${(GEAR.concat(SLOTS.flatMap((s) => s.items)).find((g) => g.id === id) || {}).name || id} — top of its shelf. Respect.` }
     if (HERO_DECKS[id]) return { id: `buy-hero-${id}`, mood: 'happy', text: HERO_DECKS[id] }
+    if (BRANDS[id]) return { id: `buy-brand-${id}`, mood: 'happy', text: BRANDS[id] }
     const slot = SLOTS.find((s) => s.items.some((g) => g.id === id))
     const bySlot = {
         deck: 'That graphic will turn heads at the hub stairs.',
@@ -114,6 +132,7 @@ export const KEEPER_LINES = [
     'greet-buyback', 'greet-barefoot', 'greet-fitout', 'greet-rich', 'greet-new', 'greet-back', 'greet-hi',
     'buy-flip', 'buy-fitout', 'buy-top-halo', 'buy-top-fullkit', 'buy-top-flats',
     'buy-hero-neon', 'buy-hero-midnight',
+    ...Object.keys(BRANDS).map((id) => `buy-brand-${id}`),
     'buy-deck', 'buy-helm', 'buy-pad', 'buy-skate',
     'equip-back', 'equip-deck', 'equip-wear', 'sell-socks',
     'refuse-socks', 'refuse-short',

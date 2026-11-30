@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS } from '../src/games/GrindCity/music.js'
+import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
@@ -29,7 +29,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -2937,7 +2937,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && KP.keeperBuy('fullkit', false).id === 'buy-top-fullkit' && KP.keeperBuy('flats', false).id === 'buy-top-flats'
             && KP.keeperBuy('neon', false).id === 'buy-hero-neon' && KP.keeperBuy('neon', false).mood === 'happy' && KP.keeperBuy('neon', false).text.includes('NEON LINE')
             && KP.keeperBuy('midnight', false).id === 'buy-hero-midnight' && KP.keeperBuy('midnight', false).text.includes('MEGA MIDNIGHT')
-            && KP.keeperBuy('maple', false).id === 'buy-deck' && KP.keeperBuy('cranium', false).id === 'buy-helm'
+            && KP.keeperBuy('canary', false).id === 'buy-deck' && KP.keeperBuy('cranium', false).id === 'buy-helm'
             && KP.keeperBuy('knees', false).id === 'buy-pad' && KP.keeperBuy('foam', false).id === 'buy-skate'
             && emitted18.every((l) => l.mood !== 'wow' || l.id === 'buy-flip' || l.id === 'buy-fitout' || l.id === 'greet-fitout' || l.id.startsWith('buy-top-') || l.id === 'greet-buyback')
             && JSON.stringify(KP.keeperBuy('maple', false)) === JSON.stringify(KP.keeperBuy('maple', false))
@@ -2987,12 +2987,16 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     {
         const cab19raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
         const allIds19 = SH.SLOTS.flatMap((s) => s.items.map((g) => g.id))
+        // #4126 — the nine slice-19 rungs now own brand voices; the expected
+        // voice table below grew with them (additive, the crowns unmoved).
+        const BRANDS26 = ['maple', 'panda', 'violet', 'swim', 'bucket', 'shell', 'crash', 'hiway', 'court']
         const wallCost = SH.SLOTS.reduce((t, s) => t + s.items.reduce((a, g) => a + g.cost, 0), 0)
         // keeper handle for this block — with the crown mutation re-pointing
         // its one ./shop.js import at the real store (slice 18's lesson).
         const keepRaw19 = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
         let keepMut19 = keepRaw19
         if (MUT === 'shelfcrown') keepMut19 = keepRaw19.replace('{ halo: 1, fullkit: 1, flats: 1 }', '{}')
+        if (MUT === 'keepbrand') keepMut19 = keepRaw19.replace('if (BRANDS[id]) return', 'if (false) return')
         const shopUrl19 = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
         const KEEP19 = await import(new URL('../src/games/GrindCity/keeper.js', import.meta.url).href)
         const KP = keepMut19 === keepRaw19 ? KEEP19 : await import('data:text/javascript;base64,' + Buffer.from(keepMut19.replace("from './shop.js'", `from '${shopUrl19}'`)).toString('base64'))
@@ -3002,12 +3006,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && SH.SLOTS.every((s) => s.items.every((g, i) => i === 0 || g.cost > s.items[i - 1].cost)
                 && s.items.every((g, i) => i < 2 || g.cost <= s.items[i - 1].cost * 2))
             && new Set(allIds19).size === allIds19.length)
-        ok('the crowns are pinned: the named-awe tier is exactly the max-cost rung of each non-deck shelf (halo, fullkit, flats) and THE GAME still wears the deck crown — every other row on every shelf speaks by slot (the two hero decks, neon and midnight, earned their own named voices in #4121), so nine new rungs entered the wall without moving a single crown',
+        ok('the crowns are pinned: the named-awe tier is exactly the max-cost rung of each non-deck shelf (halo, fullkit, flats) and THE GAME still wears the deck crown — every other row on every shelf speaks by slot or by its own brand voice (the two hero decks earned named voices in #4121, the nine deep-shelf brands in #4126), so nine new rungs entered the wall without moving a single crown',
             SH.gearOf('game').cost === 40
             && SHOP.SLOTS.every((s) => {
                 const crown = s.items[s.items.length - 1]
                 if (KP.keeperBuy(crown.id, false).id !== (s.key === 'deck' ? 'buy-deck' : `buy-top-${crown.id}`)) return false
-                return s.items.slice(0, -1).every((g) => KP.keeperBuy(g.id, false).id === (g.id === 'neon' || g.id === 'midnight' ? `buy-hero-${g.id}` : `buy-${s.key}`))
+                return s.items.slice(0, -1).every((g) => KP.keeperBuy(g.id, false).id === (g.id === 'neon' || g.id === 'midnight' ? `buy-hero-${g.id}` : BRANDS26.includes(g.id) ? `buy-brand-${g.id}` : `buy-${s.key}`))
             })
             && ['halo', 'fullkit', 'flats'].every((id) => KP.keeperBuy(id, false).text.includes(SHOP.gearOf(id).name)))
         ok('the whole wall is real stock: one maxed till buys every row in shelf order for an exact 249 ◆ (wallet lands at zero, inside the cap), each purchase dresses its own slot, the store stays valid, and the badge still means decks-only (eight paid decks)',
@@ -3026,14 +3030,45 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 return !!g && g.cost > 0 && !SHOP.canBuy(f, id) && SHOP.buy(f, id) === null
                     && KP.keeperRefuse(f, id).text.includes(`Short by ${g.cost} ◆`)
             }))
-        ok('a mid-tier purchase dresses and speaks like any other: SWIM CAP is bought from an honest six-gem till, lands on the head, and borrows the helm slot voice (brand lines are QA #4115, not invented here)',
+        ok('a mid-tier purchase dresses and speaks like any other: SWIM CAP is bought from an honest six-gem till, lands on the head, and names its brand (the deep shelf found its voice — #4126)',
             (() => {
                 const s = SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 6).shop, 'swim')
                 return !!s && s.wallet === 0 && s.wear.helm === 'swim' && SHOP.validShop(s)
-                    && KP.keeperBuy('swim', false).id === 'buy-helm' && KP.keeperBuy('swim', false).mood === 'happy'
+                    && KP.keeperBuy('swim', false).id === 'buy-brand-swim' && KP.keeperBuy('swim', false).mood === 'happy'
+                    && KP.keeperBuy('swim', false).text.includes('SWIM CAP')
             })())
         ok('depth rides free: the till renders its rows straight off the catalog (slot.items mapped to one data-q per id), so twenty-four rows needed no cabinet edit and the act chain above stays the only decision shape',
             /slot\.items\.map\(\(g\) =>/.test(cab19raw) && /data-q=\{`gear-\$\{g\.id\}`\}/.test(cab19raw))
+
+        // ── #4126 — DRESSED SHELF: brand voices, a pitch-walked till, the two-column wall ──
+        {
+            ok('#4126 — the deep shelf has nine brand voices: every slice-19 rung speaks its own line — happy (the wow tier stays the crowns\' alone), naming its catalog name, inside the 64-char bubble — the registry grows additively over all nine, the named-awe tier is still exactly the three slot crowns, the nine lines are all distinct, and the same input always gets the same line',
+                BRANDS26.every((id) => { const g = SH.gearOf(id); const l = KP.keeperBuy(id, false); return !!g && l.id === `buy-brand-${id}` && l.mood === 'happy' && l.text.includes(g.name) && l.text.length <= 64 })
+                && BRANDS26.every((id) => KP.KEEPER_LINES.includes(`buy-brand-${id}`))
+                && KP.KEEPER_LINES.filter((i) => i.startsWith('buy-top-')).join(',') === 'buy-top-halo,buy-top-fullkit,buy-top-flats'
+                && new Set(BRANDS26.map((id) => KP.keeperBuy(id, false).text)).size === BRANDS26.length
+                && BRANDS26.every((id) => JSON.stringify(KP.keeperBuy(id, false)) === JSON.stringify(KP.keeperBuy(id, false))))
+            const musRaw26 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+            const musMut26 = MUT === 'buychime' ? musRaw26.replace('+ Math.max(0, Number.isInteger(rung) ? rung : 0)', '+ 0') : musRaw26
+            const M26 = musMut26 === musRaw26 ? { buyChime, KEEPER_SLOT_KEYS } : await import('data:text/javascript;base64,' + Buffer.from(musMut26).toString('base64'))
+            ok('#4126 — the till walks the wall: the buy chime rides the shelf root AND the tier — each shelf climbs stepwise, the same tier rings differently per shelf (the chime keys off KEEPER_SLOT_KEYS), the wall tops stay inside one octave of the base pair, junk reads k 1, and a rung-0 deck is byte-identical to the pre-slice 660/880',
+                SH.SLOTS.every((s) => s.items.every((g, i) => i === 0 || M26.buyChime(s.key, i).k > M26.buyChime(s.key, i - 1).k))
+                && SH.SLOTS.every((s) => Math.abs(M26.buyChime(s.key, 1).k - Math.pow(2, (M26.KEEPER_SLOT_KEYS[s.key] + 1) / 12)) < 1e-9)
+                && SH.SLOTS.every((s) => M26.buyChime(s.key, s.items.length - 1).k < 2)
+                && M26.buyChime('deck', 0).k === 1 && M26.buyChime('nope', -3).k === 1 && M26.buyChime('deck', NaN).k === 1 && M26.buyChime('deck', 2.5).k === 1
+                && M26.buyChime('deck', 0).f1 === 660 && M26.buyChime('deck', 0).f2 === 880)
+            const cab26 = MUT === 'shelfcols' ? cab19raw.replace('className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3"', 'className="space-y-1.5"') : cab19raw
+            ok('#4126 — the cabinet walks the chime: doBuy computes it from the row\'s slot and rung and plays the transposed pair, while the refusals keep their flat low no',
+                /const ch = buyChime\(slotOf\(id\)\?\.key, Math\.max\(0, slotOf\(id\)\?\.items\.findIndex\(\(g\) => g\.id === id\) \?\? 0\)\)/.test(cab26)
+                && /audioController\.playTone\(660 \* ch\.k, 0\.05, 'square', 0\.05\)/.test(cab26)
+                && /audioController\.playTone\(880 \* ch\.k, 0\.08, 'square', 0\.05, 0\.06\)/.test(cab26)
+                && (cab26.match(/audioController\.playTone\(170, 0\.09, 'square', 0\.05\)/g) || []).length === 2)
+            ok('#4126 — the wall reads like a wall: every shelf sets its rows in a grid — one column on phones, two at ≥768px — the slot header spans both, the till widens from 430 to 640px, and both drive hooks of this pass (shop-shelf, shop-exit) exist',
+                /className="grid grid-cols-1 gap-1\.5 md:grid-cols-2 md:gap-x-3"/.test(cab26)
+                && /data-q=\{`slot-\$\{slot\.key\}`\} className="md:col-span-2/.test(cab26)
+                && /w-\[min\(92vw,430px\)\] md:w-\[min\(92vw,640px\)\]/.test(cab26)
+                && /data-q="shop-shelf"/.test(cab26) && /data-q="shop-exit"/.test(cab26))
+        }
     }
 
     // ── #4121 keeper round 2 — fitout law, shelf keys, gear previews ────────

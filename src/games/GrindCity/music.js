@@ -69,3 +69,16 @@ export const sfxGain = (g, attract) => g * (attract ? ATTRACT_SFX : 1)
 // ear, small enough that no contour goes shrill. Greet and chatter carry no
 // slot and stay on the natural root.
 export const KEEPER_SLOT_KEYS = { deck: 0, helm: 3, pad: 5, skate: 7 }
+
+// #4126 — the till walks the wall: the buy chime rides the same shelf keys
+// the keeper's voice transposes by, PLUS the row's rung, so a climb up one
+// shelf climbs the pitch and the same tier on different shelves sounds
+// different. Slot root (deck 0 … skate 7) + rung tops out at 11 semitones —
+// every step inside one octave, never shrill — and 24 rows ring like a wall
+// instead of one flat ding. Junk reads k 1; deck rung 0 (never sold) is
+// byte-identical to the pre-slice 660/880 voice.
+export function buyChime(slotKey, rung) {
+    const step = Math.min(12, (KEEPER_SLOT_KEYS[slotKey] || 0) + Math.max(0, Number.isInteger(rung) ? rung : 0))
+    const k = Math.pow(2, step / 12)
+    return { k, f1: 660 * k, f2: 880 * k }
+}
