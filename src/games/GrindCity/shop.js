@@ -27,16 +27,23 @@ export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 // maple reads raw wood, panda is a blank-and-red street brand, violet hums
 // between feeble gold and mega midnight. The old rungs never renumber —
 // yesterday's receipts stay honest.
+// Slice 22 (#3941) brands the ladder: `st` is the row's stat vector — the
+// exact units the physics pays while it's worn (THPS1's select-card stats,
+// ours on the shelf row). Sum(st) == rung by law: brands TRADE stats, the
+// economy never inflates. Personalities: LINE rolls, CANARY pops, HIGHWAY
+// is pure road, ALLEY is the speed board, CRASH keeps you rolling, the FULL
+// KIT absorbs. Decks carry pop/roll, skates roll/land, pads land/roll; the
+// helm's line is the save law (slice 20), so helms wear no vector.
 export const GEAR = [
     { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0 },
-    { id: 'neon', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22 },
-    { id: 'maple', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0 },
-    { id: 'canary', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0 },
-    { id: 'panda', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0 },
-    { id: 'feeble', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200 },
-    { id: 'violet', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050 },
-    { id: 'midnight', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44 },
-    { id: 'game', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00 },
+    { id: 'neon', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 } },
+    { id: 'maple', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 } },
+    { id: 'canary', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 } },
+    { id: 'panda', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0, st: { pop: 2, roll: 2 } },
+    { id: 'feeble', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200, st: { pop: 4, roll: 1 } },
+    { id: 'violet', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 } },
+    { id: 'midnight', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 } },
+    { id: 'game', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 } },
 ]
 
 // Slice 17 — the rest of the counter. Every slot opens with what the skater
@@ -52,17 +59,17 @@ export const HELMS = [
 ]
 export const PADS = [
     { id: 'none', name: 'BARE BONES', cost: 0, color: 0x000000, kit: 0 },
-    { id: 'shell', name: 'SHELL SHINS', cost: 5, color: 0xf7a51b, kit: 1 },        // slice 19: half-kit before the knee armour
-    { id: 'knees', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1 },
-    { id: 'crash', name: 'CRASH TEST', cost: 12, color: 0x7dffb0, kit: 2 },        // slice 19: the full silhouette at a friendly price
-    { id: 'fullkit', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2 },
+    { id: 'shell', name: 'SHELL SHINS', cost: 5, color: 0xf7a51b, kit: 1, st: { land: 1 } },
+    { id: 'knees', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1, st: { land: 1, roll: 1 } },
+    { id: 'crash', name: 'CRASH TEST', cost: 12, color: 0x7dffb0, kit: 2, st: { land: 1, roll: 2 } },   // crash and keep rolling
+    { id: 'fullkit', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2, st: { land: 4 } },             // absorbs everything
 ]
 export const SKATES = [
     { id: 'socks', name: 'HOUSE SOCKS', cost: 0, color: 0xeef1f5, sole: 0xc9ced6, metal: 0 },
-    { id: 'foam', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0 },
-    { id: 'hiway', name: 'HIGHWAY HIGH', cost: 7, color: 0xffd35e, sole: 0x2a2410, metal: 0 },  // slice 19: hi-top, road-trip yellow
-    { id: 'court', name: 'COURT KING', cost: 9, color: 0xffffff, sole: 0xe8503a, metal: 0.1 },   // slice 19: the basketball holdover
-    { id: 'flats', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85 },
+    { id: 'foam', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0, st: { land: 1 } },
+    { id: 'hiway', name: 'HIGHWAY HIGH', cost: 7, color: 0xffd35e, sole: 0x2a2410, metal: 0, st: { roll: 2 } },   // slice 19: hi-top, road-trip yellow — pure road
+    { id: 'court', name: 'COURT KING', cost: 9, color: 0xffffff, sole: 0xe8503a, metal: 0.1, st: { roll: 1, land: 2 } },  // slice 19: the basketball holdover — stable ankles
+    { id: 'flats', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85, st: { roll: 2, land: 2 } },
 ]
 
 // The four slots, in shelf order. `free` is the born-wearing id — never
@@ -239,19 +246,29 @@ export const fullyDressed = (shop) => ['helm', 'pad', 'skate'].every((k) => {
     const g = gearIn(k, shop?.wear?.[k])
     return !!g && g.cost > 0
 })
-/** The wink units the worn kit earns (#3941 slice 20). A rung is the item's
- *  index on its shelf — and the born-wearing freebie sits at rung 0, so
- *  "paid" and "rung > 0" are the same law: what you were born wearing winks
- *  nothing, every paid rung pays exactly one unit. Junk stores ride barefoot.
- *  The sim multiplies these units by its own RIG_* numbers — the counter and
- *  the physics never share more than four integers. */
+/** The wink units the worn kit earns (#3941 slice 20, branded by slice 22).
+ *  Slice 20 paid one unit per rung — flat; slice 22 put the units on the
+ *  LABEL: every row spends exactly its rung worth of units across stats
+ *  (`st`, below), each brand with its own personality — CANARY is pure pop,
+ *  HIGHWAY is pure road, ALLEY is the speed board. The economy never
+ *  inflates: brands redistribute, never add (grindcheck pins sum(st) ==
+ *  rung for every paid row, and no paid row is strictly dominated by a
+ *  cheaper row in its slot). The born-wearing freebie sits at rung 0 with
+ *  no vector: what you were born wearing winks nothing. Junk stores ride
+ *  barefoot. Save stays the helmet law (slice 20): any paid helm banks one
+ *  save per run — protection, not personality. The sim multiplies these
+ *  units by its own RIG_* numbers — the counter and the physics never share
+ *  more than four integers. */
+const STAT_KEYS = ['pop', 'roll', 'land']
+const addSt = (acc, g) => {
+    if (g && g.st) for (const k of STAT_KEYS) acc[k] += g.st[k] || 0
+    return acc
+}
 export function rigOf(shop) {
     if (!validShop(shop)) return { pop: 0, roll: 0, save: 0, land: 0 }
-    const rung = (items, id) => Math.max(0, items.findIndex((g) => g.id === id))
-    return {
-        pop: rung(GEAR, shop.deck),
-        save: rung(HELMS, shop.wear.helm) > 0 ? 1 : 0,
-        land: rung(PADS, shop.wear.pad),
-        roll: rung(SKATES, shop.wear.skate),
-    }
+    const worn = addSt(addSt(addSt({
+        pop: 0, roll: 0, land: 0,
+        save: gearIn('helm', shop.wear.helm)?.cost > 0 ? 1 : 0,
+    }, gearOf(shop.deck)), gearIn('skate', shop.wear.skate)), gearIn('pad', shop.wear.pad))
+    return worn
 }

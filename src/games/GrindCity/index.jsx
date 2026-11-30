@@ -640,8 +640,9 @@ const GrindCityGame = () => {
             sim = makeGame(seedFromQuery() ?? freshSeed(), m, stageSelRef.current)
             sim.phase = 'play'
             // #3941 slice 20: what you wear rigs what you ride — the shelf's
-            // rung units in, the sim's own numbers out. Born-wearing kit is
-            // rung 0 everywhere: the barefoot plaza rides exactly as before.
+            // units in, the sim's own numbers out (slice 22: the units ride on
+            // the label — each row's own stat vector, sum == its rung).
+            // Born-wearing kit is all-zero: the barefoot plaza rides exactly as before.
             runRig = rigOf(shop)
             applyRig(sim, runRig)
             bot = makeBot()
@@ -1958,16 +1959,18 @@ const GrindCityGame = () => {
                                     const afford = canBuy(shopV, g.id)
                                     const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : g.cost > 0 ? () => hud.shopFn.current.buy(g.id) : null   // locked rows are tappable on purpose: the till refuses out loud, the short stays short
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
-                                    // #3941 slice 20: the shelf prints the exact stat the physics pays
-                                    // by (read = commit #3233) — one unit per rung above the freebie,
-                                    // the sim's own RIG_* numbers. Born-wearing rows carry no wink line.
-                                    const rung = slot.items.indexOf(g)
-                                    const wink = rung > 0 && !sold
-                                        ? slot.key === 'deck' ? `POP +${(rung * RIG_POP).toFixed(2)}`
-                                            : slot.key === 'helm' ? 'SAVE ×1 / RUN'
-                                                : slot.key === 'pad' ? `LAND +${rung * RIG_LAND}°`
-                                                    : `ROLL +${Math.round(rung * RIG_ROLL * 100)}%`
-                                        : null
+                                    // #3941 slice 20, branded by slice 22: the shelf prints the exact
+                                    // stat line the physics pays by (read = commit #3233) — the row's
+                                    // own `st` vector × the sim's RIG_* numbers, brand personality and
+                                    // all. Helms keep the save law; born-wearing rows carry no wink.
+                                    const winkStat = (k, txt) => (g.st && g.st[k] ? txt(g.st[k]) : null)
+                                    const wink = sold ? null : slot.key === 'helm'
+                                        ? (g.cost > 0 ? 'SAVE ×1 / RUN' : null)
+                                        : [
+                                            winkStat('pop', (n) => `POP +${(n * RIG_POP).toFixed(2)}`),
+                                            winkStat('roll', (n) => `ROLL +${Math.round(n * RIG_ROLL * 100)}%`),
+                                            winkStat('land', (n) => `LAND +${n * RIG_LAND}°`),
+                                        ].filter(Boolean).join(' · ') || null
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
                                         <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
