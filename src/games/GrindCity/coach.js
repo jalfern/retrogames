@@ -18,6 +18,7 @@ export const HINTS = [
     { id: 'grab', text: 'HOLD A IN THE AIR — GRAB IT' },
     { id: 'manual', text: 'TAP A AS YOU LAND — MANUAL' },
     { id: 'grind', text: 'HOLD B ON A RAIL — FEEBLE GRIND' },
+    { id: 'spot', text: 'GRIND IT, LAND IT — SPOT LINE +600' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -25,7 +26,7 @@ const rolling = (st) => !st.air && !st.grinding && !st.stall && !st.manual
 
 /** Which hint (id) the rider needs this frame, or null. `st` is the visible
  *  state (stateOf, incl. {airT}) and `flags` the demonstrated-beat record
- *  ({pump,ollie,grab,manual,grind,started} — missing means never). Ordered:
+ *  ({pump,ollie,grab,manual,grind,spot,started} — missing means never). Ordered:
  *  pump first — speed is the precondition for the other beats. */
 export function pickHint(st, flags) {
     if (!st || typeof st !== 'object' || st.phase !== 'play') return null
@@ -47,6 +48,12 @@ export function pickHint(st, flags) {
         || (!st.air && !st.grinding && !st.stall && !st.manual && fin(st.manualT) && st.manualT > 0))) return 'manual'
     // #4080 item 3 — the rail under the board is the moment for the lip grab;
     // the gate is purely the visible latch (the sim emits `grind:start` on it).
+    // #3941 slice 24 — the SPOT LINE taught at its own gate: the sim's visible
+    // arm (the same flag the payout reads, read = commit). It sits ABOVE the
+    // grind gate on purpose: a spot rail is more than a rail, and while it is
+    // armed the sentence is the lesson. Non-spot rails never arm it, so the
+    // FEEBLE GRIND card keeps those moments.
+    if (!f.spot && st.spotArmed) return 'spot'
     if (!f.grind && st.grinding) return 'grind'
     return null
 }
@@ -96,15 +103,17 @@ export function demoFloor(id) {
 // the RAIL loop (v4) rides the plaza rail with a Feeble hold (planner's
 // WP_RAIL), so `grind` joins the demonstrable set there — no attract loop
 // promises anything its local does not ride. Loop 3 stays out (slice 13's
-// no-grab-promise law for the thinking line, unchanged).
+// no-grab-promise law for the thinking line, unchanged). #3941 slice 24 opens
+// the SPOT LINE to loop 5 — the SPOT loop rides the stair rail spot line for
+// real (planner's WP_SPOT), so the sentence's own words join the tally there.
 export const DEMO_BASE = ['pump', 'ollie', 'grab']
-export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'] }
+export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }
 
 // Card-tally: every beat the demo set can ever reach, in lesson order. Honest
 // by construction: each label is a verbatim word of its hint text (grindcheck
 // pins it), so the tally never names a move the chip never said.
-export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual', 'grind']
-export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND' }
+export const DEMO_BEATS = ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot']
+export const DEMO_LABELS = { pump: 'PUMP', ollie: 'FLY', grab: 'GRAB', manual: 'MANUAL', grind: 'GRIND', spot: 'SPOT' }
 
 /** Pre-first-run twin of pickHint: same corridors, same priority — only the
  *  lobby lock differs (the demo speaks before the player's first line; the
@@ -128,6 +137,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

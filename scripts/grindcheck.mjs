@@ -852,8 +852,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly five beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind'
+    ok('the coach teaches exactly six beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -1030,12 +1030,13 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && CD.pickDemo(null, {}) === null && CD.pickDemo(undefined, undefined) === null)
     ok('the tally words are honest chip words: each label sits verbatim inside its hint (slice 13; #4080 grew it to five)',
         CD.DEMO_BEATS.every((id) => CD.DEMO_LABELS[id] && CD.HINTS.find((h) => h.id === id).text.includes(CD.DEMO_LABELS[id])))
-    ok('demoDone signs off only all five demonstrable beats, total over junk; DEMO_MIN is a floor, not a lock (slice 13; #4080 grew the tally twice)',
+    ok('demoDone signs off only all six demonstrable beats, total over junk; DEMO_MIN is a floor, not a lock (slice 13; #4080 grew the tally twice; slice 24 thrice)',
         CD.demoDone({}) === false && CD.demoDone({ pump: 1, ollie: 1 }) === false
         && CD.demoDone({ pump: 1, ollie: 1, grab: 1 }) === false
         && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1 }) === false   // slice 15: grind joins the sign-off
-        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1 }) === true
-        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, started: 1 }) === true
+        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1 }) === false   // slice 24: SPOT joins too
+        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true
+        && CD.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, started: 1 }) === true
         && CD.demoDone(null) === false && CD.demoDone('junk') === false
         && CD.DEMO_MIN >= 0.3 && CD.DEMO_MIN <= 1.5)
     // #4080 item 2 — readable floor per lesson text length: the two long cards
@@ -1126,8 +1127,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
     if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= demoFloor(demoId)', '(demoLit[demoId] || 0) >= 999')
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
-    ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail) only, pump observed in the bot input (slice 13; grown #4080)',
-        /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4\) && coachFlags\.started !== 1/.test(cab13)
+    ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail, spot) only, pump observed in the bot input (slice 13; grown #4080; slice 24)',
+        /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab13)
         && /lastInputByBot && input\.b && sim\.phase === 'play' && stateOf\(sim\)\.slope > 0\.18\) demoMark\('pump'\)/.test(cab13))
     ok('teach wiring: ollie + grab retire on the real events; owed-gate mask, floor lock, floor-retire / mercy-without-burn are law (slice 13)',
         /demoMark\('ollie'\)/.test(cab13) && /demoMark\('grab'\)/.test(cab13)
@@ -1173,18 +1174,23 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && CE.pickHint(roll14({ grinding: true }), F14({ grind: 1 })) === null
         && CE.pickHint(roll14({ slope: 0.3, manualT: 0.2 }), F14()) === 'pump'
         && CE.pickHint(roll14(), F14()) === 'ollie')
-    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, nothing else ever (slice 13 honesty; #4080 grown twice)',
-        CE.LOOP_EXTRA[2].join(',') === 'manual' && CE.LOOP_EXTRA[4].join(',') === 'grind'
+    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, spot only the SPOT loop, nothing else ever (slice 13 honesty; #4080 grown twice; slice 24 thrice)',
+        CE.LOOP_EXTRA[2].join(',') === 'manual' && CE.LOOP_EXTRA[4].join(',') === 'grind' && CE.LOOP_EXTRA[5].join(',') === 'spot'
         && CE.LOOP_EXTRA[0] === undefined && CE.LOOP_EXTRA[1] === undefined && CE.LOOP_EXTRA[3] === undefined
-        && CE.DEMO_BASE.join(',') === 'pump,ollie,grab' && CE.DEMO_BEATS.join(',') === 'pump,ollie,grab,manual,grind'
+        && CE.DEMO_BASE.join(',') === 'pump,ollie,grab' && CE.DEMO_BEATS.join(',') === 'pump,ollie,grab,manual,grind,spot'
         && CE.demoDone({ pump: 1, ollie: 1, grab: 1 }) === false
         && CE.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1 }) === false
-        && CE.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1 }) === true
+        && CE.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1 }) === false
+        && CE.demoDone({ pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true
         && CE.pickDemo(roll14({ air: true, vy: -3 }), { pump: 1, ollie: 1, grab: 1 }) === null
         && CE.pickDemo(roll14({ air: true, vy: -3 }), { pump: 1, ollie: 1, grab: 1 }, ['manual']) === 'manual'
         && CE.pickDemo(roll14({ grinding: true }), {}, ['manual']) === null
         && CE.pickDemo(roll14({ grinding: true }), {}, ['grind']) === 'grind'
-        && CE.pickDemo(roll14({ grinding: true }), { grind: 1 }, ['grind']) === null)
+        && CE.pickDemo(roll14({ grinding: true }), { grind: 1 }, ['grind']) === null
+        // slice 24: the spot corridor needs its loop's blessing, and outranks grind
+        && CE.pickDemo(roll14({ x: 20, spotArmed: true }), {}, ['grind']) === null
+        && CE.pickDemo(roll14({ grinding: true, spotArmed: true }), {}, ['grind', 'spot']) === 'spot'
+        && CE.pickDemo(roll14({ x: 20, spotArmed: true }), { spot: 1 }, ['spot']) === null)
     ok('the store codec grows additively: manual + grind ride v1, old stores stay honest, junk still drops',
         JSON.stringify(CE.validFlags({ v: 1, manual: 1, grind: 1, junk: 2, ollie: true })) === '{"manual":1,"grind":1}'
         && JSON.stringify(CE.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}')
@@ -1218,10 +1224,14 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const coRaw15 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const plRaw15 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let coMut15 = coRaw15
-    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'] }", "export const LOOP_EXTRA = { 2: ['manual'] }")
+    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
     let plMut15 = plRaw15
     if (MUT === 'railpop') plMut15 = plRaw15.replace('bot.v === 4 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
     if (MUT === 'railhold') plMut15 = plRaw15.replace('bot.gb < 27', 'bot.gb < 8')
+    // #3941 slice 24 — spotpop: v5's stair pop never fires (no latch, no
+    // sentence); spotloop: loop 5 loses its promise (chip never speaks SPOT).
+    if (MUT === 'spotpop') plMut15 = plRaw15.replace('bot.v === 5 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
+    if (MUT === 'spotloop') coMut15 = coRaw15.replace("4: ['grind'], 5: ['spot'] }", "4: ['grind'] }")
     const url15 = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('base64')
     const C15 = coMut15 === coRaw15 ? COACH : await import(url15(coMut15))
     const PE = plMut15 === plRaw15 ? { botPad, makeBot } : await import(url15(plMut15))
@@ -1258,7 +1268,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
-        && /const w = \(bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15)
+        && /const w = \(bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; v0–v4 legs byte-stable inside
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19280 && !!s.won })())
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
@@ -1296,13 +1306,68 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         return { seen, lit, groundGrind, done: !!s.done }
     }
     const drives15 = seeds15.map(railDrive)
-    ok('the RAIL loop signs the whole card: five words light by the loop end, GRIND earned on the actual B it holds and shown past its floor (slice 15)',
-        drives15.every((r) => C15.demoDone(r.seen) && r.lit.grind >= flr15('grind')),
+    ok('the RAIL loop signs the card: five words light by the loop end (SPOT is loop 5\u2019s now), GRIND earned on the actual B it holds and shown past its floor (slice 15; slice 24 keeps it five)',
+        drives15.every((r) => ['pump', 'ollie', 'grab', 'manual', 'grind'].every((k) => r.seen[k] === 1) && r.lit.grind >= flr15('grind')),
         JSON.stringify(drives15.map((r) => C15.DEMO_BEATS.map((id) => (r.seen[id] ? id[0].toUpperCase() : '-')).join('') + ':' + r.lit.grind + 't').join(' ')))
     ok('the grind chip is rail-bound: no "HOLD B ON A RAIL" rides flat concrete past its floor (slice 15 honesty)',
         drives15.every((r) => r.groundGrind === 0),
         JSON.stringify(drives15.map((r) => r.groundGrind)))
+    // #3941 slice 24 — cabinet-mirror drive of the SPOT loop: bot v5 performs
+    // the sentence (stair latch → land out → manual → +600) through the real
+    // sim while the chip logic (pick, floor-lock, retire) mirrors the teachOn
+    // branch. The SPOT chip rings on the sim's own arm, reads past its floor,
+    // the money lands before the win, and the six-word card closes across the
+    // loops — the sentence slice 21 pays is now a word the attract teaches.
+    const spotDrive = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = PE.makeBot(5)
+        const extra = C15.LOOP_EXTRA[5] || []
+        let seen = {}, id = null, t = 0, airT = 0, ticks = 0, spokeSpot = 0, spotAt = -1, bail = false
+        const lit = {}
+        while (ticks < 4200 && !s.done) {
+            const input = PE.botPad(stateOf(s), bot)
+            step(s, input)
+            const ev = s.events.splice(0, s.events.length)
+            const st = stateOf(s); ticks++
+            if (ev.some((e) => typeof e === 'string' && e.startsWith('bail'))) bail = true
+            const pend = []
+            if (input.b && st.slope > 0.18 && seen.pump !== 1) pend.push('pump')
+            for (const e of ev) {
+                if (e === 'ollie' && seen.ollie !== 1) pend.push('ollie')
+                else if (e === 'grab' && seen.grab !== 1) pend.push('grab')
+                else if (e === 'manual:start' && seen.manual !== 1) pend.push('manual')
+                else if (e === 'spot:line' && seen.spot !== 1) { pend.push('spot'); spotAt = ticks }
+            }
+            airT = st.air ? airT + 1 : 0
+            const mask = { ...seen }
+            for (const h of C15.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < flr15(h.id)) delete mask[h.id]
+            const want = C15.pickDemo(st.air ? { ...st, airT: airT / 60 } : st, mask, extra)
+            let shown = want || id
+            if (id && (lit[id] || 0) < MIN15) shown = id
+            if (shown !== id) { id = shown; t = 0 }
+            if (id) { t += 1; lit[id] = (lit[id] || 0) + 1; if (id === 'spot') spokeSpot += 1 }
+            for (const k of pend) seen = C15.eatBeat(seen, k)
+            if (id && (seen[id] === 1 ? lit[id] >= flr15(id) : t > C15.HINT_TTL * 60)) id = null
+        }
+        return { seen, lit, spokeSpot, spotAt, bail, won: !!s.won }
+    }
+    const drives24 = seeds15.map(spotDrive)
+    ok('#3941 slice 24: the SPOT loop performs the sentence for real — +600 banks inside the ride, the SPOT chip rings on the sim\u2019s own arm and reads past its floor, seed-invariant, zero bails, the win follows',
+        drives24.every((r) => r.won && !r.bail && r.seen.spot === 1 && r.spokeSpot >= flr15('spot') && r.spotAt > 600),
+        JSON.stringify(drives24.map((r) => `spot@${r.spotAt} chip${r.spokeSpot}t/${flr15('spot')} win=${r.won}${r.bail ? '!bail' : ''}`).join(' ')))
+    ok('#3941 slice 24: the six-word sign-off closes across loops — the RAIL loop still lights five (never the sixth), the SPOT loop lands it, and together the card is complete',
+        ['pump', 'ollie', 'grab', 'manual', 'grind'].every((k) => drives15[0].seen[k] === 1) && drives15[0].seen.spot !== 1
+        && ['pump', 'ollie', 'manual', 'spot'].every((k) => drives24[0].seen[k] === 1)
+        && C15.demoDone({ ...drives15[0].seen, ...drives24[0].seen }) === true,
+        JSON.stringify([drives15, drives24].map((ds) => C15.DEMO_BEATS.map((id) => (ds[0].seen[id] ? id[0].toUpperCase() : '-')).join('')).join(' + ')))
     const cab15raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab24 = MUT === 'spotteach' ? cab15raw.replace("e === 'spot:line') { markBeat('spot')", "e === 'spot:x') { markBeat('spot')") : cab15raw
+    ok('#3941 slice 24 cabinet wiring: the SPOT word earns off the sim\u2019s own event (markBeat + demoMark) and the demo clocks carry loop 5',
+        /e === 'spot:line'\) \{ markBeat\('spot'\); demoMark\('spot'\)/.test(cab24)
+        && /lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab24))
+    ok('#3941 slice 24 honesty: loop 5 promises nothing beyond SPOT — a spot latch without the loop\u2019s blessing never speaks, and never borrows the GRIND card',
+        C15.pickDemo({ phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 2.5, x: 18, z: 0.5, heading: -2.7, slope: 0, vy: 0, manualT: 0, spotArmed: true }, {}, []) === null
+        && C15.pickDemo({ phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 2.5, x: 18, z: 0.5, heading: -2.7, slope: 0, vy: 0, manualT: 0, spotArmed: true }, {}, ['grind']) === null)
     // railglue: re-write the raw field to stateOf's rename (`grinding`) — dead
     // undefined on the sim, so the earn never marks AND the rail-bound closer
     // kills the promise the tick it opens. This is the exact 2026-11-29 browser
@@ -1310,10 +1375,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: five named loops with RAIL last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4, and the closer is rail-bound',
-        /const STYLE_N = 5/.test(cab15) && /'THINKING', 'RAIL'/.test(cab15)
+    ok('cabinet wiring: six named loops with SPOT last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 6/.test(cab15) && /'THINKING', 'RAIL', 'SPOT'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) demoMark\('grind'\)/.test(cab15)
-        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4\) && coachFlags\.started !== 1/.test(cab15)
+        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
         !/LOOP_EXTRA|pickDemo|demoMark|WP_RAIL/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
