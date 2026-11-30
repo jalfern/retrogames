@@ -551,6 +551,28 @@ const MomentumGame = () => {
                 ctx.beginPath(); ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.stroke()
                 ctx.strokeStyle = P.glow + '0.14)'; ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(px1, py1 + 9); ctx.lineTo(px2, py2 + 9); ctx.stroke()
+                // ---- #4171 substructure depth: the void under the deck moves ----
+                // Two dashed energy rails + deeper pylons below the seams; the dash
+                // phase walks with the tick (deeper rail drifts slower), so the
+                // struts sell speed even when the camera barely crawls. Pure decor
+                // below the deck line — the sim's spatial contract sees none of it.
+                const depth = botCl - Math.max(py1, py2)
+                if (depth > 52) {
+                    const rail = (y0, lw, col, off, pat) => {
+                        ctx.setLineDash([pat, pat * 1.6])
+                        ctx.lineDashOffset = off
+                        ctx.strokeStyle = col; ctx.lineWidth = lw
+                        ctx.beginPath(); ctx.moveTo(px1, py1 + y0); ctx.lineTo(px2, py2 + y0); ctx.stroke()
+                    }
+                    rail(40, 2, P.glow + '0.16)', -(tick * 1.7) % 42, 16)
+                    rail(62, 1.5, 'rgba(150,165,195,0.11)', -(tick * 0.9) % 42, 16)
+                    ctx.setLineDash([])
+                    ctx.strokeStyle = P.seam; ctx.lineWidth = 1
+                    for (let wx = Math.ceil(x1 / 56) * 56; wx < x2; wx += 56) {
+                        const px = wx - dx0, ptop = yAt(wx) - dy0 + 10
+                        ctx.beginPath(); ctx.moveTo(px, ptop); ctx.lineTo(px, ptop + 54); ctx.stroke()
+                    }
+                }
                 // #934: steep faces read as PIPE WALLS — a dark inner face with a
                 // neon far-rim, so half-pipes/valleys look like volume, not a line.
                 // Ribs alternate by bend direction: dips glow, crests catch a cold
