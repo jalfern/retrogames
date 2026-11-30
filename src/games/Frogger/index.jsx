@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, DIM, estWidth } from './attract.js'
 import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from './tunes.js'
 import {
     CELL, COLS, W, HOME_ROW, RIVER_TOP, RIVER_BOT, MEDIAN_ROW, ROAD_TOP, ROAD_BOT, START_ROW,
@@ -635,6 +635,13 @@ const FroggerGame = () => {
                 ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, W, H, HUD_H)) {
                     ctx.font = `bold ${l.size}px monospace`
+                    // #4276 art pass: dark notice plate under every attract line —
+                    // on the flat 0.55 dim alone the glyphs shimmer against moving
+                    // logs (papers-please #4033 idiom). Sits inside the same bands
+                    // the rule-6 audit pins (estWidth is that audit's own metric).
+                    const pw = Math.min(W - 8, estWidth(l) + 10)
+                    ctx.fillStyle = 'rgba(0,0,0,0.72)'
+                    ctx.fillRect(l.x - pw / 2, l.y - l.size, pw, l.size * 1.45)
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
                 }
