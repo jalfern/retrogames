@@ -13,7 +13,7 @@ const MAXV = 11.5              // m/s ground speed ceiling
 // should never read as a permanently stuck bike (#3406). Only tops up slow
 // riders; a fast line is untouched and the slope dead-stop law is untouched.
 export const CRUISE_MIN = 2.2
-const TURN = 2.35             // base steer rad/s at low speed
+export const TURN = 2.35      // base steer rad/s at low speed (exported: the searcher mirrors the sim's own turn quantity — slice 33 burn)
 const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited)
 // #3941 slice 29 — PUSH OFF (#3406: "need more inherent momentum. i kinda
 // stall out."). The plaza was a speed sink: pump needs a transition the plazas
@@ -28,11 +28,20 @@ const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited)
 // next feature with momentum. The thinking attract rides this physics too: its
 // value law re-grounded in the same slice (letter futures at their true share,
 // soft-landing debt, the widened horizon, proof==execution) — see the "Soft
-// landings" section in README. CARVE stays: turn-drag is steering authority,
-// and loosening both at once re-rolls the pipe lines past what one slice can
-// honestly re-prove — it rides as an honest residual.
+// landings" section in README. CARVE rides as the honest residual there —
+// loosening both bleeds at once re-rolls the pipe lines past what one slice
+// can honestly re-prove. #3941 slice 33 spends that residual: CARVE halves.
 const ROLL = 0.0225            // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31)
-const CARVE = 0.10            // carve drag per |turn|·speed (held — see above)
+// #3941 slice 33 — THE CARVE IS A BRAKE, NOT A PARKING METER. 0.10 was picked
+// before slice 31's carry existed; measured, it burned 4.37 m/s off the witness
+// line and 2.41 off the pipe leg alone — a tax on merely steering a line, while
+// real carving brakes on PURPOSE (a skater slashes across the deck to kill
+// speed). Halved, exactly slice 31's one-factor-per-slice precedent: held hard
+// steering still bleeds speed at |turn|·speed — the brake survives, the pipe
+// line keeps its momentum (both pins bank the same tricks and finish 68/66
+// ticks earlier). Exported: the searcher's value law prices the scrub in the
+// sim's own units (search.js burnOwe).
+export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406 carve residual, slice 33)
 const PUSH_GAIN = 1.0         // m/s per second of kick-push (pump is 1.15 — pumping a transition is stronger than kicking flat ground)
 export const PUSH_CAP = 6.5   // m/s ceiling of a standing push (exported: the cabinet's push sfx reads the same number the sim gates by)
 const OLLIE_VY = 4.6
