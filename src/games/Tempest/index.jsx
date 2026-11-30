@@ -16,7 +16,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { makeGame, step, stateHash, TARGET_WAVES, LEVELS } from './sim.js'
 import { plan, decide } from './planner.js' // decide = #1637 WATCH: the rim defender, live
-import { W, H, makeStars, drawStars, drawTube, drawPlayer, drawEnemies, drawBullets, drawZaps, drawRimWarn, posAt } from './art.js'
+import { W, H, CX, CY, makeStars, drawStars, drawTube, drawPlayer, drawEnemies, drawBullets, drawZaps, drawRimWarn, posAt } from './art.js'
 import { attractFrame, DIM } from './attract.js'
 
 const SIM_MS = 1000 / 60
@@ -204,8 +204,18 @@ const TempestGame = () => {
             }
         }
 
+        // subtle center-fade vignette: the far ring glows from the middle of the
+        // screen out to the deep-navy corners — the void gets depth, not a flat fill.
+        // Cached once: the canvas is fixed-size, so this gradient is static.
+        let bgGrad = null
         const draw = () => {
-            ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H)
+            if (!bgGrad) {
+                bgGrad = ctx.createRadialGradient(CX, CY, 30, CX, CY, Math.max(W, H) * 0.72)
+                bgGrad.addColorStop(0, '#0b1322')
+                bgGrad.addColorStop(0.5, '#060b18')
+                bgGrad.addColorStop(1, '#04060c')
+            }
+            ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H)
             drawWorld()
             drawHud()
             if (toast > 0) { text(toastMsg, W / 2, H - 44, 11, '#ffd76b', 6); toast-- }
