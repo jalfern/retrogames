@@ -33,7 +33,8 @@ if (MUTI > -1 && !MUT) {
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
-        'latcheat', 'fliplatcheat', 'sealhold', 'sealgate', 'sealamnesia']
+        'latcheat', 'fliplatcheat', 'sealhold', 'sealgate', 'sealamnesia',
+        'spotscal', 'spotdepth', 'spotcap', 'spotvis', 'spotchip', 'spotcard']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -895,7 +896,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && (cabMut11.match(/coach: \{ hint: coachId/g) || []).length === 2)
     const simSrc11 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the city or the coach; RUN_V stays 7 (schema + pins frozen)',
-        !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 10)
+        !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 11)
 }
 
 // ── #3941 slice 12 — pose wind-in: cruise→pose eases, exits snap, deckFlip rides exact ──
@@ -1145,7 +1146,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, lit: \{ \.\.\.demoLit \}, done: demoDoneV \}/g) || []).length === 2)
     const simSrc13 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about the demo — schema + RUN_V 7 stay frozen (slice 13)',
-        !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS|DEMO_BEATS|LAND_PROMPT|gc-pop/.test(simSrc13) && RUN_V === 10)
+        !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS|DEMO_BEATS|LAND_PROMPT|gc-pop/.test(simSrc13) && RUN_V === 11)
 }
 
 // ── #4080 slice 14 — TEACH THE SIGNATURE VERBS: manual live + in the MANUAL loop, grind live, tally juice ──
@@ -1218,7 +1219,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && /Math\.min\(litN - 1, 5\)/.test(cab14) && /animate-\[gc-pop/.test(cab14)
         && /@keyframes gc-pop/.test(readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')))
     ok('presentation by construction (slice 14): the sim never hears about the coach — manualT is its own pre-existing law; RUN_V 7 frozen',
-        !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|gc-pop|pickDemo|pickHint/.test(simSrc14) && RUN_V === 10)
+        !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|gc-pop|pickDemo|pickHint/.test(simSrc14) && RUN_V === 11)
 }
 
 // ── #4080 slice 15 — RIDE THE RAIL: the v4 loop demonstrates GRIND for real ──
@@ -1384,7 +1385,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
         !/LOOP_EXTRA|pickDemo|demoMark|WP_RAIL/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
-        && RUN_V === 10)
+        && RUN_V === 11)
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──
@@ -1841,7 +1842,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: RUN_V is 7 (slice 7 grew the stage fields); old shapes without amplitude refuse resume',
-            RUN_V === 10 && validRun(r) &&
+            RUN_V === 11 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
@@ -1967,7 +1968,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 7',
-            RUN_V === 10 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+            RUN_V === 11 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
     }
 }
 
@@ -2078,7 +2079,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: sw joins the sim shape — RUN_V 7, packs without it refuse resume',
-            RUN_V === 10 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+            RUN_V === 11 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
     }
 
@@ -2302,7 +2303,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 7, packs missing them refuse resume',
-            RUN_V === 10 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
+            RUN_V === 11 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.charge; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 5; return !validRun(old) })())
     }
@@ -2441,7 +2442,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: chal/revCount join the sim shape — RUN_V 7, v6 packs retire',
-            RUN_V === 10 && 'chal' in r.sim && 'revCount' in r.sim &&
+            RUN_V === 11 && 'chal' in r.sim && 'revCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.chal; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
@@ -2505,7 +2506,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     {
         const mk = makeGame(3, 'run')
         ok('#3941 ghost isolation: sim + stateOf carry no rival field — RUN_V stays 7',
-            RUN_V === 10 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
+            RUN_V === 11 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
             !Object.keys(stateOf(mk)).some(k => /ghost|rival|verdict/i.test(k)))
     }
 
@@ -2835,7 +2836,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     }
     const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction (slices 16+17): the sim never hears about the shop — no wallet, no GEAR, no badge, no slots, no socks, no rig resolver; RUN_V 8 (slice-20 carries the wink fields as bare units)',
-        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS|keeper|rigOf/i.test(simSrc16) && RUN_V === 10)
+        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS|keeper|rigOf/i.test(simSrc16) && RUN_V === 11)
     const artRaw16 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     ok('the paint is real: applyDeck dresses deck, grip and wheels from the style, and the rig carries the materials to wear it',
         /export function applyDeck\(rig, style\)/.test(artRaw16)
@@ -3414,7 +3415,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return landFlip(null, 297) && !landFlip({ land: 4 }, 297) && landFlip({ land: 4 }, 281)
         })())
     ok('#3941 slice 20 schema honesty: RUN_V 8 carries rig/saveLeft/saveCnt as today\'s shape — a pack missing a wink key never resumes',
-        RUN_V === 10 && ['rig', 'saveLeft', 'saveCnt'].every((k) => k in makeGame(1, 'run'))
+        RUN_V === 11 && ['rig', 'saveLeft', 'saveCnt'].every((k) => k in makeGame(1, 'run'))
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p = packRun(s, [])
@@ -3438,7 +3439,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 {
     const IN = (a = false, b = false) => ({ left: false, right: false, up: false, down: false, a, b })
     const simRaw21 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const simMut21 = MUT === 'spotpay' ? simRaw21.replace('s.score += SPOT_LINE_PTS', 's.score += 0')
+    const simMut21 = MUT === 'spotpay' ? simRaw21.replace('s.score += pts', 's.score += 0')
         : MUT === 'spotarm' ? simRaw21.replace('if (r.spot === true) s.spotArmed = true', 'if (false && r.spot === true) s.spotArmed = true')
             : MUT === 'spotfree' ? simRaw21.replace('if (s.spotArmed && s.spotOut && !s.spotDone && s.chain.length > 0)', 'if (s.chain.length > 0)')
                 : MUT === 'spotbank' ? simRaw21.replace('s.spotArmed = false; s.spotOut = false       // banking ends the sentence too (#21)', 's.spotArmed = true; s.spotOut = true')
@@ -3559,14 +3560,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return s.score === 19280 && s.won && !ever
         })())
 
-    ok('#3941 slice 21 schema honesty: RUN_V 9 carries spotArmed/spotOut/spotDone as today\'s shape — v8 packs, truncations and junk booleans never resume',
-        RUN_V === 10 && ['spotArmed', 'spotOut', 'spotDone'].every((k) => k in makeGame(1, 'run'))
+    ok('#3941 slice 21 schema honesty: the spot flags ride today\'s shape (RUN_V now 11 with slice 27\'s spotPts) — v8 packs, truncations and junk booleans never resume',
+        RUN_V === 11 && ['spotArmed', 'spotOut', 'spotDone', 'spotPts'].every((k) => k in makeGame(1, 'run'))
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p8 = packRun(s, []); p8.v = 8
             const pCut = packRun(s, []); delete pCut.sim.spotOut
             const pJunk = packRun(s, []); pJunk.sim.spotArmed = 'yes'
-            return validRun(p8) === false && validRun(pCut) === false && validRun(pJunk) === false && validRun(packRun(s, [])) === true
+            const pNoPts = packRun(s, []); delete pNoPts.sim.spotPts
+            const pPtsJunk = packRun(s, []); pPtsJunk.sim.spotPts = 600.5
+            return validRun(p8) === false && validRun(pCut) === false && validRun(pJunk) === false
+                && validRun(pNoPts) === false && validRun(pPtsJunk) === false && validRun(packRun(s, [])) === true
         })())
 
     const cab21raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -3655,7 +3659,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return startsWith && stateOf(s).saveLeft === SAVE_MAX && banks === 0 && stateOf(s).saveBank < 1
         })())
     ok('#3941 slice 23 schema honesty: RUN_V 10 carries saveBank as today\'s shape — v9 packs and truncated banks never resume, and the chip channel mirrors the law (read = commit: bank grows by land × RIG_BANK, mod 1)',
-        RUN_V === 10 && 'saveBank' in makeGame(1, 'run') && stateOf(makeGame(1, 'run')).saveBank === 0
+        RUN_V === 11 && 'saveBank' in makeGame(1, 'run') && stateOf(makeGame(1, 'run')).saveBank === 0
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p9 = packRun(s, []); p9.v = 9
@@ -3807,6 +3811,104 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2600)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*300/.test(tl26))
+}
+
+// ── #3941 slice 27 — THE LINE PAYS ITS DEPTH: the SPOT payout rides the chain ──
+// Slice 21 paid the sentence raw 600 — late in a flagship economy that is one
+// flat wink. Now the sentence multiplies by what the line is worth: × unique
+// tricks standing in the live chain at the manual, capped at the same
+// UNIQUE_MULT_CAP the chain bank uses. The grind verb is always in that chain,
+// so the bare sentence pays exactly ×1 — slice 21's raw economy stays whole —
+// while a grab into the rail pays ×2, a lip grab after it ×3, and twelve deep
+// pays the cap. Depth only: stance and spell stay exempt (the gem law lives).
+{
+    const IN27 = (a = false) => ({ left: false, right: false, up: false, down: false, a, b: false })
+    const simRaw27 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut27 = MUT === 'spotscal' ? simRaw27.replace('SPOT_LINE_PTS * spotScale(s)', 'SPOT_LINE_PTS')
+        : MUT === 'spotdepth' ? simRaw27.replace('Math.max(1, s.chain.length)', 'Math.max(2, s.chain.length)')
+            : MUT === 'spotcap' ? simRaw27.replace('Math.min(Math.max(1, s.chain.length), UNIQUE_MULT_CAP)', 'Math.max(1, s.chain.length)')
+                : MUT === 'spotvis' ? simRaw27.replace('s.spotPts = pts', 's.spotPts = 0')
+                    : simRaw27
+    const S27 = simMut27 === simRaw27 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut27
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // mid-sentence state planted by hand: rail locked and landed out, manual
+    // grace open, k unique tricks standing in the chain.
+    const atManual = (MS, k, o = {}) => {
+        const s = MS.makeGame(7, 'run'); s.phase = 'play'
+        s.spotArmed = true; s.spotOut = true
+        s.chain = Array.from({ length: k }, (_, i) => `T${i}`)
+        s.chainPts = 100 * k
+        s.manualT = 0.2
+        if (o.spell) s.specialT = 3
+        if (o.stance) s.sw = true
+        MS.step(s, IN27(false), 1 / 60)                 // clear the A edge
+        const before = s.score
+        MS.step(s, IN27(true), 1 / 60)                  // manual starts → pays
+        return { hit: s.events.includes('spot:line'), delta: s.score - before, pts: MS.stateOf(s).spotPts, done: MS.stateOf(s).spotDone }
+    }
+
+    ok('#3941 slice 27 THE LINE PAYS ITS DEPTH: the SPOT payout multiplies by the unique tricks standing in the live line — 600×k for k deep, capped at the chain bank\u2019s own ×10',
+        [1, 2, 3, 5, 9].every((k) => { const r = atManual(S27, k); return r.hit && r.delta === SPOT_LINE_PTS * k && r.pts === SPOT_LINE_PTS * k })
+        && [10, 12, 15].every((k) => { const r = atManual(S27, k); return r.hit && r.delta === SPOT_LINE_PTS * 10 && r.pts === SPOT_LINE_PTS * 10 }))
+
+    ok('#3941 slice 27 the bare sentence is exactly the old raw 600 — the grind verb alone is depth ×1, so slice 21\u2019s economy numbers and the SPOT witness stay whole',
+        (() => { const r = atManual(S27, 1); return r.hit && r.delta === SPOT_LINE_PTS && r.done && r.pts === SPOT_LINE_PTS })())
+
+    ok('#3941 slice 27 honest money: stateOf.spotPts equals the exact amount the score grew by — the gold chip and the card print this number, never a constant',
+        (() => {
+            const r = atManual(S27, 3)
+            return r.hit && r.delta === SPOT_LINE_PTS * 3 && r.pts === r.delta
+        })())
+
+    ok('#3941 slice 27 depth is chain only: a burning spell and a fakie stance pay the same scaled money the bare legs did — the gem-run law survives the scale',
+        (() => {
+            const deep = (spell, stance) => { const r = atManual(S27, 3, { spell, stance }); return r.hit ? r.delta : -1 }
+            return deep(false, false) === SPOT_LINE_PTS * 3 && deep(true, false) === SPOT_LINE_PTS * 3
+                && deep(false, true) === SPOT_LINE_PTS * 3 && deep(true, true) === SPOT_LINE_PTS * 3
+        })())
+
+    // live drive: the genre's own deepen — re-press a grab into the stair latch.
+    // chain at the manual = the grab + Boardslide → the sentence pays ×2.
+    const grabDeep = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        s.x = 15.6; s.z = -10; s.y = parkHeight(15.6, -10); s.heading = Math.PI / 2; s.speed = 5
+        let phase = 'roll', held = 0, chainAt = null, delta = null, bail = false
+        for (let t = 0; t < 1400 && !s.done; t++) {
+            let a = false
+            if (phase === 'roll') { if (s.z >= -2.45) { phase = 'pop'; held = 0 } }
+            else if (phase === 'pop') { a = true; if (++held >= 4) { phase = 'air'; held = 0 } }
+            else if (phase === 'air') { if (++held >= 5) { phase = 'grab'; held = 0 } }   // let the ollie clear the pop window
+            else if (phase === 'grab') { a = true; if (++held >= 2) { phase = 'fly'; held = 0 } }   // re-press = grab
+            else if (phase === 'fly') { if (s.grind) phase = 'ride'; else if (!s.air) phase = 'missed' }
+            else if (phase === 'ride') { if (!s.grind) phase = 'drop' }
+            else if (phase === 'drop') { if (!s.air) { phase = 'manual'; held = 0 } }
+            else if (phase === 'manual') { a = true; if (++held >= 8) { phase = 'rel'; held = 0 } }
+            else if (phase === 'rel') { if (++held >= 2) break }
+            s.events.splice(0)
+            const before = s.score
+            step(s, IN27(a), 1 / 60)
+            for (const e of s.events) {
+                if (e === 'spot:line') { delta = s.score - before; chainAt = stateOf(s).spotPts }
+            }
+            if (s.phase === 'tumble') bail = true
+        }
+        const j = stateOf(s)
+        return { delta, chip: chainAt, grind: j.spotDone, bail }
+    }
+    ok('#3941 slice 27 the deepen is a player verb: grab re-pressed into the stair rail lands the sentence ×2 (+1200) for grab + Boardslide, seed-invariant, zero bails',
+        [5, 7, 11, 23, 42].every((sd) => { const r = grabDeep(sd); return r.grind && !r.bail && r.delta === SPOT_LINE_PTS * 2 && r.chip === SPOT_LINE_PTS * 2 }),
+        JSON.stringify([5, 7, 11, 23, 42].map((sd) => { const r = grabDeep(sd); return `${r.delta}${r.bail ? '!bail' : ''}` }).join(' ')))
+
+    const cab27raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let cab27 = cab27raw
+    if (MUT === 'spotchip') cab27 = cab27raw.replace('SPOT LINE \\\\u2713 +${st.spotPts}', 'SPOT LINE \\\\u2713 +${SPOT_LINE_PTS}')
+    if (MUT === 'spotcard') cab27 = cab27raw.replace('SPOT LINE +{result.spotPts}', 'SPOT LINE +{SPOT_LINE_PTS}')
+    ok('#3941 slice 27 cabinet honesty: the gold chip prints st.spotPts and the run card prints result.spotPts — the paid depth reaches the screen',
+        /SPOT LINE \\\\u2713 \+\$\{st\.spotPts\}/.test(cab27)
+        && /SPOT LINE \+\{result\.spotPts\}/.test(cab27))
 }
 
 if (MUT) {

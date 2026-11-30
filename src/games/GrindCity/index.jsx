@@ -967,7 +967,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear, spotDone: j.spotDone }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear, spotDone: j.spotDone, spotPts: j.spotPts }))(stateOf(sim)) }
             // #3941 slice 16 — gems you grabbed are yours for good: banked once,
             // at the tick the run ends. checkEnd is the sim's single finisher and
             // attract lines returned above, so the bots never shop; a bail keeps
@@ -1564,11 +1564,13 @@ const GrindCityGame = () => {
             // same spotArmed/spotOut/spotDone flags the payout gates by
             // (read = commit, #3233). The ask names the sentence and its
             // money; once paid, the gold check rides the rest of the run
-            // like the stage crown rides the ladder.
+            // like the stage crown rides the ladder. #slice 27: the gold text
+            // prints spotPts — the exact money the depth-scaled payout paid,
+            // never the constant (the floor prompts may still say 600).
             if (hud.spotChip.current) {
                 const el = hud.spotChip.current
                 el.textContent = st.spotDone
-                    ? `SPOT LINE \\u2713 +${SPOT_LINE_PTS}`
+                    ? `SPOT LINE \\u2713 +${st.spotPts}`
                     : st.spotOut
                         ? `SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}`
                         : `SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}`
@@ -1926,7 +1928,7 @@ const GrindCityGame = () => {
                         <div className="mt-1 space-y-1 text-sm tracking-widest text-white/85">
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
                             {result.saveCnt > 0 && <div data-q="save-count" className="font-bold text-[#ffd35e]">⛑ SLAMS SAVED ×{result.saveCnt}</div>}
-                            {result.spotDone && <div data-q="spot-line" className="font-bold text-[#ffd3e4]">⛵ SPOT LINE +{SPOT_LINE_PTS} · GRIND → LAND → MANUAL</div>}
+                            {result.spotDone && <div data-q="spot-line" className="font-bold text-[#ffd3e4]">⛵ SPOT LINE +{result.spotPts} · GRIND → LAND → MANUAL</div>}
                             {/* #3941 slice 16 — the banked truth: what this run added
                                 to the wallet, and what the wallet now holds. */}
                             {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}
