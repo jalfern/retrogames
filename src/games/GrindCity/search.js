@@ -14,8 +14,10 @@
 // The witness line (planner v0) is untouched — grindcheck still grades exactly
 // that bot. This is style v3, the fourth attract loop's rider.
 
-import { step, unpackIn } from './sim.js'
+import { step, unpackIn, CARVE, TURN } from './sim.js'
 import { WP } from './planner.js'
+
+const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts ride 60 Hz)
 
 /** Full copy of a live sim state — every field sim.step mutates. Rollouts
  *  mutate clones only; grindcheck pins that a search never touches the live
@@ -159,6 +161,10 @@ export function rollout(s0, bot0, words, hz) {
     // board arrives with, and the hardest downward beat of the air.
     const hdg0 = c.heading
     let vyDown = 0, landHdg = null
+    // #3941 slice 33 — burn: the m/s this rollout scrubs into carve drag,
+    // the sim's own drag quantity (CARVE·|turn|·min(v,8)) counted on ground
+    // ticks — air/grind/stall ticks return from step before the drag line.
+    let burn = 0
     for (let t = 0; t < hz; t++) {
         const d = drive(c, b)
         if (c.grind) { grindHit = true; killed = true }
@@ -167,6 +173,10 @@ export function rollout(s0, bot0, words, hz) {
             d.a = d.a || w.a
             d.b = d.b || w.b
             d.down = d.down || w.down
+        }
+        if (!c.air && !c.grind && !c.stall) {
+            const st = (d.right ? 1 : 0) - (d.left ? 1 : 0)
+            burn += CARVE * Math.abs(st) * TURN * DT * (0.55 + Math.min(1, c.speed / 6) * 0.45) * Math.min(c.speed, 8)
         }
         step(c, d)
         ticks++
@@ -192,7 +202,7 @@ export function rollout(s0, bot0, words, hz) {
         letters: Object.keys(c.letters).length - l0,
         pts: c.score - score0,
         disp: Math.hypot(c.x - sx, c.z - sz),
-        ticks,
+        ticks, burn,
     }
 }
 
@@ -217,8 +227,23 @@ export const SOFT_SWING = 30
 const LAND_K = 40
 export const landOwe = (r) => (r.land && r.swing > SOFT_SWING ? (r.swing - SOFT_SWING) / SPIN_T : 0)
 const owe = landOwe
+// Braked beyond the base costs the future it delays (#3941 slice 33): the
+// carve is the board's brake (sim CARVE), and slice 33 halved it — steering
+// is cheaper now, so the value law must SEE the scrub or the searcher would
+// gamble on lines it can suddenly afford. burn = m/s the rollout steered away
+// (rollout fact, the sim's own drag units); a candidate may brake up to the
+// base line free — the no-trick rider pays that steering too — and owes the
+// excess. Price derivation, measured this slice: 2.19 m/s of held carry cut
+// the witness clock by 68 ticks (~31 t/m/s), and the line banks ~16 pts/tick
+// — a held m/s is worth ~500 pts of future. The horizon already sees part of
+// that through pts/disp; the law charges the half it truncates: SCRUB_K 250
+// per excess m/s. Soft-owe's shape exactly: a cost the view clips, priced.
+export const SCRUB_K = 250
+// || 0 keeps facts without a burn (synthetic probes, older call sites) exact.
+export const burnOwe = (r, base) => Math.max(0, (r.burn || 0) - (base ? base.burn || 0 : 0))
 const value = (r, base) => r.pts + LETTER_FUTURE * r.letters + (r.grindHit ? 120 : 0) +
-    1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks - LAND_K * owe(r)
+    1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks - LAND_K * owe(r) -
+    SCRUB_K * burnOwe(r, base)
 export { value as searchValue }
 
 /** One tick of the thinking bot. `s` is the RAW sim state (this drives and

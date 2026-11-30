@@ -71,6 +71,12 @@ export const WP_SPOT = [
     { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
     { x: -35, z: -3.8, r: 1.2 },    // letter K — the pipe floor, off the U-turn
     { x: -25, z: -2, r: 3.0 },      // exit east — letter A lies on the run-out
+    // #3941 slice 33 — the exit waypoint moves ONTO the letter: with the
+    // released carve the eastbound run-out holds its line farther south and
+    // the old (-25,-2)→cruise aim sweeps past A's arm. Re-tuned for the
+    // momentum the line now keeps, so the closing letter rides the run-out
+    // again — the same route intent, re-grounded on the new physics.
+    { x: -12.5, z: -1, r: 1.4 },   // letter A — aim through the closing letter
     { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at A first)
 ]
 
@@ -113,6 +119,13 @@ function botInner(st, bot) {
         bot.m--
         if (bot.m >= 55) pad.a = true    // press at 89 (edge), hold to 55
     }
+    // #3941 slice 33 — ride the manual out: at slice 31's carry the waypoint
+    // correction landing inside v2's gap-landing manual spun a Manual180, and
+    // the reversed heading no longer recovers before the far wall (the turn
+    // radius grows with the speed the released carve keeps). While the board
+    // is on its tail the loop holds its line — spin-free manuals; the variety
+    // law still sees its Manual, and v0/v1 keep their byte-stable choreography.
+    if (bot.v === 2 && st.manual) { bot.wasAir = st.air; return pad }
 
     // far-coping air: big ollie + grab (no flip — the rising wall eats airtime)
     if (bot.seq >= 0) {
@@ -182,6 +195,26 @@ function botInner(st, bot) {
     if (bot.v === 5 && bot.gb2 >= 0 && st.air && !st.grinding) {
         if (bot.gb2 >= 5 && bot.gb2 < 14) pad.a = true
         bot.gb2++
+    }
+
+    // entry brakes (#3941 slice 33): with slice 33's released carve the SPOT
+    // loop arrives above the speed its gates were tuned for — the stair-rail
+    // pop fires mid-turn (the run-out passes north of the rail) and the pipe
+    // U-turn radius grows past letter A. A real skater brakes by slashing
+    // across the line before the commit, and the loop now does too: bleed to
+    // the tuned approach before the plaza turn (>5.8 east leg) and before the
+    // far wall (>7.5 pipe leg). v5-scoped — v0's witness enters its own deep
+    // line and pins are untouched. Threshold band measured wide (5.4–6.2 all
+    // latch and close the sentence identically).
+    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 5.8 && st.x > 10 && st.z > 2.5) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
+    }
+    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 7.5 && st.x < -20) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
     }
 
     // U-turn at the far wall
