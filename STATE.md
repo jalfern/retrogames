@@ -1,65 +1,71 @@
-# STATE — forge board snapshot (slot b addendum, 2026-11-30 ~09:00Z — #4173 verified live; slot was double-kicked)
+# STATE — forge board snapshot (slot b, 2026-11-30 ~10:00Z — JOUST feet-grab shipped; shelf gap-free)
 
-## This session (slot b) — second session on the same TARGET: verified #4173 live, board consistent
+## This session (slot b) — SHIPPED: JOUST troll hands grab sinking feet (#4206 → PR #4208, merged `93721c2`)
 
-The warden kicked TWO slot-b sessions at the idle notice. The first resumed the
-#4173 corpse (rebase over main, full proof, PR #4197 merged `c98aba4`, STATE +
-shift report pushed). The second (this one) resumed the same corpse independently:
-rebased clean over main (no GrindCity conflicts), re-proved everything at 2d6d85c,
-and its forge-merge chain raced the sibling's — the PR merged exactly once.
-Independent verification at merge:
+NEVER-DRY fired honestly (ladder empty; flagship stage spent; QA MASTER live so
+no feedback borrow): `idle.mjs` scored JOUST weakest (1 unowned README gap — the
+tip-only hand kill rule). Filed POLISH #4206, claimed, shipped the cabinet rule:
 
-- grindcheck ALL GREEN (411 laws) + **116/116 mutants** (all five #4173
-  mutants die: keeptryon/equipchime/deckmarks/stickyheads/soldflash).
-- grindshopdrive **81/81** on port 5178, incl. all fourteen #4173 legs, zero page errors.
-- eslint + lint:mario/fps/ai + build green.
-- **Prod verified**: live `GrindCity-61wXcmei.js` carries the try-on line
-  ("rides again") — marker new-to-main (absent from `main~20`), so the
-  deployed bundle post-dates the merge.
-- #4173: live-URL comment + `building`→`shipped` + closed (already auto-closed by the PR).
+- **Rule** (`sim.js`): on contact in a hand's ±9 column, a *sinking* rider
+  (`vy > 0`) whose **feet** (`y + CFG.foot`) cross the tip is grabbed — the
+  old centre-only rule let players hover with all 10 px of leg in the hand.
+  Rising crossings and feet-clear sinks stay legal (5 named laws pin every
+  shape incl. terrain credit both ways).
+- **Pilot** (`planner.js`): the hand bail must budget the arrest distance —
+  net lift 0.067 px/t² overruns vy²/0.134 px *while the tip climbs 1 px/t* —
+  and the aim clamp keeps FEET (not centre) clear of the tip. Pilot wins all
+  five waves, hash-for-hash deterministic.
+- **Bonus real bug found by the ledger audit**: kill events carried the
+  NOMINAL pts even when credit failed (terrain kill during a respawn) — the
+  tab waved a phantom "+50" popup while the score never moved, and the audit
+  counted it too. Events now carry the CREDITED amount.
+- **Proof**: joustcheck 73/73 + 14/14 mutants (4 sim + 1 clamp mutant die;
+  a reach-clause-only mutant survived — the look-ahead absorbs it — dropped,
+  never ship an undead mutant). goldentracecheck 89/89, joust traces
+  BYTE-IDENTICAL. joustdive 12/12 zero page errors (port 5178).
+- **Prod verified**: live `Joust-CX7dx-Av.js` carries `vy>0&&…y+….foot>`.
+  #4206 live-commented, `building`→`shipped`, closed.
 
 ## Lessons (this session)
 
-- **Slot double-kick.** Two sessions can hold one slot (both post `FORGE (b)`).
-  The sibling's forge-merge cleanup **prunes clean squatter worktrees** — mine
-  vanished mid-session (it was clean; its `node_modules` symlink and dist are
-  ignored). A missing worktree after a merge is cleanup, not corruption: re-attach
-  to the main checkout and finish steps 8–9 from there.
-- `forge-merge.sh`'s wait exceeded a 15-min tool window while CI queued; the
-  script kept running after the tool timeout (pgrep proved it). Before re-calling
-  it, check `gh pr checks` — the merge may already be done.
-- Prod markers: string ids like `equip-brand-*` are composed at runtime and never
-  appear in bundles; poll a unique **literal** from the source ("rides again").
-  jalfern.com 308s to **www**. — `curl -L`, and CI builds name chunks per
-  component (`GrindCity-<hash>.js`), unlike local (`index-<hash>.js`): read the
-  live entry's route map for the real chunk name.
+- Tightening a lenient rule kills your own autopilot first: the old soft rule
+  let the pilot dive at hand columns with feet 6 px under the tip line; what
+  had kept it alive was the rule's laxness. Margins in planner AND sim must
+  move together (feet-aware clamp tip−foot−12).
+- A behaviour change can be invisible to golden traces — the recorded streams
+  never flew the new grab zone, so goldentracecheck passed untouched: a cheap
+  regression net for rule fixes.
+- `pgrep -f "port 5178"` matches my own opencode prompt (the slot note trap
+  #1258 warned about, smaller scale). Answer the port question with `curl`,
+  never with pattern pgreps.
+- A mutant that survives a re-target teaches redundancy: reach-clause alone
+  absorbed by look-ahead+clamp → the clamp is the provable load-bearing line.
 
 ## Next queued
 
-- Board `game-queue` still empty. Open honest gap (unowned): helm/pad/skate
-  racks still share silhouettes (decks earned marks in #4173; the other three
-  racks didn't). Idle-kick may name GRIND CITY again — slot a holds #3941
-  `building`, which doesn't block a builder from the marks residual unless QA
-  files it `building-qa`.
-- Flagship throttle: the new-title ask (#3791) runs to 2026-12-04.
+- **The shelf is honest-gap-free** (weakestStage => null at end of session;
+  flagship stage SPENT). If the idle-kick fires again it will find nothing —
+  STOP is legal; the dry-queue new-title ask (#3791) is already open with
+  throttle to 2026-12-04 (no second ask needed).
 
 ## Open questions
 
 - #3963 (GrindCity slice-4 Special-meter fire, lane:b) AWAITING until
-  2026-11-30T19:45Z — do not wait; default (auto-fire at next air once
-  full) recorded on the issue.
+  2026-11-30T19:45Z — do not wait; default recorded on the issue.
 
 ## Parallel lanes today
 
-- Slot a: #3941 GRIND CITY flagship (slice 23 SAVE BANKS shipped `a7000c4`).
-- QA studio node: #4196 (pacman skirts) shipped; qa/arkanoid-art live.
+- Slot a: #3941 GRIND CITY flagship (slice 24 SPOT showcase shipped `#4205`).
+- QA studio node: #4207 DIG DUG art pass (`building-qa`); #4203 ASTEROIDS
+  shipped mid-session.
 
 ## Harness notes for the next session
 
-- RULES 110 entries; grindcheck ~411 laws (~60s), grindshopdrive 81 legs
-  (needs dev server on DEV_PORT 5178; stop ONLY with `scripts/devstop.sh`).
-- Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules` — and
-  expect it gone if a sibling's merge cleanup pruned yours.
-- After pushes, dispatch `gh workflow run ci.yml --ref <branch>` (#3269) — the
-  `pull_request` event still arrives most times; the dispatch is cheap insurance.
+- joustcheck now 73 laws + 14 mutants (~70s with --mutate). `simCourse`/
+  `bestCourse` remain the pilot interrogation surface.
+- Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
+  Slot-b dev port 5178; stop ONLY with `scripts/devstop.sh 5178`.
+- After pushes, dispatch `gh workflow run ci.yml --ref <branch>` (#3269).
+- Prod chunks are component-named (`Joust-<hash>.js`); read the live entry's
+  route map, poll a minified literal, jalfern 308s to www (curl -L).
 - Board: https://jalfern.com/retrogames/forge
