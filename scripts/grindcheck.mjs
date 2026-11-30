@@ -43,7 +43,8 @@ if (MUTI > -1 && !MUT) {
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
-        'plantgain', 'plantpay', 'plantfloor', 'plantgate']
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate',
+        'grabname', 'grabswap', 'grabscore', 'grabsay']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -751,7 +752,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /GRAB_POSES\[at\.grab\] \|\| GRAB_POSES\.Indy/.test(artRaw) && /torso\.rotation\.y = twist \* 0\.5/.test(artRaw)
         && /crouch \+ tuck/.test(artRaw) && /s\.sw \? 1 : 0/.test(artRaw))
     const simSrc10 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const gripNames = ((simSrc10.match(/const grips = \[([^\]]+)\]/) || [, ''])[1]).split(',').map(q => q.trim().replace(/['"]/g, '')).filter(Boolean)
+    // #3941 slice 36 re-ground: the grips live at the naming site (direction +
+    // A) now, not in a roulette array — derive the names the sim CAN throw from
+    // that one line, so this law reads the verb, not a second table.
+    const gripNames = (((simSrc10.match(/at\.grab = input\.up[^\n]*/) || [''])[0]).match(/'([A-Z][A-Za-z]+)'/g) || []).map(q => q.replace(/'/g, ''))
     ok('pose library covers exactly every grip the sim can throw in the air (#3964 finding 6)',
         gripNames.length === 4 && gripNames.every(n => !!AM.GRAB_POSES[n]) && Object.keys(AM.GRAB_POSES).length === 4,
         gripNames.join('/'))
@@ -4917,6 +4921,93 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /e === 'plant:paid'\) \{ AC\.playSweep/.test(cabRaw35)
         && /at\.plant && at\.t < 0\.35/ .test(readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8'))
         && S35.RUN_V === 11)
+}
+
+// ── NAMED GRABS (#3941 slice 36) — directions choose, physics stay put ─────
+{
+    const simRaw36 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const artRaw36 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const NAME_LINE = /at\.grab = input\.up \? 'Method' : input\.left \? 'Nosegrab' : input\.right \? 'Melon' : 'Indy'/
+    const simMut36 = MUT === 'grabname'
+        ? simRaw36.replace(NAME_LINE, "at.grab = 'Indy'")
+        : MUT === 'grabswap'
+            ? simRaw36.replace("input.left ? 'Nosegrab' : input.right ? 'Melon'", "input.left ? 'Melon' : input.right ? 'Nosegrab'")
+            : MUT === 'grabscore'
+                ? simRaw36.replace('if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)', 'if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab + 30)')
+                : MUT === 'grabsay'
+                    ? simRaw36.replace('say(s, `${at.grab.toUpperCase()} GRAB`)', ';')
+                    : simRaw36
+    const S36 = simMut36 === simRaw36
+        ? { makeGame, step, TRICK_PTS, RUN_V }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut36
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // press A in a settled air with `mod` held; returns the committed name,
+    // the voice and the event wire of the press tick.
+    const pressGrab = (mod = {}) => {
+        const s = S36.makeGame(7, 'run'); s.phase = 'play'
+        s.air = true; s.x = 0; s.z = -10; s.y = parkHeight(0, -10) + 2; s.vy = 3
+        s.heading = 0; s.speed = 5
+        s.airTrick = { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }
+        S36.step(s, { ...mod, a: true })
+        return { s, name: s.airTrick && s.airTrick.grab, msg: s.msg, ev: s.events.join(' ') }
+    }
+    // the full round: press with mod, ride to touchdown, read what the chain paid.
+    const grabLine = (mod = {}) => {
+        const r = pressGrab(mod)
+        let ev = r.ev
+        for (let t = 0; t < 240 && r.s.air; t++) { const n0 = r.s.events.length; S36.step(r.s, {}); ev += ' ' + r.s.events.slice(n0).join(' ') }
+        return { name: r.name, ev, chain: r.s.chain.join('+') }
+    }
+
+    ok('#3941 slice 36 the naming site is one honest ternary at the call site — UP arches Method, LEFT points Nosegrab, RIGHT tucks Melon, plain A stays Indy — and the trick-counter roulette is gone from the file',
+        NAME_LINE.test(simRaw36) && !/grips\[s\.stats\.tricks/.test(simRaw36))
+
+    ok('#3941 slice 36 the rider authors the grab — hold the modifier through the press and the committed name is the one the hand asked for, on every direction and the plain default',
+        pressGrab({ up: true }).name === 'Method'
+        && pressGrab({ left: true }).name === 'Nosegrab'
+        && pressGrab({ right: true }).name === 'Melon'
+        && pressGrab().name === 'Indy'
+        && pressGrab({ down: true }).name === 'Indy')
+
+    ok('#3941 slice 36 the name is spoken at the reach, not at the concrete — the press tick itself says `{NAME} GRAB` on the msg wire (the classics name the grab while you hold it)',
+        ['Method', 'Nosegrab', 'Melon', 'Indy'].every((want) => {
+            const mod = want === 'Method' ? { up: true } : want === 'Nosegrab' ? { left: true } : want === 'Melon' ? { right: true } : {}
+            const r = pressGrab(mod)
+            return r.msg === `${want.toUpperCase()} GRAB` && r.ev.includes('grab')
+        }))
+
+    ok('#3941 slice 36 authorship, not economy — all four names pay TRICK_PTS.Grab alike at a clean landing (spell and stance aside): the name is what you asked for, not a price',
+        [['Method', { up: true }], ['Nosegrab', { left: true }], ['Melon', { right: true }], ['Indy', {}]].every(([want, mod]) => {
+            const r = grabLine(mod)
+            return r.name === want && r.chain.includes(want) && r.ev.includes(`trick:${want}:${S36.TRICK_PTS.Grab}`)
+        }))
+
+    ok('#3941 slice 36 read = commit across the module line — the names the naming site can throw are EXACTLY the keys the pose library draws (the silhouette the player sees is the name the chain pays, both directions)',
+        (() => {
+            const thrown = new Set(((simRaw36.match(NAME_LINE) || [''])[0].match(/'([A-Z][A-Za-z]+)'/g) || []).map(q => q.replace(/'/g, '')))
+            const drawn = new Set(((artRaw36.match(/export const GRAB_POSES = \{([\s\S]*?)\n\}/) || [, ''])[1].match(/^\s{4}([A-Z][A-Za-z]+):/gm) || []).map(q => q.trim().replace(':', '')))
+            return thrown.size === 4 && drawn.size === 4 && [...thrown].every(n => drawn.has(n))
+        })())
+
+    ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 19380/t1035 and searched v3 20702/t1023 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal',
+        S36.RUN_V === 11
+        && [7, 3, 42, 101, 999].every((sd) => {
+            const s = S36.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) S36.step(s, botPad(stateOf(s), bot))
+            return s.score === 19380 && s.tick === 1035 && s.won
+        })
+        && [7, 3, 42, 101, 999].every((sd) => {
+            const s = S36.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeSearchBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) S36.step(s, searchPad(s, bot))
+            return s.score === 20702 && s.tick === 1023 && s.won
+        }))
 }
 
 if (MUT) {

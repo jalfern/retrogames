@@ -1865,8 +1865,43 @@ does NOT teach it: no attract loop rides a 0.70 wall, so no loop may name it
 (slice 13's honesty law). The stick thuds (`plant`), the payout pops
 (`plant:paid`) — the convert you can hear.
 
+## Named grabs (#3941 slice 36): the four poses learn who called them
+
+Since slice 10 hung four silhouettes in the pose library, the game picked
+which one you wore by trick-counter roulette (`grips[s.stats.tricks % 4]`):
+the rider reached, the rider saw Indy, and the chain paid "Indy" whether they
+meant it or not. The classics let you CHOOSE the grab with a direction
+modifier at the reach (THPS, 1999); so does the board now. Hold UP through A
+and the back arches (Method), LEFT points the nose (Nosegrab), RIGHT tucks
+the knee (Melon), and a plain A stays Indy — the genre default, so nobody's
+muscle memory is in debt. The press tick says `{NAME} GRAB` on the msg wire:
+the grab is named while you hold it, not just paid at the concrete. Names are
+grips, not travel — switch stance never flips them. Physics stay frozen:
+every name pays `TRICK_PTS.Grab` alike through the one `pay()` choke
+(authorship, not economy), witness/searched pins byte-identical on five
+seeds, RUN_V 11. The read=commit law spans the module line: the names the
+naming ternary can throw are EXACTLY the keys `GRAB_POSES` draws — the
+silhouette on screen is the name in the chain, both directions.
+
+Proof: `grindcheck` +6 laws, +4 mutants (`grabname` — the roulette reborn as
+one constant; `grabswap` — left/right trade places; `grabscore` — names start
+costing money; `grabsay` — the reach goes mute). The browser leg is
+`npm run grindgrabdrive`: real Chrome, real keys — a direction held through a
+real Space press in the air commits ITS name (`state.airGrab`), the HUD msg
+line prints `{NAME} GRAB` while the air holds, the bank pays ≥ the grab's own
+price, bail and restart ride on, zero page errors.
+
 ## Honest gaps
 
+- ~~**Open since #3941 slice 10, first recorded by this slice:** the pose
+  library drew four grab silhouettes, but which name the HUD spoke and the
+  chain paid was trick-counter roulette — nothing the rider did chose it.~~
+  **Closed by #3941 slice 36:** direction + A authors the grab — UP Method,
+  LEFT Nosegrab, RIGHT Melon, plain Indy — and the press names it while the
+  air still holds (see "Named grabs" above). **Still honest:** the classics
+  priced some grabs apart and tagged them frontside/backside by the spin;
+  here all four pay `TRICK_PTS.Grab` alike under one name — the naming is
+  authorship, not economy, and the spin keeps its own line.
 - ~~**Open since the drop-in, first recorded by this slice:** the walls paid
   nothing — climbing one was pure debt, and the game had no wall verb.~~
   **Closed by #3941 slice 35:** the WALL PLANT — A on a ≥0.70 wall at ≥3 m/s

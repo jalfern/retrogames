@@ -421,6 +421,7 @@
     "furlongcheck": "node scripts/furlongcheck.mjs",
     "foxcheck": "node scripts/foxcheck.mjs",
     "grindcheck": "node scripts/grindcheck.mjs",
+    "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",
     "grindposedrive": "node scripts/grindposedrive.mjs",
