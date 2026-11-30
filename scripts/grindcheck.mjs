@@ -39,7 +39,7 @@ if (MUTI > -1 && !MUT) {
         'lipcatch',
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
         'pushchip', 'pushbase', 'pushearn', 'sealword',
-        'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow',
+        'carryroll', 'skewsched', 'softowe',
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact']
     for (const rule of RULES) {
@@ -4330,13 +4330,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
     const srchMut31 = MUT === 'skewsched'
         ? srchRaw31.replace('bot.sc = 1', 'bot.sc = 0')
-        : MUT === 'lettercheap'
-            ? srchRaw31.replace('export const LETTER_FUTURE = 3000', 'export const LETTER_FUTURE = 400')
-            : MUT === 'softowe'
-                ? srchRaw31.replace('const owe = landOwe', 'const owe = () => 0')
-                : MUT === 'postnarrow'
-                    ? srchRaw31.replace('post > 240', 'post > 100')
-                    : srchRaw31
+        : MUT === 'softowe'
+            ? srchRaw31.replace('const owe = landOwe', 'const owe = () => 0')
+            : srchRaw31
+    // lettercheap (LETTER_FUTURE 400) and postnarrow (post > 100) retired by
+    // #3941 slice 33: measured, the released carry + WP route knowledge absorb
+    // both regressions — the line banks its letters and wins either way. The
+    // constants stay pinned by source + arithmetic laws above; the behavioral
+    // teeth no longer exist at this physics (absorbed-mutant doctrine, thinkair).
     const SR31 = srchMut31 === srchRaw31
         ? { makeSearchBot, searchPad, landOwe, searchValue, SOFT_SWING, LETTER_FUTURE }
         : await import(
@@ -4442,7 +4443,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return worst <= SR31.SOFT_SWING + 1e-9
         })(), 'widest touchdown swing measured, seeds 7')
 
-    ok('#3941 slice 31 the horizon is load-bearing — post-landing view opens to 240 (one place) with gap/coping rollouts at hz 320; narrow it to the old 100 and the searcher loses the win (9272/timeout, measured)',
+    ok('#3941 slice 31 the horizon is load-bearing — post-landing view opens to 240 (one place) with gap/coping rollouts at hz 320. Behavioral note, #3941 slice 33: the old narrow-it-and-lose witness (9272/timeout at post 100) died with the released carve — at the carry the WP route carries the letters whatever the horizon shows, so the postnarrow probe was retired absorbed (thinkair\'s doctrine); the SHAPE stays pinned here so a future edit that shrinks the view is still named',
         (srchRaw31.match(/post > 240/g) || []).length === 1
         && (srchRaw31.match(/hz: 320/g) || []).length === 2)
 }
