@@ -176,6 +176,50 @@ ok(ownsGap([{ title: 'QA — PONG: polish', body: 'the flip colors stutter' }], 
 ok(heldDirs([{ dir: 'Pong', label: 'PONG', gaps: [] }], [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === '',
 '#4120 boundary: folding must not phantom-hold — a title holding HELD GAME does not hold PONG')
 
+// ---- code spellings must not break the shelf (#4142) ----------------------
+// 2026-11-30 ~01:00Z: the warden launched slot b with `ultima1 -1 weak`
+// while the ONLY evidence on the shelf was #4140 (`QA — ULTIMA II: art &
+// fidelity pass`, building-qa). Three compounding misses: the js-dos block
+// registers `label: "ULTIMA I"` with DOUBLE quotes — parseRegistry's
+// single-quote-only regex silently dropped 8/93 labels; an unsplit dir like
+// `Ultima1` has no camelCase boundary, so #3788's named-count matched the
+// RAW identifier against folded title+body, and #4140's commit-scope quotes
+// ("no `art(ultima2)` commit exists", "(#4130, `art(ultima1)`)") "named"
+// ULTIMA I; and with the label null the Roman-numeral title could hold
+// nothing. Direction (#3074): fixes may only remove false weakness and grow
+// holds/ownership — never rekindle a suppressed gap, never release a hold.
+ok(parseRegistry(`import Ultima1Game from '../games/Ultima1'
+const routes = [
+    {
+        path: "/ultima1",
+        component: Ultima1Game,
+        label: "ULTIMA I",
+    },
+]`).some((g) => g.dir === 'Ultima1' && g.label === 'ULTIMA I'),
+'#4142: parseRegistry accepts double-quoted labels — the js-dos block (8/93 entries) must not shelf naked')
+ok(parseRegistry(`import { ZorkI, ZorkII } from '../games/Zork'
+const routes = [
+    { component: ZorkI, label: "ZORK I", },
+    { component: ZorkII, label: "ZORK II", },
+]`).some((g) => g.dir === 'Zork' && g.label === 'ZORK I'),
+'#4142: every binding of a multi-name import maps to the shared dir — routes pair (first label sticks, one shelf entry per dir)')
+const u4140 = { title: 'QA — ULTIMA II: art & fidelity pass',
+    body: 'Never-passed title picked by the FORGE-QA e″ rotation (studio, 2026-11-30): no `art(ultima2)` commit exists; game-code dirs clean for >3 days. The shared DosShell boot-card/bezel pass (#4130, `art(ultima1)`) covers all five shells structurally, so this pass targets the per-title gaps of ULTIMA II (1982, RETRO bar).',
+    labels: ['feedback', 'building-qa', 'lane:qa'] }
+const ultimaShelf = [{ dir: 'Ultima1', label: 'ULTIMA I', gaps: [] }, { dir: 'Ultima2', label: 'ULTIMA II', gaps: [] }]
+ok(heldDirs(ultimaShelf, [u4140]).includes('Ultima2'),
+'#4142: a Roman-numeral title holds through the double-quoted label — QA IS inside Ultima II')
+ok(weakestStage({ games: ultimaShelf, qaIssues: [u4140], heldDirs: heldDirs(ultimaShelf, [u4140]) }) === null,
+'#4142 warden replay: the #4140 shelf answers null — a commit-scope quote in another issue body is not a game mention; never `KICK ULTIMA I -1 weak` again')
+ok(weakestStage({ games: [{ dir: 'Ultima1', label: 'ULTIMA I', gaps: [] }],
+    qaIssues: [{ title: 'qa(ultima1): the overworld tiles look flat', body: 'tile variety, see src/games/Ultima1', labels: ['feedback'] }],
+    heldDirs: [] }).dir === 'Ultima1',
+'#4142 boundary: an identifier in a TITLE still names the game — the decline is body-quotes only, titles keep their word (#2571)')
+ok(weakestStage({ games: [{ dir: 'Ultima1', label: 'ULTIMA I', gaps: ['the combat HUD is bare'] }],
+    qaIssues: [{ title: 'QA — SPACE INVADERS: residue', body: 'ultima1: the combat HUD is bare too', labels: ['feedback'] }],
+    heldDirs: [] }) === null,
+'#4142: ownership ORs the dir spelling — an issue referencing `ultima1` keeps owning the gap now the label parses (ownership may only grow, #3074)')
+
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
 // `### Restored in …` subsections inside Honest gaps are shipped history. The
 // old parser stopped only at h2 and counted nine restored Adventure bullets as
