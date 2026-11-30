@@ -78,10 +78,12 @@ export function drive(s, bot) {
     // 29, #3406) was the one drive rule v3's mirror missed: pump joined the
     // mirror, push never did, so every rollout priced a rider who never kicks
     // (honest gap since slice 29). Mirrored verbatim: |slope| < 0.18,
-    // speed < 5, grounded — the coach chip's teaching domain (slice 30), never
-    // more than the sim grants (|lastSlope| ≤ gm, so every kick the sim makes
-    // is pressed; disjoint from pump — one crouch, one verb). Now every
-    // candidate AND every base is priced on a line that kicks, and the
+    // speed < 5, grounded — the coach chip's teaching domain (slice 30), and
+    // every kick the sim grants is pressed (|lastSlope| ≤ gm, so gm < 0.18
+    // implies the mirror's gate; the one residual per line is the cross-slope
+    // the planner's own |slope| view carries — the press costs nothing there).
+    // Disjoint from pump (x > 0.18 vs |x| < 0.18): one crouch, one verb. Now
+    // every candidate AND every base is priced on a line that kicks, and the
     // THINKING attract visibly pushes off the stalled plazas it used to crawl.
     if (Math.abs(s.lastSlope) < 0.18 && s.speed < 5 && !s.air && !s.grind) pad.b = true
     if (bot.cool > 0) bot.cool--
