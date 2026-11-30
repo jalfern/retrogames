@@ -6,10 +6,10 @@
 // pushes candidate press-schedules through the REAL sim (sim.step — the same
 // pure physics the player rides), scores what actually happens, and commits the
 // best schedule it found. The route stays a route (drive() mirrors planner's
-// steering, pump and grind balance — route knowledge is earned human line, not
-// choreography); what the search owns is WHEN to pop, grab, flip, pump and
-// manual. Same approach state ⇒ same chosen schedule: planning is a pure
-// function of the sim state, so attract stays deterministic end to end.
+// steering, pump, push and grind balance — route knowledge is earned human
+// line, not choreography); what the search owns is WHEN to pop, grab, flip,
+// pump and manual. Same approach state ⇒ same chosen schedule: planning is a
+// pure function of the sim state, so attract stays deterministic end to end.
 //
 // The witness line (planner v0) is untouched — grindcheck still grades exactly
 // that bot. This is style v3, the fourth attract loop's rider.
@@ -74,6 +74,18 @@ export function drive(s, bot) {
         if (st < -0.12) pad.left = true
     }
     if (s.lastSlope > 0.18 && s.speed < 10 && !s.air) pad.b = true
+    // #3941 slice 32 — the thinker PUSHES. The planner's honest press (slice
+    // 29, #3406) was the one drive rule v3's mirror missed: pump joined the
+    // mirror, push never did, so every rollout priced a rider who never kicks
+    // (honest gap since slice 29). Mirrored verbatim: |slope| < 0.18,
+    // speed < 5, grounded — the coach chip's teaching domain (slice 30), and
+    // every kick the sim grants is pressed (|lastSlope| ≤ gm, so gm < 0.18
+    // implies the mirror's gate; the one residual per line is the cross-slope
+    // the planner's own |slope| view carries — the press costs nothing there).
+    // Disjoint from pump (x > 0.18 vs |x| < 0.18): one crouch, one verb. Now
+    // every candidate AND every base is priced on a line that kicks, and the
+    // THINKING attract visibly pushes off the stalled plazas it used to crawl.
+    if (Math.abs(s.lastSlope) < 0.18 && s.speed < 5 && !s.air && !s.grind) pad.b = true
     if (bot.cool > 0) bot.cool--
     return pad
 }

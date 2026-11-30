@@ -38,7 +38,8 @@ if (MUTI > -1 && !MUT) {
         'lipcatch',
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
         'pushchip', 'pushbase', 'pushearn', 'sealword',
-        'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow']
+        'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow',
+        'thinkpush', 'thinkfast']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -4143,13 +4144,13 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return S29.stateOf(w).score === 19380 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1103
         })(), 'frozen shape, carried line')
 
-    ok('#3941 slice 31 honesty — the byte-identity slice 29 pinned is retired by design: the bleed moved and the value law re-grounded with it (letters at their true share, soft-landing debt, proof==execution); the new searched line is pinned at 20702/tick 1140, wins clean, zero bails',
+    ok('#3941 slice 31 honesty, re-grounded by slice 32 — the searched line keeps its score EXACTLY 20702 (the pushed plaza banks the same tricks) but now finishes at tick 1089, 51 ticks shorter: the thinker rides the carry AND kicks — no crawl left on the flats. Wins clean, zero bails',
         (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0, bail = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
-            return stateOf(se).score === 20702 && stateOf(se).won && bail === 0 && t === 1140
-        })(), 'the searcher rides the carry too')
+            return stateOf(se).score === 20702 && stateOf(se).won && bail === 0 && t === 1089
+        })(), 'the searcher rides the carry too — and pushes')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
         [1, 2, 3, 4, 5].every((v) => {
@@ -4284,7 +4285,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /loopSeen\.push = 1    \/\/ slice 25: the player's line can carry the seventh word too/.test(cab30)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
-    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; slice 31 moved the physics and the law with it, so the pins are the slice-31 line: witness 19380/tick 1103, searched 20702/tick 1140 — the frozen attract still never learns a lesson it cannot show',
+    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19380/tick 1103, searched 20702/tick 1089 (slice 32 pushed the plaza — score unchanged, 51t shorter) — the frozen attract still never learns a lesson it cannot show',
         RUN_V === 11
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
@@ -4300,7 +4301,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 20702 && stateOf(se).won && t === 1140
+            return stateOf(se).score === 20702 && stateOf(se).won && t === 1089
         })())
 }
 
@@ -4442,6 +4443,92 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 31 the horizon is load-bearing — post-landing view opens to 240 (one place) with gap/coping rollouts at hz 320; narrow it to the old 100 and the searcher loses the win (9272/timeout, measured)',
         (srchRaw31.match(/post > 240/g) || []).length === 1
         && (srchRaw31.match(/hz: 320/g) || []).length === 2)
+}
+
+// ── THINKER PUSHES (#3941 slice 32) — the searcher rides the verb it named ─
+// Slice 29 gave the sim push, slice 30 gave it a name — but the thinking
+// attract never kicked on purpose: drive() mirrored planner's pump, steering
+// and balance and skipped planner's push press, so every candidate and every
+// base was priced on a crawling line. This slice mirrors that one line. The
+// physics stays byte-frozen (witness 19380/tick 1103 untouched), the searched
+// score stays EXACTLY 20702 — but the line finishes at tick 1089 (was 1140):
+// the THINKING rider now visibly kicks off the stalled plazas it used to
+// crawl, 83 granted kick-ticks a run, and beats the frozen witness clock.
+{
+    const srchRaw32 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
+    const coachRaw32 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    const planRaw32 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const PUSH_LINE = 'if (Math.abs(s.lastSlope) < 0.18 && s.speed < 5 && !s.air && !s.grind) pad.b = true'
+    const srchMut32 = MUT === 'thinkpush'
+        ? srchRaw32.replace(PUSH_LINE, ';')
+        : MUT === 'thinkfast'
+            ? srchRaw32.replace(PUSH_LINE, PUSH_LINE.replace('s.speed < 5', 's.speed < 9'))
+            : srchRaw32
+    const SR32 = srchMut32 === srchRaw32
+        ? { makeSearchBot, searchPad }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(srchMut32
+                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+
+    ok('#3941 slice 32 the mirror is real — drive() presses push exactly where planner presses (|slope| < 0.18, speed < 5, grounded) with the pump gate (lastSlope > 0.18) intact beside it: disjoint gates, one crouch one verb, in the SAME tick-priority order (pump then push)',
+        srchRaw32.includes(PUSH_LINE)
+        && /if \(s\.lastSlope > 0\.18 && s\.speed < 10 && !s\.air\) pad\.b = true\n\s+\/\/ #3941 slice 32/.test(srchRaw32)
+        && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw32))
+
+    ok('#3941 slice 32 one verb, three modules, one teaching speed — coach chip, planner press and the search mirror all name speed < 5 on |slope| < 0.18; loosen the thinker and the modules drift apart',
+        /st\.speed < 5\) return 'push'/.test(coachRaw32)
+        && /Math\.abs\(st\.slope\) < 0\.18 && st\.speed < 5/.test(planRaw32)
+        && /Math\.abs\(s\.lastSlope\) < 0\.18 && s\.speed < 5/.test(srchRaw32))
+
+    // drive v3 and read the presses against the PRE-step state (the decision
+    // moment): the reflex may only press below the teaching speed.
+    const v3Presses = (sd) => {
+        const g = makeGame(sd, 'run'); g.phase = 'play'; const b = SR32.makeSearchBot()
+        let k = 0, grant = 0, over = 0, sp51 = 0, earn = 0
+        while (!g.done && k++ < 7200) {
+            const pre = { air: g.air, gr: !!g.grind, man: !!g.manual, sl: g.lastSlope, sp: g.speed }
+            const p = SR32.searchPad(g, b)
+            step(g, p)
+            if (g.tick === 51) sp51 = g.speed
+            if (p.b && !pre.air && !pre.gr && !pre.man && Math.abs(pre.sl) < 0.18) {
+                if (pre.sp < 5) grant++
+                else over++
+                earn++
+            }
+        }
+        return { grant, over, sp51, earn, t: g.tick, score: g.score, won: !!g.won }
+    }
+
+    ok('#3941 slice 32 never over-promises — every flat-grounded press the thinker makes happens below the teaching speed 5 (0 presses at or above it, any seed), the coach-grade honesty carried into the autopilot',
+        [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over === 0))
+
+    ok('#3941 slice 32 the kick is real and load-bearing — 80+ granted kick-ticks a run, the drop-in plaza leaves at 4.6 m/s (was 3.75 crawling), and the line still WINS at exactly 20702: pushing buys the clock, not the score (tick 1089, 51t earlier, five seeds identical)',
+        [7, 3, 42].every((sd) => {
+            const r = v3Presses(sd)
+            return r.grant >= 80 && r.sp51 >= 4.5 && r.score === 20702 && r.won && r.t === 1089
+        }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
+
+    ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
+        [7, 3, 42].every((sd) => v3Presses(sd).earn >= 40))
+
+    // Schedule words may tap b mid-air (flips are made of them) — but the
+    // reflex lives in drive(), and drive never crouches for air. Watch only
+    // the ticks with no schedule in force: every b press there is the drive
+    // law itself, and it must be grounded.
+    ok('#3941 slice 32 the mirror stays grounded — on schedule-free ticks the thinker never presses B mid-air (a structural pin: v3 flies fast or off slopes, so an un-gated reflex is invisible on the line — thinkair was dropped for exactly this, slice 31\'s reach-clause lesson; this law is what catches a future edit at the place it DOES bite)',
+        [7, 3, 42].every((sd) => {
+            const g = makeGame(sd, 'run'); g.phase = 'play'; const b = SR32.makeSearchBot()
+            let k = 0, airPress = 0
+            while (!g.done && k++ < 7200) {
+                const wasAir = g.air
+                const p = SR32.searchPad(g, b)
+                const driveOnly = b.sched === null
+                step(g, p)
+                if (driveOnly && wasAir && p.b) airPress++
+            }
+            return airPress === 0
+        }))
 }
 
 if (MUT) {
