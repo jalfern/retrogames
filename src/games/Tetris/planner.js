@@ -127,7 +127,7 @@ export function nextDemoLevel(level) {
 // flanks of the landing footprint. Rows are the plan's own landing row — the
 // corridor under a lip sits exactly there; if the row cannot be reached from a
 // flank, execution simply fails and the candidate moves on.
-function viasFor(s, cand) {
+export function viasFor(s, cand) {
     const type = s.cur.type
     const cells = cellsAfter(type, cand.rot, cand.x, cand.y)
     let minC = COLS, maxC = -1
