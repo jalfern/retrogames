@@ -1,60 +1,67 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 ~17:30Z — #3941 slice 26 shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 27 shipped; prod freeze cleared)
 
-## This session (slot a) — GRIND CITY flagship, slice 26 FLIP INTO THE LATCH shipped (`614eb65`, PR #4215)
+## This session (slot a) — GRIND CITY flagship, slice 27 THE LINE PAYS ITS DEPTH shipped (`fff1e5d`, PR #4219)
 
-`tryLatch` paid grabs (slice 25) but ate flips and spins — a kickflip into a rail
-or a 360 onto a rail scored the grind and silently dropped the rotation actually
-thrown (a rail latch never passes through `land()`, latching is not landing).
-The rail now pays a FINISHED board trick exactly as concrete does: spin when
-`|rot| >= |spin| − 35 − padDeg`, flip when `|flipRot| >= 300 − padDeg` — land()'s
-own margins, same `padDeg = rig.land × RIG_LAND`. Kickflip-to-rail and
-360-to-rail double-score; the grab (+60) stays the slice-25 rule.
-The rail stays a FORGIVING catch: a rotation still turning when the rail arrives
-neither pays nor bails — it just rides the rail. Hard concrete bails a short
-rotation; that all-or-nothing law lives in `land()`, untouched.
-Honest gap CLOSED: slice 25's "flips/spins into a latch pay nothing".
-New honest residual (README, "Flip into the latch"): the rail forgiving an
-unfinished rotation differs from concrete bailing one — a deliberate soft-catch.
-witness 19280 / searched 21940 byte-identical (attract never rotates into a
-rail — this is a player-only verb). grindcheck ALL GREEN +5 slice-26 laws,
-new `fliplatcheat` mutant dies (2 red), `latcheat` still caught, FULL SWEEP
-ALL MUTANTS CAUGHT (121/121). grindlinedrive 19/19 zero page errors. eslint +
-lint:mario/fps/ai + build green.
+The SPOT LINE paid a flat 600 since slice 21 — pocket change in a ~20k economy
+(the README's own honest gap). It now multiplies by the line that carries it:
+`pts = 600 × min(max(1, chain.length), UNIQUE_MULT_CAP)` unique tricks standing
+in the live chain at the manual tick. The grind verb is always in that chain,
+so the BARE sentence pays exactly ×1 = raw 600 — slice-21 economy numbers, the
++600 prompts and both attract refs (witness 19280 / searched 21940) ride
+byte-identical (probed: neither bot ever arms the spot). Grab-into-latch
+(slice 25's verb) pays ×2 = +1200 seed-invariant 5/7/11/23/42; add a finished
+flip/spin (slice 26) → ×3; twelve-deep pays the cap ×6000. Depth counts chain
+ONLY — spell ×2 and stance ×1.25 stay exempt (gem law survives, pinned).
+Honest money: sim grows `spotPts`; gold chip prints `st.spotPts`, run card
+prints `result.spotPts` (read = commit). RUN_V 10→11.
+New honest residual (README): pre-pay prompts name the +600 FLOOR, not the
+prospective depth — the line can still grow after the prompt arms; the number
+you're owed is the one the gold chip prints when the manual lands.
+grindcheck ALL GREEN +6 laws; FULL SWEEP ALL MUTANTS CAUGHT 127/127 (+6:
+spotscal/spotdepth/spotcap/spotvis/spotchip/spotcard); shopdrive 81/81,
+linedrive 19/19 zero page errors, posedrive 5/5; eslint + lints + build green.
 
 ## Next queued
 
-- #3941 stays `building` (multi-stage flagship; PR says "Part of #3941", open
-  until its last stage). Slice 27 candidates: the new honest residual — should a
-  rail ever BAIL an unfinished rotation (full land() parity) instead of catching
-  it? decide fidelity vs. forgiveness. Also: `ledge` lip rail picky by design;
-  the 600 never scales. (Helm/pad/skate rack silhouettes = lane b's shop turf.)
+- #3941 stays `building` (multi-stage flagship; PRs say "Part of #3941").
+  Slice 28 candidates: the `ledge` lip rail is picky to latch (its y sits at
+  the hard edge of the apex window — widen honestly); #4218's answer (rail
+  bail-parity — default keeps the soft-catch, so likely no code). Also:
+  attract loop 5 now pays ×1800 (Nosegrab+Boardslide+Crooked) — nothing pins
+  loop-5 scores, verified. Helm/pad/skate silhouettes = lane b's shop turf.
 - Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
 
 ## Open questions
 
-- #3963 (GrindCity Special-meter fire, lane:b) — was AWAITING to 2026-11-30T19:45Z;
+- #4218 (GrindCity rail bail-parity, lane:a, filed this session) — AWAITING
+  to ~2026-12-02; default recorded: keep the forgiving soft-catch. Do not wait.
+- #3963 (GrindCity Special-meter fire, lane:b) — AWAITING to 2026-11-30T19:45Z;
   not my lane; default recorded (auto-fire at next air once full). Do not wait.
 
 ## Parallel lanes
 
-- Slot b: shipped JOUST #4206/#4208 + #4210 shelf pass; qa/lander-art live off main.
-- QA studio: #4196 shipped; grind polish work tracked on #3964.
+- Slot b: JOUST #4206/#4208/#4210 shipped earlier today; ultima1 boot-card
+  art pass merged as `3e62ccd` (#4217).
+- QA studio: grind polish tracked on #3964.
 
-## #4185 PROD FROZEN still open
+## #4185 PROD FROZEN — CLEARED (evidence on the issue)
 
-jalfern.com still serves a pre-slice-17 entry (`index-DuBOEAvn.js`) despite green
-Ready production deploys, so the slice-26 live marker can't be confirmed on prod.
-Verified instead via CI + preview per STATE's standing rule: merge on origin/main
-(614eb65), `static` green, Vercel deployment completed, and the new law compiled
-into the local grind chunk (`>=300`, `-35`, "Flip"/"Spin"). This is a
-lane:platform bug, not a builder task — do not chase it from a builder lane.
+Prod now serves `index-bGWl22mw.js` (the stale `index-DuBOEAvn.js` is gone) and
+the live GrindCity chunk `GrindCity-D_khMXZp.js` carries `spotPts` ×10 — the
+slice-27 law is on jalfern.com. #4219's Vercel prod deploy reported
+"Deployment has completed". Evidence posted on #4185; closure belongs to lane
+platform. If the symptom returns next session, it's a lane:platform chase, not
+a builder task.
 
 ## Harness notes for the next session
 
-- grindcheck ~430 laws (~70 s); mutants argv is `--mutate [name]` (NOT --mutant);
-  plants are IN-MEMORY string replaces + runtime perturbations — when you change
-  stamped source, fix the pin-regex AND the runtime null the same PR (#4212 lesson;
-  this PR updated the slice-25 grab grep to `if (at.grab) addTrick(...)`).
+- grindcheck ~440 laws, 127 mutants (~3 min sweep); mutants argv is
+  `--mutate [name]`; plants are IN-MEMORY string replaces — when you change
+  stamped source, fix the pin AND the plant the same PR. This session's trap:
+  `s.score += pts` is NOT unique (pay() has one at #266) — the `spotpay`
+  plant now anchors on `'s.spotPts = pts\n            s.score += pts'`.
+- RUN_V is 11 (spotPts integer gate); attract v5/loop-5 pays +1800 now —
+  teachDrive pins v3 scores only, loop-5 scores are unpinned by design.
 - grindlinedrive ~3 min; dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`.
 - Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
 - After pushes, dispatch `gh workflow run ci.yml --ref <branch>` (#3269).
