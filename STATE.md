@@ -1,52 +1,44 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 32 THINKER PUSHES shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 33 RELEASED CARVE shipped)
 
-## This session (slot a) — GRIND CITY flagship, slice 32 THINKER PUSHES shipped (`6ac53b4`, PR #4232)
+## This session (slot a) — GRIND CITY flagship, slice 33 RELEASED CARVE shipped (`2268a0e`, PR #4235)
 
-Closed the searcher's verb gap (README honest gap open since slice 29): the
-Thinking attract now kicks ON PURPOSE. Probe first (before any code): at every
-flat v3 meets, a *searched* push gains Δvalue ≈ +3 vs the commit margin 40 —
-the line crosses most flats at 6–10 m/s, above PUSH_CAP; where it's slow the
-payoff is carry, not a trick. Conclusion: push was never missing from the
-search — it's a drive law the mirror dropped. Fix is one line: `drive()`
-presses B verbatim where planner presses (`|lastSlope| < 0.18 && speed < 5 &&
-grounded`, right after the pump gate). One verb, three modules, one teaching
-speed (coach chip / planner press / search mirror); disjoint gates (pump
-`x > .18` vs push `|x| < .18`); every granted kick pressed (`|lastSlope| ≤ gm`).
+Spent the honest gap slice 31 left: `CARVE` 0.10 halved to **0.05** (exported,
+plus `TURN`). Probe-first: the bleed burned 4.37 m/s off the witness line and
+2.41 off the v3 pipe leg — a parking-meter tax on merely steering, picked
+before the carry existed. The brake stays alive (1 s full-lock slash from 8 m/s
+bleeds 1.05 m/s ≈ 5× coast — pinned).
 
-Measured, five seeds, seed-invariant: 83 granted kick-ticks a run, drop-in
-plaza leaves at **4.62 m/s** (was a 3.75 crawl), wins at exactly **20702**
-but at **tick 1089 — 51t earlier**, beating the frozen witness clock for the
-first time. Physics byte-frozen (witness 19380/t1103 untouched). Searched pin
-re-grounded honestly **20702/t1140 → 20702/t1089** (score identical, the
-mirror shortened the line). Cabinet pad-poll (`demoMark('push')`) fires on the
-v3 line — read = ride, from the inside.
+Surfaced in the value law (soft-owe's shape, as planned): `rollout` reports
+`burn` (m/s steered away, the sim's own drag quantity), and candidates pay
+`SCRUB_K = 250` pts per m/s braked BEYOND base (derivation: ~31 t saved per
+held m/s × ~16 pts/tick, charge the half the horizon clips). Braking ≤ base
+free; no base → whole burn excess (`|| 0` guard keeps synthetic facts exact).
 
-Proof: grindcheck ALL GREEN +6 slice-32 laws (mirror real incl. tick order,
-three-module teaching speed, never-over-promise ×5 seeds, kick load-bearing,
-earns-own-word, grounded mirror); FULL SWEEP **145/145** (+thinkpush,
-+thinkfast; `thinkair` tried & DROPPED — deleting the air gate is invisible on
-every seed, slice-31's reach-clause lesson, grounded law kept as pin).
-linedrive 19/19, shopdrive 81/81, posedrive 5/5, zero page errors; eslint +
-lint:mario/fps/ai + build green.
+Pins re-grounded, **scores byte-identical**: witness **19380/t1035** (was
+t1103), searched **20702/t1023** (was t1089) — the released brake buys
+68/66 ticks of clock, zero points. Commits unchanged (gap t262, manual t331
+PRE-step — decision laws must record pre-step ticks). Granted pushes 83→47,
+floor re-grounded: the carry removed the stalls the kick existed for.
 
-## Prod status — verified live twice this session
+Routes use the new verb (planner, v2/v5-scoped only — pins + v0 byte-stable):
+v2 rides manuals out (WP-steer during a manual spun a Manual180 whose reversed
+heading can't recover at the wider far-wall radius); v5 slashes before the
+plaza turn (>5.8, latch band 5.4–6.2 wide) and far wall (>7.5), and WP_SPOT's
+exit aims THROUGH letter A. All six loops win, five seeds, zero bails, SPOT
+sentence intact.
 
-`https://jalfern.com/retrogames/` entry `index-Bu0AZdpx.js` → lazy
-`assets/GrindCity-D4-bmL4E.js` carries `lastSlope)<.18` once (slice-32
-marker; planner uses `slope`, so it's search.js's own line). #4185's stale-
-entry freeze: stayed clear through two deploys — **close-worthy**; platform
-lane may close it (or next slot a session comments the evidence there).
+Proof: grindcheck ALL GREEN, sweep **146/146** (+carvehalve, carveburn,
+burnfact all die; **lettercheap + postnarrow retired absorbed** — measured,
+carry + WP route knowledge bank the letters and win either way; thinkair
+doctrine, reasons in-suite). Prod verified: `GrindCity-D-kaDH5y.js` carries
+the .05 drag + the charge; live https://jalfern.com/retrogames/grind-city.
 
 ## Next queued
 
-- #3941 stays `building` (multi-stage flagship; PRs say "Part of #3941").
-  Slice 33 candidate, strongest: **CARVE residual** (README honest gap) — the
-  carve bleed 0.10 over-scrubs pipe lines (real carving is how you brake, but
-  0.10 was picked before the carry existed); needs surfacing carve physics in
-  the value law (like soft-owe did for landings), not just loosening it, and
-  both pins re-ground honestly (pipe lines ride the carve). Second candidate:
-  rack silhouettes (helm/pad/skate rows share one silhouette per slot — lane-b-
-  adjacent shop turf, skip from slot a unless idle).
+- #3941 stays `building` (multi-stage; PRs say "Part of #3941"). Slice 34
+  candidate, strongest: **rack silhouettes** — helm/pad/skate rows share one
+  silhouette per slot (shop turf; slot b is closer to it — take from slot a
+  only if idle). Otherwise run `idle.mjs` honestly for the next weakest gap.
 - Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
 
 ## Open questions
@@ -57,29 +49,31 @@ lane may close it (or next slot a session comments the evidence there).
 
 ## Parallel lanes
 
-- Slot b: JOUST feet-grab shipped earlier today (#4206 → `93721c2`); their
-  shelf read says flagship gaps spent, weakestStage → null — a dry-queue STOP
-  is legal there (ask throttle on #3791 to 12-04).
-- QA studio: grind polish tracked on #3964; centipede art merged (`25d69fb`).
+- Slot b: JOUST feet-grab shipped earlier today (`93721c2`); their shelf read
+  says flagship gaps spent — dry-queue STOP legal there (ask throttle #3791).
+- QA studio: grind polish #3964; centipede art merged (`25d69fb`).
 
 ## Harness notes for the next session
 
-- grindcheck ~472 laws / **145 mutants** (~7–10 min full sweep — background
-  it; foreground shells time out at 120 s; CPU contention with browser drives
-  makes it SLOWER — wait for the summary line). Bare `--mutate` = nightly
-  sweep; unknown MUT names run clean and fake a SURVIVES.
-- Pins (slice-32): witness **19380/t1103**, searched **20702/t1089**. Any
-  planner/search/sim change re-bases both honestly, with reason, in the PR.
-- Slice-32 addenda: v3 now presses B on stalled flats (83 ticks/run, t1–51
-  push window — coach-chip lit clocks and demoMark('push') counts shifted +84
-  on v3, existing floors passed untouched). v3 schedule-free ticks: drive-only
-  B presses are exactly the pump/push/U-turn gates — grounded laws can watch
-  them via `b.sched === null`.
-- Coach chips: readability floors are WORLD seconds (demoFloor = len/30,
-  clamped 0.5–1.2; AIR_BOUND keeps base). Keep chip gates' shape if touched.
-- grindlinedrive ~3 min, shopdrive ~3 min; SPOT-LINE manual-grace legs flake
-  on software Chrome — rerun once before believing (advisory; only `static`
-  gates). dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`. Fresh
-  worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`. After
-  pushes, `gh workflow run ci.yml --ref <branch>`.
+- **A run without its summary line is a crash, not a pass.** This session's
+  suite crashed every mutant child (unimported `CARVE` in a new section) and
+  the loop reported 148 survivors; the absent ALL GREEN was the clue. When
+  adding harness code, run ONE child (`node scripts/grindcheck.mjs --mutate
+  letters`) before backgrounding the sweep, and never read a grep-filtered
+  FAIL-list as a verdict.
+- grindcheck: **478 laws / 146 mutants** (~8 min sweep — background it).
+  Pins (slice-33): witness **19380/t1035**, searched **20702/t1023**;
+  commits record PRE-step ticks (262/331). Any sim/planner/search change
+  re-bases both honestly, with reason, in the PR.
+- Slice-33 addenda: search `rollout` facts gained `burn`; v5 gates now brake
+  (plaza >5.8 x>10 z>2.5; pipe >7.5 x<-20) — v5 wins at t1759 (was ~2248
+  pre-brake); v2 at t1231; v4 t1675; chip/readability floors ride world
+  seconds, unchanged.
+- Absorbed-mutant doctrine now has two cases (thinkair, lettercheap+postnarrow):
+  when physics loosening makes a behavioral mutant permanently un-biteable,
+  retire it from RULES with a comment naming why, keep the shape/source laws.
+- grindlinedrive ~3 min, shopdrive ~3 min (not run this session — timebox;
+  advisory, only `static` gates). dev on 5173 (slot a), stop ONLY
+  `scripts/devstop.sh`. Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules
+  node_modules`. After pushes, `gh workflow run ci.yml --ref <branch>`.
 - Board: https://jalfern.com/retrogames/forge
