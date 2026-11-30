@@ -398,6 +398,9 @@ const TetrisGame = () => {
                         } : null,
                         hash: stateHash(s), topScore,
                         slides: screenRef.current === 'play' ? watchSlides : 0, // #1637 prover-only slide presses
+                        // #4271: the plan the attract demo is driving right now
+                        plan: screenRef.current === 'attract' && demoPlan
+                            ? { x: demoPlan.x, rot: demoPlan.rot, y: demoPlan.y, via: demoPlan.via } : null,
                         musicStep: audioController.music && audioController.music.playing ? audioController.music.stepDur : null,
                     }
                 },
@@ -416,6 +419,23 @@ const TetrisGame = () => {
                     return 'row 19 open at col 0, the I sits above it'
                 },
                 watching: () => watchingRef.current, // #1637 watchcheck pilot drives these
+                // #4271: lay the pocket under a lip in the live attract demo and
+                // replan the forced I — the waypoint route must show up in the
+                // plan the demo is about to drive (browser-side twin of the
+                // tetrischeck fixture; timing pinned to L0).
+                seedPocketDemo: () => {
+                    if (!demo || screenRef.current !== 'attract' || demo.clearing) return 'no live demo'
+                    demo.board.fill(0)
+                    for (let c = 0; c <= 4; c++) demo.board[17 * 10 + c] = 5
+                    for (let c = 1; c <= 4; c++) demo.board[19 * 10 + c] = 5
+                    demo.level = 0
+                    demo.startLevel = 0
+                    demo.cur = { type: 5, rot: 0, x: SPAWN_X, y: SPAWN_Y }
+                    demo.g = 0; demo.dasDir = 0; demo.dasF = 0; demo.softF = 0; demo.prevRot = false
+                    demoMem = { lastLocks: demo.locks }
+                    demoPlan = choosePlan(demo)
+                    return demoPlan && demoPlan.via ? `via x${demoPlan.via.x} y${demoPlan.via.y}` : 'no via'
+                },
                 watchSfx: watchSfxLog,
                 seedClear: (banked = 0) => {
                     if (!gs || gs.over || screenRef.current !== 'play') return 'no live well'
