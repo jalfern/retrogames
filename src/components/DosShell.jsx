@@ -4,7 +4,7 @@
  * WHY (#1451, Jon's iPhone feedback: "need to figure out game controls for
  * these emulated games … i think it needs keyboard and we have space esc and
  * enter only"): each Ultima page carried its own byte-identical copy of a
- * boot+bar component that offered exactly three keys — ESC, ↵, ␣ — plus a text
+ * boot+bar component that offered ESC / ↵ / ␣ + ⌨ KEYS plus a text
  * field. Ultima I–V are single-keypress games: movement is the arrow keys and
  * the mid-game verbs are single letters (T talk, O open, A attack, Z stats).
  * On a phone none of that was reachable, so the games were literally
@@ -18,8 +18,8 @@
  *   - d-pad: ←↑↓→ step-movement (`pressArrow`, the King's Quest pattern)
  *   - per-title primary verbs: the commands that matter mid-game, one tap
  *     each, declared by the game (the sheet below covers the rest)
- *   - ESC / ↵ / ␣: intros, dialogs, combat timing
- *   - ⌨ KEYS: a full A–Z + digits sheet, so *any* command in *any* of these
+ *   - ESC / ENTER / SPACE: intros, dialogs, combat timing
+ *   - KEYS: a full A–Z + digits sheet, so *any* command in *any* of these
  *     games is two taps away and the primary-verb picks can never strand a
  *     verb (digits matter: Ultima I cast/spell levels are numbers)
  *   - the text field stays for name entry (types the word, then Enter)
@@ -153,7 +153,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
       bandProfile: (opts) => bandProfile(rootRef.current, opts),
       regionStats: (opts) => regionStats(rootRef.current, opts),
       // What the touch pad actually offers — the harness asserts this, not a
-      // screenshot: arrows + ESC/↵/␣ + the title's primary verbs + the sheet.
+      // screenshot: arrows + ENTER/SPACE/KEYS + the title's primary verbs + the sheet.
       pad: () => ({ arrows: true, basics: ['esc', 'enter', 'space'], keys, sheet: SHEET_KEYS }),
       state: () => ({ loading, error, paused, sheetOpen, keys: keysReady(), wiring: keysDebug(), canvas: api.canvas() }),
     }
@@ -272,7 +272,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               </div>
             )}
 
-            {/* Control bar: d-pad · primary verbs · ESC/↵/␣ · sheet · text field.
+            {/* Control bar: d-pad · primary verbs · ENTER/SPACE/KEYS · sheet · text field.
                 Wraps on narrow phones; the canvas keeps flex:1 either way. */}
             <div
               data-dos="pad"
@@ -299,15 +299,15 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               ))}
 
               <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
-              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>↵</button>
-              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>␣</button>
+              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>ENTER</button>
+              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>SPACE</button>
               <button
                 data-dos="sheet-toggle"
                 className="dosbtn"
                 aria-expanded={sheetOpen}
                 onClick={() => setSheetOpen((s) => !s)}
                 style={{ ...btn, color: sheetOpen ? '#fde68a' : '#aaa', borderColor: sheetOpen ? '#a16207' : '#444' }}
-              >⌨</button>
+              >KEYS</button>
 
               <form onSubmit={handleSubmit} style={{ flex: 1, minWidth: 140, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
