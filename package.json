@@ -423,6 +423,7 @@
     "grindcheck": "node scripts/grindcheck.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
+    "grindmanspin": "node scripts/grindmanspin.mjs",
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",
     "grindposedrive": "node scripts/grindposedrive.mjs",

@@ -1938,8 +1938,70 @@ hold grows the wire 180→360 mid-air with the HUD saying `360!`, and the same
 short air bails on the grown commit; a plant air grows, releases and LANDS it
 (plant + `Spin 360` in one chain); bail and restart ride on, zero page errors.
 
+## Manual spin ladder (#3941 slice 38): the manual completes, holds, grows
+
+The manual always HAD a rotation — steer captured in the first 0.6 s commits a
+180° spin at 400°/s (`180/0.45`) — but the spin never STOPPED: a probe held A +
+steer through the 5 s cap and the board turned 2321.8°, SIX AND A HALF
+rotations, still named one `Manual180`. And naming was by the AUTHOR's claim,
+not by physics: the searched attract line commits `Manual180` at tick 355 and
+its manual ENDS at tick 359 — the board turned ~27° and still banked 120. Two
+lies in one verb: unbounded rotation, and pay by promise. Slice 37's air grammar
+is the twin, so the ground gets it too. Rotation now COMPLETES its committed
+target and clamps exactly on the boundary; steer held CONTINUOUSLY toward the
+spin survives the half-turn tick and the target grows another 180 — Manual180 →
+Manual360 → Manual540 → Manual720, the HUD speaking `360!/540!/720!`
+(`manual:extend`) while the board rolls; released or reversed steer puts the
+hold down for the rest of that manual (re-pressing is forever too, exactly like
+the air). The ladder stops at 720 — the air ladder's ceiling, its ground twin;
+the classics never let a manual breakdance either. Pay counts COMPLETED
+half-turns through the one `pay()` choke, anchored on the old bytes: `n = 1` is
+the old Manual180 at exactly 120, `n = 0` the old Manual at 30, and the time
+bonus (`t·70`) plus stance ×1.25 and spell ×2 ride it like every other trick
+(read = commit, #3233). The chip can't over-promise: it renames when the board
+has ACTUALLY turned each half-turn, `manualName/manualPts` still being the exact
+pay formula. Commit timing, spin rate and the steer-capture window are
+untouched, so every pre-slice tap spins and lands on identical trajectory
+bytes. The searched line's 27° fake-180 now completes as an honest `Manual` —
+pin 20702 → **20342** (−90 base ×4 chain multiplier), ticks unchanged at 1023:
+the same ride, only the lie stopped paying. The witness never touches a manual,
+so 19380/t1035 stands byte-identical.
+
+**Player-only by construction, same proof shape as slice 37.** Bots home steer
+toward waypoints; a ground spin reverses the waypoint error against itself, so
+the bots' own steer kills `hold` before the boundary tick (and the schedules
+never hold steer 0.8 s+ anyway). Witness and searched lines are byte-stable on
+five seeds with `manual:extend` counted zero on both lines, and RUN_V stays 11
+(`dir/target/rot/hold` are transient — packs resume with the tap law by
+definition).
+
+Proof: `grindcheck` +11 laws — gate shape (commit/kill/clamp/cap at ONE site,
+`Manual180` anchor priced in exactly one helper), fake-180-dies (a released
+mid-rotation manual pays Manual 30, never 120), completion-rename (chip flips
+only at |rot| = 180, rot lands EXACTLY on the boundary), live extension wire +
+`360!/540!/720!`, release-freeze, release-is-forever (re-press cannot re-arm),
+reverse-kill, cap-at-720, economy through `pay()` with stance and the time
+component, the `manualTarget` wire, and the player-only freeze. +6 mutants:
+`manspinclamp` (over-spin returns), `manspinext` (extends go free),
+`manspinhold` (release stops killing), `manspincap` (no ceiling), `manspinpay`
+(claim-naming returns), `manspinwire` (the ask goes mute). Harness repair found
+on the way: the sim's event list caps at 24 and long manual rides saturate it —
+detectors that sample `events` must DRAIN them per tick the way index.jsx does
+(#1170); the slice-38 laws drain, and slice 37's player-only loops (which were
+blind past tick ~24) now drain too — the byte pins carried them before, they now
+actually bite. Browser leg `npm run grindmanspin`: real Chrome, real keys — a
+landing-press manual tapped clean completes 180 and never asks; held steer grows
+the wire 180→360 with the HUD speaking `360!`, release finishes the 360 (chip
+renames on completion) and 540 is never asked; reverse kills; zero page errors.
+
 ## Honest gaps
 
+- **Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
+  manual but not the held-steer ask — the seven beats stay seven words (slice
+  30's posture), and the boundary voice (`360!`) is the lesson at its honest
+  moment; a rookie who never holds steer never sees the ladder. And the ground
+  ladder caps at Manual720 (the air ceiling) — the classics' 5 s balance cap
+  does the same work; a bigger ask would be a bigger number, not a bigger verb.
 - **Recorded by #3941 slice 37 (the issue carried it since the slice-36
   wrap), deliberately NOT closed:** spins are named by SIZE (`Spin 360`,
   `Spin 540`) but not by direction — the classics price the same rotation
