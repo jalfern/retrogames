@@ -320,6 +320,13 @@ export const GAMES = [
         component: LemmingsGame,
         label: 'LEMMINGS-LITE',
         theme: 'dark',
+        // #4258 art pass — the attract copy, the static SPEED DIAL and the
+        // in-canvas bottom band all live on the playfield's own band; the
+        // shell footer (JALFERN.COM + label) painted over the road band in
+        // both attract and live, and piled into the top chrome row on phones
+        // (Frogger #3436 / asteroids #4203 precedent), so the game owns its
+        // bottom band and the shell footer opts out.
+        footer: 'none',
         description: 'They walk, they fall, you decide otherwise. A stream of mindless lemmings shuffles out of a cave toward cliffs, voids and plugged steel doors — one key press assigns a skill to the nearest one: blocker, bomber, climber, digger or floater. Four hand-carved levels, each proven solvable (and each skill proven load-bearing) by a solver that ships in the repo; the attract demo is that solution, replayed move for move. Fatal falls are the killer, and a tunnelling digger or an open parachute is the way down alive.',
         controls: ['Press and hold a lemming: a ring previews the pick, release assigns the selected skill (release on nothing does nothing)', 'Tap a skill on the bottom panel (or 1 2 3 4 5) to pick BLOCKER / BOMBER / CLIMBER / DIGGER / FLOATER', 'Arrows move the assignment cursor, Space assigns (keyboard)', 'PAUSE pauses; hold FF to fast-forward', '[ / ] (or the − / + buttons) turn the SPEED DIAL — release lemmings faster (toward 10) or slower (toward 1); dial 5 is the level’s own release rate', 'M mutes the sound (or SOUND on the pause screen)', 'Get at least the OUT quota of lemmings into the door before the clock runs out', WATCH_HELP + ' — the solver that audits every level assigns the skills', '?: Pause and read the controls']
     },
