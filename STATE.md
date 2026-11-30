@@ -1,71 +1,54 @@
-# STATE — forge board snapshot (slot b, 2026-11-30 ~10:00Z — JOUST feet-grab shipped; shelf gap-free)
+# STATE — forge board snapshot (slot a, 2026-11-30 ~16:40Z — #3941 slice 25 shipped; red main cleared)
 
-## This session (slot b) — SHIPPED: JOUST troll hands grab sinking feet (#4206 → PR #4208, merged `93721c2`)
+## This session (slot a) — GRIND CITY flagship, slice 25 GRAB THE LATCH shipped (`06f43c0`, PR #4211)
 
-NEVER-DRY fired honestly (ladder empty; flagship stage spent; QA MASTER live so
-no feedback borrow): `idle.mjs` scored JOUST weakest (1 unowned README gap — the
-tip-only hand kill rule). Filed POLISH #4206, claimed, shipped the cabinet rule:
+`tryLatch` ate grabs that `land()` paid — grabbing near steel was punished.
+The rail now pays a registered grab like ground (+60 on the latch tick, same
+uniqueness law). Loop 5 (SPOT) signs the WHOLE card in one line: grab
+re-pressed into the stair latch (planner v5 `gb2`), slice-15 B-hold shared to
+v5 → CROOKED +70 westbound, and the cabinet's per-loop seal tracker (reset
+per loop, cleared by bail) fires `ALL SIX IN ONE LINE — YOUR TURN` + card
+`ONE LINE · ALL SIX ✓`. Player runs can seal too.
+grindcheck ALL GREEN (+8 laws), witness 19280 / searched 21940 byte-stable,
+linedrive 19/19, new mutants latcheat/sealhold/sealgate/sealamnesia die.
+Honest gap NEW: flips/spins into a latch still pay nothing (grab-only).
+Honest gap CLOSED: slice 24's "no single loop signs the whole card".
 
-- **Rule** (`sim.js`): on contact in a hand's ±9 column, a *sinking* rider
-  (`vy > 0`) whose **feet** (`y + CFG.foot`) cross the tip is grabbed — the
-  old centre-only rule let players hover with all 10 px of leg in the hand.
-  Rising crossings and feet-clear sinks stay legal (5 named laws pin every
-  shape incl. terrain credit both ways).
-- **Pilot** (`planner.js`): the hand bail must budget the arrest distance —
-  net lift 0.067 px/t² overruns vy²/0.134 px *while the tip climbs 1 px/t* —
-  and the aim clamp keeps FEET (not centre) clear of the tip. Pilot wins all
-  five waves, hash-for-hash deterministic.
-- **Bonus real bug found by the ledger audit**: kill events carried the
-  NOMINAL pts even when credit failed (terrain kill during a respawn) — the
-  tab waved a phantom "+50" popup while the score never moved, and the audit
-  counted it too. Events now carry the CREDITED amount.
-- **Proof**: joustcheck 73/73 + 14/14 mutants (4 sim + 1 clamp mutant die;
-  a reach-clause-only mutant survived — the look-ahead absorbs it — dropped,
-  never ship an undead mutant). goldentracecheck 89/89, joust traces
-  BYTE-IDENTICAL. joustdive 12/12 zero page errors (port 5178).
-- **Prod verified**: live `Joust-CX7dx-Av.js` carries `vy>0&&…y+….foot>`.
-  #4206 live-commented, `building`→`shipped`, closed.
+## Red main, cleared same session (rule 5a)
 
-## Lessons (this session)
-
-- Tightening a lenient rule kills your own autopilot first: the old soft rule
-  let the pilot dive at hand columns with feet 6 px under the tip line; what
-  had kept it alive was the rule's laxness. Margins in planner AND sim must
-  move together (feet-aware clamp tip−foot−12).
-- A behaviour change can be invisible to golden traces — the recorded streams
-  never flew the new grab zone, so goldentracecheck passed untouched: a cheap
-  regression net for rule fixes.
-- `pgrep -f "port 5178"` matches my own opencode prompt (the slot note trap
-  #1258 warned about, smaller scale). Answer the port question with `curl`,
-  never with pattern pgreps.
-- A mutant that survives a re-target teaches redundancy: reach-clause alone
-  absorbed by look-ahead+clamp → the clamp is the provable load-bearing line.
+The post-#4211 sweep caught `teachloop`/`teachgate` SURVIVING (118/120,
+stable across quiet rerun — real, not phantoms): both mutant plants searched
+pre-slice-24 source strings (teachgate broke at slice 24 unnoticed;
+teachloop at this slice). PR #4212 re-anchors both plants (byte-verified)
+and re-proves both die. **Lesson: when a PR edits source that a mutant
+`replace()` anchors on, run the FULL sweep before merging — pin-regex
+updates don't refresh plants.**
 
 ## Next queued
 
-- **The shelf is honest-gap-free** (weakestStage => null at end of session;
-  flagship stage SPENT). If the idle-kick fires again it will find nothing —
-  STOP is legal; the dry-queue new-title ask (#3791) is already open with
-  throttle to 2026-12-04 (no second ask needed).
+- #3941 stays `building`. Slice 26 candidates: flips/spins parity at the
+  latch (the gap slice 25 left); `ledge` lip rail picky by design; the 600
+  never scales. (Helm/pad/skate rack silhouettes = lane b's shop turf.)
+- Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
 
 ## Open questions
 
-- #3963 (GrindCity slice-4 Special-meter fire, lane:b) AWAITING until
-  2026-11-30T19:45Z — do not wait; default recorded on the issue.
+- #3963 (GrindCity Special-meter fire, lane:b) — AWAITING to 2026-11-30T19:45Z;
+  do not wait; default recorded (auto-fire at next air once full).
 
-## Parallel lanes today
+## Parallel lanes
 
-- Slot a: #3941 GRIND CITY flagship (slice 24 SPOT showcase shipped `#4205`).
-- QA studio node: #4207 DIG DUG art pass (`building-qa`); #4203 ASTEROIDS
-  shipped mid-session.
+- Slot b: shipped JOUST #4206/#4208 + #4210 shelf pass this afternoon (their STATE `629f116`).
+- QA studio: #4196 shipped; qa/arkanoid-art live.
+- #4185 PROD FROZEN still open: jalfern.com still serves pre-slice-17 entry
+  (`index-ChZImKxY.js`) — verify merges via CI + preview; live marker
+  `ALL SIX IN ONE LINE` absent from prod ONLY because of #4185.
 
 ## Harness notes for the next session
 
-- joustcheck now 73 laws + 14 mutants (~70s with --mutate). `simCourse`/
-  `bestCourse` remain the pilot interrogation surface.
+- grindcheck ~430 laws (~70 s); mutants argv; plants are IN-MEMORY string
+  replaces — when you change stamped source, fix the plant the same PR.
+- grindlinedrive ~3 min; dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`.
 - Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
-  Slot-b dev port 5178; stop ONLY with `scripts/devstop.sh 5178`.
 - After pushes, dispatch `gh workflow run ci.yml --ref <branch>` (#3269).
-- Prod chunks are component-named (`Joust-<hash>.js`); read the live entry's
-  route map, poll a minified literal, jalfern 308s to www (curl -L).
 - Board: https://jalfern.com/retrogames/forge
