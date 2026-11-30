@@ -1290,10 +1290,47 @@ sim, and the teach card grows a sixth word.
   the arm, reads past its floor, money before the win) and three mutants —
   `spotpop`, `spotloop`, `spotteach` — all die.
 
-Honest residuals: loop 5 shows four card words (pump/ollie/manual/spot — its
+Honest residuals: ~~loop 5 shows four card words (pump/ollie/manual/spot — its
 gap air never grabs and it never grabs the rail), so no single loop signs the
-whole card; the six words close across loops 4+5. The drive leg
+whole card; the six words close across loops 4+5.~~ — **closed by slice 25**
+(loop 5 grabs its pop air, rides a crooked hold and seals all six in one
+line — see "Grab the latch" below). The drive leg
 (`grindlinedrive`) must catch loop 5 in-browser to prove the word renders.
+
+## Grab the latch (#3941 slice 25): the rail pays like ground — and one line signs the card
+
+Two old shames in one slice. First: `land()` paid a grab, `tryLatch()` ate it —
+grab on the way to a rail and the +60 vanished, so grabbing was *punished*
+near steel. New law (`sim.js`, inside `tryLatch`): the rail is a landing
+surface — a grab registered in this air pays at the latch, same pool, same
+uniqueness law, exact parity with what concrete pays. Flips and spins at a
+latch remain unpaid: honest gap, recorded below — this slice is the grab.
+
+Second: since slice 24 the six card words needed loops 4+5 together. Now
+loop 5 performs the whole sentence itself:
+
+- **Grab into the latch** (`planner.js` v5): the stair pop is 2 ticks, so the
+  bot re-presses A at ~0.1 s of air — a real rising edge past the sim's
+  0.05 s grab gate — and the registered grab rides the fall onto the rail.
+  The rider visibly holds the board all the way onto the Boardslide; the
+  sim pays the grip at the latch (`Nosegrab +60`, seed-invariant).
+- **The lip verb, westbound**: the slice-15 B-hold law
+  (`(v === 4 || v === 5) && gb < 27`) rides the stair travel too — the hold
+  reads CROOKED (travel −1), commits past the 0.30 s floor and pays its own
+  +70; HOLD THE LINE counts the westbound grab.
+- **THE SEAL** (`index.jsx`): a per-loop tracker stamped only by the words'
+  own predicates (bot's held B on slope/rail, the sim's events), reset with
+  every loop and cleared by any bail. When ONE line has performed all six
+  beats, the chip speaks `ALL SIX IN ONE LINE — YOUR TURN` (~2.4 s, two-tone)
+  and the flow card wears `ONE LINE · ALL SIX ✓`. Loop 5 seals every seed;
+  CLASSIC and RAIL never can — the sign-off is earned, not decorative. A
+  player's own run can seal too (the live pad poll stamps the same tracker).
+
+Honest gaps left: flips/spins into a latch still pay nothing (the parity fix
+is grab-only); the seal's grind word counts the held B, so a first-time
+visitor sees the GRIND *chip* only where `LOOP_EXTRA` allows it (loop 4) —
+loop 5's lip verb is performed and sealed, its chip is SPOT's (slice 24's
+gate order, unchanged).
 
 ## Cameras and the run replay (#3225)
 

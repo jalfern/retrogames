@@ -27,7 +27,7 @@ export const WP = [
 // v = 4 is the RAIL loop (#4080 slice 15) — see WP_RAIL: it rides the plaza
 // rail with a feeble hold, so the grind is demonstrated for real.
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, rFired: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false }
 }
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
@@ -94,7 +94,9 @@ function botInner(st, bot) {
         // #4080 slice 15 — the RAIL loop signs the feeble: hold B ~0.45 s on
         // the latch (the sim's commit floor is 0.30 s), then release and let
         // the slide run out. The grab damps the balance drift — steady hold.
-        if (bot.v === 4 && bot.gb < 27) { pad.b = true; bot.gb++ }
+        // #3941 slice 25 — the SPOT loop signs its own lip verb: the stair
+        // ride travels west (travel −1), so the same hold reads CROOKED.
+        if ((bot.v === 4 || bot.v === 5) && bot.gb < 27) { pad.b = true; bot.gb++ }
         bot.wasAir = false
         bot.wasGrind = true
         return pad
@@ -168,9 +170,19 @@ function botInner(st, bot) {
     if (bot.v === 5 && !bot.rFired && bot.i >= 6 && !st.air && st.speed > 2.8 &&
         bot.seq < 0 && bot.gseq === 0 && st.x > 17.5 && st.x < 22.5 && st.z > 1.0 && st.z < 2.35 &&
         Math.sin(st.heading) < 0.2) {
-        bot.rpulse = 2; bot.m = 0; bot.rFired = true
+        bot.rpulse = 2; bot.m = 0; bot.rFired = true; bot.gb2 = 0
     }
     if (bot.rpulse > 0) { pad.a = true; bot.rpulse-- }
+    // #3941 slice 25 — GRAB THE LATCH: the SPOT loop re-presses A in the
+    // short pop air (the pop press is only 2 ticks, so this is a real rising
+    // edge at ~0.1 s of air — past the sim's 0.05 s grab gate, well before
+    // the fall meets the rail). The grab registers, the latch pays it — the
+    // player sees the board grabbed all the way onto the stair rail.
+    // Single-shot with the pop; a missed pop never grabs out of thin air.
+    if (bot.v === 5 && bot.gb2 >= 0 && st.air && !st.grinding) {
+        if (bot.gb2 >= 5 && bot.gb2 < 14) pad.a = true
+        bot.gb2++
+    }
 
     // U-turn at the far wall
     if (st.x <= -43.5 && Math.cos(st.heading) < -0.05) {
