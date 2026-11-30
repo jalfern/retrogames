@@ -336,7 +336,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 style={{ ...btn, color: sheetOpen ? '#fde68a' : '#aaa', borderColor: sheetOpen ? '#a16207' : '#444' }}
               >KEYS</button>
 
-              <form onSubmit={handleSubmit} style={{ flex: 1, minWidth: 140, display: 'flex', alignItems: 'center', gap: 6 }}>
+              {/* #4155 — the prompt row must never clip its placeholder mid-word.
+                  minWidth covers ▶ + the full `type name / command…` placeholder
+                  + Send at the row's own metrics, so when the bar is crowded (the
+                  shelf's long verb rows) the whole row wraps BELOW the buttons
+                  instead of squeezing the input. `flex-basis: 0` keeps it
+                  stretching to the full width on its own line. */}
+              <form onSubmit={handleSubmit} style={{ flex: '1 0 280px', minWidth: 280, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
                 <input
                   ref={inputRef}
@@ -347,6 +353,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   style={{
                     flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',
                     color: '#ccc', fontFamily: 'monospace', fontSize: 15, caretColor: '#fff',
+                    overflow: 'hidden', textOverflow: 'ellipsis', // #4155 — graceful "…" beats a hard clip if a phone squeezes anyway
                   }}
                 />
                 <button type="submit" className="dossend" style={{

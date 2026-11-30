@@ -154,6 +154,26 @@ for (const n of [1, 2, 3, 4, 5]) {
       barDiv && barMax - 2 * barPad >= px,
       `line=${line.length}ch≈${Math.round(px)}px box=${barMax - 2 * barPad}px`)
   }
+  // #4155 — the pad prompt row must never clip its placeholder mid-word. At
+  // 1280×720 the shelf's long verb rows squeezed the form to ~210px and
+  // `type name / command…` cut at "comm" under the Send button. Law: the
+  // form's min-width ≥ ▶ + the placeholder measured at the input's own
+  // metrics + Send — below that the row wraps WHOLE (the bar flex-wraps) and
+  // the input stretches on its own line. Mutants: minWidth back to 140 →
+  // red; the ellipsis decoration (graceful "…" on squeeze) removed → red.
+  const promptForm = /<form onSubmit=\{handleSubmit\} style=\{\{([^}]*)\}\}>/.exec(shellSrc)
+  const promptInput = /<input[\s\S]*?style=\{\{([^}]*)\}\}/.exec(shellSrc)
+  const formMin = promptForm ? +(/minWidth:\s*(\d+)/.exec(promptForm[1]) || [])[1] : 0
+  const phText = (/placeholder="([^"]*)"/.exec(shellSrc) || [])[1] || ''
+  const phFs = promptInput ? +(/fontSize:\s*(\d+)/.exec(promptInput[1]) || [])[1] : 0
+  const sendFs = +((/className="dossend" style=\{\{[\s\S]*?fontSize:\s*(\d+)/.exec(shellSrc) || [])[1] || 0)
+  const sendPad = +((/className="dossend" style=\{\{[\s\S]*?padding:\s*'5px (\d+)px'/.exec(shellSrc) || [])[1] || 0)
+  const phNeed = phText.length * phFs * 0.62 + Math.round(4 * sendFs * 0.62) + 2 * sendPad + 2 + 14 + 12 // placeholder + Send text/pads/border + ▶ + two gaps
+  r.check('dosshell: prompt row min-width holds the whole placeholder (#4155)',
+    !!promptForm && !!promptInput && formMin >= phNeed,
+    `need≈${Math.round(phNeed)}px minWidth=${formMin}px`)
+  r.check('dosshell: prompt input degrades to ellipsis, not a hard clip (#4155)',
+    !!promptInput && /textOverflow:\s*'ellipsis'/.test(promptInput[1]), 'textOverflow ellipsis present')
 }
 
 const until = (page, fn, secs, arg) =>
