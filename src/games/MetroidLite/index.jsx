@@ -176,13 +176,21 @@ const MetroidGame = () => {
         // ---------- painter ----------
         const paint = () => {
             const c = cam()
+            // #4269 art pass: the void read flat #05070d at desktop scale. The
+            // cavern glows a lit mid-band (where every camera keeps its action)
+            // and fades dark at ceiling and floor. Ceiling stays dark on purpose:
+            // metroidplay probes the hall sky band (screen rows 30-84) and demands
+            // any star-less pixel there stay dark (<25 lum) — the lift lives below.
             const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H)
-            sky.addColorStop(0, '#050810'); sky.addColorStop(1, '#0c1322')
+            sky.addColorStop(0, '#070b13'); sky.addColorStop(0.33, '#0b1322')
+            sky.addColorStop(0.62, '#1b2c47'); sky.addColorStop(1, '#0b1424')
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             // parallax stars: layer k MUST scroll at exactly LAYERS[k].f —
             // metroidplay samples the predicted pixel and fails the paint if
             // a layer moves at the camera's rate instead.
+            // #4269: the twinkle bottomed at 0.33×layer alpha — the far dots died
+            // to near-black at desktop scale. Higher floor, same crest, same factors.
             for (let li = 0; li < LAYERS.length; li++) {
                 const L = LAYERS[li]
                 ctx.fillStyle = L.color
@@ -190,8 +198,8 @@ const MetroidGame = () => {
                     const sx = starScreenX(li, k, c.x)
                     if (sx >= VIEW_W) continue
                     const s = starWorld(li, k)
-                    const tw = 0.6 + 0.4 * Math.sin(gs.tick / 20 + k * 2 + li)
-                    ctx.globalAlpha = (0.5 + li * 0.2) * tw
+                    const tw = 0.7 + 0.3 * Math.sin(gs.tick / 20 + k * 2 + li)
+                    ctx.globalAlpha = (0.65 + li * 0.15) * tw
                     ctx.fillRect(Math.floor(sx), s.y, Math.max(2, li + 1), Math.max(2, li + 1))
                 }
             }
@@ -259,10 +267,10 @@ const MetroidGame = () => {
                 const on = gs.save.x === b.x && gs.save.y === b.y
                 ctx.fillStyle = '#39404f'
                 ctx.fillRect(px - 2, py - 20, 4, 20)
-                const pulse = on ? 0.75 + 0.25 * Math.sin(gs.tick / 8) : 0.35 + 0.1 * Math.sin(gs.tick / 25)
-                ctx.fillStyle = on ? `rgba(255,190,70,${pulse.toFixed(2)})` : `rgba(120,160,190,${pulse.toFixed(2)})`
+                const pulse = on ? 0.75 + 0.25 * Math.sin(gs.tick / 8) : 0.5 + 0.15 * Math.sin(gs.tick / 25)
+                ctx.fillStyle = on ? `rgba(255,190,70,${pulse.toFixed(2)})` : `rgba(150,190,220,${pulse.toFixed(2)})`
                 ctx.beginPath(); ctx.arc(px, py - 22, 5, 0, Math.PI * 2); ctx.fill()
-                ctx.strokeStyle = on ? 'rgba(255,190,70,0.35)' : 'rgba(120,160,190,0.2)'
+                ctx.strokeStyle = on ? 'rgba(255,190,70,0.35)' : 'rgba(150,190,220,0.3)'
                 ctx.beginPath(); ctx.arc(px, py - 22, 9 + (gs.tick % 30) * 0.25, 0, Math.PI * 2); ctx.stroke()
             }
             // items
@@ -641,7 +649,9 @@ const MetroidGame = () => {
                     <span data-hud="sj" ref={setHud('sj')} className="border border-fuchsia-400/70 text-fuchsia-300 px-1.5 py-0.5 rounded">SJUMP</span>
                     {/* score rides the left cluster — the right corner belongs to
                         the WATCH dock (#1656), never to the HUD */}
-                    <span data-hud="score" className="text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                    {/* #4269: cyan ink + stronger glow — the digits sat flush on
+                        the near-black cave and read as grey at a glance */}
+                    <span data-hud="score" className="text-xl font-bold text-cyan-50" style={{ textShadow: '0 0 10px rgba(103,232,249,0.6), 0 2px 5px #000' }}>
                         <span ref={setHud('score')}>00000</span>
                     </span>
                 </div>
