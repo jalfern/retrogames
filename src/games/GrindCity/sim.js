@@ -192,8 +192,9 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         saveBank: 0,
         // spot sentence (#3941 slice 21): armed by locking a spot rail, out
         // once the rider lands after it, paid the first manual that closes
-        // the sentence in the same live chain.
-        spotArmed: false, spotOut: false, spotDone: false,
+        // the sentence in the same live chain. #slice 27: spotPts records
+        // what the sentence actually paid once scaled by the line's depth.
+        spotArmed: false, spotOut: false, spotDone: false, spotPts: 0,
         letters: {}, gapDone: false, goalsDone: { score: false, letters: false, gap: false },
         gemBits: 0, gemsAll: false, secretFound: false,   // #3246: optional objects
         timeLeft: mode === 'run' ? st.time : FREE_TIME,
@@ -383,7 +384,15 @@ const SECRET_BONUS = 250
 // scale it; it is the run's, never banked; and it is optional — the win law
 // never needs the spot. The sentence lives or dies with the chain: a bank
 // between the grind and the manual ends it, and a bail always does.
+// #3941 slice 27 (THE LINE PAYS ITS DEPTH): the sentence rides the line it
+// closes — the payout multiplies by the unique tricks already standing in the
+// live chain at the manual, capped at the same UNIQUE_MULT_CAP the chain bank
+// uses. The bare sentence (chain = the grind alone) pays exactly its raw 600,
+// so the base and the gem law stay whole; a grab into the rail pays ×2, a
+// flip/spin plus a grab pays ×3, and twelve deep pays the cap. The multiplier
+// counts chain DEPTH only — stance and spell still never touch it.
 export const SPOT_LINE_PTS = 600
+export const spotScale = (s) => Math.min(Math.max(1, s.chain.length), UNIQUE_MULT_CAP)
 
 function collectPretty(s) {
     for (let i = 0; i < GEMS.length; i++) {
@@ -831,10 +840,16 @@ export function step(s, input, dt = 1 / 60) {
         // manual, all in one live chain. Raw money outside pay() — the gem
         // law: stance ×1.25 and spell ×2 never scale it — once per run, and
         // the results screen prints off the same flag this paid by.
+        // #3941 slice 27: the payout rides the line's depth — × unique tricks
+        // standing in the chain at this tick (the grind verb alone is already
+        // in there, so the bare sentence is exactly ×1 = the old raw 600),
+        // capped at UNIQUE_MULT_CAP. Depth only; stance/spell still exempt.
         if (s.spotArmed && s.spotOut && !s.spotDone && s.chain.length > 0) {
             s.spotDone = true
-            s.score += SPOT_LINE_PTS
-            say(s, `SPOT LINE! GRIND → LAND → MANUAL +${SPOT_LINE_PTS}`, 2.8)
+            const pts = SPOT_LINE_PTS * spotScale(s)
+            s.spotPts = pts
+            s.score += pts
+            say(s, `SPOT LINE! GRIND → LAND → MANUAL +${pts}`, 2.8)
             ev(s, 'spot:line')
         }
     }
@@ -993,7 +1008,10 @@ export function stateOf(s) {
         // spot sentence (#3941 slice 21): the three flags the payout gates by,
         // exposed exactly as the sim carries them (read = commit, #3233) —
         // the chip shows the live ask, the results screen the earned line.
+        // #slice 27: spotPts is the exact money the sentence paid (0 until it
+        // does) — the gold chip and the card print this, never a constant.
         spotArmed: !!s.spotArmed, spotOut: !!s.spotOut, spotDone: !!s.spotDone,
+        spotPts: Math.round(s.spotPts),
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
         timeLeft: Math.round(s.timeLeft * 10) / 10,
@@ -1156,7 +1174,10 @@ export function hashState(s) {
 // spot-blind engine.
 // #3941 slice 23: sim state grows saveBank (the pads' slam-save bank) —
 // v9 packs retire at RUN_V 10 rather than resume a bank-blind engine.
-export const RUN_V = 10
+// #3941 slice 27: sim state grows spotPts (the SPOT line's paid money, now
+// scaled by the line's depth) — v10 packs retire at RUN_V 11 rather than
+// resume a payout-blind engine.
+export const RUN_V = 11
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -1195,6 +1216,7 @@ export function validRun(r) {
     if (!Number.isInteger(s.stage) || s.stage < 0 || s.stage >= STAGES.length) return false
     if (typeof s.stageClear !== 'boolean') return false
     if (typeof s.spotArmed !== 'boolean' || typeof s.spotOut !== 'boolean' || typeof s.spotDone !== 'boolean') return false
+    if (!Number.isInteger(s.spotPts) || s.spotPts < 0) return false
     if (!Number.isInteger(s.rng) || s.rng < 0) return false
     if (s.score < 0 || s.timeLeft < 0) return false
     for (const k of ['x', 'y', 'z', 'heading', 'speed', 'vy', 'lastSlope', 'chainPts']) {
