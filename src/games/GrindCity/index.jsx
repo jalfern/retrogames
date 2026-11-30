@@ -888,6 +888,10 @@ const GrindCityGame = () => {
             else if (e === 'special:end') AC.playSweep(1200, 500, 0.18, 'triangle', 0.07 * vs)
             else if (e === 'special:ready') { AC.playTone(1174, 0.09, 'sine', 0.09 * vs); AC.playTone(1568, 0.12, 'sine', 0.08 * vs, 0.08) }
             else if (e === 'revert') { AC.playSweep(360, 780, 0.16, 'triangle', 0.1 * vs); AC.playTone(930, 0.12, 'sine', 0.08 * vs, 0.1) }   // the glue verb has its own flick (#3941 slice 2)
+            // wall plant (#3941 slice 35): the stick is a thud off the wall,
+            // the clean-landing payout is a rising pop — the convert you feel.
+            else if (e === 'plant') { AC.playNoise(0.07, 0.14 * vs); AC.playTone(140, 0.06, 'square', 0.07 * vs) }
+            else if (e === 'plant:paid') { AC.playSweep(240, 720, 0.2, 'triangle', 0.1 * vs); AC.playTone(880, 0.12, 'sine', 0.08 * vs, 0.12) }
             else if (e === 'switch') { AC.playSweep(300, 900, 0.18, 'square', 0.09 * vs); AC.playTone(1174, 0.12, 'sine', 0.08 * vs, 0.12) }   // fakie pays — stance flips up (#3941 slice 3)
             else if (e === 'straighten') AC.playSweep(900, 380, 0.14, 'triangle', 0.08 * vs)   // back to regular (#3941 slice 3)
             // challenge routing (#3941 slice 5): each objective close rings a
@@ -1261,6 +1265,11 @@ const GrindCityGame = () => {
                 // the sentence names. markBeat never fires there (its own gate);
                 // demoMark is the pend the chip retires on.
                 else if (e === 'spot:line') { markBeat('spot'); demoMark('spot'); loopSeen.spot = 1 }
+                // #3941 slice 35: the plant pays at the clean landing — read =
+                // commit, the chip retires on the payout, not the launch press.
+                // No demoMark: no attract loop rides walls at plant slope, so
+                // no loop may name it (slice 13's honesty law).
+                else if (e === 'plant:paid') markBeat('plant')
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep

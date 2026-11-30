@@ -45,6 +45,16 @@ export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406
 const PUSH_GAIN = 1.0         // m/s per second of kick-push (pump is 1.15 — pumping a transition is stronger than kicking flat ground)
 export const PUSH_CAP = 6.5   // m/s ceiling of a standing push (exported: the cabinet's push sfx reads the same number the sim gates by)
 const OLLIE_VY = 4.6
+// WALL PLANT (#3941 slice 35 — the walls get a verb): drive INTO a steep wall
+// and press A. The board plants and converts the CLIMB you were carrying
+// (speed·slope, the sim's own vertical quantity) into pop — an ollie only
+// keeps 0.16·speed. The gate is steeper than any carve (0.70 m/m; the pipe
+// walls and the south quarterpipe reach the TRANS top 1.60, while the kicker
+// faces the bot pops run far below), so the attract's lip ollies stay ollies.
+export const PLANT_SLOPE = 0.70  // m/m — steeper than a carve holds: the wall takes the board
+export const PLANT_SPEED = 3.0   // m/s — you drive into a wall; a crawl is not a plant
+export const PLANT_GAIN = 0.9    // share of the climb momentum (speed·slope) converted into extra pop
+export const PLANT_KEEP = 0.45   // horizontal drive surviving the plant — the height is bought with the ride
 const GRIND_LL = 0.6          // latch radius, metres
 const GRIND_DY = 0.42         // latch vertical tolerance
 // #3941 slice 28 — THE LIP CATCHES: a lip rail (kind 'rail' flagged `lip`) sits
@@ -102,6 +112,8 @@ export const TRICK_PTS = {
     Feeble: 70, Crooked: 70, Stall: 40,
     'Big Air': 150, 'Mega Air': 150,
     Revert: 100,
+    // #3941 slice 35: base money; the climb (speed·slope) rides on top at pay time.
+    WallPlant: 120,
 }
 
 // REVERT (#3941 slice 2 — the genre's glue): land a trick ON a transition,
@@ -569,6 +581,15 @@ function land(s) {
         // this counter additionally feeds DOUBLE DECKER (stage 2).
         if (amp.tier === 'Mega Air') s.megaCnt++
     }
+    // WALL PLANT pays (#3941 slice 35): the plant cashes at a CLEAN landing —
+    // a bail returned from land() above before this line — through the single
+    // pay() choke (stance/spell ride it; read = commit, #3233), raw money
+    // = TRICK_PTS base + 30 per m/s of climb carried into the wall.
+    if (at && at.plant) {
+        const paid = addTrick(s, 'WallPlant', at.plantPts)
+        say(s, `WALL PLANT +${paid}`, 2)
+        ev(s, 'plant:paid')
+    }
     s.manualT = MANUAL_GRACE   // grace window counted down in grounded step
     ev(s, `land:${Math.min(9, Math.abs(s.vy)).toFixed(1)}`)
     s.vy = 0
@@ -582,7 +603,7 @@ function land(s) {
     // bank clock, so the line flows rails→ramp→air instead of banking out the
     // moment the board touches. No new inputs: the landing is the input.
     const landedTrick = amp !== null ||
-        (at !== null && (at.grab !== null || at.flip !== 0 || Math.abs(at.spin) > 0))
+        (at !== null && (at.grab !== null || at.flip !== 0 || Math.abs(at.spin) > 0 || at.plant === true))
     if (landedTrick && s.speed >= REVERT_SPEED && isTransition(s.lastSlope)) {
         const paid = addTrick(s, 'Revert', TRICK_PTS.Revert)
         say(s, `REVERT +${paid}`)
@@ -934,12 +955,27 @@ export function step(s, input, dt = 1 / 60) {
 
     if (aEdge && !manualStarted) {   // ollie — a stiffer deck pops higher (#3941 slice 20)
         s.air = true
-        s.vy = OLLIE_VY + s.speed * 0.16 + s.rig.pop * RIG_POP
-        lift(s)   // amplitude base + spend a full meter (#3941)
-        s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180 }
-        s.chainClean = 0
-        s.chainPts += 10
-        ev(s, 'ollie')
+        if (slope >= PLANT_SLOPE && s.speed >= PLANT_SPEED) {
+            // WALL PLANT (#3941 slice 35): the wall takes the board. The climb
+            // you were carrying converts into pop; the horizontal ride pays for
+            // it (KEEP). No new persistent state — the plant rides airTrick, so
+            // RUN_V, pins and the replay wire stay frozen.
+            const climb = s.speed * slope
+            s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
+            s.speed *= PLANT_KEEP
+            lift(s)   // amplitude base + spend a full meter (#3941)
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
+            s.chainClean = 0
+            s.chainPts += 10
+            ev(s, 'plant')
+        } else {
+            s.vy = OLLIE_VY + s.speed * 0.16 + s.rig.pop * RIG_POP
+            lift(s)   // amplitude base + spend a full meter (#3941)
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180 }
+            s.chainClean = 0
+            s.chainPts += 10
+            ev(s, 'ollie')
+        }
     } else {
         // ride the surface
         s.x += fx * s.speed * dt
