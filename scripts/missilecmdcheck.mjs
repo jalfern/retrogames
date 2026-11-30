@@ -1403,5 +1403,26 @@ if (process.argv.includes('--mutant')) {
     ok(died === MUTANTS.length, `all ${MUTANTS.length} mutants die`, `${died}/${MUTANTS.length}`)
 }
 
+// #4166 art law — the sky is a seeded night, not a flat void. Static scan
+// (the sim has no canvas truth, rallycheck precedent #4084): anchored on the
+// DRAW sites, so ripping a feature out reddens its law. The byte-pinned
+// replays above prove the pass never touched the dice; these prove the look
+// stays in the frame.
+{
+    const sx = readFileSync('src/games/MissileCommand/index.jsx', 'utf8')
+    ok('the sky is a vertical gradient to the horizon, not a flat fill (rule 3)',
+        /ctx\.fillStyle = skyGradient\(ctx\)/.test(sx) && /addColorStop\(0, SKY_TOP\)/.test(sx) && /createLinearGradient\(0, 0, 0, GROUND_Y\)/.test(sx))
+    ok('the starfield is seeded by a FIXED sky seed — never Math.random, never gs.rand',
+        /SKY_SEED = 0x19800617/.test(sx) && /s = SKY_SEED/.test(sx) && !/skyStars[\s\S]{0,400}Math\.random/.test(sx) && !/skyStars[\s\S]{0,400}gs\.rand/.test(sx))
+    ok('stars keep a readable alpha floor (#3638 letterbox lesson)',
+        /STAR_MIN_A = 0\.35/.test(sx) && /st\.a \* \(0\.72 \+ 0\.28 \* Math\.sin\(gs\.tick \* st\.w \+ st\.p\)\)/.test(sx) && /Math\.max\(STAR_MIN_A \* 0\.4,/.test(sx))
+    ok('stars twinkle on the world clock and restore alpha (rule 2)',
+        /ctx\.globalAlpha = Math\.max\(STAR_MIN_A \* 0\.4,/.test(sx) && /ctx\.globalAlpha = 1\n\n            ctx\.fillStyle = '#ffff00'/.test(sx))
+    ok('stars stay out of the skyline band and the SCORE/WAVE rows',
+        /GROUND_Y - 72/.test(sx) && /x > 240 && x < 560 && y < 70/.test(sx))
+    ok('the sky paints under every sprite — before the ground line',
+        sx.indexOf('ctx.fillStyle = skyGradient(ctx)') < sx.indexOf("ctx.fillStyle = '#ffff00' // Yellow ground line"))
+}
+
 console.log(`\n${passes} passed, ${fails} failed`)
 process.exit(fails ? 1 : 0)

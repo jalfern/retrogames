@@ -10,6 +10,51 @@ import { makeRun, tickMc, gunnerStep, fireAt, fireBattery, startWave, citiesAliv
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 
+// #4166 art pass — the sky is a seeded night, not a flat void (ART.md rule 3:
+// "skies have gradients"; exemplars civ-v #4096, rally-codriver #4083,
+// arena-archery #3875). Pure render layer: SKY_SEED is FIXED — never gs.rand,
+// never Math.random — so every reload and every gameplay seed paints the same
+// sky, and the sim's dice streams and byte pins are untouched. Stars keep the
+// era's single-pixel language (1–2 px blocks) and breathe with a slow twinkle
+// (rule 2: everything that moves animates). The grade stays deep enough that
+// the pure-RGB arcade trails hold full contrast; the outer letterbox stays
+// true black. Stars dodge the SCORE/WAVE rows (top-centre) and the skyline
+// band, so nothing twinkles behind text or furniture.
+const SKY_SEED = 0x19800617
+const STAR_MIN_A = 0.35 // #3638 lesson: sub-0.3 alpha smears at the phone letterbox
+const SKY_TOP = '#0a0e28'
+const SKY_MID = '#050614'
+const skyStars = (() => {
+    let s = SKY_SEED >>> 0
+    const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
+    const stars = []
+    for (let i = 0; i < 90; i++) {
+        const x = 4 + Math.round(rnd() * (SCREEN_WIDTH - 8))
+        const y = 8 + Math.round(rnd() * (GROUND_Y - 72)) // leave the skyline band bare
+        if (x > 240 && x < 560 && y < 70) continue // SCORE / WAVE rows stay clean
+        const tint = rnd()
+        stars.push({
+            x, y,
+            r: rnd() < 0.75 ? 1 : 2,
+            a: STAR_MIN_A + rnd() * 0.5,
+            p: rnd() * Math.PI * 2,
+            w: 0.05 + rnd() * 0.1,
+            c: tint < 0.1 ? '#9fd0ff' : tint < 0.16 ? '#ffd9a8' : '#ffffff',
+        })
+    }
+    return stars
+})()
+let skyGrad = null
+const skyGradient = (ctx) => {
+    if (!skyGrad) {
+        skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
+        skyGrad.addColorStop(0, SKY_TOP)
+        skyGrad.addColorStop(0.62, SKY_MID)
+        skyGrad.addColorStop(1, '#000000')
+    }
+    return skyGrad
+}
+
 const MissileCommandGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -411,6 +456,18 @@ const MissileCommandGame = () => {
             ctx.beginPath()
             ctx.rect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT)
             ctx.clip()
+
+            // #4166 — graded night sky first, then the starfield beneath every
+            // sprite (trails, cities and blasts all paint over it). The twinkle
+            // rides gs.tick (world seconds, harness-safe); no dice touched.
+            ctx.fillStyle = skyGradient(ctx)
+            ctx.fillRect(0, 0, SCREEN_WIDTH, GROUND_Y)
+            for (const st of skyStars) {
+                ctx.globalAlpha = Math.max(STAR_MIN_A * 0.4, st.a * (0.72 + 0.28 * Math.sin(gs.tick * st.w + st.p)))
+                ctx.fillStyle = st.c
+                ctx.fillRect(st.x, st.y, st.r, st.r)
+            }
+            ctx.globalAlpha = 1
 
             ctx.fillStyle = '#ffff00' // Yellow ground line
             ctx.fillRect(0, GROUND_Y, SCREEN_WIDTH, 5)
