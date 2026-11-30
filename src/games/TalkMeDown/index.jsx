@@ -928,8 +928,14 @@ export default function TalkMeDown() {
                 // #3978: the demo's "BOMB DOWN!" flash prints into the marquee
                 // band — on attract the title owns that strip, so the demo
                 // never fires it (cosmetic only; the demo's own sim continues).
-                if (a) { a.clearFlash = 0; drawBombView(g, a, tick) }
-                g.fillStyle = 'rgba(10,8,14,0.62)'; g.fillRect(0, 0, ART.W, ART.H)
+                if (a) {
+                    a.clearFlash = 0
+                    // the split-screen pitch: bomb at left, the rulebook at
+                    // right — the same scene the run plays, not an empty frame
+                    drawBombView(g, a, tick)
+                    ART.drawManual(g, a.manual.page, a.manual.line, a.modules.filter(m => !m.solved).map(m => m.stamp), tick, false, a.manual.flag, a.flip)
+                }
+                g.fillStyle = 'rgba(10,8,14,0.34)'; g.fillRect(0, 0, ART.W, ART.H)
                 // #1373: the GLYPH keys in the demo panel fight the title —
                 // silhouette the marquee band so the name always reads clean.
                 // #3978: the band grew to 82 px — the rotating tip line lives
@@ -950,23 +956,35 @@ export default function TalkMeDown() {
                     g.fillText('ANY KEY / TAP', 250, 260)
                 }
             } else if (screenRef.current === 'select') {
-                g.fillStyle = 'rgba(10,8,14,0.62)'; g.fillRect(0, 0, ART.W, ART.H)
+                const a = attractRef.current
+                // the seat-pick menu never invents an empty frame — the demo
+                // holds its last pose behind the scrim, same scene as attract
+                if (a) {
+                    a.clearFlash = 0
+                    drawBombView(g, a, tick)
+                    ART.drawManual(g, a.manual.page, a.manual.line, a.modules.filter(m => !m.solved).map(m => m.stamp), tick, false, a.manual.flag, a.flip)
+                }
+                // the seat menu dims the bomb panel only — the rulebook rail
+                // stays bright so the page reads as the identity of the game
+                g.fillStyle = 'rgba(10,8,14,0.62)'; g.fillRect(8, 8, 400, 336)
+                g.fillStyle = '#3a1f2a'
+                g.fillRect(8, 8, 400, 1); g.fillRect(8, 343, 400, 1)
                 g.font = '14px "Press Start 2P", monospace'; g.fillStyle = '#ffd23e'
-                g.fillText('SQUAD SIZE', 232, 110)
+                g.fillText('SQUAD SIZE', 232, 96)
                 g.font = '10px "Press Start 2P", monospace'
                 g.fillStyle = selectRef.current === 1 ? '#7dffb0' : '#6b6f77'
-                g.fillText('1P  YOU DEFUSE + CPU MANUAL', 130, 170)
+                g.fillText('1P  YOU DEFUSE + CPU MANUAL', 130, 148)
                 g.fillStyle = selectRef.current === 2 ? '#7dffb0' : '#6b6f77'
-                g.fillText('2P  YOU + MANUAL PLAYER (WASD+F)', 130, 200)
+                g.fillText('2P  YOU + MANUAL PLAYER (WASD+F)', 130, 176)
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = '#9aa0aa'
-                g.fillText('UP / DOWN PICK   SPACE START', 188, 260)
-                g.fillText('V = MIC (SOLO OR 2P)', 240, 284)
+                g.fillText('UP / DOWN PICK   SPACE START', 188, 228)
+                g.fillText('V = MIC (SOLO OR 2P)', 240, 254)
                 // #1373: spell the seat-2 keyboard out on screen — nobody
                 // should have to read a README to know their other half's keys.
                 g.fillStyle = '#7dffb0'
-                g.fillText('P2 KEYS: WASD MOVE · F FLAG', 176, 308)
+                g.fillText('P2 KEYS: WASD MOVE · F FLAG', 176, 282)
                 g.fillStyle = '#9aa0aa'
-                g.fillText('^ TILTS THE BOMB OVER - COUNT ITS BATTERIES', 132, 320)
+                g.fillText('^ TILTS THE BOMB OVER - COUNT ITS BATTERIES', 132, 306)
             }
             if (screenRef.current === 'over' && gsRef.current && gsRef.current.done) {
                 const t = Math.floor((now - overAtRef.current) / 16)
