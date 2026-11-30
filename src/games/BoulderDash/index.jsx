@@ -381,10 +381,28 @@ const DashGame = () => {
                     if (t === 0) continue
                     const px = x * TS, py = y * TS
                     if (t === DIRT) {
-                        ctx.fillStyle = speck(x, y) > 0.5 ? '#9a5a28' : '#834a20'
+                        // #4220 QA: carved-shaft depth — the dirt is stratified
+                        // by depth (banded tones, darker toward the floor) and a
+                        // cliff rim catches a shadow at the bottom of any cell
+                        // sitting over open air, so a pocket reads as relief
+                        // instead of a flat field. Renderer only — the sim, the
+                        // rules and the levels are untouched.
+                        const band = Math.floor(y / 4) % 3
+                        const base = band === 0 ? '#9a5a28' : band === 1 ? '#8d5024' : '#7a4520'
+                        const alt  = band === 0 ? '#7e4522' : band === 1 ? '#754122' : '#683c1d'
+                        ctx.fillStyle = speck(x, y) > 0.5 ? base : alt
                         ctx.fillRect(px, py, TS, TS)
                         ctx.fillStyle = '#6d3c18'
                         ctx.fillRect(px + 2, py + 3, 2, 2); ctx.fillRect(px + 10, py + 9, 3, 2)
+                        const shaftShade = Math.min(0.32, y / H * 0.40)   // darkening into the floor
+                        if (shaftShade > 0.05) {
+                            ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
+                            ctx.fillRect(px, py, TS, TS)
+                        }
+                        if (y + 1 < H && gs.grid[(y + 1) * W + x] === EMPTY) {
+                            ctx.fillStyle = 'rgba(20,9,3,0.50)'   // cliff rim: the floor starts here
+                            ctx.fillRect(px, py + TS - 2, TS, 2)
+                        }
                         if (gs.grid[(y - 1) * W + x] === 0) { ctx.fillStyle = '#3f7d3a'; ctx.fillRect(px, py, TS, 2) }
                         // #2374 readability: the dust-seam cells carry a dry gold
                         // sparkle so the bored-open door reads before it ignites.
