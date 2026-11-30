@@ -184,6 +184,17 @@ for (const game of ['QBert', 'Tetris', 'Joust']) {
   ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 4 \/ 3\}px`/.test(src), 'Asteroids pins the clamped box on the container')
 }
 
+// --- 17. #4190 source gate: PAC-MAN clamps its stage in resize ---
+// Same bug, same class: the SCORE row hid under the shelf pills and the
+// ROUND/fruit row clipped off-screen in short windows. If Pac-Man drifts
+// back to the bare class chain, this reds without a browser.
+{
+  const src = readFileSync(new URL('../src/games/Pacman/index.jsx', import.meta.url), 'utf8')
+  ok(/from '\.\.\/\.\.\/utils\/fitCanvas'/.test(src), 'Pac-Man imports fitCanvas')
+  ok(/const sw = fitStage\(parent\.clientWidth - 32, parent\.clientHeight - 32\)/.test(src), 'Pac-Man resize caps the stage by both axes')
+  ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 4 \/ 3\}px`/.test(src), 'Pac-Man pins the clamped box on the container')
+}
+
 // --- Summary ---
 const total = pass + fail
 console.log(`fitcanvascheck: ${pass}/${total} pass, ${fail} fail`)
