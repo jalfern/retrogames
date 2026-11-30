@@ -246,7 +246,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 <div aria-hidden="true" style={{ marginTop: 12, position: 'relative', height: 4, width: 'min(300px, 74%)', borderRadius: 2, background: '#12141c', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
                 </div>
-                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5d5a4e', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 12, letterSpacing: '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                 {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                     ships eight bar verbs (~585px at these metrics), and a 560px
                     box stranded `· T TALK` alone. Widened so the bar line sits on
