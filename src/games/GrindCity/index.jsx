@@ -493,8 +493,8 @@ const GrindCityGame = () => {
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
         // rider that searches the real sim at every trick decision (?style=n
         // shifts the rotation origin — the QA drive leg rides v3 at once).
-        const STYLE_N = 5
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL']
+        const STYLE_N = 6
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0
@@ -1083,7 +1083,7 @@ const GrindCityGame = () => {
             // #3941 slice 13: the demo's clocks ride WORLD time (one DT per
             // tick), never rAF frames — a catch-up frame would starve the grab
             // gate and shorten the readability floor on slow displays.
-            if (lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4) && coachFlags.started !== 1) {
+            if (lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1) {
                 demoAirT = sim.air ? demoAirT + DT : 0
                 demoT += DT
                 if (demoId) demoLit[demoId] = (demoLit[demoId] || 0) + DT
@@ -1153,6 +1153,10 @@ const GrindCityGame = () => {
                 // (Grind earns its demo on the pad poll in simTick — the verb
                 // is the HOLD, not the latch; #4080 slice 14/15.)
                 else if (e === 'manual:start') { markBeat('manual'); demoMark('manual') }
+                // #3941 slice 24: the SPOT LINE pays in the attract — the beat
+                // the sentence names. markBeat never fires there (its own gate);
+                // demoMark is the pend the chip retires on.
+                else if (e === 'spot:line') { markBeat('spot'); demoMark('spot') }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -1229,7 +1233,9 @@ const GrindCityGame = () => {
                 // banked/shared line (those are the player's own — #3401),
                 // never after the first drop-in, never in the thinking loop
                 // (its line emits no grab — the chip must not promise one).
-                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4) && coachFlags.started !== 1
+                // #3941 slice 24 adds the SPOT loop — it rides the stair spot
+                // line, so the sentence itself is demonstrated (LOOP_EXTRA 5).
+                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
                     // (the bot anticipates — B is already held when the slope
