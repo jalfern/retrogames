@@ -319,6 +319,22 @@ await page.click('[data-q="shop-chip"]')
             `${JSON.stringify(o.keeper)} ${JSON.stringify(kd)}`)
     }
 }
+    // #3941 slice 20 — the shelf prints the physics it sells: every paid row
+    // carries its exact wink next to the price (read = commit), freebies don't.
+    {
+        const game = await rowText('game'), cranium = await rowText('cranium')
+        const fullkit = await rowText('fullkit'), flats = await rowText('flats')
+        const cap = await rowText('cap'), plain = await rowText('plain')
+        const none = await rowText('none'), socks = await rowText('socks')
+        r.check('the paid rows speak their stats: the crown deck prints POP +0.40, a paid helm sells the save, the full kit its degrees, the flats their roll',
+            game.includes('POP +0.40') && cranium.includes('SAVE ×1 / RUN')
+            && fullkit.includes('LAND +16°') && flats.includes('ROLL +16%'),
+            `${game} | ${cranium} | ${fullkit} | ${flats}`)
+        const bareLine = (t) => !/POP|SAVE|LAND \+|ROLL \+/.test(t)
+        r.check('born-wearing rows carry no wink line — the cap that saves nobody is silent about saving',
+            bareLine(cap) && bareLine(plain) && bareLine(none) && bareLine(socks),
+            `${cap} | ${plain} | ${none} | ${socks}`)
+    }
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
@@ -397,6 +413,49 @@ await page.click('[data-q="shop-chip"]')
 }
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
+
+// #3941 slice 20 — the rig rides the run: a full-kit wallet rigs the physics
+// with its rung units, the chip prints them on the line, and a barefoot card
+// stays silent on both counts.
+const chipRig = () => page.evaluate(() => {
+    const el = document.querySelector('[data-q="rig-chip"]')
+    return el ? { op: el.style.opacity, text: el.textContent.trim() } : null
+})
+{
+    const kit = {
+        v: 2, wallet: 5, socks: false, deck: 'game', buyback: true,
+        owned: {
+            deck: ['neon', 'maple', 'canary', 'panda', 'feeble', 'violet', 'midnight', 'game'],
+            helm: ['cranium', 'swim', 'bucket', 'halo'], pad: ['shell', 'knees', 'crash', 'fullkit'], skate: ['foam', 'hiway', 'court', 'flats'],
+        },
+        wear: { helm: 'halo', pad: 'fullkit', skate: 'flats' },
+    }
+    await page.evaluate((k) => { window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k)) }, kit)
+    await page.reload()
+    await waitForHook()
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    const w = await st()
+    r.check('the whole fitout rigs the run: stateOf carries pop 8 / save 1 / land 4 / roll 4 and the save is in the pocket at the drop-in',
+        w.rig.pop === 8 && w.rig.save === 1 && w.rig.land === 4 && w.rig.roll === 4 && w.saveLeft === 1 && w.saveCnt === 0,
+        JSON.stringify({ rig: w.rig, saveLeft: w.saveLeft, saveCnt: w.saveCnt }))
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && Number(el.style.opacity) > 0 }, { timeout: 4000 }).catch(() => {})
+    const c1 = await chipRig()
+    r.check('the rig chip rides the line: POP · ROLL · LAND and SAVE READY, printed in the exact units the sim pays by',
+        c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.40') && c1.text.includes('ROLL +16%')
+        && c1.text.includes('LAND +16°') && c1.text.includes('SAVE READY'),
+        JSON.stringify(c1))
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.reload()
+    await waitForHook()
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    const b = await st()
+    const c2 = await chipRig()
+    r.check('barefoot stays barefoot: a cold card rides zero units and the rig chip never lights',
+        b.rig.pop === 0 && b.rig.save === 0 && b.saveLeft === 0 && c2 && Number(c2.op) === 0,
+        JSON.stringify({ rig: b.rig, c2 }))
+}
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)

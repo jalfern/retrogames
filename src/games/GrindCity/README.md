@@ -990,6 +990,45 @@ presentation (the sim and the store codec never hear about any of it;
   hero line, mid-fitout buys stay by-slot, the completing buy says the wow,
   and walking back in greets the fitout.
 
+## Rig wink (#3941 slice 20): the paid kit earns it
+
+THPS1's create-a-pro made bought gear your stat sheet; our shelf pays the
+same honour in **winks** — small, capped, DISPLAYED numbers:
+
+- **Four units, one per slot**: `pop` (deck — m/s added to ollie lift),
+  `roll` (skates — pump-gain fraction), `land` (pads — degrees of landing
+  margin on BOTH bail checks), `save` (a paid helm — one slam per run the
+  rider keeps their feet for). The unit is the shelf RUNG (index), so the
+  born-wearing freebie (rung 0) winks nothing — the plaza cap saves nobody.
+- **read = commit**: the shelf prints each row's exact stat next to the price
+  (`POP +0.40`, `SAVE ×1 / RUN`, `LAND +16°`, `ROLL +16%`), and the in-run
+  chip prints the run's live units (`#3233` honesty). `stateOf` carries
+  `rig/saveLeft/saveCnt` — the same numbers the physics pays by.
+- **rules are the rules**: the save forfeits the chain like any bail — it
+  only swaps the 1.15 s tumble for a 0.45 s scramble, spent until the next
+  run (`RIG_SAVE_T`). Surviving ≠ completing: pads widen the bail margins,
+  but the switch law keeps its own 145° (`landsSwitch` never reads the rig),
+  so pads can never fake a stance.
+- **zero by default**: `makeGame` ships rig zeros, so every bot line, the
+  witness scores (19280/21940) and every pin ride byte-identical; the units
+  enter the sim only through `applyRig(sim, rigOf(shop))` at the drop-in
+  (slice-16 solitude intact — `rigOf` lives in `shop.js`, the sim multiplies
+  by its own `RIG_*` constants and never hears about brands, prices or the
+  till).
+- **the tape is barefoot**: the just-finished replay re-runs on `runRig`
+  (so the recap lands the way the run did), but attract showcases of banked
+  lines and the rival ghost ride barefoot — winks are of the run, not of the
+  tape.
+- **RUN_V 7→8**: sim state grew `rig/saveLeft/saveCnt`; v7 waiting lines
+  retire once at deploy rather than resume a wink-blind engine — the codified
+  shape rule (the comment block in `sim.js` carries the record, slices
+  1/3/4/5/7 each did the same).
+
+Harness: `npm run grindcheck` (+10 slice-20 laws; mutants `rigpop`,
+`rigroll`, `rigsave`, `rigland`, `rigtext` all die) and
+`npm run grindshopdrive` (+5 legs: shelf prints its stats, paid kit rigs
+the live run, the chip lights with exact units and never rides barefoot).
+
 ## Cameras and the run replay (#3225)
 
 
@@ -1102,6 +1141,12 @@ sees every field the sim can carry.
 
 ## Honest gaps
 
+- **CLOSED by #3941 slice 20** — ~~gear is cosmetic — no gameplay wink at
+  all.~~ Paid kit now earns `rig` units (pop/roll/land/save — see "The rig
+  wink" below). **Still honest:** the wink is flat — rung × constant, no
+  brand quirks; the save is per-run, never banked; attract showcases and the
+  rival ghost replay their lines barefoot (winks are of the run, not of the
+  tape); the classics' pads still never stopped a slam *this loudly*.
 - **CLOSED by #3941 slice 18** — ~~there's no face behind the counter.~~ The
   keeper greets by context, refuses honestly and chatters while you browse
   (see "The keeper" above).

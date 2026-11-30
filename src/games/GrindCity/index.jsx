@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -21,7 +21,7 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
@@ -194,7 +194,7 @@ const GrindCityGame = () => {
         msg: { current: null }, mult: { current: null }, flash: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
         gem: { current: null }, cut: { current: null }, callout: { current: null },
-        manual: { current: null }, switchT: { current: null },
+        manual: { current: null }, switchT: { current: null }, rigChip: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
         special: { current: null }, tint: { current: null },
         // #3941 slice 5 — the challenge chip: the live objective, top-right
@@ -635,6 +635,11 @@ const GrindCityGame = () => {
             // rides the whole park on its own clock; the stage chip hides).
             sim = makeGame(seedFromQuery() ?? freshSeed(), m, stageSelRef.current)
             sim.phase = 'play'
+            // #3941 slice 20: what you wear rigs what you ride — the shelf's
+            // rung units in, the sim's own numbers out. Born-wearing kit is
+            // rung 0 everywhere: the barefoot plaza rides exactly as before.
+            runRig = rigOf(shop)
+            applyRig(sim, runRig)
             bot = makeBot()
             attractMode = false
             screenRef.current = 'play'
@@ -747,6 +752,10 @@ const GrindCityGame = () => {
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
             }
             else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs) }
+            // rig wink (#3941 slice 20): the lid's own voice — a hard knock
+            // (concrete on composite) and a rising chirp of relief; shorter and
+            // brighter than the bail's crash, because the rider kept their feet.
+            else if (e === 'save') { AC.playNoise(0.12, 0.24 * vs); AC.playSweep(520, 1180, 0.14, 'square', 0.08 * vs) }
             else if (e.startsWith('bank')) { AC.playTone(520, 0.07, 'square', 0.08 * vs); AC.playTone(660, 0.07, 'square', 0.08 * vs, 0.06); AC.playTone(784, 0.12, 'square', 0.08 * vs, 0.12) }
             else if (e.startsWith('letter:')) AC.playTone(1046, 0.14, 'sine', 0.13 * vs)
             else if (e === 'gem') { AC.playTone(1318, 0.09, 'triangle', 0.1 * vs); AC.playTone(1760, 0.12, 'triangle', 0.08 * vs, 0.07) }
@@ -854,6 +863,11 @@ const GrindCityGame = () => {
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
         // best combo. Presentation state only: the sim never carries it.
         let recap = newRecap()
+        // #3941 slice 20: the wink units the live run rides (rigOf(shop) at
+        // the drop-in). The just-finished replay re-runs with the same rig so
+        // the tape lands the way the run did; attract showcases and the ghost
+        // stay barefoot — winks are of the run, not of the tape.
+        let runRig = { pop: 0, roll: 0, save: 0, land: 0 }
         const camPos = new THREE.Vector3(6, 4, -38)
         const camLook = new THREE.Vector3()
 
@@ -868,6 +882,7 @@ const GrindCityGame = () => {
         const startReplay = () => {
             replaySim = makeGame(sim.seed, sim.mode)
             replaySim.phase = 'play'
+            applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
             replayAcc = 0
             replaySpeed = 1
@@ -886,7 +901,7 @@ const GrindCityGame = () => {
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
             if (screenRef.current === 'over' || replayMode) return
-            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
+            pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear }))(stateOf(sim)) }
             // #3941 slice 16 — gems you grabbed are yours for good: banked once,
             // at the tick the run ends. checkEnd is the sim's single finisher and
             // attract lines returned above, so the bots never shop; a bail keeps
@@ -1394,6 +1409,20 @@ const GrindCityGame = () => {
                 hud.switchT.current.textContent = 'SWITCH +25%'
                 hud.switchT.current.style.opacity = on ? (0.78 + 0.22 * Math.abs(Math.sin(performance.now() / 380))).toFixed(3) : 0
             }
+            // rig wink tell (#3941 slice 20): the chip prints the exact units
+            // the physics pays by (read = commit #3233) — and never rides a
+            // barefoot run: zero units, zero chip, the plaza stays quiet.
+            if (hud.rigChip.current) {
+                const rg = st.rig
+                const parts = []
+                if (rg.pop > 0) parts.push(`POP +${(rg.pop * RIG_POP).toFixed(2)}`)
+                if (rg.roll > 0) parts.push(`ROLL +${Math.round(rg.roll * RIG_ROLL * 100)}%`)
+                if (rg.land > 0) parts.push(`LAND +${rg.land * RIG_LAND}\u00b0`)
+                if (rg.save > 0) parts.push(st.saveLeft > 0 ? '\u26d1 SAVE READY' : '\u26d1 SPENT')
+                hud.rigChip.current.textContent = parts.join(' \u00b7 ')
+                const rigVis = parts.length > 0 && (screenRef.current === 'play' || screenRef.current === 'replay')
+                hud.rigChip.current.style.opacity = rigVis ? '0.85' : '0'
+            }
             // special meter tell (#3941 slice 4): the ONE chip, three honest voices —
             // segments show the charge itself, READY repeats the sim's own flag, and
             // the gold countdown is the exact clock the ×2 pays by (read = commit).
@@ -1565,6 +1594,10 @@ const GrindCityGame = () => {
                     { label: 'roofgrind', run: () => { sim.x = -18; sim.z = 14.0; sim.y = 3.2; sim.heading = 0; sim.speed = 6.5; sim.air = true; sim.vy = 0; } },
                     { label: 'secretcue', run: () => { sim.x = 17.5; sim.z = 6; sim.y = 0; sim.heading = 0; sim.speed = 1.2 } },
                     { label: 'bail', run: () => { sim.airTrick = { t: 0, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0 }; sim.vy = -14 } },
+                    // #3941 slice 20 QA: force the wink units without shopping
+                    // (the till still owns the honest path; these drive the physics).
+                    { label: 'rig', run: () => { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) } },
+                    { label: 'barefoot', run: () => { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) } },
                 ],
             })
             exposeGame({
@@ -1584,6 +1617,8 @@ const GrindCityGame = () => {
                     lastShareCode = null
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
+                    runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
+                    applyRig(sim, runRig)
                     bot = makeBot()
                     attractMode = false
                     screenRef.current = 'play'
@@ -1641,6 +1676,7 @@ const GrindCityGame = () => {
                             green, phone-safe right column (SHARE lives on menu
                             screens only, never on play) */}
                         <div ref={hud.switchT} data-q="switch-chip" className="absolute right-3 bottom-16 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.rigChip} data-q="rig-chip" className="absolute right-3 bottom-[4.6rem] rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 4 — special meter: the ONE chip (segments → READY
                             → gold ×2 countdown, driven by charge/specialT), over a warm
                             screen tint that pulses for the spell. Phone-safe column. */}
@@ -1769,6 +1805,7 @@ const GrindCityGame = () => {
                         </div>
                         <div className="mt-1 space-y-1 text-sm tracking-widest text-white/85">
                             <div className={result.gemsAll ? 'font-bold text-[#7dffb0]' : ''}>{result.gemsAll ? '✔ GEM RUN — ALL GEMS' : `◇ GEMS ${result.gems}/${result.gemTotal}`}</div>
+                            {result.saveCnt > 0 && <div data-q="save-count" className="font-bold text-[#ffd35e]">⛑ SLAMS SAVED ×{result.saveCnt}</div>}
                             {/* #3941 slice 16 — the banked truth: what this run added
                                 to the wallet, and what the wallet now holds. */}
                             {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}
@@ -1897,6 +1934,16 @@ const GrindCityGame = () => {
                                     const afford = canBuy(shopV, g.id)
                                     const act = sold ? null : sellable ? () => hud.shopFn.current.sell() : worn ? null : owned ? () => hud.shopFn.current.equip(g.id) : g.cost > 0 ? () => hud.shopFn.current.buy(g.id) : null   // locked rows are tappable on purpose: the till refuses out loud, the short stays short
                                     const label = sold ? 'SOLD' : sellable ? `SELL — ${SOCKS_PRICE} ◆` : worn ? slot.wearWord : owned ? 'WEAR THIS' : afford ? `BUY — ${g.cost} ◆` : `${g.cost} ◆`
+                                    // #3941 slice 20: the shelf prints the exact stat the physics pays
+                                    // by (read = commit #3233) — one unit per rung above the freebie,
+                                    // the sim's own RIG_* numbers. Born-wearing rows carry no wink line.
+                                    const rung = slot.items.indexOf(g)
+                                    const wink = rung > 0 && !sold
+                                        ? slot.key === 'deck' ? `POP +${(rung * RIG_POP).toFixed(2)}`
+                                            : slot.key === 'helm' ? 'SAVE ×1 / RUN'
+                                                : slot.key === 'pad' ? `LAND +${rung * RIG_LAND}°`
+                                                    : `ROLL +${Math.round(rung * RIG_ROLL * 100)}%`
+                                        : null
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
                                         <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
@@ -1905,7 +1952,7 @@ const GrindCityGame = () => {
                                                 <GearIcon slotKey={slot.key} g={g} dim={sold} />
                                                 <div className="min-w-0">
                                                     <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
-                                                    <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}</div>
+                                                    <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}{wink ? <span className="text-[#ffd35e]/90"> · {wink}</span> : null}</div>
                                                 </div>
                                             </div>
                                             {/* #4115 item 4 — every route to the till answers the press: the row

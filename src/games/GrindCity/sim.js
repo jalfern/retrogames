@@ -32,6 +32,27 @@ const STALL_BAIL = 1.15       // balance meter limit — tighter than a grind's 
 const LIP_LL = 0.9            // m lateral reach of a coping lip
 const LIP_DY = 0.75           // m vertical reach — coping sits ~0.7 above decks
 
+// RIG WINK (#3941 slice 20 — paid kit earns it): THPS1's create-a-pro made
+// bought kit your stat sheet; our shelf pays the same honour in winks —
+// small, capped numbers the cabinet hands in as plain RUNG units. The sim
+// never hears about brands, prices or the till: `rig` is four numbers, and
+// zero on every unit (the born-wearing default) leaves the plaza exactly as
+// slice 19 shipped it — every bot line, pin and witness stays byte-identical.
+export const RIG_POP = 0.05     // m/s of ollie lift per paid deck rung (the crown: +0.40)
+export const RIG_ROLL = 0.04    // pump-gain fraction per paid skate rung (top skates: +16%)
+export const RIG_LAND = 4       // degrees of landing margin per paid pad rung (full kit: +16°)
+export const RIG_SAVE_T = 0.45  // s of scramble after a lid save — vs the full tumble's 1.15
+
+/** Rig a run with the wink units (rungs + a save flag). Junk-safe by law:
+ *  any missing, non-finite or negative unit reads 0 — barefoot is the floor. */
+export function applyRig(s, rig) {
+    const unit = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
+    s.rig = { pop: unit(rig?.pop), roll: unit(rig?.roll), save: rig?.save > 0 ? 1 : 0, land: unit(rig?.land) }
+    s.saveLeft = s.rig.save
+    s.saveCnt = 0
+    return s
+}
+
 export const TRICK_PTS = {
     Grab: 60, Spin: 40, Flip: 80, Boardslide: 100, '50-50': 90,
     Manual: 30, Gap: 500, Manual180: 120,
@@ -154,6 +175,12 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
         bailT: 0,
+        // rig winks (#3941 slice 20): the four rung units this run rides
+        // (applyRig sets them — zeros = barefoot), the save still in the
+        // pocket, and how many slams the lid has eaten this run.
+        rig: { pop: 0, roll: 0, save: 0, land: 0 },
+        saveLeft: 0,
+        saveCnt: 0,
         letters: {}, gapDone: false, goalsDone: { score: false, letters: false, gap: false },
         gemBits: 0, gemsAll: false, secretFound: false,   // #3246: optional objects
         timeLeft: mode === 'run' ? st.time : FREE_TIME,
@@ -353,6 +380,21 @@ function collectPretty(s) {
 
 function bail(s, why) {
     if (s.phase !== 'play') return
+    // rig wink (#3941 slice 20): a lid in the pocket eats ONE slam per run —
+    // the chain still dies (the rules are the rules), but the rider keeps
+    // their feet: a short scramble instead of the full tumble, spent until
+    // the next run. The save still shakes the cam and clacks its own sound.
+    if (s.saveLeft > 0) {
+        s.saveLeft = 0; s.saveCnt++
+        s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
+        s.chain = []; s.chainPts = 0; s.chainClean = 0
+        s.phase = 'tumble'; s.bailT = RIG_SAVE_T
+        s.speed = 0; s.vy = 0
+        s.camShake = 0.45
+        say(s, 'SAVE — THE LID TOOK IT!')
+        ev(s, 'save')
+        return
+    }
     s.phase = 'tumble'; s.bailT = 1.15
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.chain = []; s.chainPts = 0; s.chainClean = 0
@@ -397,8 +439,13 @@ function land(s) {
     s.air = false
     let bailedAir = false
     if (at) {
-        if (at.flip !== 0 && Math.abs(at.flipRot) < 300) bailedAir = true
-        if (!bailedAir && Math.abs(at.spin) > 0 && Math.abs(at.rot) < Math.abs(at.spin) - 35) bailedAir = true
+        // rig wink (#3941 slice 20): paid pads widen both bail margins — a
+        // near-landed flip or spin survives instead of eating concrete.
+        // Surviving ≠ completing: the switch law keeps its own 145°
+        // (landsSwitch never reads the rig), so pads can't fake a stance.
+        const padDeg = s.rig.land * RIG_LAND
+        if (at.flip !== 0 && Math.abs(at.flipRot) < 300 - padDeg) bailedAir = true
+        if (!bailedAir && Math.abs(at.spin) > 0 && Math.abs(at.rot) < Math.abs(at.spin) - 35 - padDeg) bailedAir = true
         if (!bailedAir) {
             if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
             if (Math.abs(at.spin) > 0) addTrick(s, 'Spin', TRICK_PTS.Spin)
@@ -617,7 +664,7 @@ export function step(s, input, dt = 1 / 60) {
             commitGrindGrab(s)
             s.grind = null
             s.grindCd = 0.3
-            s.air = true; s.vy = OLLIE_VY * 0.9
+            s.air = true; s.vy = OLLIE_VY * 0.9 + s.rig.pop * RIG_POP
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, spin: 0, spinDir: 0, rot: 0 }
             s.chainClean = 0
@@ -727,8 +774,9 @@ export function step(s, input, dt = 1 / 60) {
     const slope = g.gx * fx + g.gz * fz
     s.lastSlope = slope
     s.speed -= G * slope * dt
-    // pump: crouch on a transition adds speed (THPS pumping)
-    if (b && slope > 0.18 && s.speed < MAXV) s.speed += PUMP_GAIN * dt
+    // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
+    // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
+    if (b && slope > 0.18 && s.speed < MAXV) s.speed += PUMP_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
     // carve drag + rolling resistance
     const turn = steer * TURN * dt * (0.55 + Math.min(1, s.speed / 6) * 0.45)
     s.heading += turn
@@ -753,9 +801,9 @@ export function step(s, input, dt = 1 / 60) {
         s.speed += G * gm * 0.8 * dt
     }
 
-    if (aEdge && !manualStarted) {   // ollie
+    if (aEdge && !manualStarted) {   // ollie — a stiffer deck pops higher (#3941 slice 20)
         s.air = true
-        s.vy = OLLIE_VY + s.speed * 0.16
+        s.vy = OLLIE_VY + s.speed * 0.16 + s.rig.pop * RIG_POP
         lift(s)   // amplitude base + spend a full meter (#3941)
         s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180 }
         s.chainClean = 0
@@ -863,6 +911,10 @@ export function stateOf(s) {
         stage: s.stage, tourLen: tourOf(s).length, stageClear: !!s.stageClear,
         objProgress: objProgress(s),
         chain: s.chain.length, chainPts: Math.round(s.chainPts), mult: mult(s),
+        // rig winks (#3941 slice 20): the exact units the run rides and the
+        // save still in the pocket — the chip reads the same numbers the
+        // physics paid by (read = commit, #3233).
+        rig: { ...s.rig }, saveLeft: s.saveLeft, saveCnt: s.saveCnt,
         letters: s.letters, gapDone: s.gapDone, goalsDone: s.goalsDone,
         gems: gemCount(s.gemBits), gemTotal: GEMS.length, gemsAll: s.gemsAll, secret: s.secretFound,
         timeLeft: Math.round(s.timeLeft * 10) / 10,
@@ -1018,7 +1070,9 @@ export function hashState(s) {
 // #3941 slice 7: sim state grows stage/stageClear/railGrabCnt/megaCnt/
 // stallCnt/swTrickCnt (career stages) — v6 packs retire at RUN_V 7 rather
 // than resume a ladder-blind engine.
-export const RUN_V = 7
+// #3941 slice 20: sim state grows rig/saveLeft/saveCnt (the rig wink) —
+// v7 packs retire at RUN_V 8 rather than resume a wink-blind engine.
+export const RUN_V = 8
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 

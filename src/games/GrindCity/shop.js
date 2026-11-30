@@ -239,3 +239,19 @@ export const fullyDressed = (shop) => ['helm', 'pad', 'skate'].every((k) => {
     const g = gearIn(k, shop?.wear?.[k])
     return !!g && g.cost > 0
 })
+/** The wink units the worn kit earns (#3941 slice 20). A rung is the item's
+ *  index on its shelf — and the born-wearing freebie sits at rung 0, so
+ *  "paid" and "rung > 0" are the same law: what you were born wearing winks
+ *  nothing, every paid rung pays exactly one unit. Junk stores ride barefoot.
+ *  The sim multiplies these units by its own RIG_* numbers — the counter and
+ *  the physics never share more than four integers. */
+export function rigOf(shop) {
+    if (!validShop(shop)) return { pop: 0, roll: 0, save: 0, land: 0 }
+    const rung = (items, id) => Math.max(0, items.findIndex((g) => g.id === id))
+    return {
+        pop: rung(GEAR, shop.deck),
+        save: rung(HELMS, shop.wear.helm) > 0 ? 1 : 0,
+        land: rung(PADS, shop.wear.pad),
+        roll: rung(SKATES, shop.wear.skate),
+    }
+}
