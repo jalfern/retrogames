@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
@@ -42,7 +42,8 @@ if (MUTI > -1 && !MUT) {
         'carryroll', 'skewsched', 'softowe',
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact',
-        'helmrows', 'padrows', 'skaterows']
+        'helmrows', 'padrows', 'skaterows',
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -879,8 +880,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly seven beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push'
+    ok('the coach teaches exactly eight beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -894,8 +895,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && CO.pickHint(roll({ air: true, airT: 0.05 }), F({ pump: 1, ollie: 1 })) === null)
         ok('speed is the precondition: the pump outranks the other two beats on a hill',
             CO.pickHint(roll({ slope: 0.3 }), F()) === 'pump')
-        ok('coaching is earned-quiet: demonstrated beats never return, and the pre-first-run lobby belongs to the card',
-            CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1 })) === null
+        ok('coaching is earned-quiet: demonstrated beats never return, and the pre-first-run lobby belongs to the card (slice 35 re-ground: the steep hill with pump/ollie/grab spent now names the PLANT — its own word — and falls silent once the plant is spent too)',
+            CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1 })) === 'plant'
+            && CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1, plant: 1 })) === null
             && CO.pickHint(roll({ slope: 0.9 }), {}) === null
             && CO.pickHint(roll({ air: true, airT: 2 }), { pump: 1, ollie: 1 }) === null)
         ok('pickHint is total: junk state reads as nothing-to-teach, never a throw',
@@ -4708,6 +4710,208 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && SHOP.HELMS.every((g) => 'color' in g && 'metal' in g) && SHOP.PADS.every((g) => 'color' in g && 'kit' in g) && SHOP.SKATES.every((g) => 'color' in g && 'sole' in g && 'metal' in g)
         && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'swim'), 'fullkit'), 0).shop).save === 1
         && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'halo'), 'fullkit'), 0).shop).land === 4)
+}
+
+// ── WALL PLANT (#3941 slice 35) — the steep walls are verbs ───────────────
+{
+    const simRaw35 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const coachRaw35 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    const cabRaw35 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simMut35 = MUT === 'plantgain'
+        ? simRaw35.replace('s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP', 's.vy = OLLIE_VY + s.speed * 0.16 + s.rig.pop * RIG_POP')
+        : MUT === 'plantpay'
+            ? simRaw35.replace('if (at && at.plant) {', 'if (false && at.plant) {')
+            : MUT === 'plantfloor'
+                ? simRaw35.replace('slope >= PLANT_SLOPE && s.speed >= PLANT_SPEED', 'slope >= PLANT_SLOPE && s.speed >= 0')
+                : MUT === 'plantgate'
+                    ? simRaw35.replace('slope >= PLANT_SLOPE && s.speed >= PLANT_SPEED', 'slope >= 0.18 && s.speed >= PLANT_SPEED')
+                    : simRaw35
+    const S35 = simMut35 === simRaw35
+        ? { makeGame, step, applyRig, RUN_V, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, TRICK_PTS, OLLIE_VY: 4.6, RIG_POP }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut35
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // shared drive: pump up the south quarterpipe and press at the gate
+    const plantRun = (seed, { speed0 = 6, extra } = {}) => {
+        const s = S35.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = -15; s.z = 9; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = speed0
+        const st = { planted: false, vy: null, preClimb: null, speedAfter: null, slopeAt: null, landed: false, ev: [] }
+        for (let t = 0; t < 60 * 12 && !st.landed; t++) {
+            const g = { left: false, right: false, up: false, down: false, a: false, b: false }
+            if (!s.air && s.lastSlope >= S35.PLANT_SLOPE && s.speed >= S35.PLANT_SPEED) g.a = true
+            if (extra) extra(s, g, st)
+            const n0 = s.events.length
+            S35.step(s, g)
+            st.ev.push(...s.events.slice(n0))
+            if (s.events.slice(n0).includes('plant')) { st.planted = true; st.vy = s.vy; st.speedAfter = s.speed; st.slopeAt = s.lastSlope }
+            if (st.planted && !s.air) st.landed = true
+        }
+        return { s, ...st, ev: st.ev.join(' ') }
+    }
+
+    ok('#3941 slice 35 the gate lives in one place — PLANT_SLOPE 0.70, PLANT_SPEED 3.0, PLANT_GAIN 0.9, PLANT_KEEP 0.45 exported, and the ollie branch consumes them at the call site with the climb convert, the tax and the payout (read = commit form, slice-34 doctrine)',
+        (simRaw35.match(/export const PLANT_SLOPE = 0\.70/g) || []).length === 1
+        && /export const PLANT_SPEED = 3\.0/.test(simRaw35)
+        && /export const PLANT_GAIN = 0\.9/.test(simRaw35)
+        && /export const PLANT_KEEP = 0\.45/.test(simRaw35)
+        && /if \(slope >= PLANT_SLOPE && s\.speed >= PLANT_SPEED\) \{/.test(simRaw35)
+        && /s\.vy = OLLIE_VY \+ climb \* PLANT_GAIN \+ s\.rig\.pop \* RIG_POP/.test(simRaw35)
+        && /s\.speed \*= PLANT_KEEP/.test(simRaw35)
+        && /TRICK_PTS\.WallPlant \+ Math\.round\(climb \* 30\)/.test(simRaw35))
+
+    ok('#3941 slice 35 the payout is clean-landing-only by construction — the plant pays inside land() below the bail return, so an unfinished rotation eats the verb with the chain',
+        simRaw35.indexOf("bailedAir')") < simRaw35.indexOf("if (at && at.plant) {")
+        && /if \(at && at\.plant\) \{\s*const paid = addTrick\(s, 'WallPlant', at\.plantPts\)/.test(simRaw35))
+
+    ok('#3941 slice 35 the geometry outlives the gate — the whole PIPE wall (0.56) and BOTH kickers (0.63/0.42) peak below PLANT_SLOPE: every lip the bot pops stays an ollie; only the quarterpipe (0.86+) and the rims plant',
+        S35.PLANT_SLOPE > 0.63 && (() => {
+            const slopeAt = (x, z, hx, hz) => (parkHeight(x + hx * 0.05, z + hz * 0.05) - parkHeight(x - hx * 0.05, z - hz * 0.05)) / 0.1
+            let pipeMax = 0, kickMax = 0, wallMax = 0
+            for (let i = 0; i <= 20; i++) { const x = -25 + i; pipeMax = Math.max(pipeMax, slopeAt(x, -6, 1, 0)) }
+            for (let i = 0; i <= 14; i++) { const z = 1 + i * 0.25; kickMax = Math.max(kickMax, slopeAt(4, z, 0, 1)) }
+            for (let i = 0; i <= 24; i++) { const z = 8 + i * 0.25; wallMax = Math.max(wallMax, slopeAt(-15, z, 0, 1)) }
+            return pipeMax < 0.60 && kickMax < 0.70 && wallMax > 0.80
+        })())
+
+    ok('#3941 slice 35 the climb converts — press A pumping up the quarterpipe and vy − OLLIE_VY is exactly 0.9·speed·slope at the press (pre-tax speed = speed_after ÷ KEEP, slope = lastSlope at the press tick), and the pop is bigger than any ollie could give at that speed',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const r = plantRun(sd)
+            if (!r.planted || r.vy === null) return false
+            const climb = (r.speedAfter / S35.PLANT_KEEP) * r.slopeAt
+            const vyOllie = 4.6 + (r.speedAfter / S35.PLANT_KEEP) * 0.16
+            return Math.abs((r.vy - 4.6) - S35.PLANT_GAIN * climb) < 1e-9 && r.vy > vyOllie
+        }))
+
+    ok('#3941 slice 35 the height is bought with the ride — horizontal drive survives the plant at KEEP 0.45 (a pumped 4.3 m/s climb leaves the wall at ~1.9, never the full run)',
+        [7, 3, 42].every((sd) => {
+            const r = plantRun(sd)
+            const climb = r.speedAfter / S35.PLANT_KEEP
+            return r.planted && S35.PLANT_KEEP === 0.45 && climb > 3.5 && climb < 5.5 && r.speedAfter < climb * 0.5
+        }) && S35.TRICK_PTS.WallPlant === 120)
+
+    ok('#3941 slice 35 a clean plant landing pays WallPlant at raw base+climb, joins the chain, funds the meter and rides amplitude — mega off a pumped climb, and the line banks it like any chain',
+        [7, 3, 42].every((sd) => {
+            const r = plantRun(sd)
+            const paid = r.ev.match(/trick:WallPlant:(\d+)/)
+            return r.planted && r.ev.includes('plant:paid') && !!paid
+                && parseInt(paid[1], 10) >= S35.TRICK_PTS.WallPlant
+                && r.s.charge >= 1 && /bigair|megair/.test(r.ev)
+        }) && (() => {
+            const r = plantRun(7)
+            let ev = r.ev
+            for (let t = 0; t < 120 && r.s.chain.length; t++) { const n0 = r.s.events.length; S35.step(r.s, {}); ev += ' ' + r.s.events.slice(n0).join(' ') }
+            return ev.includes('bank')
+        })())
+
+    ok('#3941 slice 35 the floor is honest — a 2.2 m/s climb pressed mid-wall pops an ollie, never a plant; flat ground never plants at any speed (slope domain)',
+        [7, 42].every((sd) => {
+            const s = S35.makeGame(sd, 'run'); s.phase = 'play'
+            s.x = -15; s.z = 11.5; s.y = parkHeight(-15, 11.5); s.vy = 0; s.heading = Math.PI / 2; s.speed = 2.2
+            let ev = ''
+            for (let t = 0; t < 40; t++) {
+                const g = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (!s.air && s.lastSlope >= 0.70) g.a = true   // press steeply — the SIM decides ollie vs plant
+                const n0 = s.events.length
+                S35.step(s, g)
+                ev += ' ' + s.events.slice(n0).join(' ')
+                if (ev.includes('ollie') || ev.includes('plant')) break
+            }
+            return ev.includes('ollie') && !ev.includes('plant')
+        }) && (() => {
+            const s = S35.makeGame(7, 'run'); s.phase = 'play'
+            s.x = 5; s.z = -10; s.y = 0; s.vy = 0; s.heading = 0; s.speed = 6
+            S35.step(s, { a: true })
+            return s.events.includes('ollie') && !s.events.includes('plant')
+        })())
+
+    ok('#3941 slice 35 a bail eats the verb — flip blind just before touchdown and the air bails with no plant:paid and no WallPlant in the chain',
+        (() => {
+            const s = S35.makeGame(7, 'run'); s.phase = 'play'
+            s.x = -15; s.z = 9; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = 6
+            let planted = false, landed = false, ev = []
+            for (let t = 0; t < 60 * 12 && !landed; t++) {
+                const g = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (!s.air) {
+                    g.b = true
+                    if (!planted && s.lastSlope >= S35.PLANT_SLOPE && s.speed >= S35.PLANT_SPEED) g.a = true
+                } else if (s.vy < -3.6 && s.airTrick && s.airTrick.t > 0.3) g.b = true
+                const n0 = s.events.length
+                S35.step(s, g)
+                ev.push(...s.events.slice(n0))
+                if (s.events.slice(n0).includes('plant')) planted = true
+                if (planted && !s.air) landed = true
+            }
+            const j = ev.join(' ')
+            return planted && j.includes('bail') && !j.includes('plant:paid') && !j.includes('WallPlant')
+        })())
+
+    ok('#3941 slice 35 the plant is a landed trick for the Revert — staged on the pipe wall still rolling ≥ REVERT_SPEED, the same landing pays plant AND revert (call-site pinned)',
+        /Math\.abs\(at\.spin\) > 0 \|\| at\.plant === true/.test(simRaw35)
+        && (() => {
+            const s = S35.makeGame(7, 'run'); s.phase = 'play'
+            s.air = true; s.x = -27; s.z = -6
+            s.y = parkHeight(-27, -6) + 0.01
+            s.heading = 0; s.speed = 5; s.vy = -1.2
+            s.chain = ['Grab']; s.chainPts = 60
+            s.airTrick = { t: 1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, plant: true, plantPts: 120 }
+            for (let i = 0; i < 30 && s.air; i++) S35.step(s, {})
+            return s.events.join(' ').includes('revert') && s.events.join(' ').includes('plant:paid')
+        })())
+
+    ok('#3941 slice 35 the rig rides the convert — a crown deck (+8 pop units) raises the plant by exactly 8·RIG_POP, barefoot is the floor',
+        (() => {
+            const vyOf = (rigUnits) => {
+                const s = S35.makeGame(7, 'run'); s.phase = 'play'
+                if (rigUnits) S35.applyRig(s, rigUnits)
+                s.x = -15; s.z = 9; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = 6
+                for (let t = 0; t < 60 * 12; t++) {
+                    const g = { left: false, right: false, up: false, down: false, a: false, b: true }
+                    if (!s.air && s.lastSlope >= S35.PLANT_SLOPE && s.speed >= S35.PLANT_SPEED) g.a = true
+                    S35.step(s, g)
+                    if (s.events.includes('plant')) return s.vy
+                }
+                return null
+            }
+            const b = vyOf(null), r = vyOf({ pop: 8, roll: 0, land: 0, save: 0 })
+            return b !== null && r !== null && Math.abs((r - b) - 8 * RIG_POP) < 1e-9
+        })())
+
+    ok('#3941 slice 35 the attract never plants — witness v0 19380/t1035 and searched v3 20702/t1023 byte-stable on five seeds, plant silent in every loop it rides',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const s = S35.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) S35.step(s, botPad(stateOf(s), bot))
+            return s.score === 19380 && s.tick === 1035 && s.won && !s.events.join(' ').includes('plant')
+        }) && [7, 3, 42, 101, 999].every((sd) => {
+            const s = S35.makeGame(sd, 'run'); s.phase = 'play'
+            const bot = makeSearchBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) S35.step(s, searchPad(s, bot))
+            return s.score === 20702 && s.tick === 1023 && s.won && !s.events.join(' ').includes('plant')
+        }))
+
+    ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits LAST (after push), mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
+        COACH.HINTS.some((h) => h.id === 'plant' && h.text === 'A ON THE WALL — PLANT = BIG AIR')
+        && coachRaw35.indexOf('!f.push') < coachRaw35.indexOf("if (!f.plant")
+        && /if \(!f\.plant && rolling\(st\) && fin\(st\.slope\) && st\.slope >= 0\.70\s*&& fin\(st\.speed\) && st\.speed >= 3\)/.test(coachRaw35)
+        && !COACH.DEMO_BASE.includes('plant') && !Object.values(COACH.LOOP_EXTRA).some((v) => v.includes('plant'))
+        && !COACH.DEMO_BEATS.includes('plant'))
+
+    ok('#3941 slice 35 the coach speaks the truth — steep climb at 4 m/s with the older beats demonstrated names plant; a flat or slow ride does not; validFlags keeps the eighth key; and the demo never speaks it (slice-13 honesty): on a slope the attract still names its honest pump word, and with every DEMO word spent on the same wall pickDemo stays silent on plant',
+        COACH.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.85, speed: 4 }, { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1 }) === 'plant'
+        && COACH.pickHint({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.85, speed: 2 }, { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1 }) !== 'plant'
+        && COACH.validFlags({ v: 1, plant: 1 }).plant === 1
+        && COACH.pickDemo({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.85, speed: 4 }, {}) === 'pump'
+        && COACH.pickDemo({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.85, speed: 4 }, { pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1 }) === null)
+
+    ok('#3941 slice 35 the cabinet wires the verb — the chip retires on the PAYOUT (`plant:paid` → markBeat), not the launch press, the stick thuds and the payout pops, and physics stay frozen: RUN_V 7',
+        /=== 'plant:paid'\) markBeat\('plant'\)/.test(cabRaw35)
+        && /e === 'plant'\) \{ AC\.playNoise/.test(cabRaw35)
+        && /e === 'plant:paid'\) \{ AC\.playSweep/.test(cabRaw35)
+        && S35.RUN_V === 11)
 }
 
 if (MUT) {
