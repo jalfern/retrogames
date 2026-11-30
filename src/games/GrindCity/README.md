@@ -1554,8 +1554,65 @@ witness preservation, and the one-place source/park law) and one mutant `lipcatc
 sim state is unchanged (only latch geometry moved), so every stored line and replay
 resumes as-is.
 
+## Push off (#3941 slice 29): the plazas have a verb (#3406)
+
+Jon's playtest from his iPhone (#3406): *"need more inherent momentum. i kinda
+stall out."* The park says why: pump needs a transition (`slope > 0.18`), and
+the plazas have none — so every line crossing flat ground bled toward the
+CRUISE_MIN 2.2 m/s crawl (the QA fix for the dead-stop case, #3414) and the
+only way back to speed was to find a slope. Between features, the game felt
+like it was fighting you.
+
+New verb (`sim.js`, grounded branch): **on flat ground (gm < 0.18) a held
+crouch is a kick-push** — `PUSH_GAIN` 1.0 m/s², capped at `PUSH_CAP` 6.5 m/s.
+The domains are disjoint by construction: pump needs `slope > 0.18` and
+`|slope| ≤ gm`, so a crouch on flat can only ever be a push, and a crouch on
+the transition can only ever be a pump — one crouch, one verb, no double dip.
+The cap is the honest part: nobody kicks efficiently at 7 m/s, and push is how
+you *earn* back cruise speed, not free MAXV. Off mid-manual (a tail balance
+has no foot free to kick); off in the air (B is grab/flip there). The slice-20
+roll wink rides the gain exactly like the pump — nicer wheels push harder.
+
+The reciting bots learned it (`planner.js`): a stalled crawl below 5 m/s on
+flat, grounded, non-grind ground gets kicks. The witness line still scores
+EXACTLY **19280** with the same win shape (zero bails, one revert) and
+finishes at tick **1203** instead of 1286 — the attract now *shows* the
+momentum instead of the stall.
+
+Deliberately NOT included: loosening the bleed (`ROLL`/`CARVE`). A global carry
+moves every arrival speed the thinking attract's commit-bar and letter corridor
+were calibrated against — measured on seed 7: the richer physics makes the
+searcher commit a bigger gap flip (lands fast, fine), the second launch off the
+far deck then slams the uphill at 0.8 m/s, and the recovery crawl past the
+horizon loses letter A and the run. That is a re-grind of the search's value
+law (see "Honest gaps"), not a tweak — the verb is the shipped fix.
+
+Harness: `npm run grindcheck` (+9 slice-29 laws — the flat gain seed-invariant,
+the cap and above-cap silence, the byte-identical steep-face coast, manual and
+air exclusion, the roll-wink on push, the one-place source law, the frozen-score
+faster-line witness, the byte-identical searched line, and all five signature
+loops clean) and six mutants (`pushoff`, `pushcap`, `pushslope`, `pushmanual`,
+`pushroll`, `pushwitness`). One existing law re-grounded: slice 20's ROLL twin
+read the twins' speeds at a fixed tick of a long chaotic route; the push shifted
+that phase, so the pump-vs-barefoot comparison now climbs the far pipe wall
+head-on (uniform gm, pump-only domain) — same law, deterministic probe. No
+RUN_V change (no new sim state).
+
 ## Honest gaps
 
+- **Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
+  never touch a button for — is still the old bleed (`ROLL` 0.045/s, `CARVE`
+  0.10). The push verb answers "i kinda stall out" (any stalled crawl is now
+  one held crouch out of), but a looser bleed would answer it further; it is
+  held back because the thinking attract's letter corridor and commit-bar are
+  calibrated against the exact bleed (measured: a looser bleed wins letter E
+  the wrong way and loses letter A in the post-landing crawl — see "Push off"
+  above). Re-grounding the searcher's value law (a soft landing must cost its
+  future ticks) is the honest next stage, not a threshold tweak.
+- **Open since #3941 slice 29:** the coach chips never name the push, and the
+  thinking attract (loop v3) never kicks — its route lives in rollouts, and
+  push-on-flat there changes every candidate's value. The reciting loops show
+  the verb; v3 still crawls its flats.
 - **Still open after #4173:** only the deck rack hangs per-brand graphics —
   helm, pad and skate rows share one silhouette per slot (the swim cap reads
   like the halo, the hi-top like the court king). The deck marks law makes the
