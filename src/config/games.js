@@ -692,6 +692,10 @@ export const GAMES = [
         component: AsteroidsGame,
         label: 'ASTEROIDS',
         theme: 'dark',
+        // #4203 art pass — the attract PRESS line and the shared bottom footer
+        // are two bottom-centre texts; the game owns its bottom band (Frogger
+        // #3436 precedent), so the shell footer opts out.
+        footer: 'none',
         description: 'Destroy asteroids and saucers. Watch out for debris!',
         controls: ['Arrow Up: Thrust', 'Arrow Left/Right: Rotate', 'Space: Shoot', 'Shift: Hyperspace (panic jump)', WATCH_HELP + ' — the hunter that survives the seeded sweep clears the field']
     },
