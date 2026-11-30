@@ -526,6 +526,46 @@ const chipRig = () => page.evaluate(() => {
         JSON.stringify({ rig: b.rig, c2 }))
 }
 
+// #3941 slice 23 — the pocket stacks and pays: a pads-only card (no lid) banks
+// its first save off a clean bank line, cashes it on a washed grind, and the
+// chip walks READY → BANK {pct}% with the residue it actually holds.
+{
+    const padsKit = {
+        v: 2, wallet: 5, socks: false, deck: 'neon', buyback: false,
+        owned: { deck: ['neon'], helm: [], pad: ['fullkit'], skate: ['flats'] },
+        wear: { helm: 'cap', pad: 'fullkit', skate: 'flats' },
+    }
+    await page.evaluate((k) => { window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k)) }, padsKit)
+    await page.reload()
+    await waitForHook()
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    const p0 = await st()
+    r.check('a pads-only card funds nothing yet: land 6, no lid, empty pocket — the chip shows no save tell (#3941 slice 23)',
+        p0.rig.land === 6 && p0.rig.save === 0 && p0.saveLeft === 0 && p0.saveBank === 0,
+        JSON.stringify({ rig: p0.rig, saveLeft: p0.saveLeft, saveBank: p0.saveBank }))
+    await page.evaluate(() => window.__grindTest.teleport({ chain: ['Manual'], chainPts: 10, chainClean: 0 }))
+    await page.waitForFunction(() => window.__grindTest.state().saveLeft === 1, { timeout: 4000 })
+    const p1 = await st()
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /SAVE READY/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    const pc1 = await chipRig()
+    r.check('one banked line buys one save: full-kit pads deposit 1.2, the save lands in the pocket with 0.2 slack, and the chip reads SAVE READY (#3941 slice 23)',
+        p1.saveBank === 0.2 && p1.saveLeft === 1 && pc1 && Number(pc1.op) > 0 && /SAVE READY/.test(pc1.text) && !/SPENT/.test(pc1.text),
+        JSON.stringify({ saveBank: p1.saveBank, pc1 }))
+    await page.evaluate(() => window.__grindTest.teleport({ grind: { ri: 0, t: 0.5, bal: 5, vt: 0, travel: 1, trickle: 0, drift: 0 } }))
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'tumble', { timeout: 4000 })
+    const p2 = await st()
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', { timeout: 8000 })
+    const p3 = await st()
+    await page.waitForFunction(() => { const el = document.querySelector('[data-q="rig-chip"]'); return !!el && /BANK \d+%/.test(el.textContent) }, { timeout: 4000 }).catch(() => {})
+    const pc2 = await chipRig()
+    r.check('one save cashes one slam in Chrome: the wash-out spends the pocket (scramble, feet kept) and the chip falls back to BANK 20% — the residue it really holds, never a fake SPENT (#3941 slice 23)',
+        p2.saveCnt === 1 && p2.saveLeft === 0 && p3.phase === 'play'
+        && pc2 && /BANK 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
+        JSON.stringify({ saveCnt: p2.saveCnt, saveLeft: p2.saveLeft, pc2 }))
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+}
+
 // #3941 slice 22 — the label rides one board: a canary-only card pays its
 // pure-pop vector and nothing else — no roll, no land, no save on the chip.
 {

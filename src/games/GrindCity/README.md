@@ -1174,7 +1174,50 @@ sentence never needs the lip); the 600 never scales, so late-game economy
 treats it as one flat wink; and the sentence never appears in the attract
 loop's searches (the bot doesn't know the spot exists yet).
 
+## Save banks (#3941 slice 23): pads are protection the run can earn
+
+THPS1's create-a-pro sold pads and helmets as protection — the kit you wore
+decided how loudly you hit the ground. Slice 20 gave the lid one free save per
+run; slice 23 makes the pads earn theirs: clean lines **fund the pocket**.
+
+- **The law** (`sim.js`): every chain bank with paid pad units deposits
+  `land × RIG_BANK` (0.2) into `saveBank`; when the bank crosses 1.0 it
+  buys one more save — `saveLeft + 1`, the remainder stays in the bank. The
+  lid still starts the run with its free save (`applyRig`). **One save cashes
+  one slam**: `bail()` spends exactly one (`saveLeft -= 1`) — the first two
+  slams of a loaded pocket are scrambles (0.45 s up), the third is the full
+  1.15 s tumble. The old spend-it-all law is dead.
+- **Protection, not immortality**: the pocket caps at `SAVE_MAX` 3 (the lid's
+  plus two banked), and funding stops at the cap — the bank freezes, it does
+  not hoard. Full kit (land 6) fills a save in one bank; the cheapest shells
+  (land 1) need five. Brands trade here too: FULL KIT absorbs everything,
+  CRASH TEST keeps rolling instead.
+- **Barefoot is the floor**: zero land units deposit nothing, so every bot
+  line, witness/searched pin and replay wire stays byte-identical (grindcheck
+  pins the witness recital to zero bank *and* zero pocket).
+- **Tells** (read = commit, #3233): the rig chip prints `⛑ SAVE ×n READY`
+  while saves stack, `⛑ BANK {pct}%` while the next one funds, `⛑ SPENT` only
+  when a lid rider has cashed theirs with nothing left; the bank landing says
+  `PADS BANKED +1 SAVE — n IN THE POCKET`, the cashed slam names what's left
+  (`SAVE — 2 MORE IN THE POCKET`), and `savebank` rings its own coin-drop,
+  quieter than the save it funds. `stateOf` carries `saveBank` (the same
+  fraction the law pays by).
+- **RUN_V 9→10**: sim state grew `saveBank`; v9 waiting lines retire once
+  (precedent slices 1/3/4/5/7/20/21).
+- **Proof**: grindcheck ALL GREEN 403 laws (+11: unit deposits with the exact
+  slack residue, barefoot zero-bank, one-save-one-slam across three slams, the
+  cap freezing funding, lid-on-top-of-bank, RUN_V/v9-refuse schema, chip+sfx
+  wiring, and the extended witness honesty), +5 mutants (`savebank` never
+  deposits, `savecash` reverts to spend-it-all, `savecap` hoards, `savedep`
+  pays barefoot, `savewire` mutes the coin).
+
+Honest residuals: the bank rides the chain economy, so a line that never banks
+never funds — mirrors the multiplier's law, deliberate; and the pocket is per
+run, never stored between runs (the tape stays barefoot).
+
 ## Cameras and the run replay (#3225)
+
+
 
 
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
@@ -1291,19 +1334,22 @@ sees every field the sim can carry.
   wink" below). **CLOSED by #3941 slice 22** — ~~the wink is flat — rung ×
   constant, no brand quirks.~~ Rows carry brand stat vectors: CANARY pops,
   HIGHWAY rolls, ALLEY is the speed board, the till never sells a row a
-  cheaper one dominates (see "The label rides" below). **Still honest:**
-  the save is per-run, never banked; attract showcases and the rival ghost
-  replay their lines barefoot (winks are of the run, not of the tape); the
-  classics' pads still never stopped a slam *this loudly*.
+  cheaper one dominates (see "The label rides" below). **CLOSED by #3941
+  slice 23** — ~~the classics' pads still never stopped a slam *this
+  loudly*.~~ Pads bank slam-saves now: clean lines fund the pocket, one save
+  cashes one slam, capped at three (see "Save banks" below). **Still honest:**
+  the pocket is per-run, never stored between runs; attract showcases and the
+  rival ghost replay their lines barefoot (winks are of the run, not of the tape).
 - **CLOSED by #3941 slice 18** — ~~there's no face behind the counter.~~ The
   keeper greets by context, refuses honestly and chatters while you browse
   (see "The keeper" above).
 - **CLOSED by #3941 slice 17** — ~~the shop sells decks only.~~ The shelf is
   four slots deep — helms, pads and skates dress the rider, and the socks are
   an asset. The catalog-depth half of that gap closed with **#3941 slice 19**:
-  24 rows wall-to-wall (decks 9, the other slots 5 each). **Still open:** gear
-  is cosmetic — the classics' pads never stopped a slam either, but there is
-  no gameplay wink at all.
+  24 rows wall-to-wall (decks 9, the other slots 5 each). ~~**Still open:**
+  gear is cosmetic — the classics' pads never stopped a slam either, but there
+  is no gameplay wink at all.~~ Closed by **#3941 slice 20** (rig units) and
+  then by **#3941 slice 23** (pads bank slam-saves).
 - **CLOSED by #3941 slice 10** — ~~Rider pose variety: every grab rides one arm and
   one tilt; spins, flips and grabs wear the same body.~~ The pose library shipped:
   four keyed grab silhouettes, spin look-over, flip tuck and switch mirror — see
