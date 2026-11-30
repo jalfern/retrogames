@@ -1107,6 +1107,22 @@ every unit into pop — the flat ladder reborn — and dies; the slice-20 rig
 family still dies too) and `npm run grindshopdrive` (+2 legs: brand rows
 print their own lines, a pure-pop card rides a pure-pop chip).
 
+## The voice (#4147 slice 23): the brand speaks first
+
+The shelf rows print the brand's own promise ahead of the units — slice 23
+adds a `voice` string per paid row, printed verbatim ahead of the exact
+stat numbers the sim pays by (`THE GAME` → `BUY IT BACK · POP +0.30 · ROLL
++8%`). The voice is adjectives only: short (≤ 24 chars), distinct per slot,
+and never a stat word, so it can never be mistaken for the units. Free
+(born-wearing) rows carry neither vector nor voice — the wink stays silent
+until the shelf means something.
+
+Harness: `npm run grindcheck` (+1 law — every paid row carries a distinct,
+unit-free voice, free rows stay silent, the cabinet prints voice then units;
+new mutant `rigvoice` drops the voice from the print and dies) and
+`npm run grindshopdrive` (the 69/69 pass keeps the slice-22 legs green —
+born-wearing rows stay silent, paid rows print voice + units).
+
 ## The stair-set spot (#3941 slice 21): DOWN & DOWN
 
 THPS1's parks were built around **spots** — a named obstacle line with its

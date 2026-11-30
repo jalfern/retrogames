@@ -34,16 +34,20 @@ export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 // is pure road, ALLEY is the speed board, CRASH keeps you rolling, the FULL
 // KIT absorbs. Decks carry pop/roll, skates roll/land, pads land/roll; the
 // helm's line is the save law (slice 20), so helms wear no vector.
+// Slice 23 (QA #4147) brands the COPY too: every paid row carries a `voice` —
+// the brand's own promise, printed ahead of its units on the shelf row (the
+// exact numbers the model pays by stay pinned; only the adjective is the
+// brand's). Born-wearing rows carry neither wink nor voice.
 export const GEAR = [
     { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0 },
-    { id: 'neon', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 } },
-    { id: 'maple', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 } },
-    { id: 'canary', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 } },
-    { id: 'panda', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0, st: { pop: 2, roll: 2 } },
-    { id: 'feeble', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200, st: { pop: 4, roll: 1 } },
-    { id: 'violet', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 } },
-    { id: 'midnight', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 } },
-    { id: 'game', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 } },
+    { id: 'neon', voice: 'NIGHT GLOW', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 } },
+    { id: 'maple', voice: 'RAW WOOD', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 } },
+    { id: 'canary', voice: 'PURE POPPERS', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 } },
+    { id: 'panda', voice: 'STREET RED', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0, st: { pop: 2, roll: 2 } },
+    { id: 'feeble', voice: 'GRITTY GOLD', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200, st: { pop: 4, roll: 1 } },
+    { id: 'violet', voice: 'SPEED CRAZE', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 } },
+    { id: 'midnight', voice: 'QUIET PLAZA', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 } },
+    { id: 'game', voice: 'BUY IT BACK', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 } },
 ]
 
 // Slice 17 — the rest of the counter. Every slot opens with what the skater
@@ -52,24 +56,24 @@ export const GEAR = [
 // HALO is the slot's flex, the FULL KIT the armored top rung.
 export const HELMS = [
     { id: 'cap', name: 'PLAZA CAP', cost: 0, color: 0xf7a51b, metal: 0 },
-    { id: 'cranium', name: 'CRANIUM CAP', cost: 4, color: 0xe8503a, metal: 0 },
-    { id: 'swim', name: 'SWIM CAP', cost: 6, color: 0x36e0ff, metal: 0 },        // slice 19: the pro-shop junk-brand classic
-    { id: 'bucket', name: 'BUCKET HELM', cost: 8, color: 0x9aa4b0, metal: 0.4 },  // hardware-store armour, DIY era
-    { id: 'halo', name: 'HALO CHROME', cost: 12, color: 0xcfd6de, metal: 0.95 },
+    { id: 'cranium', voice: 'HARD KNOCK', name: 'CRANIUM CAP', cost: 4, color: 0xe8503a, metal: 0 },
+    { id: 'swim', voice: 'THE POOL DECK', name: 'SWIM CAP', cost: 6, color: 0x36e0ff, metal: 0 },        // slice 19: the pro-shop junk-brand classic
+    { id: 'bucket', voice: 'HARDWARE DIY', name: 'BUCKET HELM', cost: 8, color: 0x9aa4b0, metal: 0.4 },  // hardware-store armour, DIY era
+    { id: 'halo', voice: 'GLORIOUS GLARE', name: 'HALO CHROME', cost: 12, color: 0xcfd6de, metal: 0.95 },
 ]
 export const PADS = [
     { id: 'none', name: 'BARE BONES', cost: 0, color: 0x000000, kit: 0 },
-    { id: 'shell', name: 'SHELL SHINS', cost: 5, color: 0xf7a51b, kit: 1, st: { land: 1 } },
-    { id: 'knees', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1, st: { land: 1, roll: 1 } },
-    { id: 'crash', name: 'CRASH TEST', cost: 12, color: 0x7dffb0, kit: 2, st: { land: 1, roll: 2 } },   // crash and keep rolling
-    { id: 'fullkit', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2, st: { land: 4 } },             // absorbs everything
+    { id: 'shell', voice: 'ALL THE STYLE', name: 'SHELL SHINS', cost: 5, color: 0xf7a51b, kit: 1, st: { land: 1 } },
+    { id: 'knees', voice: 'THE KNEE BEAT', name: 'KNEE ARMOUR', cost: 8, color: 0x23262e, kit: 1, st: { land: 1, roll: 1 } },
+    { id: 'crash', voice: 'WALK AWAY', name: 'CRASH TEST', cost: 12, color: 0x7dffb0, kit: 2, st: { land: 1, roll: 2 } },   // crash and keep rolling
+    { id: 'fullkit', voice: 'ABSORB IT', name: 'FULL KIT', cost: 18, color: 0x1c1f27, kit: 2, st: { land: 4 } },             // absorbs everything
 ]
 export const SKATES = [
     { id: 'socks', name: 'HOUSE SOCKS', cost: 0, color: 0xeef1f5, sole: 0xc9ced6, metal: 0 },
-    { id: 'foam', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0, st: { land: 1 } },
-    { id: 'hiway', name: 'HIGHWAY HIGH', cost: 7, color: 0xffd35e, sole: 0x2a2410, metal: 0, st: { roll: 2 } },   // slice 19: hi-top, road-trip yellow — pure road
-    { id: 'court', name: 'COURT KING', cost: 9, color: 0xffffff, sole: 0xe8503a, metal: 0.1, st: { roll: 1, land: 2 } },  // slice 19: the basketball holdover — stable ankles
-    { id: 'flats', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85, st: { roll: 2, land: 2 } },
+    { id: 'foam', voice: 'SOFT START', name: 'FOAM RUNNERS', cost: 4, color: 0x36e0ff, sole: 0xffffff, metal: 0, st: { land: 1 } },
+    { id: 'hiway', voice: 'THE ROAD TRIP', name: 'HIGHWAY HIGH', cost: 7, color: 0xffd35e, sole: 0x2a2410, metal: 0, st: { roll: 2 } },   // slice 19: hi-top, road-trip yellow — pure road
+    { id: 'court', voice: 'THE OLD COURT', name: 'COURT KING', cost: 9, color: 0xffffff, sole: 0xe8503a, metal: 0.1, st: { roll: 1, land: 2 } },  // slice 19: the basketball holdover — stable ankles
+    { id: 'flats', voice: 'GOLD TOES', name: 'GOLD FLATS', cost: 12, color: 0xffd700, sole: 0x1a1200, metal: 0.85, st: { roll: 2, land: 2 } },
 ]
 
 // The four slots, in shelf order. `free` is the born-wearing id — never
