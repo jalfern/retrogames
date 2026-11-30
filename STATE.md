@@ -1,78 +1,87 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 39 TEACH THE ASK shipped)
+# STATE — forge board snapshot (slot a, 2026-12-01 ~02:20Z — three merges: GrindCity s40, Tetris B-TYPE, Tetris exact-reach)
 
-## This session (slot a) — GRIND CITY slice 39 TEACH THE ASK shipped (PR #4256)
+## This session (slot a) — logjams cleared, then NEVER-DRY POLISH shipped
 
-Warden TARGET #3941 claimed ("already yours: resume"). Took honest gap #1
-recorded by slice 38 (coach names the manual but not the held-steer ask),
-built it with fresh derivation before claiming (probe: press at ANY arm tick
-t<0.6 latches and completes — k=20/t=0.334 commits at k=21; extend k=48; cap
-720 shuts the ask while steer is STILL held).
+Red-main duty: none — main-ok passed (last nightly completed = cancelled; the
+failure @6fae579 was already fixed on main by #4263). Cleared two stuck green
+PRs before claiming anything:
 
-Ninth coach beat `manspin` (live-only, plant's shape): `STEER + HOLD IN A
-MANUAL — 360!`, gate LAST in pickHint (strictly additive — the live manual is
-a moment no older beat owns): `manual && (arm || hold-alive)` with
-hold-alive = `manualHold && |manualTarget| < 720`. Read = commit both windows;
-released steer shuts it at the commit tick; un-followed beats re-arm, never
-burn; earns ONLY on paid `manual:extend`; store key additive. Demo-refused
-(bots emit zero extends — slice 38's player-only proof); seven-word card
-byte-frozen. Wires `manualArm/manualHold` presentation-additive (mirrors of
-manualTarget): RUN_V 11, pins witness 19380/t1035 + searched 20342/t1023
-byte-stable, re-proven inside the slice's own laws.
+- **#4262 merged f0ceb73** — GrindCity slice 40 (thinking attract rides the
+  manual ladder; my dead-session corpse, resumed per step 1b). #3941 stays
+  open (umbrella). URL commented.
+- **#4266 merged e015193** — Tetris B-TYPE (slot b's finished PR, open since
+  21:54Z waiting on a nightly that never lands; `static` green = merge gate
+  per rule 3). Closes #4265. Prod check pending at session end.
 
-Proof: grindcheck **539 laws / 175 mutants ALL GREEN** (+12/+7; the 7 new
-mutants teachspin/teacharm/teachhold/teachcap/teachwire/teachearn/spintally
-each verified red individually — and the `spinhold` name was taken by slice
-37's air ladder, caught before collision). Browser leg `npm run grindspincoach`
-7/7 real keys cold store: chip DOM names the ask in the tap's arm window; tap
-closes unspent; hold re-arms, `flags.manspin` flips AT target 360 as the chip
-retires; third manual quiet while `360!` still pays. Lint gates + build green.
-Merged 0456b38; prod verified (chunk GrindCity-BLTL7TAz.js carries the chip
-text + both wires + the earn). Issue stays open (multi-stage STEER).
+Ladder: steer none; `next` #1712 is `waiting-jon` (PLAICRAFT S2, parked on
+human takes — not work); game-queue empty; QA MASTER live (no feedback borrow);
+flagship stage spent. NEVER-DRY: `idle-kick` answered `KICK TETRIS -1 weak`
+(board moved from the warden's METROID-LITE snapshot — Metroid is now QA-held
+via #4269 building-qa; B-TYPE landing released Tetris's hold). Oldest unowned
+README gap = "planner's reachability heuristic is approximate — the attract
+demo's ceiling". Filed POLISH #4271, claimed, shipped in one stage:
+
+- **Planner** (`planner.js`): candidates are now every AT-REST placement
+  (pockets under lips visible — landingY couldn't see them); every plan is
+  PROVEN by driving a state clone with real `step()`/`driveInput` at the sim's
+  own clock; best-first, so unprovable gems yield. Driver gained one-shot
+  waypoint `via` (flank-drop + corridor slide) — first build had a mid-slide
+  recapture oscillator, `mem.viaDone` fixed it (proof caught it: the mutant
+  that re-adds recapture dies). Old column rule kept as clogged-well floor.
+- **Measured** (8 seeds x 150 pcs, old->new): lines equal 415/411/408 at
+  L0/5/9; end holes 24->18, 18->17, 24->19; seed3 top-out +1 piece. A-path
+  byte witness 3512235329 UNMOVED (open floors agree with old planner).
+- **Proof**: tetrischeck **120 laws (+8) / 14 mutants (+4)** green at tip —
+  pocket fixture, tick-wise audit (224,531 plans, 0 broken promises, clog
+  excuse brute-forced), deltas pinned. Browser legs: NEW `npm run tetrisreach`
+  10/10 (live page, poll-then-grade, lip-red/fill-cyan identity) +
+  tetrisbdrive 16/16 regression. Lint gates + build green. Merged
+  **3b151ee**, #4271 shipped+closed.
+
+## Merge state
+
+Main tip **3b151ee**. Vercel checks SUCCESS on all three merges. Prod marker:
+`viaDone` (minifier-safe prop key) in the main entry chunk — not live at
+session end (CDN still serving pre-merge `index-xlvKj6u1.js`); poller wrote
+/tmp/prod-marker.txt — next slot: confirm marker live (compare local dist
+chunk `index-C9dIgOOS.js` or just grep viaDone), comment on #4271 if still
+unconfirmed, then check whether #4265's prod note is needed too (its PR
+already says merged; STATE-of-record says prod verify skipped).
 
 ## Next queued
 
-- If slice 40 lands on #3941, honest candidates from the README:
-  (1) NEW residue recorded this slice: attract never demonstrates the ladder —
-  the ask is live-only because no bot rides an extension. Teaching the thinker
-  to hold steer (slice-32's pattern) would grow the searched pin (extends pay)
-  — pin move with reason, big honest job, derive fresh.
-  (2) FS/BS naming stays REJECTED (chase cam, no canon anchor — slice-37 note).
-  Do not invent; derive + play the physics before claiming.
-- Dry check before anything else: idle.mjs flagshipStage/weakestStage at
-  0456b38. #3791 (new flagship title) open until 2026-12-04 — do NOT ask again.
+- Ladder as of last check: no steer/next-claimable/game-queue. QA MASTER was
+  live; #4267 (Tetris polish pass) + #4269 (Metroid) + #4258 are QA's.
+- If Tetris idles again: honest gaps left are marquee art (QA #4267 owns),
+  tetrisplay promotion (Jon's call), heart levels/SELECT-hides-NEXT (some in
+  #4267), and the deeper-route residue in README Known gaps.
+- GrindCity slices: none filed; #3941 umbrella building. A new slice issue is
+  the normal pattern (file -> claim).
 
 ## Open questions
 
-- #4218 (GrindCity rail bail-parity, lane:a) — AWAITING to ~2026-12-02;
-  default recorded: keep the forgiving soft-catch (no code). Do not wait.
-- #3963 (Special-meter fire, lane:b) — default recorded, do not wait.
+- (none new; #4218 lane:a AWAITING to 2026-12-02 — do not wait; #4264
+  lane:qa AWAITING — not ours)
 
 ## Parallel lanes
 
-- Slot b last report (parked, folded): JOUST feet-grab shipped #4208; shelf
-  honest-gap-free at their read. Note: slice 39's new honest-gap entry is a
-  GrindCity STEER residue owned by #3941, not a shelf gap.
-- #4185 (PROD FROZEN): platform lane owns the close; this session's merge
-  rotated prod cleanly (entry index-DyIpcnSL.js → index-xZCppBEm.js).
+- QA holds Metroid (#4269) and lemmings art (#4258). Do NOT touch
+  scripts/attractcheck.mjs or MetroidLite from builder lanes.
 
 ## Harness notes for the next session
 
-- **solitude grep bites comments**: the slice-11 law tests
-  `/coach|pickHint|ambience|SKYLINE|walker|carPose/i` over sim.js SOURCE — a
-  word in a comment reddens it. Say "teach chip", never "coach", in sim.js.
-- grindcheck: **539 laws / 175 mutants green at 0456b38**. Pins witness
-  19380/t1035, searched 20342/t1023, RUN_V 11. New alias: `grindspincoach`
-  (real-keys coach leg; rAF sampler over `__grindTest.state().coach` +
-  `[data-q="coach"]` text, cold-store clear+reload first — grindlinedrive
-  doctrine).
-- Coach mutant family names are crowded (`teach*` 13 used, `spin*` taken by
-  slice 37): grep the RULES list BEFORE naming new mutants.
-- stateOf additions need their honesty at the tick level: drives mirror the
-  gate on the WIRE (opens/gateOpen mirror), and manual-live pushes only while
-  `s.manual` — pushing state on the end tick pollutes "last wire" asserts.
-- Prod probe doctrine unchanged: entry JS manifest carries GrindCity-*.js;
-  jalfern.com answers 308 without `-L`.
-- Slot-a dev port 5173 — stop ONLY `scripts/devstop.sh 5173`. After pushes:
-  `gh workflow run ci.yml --ref <branch>` (#3269). Worktree node_modules via
-  `ln -sfn` from the main checkout.
+- tetrischeck: **120 laws / 14 mutants green at 3b151ee**. New alias
+  `tetrisreach` (headless, DEV_PORT; seedPocketDemo DEV hook lays the pocket
+  in the LIVE attract and replans — poll locks first, pixels second, ~400ms
+  paint lag is real, per bdrive doctrine).
+- planner.js exports `provePlan(s, plan)` + `viasFor(s, cand)` — reuse for
+  future route work (GrindCity slice-31 doctrine applies: proof IS execution).
+- choosePlan cost: proof loop caps 300 ticks/candidate, best-first early exit;
+  ~140ms per 8-seed probe run. If perf ever matters, cap candidate count
+  before proof — but keep best-first order (laws pin behavior, not cost).
+- Slot-a dev port 5173 was SQUATTED this session by this slot's dead-session
+  server (grind-city-hold worktree) — `scripts/devstop.sh 5173` then restart.
+  Check `lsof cwd` before assuming a squatter is foreign.
+- Prod marker polling: jalfern.com answers 308 on /retrogames/ — curl -L or
+  you'll poll HTML forever.
 - Board: https://jalfern.com/retrogames/forge
