@@ -15,6 +15,7 @@
 import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash } from '../src/games/SpyHunter/sim.js'
 import { STAGES, L1, L2, L3 } from '../src/games/SpyHunter/script.js'
 import { plan } from '../src/games/SpyHunter/planner.js'
+import fs from 'node:fs'
 
 const MUT = process.argv.includes('--mutate')
 let pass = 0
@@ -310,6 +311,25 @@ if (MUT) {
     tryMut('offMax=inf (grass is pavement)', flat({ offMax: 1e9 }), grassProbe)
     tryMut('boatFire=inf (the river goes quiet)', flat({ boatFire: 100000 }), boatProbe)
     tryMut('bonus=10 (double-dipping pays)', () => { const save = { points: CFG.points.bonus }; CFG.points.bonus = 10; return save }, bonusProbe)
+}
+
+// #4198 (ART.md bar 3): the oil slick is glossy oil, not a pothole. Pinned at
+// source level like the pacman hem (#4193 law): the sheen must ride the WORLD tick
+// (pause freezes mid-shimmer, replays match hash for hash), stay clipped inside the
+// slick, and stay all-dark — a glowing slick would read as road, the very misread
+// this pass fixes.
+{
+    const idx = fs.readFileSync(new URL('../src/games/SpyHunter/index.jsx', import.meta.url), 'utf8')
+    ok(/const drift = Math\.floor\(gs\.tick \/ 9\)/.test(idx), 'the oil sheen shimmers off the WORLD tick, not wall time (#4198)')
+    ok(/ellipse\(o\.x, o\.y, o\.w \/ 2 - 1, 6, 0, 0, Math\.PI \* 2\); ctx\.clip\(\)/.test(idx), 'the sheen is clipped inside the slick — no oil outside the puddle (#4198)')
+    const oilBlock = idx.slice(idx.indexOf('for (const o of gs.oils)'), idx.indexOf('// boats'))
+    const order = ['ctx.save()', 'ctx.clip()', 'Math.max(4, o.w >> 2), 1)', 'ctx.restore()'].map((m) => oilBlock.indexOf(m))
+    ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], `oil draw order save<clip<glint<restore, got ${order.join('<')} (#4198)`)
+    const sheen = idx.match(/const OIL_SHEEN = \[([^\]]+)\]/)
+    const cols = sheen ? [...sheen[1].matchAll(/#([0-9a-f]{6})/g)].map((m) => m[1]) : []
+    ok(cols.length >= 4, `OIL_SHEEN has ${cols.length} colors — need >= 4 for an iridescent sheen (#4198)`)
+    const dark = cols.length > 0 && cols.every((c) => [0, 1, 2].every((i) => parseInt(c.slice(i * 2, i * 2 + 2), 16) < 0x60))
+    ok(dark, 'an OIL_SHEEN color is too bright — the slick must still read as oil (#4198)')
 }
 
 console.log(`\nhuntercheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
