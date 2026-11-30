@@ -1097,6 +1097,9 @@ export function stateOf(s) {
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
         airGrab: s.air && s.airTrick && s.airTrick.grab ? s.airTrick.grab : null,
+        // #3941 slice 37: the held-spin target on the state wire — QA legs read
+        // what the rider committed (and whether the hold grew it) while airborne.
+        airSpin: s.air && s.airTrick ? s.airTrick.spin : 0,
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,

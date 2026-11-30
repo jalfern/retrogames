@@ -5017,7 +5017,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const KILL_LINE = /if \(sd !== Math\.sign\(at\.spin\)\) at\.hold = false/
     const EXT_BODY = /else if \(Math\.abs\(at\.rot\) >= Math\.abs\(at\.spin\)\) \{\s*at\.spin \+= 180 \* Math\.sign\(at\.spin\)/
     const simMut37 = MUT === 'spinhold'
-        ? simRaw37.replace(KILL_LINE, ';')
+        ? simRaw37.replace(KILL_LINE, 'if (!s) at.hold = false')
         : MUT === 'spinext'
             ? simRaw37.replace('at.spin += 180 * Math.sign(at.spin)', 'at.spin += 90 * Math.sign(at.spin)')
             : MUT === 'spinprice'
@@ -5054,8 +5054,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         tick({ [dir]: true })   // hold starts on the first airborne tick
         let t = 1
-        while (t++ < 400 && s.air) tick(holdFor === null || t <= holdFor ? { [dir]: true } : {})
-        return { s, wire: wire.join(' '), msgs, chain: s.chain.join('+') }
+        const samples = []
+        while (t++ < 400 && s.air) {
+            tick(holdFor === null || t <= holdFor ? { [dir]: true } : {})
+            if (s.airTrick) samples.push({ spin: s.airTrick.spin, rot: s.airTrick.rot })
+        }
+        return { s, wire: wire.join(' '), msgs, chain: s.chain.join('+'), samples }
     }
     // live ollie press on flat ground — proves the takeoff wiring itself end to end
     const liveOllie = (dir = 'right', holdFor = null, seed = 7) => {
@@ -5103,6 +5107,27 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const r = spinAir('right', 40)
             const ext = (r.wire.match(/spin:extend/g) || []).length
             return ext === 1 && r.chain.includes('Spin 360') && !r.chain.includes('Spin 540') && !r.wire.includes('BAILED')
+        })())
+
+    ok('#3941 slice 37 the boundary is the half-turn — the grow happens ONLY at |rot| ≥ 180; a fraction-early extension (any 120–179 commit) is named on the tick it would happen',
+        (() => {
+            const r = spinAir('right', 40)
+            const i = r.samples.findIndex((p) => Math.abs(p.spin) >= 360)
+            return i > 0 && Math.abs(r.samples[i].rot) >= 180
+        })())
+
+    ok('#3941 slice 37 release is forever — dropping steer puts the hold down for the WHOLE air: re-pressing the same direction later cannot re-arm it (the freeze survives the finger, so a clean 360 stays a 360 and never chains into a doomed 540)',
+        (() => {
+            const s = S37.makeGame(7, 'run'); s.phase = 'play'
+            s.x = 0; s.z = -10; s.y = parkHeight(0, -10) + 0.01; s.vy = 8.5
+            s.speed = 6; s.heading = 0; s.air = true
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 180, hold: true }
+            const wire = []
+            const tick = (pad) => { const n0 = s.events.length; S37.step(s, pad); wire.push(...s.events.slice(n0)) }
+            let t = 0
+            while (t++ < 400 && s.air) tick(t <= 40 ? { right: true } : t <= 50 ? {} : { right: true })
+            const w = wire.join(' ')
+            return (w.match(/spin:extend/g) || []).length === 1 && s.chain.join('+').includes('Spin 360') && !s.chain.join('+').includes('Spin 540')
         })())
 
     ok('#3941 slice 37 reverse kills — steer flipped the OTHER way after an extend puts the hold down for the rest of the air (target frozen at 360, pays once)',

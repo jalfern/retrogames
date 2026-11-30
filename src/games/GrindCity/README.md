@@ -1891,6 +1891,53 @@ real Space press in the air commits ITS name (`state.airGrab`), the HUD msg
 line prints `{NAME} GRAB` while the air holds, the bank pays ≥ the grab's own
 price, bail and restart ride on, zero page errors.
 
+## Hold to spin (#3941 slice 37): big airs finally get asked for
+
+The park always HAD the air time: with `G = 9.8·1.35` and a 340°/s spin rate,
+any launch leaving the ground at vy ≳ 7 m/s hangs long enough for 360° and
+more — kicker and plant airs reach 11+. What it never had was the ASK:
+`spin = steer·180` was hard-wired at both takeoff sites and the air loop just
+rotated to that fixed target, so every 40-point 180 was a law of physics, not
+a choice. THPS (1999) drives rotation with a HELD direction — keep holding and
+the board keeps turning, release and the commit freezes. The board now does
+too: steer held CONTINUOUSLY toward the committed spin survives the half-turn
+boundary and the target grows another 180 (then another — 540, 720, whatever
+the air holds), the HUD speaks `360!` / `540!` on the msg wire at the moment
+of commitment, and a released or reversed steer puts the hold down for the rest
+of that air. The trick is named and priced by half-turns through the one
+`pay()` choke: `Spin 360` pays 2× base, `Spin 540` 3×, with switch and spell
+riding it like every other trick (read = commit, #3233). `n = 1` keeps the old
+bytes exactly — name `Spin`, price 40 — so a tap commits, freezes and pays the
+pre-slice trick. The risk comes free from the law the park already had: land
+short of the GROWN target by more than the existing 35° (+ rig pad) and the
+same `BAILED — landed it short` fires; concrete never softens, and rails stay
+the forgiving catch they are (#4218's posture — a rotation still turning when
+the rail arrives neither pays nor bails, rides the rail). SWITCH keeps its 180:
+`landsSwitch` keys on `|spin| === 180`, so a 360 lands regular — like the
+genre.
+
+**Player-only by construction, pins frozen.** The attract bots steer toward
+waypoints in the air, and a spin rotates the heading at 340°/s: by the time
+`rot` reaches the boundary, the waypoint error has REVERSED against the spin
+direction, so the bots' own steer kills `hold` before the extension tick —
+structurally, not by luck. Witness 19380/t1035 and searched 20702/t1023 are
+byte-identical on five seeds with `spin:extend` counted zero across every loop,
+and RUN_V stays 11 (the added `hold` flag is transient — packs resume with the
+old tap semantics by definition).
+
+Proof: `grindcheck` +10 laws — gate shape (one block, both commit sites carry
+`hold`), tap-pays-old-bytes, live extension wire (`spin:extend` + `360!`),
+release-freeze, reverse-kill, flat-pop bail risk, economy through `pay()` with
+stance, switch exclusion, one helper pair at BOTH pay sites (rail-pays-concrete
+stays one law), and the player-only freeze itself. +5 mutants: `spinhold`
+(release stops killing — tap semantics die), `spinext` (90° quarter-commits),
+`spinprice` (growth goes free), `spinname` (sizes lose their word), `spinbnd`
+(extend before the boundary). The browser leg is `npm run grindspindrive`:
+real Chrome, real keys — tap commits `airSpin = 180` and freezes it clean;
+hold grows the wire 180→360 mid-air with the HUD saying `360!`, and the same
+short air bails on the grown commit; a plant air grows, releases and LANDS it
+(plant + `Spin 360` in one chain); bail and restart ride on, zero page errors.
+
 ## Honest gaps
 
 - ~~**Open since #3941 slice 10, first recorded by this slice:** the pose
