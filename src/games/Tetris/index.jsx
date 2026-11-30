@@ -43,9 +43,10 @@ const TetrisGame = () => {
     // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
     const [sel, setSel] = useState({ type: 'A', level: 0, height: 0 })
     const selRef = useRef({ type: 'A', level: 0, height: 0 })
-    // selRef is the authoritative mirror (keyboard lives in the loop closure),
-    // so the updater derives from it, not React's prev.
-    const setSelBoth = (fn) => setSel(() => { const n = fn(selRef.current); selRef.current = n; return n })
+    // selRef is authoritative (the keyboard lives in the loop closure); compute
+    // OUTSIDE the updater — StrictMode double-invokes updaters, and a mutation
+    // in there would fire twice.
+    const setSelBoth = (fn) => { const n = fn(selRef.current); selRef.current = n; setSel(n) }
     const lastOptsRef = useRef({ mode: 'A', height: 0 })
 
     useEffect(() => {
