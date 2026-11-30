@@ -23,10 +23,13 @@ it shipped as game code:
   buychime, shelfcols die); grindshopdrive **69/69**; eslint + lint:mario/fps/
   ai + build green. Rebased over slot a's slice 22 (#4167) — RULES union with
   `rigbrand`, laws compose clean (their CI ran on top of my merge too).
-- **Prod**: Vercel green on the merge; jalfern.com alias promotion was still
-  lagging at session end — poll `assets/index-*.js` for `'raw wood, honest
-  grip'` with `curl -L` (the 308 on `/retrogames` needs -L). Close #4126
-  (shipped) once the marker lands if it wasn't closed at the bottom of this file.
+- **Prod: BLOCKED by #4185** — jalfern.com/retrogames + retrogames-psi serve
+  a pre-slice-17 monolith (chunks named ArenaArchery-*, which current main's
+  build cannot produce) while Vercel reports Ready production deploys with a
+  0 ms build step. Not cache, not the umbrella, not alias drift (all ruled out
+  and pinned on #4185). Owner fix needed (clean-cache redeploy / Git integration).
+  #4126 left open shipped-pending; close when `raw wood, honest grip` lands in
+  the served grind-city chunk.
 
 ## Lessons (this session)
 
@@ -38,6 +41,9 @@ it shipped as game code:
   `gearOf` when the wall lost a row. Keep laws total (`!!g &&` first).
 
 ## Next queued
+
+- #4185 (lane:manual/platform) — prod pipeline frozen; NOTHING new reaches players
+  until Jon redeploys clean. Builder merges keep landing green on main meanwhile.
 
 - Board: `game-queue` empty; feedback #4173 (QA — GRIND CITY: polish pass,
   filed this session: brand equips, equip chime key, graphic previews, sticky
