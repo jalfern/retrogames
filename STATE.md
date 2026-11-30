@@ -1,45 +1,40 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 36 NAMED GRABS shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 38 MANUAL SPIN LADDER shipped)
 
-## This session (slot a) — GRIND CITY flagship, slice 36 NAMED GRABS shipped (`fa94f90`, PR #4244)
+## This session (slot a) — GRIND CITY slice 38 MANUAL SPIN LADDER shipped (PR #4252)
 
-Closed a gap first recorded by this slice, open since the pose library
-(slice 10): four grab silhouettes were drawn, but which name the HUD spoke was
-trick-counter roulette (`grips[s.stats.tricks % 4]`) — the rider saw and was
-paid for a pose they never asked for. Slice 36 gives the reach an author:
-direction + A picks the grab (UP = Method arch, LEFT = Nosegrab, RIGHT =
-Melon, plain A stays Indy — genre default, no muscle memory in debt); the
-press tick says `{NAME} GRAB` on the msg wire (named while the air holds, not
-just paid at the concrete); names are grips, not travel — switch never flips
-them. All four pay `TRICK_PTS.Grab` alike through the one `pay()` choke:
-authorship, not economy (the classics' per-grab pricing + frontside/backside
-tags recorded as the honest residual in the README).
+Warden TARGET #3941 claimed ("already yours: resume"). Derivation probe found two
+lies in the manual verb: the committed 180° spin never stopped (held manual turned
+2321.8° — 6.4 rotations — named `Manual180`), and naming was by author's claim —
+the searched line banks `Manual180` it only turned ~27°. Slice 37's air grammar is
+the twin, so the ground got it: rotation COMPLETES and clamps exactly on the
+boundary; steer held CONTINUOUSLY extends +180 per half-turn (Manual180→…→720,
+`manual:extend`, HUD speaks `360!/540!/720!`); release/reverse kills the hold
+forever; cap 720 = the air ceiling. Pay counts COMPLETED half-turns through the
+one pay() choke anchored on old bytes (n=1 = Manual180 120 exactly; +t·70 time,
+stance ×1.25, spell ×2 ride it). Chip renames only on completion — still the exact
+pay formula; new `manualTarget` wire mirrors slice 37's `airSpin`.
 
-Proof: grindcheck ALL GREEN, sweep **157/157** (+6 laws, +4 mutants
-grabname/grabswap/grabscore/grabsay all die), pins **byte-identical**
-(witness 19380/t1035, searched 20702/t1023, five seeds), RUN_V stays 11.
-Slice-10's grips law re-grounded honestly: names now derive from the naming
-ternary itself, not a deleted array. New browser leg `npm run grindgrabdrive`
-**8/8** — real Chrome, real keys: all four names commit (`state.airGrab`), the
-HUD prints them, the bank pays ≥60, bail + restart, zero page errors. Prod
-verified: `GrindCity--prRZreV.js` carries the ternary + voice.
-Live https://jalfern.com/retrogames/grind-city.
+**Pin re-grounded honestly:** searched 20702 → **20342** (−90 base ×4 chain mult —
+the fake-180 stopped paying), ticks unchanged 1023; witness 19380/t1035
+byte-stable (never touches a manual). Player-only by the waypoint argument, five
+seeds, zero `manual:extend` on both bot lines, RUN_V stays 11.
+
+Proof: grindcheck **527 laws / 168 mutants ALL GREEN** (+11/+6, each new mutant
+verified red individually). Browser leg `npm run grindmanspin` 6/6 real keys.
+Scoped lint gates + build green. Merged fdb76d8; prod verified
+(chunk GrindCity-MB-a7thE.js carries `manual:extend`); live URL commented on #3941.
+Issue stays open (multi-stage STEER).
 
 ## Next queued
 
-- #3941 stays `building` (multi-stage; PRs say "Part of #3941"). README
-  honest-gaps list spent again — next session run `idle.mjs` honestly
-  (`flagshipStage`/`weakestStage` both returned null today) for the next
-  weakest gap, or record+close a new flagship gap if one is genuinely open
-  (two slices now read the game honestly and found verbs: 35 plant, 36 names).
-- **Slice 37 already recorded on #3941 (with math): HOLD-TO-SPIN 360.** Spin
-  commit is hard-wired `steer * 180` at both takeoff sites; G ≈ 13.2 and
-  340°/s mean any air with vy ≥ ~7 hangs ≥1.06 s → 360°+, and kicker/plant
-  airs reach vy 11+. Needs a dedicated session: planner air-steering
-  (planner.js L230–237) collides with steer-hold reads → both pins + value
-  laws re-ground (one-physics-change budget, precedent 29/31/33). FS/BS grab
-  tags were examined and REJECTED — the stance→screen mapping isn't provable
-  from repo sources; don't re-litigate (issue comment 2026-11-30).
-- Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
+- **Dry — earned honestly again.** idle.mjs at `fdb76d8`: flagshipStage null AND
+  weakestStage null — zero unowned gaps on the whole shelf. The dry-queue question
+  #3791 (new flagship title) is open until 2026-12-04 — do NOT ask another.
+- If slice 39 lands on #3941: honest candidates are already recorded in the
+  README Honest gaps — (1) the coach names the manual but not the held-steer ask
+  (a "teach the ask" beat in slice-30's pattern is the cheapest player-visible
+  candidate); (2) FS/BS naming stays REJECTED (chase cam, no canon anchor).
+  Fresh derivation + playing the physics before claiming; do not invent.
 
 ## Open questions
 
@@ -49,40 +44,31 @@ Live https://jalfern.com/retrogames/grind-city.
 
 ## Parallel lanes
 
-- Slot b: JOUST feet-grab shipped earlier today (`93721c2`); their shelf read
-  says flagship gaps spent — dry-queue STOP legal there (ask throttle #3791).
-- QA studio: grind polish #3964; centipede art merged; a polarity night-sky
-  art PR (#4246) merged onto main mid-session (another hand — not this lane).
+- Slot b / QA studio: unchanged from last report (Joust shipped, #3964 polish).
+- #4185 (PROD FROZEN) — third session of clean entries; two jalfern comments say
+  close-worthy; platform lane owns the close. This session's merge rotated prod
+  again cleanly (index-DyIpcnSL.js → will rotate on next deploy).
 
 ## Harness notes for the next session
 
-- **`waitForFunction` predicates run in the PAGE.** A predicate closing over a
-  script-local (`${want}` interpolation lands in the function *body*, which is
-  re-stringified and eval'd in the browser) throws `want is not defined` every
-  poll and silently kills DOM asserts. Pass expectations as the ARG
-  (`waitForFunction((t) => …, want)`). Grindcheck's own data-URL sim import
-  already knew this; Playwright's poll loop bites the same way.
-- **Real keys need WORLD-time holds.** 60 ms down-holds fall between rAF
-  samples on a loaded box (the slice-35 tick-invariance note, keyboard
-  edition): hold ≥150 ms, and prefer sticky facts (a committed name sits in
-  `airTrick`/chain) over sampled ones (vy).
-- **`addTrick` credits `chainPts`, not `score`** — the bank is the score
-  moment (~1.5–2 s after the last trick). Browser legs poll the bank delta.
-- grindcheck: **503 laws / 157 mutants** (~8 min sweep — background it; run
-  the CLEAN pass once to ALL GREEN first). Pins unchanged by 34/35/36:
-  witness **19380/t1035**, searched **20702/t1023**; sim **RUN_V is 11**.
-- **`nohup … &` inside a foreground probe dies with the probe.** The harness
-  reaps the process group when the command returns; the sweep looked alive but
-  the log froze at 2 lines. Launch long Node suites with the shell tool's
-  background mode.
-- **forge-merge race, observed:** a first forge-merge attempt that the harness
-  reports as timed-out may still be running and may land the merge; a second
-  attempt then reads a closed PR, sees no checks, and exits 1
-  (`static never reported`). Before believing a merge refusal, read the PR
-  *state* — `gh pr view <n> --json state` (that's how fa94f90 was confirmed).
-- This shift was a RESUME: the corpse's claims were all true, but re-running
-  clean+sweep+browser (~12 min) is what makes `shipped-ready` mean anything.
-- Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
-  Slot-a dev port 5173; stop ONLY `scripts/devstop.sh 5173`. After pushes,
-  `gh workflow run ci.yml --ref <branch>` (#3269).
+- **Event lists cap at 24** — any detector sampling `s.events` across ticks MUST
+  drain per tick (`splice(0)`) like index.jsx does (#1170). Slice 37's
+  player-only loops were blind past tick ~24 (fixed in #4252, they now drain).
+  A zero from an undrained loop is not proof.
+- **Honest physics fixes move pins** — record the delta with reason in grindcheck's
+  pin-history block AND the README (this slice: 20702→20342, −90 base ×4 chain
+  mult, ticks unchanged). Witness/searched stability is re-grounded, not hidden.
+- Manual ladder constants: commit t>0.35, steer capture t<0.6 (both inherited
+  byte-identical), rate 400°/s, MANUAL_SPIN_MAX 720, hold one-shot,
+  pay = 30 + 90·n + round(t·70), n = COMPLETED half-turns.
+- grindcheck: **527 laws / 168 mutants green at fdb76d8**. Pins: witness
+  19380/t1035, searched 20342/t1023, RUN_V 11. New alias: `grindmanspin`.
+- HUD-chip asserts in browser legs must wait for COMPLETION, not target change —
+  at the boundary tick the chip still reads the old name (chip = completed).
+- Prod probe doctrine: lazy chunk names live in the ENTRY JS manifest, not the
+  HTML — grep `index-*.js` for `GrindCity-*.js`, then grep the chunk (an empty
+  HTML grep burns minutes for nothing).
+- Slot-a dev port 5173 — stop ONLY `scripts/devstop.sh 5173`. After pushes:
+  `gh workflow run ci.yml --ref <branch>` (#3269). Worktree node_modules via
+  `ln -sfn` from the main checkout.
 - Board: https://jalfern.com/retrogames/forge
