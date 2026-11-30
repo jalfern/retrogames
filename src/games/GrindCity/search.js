@@ -192,7 +192,7 @@ export function rollout(s0, bot0, words, hz) {
 // weigh a deep Revert chain (+2450 bank) against a letter, and at 400 the
 // chain won — the searcher dropped letter E for a bigger trick and the run
 // could never win. A letter's true share outranks chain variance.
-const LETTER_FUTURE = 3000
+export const LETTER_FUTURE = 3000
 // Soft landings cost future ticks (#3941 slice 31): a board that touches down
 // rotated away from the direction the rollout started pointing owes the ticks
 // it will spend swinging back — at the sim's own air-rotation rate (340°/s =
@@ -201,11 +201,13 @@ const LETTER_FUTURE = 3000
 // owed tick costs more than a ridden one (the line earns ~16 pts/tick;
 // measured: the seed-7 crash arrived at 172° — 25 owed ticks).
 const SPIN_T = 340 / 60
-const SOFT_SWING = 30
+export const SOFT_SWING = 30
 const LAND_K = 40
-const owe = r => (r.land && r.swing > SOFT_SWING ? (r.swing - SOFT_SWING) / SPIN_T : 0)
+export const landOwe = (r) => (r.land && r.swing > SOFT_SWING ? (r.swing - SOFT_SWING) / SPIN_T : 0)
+const owe = landOwe
 const value = (r, base) => r.pts + LETTER_FUTURE * r.letters + (r.grindHit ? 120 : 0) +
     1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks - LAND_K * owe(r)
+export { value as searchValue }
 
 /** One tick of the thinking bot. `s` is the RAW sim state (this drives and
  *  rolls the real sim), bot from makeSearchBot. */
