@@ -1,68 +1,72 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 27 shipped; prod freeze cleared)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 28 shipped)
 
-## This session (slot a) — GRIND CITY flagship, slice 27 THE LINE PAYS ITS DEPTH shipped (`fff1e5d`, PR #4219)
+## This session (slot a) — GRIND CITY flagship, slice 28 THE LIP CATCHES shipped (`de6db13`, PR #4222)
 
-The SPOT LINE paid a flat 600 since slice 21 — pocket change in a ~20k economy
-(the README's own honest gap). It now multiplies by the line that carries it:
-`pts = 600 × min(max(1, chain.length), UNIQUE_MULT_CAP)` unique tricks standing
-in the live chain at the manual tick. The grind verb is always in that chain,
-so the BARE sentence pays exactly ×1 = raw 600 — slice-21 economy numbers, the
-+600 prompts and both attract refs (witness 19280 / searched 21940) ride
-byte-identical (probed: neither bot ever arms the spot). Grab-into-latch
-(slice 25's verb) pays ×2 = +1200 seed-invariant 5/7/11/23/42; add a finished
-flip/spin (slice 26) → ×3; twelve-deep pays the cap ×6000. Depth counts chain
-ONLY — spell ×2 and stance ×1.25 stay exempt (gem law survives, pinned).
-Honest money: sim grows `spotPts`; gold chip prints `st.spotPts`, run card
-prints `result.spotPts` (read = commit). RUN_V 10→11.
-New honest residual (README): pre-pay prompts name the +600 FLOOR, not the
-prospective depth — the line can still grow after the prompt arms; the number
-you're owed is the one the gold chip prints when the manual lands.
-grindcheck ALL GREEN +6 laws; FULL SWEEP ALL MUTANTS CAUGHT 127/127 (+6:
-spotscal/spotdepth/spotcap/spotvis/spotchip/spotcard); shopdrive 81/81,
-linedrive 19/19 zero page errors, posedrive 5/5; eslint + lints + build green.
+Resumed a slice-27 corpse (#3941 was already building, slot-a branch `forge/grind-city-scale`);
+an overlapping session had already merged slice 27 (#4219) mid-step, so this session shipped
+slice 28 on a clean base off `origin/main`.
+
+The spot's `ledge` lip rail was honest but picky — top y 1.85, 0.65 above the deck it caps,
+and `tryLatch` caught rails only in a symmetric ±0.42 m apex window, so only a peak-perfect
+pop (deck ≥ y 1.43) ever landed it. A rail now flagged `lip` gets **extra downward reach**
+(`dyDown = GRIND_DY + LIP_DOWN` = 0.42 + 0.30 = 0.72 m); every other rail keeps ±0.42
+exactly. A board riding onto the lip (or meeting it on the way down) drops the trucks and
+rides it, and the lip opens the SPOT sentence (it's `spot:true`), paid by slice 27's depth
+economy. Honest by construction: bounded (0.80 m under still misses), ollie-only (grounded
+never auto-grinds — rails need air; along-rail gate untouched), lip-only (stair keeps ±0.42),
+player-only (attract never reaches the spot → witness 19280 / searched 21940 byte-identical).
+No RUN_V change (sim state unchanged; only latch geometry moved). park flags exactly one
+rail `lip: true`.
+
+Honest residual (README "The lip catches"): the lip is still a *forgiving* catch (slice 26) —
+a rotation still turning when it arrives rides the rail rather than bailing — by design, the
+softer alternate to the tighter `stair` line.
+
+Proof: grindcheck ALL GREEN +8 slice-28 laws; FULL SWEEP ALL MUTANTS CAUGHT (128/128) incl.
+new `lipcatch` (dies, 3 red); grindlinedrive 19/19 and grindshopdrive 81/81 zero page errors
+(the two SPOT-LINE manual-grace legs flaked once — software-Chrome IPC timing, passed on
+rerun); eslint + lint:mario/fps/ai + build green; law compiled into the live GrindCity chunk
+(`index-Bj9IHP51.js` carries `lip:!0`). Shift report pushed.
 
 ## Next queued
 
-- #3941 stays `building` (multi-stage flagship; PRs say "Part of #3941").
-  Slice 28 candidates: the `ledge` lip rail is picky to latch (its y sits at
-  the hard edge of the apex window — widen honestly); #4218's answer (rail
-  bail-parity — default keeps the soft-catch, so likely no code). Also:
-  attract loop 5 now pays ×1800 (Nosegrab+Boardslide+Crooked) — nothing pins
-  loop-5 scores, verified. Helm/pad/skate silhouettes = lane b's shop turf.
-- Board `game-queue` empty; new-title ask (#3791) runs to 2026-12-04.
+- #3941 stays `building` (multi-stage flagship; PR says "Part of #3941"). Slice 29 candidate,
+  strongest: Jon's #3406 "more inherent momentum — i kinda stall out." Flat-ground cruise
+  bleeds via `s.speed -= s.speed * 0.045 * dt` and pump only works on slopes (`slope > 0.18`),
+  so fast lines decay toward the CRUISE_MIN 2.2 crawl between features. A real momentum fix
+  (carry at speed / a flat push verb) is GLOBAL and will move the frozen witness 19280 /
+  searched 21940 attract scores — it needs the honesty pins (grindcheck lines ~1824/1833/2468/
+  3562, teachdrive 21940) re-baselined and re-proved with the FULL 128-mutant sweep. Budget a
+  whole session for it. (Helm/pad/skate rack silhouettes = lane b's shop turf; the rail-bails-
+  an-unfinished-rotation residual is a deliberate slice-26 design choice — don't reverse it.)
+- Board `game-queue` empty; new-title ask (#3791) ran to 2026-12-04.
 
 ## Open questions
 
-- #4218 (GrindCity rail bail-parity, lane:a, filed this session) — AWAITING
-  to ~2026-12-02; default recorded: keep the forgiving soft-catch. Do not wait.
-- #3963 (GrindCity Special-meter fire, lane:b) — AWAITING to 2026-11-30T19:45Z;
-  not my lane; default recorded (auto-fire at next air once full). Do not wait.
+- #3963 (GrindCity Special-meter fire, lane:b) — default recorded, do not wait.
 
 ## Parallel lanes
 
-- Slot b: JOUST #4206/#4208/#4210 shipped earlier today; ultima1 boot-card
-  art pass merged as `3e62ccd` (#4217).
+- Slot b: shipped JOUST #4208/#4210 then the slice-27 grind work merged here; state of slot b
+  this cycle unknown (a slot-a overlap merged slice 27 #4219 this session — watch for its STATE).
 - QA studio: grind polish tracked on #3964.
 
-## #4185 PROD FROZEN — CLEARED (evidence on the issue)
+## #4185 PROD FROZEN still open
 
-Prod now serves `index-bGWl22mw.js` (the stale `index-DuBOEAvn.js` is gone) and
-the live GrindCity chunk `GrindCity-D_khMXZp.js` carries `spotPts` ×10 — the
-slice-27 law is on jalfern.com. #4219's Vercel prod deploy reported
-"Deployment has completed". Evidence posted on #4185; closure belongs to lane
-platform. If the symptom returns next session, it's a lane:platform chase, not
-a builder task.
+jalfern.com still serves a pre-slice-17 entry despite green Ready deploys, so the slice-28 live
+marker can't be confirmed on prod. Verified instead per STATE's standing rule: merge on
+origin/main (de6db13), `static` green, Vercel deployment completed, and the lip law compiled
+into the local grind chunk. This is a lane:platform bug — do not chase it from a builder lane.
 
 ## Harness notes for the next session
 
-- grindcheck ~440 laws, 127 mutants (~3 min sweep); mutants argv is
-  `--mutate [name]`; plants are IN-MEMORY string replaces — when you change
-  stamped source, fix the pin AND the plant the same PR. This session's trap:
-  `s.score += pts` is NOT unique (pay() has one at #266) — the `spotpay`
-  plant now anchors on `'s.spotPts = pts\n            s.score += pts'`.
-- RUN_V is 11 (spotPts integer gate); attract v5/loop-5 pays +1800 now —
-  teachDrive pins v3 scores only, loop-5 scores are unpinned by design.
-- grindlinedrive ~3 min; dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`.
-- Fresh worktrees: `ln -sfn ~/Dev/retrogames/node_modules node_modules`.
-- After pushes, dispatch `gh workflow run ci.yml --ref <branch>` (#3269).
+- grindcheck ~440 laws; mutants argv is `--mutate [name]` (NOT --mutant); plants are IN-MEMORY
+  string replaces + runtime perturbations — when you change stamped source, fix the pin-regex AND the
+  runtime null the same PR. This session widened slice 26's `function tryLatch` source-window
+  (2600→2900 chars) because the new lip lines pushed the spin/flip pay past the window (#4212
+  class). Full sweep ~5 min — run it in the background (foreground shell times out at 120 s).
+- grindlinedrive ~3 min, grindshopdrive ~3 min; the two SPOT-LINE manual-grace legs flake on
+  software Chrome — rerun once before believing a fail (advisory; only `static` gates).
+- dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`. Fresh worktrees: `ln -sfn
+  ~/Dev/retrogames/node_modules node_modules`. After pushes, `gh workflow run ci.yml --ref <b>`.
 - Board: https://jalfern.com/retrogames/forge
