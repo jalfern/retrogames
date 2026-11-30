@@ -122,6 +122,38 @@ for (const n of [1, 2, 3, 4, 5]) {
     sheetBuilds && sheetRenders, `builds=${sheetBuilds} renders=${sheetRenders}`)
   r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
     /\\u00A0/.test(shellSrc), 'nbsp pairing present')
+  // #4152 — the bar verb line must sit WHOLE at desktop width. ULTIMA V ships
+  // the shelf's longest wall (8 pairs ≈ 585px at the card's own 11px/0.1em
+  // metrics) and the old 560px box stranded `· T TALK` alone on line two.
+  // Rebuild every title's bar legend from ITS OWN registry controls (words =
+  // first token, same law as #4140), measure at the legend div's own metrics,
+  // and refuse a box narrower than the widest line. Mutants: revert maxWidth
+  // to 560 → ULTIMA V (and I) go red; widen but shrink the font back later
+  // without widening the box → red again. Phones still wrap — only at verb
+  // boundaries, the #4145 nbsp law.
+  const barDiv = /style=\{\{([^}]*)\}\}>\s*\{legend\}\s*</.exec(shellSrc)
+  const barMax = barDiv ? +(/maxWidth:\s*(\d+)/.exec(barDiv[1]) || [])[1] : 0
+  const barFs = barDiv ? +(/fontSize:\s*(\d+)/.exec(barDiv[1]) || [])[1] : 0
+  const barLs = barDiv ? +(/letterSpacing:\s*'([0-9.]+)em'/.exec(barDiv[1]) || [])[1] : 0
+  const barPad = barDiv ? +(/padding:\s*'0 (\d+)px'/.exec(barDiv[1]) || [, '16'])[1] : 16
+  const barLineFor = async (n) => {
+    const idx = await readFile(new URL(`../src/games/Ultima${n}/index.jsx`, import.meta.url), 'utf8')
+    const barKeys = ((idx.match(/keys=\{\[([^\]]*)\]\}/) || [, ''])[1].match(/'[A-Z]'/g) || []).map((s) => s[1])
+    const label = `ULTIMA ${['I', 'II', 'III', 'IV', 'V'][n - 1]}`
+    const at = Math.max(gamesSrc.indexOf(`label: '${label}'`), gamesSrc.indexOf(`label: "${label}"`))
+    const nextAt = gamesSrc.indexOf('path:', at + label.length)
+    const ownBlock = at >= 0 ? (nextAt > at ? gamesSrc.slice(at, nextAt) : gamesSrc.slice(at, at + 2000)) : ''
+    const word = {}
+    for (const c of ownBlock.matchAll(/["']([A-Z]): ([^"']+)["']/g)) if (!word[c[1]]) word[c[1]] = c[2].split(/[\s/(]+/)[0].toUpperCase()
+    return barKeys.map((ch) => `${ch}\u00A0${word[ch] || '?'}`).join(' · ')
+  }
+  for (const n of [1, 2, 3, 4, 5]) {
+    const line = await barLineFor(n)
+    const px = line.length * barFs * (0.6 + barLs) // monospace advance + tracking
+    r.check(`ultima${n}: bar verb line fits the boot-card box on one line (#4152)`,
+      barDiv && barMax - 2 * barPad >= px,
+      `line=${line.length}ch≈${Math.round(px)}px box=${barMax - 2 * barPad}px`)
+  }
 }
 
 const until = (page, fn, secs, arg) =>
