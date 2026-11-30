@@ -1940,6 +1940,15 @@ short air bails on the grown commit; a plant air grows, releases and LANDS it
 
 ## Honest gaps
 
+- **Recorded by #3941 slice 37 (the issue carried it since the slice-36
+  wrap), deliberately NOT closed:** spins are named by SIZE (`Spin 360`,
+  `Spin 540`) but not by direction — the classics price the same rotation
+  frontside vs backside by which way the rider faces it. With a chase cam
+  there is no canonical facing anchor in the repo's sources to derive FS/BS
+  from, and an inverted naming law is worse than a named gap (the slice-37
+  design note on #3941 records the rejection with reasons). The size ladder
+  is the honest half.
+
 - ~~**Open since #3941 slice 10, first recorded by this slice:** the pose
   library drew four grab silhouettes, but which name the HUD spoke and the
   chain paid was trick-counter roulette — nothing the rider did chose it.~~

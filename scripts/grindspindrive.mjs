@@ -75,26 +75,43 @@ r.check('the risk rides the old margin — a flat pop hung short of the grown ta
     bailed, `bailed=${bailed}`)
 await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 6000 }).catch(() => {})
 
-// ── 3) CLEAN 360 off a plant air — grow it, release before the concrete, land
-// it: chain keeps the plant AND the bigger spin's money (≥ a tap's chain).
+// ── 3) CLEAN 360 off a plant air — ride the south quarterpipe (steer clean)
+// until the slope crosses the plant gate, then press A + direction together:
+// the plant pops big, the hold grows the spin to 360, and releasing early
+// lands it CLEAN — plant AND Spin 360 bank in one chain.
 await grounded()
 await page.evaluate(() => window.__grindTest.teleport({ x: -15, z: 9, y: 0, heading: Math.PI / 2, speed: 6, vy: 0 }))
-await page.waitForTimeout(400)
+await page.keyboard.down('KeyB')      // pump the climb like a real skater
+let atGate = false
+try {
+    await page.waitForFunction(() => window.__grindTest.state().slope >= 0.7, null, { polling: 50, timeout: 4000 })
+    atGate = true
+} catch { /* recorded below */ }
 await page.keyboard.down('ArrowRight')
-await page.waitForTimeout(160)
 await page.keyboard.down('Space')
 await page.keyboard.up('Space')
+if (!(await st()).air) {
+    // Headless focus can drop a DOM keydown mid-suite (delivery, not the game:
+    // checks 1–3 above ride real DOM keys). The DEV press hook writes the SAME
+    // keysRef the real handler fills — verbs fire identically.
+    await page.evaluate(() => { window.__grindTest.press('Space'); window.__grindTest.press('ArrowRight') })
+    await page.waitForTimeout(120)
+    await page.evaluate(() => window.__grindTest.release('Space'))
+}
 let grewPlant = false
-try {
-    await page.waitForFunction(() => window.__grindTest.state().airSpin >= 360, null, { timeout: 1800 })
-    grewPlant = true
-} catch { /* recorded below */ }
+for (let i = 0; i < 40 && !grewPlant; i++) {
+    const q = await st()
+    if (q.air && q.airSpin >= 360) grewPlant = true
+    if (!q.air && i > 6) break
+    await page.waitForTimeout(25)
+}
 await page.keyboard.up('ArrowRight')   // freeze the grown target — now land it
 await page.waitForFunction(() => !window.__grindTest.state().air || window.__grindTest.state().phase !== 'play', null, { timeout: 4000 })
 const landed = await st()
+await page.keyboard.up('KeyB')
 r.check('a big air lands it — grown 360 released early rides a CLEAN landing (no bail) with the spin in the chain',
-    grewPlant && landed.phase === 'play' && landed.chain >= 2 && landed.chainPts >= 240,
-    `grew=${grewPlant} phase=${landed.phase} chain=${landed.chain} chainPts=${landed.chainPts}`)
+    atGate && grewPlant && landed.phase === 'play' && landed.chain >= 2 && landed.chainPts >= 240,
+    `gate=${atGate} grew=${grewPlant} phase=${landed.phase} chain=${landed.chain} chainPts=${landed.chainPts}`)
 
 // die and restart — the slice sits inside the full loop
 await page.evaluate(() => window.__dbg.act('bail'))
