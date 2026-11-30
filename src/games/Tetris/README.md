@@ -3,9 +3,21 @@
 The 1989 NES cartridge on its own terms: a pure, audited simulation
 (`sim.js`) with a shell that only paints and listens (`index.jsx`).
 Verify with `npm run tetrischeck` — Node, no browser, the same code the tab runs.
+`npm run tetrisbdrive` walks the B-TYPE setup flow with real keys/taps in headless
+Chrome (needs the dev server on DEV_PORT, default 5173).
 
 ## What is exact (pinned by the harness)
 
+- **B-TYPE (the cartridge's fixed-lines game, #4265)**: complete 25 lines
+  and the game ends; "Game B differs from game A in that the level of the
+  game does not change" — gravity is pinned at the selected LEVEL for the
+  whole run; LINES counts the remaining lines down from 25; the clear pays
+  "real score + LEVEL No. x 1000 + HEIGHT x 1000" (capped at 999,999).
+  Setup: B from the attract opens GAME TYPE, then LEVEL 0-9 / HEIGHT 0-5
+  (keyboard arrows and fat tap buttons mirror each row). The A path is
+  byte-identical to the pre-B sim — witness hash 3512235329 (L0/seed7/
+  2000 ticks), and HEIGHT 0 advances the RNG not at all (the plain-B seed
+  streams exactly like its A twin).
 - **Line clear: the flash comes first.** Full rows blink white for
   `CLEAR_FRAMES` (30 ticks, 0.5s at 60Hz) while the board is frozen — the
   score waits for the shift, input is ignored, and the next piece does not
@@ -46,6 +58,13 @@ Verify with `npm run tetrischeck` — Node, no browser, the same code the tab ru
   gravity range is visible, not a level-9 loop.
 - **Look**: 8px beveled blocks, the side panel, the marquee art column and the
   3x5 font are drawn from the NES's style, not traced from its ROM.
+- **B-TYPE rubble (#4265)**: the manual names HEIGHT ("height of the random
+  blocks") but never the row counts — our table [0,3,5,8,10,12] is the
+  StrategyWiki NES page's. The hole pattern inside a rubble row is ours too:
+  two LFSR-open columns per row (never a completed row at spawn). The
+  manual's high-speed heart levels (hold A at the LEVEL screen, LEVEL+10)
+  are not implemented — and the clear bonus never needs the -10 correction
+  because of it.
 
 ## Files
 
@@ -72,4 +91,6 @@ Verify with `npm run tetrischeck` — Node, no browser, the same code the tab ru
 - Rotating pieces can slide behind overhangs like the real NES (no kicks), but
   the planner's reachability heuristic is approximate — that is the attract
   demo's ceiling, not the well's.
-- No B-Type (fixed lines), no double-buffered NEXT.
+- No double-buffered NEXT (the cartridge shows one; ours does too — keeping it
+  honest), and none of the cartridge's extras: no SELECT-hides-NEXT, no
+  three-name TOP SCORE table, no heart levels.

@@ -6,6 +6,11 @@
 
 export const PRESS = 'PRESS ANY KEY OR TAP'
 
+// #4265 — the door to the cartridge's setup flow (GAME TYPE → LEVEL/HEIGHT),
+// reached from the attract with B (the NES's second button, unused here for
+// rotation). A span on the attract block, mirroring the WATCH hint precedent.
+export const MODE_HINT = 'PRESS B FOR TYPE / LEVEL / HEIGHT'
+
 export const MESSAGES = [
     'ARROWS SLIDE · X / UP / SPACE TURNS',
     'DOWN SOFT-DROPS · NO HARD DROP, NO HOLD',
