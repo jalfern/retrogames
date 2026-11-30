@@ -1172,9 +1172,11 @@ Chrome can eat it whole.
 
 Honest residuals: the `ledge` lip rail is picky to latch (its y is the hard
 edge of the apex window — the `stair` rail is the intended line and the
-sentence never needs the lip); the 600 never scales, so late-game economy
-treats it as one flat wink. ~~the sentence never appears in the attract
-loop's searches~~ — **closed by slice 24** (the SPOT loop performs it, below).
+sentence never needs the lip); ~~the 600 never scales, so late-game economy
+treats it as one flat wink~~ — **closed by slice 27** (the payout rides the
+line's depth, see "The line pays its depth" below). ~~the sentence never
+appears in the attract loop's searches~~ — **closed by slice 24** (the SPOT
+loop performs it, below).
 
 ## Save banks (#3941 slice 23): pads are protection the run can earn
 
@@ -1362,6 +1364,44 @@ payout is a player-only verb. `grindcheck` adds four laws (flip-latch pays Flip,
 spin-latch pays Spin, the forgiving rail pays neither for a short rotation, a
 bare ollie banks only the grind) plus a margin-source law; the `fliplatcheat`
 mutant (the sim eats a finished board trick before the latch) dies on two red.
+
+## The line pays its depth (#3941 slice 27): the SPOT payout rides the chain
+
+Slice 21 paid the sentence raw 600. In a flagship economy where witness lines
+score ~19k and the searched line ~22k, a flat 600 is one wink — late-game
+economy treated the park's signature sentence as pocket change. It no longer
+does: the SPOT payout multiplies by the line that carries it.
+
+New law (`sim.js`, at the payout): `pts = SPOT_LINE_PTS × min(max(1,
+chain.length), UNIQUE_MULT_CAP)` — the unique tricks already standing in the
+live chain at the manual tick, capped at the chain bank's own ×10. The grind
+verb (the sentence's own latch) is always in that chain, so the **bare**
+sentence pays exactly ×1 = the old raw 600 — every slice-21 economy number,
+the chip prompts and both attract reference scores stay whole (probed: the
+witness and searched bots never even arm the spot; witness 19280 / searched
+21940 byte-identical). A grab re-pressed into the stair latch (slice 25's
+verb) is depth ×2 = **+1200**; add a finished flip or spin (slice 26's verbs)
+and the sentence pays ×3; twelve-deep pays the cap.
+
+The multiplier counts **chain depth only** — stance ×1.25 and spell ×2 still
+never touch the raw sentence (the gem-run law survives, pinned both ways).
+Honest money: the sim grows `spotPts` (what the sentence actually paid, 0
+until it does); the gold chip prints `SPOT LINE ✓ +<spotPts>` and the run
+card prints `result.spotPts` — read = commit, never a constant.
+
+Honest residual: the pre-pay prompts (`SPOT · GRIND IT → LAND OUT +600`,
+`SPOT · LAND IT → MANUAL +600`) name the **floor**, not the prospective depth
+— the line can still grow after the prompt arms, so a live prospective number
+would over-promise in the other direction. The number you're owed is the one
+the gold chip prints when the manual lands. `RUN_V` 10→11 (`spotPts` integer
+law; v10 packs, truncations and junk refuse resume). `grindcheck` adds six
+laws (depth ×k, cap ×10, bare = raw 600, spotPts honesty, spell/stance
+exempt, grab-deepen +1200 seed-invariant, chip/card print the paid number)
+and six mutants — `spotscal` (scale never rides), `spotdepth` (floor inflated
+to ×2), `spotcap` (uncapped), `spotvis` (paid money hidden from state),
+`spotchip`/`spotcard` (constants back on the screen) — each dies alone; the
+slice-21 `spotpay` plant moved to the rewritten line (`s.score += pts`,
+#4212 lesson).
 
 ## Cameras and the run replay (#3225)
 

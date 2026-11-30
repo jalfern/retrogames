@@ -3439,7 +3439,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 {
     const IN = (a = false, b = false) => ({ left: false, right: false, up: false, down: false, a, b })
     const simRaw21 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const simMut21 = MUT === 'spotpay' ? simRaw21.replace('s.score += pts', 's.score += 0')
+    // s.score += pts alone is NOT unique (pay() has one too, #266) — anchor on
+    // the spotPts line so the plant hits the SPOT payout, not the chain bank.
+    const simMut21 = MUT === 'spotpay' ? simRaw21.replace('s.spotPts = pts\n            s.score += pts', 's.spotPts = pts\n            s.score += 0')
         : MUT === 'spotarm' ? simRaw21.replace('if (r.spot === true) s.spotArmed = true', 'if (false && r.spot === true) s.spotArmed = true')
             : MUT === 'spotfree' ? simRaw21.replace('if (s.spotArmed && s.spotOut && !s.spotDone && s.chain.length > 0)', 'if (s.chain.length > 0)')
                 : MUT === 'spotbank' ? simRaw21.replace('s.spotArmed = false; s.spotOut = false       // banking ends the sentence too (#21)', 's.spotArmed = true; s.spotOut = true')
