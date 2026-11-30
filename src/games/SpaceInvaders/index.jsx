@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, DIM, INFO_MSGS, estWidth } from './attract.js'
 import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_ROWS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -46,6 +46,25 @@ const drawSprite = (ctx, rows, x, y, col) => {
             if (rows[r][c] === '1') ctx.fillRect(x + c, y + r, 1, 1)
         }
     }
+}
+
+
+// #4139 — the attract prose earns its own well. Each line of the attract
+// screen (title, info, press, the wave stamp, the losing beat) gets a soft
+// oval scrim behind it: the live fleet stays visible at the edges, but the
+// type reads at a glance instead of printing through the dimmed world. The
+// soft fade keeps the diorama breathing — no hard HUD card.
+const proseWell = (ctx, cx, cy, halfW, halfH, alpha = 0.88) => {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(Math.max(1, halfW), Math.max(1, halfH))
+    const g = ctx.createRadialGradient(0, 0, 0.05, 0, 0, 1)
+    g.addColorStop(0, `rgba(0, 0, 0, ${alpha})`)
+    g.addColorStop(0.58, `rgba(0, 0, 0, ${alpha * 0.82})`)
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
 }
 
 const SpaceInvadersGame = () => {
@@ -447,24 +466,41 @@ const SpaceInvadersGame = () => {
                 if (done(world)) {
                     // #1906 — the attract losing moment (ART.md attract law): the
                     // demo's own GAME OVER beat, held ~2.5 s by attractOver.
+                    // Both lines of the beat live in their own well (#4139).
+                    const size = Math.max(12, Math.floor(viewW / 18))
+                    const labelY = viewH / 2 - 6
+                    proseWell(ctx, viewW / 2, labelY - size * 0.3, estWidth({ text: 'GAME OVER', size }) / 2 + 44, size * 1.25, 0.88)
                     ctx.fillStyle = '#ff3b30'
-                    ctx.font = `bold ${Math.max(12, Math.floor(viewW / 18))}px monospace`
-                    ctx.fillText('GAME OVER', viewW / 2, viewH / 2 - 6)
+                    ctx.font = `bold ${size}px monospace`
+                    ctx.fillText('GAME OVER', viewW / 2, labelY)
+                    const lineSize = Math.max(9, Math.floor(viewW / 32))
+                    const scoreText = `SCORE ${world.score}  WAVE ${world.wave}`
+                    const scoreY = viewH / 2 + 12
+                    proseWell(ctx, viewW / 2, scoreY - lineSize * 0.3, estWidth({ text: scoreText, size: lineSize }) / 2 + 44, Math.max(lineSize * 1.3, 26), 0.88)
                     ctx.fillStyle = '#ffffff'
-                    ctx.font = `${Math.max(9, Math.floor(viewW / 32))}px monospace`
-                    ctx.fillText(`SCORE ${world.score}  WAVE ${world.wave}`, viewW / 2, viewH / 2 + 12)
+                    ctx.font = `${lineSize}px monospace`
+                    ctx.fillText(scoreText, viewW / 2, scoreY)
                 } else {
-                    for (const l of attractFrame(attractTick, viewW, viewH)) {
+                    // #4139 — the wave-advance stamp takes the info line's own
+                    // slot for its beat (one message on the info line at a time),
+                    // instead of riding the press prompt below it.
+                    const banner = world.tick - waveBannerAt >= 0 && world.tick - waveBannerAt < 55
+                    const lines = attractFrame(attractTick, viewW, viewH)
+                        .filter((l) => !banner || !INFO_MSGS.includes(l.text))
+                    for (const l of lines) proseWell(ctx, l.x, l.y - l.size * 0.3, estWidth(l) / 2 + 44, Math.max(l.size * 1.35, 30))
+                    if (banner) {
+                        const bsize = Math.max(16, Math.floor(viewW / 14))
+                        const bText = `WAVE ${world.wave}`
+                        const bY = viewH * 0.42
+                        proseWell(ctx, viewW / 2, bY - bsize * 0.3, estWidth({ text: bText, size: bsize }) / 2 + 44, Math.max(bsize * 1.35, 34), 0.88)
+                        ctx.font = `bold ${bsize}px monospace`
+                        ctx.fillStyle = '#00e5ff'
+                        ctx.fillText(bText, viewW / 2, bY)
+                    }
+                    for (const l of lines) {
                         ctx.font = `${l.size}px monospace`
                         ctx.fillStyle = l.col
                         ctx.fillText(l.text, l.x, l.y)
-                    }
-                    // #1906 — an advance beat: the demo stamps the new wave for
-                    // a beat like the cabinet's wave table tick.
-                    if (world.tick - waveBannerAt >= 0 && world.tick - waveBannerAt < 55) {
-                        ctx.font = `bold ${Math.max(16, Math.floor(viewW / 14))}px monospace`
-                        ctx.fillStyle = '#00e5ff'
-                        ctx.fillText(`WAVE ${world.wave}`, viewW / 2, viewH / 2 + 48)
                     }
                 }
             } else if (done(world)) {
