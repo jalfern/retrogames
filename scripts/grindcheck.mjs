@@ -1124,8 +1124,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === undefined && r.score === 21940))
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
-    if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) demoMark('pump')", "stateOf(sim).slope > 0.18) void 0")
-    if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
+    if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
+    if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
     if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= demoFloor(demoId)', '(demoLit[demoId] || 0) >= 999')
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
     ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail, spot) only, pump observed in the bot input (slice 13; grown #4080; slice 24)',
