@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -395,7 +395,11 @@ const GrindCityGame = () => {
             setShopV({ ...shop })
             applyDeck(rig, styleOf(shop))
             applyWear(rig, wornSet(shop))
-            audioController.playTone(560, 0.05, 'square', 0.045)
+            // #4173 — the swap rings from its shelf: same root+rung ladder the
+            // buy chime walks, on the single-tap equip base (deck rung 0 keeps
+            // the old flat 560).
+            const ek = equipChime(slotOf(id)?.key, Math.max(0, slotOf(id)?.items.findIndex((g) => g.id === id) ?? 0))
+            audioController.playTone(560 * ek.k, 0.05, 'square', 0.045)
             say(keeperEquip(id), slotOf(id)?.key)
         }
         // The socks beat: cash the born-wearing socks in, once. Bare feet on
