@@ -1133,6 +1133,17 @@ const PitfallGame = () => {
             ctx.fillRect(0, 218, SCREEN_WIDTH, 66)
             ctx.fillStyle = '#4A7CA8' // $A6 horizon haze — lightens where sky meets the ground
             ctx.fillRect(0, 284, SCREEN_WIDTH, 66)
+            // Flat cloud wisps — sparse deterministic blocks in the $A6 haze tone,
+            // era flat fills: relief without an airbrush or an entropy source.
+            ctx.fillStyle = '#4A7CA8'
+            ctx.fillRect(120, 240, 70, 8)
+            ctx.fillRect(130, 232, 30, 8)
+            ctx.fillRect(120, 252, 45, 6)
+            ctx.fillRect(230, 262, 60, 6)
+            ctx.fillRect(455, 234, 55, 7)
+            ctx.fillRect(470, 226, 24, 8)
+            ctx.fillRect(665, 246, 48, 7)
+            ctx.fillRect(690, 238, 20, 8)
 
             // Canopy — layered green like original playfield graphics
             // Dark green base ($D2)
