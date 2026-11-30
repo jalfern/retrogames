@@ -9,13 +9,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
-import { MESSAGES, PRESS } from './attract.js'
+import { MESSAGES, PRESS, MODE_HINT } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, recordLiveTick, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { newGame, step, cellsOf, stateHash, PIECE_NAMES, SPAWN_X, SPAWN_Y, FIXED_DT, resting } from './sim.js'
+import { newGame, step, cellsOf, stateHash, PIECE_NAMES, SPAWN_X, SPAWN_Y, FIXED_DT, resting, linesRemain } from './sim.js'
 import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -39,6 +39,12 @@ const TetrisGame = () => {
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
     const lastLevelRef = useRef(0)
+    // #4265 GAME TYPE / LEVEL / HEIGHT — the cartridge's setup flow, opened
+    // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
+    const [sel, setSel] = useState({ type: 'A', level: 0, height: 0 })
+    const selRef = useRef({ type: 'A', level: 0, height: 0 })
+    const setSelBoth = (fn) => setSel((prev) => { const n = fn(selRef.current); selRef.current = n; return n })
+    const lastOptsRef = useRef({ mode: 'A', height: 0 })
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -94,6 +100,10 @@ const TetrisGame = () => {
                 } else if (e.t === 'level') {
                     audioController.playTone(880, 0.09, 'square', 0.07)
                     setTimeout(() => audioController.playTone(1175, 0.14, 'square', 0.07), 90)
+                } else if (e.t === 'complete') {
+                    // #4265 the 25th line of a B-TYPE game: the bonus lands.
+                    say('25 LINES!')
+                    ;[523, 659, 784, 1046].forEach((f, i) => setTimeout(() => audioController.playTone(f, 0.09, 'square', 0.08), i * 90))
                 } else if (e.t === 'over') {
                     audioController.playDeath()
                 }
@@ -108,18 +118,19 @@ const TetrisGame = () => {
                 try { localStorage.setItem('arcade.tetris.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.score, lines: s.lines, level: s.level, top: topScore })
+            setFinalInfo({ score: s.score, lines: s.lines, level: s.level, top: topScore, mode: s.mode, complete: s.complete === true })
             setSc('over')
         }
 
-        const startPlay = (level, seed) => {
+        const startPlay = (level, seed, opts = { mode: 'A', height: 0 }) => {
             lastLevelRef.current = level
+            lastOptsRef.current = { mode: opts.mode === 'B' ? 'B' : 'A', height: Math.max(0, Math.min(5, opts.height | 0)) }
             watchingRef.current = false; setWatching(false) // #1637 a new well starts in your hands
             playPlan = null; playMem = {}; watchSlides = 0
             seedCounter = (seedCounter * 1103515245 + 12345) >>> 0
             // #737: honor ?seed=N so a filed feedback report's seed replays this exact world.
             const pin = seed === undefined ? seedFromQuery() : null
-            gs = newGame(level, (pin != null ? pin : seed === undefined ? seedCounter : seed) >>> 0)
+            gs = newGame(level, (pin != null ? pin : seed === undefined ? seedCounter : seed) >>> 0, lastOptsRef.current)
             lockFlash = { cells: null, t: 0 }
             wasResting = false
             setFinalInfo(null)
@@ -127,6 +138,7 @@ const TetrisGame = () => {
             audioController.startMusic('tetris')
             audioController.setMusicStep(musicStep(level))
         }
+        startPlayRef.current = startPlay // #4265 for the setup screens' START button
 
         const buildDemo = (level = DEMO_LEVELS[0]) => {
             demo = newGame(level, DEMO_SEED)
@@ -186,9 +198,12 @@ const TetrisGame = () => {
             text5(ctx, 'TOP', X, FY + 26, '#0058f8', 1)
             text5(ctx, pad(Math.max(topScore, s.score), 6), X, FY + 34, '#f8f8f8', 2)
             text5(ctx, 'LINES', X, FY + 52, '#0058f8', 1)
-            text5(ctx, pad(s.lines, 5), X, FY + 60, '#f8f8f8', 2)
+            // #4265: B-TYPE prints the REMAINING lines (manual: "decreases
+            // from 25"); A shows lines completed.
+            text5(ctx, pad(linesRemain(s), 5), X, FY + 60, '#f8f8f8', 2)
             text5(ctx, 'LEVEL', X, FY + 78, '#0058f8', 1)
             text5(ctx, pad(s.level, 3), X, FY + 86, '#f8f8f8', 2)
+            if (s.mode === 'B') text5(ctx, `HEIGHT ${s.height}`, X, FY + 98, '#0058f8', 1)
             text5(ctx, 'NEXT', X, FY + 104, '#0058f8', 1)
             ctx.strokeStyle = '#f8f8f8'
             ctx.strokeRect(X - 0.5, FY + 112 - 0.5, 41, 41)
@@ -209,7 +224,7 @@ const TetrisGame = () => {
         const paint = () => {
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
-            const s = screenRef.current === 'attract' ? demo : gs
+            const s = screenRef.current === 'play' || screenRef.current === 'over' ? gs : demo
             if (!s) return
             const t = s.tick
             artColumn(ctx, 240, 0, H, t)
@@ -281,13 +296,32 @@ const TetrisGame = () => {
             if (MOVE_KEYS.has(code) || ROT_KEYS.has(code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
+                // #4265: B opens the cartridge setup (GAME TYPE → LEVEL/HEIGHT).
+                if (code === 'KeyB') { setSc('type'); return }
                 const lvl = startLevelFor(code)
                 startPlay(lvl === null ? 0 : lvl)
                 return
             }
+            if (sc === 'type') {
+                if (code === 'ArrowUp' || code === 'ArrowDown') setSelBoth((v) => ({ ...v, type: v.type === 'A' ? 'B' : 'A' }))
+                else if (code === 'Space' || code === 'Enter') setSc('level')
+                else if (code === 'KeyB' || code === 'Escape') setSc('attract')
+                return
+            }
+            if (sc === 'level') {
+                if (code === 'ArrowLeft') setSelBoth((v) => ({ ...v, level: (v.level + 9) % 10 }))
+                else if (code === 'ArrowRight') setSelBoth((v) => ({ ...v, level: (v.level + 1) % 10 }))
+                else if (code === 'ArrowUp') setSelBoth((v) => (v.type === 'B' ? { ...v, height: (v.height + 5) % 6 } : v))
+                else if (code === 'ArrowDown') setSelBoth((v) => (v.type === 'B' ? { ...v, height: (v.height + 1) % 6 } : v))
+                else if (code === 'Space' || code === 'Enter') {
+                    startPlay(selRef.current.level, undefined, { mode: selRef.current.type, height: selRef.current.height })
+                    return
+                } else if (code === 'KeyB' || code === 'Escape') { setSc('type'); return }
+                return
+            }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(lastLevelRef.current); return }
+                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(lastLevelRef.current, undefined, lastOptsRef.current); return }
                 setSc('attract'); return
             }
             if (pausedRef.current) return
@@ -315,7 +349,7 @@ const TetrisGame = () => {
             if (sc === 'attract') { startPlay(0); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                startPlay(lastLevelRef.current)
+                startPlay(lastLevelRef.current, undefined, lastOptsRef.current)
                 return
             }
             // #1637 a touch on the well means you want the wheel (the WATCH
@@ -347,11 +381,13 @@ const TetrisGame = () => {
         if (import.meta.env.DEV) {
             window.__tetrisTest = {
                 probe: () => {
-                    const s = screenRef.current === 'attract' ? demo : gs
+                    const s = screenRef.current === 'play' || screenRef.current === 'over' ? gs : demo
                     return {
                         screen: screenRef.current,
                         level: s.level, startLevel: s.startLevel, score: s.score, lines: s.lines,
                         over: s.over, tick: s.tick, locks: s.locks,
+                        mode: s.mode, height: s.height, linesRemain: linesRemain(s), complete: s.complete === true,
+                        sel: { ...selRef.current },
                         clearing: s.clearing ? { rows: s.clearing.rows, t: s.clearing.t } : null,
                         next: PIECE_NAMES[s.next], cur: s.cur ? {
                             type: PIECE_NAMES[s.cur.type], rot: s.cur.rot, x: s.cur.x, y: s.cur.y,
@@ -362,7 +398,20 @@ const TetrisGame = () => {
                         musicStep: audioController.music && audioController.music.playing ? audioController.music.stepDur : null,
                     }
                 },
-                start: (lvl = 0, sd) => startPlay(lvl, sd),
+                start: (lvl = 0, sd, opts) => startPlay(lvl, sd, opts),
+                // #4265: bank 24 B-TYPE lines, row 19 open at column 0, a
+                // vertical I parked over the gap — one drop completes the game.
+                seedBWin: () => {
+                    if (!gs || gs.over || screenRef.current !== 'play' || gs.mode !== 'B') return 'no live B well'
+                    gs.board.fill(0)
+                    gs.lines = 24
+                    for (let c = 1; c < 10; c++) gs.board[19 * 10 + c] = 9
+                    gs.cur = { type: 5, rot: 1, x: -2, y: 0 }
+                    gs.next = 2
+                    gs.g = 0
+                    gs.events.length = 0
+                    return 'row 19 open at col 0, the I sits above it'
+                },
                 watching: () => watchingRef.current, // #1637 watchcheck pilot drives these
                 watchSfx: watchSfxLog,
                 seedClear: (banked = 0) => {
@@ -401,6 +450,7 @@ const TetrisGame = () => {
                     { label: 'L0', run: () => { startPlay(0); return 'level 0' } },
                     { label: 'L9', run: () => { startPlay(9); return 'level 9' } },
                     { label: 'L18', run: () => { startPlay(18); return 'level 18' } },
+                    { label: 'B-TYPE L5 H3', run: () => { startPlay(5, undefined, { mode: 'B', height: 3 }); return 'B-TYPE level 5, height 3 (6 rubble rows)' } },
                     { label: 'FILL ROWS', run: () => {
                         if (!gs || gs.over || screenRef.current !== 'play') return 'no live well'
                         for (let r = 14; r < 20; r++) for (let c = 0; c < 9; c++) gs.board[r * 10 + c] = 2
@@ -437,6 +487,7 @@ const TetrisGame = () => {
         return () => {
             unexposeFeedbackState()
             if (import.meta.env.DEV) { if (window.__tetrisTest) delete window.__tetrisTest; unmountDbg(); unexposeGame() }
+            startPlayRef.current = null // #4265
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('pointerdown', onPointer)
@@ -448,6 +499,15 @@ const TetrisGame = () => {
     }, [])
 
     const handleResume = () => { setPaused(false); pausedRef.current = false }
+
+    // #4265 — JSX-side helpers for the setup screens. startPlay lives in the
+    // loop's closure; the effect hands it to this ref (assignment, not state).
+    const startPlayRef = useRef(null)
+    const setScState = (s) => { screenRef.current = s; setScreen(s) }
+    const startSel = () => {
+        const v = selRef.current
+        if (startPlayRef.current) startPlayRef.current(v.level, undefined, { mode: v.type, height: v.height })
+    }
     const play = screen === 'play'
 
     return (
@@ -470,6 +530,7 @@ const TetrisGame = () => {
                         <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                         <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
                         <span className="block mt-3 font-mono text-[10px] sm:text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</span>
+                        <span className="block mt-1 font-mono text-[10px] sm:text-[11px] tracking-widest text-amber-300/90">{MODE_HINT}</span>
                     </div>
                 </div>
             )}
@@ -481,12 +542,65 @@ const TetrisGame = () => {
                 </div>
             )}
 
+            {/* #4265 — the cartridge setup: GAME TYPE, then LEVEL/HEIGHT.
+                The pad stays hidden on menus (shell law), so every option is
+                a fat tap target; keyboard arrows mirror each row verbatim. */}
+            {(screen === 'type' || screen === 'level') && (
+                <div className="absolute inset-0 z-[65] bg-black/85 flex flex-col items-center justify-center text-center px-6 font-mono">
+                    <div className="w-[min(260px,80vw)]">
+                        <div className="text-cyan-300 text-lg font-bold mb-4 tracking-widest">{screen === 'type' ? 'GAME TYPE' : 'LEVEL / HEIGHT'}</div>
+                        {screen === 'type' ? (
+                            <div>
+                                {['A', 'B'].map((t) => (
+                                    <button key={t} type="button" data-q={`type-${t}`}
+                                        onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, type: t })) }}
+                                        className={`block w-full my-2 px-3 py-2 border-2 text-sm text-left ${sel.type === t ? 'border-cyan-300 text-cyan-200' : 'border-cyan-800 text-cyan-500'}`}>
+                                        {t}-TYPE <span className="text-[10px]">{t === 'A' ? 'ENDLESS - SPEED UP EVERY 10 LINES' : 'FIXED 25 LINES - SPEED PINNED'}</span>
+                                    </button>
+                                ))}
+                                <button type="button" data-q="next"
+                                    onPointerDown={(e) => { e.stopPropagation(); setScState('level') }}
+                                    className="mt-3 px-4 py-1 border-2 border-amber-300 text-amber-200 text-sm font-bold">
+                                    OK &#9654;
+                                </button>
+                            </div>
+                        ) : (
+                            <div>
+                                <button type="button" data-q="level"
+                                    onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, level: (v.level + 1) % 10 })) }}
+                                    className="block w-full my-2 px-3 py-2 border-2 border-cyan-300 text-cyan-200 text-sm text-left">
+                                    LEVEL {sel.level} <span className="text-[10px]">TAP OR LEFT/RIGHT</span>
+                                </button>
+                                {sel.type === 'B' && (
+                                    <button type="button" data-q="height"
+                                        onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, height: (v.height + 1) % 6 })) }}
+                                        className="block w-full my-2 px-3 py-2 border-2 border-cyan-300 text-cyan-200 text-sm text-left">
+                                        HEIGHT {sel.height} <span className="text-[10px]">TAP OR UP/DOWN</span>
+                                    </button>
+                                )}
+                                <button type="button" data-q="start"
+                                    onPointerDown={(e) => { e.stopPropagation(); startSel() }}
+                                    className="mt-3 px-4 py-1 border-2 border-amber-300 text-amber-200 text-sm font-bold">
+                                    START &#9654;
+                                </button>
+                            </div>
+                        )}
+                        <span className="block mt-4 text-[10px] tracking-widest text-cyan-400/80">
+                            {screen === 'type' ? 'UP/DOWN PICKS - SPACE GOES ON - B BACKS OUT' : 'SPACE STARTS - B BACKS OUT'}
+                        </span>
+                    </div>
+                </div>
+            )}
+
             {screen === 'over' && finalInfo && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-100 font-mono px-6">
                     <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>GAME OVER</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')} &middot; {finalInfo.lines} lines &middot; level {String(finalInfo.level).padStart(2, '0')}</p>
+                    {finalInfo.complete && (
+                        <p className="text-sm text-emerald-300 mb-1">B-TYPE CLEARED - 25 LINES, CLEAR BONUS PAID</p>
+                    )}
                     <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back at level {lastLevelRef.current}</p>
+                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back at level {lastLevelRef.current}{lastOptsRef.current.mode === 'B' ? ` (B-TYPE H${lastOptsRef.current.height})` : ''}</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

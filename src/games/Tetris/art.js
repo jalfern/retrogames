@@ -10,6 +10,8 @@ export const NES = [
     '#f80000', // Z  red
     '#00e8f8', // I  cyan
     '#a800cc', // T  purple
+    null,
+    '#7c7c7c', // 9  B-TYPE rubble (issue #4265) — neutral grey, no piece owns it
 ]
 
 const TILES = new Map()

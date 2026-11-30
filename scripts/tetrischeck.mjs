@@ -17,6 +17,7 @@ import {
     newGame, step, gravityFrames, GRAVITY, DAS_DELAY, DAS_REPEAT, SOFT_FRAMES,
     CLEAR_FRAMES, SCORE_LINES, SCORE_CAP, COLS, ROWS, SPAWN_X, SPAWN_Y, cellsOf, fits,
     drawPiece, lfsr16, levelFromLines, stateHash, SHAPES, PIECE_NAMES, resting,
+    B_TARGET, HEIGHT_ROWS, GARBO, linesRemain,
 } from '../src/games/Tetris/sim.js'
 import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from '../src/games/Tetris/planner.js'
 import { musicStep, TET_MUSIC_STEPS } from '../src/games/Tetris/music.js'
@@ -408,6 +409,136 @@ function autoplay(level, seed, maxPieces) {
     r.check('higher level = faster game: L9 reaches the same piece count with more lines or earlier over', c.lines >= a.lines || c.over, `L9 lines ${c.lines} vs L0 ${a.lines}`)
 }
 
+// ------------------------------------------------------- B-TYPE (#4265) ----
+// The cartridge's fixed-lines game, pinned against the 1989 manual's own words
+// (see sim.js for the quotes). The law first: A must not notice any of this.
+{
+    // Byte-witness for the A path: replan-every-tick L0/seed7/2000 ticks.
+    const s = newGame(0, 7)
+    for (let t = 0; t < 2000; t++) step(s, driveInput(s, choosePlan(s), {}))
+    r.check('#4265 the A path is byte-identical under the B machinery (L0 seed7 2000t)',
+        stateHash(s) === 3512235329 && s.score === 200 && s.lines === 5,
+        `hash ${stateHash(s)} score ${s.score} lines ${s.lines}`)
+    const a = newGame(0, 7)
+    r.check('#4265 defaults are A: no mode fields leak onto the old game',
+        a.mode === 'A' && a.height === 0 && a.complete === false && a.board.every((v) => v === 0),
+        `mode ${a.mode} height ${a.height}`)
+}
+{
+    // Manual: "game B where you play for the highest score at the 25th line";
+    // HEIGHT row counts are ours (StrategyWiki NES page), literal here so drift
+    // fails loudly.
+    r.check('B-TYPE target is the manual literal 25 lines', B_TARGET === 25, String(B_TARGET))
+    r.check('HEIGHT rows are the pinned table 0,3,5,8,10,12', HEIGHT_ROWS.join(',') === '0,3,5,8,10,12', HEIGHT_ROWS.join(','))
+}
+// Scripted clear: wipe the well, bank the line count, stand n full-width-minus-
+// column-0 rows on the floor, and let a vertical I drop into the open column.
+const forceClear = (s, n) => {
+    s.board.fill(0)
+    for (let r = ROWS - n; r < ROWS; r++) for (let c = 1; c < COLS; c++) s.board[r * COLS + c] = 9
+    s.cur = { type: 5, rot: 1, x: -2, y: 0 }
+    s.g = 0
+    s.events.length = 0
+    let guard = 0
+    while (!s.over && !s.events.some((e) => e.t === 'cleared') && guard++ < 1000) step(s, {})
+    return s
+}
+{
+    const b = newGame(0, 7, { mode: 'B', height: 0 })
+    r.check('B opens at 25 lines to go', linesRemain(b) === 25 && b.board.every((v) => v === 0), `remain ${linesRemain(b)}`)
+    forceClear(b, 1)
+    r.check('lines tick down as you clear (25 to 24)', b.lines === 1 && linesRemain(b) === 24, `remain ${linesRemain(b)}`)
+    b.lines = 9
+    forceClear(b, 1)
+    r.check('THE manual line: level does not change — 10 lines at L0 stay L0 (A would say L1)',
+        b.lines === 10 && b.level === 0 && !b.events.some((e) => e.t === 'level'),
+        `lines ${b.lines} level ${b.level}`)
+    r.check('A still levels where B does not (same seed, same 10 lines)',
+        (() => { const x = newGame(0, 7); x.lines = 9; forceClear(x, 1); return x.lines === 10 && x.level === 1 })())
+    b.lines = 23
+    forceClear(b, 1)
+    r.check('24 lines: not yet complete, level still pinned', b.lines === 24 && !b.complete && !b.over && b.level === 0)
+    r.check('the 25th line ends the game and speaks complete',
+        (() => {
+            forceClear(b, 1)
+            return b.lines === 25 && b.complete && b.over && b.events[b.events.length - 1].t === 'complete' && linesRemain(b) === 0
+        })(),
+        `over=${b.over} complete=${b.complete} last=${b.events[b.events.length - 1].t}`)
+}
+{
+    // Manual: "Clear score = real score + LEVEL No. x 1000 + HEIGHT x 1000."
+    const w = newGame(9, 7, { mode: 'B', height: 5 })
+    w.score = 0
+    w.lines = 24
+    forceClear(w, 1)
+    r.check('clear bonus is LEVELx1000 + HEIGHTx1000 (single at L9 = 400, bonus 14000)',
+        w.complete && w.score === 400 + (9 + 5) * 1000, `score ${w.score}`)
+    const capped = newGame(9, 7, { mode: 'B', height: 5 })
+    capped.score = 999000
+    capped.lines = 24
+    forceClear(capped, 1)
+    r.check('the clear bonus is capped like every other score', capped.complete && capped.score === SCORE_CAP, `score ${capped.score}`)
+}
+{
+    // HEIGHT rubble: rows from the floor, two open columns each, never a
+    // completed row, deterministic per seed. And HEIGHT 0 must not advance the
+    // RNG at all — a plain B seed then streams exactly like its A twin.
+    const zero = newGame(9, 7, { mode: 'B', height: 0 })
+    const twin = newGame(9, 7)
+    r.check('HEIGHT 0 leaves the well empty AND the piece stream untouched (rng equals the A twin)',
+        zero.board.every((v) => v === 0) && zero.rng === twin.rng && zero.next === twin.next,
+        `rng ${zero.rng}/${twin.rng}`)
+    const shapeOf = (s) => {
+        const rows = []
+        let full = 0
+        for (let r = 0; r < ROWS; r++) {
+            let rubble = 0, holes = 0
+            for (let c = 0; c < COLS; c++) { if (s.board[r * COLS + c] === GARBO) rubble++; if (!s.board[r * COLS + c]) holes++ }
+            if (rubble > 0) rows.push({ r, rubble, holes })
+            if (rubble === COLS) full++
+        }
+        return { rows, full }
+    }
+    const h3 = newGame(0, 4242, { mode: 'B', height: 3 })
+    const s3 = shapeOf(h3)
+    r.check('HEIGHT 3 lays the pinned 8 rubble rows on the floor (row 11 up stays clean)',
+        s3.rows.length === 8 && s3.rows[s3.rows.length - 1].r === 19 && s3.rows[0].r === 12,
+        s3.rows.map((x) => x.r).join(','))
+    r.check('every rubble row keeps two open columns — no row starts completed',
+        s3.rows.every((x) => x.holes === 2) && s3.full === 0, `full rows ${s3.full}`)
+    const h5 = newGame(0, 4242, { mode: 'B', height: 5 })
+    r.check('HEIGHT 5 reaches the 12-row ceiling', shapeOf(h5).rows.length === 12)
+    const again = newGame(0, 4242, { mode: 'B', height: 3 })
+    const other = newGame(1, 99, { mode: 'B', height: 3 })
+    r.check('the same seed replays the same rubble; another seed shifts it',
+        stateHash(h3) === stateHash(again) && (h3.board.join('') !== other.board.join('')),
+        `hashes ${stateHash(h3)}/${stateHash(again)}`)
+}
+{
+    // A B-well must still be PLAYABLE: the existing planner, seated on B
+    // boards, clears lines and survives. Height kept at 1 (the manual's
+    // beginner setting) — rubble-heavy wells are the player's own risk.
+    const run = (seed) => {
+        const s = newGame(0, seed, { mode: 'B', height: 1 })
+        let mem = { lastLocks: -1 }
+        let plan = choosePlan(s)
+        let g = 0
+        while (!s.over && s.locks < 120 && g++ < 200000) {
+            step(s, driveInput(s, plan, mem))
+            if (s.locks !== mem.lastLocks && !s.clearing) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
+        }
+        return s
+    }
+    let minLines = 1e9, aliveAt = 1e9
+    for (const seed of [1, 7, 42, 999, 20261013]) {
+        const s = run(seed)
+        if (s.lines < minLines) minLines = s.lines
+        if (s.locks < aliveAt) aliveAt = s.locks
+    }
+    r.check('the autopilot clears lines on B rubble-wells too (min across 5 seeds >= 1)', minLines >= 1, `min ${minLines}`)
+    r.check('the autopilot survives 30+ pieces on a HEIGHT 1 B-well, every seed', aliveAt >= 30, `earliest out at ${aliveAt}`)
+}
+
 // --------------------------------------------------------- honesty pins ----
 {
     // gravity claim from the README, restated here so drift fails loudly:
@@ -424,6 +555,7 @@ function autoplay(level, seed, maxPieces) {
 const ATTRACT = {
     JX: 'src/games/Tetris/index.jsx',
     MF: 'src/games/Tetris/attract.js',
+    SIM: 'src/games/Tetris/sim.js',
     CHILD: 'scripts/tetrischeck.mjs',
     MSG: `    'DAS 16/6 · SOFT DROP EVERY 2 FRAMES',\n`,
     STACK: '<AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />',
@@ -453,6 +585,10 @@ if (process.argv.includes('--mutate')) {
         ['the press prompt stops blinking', ATTRACT.JX, 'animate-pulse', 'opacity-100'],
         ['a message wraps the pane again', ATTRACT.MF, ATTRACT.MSG, `    'THE NES RULESET: DAS 16/6, SOFT DROP EVERY TWO FRAMES, NO HARD DROP, NO HOLD, NO KICKS',\n`],
         ['a harness leak lands in a visible line', ATTRACT.MF, `    'A NEW LEVEL EVERY 10 LINES',\n`, `    'tetrischeck.mjs audits the gravity table',\n`],
+        ['#4265 un-pin the B level freeze', ATTRACT.SIM, "s.mode === 'B' ? s.startLevel : levelFromLines(s.startLevel, s.lines)", 'levelFromLines(s.startLevel, s.lines)'],
+        ['#4265 move the B target off the manual 25', ATTRACT.SIM, 'export const B_TARGET = 25', 'export const B_TARGET = 24'],
+        ['#4265 stop paying the clear bonus', ATTRACT.SIM, 'const bonus = Math.min(SCORE_CAP - s.score, (s.startLevel + s.height) * 1000)', 'const bonus = 0'],
+        ['#4265 never lay the HEIGHT rubble', ATTRACT.SIM, "if (s.mode === 'B') layGarbage(s)", ''],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
