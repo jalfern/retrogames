@@ -764,6 +764,9 @@ const GrindCityGame = () => {
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
             else if (e === 'save') { AC.playNoise(0.12, 0.24 * vs); AC.playSweep(520, 1180, 0.14, 'square', 0.08 * vs) }
+            // save banks (#3941 slice 23): the deposit is a small two-note
+            // coin-drop into the pocket — quieter than the save it funds.
+            else if (e === 'savebank') { AC.playTone(880, 0.06, 'triangle', 0.07 * vs); AC.playTone(1174, 0.09, 'triangle', 0.07 * vs, 0.07) }
             else if (e.startsWith('bank')) { AC.playTone(520, 0.07, 'square', 0.08 * vs); AC.playTone(660, 0.07, 'square', 0.08 * vs, 0.06); AC.playTone(784, 0.12, 'square', 0.08 * vs, 0.12) }
             else if (e.startsWith('letter:')) AC.playTone(1046, 0.14, 'sine', 0.13 * vs)
             else if (e === 'gem') { AC.playTone(1318, 0.09, 'triangle', 0.1 * vs); AC.playTone(1760, 0.12, 'triangle', 0.08 * vs, 0.07) }
@@ -1427,7 +1430,14 @@ const GrindCityGame = () => {
                 if (rg.pop > 0) parts.push(`POP +${(rg.pop * RIG_POP).toFixed(2)}`)
                 if (rg.roll > 0) parts.push(`ROLL +${Math.round(rg.roll * RIG_ROLL * 100)}%`)
                 if (rg.land > 0) parts.push(`LAND +${rg.land * RIG_LAND}\u00b0`)
-                if (rg.save > 0) parts.push(st.saveLeft > 0 ? '\u26d1 SAVE READY' : '\u26d1 SPENT')
+                // save banks (#3941 slice 23): the pocket counts honestly — ×n
+                // when pads have banked extra saves, the live bank fraction while
+                // one is still being funded, SPENT only when a lid rider has
+                // cashed theirs with nothing left behind.
+                if (st.saveLeft > 1) parts.push(`\u26d1 SAVE \u00d7${st.saveLeft} READY`)
+                else if (st.saveLeft > 0) parts.push('\u26d1 SAVE READY')
+                else if (rg.land > 0 && st.saveBank > 0) parts.push(`\u26d1 BANK ${Math.round(st.saveBank * 100)}%`)
+                else if (rg.save > 0) parts.push('\u26d1 SPENT')
                 hud.rigChip.current.textContent = parts.join(' \u00b7 ')
                 const rigVis = parts.length > 0 && (screenRef.current === 'play' || screenRef.current === 'replay')
                 hud.rigChip.current.style.opacity = rigVis ? '0.85' : '0'
