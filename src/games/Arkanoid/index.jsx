@@ -12,7 +12,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -305,8 +305,7 @@ const ArkanoidGame = () => {
             if (sc === 'attract') {
                 ctx.fillStyle = 'rgba(3,3,12,0.62)'
                 ctx.fillRect(0, 0, W, H)
-                const b = board()[0]
-                for (const l of attractFrame(gs.tick, b ? b.score : 0)) text(l.text, l.x, l.y, l.size, l.col, l.glow)
+                for (const l of attractFrame(gs.tick)) text(l.text, l.x, l.y, l.size, l.col, l.glow)
             }
             if (sc === 'over') {
                 ctx.fillStyle = 'rgba(3,3,12,0.72)'
@@ -461,7 +460,8 @@ const ArkanoidGame = () => {
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
+                    <span className="font-mono text-[11px] font-bold tracking-widest text-emerald-300" style={{ textShadow: '0 2px 8px #000, 0 0 18px #000' }}>{WATCH_ATTRACT_HINT}</span>
                     <AttractWatchButton />
                 </div>
             )}
