@@ -177,6 +177,19 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const numeral = (label || '').replace(/^ULTIMA\s*/i, '').trim()
   const bootYear = { I: '1981', II: '1982', III: '1983', IV: '1985', V: '1988' }[numeral] || '1981'
 
+  // Verb legend (#4140). The bar shows bare letters; the boot card owns the
+  // slow cold boot — use it to say what the amber keys DO. Words come from
+  // THIS title's registry controls ("A: Attack" → ATTACK), so the card can
+  // never promise a verb the guest doesn't take, and titles never share
+  // wrong meanings (U1 S=Steal, U4 S=Search). Only bar keys are listed; a
+  // letter with no registry wording simply stays off the legend.
+  const verbWords = {}
+  for (const c of game?.controls || []) {
+    const m = /^([A-Z]): (.+)$/.exec(c)
+    if (m && !verbWords[m[1]]) verbWords[m[1]] = m[2].split(/[\s/(]+/)[0].toUpperCase()
+  }
+  const legend = keys.map((ch) => (verbWords[ch] ? `${ch} ${verbWords[ch]}` : null)).filter(Boolean).join(' · ')
+
   return (
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
       <style>{`
@@ -218,6 +231,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #d6ab71, transparent)', animation: 'dos-shimmer 1.5s linear infinite' }} />
                 </div>
                 <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5d5a4e', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                {legend && (
+                  <div aria-hidden="true" style={{ marginTop: 18, maxWidth: 560, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: 1.9 }}>
+                    {legend}
+                  </div>
+                )}
               </div>
             )}
 

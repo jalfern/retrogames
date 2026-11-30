@@ -74,6 +74,34 @@ for (const n of [1, 2, 3, 4, 5]) {
     viaShell && verbCount >= 6, `DosShell=${viaShell} primaryKeys=${verbCount}`)
 }
 
+// #4140 static gate — the boot-card verb legend. The bar shows bare letters;
+// the card must teach them, and the words must come from the SAME registry
+// controls the pause overlay shows (per-title truth: U1 S=Steal, U4
+// S=Search). Mutant: legend built from a hardcoded shared map, or the line
+// dropped from the card → the every-verb-resolves / derives-from-controls
+// pins go red.
+{
+  const shellSrc = await readFile(new URL('../src/components/DosShell.jsx', import.meta.url), 'utf8')
+  const gamesSrc = await readFile(new URL('../src/config/games.js', import.meta.url), 'utf8')
+  const builds = /game\?\.controls/.test(shellSrc) && /\^\(\[A-Z\]\): \(\.\+\)\$/.test(shellSrc)
+  const renders = /legend &&/.test(shellSrc) && />\s*\{legend\}\s*</.test(shellSrc)
+  r.check('dosshell: boot card renders a verb legend derived from registry controls',
+    builds && renders, `derives=${builds} renders=${renders}`)
+  for (const n of [1, 2, 3, 4, 5]) {
+    const idx = await readFile(new URL(`../src/games/Ultima${n}/index.jsx`, import.meta.url), 'utf8').catch(() => '')
+    const barKeys = ((idx.match(/keys=\{\[([^\]]*)\]\}/) || [, ''])[1].match(/'[A-Z]'/g) || []).map((s) => s[1])
+    const label = `ULTIMA ${['I', 'II', 'III', 'IV', 'V'][n - 1]}`
+    const at = Math.max(gamesSrc.indexOf(`label: '${label}'`), gamesSrc.indexOf(`label: "${label}"`))
+    const ctrlBlock = at >= 0 ? gamesSrc.slice(at, at + 2000) : ''
+    const words = new Set()
+    for (const c of ctrlBlock.matchAll(/"([A-Z]): |'([A-Z]): /g)) words.add(c[1] || c[2])
+    const missing = barKeys.filter((k) => !words.has(k))
+    r.check(`ultima${n}: boot legend covers every bar verb`,
+      barKeys.length >= 6 && missing.length === 0,
+      `bar=${barKeys.join('')} missing=${missing.join('') || '-'}`)
+  }
+}
+
 const until = (page, fn, secs, arg) =>
   page.waitForFunction(fn, arg, { timeout: secs * 1000 }).then(() => true).catch(() => false)
 
