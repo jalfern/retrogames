@@ -722,12 +722,10 @@ const SonarGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none pb-[140px]">
                     <h1 className="text-5xl font-black text-cyan-300 mb-6" style={{ textShadow: '0 4px 0 #0a3a5a, 0 10px 24px #000' }}>SONAR ABYSS</h1>
                     <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                     <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
-                    {/* #1654: the discoverable WATCH line, before the first Y press. */}
-                    <div className="mt-4 text-cyan-100/60 font-mono text-xs tracking-widest">{WATCH_ATTRACT_HINT}</div>
                     {/* #2601 item 5: the pin is invisible until it is announced —
                         and un-announced pins made ?seed= reports impossible to
                         leave. U pulls it; the dive after that is random. */}
@@ -763,7 +761,9 @@ const SonarGame = () => {
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
+                    {/* #1654: the discoverable WATCH line, stacked over the pill */}
+                    <span className="text-cyan-100/60 font-mono text-xs tracking-widest">{WATCH_ATTRACT_HINT}</span>
                     <AttractWatchButton />
                 </div>
             )}

@@ -635,13 +635,18 @@ section('attract (rule 6)')
     ok(MESSAGES.every((m) => m.length <= 44), 'no attract message wraps a narrow pane')
     ok(!!PRESS, 'attract keeps its press prompt')
     const jsx = readFileSync(new URL('../src/games/Sonar/index.jsx', import.meta.url), 'utf8')
-    const block = jsx.slice(jsx.indexOf("{screen === 'attract'"), jsx.indexOf("{screen === 'over'"))
+    const overAt = jsx.indexOf("{screen === 'over'")
+    const block = jsx.slice(jsx.indexOf("{screen === 'attract'"), overAt)
+    // the hint lives in the pill wrapper, after the over block — slice it off too
+    const pillAt = jsx.indexOf("{screen === 'attract'", overAt)
+    const pillEnd = jsx.indexOf("{screen === 'play' && !paused && (", pillAt)
+    const pillBlock = jsx.slice(pillAt, pillEnd)
     ok(block.length > 0, 'the attract block exists')
     ok(!/<br/.test(block), 'the attract stacks no hard line breaks')
     // #1637 batch 14: the attract also carries the shared #1654 WATCH hint —
-    // as a <div>, so the press-prompt-stays-alone law still bites.
+    // stacked over the Watch pill, so the press-prompt-stays-alone law still bites.
     ok((block.match(/<p\b/g) || []).length === 1, 'the attract draws exactly one <p> (the press prompt)')
-    ok(/WATCH_ATTRACT_HINT/.test(block), 'the attract carries the shared WATCH hint line')
+    ok(/WATCH_ATTRACT_HINT/.test(pillBlock), 'the attract carries the shared WATCH hint line')
     ok(/<AttractMessage\b[^>]*messages=\{MESSAGES\}/.test(block), 'rules ride the cycling <AttractMessage>')
     ok(/bg-black\/[45]\d/.test(block), 'the attract dims the demo')
 }
