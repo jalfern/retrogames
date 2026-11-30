@@ -53,6 +53,39 @@ const PRESS = 'PRESS ANY KEY OR TAP'
 // (metal ≥ 0.4) catch a glint. Sold rows dim. The icon is decoration — the
 // row text stays the truth — and each carries its gear id for the drive.
 const hx = (n) => `#${(n >>> 0).toString(16).padStart(6, '0').slice(-6)}`
+// #4173 — the rack hangs graphics, not color swatches: every paid deck earns
+// two or three distinctive marks at 24px (the original's rack showed the real
+// deck graphic). Marks paint OVER the honest plank/tape/wheels fields above —
+// the catalog colors still come from the row's own fields, the marks are the
+// brand's signature. Decoration only; the row text stays the truth. PLAIN
+// wears no mark — the born-wearing board has no brand to advertise.
+const DECK_MARKS = {
+    neon: <rect x="3.5" y="11.6" width="17" height="1.3" rx="0.65" fill="#36e0ff" opacity="0.9" />,   // the LINE itself, lane-bright
+    maple: (<>
+        <path d="M4.5 8.4 H19.5" stroke="#8a5a2b" strokeWidth="0.9" opacity="0.85" strokeLinecap="round" />
+        <path d="M4.5 15.6 H19.5" stroke="#8a5a2b" strokeWidth="0.9" opacity="0.85" strokeLinecap="round" />   // open grain on both rims
+    </>),
+    canary: (<>
+        <path d="M8.5 13.4 L12 10.4 L15.5 13.4" stroke="#ffd35e" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="12" cy="14.4" r="0.9" fill="#ffd35e" />   // wing + body, gold on soot
+    </>),
+    panda: (<>
+        <rect x="2" y="11.2" width="20" height="1.8" fill="#e8503a" />   // the street-red split
+        <circle cx="7.5" cy="8.4" r="1.1" fill="#14161c" />
+        <circle cx="16.5" cy="8.4" r="1.1" fill="#14161c" />   // the pair, watching
+    </>),
+    feeble: <path d="M13 13.8 L15.5 10.2 M15.5 13.8 L18 10.2" stroke="#ffe9a8" strokeWidth="1" opacity="0.75" strokeLinecap="round" />,   // gritty gold: grip hatch (right of the glint)
+    violet: (<>
+        <path d="M16.5 10.5 v3 M15 12 h3" stroke="#8f6bff" strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M7.5 11.5 v1.8 M6.6 12.4 h1.8" stroke="#36e0ff" strokeWidth="0.9" strokeLinecap="round" />   // the alley hums
+    </>),
+    midnight: (<>
+        <path d="M14.4 9.9 a3.3 3.3 0 1 0 3.5 4.7 a2.6 2.6 0 1 1 -3.5 -4.7 Z" fill="#cdd3ff" opacity="0.9" />   // the quiet plaza's moon
+        <circle cx="7.5" cy="12" r="0.7" fill="#ffffff" opacity="0.8" />
+        <circle cx="6.2" cy="13.4" r="0.5" fill="#ffffff" opacity="0.6" />
+    </>),
+    game: <path d="M12.2 13.8 V10.6 L14.1 12 L15.2 9.8 L16.3 12 L18.2 10.6 V13.8 Z" fill="#ff5ea8" />,   // the crown, pink as its wheels
+}
 const GearIcon = ({ slotKey, g, dim }) => (
     <svg data-q={`icon-${g.id}`} viewBox="0 0 24 24" className={`h-6 w-6 shrink-0 ${dim ? 'opacity-30' : ''}`} aria-hidden="true">
         {slotKey === 'deck' && (<>
@@ -60,6 +93,7 @@ const GearIcon = ({ slotKey, g, dim }) => (
             <rect x="2" y="7" width="20" height="10" rx="5" fill={hx(g.deck)} />
             <rect x="5" y="9.5" width="14" height="5" rx="2.5" fill={hx(g.tape)} />
             {g.metal >= 0.4 && <rect x="5.5" y="9.8" width="6" height="1.4" rx="0.7" fill="#ffffff" opacity="0.5" />}
+            {DECK_MARKS[g.id] || null}
             <circle cx="7.5" cy="19" r="1.7" fill={hx(g.wheels)} />
             <circle cx="16.5" cy="19" r="1.7" fill={hx(g.wheels)} />
         </>)}
@@ -128,6 +162,11 @@ const GrindCityGame = () => {
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
     const shopOpenRef = useRef(false)
+    // #4173 — the SOLD deflate moment: a one-shot flag set on the transaction
+    // tick (presentation-only, like keeperTalk), so reopening the till over
+    // long-gone socks never fakes a fresh sale.
+    const [soldFlash, setSoldFlash] = useState(false)
+    const soldFlashTimer = useRef(0)
     // #3941 slice 18 — the keeper's current line (session-only: speech is not
     // property, nothing about it crosses the store boundary).
     const [keeperLine, setKeeperLine] = useState(null)
@@ -163,7 +202,7 @@ const GrindCityGame = () => {
         }
         setKeeperTalk((t) => ({ uid: t.uid + 1, dur, blips }))   // uid re-keys the bubble + mouth so the anims restart per line
     }, [clearTalk])
-    useEffect(() => () => clearTalk(), [clearTalk])
+    useEffect(() => () => { clearTalk(); clearTimeout(soldFlashTimer.current) }, [clearTalk])
     // #3941 slice 18 — chatter: while the till is open the keeper keeps
     // talking; every six seconds a fresh bit of shop news re-inks the bubble.
     // Presentation-only timer — the plaza and the sim keep their own clocks.
@@ -360,7 +399,7 @@ const GrindCityGame = () => {
             audioController.playTone(520, 0.05, 'square', 0.04)   // door chime
             say(keeperGreet(shop, shopVisits))
         }
-        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk() }   // the clerk stops mid-syllable when the customer leaves
+        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk(); clearTimeout(soldFlashTimer.current); setSoldFlash(false) }   // the clerk stops mid-syllable when the customer leaves
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
@@ -411,6 +450,9 @@ const GrindCityGame = () => {
             persistShop()
             setShopV({ ...shop })
             applyWear(rig, wornSet(shop))
+            setSoldFlash(true)   // #4173 — the row deflates the tick the money lands
+            clearTimeout(soldFlashTimer.current)
+            soldFlashTimer.current = setTimeout(() => setSoldFlash(false), 600)
             audioController.playTone(440, 0.05, 'square', 0.05)
             audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
             say(keeperSell(), 'skate')
@@ -1920,7 +1962,7 @@ const GrindCityGame = () => {
                         shades, counter bar). The bubble re-inks with every
                         event; the mood sets the mouth and the synth voice. */}
                     {keeperLine && (
-                        <div key={keeperTalk.uid} data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] items-end gap-2 px-1">
+                        <div key={keeperTalk.uid} data-q="keeper" data-mood={keeperLine.mood} className="mt-2 flex w-[min(92vw,430px)] md:w-[min(92vw,640px)] items-end gap-2 px-1">
                             {/* #4115 item 1 — the keeper has a BODY: shoulders
                                 fill the frame, sleeves reach over the bar and the
                                 hands rest on its lip (THPS1's clerk leans on his
@@ -1970,7 +2012,7 @@ const GrindCityGame = () => {
                     <div data-q="shop-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)] max-h-[60vh] space-y-2 overflow-y-auto pr-1">
                         {SLOTS.map((slot) => (
                             <div key={slot.key} className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
-                                <div data-q={`slot-${slot.key}`} className="md:col-span-2 text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
+                                <div data-q={`slot-${slot.key}`} className="md:col-span-2 sticky top-0 z-10 -mx-1 bg-[#0a0a12] px-1 pb-1 text-[9px] font-black tracking-[0.3em] text-white/40">{slot.label}</div>
                                 {slot.items.map((g) => {
                                     const worn = (slot.key === 'deck' ? shopV.deck : shopV.wear[slot.key]) === g.id
                                     const isSocks = g.id === 'socks'
@@ -1998,12 +2040,14 @@ const GrindCityGame = () => {
                                     const winkLine = wink ? (g.voice ? `${g.voice} · ${wink}` : wink) : null
                                     const sub = sold ? (worn ? 'BAREFEET ON THE PLAZA' : 'SOCKS ARE GONE') : sellable ? 'BORN IN THEM — CASH IN' : worn ? (slot.key === 'deck' ? 'ON THE BOARD NOW' : 'ON THE SKATER NOW') : owned ? 'ON THE SHELF' : afford ? 'IN BUDGET' : `${g.cost - shopV.wallet} ◆ SHORT`
                                     return (
-                                        <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                        <div key={g.id} data-q={`gear-${g.id}`} className={`gc-press transition-colors duration-150 relative flex items-center justify-between gap-3 overflow-hidden rounded border px-3 py-1.5 ${worn ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'} ${sold && soldFlash ? 'animate-[gc-sold_0.45s_ease-out]' : ''}`}>
+                                            {/* #4173 — the transaction moment: a pink strike draws across the row the tick the socks leave the shelf (the label swap alone read as silence next to the bought-row animations). The strike is the flash; the struck-through name below is the truth that stays. */}
+                                            {sold && soldFlash && <span data-q="sold-strike" className="pointer-events-none absolute left-1 right-1 top-1/2 h-[2px] origin-left bg-[#ff5ea8]/80 animate-[gc-strike_0.35s_ease-out]" aria-hidden="true" />}
                                             {/* #4121 item 5 — the gear beside its name, like the original's shop */}
                                             <div className="flex min-w-0 items-center gap-2.5">
                                                 <GearIcon slotKey={slot.key} g={g} dim={sold} />
                                                 <div className="min-w-0">
-                                                    <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
+                                                    <div className={`truncate text-xs font-black italic tracking-[0.16em] ${sold ? 'text-white/30 line-through decoration-[#ff5ea8]/70 decoration-2' : owned || sellable ? 'text-white' : afford ? 'text-[#7dffb0]' : 'text-white/40'}`}>{g.name}</div>
                                                     <div className="text-[9px] tracking-[0.14em] text-white/40">{sub}{winkLine ? <span className="text-[#ffd35e]/90"> · {winkLine}</span> : null}</div>
                                                 </div>
                                             </div>
