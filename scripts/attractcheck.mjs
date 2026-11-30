@@ -209,6 +209,7 @@ const REACT_TITLES = [
         mf: 'src/games/Tetris/attract.js',
         import: '../src/games/Tetris/attract.js',
         slot: '<AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />',
+        dimFrom: 'absolute inset-0 bg-black/40',
         blinkFrom: `animate-pulse text-cyan-300">{PRESS}</p>`,
         wrap: `    'SCORE 40 / 100 / 300 / 1200 × LEVEL',\n`,
         leak: `    '0-9 PICKS THE START LEVEL',\n`,
