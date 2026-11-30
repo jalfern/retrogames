@@ -355,6 +355,10 @@ export const GAMES = [
     {
         path: '/metroid',
         pad: { layout: 'stick', buttons: [{ label: 'B', code: 'KeyX' }], analog: false },
+        // #4269: the shared footer (JALFERN.COM + METROID-LITE) printed over the
+        // floor row the hunter walks — the game owns its bottom band
+        // (Frogger #3436 precedent; lemmings #4258, asteroids #4203)
+        footer: 'none',
         builtBy: 'forge',
         added: '2026-10-10',
         component: MetroidLiteGame,

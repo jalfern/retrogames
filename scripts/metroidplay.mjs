@@ -237,6 +237,17 @@ await wait(500)
         })
         r.check('HUD pills sit clear of the chrome pills (#4268)', clash.length === 0, clash.slice(0, 3).join(' | '))
     }
+    // ---- #4269 art pass: the shared shell footer stays opted out ----
+    // JALFERN.COM + METROID-LITE printed over the floor row the hunter walks
+    // — the walk band belongs to the game (Frogger #3436 precedent, pinned in
+    // the registry as footer:'none'). Pin it here too so a reverted registry
+    // entry cannot slide the band back under the player's feet.
+    {
+        const foot = await page.evaluate(() =>
+            [...document.querySelectorAll('h1')].some(el => el.textContent.trim() === 'JALFERN.COM'))
+        r.check('the shell footer stays out of the walk band (#4269)', !foot,
+            foot ? 'JALFERN.COM footer present over the canvas' : 'no shell footer in the DOM')
+    }
     await page.evaluate(() => window.__metroidTest.grant('bomb'))
     await page.evaluate(() => window.__metroidTest.teleport(86, 24))
     await wait(150)
