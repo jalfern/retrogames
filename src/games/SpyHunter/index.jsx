@@ -41,6 +41,9 @@ const texHash = (x, y) => {
     return (h >>> 0) / 4294967295
 }
 
+// dark iridescence for the oil sheen (#4198) — all near-black-era tones, original
+const OIL_SHEEN = ['#2c2c50', '#233a5c', '#3d2c55', '#1e4a4a']
+
 const SpyHunterGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -254,12 +257,24 @@ const SpyHunterGame = () => {
                 ctx.fillRect(tx - 3, ty - 6, 7, 4)
             }
             ctx.save(); ctx.translate(sx, sy)
-            // oil slicks
+            // oil slicks — flat black read as potholes (#4198): oil gets dark
+            // iridescent sheen patches + a rim glint, shimmering on WORLD ticks
+            // (same law as the pacman hem #4193 — pause freezes mid-shimmer).
             for (const o of gs.oils) {
                 ctx.fillStyle = '#141410'
                 ctx.beginPath(); ctx.ellipse(o.x, o.y, o.w / 2, 7, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#3a3a52'
-                ctx.fillRect(o.x - 6, o.y - 2, 5, 2); ctx.fillRect(o.x + 2, o.y + 1, 4, 2)
+                ctx.save()
+                ctx.beginPath(); ctx.ellipse(o.x, o.y, o.w / 2 - 1, 6, 0, 0, Math.PI * 2); ctx.clip()
+                const drift = Math.floor(gs.tick / 9) // slow shimmer, world clock
+                for (let i = 0; i < 7; i++) {
+                    const px = o.x - (o.w >> 1) + 2 + Math.floor(texHash(o.x + i * 31 + drift, o.y + i * 7) * (o.w - 6))
+                    const py = o.y - 5 + Math.floor(texHash(o.x + i * 17, o.y + drift + i * 5) * 11)
+                    ctx.fillStyle = OIL_SHEEN[i % OIL_SHEEN.length]
+                    ctx.fillRect(px, py, 4 + (i % 3), 2)
+                }
+                ctx.fillStyle = '#4a4a6a' // rim glint along the lit edge, INSIDE the clip
+                ctx.fillRect(o.x - (o.w >> 1) + 3, o.y - 6, Math.max(4, o.w >> 2), 1)
+                ctx.restore()
             }
             // boats
             if (gs.boat.state === 'run') {
