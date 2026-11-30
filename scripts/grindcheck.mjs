@@ -1258,7 +1258,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
-        && /const w = \(bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15)
+        && /const w = \(bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; v0–v4 legs byte-stable inside
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19280 && !!s.won })())
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).

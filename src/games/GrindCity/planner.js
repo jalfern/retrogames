@@ -44,6 +44,36 @@ export const WP_RAIL = WP.slice(0, 7).concat([
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
 
+// #3941 slice 24 — the SPOT route rides the stair spot line so the attract
+// teaches the sentence for real (slice 21 shipped SPOT LINE +600; its honest
+// residual was "the bot doesn't know the spot exists yet"). Three facts drive
+// the shape: (1) the drop-in is the park's only big speed source, and a rail
+// crossing wants a shallow angle to carry vt — so the Trench gap and the
+// kicker run FIRST; (2) letter A at 26 m down a 2.2 m/s flat crawl is out of
+// reach — at the speed floor the steering authority cannot correct a 2° error
+// before x gets there, and the crawl drifts ~2 m past the letter; the pipe
+// run is the park's only fast line through A, so it closes the run; (3) the
+// classic pipe exit passes within 1 m of letter A, so both closing letters
+// ride it: the post-demo crawl (no precision needed — just the mouth) dives
+// in, the far-wall U-turn banks letter K off the floor, and the exit sprints
+// east through A — the win fires AFTER the sentence at whatever letter is
+// last, slice 15's ordering trick at full park scale.
+// Indices 0–6 mirror WP exactly, so the gap and kicker gates fire unchanged;
+// v0–v4 never read this table: the pins and every law hold.
+export const WP_SPOT = [
+    { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed!)
+    { x: 4, z: -4.5, r: 2.0 },      // letter T
+    { x: 4, z: 3.2, r: 1.5 },       // kicker lip — launch (the gap, ~8 m/s)
+    { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
+    { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
+    { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza
+    { x: 20.5, z: 2.6, r: 1.3 },    // pop zone — ollie SW onto the rail's line
+    { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
+    { x: -35, z: -3.8, r: 1.2 },    // letter K — the pipe floor, off the U-turn
+    { x: -25, z: -2, r: 3.0 },      // exit east — letter A lies on the run-out
+    { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at A first)
+]
+
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
 /** pad for one tick given the sim's JSON state */
@@ -69,7 +99,7 @@ function botInner(st, bot) {
         bot.wasGrind = true
         return pad
     }
-    if (bot.wasGrind && !st.grinding) { bot.wasGrind = false; if (bot.i === 7) bot.i = 8 }
+    if (bot.wasGrind && !st.grinding) { bot.wasGrind = false; if (bot.v === 5) { if (bot.i === 6) bot.i = 7 } else if (bot.i === 7) bot.i = 8 }
 
     // manual timing: arm on landing, press in the grace window, hold, release.
     // The classic gates (gseq===0 && seq<0) put the gap landing in cooldown, so
@@ -88,7 +118,7 @@ function botInner(st, bot) {
         if (bot.seq === 1) pad.a = true
         if (bot.seq >= 14 && bot.seq < 28) pad.a = true
         if (bot.seq >= 34) { bot.seq = -1; bot.cool = 40 }
-    } else if (bot.i === 5 && st.x <= -41.5 && st.speed > 4 && !st.air) {
+    } else if (((bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)) && st.speed > 4 && !st.air) {
         bot.seq = 0
     }
 
@@ -109,7 +139,7 @@ function botInner(st, bot) {
     // rail entry: pop before the middle so the fall lands on the rail
     // (dead on v0–v3 since #4080's finding — the win fires ~30 ticks earlier;
     // v4 owns its own honest pop below, this line stays byte-stable for the pins)
-    if (bot.v !== 4 && bot.i === 7 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
+    if (bot.v !== 4 && bot.i === 7 && bot.v !== 5 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
         bot.rpulse = 2
     }
     // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
@@ -126,6 +156,20 @@ function botInner(st, bot) {
         const dl = (0.8 * st.x - st.z + 5.2) / 1.2806   // signed, negative = approach side
         if (dl < -1.2 && dl > -2.6) { bot.rpulse = 2; bot.m = 0; bot.rFired = true }
     }
+    // #3941 slice 24 — the SPOT loop's pop onto the `stair` rail. The
+    // eastbound loop turns SW at the far plaza; this fires on the last ground
+    // ticks of that turn so the ollie's descent meets the rail's line heading
+    // SW — the sim's own latch (|d| ≤ 0.6 m, |y − 0.72| ≤ 0.42 m, vy ≤ 0.6,
+    // along-rail ≥ 1.6: at ~180° off the rail that is a full-speed
+    // Boardslide) — travel −1 then rides back toward the rail's start, and
+    // the end pop at (14.8, −0.6) points at 203°: letter A dead ahead. The
+    // manual timer clears at the pop for the sentence's press off that pop.
+    // Single-shot; a missed pop just resumes the route honest.
+    if (bot.v === 5 && !bot.rFired && bot.i >= 6 && !st.air && st.speed > 2.8 &&
+        bot.seq < 0 && bot.gseq === 0 && st.x > 17.5 && st.x < 22.5 && st.z > 1.0 && st.z < 2.35 &&
+        Math.sin(st.heading) < 0.2) {
+        bot.rpulse = 2; bot.m = 0; bot.rFired = true
+    }
     if (bot.rpulse > 0) { pad.a = true; bot.rpulse-- }
 
     // U-turn at the far wall
@@ -137,9 +181,9 @@ function botInner(st, bot) {
     }
     if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
 
-    // steer toward waypoint (v4 rides its own route — WP_RAIL)
-    if (bot.i < WP.length) {
-        const w = (bot.v === 4 ? WP_RAIL : WP)[bot.i]
+    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT)
+    if (bot.i < (bot.v === 5 ? WP_SPOT : WP).length) {
+        const w = (bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
