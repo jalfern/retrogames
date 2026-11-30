@@ -110,13 +110,13 @@ function candidates(s, bot) {
         // PROVEN AIR: a gap plan commits only if the rollout actually clears the
         // trench. A prettier-but-short pop landing in the hole is worth less
         // than waiting one more search tick on the pumping kicker face.
-        return { kind: 'gap', cands: c, hz: 220, need: 'gap' }
+        return { kind: 'gap', cands: c, hz: 320, need: 'gap' }
     }
     if (bot.i === 5 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
         const c = []
         for (const off of [0, 2, 4, 6]) { c.push(popSched(off, true, false)); c.push(popSched(off, true, true)) }
         c.push(popSched(2, false, false))
-        return { kind: 'coping', cands: c, hz: 220 }
+        return { kind: 'coping', cands: c, hz: 320 }
     }
     if (bot.i === 7 && !s.air && !s.grind && s.speed > 4 && Math.hypot(s.x - WP[7].x, s.z - WP[7].z) < 4.0 && !bot.rDone) {
         const c = []
@@ -143,6 +143,10 @@ export function rollout(s0, bot0, words, hz) {
     const sx = c.x, sz = c.z
     let wasAir = c.air, landed = !c.air, post = 0, ticks = 0, killed = false
     let grindHit = false, bail = false
+    // slice-31 landing facts: direction the line asked for vs direction the
+    // board arrives with, and the hardest downward beat of the air.
+    const hdg0 = c.heading
+    let vyDown = 0, landHdg = null
     for (let t = 0; t < hz; t++) {
         const d = drive(c, b)
         if (c.grind) { grindHit = true; killed = true }
@@ -155,16 +159,24 @@ export function rollout(s0, bot0, words, hz) {
         step(c, d)
         ticks++
         if (c.phase === 'tumble') { bail = true; break }
-        if (wasAir && !c.air && !c.grind) landed = true
+        if (c.air) vyDown = Math.max(vyDown, -c.vy)
+        if (wasAir && !c.air && !c.grind) { landed = true; landHdg = c.heading }
         wasAir = c.air
         // U-turn letters (K) arrive ~120 ticks after a coping landing — the
         // view must be open that long or the search cannot see the law that
-        // keeps the letter line (seed-7 trace: K banked at post 118).
-        if (landed && !c.air && !c.grind) { post++; if (post > 150) break }
+        // keeps the letter line (seed-7 trace: K banked at post 118). Slice 31
+        // opened the view further: the aftermath of a landing — the second
+        // launch, the chain it banks, the letters it feeds or starves — keeps
+        // unfolding past 150; 240 post-landing ticks is where the loose-bleed
+        // line's shape becomes visible to the commit.
+        if (landed && !c.air && !c.grind) { post++; if (post > 240) break }
         if (grindHit) break
     }
+    const swing = landHdg === null ? 0 :
+        Math.abs(((landHdg - hdg0 + Math.PI * 3) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI
     return {
         bail, grindHit, gap: c.gapDone,
+        land: landHdg !== null, vyDown, swing,
         letters: Object.keys(c.letters).length - l0,
         pts: c.score - score0,
         disp: Math.hypot(c.x - sx, c.z - sz),
@@ -172,11 +184,30 @@ export function rollout(s0, bot0, words, hz) {
     }
 }
 
-// Honesty of the value law: letters gate the +2500 S-K-A-T-E goal, so a plan
-// the rollout sees bank a letter is worth far more than the +50 on the tick —
-// that future weight (+400) is what keeps searched air ON the letter line
-// instead of clipping 1 m wide of E (found by the seed-7 trace).
-const value = (r, base) => r.pts + 400 * r.letters + (r.grindHit ? 120 : 0) + 1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks
+// Honesty of the value law: letters gate the +2500 S-K-A-T-E goal AND the
+// +10000 win, so a letter seen in a rollout is worth its marginal share of
+// that future — (2500 + 10000)/5 + its own 50 = 2550 — plus the honest
+// uncertainty the horizon cannot see (will the crawl-back ever earn it?).
+// Slice 31 re-ground 400 → 3000: loosening the bleed made the gap decision
+// weigh a deep Revert chain (+2450 bank) against a letter, and at 400 the
+// chain won — the searcher dropped letter E for a bigger trick and the run
+// could never win. A letter's true share outranks chain variance.
+export const LETTER_FUTURE = 3000
+// Soft landings cost future ticks (#3941 slice 31): a board that touches down
+// rotated away from the direction the rollout started pointing owes the ticks
+// it will spend swinging back — at the sim's own air-rotation rate (340°/s =
+// 5.67°/tick). Tolerate 30° (normal carving arrives crooked); charge the rest
+// at LAND_K pts per owed tick — landing badly breaks chains and pumping, so a
+// owed tick costs more than a ridden one (the line earns ~16 pts/tick;
+// measured: the seed-7 crash arrived at 172° — 25 owed ticks).
+const SPIN_T = 340 / 60
+export const SOFT_SWING = 30
+const LAND_K = 40
+export const landOwe = (r) => (r.land && r.swing > SOFT_SWING ? (r.swing - SOFT_SWING) / SPIN_T : 0)
+const owe = landOwe
+const value = (r, base) => r.pts + LETTER_FUTURE * r.letters + (r.grindHit ? 120 : 0) +
+    1.5 * (r.disp - (base ? base.disp : 0)) - 0.05 * r.ticks - LAND_K * owe(r)
+export { value as searchValue }
 
 /** One tick of the thinking bot. `s` is the RAW sim state (this drives and
  *  rolls the real sim), bot from makeSearchBot. */
@@ -217,18 +248,32 @@ export function searchPad(s, bot) {
                 const v = value(r, base)
                 if (best === null || v > best.v + 1e-9) best = { v, words }
             }
+            // Rollout proved the schedule from THIS pre-step state; execute
+            // its first word now, not next tick. A one-tick skew between proof
+            // and ride silently voided PROVEN AIR when slice 31 loosened the
+            // bleed: the rollout popped from z=1.74 and cleared the trench,
+            // the live pop a tick lower landed rolled-back short of it
+            // (#3941 slice 31 — proof must BE the execution).
             if (best && best.v > value(base, base) + 40) {
                 bot.sched = best.words
-                bot.sc = 0
+                bot.sc = 1
                 bot.cool = 40
                 bot.rc = 0
                 bot.nCommit++
                 if (trig.kind === 'gap') bot.gDone = true
                 if (trig.kind === 'coping') bot.cDone = true
                 if (trig.kind === 'rail') bot.rDone = true
-            } else {
-                bot.rc = 4   // nothing worth doing yet — re-think in 4 ticks
+                if (bot.sched.length <= 1) bot.sched = null
+                const p = drive(s, bot)
+                if (!s.grind && !s.stall) {
+                    const w = unpackIn(best.words[0])
+                    p.a = p.a || w.a
+                    p.b = p.b || w.b
+                    p.down = p.down || w.down
+                }
+                return p
             }
+            bot.rc = 4   // nothing worth doing yet — re-think in 4 ticks
         } else {
             bot.rc = 4
         }

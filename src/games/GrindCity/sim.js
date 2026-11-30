@@ -22,15 +22,17 @@ const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited)
 // crouch is a kick-push. The domains are disjoint by construction — pump needs
 // slope > 0.18 and |slope| ≤ gm, so one crouch is never both. Rate-limited
 // like the pump, the slice-20 roll wink rides it, capped at PUSH_CAP (nobody
-// kicks efficiently at speed), and off in a manual (a tail balance has no foot
-// free to kick). Deliberately NOT included: a looser bleed. The thinking
-// attract's commit-bar and letter corridor were calibrated against ROLL/CARVE
-// exactly as shipped — a global carry moves every arrival speed and re-rolls
-// that choreography (measured: seed-7 lands the richer gap flip fine, then the
-// SECOND launch slams the far deck and the crawl loses letter A). The carry
-// rides as an honest residual in README; the verb is the momentum fix.
-const ROLL = 0.045            // rolling resistance, fraction/s (unchanged — see above)
-const CARVE = 0.10            // carve drag per |turn|·speed (unchanged — see above)
+// kicks efficiently at speed). Slice 31 ships the OTHER half of #3406 — the
+// inherent carry: ROLL halves (0.045 → 0.0225). Flat ground now keeps speed
+// instead of leaking it, so a line that touches no verb still arrives at the
+// next feature with momentum. The thinking attract rides this physics too: its
+// value law re-grounded in the same slice (letter futures at their true share,
+// soft-landing debt, the widened horizon, proof==execution) — see the "Soft
+// landings" section in README. CARVE stays: turn-drag is steering authority,
+// and loosening both at once re-rolls the pipe lines past what one slice can
+// honestly re-prove — it rides as an honest residual.
+const ROLL = 0.0225            // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31)
+const CARVE = 0.10            // carve drag per |turn|·speed (held — see above)
 const PUSH_GAIN = 1.0         // m/s per second of kick-push (pump is 1.15 — pumping a transition is stronger than kicking flat ground)
 export const PUSH_CAP = 6.5   // m/s ceiling of a standing push (exported: the cabinet's push sfx reads the same number the sim gates by)
 const OLLIE_VY = 4.6

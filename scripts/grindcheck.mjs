@@ -37,7 +37,8 @@ if (MUTI > -1 && !MUT) {
         'spotscal', 'spotdepth', 'spotcap', 'spotvis', 'spotchip', 'spotcard',
         'lipcatch',
         'pushoff', 'pushcap', 'pushslope', 'pushmanual', 'pushroll', 'pushwitness',
-        'pushchip', 'pushbase', 'pushearn', 'sealword']
+        'pushchip', 'pushbase', 'pushearn', 'sealword',
+        'carryroll', 'skewsched', 'lettercheap', 'softowe', 'postnarrow']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -303,7 +304,23 @@ for (const seed of [7, 3, 42, 101, 999]) {
         `score=${st.score} letters=${Object.keys(st.letters).length}/5 gap=${st.gapDone} t=${120 - st.timeLeft | 0}s`)
     ok(`seed ${seed}: score clears the target`, st.score >= SCORE_GOAL + 10000, `${st.score}`)
 }
-ok('optional-by-design: the driven win line never needs a gem or the secret', !lineTookPretty)
+// optional-by-design, slice-31 honest form: the driven line now sweeps a gem
+// or two on the faster carry, but the win never depends on one — strip every
+// pretty point off the line's score and the win and its target still stand
+// (pretty touches no goal gate; SECRET_BONUS is 250 in sim.js).
+{
+    let stripOk = true
+    for (const seed of [7, 3, 42, 101, 999]) {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot()
+        let t = 0
+        while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
+        const pretty = stateOf(s).gems * GEM_PTS + (stateOf(s).secret ? 250 : 0)
+        if (!(s.won && s.score - pretty >= SCORE_GOAL + 10000)) stripOk = false
+    }
+    ok('optional-by-design: the driven win line never NEEDS a gem or the secret — strip every pretty point and the win still clears its target (slice 31: the faster carry sweeps pretty; the win law ignores it)',
+        stripOk, `prettyTaken=${lineTookPretty}`)
+}
 ok('#3289 honesty: the autopilot never stalls and never rail-grabs — attract untouched', botTouchedLip === 0,
     `${botTouchedLip} ticks`)
 
@@ -388,6 +405,7 @@ function drive(seed) {
 // committed when the search PROVES it, and the searched line wins — banked
 // deeper than the witness (a Flip the script never throws).
 import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
+import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/GrindCity/search.js'
 {
     // Purity: searchPad may not touch the live state — a leaky clone is
     // save-scumming the attract. Deep-snapshot around every call until a
@@ -1129,8 +1147,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         seeds13.map((sd) => teachDrive(sd, 2)).every((r) => ['pump', 'ollie', 'grab', 'manual'].every((id) => r.seen[id] === 1) && r.seen.grind === undefined && !CD.demoDone(r.seen)
             && r.lit.manual >= Math.round(CD.DEMO_MIN * 60)),
         JSON.stringify(seeds13.map((sd) => teachDrive(sd, 2)).map((r) => `${r.seen.manual ? 'M' : '-'}:${r.lit.manual}t`).join(' ')))
-    ok('the thinking loop never promises a grab it never rides: pump + fly yes, grab never — why teaching stays CLASSIC-gated (slice 13 honesty)',
-        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === undefined && r.score === 21940))
+    ok('the thinking loop never promises a grab it never rides: pump + fly yes, grab never (still true with the slice 31 letter-line: the searched air catches no hand) — why teaching stays CLASSIC-gated (slice 13 honesty; pin 20702)',
+        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === undefined && r.score === 20702))
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
@@ -1279,7 +1297,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
         && /const w = \(bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; v0–v4 legs byte-stable inside
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19280 && !!s.won })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19380 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
     const railDrive = (seed) => {
@@ -1825,13 +1843,19 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     // and NEVER fire. Attract is provably untouched: zero specials, zero pin
     // moves, the meter fields ride through determinism silently. The spell is
     // the human pump-line's own — until a bot learns the full vocabulary.
+    // #3941 slice 31 amendment: the carry halved ROLL and the value law was
+    // re-grounded — pins moved again: 19380 (witness, the richer air pays
+    // +100 on the far wall; same shape) and 21940 → 20702 (searched: letters
+    // now cost what they gate, so the searcher drops the deep greedy chain for
+    // the letter line — fewer banked points, an honest win path). Same zero
+    // paid airs; the searched revert died with the chain it rode.
     {
         const wit = makeGame(7, 'run'); wit.phase = 'play'
         const wb = makeBot()
         let wBig = 0, wBail = 0, wRev = 0, wSw = 0, wSp = 0, wChal = 0
         while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++; if (e === 'special') wSp++; if (e.startsWith('chal:')) wChal++ } wit.events.length = 0 }
         ok('#3941 honesty: the witness line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials, zero challenges',
-            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19280,
+            stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19380,
             `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
     }
     {
@@ -1839,8 +1863,8 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         const sb = makeSearchBot()
         let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0, sChal = 0
         while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++; if (e.startsWith('chal:')) sChal++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, one revert, zero stance flips, zero specials, zero challenges',
-            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 1 && sSw === 0 && sSp === 0 && sChal === 0 && stateOf(sea).score === 21940,
+        ok('#3941 honesty: the searched line is frozen — same win, same score, zero paid airs, zero stance flips, zero specials, zero challenges; slice 31 letters-the-line — the letter landing arrives flat, so the revert the old greedy chain earned is gone, paid honestly by the score pin',
+            stateOf(sea).won && sBig === 0 && sBail === 0 && sRev === 0 && sSw === 0 && sSp === 0 && sChal === 0 && stateOf(sea).score === 20702,
             `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp} chal=${sChal}`)
     }
 
@@ -2474,7 +2498,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // can never quietly drift friendlier or crueler than the harness grader.
     const bl = makeBotLine()
     ok('#3941 ghost: the fallback rival recites the witness line — same win, same pin',
-        bl.won === true && bl.score === 19280 && bl.letters === 5 && bl.log.length >= REPLAY_MIN,
+        bl.won === true && bl.score === 19380 && bl.letters === 5 && bl.log.length >= REPLAY_MIN,
         `score=${bl.score} letters=${bl.letters} ticks=${bl.log.length} seed=${RIVAL_SEED}`)
     ok('#3941 ghost: bot-line pads are deterministic — every cold plaza is haunted by the SAME pro',
         JSON.stringify(makeBotLine().log) === JSON.stringify(bl.log))
@@ -3577,7 +3601,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const b = makeBot(0)
             let t = 0, ever = false
             while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); const j = stateOf(s); if (j.spotArmed || j.spotOut || j.spotDone || j.saveBank > 0 || j.saveLeft > 0) ever = true; t++ }
-            return s.score === 19280 && s.won && !ever
+            return s.score === 19380 && s.won && !ever
         })())
 
     ok('#3941 slice 21 schema honesty: the spot flags ride today\'s shape (RUN_V now 11 with slice 27\'s spotPts) — v8 packs, truncations and junk booleans never resume',
@@ -4006,7 +4030,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const se = S28.makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let sl = false, u = 0
             while (!se.done && u++ < 7200) { step(se, searchPad(se, sb)); if (se.grind && RAILS[se.grind.ri].id === 'ledge') sl = true }
-            return !wl && !sl && stateOf(w).score === 19280 && stateOf(se).score === 21940
+            return !wl && !sl && stateOf(w).score === 19380 && stateOf(se).score === 20702
         })(), 'the attract never touches the spot')
 
     ok('#3941 slice 28 the law lives in one place — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, park flags exactly the `ledge` rail `lip: true`',
@@ -4111,21 +4135,21 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /if \(b && slope > 0\.18 && s\.speed < MAXV\)/.test(simRaw29)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
 
-    ok('#3941 slice 29 honesty — the witness line still scores EXACTLY 19280 with the same win shape (zero bails, one revert, zero paid airs), and it finishes at tick 1203: the stalled crawls between features are 83 ticks shorter',
+    ok('#3941 slice 29 honesty — the witness line keeps its win shape under slice 31\'s carry: EXACTLY 19380 (the looser bleed pays +100 more air on the far wall — same zero bails, one revert, zero paid airs), finishing at tick 1103: 183 ticks shorter than the pre-29 line — push plus inherent carry, no stalls left to show',
         (() => {
             const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
             let t = 0, bail = 0, big = 0, rev = 0
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
-            return S29.stateOf(w).score === 19280 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1203
-        })(), 'frozen score, faster line')
+            return S29.stateOf(w).score === 19380 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1103
+        })(), 'frozen shape, carried line')
 
-    ok('#3941 slice 29 honesty — the thinking attract never learned the verb: its line is byte-identical at 21940/tick 1428 (the bleed constants that its commit-bar was calibrated against are untouched)',
+    ok('#3941 slice 31 honesty — the byte-identity slice 29 pinned is retired by design: the bleed moved and the value law re-grounded with it (letters at their true share, soft-landing debt, proof==execution); the new searched line is pinned at 20702/tick 1140, wins clean, zero bails',
         (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
-            let t = 0
-            while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 21940 && stateOf(se).won && t === 1428
-        })(), 'searchers push nothing yet')
+            let t = 0, bail = 0
+            while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
+            return stateOf(se).score === 20702 && stateOf(se).won && bail === 0 && t === 1140
+        })(), 'the searcher rides the carry too')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
         [1, 2, 3, 4, 5].every((v) => {
@@ -4260,7 +4284,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /loopSeen\.push = 1    \/\/ slice 25: the player's line can carry the seventh word too/.test(cab30)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
-    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — the sim is untouched (RUN_V 11 frozen), the witness stays pinned at 19280/tick 1203 and the searched line at 21940/tick 1428 — the frozen attract never learned a lesson it cannot show',
+    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; slice 31 moved the physics and the law with it, so the pins are the slice-31 line: witness 19380/tick 1103, searched 20702/tick 1140 — the frozen attract still never learns a lesson it cannot show',
         RUN_V === 11
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
@@ -4270,14 +4294,154 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 for (const e of w.events) { if (e === 'revert') rev++; if (e === 'bail') bail++ }
                 w.events.length = 0
             }
-            return stateOf(w).score === 19280 && stateOf(w).won && rev === 1 && bail === 0 && t === 1203
+            return stateOf(w).score === 19380 && stateOf(w).won && rev === 1 && bail === 0 && t === 1103
         })()
         && (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 21940 && stateOf(se).won && t === 1428
+            return stateOf(se).score === 20702 && stateOf(se).won && t === 1140
         })())
+}
+
+// ── SOFT LAND (#3941 slice 31) — inherent carry + a re-grounded searcher ──
+// ROLL halves (0.045 → 0.0225): the plazas keep speed between features — the
+// "inherent momentum" half of #3406 that slice 29 deferred. The thinking
+// attract rides this physics only because its value law moved with it: letters
+// cost what they gate (400 → 3000 — at the old weight a deep Revert chain
+// outbid letter E and the run could never win), a rolled-back landing owes
+// its swing-back ticks at the sim's own rotation rate, the post-landing view
+// opened 150 → 240 (narrow it and the line loses: measured 9272/timeout),
+// and a committed schedule's FIRST WORD FIRES ON THE COMMIT TICK — proof and
+// execution are one ride; the old one-tick skew silently voided PROVEN AIR
+// once the carry made arrivals speed-critical.
+{
+    const simRaw31 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const srchRaw31 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
+    const simMut31 = MUT === 'carryroll'
+        ? simRaw31.replace('const ROLL = 0.0225', 'const ROLL = 0.045')
+        : simRaw31
+    const S31 = simMut31 === simRaw31 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut31
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const srchMut31 = MUT === 'skewsched'
+        ? srchRaw31.replace('bot.sc = 1', 'bot.sc = 0')
+        : MUT === 'lettercheap'
+            ? srchRaw31.replace('export const LETTER_FUTURE = 3000', 'export const LETTER_FUTURE = 400')
+            : MUT === 'softowe'
+                ? srchRaw31.replace('const owe = landOwe', 'const owe = () => 0')
+                : MUT === 'postnarrow'
+                    ? srchRaw31.replace('post > 240', 'post > 100')
+                    : srchRaw31
+    const SR31 = srchMut31 === srchRaw31
+        ? { makeSearchBot, searchPad, landOwe, searchValue, SOFT_SWING, LETTER_FUTURE }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(srchMut31
+                .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+
+    const flat31 = (sd, over = {}) => {
+        const s = S31.makeGame(sd, 'run'); s.phase = 'play'
+        s.x = -24; s.z = -12; s.y = parkHeight(-24, -12)   // slice 29's proven dead-flat stretch
+        s.heading = -Math.PI / 2; s.speed = 6.5; s.vy = 0; s.air = false
+        Object.assign(s, over)
+        return s
+    }
+    ok('#3941 slice 31 the carry is real — ROLL halves in exactly one place, and a one-second flat coast at cruise 6.5 keeps 97.7% of it (±0.1): the plaza holds speed instead of leaking it',
+        (simRaw31.match(/const ROLL = 0\.0225/g) || []).length === 1 && !/const ROLL = 0\.045/.test(simRaw31)
+        && [5, 7, 11, 23, 42].every((sd) => {
+            const s = flat31(sd)
+            for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const r = s.speed / 6.5
+            return r > 0.9765 && r < 0.979
+        }),
+        JSON.stringify([5, 7, 11].map((sd) => { const s = flat31(sd); for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false }); return (s.speed / 6.5).toFixed(4) })))
+
+    ok('#3941 slice 31 letters cost what they gate — LETTER_FUTURE 3000 in one place (the (2500 goal + 10000 win)/5 share, plus the recovery uncertainty the horizon cannot see), and the value law pays exactly that per letter seen',
+        (srchRaw31.match(/export const LETTER_FUTURE = 3000/g) || []).length === 1
+        && !/400 \* r\.letters/.test(srchRaw31)
+        && (() => {
+            const base = { bail: false, grindHit: false, gap: false, land: false, vyDown: 0, swing: 0, letters: 0, pts: 0, disp: 10, ticks: 100 }
+            const one = { ...base, letters: 1 }
+            return Math.abs((SR31.searchValue(one, base) - SR31.searchValue(base, base)) - SR31.LETTER_FUTURE) < 1e-9
+        })())
+
+    ok('#3941 slice 31 a rolled-back landing owes its swing-back ticks — 172° at the sim\'s own 340°/s = 25.06 owed ticks × LAND_K 40 pts, inside SOFT_SWING 30° pays nothing, a rollout that never landed pays nothing',
+        SR31.SOFT_SWING === 30
+        && Math.abs(SR31.landOwe({ land: true, swing: 172 }) - 142 * 60 / 340) < 1e-9
+        && SR31.landOwe({ land: true, swing: 29 }) === 0
+        && SR31.landOwe({ land: false, swing: 180 }) === 0
+        && (() => {
+            const base = { bail: false, grindHit: false, gap: false, land: false, vyDown: 0, swing: 0, letters: 0, pts: 0, disp: 10, ticks: 100 }
+            const rough = { ...base, land: true, swing: 172 }
+            return Math.abs((SR31.searchValue(rough, base) - SR31.searchValue(base, base)) + 40 * 142 * 60 / 340) < 1e-9
+        })())
+
+    ok('#3941 slice 31 proof IS execution — on the commit tick the schedule\'s first word fires in the SAME pad (and its ollie lands in the same step), and the resume cursor sits on word 2: a proof that lands one tick lower than it was rolled is no proof, and a cursor left on word 1 replays it and shifts the rest',
+        (() => {
+            const g = S31.makeGame(7, 'run'); g.phase = 'play'
+            const b = SR31.makeSearchBot()
+            let k = 0, commits = 0, mismatch = 0
+            while (!g.done && k++ < 7200) {
+                const had = b.sched !== null
+                const p = SR31.searchPad(g, b)
+                const isCommit = !had && b.sched !== null
+                const w0 = isCommit ? b.sched[0] : 0
+                S31.step(g, p)
+                if (isCommit) {
+                    commits++
+                    const press = w0 === 16 ? p.a : w0 === 32 ? p.b : w0 === 1 ? p.down : true
+                    const popped = w0 === 16 ? g.events.includes('ollie') : true
+                    if (!press || !popped) mismatch++
+                    // word[0] rode this tick, so the cursor must already point
+                    // past it — a zero-length schedule is dropped (sched null),
+                    // anything kept must resume at index 1 next tick.
+                    if (b.sched !== null && b.sc !== 1) mismatch++
+                }
+                g.events.length = 0
+            }
+            return commits >= 2 && mismatch === 0
+        })(), 'every first word rides its commit tick')
+
+    ok('#3941 slice 31 the searcher buys letters over chains — the first press waits past the 6th tick (off 0 and 3 — the schedules whose rollouts report no letter — lose to the letter line at its true price), carries the flip, banks E, and wins: seed-invariant',
+        [7, 3, 42, 125, 999].every((sd) => {
+            const g = S31.makeGame(sd, 'run'); g.phase = 'play'
+            const b = SR31.makeSearchBot()
+            let k = 0, firstWords = null, sawE = false, flip = false
+            while (!g.done && k++ < 7200) {
+                const had = b.sched !== null
+                const p = SR31.searchPad(g, b)
+                if (!had && b.sched && !firstWords) firstWords = b.sched
+                S31.step(g, p)
+                for (const e of g.events) { if (e === 'letter:E') sawE = true; if (e === 'flip') flip = true }
+                g.events.length = 0
+            }
+            const off = firstWords ? firstWords.findIndex((w) => w !== 0) : -1
+            return off >= 6 && firstWords[off] === 16
+                && flip && sawE && !!g.won
+        }))
+
+    ok('#3941 slice 31 the searched line lands soft on purpose — every touchdown of the v3 line arrives inside SOFT_SWING of the direction the air started with (the debt the law charges, the attract never owes)',
+        (() => {
+            const g = S31.makeGame(7, 'run'); g.phase = 'play'
+            const b = SR31.makeSearchBot()
+            let k = 0, wasAir = false, hdg0 = 0, worst = 0
+            while (!g.done && k++ < 7200) {
+                if (!wasAir && g.air) hdg0 = g.heading
+                if (wasAir && !g.air && !g.grind) {
+                    const sw = Math.abs(((g.heading - hdg0 + Math.PI * 3) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI
+                    worst = Math.max(worst, sw)
+                }
+                wasAir = !!g.air
+                S31.step(g, SR31.searchPad(g, b))
+            }
+            return worst <= SR31.SOFT_SWING + 1e-9
+        })(), 'widest touchdown swing measured, seeds 7')
+
+    ok('#3941 slice 31 the horizon is load-bearing — post-landing view opens to 240 (one place) with gap/coping rollouts at hz 320; narrow it to the old 100 and the searcher loses the win (9272/timeout, measured)',
+        (srchRaw31.match(/post > 240/g) || []).length === 1
+        && (srchRaw31.match(/hz: 320/g) || []).length === 2)
 }
 
 if (MUT) {

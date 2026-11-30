@@ -1639,17 +1639,78 @@ frozen-lines-present law) and four mutants (`pushchip`, `pushbase`,
 was set-equivalent to `DEMO_BEATS` — it now shrinks to `DEMO_BASE`). The
 store codec grows additively (`push` rides `grindcity.hints.v1`; old stores
 stay honest).
+## Soft landings (#3941 slice 31): the carry ships, the searcher pays for it
+
+Slice 29 gave the plazas a verb and deferred the *other* half of #3406 ("need
+more inherent momentum") with a promise: a looser bleed rides as an honest
+residual until the thinking attract's value law is re-grounded. This slice is
+that re-grind — and the carry ships with it.
+
+**The carry.** `ROLL` halves: 0.045 → 0.0225 (one place, `sim.js`). Flat
+ground keeps speed instead of leaking it: a one-second coast at cruise 6.5
+keeps 97.7% of it where it kept 95.6%, and the stalled-crawl stretches
+between features shrink again without touching a button. `CARVE` stays:
+turn-drag is steering authority, and loosening both verbs at once re-rolls
+the pipe lines past what one slice can honestly re-prove (honest residual).
+The witness line absorbs it as a shape-frozen pin: **19380** (the richer
+arrival pays +100 more air on the far wall) at tick **1103** — 100 ticks
+sooner than slice 29, for the same scripted line.
+
+**Why the searcher had to move.** Measured at the gap decision (seed 7,
+window tick ~278): with the carry, the greedy off=0 flip line lands forward
+and clears the trench, and its landing *reverts* — a four-trick chain banks
+**+2450 more** than the letter-carrying off=6 line. At the old letter weight
+(+400) the chain outbid letter E, the line swept past the letter… and a run
+that misses E can never collect the +2500 S-K-A-T-E goal + 10000 win. The
+old law priced letters as on-tick curiosities; letters are *win gates*.
+
+**The re-grounded value law** (`search.js`, four changes at once):
+- `LETTER_FUTURE` 3000 — a letter seen in a rollout costs what it gates:
+  (2500 goal + 10000 win)/5 = 2500 marginal share, +50 on-tick, plus the
+  honest recovery uncertainty the horizon cannot see.
+- **Soft-landing debt**: a touchdown rotated more than `SOFT_SWING` 30° away
+  from the direction the rollout started pointing owes its swing-back ticks
+  at the sim's own air-rotation rate (340°/s) × `LAND_K` 40 pts — landing
+  badly breaks chains and pumping, so an owed tick costs more than a ridden
+  one. The seed-7 crash arrived at 172° — 25 owed ticks, ~1000 pts, gone.
+- **Wider horizon**: the post-landing view opens 150 → 240 ticks (gap/coping
+  `hz` 220 → 320). Narrow it back and the searcher loses the win outright
+  (measured: 9272/timeout at post 100) — the second launch and the letters
+  it feeds or starves now sit inside the commit's sight.
+- **Proof == execution.** A committed schedule's first word now fires ON the
+  commit tick. It used to wait one tick: the rollout popped the board from
+  z=1.74 and proved the gap; the live pop happened a tick lower, and under
+  the carry that one tick landed the board rolled-back short of the trench —
+  PROVEN AIR silently voided. Searchers can no more cheat their own proof
+  than their own physics.
+
+The new searched line: commits the off=6 flip (the candidate whose rollout
+*reports* letter E), banks Flip+Gap+E+K+A, lands soft (widest touchdown
+swing < 30°), and wins at **20702/tick 1140** — fewer points than the old
+greedy 21940 by design: the letter line gives up chain depth and buys the
+win path. Zero bails, five seeds, seed-invariant.
+
+Harness: `npm run grindcheck` (+7 slice-31 laws — carry twin + one-place
+source, letter-share unit on the exported `searchValue`, swing-debt units
+(`landOwe`), proof-is-execution (first word rides its commit tick, ollie in
+the same step), letters-over-chains commit (off=6 flip, E banked, win,
+seed-invariant ×5), soft-touchdown consistency on the live v3 line, and the
+load-bearing horizon) and five mutants (`carryroll`, `skewsched`,
+`lettercheap`, `softowe`, `postnarrow`). Slice-29's "searched byte-identical"
+honesty law is retired by design and replaced by the 20702/1140 pin; the
+slice-29 witness law keeps its shape at 19380/1103.
+
 ## Honest gaps
 
-- **Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
+- ~~**Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
   never touch a button for — is still the old bleed (`ROLL` 0.045/s, `CARVE`
-  0.10). The push verb answers "i kinda stall out" (any stalled crawl is now
-  one held crouch out of), but a looser bleed would answer it further; it is
-  held back because the thinking attract's letter corridor and commit-bar are
-  calibrated against the exact bleed (measured: a looser bleed wins letter E
-  the wrong way and loses letter A in the post-landing crawl — see "Push off"
-  above). Re-grounding the searcher's value law (a soft landing must cost its
-  future ticks) is the honest next stage, not a threshold tweak.
+  0.10).~~ **Closed by #3941 slice 31:** ROLL halves (0.0225) — the plazas
+  carry speed on their own — and the thinking attract's value law moved with
+  it (letters at their true share, soft-landing debt, widened horizon,
+  proof==execution; see "Soft landings" above). **Still honest:** `CARVE`
+  0.10 is held — loosening turn-drag too would re-roll the pipe lines a
+  second time in one slice, and the letter-corridor proof budget says one
+  physics change per re-grind.
 - **Open since #3941 slice 29:** the coach chips never name the push, and the
   thinking attract (loop v3) never kicks — its route lives in rollouts, and
   push-on-flat there changes every candidate's value. **Closed by #3941 slice
