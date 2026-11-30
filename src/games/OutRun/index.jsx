@@ -204,8 +204,10 @@ const OutRunGame = () => {
                 if (p2.y >= p1.y) continue      // downhill past a crest — the hill hides it
                 if (p2.y >= maxY) continue      // hidden behind a nearer crest
                 const alt = Math.floor(idx / RUMBLE_LEN) % 2
-                ctx.fillStyle = th.grass[alt]; ctx.fillRect(-10, p2.y, W + 20, p1.y - p2.y + 1)
                 const r1 = p1.w * 0.16, r2 = p2.w * 0.16
+                // grass only outside the road+rumble — never under the tarmac
+                poly(-10, p1.y, p1.x - p1.w - r1, p1.y, p2.x - p2.w - r2, p2.y, -10, p2.y, th.grass[alt])
+                poly(p1.x + p1.w + r1, p1.y, W + 10, p1.y, W + 10, p2.y, p2.x + p2.w + r2, p2.y, th.grass[alt])
                 const rc = th.rumble[alt]
                 poly(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, rc)
                 poly(p1.x + p1.w + r1, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x + p2.w + r2, p2.y, rc)
