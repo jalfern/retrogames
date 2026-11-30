@@ -19,7 +19,7 @@ import {
     drawPiece, lfsr16, levelFromLines, stateHash, SHAPES, PIECE_NAMES, resting,
     B_TARGET, HEIGHT_ROWS, GARBO, linesRemain,
 } from '../src/games/Tetris/sim.js'
-import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from '../src/games/Tetris/planner.js'
+import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS, provePlan, viasFor } from '../src/games/Tetris/planner.js'
 import { musicStep, TET_MUSIC_STEPS } from '../src/games/Tetris/music.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/Tetris/attract.js'
@@ -409,6 +409,102 @@ function autoplay(level, seed, maxPieces) {
     r.check('higher level = faster game: L9 reaches the same piece count with more lines or earlier over', c.lines >= a.lines || c.over, `L9 lines ${c.lines} vs L0 ${a.lines}`)
 }
 
+// --------------------------------------------- exact reachability (#4271) ----
+// The README's honest ceiling ("the planner's reachability heuristic is
+// approximate — that is the attract demo's ceiling") fell at its two joints:
+// the enumeration sees EVERY at-rest placement (not just straight drops, so
+// pockets under lips exist), and every plan is PROVEN by driving a clone with
+// the real step()/driveInput before the demo ever runs it. Pocket fixture:
+// lip = row17 cols0-4, pocket floor = row19 cols1-4, the right side open.
+// A horizontal I into the pocket (row18 cols1-4) is the best fill there — and
+// straight-down it cannot go: it has to slide in along row18 from col 5.
+const PF = 'src/games/Tetris/planner.js'
+{
+    const mkPocket = () => {
+        const s = newGame(0, 7)
+        s.board.fill(0)
+        for (let c = 0; c <= 4; c++) s.board[17 * COLS + c] = 5
+        for (let c = 1; c <= 4; c++) s.board[19 * COLS + c] = 5
+        s.cur = { type: 5, rot: 0, x: SPAWN_X, y: SPAWN_Y } // forced I
+        return s
+    }
+    const pocket = { x: 1, rot: 0, y: 17 }
+    const s0 = mkPocket()
+    r.check('#4271 the pocket is real: the I rests below the lip, open to the flank',
+        fits(s0, 5, 0, 1, 17) && !fits(s0, 5, 0, 1, 18))
+    r.check('#4271 no straight drop reaches the pocket — the execution proof says no',
+        provePlan(s0, { ...pocket, via: null }) === false)
+    r.check('#4271 the waypoint proof finds the flank-slide route',
+        provePlan(s0, { ...pocket, via: { x: 5, y: 17 } }) === true)
+    const p = choosePlan(mkPocket())
+    r.check('#4271 the planner picks the pocket and carries the slide waypoint',
+        !!p && p.x === 1 && p.rot === 0 && p.y === 17 && !!p.via && p.via.x === 5, JSON.stringify(p))
+    const s1 = mkPocket() // proof is execution: drive it live, watch it land
+    const mem = { lastLocks: s1.locks }
+    let t = 0
+    while (s1.locks === mem.lastLocks && t++ < 400) step(s1, driveInput(s1, p, mem))
+    r.check('#4271 executing the plan locks the I into the pocket',
+        [1, 2, 3, 4].every((c) => s1.board[18 * COLS + c] === 6), `locked after ${t} ticks`)
+}
+{
+    // Audit real attract games tick-wise: every plan handed to the demo must
+    // keep its promise against the sim's own clock. An unprovable plan is
+    // legal only when nothing is provable (the clogged-well fallback) — and
+    // that excuse is confirmed by brute force, not trusted.
+    const seeds = [1, 7, 42, 999, 20261013, 3, 5, 11]
+    const holeCount = (s) => {
+        let h = 0
+        for (let c = 0; c < COLS; c++) {
+            let seen = false
+            for (let rr = 0; rr < ROWS; rr++) {
+                if (s.board[rr * COLS + c]) seen = true
+                else if (seen) h++
+            }
+        }
+        return h
+    }
+    let plans = 0, clog = 0, broken = 0
+    const lines = [0, 0, 0], holes = [0, 0, 0]
+    for (const [li, lvl] of [0, 5, 9].entries()) {
+        for (const seed of seeds) {
+            const s = newGame(lvl, seed)
+            let mem = { lastLocks: -1 }
+            let plan = choosePlan(s)
+            let g = 0
+            while (!s.over && s.locks < 150 && g++ < 200000) {
+                if (!s.clearing) { // input is ignored during a clear flash — nothing to audit
+                    plans++
+                    if (plan && !provePlan(s, plan)) {
+                        let someProvable = false
+                        const type = s.cur.type
+                        outer: for (let rot = 0; rot < SHAPES[type].length; rot++)
+                            for (let x = -2; x <= COLS + 2; x++)
+                                for (let y = ROWS - 1; y >= 0; y--)
+                                    if (!fits(s, type, rot, x, y + 1) && fits(s, type, rot, x, y)) {
+                                        const cand = { x, rot, y }
+                                        if (provePlan(s, { ...cand, via: null })) { someProvable = true; break outer }
+                                        for (const via of viasFor(s, cand)) if (provePlan(s, { ...cand, via })) { someProvable = true; break outer }
+                                    }
+                        if (someProvable) broken++
+                        else clog++
+                    }
+                }
+                step(s, driveInput(s, plan, mem))
+                if (s.locks !== mem.lastLocks && !s.clearing) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
+            }
+            lines[li] += s.lines
+            holes[li] += holeCount(s)
+        }
+    }
+    r.check('#4271 every plan the attract runs is provably executable (clogged wells exempt, brute-forced)',
+        broken === 0, `${plans} plans, ${clog} clog fallbacks, ${broken} broken promises`)
+    r.check('#4271 the demo keeps clearing lines on every attract level',
+        lines[0] >= 415 && lines[1] >= 411 && lines[2] >= 408, `L0 ${lines[0]} L5 ${lines[1]} L9 ${lines[2]}`)
+    r.check('#4271 the demo digs fewer holes than the approximate planner',
+        holes[0] <= 18 && holes[1] <= 17 && holes[2] <= 19,
+        `holes L0 ${holes[0]} L5 ${holes[1]} L9 ${holes[2]} (old planner: 24/18/24)`)
+}
+
 // ------------------------------------------------------- B-TYPE (#4265) ----
 // The cartridge's fixed-lines game, pinned against the 1989 manual's own words
 // (see sim.js for the quotes). The law first: A must not notice any of this.
@@ -589,6 +685,10 @@ if (process.argv.includes('--mutate')) {
         ['#4265 move the B target off the manual 25', ATTRACT.SIM, 'export const B_TARGET = 25', 'export const B_TARGET = 24'],
         ['#4265 stop paying the clear bonus', ATTRACT.SIM, 'const bonus = Math.min(SCORE_CAP - s.score, (s.startLevel + s.height) * 1000)', 'const bonus = 0'],
         ['#4265 never lay the HEIGHT rubble', ATTRACT.SIM, "if (s.mode === 'B') layGarbage(s)", ''],
+        ['#4271 accept the top-v candidate without proof', PF, 'if (provePlan(s, direct)) return { ...cand, via: null }', 'if (true) return { ...cand, via: null }'],
+        ['#4271 let the waypoint recapture mid-slide', PF, 'if (s.cur.x === plan.via.x && s.cur.y >= plan.via.y) mem.viaDone = true', 'if (false) mem.viaDone = true'],
+        ['#4271 hide the pocket from the enumeration again', PF, 'if (!fits(s, type, rot, x, y + 1) && fits(s, type, rot, x, y)) {', 'if (y === landingY(s, type, rot, x)) {'],
+        ['#4271 starve the execution proof', PF, 'for (let t = 0; t < 300; t++) {', 'for (let t = 0; t < 3; t++) {'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

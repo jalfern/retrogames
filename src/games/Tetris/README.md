@@ -5,9 +5,24 @@ The 1989 NES cartridge on its own terms: a pure, audited simulation
 Verify with `npm run tetrischeck` — Node, no browser, the same code the tab runs.
 `npm run tetrisbdrive` walks the B-TYPE setup flow with real keys/taps in headless
 Chrome (needs the dev server on DEV_PORT, default 5173).
+`npm run tetrisreach` proves the #4271 slide-in on the live attract demo — a
+pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
 
 ## What is exact (pinned by the harness)
 
+- **Exact reachability, proof-is-execution (#4271)**: `choosePlan` enumerates
+  every AT-REST placement (fits here, not one row lower — so pockets under
+  lips are visible, not just straight-drop landings) and every plan it hands
+  the demo is PROVEN first by driving a state clone with the real `step()` and
+  `driveInput` at the sim's own DAS/soft-drop/gravity clock. Only candidates
+  that lock exactly on their planned cells survive, best-first — an
+  unreachable gem above a reachable stone is no longer a gamble. The driver
+  gained a one-shot waypoint (`via`): drop in a clear flank column to the
+  corridor row, then slide in below the lip. Measured 8 seeds x 150 pieces
+  against the old approximate planner at L0/5/9: equal lines, end holes
+  24/18/24 -> 18/17/19. Pinned by tetrischeck (+8 laws incl. the pocket
+  fixture and a tick-wise audit — every plan the attract runs is provable;
+  224k plans, zero broken promises) and the `tetrisreach` browser leg.
 - **B-TYPE (the cartridge's fixed-lines game, #4265)**: complete 25 lines
   and the game ends; "Game B differs from game A in that the level of the
   game does not change" — gravity is pinned at the selected LEVEL for the
@@ -88,9 +103,12 @@ Chrome (needs the dev server on DEV_PORT, default 5173).
   The deterministic gate is tetrischeck in `static`.
 - The NES's right-edge marquee art column is our stacked-blocks stripe, not
   the cartridge's piece illustration (visual, no Node pin).
-- Rotating pieces can slide behind overhangs like the real NES (no kicks), but
-  the planner's reachability heuristic is approximate — that is the attract
-  demo's ceiling, not the well's.
+- #4271 made reachability exact where the driver can SCRIPT it: the waypoint
+  covers flank-descent + horizontal slide. Approach classes it cannot name
+  (rotate mid-corridor, two-bend routes) still fall back to the old column
+  rule — the execution proof is the honest boundary: anything this driver
+  can't drive, the demo won't bet on. Deeper route classes stay the demo's
+  ceiling; the player's well is unbounded.
 - No double-buffered NEXT (the cartridge shows one; ours does too — keeping it
   honest), and none of the cartridge's extras: no SELECT-hides-NEXT, no
   three-name TOP SCORE table, no heart levels.
