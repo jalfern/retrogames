@@ -67,9 +67,12 @@ export function drawDungeon(ctx, st, t) {
     const size = st.map.size
     const dirX = HX[st.dir], dirY = HY[st.dir]
     const planeX = -dirY * 0.66, planeY = dirX * 0.66
-    const N = 64
+    // 128 rays: block corners land on 2-px columns, so wall silhouettes stop
+    // stair-stepping and the face between two corners reads as one slab.
+    const N = 128
     const colW = VW / N
     const range = 8
+    const rayOX = st.x + 0.5, rayOY = st.y + 0.5
     for (let s = 0; s < N; s++) {
         const camX = (2 * s) / N - 1
         let rdx = dirX + planeX * camX, rdy = dirY + planeY * camX
@@ -84,7 +87,13 @@ export function drawDungeon(ctx, st, t) {
             if (mapX < 0 || mapY < 0 || mapX >= size || mapY >= size) { hit = 1; break }
             if (st.map.grid[mapY * size + mapX] === 1) hit = 1
         }
-        const dist = Math.max(0.6, (side === 0 ? sideX - ddx : sideY - ddy))
+        const perp = side === 0 ? sideX - ddx : sideY - ddy
+        const dist = Math.max(0.6, perp)
+        // Where along the cell face this ray hit (0..1). Block seams belong at
+        // block CORNERS (u ≈ 0/1), not at every screen column — that per-column
+        // hatch is what made the walls read as corduroy.
+        const wallC = side === 0 ? rayOY + perp * rdy : rayOX + perp * rdx
+        const u = wallC - Math.floor(wallC)
         const lineH = Math.min(VH * 2, Math.floor(VH / dist))
         const top = horizon - lineH / 2 + bob
         const grain = 0.86 + grainHash(mapX, mapY, side) * 0.28
@@ -104,25 +113,37 @@ export function drawDungeon(ctx, st, t) {
         // wall reads as coursed stone, not one flat fill.
         const courses = 3 + Math.floor(grainHash(mapX, mapY, side + 10) * 2)
         const courseStep = lineH / (courses + 1)
-        ctx.fillStyle = shade(base, lit * 0.5)
+        ctx.fillStyle = shade(base, lit * 0.55)
+        // grazing test first: on a wall seen edge-on the cells are a few px wide,
+        // so per-block vertical breaks degrade into hatching (the original drew
+        // such faces flat — the silhouette already shows every corner)
+        const facing = side === 0 ? Math.abs(dirX) : Math.abs(dirY)
+        // brick breaks only where a block is big on screen: square to the view
+        // and close — beyond that the cells alias into hatching, and the original
+        // drew far faces as flat color anyway
+        const brickWear = facing > 0.5 && dist < 5
         for (let c = 1; c <= courses; c++) {
             const cy = top + c * courseStep
-            ctx.fillRect(x, cy, w, 2)
-            // staggered vertical hint on alternate courses
-            if ((mapX + mapY + side + c) % 2 === 0) {
+            ctx.fillRect(x, cy, w, 1)
+            // staggered vertical hint on alternate courses — near square faces only
+            if (brickWear && (mapX + mapY + side + c) % 2 === 0) {
                 const vx = x + ((grainHash(mapX + c, mapY, side) * 0.8 + 0.1) * w)
-                ctx.fillRect(vx, cy, 2, courseStep)
+                ctx.fillRect(vx, cy, 1, courseStep)
             }
         }
-        // lighter cap at the top edge of the wall
-        ctx.fillStyle = shade(base, lit * 1.45)
-        ctx.fillRect(x, top, w, 3)
+        // lighter cap at the top edge of the wall — soft, so faces read as slabs,
+        // not as a row of lit pipes
+        ctx.fillStyle = shade(base, lit * 1.28)
+        ctx.fillRect(x, top, w, 2)
         // dark baseboard at the bottom edge
-        ctx.fillStyle = shade(base, lit * 0.4)
-        ctx.fillRect(x, top + lineH - 4, w, 4)
-        // faint vertical seam so columns read as blocks
-        ctx.fillStyle = shade(pal.wall, lit * 0.7)
-        ctx.fillRect(x, top, 1, lineH)
+        ctx.fillStyle = shade(base, lit * 0.55)
+        ctx.fillRect(x, top + lineH - 3, w, 3)
+        // block-corner seam: only where two different blocks meet AND the face
+        // nearly squares the view (see facing test above)
+        if (brickWear && (u < 0.08 || u > 0.92)) {
+            ctx.fillStyle = shade(pal.wall, lit * 0.62)
+            ctx.fillRect(x, top + 2, 1, lineH - 5)
+        }
     }
 
     // soft vignette so the edges fall dark — depth cues at every range, not just the centre
