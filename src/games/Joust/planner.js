@@ -42,11 +42,18 @@ function nearestEgg(gs, rd) {
     return best
 }
 
-export function planRider(gs, rd) {
+export function planRider(gs, rd, idlePad = false) {
     const out = { l: false, r: false, f: false }
     if (!rd || rd.state !== 'alive') return out
     let tx = W / 2
     let ty = 110
+    // Attract (#4180): the DOM overlay owns the centre column, so the demo's
+    // idle loiter is biased up and leeward — a wing of open sky, side latched
+    // slowly so the rider glides instead of snapping. Tasks still outrank it.
+    if (idlePad) {
+        ty = 62
+        tx = (gs.tick >> 7) & 1 ? W - 56 : 56
+    }
 
     // 1. hands: the troll hand eats riders standing under it
     let dodging = false
@@ -163,15 +170,15 @@ export function planRider(gs, rd) {
     return out
 }
 
-export function plan(gs) {
+export function plan(gs, idlePad = false) {
     const inp = {}
     const p1 = gs.players[0]
     const r1 = p1 && p1.rider
-    const a = planRider(gs, r1)
+    const a = planRider(gs, r1, idlePad)
     inp.l = a.l; inp.r = a.r; inp.f = a.f
     const p2 = gs.players[1]
     if (p2) {
-        const b = planRider(gs, p2.rider)
+        const b = planRider(gs, p2.rider, idlePad)
         inp.l2 = b.l; inp.r2 = b.r; inp.f2 = b.f
     }
     return inp
