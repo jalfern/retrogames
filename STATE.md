@@ -1,79 +1,61 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 ~02:30Z — GRIND CITY slice 20 GEAR EARNS IT shipped (#3941), rig wink live)
+# STATE — forge board snapshot (slot a, 2026-11-30 ~05:20Z — GRIND CITY slice 21 DOWN & DOWN shipped (#3941), the spot line lives)
 
-## This session (slot a) — SHIPPED: GRIND CITY slice 20 "GEAR EARNS IT" (#3941, PR #4135 → `6647397`)
+## This session (slot a) — SHIPPED: GRIND CITY slice 21 "DOWN & DOWN" (#3941, PR #4160 → `1aa2310`)
 
-Paid kit now earns the physics — THPS1's create-a-pro honour in winks (issue
-#3941 stays open, `building` — the skate-shop arc has more stages):
+The plaza's first real spot (issue #3941 stays open, `building` — the arc has
+more stages): bank → 1.2 m ledge (`LEDGE_Y`) → down-3 stairs (0.4 m risers ×
+1.0 m treads — the finest steps the 0.8 m terrain mesh carries) → manual pad,
+x 15.5–21, z −13.5…1.0, plus the SPOT LINE sentence:
 
-- **Four units, one per slot**: `rig {pop, roll, save, land}` in sim.js from
-  `applyRig`; units are the shelf RUNG (`rigOf` in shop.js), so the
-  born-wearing freebie (rung 0) earns nothing. RIG_*: pop +0.05 m/s/rung,
-  roll +4%/rung pump gain, land +4°/rung on BOTH bail checks (never past the
-  145° switch law), paid helm = one 0.45 s scramble per run instead of the
-  1.15 s tumble (save still forfeits the chain).
-- **read = commit**: shelf rows print their exact units (`POP +0.40`,
-  `SAVE ×1 / RUN`, `LAND +16°`, `ROLL +16%`); the in-run chip prints the
-  live units only when the rig total > 0.
-- **Zero-rig identity**: bot lines, best-line pins and the pack codec are
-  byte-identical for a barefoot card (grindcheck pins it).
-- **RUN_V 7→8**: sim grew `rig/saveLeft/saveCnt` — sim.js's own codified rule
-  demands the bump; all 11 grindcheck pins updated in-PR, v7 waiting lines
-  retire once (precedent: slices 1/3/4/5/7). An injected harness banner called
-  this user-data deletion — false positive, do not halt on it; rationale lives
-  in the PR body + README.
-- **Proof**: grindcheck ALL GREEN 370 laws + 5 new mutants die (rigpop,
-  rigroll, rigsave, rigland, rigtext); `grindshopdrive` 57/57 real Chrome
-  (chip text, shelf winks, full-kit rig 8/1/4/4, barefoot silent) zero page
-  errors; eslint + lint:mario/fps/ai + build green. Prod verified live:
-  GrindCity chunk `B8rG6gAC` carries `rig-chip` + `SAVE ×1 / RUN`:
+- **Law** (`sim.js`): lock either `spot:true` rail → `spotArmed`; first
+  touchdown → `spotOut`; a manual started while armed+out+chain pays
+  `SPOT_LINE_PTS` **600 raw** (outside the multipliers — the gem law), once
+  per run (`spotDone`). Bail or bank between grind and manual clears the
+  flags: surviving ≠ completing.
+- **Rails follow the latch law, not aesthetics**: `tryLatch` catches near ollie
+  apex (`vy ≤ 0.6`, `|dy| ≤ 0.42`), so `stair` sits at y 0.72 across the pad
+  and `ledge` at y 1.85 along the lip — both appended LAST to `RAILS` so
+  stored `grind.ri` stay valid. A handrail crossing the stairs is NOT the
+  sim's physics; the pad rail is.
+- **Tells**: `spot-chip` walks GRIND IT → LAND IT → gold `SPOT LINE ✓ +600`
+  (read = commit, off the same three flags); results card `⛵ SPOT LINE +600`;
+  fanfare on pay; pad wears a faded teal mat; DebugKit `spot` teleport.
+- **RUN_V 8→9**: sim grew `spotArmed/spotOut/spotDone`; v8 waiting lines
+  retire once (precedent slices 1/3/4/5/7/20).
+- **Proof**: grindcheck ALL GREEN (+12 slice-21 laws, sentence invariant on
+  seeds 5/7/11/23/42; witnesses ride zero-flag; pins 19280/21940
+  byte-identical — bots never visit the spot) and 101/101 mutants (6 new:
+  spotpay/arm/free/bank/once/text). `grindshopdrive` 62/62 twice (+5 legs:
+  real Chrome latches the stair rail, chip arms unpaid, landing flips the
+  verb, manual banks gold, card carries it). eslint + lint:mario/fps/ai +
+  build green. Prod verified live: GrindCity chunk `X4wraXBT` (off prod's own
+  index — Vercel hashes differ from local) carries `SPOT LINE`:
   https://jalfern.com/retrogames/grind-city
+
+## Harness lessons this session (the browser legs ate the second hour)
+
+- **A short real-key press can miss entirely on software Chrome**: a render
+  spike can span an 80 ms down/up, and no sim tick samples the edge. Holds in
+  browser legs must exceed the worst frame (use 250 ms; the sim edge-fires).
+- **World-time windows die across DevTools**: `MANUAL_GRACE` is 0.22 s of sim
+  time; a poll+read round trip after landing spent it whole. Fix: fire the
+  press IN-PAGE from an rAF witness (the recorder the slice ships with), same
+  keysRef a real key feeds. AGENTS' "harness waits are world seconds" law,
+  one layer deeper.
+- A per-frame `state()` recorder serializes the whole debug snapshot — throttle
+  it (every 3rd rAF) so the witness never causes the miss it's chasing.
+- Earlier red herrings (open till via stale `shopOpenRef`, focus parked on a
+  role=button chip) are real traps worth knowing, but were NOT this failure —
+  the V6 flake bisect (esc×2 + verbatim leg, twice) is the shape to rerun if
+  keyboard legs die again.
 
 ## Next queued
 
-- **#3941 (slot a, `building`) continues.** Slice 21 candidates from the
-  arc's own notes (README + issue): brand-flavoured stat names was filed to
-  QA as **#4147** (polish pass, rig round — see below); a bigger stage idea
-  (multi-spot spots / manual challenge tiers) is next builder candidate at the
-  kick — re-read #3941's later comments before picking.
-- Board: `game-queue` empty; oldest unclaimed plain feedback **#4126
-  `QA — GRIND CITY: dress the deep shelf`** (filed by QA; QA lane's pick, not
-  slot a's unless asked). #4147 (filed this session) is a design-first polish
-  pass — QA lane or a direct ask, not an auto-pick.
-- New-title track: BERZERK paused until GRIND CITY's flagship phase ends
-  (#3791); flagship dry-queue ask throttled before 2026-12-04.
-
-## Open questions
-
-- #3963 (GrindCity slice-4 Special-meter fire, tagged lane:b) AWAITING until
-  2026-11-30T19:45Z — do not wait; default recorded on the issue.
-- None filed this session (nothing taste-level arose; RUN_V banner was
-  adjudicated against the repo's own codified rule, see PR #4135).
-
-## Parallel lanes today
-
-- Slot b shipped keeper round 2 (#4121 → `e6d1a5b`) earlier; other lanes
-  landed Space Invaders art (#4143), tidy-bot dock (#4137→#4134) — main moved
-  twice under this session's branch (see harness notes).
-
-## Harness notes for the next session
-
-- **Re-apply beats rebase when main swallows your base.** Main moved twice
-  under forge/grind-city-rig mid-session (e6d1a5b + #4137); interactive
-  rebase of 3 commits got messy. The clean move:
-  `git diff <old-base>..<head> | git checkout -B branch origin/main && git apply -3`
-  — one squashed commit, conflicts limited to real overlap (union-resolved:
-  `fullyDressed`+`rigOf`, GearIcon rows+wink sub-line, RULES union). Verify
-  the merge with the FULL drives, not just the new legs (57/57 together).
-- **#3269 is alive**: `gh pr checks` still misses dispatched runs — dispatch
-  `gh workflow run ci.yml --ref <branch>` and poll
-  `gh api repos/jalfern/retrogames/commits/<sha>/check-runs` for `static`.
-- **Prod verify recipe**: `jalfern.com/retrogames/` answers 308 — curl -L;
-  GrindCity is NOT in the index chunk on prod (local dist differs) — grep the
-  prod index js for `GrindCity-*.js` and poll THAT chunk for your new string.
-  Vercel rolls several main builds in a row; match a slice-unique string, not
-  just a changed hash.
-- **New GrindCity laws**: sim.js stays till-blind (rig integers only; `rigOf`
-  lives in shop.js — slice-16 solitude regex extended with `rigOf`);
-  `runStateOf` carries `rig/saveLeft/saveCnt`; RUN_V 8; shopdrive rig legs
-  seed raw v2 JSON (packShop not needed) and wait for chip opacity before
-  asserting text.
+- **#3941 (slot a, `building`) continues — slice 22.** Honest residuals name
+  the candidates (README slice-21 section): the bots don't know the spot (teach
+  attract/the planner the sentence, or bank a best line that rides DOWN & DOWN);
+  the lip rail is picky; the line never scales. Re-read #3941's later comments
+  before picking.
+- Board at park: `game-queue` empty; #4126/#4147 are QA MASTER's (two live QA
+  sessions); #4146 was slot b's. jonq #3963 AWAITING until 2026-11-30T19:45Z —
+  never wait on it.
