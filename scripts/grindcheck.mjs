@@ -2818,19 +2818,19 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && SH.GEAR[SH.GEAR.length - 1].name === 'THE GAME'
         && new Set(SH.GEAR.map((g) => g.id)).size === 9)
     ok('store codec honesty v2: every honest card round-trips, and a lying store refuses — bad version, the old flat shape, junk wallet, plain in owned, dupes, wearing what was never bought, a foreign id on a shelf, a board it does not own, non-boolean socks, and a badge that does not match the shelf',
-        SH.validShop(SHOP.freshShop()) && SH.validShop(JSON.parse(SH.packShop(SHOP.freshShop())))
-        && !SH.validShop({ ...SHOP.freshShop(), v: 3 })
+        SH.validShop(SH.freshShop()) && SH.validShop(JSON.parse(SH.packShop(SH.freshShop())))
+        && !SH.validShop({ ...SH.freshShop(), v: 3 })
         && !SH.validShop({ v: 2, wallet: 4, owned: [], deck: 'plain', buyback: false })
-        && !SH.validShop({ ...SHOP.freshShop(), wallet: -1 })
-        && !SH.validShop({ ...SHOP.freshShop(), wallet: 1.5 })
-        && !SH.validShop({ ...SHOP.freshShop(), wallet: SH.WALLET_CAP + 1 })
-        && !SH.validShop({ ...SHOP.freshShop(), socks: 'yes' })
-        && !SH.validShop({ ...SHOP.freshShop(), owned: { deck: ['plain'], helm: [], pad: [], skate: [] } })
-        && !SH.validShop({ ...SHOP.freshShop(), owned: { deck: ['neon', 'neon'], helm: [], pad: [], skate: [] } })
-        && !SH.validShop({ ...SHOP.freshShop(), wear: { helm: 'cranium', pad: 'none', skate: 'socks' } })
-        && !SH.validShop({ ...SHOP.freshShop(), owned: { deck: [], helm: [], pad: [], skate: ['midnight'] } })
-        && !SH.validShop({ ...SHOP.freshShop(), deck: 'game' })
-        && !SH.validShop({ ...SHOP.freshShop(), buyback: true }))
+        && !SH.validShop({ ...SH.freshShop(), wallet: -1 })
+        && !SH.validShop({ ...SH.freshShop(), wallet: 1.5 })
+        && !SH.validShop({ ...SH.freshShop(), wallet: SH.WALLET_CAP + 1 })
+        && !SH.validShop({ ...SH.freshShop(), socks: 'yes' })
+        && !SH.validShop({ ...SH.freshShop(), owned: { deck: ['plain'], helm: [], pad: [], skate: [] } })
+        && !SH.validShop({ ...SH.freshShop(), owned: { deck: ['neon', 'neon'], helm: [], pad: [], skate: [] } })
+        && !SH.validShop({ ...SH.freshShop(), wear: { helm: 'cranium', pad: 'none', skate: 'socks' } })
+        && !SH.validShop({ ...SH.freshShop(), owned: { deck: [], helm: [], pad: [], skate: ['midnight'] } })
+        && !SH.validShop({ ...SH.freshShop(), deck: 'game' })
+        && !SH.validShop({ ...SH.freshShop(), buyback: true }))
     ok('the v1 door (slice 17): an honest slice-16 store walks through migration carrying wallet, decks, board and badge — the new slots open born-wearing — while lying v1 stores, junk text and the old shape at the strict door all stay refused',
         (() => { const m = SH.migrateShop({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }); return m && m.v === 2 && m.wallet === 7 && m.deck === 'neon' && m.owned.deck.join(',') === 'neon' && m.socks === true && m.wear.helm === 'cap' && m.wear.pad === 'none' && m.wear.skate === 'socks' && SH.validShop(m) })()
         && SH.loadShop(JSON.stringify({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false })) !== null
@@ -2843,9 +2843,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     {
         // bank lands whole, rounds down, never overflows the cap, and the card
         // prints what actually landed (read = commit — the +n on the over card).
-        const b1 = SHOP.bankGems(SHOP.freshShop(), 7.9)
-        const b2 = SHOP.bankGems(b1.shop, -3)
-        const b3 = SHOP.bankGems({ wallet: SH.WALLET_CAP - 4, owned: [], deck: 'plain', buyback: false }, 10)
+        const b1 = SH.bankGems(SH.freshShop(), 7.9)
+        const b2 = SH.bankGems(b1.shop, -3)
+        const b3 = SH.bankGems({ wallet: SH.WALLET_CAP - 4, owned: [], deck: 'plain', buyback: false }, 10)
         ok('the till: gems bank whole, floor the odd, ignore the negative, and a near-full wallet takes only what fits — `added` is the truth the card says',
             b1.added === 7 && b1.shop.wallet === 7 && b2.added === 0 && b2.shop.wallet === 7
             && b3.added === 4 && b3.shop.wallet === SH.WALLET_CAP)
@@ -2854,19 +2854,19 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         // spend exactly, never re-buy, never the free board, never unknown;
         // equip rides only off the shelf; and the badge flips exactly once —
         // on the tick the last deck is paid for.
-        let s16 = SHOP.bankGems(SHOP.freshShop(), 18).shop
+        let s16 = SH.bankGems(SH.freshShop(), 18).shop
         ok('the rules of the counter: an unaffordable deck says no, the affordable one spends EXACTLY its cost and steps onto it',
             SH.canBuy(s16, 'canary') === true && SH.canBuy(s16, 'midnight') === false
-            && SHOP.buy(s16, 'midnight') === null && SHOP.buy(s16, 'plain') === null && SHOP.buy(s16, 'nope') === null
-            && (() => { const n = SHOP.buy(s16, 'canary'); return n && n.wallet === 8 && n.deck === 'canary' && n.owned.deck.includes('canary') && n.buyback === false })())
+            && SH.buy(s16, 'midnight') === null && SH.buy(s16, 'plain') === null && SH.buy(s16, 'nope') === null
+            && (() => { const n = SH.buy(s16, 'canary'); return n && n.wallet === 8 && n.deck === 'canary' && n.owned.deck.includes('canary') && n.buyback === false })())
         ok('owned is forever: re-buying says no, equipping only your own paint works, junk decks fall back to the plaza board',
-            (() => { const bought = SHOP.buy(s16, 'canary'); return bought && SHOP.buy(bought, 'canary') === null })()
-            && SHOP.equip(s16, 'feeble') === null && SHOP.equip(s16, 'neon') === null
-            && (() => { const e = SHOP.equip(s16, 'plain'); return e && e.deck === 'plain' })()
+            (() => { const bought = SH.buy(s16, 'canary'); return bought && SH.buy(bought, 'canary') === null })()
+            && SH.equip(s16, 'feeble') === null && SH.equip(s16, 'neon') === null
+            && (() => { const e = SH.equip(s16, 'plain'); return e && e.deck === 'plain' })()
             && SH.styleOf({ deck: 'ghostdeck' }).id === 'plain')
-        let climb = SHOP.bankGems(SHOP.freshShop(), SH.GEAR.reduce((t, g) => t + g.cost, 0)).shop
+        let climb = SH.bankGems(SH.freshShop(), SH.GEAR.reduce((t, g) => t + g.cost, 0)).shop
         const badgeAt = []
-        for (const g of SH.GEAR.slice(1)) { climb = SHOP.buy(climb, g.id); badgeAt.push(climb.buyback) }
+        for (const g of SH.GEAR.slice(1)) { climb = SH.buy(climb, g.id); badgeAt.push(climb.buyback) }
         ok('the homage is a law: every deck but the crown wears the plain badge-free face, and THE GAME flips buy-back exactly once — allOwned and the badge agree at every step of the climb (the count rides the shelf, slice 19 deepened it)',
             badgeAt.join(',') === SH.GEAR.slice(1, -1).map(() => 'false').concat('true').join(',') && climb.wallet === 0
             && SH.allOwned(climb) === true && SH.validShop(climb))
@@ -2921,35 +2921,35 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     {
         // one till, four slots: purchases spend exactly, dress their own slot,
         // and nothing else moves.
-        let s17 = SHOP.bankGems(SHOP.freshShop(), 60).shop
-        const h = SHOP.buy(s17, 'cranium'); s17 = h
-        const p = SHOP.buy(s17, 'knees'); s17 = p
-        const k = SHOP.buy(s17, 'foam'); s17 = k
-        const d = SHOP.buy(s17, 'neon'); s17 = d
+        let s17 = SH.bankGems(SH.freshShop(), 60).shop
+        const h = SH.buy(s17, 'cranium'); s17 = h
+        const p = SH.buy(s17, 'knees'); s17 = p
+        const k = SH.buy(s17, 'foam'); s17 = k
+        const d = SH.buy(s17, 'neon'); s17 = d
         ok('the counter dresses the skater: helm on the head, armour on the knees, shoes on the feet, the board under them — every purchase auto-equips its own slot and spends its price exactly',
             h.wallet === 56 && p.wallet === 48 && k.wallet === 44 && d.wallet === 38
             && s17.wear.helm === 'cranium' && s17.wear.pad === 'knees' && s17.wear.skate === 'foam' && s17.deck === 'neon'
             && SH.validShop(s17))
         ok('slots stay in their lanes: owned gear switches within its slot only, and the THE GAME badge ignores every non-deck purchase — the whole wall of gear minus the decks still owns nothing of the joke (slice 19 depth included)',
             s17.buyback === false
-            && SHOP.equip(s17, 'cap').wear.helm === 'cap' && SHOP.equip(s17, 'cap').wear.pad === 'knees'
-            && SHOP.equip(s17, 'plain').deck === 'plain' && SHOP.equip(s17, 'plain').wear.skate === 'foam'
-            && SHOP.equip(s17, 'halo') === null && SHOP.buy(s17, 'cranium') === null
-            && (() => { let c = SHOP.bankGems(SHOP.freshShop(), 120).shop; for (const s of SH.SLOTS.filter((x) => x.key !== 'deck')) for (const g of s.items) { const n = SHOP.buy(c, g.id); if (n) c = n } return c.buyback === false && SH.allOwned(c) === false && SH.validShop(c) && c.wallet === 120 - (30 + 43 + 32) })())
+            && SH.equip(s17, 'cap').wear.helm === 'cap' && SH.equip(s17, 'cap').wear.pad === 'knees'
+            && SH.equip(s17, 'plain').deck === 'plain' && SH.equip(s17, 'plain').wear.skate === 'foam'
+            && SH.equip(s17, 'halo') === null && SH.buy(s17, 'cranium') === null
+            && (() => { let c = SH.bankGems(SH.freshShop(), 120).shop; for (const s of SH.SLOTS.filter((x) => x.key !== 'deck')) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n } return c.buyback === false && SH.allOwned(c) === false && SH.validShop(c) && c.wallet === 120 - (30 + 43 + 32) })())
     }
     {
         // the genesis gag: cash the socks in — once, exactly, honestly.
-        const a = SH.sellSocks(SHOP.freshShop())
+        const a = SH.sellSocks(SH.freshShop())
         ok('sell your socks: +2 ◆ once and never twice, the sale outlives the store round-trip, and the shop is valid with the socks gone',
             a && a.added === 2 && a.shop.wallet === 2 && a.shop.socks === false && SH.validShop(a.shop)
             && SH.sellSocks(a.shop) === null && SH.loadShop(SH.packShop(a.shop)).socks === false)
-        const near = SH.sellSocks({ ...SHOP.freshShop(), wallet: SH.WALLET_CAP - 1 })
+        const near = SH.sellSocks({ ...SH.freshShop(), wallet: SH.WALLET_CAP - 1 })
         ok('the till caps the gag too: a wallet with room for one gem takes one — added tells the truth at the ceiling',
             near && near.added === 1 && near.shop.wallet === SH.WALLET_CAP && near.shop.socks === false)
         ok('barefoot is derived where the rule lives: sold socks still worn read barefoot, the born-wearing card never does, and FOAM covers the feet again the tick it is bought',
-            SH.wornSet({ ...SHOP.freshShop(), socks: false }).barefoot === true
-            && SH.wornSet(SHOP.freshShop()).barefoot === false
-            && (() => { const n = SHOP.buy(SHOP.bankGems(SH.sellSocks(SHOP.freshShop()).shop, 4).shop, 'foam'); return n && SH.wornSet(n).barefoot === false && SH.wornSet(n).skate.id === 'foam' })())
+            SH.wornSet({ ...SH.freshShop(), socks: false }).barefoot === true
+            && SH.wornSet(SH.freshShop()).barefoot === false
+            && (() => { const n = SH.buy(SH.bankGems(SH.sellSocks(SH.freshShop()).shop, 4).shop, 'foam'); return n && SH.wornSet(n).barefoot === false && SH.wornSet(n).skate.id === 'foam' })())
     }
     const AW = await import('../src/games/GrindCity/art.js')
     ok('the fitout paint is real: applyWear swaps the helmet dome in for the cap, knee/elbow armour by kit, shoes over the sock feet — and barefoot takes the skin tone back',
@@ -2995,17 +2995,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const keepData = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace("from './shop.js'", `from '${shopUrl}'`)).toString('base64')
         const KP = keepMut18 === keepRaw18 ? KEEP18 : await import(keepData(keepMut18))
         const shops18 = {
-            fresh: SHOP.freshShop(),
-            bare: { ...SHOP.freshShop(), socks: false },
-            rich: SHOP.bankGems(SHOP.freshShop(), 50).shop,
-            reg: SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 10).shop, 'neon'),
-            buyback: (() => { let c = SHOP.bankGems(SHOP.freshShop(), 200).shop; for (const g of SH.GEAR) { const n = SHOP.buy(c, g.id); if (n) c = n } return c })(),
+            fresh: SH.freshShop(),
+            bare: { ...SH.freshShop(), socks: false },
+            rich: SH.bankGems(SH.freshShop(), 50).shop,
+            reg: SH.buy(SH.bankGems(SH.freshShop(), 10).shop, 'neon'),
+            buyback: (() => { let c = SH.bankGems(SH.freshShop(), 200).shop; for (const g of SH.GEAR) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
             // #4121 item 6 — the fitout: cranium+shell+foam are the cheapest paid
             // helm/pads/skates (13 ◆). fit is dressed-but-poor, fitrich is dressed
             // AND wallet-rich (the precedence probe), wall is the whole store.
-            fit: (() => { let c = SHOP.bankGems(SHOP.freshShop(), 20).shop; for (const id of ['cranium', 'shell', 'foam']) c = SHOP.buy(c, id); return c })(),
-            fitrich: (() => { let c = SHOP.bankGems(SHOP.freshShop(), 200).shop; for (const id of ['cranium', 'shell', 'foam']) c = SHOP.buy(c, id); return c })(),
-            wall: (() => { let c = SHOP.bankGems(SHOP.freshShop(), 300).shop; for (const s of SH.SLOTS) for (const g of s.items) { const n = SHOP.buy(c, g.id); if (n) c = n } return c })(),
+            fit: (() => { let c = SH.bankGems(SH.freshShop(), 20).shop; for (const id of ['cranium', 'shell', 'foam']) c = SH.buy(c, id); return c })(),
+            fitrich: (() => { let c = SH.bankGems(SH.freshShop(), 200).shop; for (const id of ['cranium', 'shell', 'foam']) c = SH.buy(c, id); return c })(),
+            wall: (() => { let c = SH.bankGems(SH.freshShop(), 300).shop; for (const s of SH.SLOTS) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
         }
         const emitted18 = []
         for (const s of Object.values(shops18)) for (const v of [1, 2]) emitted18.push(KP.keeperGreet(s, v))
@@ -3056,7 +3056,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && KP.keeperEquip('plain').id === 'equip-back' && KP.keeperEquip('cap').id === 'equip-back' && KP.keeperEquip('socks').id === 'equip-back')
         ok('the no is honest: a refusal prints the TRUE shortfall for the refused gear, and cashing the socks a second time gets its own refusal',
             KP.keeperRefuse(shops18.fresh, 'neon').text.includes(`Short by ${SH.gearOf('neon').cost} ◆`)
-            && KP.keeperRefuse(SHOP.bankGems(SHOP.freshShop(), 8).shop, 'midnight').text.includes(`Short by ${SH.gearOf('midnight').cost - 8} ◆`)
+            && KP.keeperRefuse(SH.bankGems(SH.freshShop(), 8).shop, 'midnight').text.includes(`Short by ${SH.gearOf('midnight').cost - 8} ◆`)
             && KP.keeperRefuse(shops18.fresh, 'neon').mood === 'no'
             && KP.keeperRefuse(shops18.bare, 'socks').id === 'refuse-socks' && KP.keeperRefuse(shops18.bare, 'socks').mood === 'no')
         ok('the sale celebrates itself: the socks line quotes the till\'s own price, and the idle chatter cycles the pool deterministically — negative clocks still land on a legal line',
@@ -3067,7 +3067,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             && KP.keeperChatter(-3).mood === 'idle' && KP.keeperChatter(0).id === KP.keeperChatter(pool18).id)
         ok('the keeper is pure presentation: no sim, no park, no art, no audio, no DOM from the lines module — and speech is not property: not one keeper word touches the store codec',
             !/sim\.js|park\.js|art\.js|AudioController|document|window/.test(keepRaw18)
-            && !/keeper/i.test(shopRaw16) && !/keeper/i.test(SH.packShop(SHOP.freshShop())))
+            && !/keeper/i.test(shopRaw16) && !/keeper/i.test(SH.packShop(SH.freshShop())))
         const cab18raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
         let cab18 = cab18raw
         if (MUT === 'keeppaint') cab18 = cab18raw.replace('            say(keeperBuy(id, flip, fit), slotOf(id)?.key)\n', '')
@@ -3237,14 +3237,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // ── #4121 keeper round 2 — fitout law, shelf keys, gear previews ────────
     {
         const cabR2 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        const dressedOf = (ids) => { let c = SHOP.bankGems(SHOP.freshShop(), 60).shop; for (const id of ids) { const n = SHOP.buy(c, id); if (n) c = n } return c }
+        const dressedOf = (ids) => { let c = SH.bankGems(SH.freshShop(), 60).shop; for (const id of ids) { const n = SH.buy(c, id); if (n) c = n } return c }
         ok('the fitout law is exact (#4121): helm + pads + skates ALL above the free tier — fresh feet are not dressed, two paid pieces are not dressed, three paid pieces are, dropping any one back to the born-wearing basics undresses, and the cheap end of every shelf still qualifies',
-            SH.fullyDressed(SHOP.freshShop()) === false
+            SH.fullyDressed(SH.freshShop()) === false
             && SH.fullyDressed(dressedOf(['cranium', 'shell'])) === false
             && SH.fullyDressed(dressedOf(['cranium', 'shell', 'foam'])) === true
-            && SH.fullyDressed(SHOP.equip(dressedOf(['cranium', 'shell', 'foam']), 'cap')) === false
-            && SH.fullyDressed(SHOP.equip(dressedOf(['cranium', 'shell', 'foam']), 'none')) === false
-            && SH.fullyDressed(SHOP.equip(dressedOf(['cranium', 'shell', 'foam']), 'socks')) === false
+            && SH.fullyDressed(SH.equip(dressedOf(['cranium', 'shell', 'foam']), 'cap')) === false
+            && SH.fullyDressed(SH.equip(dressedOf(['cranium', 'shell', 'foam']), 'none')) === false
+            && SH.fullyDressed(SH.equip(dressedOf(['cranium', 'shell', 'foam']), 'socks')) === false
             && SH.fullyDressed(dressedOf(['halo', 'fullkit', 'flats'])) === true)
         const musRawR2 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
         let musMutR2 = musRawR2
@@ -4669,9 +4669,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 {
     const cab34raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab34 = cab34raw
-    if (MUT === 'helmrows') cab34 = cab34.replace('{HELM_ROWS[g.id] || (', '{(')
-    if (MUT === 'padrows') cab34 = cab34.replace('(PAD_ROWS[g.id] || (', '((')
-    if (MUT === 'skaterows') cab34 = cab34.replace('{SKATE_ROWS[g.id] || <path', '{<path')
+    if (MUT === 'helmrows') cab34 = cab34.replace('HELM_ROWS[g.id] ? HELM_ROWS[g.id](g) : (', 'false ? null : (')
+    if (MUT === 'padrows') cab34 = cab34.replace('PAD_ROWS[g.id] ? PAD_ROWS[g.id](g) : (', 'false ? null : (')
+    if (MUT === 'skaterows') cab34 = cab34.replace('SKATE_ROWS[g.id] ? SKATE_ROWS[g.id](g) : <path', 'false ? null : <path')
     const entry34 = (block, id) => {
         const s = block.indexOf(`${id}: (g) =>`)
         return s < 0 ? '' : block.slice(s, block.indexOf('</>),', s) + 5)
@@ -4685,9 +4685,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         RACKS34.every(({ block, paid, free }) => paid.every((id) => new RegExp(`\\b${id}: \\(g\\) =>`).test(block))
             && !new RegExp(`\\b${free}: \\(g\\) =>`).test(block)))
     ok('#3941 slice 34 the rack hangs it: GearIcon paints each row through its map with the honest slot default as fallback, the sole/glint still come from the row\'s own fields, and the gear-id hook the drive reads survives',
-        /\{HELM_ROWS\[g\.id\] \|\| \(/.test(cab34)
-        && /\(PAD_ROWS\[g\.id\] \|\| \(/.test(cab34)
-        && /\{SKATE_ROWS\[g\.id\] \|\| <path/.test(cab34)
+        /HELM_ROWS\[g\.id\] \? HELM_ROWS\[g\.id\]\(g\) : \(/.test(cab34)
+        && /PAD_ROWS\[g\.id\] \? PAD_ROWS\[g\.id\]\(g\) : \(/.test(cab34)
+        && /SKATE_ROWS\[g\.id\] \? SKATE_ROWS\[g\.id\]\(g\) : <path/.test(cab34)
         && /<rect x="3" y="14\.5" width="18" height="3\.5" rx="1\.75" fill=\{hx\(g\.sole\)\}/.test(cab34)
         && /g\.metal >= 0\.4 && <path d="M7\.5 12\.5/.test(cab34)
         && /data-q=\{`icon-\$\{g\.id\}`\}/.test(cab34))

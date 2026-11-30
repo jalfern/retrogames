@@ -185,14 +185,14 @@ const GearIcon = ({ slotKey, g, dim }) => (
             <circle cx="16.5" cy="19" r="1.7" fill={hx(g.wheels)} />
         </>)}
         {slotKey === 'helm' && (<>
-            {HELM_ROWS[g.id] || (<>
+            {HELM_ROWS[g.id] ? HELM_ROWS[g.id](g) : (<>
                 <path d="M4.5 14.5 Q4.5 4.5 12 4.5 Q19.5 4.5 19.5 14.5 Z" fill={hx(g.color)} />
                 <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
                 <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />
             </>)}
             {g.metal >= 0.4 && <path d="M7.5 12.5 Q8 7.5 11.5 6.8" stroke="#ffffff" strokeWidth="1.4" fill="none" opacity="0.6" strokeLinecap="round" />}
         </>)}
-        {slotKey === 'pad' && (g.kit > 0 ? (PAD_ROWS[g.id] || (<>
+        {slotKey === 'pad' && (g.kit > 0 ? (PAD_ROWS[g.id] ? PAD_ROWS[g.id](g) : (<>
             <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="#000000" opacity="0.22" />
@@ -202,7 +202,7 @@ const GearIcon = ({ slotKey, g, dim }) => (
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.28" />
         </>))}
         {slotKey === 'skate' && (<>
-            {SKATE_ROWS[g.id] || <path d="M4.5 5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 6.5 Z" fill={hx(g.color)} />}
+            {SKATE_ROWS[g.id] ? SKATE_ROWS[g.id](g) : <path d="M4.5 5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 6.5 Z" fill={hx(g.color)} />}
             <rect x="3" y="14.5" width="18" height="3.5" rx="1.75" fill={hx(g.sole)} />
             {g.metal >= 0.4 && <rect x="6" y="7.6" width="5.5" height="1.3" rx="0.65" fill="#ffffff" opacity="0.55" />}
         </>)}
