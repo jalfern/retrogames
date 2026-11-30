@@ -212,6 +212,31 @@ await wait(500)
     await wait(250)
     const a = await probe()
     r.check('a real X after owning the beam really fires', a.evLog.some(e => e.type === 'fire' && e.tick > a.tick - 40), `fires=${a.evLog.filter(e => e.type === 'fire').length}`)
+    // ---- #4268 art pass: the HUD docks below the chrome column ----
+    // Layout contract in the live frame: the game's DOM HUD (energy pips,
+    // ability pills, score) must never intersect the chrome pills
+    // (ARCADE/FEEDBACK left, PAUSE/PADS + the in-play WATCH dock right,
+    // top 0.75-4.75rem+). Pre-#4268 the row sat at top-2 — ARCADE printed
+    // over the pips/BEAM and the phone score printed over PAUSE.
+    // Bounding boxes can catch what a glance missed.
+    {
+        const clash = await page.evaluate(() => {
+            const rects = sel => [...document.querySelectorAll(sel)]
+                .map(el => el.getBoundingClientRect())
+                .filter(b => b.width > 2 && b.height > 2)
+            const hits = []
+            const chrome = rects('[data-nav="arcade"], [data-nav="pause"], [data-nav="linkpads"], [data-feedback="open"], [data-watch-toggle]')
+            for (const h of rects('[data-hud]')) {
+                for (const c of chrome) {
+                    if (h.left < c.right && c.left < h.right && h.top < c.bottom && c.top < h.bottom) {
+                        hits.push(`${h.width.toFixed(0)}x${h.height.toFixed(0)}@${Math.round(h.left)},${Math.round(h.top)} x chrome@${Math.round(c.left)},${Math.round(c.top)}`)
+                    }
+                }
+            }
+            return hits
+        })
+        r.check('HUD pills sit clear of the chrome pills (#4268)', clash.length === 0, clash.slice(0, 3).join(' | '))
+    }
     await page.evaluate(() => window.__metroidTest.grant('bomb'))
     await page.evaluate(() => window.__metroidTest.teleport(86, 24))
     await wait(150)

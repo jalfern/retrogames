@@ -630,12 +630,18 @@ const MetroidGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center gap-3 text-cyan-50 font-mono text-xs">
-                    <span ref={setHud('energy')} className="text-red-400 text-sm tracking-widest" />
-                    <span ref={setHud('beam')} className="border border-cyan-400/70 text-cyan-300 px-1.5 py-0.5 rounded">BEAM</span>
-                    <span ref={setHud('bomb')} className="border border-orange-400/70 text-orange-300 px-1.5 py-0.5 rounded">BOMB</span>
-                    <span ref={setHud('sj')} className="border border-fuchsia-400/70 text-fuchsia-300 px-1.5 py-0.5 rounded">SJUMP</span>
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                {/* #4268 art pass: dock the HUD below the chrome column (ARCADE/FEEDBACK
+                    left, PAUSE/PADS right sit at 0.75-4.75rem) — at top-2 the ARCADE pill
+                    landed on the energy pips and BEAM, and the phone score printed over
+                    PAUSE. Same idiom as the WATCH pill below. */}
+                <div className="absolute left-3 right-3 flex items-center gap-3 text-cyan-50 font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    <span data-hud="energy" ref={setHud('energy')} className="text-red-400 text-sm tracking-widest" />
+                    <span data-hud="beam" ref={setHud('beam')} className="border border-cyan-400/70 text-cyan-300 px-1.5 py-0.5 rounded">BEAM</span>
+                    <span data-hud="bomb" ref={setHud('bomb')} className="border border-orange-400/70 text-orange-300 px-1.5 py-0.5 rounded">BOMB</span>
+                    <span data-hud="sj" ref={setHud('sj')} className="border border-fuchsia-400/70 text-fuchsia-300 px-1.5 py-0.5 rounded">SJUMP</span>
+                    {/* score rides the left cluster — the right corner belongs to
+                        the WATCH dock (#1656), never to the HUD */}
+                    <span data-hud="score" className="text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
                         <span ref={setHud('score')}>00000</span>
                     </span>
                 </div>
