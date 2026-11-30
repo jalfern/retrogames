@@ -40,11 +40,11 @@ export function rng(seed) {
 // ---- scenes ----------------------------------------------------------------
 // One palette + prop set per depth; depth 4 is the coast-and-skyline goal run.
 export const SCENES = [
-    { name: 'SEASIDE',        sky: ['#1a6fb0', '#4fb0e0', '#ffcaa0'], sun: true,  band: 'ocean',   road: ['#6b6b73', '#73737b'], rumble: ['#c0392b', '#e8e8ee'], grass: ['#1f7a3a', '#238a42'], props: ['palm', 'palm', 'sign', 'billboard', 'rock'] },
-    { name: 'DESERT',         sky: ['#d98f3a', '#f0c060', '#ffe6b0'], sun: true,  band: 'mesa',    road: ['#8a7a5c', '#93836a'], rumble: ['#7a4a20', '#d8c090'], grass: ['#c9a860', '#d0af66'], props: ['cactus', 'mesa', 'sign', 'windmill', 'rock'] },
-    { name: 'ALPINE',         sky: ['#2a5f9e', '#7fb0e0', '#e8f4ff'], sun: false, band: 'mountain',road: ['#565a66', '#5f636e'], rumble: ['#20304f', '#e8eef8'], grass: ['#2e6a55', '#357a60'], props: ['pine', 'pine', 'sign', 'boulder', 'lamp'] },
-    { name: 'COUNTRYSIDE',    sky: ['#3a8fd0', '#8fd0f0', '#f0f8ff'], sun: true,  band: 'fields',  road: ['#66666e', '#6e6e76'], rumble: ['#b03030', '#e8e8ee'], grass: ['#3f9a3a', '#48aa44'], props: ['flower', 'tree', 'sign', 'tower', 'bush'] },
-    { name: 'CAPITAL COAST',  sky: ['#1a4f9e', '#6fb0e8', '#ffd0a0'], sun: true,  band: 'skyline', road: ['#5f5f68', '#67676f'], rumble: ['#20202f', '#f0f0f6'], grass: ['#2f7f4a', '#36895a'], props: ['palm', 'lamp', 'billboard', 'flower', 'sign'] },
+    { name: 'SEASIDE',        sky: ['#1a6fb0', '#4fb0e0', '#ffcaa0'], sun: true,  band: 'ocean',   road: ['#61616b', '#7a7a86'], rumble: ['#c0392b', '#e8e8ee'], grass: ['#1c6f34', '#289a42'], props: ['palm', 'palm', 'sign', 'billboard', 'rock'] },
+    { name: 'DESERT',         sky: ['#d98f3a', '#f0c060', '#ffe6b0'], sun: true,  band: 'mesa',    road: ['#83735a', '#9d8c70'], rumble: ['#7a4a20', '#d8c090'], grass: ['#b8914a', '#d8b46a'], props: ['cactus', 'mesa', 'sign', 'windmill', 'rock'] },
+    { name: 'ALPINE',         sky: ['#2a5f9e', '#7fb0e0', '#e8f4ff'], sun: false, band: 'mountain',road: ['#4e525e', '#686c78'], rumble: ['#20304f', '#e8eef8'], grass: ['#275946', '#357f62'], props: ['pine', 'pine', 'sign', 'boulder', 'lamp'] },
+    { name: 'COUNTRYSIDE',    sky: ['#3a8fd0', '#8fd0f0', '#f0f8ff'], sun: true,  band: 'fields',  road: ['#5d5d66', '#7a7a85'], rumble: ['#b03030', '#e8e8ee'], grass: ['#338a2e', '#50af48'], props: ['flower', 'tree', 'sign', 'tower', 'bush'] },
+    { name: 'CAPITAL COAST',  sky: ['#1a4f9e', '#6fb0e8', '#ffd0a0'], sun: true,  band: 'skyline', road: ['#565660', '#757581'], rumble: ['#20202f', '#f0f0f6'], grass: ['#2a6f40', '#3c955c'], props: ['palm', 'lamp', 'billboard', 'flower', 'sign'] },
 ]
 
 export const laneX = (lane) => (lane - (LANES - 1) / 2) * (2 / LANES)   // -0.66..0.66 (fraction of road half-width)
