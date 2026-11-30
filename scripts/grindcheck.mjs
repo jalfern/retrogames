@@ -34,7 +34,8 @@ if (MUTI > -1 && !MUT) {
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
         'latcheat', 'fliplatcheat', 'sealhold', 'sealgate', 'sealamnesia',
-        'spotscal', 'spotdepth', 'spotcap', 'spotvis', 'spotchip', 'spotcard']
+        'spotscal', 'spotdepth', 'spotcap', 'spotvis', 'spotchip', 'spotcard',
+        'lipcatch']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -3810,7 +3811,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 26 bare-approach honesty: a plain ollie into the rail banks only the grind — the flip/spin pay is for the finished rotation, not for arriving',
         br.grind && !br.sawFlip && !br.sawSpin, JSON.stringify(br))
     const simRaw26 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2600)
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2900)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*300/.test(tl26))
 }
@@ -3911,6 +3912,84 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 27 cabinet honesty: the gold chip prints st.spotPts and the run card prints result.spotPts — the paid depth reaches the screen',
         /SPOT LINE \\\\u2713 \+\$\{st\.spotPts\}/.test(cab27)
         && /SPOT LINE \+\{result\.spotPts\}/.test(cab27))
+}
+
+// ── THE LIP CATCHES (#3941 slice 28) — the spot's ledge lip rail is now a
+// catchable grind: a lip rail flags `lip`, and a board reaching its top within
+// GRIND_DY + LIP_DOWN on the approach drops the trucks onto the lip and rides
+// it. Non-lip rails keep the symmetric ±GRIND_DY apex window exactly; grounded
+// rolls still never auto-grind; the frozen attract lines never reach the ledge,
+// so the new reach is a player-only verb (witness 19280 / searched 21940 whole).
+{
+    const GRIND_DY28 = 0.42, LIP_DOWN28 = 0.30
+    const simRaw28 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const parkRaw28 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const simMut28 = MUT === 'lipcatch'
+        ? simRaw28.replace('r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY', 'GRIND_DY')
+        : simRaw28
+    const S28 = simMut28 === simRaw28 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut28
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const IN28 = (o = {}) => ({ left: !!o.left, right: !!o.right, up: !!o.up, down: !!o.down, a: !!o.a, b: !!o.b })
+    const ledgeI = RAILS.findIndex((r) => r.id === 'ledge')
+    const stairI = RAILS.findIndex((r) => r.id === 'stair')
+    const plazaI = RAILS.findIndex((r) => r.id === 'plaza')
+    // plant a board airborne on a rail's line, travelling ALONG it, `gap` metres
+    // below the rail top (vy = +0.16 so the first tick neither climbs nor falls —
+    // the gap the latch sees is the gap we planted).
+    const catchState = (ri, gap, perp = false) => {
+        const r = RAILS[ri], L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+        const ang = Math.atan2((r.bz - r.az) / L, (r.bx - r.ax) / L) + (perp ? Math.PI / 2 : 0)
+        const s = S28.makeGame(7, 'run'); s.phase = 'play'
+        s.x = (r.ax + r.bx) / 2; s.z = (r.az + r.bz) / 2; s.y = r.ay - gap
+        s.heading = ang; s.speed = 3; s.vy = 0.16; s.air = true; s.grind = null; s.grindCd = 0; s.specialT = 0; s.sw = false
+        let n = 0; while (n++ < 8 && !s.grind && s.air) S28.step(s, IN28(), 1 / 60)
+        return s
+    }
+    const caught = (ri, gap, perp) => { const s = catchState(ri, gap, perp); return s.grind ? RAILS[s.grind.ri].id : 'none' }
+
+    ok('#3941 slice 28 THE LIP CATCHES — a board riding off the ledge onto the lip (0.50 m under the rail, along it) catches the `ledge` rail where the apex window (±0.42) rejected it',
+        caught(ledgeI, 0.50) === 'ledge')
+
+    ok('#3941 slice 28 the reach is bounded — 0.60 m under the lip still catches, but 0.80 m is past GRIND_DY + LIP_DOWN (0.72) so the lip stays a precise lip, not a catch-all',
+        caught(ledgeI, 0.60) === 'ledge' && caught(ledgeI, 0.80) === 'none')
+
+    ok('#3941 slice 28 the extension is lip-only: a NON-lip rail (the stair) keeps the symmetric ±GRIND_DY window — 0.30 m under catches, 0.50 m rejects (the reach never leaked to every rail)',
+        caught(stairI, 0.30) === 'stair' && caught(stairI, 0.50) === 'none')
+
+    ok('#3941 slice 28 grounded honesty: a board rolling the ledge deck never auto-grinds the lip — a rail is still caught off an ollie, not from the flat',
+        (() => {
+            const r = RAILS[ledgeI]
+            const s = S28.makeGame(7, 'run'); s.phase = 'play'
+            s.x = (r.ax + r.bx) / 2; s.z = (r.az + r.bz) / 2; s.y = parkHeight(s.x, s.z)
+            s.heading = 0; s.speed = 3; s.vy = 0; s.air = false; s.grind = null; s.grindCd = 0
+            let n = 0; while (n++ < 40 && !s.grind && s.phase === 'play') S28.step(s, IN28(), 1 / 60)
+            return !s.grind
+        })())
+
+    ok('#3941 slice 28 you grind a lip by travelling along it — a board crossing the lip perpendicular never latches (the along-rail speed gate is untouched)',
+        caught(ledgeI, 0.10, true) === 'none')
+
+    ok('#3941 slice 28 the lip opens the sentence: catching the ledge lip arms the SPOT LINE (a valid opener), while a plain plaza rail never arms it',
+        (() => { const s = catchState(ledgeI, 0.50); return !!s.grind && s.spotArmed === true })()
+        && (() => { const s = catchState(plazaI, 0.0); return !!s.grind && s.spotArmed === false })())
+
+    ok('#3941 slice 28 the lip catch is player-only — neither attract line ever reaches the ledge, so the frozen witness/searched lines are structurally untouched by the new reach',
+        (() => {
+            const w = S28.makeGame(7, 'run'); w.phase = 'play'; const wb = makeBot()
+            let wl = false, t = 0
+            while (!w.done && t++ < 7200) { step(w, botPad(stateOf(w), wb)); if (w.grind && RAILS[w.grind.ri].id === 'ledge') wl = true }
+            const se = S28.makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
+            let sl = false, u = 0
+            while (!se.done && u++ < 7200) { step(se, searchPad(se, sb)); if (se.grind && RAILS[se.grind.ri].id === 'ledge') sl = true }
+            return !wl && !sl && stateOf(w).score === 19280 && stateOf(se).score === 21940
+        })(), 'the attract never touches the spot')
+
+    ok('#3941 slice 28 the law lives in one place — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, park flags exactly the `ledge` rail `lip: true`',
+        /const dyDown = r\.lip \? GRIND_DY \+ LIP_DOWN : GRIND_DY/.test(simRaw28)
+        && /id: 'ledge'[^}]*\blip: true\b/.test(parkRaw28)
+        && (parkRaw28.match(/\blip: true\b/g) || []).length === 1)
 }
 
 if (MUT) {

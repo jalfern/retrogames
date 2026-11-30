@@ -1170,9 +1170,11 @@ phase) and the manual press fires from the recorder the frame the landing shows
 — the 0.22 s manual grace is world time, and an IPC round trip on software
 Chrome can eat it whole.
 
-Honest residuals: the `ledge` lip rail is picky to latch (its y is the hard
+Honest residuals: ~~the `ledge` lip rail is picky to latch (its y is the hard
 edge of the apex window — the `stair` rail is the intended line and the
-sentence never needs the lip); ~~the 600 never scales, so late-game economy
+sentence never needs the lip)~~ — **closed by slice 28** (a lip rail now catches
+a board riding onto it, see "The lip catches" below; the `stair` rail is still
+the tighter, higher-paying intended line); ~~the 600 never scales, so late-game economy
 treats it as one flat wink~~ — **closed by slice 27** (the payout rides the
 line's depth, see "The line pays its depth" below). ~~the sentence never
 appears in the attract loop's searches~~ — **closed by slice 24** (the SPOT
@@ -1514,6 +1516,43 @@ claims. Note found en route: `step()`
 attaches `airVXZ` (launch speed) lazily; `makeGame` now declares it — both
 falsy at its single read site, behavior-identical — so the snapshot schema
 sees every field the sim can carry.
+
+## The lip catches (#3941 slice 28): the spot's ledge lip is now a grind
+
+Slice 21 added two rails to THE SPOT — the diagonal `stair` rail (the intended
+line) and the `ledge` lip along the stair-top edge. The lip was honest but
+**picky**: it sits 0.65 m above the deck it caps (top y 1.85), and `tryLatch`
+catches rails at ollie apex inside a symmetric ±0.42 m window — so the only way
+to land on the lip was a peak-perfect pop that put the deck at y ≥ 1.43 right on
+the lip line. Boards that reached the lip on a smaller ollie or on the way down
+just fell past it. That made the ledge a decorative rail no line used.
+
+New law (`sim.js`, the one vertical gate in `tryLatch`): a rail flagged `lip`
+gets **extra downward reach** — `dyDown = GRIND_DY + LIP_DOWN` (0.42 + 0.30 =
+0.72 m) — while every other rail keeps the symmetric ±0.42 m window exactly. A
+board travelling along the lip within 0.72 m under its top drops the trucks onto
+it and rides it, so ollie-ing off the ledge and meeting the lip — the genre's
+own lip-grind entry — now catches. The lip opens the SPOT sentence (a `spot:true`
+rail arms `spotArmed`), and slice 27's depth economy pays whatever line carries it.
+
+Honest by construction: the reach is `LIP_DOWN`, not unlimited (0.80 m under the
+lip still misses — the lip stays a precise lip, not a catch-all); the catch is
+still an ollie verb (a grounded roll never auto-grinds — rails need air, the
+along-rail speed gate is untouched); the extension is lip-only (a non-lip rail
+keeps ±GRIND_DY); and `park.js` flags exactly one rail `lip: true` (the ledge).
+Player-only verb: neither attract line ever reaches the spot (slice 21 honesty),
+so the frozen witness 19280 / searched 21940 lines are structurally untouched by
+this reach — grindcheck proves both bots never latch the ledge and both scores
+hold. The `stair` rail stays the tighter, higher-saturation line; the lip is the
+forgiving alternate the park's signature spot always wanted.
+
+Harness: `npm run grindcheck` (+8 slice-28 laws — the descent catch past the old
+0.42 floor, the bounded 0.72 ceiling, lip-only symmetry vs the stair, grounded
+no-auto-grind, perpendicular no-catch, lip-arms-the-sentence vs plaza, player-only
+witness preservation, and the one-place source/park law) and one mutant `lipcatch`
+(the lip branch dropped → back to picky → dies on three red). No RUN_V change: the
+sim state is unchanged (only latch geometry moved), so every stored line and replay
+resumes as-is.
 
 ## Honest gaps
 

@@ -18,6 +18,12 @@ const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited)
 const OLLIE_VY = 4.6
 const GRIND_LL = 0.6          // latch radius, metres
 const GRIND_DY = 0.42         // latch vertical tolerance
+// #3941 slice 28 — THE LIP CATCHES: a lip rail (kind 'rail' flagged `lip`) sits
+// a mount-height above the deck it caps, so its top was the hard edge of the
+// apex window — you could only catch it at ollie apex, never by rolling the deck
+// under it. Extra downward reach on lip rails lets a board on the capped deck
+// (or dropping onto it) drop the trucks onto the lip and ride it.
+const LIP_DOWN = 0.30         // m of extra downward latch reach for lip rails
 const CHAIN_BANK_T = 0.6      // s of clean riding that commits a combo
 const MANUAL_GRACE = 0.22     // s after landing a manual press still counts
 const RUN_TIME = 120
@@ -587,7 +593,11 @@ function tryLatch(s) {
         if (c.d > GRIND_LL) continue
         if (c.t <= 0.03 || c.t >= 0.97) continue   // never latch at a rail tip
         const p = railAt(r, c.t)
-        if (Math.abs(s.y - p.y) > GRIND_DY) continue
+        // #3941 slice 28 — lip rails catch a rider rolling the deck they cap
+        // (extra downward reach covers the mount height); every other rail keeps
+        // the symmetric apex window exactly as before. One test, one flag.
+        const dyDown = r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY
+        if (s.y - p.y > GRIND_DY || p.y - s.y > dyDown) continue
         const L = railLen(r)
         const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
         const fx = Math.cos(s.heading), fz = Math.sin(s.heading)
