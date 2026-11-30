@@ -548,7 +548,7 @@ if (process.argv.includes('--mutate')) {
         ['#4206 the grab ignores the sink direction (sweeps rising riders too)', 'src/games/Joust/sim.js', '(rd.vy > 0 && rd.y + CFG.foot > h.y)', '(rd.y + CFG.foot > h.y)'],
         ['#4206 the feet-clause reaches 8 px too deep (misses the grazing grab)', 'src/games/Joust/sim.js', 'rd.y + CFG.foot > h.y)', 'rd.y + CFG.foot > h.y + 8)'],
         ['#4206 kill events lie about credit again', 'src/games/Joust/sim.js', 'pts: cred ? pts : 0', 'pts: pts'],
-        ['#4206 the pilot bail forgets stopping distance', 'src/games/Joust/planner.js', '(rd.y > h.y - 26 || rd.y + CFG.foot + reach > h.y - 4)', 'rd.y > h.y - 26'],
+        ['#4206 the aim clamp reverts to centre-only, feet dive into the column', 'src/games/Joust/planner.js', 'if (h.out && ty + CFG.foot > h.y - 2 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - CFG.foot - 12)', 'if (h.out && ty > h.y - 12 && Math.abs(wrapDelta(tx - h.x)) < 30) ty = Math.min(ty, h.y - 16)'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
