@@ -302,8 +302,14 @@ export function makeSki(colorHex) {
 
     // rider: torso/head/arms/legs — a crouched figure that leans with `lean`
     const suitMat = new THREE.MeshStandardMaterial({ color: 0x20272e, roughness: 0.55 })
-    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.34), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }))
-    vest.position.set(0, 1.12, -0.05)
+    // #4129 item 5 — two-tone jersey: a dark yoke (the dark suit, as shoulders)
+    // over a bright hex chest so the mass reads two-tone from the chase cam
+    // instead of one flat box; the total height/extent is unchanged.
+    const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.36), new THREE.MeshStandardMaterial({ color: 0x141a20, roughness: 0.55 }))
+    yoke.position.set(0, 1.32, -0.04)
+    lean.add(yoke)
+    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.34), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }))
+    vest.position.set(0, 1.02, -0.05)
     lean.add(vest)
     // head rig: a pivot at the neck so a landing can jolt it (head lag)
     const headPivot = new THREE.Group()
@@ -311,9 +317,18 @@ export function makeSki(colorHex) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf7d9b8, roughness: 0.6 }))
     head.position.set(0, 0.04, 0)
     headPivot.add(head)
-    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 8, 0, Math.PI, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x18202a, roughness: 0.15, metalness: 0.4 }))
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 8, 0, Math.PI, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x18202a, roughness: 0.15, metalness: 0.4, emissive: 0x1c3040, emissiveIntensity: 0.5 }))
     visor.position.set(0, 0.04, 0)
     headPivot.add(visor)
+    // #4129 item 5 — rim light: a thin warm band around the neck of the head,
+    // the only back-lit edge the chase cam sees (sun from behind the camera).
+    // A full ring, not an arc: the chase cam rotates with the hull, so a
+    // half-ring would silently show its flat end. Radius sits just outside the
+    // head silhouette (0.26) so it reads as a ridge, not a coating.
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.028, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffdf9e }))
+    rim.position.set(0, 0.07, 0)
+    rim.rotation.x = Math.PI / 2
+    headPivot.add(rim)
     lean.add(headPivot)
     const mkLimb = (x1, y1, z1, x2, y2, z2, r, mat) => {
         const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2)
