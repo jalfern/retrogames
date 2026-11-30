@@ -758,9 +758,23 @@ if (!NODE_ONLY) {
         const attract = await page.evaluate(() => window.__tidybotTest.state())
         ok(attract.mode === 'attract' && attract.tick > 0, 'attract demo runs the autopilot before any press')
 
+        // #4134 art pass law: attract owns its bottom third — the hint strip and the
+        // STYLE pill must not print over the watch hint/messages; the compact strip
+        // clocks in with the shift and stays ONE line.
+        const attractText = await page.evaluate(() => document.body.innerText)
+        ok(!attractText.includes('A USE'), '#4134 the hint strip clocks out of attract')
+        ok(!attractText.includes('STYLE:'), '#4134 the STYLE pill clocks out of attract')
+
         await page.keyboard.press('Space')
         let st = await page.evaluate(() => window.__tidybotTest.state())
         ok(st.mode === 'play' && !st.done, 'a real SPACE clocks in')
+        // #4134: the compact strip clocks in with the shift — visible and exactly one line.
+        const strip = await page.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find(d => d.children.length === 1 && d.children[0].tagName === 'SPAN' && d.textContent.includes('A USE'))
+            return el ? { h: el.getBoundingClientRect().height, t: el.textContent } : null
+        })
+        ok(strip !== null && strip.t.includes('T SKIN'), '#4134 the compact control strip shows in play')
+        ok(strip !== null && strip.h < 22, `#4134 the control strip is one line (${strip && Math.round(strip.h)}px)`)
 
         // drive around the kitchen with real keystrokes; drawn robot follows sim
         const before = await page.evaluate(() => {
