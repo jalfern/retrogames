@@ -42,6 +42,13 @@ export const RIG_POP = 0.05     // m/s of ollie lift per paid deck rung (the cro
 export const RIG_ROLL = 0.04    // pump-gain fraction per paid skate rung (top skates: +16%)
 export const RIG_LAND = 4       // degrees of landing margin per paid pad rung (full kit: +16°)
 export const RIG_SAVE_T = 0.45  // s of scramble after a lid save — vs the full tumble's 1.15
+// SAVE BANKS (#3941 slice 23): pads are protection the run can EARN — every
+// chain bank deposits a slam-save fraction per paid pad unit, and a full bank
+// buys one more save into the pocket. Full kit (land 6) fills in one bank;
+// the cheapest shells need five. Protection, not immortality: the pocket caps
+// at SAVE_MAX slams (the lid's free one plus two banked).
+export const RIG_BANK = 0.2     // save fraction banked per banked chain, per pad unit
+export const SAVE_MAX = 3       // most the pocket can hold — one slam cashes one save
 
 /** Rig a run with the wink units (rungs + a save flag). Junk-safe by law:
  *  any missing, non-finite or negative unit reads 0 — barefoot is the floor. */
@@ -50,6 +57,7 @@ export function applyRig(s, rig) {
     s.rig = { pop: unit(rig?.pop), roll: unit(rig?.roll), save: rig?.save > 0 ? 1 : 0, land: unit(rig?.land) }
     s.saveLeft = s.rig.save
     s.saveCnt = 0
+    s.saveBank = 0
     return s
 }
 
@@ -181,6 +189,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         rig: { pop: 0, roll: 0, save: 0, land: 0 },
         saveLeft: 0,
         saveCnt: 0,
+        saveBank: 0,
         // spot sentence (#3941 slice 21): armed by locking a spot rail, out
         // once the rider lands after it, paid the first manual that closes
         // the sentence in the same live chain.
@@ -260,6 +269,18 @@ function bank(s) {
     s.bankFlashT = 1.2; s.bankFlashPts = pts
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // banking ends the sentence too (#21)
+    // SAVE BANKS (#3941 slice 23): clean lines fund the pocket — pads deposit
+    // a slam-save fraction per unit on every bank; a full bank buys one more
+    // save. Barefoot deposits nothing (zero units, zero bank, pocket frozen).
+    if (s.rig.land > 0 && s.saveLeft < SAVE_MAX) {
+        s.saveBank += s.rig.land * RIG_BANK
+        if (s.saveBank >= 1) {
+            s.saveBank -= 1
+            s.saveLeft = Math.min(s.saveLeft + 1, SAVE_MAX)
+            say(s, `PADS BANKED +1 SAVE — ${s.saveLeft} IN THE POCKET`)
+            ev(s, 'savebank')
+        }
+    }
     checkGoals(s)
 }
 
@@ -398,14 +419,15 @@ function bail(s, why) {
     // their feet: a short scramble instead of the full tumble, spent until
     // the next run. The save still shakes the cam and clacks its own sound.
     if (s.saveLeft > 0) {
-        s.saveLeft = 0; s.saveCnt++
+        s.saveLeft -= 1   // one save cashes one slam (#23) — the pocket keeps the rest
+        s.saveCnt++
         s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
         s.chain = []; s.chainPts = 0; s.chainClean = 0
         s.spotArmed = false; s.spotOut = false   // the sentence dies with the line (#21)
         s.phase = 'tumble'; s.bailT = RIG_SAVE_T
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
-        say(s, 'SAVE — THE LID TOOK IT!')
+        say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
         ev(s, 'save')
         return
     }
@@ -945,6 +967,9 @@ export function stateOf(s) {
         // save still in the pocket — the chip reads the same numbers the
         // physics paid by (read = commit, #3233).
         rig: { ...s.rig }, saveLeft: s.saveLeft, saveCnt: s.saveCnt,
+        // save banks (#3941 slice 23): the live deposit toward the next save —
+        // the chip reads the same fraction the bank law pays by (read = commit).
+        saveBank: Math.round(s.saveBank * 100) / 100,
         // spot sentence (#3941 slice 21): the three flags the payout gates by,
         // exposed exactly as the sim carries them (read = commit, #3233) —
         // the chip shows the live ask, the results screen the earned line.
@@ -1109,7 +1134,9 @@ export function hashState(s) {
 // #3941 slice 21: sim state grows spotArmed/spotOut/spotDone (the SPOT
 // LINE sentence) — v8 packs retire at RUN_V 9 rather than resume a
 // spot-blind engine.
-export const RUN_V = 9
+// #3941 slice 23: sim state grows saveBank (the pads' slam-save bank) —
+// v9 packs retire at RUN_V 10 rather than resume a bank-blind engine.
+export const RUN_V = 10
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
