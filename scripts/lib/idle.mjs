@@ -252,6 +252,9 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 // games: registry order [{dir, label}] with gaps attached by the caller:
 //   { dir, label, gaps: string[] }  (README order = oldest first)
 // qaIssues: open feedback/building-qa issues {title, body, labels}.
+//   Naming reads TITLES only (#4146 — #2571's law: bodies quote siblings and
+//   commit scopes); gap ownership still matches title+body, substring-
+//   conservative (#3074).
 //   `waiting-jon` issues still OWN gaps (suppression, safe direction) but do
 //   not NAMED-count toward weakness (#3074 — see the law in the loop).
 // heldDirs: dirs another lane is inside (building / building-qa titles).
@@ -275,14 +278,18 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
             || ownsGap(qaIssues, dirWords(g.dir), x)
             || ownsGap(qaIssues, g.dir, x)
         const gaps = (g.gaps || []).filter((x) => !owned(x))
-        // #4142: TWO naming channels. Prose names (the registry label, and a
-        // camel-split dir that actually splits — "GrindCity" → "grind city")
-        // name from title+body, the #3788 law. Unsplit dir identifiers
-        // ("ultima1") are code spellings: in issue bodies they appear as
-        // commit-scope quotes — #4140's "no `art(ultima2)` commit exists" and
-        // "(#4130, `art(ultima1)`)" scored ULTIMA I entirely on one — and a
-        // quoted identifier is not a game mention. Titles name their own game
-        // (#2571 law), so identifiers keep title-only power.
+        // #4142: TWO naming channels, #4146: BOTH title-only. Prose names
+        // (the registry label, a camel-split dir — "GrindCity" → "grind city")
+        // and unsplit dir identifiers ("ultima1") name the game from its
+        // TITLE (#2571: titles name their game; bodies quote things). The
+        // body channel scored a sibling phantom on every e″ rotation pass:
+        // #4145 `QA — ULTIMA III` said "oldest cohort on the shelf alongside
+        // Ultima IV/V" and made ULTIMA IV `-1 weak` with zero gaps and zero
+        // complaints — derivation prose cross-references siblings, it does
+        // not complain about them. QA/POLISH/feedback conventions always
+        // title-name their game, and #3788's word-boundary fold still guards
+        // the title. Ownership/held matching STAYS title+body substring
+        // conservative (#3074): only false weakness is removed here.
         const prose = []
         const ident = [norm(g.dir)]
         if (g.label) prose.push(norm(g.label))
@@ -324,10 +331,14 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [] } = {}) 
             // Ownership/held matching stays substring-conservative (#3074):
             // this asymmetry only removes false weakness, never rekindles a
             // suppressed gap or an unheld-but-adjacent title.
-            const n = norm(`${q.title || ''} ${q.body || ''}`).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')
-            const nb = ` ${n} `
+            // #3788: word-boundary naming. Substring matching manufactured a
+            // phantom `KICK CONTRA -1 weak` on 2026-11-27 — "parity-pinned
+            // art-kit contract" CONTAINS "contra". Weakness must be named, not
+            // embedded. Punctuation is folded to spaces first so `qa(contra):`
+            // still names CONTRA. (#4146: the fold now applies to the title,
+            // the only channel — bodies quote siblings and commit scopes.)
             const nt = ` ${norm(q.title || '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ')} `
-            return prose.some((w) => w.length > 2 && nb.includes(` ${w} `))
+            return prose.some((w) => w.length > 2 && nt.includes(` ${w} `))
                 || ident.some((w) => w.length > 3 && nt.includes(` ${w} `))
         }).length
         const score = gaps.length + named
