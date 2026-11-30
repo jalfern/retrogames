@@ -226,12 +226,30 @@ export function paintSky(ctx, W, H, groundY, t) {
 }
 
 export function paintLava(ctx, x0, x1, top, H, t) {
+    const h = Math.max(4, H - top)
+    // hot at a glance top-to-bottom: the hazard band is only ~12 px tall, so a
+    // near-black floor read as empty sky. Deep ember stays below, never night.
     const grd = ctx.createLinearGradient(0, top, 0, H)
     grd.addColorStop(0, '#f8a800')
-    grd.addColorStop(0.35, '#f83800')
-    grd.addColorStop(1, '#601000')
+    grd.addColorStop(0.55, '#f83800')
+    grd.addColorStop(1, '#a02000')
     ctx.fillStyle = grd
     ctx.fillRect(x0, top, x1 - x0, H - top)
+    // two molten bands drifting opposite ways — flat hot colour, era shimmer
+    for (let x = x0; x < x1; x += 4) {
+        const b = ((x * 31 + t) >> 4) % 3
+        if (b === 0) px(ctx, x, top + 2 + ((((x >> 2) + t) >> 5) % 2), 3, 1, '#f8d800')
+        else if (b === 2) px(ctx, x + 1, top + Math.max(3, h - 4) + (((x + t) >> 6) % 2), 2, 1, '#f85800')
+    }
+    // rising bubbles seeded per column, popping sparks at the crust line
+    for (let x = x0 + 2; x < x1 - 1; x += 7) {
+        const ph = ((x * 1103515245 + 12345) >>> 8) % 60
+        const y = H - 1 - (((t >> 1) + ph) % Math.max(6, h - 1))
+        if (y > top + 1) {
+            px(ctx, x, y, 2, 2, '#f8d800')
+            if (y <= top + 3) px(ctx, x - 1, y - 2, 1, 1, '#f8e000')
+        }
+    }
     // flicker crust
     for (let x = x0; x < x1; x += 6) {
         const ph = ((x * 31 + t) >> 3) % 5
