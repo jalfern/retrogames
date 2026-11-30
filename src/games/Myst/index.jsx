@@ -806,7 +806,11 @@ const MystGame = () => {
 
       {screen === 'play' && !hud.ending && (
         <>
-          <div className="absolute top-0 left-0 right-0 flex justify-between px-4 py-1 text-[11px] tracking-widest text-amber-100/80 pointer-events-none">
+          {/* #3688 chrome clearance (#4077 doctrine,  extended past the WATCH
+              pill): ARCADE/FEEDBACK occupy the left corner y12-73, and PAUSE/PADS/
+              WATCH the right corner y12-120 — the page counter starts below the
+              tallest stack instead of underneath the chrome. */}
+          <div className="absolute left-0 right-0 flex justify-between px-4 py-1 text-[11px] tracking-widest text-amber-100/80 pointer-events-none" style={{ top: 'calc(7.75rem + var(--sat, 0px))' }}>
             <div><span className="text-red-400">RED {dots(hud.placed?.red || 0)}</span> <span className="text-blue-300 ml-3">BLUE {dots(hud.placed?.blue || 0)}</span></div>
             <div className="text-right">
               {heldBy('red').length > 0 && <span className="text-red-400 mr-2">holding R:{heldBy('red').length}</span>}
