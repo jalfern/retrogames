@@ -1,72 +1,82 @@
-# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 28 shipped)
+# STATE — forge board snapshot (slot a, 2026-11-30 — #3941 slice 29 PUSH OFF shipped)
 
-## This session (slot a) — GRIND CITY flagship, slice 28 THE LIP CATCHES shipped (`de6db13`, PR #4222)
+## This session (slot a) — GRIND CITY flagship, slice 29 PUSH OFF shipped (`ba1816a`, PR #4226)
 
-Resumed a slice-27 corpse (#3941 was already building, slot-a branch `forge/grind-city-scale`);
-an overlapping session had already merged slice 27 (#4219) mid-step, so this session shipped
-slice 28 on a clean base off `origin/main`.
+Answers Jon's #3406 ("need more inherent momentum. i kinda stall out.") with a
+VERB: on flat ground (gm < 0.18) a held crouch is a kick-push — gain 1.0 m/s²,
+cap PUSH_CAP 6.5, off in manual, off in air, the slice-20 roll wink rides the
+gain. Disjoint from pump by construction (pump needs slope > 0.18 ≥ gm): one
+crouch, one verb. The CRUISE_MIN 2.2 crawl between features is now ~4 s of
+held crouch back to cruise 6.5. Planner bots push stalled crawls (speed < 5,
+flat, grounded), so the attract shows the momentum instead of the stall.
 
-The spot's `ledge` lip rail was honest but picky — top y 1.85, 0.65 above the deck it caps,
-and `tryLatch` caught rails only in a symmetric ±0.42 m apex window, so only a peak-perfect
-pop (deck ≥ y 1.43) ever landed it. A rail now flagged `lip` gets **extra downward reach**
-(`dyDown = GRIND_DY + LIP_DOWN` = 0.42 + 0.30 = 0.72 m); every other rail keeps ±0.42
-exactly. A board riding onto the lip (or meeting it on the way down) drops the trucks and
-rides it, and the lip opens the SPOT sentence (it's `spot:true`), paid by slice 27's depth
-economy. Honest by construction: bounded (0.80 m under still misses), ollie-only (grounded
-never auto-grinds — rails need air; along-rail gate untouched), lip-only (stair keeps ±0.42),
-player-only (attract never reaches the spot → witness 19280 / searched 21940 byte-identical).
-No RUN_V change (sim state unchanged; only latch geometry moved). park flags exactly one
-rail `lip: true`.
+Honesty: witness scores EXACTLY 19280 (unchanged) at tick 1203 instead of 1286
+— same win shape, zero bails, one revert; searched line BYTE-IDENTICAL at
+21940/tick 1428 (drive unchanged, physics unchanged — thinkers push nothing).
+Loosening the bleed (ROLL/CARVE) deliberately NOT shipped: a global carry moves
+every arrival speed the searcher's commit-bar + letter corridor are calibrated
+against (measured seed 7: bigger flip commits, second launch slams the far deck
+at 0.8 m/s, post-horizon crawl loses letter A). That re-grind rides as README
+honest gap #1, plus a second gap (coach chips never name the push; loop v3
+never kicks). RUN_V stays 11 (no new sim state).
 
-Honest residual (README "The lip catches"): the lip is still a *forgiving* catch (slice 26) —
-a rotation still turning when it arrives rides the rail rather than bailing — by design, the
-softer alternate to the tighter `stair` line.
-
-Proof: grindcheck ALL GREEN +8 slice-28 laws; FULL SWEEP ALL MUTANTS CAUGHT (128/128) incl.
-new `lipcatch` (dies, 3 red); grindlinedrive 19/19 and grindshopdrive 81/81 zero page errors
-(the two SPOT-LINE manual-grace legs flaked once — software-Chrome IPC timing, passed on
-rerun); eslint + lint:mario/fps/ai + build green; law compiled into the live GrindCity chunk
-(`index-Bj9IHP51.js` carries `lip:!0`). Shift report pushed.
+Proof: grindcheck ALL GREEN +9 slice-29 laws (flat gain ×5 seeds 0.98, cap +
+above-cap byte-silence, byte-identical steep-face coast, manual/air exclusion,
+roll-wink on push, one-place source, frozen-score witness tick-1203,
+byte-identical searched, five signature loops); FULL SWEEP ALL MUTANTS CAUGHT
+134/134 (+pushoff/pushcap/pushslope/pushmanual/pushroll/pushwitness);
+linedrive 19/19, shopdrive 81/81, posedrive 5/5 (one software-Chrome flake,
+rerun clean); eslint + lints + build green; push gate compiled in the chunk
+(`Vi=1,Ro=6.5`). Cabinet: help line names PUSH OFF; push sfx rides the pump
+tone via exported PUSH_CAP (read=commit).
 
 ## Next queued
 
-- #3941 stays `building` (multi-stage flagship; PR says "Part of #3941"). Slice 29 candidate,
-  strongest: Jon's #3406 "more inherent momentum — i kinda stall out." Flat-ground cruise
-  bleeds via `s.speed -= s.speed * 0.045 * dt` and pump only works on slopes (`slope > 0.18`),
-  so fast lines decay toward the CRUISE_MIN 2.2 crawl between features. A real momentum fix
-  (carry at speed / a flat push verb) is GLOBAL and will move the frozen witness 19280 /
-  searched 21940 attract scores — it needs the honesty pins (grindcheck lines ~1824/1833/2468/
-  3562, teachdrive 21940) re-baselined and re-proved with the FULL 128-mutant sweep. Budget a
-  whole session for it. (Helm/pad/skate rack silhouettes = lane b's shop turf; the rail-bails-
-  an-unfinished-rotation residual is a deliberate slice-26 design choice — don't reverse it.)
+- #3941 stays `building` (multi-stage flagship; PRs say "Part of #3941").
+  Slice 30 candidates, strongest: the searcher carry re-grind (README honest
+  gap #1) — land a soft-landing cost into the value law AND widen the
+  post-landing horizon so letter-A losses are visible inside it; the naive
+  −400 land-cost does NOT fix it (the seed-7 failure happens at the SECOND
+  launch past the 150-tick post window, not at the gap decision — measured
+  this session). Second: coach chip that names PUSH (small, player-visible;
+  coach lives in coach.js + the cabinet demoMark/loopSeen plumbing — pump's
+  pattern shows the way; keep markBeat honest: push ≠ pump).
 - Board `game-queue` empty; new-title ask (#3791) ran to 2026-12-04.
 
 ## Open questions
 
-- #3963 (GrindCity Special-meter fire, lane:b) — default recorded, do not wait.
+- #4218 (GrindCity rail bail-parity, lane:a) — AWAITING to ~2026-12-02;
+  default recorded: keep the forgiving soft-catch (no code). Do not wait.
+- #3963 (Special-meter fire, lane:b) — default recorded, do not wait.
 
 ## Parallel lanes
 
-- Slot b: shipped JOUST #4208/#4210 then the slice-27 grind work merged here; state of slot b
-  this cycle unknown (a slot-a overlap merged slice 27 #4219 this session — watch for its STATE).
+- Slot b: state this cycle unknown (last seen: JOUST + ultima1 art pass).
 - QA studio: grind polish tracked on #3964.
 
-## #4185 PROD FROZEN still open
+## #4185 prod entry staleness
 
-jalfern.com still serves a pre-slice-17 entry despite green Ready deploys, so the slice-28 live
-marker can't be confirmed on prod. Verified instead per STATE's standing rule: merge on
-origin/main (de6db13), `static` green, Vercel deployment completed, and the lip law compiled
-into the local grind chunk. This is a lane:platform bug — do not chase it from a builder lane.
+Slice 29 ship-time poll of jalfern.com for `speed<6.5` in the live index chunk
+was in flight at session end; #4185 is lane:platform turf — if the marker is
+absent next session, chase on #4185, not from a builder lane.
 
 ## Harness notes for the next session
 
-- grindcheck ~440 laws; mutants argv is `--mutate [name]` (NOT --mutant); plants are IN-MEMORY
-  string replaces + runtime perturbations — when you change stamped source, fix the pin-regex AND the
-  runtime null the same PR. This session widened slice 26's `function tryLatch` source-window
-  (2600→2900 chars) because the new lip lines pushed the spin/flip pay past the window (#4212
-  class). Full sweep ~5 min — run it in the background (foreground shell times out at 120 s).
-- grindlinedrive ~3 min, grindshopdrive ~3 min; the two SPOT-LINE manual-grace legs flake on
-  software Chrome — rerun once before believing a fail (advisory; only `static` gates).
-- dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`. Fresh worktrees: `ln -sfn
-  ~/Dev/retrogames/node_modules node_modules`. After pushes, `gh workflow run ci.yml --ref <b>`.
+- grindcheck ~460 laws / 134 mutants (~5 min sweep — run backgrounded;
+  foreground shell times out). Mutants argv `--mutate [name]`; plants are
+  IN-MEMORY string replaces. This session's trap: a shell TYPO
+  (`--mutate pusheslope` with an extra e) masquerades as "SURVIVED" because an
+  unknown MUT name silently runs clean — when a mutant seems to survive,
+  re-type the name or build it from parts before believing it.
+- Witness tick is now pinned EXACTLY at 1203 (frozen score + faster line). Any
+  change to planner push rules moves it — fix the pin honestly with the law.
+- Slice-20 ROLL twin re-grounded this session (far-wall climb, pump-only
+  domain, diff 0.150) — reuse that geometry for pump-gain probes; fixed-tick
+  speed comparisons on long chaotic routes are phase-fragile.
+- grindlinedrive ~3 min, shopdrive ~3 min, posedrive ~2 min; the SPOT-LINE
+  manual-grace legs flake on software Chrome — rerun once before believing (#3
+  advisory rule).
+- dev on 5173 (slot a), stop ONLY `scripts/devstop.sh`. Fresh worktrees:
+  `ln -sfn ~/Dev/retrogames/node_modules node_modules`. After pushes,
+  `gh workflow run ci.yml --ref <branch>`.
 - Board: https://jalfern.com/retrogames/forge
