@@ -302,7 +302,11 @@ function waveRun(maxTick = 60 * 60 * 15) {
         step(gs, plan(gs))
         t++
         for (const e of gs.events) {
-            if (e.t === 'kill') ledger += e.cause === 'terrain' ? 50 : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
+            // terrain kills credit the rider only while someone is alive to be
+            // the target (killRider's cred rule) — the event's pts is the
+            // honest amount actually credited (#4206: a bounder walking into
+            // lava during a respawn pays nobody, popup included).
+            if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
             if (e.t === 'eggget') { ledger += 100; collected++ }
             if (e.t === 'clear') ledger += e.bonus
             if (e.t === 'hatch') hatched++
