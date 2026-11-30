@@ -32,7 +32,8 @@ if (MUTI > -1 && !MUT) {
     const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
-        'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash']
+        'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
+        'latcheat', 'sealhold', 'sealgate', 'sealamnesia']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1129,7 +1130,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
     ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail, spot) only, pump observed in the bot input (slice 13; grown #4080; slice 24)',
         /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab13)
-        && /lastInputByBot && input\.b && sim\.phase === 'play' && stateOf\(sim\)\.slope > 0\.18\) demoMark\('pump'\)/.test(cab13))
+        && /lastInputByBot && input\.b && sim\.phase === 'play' && stateOf\(sim\)\.slope > 0\.18\) \{ demoMark\('pump'\); loopSeen\.pump = 1 \}/.test(cab13))
     ok('teach wiring: ollie + grab retire on the real events; owed-gate mask, floor lock, floor-retire / mercy-without-burn are law (slice 13)',
         /demoMark\('ollie'\)/.test(cab13) && /demoMark\('grab'\)/.test(cab13)
         && /delete mask\[h\.id\]/.test(cab13)
@@ -1205,9 +1206,10 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         && stateOf(makeGame(3, 'run')).manualT === 0)
     ok('live wiring: the coach chip reads the grace counter, retires on the real manual event, and closes land-bound',
         /st\.air \? \{ \.\.\.st, airT \} : st/.test(cab14)
-        && /manual:start'\) \{ markBeat\('manual'\); demoMark\('manual'\) \}/.test(cab14)
+        && /manual:start'\) \{ markBeat\('manual'\); demoMark\('manual'\); loopSeen\.manual = 1 \}/.test(cab14)
         && /coachId === 'manual' && \(st\.grinding \|\| st\.stall \|\| \(!st\.air && st\.manualT <= 0\)\)/.test(cab14)
-        && /if \(st\.grinding\) markBeat\('grind'\)/.test(cab14))
+        && /if \(st\.grinding\) markBeat\('grind'\)/.test(cab14)
+        && /if \(st\.grinding\) loopSeen\.grind = 1/.test(cab14))
     ok('demo wiring: the loop\'s honest set rides the pick, and the demo lesson closes with the sim\'s grace too',
         /LOOP_EXTRA\[attractV\] \|\| \[\]/.test(cab14)
         && /demoId === 'manual' && !sim\.air && sim\.manualT <= 0 && \(demoSeen\.manual !== 1 \|\| \(demoLit\.manual \|\| 0\) >= DEMO_MIN\)/.test(cab14))
@@ -1377,7 +1379,7 @@ import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
         : cab15raw
     ok('cabinet wiring: six named loops with SPOT last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
         /const STYLE_N = 6/.test(cab15) && /'THINKING', 'RAIL', 'SPOT'/.test(cab15)
-        && /lastInputByBot && input\.b && sim\.grind\) demoMark\('grind'\)/.test(cab15)
+        && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
@@ -3666,6 +3668,91 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         /st\.saveLeft > 1/.test(cab23) && /SAVE \\u00d7\$\{st\.saveLeft\}/.test(cab23)
         && /BANK \$\{Math\.round\(st\.saveBank \* 100\)\}%/.test(cab23)
         && /e === 'savebank'/.test(cab23))
+}
+
+// ── #3941 slice 25 — GRAB THE LATCH + THE SEAL ──────────────────────────
+// The rail is a landing surface: a grab registered in the air pays at the
+// latch (land() always paid it; tryLatch used to eat it). And the SPOT loop
+// now performs every card word in one line — pump, ollie, grab, manual,
+// grind, spot — so the cabinet can sign `ALL SIX IN ONE LINE`.
+{
+    const seeds25 = [5, 7, 11, 23, 42]
+    const GRIPS25 = /^trick:(Indy|Nosegrab|Method|Melon):/
+    const lineDrive25 = (seed, v) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(v)
+        const lse = {}
+        let latchGrab = null, crooked = 0, spotAt = -1, ticks = 0, bail = false
+        while (ticks < 4200 && !s.done) {
+            const input = botPad(stateOf(s), bot)
+            // mutants: sealhold — B never rides the rail (the lip verb goes
+            // unperformed); latcheat — the pop-air grab never reaches the
+            // rail (the pre-slice-25 sim ate it; the pay has nothing to pay).
+            if (MUT === 'sealhold' && s.grind) input.b = false
+            if (MUT === 'latcheat' && s.air && s.airTrick && bot.rFired) s.airTrick.grab = null
+            step(s, input)
+            const evs = s.events.splice(0, s.events.length)
+            const st = stateOf(s); ticks++
+            if (input.b && st.slope > 0.18) lse.pump = 1
+            if (input.b && s.grind) lse.grind = 1
+            for (const e of evs) {
+                if (typeof e !== 'string') continue
+                if (e.startsWith('bail')) { bail = true; for (const k of Object.keys(lse)) delete lse[k] }
+                else if (e === 'ollie') lse.ollie = 1
+                else if (e === 'grab') lse.grab = 1
+                else if (e === 'manual:start') lse.manual = 1
+                else if (e === 'spot:line') { lse.spot = 1; spotAt = ticks }
+                else if (e.startsWith('trick:Crooked:')) crooked++
+                else if (e === 'grind:start' && v === 5 && !latchGrab) {
+                    const g = evs.find((x) => x !== e && GRIPS25.test(x))
+                    if (g) latchGrab = g
+                }
+            }
+        }
+        const six = ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot'].every((k) => lse[k] === 1)
+        return { six, lse, latchGrab, crooked, spotAt, bail, won: !!s.done || !!s.won, railGrab: s.railGrabCnt }
+    }
+    const lines25 = seeds25.map((x) => lineDrive25(x, 5))
+    const lines4 = seeds25.map((x) => lineDrive25(x, 4))
+    const lines0 = seeds25.map((x) => lineDrive25(x, 0))
+    ok('#3941 slice 25 GRAB THE LATCH: the SPOT loop pops with a registered grab and the latch pays it — a grip trick banks on the exact tick grind:start fires, every seed',
+        lines25.every((d) => typeof d.latchGrab === 'string' && GRIPS25.test(d.latchGrab)),
+        JSON.stringify(lines25.map((d) => d.latchGrab)))
+    ok('#3941 slice 25 latch honesty: a bare latch pays nothing extra — the RAIL loop\u2019s pop carries no grab, so its latch banks only the grind (the pay is for the grab, not for arriving)',
+        lines4.every((d) => d.latchGrab === null),
+        JSON.stringify(lines4.map((d) => d.latchGrab)))
+    ok('#3941 slice 25 THE SEAL: loop 5 signs the whole card in one line — pump, ollie, grab, manual, grind AND spot all performed before the win, seed-invariant, zero bails',
+        lines25.every((d) => d.six && !d.bail && d.won && d.spotAt > 600),
+        JSON.stringify(lines25.map((d) => `${d.six ? 'SEAL' : Object.keys(d.lse || {}).join('/')}${d.bail ? '!bail' : ''}@${d.spotAt}`).join(' ')))
+    ok('#3941 slice 25 seal honesty: the sign-off is earned, not decorative — the CLASSIC line (no manual, no rail verb, no spot) and the RAIL line (no spot) never seal',
+        lines0.every((d) => !d.six) && lines4.every((d) => !d.six),
+        JSON.stringify([lines0, lines4].map((ds) => ds.map((d) => d.six ? 'X' : '.').join('')).join(' ')))
+    ok('#3941 slice 25 the lip verb is real: the SPOT slide holds B past the commit floor and cashes its own CROOKED grab — HOLD THE LINE counts the westbound grab too',
+        lines25.every((d) => d.crooked === 1 && d.railGrab >= 1),
+        JSON.stringify(lines25.map((d) => `crooked${d.crooked}/rg${d.railGrab}`).join(' ')))
+    const simRaw25 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simSrc25 = MUT === 'latcheat'
+        ? simRaw25.replace('if (s.airTrick && s.airTrick.grab) addTrick(s, s.airTrick.grab, TRICK_PTS.Grab)', '/*eaten*/')
+        : simRaw25
+    ok('#3941 slice 25 the latch law is written where the grind begins — grabs pay there, and nothing else leaks through (flips/spins at a latch stay the recorded honest gap)',
+        /if \(s\.airTrick && s\.airTrick\.grab\) addTrick\(s, s\.airTrick\.grab, TRICK_PTS\.Grab\)/.test(simSrc25)
+        && !/airTrick\.(spin|flip)/.test(simSrc25.slice(simSrc25.indexOf('function tryLatch'), simSrc25.indexOf('function tryLatch') + 2200)))
+    const plRaw25 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const plSrc25 = MUT === 'sealhold' ? plRaw25.replace('(bot.v === 4 || bot.v === 5) && bot.gb < 27', '(bot.v === 4) && bot.gb < 27') : plRaw25
+    ok('#3941 slice 25 planner wiring: v5 arms its grab window at the pop (gb2 single-shot), presses it as a real air edge, and shares the slice-15 lip-hold across v4 and v5',
+        /gb2: -1/.test(plSrc25) && /bot\.rFired = true; bot\.gb2 = 0/.test(plSrc25)
+        && /bot\.gb2 >= 5 && bot\.gb2 < 14/.test(plSrc25)
+        && /\(bot\.v === 4 \|\| bot\.v === 5\) && bot\.gb < 27/.test(plSrc25))
+    const cabRaw25 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let cab25 = cabRaw25
+    if (MUT === 'sealgate') cab25 = cab25.replace('DEMO_BEATS.every((id) => loopSeen[id] === 1)', 'DEMO_BEATS.some((id) => loopSeen[id] === 1)')
+    if (MUT === 'sealamnesia') cab25 = cab25.replace('loopSeen = {}; loopSealT = 0   // slice 25: every loop gets a fresh seal card', '')
+    ok('#3941 slice 25 cabinet wiring: the seal resets with every loop, clears on a bail, signs on all six, speaks the line and wears it on the card',
+        /loopSeen = \{\}; loopSealT = 0/.test(cab25)
+        && /e\.startsWith\('bail'\)\) \{ loopSeen = \{\} \}/.test(cab25)
+        && /DEMO_BEATS\.every\(\(id\) => loopSeen\[id\] === 1\)/.test(cab25)
+        && /ALL SIX IN ONE LINE — YOUR TURN/.test(cab25)
+        && /ONE LINE · ALL SIX ✓/.test(cab25))
 }
 
 if (MUT) {

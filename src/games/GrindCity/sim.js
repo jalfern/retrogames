@@ -595,6 +595,13 @@ function tryLatch(s) {
         }
         s.air = false; s.vy = 0
         s.y = p.y
+        // #3941 slice 25 — GRAB THE LATCH: the rail is a landing surface too.
+        // land() pays a registered grab; until now tryLatch ate it — grabbing
+        // on the way to a rail lost the points a bare landing would have paid.
+        // The grab pays here exactly as it pays on concrete (same pool, same
+        // uniqueness law). Flips/spins at a latch are untouched — recorded
+        // honest gap; this slice is the grab.
+        if (s.airTrick && s.airTrick.grab) addTrick(s, s.airTrick.grab, TRICK_PTS.Grab)
         s.airTrick = null
         s.stats.grinds++
         if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)

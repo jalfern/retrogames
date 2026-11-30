@@ -156,7 +156,7 @@ const GrindCityGame = () => {
     // #3941 slice 13: what the attract demo has shown this visit — the card's
     // live tally (plain local memory; teaching is never persisted, the player's
     // own beats still earn their own lesson in live play).
-    const [demoV, setDemoV] = useState({ seen: {}, done: false })
+    const [demoV, setDemoV] = useState({ seen: {}, done: false, sealed: 0 })
     // #3941 slice 16 — the skate shop: `shopV` mirrors the loop's live shop
     // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
     const [shopV, setShopV] = useState(null)   // null = store not read yet
@@ -475,6 +475,13 @@ const GrindCityGame = () => {
         let demoSig = ''
         let demoPingN = 0    // tally words already pinged (#4080 item 5)
         let demoChirped = false
+        // #3941 slice 25 — THE SEAL: one attract loop that performs every card
+        // word signs itself. Honest by construction: loopSeen is stamped ONLY by
+        // the predicates the words earn on (the bot's held B on a slope/rail,
+        // the sim's own events) and resets with every loop.
+        let loopSeen = {}
+        let loopSealT = 0
+        let sealN = 0
         const demoMark = (id) => {
             // the riding bot did the beat at its own gate — pending proof. The
             // chip keeps its demoFloor seconds, then retires (frame law).
@@ -728,6 +735,7 @@ const GrindCityGame = () => {
             sim.phase = 'play'
             attractV = (attractV + 1) % STYLE_N   // each idle loop rides a different style
             bot = makeAttractBot(attractV)
+            loopSeen = {}; loopSealT = 0   // slice 25: every loop gets a fresh seal card
             stylePrevCommit = 0; styleFlashT = 0
             attractMode = true
             screenRef.current = 'attract'
@@ -1073,13 +1081,13 @@ const GrindCityGame = () => {
             if (!attractMode && screenRef.current === 'play') foldRecap(recap, fresh, sim.lastAir)
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
-            if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) demoMark('pump')
+            if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }
             // #4080 slice 15: the RAIL loop really rides the plaza rail — the
             // same pad-poll predicate the live verb earns on (a held B ON the
             // rail, never a bare latch), observed on the bot's own input. The
             // sim's RAW field is `grind` (stateOf renames it to `grinding` —
             // reading stateOf's name off the sim was the dead 2026-11-29 chip).
-            if (lastInputByBot && input.b && sim.grind) demoMark('grind')
+            if (lastInputByBot && input.b && sim.grind) { demoMark('grind'); loopSeen.grind = 1 }
             // #3941 slice 13: the demo's clocks ride WORLD time (one DT per
             // tick), never rAF frames — a catch-up frame would starve the grab
             // gate and shorten the readability floor on slow displays.
@@ -1146,17 +1154,18 @@ const GrindCityGame = () => {
             for (const e of tickEvents) {
                 sound(e)
                 // #3941 slice 11: doing the beat retires the lesson (coach)
-                if (e === 'ollie') { markBeat('ollie'); demoMark('ollie') }
-                else if (e === 'grab') { markBeat('grab'); demoMark('grab') }
+                if (e === 'ollie') { markBeat('ollie'); demoMark('ollie'); loopSeen.ollie = 1 }
+                else if (e === 'grab') { markBeat('grab'); demoMark('grab'); loopSeen.grab = 1 }
+                else if (e.startsWith('bail')) { loopSeen = {} }   // a broken line re-signs from scratch (slice 25)
                 // #4080 item 4: a manual started — live retires its lesson, and
                 // in the MANUAL loop the local just demonstrated the beat too.
                 // (Grind earns its demo on the pad poll in simTick — the verb
                 // is the HOLD, not the latch; #4080 slice 14/15.)
-                else if (e === 'manual:start') { markBeat('manual'); demoMark('manual') }
+                else if (e === 'manual:start') { markBeat('manual'); demoMark('manual'); loopSeen.manual = 1 }
                 // #3941 slice 24: the SPOT LINE pays in the attract — the beat
                 // the sentence names. markBeat never fires there (its own gate);
                 // demoMark is the pend the chip retires on.
-                else if (e === 'spot:line') { markBeat('spot'); demoMark('spot') }
+                else if (e === 'spot:line') { markBeat('spot'); demoMark('spot'); loopSeen.spot = 1 }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -1176,6 +1185,8 @@ const GrindCityGame = () => {
                 AC.playTone(200 + st.speed * 20, 0.05, 'triangle', 0.05); pumpCd = 6
                 if (st.slope > 0.18) markBeat('pump')   // pumped a real slope — beat demonstrated
                 if (st.grinding) markBeat('grind')       // #4080: held B ON the rail — the feeble verb, performed
+                if (st.slope > 0.18) loopSeen.pump = 1    // slice 25: the player's own line can seal too
+                if (st.grinding) loopSeen.grind = 1
             }
             if (pumpCd > 0) pumpCd--
             if (screenRef.current === 'play' && st.timeLeft !== lastSec && st.timeLeft < 10 && st.timeLeft > 0) {
@@ -1294,13 +1305,30 @@ const GrindCityGame = () => {
                     if (litN > demoPingN) AC.playTone(620 * Math.pow(2, Math.min(litN - 1, 5) / 12), 0.05, 'square', 0.05)
                     demoPingN = litN
                     demoSig = sig
-                    setDemoV({ seen: { ...demoSeen }, done: demoDoneV })
+                    setDemoV({ seen: { ...demoSeen }, done: demoDoneV, sealed: sealN })
                 }
                 if (demoDoneV && !demoChirped) {
                     demoChirped = true   // the lesson signed itself: a soft two-tone
                     AC.playTone(760, 0.06, 'square', 0.045)
                     AC.playTone(1140, 0.09, 'square', 0.045, 0.07)
                 }
+            }
+            // #3941 slice 25 — THE SEAL fires when ONE line has performed every
+            // card word (attract loop or the player's own run). The chip takes
+            // the moment for ~2.4 s; the card carries the count for the visit.
+            if ((attractMode || screenRef.current === 'play') && !replayMode
+                && loopSealT <= 0 && DEMO_BEATS.every((id) => loopSeen[id] === 1)) {
+                loopSealT = 2.4
+                sealN++
+                setDemoV({ seen: { ...demoSeen }, done: demoDoneV, sealed: sealN })
+                demoSig = DEMO_BEATS.map((id) => (demoSeen[id] ? 1 : 0)).join('')
+                AC.playTone(880, 0.06, 'square', 0.05)
+                AC.playTone(1320, 0.09, 'square', 0.05, 0.07)
+            }
+            if (loopSealT > 0) {
+                loopSealT -= DT
+                const sealEl = hud.coach.current
+                if (sealEl) { sealEl.textContent = 'ALL SIX IN ONE LINE — YOUR TURN'; sealEl.style.opacity = 1 }
             }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
@@ -1877,6 +1905,9 @@ const GrindCityGame = () => {
                                         </span>
                                     ))}
                                 </div>
+                                {demoV.sealed > 0 && (
+                                    <div data-q="coach-seal" className="mt-1 text-[10px] font-black tracking-[0.14em] text-[#ffd166]">ONE LINE · ALL SIX ✓</div>
+                                )}
                             </div>
                         )}
                         <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
