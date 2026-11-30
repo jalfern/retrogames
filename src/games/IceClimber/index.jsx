@@ -33,6 +33,8 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 const VIEW_W = W * CELL
 const VIEW_H = H * CELL
 const SIM_MS = 1000 / 60
+// Massif shading: crest (light) -> base (deep), lerped by row. Cell-deterministic.
+const ICE_STOPS = [[6, [198, 222, 242]], [18, [148, 180, 224]], [29, [106, 138, 192]]]
 
 const P1_KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Space: 'j' }
 const P2_KEYS = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyF: 'j' }
@@ -196,11 +198,35 @@ const IceGame = () => {
                     if (t === EMPTY) continue
                     const px = x * CELL, py = y * CELL
                     if (t === ICE) {
-                        ctx.fillStyle = ((x * 7 + y * 13) % 5) === 0 ? '#8fb8e8' : '#a8ccf0'
+                        // Crest light, deeper toward the base — the massif is a
+                        // mountain, not a sheet. Piecewise-lerp the tint by
+                        // altitude so the shade falls off smoothly.
+                        let _a = ICE_STOPS[0], _b = ICE_STOPS[ICE_STOPS.length - 1]
+                        for (let _i = 0; _i < ICE_STOPS.length - 1; _i++) {
+                            if (y >= ICE_STOPS[_i][0] && y <= ICE_STOPS[_i + 1][0]) { _a = ICE_STOPS[_i]; _b = ICE_STOPS[_i + 1]; break }
+                        }
+                        const _t = (y - _a[0]) / Math.max(1, _b[0] - _a[0])
+                        const _r = Math.round(_a[1][0] + (_b[1][0] - _a[1][0]) * _t)
+                        const _g = Math.round(_a[1][1] + (_b[1][1] - _a[1][1]) * _t)
+                        const _bl = Math.round(_a[1][2] + (_b[1][2] - _a[1][2]) * _t)
+                        ctx.fillStyle = `rgb(${_r},${_g},${_bl})`
                         ctx.fillRect(px, py, CELL, CELL)
-                        ctx.fillStyle = 'rgba(255,255,255,0.25)'
-                        ctx.fillRect(px + 2, py + 2, 3, 3); ctx.fillRect(px + CELL - 6, py + CELL - 7, 3, 3)
+                        const seed = ((x * 73 + y * 41) % 97) / 97
+                        if (seed < 0.45) {
+                            // crystal flecks — offsets vary by cell so it's not wallpaper
+                            const sx = Math.floor(seed * 8) + 2, sy = Math.floor(seed * 9) + 3
+                            ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                            ctx.fillRect(px + sx, py + sy, 2, 2); ctx.fillRect(px + CELL - sx - 2, py + CELL - sy - 2, 2, 2)
+                        }
+                        if (seed > 0.85) {
+                            // an isolated frost streak, wide cells only
+                            ctx.fillStyle = 'rgba(40,70,140,0.22)'
+                            const vy = Math.floor(seed * 3) + 8
+                            ctx.fillRect(px + 4, py + vy, CELL - 8, 1)
+                        }
                         if (y > 0 && gs.grid[(y - 1) * W + x] === EMPTY) { ctx.fillStyle = '#eaf6ff'; ctx.fillRect(px, py, CELL, 3) }
+                        // base shadow at the seam where the massif meets the floor
+                        if (y + 1 < H && gs.grid[(y + 1) * W + x] !== ICE) { ctx.fillStyle = 'rgba(20,32,72,0.40)'; ctx.fillRect(px, py + CELL - 3, CELL, 3) }
                     } else if (t === ROCK) {
                         ctx.fillStyle = '#3a3550'; ctx.fillRect(px, py, CELL, CELL)
                         if (y + 1 >= H || gs.grid[(y + 1) * W + x] !== ROCK) { /* bottom edge */ }
