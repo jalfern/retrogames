@@ -86,6 +86,93 @@ const DECK_MARKS = {
     </>),
     game: <path d="M12.2 13.8 V10.6 L14.1 12 L15.2 9.8 L16.3 12 L18.2 10.6 V13.8 Z" fill="#ff5ea8" />,   // the crown, pink as its wheels
 }
+// #3941 slice 34 — the other three racks hang brands too (the honest gap since
+// #4173: the deck earned its marks, but helm, pad and skate rows shared one
+// silhouette per slot — the swim cap read like the halo, the hi-top like the
+// court king). Each paid row now brings its OWN shape at 24px; the born-wearing
+// basics ride the slot default (PLAIN's doctrine). The paint stays honest —
+// every body is filled from the row's own catalog fields (color/sole/metal),
+// only the SILHOUETTE is the brand's. Decoration only; the row text stays the
+// truth, and the sim never hears about any of it.
+const HELM_ROWS = {
+    cranium: (g) => (<>
+        <path d="M4.5 14.5 Q4.5 4.5 12 4.5 Q19.5 4.5 19.5 14.5 Z" fill={hx(g.color)} />
+        <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
+        <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />
+        <path d="M12 4.8 V14.2" stroke="#7c1d10" strokeWidth="1.1" strokeLinecap="round" />
+        <rect x="8" y="6.8" width="1.8" height="4.4" rx="0.9" fill="#7c1d10" opacity="0.85" />
+        <rect x="14.2" y="6.8" width="1.8" height="4.4" rx="0.9" fill="#7c1d10" opacity="0.85" />
+        <circle cx="4" cy="16.2" r="0.8" fill="#cfd6de" />
+        <circle cx="20" cy="16.2" r="0.8" fill="#cfd6de" />   // keel, twin vents, riveted brim — hard knock
+    </>),
+    swim: (g) => (<>
+        <path d="M5 13.6 Q5 4.6 12 4.6 Q19 4.6 19 13.6 Q15.6 15 12 13.9 Q8.4 12.9 5 13.6 Z" fill={hx(g.color)} />
+        <circle cx="12" cy="5.6" r="1" fill="#ffffff" opacity="0.5" />
+        <path d="M8.4 6.6 Q12 8.4 15.6 6.6" stroke="#0d7d99" strokeWidth="0.9" fill="none" opacity="0.7" strokeLinecap="round" />   // no brim bar at all — the pool deck's own line
+    </>),
+    bucket: (g) => (<>
+        <path d="M6.8 5.5 H17.2 L19 15.6 H5 Z" fill={hx(g.color)} />
+        <rect x="4.5" y="15.6" width="15" height="2.8" rx="1.4" fill={hx(g.color)} />
+        <rect x="4.5" y="15.6" width="15" height="2.8" rx="1.4" fill="#000000" opacity="0.28" />
+        <path d="M7.6 5.5 Q12 1.4 16.4 5.5" stroke="#5b6470" strokeWidth="1.2" fill="none" strokeLinecap="round" />   // flat-top flowerpot with a bail handle — hardware-store DIY
+    </>),
+    halo: (g) => (<>
+        <ellipse cx="12" cy="4.6" rx="7.2" ry="1.8" fill="none" stroke="#ffe9a8" strokeWidth="1.3" />
+        <path d="M4.5 14.5 Q4.5 5.6 12 5.6 Q19.5 5.6 19.5 14.5 Z" fill={hx(g.color)} />
+        <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
+        <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />   // the ring floats above the dome — glorious glare
+    </>),
+}
+const PAD_ROWS = {
+    shell: (g) => (<>
+        <path d="M8.2 3 H15.8 Q17.4 3 17.4 4.6 V18.4 Q17.4 21 14.6 21 H9.4 Q6.6 21 6.6 18.4 V4.6 Q6.6 3 8.2 3 Z" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <path d="M12 4.5 V19.5" stroke="#b06a10" strokeWidth="1" opacity="0.8" strokeLinecap="round" />
+        <rect x="6.6" y="8" width="10.8" height="1.6" rx="0.8" fill="#14161c" opacity="0.6" />
+        <rect x="6.6" y="15" width="10.8" height="1.6" rx="0.8" fill="#14161c" opacity="0.6" />   // one long plate to the ankle — shins, not knees
+    </>),
+    knees: (g) => (<>
+        <circle cx="12" cy="9.5" r="6.6" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <circle cx="12" cy="9.5" r="2.9" fill="#ffffff" opacity="0.22" />
+        <rect x="7.4" y="17" width="9.2" height="1.8" rx="0.9" fill={hx(g.color)} />
+        <rect x="7.9" y="20.2" width="8.2" height="1.8" rx="0.9" fill={hx(g.color)} />   // round hard cap over the joint, twin straps below
+    </>),
+    crash: (g) => (<>
+        <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <path d="M8.4 5.2 L12 7.4 L15.6 5.2" stroke="#0e3a24" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9.2 15.6 L12 17.4 L14.8 15.6" stroke="#0e3a24" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />   // hazard chevrons on both blocks — crash and keep rolling
+    </>),
+    fullkit: (g) => (<>
+        <rect x="4" y="4" width="12.5" height="9" rx="3.2" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <circle cx="19" cy="6" r="3.2" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <circle cx="19" cy="6" r="1.2" fill="#ffffff" opacity="0.25" />
+        <rect x="6.5" y="14" width="11" height="7" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
+        <rect x="6.4" y="6" width="7.6" height="1.3" rx="0.65" fill="#ffffff" opacity="0.32" />
+        <rect x="6.4" y="8.4" width="7.6" height="1.3" rx="0.65" fill="#ffffff" opacity="0.22" />   // absorbs everything: shoulder, elbow AND knee in one row
+    </>),
+}
+const SKATE_ROWS = {
+    foam: (g) => (<>
+        <path d="M4.5 6.5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9.6 L10 7.8 Z" fill={hx(g.color)} />
+        <path d="M4.8 7.2 Q8 5.4 11 7.4 Q13.4 9 16.2 9.8" stroke="#ffffff" strokeWidth="1.5" fill="none" opacity="0.75" strokeLinecap="round" />
+        <path d="M6.5 12.6 Q11 12.2 14.8 10" stroke="#ffffff" strokeWidth="1.1" fill="none" opacity="0.8" strokeLinecap="round" />   // puffy collar + runner's swoosh under a thick foam sole
+    </>),
+    hiway: (g) => (<>
+        <path d="M4.5 2.5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 4 Z" fill={hx(g.color)} />
+        <path d="M5.6 4.5 V13" stroke="#e8503a" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M7.6 4 V13" stroke="#e8503a" strokeWidth="0.9" strokeLinecap="round" opacity="0.7" />   // the shaft climbs past the ankle — the road stripe runs it
+    </>),
+    court: (g) => (<>
+        <path d="M4.5 3.2 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 4.6 Z" fill={hx(g.color)} />
+        <circle cx="6.7" cy="6.6" r="2.3" fill="#ffffff" stroke="#c9ced6" strokeWidth="1" />
+        <path d="M8.8 8.6 L11.4 6.9 M8.8 6.9 L11.4 8.6" stroke={hx(g.sole)} strokeWidth="1" strokeLinecap="round" />   // padded ankle collar, laces in its own sole-red — the old court
+    </>),
+    flats: (g) => (<>
+        <path d="M4.5 8.4 L4.5 14.5 L20 14.5 L20 12 Q17 11.6 14 10.6 L10.4 8.6 Z" fill={hx(g.color)} />
+        <path d="M15.2 11.2 Q17.6 11.8 20 12.2 V14.5 H15.2 Z" fill="#ffe9a8" />
+        <path d="M6.5 11.5 H12" stroke="#1a1200" strokeWidth="0.9" opacity="0.45" strokeLinecap="round" />   // gold toes on a low, flat deck line
+    </>),
+}
 const GearIcon = ({ slotKey, g, dim }) => (
     <svg data-q={`icon-${g.id}`} viewBox="0 0 24 24" className={`h-6 w-6 shrink-0 ${dim ? 'opacity-30' : ''}`} aria-hidden="true">
         {slotKey === 'deck' && (<>
@@ -98,22 +185,24 @@ const GearIcon = ({ slotKey, g, dim }) => (
             <circle cx="16.5" cy="19" r="1.7" fill={hx(g.wheels)} />
         </>)}
         {slotKey === 'helm' && (<>
-            <path d="M4.5 14.5 Q4.5 4.5 12 4.5 Q19.5 4.5 19.5 14.5 Z" fill={hx(g.color)} />
-            <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
-            <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />
+            {HELM_ROWS[g.id] || (<>
+                <path d="M4.5 14.5 Q4.5 4.5 12 4.5 Q19.5 4.5 19.5 14.5 Z" fill={hx(g.color)} />
+                <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill={hx(g.color)} />
+                <rect x="2.5" y="14.5" width="19" height="3.5" rx="1.75" fill="#000000" opacity="0.28" />
+            </>)}
             {g.metal >= 0.4 && <path d="M7.5 12.5 Q8 7.5 11.5 6.8" stroke="#ffffff" strokeWidth="1.4" fill="none" opacity="0.6" strokeLinecap="round" />}
         </>)}
-        {slotKey === 'pad' && (g.kit > 0 ? (<>
+        {slotKey === 'pad' && (g.kit > 0 ? (PAD_ROWS[g.id] || (<>
             <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill={hx(g.color)} stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="#000000" opacity="0.22" />
             <rect x="7" y="4.6" width="4.5" height="1.4" rx="0.7" fill="#ffffff" opacity="0.4" />
-        </>) : (<>
+        </>)) : (<>
             <rect x="5" y="3" width="14" height="9.5" rx="3.5" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.28" />
             <rect x="6.5" y="13.5" width="11" height="7.5" rx="2.5" fill="none" stroke="#ffffff" strokeWidth="1" opacity="0.28" />
         </>))}
         {slotKey === 'skate' && (<>
-            <path d="M4.5 5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 6.5 Z" fill={hx(g.color)} />
+            {SKATE_ROWS[g.id] || <path d="M4.5 5 L4.5 14.5 L20 14.5 L20 11.5 Q16.5 11 13.5 9 L10 6.5 Z" fill={hx(g.color)} />}
             <rect x="3" y="14.5" width="18" height="3.5" rx="1.75" fill={hx(g.sole)} />
             {g.metal >= 0.4 && <rect x="6" y="7.6" width="5.5" height="1.3" rx="0.65" fill="#ffffff" opacity="0.55" />}
         </>)}
