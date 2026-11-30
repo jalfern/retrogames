@@ -27,12 +27,19 @@ export function makeStars(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
     const stars = []
-    while (stars.length < 130) {
+    while (stars.length < 210) {
         const x = rnd() * W
         const y = rnd() * H
         const d = Math.hypot(x - CX, y - CY)
         if (d < RN - 30 && d > RF + 8) continue
-        stars.push({ x, y, b: 0.3 + rnd() * 0.7, tw: rnd() * 100 })
+        // size/tint variance: a band of dim far-away twinkles, a few larger
+        // bright ones, a sprinkle of warm-tinted stars — the void reads as a
+        // starfield, not a static dot grid.
+        const roll = rnd()
+        const size = roll < 0.12 ? 2.5 : roll < 0.7 ? 1.5 : 1.9
+        const b = 0.35 + rnd() * 0.65
+        const warm = rnd() < 0.22
+        stars.push({ x, y, b, tw: rnd() * 100, size, col: warm ? '#ffe3c2' : '#cfe2ff' })
     }
     return stars
 }
@@ -40,8 +47,8 @@ export function makeStars(seed) {
 export function drawStars(ctx, stars, tick) {
     for (const s of stars) {
         ctx.globalAlpha = s.b * (0.7 + 0.3 * Math.sin((tick + s.tw) * 0.05))
-        ctx.fillStyle = '#cfe2ff'
-        ctx.fillRect(s.x, s.y, 1.5, 1.5)
+        ctx.fillStyle = s.col
+        ctx.fillRect(s.x, s.y, s.size, s.size)
     }
     ctx.globalAlpha = 1
 }
