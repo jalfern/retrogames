@@ -167,6 +167,24 @@ export const spinHalfTurns = (spin) => Math.round(Math.abs(spin) / 180)
 export const spinName = (spin) => { const n = spinHalfTurns(spin); return n <= 1 ? 'Spin' : `Spin ${n * 180}` }
 export const spinPts = (spin) => TRICK_PTS.Spin * spinHalfTurns(spin)
 
+// MANUAL SPIN LADDER (#3941 slice 38 — the ground twin of slice 37): the manual
+// always HAD a rotation — steer captured in the first 0.6 s commits a 180° spin
+// at 400°/s — but the spin never STOPPED (a held manual turned 2300°+) and the
+// 180 was named by the AUTHOR's claim, not completion (the searched line banks a
+// Manual180 it only turned 27°). Now rotation COMPLETES its committed target and
+// clamps on the boundary, steer held CONTINUOUSLY toward the spin extends the
+// target +180 at each half-turn (Manual180 → 360 → 540 → 720, capped at
+// MANUAL_SPIN_MAX 720 — the air ladder's ceiling, its ground twin), released or
+// reversed steer freezes it at the completed half-turn, and pay counts COMPLETED
+// half-turns. n=1 pays the old Manual180 byte-identical
+// (120); n=0 pays the old Manual (30). The single pay() choke keeps stance and
+// spell scaling (read = commit, #3233).
+export const MANUAL_SPIN_RATE = 180 / 0.45      // deg/s — unchanged commit-time spin rate
+export const MANUAL_SPIN_MAX = 720              // deg — the air ladder's ceiling is the ground's twin
+export const manualHalfTurns = (rot) => Math.floor((Math.abs(rot) + 1e-6) / 180)
+export const manualSpinName = (n) => (n <= 0 ? 'Manual' : `Manual${n * 180}`)
+export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TRICK_PTS.Manual) * n
+
 // SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
 // clean trick commit deposits charge (a Revert, the flow verb, deposits 2) and
 // the meter caps at SPECIAL_MAX. A full meter WAITS on the board — the next
@@ -224,7 +242,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         lastSlope: 0,
         grind: null,             // {ri,t,vt,bal,drift,name,grab,grabT,trickle}
         stall: null,             // {ri,rt,t,bal,drift,trickle} — tail-in on a coping lip (#3289)
-        manual: null,            // {t,spin}
+        manual: null,            // {t,spin,steer,dir,target,rot,hold} (slice 38 fields on commit)
         airTrick: null,          // {t,grab,flip,flipDir,spin,hold,rot,flipRot}
         manualT: 0,
         grindCd: 0,
@@ -917,8 +935,10 @@ export function step(s, input, dt = 1 / 60) {
     // manual management first
     if (s.manual) {
         if (!a || s.manual.t > 5) {
-            const name = s.manual.spin ? 'Manual180' : 'Manual'
-            addTrick(s, name, TRICK_PTS[name] + Math.round(s.manual.t * 70))
+            // pay COMPLETED half-turns (#3941 slice 38) — the trick is named by
+            // what the board actually turned, not by what was asked for.
+            const n = manualHalfTurns(s.manual.rot || 0)
+            addTrick(s, manualSpinName(n), manualSpinPts(n) + Math.round(s.manual.t * 70))
             s.manual = null
             s.chainClean = 0
         } else {
@@ -927,9 +947,32 @@ export function step(s, input, dt = 1 / 60) {
             if (steer !== 0 && s.manual.t < 0.6) s.manual.steer = steer
             if (s.manual.steer && s.manual.t > 0.35 && !s.manual.spin) {
                 s.manual.spin = true
+                s.manual.dir = Math.sign(s.manual.steer)
+                s.manual.target = 180 * s.manual.dir
+                s.manual.rot = 0
+                s.manual.hold = true
                 ev(s, 'manual180')
             }
-            s.heading += (s.manual.spin ? 180 * Math.sign(s.manual.steer) * dt / 0.45 : 0) * Math.PI / 180
+            if (s.manual.spin) {
+                // slice 38: released or reversed steer kills the extension hold
+                // for the rest of the manual (slice 37's air law at ground level).
+                if (steer !== s.manual.dir) s.manual.hold = false
+                const maxRot = Math.abs(s.manual.target)
+                const stepDeg = MANUAL_SPIN_RATE * dt
+                if (Math.abs(s.manual.rot) + stepDeg >= maxRot) {
+                    const d = maxRot - Math.abs(s.manual.rot)
+                    s.manual.rot = s.manual.target                 // clamp ON the boundary
+                    s.heading += d * s.manual.dir * Math.PI / 180
+                    if (s.manual.hold && Math.abs(s.manual.target) < MANUAL_SPIN_MAX) {
+                        s.manual.target += 180 * s.manual.dir      // the held steer ASKS again
+                        say(s, `${Math.abs(s.manual.target)}!`)
+                        ev(s, 'manual:extend')
+                    }
+                } else {
+                    s.manual.rot += stepDeg * s.manual.dir
+                    s.heading += stepDeg * s.manual.dir * Math.PI / 180
+                }
+            }
             ev(s, 'manual')
         }
     }
@@ -1089,8 +1132,8 @@ export function stateOf(s) {
         // manual identity (#3233 tail): the live name + the value it WOULD pay
         // if released this tick — the same law the commit uses, so the chip can
         // never over-promise. Additive; packIn and the replay wire untouched.
-        manualName: s.manual ? (s.manual.spin ? 'MANUAL 180' : 'MANUAL') : null,
-        manualPts: s.manual ? pay(s, TRICK_PTS[s.manual.spin ? 'Manual180' : 'Manual'] + Math.round(s.manual.t * 70)) : 0,
+        manualName: s.manual ? (() => { const n = manualHalfTurns(s.manual.rot || 0); return n <= 0 ? 'MANUAL' : `MANUAL ${n * 180}` })() : null,
+        manualPts: s.manual ? pay(s, manualSpinPts(manualHalfTurns(s.manual.rot || 0)) + Math.round(s.manual.t * 70)) : 0,
         grindBal: s.grind ? Math.round(s.grind.bal * 1000) / 1000 : 0,
         railGrab: s.grind && s.grind.grab ? s.grind.grab : null,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
@@ -1100,6 +1143,8 @@ export function stateOf(s) {
         // #3941 slice 37: the held-spin target on the state wire — QA legs read
         // what the rider committed (and whether the hold grew it) while airborne.
         airSpin: s.air && s.airTrick ? s.airTrick.spin : 0,
+        // #3941 slice 38: the manual's live committed target (mirror of airSpin)
+        manualTarget: s.manual ? (s.manual.target || 0) : 0,
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,
