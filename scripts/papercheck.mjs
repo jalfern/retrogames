@@ -60,6 +60,22 @@ try {
 Math.random = realRandom
 ok(froze, 'a 400-tick ride and the whole route audit run with Math.random THROWN at the call site')
 
+// --------------------------------------------------------- readability overlay ----
+section('READABILITY OVERLAY (#4238 art pass)')
+{
+    // The fixed JALFERN.COM footer watermark + label (App.jsx Layout) centres
+    // at the bottom of the viewport and paints OVER the road's bottom band —
+    // attract and play, every viewport. PAPERBOY owns its canvas bottom band
+    // (the lane where the player rides), so the entry opts the footer off —
+    // the same opt-out Bards' Tale / Frogger / MYST use (bardscheck idiom).
+    const reg = readFileSync(join(HERE, '..', 'src', 'config', 'games.js'), 'utf8').replace(/\/\/.*$/gm, '')
+    const at = reg.indexOf("path: '/paperboy'")
+    ok(at >= 0, 'paperboy missing from the registry')
+    const nextPath = reg.indexOf("path: '", at + 1)
+    const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+    ok(/footer:\s*'none'/.test(block), "paperboy footer over the road's bottom band: entry must set footer: 'none' (drops the JALFERN.COM watermark + label off the playfield)")
+}
+
 // ---------------------------------------------------------------- route audit ----
 section('ROUTE AUDIT')
 {

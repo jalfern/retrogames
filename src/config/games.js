@@ -481,6 +481,11 @@ export const GAMES = [
         component: PaperboyGame,
         label: 'PAPERBOY',
         theme: 'light',
+        // #4238 art pass — the road's bottom band is the game's own surface
+        // (the 256x224 canvas owns the lane where the player rides); the shared
+        // JALFERN.COM footer painted semi-transparent over it in both attract and
+        // play, so the entry opts the footer out (Frogger #3436 precedent).
+        footer: 'none',
         description: 'The paper round, rebuilt like an NES cartridge that never existed — pseudo-3D road, runtime art and audio, and a route the SOLVER has proven. Steer with the handlebars, pedal up and down, and hurl papers at the doorsteps: a paper only counts if you are LEANED toward it when you cross its door, and the door window is the one consumable — the harness re-proves every route at full throttle AND at a crawl with the windows tighter and zero spare papers. Carts sweep the crossings behind their noses (you cannot out-steer one), dogs lunge from the kerb past centre, and the attract demo is the autopilot\'s own proven ride, tick for tick. Three routes, 77 doors.',
         controls: ['Arrows / D-pad: steer the handlebars; UP mashes the pedals, DOWN crawls', 'SPACE / A: throw a paper toward your lean (you must be leaned that way at the door!)', 'F / B button: hurl one down the lane — the only answer to a lunging dog', 'Cross carts only AHEAD of their nose, and hug a dog\'s own kerb after it launches', WATCH_HELP + ' (at a fresh street)', '?: pause and read the rules'],
     },
