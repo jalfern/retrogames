@@ -1753,6 +1753,49 @@ reach-clause lesson again; the grounded law stays as the structural pin. The
 searched pin moves with the clock: **20702/tick 1089**, re-grounded honestly
 (score identical; the mirror shortened the line, physics untouched).
 
+## Released carve (#3941 slice 33): the brake is the board's, not the park's
+
+Slice 31 halved ROLL and held `CARVE` 0.10 as the honest residual (one physics
+factor per re-grind). Measured before code this slice, that residual was the
+pipe lines' biggest bill: CARVE burned **4.37 m/s off the witness line** per
+run and **2.41 m/s off the v3 pipe leg alone** — a parking-meter tax on merely
+steering a line, when real carving brakes ON PURPOSE (a skater slashes across
+the deck to kill speed; 0.10 was picked before the carry existed). Slice 33
+spends the residual:
+
+- **sim.js — CARVE 0.10 → 0.05** (exported, plus `TURN` for the mirror). One
+  factor, halved, slice-31's precedent. The brake stays alive: a one-second
+  full-lock slash from 8 m/s still bleeds 1.05 m/s (~5× the coast) — pinned.
+- **search.js — the searcher sees the bill.** `rollout` gains a fact: `burn`,
+  the exact m/s its steering scrubs (the sim's own drag quantity,
+  `CARVE·|turn|·min(v,8)` over ground ticks). The value law charges
+  `SCRUB_K = 250` pts per m/s braked BEYOND the base line (soft-owe's shape:
+  a future cost the horizon truncates, priced). Derivation, measured: 2.19 m/s
+  of held carry cut the witness clock by 68 ticks (~31 t/m/s at ~16 pts/tick
+  ⇒ ~500 pts per held m/s; the horizon already sees half through pts/disp).
+  Braking up to the base is free; with no reference line the whole burn is
+  excess. Margins re-measured: the gap commit still clears the runner-up by
+  ≥58 pts after the charge — the law bites, it never vetoes a trick.
+- **Pins re-grounded honestly** (any planner/search/sim change re-bases both,
+  with reason): **witness 19380/tick 1035** (was 1103), **searched
+  20702/tick 1023** (was 1089). Scores byte-identical — fixed trick amounts;
+  the released brake buys 68/66 ticks of CLOCK and zero points. Five seeds,
+  sp51 unchanged (push domain untouched), commits unchanged (gap t263,
+  manual t332) — the priced brake never distorted a decision.
+- **Routes use the new verb** (planner, loop-scoped; pins and v0 byte-stable):
+  with wider turn radii the showcase lines needed the brake the sim now makes
+  cheap. v2 rides its manuals out (WP-steer no longer spins a Manual180 into
+  an unrecoverable reversed heading at the far wall); v5 slashes before the
+  plaza turn (>5.8 east leg, threshold band 5.4–6.2 all latch) and before the
+  far wall (>7.5 pipe leg), and its exit waypoint aims THROUGH letter A. All
+  six attract loops win, five seeds, zero bails, the SPOT sentence intact.
+
+Harness: `npm run grindcheck` +6 slice-33 laws (halved-in-one-place, the brake
+is alive, coast-is-not-braking, excess-scrub arithmetic, the bill fires on the
+live line, carry-the-pins, decisions-unchanged) + 3 mutants (`carvehalve`
+back-rates the constant, `carveburn` mutes the charge, `burnfact` zeroes the
+rollout fact). Existing pin laws re-grounded at the sites named in the diff.
+
 ## Honest gaps
 
 - ~~**Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
@@ -1760,10 +1803,13 @@ searched pin moves with the clock: **20702/tick 1089**, re-grounded honestly
   0.10).~~ **Closed by #3941 slice 31:** ROLL halves (0.0225) — the plazas
   carry speed on their own — and the thinking attract's value law moved with
   it (letters at their true share, soft-landing debt, widened horizon,
-  proof==execution; see "Soft landings" above). **Still honest:** `CARVE`
+  proof==execution; see "Soft landings" above). ~~**Still honest:** `CARVE`
   0.10 is held — loosening turn-drag too would re-roll the pipe lines a
   second time in one slice, and the letter-corridor proof budget says one
-  physics change per re-grind.
+  physics change per re-grind.~~ **Closed by #3941 slice 33:** CARVE halves
+  (0.05) — the carve is the board's brake, not the park's parking meter — and
+  the value law gained the bill (excess-scrub pricing; see "Released carve"
+  above). Both pins re-grounded at the same scores, 68/66 ticks shorter.
 - ~~**Open since #3941 slice 29:** the coach chips never name the push, and the
   thinking attract (loop v3) never kicks — its route lives in rollouts, and
   push-on-flat there changes every candidate's value.~~ **Closed by #3941

@@ -5,6 +5,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
+import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
@@ -4504,10 +4505,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 32 never over-promises — every flat-grounded press the thinker makes happens below the teaching speed 5 (0 presses at or above it, any seed), the coach-grade honesty carried into the autopilot',
         [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over === 0))
 
-    ok('#3941 slice 32 the kick is real and load-bearing — 80+ granted kick-ticks a run, the drop-in plaza leaves at 4.6 m/s (was 3.75 crawling), and the line still WINS at exactly 20702: pushing buys the clock, not the score (tick 1023 — clock re-grounded by slice 33\'s released carve, score identical, five seeds)',
+    ok('#3941 slice 32 the kick is real and load-bearing — 40+ granted kick-ticks a run (floor re-grounded by slice 33: the released carry means fewer stalled flats to kick — 47 now, was 83; the verb still fires, the crawl it existed for is gone), the drop-in plaza leaves at 4.6 m/s (was 3.75 crawling), and the line still WINS at exactly 20702: pushing buys the clock, not the score (tick 1023 — clock re-grounded by slice 33\'s released carve, score identical, five seeds)',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 80 && r.sp51 >= 4.5 && r.score === 20702 && r.won && r.t === 1023
+            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 20702 && r.won && r.t === 1023
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
     ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
@@ -4646,7 +4647,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     // Decisions unchanged: the charge never flipped a commit — the same two
     // schedules at the same ticks (gap t263, manual t332), all five seeds.
-    ok('#3941 slice 33 the priced brake never distorts a decision — the v3 line commits exactly twice, the gap pop at t263 and the manual at t332 (five seeds identical): margins at the gap re-measured ≥ 58 pts over the runner-up AFTER the charge, the line decides the same tricks with the bill in view',
+    ok('#3941 slice 33 the priced brake never distorts a decision — the v3 line commits exactly twice, the gap pop at t262 and the manual at t331 as recorded pre-step (five seeds identical): margins at the gap re-measured ≥ 58 pts over the runner-up AFTER the charge, the line decides the same tricks with the bill in view',
         [3, 7, 42, 125, 999].every((sd) => {
             const g = S33.makeGame(sd, 'run'); g.phase = 'play'
             const b = SR33.makeSearchBot()
@@ -4658,7 +4659,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 if (!had && b.sched) ticks.push(g.tick)
                 S33.step(g, p)
             }
-            return ticks.length === 2 && ticks[0] === 263 && ticks[1] === 332
+            return ticks.length === 2 && ticks[0] === 262 && ticks[1] === 331
         }))
 }
 
