@@ -674,8 +674,9 @@ const PacmanGame = () => {
             } else {
             drawWalls(ctx, phase === 'freeze' && Math.floor(phaseT / 15) % 2 === 0 ? '#e8ecff' : null)
 
-            // Dots
-            ctx.fillStyle = '#ffffff'
+            // Dots — period peach (#ffb8ae family), not cold UI white (#4194
+            // critique 3): food against blue walls, still original code art.
+            ctx.fillStyle = '#ffb8ae'
             for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
                     const x = c * CELL_SIZE
@@ -686,9 +687,11 @@ const PacmanGame = () => {
                         ctx.fill()
                     } else if (map[r][c] === 3) {
                         if (Date.now() % 400 < 200) {
+                            ctx.fillStyle = '#ffd2b0'
                             ctx.beginPath()
                             ctx.arc(x + CELL_SIZE / 2, y + CELL_SIZE / 2, 5, 0, Math.PI * 2)
                             ctx.fill()
+                            ctx.fillStyle = '#ffb8ae'
                         }
                     }
                 }

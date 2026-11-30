@@ -666,6 +666,15 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     ok(/lastStage = 0; stageFlash = 0/.test(src2), 'a human start clears the tell state')
 }
 
+// #4194: period-peach pellets, not cold UI white — food against blue walls.
+console.log('pellets: period peach, not cold white')
+{
+    const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/ctx\.fillStyle = '#ffb8ae'[\s\S]{0,600}?map\[r\]\[c\] === 3[\s\S]{0,250}?fillStyle = '#ffd2b0'/.test(src),
+        'dots and energizer drawn in the period peach family (#4194)')
+    ok(!/Dots[\s\S]{0,60}?fillStyle = '#ffffff'/.test(src), 'pellets are not cold white (#4194)')
+}
+
 console.log(`\n${passes} passed, ${fails} failed`)
 
 // ----------------------------------------------------------------------- mutants ----
@@ -804,6 +813,9 @@ if (process.argv.includes('--mutate')) {
         ['#3677: the rumble never fires', 'src/games/Pacman/move.js',
             `if (now && (!tr.crawling || tr.cd <= 0)) {`,
             `if (false) {`],
+        ['pellets back to cold white (#4194)', 'src/games/Pacman/index.jsx',
+            `ctx.fillStyle = '#ffb8ae'`,
+            `ctx.fillStyle = '#ffffff'`],
         ['#3679: the panic horizon stays at 8 while ghosts climb', 'src/games/Pacman/move.js',
             `return 8 + 2 * (stage || 0)`,
             `return 8`],
