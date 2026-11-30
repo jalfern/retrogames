@@ -298,8 +298,18 @@ export default function RogueGame() {
     const check = () => {
       const mobile = window.innerWidth < 768
       setIsMobile(mobile)
-      // Scale map to fit screen width: map is 80 chars × 9.6px = 768px
-      if (mobile) setMapScale(Math.min(1, window.innerWidth / 768))
+      // Scale the map to the viewport: the grid is 80 chars × 9.6px = 768px wide
+      // and 22 rows × 19px = 418px tall. Mobile keeps its width-only fit; desktop
+      // fills the area between the message line and the status bar, capped so the
+      // grid never balloons past a readable terminal.
+      if (mobile) {
+        setMapScale(Math.min(1, window.innerWidth / 768))
+        return
+      }
+      const availW = window.innerWidth
+      const availH = window.innerHeight - 84 // message line + status bar + breathing room
+      const fit = Math.min(availW / 768, availH / 418)
+      setMapScale(Math.max(0.5, Math.min(fit, 1.6)))
     }
     check()
     window.addEventListener('resize', check)
@@ -730,9 +740,9 @@ export default function RogueGame() {
   const hungerStr = player.hunger !== 'full' ? ` [${player.hunger.toUpperCase()}]` : ''
   const statusStr = `Dlvl:${dungeonLevel}  Gold:${player.gold}  Hp:${player.hp}(${player.maxHp})  Str:${player.str}(${player.maxStr})  Arm:${playerAC(player)}  Exp:${player.level}/${player.exp}${hungerStr}${shackles(player)}`
 
-  const charW = isMobile ? 9.6 * mapScale : 9.6
-  const charH = isMobile ? 19 * mapScale : 19
-  const fontSize = isMobile ? 15 * mapScale : 15
+  const charW = 9.6 * mapScale
+  const charH = 19 * mapScale
+  const fontSize = 15 * mapScale
 
   // #3514: the flee-break tint — a creature that broke under the hero's eye
   // this turn burns amber for exactly one turn (the port's accent, cf. the
@@ -760,8 +770,13 @@ export default function RogueGame() {
         {lastMsg || '\u00A0'}
       </div>
 
-      {/* Map */}
-      <div ref={mapRef} style={{ flex: isMobile ? '0 0 auto' : 1, overflow: 'hidden' }}>
+      {/* Map — full-screen terminal: the grid is scaled to the viewport and
+          centred in the void between the message line and the status bar. */}
+      <div ref={mapRef} style={{
+        flex: isMobile ? '0 0 auto' : 1, overflow: 'hidden',
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        justifyContent: isMobile ? 'flex-start' : 'center',
+      }}>
         <pre key={state.trapFlashTurn || 0}
              className={springCells ? 'rogue-map-jitter' : undefined}
              style={{
@@ -770,9 +785,11 @@ export default function RogueGame() {
           fontSize, lineHeight: `${charH}px`,
           letterSpacing: isMobile ? 0 : '1px',
           transformOrigin: 'top left',
+          width: '100%',
+          display: 'flex', flexDirection: 'column',
         }}>
           {grid.map((row, y) => (
-            <div key={y} style={{ height: charH, display: 'flex' }}>
+            <div key={y} style={{ height: charH, display: 'flex', justifyContent: 'center' }}>
               {row.map((cell, x) => (
                 <span key={x} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
                   {cell.char}
