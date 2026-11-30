@@ -269,6 +269,18 @@ console.log('determinism')
     ok(a.hash === b.hash, 'same seed replays identically', `${a.hash} vs ${b.hash}`)
 }
 
+// ------------------------------------------------ attract shell ---------------
+{
+    // ART.md rule 6 — the attract band carries the title alone; the live
+    // SCORE/HI/lives digits must not ghost through the dim, and the attract
+    // draws ONE cycling message instead of a wall of lines stacked over the demo.
+    const jsx = readFileSync('src/games/DigDug/index.jsx', 'utf8')
+    ok(/if \(sc !== 'attract'\) \{[\s\S]{0,300}1UP \$\{String/.test(jsx),
+        '#4207 attract suppresses the SCORE/HI band — no ghost digits under the title')
+    ok(/if \(sc === 'attract'\) \{[\s\S]{0,400}cycleAttract\(gs\.tick/.test(jsx),
+        '#4207 attract cycles one message at a time (ART.md rule 6)')
+}
+
 // ------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')

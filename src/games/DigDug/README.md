@@ -56,3 +56,15 @@ player actually gets, in plain Node.
   melodies (per the no-assets rule).
 - The pilot is the demo, not a promise about player deaths: a fresh human
   game starts with 3 lives and the classic's death/restart loop.
+
+## Attract band (art pass, #4207)
+
+- **Clean attract band** — the demo's live SCORE/HI row ghosted digits between
+  the big title glyphs through the dim (text under text, ART.md rule 6).
+  Attract suppresses the live band; the play screen still carries 1UP / HI /
+  round / lives / kills. `dugcheck` pins the suppression.
+- **One message at a time** — the attract now cycles a single informational
+  line (`cycleAttract`, 144-tick holds) instead of stacking PUMP/DEMO lines;
+  the WATCH hint and the WATCH button live in the DOM overlay (one hint, one
+  button), not on the canvas — the canvas keeps the title, the cycling line
+  and the blinking start prompt.

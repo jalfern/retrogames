@@ -12,6 +12,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
+import { cycleAttract } from '../../utils/attractLines'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -333,14 +334,20 @@ const DigDugGame = () => {
                 tintT--
             }
 
-            text(`1UP ${String(gs.score).padStart(6, '0')}`, 44, 11, 9, '#ff5d5d', 3)
-            text(`HI ${String(Math.max(gs.score, board()[0]?.score || 0)).padStart(6, '0')}`, W - 44, 11, 9, '#ffd23f', 3)
-            text(ROUNDS[gs.round].name, W / 2, 11, 8, '#8fa3d8', 0)
-            for (let i = 0; i < gs.lives; i++) {
-                ctx.fillStyle = '#e9f7ff'
-                ctx.beginPath(); ctx.arc(8 + i * 10, H - 7, 3, 0, Math.PI * 2); ctx.fill()
+            const sc = screenRef.current
+            // ART.md rule 6 — attract keeps the HUD band clean: the demo's live
+            // SCORE/HI/lives pips would ghost through the title (text under
+            // text). The band lives in play mode only.
+            if (sc !== 'attract') {
+                text(`1UP ${String(gs.score).padStart(6, '0')}`, 44, 11, 9, '#ff5d5d', 3)
+                text(`HI ${String(Math.max(gs.score, board()[0]?.score || 0)).padStart(6, '0')}`, W - 44, 11, 9, '#ffd23f', 3)
+                text(ROUNDS[gs.round].name, W / 2, 11, 8, '#8fa3d8', 0)
+                for (let i = 0; i < gs.lives; i++) {
+                    ctx.fillStyle = '#e9f7ff'
+                    ctx.beginPath(); ctx.arc(8 + i * 10, H - 7, 3, 0, Math.PI * 2); ctx.fill()
+                }
+                text(`${gs.kills}/${ROUNDS[gs.round].goal}`, W - 16, H - 4, 8, '#5dff8f', 3)
             }
-            text(`${gs.kills}/${ROUNDS[gs.round].goal}`, W - 16, H - 4, 8, '#5dff8f', 3)
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
             // score popups: float up from the kill/pickup point and fade
             for (const q of pops) {
@@ -353,19 +360,13 @@ const DigDugGame = () => {
             }
             while (pops.length && pops[0].t >= 70) pops.shift()
 
-            const sc = screenRef.current
             if (sc === 'attract') {
                 ctx.fillStyle = 'rgba(3,3,12,0.62)'
                 ctx.fillRect(0, 0, W, H)
                 text('DIG DUG', W / 2, 74, 26, '#5dff8f', 12)
-                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY TO START', W / 2, 130, 9, '#ffd23f', 5)
-                text(WATCH_ATTRACT_HINT, W / 2, 164, 7, '#8fa3d8', 0)
-                const b = board()[0]
-                if (b) text(`HI-SCORE ${String(b.score).padStart(6, '0')}`, W / 2, 150, 8, '#5dc8ff', 3)
-                // one message at a time, cycling (ART.md rule 6)
-                const msg = Math.floor(gs.tick / 120) % 2
-                if (msg === 0) text('PUMP THE POOKAS — DROP THE ROCKS', W / 2, 180, 8, '#8fa3d8', 0)
-                else text('DEMO PLAYS THE PROVEN FULL CLEAR', W / 2, 180, 7, '#5d7094', 0)
+                // one informational message at a time, cycling (ART.md rule 6)
+                text(cycleAttract(gs.tick, ['PUMP THE POOKAS — DROP THE ROCKS', 'DEMO PLAYS THE PROVEN FULL CLEAR'], 144), W / 2, 110, 8, '#8fa3d8', 0)
+                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY TO START', W / 2, 150, 9, '#ffd23f', 5)
             }
             if (sc === 'over') {
                 ctx.fillStyle = 'rgba(3,3,12,0.72)'
@@ -397,7 +398,7 @@ const DigDugGame = () => {
             const h = hudRef.current
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.lives) h.lives.textContent = String(gs.lives)
-            if (h.round) h.round.textContent = ROUNDS[gs.round].name
+            if (h.round) h.round.textContent = String(gs.round + 1)
         }
 
         // ---------------------------------------------------------------- input ----
@@ -536,7 +537,7 @@ const DigDugGame = () => {
             <div ref={stageRef} className="relative w-full max-w-[640px] aspect-[288/224] shadow-[0_0_40px_rgba(63,174,76,0.30)]" />
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
-                <span>ROUND <span ref={setHud('round')} className="text-[#e9f7ff]">ROUND 1</span></span>
+                <span>ROUND <span ref={setHud('round')} className="text-[#e9f7ff]">1</span></span>
                 <span>LIVES <span ref={setHud('lives')} className="text-[#5dff8f]">3</span></span>
             </div>
             {/* #1637 WATCH — the prover digs the round; any key takes over. */}
@@ -545,7 +546,8 @@ const DigDugGame = () => {
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
+                    <span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
                     <AttractWatchButton />
                 </div>
             )}
