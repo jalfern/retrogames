@@ -541,9 +541,37 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     const { GAMES } = await import(pathToFileURL(OUT).href)
     const nonEmpty = (s) => typeof s === 'string' && s.length > 0
     // #4323: the honest one-type games. Add here ONLY with a verbatim reason.
-    const SWEEP_EXEMPT = { '/papers-please': 'menu stamps, no directional verbs' }
+    const SWEEP_EXEMPT = { '/papers-please': 'menu stamps, no directional verbs', '/ice-climber': 'the P2 pad is bottom-center and co-op is the point; a full pad paints over it' }
+    // #4331: the no-pad titles, machine-checked. A game with no pad
+    // declaration MUST appear here with a stated per-title reason — no silent
+    // skip; and a listed entry that gains a pad FAILS (remove the entry when
+    // it ships). Every one of the 12 carries exactly the reason its registry
+    // comment states.
+    const SWEEP_NO_PAD = {
+        '/kingsquest': 'the custom control bar + text field own the bottom band (keyboard-first game)',
+        '/raccoon-heist': 'the component ships its own analog HeistPad — a discrete registry pad cannot carry it',
+        '/rally-co-driver': 'the only second action (3/KeyB) is guest-mode-only and lives in the component; a registry pad would paint a dead button',
+        '/rogue': 'the component ships its own 8-way DPad — a registry pad would double-paint it',
+        '/zork': 'typed-command terminal — arrows/pads are not the input verbs',
+        '/zork2': 'typed-command terminal — arrows/pads are not the input verbs',
+        '/zork3': 'typed-command terminal — arrows/pads are not the input verbs',
+        '/ultima1': 'the shared DosShell control surface owns the bottom band (the emulator pad)',
+        '/ultima2': 'the shared DosShell control surface owns the bottom band (the emulator pad)',
+        '/ultima3': 'the shared DosShell control surface owns the bottom band (the emulator pad)',
+        '/ultima4': 'the shared DosShell control surface owns the bottom band (the emulator pad)',
+        '/ultima5': 'the shared DosShell control surface owns the bottom band (the emulator pad)',
+    }
     for (const g of GAMES) {
-        if (g.pad === undefined) continue   // not yet declared (step 2 rolls out in batches)
+        if (g.pad === undefined) {
+            // #4331 — no-pad titles must be on the SWEEP_NO_PAD map with a reason.
+            const reason = SWEEP_NO_PAD[g.path]
+            ok(!!reason, `${g.path}: no pad declaration — must be on the SWEEP_NO_PAD map with a reason (#4331)`)
+            if (reason) ok(nonEmpty(reason), `${g.path}: no-pad exemption carries a non-empty reason (${reason})`)
+            continue
+        }
+        // #4331 — a no-pad-listed title that gained a pad must drop its entry.
+        const noPadReason = SWEEP_NO_PAD[g.path]
+        ok(!noPadReason, `${g.path}: gained a pad (${g.pad.layout || g.pad.method}) — remove the SWEEP_NO_PAD entry (#4331)`)
         ok(validPad(g.pad), `${g.path}: pad declaration is well-formed`)
         for (const b of g.pad.buttons) {
             ok(nonEmpty(b.label) && nonEmpty(b.code), `${g.path}: pad button carries a non-empty label + code (${JSON.stringify(b)})`)
