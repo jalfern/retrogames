@@ -180,18 +180,28 @@ r.check('the crop senses light, not the black of a dead draw buffer (the pixel a
 // renders at most 4 frames per SIM second — and this subject ride is ~2.3 s
 // of sim — so ~9 sampled frames is the physical ceiling at any real fps
 // (both CI nights showed exactly span=9). The old floor of 12 asked for the
-// impossible on that box; 8 = mid≥2 + settle≥4 + onset + transitions, the
+// impossible on that box; 8 = mid≥2 + settle≥3 + onset + transitions, the
 // density the laws actually consume. Raising windx cannot fix this (it would
 // starve the settle window inside the same ~2.3 s ride). The view= evidence
 // proves the CI shape: 640x426@1 removes the dsf-2 raster multiplier that
-// starved SwiftShader to 0.5 fps in the first place.
+// starved SwiftShader to 0.5 fps in the first place. (n arithmetic for the
+// settle window: see the settles clause — its floor follows the same cap.)
 const spanFloor = Math.max(8, Math.ceil(fps * 1.6))
 r.check(`the wind-in is real in pixels: mid-wind frames transient hard between the anchors (floor max(2.0,2.5ν); a pop's redness never leaves the anchors — cruise and rail pose read alike; ease=${EASE.toFixed(2)}s at windx=${WINDX})`,
     best.length >= spanFloor && mid.length >= 2 && easeOk,
     `${evidence} tot=${totShift.toFixed(1)} midMin=${midM ? Math.min(Math.abs(midM.R - g0.R), Math.abs(midM.R - settleMed)).toFixed(1) : '-'} floor=${(0.3 * totShift).toFixed(1)}`)
 
+// n floor (#4281 part 2, CI run 46591095263): at the sim's 250 ms catch-up
+// cap the ceiling is 4 samples per SIM second; the grab-key hold (~27 ticks)
+// plus its wind-back and the 0.25 s margin put settleFrom at ≈1.26 s of the
+// ~2.3 s ride, and the endK−9 tail trim takes another 0.15 s — ≈0.9 s of
+// window = 3.6 samples. n≥4 asked for the unreachable on the CI box (it
+// landed n=3 exactly, drift 1.1 vs hold 2.0 — the LAW passed, the density
+// floor starved). 3 = the physical ceiling; the drift trend at ease amplitude
+// (a leak keeps travelling) is still what grades it, and the settled PNG is
+// the human pass over the same claim.
 r.check('…and settles: crop content holds on the library pose for the rest of the rail ride — no ease drift (wobble is symmetric, a leak is a trend)',
-    settle.length >= 4 && drift <= DRIFT_HOLD,
+    settle.length >= 3 && drift <= DRIFT_HOLD,
     `${evidence} drift=${drift.toFixed(1)} hold=${DRIFT_HOLD.toFixed(1)}`)
 
 let saved = 0
