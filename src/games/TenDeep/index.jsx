@@ -1555,8 +1555,8 @@ const TenDeepGame = () => {
                 className="absolute bottom-3 left-3 border border-indigo-500/40 bg-black/80 rounded opacity-90 pointer-events-none"
                 style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px' }} />
 
-            <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-20 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
+            <div style={{ zIndex: 2 }} className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
+                <div className="absolute top-20 left-3 right-3 pr-36 flex items-center gap-3 text-white font-mono text-xs">
                     <span ref={setHud('floor')} className="border border-indigo-400/60 text-indigo-200 px-2 py-0.5 rounded bg-black/40">LEVEL 1</span>
                     <span className="text-amber-200">POTIONS <b ref={setHud('potions')}>1</b></span>
                     <span className="text-yellow-100">PURSE <b ref={setHud('gold')}>120</b></span>
