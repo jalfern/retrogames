@@ -195,10 +195,17 @@ export function drawFire(ctx, g, t) {
         const sag = warn ? Math.min(6, Math.ceil((COLLAPSE_WARN_FUEL - c.fuel) / 3)) : 0
         ctx.fillStyle = pal.base
         ctx.fillRect(px + 1 + (f === 1 ? 1 : 0), py + 3 + sag, T - 2, T - 4 - sag)
+        // tip: a flickering tongue rising above the tile — reads as flame
+        // height, not a sticker pasted on the floor
+        const tipH = 3 + f // 3-5px of flame standing proud of the tile
+        ctx.fillStyle = pal.mid
+        ctx.fillRect(px + 5 + (f === 2 ? -1 : 0), py + 1 + sag - tipH, 5, tipH)
+        ctx.fillStyle = pal.core
+        ctx.fillRect(px + 6, py + 2 + sag - tipH, 3, 2)
         ctx.fillStyle = pal.mid
         ctx.fillRect(px + 2 + (f === 2 ? -1 : 1), py + 4 - f + sag, T - 6, T - 7 - sag)
         ctx.fillStyle = pal.core
-        ctx.fillRect(px + 5 + (f === 0 ? 1 : 0), py + 6 - (f === 2 ? 1 : 0) + sag, T - 10, Math.max(2, T - 11 - sag))
+        ctx.fillRect(px + 4 + (f === 0 ? 2 : 0), py + 5 - (f === 2 ? 2 : 0) + sag, T - 8, Math.max(3, T - 9 - sag))
         if (warn) {
             ctx.fillStyle = COLLAPSE_CRACK
             ctx.fillRect(px + (hash(x, y, 9) * 6 | 0), py + 9, 6 + (hash(x, y, 10) * 4 | 0), 1)
@@ -209,7 +216,7 @@ export function drawFire(ctx, g, t) {
                 ctx.strokeStyle = '#fff'
             }
         }
-        if (hash(x, y, Math.floor(t / 12)) < 0.14) {
+        if (hash(x, y, Math.floor(t / 12)) < 0.28) {
             ctx.fillStyle = EMBER_CALM
             ctx.fillRect(px + (hash(x + 1, y, t | 0) * 12) | 0, py - 3 - (hash(x, y + 1, t | 0) * 4) | 0, 2, 2) // ember
         }
@@ -280,11 +287,12 @@ export function drawDarkness(ctx, g) {
         const c = g.cell[i]
         if (!c || !c.burning) continue
         const cx = (i % W) * T + 8; const cy = ((i / W) | 0) * T + 8
-        const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26)
-        grd.addColorStop(0, 'rgba(255,140,40,0.28)')
-        grd.addColorStop(1, 'rgba(255,140,40,0)')
+        const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, 44)
+        grd.addColorStop(0, 'rgba(255,150,45,0.45)')
+        grd.addColorStop(0.45, 'rgba(255,120,30,0.26)')
+        grd.addColorStop(1, 'rgba(255,110,30,0)')
         ctx.fillStyle = grd
-        ctx.beginPath(); ctx.arc(cx, cy, 26, 0, 7); ctx.fill()
+        ctx.beginPath(); ctx.arc(cx, cy, 44, 0, 7); ctx.fill()
     }
 }
 
