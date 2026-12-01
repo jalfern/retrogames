@@ -7,8 +7,10 @@ import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePa
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
 import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET } from './padFit'
-import { currentPadType, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
+import { currentPadType, typesFor, setPadType, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
+import { CrossVisual } from './padCross'
+import { audioController } from '../utils/AudioController.js'
 
 const DIAG = {
     ul: ['ArrowUp', 'ArrowLeft'],
@@ -131,6 +133,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // landscape — only the landscape #3986 full pad adds the height leg.
     const padRef = useRef(null)
     const fitRef = useRef(1)
+    const [barH, setBarH] = useState(0) // #4323 — type-chip anchor (see measureFit)
     const measureFit = useCallback(() => {
         const el = padRef.current
         if (!el) return
@@ -158,6 +161,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             : 1
         const kFit = Math.min(k, kHeight)
         fitRef.current = kFit
+        // #4323 — the on-pad type chip rides ABOVE the bar (fixed, so it is
+        // never a flex kid and never enters the width law); it needs the bar's
+        // layout height to sit right. Layout height ignores child transforms,
+        // so this is stable across fit-scaling.
+        setBarH(rect.height)
         kids.forEach((kid, i) => {
             kid.style.transform = kFit < 0.999 ? `scale(${kFit})` : ''
             kid.style.transformOrigin = stack || i < kids.length - 1 ? 'bottom left' : 'bottom right'
@@ -871,8 +879,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // will pass their own (arcade cabinet etc.) — the default stays glass.
     const skinId = skin || 'glass'
     const glass = GLASS
-    const dBtnBase = `rounded-2xl flex items-center justify-center ring-1 ${glass}`
-    const dBtnCls = (c) => `${dBtnBase} ${isHeld(c) ? 'bg-white/30 ring-white/90 scale-95 brightness-150' : 'bg-white/10 ring-white/50'}`
+    const dBtnBase = `rounded-2xl flex items-center justify-center ring-1 ${glass}` // diag pad only (#4323: cross arms moved to padCross.jsx)
     const actBase = `relative flex flex-col items-center justify-center gap-0.5 rounded-full ring-1 ${glass}`
     const armStyle = { width: sz.arm, height: sz.arm }
     const btnStyle = { width: sz.btn, height: sz.btn }
@@ -937,13 +944,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     )
 
     // #3108 full-pad left cluster: shoulders above the compact d-pad (same
-    // whole-box 8-way zone law, #1221 cross visuals), the stick inboard and
-    // lower — exactly where a DualShock puts them under two thumbs.
-    const arrowSvg = (d, on) => (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={on ? 'text-white' : 'text-white/60'}>
-            <path d={d} />
-        </svg>
-    )
+    // whole-box 8-way zone law; #4323 — visuals now the moulded cross,
+    // padCross.jsx), the stick inboard and lower — exactly where a DualShock
+    // puts them under two thumbs.
     const fullDpadBox = (
         <div
             data-vc="dpad"
@@ -958,10 +961,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             onMouseUp={dMU}
             onMouseLeave={dMU}
         >
-            <div className={`absolute top-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowUp')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 19V5M5 12l7-7 7 7', isHeld('ArrowUp'))}</div>
-            <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowDown')}`} style={{ width: armFull, height: dFull / 2 }}>{arrowSvg('M12 5v14M19 12l-7 7-7-7', isHeld('ArrowDown'))}</div>
-            <div className={`absolute left-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowLeft')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M19 12H5M12 19l-7-7 7-7', isHeld('ArrowLeft'))}</div>
-            <div className={`absolute right-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowRight')}`} style={{ width: dFull / 2, height: armFull }}>{arrowSvg('M5 12h14M12 5l7 7-7 7', isHeld('ArrowRight'))}</div>
+            {/* #4323 — one moulded cross (padCross.jsx); visuals only, the
+                whole box stays the single digital zone (#1221). */}
+            <CrossVisual size={dFull} arm={armFull} held={isHeld} />
         </div>
     )
     const fullStickBox = (
@@ -1215,32 +1217,13 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         onMouseUp={dMU}
                         onMouseLeave={dMU}
                     >
-                        {/* #1221: one clean cross. The arms are rectangles that
-                            meet at the centre (up/down = full-height bar, left/
-                            right = full-width bar) so the pad reads as ONE
-                            d-pad: no corner overlap, no stray centre dot that
-                            read as "a second stick". The touch zone is the whole
-                            box (dPadRef + dirsFrom), so the arms are visuals. */}
-                        <div className={`absolute top-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowUp')}`} style={{ width: sz.arm, height: sz.stick / 2 }}>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={isHeld('ArrowUp') ? 'text-white' : 'text-white/60'}>
-                                <path d="M12 19V5M5 12l7-7 7 7" />
-                            </svg>
-                        </div>
-                        <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 ${dBtnCls('ArrowDown')}`} style={{ width: sz.arm, height: sz.stick / 2 }}>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={isHeld('ArrowDown') ? 'text-white' : 'text-white/60'}>
-                                <path d="M12 5v14M19 12l-7 7-7-7" />
-                            </svg>
-                        </div>
-                        <div className={`absolute left-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowLeft')}`} style={{ width: sz.stick / 2, height: sz.arm }}>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={isHeld('ArrowLeft') ? 'text-white' : 'text-white/60'}>
-                                <path d="M19 12H5M12 19l-7-7 7-7" />
-                            </svg>
-                        </div>
-                        <div className={`absolute right-0 top-1/2 -translate-y-1/2 ${dBtnCls('ArrowRight')}`} style={{ width: sz.stick / 2, height: sz.arm }}>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={isHeld('ArrowRight') ? 'text-white' : 'text-white/60'}>
-                                <path d="M5 12h14M12 5l7 7-7 7" />
-                            </svg>
-                        </div>
+                        {/* #1221 → #4323: one clean cross, now visibly MOULDED.
+                            The touch zone is still the whole box (dPadRef +
+                            dirsFrom) so the arms are visuals; padCross.jsx draws
+                            a single plus over a circular well with embossed
+                            chevrons, replacing the four pills + thin arrows Jon
+                            called "poor-looking". */}
+                        <CrossVisual size={sz.stick} arm={sz.arm} held={isHeld} />
                     </div>
                 ) : floatMode ? (
                     <div style={{ width: sz.stick }} />
@@ -1361,6 +1344,27 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     </div>
                 )}
             </div>
+            {/* #4323 — the type switch ON the pad (#4320's link-pad pattern,
+                mirrored game-side): one tap cycles the game's declared types,
+                remembered per game via the #3108 store; the input stream is
+                unchanged. FIXED, not a flex kid — it never enters measureFit's
+                width law and never scales with the clusters. Anchored just above
+                the bar (barH from measureFit). */}
+            {typesFor(pad).length > 1 && (
+                <button
+                    data-vc="typecycle"
+                    onClick={() => {
+                        const ts = typesFor(pad)
+                        const next = ts[(ts.indexOf(ptype) + 1) % ts.length]
+                        audioController.playTone(660, 0.05, 'square', 0.15)
+                        setPadType(pad, next)
+                    }}
+                    className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto rounded-full px-3 py-1 font-mono text-[9px] tracking-[0.3em] text-white/50 ring-1 ring-white/20 bg-white/5 backdrop-blur-md active:bg-white/20 select-none"
+                    style={{ bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
+                >
+                    PAD · {PAD_TYPE_LABELS[ptype] || ptype} ▸
+                </button>
+            )}
         </>
     )
 }

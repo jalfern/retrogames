@@ -280,6 +280,18 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(app.includes('configurePadTypes(game.path'), 'the route configures the store per game')
     const ssx = readFileSync(new URL('../src/games/SSX/index.jsx', import.meta.url), 'utf8')
     ok(ssx.includes("padTypeUI !== 'full'"), 'SSX game-side stick yields to the full pad (#894 x #3108)')
+    // #4323 — the type switch lives ON the pad, and the d-pad is one moulded
+    // cross. These rails are the whole contract of the stage: a silent revert
+    // to "hidden in the pause menu + four pills" must go RED here.
+    ok(vc.includes('data-vc="typecycle"'), 'the pad itself carries the type-cycle chip (not only the pause menu)')
+    ok(/data-vc="typecycle"[\s\S]{0,400}setPadType\(pad, next\)/.test(vc), 'the chip cycles through the declared types via setPadType')
+    ok(vc.includes('typesFor(pad).length > 1'), 'the chip only appears when the game offers a real choice')
+    ok(/data-vc="typecycle"[\s\S]{0,600}fixed left-1\/2/.test(vc), 'the chip is FIXED, so measureFit never counts it as a flex kid (#3939 width law)')
+    const pcx = readFileSync(new URL('../src/components/padCross.jsx', import.meta.url), 'utf8')
+    ok(pcx.includes('data-vc="dpadcross"') && pcx.includes('function crossPath('), 'padCross.jsx draws the moulded cross (visual only)')
+    ok(pcx.includes('crossPath(a, R, r)') && pcx.includes("'Z'"), 'the plus path is one closed shape')
+    ok(vc.includes('<CrossVisual size={sz.stick}') && vc.includes('<CrossVisual size={dFull}'), 'both d-pads (cross mode + full-pad left) wear the moulded cross')
+    ok(!/dBtnCls\(/.test(vc), 'the four separate pills are gone (no dBtnCls call sites left)')
 }
 
 console.log(`padtypecheck: ${pass}/${pass + fail} pass, ${fail} fail`)
