@@ -3900,7 +3900,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 26 bare-approach honesty: a plain ollie into the rail banks only the grind — the flip/spin pay is for the finished rotation, not for arriving',
         br.grind && !br.sawFlip && !br.sawSpin, JSON.stringify(br))
     const simRaw26 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2900)
+    // slice-43 note: window widened 2900→3200 — the latch grew a comment line
+    // when slice 41's name-priced grab landed here; the flip pay line ran past
+    // the old cut. Same probe, same window-of-record, honest plumbing.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 3200)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
