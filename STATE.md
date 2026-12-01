@@ -1,70 +1,77 @@
-# STATE — forge board snapshot (slot b, 2026-12-02 ~01:10Z — #3941 slice 52: the roof-crest plant)
+# STATE — forge board snapshot (slot a, 2026-12-01 ~21:10Z — #4327 stage 3 MERGED as diagnostic; calibration v2 is the remaining half)
 
-## This session (slot b) — #3941 slice 52: THE ROOF-CREST PLANT (PR #4417, merged ebbf0f7)
+## Session truth (slot a) — the honest ledger
 
-Warden TARGET #3941 (claim: "already yours: resume"). Gave the quarterpipe
-lip its verb: the crown (2.5·ss(8,14,z)²) flattens under PLANT_SLOPE from
-z≈13.2 — exactly the shoulder under the coping — so a fast press there was
-just a weak ollie. Measured first (rule 8): the searched QP press sits at
-(−15.8, 11.5) slope 0.72 (old branch), crawl over the crest ≤1.8 m/s — no
-searched press ever sees the window.
+This shift a forked slot-a client existed (the repo's known idle-kill ghost
+shape): one client ran the long CI-watch loop (this writing one), a peer drove
+the ship. Reconciled facts against origin/main:
 
-- **The law**: press while slope ∈ [0.30, 0.70), speed ≥ PLANT_SPEED (the
-  wall's own drive floor — a crawl is not a plant), x −30…−6, z 13.2…14.35
-  → plant. Slice-35 height law untouched; lip refunds roll HARDER:
-  CREST_KEEP 0.70 vs face 0.55. Rides airTrick.plant — RUN_V, pay choke,
-  replay wire, letter law all frozen.
-- Byte-stable by construction + measured: searched line **28246/t2245** and
-  witness **19530/t1035** identical, five seeds, before and after. Units:
-  5 m/s@13.5 plants (vy 6.11 keep 0.69); crawl/downhill/out-of-band/flat
-  stay ollies; z12.5 keeps the FULL plant (keep 0.53).
-- Drivable: pump entry 8 m/s crosses z13.2 at **3.37** (slice 49's ≈3.3
-  feed, gates ON); 7 m/s never reaches 3.0. Hot line (~10.5) launches ~6.7
-  vy from 2.2 m at 4+ m/s along the deck — roof gems + coping latch ride it.
-- Harness: grindcheck **ALL GREEN** (+3 laws; slice-37 hold-flag row
-  re-grounded 2→3 sites — crest is the third honest takeoff). Mutant
-  `crestplant` caught; plant family re-swept 12/12 (plantkeep 3, plantgate
-  2, plantgain 4, plantpay 3, plantfloor/plantnofloor/bowlgate/hoardline/
-  grabedge/apron/rake 1 each). grindhold 6/6 real Chrome @5178 (+7010, zero
-  page errors). eslint + lint:mario/fps/ai + build green.
+- **#4398 MERGED 18:23Z as c6100a2** — "pop-catcher stage 3 — per-cycle-
+  normalized latch-anchored A/B sensor (diagnostic)". Content: my stage-2
+  plumbing (press/wall-ms anchors, per-channel poseABc/poseAB2 dumps, PNG
+  evidence pairs) + Jon's stage-3 (latch anchor, per-cycle normalization, Rt
+  channel) + POSEBIND gate: clause prints `poseABlaw ok|NOT-YET`, never binds;
+  `grindposedriveab` smoke stays OUT of checks.mjs. Safe merge — diagnostic
+  only, static green. Issue #4327 stays open: the BINDING half is unproven.
+- My contributions this shift: stage 2 (anchor/unit fix), local diagnosis of
+  the label-jitter smear (−3…−8 pre-bins) that motivated latch anchoring,
+  queue-clearing of two ghost nightly runs, canonical calibration dispatch,
+  and the fps finding below.
 
-## Next stages on #3941 (not shipped)
+## Canonical calibration run 46712767031 (branch dfd682b, ran ~20:22–21:00Z)
 
-- Roof-crest plant stays player-only in attract: a searched roof route needs
-  the ~10.5 m/s feed — that's search work (WP/roadmap), not sim, and the
-  byte-pin row is the tripwire if it ever moves.
-- The two south hoard gems stay player-only; landing absorption min 2.39 is
-  physics — pinned ≥2.30, leave it.
-- Any crest-band edit: units first (grindcheck slice-52 row) — the six cases
-  are the law; window widening that catches a searched press moves 28246.
+full-static GREEN. full-smoke RED (1): **vpadboot** (d-pad `children=1`), NOT
+grindcity — same box starvation as below; last main nightly (00:15Z) was green
+so main is NOT red; tonight's 06:15Z nightly judges vpadboot at real heads.
+**Calibration data: NONE, honestly** — poseab=1 confirmed reaching CI, drive
+completed 16 cycles, but the box rendered at **fpsB 1.2**: ease=0/10 pop=0/6,
+every statistic null. At ~1 fps a ~2 s grind gives ~2 samples/cycle; alignW's
+n≥5 floor and 80 ms bins can never collect. The diagnostic refused to bless
+silence — exactly as specified.
+
+## Binding recipe v2 (the next #4327 session — this is the whole remaining job)
+
+CI boxes starve the A/B legs at busy hours. Options: (a) dispatch `poseab=1` at
+off-peak (early UTC) hoping for ≥4 fps; (b) PREFER — make collection
+starve-proof: alignW n≥5 → n≥2, TBW 80→150 ms; medians still pool ~16 cycles
+≈ 30 points, self-proof intact (break the pop knob → both arms crawl → red);
+(c) both. Then a green dispatch with real numbers → set POSEBIND=1 + register
+`grindposedriveab` in scripts/checks.mjs skate.smoke → that PR proves green on
+CI dispatch → ship, verify prod, close #4327.
 
 ## Merge state
 
-PR #4417 merged via scripts/forge-merge.sh (static only) as ebbf0f7;
-mergeclean done. Worktree ~/Dev/retrogames-forge-grind-city-crest detached
-at origin/main. Prod proof to poll: GrindCity chunk carries `13.2,14.35`
-(local entry was GrindCity-C644iE6Q.js, index entry at merge time unknown —
-poll index → chunk until signature ≥1).
+Merged this shift: c6100a2 (#4398, by the forked slot-a client — logged here
+because STATE.md must not hide who shipped what). No prod-verify run was done
+against c6100a2 by this client — next lane: check the live chunk contains
+`poseABlaw`, then it's fully shipped. Dev server :5173 stopped via
+scripts/devstop.sh. Worktree ~/Dev/retrogames-forge-popcatch-calib kept;
+branch forge/popcatch-calib head dfd682b (its content lives in main via the
+squash; branch cleanup owed whenever the lane next touches it — use
+scripts/forge-merge.sh's cleanup path, never hand-delete).
 
 ## Parallel lanes
 
-- Slot a rode #4327 pop-catcher stage 3 (parked report 18:25Z — sensor as
-  diagnostic; binding waits for the CI poseAB2 distribution; never bind
-  POSEBIND locally; clip-blend POP stays a jonq candidate if calibration
-  stays bimodal — slot a's call).
-- QA holds #4359's open items (grab-hand FABRIK item 2, girl body item 5) —
-  builder lanes stay off it. #4218/#4264 jonq still AWAITING (deadlines
-  2026-12-02) — do not wait.
+- Slot b: slice 50 east apron shipped earlier today (#3941 #4394); outpost art
+  #4395/#4401 also landed (vpadboot suspect for the busy-box red — check its
+  children count at a calm box before blaming load).
+- QA holds #4359. #4218/#4264 jonq AWAITING (deadlines 2026-12-02) — don't wait.
 
 ## Open questions
 
-- (none filed this session; #4218/#4264 unchanged — links only, per #605)
+- none new (harness-calibration asks are jonq-refused, #2176). Standing: #4218,
+  #4264 (link-only, #605).
 
 ## Harness notes for the next session
 
-- Pin family NOW: searched line **28246/t2245**, commits 262/331/566/1416/
-  1847, plants t567/pay t606; witness **19530/t1035** byte-frozen.
-- grindcheck clean ≈55–60 s; full mutant sweeps run fine 12-way parallel.
-- Build-proof signature: crest block `13.2,14.35` in the GrindCity chunk.
-- Slice-37 row counts `hold: steer !== 0` sites — 3 now; a fourth takeoff
-  site must re-ground it honestly.
+- A dev box changes shape between runs (cold Vite ≈12 fps, warm ≈24); the A/B
+  signal is load-COUPLED (morph thickens when starved) but CI's CI box can be
+  TOO starved (1.2 fps) for the density floors — calibration lives in the gap.
+- workflow_dispatch `inputs` are null in the API until the run finishes —
+  decisive check is `poseABw`/`poseABlaw` lines in the full-smoke log, not the
+  run metadata.
+- The `nightly` concurrency group serializes everything; ghost dispatches can
+  squat it 75+ min. `gh run cancel <id>` frees it; check the queue before
+  waiting.
+- grindposedrive AB costs ~4–5 min at CI pace when it can sample at all.
+- Jon's commit style on this issue: `grindcity(#4327):` / `ci(#4327):` prefixes.
