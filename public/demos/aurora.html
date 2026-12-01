@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>AURORA — northern lights over a frozen lake</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh;
+    overflow: hidden; background: #02050c;
+  }
+  canvas {
+    display: block; width: 100vw; height: 100vh; height: 100dvh;
+    touch-action: none; cursor: crosshair;
+  }
+  canvas.dragging { cursor: grabbing; }
+  #hud {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 2; pointer-events: none;
+    font: 11px/1.65 ui-monospace, Menlo, monospace; letter-spacing: .13em;
+    color: rgba(212, 240, 234, .76); text-shadow: 0 1px 4px rgba(0, 0, 0, .92);
+    text-transform: uppercase;
+  }
+  #hud b { color: #5effc2; font-weight: 700; }
+  @media (max-width: 580px) {
+    #hud { font-size: 10px; letter-spacing: .09em; }
+  }
+  #audiohint {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 2;
+    background: rgba(4, 10, 18, .58);
+    border: 1px solid rgba(62, 245, 168, .30);
+    border-radius: 8px;
+    padding: 7px 12px;
+    min-height: 32px;
+    box-sizing: border-box;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    font: 10px/1.5 ui-monospace, Menlo, monospace; letter-spacing: .14em;
+    text-transform: uppercase;
+    color: rgba(214, 250, 236, .88);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .85);
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    transition: border-color .2s, color .2s;
+  }
+  #audiohint:hover { border-color: #3ef5a8; color: #fff; }
+  #audiohint.off { color: rgba(160, 182, 180, .54); border-color: rgba(150, 170, 175, .20); }
+  #fatal {
+    position: fixed; inset: 0; display: none; place-items: center; z-index: 5;
+    font: 14px/1.6 ui-monospace, Menlo, monospace; color: #d8f4ea; background: #02050c;
+    text-align: center; padding: 2em; white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><b>AURORA</b> · northern lights on frozen ice &nbsp;·&nbsp; tap to ripple &nbsp;·&nbsp; drag to look</div>
+<button id="audiohint" type="button" class="off">sound: off · tap</button>
+<div id="fatal"></div>
+<script>
+'use strict';
+
+/* ============================================================================
+ * AURORA — Northern Lights over a Frozen Lake
+ * Zero-library raw WebGL2 volumetric curtains, real-time ice reflection,
+ * procedural etched skaters' trails with micro-groove normals, interactive
+ * tap-to-ripple geomagnetic light waves, and synthesized Web Audio.
+ * ========================================================================== */
+
+const qs = new URLSearchParams(location.search);
+const LITE = qs.get('lite') === '1';
+const SEED = (qs.get('seed') | 0) || 42;
+const RETINA = (window.devicePixelRatio || 1) >= 2;
+const RENDER_SCALE = LITE ? 0.50 : (RETINA ? 0.85 : 0.92);
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', {
+  antialias: false,
+  alpha: false,
+  depth: false,
+  stencil: false,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance',
+});
+if (!gl) {
+  const f = document.getElementById('fatal');
+  f.style.display = 'grid';
+  f.textContent = 'WebGL2 required.\nThis demo needs a WebGL2-capable browser.';
+  throw new Error('no webgl2');
+}
+
+const HDR_EXT = !!gl.getExtension('EXT_color_buffer_float');
+const HALF_EXT = !!gl.getExtension('EXT_color_buffer_half_float');
+gl.getExtension('OES_texture_float_linear');
+gl.getExtension('OES_texture_half_float_linear');
+const ANISO_EXT = gl.getExtension('EXT_texture_filter_anisotropic') ||
+  gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+
+/* ---------------- Deterministic PRNG ---------------- */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------- Procedural Skaters' Trails Map (1024x1024) ----------------
+ * Generates delicate, realistic ice-skate blade etchings on an offscreen
+ * Canvas2D (smooth parametric & quadratic curves, variable edge pressure):
+ *   R = razor-fine etched blade scratches (figure-8s, carving S-strides,
+ *       twin-blade glides, spin rosettes, delicate cross-cuts)
+ *   G = subtle frosted ice-shave dust along sharp carving turns
+ *   B, A = per-pixel groove normal (dx, dy) encoded in [0..255]
+ * ------------------------------------------------------------------------- */
+const SKATE_SIZE = LITE ? 512 : 1024;
+const skateMeta = { size: SKATE_SIZE, strokeCount: 0, figureEights: 0, etchedPixels: 0 };
+
+function buildSkateTexture() {
+  const S = SKATE_SIZE;
+  const sc = S / 1024;
+  const rng = mulberry32(SEED * 97 + 1337);
+
+  const cutCanvas = document.createElement('canvas');
+  cutCanvas.width = S;
+  cutCanvas.height = S;
+  const cCtx = cutCanvas.getContext('2d');
+  cCtx.fillStyle = '#000';
+  cCtx.fillRect(0, 0, S, S);
+  cCtx.lineCap = 'round';
+  cCtx.lineJoin = 'round';
+
+  const frostCanvas = document.createElement('canvas');
+  frostCanvas.width = S;
+  frostCanvas.height = S;
+  const fCtx = frostCanvas.getContext('2d');
+  fCtx.fillStyle = '#000';
+  fCtx.fillRect(0, 0, S, S);
+  fCtx.lineCap = 'round';
+  fCtx.lineJoin = 'round';
+
+  // Smooth curve stroke with optional twin-blade offset and subtle snow-shave halo
+  function strokeCurve(pts, width, alpha, twinOffset = 0, frostAlpha = 0) {
+    if (pts.length < 3) return;
+    skateMeta.strokeCount++;
+
+    const drawOffset = (ctx, offset, lw, a) => {
+      const shifted = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const tx = next[0] - prev[0], ty = next[1] - prev[1];
+        const len = Math.hypot(tx, ty) || 1;
+        const nx = -ty / len, ny = tx / len;
+        shifted.push([(pts[i][0] + nx * offset) * sc, (pts[i][1] + ny * offset) * sc]);
+      }
+      ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.6, lw * sc);
+      ctx.beginPath();
+      ctx.moveTo(shifted[0][0], shifted[0][1]);
+      for (let i = 1; i < shifted.length - 1; i++) {
+        const mx = (shifted[i][0] + shifted[i + 1][0]) * 0.5;
+        const my = (shifted[i][1] + shifted[i + 1][1]) * 0.5;
+        ctx.quadraticCurveTo(shifted[i][0], shifted[i][1], mx, my);
+      }
+      const last = shifted[shifted.length - 1];
+      ctx.lineTo(last[0], last[1]);
+      ctx.stroke();
+    };
+
+    if (twinOffset > 0) {
+      drawOffset(cCtx, -twinOffset * 0.5, width, alpha);
+      drawOffset(cCtx, twinOffset * 0.5, width * 0.80, alpha * 0.72);
+    } else {
+      drawOffset(cCtx, 0, width, alpha);
+    }
+
+    if (frostAlpha > 0) {
+      fCtx.save();
+      fCtx.filter = `blur(${Math.max(1.5, 2.6 * sc).toFixed(1)}px)`;
+      drawOffset(fCtx, 0, width * 3.2, frostAlpha);
+      fCtx.restore();
+    }
+  }
+
+  // 1. Hero graceful Figure-8 loops right across the foreground/mid-lake
+  const fig8Configs = [
+    { cx: 512, cy: 480, rx: 195, ry: 118, rot: -0.18, turns: 1.95, w: 1.45, a: 0.90 },
+    { cx: 305, cy: 610, rx: 145, ry: 88,  rot: 0.30,  turns: 1.65, w: 1.25, a: 0.72 },
+    { cx: 725, cy: 455, rx: 155, ry: 92,  rot: -0.44, turns: 1.75, w: 1.20, a: 0.70 },
+    { cx: 520, cy: 255, rx: 170, ry: 88,  rot: 0.12,  turns: 1.80, w: 1.15, a: 0.65 },
+  ];
+  for (const cfg of fig8Configs) {
+    skateMeta.figureEights++;
+    const cr = Math.cos(cfg.rot), sr = Math.sin(cfg.rot);
+    const steps = 180;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const th = (i / steps) * Math.PI * 2 * cfg.turns;
+      const lx = Math.sin(th) * cfg.rx + Math.sin(th * 0.5) * 10;
+      const ly = Math.sin(th * 2.0) * 0.5 * cfg.ry + Math.cos(th * 0.5) * 7;
+      pts.push([cfg.cx + lx * cr - ly * sr, cfg.cy + lx * sr + ly * cr]);
+    }
+    strokeCurve(pts, cfg.w, cfg.a, 2.8, 0.18);
+    // Subtle repeated figure pass offset naturally by a few centimeters
+    const pts2 = pts.map(([x, y], i) => [x + Math.sin(i * 0.05) * 5.2 + 3.5, y + Math.cos(i * 0.05) * 4.0 - 2.5]);
+    strokeCurve(pts2, cfg.w * 0.72, cfg.a * 0.45, 0, 0.07);
+  }
+
+  // 2. Long smooth gliding S-carves & crossover skating strides
+  const glidePaths = [
+    { y0: 760, amp: 120, freq: 1.25, phase: 0.3,  w: 1.40, a: 0.84, twin: 3.1 },
+    { y0: 635, amp: 150, freq: 1.10, phase: 1.9,  w: 1.35, a: 0.78, twin: 2.9 },
+    { y0: 415, amp: 138, freq: 1.35, phase: 3.2,  w: 1.25, a: 0.72, twin: 2.7 },
+    { y0: 210, amp: 110, freq: 1.20, phase: 0.9,  w: 1.15, a: 0.64, twin: 2.6 },
+    { y0: 875, amp: 88,  freq: 1.50, phase: 4.3,  w: 1.25, a: 0.74, twin: 2.8 },
+  ];
+  for (const g of glidePaths) {
+    const evalGlide = (u) => [
+      -40 + u * 1104,
+      g.y0 + Math.sin(u * Math.PI * 2 * g.freq + g.phase) * g.amp +
+        Math.cos(u * Math.PI * 3.0 + g.phase * 1.3) * (g.amp * 0.20),
+    ];
+    const pts = [];
+    for (let i = 0; i <= 140; i++) pts.push(evalGlide(i / 140));
+    strokeCurve(pts, g.w, g.a, g.twin, 0.14);
+
+    // Smooth analytic push-off stride arcs branching gently from the main glide
+    for (let k = 0; k < 5; k++) {
+      const uStart = 0.08 + k * 0.18 + rng() * 0.04;
+      const side = (k % 2 === 0 ? 1 : -1);
+      const pushPts = [];
+      for (let j = 0; j <= 28; j++) {
+        const s = j / 28;
+        const [bx, by] = evalGlide(uStart + s * 0.10);
+        const flare = Math.sin(s * Math.PI) * 28 * side;
+        pushPts.push([bx + s * 10, by + flare]);
+      }
+      strokeCurve(pushPts, g.w * 0.72, g.a * 0.58, 0, 0.10);
+    }
+  }
+
+  // 3. Long sweeping skating arcs crossing the lake at varied angles
+  for (let s = 0; s < 18; s++) {
+    const x0 = rng() * 1024;
+    const y0 = rng() * 1024;
+    const ang = (rng() - 0.5) * Math.PI * 2.0;
+    const curv = (rng() - 0.5) * 0.0038;
+    const len = 280 + rng() * 540;
+    const steps = 80;
+    const pts = [];
+    let cx = x0, cy = y0, a = ang;
+    const ds = len / steps;
+    for (let i = 0; i <= steps; i++) {
+      pts.push([cx, cy]);
+      a += curv * ds;
+      cx += Math.cos(a) * ds;
+      cy += Math.sin(a) * ds;
+    }
+    strokeCurve(pts, 0.85 + rng() * 0.65, 0.28 + rng() * 0.44, rng() > 0.5 ? 2.4 : 0, 0.08);
+  }
+
+  // 4. Delicate figure-skater spin rosettes (concentric scratch whorls)
+  const spins = [
+    { cx: 420, cy: 695, r: 30 },
+    { cx: 645, cy: 585, r: 26 },
+    { cx: 285, cy: 385, r: 28 },
+    { cx: 745, cy: 715, r: 24 },
+  ];
+  for (const sp of spins) {
+    const pts = [];
+    const turns = 4.2;
+    const steps = 120;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const th = u * Math.PI * 2 * turns;
+      const rad = sp.r * (0.20 + 0.80 * u);
+      pts.push([sp.cx + Math.cos(th) * rad, sp.cy + Math.sin(th) * rad * 0.85]);
+    }
+    strokeCurve(pts, 0.95, 0.68, 0, 0.26);
+  }
+
+  // 5. Crisp hockey-stop carving crescents with delicate frosted snow spray
+  for (let h = 0; h < 10; h++) {
+    const cx = 140 + rng() * 744;
+    const cy = 140 + rng() * 744;
+    const r = 42 + rng() * 56;
+    const a0 = rng() * Math.PI * 2;
+    const span = 0.50 + rng() * 0.52;
+    const pts = [];
+    for (let i = 0; i <= 28; i++) {
+      const th = a0 + (i / 28) * span;
+      pts.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r]);
+    }
+    strokeCurve(pts, 1.55, 0.82, 3.6, 0.38);
+  }
+
+  // 6. Faint older hair-thin cross-scratches from earlier skaters
+  for (let m = 0; m < 56; m++) {
+    const x0 = rng() * 1024;
+    const y0 = rng() * 1024;
+    const x1 = x0 + (rng() - 0.5) * 380;
+    const y1 = y0 + (rng() - 0.5) * 380;
+    const mx = (x0 + x1) * 0.5 + (rng() - 0.5) * 85;
+    const my = (y0 + y1) * 0.5 + (rng() - 0.5) * 85;
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, it = 1 - t;
+      pts.push([
+        it * it * x0 + 2 * it * t * mx + t * t * x1,
+        it * it * y0 + 2 * it * t * my + t * t * y1,
+      ]);
+    }
+    strokeCurve(pts, 0.65 + rng() * 0.55, 0.14 + rng() * 0.24, 0, 0.02);
+  }
+
+  const cutData = cCtx.getImageData(0, 0, S, S).data;
+  const frostData = fCtx.getImageData(0, 0, S, S).data;
+  const out = new Uint8Array(S * S * 4);
+  let etched = 0;
+
+  for (let y = 0; y < S; y++) {
+    const ym = (y - 1 + S) & (S - 1);
+    const yp = (y + 1) & (S - 1);
+    for (let x = 0; x < S; x++) {
+      const xm = (x - 1 + S) & (S - 1);
+      const xp = (x + 1) & (S - 1);
+      const idx = (y * S + x) * 4;
+      const r = cutData[idx];
+      const g = frostData[idx];
+      if (r > 24) etched++;
+
+      const rL = cutData[(y * S + xm) * 4];
+      const rR = cutData[(y * S + xp) * 4];
+      const rD = cutData[(ym * S + x) * 4];
+      const rU = cutData[(yp * S + x) * 4];
+      const dx = Math.max(-1, Math.min(1, (rR - rL) / 130));
+      const dy = Math.max(-1, Math.min(1, (rU - rD) / 130));
+
+      out[idx] = r;
+      out[idx + 1] = g;
+      out[idx + 2] = Math.round(dx * 127 + 128);
+      out[idx + 3] = Math.round(dy * 127 + 128);
+    }
+  }
+  skateMeta.etchedPixels = etched;
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  if (ANISO_EXT) {
+    const maxA = gl.getParameter(ANISO_EXT.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+    gl.texParameterf(gl.TEXTURE_2D, ANISO_EXT.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxA));
+  }
+  return tex;
+}
+
+/* ---------------- WebGL2 Shader Programs ---------------- */
+const VS_QUAD = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FS_SCENE = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uCamPos;
+uniform vec3 uCamFwd;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform float uTanHalfFov;
+uniform sampler2D uSkateTex;
+uniform vec4 uRipples[8];   // xy = aurora-plane origin, z = t0, w = amp
+uniform int uRippleCount;
+
+const float PI = 3.14159265359;
+const float H_BOT = 1.18;
+const float H_TOP = 3.35;
+const float H_MID = 1.65;
+
+/* ---- Hashing & Noise ---- */
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
+}
+
+float hash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float hash31(vec3 p3) {
+  p3 = fract(p3 * 0.1031);
+  p3 += dot(p3, p3.zyx + 31.32);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  mat2 m = mat2(0.80, 0.60, -0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    s += a * vnoise(p);
+    p = m * p * 2.04 + vec2(1.7, 3.1);
+    a *= 0.5;
+  }
+  return s;
+}
+
+float fbm2(vec2 p) {
+  float s = 0.0, a = 0.5;
+  mat2 m = mat2(0.80, 0.60, -0.60, 0.80);
+  for (int i = 0; i < 2; i++) {
+    s += a * vnoise(p);
+    p = m * p * 2.07 + vec2(2.3, 1.9);
+    a *= 0.5;
+  }
+  return s;
+}
+
+// Organic domain-warped Voronoi edge distance for delicate hair-thin ice fractures
+float organicIceCrack(vec2 p) {
+  vec2 q = p * 0.19 + vec2(fbm2(p * 0.26), fbm2(p * 0.26 + vec2(5.2, 1.3))) * 0.85;
+  vec2 n = floor(q);
+  vec2 f = fract(q);
+  vec2 mg, mr;
+  float md = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md) { md = d; mr = r; mg = g; }
+    }
+  }
+  float dEdge = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = mg + vec2(float(i), float(j));
+      vec2 o = hash22(n + g);
+      vec2 r = g + o - f;
+      if (dot(mr - r, mr - r) > 0.0001) {
+        dEdge = min(dEdge, dot(0.5 * (mr + r), normalize(r - mr)));
+      }
+    }
+  }
+  // Irregularly mask cracks so they never read as a uniform geometric grid
+  float mask = smoothstep(0.36, 0.74, vnoise(p * 0.16 + vec2(11.4, -3.7)));
+  return smoothstep(0.0068, 0.0012, dEdge) * mask;
+}
+
+/* ---- Interactive Tap Ripple Field in Aurora Sky Coordinates ---- */
+// Returns vec3(curtainDisplacement, emissionSurge, visibleWaveRing)
+vec3 evalRippleField(vec2 p, float t) {
+  float disp = 0.0;
+  float surge = 0.0;
+  float ring = 0.0;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uRippleCount) break;
+    vec4 rp = uRipples[i];
+    float age = t - rp.z;
+    if (age <= 0.0 || age > 7.5) continue;
+    float amp = rp.w;
+    float env = smoothstep(0.0, 0.10, age) * exp(-age * 0.44) * amp;
+    float dist = length(p - rp.xy);
+    float rad = age * 2.40;
+    float dr = dist - rad;
+
+    // Crisp leading geomagnetic wavefront crest
+    float w1 = exp(-dr * dr * 3.2);
+    // Secondary trailing harmonic ring
+    float dr2 = dist - max(0.0, rad - 0.95);
+    float w2 = 0.48 * exp(-dr2 * dr2 * 4.2) * smoothstep(0.24, 0.68, age);
+    // Brief star-burst bloom at exact tap point
+    float flash = exp(-dist * dist * 2.8) * exp(-age * 3.4) * amp;
+
+    disp  += (w1 * sin(dr * 5.2) + w2 * sin(dr2 * 6.0)) * 0.45 * env;
+    surge += (w1 * 1.35 + w2 * 0.65 + flash * 1.10) * env;
+    ring  += (w1 * 0.58 + w2 * 0.26 + flash * 0.72) * env;
+  }
+  return vec3(disp, surge, ring);
+}
+
+/* ---- Aurora Borealis Volumetric Curtain Evaluation ---- */
+// Crisp, pleated 3D luminous ribbons hanging against a deep starry night sky.
+vec3 evalAurora(vec3 rd, float t, float jitter, int steps) {
+  if (rd.y <= 0.005) return vec3(0.0);
+
+  // Curved sky dome projection
+  float elev = max(rd.y, 0.015) + 0.055 * (1.0 - rd.y);
+  float horizonFade = smoothstep(0.025, 0.135, rd.y);
+  if (horizonFade <= 0.001) return vec3(0.0);
+
+  vec3 accum = vec3(0.0);
+  float fSteps = float(steps);
+  // Geomagnetic field line inclination (tilts vertical rays toward magnetic zenith)
+  vec2 fieldTilt = vec2(0.09, -0.18);
+
+  vec2 pMid = rd.xz * (H_MID / elev);
+  vec3 ripMid = evalRippleField(pMid, t);
+
+  for (int i = 0; i < 20; i++) {
+    if (i >= steps) break;
+    float s = (float(i) + jitter) / fSteps;
+    // Denser slices near the bright bottom curtain border
+    float h = mix(H_BOT, H_TOP, pow(s, 1.22));
+    vec2 p = rd.xz * (h / elev) + fieldTilt * s;
+
+    vec3 rip = evalRippleField(p, t);
+    float rDisp = rip.x;
+    float rSurge = rip.y;
+
+    float drift = t * 0.14;
+    float warp = (fbm2(p * 0.36 + vec2(drift * 0.65, -drift * 0.40)) - 0.5) * 1.55;
+
+    // --- Curtain 1: Sweeping hero S-ribbon arching across the northern sky ---
+    // Gentle parabolic arch keeps both upper zenith corners dark & starry while framing the lake
+    float u1 = p.x * 0.58 + warp * 0.72;
+    float path1 = 3.25
+      + 0.085 * p.x * p.x
+      + sin(p.x * 0.55 + t * 0.24) * 0.92
+      + cos(p.x * 1.18 - t * 0.20 + warp * 1.15) * 0.42
+      + sin(p.x * 2.25 + t * 0.38) * 0.14
+      + rDisp * 0.85;
+    float d1 = p.y - path1;
+    // Razor-sharp ribbon spine + tight luminous veil (leaves surrounding night sky dark!)
+    float band1 = exp(-d1 * d1 * 12.5) + 0.17 * exp(-abs(d1) * 3.8);
+    // High-contrast vertical ray striations along the curtain arc
+    float r1a = vnoise(vec2(u1 * 6.8 - t * 0.32, s * 0.16 + 1.3));
+    float r1b = vnoise(vec2(u1 * 16.5 + t * 0.58, s * 0.24 + 7.1));
+    float rays1 = 0.18 + 0.82 * pow(smoothstep(0.18, 0.92, r1a * 0.62 + r1b * 0.44), 1.35);
+    // Natural intensity modulation along the arc so the ribbon tapers and flares
+    float arcEnv1 = 0.48 + 0.52 * vnoise(vec2(p.x * 0.22 - t * 0.08, 2.4));
+    float c1 = band1 * rays1 * arcEnv1;
+
+    // --- Curtain 2: Higher sweeping secondary ribbon further north ---
+    float u2 = p.x * 0.46 - warp * 0.60 + 4.2;
+    float path2 = 5.85
+      + 0.06 * p.x * p.x
+      + cos(p.x * 0.38 - t * 0.17) * 1.20
+      + sin(p.x * 0.92 + t * 0.26 + warp) * 0.50
+      - rDisp * 0.75;
+    float d2 = p.y - path2;
+    float band2 = exp(-d2 * d2 * 7.2) + 0.15 * exp(-abs(d2) * 2.8);
+    float r2 = vnoise(vec2(u2 * 7.8 + t * 0.28, s * 0.18 + 4.7));
+    float rays2 = 0.20 + 0.80 * pow(smoothstep(0.20, 0.90, r2), 1.3);
+    float c2 = band2 * rays2 * 0.74;
+
+    // --- Curtain 3: Dramatic flanking/overhead curtain visible when looking around/up ---
+    float u3 = p.x * 0.50 + p.y * 0.25 + warp * 0.55;
+    float path3 = -3.40
+      + sin(p.x * 0.44 - t * 0.20) * 1.15
+      + cos(p.x * 0.95 + t * 0.29) * 0.46
+      + rDisp * 0.70;
+    float d3 = p.y - path3;
+    float band3 = exp(-d3 * d3 * 8.0) + 0.14 * exp(-abs(d3) * 3.0);
+    float r3 = vnoise(vec2(u3 * 8.2 - t * 0.34, s * 0.20 + 9.4));
+    float c3 = band3 * (0.20 + 0.80 * smoothstep(0.22, 0.90, r3)) * 0.65;
+
+    // Traveling shimmer along curtains when hit by a tap ripple
+    float rippleShimmer = 1.0 + rSurge * (1.15 + 0.50 * sin(u1 * 14.0 - t * 7.2));
+
+    // Crisp bottom cut-in, luminous emerald body, tapering violet-rose tips
+    float vertProfile = smoothstep(0.0, 0.085, s) * exp(-s * 2.35) * (1.0 - 0.75 * s * s);
+    float crownProfile = smoothstep(0.32, 0.68, s) * pow(1.0 - s, 1.35) * 0.85;
+
+    float density = (c1 + c2 + c3) * vertProfile * rippleShimmer;
+
+    // Luminous expanding ripple curtain ring (visible even across dark starry gaps!)
+    float angR = atan(p.y - pMid.y, p.x - pMid.x);
+    float ringRays = 0.35 + 0.65 * vnoise(vec2(angR * 8.0 + t * 0.6, s * 0.25));
+    float shockVeil = rip.z * ringRays * smoothstep(0.02, 0.14, s) * exp(-s * 2.2) * 0.68;
+
+    // Authentic atmospheric emission spectrum:
+    //   s ~ 0.00..0.14 : N2 electric magenta-rose fringe at razor lower border
+    //   s ~ 0.07..0.48 : O(1S) 557.7nm vivid emerald-green core
+    //   s ~ 0.44..0.76 : teal-cyan -> royal indigo-violet
+    //   s ~ 0.70..1.00 : O(1D) 630.0nm crimson-amethyst top crown
+    vec3 colPink    = vec3(1.18, 0.14, 0.62);
+    vec3 colEmerald = vec3(0.06, 1.02, 0.44);
+    vec3 colCyan    = vec3(0.08, 0.88, 0.82);
+    vec3 colViolet  = vec3(0.38, 0.18, 1.00);
+    vec3 colCrimson = vec3(0.84, 0.12, 0.56);
+
+    vec3 col = mix(colEmerald, colCyan, smoothstep(0.24, 0.52, s));
+    col = mix(col, colViolet, smoothstep(0.45, 0.76, s));
+    col = mix(col, colCrimson, smoothstep(0.70, 0.96, s));
+
+    // Electric magenta-pink N2 fringe along the sharpest bottom fold (surges on tap!)
+    float pinkMask = exp(-s * 12.0) * smoothstep(0.0, 0.035, s) * (0.62 + 0.95 * clamp(rSurge, 0.0, 1.5));
+    col = mix(col, colPink, clamp(pinkMask, 0.0, 0.92));
+
+    // Iridescent cyan-mint + rose-violet color for tap wavefront ring
+    vec3 shockCol = mix(vec3(0.16, 1.05, 0.82), vec3(0.95, 0.24, 0.86), smoothstep(0.18, 0.78, s));
+
+    vec3 sliceEmission =
+      col * density +
+      mix(colViolet, colCrimson, s) * (c1 * 0.55 + c2 * 0.95) * crownProfile * (0.58 + 0.65 * rSurge) +
+      shockCol * shockVeil;
+
+    accum += sliceEmission;
+  }
+
+  vec3 aurora = accum * (3.10 / fSteps) * horizonFade;
+  // Soft concentrated glow right on the expanding ripple ring
+  aurora += vec3(0.06, 0.34, 0.32) * ripMid.z * horizonFade * 0.28;
+  return aurora;
+}
+
+/* ---- Deep Velvety Arctic Night Sky + Crisp Starfield + Milky Way ---- */
+vec3 evalStarsAndSky(vec3 rd, float t, bool highDetail) {
+  float y = max(rd.y, 0.0);
+  // Deep indigo-black arctic zenith so aurora curtains & stars shine with dramatic contrast
+  vec3 zenith  = vec3(0.0018, 0.0042, 0.0135);
+  vec3 midSky  = vec3(0.0042, 0.0105, 0.0255);
+  vec3 horizon = vec3(0.0105, 0.0320, 0.0480);
+  vec3 sky = mix(horizon, midSky, smoothstep(0.0, 0.25, y));
+  sky = mix(sky, zenith, smoothstep(0.18, 0.78, y));
+
+  // Subtle green-teal horizon airglow
+  sky += vec3(0.004, 0.022, 0.019) * exp(-y * 6.5);
+
+  if (y > 0.01) {
+    // Faint dusty Milky Way diagonal arc
+    vec3 mwDir = normalize(vec3(rd.x * 0.72 + rd.z * 0.69, rd.y, rd.z * 0.72 - rd.x * 0.69));
+    float mwBand = exp(-pow(mwDir.x * 2.4 - mwDir.y * 0.85 + 0.12, 2.0) * 4.5);
+    float mwDust = fbm2(vec2(atan(mwDir.z, mwDir.x) * 3.5, mwDir.y * 5.5));
+    sky += vec3(0.010, 0.016, 0.030) * mwBand * mwDust * smoothstep(0.05, 0.36, y);
+
+    // Bright primary starfield (crisp jewel-like points with spectral color)
+    vec3 p1 = rd * 145.0;
+    vec3 cell1 = floor(p1);
+    vec3 f1 = fract(p1) - 0.5;
+    float h1 = hash31(cell1);
+    if (h1 > 0.895) {
+      vec3 j1 = (vec3(hash31(cell1 + 11.7), hash31(cell1 + 29.3), hash31(cell1 + 47.1)) - 0.5) * 0.62;
+      float d = length(f1 - j1);
+      float mag = pow((h1 - 0.895) / 0.105, 1.45);
+      float core = smoothstep(0.145, 0.0, d) * mag;
+      float tw = 0.74 + 0.26 * sin(t * (2.0 + h1 * 4.2) + h1 * 62.8);
+      vec3 starCol = mix(vec3(0.70, 0.86, 1.0), vec3(1.0, 0.88, 0.70), hash31(cell1 + 73.9));
+      sky += starCol * core * tw * 1.95 * smoothstep(0.015, 0.15, y);
+    }
+
+    if (highDetail) {
+      vec3 p2 = rd * 280.0;
+      vec3 cell2 = floor(p2);
+      vec3 f2 = fract(p2) - 0.5;
+      float h2 = hash31(cell2 + 101.3);
+      if (h2 > 0.925) {
+        vec3 j2 = (vec3(hash31(cell2 + 17.1), hash31(cell2 + 37.7), hash31(cell2 + 61.9)) - 0.5) * 0.56;
+        float d2 = length(f2 - j2);
+        float b2 = smoothstep(0.13, 0.0, d2) * ((h2 - 0.925) / 0.075);
+        float tw2 = 0.76 + 0.24 * sin(t * (2.8 + h2 * 4.8) + h2 * 91.0);
+        sky += vec3(0.76, 0.88, 1.0) * b2 * tw2 * 0.88 * smoothstep(0.025, 0.20, y);
+      }
+    }
+  }
+  return sky;
+}
+
+/* ---- Far-Shore Boreal Mountain Range & Clustered Spruce Treeline ---- */
+vec2 evalHorizonProfile(vec2 dirXZ) {
+  float az = atan(dirXZ.x, dirXZ.y);
+  vec2 c1 = vec2(cos(az), sin(az));
+
+  // Dramatic alpine mountain silhouette framing the lake
+  float valley = 1.0 - 0.36 * exp(-pow(az, 2.0) * 1.4);
+  float r1 = 1.0 - abs(vnoise(c1 * 3.2 + vec2(1.4, 2.7)) * 2.0 - 1.0);
+  float r2 = 1.0 - abs(vnoise(c1 * 7.2 + vec2(4.2, 1.1)) * 2.0 - 1.0);
+  float r3 = 1.0 - abs(vnoise(c1 * 16.0 + vec2(7.3, 5.9)) * 2.0 - 1.0);
+  float mtnH = 0.020 + (r1 * r1 * 0.105 + r2 * r2 * 0.042 + r3 * 0.012) * valley;
+
+  // Natural multi-scale clustered boreal spruce treeline (irregular clumps, not a picket fence)
+  float shoreBase = 0.011 + 0.015 * vnoise(c1 * 4.8 + vec2(9.1, 3.4));
+  float clump = smoothstep(0.22, 0.78, vnoise(c1 * 11.5 + vec2(2.1, 6.4)));
+
+  // Three overlapping irregular tree frequency layers
+  float tA = az * 74.0;
+  float idA = floor(tA), fA = fract(tA) - 0.5;
+  float hA = hash11(idA * 2.13 + 3.7);
+  float spireA = max(0.0, 1.0 - abs(fA + (hA - 0.5) * 0.28) * 3.1) * step(0.28, hA) * (0.45 + 0.55 * hA);
+
+  float tB = az * 138.0 + 17.3;
+  float idB = floor(tB), fB = fract(tB) - 0.5;
+  float hB = hash11(idB * 3.41 + 9.2);
+  float spireB = max(0.0, 1.0 - abs(fB + (hB - 0.5) * 0.25) * 2.8) * (0.35 + 0.65 * hB);
+
+  float tC = az * 240.0 + 41.1;
+  float idC = floor(tC), fC = fract(tC) - 0.5;
+  float spireC = max(0.0, 1.0 - abs(fC) * 2.5) * hash11(idC * 5.17 + 1.9);
+
+  float treeH = shoreBase + (spireA * spireA * 0.022 * clump + spireB * spireB * 0.014 + spireC * 0.006);
+  return vec2(mtnH, treeH);
+}
+
+vec3 evalSkyAndHorizon(vec3 rd, float t, float jitter, int auroraSteps, bool highDetail, vec3 ambientAurora) {
+  vec3 sky = evalStarsAndSky(rd, t, highDetail);
+  vec3 aurora = evalAurora(rd, t, jitter, auroraSteps);
+
+  float aLuma = dot(aurora, vec3(0.25, 0.65, 0.10));
+  vec3 col = sky * (1.0 / (1.0 + aLuma * 0.30)) + aurora;
+
+  vec2 dirXZ = normalize(rd.xz + vec2(1e-6));
+  vec2 prof = evalHorizonProfile(dirXZ);
+  float mtnH = prof.x;
+  float treeH = prof.y;
+  float az = atan(dirXZ.x, dirXZ.y);
+
+  // Snow-dusted alpine peaks catching faint emerald aurora light on upper facets
+  if (rd.y < mtnH + 0.008) {
+    float mtnMask = smoothstep(mtnH + 0.0022, mtnH - 0.0016, rd.y);
+    float facet = fbm2(vec2(az * 13.0, rd.y * 55.0));
+    float ridgeSnow = smoothstep(0.42, 0.78, facet) * smoothstep(mtnH * 0.42, mtnH * 0.98, rd.y);
+    vec3 rockCol = vec3(0.004, 0.008, 0.016) + ambientAurora * 0.024;
+    vec3 snowCol = vec3(0.024, 0.056, 0.072) + ambientAurora * 0.14;
+    vec3 mtnCol = mix(rockCol, snowCol, ridgeSnow * 0.72);
+    float baseMist = exp(-max(rd.y, 0.0) * 32.0);
+    mtnCol = mix(mtnCol, vec3(0.008, 0.026, 0.036) + ambientAurora * 0.06, baseMist * 0.48);
+    col = mix(col, mtnCol, mtnMask);
+  }
+
+  // Dark boreal spruce treeline silhouette along the far lake shore
+  if (rd.y < treeH + 0.005) {
+    float treeMask = smoothstep(treeH + 0.0014, treeH - 0.0010, rd.y);
+    vec3 treeCol = vec3(0.0025, 0.0055, 0.0105) + ambientAurora * 0.010;
+    col = mix(col, treeCol, treeMask);
+  }
+
+  // Two tiny warm amber cabin windows nestled on the distant dark shoreline
+  for (int c = 0; c < 2; c++) {
+    float cAz = (c == 0) ? -0.37 : 0.53;
+    float cY  = (c == 0) ? 0.0068 : 0.0058;
+    float dAz = atan(sin(az - cAz), cos(az - cAz));
+    float dC = length(vec2(dAz * 1.7, (rd.y - cY) * 2.2));
+    float flicker = 0.93 + 0.07 * sin(t * (2.1 + float(c) * 1.9) + float(c) * 4.0);
+    float core = exp(-dC * dC * 95000.0) * 2.4;
+    float halo = exp(-dC * 165.0) * 0.16;
+    col += vec3(1.0, 0.62, 0.24) * (core + halo) * flicker * step(0.0, rd.y);
+  }
+
+  return col;
+}
+
+/* ---- Frozen Lake Black Ice, Delicate Cracks, Bubbles & Etched Skaters' Trails ---- */
+vec3 evalFrozenLake(vec3 ro, vec3 rd, float t, float jitter, vec3 ambientAurora) {
+  float dist = -ro.y / min(rd.y, -0.0005);
+  vec3 hit = ro + rd * dist;
+  vec2 p = hit.xz;
+
+  float lakeEdge = smoothstep(55.0, 155.0, dist);
+  float nearFade = smoothstep(95.0, 5.0, dist);
+
+  // 1. Sample procedural skaters' trails map (tight 22m foreground skating zone + subtle secondary repeat)
+  vec2 skateUV = vec2(p.x / 22.0 + 0.5, p.y / 22.0);
+  vec4 skA = texture(uSkateTex, skateUV);
+  vec2 skateUV2 = vec2((p.x * 0.68 + p.y * 0.34) / 34.0 + 0.31, (p.y * 0.68 - p.x * 0.34) / 34.0 + 0.17);
+  vec4 skB = texture(uSkateTex, skateUV2);
+
+  float skateVis = smoothstep(56.0, 10.0, dist);
+  float skateCut = clamp(skA.r * 1.05 + skB.r * 0.32, 0.0, 1.0) * skateVis;
+  float skateFrost = clamp(skA.g * 0.85 + skB.g * 0.25, 0.0, 1.0) * skateVis;
+  vec2 grooveGrad = (skA.ba * 2.0 - 1.0) * 0.85 + (skB.ba * 2.0 - 1.0) * 0.25;
+
+  // 2. Delicate organic subsurface ice fractures (hair-thin, never geometric hexagons)
+  float crackSurf = organicIceCrack(p) * smoothstep(42.0, 3.0, dist);
+  vec3 refr = refract(rd, vec3(0.0, 1.0, 0.0), 1.0 / 1.31);
+  float crackDeep = organicIceCrack(p + refr.xz * 0.26) * smoothstep(26.0, 2.5, dist) * 0.55;
+
+  // 3. Subtle trapped frozen methane/air bubbles beneath clear foreground black ice
+  float bubbles = 0.0;
+  if (dist < 18.0) {
+    float bFade = smoothstep(18.0, 2.5, dist);
+    for (int b = 0; b < 3; b++) {
+      float depth = 0.08 + float(b) * 0.12;
+      vec2 bp = (p + refr.xz * depth) * (2.1 + float(b) * 0.38) + vec2(float(b) * 7.3, float(b) * 4.1);
+      vec2 bi = floor(bp);
+      vec2 bf = fract(bp) - 0.5;
+      float bh = hash21(bi + float(b) * 31.7);
+      if (bh > 0.83) {
+        vec2 bo = (hash22(bi + 19.3) - 0.5) * 0.55;
+        float rad = 0.025 + 0.045 * fract(bh * 13.7);
+        float dB = length(bf - bo);
+        bubbles += smoothstep(rad, rad * 0.25, dB) * (0.34 - float(b) * 0.09);
+      }
+    }
+    bubbles *= bFade;
+  }
+
+  // 4. Gentle wind-blown snow drifts mostly along outer edges, leaving central black ice glassy
+  float snowNoise = fbm(p * 0.11 + vec2(3.2, -1.7));
+  float snowMask = smoothstep(0.73, 0.90, snowNoise) * smoothstep(6.0, 24.0, length(p - vec2(0.0, 10.0))) * smoothstep(80.0, 22.0, dist);
+
+  // 5. Ice surface micro-normal (silky frozen swell + delicate skate-cut groove bevel)
+  float swell1 = fbm2(p * 0.28 + vec2(1.1, 2.3));
+  float swell2 = fbm2(p * 0.28 + vec2(1.18, 2.3));
+  float swell3 = fbm2(p * 0.28 + vec2(1.1, 2.38));
+  vec2 swellGrad = vec2(swell2 - swell1, swell3 - swell1) * 0.26 * smoothstep(75.0, 8.0, dist);
+
+  vec3 N = normalize(vec3(
+    swellGrad.x + grooveGrad.x * (0.10 * skateVis),
+    1.0,
+    swellGrad.y + grooveGrad.y * (0.10 * skateVis)
+  ));
+
+  // 6. Real-time mirror reflection of aurora curtains, stars, mountains & cabin lights
+  vec3 refl = reflect(rd, N);
+  refl.y = max(refl.y, 0.002);
+  int reflSteps = ${LITE ? 9 : 12};
+  vec3 reflCol = evalSkyAndHorizon(refl, t, jitter, reflSteps, false, ambientAurora);
+  // Subtle glacial sapphire tint in the dark-ice mirror
+  reflCol *= vec3(0.84, 0.95, 1.04);
+
+  // Glossy dark black-ice Fresnel: deep obsidian-blue looking straight down, mirror-bright toward horizon
+  float ndotv = clamp(dot(N, -rd), 0.0, 1.0);
+  float fresnel = 0.26 + 0.68 * pow(1.0 - ndotv, 2.8);
+  float gloss = (1.0 - snowMask * 0.78) * (1.0 - skateCut * 0.35);
+
+  // Deep glacial black-ice body
+  vec3 blackIce = vec3(0.003, 0.009, 0.018) + ambientAurora * 0.022;
+  vec3 iceInterior = blackIce
+    + (vec3(0.09, 0.24, 0.34) + ambientAurora * 0.25) * crackDeep
+    + (vec3(0.14, 0.30, 0.42) + ambientAurora * 0.22) * bubbles * 0.55;
+
+  vec3 col = mix(iceInterior, reflCol, fresnel * gloss);
+
+  // Hair-thin surface ice fracture glint
+  col += (vec3(0.16, 0.34, 0.44) + ambientAurora * 0.35) * crackSurf * 0.32;
+
+  // 7. Etched Skaters' Trails — delicate silvery ice-blade cuts catching overhead aurora & ripples!
+  float rElev = max(refl.y, 0.08) + 0.055 * (1.0 - max(refl.y, 0.08));
+  vec3 iceRip = evalRippleField(refl.xz * (H_MID / rElev), t);
+
+  vec3 trailLight = vec3(0.32, 0.56, 0.64)
+    + ambientAurora * 0.62
+    + reflCol * 0.78
+    + vec3(0.24, 0.95, 0.76) * iceRip.y * 0.52;
+
+  // Anisotropic crystalline micro-glint along the etched skate blade edges
+  vec2 spCell = floor(p * 24.0);
+  float spHash = hash21(spCell);
+  float glintAngle = dot(normalize(vec3(grooveGrad.x, 0.50, grooveGrad.y)), normalize(-rd + vec3(0.0, 0.60, 0.45)));
+  float sparkle = pow(max(0.0, glintAngle), 11.0) * smoothstep(0.66, 0.99, spHash) * (1.0 + iceRip.y * 1.6);
+
+  // Faint frost scrape dusting along sharp edge turns
+  col = mix(col, trailLight * 0.28, skateFrost * 0.30);
+  // Crisp, delicate silvery-emerald etched blade arcs
+  float blade = smoothstep(0.08, 0.88, skateCut);
+  col = mix(col, trailLight * 0.64, blade * 0.56);
+  col += (vec3(0.68, 0.96, 0.94) + ambientAurora * 0.45) * blade * (0.14 + sparkle * 1.25);
+
+  // 8. Soft wind-blown snow patches catching skylight
+  vec3 snowCol = vec3(0.025, 0.056, 0.080) + ambientAurora * 0.16 + vec3(0.06, 0.22, 0.20) * iceRip.z * 0.28;
+  col = mix(col, snowCol, snowMask * 0.68);
+
+  // 9. Atmospheric shore mist near the far shoreline
+  vec3 shoreMist = vec3(0.007, 0.024, 0.036) + ambientAurora * 0.065;
+  col = mix(col, shoreMist, lakeEdge * 0.68);
+
+  // Subtle resonant shimmer ring rippling across the ice on tap
+  col += vec3(0.06, 0.34, 0.30) * iceRip.z * nearFade * 0.16;
+
+  return col;
+}
+
+void main() {
+  vec2 ndc = vUv * 2.0 - 1.0;
+  float aspect = uRes.x / max(uRes.y, 1.0);
+  vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * aspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+
+  // Interleaved Gradient Noise jitter eliminates altitude-slice banding
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+
+  float rippleBoost = 0.0;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uRippleCount) break;
+    float age = uTime - uRipples[i].z;
+    if (age > 0.0 && age < 6.0) {
+      rippleBoost += smoothstep(0.0, 0.15, age) * exp(-age * 0.55) * uRipples[i].w;
+    }
+  }
+  vec3 ambientAurora = vec3(0.09, 0.52, 0.34) * (0.86 + 0.14 * sin(uTime * 0.35))
+    + vec3(0.22, 0.48, 0.62) * clamp(rippleBoost, 0.0, 1.5) * 0.52;
+
+  vec3 col;
+  if (rd.y >= 0.0) {
+    int skySteps = ${LITE ? 13 : 20};
+    col = evalSkyAndHorizon(rd, uTime, jitter, skySteps, true, ambientAurora);
+  } else {
+    col = evalFrozenLake(uCamPos, rd, uTime, jitter, ambientAurora);
+  }
+
+  fragColor = vec4(max(col, vec3(0.0)), 1.0);
+}`;
+
+const FS_BLUR = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+uniform float uThresh;
+
+void main() {
+  const float w0 = 0.227027;
+  const float w1 = 0.1945946;
+  const float w2 = 0.1216216;
+  const float w3 = 0.054054;
+  const float w4 = 0.016216;
+
+  vec3 c0 = texture(uTex, vUv).rgb;
+  vec3 c1 = texture(uTex, vUv + uDir * 1.4).rgb + texture(uTex, vUv - uDir * 1.4).rgb;
+  vec3 c2 = texture(uTex, vUv + uDir * 3.1).rgb + texture(uTex, vUv - uDir * 3.1).rgb;
+  vec3 c3 = texture(uTex, vUv + uDir * 5.0).rgb + texture(uTex, vUv - uDir * 5.0).rgb;
+  vec3 c4 = texture(uTex, vUv + uDir * 7.2).rgb + texture(uTex, vUv - uDir * 7.2).rgb;
+
+  if (uThresh > 0.0) {
+    c0 = max(c0 - uThresh, 0.0);
+    c1 = max(c1 - uThresh * 2.0, 0.0);
+    c2 = max(c2 - uThresh * 2.0, 0.0);
+    c3 = max(c3 - uThresh * 2.0, 0.0);
+    c4 = max(c4 - uThresh * 2.0, 0.0);
+  }
+
+  vec3 acc = c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3 + c4 * w4;
+  fragColor = vec4(acc, 1.0);
+}`;
+
+const FS_POST = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uHasBloom;
+
+vec3 aces(vec3 x) {
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  vec3 col = texture(uScene, vUv).rgb;
+  if (uHasBloom > 0.5) {
+    vec3 bloom = texture(uBloom, vUv).rgb;
+    col += bloom * 0.42;
+  }
+
+  // Filmic ACES tonemap keeping deep arctic blacks velvety
+  col = aces(col * 1.15);
+  col = pow(col, vec3(1.0 / 2.2));
+
+  // Gentle lens vignette
+  vec2 q = vUv * 2.0 - 1.0;
+  float vig = 1.0 - dot(q * vec2(0.52, 0.44), q * vec2(0.52, 0.44)) * 0.26;
+  col *= vig;
+
+  // Fine triangular dither eliminates 8-bit sky banding
+  float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  col += dither / 255.0;
+
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+function compileShader(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh);
+    throw new Error('Shader compile error:\n' + log);
+  }
+  return sh;
+}
+
+function createProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Program link error:\n' + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+
+const progScene = createProgram(VS_QUAD, FS_SCENE);
+const progBlur  = createProgram(VS_QUAD, FS_BLUR);
+const progPost  = createProgram(VS_QUAD, FS_POST);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+
+const skateTex = buildSkateTexture();
+
+/* ---------------- Framebuffer Pipeline (HDR Bloom with safe fallback) ---------------- */
+let sceneFbo = null, sceneTex = null;
+let blurFboA = null, blurTexA = null;
+let blurFboB = null, blurTexB = null;
+let fbW = 0, fbH = 0, bloomW = 0, bloomH = 0;
+let usePost = false;
+
+function makeFbo(w, h, useFloat) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  const internalFmt = useFloat ? (HALF_EXT ? gl.RGBA16F : gl.RGBA32F) : gl.RGBA8;
+  const type = useFloat ? (HALF_EXT ? gl.HALF_FLOAT : gl.FLOAT) : gl.UNSIGNED_BYTE;
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, w, h, 0, gl.RGBA, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!ok) {
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(tex);
+    return null;
+  }
+  return { fbo, tex };
+}
+
+function disposeFbos() {
+  for (const f of [sceneFbo, blurFboA, blurFboB]) if (f) gl.deleteFramebuffer(f);
+  for (const t of [sceneTex, blurTexA, blurTexB]) if (t) gl.deleteTexture(t);
+  sceneFbo = blurFboA = blurFboB = null;
+  sceneTex = blurTexA = blurTexB = null;
+  usePost = false;
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(64, Math.floor(window.innerWidth * dpr * RENDER_SCALE));
+  const h = Math.max(64, Math.floor(window.innerHeight * dpr * RENDER_SCALE));
+  if (w === fbW && h === fbH) return;
+  fbW = w;
+  fbH = h;
+  canvas.width = w;
+  canvas.height = h;
+  bloomW = Math.max(32, w >> 2);
+  bloomH = Math.max(32, h >> 2);
+
+  disposeFbos();
+  const tryFloat = HDR_EXT || HALF_EXT;
+  let s = makeFbo(w, h, tryFloat) || makeFbo(w, h, false);
+  let a = s ? (makeFbo(bloomW, bloomH, tryFloat) || makeFbo(bloomW, bloomH, false)) : null;
+  let b = a ? (makeFbo(bloomW, bloomH, tryFloat) || makeFbo(bloomW, bloomH, false)) : null;
+  if (s && a && b) {
+    sceneFbo = s.fbo; sceneTex = s.tex;
+    blurFboA = a.fbo; blurTexA = a.tex;
+    blurFboB = b.fbo; blurTexB = b.tex;
+    usePost = true;
+  } else {
+    disposeFbos();
+  }
+}
+
+/* ---------------- Camera, Input & Tap-to-Ripple State ---------------- */
+const CAM_POS = [0.0, 1.55, 0.0];
+const DEFAULT_YAW = 0.0;
+const DEFAULT_PITCH = 0.075;
+
+const cam = {
+  yaw: DEFAULT_YAW,
+  pitch: DEFAULT_PITCH,
+  targetYaw: DEFAULT_YAW,
+  targetPitch: DEFAULT_PITCH,
+  velYaw: 0,
+  velPitch: 0,
+  pinned: false,
+  dragging: false,
+};
+
+const MAX_RIPPLES = 8;
+const ripples = []; // { rx, rz, t0, amp }
+const rippleUniformData = new Float32Array(MAX_RIPPLES * 4);
+
+let simTime = parseFloat(qs.get('t')) || 3.2;
+let timePinned = qs.has('t');
+let lastStamp = performance.now();
+let frames = 0;
+
+function currentTanHalfFov() {
+  const aspect = fbW / Math.max(fbH, 1);
+  const vFovDeg = aspect < 0.85 ? 68 : 56;
+  return Math.tan((vFovDeg * Math.PI) / 360);
+}
+
+function computeCameraBasis(t) {
+  const swayYaw = cam.pinned ? 0 : Math.sin(t * 0.14) * 0.025;
+  const swayPitch = cam.pinned ? 0 : Math.cos(t * 0.11) * 0.008;
+  const yaw = cam.yaw + swayYaw;
+  const pitch = Math.max(-0.62, Math.min(0.98, cam.pitch + swayPitch));
+
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const fwd = [sy * cp, sp, cy * cp];
+  const right = [cy, 0, -sy];
+  const up = [
+    fwd[1] * right[2] - fwd[2] * right[1],
+    fwd[2] * right[0] - fwd[0] * right[2],
+    fwd[0] * right[1] - fwd[1] * right[0],
+  ];
+  return { fwd, right, up, yaw, pitch };
+}
+
+function screenToAuroraPlane(nx, ny) {
+  const basis = computeCameraBasis(simTime);
+  const aspect = fbW / Math.max(fbH, 1);
+  const tanHalf = currentTanHalfFov();
+  const ndcX = nx * 2 - 1;
+  const ndcY = (1 - ny) * 2 - 1;
+
+  let dx = basis.fwd[0] + basis.right[0] * ndcX * aspect * tanHalf + basis.up[0] * ndcY * tanHalf;
+  let dy = basis.fwd[1] + basis.right[1] * ndcX * aspect * tanHalf + basis.up[1] * ndcY * tanHalf;
+  let dz = basis.fwd[2] + basis.right[2] * ndcX * aspect * tanHalf + basis.up[2] * ndcY * tanHalf;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  dx /= len; dy /= len; dz /= len;
+
+  const skyY = Math.max(Math.abs(dy), 0.08);
+  const elev = skyY + 0.055 * (1.0 - skyY);
+  const scale = 1.65 / elev;
+  return { rx: dx * scale, rz: dz * scale };
+}
+
+function triggerRippleAt(nx, ny, amp = 1.25) {
+  const { rx, rz } = screenToAuroraPlane(nx, ny);
+  const entry = { rx, rz, t0: simTime, amp };
+  ripples.push(entry);
+  while (ripples.length > MAX_RIPPLES) ripples.shift();
+  audio.playRippleChime(nx, ny);
+  return entry;
+}
+
+/* ---------------- Synthesized Arctic Web Audio (Zero Assets) ---------------- */
+const audioHintEl = document.getElementById('audiohint');
+const SCALE_HZ = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
+
+const audio = {
+  ctx: null,
+  master: null,
+  unlocked: false,
+  muted: true,
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+
+    // 1. Soft sub-arctic lakeside wind
+    const bufLen = ctx.sampleRate * 3;
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.035 * white) / 1.035;
+      ch[i] = last * 2.4;
+    }
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+    const windFilt = ctx.createBiquadFilter();
+    windFilt.type = 'bandpass';
+    windFilt.frequency.value = 340;
+    windFilt.Q.value = 1.8;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.14;
+    windSrc.connect(windFilt).connect(windGain).connect(master);
+    windSrc.start();
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.09;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 140;
+    lfo.connect(lfoGain).connect(windFilt.frequency);
+    lfo.start();
+
+    // 2. Crystalline aurora drone (D2 + A2 + E3)
+    const droneFreqs = [73.42, 110.0, 164.81];
+    droneFreqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = f;
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 420;
+      const g = ctx.createGain();
+      g.gain.value = idx === 0 ? 0.075 : 0.032;
+      osc.connect(filt).connect(g).connect(master);
+      osc.start();
+    });
+
+    this.ctx = ctx;
+    this.master = master;
+    this.unlocked = true;
+  },
+  setMuted(m) {
+    this.muted = m;
+    if (!m && !this.ctx) this.init();
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(m ? 0.0001 : 0.36, now, 0.18);
+    }
+    audioHintEl.textContent = m ? 'sound: off · tap' : 'sound: on';
+    audioHintEl.classList.toggle('off', m);
+  },
+  unlockFromGesture() {
+    if (!this.unlocked) {
+      this.setMuted(false);
+    } else if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
+      this.ctx.resume().catch(() => {});
+    }
+  },
+  playRippleChime(nx, ny) {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const idx = Math.max(0, Math.min(SCALE_HZ.length - 1, Math.floor(nx * SCALE_HZ.length)));
+    const freq = SCALE_HZ[idx] * (ny > 0.55 ? 0.5 : 1.0);
+
+    [1.0, 2.0, 2.998].forEach((mult, k) => {
+      const osc = ctx.createOscillator();
+      osc.type = k === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq * mult, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * mult * (1.0 + 0.006 * (k + 1)), now + 1.8);
+
+      const g = ctx.createGain();
+      const peak = k === 0 ? 0.16 : (k === 1 ? 0.055 : 0.022);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(peak, now + 0.05 + k * 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6 - k * 0.45);
+
+      osc.connect(g).connect(this.master);
+      osc.start(now);
+      osc.stop(now + 2.8);
+    });
+  },
+};
+
+audioHintEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+audioHintEl.addEventListener('click', (e) => {
+  e.stopPropagation();
+  audio.setMuted(!audio.muted);
+});
+
+/* ---------------- Pointer & Keyboard Controls ---------------- */
+let activePtrId = null;
+let lastX = 0, lastY = 0;
+let dragDist = 0;
+let lastTapMs = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (activePtrId !== null) return;
+  activePtrId = e.pointerId;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  dragDist = 0;
+  cam.dragging = true;
+  cam.velYaw = 0;
+  cam.velPitch = 0;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== activePtrId) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  dragDist += Math.hypot(dx, dy);
+  if (dragDist > 6) {
+    canvas.classList.add('dragging');
+    const sens = 0.0042;
+    cam.targetYaw -= dx * sens;
+    cam.targetPitch = Math.max(-0.58, Math.min(0.95, cam.targetPitch + dy * sens));
+    cam.velYaw = -dx * sens * 0.35;
+    cam.velPitch = dy * sens * 0.35;
+    cam.pinned = false;
+  }
+});
+
+function endPointer(e, canceled) {
+  if (e.pointerId !== activePtrId) return;
+  activePtrId = null;
+  cam.dragging = false;
+  canvas.classList.remove('dragging');
+  try { canvas.releasePointerCapture(e.pointerId); } catch {}
+
+  if (!canceled && dragDist < 10) {
+    audio.unlockFromGesture();
+    const rect = canvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+    const ny = (e.clientY - rect.top) / Math.max(rect.height, 1);
+    triggerRippleAt(nx, ny, 1.25);
+
+    const nowMs = performance.now();
+    if (nowMs - lastTapMs < 310) {
+      cam.targetYaw = DEFAULT_YAW;
+      cam.targetPitch = DEFAULT_PITCH;
+    }
+    lastTapMs = nowMs;
+  }
+}
+
+canvas.addEventListener('pointerup', (e) => endPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    audio.unlockFromGesture();
+    triggerRippleAt(0.5, 0.28, 1.35);
+  } else if (e.code === 'KeyR') {
+    cam.targetYaw = DEFAULT_YAW;
+    cam.targetPitch = DEFAULT_PITCH;
+    cam.pinned = false;
+  } else if (e.code === 'KeyM') {
+    audio.setMuted(!audio.muted);
+  }
+});
+
+window.addEventListener('resize', resize);
+
+/* ---------------- Uniform Locations ---------------- */
+const uSceneLoc = {
+  res: gl.getUniformLocation(progScene, 'uRes'),
+  time: gl.getUniformLocation(progScene, 'uTime'),
+  camPos: gl.getUniformLocation(progScene, 'uCamPos'),
+  camFwd: gl.getUniformLocation(progScene, 'uCamFwd'),
+  camRight: gl.getUniformLocation(progScene, 'uCamRight'),
+  camUp: gl.getUniformLocation(progScene, 'uCamUp'),
+  tanHalf: gl.getUniformLocation(progScene, 'uTanHalfFov'),
+  skateTex: gl.getUniformLocation(progScene, 'uSkateTex'),
+  ripples: gl.getUniformLocation(progScene, 'uRipples'),
+  rippleCount: gl.getUniformLocation(progScene, 'uRippleCount'),
+};
+const uBlurLoc = {
+  tex: gl.getUniformLocation(progBlur, 'uTex'),
+  dir: gl.getUniformLocation(progBlur, 'uDir'),
+  thresh: gl.getUniformLocation(progBlur, 'uThresh'),
+};
+const uPostLoc = {
+  scene: gl.getUniformLocation(progPost, 'uScene'),
+  bloom: gl.getUniformLocation(progPost, 'uBloom'),
+  hasBloom: gl.getUniformLocation(progPost, 'uHasBloom'),
+};
+
+/* ---------------- Render Frame ---------------- */
+function renderFrame() {
+  resize();
+  const basis = computeCameraBasis(simTime);
+
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    if (simTime - ripples[i].t0 > 7.6) ripples.splice(i, 1);
+  }
+  const count = Math.min(ripples.length, MAX_RIPPLES);
+  for (let i = 0; i < count; i++) {
+    const r = ripples[i];
+    rippleUniformData[i * 4]     = r.rx;
+    rippleUniformData[i * 4 + 1] = r.rz;
+    rippleUniformData[i * 4 + 2] = r.t0;
+    rippleUniformData[i * 4 + 3] = r.amp;
+  }
+
+  gl.bindVertexArray(vao);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, usePost ? sceneFbo : null);
+  gl.viewport(0, 0, fbW, fbH);
+  gl.useProgram(progScene);
+  gl.uniform2f(uSceneLoc.res, fbW, fbH);
+  gl.uniform1f(uSceneLoc.time, simTime);
+  gl.uniform3fv(uSceneLoc.camPos, CAM_POS);
+  gl.uniform3fv(uSceneLoc.camFwd, basis.fwd);
+  gl.uniform3fv(uSceneLoc.camRight, basis.right);
+  gl.uniform3fv(uSceneLoc.camUp, basis.up);
+  gl.uniform1f(uSceneLoc.tanHalf, currentTanHalfFov());
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, skateTex);
+  gl.uniform1i(uSceneLoc.skateTex, 0);
+  gl.uniform4fv(uSceneLoc.ripples, rippleUniformData);
+  gl.uniform1i(uSceneLoc.rippleCount, count);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  if (usePost) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboA);
+    gl.viewport(0, 0, bloomW, bloomH);
+    gl.useProgram(progBlur);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(uBlurLoc.tex, 0);
+    gl.uniform2f(uBlurLoc.dir, 1.0 / bloomW, 0.0);
+    gl.uniform1f(uBlurLoc.thresh, 0.45);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboB);
+    gl.viewport(0, 0, bloomW, bloomH);
+    gl.bindTexture(gl.TEXTURE_2D, blurTexA);
+    gl.uniform2f(uBlurLoc.dir, 0.0, 1.0 / bloomH);
+    gl.uniform1f(uBlurLoc.thresh, 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, fbW, fbH);
+    gl.useProgram(progPost);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(uPostLoc.scene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, blurTexB);
+    gl.uniform1i(uPostLoc.bloom, 1);
+    gl.uniform1f(uPostLoc.hasBloom, 1.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastStamp) * 0.001));
+  lastStamp = now;
+
+  if (!timePinned) simTime += dt;
+
+  if (!cam.dragging && !cam.pinned) {
+    cam.targetYaw += cam.velYaw;
+    cam.targetPitch = Math.max(-0.58, Math.min(0.95, cam.targetPitch + cam.velPitch));
+    cam.velYaw *= Math.pow(0.04, dt);
+    cam.velPitch *= Math.pow(0.04, dt);
+  }
+  const follow = 1 - Math.exp(-10 * dt);
+  cam.yaw += (cam.targetYaw - cam.yaw) * follow;
+  cam.pitch += (cam.targetPitch - cam.pitch) * follow;
+
+  renderFrame();
+  frames++;
+  window.__auroraTest.frames = frames;
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- DEV / Harness Hook ---------------- */
+window.__auroraTest = {
+  ready: true,
+  frames: 0,
+  time: () => simTime,
+  setTime(t) {
+    simTime = Number(t) || 0;
+    timePinned = true;
+    renderFrame();
+  },
+  resumeTime() {
+    timePinned = false;
+  },
+  setPose({ yaw, pitch } = {}) {
+    if (typeof yaw === 'number') { cam.yaw = cam.targetYaw = yaw; }
+    if (typeof pitch === 'number') { cam.pitch = cam.targetPitch = Math.max(-0.58, Math.min(0.95, pitch)); }
+    cam.velYaw = cam.velPitch = 0;
+    cam.pinned = true;
+    renderFrame();
+  },
+  pose: () => ({ yaw: +cam.yaw.toFixed(4), pitch: +cam.pitch.toFixed(4) }),
+  tapAt(nx, ny, amp = 1.25) {
+    const r = triggerRippleAt(nx, ny, amp);
+    renderFrame();
+    return { rx: +r.rx.toFixed(4), rz: +r.rz.toFixed(4), t0: +r.t0.toFixed(4), amp: r.amp };
+  },
+  ripples: () => ripples.map((r) => ({
+    rx: +r.rx.toFixed(3),
+    rz: +r.rz.toFixed(3),
+    age: +(simTime - r.t0).toFixed(3),
+    amp: r.amp,
+  })),
+  clearRipples() {
+    ripples.length = 0;
+    renderFrame();
+  },
+  skateStats: () => ({ ...skateMeta }),
+  audio: () => ({ unlocked: audio.unlocked, muted: audio.muted }),
+  renderNow: renderFrame,
+};
+
+resize();
+renderFrame();
+requestAnimationFrame(tick);
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'AURORA', accent: '#3ef5a8',
+  builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' },
+  issues: [], span: '~1 h', shipped: '2026-12-01',
+  assist: 'solo', note: 'northern lights over a frozen lake with reflected curtains, etched skaters trails, and tap-to-ripple light',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

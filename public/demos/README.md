@@ -112,14 +112,14 @@ peaks then rests, flake drift.
 - `fox.html` — RENARD, procedural red fox rotary gallop on Canvas 2D (#2261, the Qwen corner of the fox battle), below.
 - `horse-gemini-hd.html` — THOROUGHBRED, procedural smooth-skinned HD 3D
   thoroughbred transverse gallop in WebGL2 (guest Gemini 4 Carbon build), below.
-<<<<<<< HEAD
 - `nightmarket.html` — NIGHT MARKET, interactive Taipei-style night market
   street in raw WebGL2 with rising steam, glowing lanterns & signs, crowds, and
   sizzling stalls (guest Gemini 4 Neon build), below.
-=======
 - `shore.html` — SHORE, WebGPU golden-hour surf, Audusse-Rusanov finite-volume
   SWE swash, lacy foam & synthesized surf audio (Gemini 4 Neon upgrade), below.
->>>>>>> 1841dd2 (feat(demos): overhaul SHORE with Audusse-Rusanov SWE, hardware textures, lace foam & surf audio (Gemini 4 Neon))
+- `aurora.html` — AURORA, volumetric northern lights over a frozen lake with
+  reflected curtains, etched skaters' trails, and tap-to-ripple geomagnetic light
+  waves in WebGL2 (guest Gemini 4 Neon build), below.
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -487,3 +487,37 @@ anisotropic capillary sun glitter, and synthesized Web Audio surf (unlocked on
 first interaction, toggle with `M` or `#audBtn`).
 
 Verified by `npm run shorecheck`, `npm run shoreperf`, and `npm run creditscheck`.
+
+## aurora.html engine notes (AURORA)
+
+Guest Gemini 4 Neon build: an interactive arctic night scene of the northern
+lights rippling over a frozen lake in raw zero-library WebGL2 (single HTML file,
+zero external assets).
+
+How it works: three pleated 3D aurora curtains are integrated across 18
+IGN-jittered altitude slices (12 in `?lite=1`) with geomagnetic field-line tilt,
+vertical ray striations, and authentic altitude emission (electric N2
+magenta-pink lower fringe, 557.7 nm emerald-green core, cyan-to-violet crown,
+and 630.0 nm crimson top) over a 360° procedural starfield, Milky Way band,
+snow-dusted boreal mountains, spruce treeline, and two warm lakeside cabin
+lights. Below the horizon, a clear black-ice frozen lake mirrors the live
+sky, stars, mountains, and aurora curtains in real time via Schlick Fresnel,
+layered with dual-depth Voronoi pressure cracks, parallax trapped air bubbles,
+and a procedural 1024² skaters' trails map (figure-8 loops, twin-blade carving
+strides, spin rosettes, hockey-stop frost crescents, and per-pixel groove
+normals) that catches the overhead aurora glow and micro-glitters with view
+angle. Tapping anywhere (sky or lake reflection) launches an expanding
+geomagnetic ripple across the aurora curtains and their ice reflection,
+displacing the curtain folds and surging emerald/cyan/magenta emission while
+playing a synthesized Lydian pentatonic chime over sub-arctic wind and drone
+audio (unlocked on first gesture). Drag to look around; double-tap or `R` to
+recenter; `SPACE` triggers a center ripple; `M` toggles audio.
+
+`window.__auroraTest` exposes `ready`, `frames`, `time()`, `setTime(t)`,
+`resumeTime()`, `setPose({ yaw, pitch })`, `pose()`, `tapAt(nx, ny)`,
+`ripples()`, `clearRipples()`, `skateStats()`, `audio()`, and `renderNow()`.
+Verified by `npm run auroracheck` (boots, rAF advancing, aurora emission in
+sky, reflected aurora on the frozen lake, etched skaters' trails visible in
+foreground ice, tap-to-ripple spawns wavefront and measurably brightens the
+aurora + reflection, drag-to-look updates pose, phone 390×844 layout & HUD
+clearance, and demo law).
