@@ -971,6 +971,17 @@ section('SKY ATMOSPHERE — gradient + bloom (#3975 item 2)')
     ok(/skyStops\(\)/.test(jsx) && /createLinearGradient/.test(jsx), 'the renderer never bakes the sky gradient from skyStops')
     ok(/createRadialGradient/.test(jsx), 'the sky layer carries no CRT vignette')
     ok(/drawImage\(skyLayer/.test(jsx), 'the renderer never draws the baked sky layer')
+    // #4380: the banks must READ as launch batteries — Missile Command's five
+    // seconds are three tubes per bank. Source proof in the same watch-gate
+    // style: a bank without tubes is just another violet city dome.
+    {
+        const fn = jsx.match(/const drawBattery = \(b, i\) => \{[\s\S]*?\n {8}\}\n/)
+        ok(fn !== null, 'drawBattery vanished — the launch banks are gone')
+        ok(fn && /for \(const dx of \[-4, 0, 4\]\)/.test(fn[0]) && /lineTo/.test(fn[0]) && /groundY - 15/.test(fn[0]),
+            'the batteries lost their launch tubes (#4380) — bases read as cities again')
+        ok(fn && fn[0].indexOf('for (const dx of') > fn[0].indexOf('if (b.alive)'),
+            'tubes draw on dead banks too (#4380) — a destroyed battery still looks armed')
+    }
 }
 
 // ------------------------------------------------------------------ mutations ----
