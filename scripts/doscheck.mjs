@@ -117,9 +117,25 @@ for (const n of [1, 2, 3, 4, 5]) {
   // before-shot). Mutants: drop the line → renders red; build it from a shared
   // map → builds red; join pairs with a plain space → nbsp red.
   const sheetBuilds = /Object\.keys\(verbWords\)/.test(shellSrc) && /!keys\.includes\(ch\)/.test(shellSrc)
-  const sheetRenders = /sheetLegend &&/.test(shellSrc) && />\s*\{sheetLegend\}\s*</.test(shellSrc)
+  const sheetRenders = /sheetItems\.length/.test(shellSrc) && /sheetItems\.map/.test(shellSrc)
   r.check('dosshell: boot card also teaches the sheet verbs (registry letters minus the bar)',
     sheetBuilds && sheetRenders, `builds=${sheetBuilds} renders=${sheetRenders}`)
+  // #4383 — the sheet marker was a ⌨ glyph (U+2328) with no glyph in the
+  // monospace fallbacks: a tofu box the size of a letter. The marker must be
+  // text-safe ([KEYS]) and no U+2328 may re-enter the line. Mutants: re-add
+  // the glyph → red; drop the marker → red.
+  // The render expression is pinned whole: a comment mentioning [KEYS] must not
+  // satisfy the gate — only the actual marker branch may.
+  const markerRender = /i === 0 \? `\[KEYS\] \$\{pair\}`/
+  r.check('dosshell: sheet marker is text-safe, no tofu-box glyph (#4383)',
+    markerRender.test(shellSrc) && !/\\u2328/.test(shellSrc),
+    `marker=${markerRender.test(shellSrc) ? '[KEYS]' : 'MISSING'} glyph=${/\\u2328/.test(shellSrc) ? 'tofu-present' : 'none'}`)
+  // #4383 — the separator hangs with the pair it leads: each item is nowrap and
+  // carries its own separator, so the wrap can only land BETWEEN items. Mutant:
+  // join the whole line into one string (or drop the nowrap span) → red.
+  const sheetHang = /whiteSpace: 'nowrap'/.test(shellSrc) && /i === 0/.test(shellSrc) && markerRender.test(shellSrc)
+  r.check('dosshell: sheet line wraps at pair boundaries only (#4383)',
+    sheetHang, `nowrap=${/whiteSpace: 'nowrap'/.test(shellSrc)} hanging=${sheetHang}`)
   r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
     /\\u00A0/.test(shellSrc), 'nbsp pairing present')
   // #4349 — the pad must speak the cabinet's palette (docs/ART.md: one
