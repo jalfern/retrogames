@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { newRoom, join, leave, relay, rosterOf, MAX_MSG } from '../relay/core.js'
-import { createPadHost, createPadClient, encodePadPacket, decodePadPacket, packSig, makeSigInbox, STALE_MS, PING_EVERY_MS, LINK_CAP, RESEAT_BASE_MS, RESEAT_TRIES, padLabels, decodeLabels } from '../src/utils/padlink.js'
+import { createPadHost, createPadClient, encodePadPacket, decodePadPacket, packSig, makeSigInbox, STALE_MS, PING_EVERY_MS, LINK_CAP, RESEAT_BASE_MS, RESEAT_TRIES, padLabels, decodeLabels, encodeGames, decodeGames, GAMES_ROUTE_RE, GAMES_MAX, GAMES_MAX_BYTES, GAMES_LABEL_MAX } from '../src/utils/padlink.js'
 import { linkLabelsOf } from '../src/components/gamepadMap.js'
 import { slotPad, clearAllSlots } from '../src/utils/onePad.js'
 import { createRecorder, validate, PING_EVERY_TICKS } from '../src/utils/recording.js'
@@ -586,13 +586,180 @@ function scenarioLabels() {
     // it — pin the composition so a refactor can't quietly drop the path.
     ok('the host card composes registry verbs into the QR join URL (#2929)', () => {
         const card = readFileSync(new URL('../src/components/LinkPads.jsx', import.meta.url), 'utf8')
-        assert.match(card, /labels:\s*linkLabelsOf\(padRef\.current\)/, 'open() must compose labels from the game pad declaration')
+        assert.match(card, /labels:\s*linkLabelsOf\(pad\)/, 'per-game glue must compose labels from the game pad declaration')
         assert.match(card, /joinUrl\(ui\.code,\s*ui\.relay,\s*ui\.labels\)/, 'the QR must carry ui.labels')
         const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
         assert.match(app, /<LinkPads\b[^>]*pad=\{pad\}/, 'GameRoute must hand LinkPads the game pad declaration')
         const pad = readFileSync(new URL('../src/pages/PadLink.jsx', import.meta.url), 'utf8')
         assert.match(pad, /decodeLabels\((?:new URLSearchParams\(window\.location\.search\)|q)\.get\('labels'\)\)/, 'the pad page must read the labels param')
         assert.match(pad, /faceBtn\('a',\s*'A',[^)]*labels\.a\)/, 'the A button must wear the label')
+    })
+}
+
+// --- scenario: the game-list handshake (#4321) ------------------------------
+// The host pushes its allow-list of routes on each join (broadcast), the phone
+// decodes + sanitises it, and a switch request is honoured only inside that
+// allow-list (never a raw path). Pure pins for encodeGames/decodeGames plus
+// source-pins for the React glue.
+async function scenarioGamesList() {
+    const rel = makeRelay()
+    const c = clock()
+    const hostEvents = { switches: [] }
+    const games = [
+        { p: '/saints-row', l: 'SAINTS ROW', added: '2026-01-01T00:00:00.000Z' },
+        { p: '/comet-drift', l: 'COMET DRIFT', added: '2026-02-01T00:00:00.000Z' },
+        { p: '/pantheon-run', l: 'PANTHEON RUN', added: '2026-03-01T00:00:00.000Z' },
+    ]
+    const host = createPadHost({
+        relay: 'relay://',
+        makeTransport: (url) => rel.connect(url),
+        now: c.now,
+        games,
+        onSwitch: (route) => hostEvents.switches.push(route),
+    })
+    const code = host.open()
+    await flush()
+
+    const phoneEvents = { games: [] }
+    const client = createPadClient({
+        relay: 'relay://',
+        makeTransport: (url) => rel.connect(url),
+        now: c.now,
+        readPad: () => ({ pad: {}, raw: {}, shoulder: {} }),
+        onGames: (g) => phoneEvents.games.push(g),
+    })
+    client.join(code)
+    await flush()
+
+    ok('host pushes the game list on join and the phone decodes it (newest first)', () => {
+        assert.equal(phoneEvents.games.length >= 1, true)
+        const list = phoneEvents.games[0]
+        assert.ok(Array.isArray(list) && list.length === 3, `got ${list && list.length}: ${JSON.stringify(list)}`)
+        assert.equal(list[0].p, '/pantheon-run')
+        assert.equal(list[0].l, 'PANTHEON RUN')
+        assert.equal(list[2].p, '/saints-row')
+    })
+
+    ok('phone sends a switch and the host navigates ONLY inside its allow-list', () => {
+        assert.equal(client.sendSwitch('/comet-drift'), true)
+    })
+    await flush()
+
+    ok('host honours the switch', () => {
+        assert.deepEqual(hostEvents.switches, ['/comet-drift'])
+    })
+
+    ok('the phone sends a switch in route shape (host re-validates it)', () => {
+        assert.equal(client.sendSwitch('/jail'), true) // a valid route shape — it is sent, the HOST drops it
+        assert.equal(client.sendSwitch('!!not a route!!'), false) // not even a route shape — refused at send time
+    })
+    await flush()
+    ok('a non-listed route never reaches onSwitch', () => {
+        assert.deepEqual(hostEvents.switches, ['/comet-drift'])
+    })
+
+    // an inbound host-pushed list is ignored (the host owns its list)
+    assert.doesNotThrow(() => client.room.send('pad', { t: 'pad', k: 'games', g: [{ p: '/jail', l: 'hostile' }] }))
+    await flush()
+    ok('an inbound host-pushed list is ignored', () => {
+        assert.deepEqual(hostEvents.switches, ['/comet-drift'])
+    })
+
+    host.close()
+    client.stop()
+}
+
+async function scenarioGamesPure() {
+    ok('encodeGames: newest first, deduped, sanitised, 24 cap, 470B budget', () => {
+        const entries = []
+        for (let i = 0; i < 30; i++) entries.push({ p: `/game-${i}`, l: `GAME ${i}`, added: `2026-01-${String(i % 28 + 1).padStart(2, '0')}T00:00:00Z` })
+        const g = encodeGames(entries)
+        assert.ok(g.g.length <= GAMES_MAX)
+        const size = JSON.stringify(g)
+        assert.ok(size.length <= GAMES_MAX_BYTES, `${size.length}B > ${GAMES_MAX_BYTES}B`)
+        // duplicate path: the newest entry keeps its label
+        const dup = encodeGames([
+            { p: '/dup', l: 'OLD', added: '2026-01-01T00:00:00Z' },
+            { p: '/dup', l: 'NEW', added: '2026-06-01T00:00:00Z' },
+        ])
+        assert.equal(dup.g.length, 1)
+        assert.equal(dup.g[0].l, 'NEW')
+        // newest-first order
+        const ordered = encodeGames([
+            { p: '/old-game', l: 'OLD', added: '2026-01-01T00:00:00Z' },
+            { p: '/new-game', l: 'NEW', added: '2026-06-01T00:00:00Z' },
+        ])
+        assert.equal(ordered.g[0].p, '/new-game')
+        // junk routes dropped
+        const junk = encodeGames([
+            { p: '/ok-route', l: 'FINE' },
+            { p: 'not-a-route', l: 'BAD' },
+            { p: '/bad way', l: 'BAD' },
+            { p: '', l: 'BAD' },
+        ])
+        assert.equal(junk.g.length, 1)
+        assert.equal(junk.g[0].p, '/ok-route')
+        // labels capped + non-ASCII stripped
+        const long = encodeGames([{ p: '/long', l: 'x'.repeat(40) + '\u00e9' }])
+        assert.ok(long.g[0].l.length <= GAMES_LABEL_MAX)
+        assert.match(long.g[0].l, /^[\x20-\x7E]+$/)
+    })
+
+    ok('decodeGames: drops garbage, dupes, non-regex routes; caps count', () => {
+        const g1 = decodeGames([
+            { p: '/ok-route', l: 'FINE' },
+            { p: '/bad way', l: 'BAD' },
+            { p: '/ok-route', l: 'DUPE' },
+            { p: '/ok-route-2', l: 'FINE2' },
+            { p: '/ok-route-3', l: '' },
+            'garbage',
+            null,
+            { p: '/valid-route' },
+        ])
+        assert.equal(g1.length, 2, JSON.stringify(g1))
+        assert.equal(g1[0].p, '/ok-route')
+        assert.equal(g1.find((x) => x.p === '/ok-route-2').l, 'FINE2') // dupe row dropped; distinct path survives
+        assert.equal(g1.find((x) => x.p === '/ok-route').l, 'FINE') // dupe row dropped; first-wins label survives
+        assert.deepEqual(decodeGames('nope'), [])
+        assert.deepEqual(decodeGames([]), [])
+        assert.deepEqual(decodeGames([null, 'x']), [])
+        // count cap: 30 valid entries -> 24
+        const many = []
+        for (let i = 0; i < 30; i++) many.push({ p: `/g-${i}`, l: `G${i}` })
+        assert.equal(decodeGames(many).length, GAMES_MAX)
+    })
+
+    ok('decodeGames: labels over the cap survive as capped (never renders raw)', () => {
+        const g = decodeGames([{ p: '/fine-route', l: 'x'.repeat(40) }])
+        assert.equal(g[0].l.length, GAMES_LABEL_MAX)
+    })
+}
+
+async function scenarioGamesGlue() {
+    // The React glue has no runtime to hold it — pin the composition, same law
+    // as the #2929 label pins.
+    ok('GameRoute hands the games list + onSwitch to LinkPads (#4321)', () => {
+        const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+        assert.match(app, /const GAMES_LIST = GAMES\.filter\(\(g\) => !g\.hidden\)/, 'GAMES_LIST must derive from the registry')
+        assert.match(app, /<LinkPads[^>]*games=\{GAMES_LIST\}/, 'LinkPads must receive the games list')
+        assert.match(app, /<LinkPads[^>]*onSwitch=\{onSwitch\}/, 'LinkPads must receive the switch callback')
+        assert.match(app, /const onSwitch = useCallback\(\(route\) => navigate\(route\)/, 'GameRoute navigates on a VALIDATED switch')
+        assert.match(app, /import \{[^}]*useNavigate[^}]*\} from 'react-router-dom'/, 'GameRoute must own the router')
+    })
+    ok('LinkPads survives route changes (#4321): the room is not closed on unmount', () => {
+        const card = readFileSync(new URL('../src/components/LinkPads.jsx', import.meta.url), 'utf8')
+        assert.match(card, /linkRoom\.close\(\)/, 'the CLOSE button is the only way to end the room')
+        assert.match(card, /import \* as linkRoom from '\.\.\/utils\/linkRoom\.js'/, 'LinkPads consumes the shared room singleton')
+        assert.ok(!/return \(\) =>[^}]*?close\(\)/s.test(card), 'the mount effect must NOT close the room on unmount')
+        assert.ok(!card.includes('hostRef'), 'the per-component host ref pattern is gone')
+    })
+    ok('PadLink renders the HOME pill + menu and never navigates itself (#4321)', () => {
+        const pad = readFileSync(new URL('../src/pages/PadLink.jsx', import.meta.url), 'utf8')
+        assert.match(pad, /const \[games, setGames\] = useState\(\[\]\)/, 'the phone holds the decoded list')
+        assert.match(pad, /onGames: \(g\) => setGames\(g\)/, 'the client feeds the decoded list to state')
+        assert.match(pad, /data-pad="home"/, 'a HOME pill exists in the HUD row')
+        assert.match(pad, /sendSwitch\(g\.p\)/, 'a tap sends the validated route, never navigates')
+        assert.ok(!/navigate\(|useNavigate/.test(pad), 'the phone never navigates')
     })
 }
 
@@ -603,6 +770,9 @@ async function main() {
     await scenarioRate()
     await scenarioReseat()
     scenarioLabels()
+    await scenarioGamesPure()
+    await scenarioGamesList()
+    await scenarioGamesGlue()
     await scenarioQr()
     console.log(`padlinkcheck: ${pass} passed`)
     if (process.exitCode) console.error('padlinkcheck: RED')
