@@ -2990,3 +2990,45 @@ witness (19530/t1035) are byte-identical, and every pin stands.
   for shelf headroom (item 5); the baked feet under the welded shoes still
   ride the hip (the shoes carry the weld, the bake cannot); the primitive
   fallback and the ghost ride without sq/push (hero-only channels).
+
+## The flank rake (#3941 slice 51): the drain stops paying the wall
+
+- **The gap, measured before it was fixed.** Slice 50's honest gap said the
+  drain "still dips ~2.8 m/s climbing the kicker face at z≈3.4". Re-measuring
+  five seeds found that sentence **stale**: no 2.8 exists on the leg any more.
+  The slowest ground points are the landing absorption at the bank top
+  (2.39–2.72 m/s at (31, 2–3) — physics, pinned ≥ 2.30) and a **shelf crawl
+  at 3.95–4.0 m/s** across x 0.7–8.6 where the drain crosses K1's east flank.
+  The culprit was shape, not height: the flank's lateral fade (x 8.5→10) is a
+  smoothstep — peak grade ≈ 0.8 m/m in the crossing path, the same 0.8 m of
+  height delivered as a wall.
+- **And a gutter under the crossing is provably impossible here** (five swale
+  variants tested, 0.25–0.50 m deep): the K1 launch lane rides x ≈ 4 up
+  through z 1→4 — the exact strip the drain must cross. Any gutter wide enough
+  to matter re-seats the 262-tick gap pop, and the search restructures the
+  whole line into stall-pocked junk (37–43k banks with 0.5 m/s plaza crawls).
+  The flank must take the traffic — so it might as well be a ramp.
+- **THE RAKE**: the east fade opens up, `band(x, -1, 0.5, 7.5, 11.0)` —
+  peak grade ~0.34, a poured flank. Height and apex are untouched; the full
+  plateau still spans x 0.5→7.5, so the launch lane at x≈4 never moves and
+  the gap pop sits at t262 on every seed — BY CONSTRUCTION, same doctrine as
+  slice 50's r3 carve.
+- **Measured, five seeds identical:** drain leg ground mean **5.72 → 5.88**,
+  plant-pay → coping pop **832 → 810** ticks, whole line **28186/t2301 →
+  28246/t2245**, coping pop t1438 → t1416, QP plant t1875 → t1847. The +60
+  is the sim's own money — the event ledger diffs to exactly two rows: QP Big
+  Air raw 236 → 247 and WallPlant raw 193 → 197, the hotter feed riding the
+  open chain. Witness v0 **19530/t1035 byte-identical** (the rake lives west
+  of the attract's lines).
+- **Harness:** grindcheck **ALL GREEN 607** — pin family re-grounded (~19
+  rows: searched score/clock, commit rows, drain prose chains; witness rows
+  passed untouched), NEW slice-51 rake law (source shape + five-seed mean ≥
+  5.80 / leg ≤ 820 / pop t262 / line 28246/t2245) and mutant `rake`
+  (restore the old fade — caught, 1 red). grindhold 6/6 real Chrome, zero
+  page errors, +7010 after the manual bank. Build proof: the chunk carries
+  `7.5,11` (this slice's entry `GrindCity-BhgF_RUW.js`).
+- **Honest gaps left:** the landing absorption (2.39 min) is physics, not
+  geometry — leave it; the low lane south of K1 (z ≈ 1, already flat and
+  ~6 m/s) is open to players and the search prefers the flank's line, which
+  after the rake costs almost nothing; roof-crest plant and the two south
+  hoard gems stay player-only.
