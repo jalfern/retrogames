@@ -43,7 +43,7 @@ if (MUTI > -1 && !MUT) {
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
-        'plantgain', 'plantpay', 'plantfloor', 'plantgate',
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'plantnofloor', 'floorforall',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
@@ -5745,6 +5745,88 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let t = 0, ext = 0
             while (!s.done && t++ < 120 * 60) { step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
             return s.score === 19530 && s.tick === 1035 && s.won && ext === 0
+        }))
+}
+
+// ── REVERT OFF THE PLANT (#3941 slice 42) — the wallride flows ─────────────
+{
+    const simRaw42 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const OFF42 = 'const plantOff = at !== null && at.plant === true'
+    // the waiver lives at one site; the transition gate stays shared
+    ok('#3941 slice 42 the gate reads plant-only — plantOff keys on at.plant, the revert test is `(plantOff || speed >= REVERT_SPEED)` behind the SHARED isTransition gate (nothing else can loosen it)',
+        (simRaw42.split(OFF42).length - 1) === 1
+        && /if \(landedTrick && \(plantOff \|\| s\.speed >= REVERT_SPEED\) && isTransition\(s\.lastSlope\)\) \{/.test(simRaw42))
+
+    // S42 lets the two mutants flip the waiver; green mode uses the real sim.
+    const mut42 = MUT === 'plantnofloor' ? simRaw42.replace(OFF42, 'const plantOff = false')
+        : MUT === 'floorforall' ? simRaw42.replace(OFF42, 'const plantOff = true')
+            : simRaw42
+    const S42 = mut42 === simRaw42
+        ? { makeGame, step }
+        : await import('data:text/javascript;base64,' + Buffer.from(mut42
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // drive the south quarterpipe and plant (slice-35 drive verbatim)
+    const plant42 = (seed) => {
+        const s = S42.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = -15; s.z = 9; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = 6
+        let planted = false, landed = false, speedAfter = null
+        const ev = []
+        for (let t = 0; t < 60 * 12 && !landed; t++) {
+            const g = { left: false, right: false, up: false, down: false, a: false, b: false }
+            if (!s.air && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED) g.a = true
+            const n0 = s.events.length
+            S42.step(s, g)
+            ev.push(...s.events.slice(n0))
+            if (s.events.slice(n0).includes('plant')) { planted = true; speedAfter = s.speed }
+            if (planted && !s.air) landed = true
+        }
+        return { planted, speedAfter, ev: ev.join(' ') }
+    }
+    // a NON-plant grabbed air dropped onto the steep face, still rolling low
+    const grab42 = (seed) => {
+        const s = S42.makeGame(seed, 'run'); s.phase = 'play'
+        s.air = true; s.x = -15; s.z = 12; s.y = parkHeight(-15, 12) + 0.01
+        s.heading = Math.PI / 2; s.speed = 1.5; s.vy = -1.2
+        s.chain = ['Grab']; s.chainPts = 60
+        s.airTrick = { t: 1, grab: 'Indy', flip: 0, flipRot: 0, rot: 0, spin: 0, plant: false, plantPts: 0 }
+        const ev = []
+        for (let i = 0; i < 40 && s.air; i++) { const n0 = s.events.length; S42.step(s, {}); ev.push(...s.events.slice(n0)) }
+        return { trans: isTransition(s.lastSlope), speed: s.speed, ev: ev.join(' ') }
+    }
+
+    // the classic combo, reliable: the plant leaves the wall UNDER the roll
+    // floor and its landing pays both the verb and its revert.
+    ok('#3941 slice 42 the wallride flows — a driven plant leaves the wall below the roll floor (speed < REVERT_SPEED) and the SAME landing pays WallPlant AND Revert, five seeds (read=commit: Revert is banked money, not a promise)',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const r = plant42(sd)
+            return r.planted && r.speedAfter < REVERT_SPEED && r.ev.includes('plant:paid')
+                && /trick:WallPlant:(\d+)/.test(r.ev) && r.ev.includes('trick:Revert:100')
+        }))
+
+    // the waiver is plant-only: the same sub-floor speed on a plain grab landing
+    // on the SAME face pays no revert — parking still earns nothing.
+    ok('#3941 slice 42 the waiver is plant-only — a plain grab touching the same wall face below the roll floor still pays NO revert (the 4 m/s floor guards every other connective landing)',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const g = grab42(sd)
+            return g.trans && g.speed < REVERT_SPEED && !g.ev.includes('revert') && !/trick:Revert/.test(g.ev)
+        }))
+
+    // nothing new touches the demo: the fix lands only on plant, which no attract
+    // loop rides — witness and searched stay byte-identical, rev counts + plant
+    // silence unchanged, five seeds.
+    ok('#3941 slice 42 the fix is invisible to the demo — witness v0 19530/t1035 (one revert) and searched v3 20602/t1276 (zero) byte-identical with plant silent, five seeds',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
+            return s.score === 19530 && s.tick === 1035 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+        }) && [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
+            return s.score === 20602 && s.tick === 1276 && s.won && s.revCount === 0 && !s.events.join(' ').includes('plant')
         }))
 }
 
