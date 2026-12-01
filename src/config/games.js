@@ -293,6 +293,9 @@ export const GAMES = [
     },
     {
         path: '/raccoon-heist',
+        // #4331: no registry pad — the component ships its own analog HeistPad
+        // (README: analog thumb, camera-relative), a discrete registry pad
+        // cannot carry it; see SWEEP_NO_PAD in vpadcheck for the machine check.
         builtBy: 'qwen',
         added: '2026-09-16',
         component: RaccoonHeistGame,
@@ -383,6 +386,11 @@ export const GAMES = [
     },
     {
         path: '/ice-climber',
+        // #4331: P1's floating stick + ✕ JUMP — co-op: the second thumb pad
+        // (P2, bottom-center) owns the middle of the bottom band, so this
+        // title sticks to the stick type only (no full-pad switch — the full
+        // pad paints over the P2 pad, never over a co-op second thumb).
+        pad: { layout: 'stick', buttons: [], aLabel: 'JUMP', analog: false, supports: ['stick'], reason: '#4331 — the P2 pad is bottom-center and co-op is the point; a full pad paints over it' },
         // #3856: the attract copy and the shared bottom footer are two bottom-centre texts — the
         // footer paints straight over the PRESS line inside the shaft (Frogger #3436 precedent: the game owns its bottom band)
         footer: 'none',
@@ -619,6 +627,9 @@ export const GAMES = [
     },
     {
         path: '/arena-archery',
+        // #4331: the stick aims and moves P1 (arrows), ✕ DRAW is the hold-to-
+        // draw verb; phone = one pad (the duel is a keyboard mode — #2513).
+        pad: { layout: 'stick', buttons: [], aLabel: 'DRAW', analog: false, supports: ['stick', 'full'], reason: '#4331 — the stick aims + moves, ✕ DRAW is the hold-to-draw verb; full = the same verbs through the same channels (#3108 law)' },
         builtBy: 'forge',
         added: '2026-10-12',
         component: ArenaArcheryGame,
@@ -827,6 +838,8 @@ export const GAMES = [
     },
     {
         path: '/zork',
+        // #4331: no registry pad — a typed-command terminal; arrows/pads are
+        // not the input verbs here.
         builtBy: 'claude',
         added: '2026-03-14',
         component: ZorkI,
@@ -846,6 +859,8 @@ export const GAMES = [
     },
     {
         path: '/zork2',
+        // #4331: no registry pad — a typed-command terminal; arrows/pads are
+        // not the input verbs here.
         builtBy: 'claude',
         added: '2026-03-14',
         component: ZorkII,
@@ -862,6 +877,8 @@ export const GAMES = [
     },
     {
         path: '/zork3',
+        // #4331: no registry pad — a typed-command terminal; arrows/pads are
+        // not the input verbs here.
         builtBy: 'claude',
         added: '2026-03-14',
         component: ZorkIII,
@@ -877,6 +894,8 @@ export const GAMES = [
     },
     {
         path: '/kingsquest',
+        // #4331: no registry pad — the component's custom control bar + text
+        // field own the bottom band (keyboard-first game).
         builtBy: 'claude',
         added: '2026-03-14',
         component: KingsQuestGame,
@@ -893,6 +912,8 @@ export const GAMES = [
     }    ,
     {
         path: '/rogue',
+        // #4331: no registry pad — the component ships its own 8-way DPad;
+        // a registry pad would double-paint it (custom-pad component).
         // #1833: the fixed footer mark floated mid-screen over the short map
         // (80x22 at 19px/row never reaches the bottom band) — opt out per #1221.
         footer: 'none',
@@ -907,6 +928,8 @@ export const GAMES = [
     ,
     {
         path: "/ultima1",
+        // #4331: no registry pad — the shared DosShell control surface owns
+        // the bottom band (the emulator pad); a registry pad would double-paint.
         // #4130: the DOS pad owns the bottom band — the fixed JALFERN.COM mark
         // painted over the d-pad/ESC row (#3436 precedent). All five shells.
         footer: 'none',
@@ -921,6 +944,8 @@ export const GAMES = [
     ,
     {
         path: "/ultima2",
+        // #4331: no registry pad — the shared DosShell control surface owns
+        // the bottom band (the emulator pad); a registry pad would double-paint.
         footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-03-19',
@@ -933,6 +958,8 @@ export const GAMES = [
     ,
     {
         path: "/ultima4",
+        // #4331: no registry pad — the shared DosShell control surface owns
+        // the bottom band (the emulator pad); a registry pad would double-paint.
         footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-11',
@@ -945,6 +972,8 @@ export const GAMES = [
     ,
     {
         path: "/ultima3",
+        // #4331: no registry pad — the shared DosShell control surface owns
+        // the bottom band (the emulator pad); a registry pad would double-paint.
         footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-12',
@@ -957,6 +986,8 @@ export const GAMES = [
     ,
     {
         path: "/ultima5",
+        // #4331: no registry pad — the shared DosShell control surface owns
+        // the bottom band (the emulator pad); a registry pad would double-paint.
         footer: 'none', // #4130 — pad owns the bottom band
         builtBy: 'claude',
         added: '2026-04-12',
@@ -1062,6 +1093,12 @@ export const GAMES = [
     },
     {
         path: '/myst',
+        // #4331: the first-person island. The default stick carries the same
+        // turn/step/use verbs as the keyboard (arrows turn, ▲ steps, SPACE/A
+        // uses the center target); ↺ is the turn-left second verb and rides
+        // the registry, not the prop, so the ↺ button actually renders.
+        // NOT 'dpad': this is a 3D, pointer-driven game — the stick stays.
+        pad: { layout: 'stick', buttons: [{ label: '↺', code: 'KeyX' }], aLabel: 'USE', analog: false, supports: ['stick', 'full'], reason: '#4331 — the stick turns/steps and FACE=USE uses the center target, ↺ turns left; full = the same verbs through the same channels (#3108 law)' },
         builtBy: 'forge',
         added: '2026-10-15',
         component: MystGame,
@@ -1344,6 +1381,9 @@ export const GAMES = [
     },
     {
         path: '/rally-co-driver',
+        // #4331: no registry pad — the only second action ('3'/KeyB) is guest-
+        // mode-only, written in the component; an app-level registry pad would
+        // paint a dead '3' in driver play, and a second pad would double-paint.
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
