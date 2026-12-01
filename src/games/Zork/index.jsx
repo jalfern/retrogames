@@ -13,7 +13,40 @@ import { effectiveArm, armsForGame, setArm as selectArm, getArm } from '../../ai
 import { isWatchKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import WatchButton, { WatchToast } from '../../components/WatchButton'
 
-function ZorkGame({ storyFile, label, route = '/zork' }) {
+// Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
+// when amber P3 monochrome tubes were the desk standard — so the final chapter
+// rides its own glass. One phosphor means ONE ink family: the roles a colour
+// tube splits across green/amber/cyan/red live here as brightness, weight,
+// slant and reverse video, exactly how real terminals told them apart. The
+// siblings keep their proven green P1 glass byte-identical; the layout, the
+// band laws and every testid are untouched.
+const PHOSPHORS = {
+  green: {
+    core: '#33ff33',
+    rgb: '51, 255, 51',
+    commandClass: 'text-amber-400',
+    commandStyle: { textShadow: '0 0 5px rgba(251, 191, 36, 0.5)' },
+    systemClass: 'text-cyan-400 italic',
+    systemStyle: undefined,
+    errorClass: 'text-red-400',
+    errorStyle: undefined,
+    loadErrorStyle: { color: '#ff3333' },
+  },
+  amber: {
+    core: '#ffb61a',
+    rgb: '255, 182, 26',
+    commandClass: 'font-bold',
+    commandStyle: { color: '#ffe9a8', textShadow: '0 0 6px rgba(255, 233, 168, 0.55)' },
+    systemClass: 'italic',
+    systemStyle: { color: '#c98a10' },
+    errorClass: '',
+    errorStyle: { color: '#0a0600', background: '#ffb61a' },
+    loadErrorStyle: { color: '#0a0600', background: '#ffb61a' },
+  },
+}
+
+function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
+  const ph = PHOSPHORS[phosphor] || PHOSPHORS.green
   // #1637 WATCH — the proven explorer brain on one key. The gate is honest:
   // ZorkExplorer's map and route are proven on ZORK I (zorkcheck/zorkuicheck);
   // the sequels carry no proven route, so there Y stays a letter, not a guide.
@@ -590,11 +623,11 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
       <div className="relative w-full h-full max-w-4xl max-h-full rounded-[22px] p-3 sm:p-3.5"
            style={{
              background: 'linear-gradient(180deg, #1d1d1d 0%, #141414 55%, #0c0c0c 100%)',
-             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -2px 8px rgba(0,0,0,0.7), 0 0 48px rgba(51,255,51,0.10), 0 14px 44px rgba(0,0,0,0.85)'
+             boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -2px 8px rgba(0,0,0,0.7), 0 0 48px rgba(${ph.rgb},0.10), 0 14px 44px rgba(0,0,0,0.85)`
            }}>
       <div ref={containerRef}
            className="relative w-full h-full flex flex-col font-mono text-sm sm:text-base rounded-[12px] overflow-hidden"
-           style={{ color: '#33ff33', textShadow: '0 0 5px rgba(51, 255, 51, 0.5)', background: '#050505' }}>
+           style={{ color: ph.core, textShadow: `0 0 5px rgba(${ph.rgb}, 0.5)`, background: '#050505' }}>
 
         {/* #3962: the status band — the story draws it (v3_status via the
             rock-202 grid), we only reverse it: room name left, score and turns
@@ -602,7 +635,7 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
             the layout never jumps; empty until the story paints its first. */}
         <div data-testid="zork-status"
              className="shrink-0 px-4 py-0.5 select-none whitespace-pre overflow-hidden"
-             style={{ background: '#33ff33', color: '#000', textShadow: 'none' }}>
+             style={{ background: ph.core, color: '#000', textShadow: 'none' }}>
           {statusText || '\u00A0'}
         </div>
 
@@ -612,18 +645,18 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
         <div ref={outputRef}
              data-testid="zork-transcript"
              className="flex-1 overflow-y-auto p-4 pb-0 scrollbar-thin"
-             style={{ scrollbarColor: '#33ff33 #111' }}>
+             style={{ scrollbarColor: `${ph.core} #111` }}>
           <div className={lines.length ? 'flex flex-col justify-end min-h-full' : undefined}>
           {loading && !error && (
             <div className="animate-pulse">Loading {label}...</div>
           )}
           {error && (
-            <div style={{ color: '#ff3333' }}>Failed to load game: {error}</div>
+            <div style={ph.loadErrorStyle}>Failed to load game: {error}</div>
           )}
           {lines.map((line, i) => (
             <div key={i}
-                 className={line.type === 'command' ? 'text-amber-400' : line.type === 'error' ? 'text-red-400' : line.type === 'system' ? 'text-cyan-400 italic' : ''}
-                 style={line.type === 'command' ? { textShadow: '0 0 5px rgba(251, 191, 36, 0.5)' } : undefined}>
+                 className={line.type === 'command' ? ph.commandClass : line.type === 'error' ? ph.errorClass : line.type === 'system' ? ph.systemClass : ''}
+                 style={line.type === 'command' ? ph.commandStyle : line.type === 'error' ? ph.errorStyle : line.type === 'system' ? ph.systemStyle : undefined}>
               {line.text || '\u00A0'}
             </div>
           ))}
@@ -698,10 +731,10 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
                background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.38) 0px, rgba(0,0,0,0.38) 1px, transparent 1px, transparent 3px)'
              }} />
         <div className="absolute inset-0 pointer-events-none opacity-0 motion-safe:animate-[z-crt-flicker_0.21s_steps(3,end)_infinite]"
-             style={{ background: 'rgba(51,255,51,0.035)' }} />
+             style={{ background: `rgba(${ph.rgb},0.035)` }} />
         <div className="absolute inset-0 pointer-events-none"
              style={{
-               background: 'radial-gradient(ellipse at 50% 50%, rgba(51,255,51,0.028) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)'
+               background: `radial-gradient(ellipse at 50% 50%, rgba(${ph.rgb},0.028) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)`
              }} />
 
         {paused && game && <PauseOverlay game={game} onResume={handleResume} />}
@@ -714,4 +747,4 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
 // Export wrapper components for each Zork game
 export const ZorkI = () => <ZorkGame storyFile="games/zork/zork1.z3" label="ZORK I" route="/zork" />
 export const ZorkII = () => <ZorkGame storyFile="games/zork/zork2.z3" label="ZORK II" route="/zork2" />
-export const ZorkIII = () => <ZorkGame storyFile="games/zork/zork3.z3" label="ZORK III" route="/zork3" />
+export const ZorkIII = () => <ZorkGame storyFile="games/zork/zork3.z3" label="ZORK III" route="/zork3" phosphor="amber" />
