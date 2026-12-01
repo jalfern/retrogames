@@ -1,0 +1,354 @@
+// GRIND CITY — rider.js (#4315): the real skater.
+// Kenney Mini Skate (CC0) rides the rig: a real 7-joint GLB body whose clips
+// (skate / skate-stand / skate-air / skate-grab / crouch / jump / die / idle)
+// are sampled per frame, with poseSkater's wind-blended channels composed onto
+// the bones as offsets, and every bone slerping toward its target so nothing
+// ever snaps. The board under it is real too — a concave, kicked, gripped
+// deck with metal trucks and wheels that spin with speed — authored
+// procedurally inside the existing deck group so the shop paint contract
+// (applyDeck / applyWear on rig.mats) and grindcheck's wheel-spin law hold.
+// The primitive rig stays the fallback until the GLB lands (SSX #548 pattern):
+// until rig.hero is set, art.js poses the boxes exactly as before.
+import * as THREE from 'three'
+
+const modelUrl = () => `${(import.meta.env && import.meta.env.BASE_URL) || '/'}models/characters/skater-boy.glb`
+
+// Kenney unit → rig scale: the pack stands 0.773 m; the park's skater reads
+// ~1.05 m over the deck (head + cap on the primitive rig).
+const RIDER_SCALE = 1.36
+const RIDER_Y = 0.02                      // soles sit on the grip tape
+const RIDER_YAW = -Math.PI / 2          // model faces -Z (cap brim runs); the rig's nose is +x
+// A -90° yaw makes model -Z the ride direction: rotations about the model x/z
+// axes flip relative to a +Z-facing authoring, y and the heights do not. One
+// constant keeps every authored offset coherent with the facing it was designed
+// against (the pure compose law works in author space, the constant folds it).
+const FACE = -1
+
+// Per-state clip picks (pure — grindcheck pins every one).
+export function clipForState(s) {
+    if (s.phase === 'tumble') return 'die'
+    if (s.air) return s.airTrick && s.airTrick.grab ? 'skate-grab' : 'skate-air'
+    if (s.stall) return 'crouch'
+    if (s.grind || s.manual) return 'skate'
+    if ((s.speed || 0) > 1.2) return 'skate'
+    return 'skate-stand'
+}
+
+// Channel → bone offsets (radians / metres, model space, +Z forward, +x left).
+// C = [deckTilt, deckRoll, crouch, lean, armRx0, armRx1, armRz0, armRz1] (the
+// wind-blended D), plus twist (spin look-over) and reach (which hands hold the
+// deck: 1 lead, 2 trail, 3 both — same bitmask poseSkater already owns).
+// The multipliers are the pose GRAMMAR: crouch folds the torso over the knees,
+// spread swings the balance arms wide, swing pitches the reaching arm along the
+// deck line, twist turns shoulders and head into a spin's look-over.
+export const OFFS = {
+    rootDropPerCrouch: 0.085,           // hip compression (metres, model units)
+    legCrouch: -0.55,                  // knees drive forward as the crouch deepens
+    legSpreadKeep: 0.30,               // share of the stance splay kept under crouch
+    torsoCrouch: 0.50,                // fold at the waist
+    torsoLean: 1.15,                  // grab arch / manual lean (raw D[3])
+    headSpot: -0.22,                  // chin up while folded
+    torsoTwist: 0.52,
+    headTwist: 0.42,
+    airTuck: -0.16,                   // knees lift a touch more in the air
+    armSpread: 0.58,                  // rz → abduction
+    armPitch: 0.62,                   // rx → along-deck swing
+    reachOut: 1.30,                   // a grabbing arm goes over the rail edge
+    reachSwing: 0.55,
+    breathY: 0.0045,                  // idle life on the gate
+    breathYaw: 0.028,
+}
+
+const CLIP_CYCLE = { skate: 0.5166, idle: 1.3333 }
+
+const tmpQ = new THREE.Quaternion()
+const tmpE = new THREE.Euler()
+const tmpP = new THREE.Vector3()
+
+function sampleClip(clip, time) {
+    const pose = {}
+    for (const tr of clip.tracks) {
+        const dot = tr.name.lastIndexOf('.')
+        const bone = tr.name.slice(0, dot)
+        const prop = tr.name.slice(dot + 1)
+        if (prop !== 'quaternion' && prop !== 'position') continue
+        const v = tr.evaluate
+            ? tr.evaluate(time, new Float32Array(tr.getValueSize()))
+            : tr.createInterpolant(new Float32Array(tr.getValueSize())).evaluate(time)
+        const e = pose[bone] || (pose[bone] = {})
+        if (prop === 'position') e.p = [v[0], v[1], v[2]]
+        else e.q = [v[0], v[1], v[2], v[3]]
+    }
+    return pose
+}
+
+// Pure target composition — grindcheck drives it with a fake sampler, so the
+// pose grammar itself is provable in Node without the GLB or real THREE clips.
+export function composeHeroTargets(base, C, twist, reach, lead, t) {
+    const [crouch, lean] = [C[2], C[3]]
+    const O = OFFS
+    const out = {}
+    const bone = (name) => out[name] || (out[name] = {})
+    const qb = (name, x, y, z) => {
+        const b = base[name] && base[name].q
+        if (!b) return
+        tmpE.set(x * FACE, y, z * FACE)
+        tmpQ.setFromEuler(tmpE)
+        const q = new THREE.Quaternion(b[0], b[1], b[2], b[3]).multiply(tmpQ)
+        bone(name).q = [q.x, q.y, q.z, q.w]
+    }
+    const pb = (name, dx, dy, dz) => {
+        const b = base[name] && base[name].p
+        if (!b) return
+        bone(name).p = [b[0] + dx * FACE, b[1] + dy, b[2] + dz * FACE]
+    }
+    const breath = t === undefined ? 0 : Math.sin(t * 2.1)
+    pb('root', 0, -crouch * O.rootDropPerCrouch + breath * O.breathY, 0)
+    qb('root', 0, breath * O.breathYaw * 0.3, 0)
+    const keep = Math.max(O.legSpreadKeep, 1 - crouch * 0.6)
+    for (const [side, sgn] of [['leg-left', 1], ['leg-right', -1]]) {
+        qb(side, crouch * O.legCrouch, 0, sgn * 0.04 * crouch)
+        pb(side, 0, crouch * 0.018 * keep, 0)
+    }
+    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean, twist * O.torsoTwist, 0)
+    qb('head', crouch * O.headSpot, twist * O.headTwist, 0)
+    const names = ['arm-left', 'arm-right']
+    const sgns = [1, -1]
+    const rz = [C[6], C[7]]
+    const rx = [C[4], C[5]]
+    for (let i = 0; i < 2; i++) {
+        let spread = rz[i] * O.armSpread
+        let pitch = rx[i] * O.armPitch
+        const holding = reach & (i === lead ? 1 : 2)
+        if (holding) spread = Math.max(spread, O.reachOut)
+        qb(names[i], pitch, 0, sgns[i] * spread)
+    }
+    return out
+}
+
+// ── the real board ─────────────────────────────────────────────────────────
+// Popsicle outline; deck top at +y, tip curl, dished concave, grip slab,
+// trucks, wheels. Shares rig.mats so the shop keeps painting it.
+function deckGeometry(len, halfW, thick, { dished = 0, gripInset = 0 } = {}) {
+    const hl = len / 2
+    const s = new THREE.Shape()
+    const tipW = halfW, waist = halfW * (gripInset ? 0.9 : 0.9)
+    s.moveTo(hl, 0)
+    s.bezierCurveTo(hl - 0.05, tipW * 0.82, hl * 0.55, waist, 0, waist * 1.02)
+    s.bezierCurveTo(-hl * 0.55, waist, -hl + 0.05, tipW * 0.82, -hl, 0)
+    s.bezierCurveTo(-hl + 0.05, -tipW * 0.82, -hl * 0.55, -waist, 0, -waist * 1.02)
+    s.bezierCurveTo(hl * 0.55, -waist, hl - 0.05, -tipW * 0.82, hl, 0)
+    const geo = new THREE.ExtrudeGeometry(s, {
+        depth: thick, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 12,
+    })
+    geo.rotateX(-Math.PI / 2)
+    geo.translate(0, -thick / 2, 0)
+    geo.computeVertexNormals()
+    const pos = geo.attributes.position
+    const nrm = geo.attributes.normal
+    const KICK_AT = hl * 0.68, KICK_SPAN = hl - KICK_AT
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+        const ax = Math.abs(x)
+        const q = Math.max(0, (ax - KICK_AT) / KICK_SPAN)
+        let dy = 0.135 * q * q                       // nose/tail kick
+        if (dished && nrm.getY(i) > 0.7 && q < 0.5) { // concave, top faces, midship
+            const zz = Math.min(1, Math.abs(z) / halfW)
+            dy -= dished * (1 - zz * zz)
+        }
+        pos.setY(i, y + dy)
+    }
+    geo.computeVertexNormals()
+    return geo
+}
+
+export function buildRealBoard(rig) {
+    const { deck, mats } = rig
+    if (!deck || !mats || rig.realBoard) return
+    rig.realBoard = true
+    while (deck.children.length) {
+        const c = deck.children.pop()
+        if (c.geometry) c.geometry.dispose()
+    }
+    rig.wheels.length = 0
+    const top = 0.026
+    const deckMesh = new THREE.Mesh(deckGeometry(0.80, 0.103, 0.052, { dished: 0.011 }), mats.deck)
+    deckMesh.castShadow = true
+    deck.add(deckMesh)
+    // grip slab — sits on the deck's (dished) top and follows the kicks
+    const gripGeo = deckGeometry(0.72, 0.093, 0.014, {})
+    const gpos = gripGeo.attributes.position
+    for (let i = 0; i < gpos.count; i++) gpos.setY(i, gpos.getY(i) + top + 0.006 + 0.007)
+    gripGeo.computeVertexNormals()
+    const gripMesh = new THREE.Mesh(gripGeo, mats.grip)
+    deck.add(gripMesh)
+    // underside graphic stripe (the shop's glow rides it via applyDeck)
+    if (!mats.art) mats.art = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x000000 })
+    const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.006, 0.052),
+        mats.art,
+    )
+    stripe.position.y = -top - 0.006
+    deck.add(stripe)
+    const wheelGroup = []
+    for (const sx of [-1, 1]) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.15), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
+        plate.position.set(sx * 0.245, -top - 0.012, 0)
+        plate.castShadow = true
+        deck.add(plate)
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), mats.truck)
+        post.position.set(sx * 0.245, -top - 0.043, 0)
+        deck.add(post)
+        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.20, 10), mats.truck)
+        hangar.rotation.x = Math.PI / 2
+        hangar.position.set(sx * 0.245, -0.09, 0)
+        deck.add(hangar)
+        for (const sz of [-1, 1]) {
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.055, 16), mats.wheel)
+            w.rotation.x = Math.PI / 2                    // spin contract: rotation.y = roll (art.js poseSkater)
+            w.position.set(sx * 0.245, -0.09, sz * 0.105)
+            w.castShadow = true
+            deck.add(w)
+            wheelGroup.push(w)
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.058, 10), mats.truck)
+            cap.rotation.x = Math.PI / 2
+            cap.position.copy(w.position)
+            deck.add(cap)
+        }
+    }
+    for (const w of wheelGroup) rig.wheels.push(w)
+}
+
+// ── gear that rides the bones ──────────────────────────────────────────────
+function buildGear(rig, hero) {
+    const { head } = hero.bones
+    const lm = rig.mats
+    if (head) {
+        const helm = new THREE.Group()
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), lm.helm)
+        dome.position.y = 0.055
+        dome.castShadow = true
+        helm.add(dome)
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.11), lm.helm)
+        visor.position.set(0, 0.052, -0.085)
+        helm.add(visor)
+        helm.position.set(0, 0.115, -0.004)
+        helm.visible = false
+        head.add(helm)
+        rig.heroHelm = helm
+        const cap = new THREE.Group()
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 0.03, 12), lm.pad)
+        band.rotation.x = Math.PI / 2
+        band.position.set(0, 0.06, 0)
+        cap.add(band)
+        cap.position.set(0, 0.108, 0)
+        head.add(cap)
+        rig.heroCap = cap
+    }
+    for (let i = 0; i < hero.legBones.length; i++) {
+        const lb = hero.legBones[i]
+        const knee = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.05), lm.pad)
+        knee.position.set(0, -0.075, -0.052)
+        knee.visible = false
+        lb.add(knee)
+        rig.knees.push(knee)
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.035, 0.15), lm.foot)
+        shoe.position.set(0, -0.16, -0.03)
+        lb.add(shoe)
+        const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.045, 10), lm.sole)
+        sock.position.set(0, -0.125, -0.012)
+        lb.add(sock)
+    }
+    for (const ab of hero.armBones) {
+        const elbow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.05), lm.pad)
+        elbow.position.set(0, -0.055, -0.006)
+        elbow.visible = false
+        ab.add(elbow)
+        rig.elbows.push(elbow)
+    }
+}
+
+// ── the live rig hook ──────────────────────────────────────────────────────
+export function attachRider(rig, { ghost = false } = {}) {
+    buildRealBoard(rig)
+    if (!rig.g || rig.hero || rig.heroFailed) return Promise.resolve(false)
+    return Promise.all([
+        import('three/examples/jsm/loaders/GLTFLoader.js'),
+        fetch(modelUrl()).then((res) => { if (!res.ok) throw new Error(`skater glb ${res.status}`); return res.arrayBuffer() }),
+    ]).then(async ([mod, buf]) => {
+        const gltf = await new mod.GLTFLoader().parseAsync(buf, '')
+        const clips = {}
+        for (const a of gltf.animations) clips[a.name] = a
+        const bones = {}
+        gltf.scene.traverse((o) => { bones[o.name] = o })
+        for (const need of ['root', 'leg-left', 'leg-right', 'torso', 'arm-left', 'arm-right', 'head']) {
+            if (!bones[need]) throw new Error(`skater rig missing bone ${need}`)
+        }
+        const model = new THREE.Group()
+        model.add(gltf.scene)
+        model.scale.setScalar(RIDER_SCALE)
+        model.position.y = RIDER_Y
+        model.rotation.y = RIDER_YAW
+        if (ghost) {
+            gltf.scene.traverse((o) => {
+                if (!o.isMesh) return
+                o.material = o.material.clone()
+                o.material.color.setHex(0x6fe9ff)
+                o.material.transparent = true
+                o.material.opacity = 0.88
+                o.material.emissive = new THREE.Color(0x1899b8)
+                o.material.emissiveIntensity = 0.35
+            })
+        }
+        // the primitives stand down: body, cap and helmet are replaced.
+        for (const m of [...rig.legs, ...rig.arms, rig.torso, rig.head, rig.capTop, rig.brim]) if (m) m.visible = false
+        rig.helmG.visible = false
+        rig.capTop.visible = false
+        rig.brim.visible = false
+        const hero = {
+            model,
+            bones,
+            clips,
+            legBones: [bones['leg-left'], bones['leg-right']],
+            armBones: [bones['arm-left'], bones['arm-right']],
+            cur: {},
+            key: '',
+        }
+        rig.g.add(model)
+        rig.hero = hero
+        rig.knees.length = 0
+        rig.elbows.length = 0
+        rig.ankles.length = 0
+        buildGear(rig, hero)
+        if (rig.lastWorn) import('./art.js').then((A) => A.applyWear(rig, rig.lastWorn))
+        if (import.meta.env && import.meta.env.DEV && typeof window !== 'undefined') {
+            window.__skater = { ok: true, ghost: !!ghost, clips: Object.keys(clips).length, bones: Object.keys(bones).length }
+        }
+        // poseSkater drives it: clip sample + wind-blended channels → bones.
+        rig.heroPoseFn = (s, D, twist, t) => {
+            const clipName = clipForState(s)
+            const clip = clips[clipName] || clips.idle || clips['skate-stand']
+            const dur = CLIP_CYCLE[clipName] || clip.duration || 0
+            const base = clip ? sampleClip(clip, dur ? t % dur : 0) : {}
+            const lead = s.sw ? 1 : 0
+            const reach = (D[6] > 1.5 ? 1 : 0) | (D[7] > 1.5 ? 2 : 0)   // poseSkater's hands bitmask, re-read from the wind-blended rz spread
+            const targets = composeHeroTargets(base, D, twist, reach, lead, t)
+            const a = ghost ? 0.36 : 0.34
+            for (const name of Object.keys(targets)) {
+                const b = bones[name]
+                if (!b) continue
+                const tg = targets[name]
+                if (tg.p) { tmpP.set(tg.p[0], tg.p[1], tg.p[2]); b.position.lerp(tmpP, a) }
+                if (tg.q) { tmpQ.set(tg.q[0], tg.q[1], tg.q[2], tg.q[3]); b.quaternion.slerp(tmpQ, a) }
+            }
+        }
+        return true
+    }).catch((e) => {
+        console.error('[grindcity] skater rider load failed:', e)
+        rig.heroFailed = true
+        if (import.meta.env && import.meta.env.DEV && typeof window !== 'undefined') {
+            window.__skater = { ok: false, error: String(e && e.message || e) }
+        }
+        return false
+    })
+}

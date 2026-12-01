@@ -17,3 +17,16 @@ Kept animations Idle / Jump_Start / Jump_Idle; keyframes resampled
 (tolerance 0.001), dedup + prune. Rider 5 reuses rogue.glb (the hooded
 body) with its own colours and board — the pack ships exactly five
 bodies and the player took the fifth.
+
+Skater rig #4315 (public/models/characters/skater-boy.glb):
+Mini Skate (1.2) by Kenney (www.kenney.nl) — CC0 1.0 Universal
+Source pack: https://kenney.nl/assets/mini-skate  (pack License.txt: CC0)
+Pulled from the GitHub LFS mirror series-ai/jam-ready-assets@3537aa8b7d1ff6b6930180a6f7d2585a49684a4a,
+path kenney-mini-skate/3D/sports/Models/GLB format/, objects downloaded via
+the LFS batch API and verified against their pointer sha256:
+  skater-boy.glb   <- character-skate-boy.glb  sha256 f2540556bb1bae1aabe08de36b7e6b2c19d366a6fa0f6fd31970ad7272a413d8
+Unmodified pack GLB: full 29-clip animation set kept (skater.js uses a
+subset; the clip set is the pack's own life). One body serves the player
+and the cyan-glass ghost — the shelf byte budget (2.5 MB) keeps the girl
+body out for now; she is the natural next pull when a second real body is
+worth the headroom.

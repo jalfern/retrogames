@@ -39,6 +39,7 @@ const KEEPER_NOTES = {
 }
 import { GEMS, RAILS } from './park.js'
 import { makeCamRig, camClearance, camPose } from './camrig.js'
+import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
 const DT = FIXED_DT / 1000
@@ -387,6 +388,12 @@ const GrindCityGame = () => {
             if (c === 0xd7332e || c === 0x18b9a5) o.material.color.setHex(0x39d7ff)
         })
         ghostRig.g.visible = false
+        // #4315 — the real skater: the shelf's Kenney Mini Skate rig (CC0)
+        // rides both bodies once loaded (async; the primitives are the
+        // fallback until then, so the frame never waits on the network). The
+        // rival gets the cyan-glass treatment on the GLB materials too.
+        attachRider(rig)
+        attachRider(ghostRig, { ghost: true })
         const fx = buildParticles(scene)
         // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
         // skyline towers, lamps and signs against the walls, walkers on circuits
