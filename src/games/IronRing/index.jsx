@@ -691,27 +691,38 @@ const IronRingGame = () => {
             if (scr === 'attract') {
                 hctx.fillStyle = 'rgba(6,4,14,0.55)'; hctx.fillRect(0, 0, W, H)
                 const pulse = 0.7 + 0.3 * Math.sin(Date.now() / 320)
-                ui(Math.max(40, H * 0.11))
                 hctx.textAlign = 'center'
-                hctx.strokeStyle = 'rgba(150,40,30,0.9)'; hctx.lineWidth = Math.max(4, H * 0.012)
-                hctx.strokeText('IRON RING', W / 2, H * 0.3)
+                // Title band: slim panel up top — title + press-any-key, kept
+                // clear of the fighters' bodies (>=0.18H).
+                const tw = Math.min(W * 0.80, 1160)
+                hctx.fillStyle = 'rgba(6,4,14,0.78)'
+                hctx.fillRect(W / 2 - tw / 2, H * 0.03, tw, H * 0.145)
+                hctx.strokeStyle = 'rgba(255,210,62,0.5)'; hctx.lineWidth = 2
+                hctx.strokeRect(W / 2 - tw / 2, H * 0.03, tw, H * 0.145)
+                ui(Math.max(38, H * 0.068))
+                hctx.strokeStyle = 'rgba(150,40,30,0.9)'; hctx.lineWidth = Math.max(3, H * 0.008)
+                hctx.strokeText('IRON RING', W / 2, H * 0.088)
                 hctx.fillStyle = '#ffd23e'
-                hctx.fillText('IRON RING', W / 2, H * 0.3)
-                ui(Math.max(12, H * 0.024))
+                hctx.fillText('IRON RING', W / 2, H * 0.088)
+                ui(Math.max(12, H * 0.023))
                 hctx.fillStyle = `rgba(255,255,255,${pulse.toFixed(2)})`
-                hctx.fillText('PRESS ANY KEY', W / 2, H * 0.42)
-                hctx.fillStyle = 'rgba(200,190,255,0.85)'
-                hctx.fillText(MESSAGES[attractMsg % MESSAGES.length], W / 2, H * 0.78)
-                ui(Math.max(10, H * 0.02))
-                hctx.fillStyle = 'rgba(160,150,220,0.8)'
-                hctx.fillText(net.active ? `ROOM ${net.code || '····'}` : '1 ARCADE LADDER     2 LOCAL 2P', W / 2, H * 0.845)
+                hctx.fillText('PRESS ANY KEY', W / 2, H * 0.145)
+                // Message band: bottom-centre on a scrim, above the shared shell
+                // footer (which lives at ~0.86H) — the demo zone stays clear.
+                const bandTop = H * 0.665
+                hctx.fillStyle = 'rgba(6,4,14,0.82)'; hctx.fillRect(0, bandTop, W, H * 0.835 - bandTop)
+                hctx.fillStyle = 'rgba(255,210,62,0.9)'; hctx.fillRect(0, bandTop, W, 2)
+                ui(Math.max(10, H * 0.019))
                 // #1663 discoverability on the title card, under the coin line
                 // (net rooms own no guide — the seat rule is cpu-ladder only).
                 if (!net.active) {
-                    ui(Math.max(10, H * 0.02))
-                    hctx.fillStyle = 'rgba(255,210,62,0.85)'
-                    hctx.fillText('PRESS Y TO WATCH THE CHAMPION', W / 2, H * 0.5)
+                    hctx.fillStyle = 'rgba(255,210,62,0.92)'
+                    hctx.fillText('PRESS Y TO WATCH THE CHAMPION', W / 2, bandTop + H * 0.05)
                 }
+                hctx.fillStyle = 'rgba(255,214,120,0.95)'
+                hctx.fillText(MESSAGES[attractMsg % MESSAGES.length], W / 2, bandTop + H * 0.108)
+                hctx.fillStyle = 'rgba(205,195,255,0.95)'
+                hctx.fillText(net.active ? `ROOM ${net.code || '····'}` : '1 ARCADE LADDER     2 LOCAL 2P', W / 2, bandTop + H * 0.165)
             }
             if (scr === 'select') {
                 hctx.fillStyle = 'rgba(6,4,14,0.8)'; hctx.fillRect(0, 0, W, H)
