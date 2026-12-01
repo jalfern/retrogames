@@ -66,12 +66,13 @@
       <span class="name">SHORE</span>
       <span class="play">OPEN ▸</span>
     </div>
-    <p class="desc">A WebGPU golden-hour beach: a 2D shallow-water sim runs the swash on the GPU
-      (wetting and drying the sand, lateral momentum, real run-up and backwash), swell refracts across
-      the bar by an eikonal travel-time field, and foam is injected at the breakers then advected and
-      decayed as a persistent field — lace left on drying sand. Two-stream water colour, mirror-wet sand
-      and a ported ocean sky. Drag to look around; WASD + Q/E to fly.</p>
-    <div class="meta"><span>WEBGPU · SWE SWASH + FOAM FIELD</span><span>2026-10-20</span></div>
+    <p class="desc">A WebGPU golden-hour beach driven by a 2D well-balanced Audusse-Rusanov finite-volume
+      shallow-water sim on compute shaders (real bore steepening, fast uprush, slow draining backwash,
+      and persistent wet-sand mirror memory), eikonal Snell swell refraction across the submerged bar,
+      advected lacy sea foam with stranded sand rings, Beer-Lambert turquoise optics with emerald crest
+      subsurface scattering, an infinite horizon with golden sun-glitter and procedural clouds, and
+      synthesized Web Audio surf. Drag to look around; WASD + Q/E to fly; M for surf audio.</p>
+    <div class="meta"><span>WEBGPU · FINITE-VOLUME SWE SURF + LACE FOAM</span><span>2026-12-01</span></div>
   </a>
 
   <a class="card" id="campfire" style="margin-top:18px">
@@ -462,7 +463,7 @@
 <script>
 window.DEMO_INDEX = { demos: [
   { el: 'ocean', issues: [451, 609, 611, 612], span: '~1 h', assist: 'guided' },
-  { el: 'shore', issues: [521, 616], span: '~6 h', assist: 'guided' },
+  { el: 'shore', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [521, 616], span: '~2 h', assist: 'solo' },
   { el: 'campfire', issues: [670], span: '~7 h', assist: 'solo' },
   { el: 'mountains', issues: [671, 736, 834], span: '~15 h', assist: 'solo' },
   { el: 'storm', issues: [672], span: '~3 h', assist: 'solo' },

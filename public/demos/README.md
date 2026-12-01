@@ -112,9 +112,14 @@ peaks then rests, flake drift.
 - `fox.html` — RENARD, procedural red fox rotary gallop on Canvas 2D (#2261, the Qwen corner of the fox battle), below.
 - `horse-gemini-hd.html` — THOROUGHBRED, procedural smooth-skinned HD 3D
   thoroughbred transverse gallop in WebGL2 (guest Gemini 4 Carbon build), below.
+<<<<<<< HEAD
 - `nightmarket.html` — NIGHT MARKET, interactive Taipei-style night market
   street in raw WebGL2 with rising steam, glowing lanterns & signs, crowds, and
   sizzling stalls (guest Gemini 4 Neon build), below.
+=======
+- `shore.html` — SHORE, WebGPU golden-hour surf, Audusse-Rusanov finite-volume
+  SWE swash, lacy foam & synthesized surf audio (Gemini 4 Neon upgrade), below.
+>>>>>>> 1841dd2 (feat(demos): overhaul SHORE with Audusse-Rusanov SWE, hardware textures, lace foam & surf audio (Gemini 4 Neon))
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -449,3 +454,36 @@ wander down the street, `E` / `Space` / tap a stall to stop at its counter,
 exposes `ready`, `frames`, `pose()`, `setPose()`, `stopAtStall()`, `leaveStall()`,
 `orderCurrent()`, `stalls()`, `crowd()`, `particles()`, `audioState()`, and
 `setAutoStroll()`. Verified by `npm run nightmarketcheck`.
+
+## shore.html engine notes (#521, #616 — SHORE)
+
+Upgraded WebGPU golden-hour surf & swash demo (Gemini 4 Neon build, zero
+external libraries, zero image/audio assets, self-contained single file).
+
+Simulation & physics: a 2D well-balanced Audusse-Rusanov finite-volume
+shallow-water solver runs 4 substeps per 1/60 s frame inside a single compute
+pass over the surf/swash grid (`x: 54..122 m`, `z: -70..70 m`, `0.4 m` full /
+`0.8 m` phone-lite), conserving mass and momentum with exact lake-at-rest
+wet/dry hydrostatic reconstruction, asymmetric swash boundary-layer drag
+(fast surging uprush bores, slow draining backwash), dry back-berm sand
+percolation, and an eikonal fast-sweeping Snell travel-time field for the
+three primary swells. Breaking crests, bore convergence, and advancing swash
+lips accumulate turbulence into `hud.w`, which `cs_foam` injects, semi-
+Lagrangian-advects along `(u, v)`, decays (slower when stranded on drained
+sand so lacy foam rings persist after backwash), and packs via an isotropic
+3×3 Gaussian kernel into a hardware-filtered `rgba16float` `simTex`.
+
+Rendering, performance & audio: a 1-shot boot compute pass bakes static
+terrain height, gradients, and rip channels into `bedTex` (`rgba16float`,
+covering `z: -320..320 m`), eliminating ~20–40 per-pixel noise evaluations and
+replacing 140+ manual storage reads per water fragment with hardware-filtered
+texture fetches. Pre-allocated uniform/matrix buffers and cached MSAA render
+target views eliminate per-frame JS GC churn, holding locked 60 fps (`~16.7 ms`
+avg, `<19 ms` max) at both `1600×1000` and Retina `2400×1500` (dpr cap 1.5,
+4× MSAA). The ocean mesh stretches nonlinearly to `-1200 m` for a seamless
+horizon under Rayleigh/Mie golden-hour sky, two-layer backlit clouds,
+Beer-Lambert turquoise optics with emerald crest subsurface scattering,
+anisotropic capillary sun glitter, and synthesized Web Audio surf (unlocked on
+first interaction, toggle with `M` or `#audBtn`).
+
+Verified by `npm run shorecheck`, `npm run shoreperf`, and `npm run creditscheck`.
