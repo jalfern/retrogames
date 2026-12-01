@@ -2324,7 +2324,80 @@ and the double pays `Double Flip +160` — one hold, one announce, one double.
 The catch in the other showcase lines stays flat too (the sim clamps any air at
 360°/turns — the searched line's single flip visibly catches as well) — a
 coach beat for the flip is still a player-only ask until a teaching slice
-claims it.
+claims it. ~~until a teaching slice claims it~~ — **Claimed and shipped by
+#3941 slice 45** (see "Teach the flip" below): with the FLIP loop's showcase
+hold (#4307/#4314) showing the double in the attract and slice 45's chips
+naming it live, both halves of slice 43's recorded gap have shipped.
+
+## Teach the flip (#3941 slice 45): the ask names itself only when the air can pay it
+
+Slice 43 shipped the catch and the double and recorded the discoverability gap:
+no coach beat spoke either verb — flips were learn-by-falling. The classics'
+teaching layer prompts a trick exactly when the current trick window is open,
+and never prompts what the air can't pay (a demanded 720 that lands short is a
+slam by slice 43's own law). This slice writes that layer as two honest
+windows, computed in the sim from the SAME physics the commit pays by:
+
+- **The tells (stateOf, presentation-additive — RUN_V stays 11):**
+  `airFlipHold` (B continuous from the kick — the flag the catch extends off);
+  `flipAsk` = flip un-pressed and a FULL turn still reaches its catch inside
+  the projected air (`1020·t_land ≥ FLIP_DEG`); `dflipAsk` = the hold is
+  alive, the ask stands at one turn, and a FULL second turn reaches the
+  second catch (`1020·t_land ≥ FLIP_DEG·FLIP_MAX_TURNS − |flipRot|`).
+  `t_land` projects onto the surface UNDER the board — the very contact test
+  `land()` runs at this instant (`parkHeight(x,z)`), with G = 9.8·1.35.
+- **Why the CATCH threshold, not the pay threshold:** payout sits at
+  catch − FLIP_SLACK − pad, so the ask is strictly above money — the chip
+  never names a flip the landing refuses, and under-promises where terrain is
+  lucky (a bare pop downhill can complete a double the chip never blessed;
+  that is the chip keeping its promise discipline, not a bug). The ask's
+  death is the release lesson: hold past the true end and slice 43's
+  all-or-nothing law eats it.
+- **The beats (11th + 12th, `coach.js`, placed LAST — slice-30 doctrine):**
+  `TAP B IN AIR — FLIP`, `HOLD B — DOUBLE FLIP`. Early air belongs to the
+  grab beat until earned, falling air to the manual beat; the open face of a
+  big air is the flip's to name. Earned-quiet at the BANK — the cabinet
+  retires on `trick:Flip:` / `trick:Double Flip:` (paid events, plant:paid
+  doctrine), never on the press or `flip:extend`. The store codec grows
+  additively (`grindcity.hints.v1` keys `flip`,`dflip`; old stores stay
+  honest stores).
+- **Live-only, slice-39/43 doctrine:** neither id joins DEMO_BASE/LOOP_EXTRA/
+  DEMO_BEATS — the chips are lessons, not showcase (the FLIP loop's attract
+  hold is the bot's own press, #4307/#4314), the seven-word card is untouched,
+  and witness **19530/t1035** + searched **20602/t1276** stay byte-identical
+  (the tells are a read-view; the sim's behaviour never moved).
+
+Harness: grindcheck ALL GREEN 578 laws — eight new (roster ELEVENTH+TWELFTH;
+gate truth-table incl. the dead-hold silence on the double; live-only across
+every loop extra; the ask-law IDENTITY re-derived tick-by-tick from park
+height, vy and the doctrine constants spelled out in the check (G and the
+1020°/s rate — a shared-constant mutant slips, a re-derived one does not);
+"the ask pays what it names" — press at the LAST lit tick banks clean at six
+pop heights, hold banks Double at four; the short air never promises a double
+even where luck completes one; release kills the ask on the wire, re-press
+dark; banked-earn + codec + never-on-press wiring). Seven new mutants
+(`flipbeat`, `dflipbeat`, `askshort` (ask promises short of the catch),
+`daskdead` (dead hold lights the double), `askwire` (the tell dies),
+`noflipearn`, `nodflipearn`) each verified red — ALL MUTANTS CAUGHT 204/204.
+Two existing roster laws re-ground with reason (slice 39/43 beat-count
+assertions read `.at(-3)` / the grown id list — the seats are unchanged, the
+tail grew). Browser `grindflipcoach` 5/5: the single chip names itself in real
+DOM text before the money and retires on the bank; the double chip lights while
+`dflipAsk` is live with `720!` spoken and banks its lesson; spent beats stay
+silent while the verb still pays; zero page errors. Staging note: the double
+ask lives ~150 ms at the front of the climb (the catch threshold is strict by
+design) — a Node-side keyDown round-trip lands after it, so the hold press
+rides the wire the frame the board is climbing (slice-37 press/release
+channel; the gate behind it is pinned tick-exact in grindcheck).
+
+**Still honest:** the ask projects onto the surface beneath the board AT THIS
+INSTANT — a wall arriving underneath can end the air earlier than promised
+(the 60°+pad catch-margin absorbs modest early landings; beyond it the press
+would bail with or without the chip — the bail law is slice 43's and is
+untouched). And the beats stay live-only lessons: the attract that holds is
+the FLIP loop's showcase press (#4307/#4314), not the chip — no flip word
+joins the card, so the demo and the coach never repeat each other.
+>>>>>>> e4f083e (GrindCity slice 45: grindcheck laws + mutants + grindflipcoach browser leg + README)
 
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
