@@ -50,6 +50,19 @@ const hz2 = await hudScan()
 r.check('the attract HUD is live — the demo clock repaints the band',
     hz2.mode === 'attract' && hz2.hash !== hz.hash && hz2.text > 40, JSON.stringify({ a: hz.hash, b: hz2.hash, text: hz2.text }))
 
+// ---- attract lanes never collide (#4402) ----
+// The hint used to ride top:72% while the WATCH pill rode bottom:24%, so on the
+// 4:3 canvas the pill wrote through `Y — WATCH THE PROVEN ROUTE` (ART.md rule 6:
+// text is never drawn over the HUD or another message). Mutant: revert the hint
+// to top:72% and the rects below intersect again at every height.
+const lanes = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) } }
+    return { pill: r('[data-watch-attract="1"]'), hint: r('[data-attract-hint]') }
+})
+const lanesClear = lanes.pill && lanes.hint && lanes.hint.top >= lanes.pill.bottom - 1
+&& lanes.hint.left <= lanes.pill.left && lanes.hint.right >= lanes.pill.right
+r.check('attract hint docks below the WATCH pill, never through it (#4402)', lanesClear, JSON.stringify(lanes))
+
 // ---- real key starts the race AND the bed ----
 await page.keyboard.press('ArrowRight')
 await settle(400)
