@@ -906,6 +906,16 @@ function palaceWall(ctx, c0, decos, tick) {
 // hash-pinned, no flicker. Render only; the sim never sees it.
 function dungeonWall(ctx, c0) {
     const BH = T / 2
+    // A directional key wash across the whole wall — a lit top-left corner
+    // falling into shade at the lower-right, the same lean the palace has —
+    // so the dungeon is a plane the torches and moon pools fall ON, never one
+    // flat dark field. Cheap: one gradient.
+    const key = ctx.createLinearGradient(0, 0, RW * T, VH)
+    key.addColorStop(0, 'rgba(255,236,204,0.11)')
+    key.addColorStop(0.45, 'rgba(255,236,204,0.04)')
+    key.addColorStop(1, 'rgba(10,10,26,0.20)')
+    ctx.fillStyle = key
+    ctx.fillRect(c0 * T - 1, 0, RW * T + 2, VH)
     for (let r = 0; r * BH < VH; r++) {
         const y = r * BH
         const off = (r & 1) ? T / 2 : 0
@@ -913,22 +923,51 @@ function dungeonWall(ctx, c0) {
             const x = c * T + off - T
             const seed = c * 61 + r * 17
             const j = hash(seed), j2 = hash(seed + 1)
-            ctx.fillStyle = `rgba(${(21 + j * 8) | 0},${(21 + j2 * 6) | 0},${(40 + j * 10) | 0},0.55)`
+            ctx.fillStyle = `rgba(${(46 + j * 14) | 0},${(45 + j2 * 11) | 0},${(82 + j * 18) | 0},0.58)`
             ctx.fillRect(x, y, T - 1, BH - 1)
             // a hair of key along each bed joint so the coursing reads even unlit;
             // the joints themselves stay the darkest thing on the wall
-            ctx.fillStyle = 'rgba(160,160,200,0.06)'
+            ctx.fillStyle = 'rgba(190,190,220,0.10)'
             ctx.fillRect(x, y, T - 1, 1)
-            ctx.fillStyle = 'rgba(5,5,12,0.55)'
+            ctx.fillStyle = 'rgba(5,5,12,0.60)'
             ctx.fillRect(x, y + BH - 1, T, 1)
             ctx.fillStyle = 'rgba(5,5,12,0.35)'
             ctx.fillRect(x + T - 1, y, 1, BH)
-            // one seeded grain speck per brick — stone, not paint
-            const gx = x + 2 + ((hash(seed + 2) * (T - 4)) | 0)
-            const gy = y + 1 + ((hash(seed + 3) * (BH - 3)) | 0)
-            ctx.fillStyle = 'rgba(0,0,0,0.22)'
-            ctx.fillRect(gx, gy, 1, 1)
+            // seeded grain specks per brick — three, not one, so the stone reads
+            // as stone rather than a flat fill (one lit chip, one dark fleck)
+            for (let i = 0; i < 3; i++) {
+                const gx = x + 2 + ((hash(seed + 2 + i * 5) * (T - 4)) | 0)
+                const gy = y + 1 + ((hash(seed + 3 + i * 7) * (BH - 3)) | 0)
+                ctx.fillStyle = hash(seed + i) > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.22)'
+                ctx.fillRect(gx, gy, 1, 1)
+            }
+            // an occasional seeded crack — a thin hairline that splits a brick,
+            // deterministic (hash-pinned), so it never flickers
+            if (hash(seed * 3.7) > 0.86) {
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                const cx0 = x + 3 + ((hash(seed * 4.3) * (T - 7)) | 0)
+                ctx.moveTo(cx0, y + 1)
+                ctx.lineTo(cx0 + Math.round(hash(seed * 5.9) * 3 - 1), y + BH - 2)
+                ctx.stroke()
+            }
         }
+    }
+    // a lit foot-course at the wall's base, where it meets the floor row: a
+    // pale lip along the top, a dark band below, and a per-course stagger —
+    // the wall stands on something and reads grounded instead of floating
+    // over the pit. Drawn tightly under the ground row's own top edge.
+    const baseY = GROUND * T - 2
+    ctx.fillStyle = 'rgba(5,5,12,0.55)'
+    ctx.fillRect(c0 * T - 1, baseY - 1, RW * T + 2, 2)
+    ctx.fillStyle = 'rgba(255,236,200,0.13)'
+    ctx.fillRect(c0 * T - 1, baseY - 2, RW * T + 2, 1)
+    for (let tx = c0 * T; tx < (c0 + RW) * T; tx += 20) {
+        ctx.fillStyle = (tx / 20) % 2 ? 'rgba(26,26,46,0.55)' : 'rgba(32,32,56,0.55)'
+        ctx.fillRect(tx + 1, baseY - 6, 19, 4)
+        ctx.fillStyle = 'rgba(190,190,225,0.07)'
+        ctx.fillRect(tx + 1, baseY - 6, 19, 1)
     }
 }
 
