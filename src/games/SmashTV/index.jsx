@@ -8,6 +8,7 @@
 // 6. DEV hook + DebugKit 7. React.
 
 import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { fitStage } from '../../utils/fitCanvas'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
@@ -1201,6 +1202,30 @@ const SmashTVGame = () => {
             if (import.meta.env.DEV) { unmountDbg(); unexposeGame(); delete window.__smashTest }
         }
     }, [setMode])
+
+    // #4368 — the stage fits the viewport, not just the width cap (the #3460
+    // Asteroids / #4190 Pac-Man doctrine): `w-full max-w-[768px] aspect-[256/248]`
+    // capped only WIDTH, so at a 720px-tall shell the box grew 744px, flex-
+    // centered, and spilled ~24px past top and bottom — the canvas HUD row
+    // clipped and the SCORE/ROOM/LIVES strip sat below the fold. fitStage
+    // answers the widest box that fits BOTH axes. Width passes raw (this root
+    // has no p-4 band like Asteroids') so portrait phones answer w-full's old
+    // number unchanged; height gives 32px — the HUD strip row plus headroom.
+    useEffect(() => {
+        const fit = () => {
+            const wrap = stageRef.current
+            const parent = wrap?.parentElement
+            if (!parent) return
+            const sw = fitStage(parent.clientWidth, parent.clientHeight - 32, 256 / 248, 768)
+            if (sw > 0) {
+                wrap.style.width = `${sw}px`
+                wrap.style.height = `${sw * 248 / 256}px`
+            }
+        }
+        fit()
+        window.addEventListener('resize', fit)
+        return () => window.removeEventListener('resize', fit)
+    }, [])
 
     useEffect(() => { pausedRef.current = paused }, [paused])
 

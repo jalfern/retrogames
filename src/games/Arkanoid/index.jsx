@@ -9,6 +9,7 @@
 // the heist lesson) 3. input 4. DEV hook + DebugKit 5. React + HUD.
 
 import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { fitStage } from '../../utils/fitCanvas'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -441,6 +442,29 @@ const ArkanoidGame = () => {
             if (import.meta.env.DEV) { unmountDbg('arkanoid'); unexposeGame(); delete window.__arkTest }
         }
     }, [setMode])
+
+    // #4368 — the stage fits the viewport, not just the width cap (the #3460
+    // doctrine, same shape as Smash TV): the bare max-w chain caps WIDTH only,
+    // so short landscape windows spill the canvas past top and bottom and push
+    // the SCORE/ROUND/LIVES strip below the fold. fitStage answers the widest
+    // box that fits BOTH axes. Width passes raw (this root has no p-4 band like
+    // Asteroids') so portrait phones answer w-full's old number unchanged;
+    // height gives 32px — the HUD strip row plus headroom.
+    useEffect(() => {
+        const fit = () => {
+            const wrap = stageRef.current
+            const parent = wrap?.parentElement
+            if (!parent) return
+            const sw = fitStage(parent.clientWidth, parent.clientHeight - 32, 256 / 224, 640)
+            if (sw > 0) {
+                wrap.style.width = `${sw}px`
+                wrap.style.height = `${sw * 224 / 256}px`
+            }
+        }
+        fit()
+        window.addEventListener('resize', fit)
+        return () => window.removeEventListener('resize', fit)
+    }, [])
 
     useEffect(() => { pausedRef.current = paused }, [paused])
 
