@@ -171,6 +171,9 @@ export const MANUAL_CHECKS = [
   // npm run rtypecheck.
   "scripts/rtypecheck.mjs",
   "scripts/creditscheck.mjs",
+  // ORIZURU — browser-driven demo gate (needs the dev server);
+  // advisory from the lane: npm run cranescheck.
+  "scripts/cranescheck.mjs",
   "scripts/deepglasscheck.mjs",
   "scripts/defendercheck.mjs",
   "scripts/defusecheck.mjs",

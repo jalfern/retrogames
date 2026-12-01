@@ -1,0 +1,2767 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>ORIZURU — Origami Crane Workshop</title>
+<style>
+  :root {
+    --accent: #e05a47;
+    --gold: #eab65d;
+    --ink: rgba(18, 15, 13, 0.72);
+    --ink-strong: rgba(18, 15, 13, 0.86);
+    --line: rgba(245, 232, 212, 0.18);
+    --paper: #f6efe4;
+    --dim: rgba(246, 239, 228, 0.62);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100vh; height: 100dvh;
+    overflow: hidden; background: #1e1814;
+    font-family: ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+    color: var(--paper);
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas#gl, canvas#overlay {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  canvas#gl { z-index: 1; }
+  canvas#overlay { z-index: 2; pointer-events: none; }
+
+  #top-bar {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 5;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  #step-card {
+    pointer-events: auto;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 13px;
+    max-width: min(310px, 58vw);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+  .kicker-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 9px; letter-spacing: 0.2em; color: var(--gold); text-transform: uppercase;
+  }
+  .kicker-row .step-num { color: var(--dim); letter-spacing: 0.14em; white-space: nowrap; }
+  #step-title {
+    margin-top: 3px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+    color: #fffaf2; text-transform: uppercase;
+  }
+  #step-hint {
+    margin-top: 3px; font-size: 10px; line-height: 1.45; color: var(--dim);
+    letter-spacing: 0.02em;
+  }
+  #step-pips {
+    display: flex; gap: 4px; margin-top: 8px;
+  }
+  .pip {
+    flex: 1; height: 3px; border-radius: 99px;
+    background: rgba(246, 239, 228, 0.16);
+    transition: background 0.25s, transform 0.25s;
+  }
+  .pip.done { background: var(--gold); }
+  .pip.active { background: var(--accent); transform: scaleY(1.4); }
+
+  #top-right {
+    pointer-events: auto;
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px;
+    max-width: 46vw;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 32px; padding: 6px 10px;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--paper);
+    font: 9px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: border-color 0.2s, background 0.2s, color 0.2s;
+  }
+  .pill:hover { border-color: var(--gold); color: #fff; }
+  .pill.on { border-color: var(--accent); background: rgba(224, 90, 71, 0.24); color: #fff; }
+  .pill .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--gold);
+  }
+  .pill.muted .dot { background: rgba(246, 239, 228, 0.28); }
+
+  #workshop-bar {
+    position: fixed;
+    left: 50%;
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 10px;
+    background: var(--ink-strong);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+    max-width: calc(100vw - 24px);
+  }
+  #swatches {
+    display: flex; align-items: center; gap: 5px; padding-left: 2px;
+  }
+  .swatch {
+    width: 19px; height: 19px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 250, 242, 0.35);
+    cursor: pointer; position: relative;
+    transition: transform 0.18s, border-color 0.18s;
+    padding: 0;
+  }
+  .swatch:hover { transform: scale(1.14); }
+  .swatch.active {
+    border-color: #fff; transform: scale(1.16);
+    box-shadow: 0 0 0 2px rgba(234, 182, 93, 0.55);
+  }
+  .bar-sep { width: 1px; height: 18px; background: var(--line); flex-shrink: 0; }
+  .act-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(246, 239, 228, 0.2);
+    background: rgba(255, 250, 242, 0.08);
+    color: var(--paper);
+    font: 700 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.18s, border-color 0.18s, transform 0.12s;
+  }
+  .act-btn:hover { border-color: var(--gold); background: rgba(234, 182, 93, 0.18); }
+  .act-btn:active { transform: scale(0.96); }
+  .act-btn.primary {
+    background: linear-gradient(135deg, #e05a47, #c94735);
+    border-color: rgba(255, 220, 190, 0.45);
+    color: #fffaf4;
+    padding: 0 16px;
+  }
+  .act-btn.primary:hover { background: linear-gradient(135deg, #ea6a57, #d6513e); }
+  .act-btn.icon-only { padding: 0 10px; font-size: 12px; }
+  .act-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+  #toast {
+    position: fixed;
+    left: 50%; top: 15%;
+    transform: translate(-50%, 8px);
+    z-index: 6; pointer-events: none;
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(20, 15, 11, 0.84);
+    border: 1px solid rgba(234, 182, 93, 0.62);
+    color: #fff7e6;
+    font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase;
+    opacity: 0; transition: opacity 0.35s, transform 0.45s cubic-bezier(.2,.8,.2,1);
+    white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  #hud {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 6;
+    pointer-events: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(16, 12, 10, 0.56);
+    border: 1px solid rgba(245, 232, 212, 0.14);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    font: 9px/1.35 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(252, 246, 236, 0.88);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+
+  @media (max-width: 600px) {
+    #step-card { padding: 8px 10px; max-width: 56vw; }
+    #step-title { font-size: 11px; }
+    #step-hint { font-size: 9px; }
+    #workshop-bar {
+      gap: 6px; padding: 6px 8px;
+      bottom: max(96px, calc(env(safe-area-inset-bottom) + 92px));
+    }
+    .swatch { width: 16px; height: 16px; }
+    .act-btn { padding: 0 10px; font-size: 9px; letter-spacing: 0.12em; }
+    .act-btn.primary { padding: 0 12px; }
+    .pill { padding: 5px 8px; font-size: 8px; letter-spacing: 0.12em; }
+    #hud { font-size: 8px; padding: 4px 8px; }
+  }
+  @media (max-height: 440px) {
+    #step-hint { display: none; }
+    #step-card { padding: 6px 10px; }
+    #step-pips { margin-top: 5px; }
+    #workshop-bar {
+      bottom: max(54px, calc(env(safe-area-inset-bottom) + 50px));
+      padding: 5px 8px; gap: 6px;
+    }
+    .act-btn { min-height: 28px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+
+<div id="top-bar">
+  <div id="step-card">
+    <div class="kicker-row">
+      <span>ORIZURU · WORKSHOP</span>
+      <span class="step-num" id="step-num">1 / 9</span>
+    </div>
+    <div id="step-title">DIAGONAL FOLD</div>
+    <div id="step-hint">Drag the bottom corner up to the top, or tap Fold.</div>
+    <div id="step-pips"></div>
+  </div>
+  <div id="top-right">
+    <button class="pill" id="flock-btn" title="Switch between workbench and room view">
+      <span id="flock-label">0 FOLDED · 2 FLYING</span>
+    </button>
+    <button class="pill" id="view-btn" title="Toggle camera view (V)">BENCH</button>
+    <button class="pill" id="auto-btn" title="Auto-fold demonstration (A)">AUTO</button>
+    <button class="pill" id="audio-btn" title="Toggle workshop audio (M)">
+      <span class="dot"></span><span id="audio-label">SOUND</span>
+    </button>
+  </div>
+</div>
+
+<div id="toast">CRANE AWAKENED</div>
+
+<div id="workshop-bar">
+  <div id="swatches" aria-label="Washi paper color"></div>
+  <div class="bar-sep"></div>
+  <button class="act-btn icon-only" id="undo-btn" title="Previous fold step (Backspace)">↶</button>
+  <button class="act-btn primary" id="fold-btn" title="Complete current fold (Space)">FOLD ▸</button>
+</div>
+
+<div id="hud">DRAG CREASE TO FOLD · SPACE STEP · DRAG ROOM TO LOOK</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1. CONSTANTS, PAPER PALETTES & FOLDING STEP METADATA
+   * ========================================================================= */
+  const PAPERS = [
+    { id: 'vermilion', name: '朱 VERMILION', hex: '#d43d2c', rgb: [0.76, 0.16, 0.11], pattern: 0 },
+    { id: 'indigo',    name: '藍 INDIGO',    hex: '#224278', rgb: [0.11, 0.21, 0.42], pattern: 1 },
+    { id: 'sakura',    name: '桜 SAKURA',    hex: '#df7d95', rgb: [0.84, 0.41, 0.52], pattern: 2 },
+    { id: 'ochre',     name: '山吹 OCHRE',   hex: '#d28b1c', rgb: [0.78, 0.48, 0.09], pattern: 3 },
+    { id: 'celadon',   name: '青磁 CELADON', hex: '#4f8f76', rgb: [0.24, 0.50, 0.41], pattern: 4 },
+    { id: 'wisteria',  name: '藤 WISTERIA',  hex: '#78589c', rgb: [0.42, 0.28, 0.58], pattern: 5 },
+    { id: 'ivory',     name: '胡粉 IVORY',   hex: '#efe6d5', rgb: [0.91, 0.85, 0.74], pattern: 6 },
+  ];
+
+  const STEPS = [
+    { name: 'DIAGONAL FOLD',       hint: 'Drag the bottom corner up to the top corner, or tap Fold.' },
+    { name: 'QUARTER TRIANGLE',    hint: 'Fold the right tip across the center crease to the left.' },
+    { name: 'SQUARE BASE',         hint: 'Lift the open pocket and squash it flat into a diamond.' },
+    { name: 'KITE FOLDS',          hint: 'Fold both lower side flaps inward to meet the center line.' },
+    { name: 'PETAL FOLD',          hint: 'Lift the bottom point all the way up into the Bird Base.' },
+    { name: 'SLIM NECK & TAIL',    hint: 'Fold the lower split flaps inward to narrow neck and tail.' },
+    { name: 'INSIDE REVERSE FOLD', hint: 'Stand the crane upright and swing the neck and tail upward.' },
+    { name: 'CRANE HEAD',          hint: 'Bend the tip of the neck forward to form the crane beak.' },
+    { name: 'SPREAD THE WINGS',    hint: 'Open the wings wide to puff the back and awaken the crane!' },
+  ];
+
+  const TABLE_Y = 0.80;
+  const MAT_Y = 0.809;
+  const MAT_Z = 0.32;
+  const PAPER_R = 0.36; // Half-diagonal of square sheet on the folding mat
+  const K22 = Math.SQRT2 - 1; // tan(22.5 deg) = 0.41421356
+
+  /* =========================================================================
+   * 2. DETERMINISTIC PRNG & VECTOR / MATRIX MATH
+   * ========================================================================= */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = mulberry32(1000);
+
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+  const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInOutCubic = (t) => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+
+  function v3(x, y, z) { return [x, y, z]; }
+  function v3add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function v3sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function v3scale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+  function v3lerp(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function v3dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function v3cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function v3len(a) { return Math.hypot(a[0], a[1], a[2]); }
+  function v3norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+
+  // Rotate point p around axis (origin a -> b) by angle rad (right-hand rule)
+  function rotAxis(p, a, b, rad) {
+    const ax = v3norm(v3sub(b, a));
+    const rel = v3sub(p, a);
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const d = v3dot(ax, rel);
+    const cr = v3cross(ax, rel);
+    return [
+      a[0] + rel[0] * c + cr[0] * s + ax[0] * d * (1 - c),
+      a[1] + rel[1] * c + cr[1] * s + ax[1] * d * (1 - c),
+      a[2] + rel[2] * c + cr[2] * s + ax[2] * d * (1 - c),
+    ];
+  }
+
+  function m4ident() {
+    const m = new Float32Array(16);
+    m[0] = m[5] = m[10] = m[15] = 1;
+    return m;
+  }
+  function m4mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      o[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      o[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      o[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      o[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return o;
+  }
+  function m4persp(fovY, aspect, near, far) {
+    const f = 1 / Math.tan(fovY * 0.5);
+    const nf = 1 / (near - far);
+    const m = new Float32Array(16);
+    m[0] = f / aspect; m[5] = f;
+    m[10] = (far + near) * nf; m[11] = -1;
+    m[14] = 2 * far * near * nf;
+    return m;
+  }
+  function m4ortho(l, r, b, t, n, f) {
+    const m = new Float32Array(16);
+    m[0] = 2 / (r - l); m[5] = 2 / (t - b); m[10] = -2 / (f - n);
+    m[12] = -(r + l) / (r - l); m[13] = -(t + b) / (t - b); m[14] = -(f + n) / (f - n);
+    m[15] = 1;
+    return m;
+  }
+  function m4lookAt(eye, target, up) {
+    const z = v3norm(v3sub(eye, target));
+    const x = v3norm(v3cross(up, z));
+    const y = v3cross(z, x);
+    const m = new Float32Array(16);
+    m[0] = x[0]; m[1] = y[0]; m[2] = z[0];
+    m[4] = x[1]; m[5] = y[1]; m[6] = z[1];
+    m[8] = x[2]; m[9] = y[2]; m[10] = z[2];
+    m[12] = -v3dot(x, eye); m[13] = -v3dot(y, eye); m[14] = -v3dot(z, eye);
+    m[15] = 1;
+    return m;
+  }
+  function m4trs(pos, yaw, pitch, roll, scale) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    // R = Ry(yaw) * Rx(pitch) * Rz(roll)
+    const r00 = cy * cr + sy * sp * sr;
+    const r01 = -cy * sr + sy * sp * cr;
+    const r02 = sy * cp;
+    const r10 = cp * sr;
+    const r11 = cp * cr;
+    const r12 = -sp;
+    const r20 = -sy * cr + cy * sp * sr;
+    const r21 = sy * sr + cy * sp * cr;
+    const r22 = cy * cp;
+    const m = new Float32Array(16);
+    m[0] = r00 * scale; m[1] = r10 * scale; m[2] = r20 * scale;
+    m[4] = r01 * scale; m[5] = r11 * scale; m[6] = r21 * scale;
+    m[8] = r02 * scale; m[9] = r12 * scale; m[10] = r22 * scale;
+    m[12] = pos[0]; m[13] = pos[1]; m[14] = pos[2]; m[15] = 1;
+    return m;
+  }
+  function m4transformPoint(m, p) {
+    return [
+      m[0] * p[0] + m[4] * p[1] + m[8]  * p[2] + m[12],
+      m[1] * p[0] + m[5] * p[1] + m[9]  * p[2] + m[13],
+      m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+    ];
+  }
+  function projectToScreen(vp, p, w, h) {
+    const x = vp[0] * p[0] + vp[4] * p[1] + vp[8]  * p[2] + vp[12];
+    const y = vp[1] * p[0] + vp[5] * p[1] + vp[9]  * p[2] + vp[13];
+    const z = vp[2] * p[0] + vp[6] * p[1] + vp[10] * p[2] + vp[14];
+    const ww = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+    if (ww <= 0.001) return null;
+    const ndcX = x / ww, ndcY = y / ww, ndcZ = z / ww;
+    return {
+      x: (ndcX * 0.5 + 0.5) * w,
+      y: (0.5 - ndcY * 0.5) * h,
+      z: ndcZ,
+      w: ww,
+    };
+  }
+
+  /* =========================================================================
+   * 3. SYNTHESIZED WORKSHOP WEB AUDIO (PAPER RUSTLE, CREASE SNAP, KOTO CHIME)
+   * ========================================================================= */
+  const audio = {
+    ctx: null,
+    unlocked: false,
+    muted: false,
+    noiseBuf: null,
+    lastRustleAt: 0,
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        // Create 1.5s pink-ish paper noise buffer
+        const len = Math.floor(this.ctx.sampleRate * 1.5);
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this.noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          data[i] = (b0 + b1 + b2 + w * 0.18) * 1.4;
+        }
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      this.unlocked = true;
+    },
+    playRustle(intensity = 0.35) {
+      if (!this.unlocked || this.muted || !this.ctx || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastRustleAt < 0.055) return;
+      this.lastRustleAt = now;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.playbackRate.value = 0.85 + Math.random() * 0.35;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1600 + intensity * 1400, now);
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      const peak = clamp(intensity * 0.09, 0.015, 0.11);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(peak, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      src.connect(bp).connect(g).connect(this.ctx.destination);
+      src.start(now, Math.random() * 0.9, 0.11);
+    },
+    playCrease(stepIdx) {
+      if (!this.unlocked || this.muted || !this.ctx || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      // 1. Crisp paper slide + fingernail press
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, now);
+      bp.frequency.exponentialRampToValueAtTime(4200, now + 0.08);
+      bp.Q.value = 2.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(0.14, now + 0.012);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      src.connect(bp).connect(ng).connect(this.ctx.destination);
+      src.start(now, Math.random() * 0.7, 0.16);
+
+      // 2. Soft pentatonic koto pluck ascending with fold progress
+      const scale = [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00];
+      const freq = scale[clamp(stepIdx, 0, scale.length - 1)];
+      this._pluck(freq, now + 0.02, 0.09, 0.85);
+    },
+    playAwaken() {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Shimmering Hirajoshi / Yo pentatonic blossom arpeggio
+      const notes = [587.33, 659.25, 783.99, 880.00, 1174.66, 1318.51];
+      notes.forEach((f, i) => {
+        this._pluck(f, now + i * 0.075, 0.085 - i * 0.007, 1.5);
+      });
+      // Soft twin paper wing-flaps
+      setTimeout(() => this.playWingFlap(0.7), 220);
+      setTimeout(() => this.playWingFlap(0.85), 480);
+    },
+    playWingFlap(strength = 0.5) {
+      if (!this.unlocked || this.muted || !this.ctx || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.frequency.setValueAtTime(780, now);
+      lp.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+      lp.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.08 * strength, now + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      src.connect(lp).connect(g).connect(this.ctx.destination);
+      src.start(now, Math.random() * 0.6, 0.17);
+    },
+    playChime(pitchMul = 1.0) {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const base = [587.33, 659.25, 880.0, 987.77, 1174.66][Math.floor(Math.random() * 5)] * pitchMul;
+      this._pluck(base, now, 0.07, 1.1);
+    },
+    _pluck(freq, t, vol, dur) {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc2.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * 2, t);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(freq * 5.2, t);
+      lp.frequency.exponentialRampToValueAtTime(freq * 1.4, t + dur * 0.7);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const g2 = this.ctx.createGain();
+      g2.gain.value = 0.25;
+      osc.connect(lp);
+      osc2.connect(g2).connect(lp);
+      lp.connect(g).connect(this.ctx.destination);
+      osc.start(t); osc2.start(t);
+      osc.stop(t + dur + 0.03); osc2.stop(t + dur + 0.03);
+    },
+  };
+
+  /* =========================================================================
+   * 4. MESH BUILDER (INTERLEAVED POS(3) NORM(3) UV(2) COLOR(3) META(2) = 13)
+   * ========================================================================= */
+  const STRIDE = 13;
+  class MeshBuf {
+    constructor(capTris = 4096) {
+      this.data = new Float32Array(capTris * 3 * STRIDE);
+      this.count = 0;
+    }
+    reset() { this.count = 0; }
+    ensure(extraVerts) {
+      const need = (this.count + extraVerts) * STRIDE;
+      if (need <= this.data.length) return;
+      const next = new Float32Array(Math.max(need, this.data.length * 2));
+      next.set(this.data);
+      this.data = next;
+    }
+    tri(a, b, c, uvA, uvB, uvC, col, matId, metaY, flipNorm = false) {
+      this.ensure(3);
+      const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      let nx = ab[1] * ac[2] - ab[2] * ac[1];
+      let ny = ab[2] * ac[0] - ab[0] * ac[2];
+      let nz = ab[0] * ac[1] - ab[1] * ac[0];
+      const l = Math.hypot(nx, ny, nz) || 1;
+      const s = flipNorm ? -1 / l : 1 / l;
+      nx *= s; ny *= s; nz *= s;
+      const d = this.data;
+      let o = this.count * STRIDE;
+      const pts = [a, b, c];
+      const uvs = [uvA, uvB, uvC];
+      for (let i = 0; i < 3; i++) {
+        const p = pts[i], u = uvs[i];
+        d[o++] = p[0]; d[o++] = p[1]; d[o++] = p[2];
+        d[o++] = nx;   d[o++] = ny;   d[o++] = nz;
+        d[o++] = u[0]; d[o++] = u[1];
+        d[o++] = col[0]; d[o++] = col[1]; d[o++] = col[2];
+        d[o++] = matId; d[o++] = metaY;
+      }
+      this.count += 3;
+    }
+    quad(a, b, c, d, col, matId, metaY = 0, uvScale = [1, 1]) {
+      const u0 = [0, 0], u1 = [uvScale[0], 0], u2 = [uvScale[0], uvScale[1]], u3 = [0, uvScale[1]];
+      this.tri(a, b, c, u0, u1, u2, col, matId, metaY);
+      this.tri(a, c, d, u0, u2, u3, col, matId, metaY);
+    }
+    box(cx, cy, cz, sx, sy, sz, col, matId, metaY = 0, uvMul = 1) {
+      const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+      const x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz;
+      // +Y top
+      this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col, matId, metaY, [sx * uvMul, sz * uvMul]);
+      // -Y bottom
+      this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], col, matId, metaY, [sx * uvMul, sz * uvMul]);
+      // +Z front
+      this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, matId, metaY, [sx * uvMul, sy * uvMul]);
+      // -Z back
+      this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, matId, metaY, [sx * uvMul, sy * uvMul]);
+      // +X right
+      this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, matId, metaY, [sz * uvMul, sy * uvMul]);
+      // -X left
+      this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, matId, metaY, [sz * uvMul, sy * uvMul]);
+    }
+    cyl(cx, y0, y1, cz, r0, r1, segs, col, matId, metaY = 0) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p0 = [cx + c0 * r0, y0, cz + s0 * r0];
+        const p1 = [cx + c1 * r0, y0, cz + s1 * r0];
+        const p2 = [cx + c1 * r1, y1, cz + s1 * r1];
+        const p3 = [cx + c0 * r1, y1, cz + s0 * r1];
+        this.quad(p0, p1, p2, p3, col, matId, metaY);
+        this.tri([cx, y1, cz], p3, p2, [0.5, 0.5], [0, 1], [1, 1], col, matId, metaY);
+      }
+    }
+    slice() { return this.data.subarray(0, this.count * STRIDE); }
+  }
+
+  /* =========================================================================
+   * 5. ARTICULATED 3D ORIGAMI CRANE & 9-STEP CONTINUOUS FOLDING GEOMETRY
+   * =========================================================================
+   * Every step ends at the EXACT 3D pose where the next step begins!
+   * Also emits a 3D fold guide (creaseA, creaseB, handleStart, handleEnd, handleNow)
+   * for crisp interactive drag-to-fold and visual cues.
+   */
+
+  // Emit a paper triangle with world transform m (optional).
+  // matId = 0: single-sheet two-tone washi (colored front, warm ivory back).
+  // matId = 7: multi-ply folded crane exterior (both faces show colored patterned washi!).
+  function emitPaperTri(buf, a, b, c, uvA, uvB, uvC, paper, creaseAO, m, invertSide = false, bothColored = false) {
+    const pA = m ? m4transformPoint(m, a) : a;
+    const pB = m ? m4transformPoint(m, b) : b;
+    const pC = m ? m4transformPoint(m, c) : c;
+    const metaY = paper.pattern + clamp(creaseAO, 0, 0.92);
+    const mid = bothColored ? 7 : 0;
+    if (!invertSide) {
+      buf.tri(pA, pB, pC, uvA, uvB, uvC, paper.rgb, mid, metaY);
+    } else {
+      buf.tri(pA, pC, pB, uvA, uvC, uvB, paper.rgb, mid, metaY);
+    }
+  }
+
+  // Shared 3D Articulated Orizuru (Origami Crane) Mesh!
+  // Used BOTH for Step 9 (spread wings & inflate) AND every living flying crane in the room!
+  // Local frame: +X = forward (toward neck/beak), +Y = up, +Z = right wing, -Z = left wing.
+  // Keel sits at y = 0 so the standing crane rests cleanly on the folding mat.
+  function emitArticulatedCrane(buf, paper, m, pose) {
+    const {
+      spread = 1.0,       // 0 = flat closed wings (end of step 7/8), 1 = full 3D inflated body
+      wingL = 0.14,       // Left wing dihedral angle (rad; 0 = horizontal, +pi/2 = straight up)
+      wingR = 0.14,       // Right wing dihedral angle
+      tipFlexL = 0.10,    // Outer wingtip downward bend
+      tipFlexR = 0.10,
+      neckPitch = 0.0,    // Additional neck sway
+      headFold = 1.0,     // 0 = straight spike (end of step 7), 1 = bent crane beak (step 8+)
+      tailPitch = 0.0,
+      scale = 1.0,
+    } = pose;
+
+    const S = scale;
+    const bw = lerp(0.012, 0.088, spread) * S;   // half-width of inflated diamond body
+    const bl = 0.155 * S;                        // half-length of body keel
+    const bh = lerp(0.095, 0.132, spread) * S;   // height of back ridge peak
+    const keelY = 0.012 * S;
+    const waistY = lerp(0.082, 0.072, spread) * S;
+
+    // Core diamond body vertices
+    const keelF = [ bl * 0.72, keelY, 0];
+    const keelB = [-bl * 0.78, keelY, 0];
+    const keelM = [0, keelY * 0.5, 0];
+    const sideL = [0, waistY, -bw];
+    const sideR = [0, waistY,  bw];
+    const backPeak = [0.005 * S, bh, 0];
+    const chestF = [ bl * 0.92, waistY * 1.06, 0];
+    const rumpB  = [-bl * 0.94, waistY * 1.04, 0];
+
+    // 1. Central hollow origami pyramid body (front/back flanks + puffed diamond saddle back)
+    // Back diamond pyramid facets (outward-facing colored washi!)
+    emitPaperTri(buf, backPeak, sideL, chestF, [0.5, 0.5], [0.3, 0.5], [0.5, 0.75], paper, 0.14, m, true, true);
+    emitPaperTri(buf, backPeak, chestF, sideR, [0.5, 0.5], [0.5, 0.75], [0.7, 0.5], paper, 0.14, m, true, true);
+    emitPaperTri(buf, backPeak, rumpB, sideL,  [0.5, 0.5], [0.5, 0.25], [0.3, 0.5], paper, 0.18, m, true, true);
+    emitPaperTri(buf, backPeak, sideR, rumpB,  [0.5, 0.5], [0.7, 0.5],  [0.5, 0.25], paper, 0.18, m, true, true);
+
+    // Lower hull / belly keel flanks
+    emitPaperTri(buf, chestF, sideL, keelF, [0.5, 0.75], [0.3, 0.5], [0.5, 0.6], paper, 0.28, m, false, true);
+    emitPaperTri(buf, chestF, keelF, sideR, [0.5, 0.75], [0.5, 0.6], [0.7, 0.5], paper, 0.28, m, false, true);
+    emitPaperTri(buf, keelF, sideL, keelM,  [0.5, 0.6],  [0.3, 0.5], [0.45, 0.45], paper, 0.32, m, false, true);
+    emitPaperTri(buf, keelF, keelM, sideR,  [0.5, 0.6],  [0.55, 0.45], [0.7, 0.5], paper, 0.32, m, false, true);
+    emitPaperTri(buf, rumpB, keelB, sideL,  [0.5, 0.25], [0.5, 0.4], [0.3, 0.5], paper, 0.30, m, false, true);
+    emitPaperTri(buf, rumpB, sideR, keelB,  [0.5, 0.25], [0.7, 0.5], [0.5, 0.4], paper, 0.30, m, false, true);
+    emitPaperTri(buf, keelB, keelM, sideL,  [0.5, 0.4],  [0.45, 0.45], [0.3, 0.5], paper, 0.34, m, false, true);
+    emitPaperTri(buf, keelB, sideR, keelM,  [0.5, 0.4],  [0.7, 0.5], [0.55, 0.45], paper, 0.34, m, false, true);
+
+    // 2. Two-segment articulated origami wings (inner wing + outer wingtip crease!)
+    function emitWing(sign, ang, tipFlex) {
+      const rootF = [ bl * 0.66, waistY * 0.98, sign * bw * 0.92];
+      const rootB = [-bl * 0.68, waistY * 0.96, sign * bw * 0.92];
+      const rootM = [0, waistY, sign * bw];
+      const span1 = 0.22 * S;
+      const span2 = 0.24 * S;
+
+      // Inner wing mid-crease (hinged along rootF -> rootB)
+      const c1 = Math.cos(ang), s1 = Math.sin(ang);
+      const midF = [ bl * 0.38, waistY + span1 * s1, sign * (bw + span1 * c1)];
+      const midB = [-bl * 0.46, waistY + span1 * s1, sign * (bw + span1 * c1)];
+
+      // Outer wingtip (hinged along midF -> midB with graceful origami curve/flex)
+      const ang2 = ang - tipFlex;
+      const c2 = Math.cos(ang2), s2 = Math.sin(ang2);
+      const tip = [-bl * 0.14, midF[1] + span2 * s2, sign * (bw + span1 * c1 + span2 * c2)];
+
+      const flip = sign < 0;
+      // Inner wing panel (multi-ply folded crane wing: rich colored patterned washi on both faces!)
+      emitPaperTri(buf, rootF, rootM, midF, [0.65, 0.55], [0.5, 0.5], [0.72, 0.82], paper, 0.10, m, flip, true);
+      emitPaperTri(buf, rootM, midB, midF,  [0.5, 0.5],   [0.35, 0.80], [0.72, 0.82], paper, 0.08, m, flip, true);
+      emitPaperTri(buf, rootM, rootB, midB, [0.5, 0.5],   [0.32, 0.55], [0.35, 0.80], paper, 0.12, m, flip, true);
+      // Outer pointed wingtip panel
+      emitPaperTri(buf, midF, midB, tip,    [0.72, 0.82], [0.35, 0.80], [0.52, 1.0], paper, 0.04, m, flip, true);
+      return { midF, midB, tip };
+    }
+    const wL = emitWing(-1, wingL, tipFlexL);
+    const wR = emitWing(+1, wingR, tipFlexR);
+
+    // 3. Slender Raised Neck + Reverse-Folded Head & Beak (3D triangular prism)
+    const neckBase = [bl * 0.72, waistY * 0.78, 0];
+    const neckAng = 1.04 + neckPitch; // ~60 deg up from +X
+    const neckLen = 0.255 * S;
+    const nx = Math.cos(neckAng), ny = Math.sin(neckAng);
+    const neckTop = [neckBase[0] + nx * neckLen, neckBase[1] + ny * neckLen, 0];
+    const neckMidF = [neckBase[0] + nx * neckLen * 0.45 + 0.022 * S, neckBase[1] + ny * neckLen * 0.45 - 0.012 * S, 0];
+    const neckW = lerp(0.010, 0.022, spread) * S;
+    const neckSL = [neckBase[0] + nx * 0.05 * S, neckBase[1] + ny * 0.05 * S + 0.015 * S, -neckW];
+    const neckSR = [neckBase[0] + nx * 0.05 * S, neckBase[1] + ny * 0.05 * S + 0.015 * S,  neckW];
+    const neckTopL = [neckTop[0] - ny * 0.012 * S, neckTop[1] + nx * 0.012 * S, -neckW * 0.45];
+    const neckTopR = [neckTop[0] - ny * 0.012 * S, neckTop[1] + nx * 0.012 * S,  neckW * 0.45];
+
+    // Neck sides (crisp origami fold crease along front spine)
+    emitPaperTri(buf, neckMidF, neckSL, neckTop,  [0.7, 0.3], [0.6, 0.4], [0.85, 0.85], paper, 0.16, m, false, true);
+    emitPaperTri(buf, neckMidF, neckTop, neckSR,  [0.7, 0.3], [0.85, 0.85], [0.8, 0.4], paper, 0.16, m, false, true);
+    emitPaperTri(buf, neckSL, neckTopL, neckTop,  [0.6, 0.4], [0.78, 0.85], [0.85, 0.85], paper, 0.20, m, false, true);
+    emitPaperTri(buf, neckSR, neckTop, neckTopR,  [0.8, 0.4], [0.85, 0.85], [0.92, 0.85], paper, 0.20, m, false, true);
+    // Neck throat join to chest
+    emitPaperTri(buf, keelF, neckSL, neckMidF,    [0.5, 0.6], [0.6, 0.4], [0.7, 0.3], paper, 0.26, m, false, true);
+    emitPaperTri(buf, keelF, neckMidF, neckSR,    [0.5, 0.6], [0.7, 0.3], [0.8, 0.4], paper, 0.26, m, false, true);
+
+    // Head & Beak — hinges cleanly from straight continuation (headFold=0) to classic crane beak (headFold=1)
+    const beakLen = 0.095 * S;
+    const straightTip = [neckTop[0] + nx * beakLen, neckTop[1] + ny * beakLen, 0];
+    const headBendRad = headFold * 1.98; // ~113 deg forward & down
+    const beakTip = rotAxis(straightTip, neckTopL, neckTopR, -headBendRad);
+    const crownPt = v3lerp(
+      [neckTop[0] + nx * 0.02 * S, neckTop[1] + ny * 0.02 * S, 0],
+      [neckTop[0] + 0.018 * S, neckTop[1] + 0.022 * S, 0],
+      headFold
+    );
+    emitPaperTri(buf, neckTopL, beakTip, crownPt, [0.82, 0.85], [0.98, 0.96], [0.88, 0.92], paper, 0.12, m, false, true);
+    emitPaperTri(buf, neckTopR, crownPt, beakTip, [0.82, 0.85], [0.88, 0.92], [0.98, 0.96], paper, 0.12, m, false, true);
+    emitPaperTri(buf, neckTop, neckTopL, beakTip, [0.85, 0.85], [0.82, 0.85], [0.98, 0.96], paper, 0.22, m, false, true);
+    emitPaperTri(buf, neckTop, beakTip, neckTopR, [0.85, 0.85], [0.98, 0.96], [0.82, 0.85], paper, 0.22, m, false, true);
+
+    // 4. Slender Raised Tail (angled gracefully backward)
+    const tailBase = [-bl * 0.74, waistY * 0.76, 0];
+    const tailAng = 0.88 + tailPitch; // ~50 deg up from -X
+    const tailLen = 0.315 * S;
+    const tx = -Math.cos(tailAng), ty = Math.sin(tailAng);
+    const tailTip = [tailBase[0] + tx * tailLen, tailBase[1] + ty * tailLen, 0];
+    const tailMid = [tailBase[0] + tx * tailLen * 0.42 - 0.018 * S, tailBase[1] + ty * tailLen * 0.42 - 0.012 * S, 0];
+    const tailSL = [tailBase[0] + tx * 0.05 * S, tailBase[1] + ty * 0.05 * S + 0.014 * S, -neckW];
+    const tailSR = [tailBase[0] + tx * 0.05 * S, tailBase[1] + ty * 0.05 * S + 0.014 * S,  neckW];
+
+    emitPaperTri(buf, tailMid, tailTip, tailSL, [0.3, 0.3], [0.05, 0.95], [0.4, 0.4], paper, 0.16, m, false, true);
+    emitPaperTri(buf, tailMid, tailSR, tailTip, [0.3, 0.3], [0.4, 0.4], [0.05, 0.95], paper, 0.16, m, false, true);
+    emitPaperTri(buf, keelB, tailMid, tailSL,   [0.5, 0.4], [0.3, 0.3], [0.4, 0.4], paper, 0.26, m, false, true);
+    emitPaperTri(buf, keelB, tailSR, tailMid,   [0.5, 0.4], [0.4, 0.4], [0.3, 0.3], paper, 0.26, m, false, true);
+    emitPaperTri(buf, rumpB, tailSL, tailTip,   [0.5, 0.25], [0.4, 0.4], [0.05, 0.95], paper, 0.18, m, false, true);
+    emitPaperTri(buf, rumpB, tailTip, tailSR,   [0.5, 0.25], [0.05, 0.95], [0.4, 0.4], paper, 0.18, m, false, true);
+
+    return {
+      beakTip: m ? m4transformPoint(m, beakTip) : beakTip,
+      neckTop: m ? m4transformPoint(m, neckTop) : neckTop,
+      wingTipR: m ? m4transformPoint(m, wR.tip) : wR.tip,
+      wingTipL: m ? m4transformPoint(m, wL.tip) : wL.tip,
+      tailTip: m ? m4transformPoint(m, tailTip) : tailTip,
+    };
+  }
+
+  // Build the active folding paper mesh on the workbench for step 0..8 and progress t in [0,1].
+  // Returns { guide: { creaseA, creaseB, start, end, now }, craneMat } in WORLD space!
+  function buildWorkbenchPaper(buf, step, t, paper, dealOffset = [0, 0, 0], dealYaw = 0) {
+    const R = PAPER_R;
+    const H = R * 0.5;
+    const eps = 0.0024;
+    const et = easeInOutCubic(t);
+
+    // Base world matrix centered on the indigo folding mat
+    const matOrigin = [dealOffset[0], MAT_Y + dealOffset[1], MAT_Z + dealOffset[2]];
+    const M = m4trs(matOrigin, dealYaw, 0, 0, 1);
+
+    // Canonical diamond square corners in local mat space
+    const T  = [0, 0, -R];
+    const B  = [0, 0,  R];
+    const L  = [-R, 0, 0];
+    const Rt = [ R, 0, 0];
+    const O  = [0, 0, 0];
+    const TL = [-H, 0, -H];
+    const TR = [ H, 0, -H];
+
+    const uT = [0.5, 1], uB = [0.5, 0], uL = [0, 0.5], uR = [1, 0.5], uO = [0.5, 0.5];
+    const uTL = [0.25, 0.75], uTR = [0.75, 0.75];
+
+    let guideLocal = null;
+
+    if (step === 0) {
+      // STEP 1: Diagonal Valley Fold (Square -> Triangle)
+      // Colored face down on the static half, flips UP onto top as the bottom corner folds over!
+      const theta = Math.PI * et;
+      const B_rot = rotAxis([0, eps, R], L, Rt, theta);
+      // Slight organic paper lift on corners
+      const curl = 0.004 * (1 - et);
+      const tPt = [0, curl, -R];
+      const lPt = [-R, 0, 0];
+      const rPt = [R, 0, 0];
+      // Top static half (ivory side up, colored side down)
+      emitPaperTri(buf, lPt, tPt, rPt, uL, uT, uR, paper, 0.06, M, true);
+      // Folding bottom half: starts ivory up (theta=0), ends colored up (theta=pi)
+      emitPaperTri(buf, lPt, rPt, B_rot, uL, uR, uB, paper, 0.06 + 0.12 * et, M, true);
+
+      guideLocal = {
+        creaseA: L, creaseB: Rt,
+        start: B, end: T, now: B_rot,
+      };
+    } else if (step === 1) {
+      // STEP 2: Second Diagonal Fold (Triangle -> Quarter Triangle)
+      const theta = Math.PI * et;
+      // Left static half (2 layers)
+      emitPaperTri(buf, L, T, O, uL, uT, uO, paper, 0.08, M, true);
+      emitPaperTri(buf, [L[0], eps, L[2]], [O[0], eps, O[2]], [T[0], eps, T[2]], uL, uO, uT, paper, 0.10, M, false);
+      // Right folding half (2 layers rotating around O -> T)
+      const R0 = rotAxis([R, 0, 0], O, T, -theta);
+      const R1 = rotAxis([R, eps, 0], [0, eps, 0], [0, eps, -R], -theta);
+      emitPaperTri(buf, O, T, R0, uO, uT, uR, paper, 0.08, M, true);
+      emitPaperTri(buf, [0, eps, 0], R1, [0, eps, -R], uO, uR, uT, paper, 0.12, M, false);
+
+      guideLocal = {
+        creaseA: O, creaseB: T,
+        start: Rt, end: L, now: R1,
+      };
+    } else if (step === 2) {
+      // STEP 3: Squash Fold (Quarter Triangle -> Centered Diamond Square Base)
+      // Smoothly glides the piece +H in Z so the resulting diamond sits dead-center on the mat.
+      const shiftZ = H * et;
+      const ms = m4trs([matOrigin[0], matOrigin[1], matOrigin[2] + shiftZ], dealYaw, 0, 0, 1);
+
+      // Anchor vertices of the quarter triangle in unshifted coords
+      const pTop = [0, 0, -R];
+      const pBot = [0, 0, 0];
+      const pMid = [0, 0, -H];
+      const pLeft = [-H, 0, -H];
+      const pRight = [H, 0, -H];
+
+      // Bottom stationary wing (O - L - T -> settles into left half of square base)
+      const L_back = v3lerp([-R, 0, 0], pLeft, et);
+      emitPaperTri(buf, pBot, pTop, L_back, uO, uT, uL, paper, 0.14, ms, false);
+      // Underneath right wing opens smoothly to match
+      const R_back = v3lerp([-R, eps * 0.5, 0], pRight, et);
+      emitPaperTri(buf, pBot, R_back, pTop, uO, uR, uT, paper, 0.18, ms, false);
+
+      // Top pocket lifts up in 3D (peaks at +Y during squash!) and flattens into the diamond!
+      const liftY = Math.sin(et * Math.PI) * R * 0.55;
+      const pocketTip = v3lerp([-R, eps * 2, 0], pRight, et);
+      pocketTip[1] += liftY;
+      const spinePeak = [pMid[0], eps * 2.5 + liftY * 0.42, pMid[2]];
+      const leftCorner = v3lerp([-R, eps * 1.5, 0], pLeft, et);
+      leftCorner[1] += liftY * 0.15;
+
+      // Four crisp facets of the squashing top diamond
+      emitPaperTri(buf, pTop, spinePeak, leftCorner, uT, uO, uTL, paper, 0.12, ms, true);
+      emitPaperTri(buf, pBot, leftCorner, spinePeak, uB, uTL, uO, paper, 0.15, ms, true);
+      emitPaperTri(buf, pTop, pocketTip, spinePeak,  uT, uTR, uO, paper, 0.10, ms, true);
+      emitPaperTri(buf, pBot, spinePeak, pocketTip,  uB, uO, uTR, paper, 0.13, ms, true);
+
+      // Compute world-space guide coords with shiftZ applied
+      const gStart = [-R, eps * 2, shiftZ];
+      const gEnd = [H, eps * 2, -H + shiftZ];
+      const gNow = [pocketTip[0], pocketTip[1], pocketTip[2] + shiftZ];
+      guideLocal = {
+        creaseA: [0, eps, shiftZ], creaseB: [0, eps, -R + shiftZ],
+        start: gStart, end: gEnd, now: gNow,
+      };
+    } else if (step === 3) {
+      // STEP 4: Kite Folds (Square Base -> Narrow Kite)
+      // Exact 22.5 deg bisector creases from Bot(0,0,+H) to KL(-w, 0, -Hk) & KR(+w, 0, -Hk)
+      const w = H * (1 - K22);
+      const zK = -H * K22;
+      const pTop = [0, 0, -H], pBot = [0, 0, H], pL = [-H, 0, 0], pR = [H, 0, 0];
+      const KL = [-w, eps, zK], KR = [w, eps, zK], CK = [0, eps, zK];
+
+      // Base core diamond (stationary back + upper triangle Top-KL-KR)
+      emitPaperTri(buf, pTop, KL, KR, uT, uTL, uTR, paper, 0.10, M, false, true);
+      emitPaperTri(buf, KL, pBot, CK, uTL, uB, uO, paper, 0.20, M, false, true);
+      emitPaperTri(buf, KR, CK, pBot, uTR, uO, uB, paper, 0.20, M, false, true);
+      // Slight under-layer base thickness
+      emitPaperTri(buf, [0, 0, -H], [-w, 0, zK], [0, 0, H], uT, uTL, uB, paper, 0.26, M, false, true);
+      emitPaperTri(buf, [0, 0, -H], [0, 0, H], [w, 0, zK],  uT, uB, uTR, paper, 0.26, M, false, true);
+
+      // Left and right outer wings fold symmetrically inward by pi * et around Bot -> KL / KR!
+      const theta = Math.PI * et;
+      const L_fold = rotAxis([pL[0], eps * 1.6, pL[2]], [0, eps * 1.6, H], KL, -theta);
+      const R_fold = rotAxis([pR[0], eps * 1.6, pR[2]], [0, eps * 1.6, H], KR,  theta);
+      // Mirror lower flaps folding gently underneath for true multi-layer thickness
+      const L_under = rotAxis([pL[0], 0, pL[2]], [0, 0, H], [-w, 0, zK], -theta * 0.96);
+      const R_under = rotAxis([pR[0], 0, pR[2]], [0, 0, H], [w, 0, zK],   theta * 0.96);
+
+      emitPaperTri(buf, [0, eps * 1.6, H], KL, L_fold, uB, uTL, uL, paper, 0.08 + 0.10 * et, M, false, true);
+      emitPaperTri(buf, [0, eps * 1.6, H], R_fold, KR, uB, uR, uTR, paper, 0.08 + 0.10 * et, M, false, true);
+      emitPaperTri(buf, [0, 0, H], [-w, 0, zK], L_under, uB, uTL, uL, paper, 0.24, M, false, true);
+      emitPaperTri(buf, [0, 0, H], R_under, [w, 0, zK],  uB, uR, uTR, paper, 0.24, M, false, true);
+
+      guideLocal = {
+        creaseA: pBot, creaseB: KR,
+        start: pR, end: CK, now: R_fold,
+      };
+    } else if (step === 4) {
+      // STEP 5: Petal Fold (Narrow Kite -> Elongated Bird Base)
+      const w = H * (1 - K22);
+      const zK = -H * K22;
+      const Ldiag = H * Math.SQRT2;
+      // Smoothly re-center the elongated bird base slightly toward +Z so it stays framed
+      const recenterZ = H * 0.28 * et;
+      const ms = m4trs([matOrigin[0], matOrigin[1], matOrigin[2] + recenterZ], dealYaw, 0, 0, 1);
+
+      const pTop = [0, 0, -H], pBot = [0, 0, H];
+      const KL = [-w, eps, zK], KR = [w, eps, zK], CK = [0, eps, zK];
+
+      // Stationary lower kite body (becomes the two split legs pointing down to pBot!)
+      emitPaperTri(buf, pTop, KL, KR, uT, uTL, uTR, paper, 0.14, ms, false, true);
+      emitPaperTri(buf, KL, pBot, CK, uTL, uB, uO, paper, 0.22, ms, false, true);
+      emitPaperTri(buf, KR, CK, pBot, uTR, uO, uB, paper, 0.22, ms, false, true);
+
+      // The front lower flap lifts dramatically up 180 deg around horizontal crease KL -> KR!
+      const theta = Math.PI * et;
+      const tipRot = rotAxis([0, eps * 2.2, H], [-w, eps * 2.2, zK], [w, eps * 2.2, zK], theta);
+      // As the tip lifts, its side flaps tuck neatly inward to form the narrow elongated upper diamond
+      const flapL = v3lerp([0, eps * 2.2, zK], [-w * 0.85, eps * 2.2 + Math.sin(et * Math.PI) * 0.04, zK], Math.sin(et * Math.PI));
+      const flapR = v3lerp([0, eps * 2.2, zK], [ w * 0.85, eps * 2.2 + Math.sin(et * Math.PI) * 0.04, zK], Math.sin(et * Math.PI));
+
+      // Upper wing diamond (front petal)
+      emitPaperTri(buf, KL, tipRot, flapL, uTL, uT, uO, paper, 0.08, ms, false, true);
+      emitPaperTri(buf, KR, flapR, tipRot, uTR, uO, uT, paper, 0.08, ms, false, true);
+      emitPaperTri(buf, flapL, tipRot, flapR, uO, uT, uO, paper, 0.05, ms, false, true);
+      // Matching back wing diamond rising smoothly right beneath it
+      const tipBack = rotAxis([0, eps * 0.8, H], [-w, eps * 0.8, zK], [w, eps * 0.8, zK], theta);
+      emitPaperTri(buf, [-w, eps * 0.8, zK], [w, eps * 0.8, zK], tipBack, uTL, uTR, uT, paper, 0.16, ms, false, true);
+
+      const zEnd = zK - Ldiag;
+      guideLocal = {
+        creaseA: [-w, eps * 2, zK + recenterZ], creaseB: [w, eps * 2, zK + recenterZ],
+        start: [0, eps * 2, H + recenterZ], end: [0, eps * 2, zEnd + recenterZ],
+        now: [tipRot[0], tipRot[1], tipRot[2] + recenterZ],
+      };
+    } else if (step === 5) {
+      // STEP 6: Slim Neck & Tail Folds (Bird Base -> Slender Bird Base)
+      const w = H * (1 - K22);
+      const zK = -H * K22;
+      const Ldiag = H * Math.SQRT2;
+      const recenterZ = H * 0.28;
+      const ms = m4trs([matOrigin[0], matOrigin[1], matOrigin[2] + recenterZ], dealYaw, 0, 0, 1);
+
+      const zTop = zK - Ldiag;
+      const pWingTip = [0, eps * 2.0, zTop];
+      const pBot = [0, eps * 1.0, H];
+      const KL = [-w, eps * 1.4, zK], KR = [w, eps * 1.4, zK], CK = [0, eps * 1.8, zK];
+
+      // Upper broad wings (two layers, stay untouched)
+      emitPaperTri(buf, KL, CK, pWingTip, uTL, uO, uT, paper, 0.09, ms, false, true);
+      emitPaperTri(buf, KR, pWingTip, CK, uTR, uT, uO, paper, 0.09, ms, false, true);
+      emitPaperTri(buf, [-w, eps * 0.4, zK], [w, eps * 0.4, zK], [0, eps * 0.4, zTop], uTL, uTR, uT, paper, 0.18, ms, false, true);
+
+      // Lower split legs narrow inward (outer edges fold toward center crease!)
+      const slimW = w * 0.46;
+      const SL = [-slimW, eps * 1.6, zK];
+      const SR = [ slimW, eps * 1.6, zK];
+      const theta = Math.PI * et;
+      const L_slim = rotAxis([-w, eps * 1.8, zK], [0, eps * 1.8, H], SL, -theta);
+      const R_slim = rotAxis([ w, eps * 1.8, zK], [0, eps * 1.8, H], SR,  theta);
+
+      // Core slender split legs
+      const legGap = 0.008 * et;
+      const botL = [-legGap, eps * 1.0, H], botR = [legGap, eps * 1.0, H];
+      emitPaperTri(buf, SL, botL, CK, uTL, uB, uO, paper, 0.16, ms, false, true);
+      emitPaperTri(buf, SR, CK, botR, uTR, uO, uB, paper, 0.16, ms, false, true);
+      // Folding outer flaps narrowing the legs
+      emitPaperTri(buf, [0, eps * 1.8, H], SL, L_slim, uB, uTL, uL, paper, 0.10 + 0.10 * et, ms, false, true);
+      emitPaperTri(buf, [0, eps * 1.8, H], R_slim, SR, uB, uR, uTR, paper, 0.10 + 0.10 * et, ms, false, true);
+
+      guideLocal = {
+        creaseA: pBot, creaseB: SR,
+        start: [w, eps * 2, zK + recenterZ], end: [0, eps * 2, zK + recenterZ],
+        now: [R_slim[0], R_slim[1], R_slim[2] + recenterZ],
+      };
+    } else if (step === 6) {
+      // STEP 7: Stand Upright + Inside Reverse Fold (Raise Neck & Tail!)
+      // Smoothly stands the Slender Bird Base up into our hero 3/4 crane pose (yaw = -0.32 rad)
+      // while swinging the front slender spike up into the Neck and rear spike up into the Tail!
+      const standT = easeOutCubic(clamp(et / 0.55, 0, 1));
+      const raiseT = smoothstep(clamp((et - 0.12) / 0.88, 0, 1));
+
+      // Interpolate from lying flat on the mat to standing upright at the exact Step 8 crane pose!
+      const craneScale = 1.05;
+      const yaw = lerp(0, -0.35, standT) + dealYaw;
+      const tiltRoll = lerp(Math.PI * 0.5, 0, standT); // Lies on side at t=0, stands upright at t=1!
+      const liftY = lerp(0.025, 0, standT);
+      const mCrane = m4trs([matOrigin[0], matOrigin[1] + liftY, matOrigin[2]], yaw, 0, tiltRoll, 1);
+
+      // During raiseT: neck swings from tucked downward (-1.45 rad) up to proud +1.04 rad;
+      // tail swings from tucked downward (-1.45 rad) up to graceful +0.88 rad!
+      const neckDelta = lerp(-2.25, 0.0, raiseT);
+      const tailDelta = lerp(-2.15, 0.0, raiseT);
+      const pts = emitArticulatedCrane(buf, paper, mCrane, {
+        spread: 0.0,
+        wingL: 1.44, // Wings upright side-by-side
+        wingR: 1.44,
+        tipFlexL: 0.02,
+        tipFlexR: 0.02,
+        neckPitch: neckDelta,
+        headFold: 0.0,
+        tailPitch: tailDelta,
+        scale: craneScale,
+      });
+
+      // Compute start/end world guide positions for dragging the neck upward!
+      const mEnd = m4trs(matOrigin, -0.35 + dealYaw, 0, 0, 1);
+      const neckStartW = m4transformPoint(mCrane, [0.16, 0.04, 0.02]);
+      const neckEndW = m4transformPoint(mEnd, [0.26, 0.34, 0.0]);
+      const pivotW = m4transformPoint(mEnd, [0.10, 0.07, 0.0]);
+      return {
+        guide: {
+          creaseA: [pivotW[0], pivotW[1], pivotW[2] - 0.06],
+          creaseB: [pivotW[0], pivotW[1], pivotW[2] + 0.06],
+          start: neckStartW, end: neckEndW, now: pts.beakTip,
+        },
+        craneMat: mCrane,
+      };
+    } else if (step === 7) {
+      // STEP 8: Crane Head Reverse Fold (Bend the Beak!)
+      const craneScale = 1.05;
+      const mCrane = m4trs(matOrigin, -0.35 + dealYaw, 0, 0, 1);
+      const pts = emitArticulatedCrane(buf, paper, mCrane, {
+        spread: 0.0,
+        wingL: 1.44,
+        wingR: 1.44,
+        tipFlexL: 0.02,
+        tipFlexR: 0.02,
+        neckPitch: 0.0,
+        headFold: et,
+        tailPitch: 0.0,
+        scale: craneScale,
+      });
+
+      const tipStart = m4transformPoint(mCrane, [0.305, 0.395, 0]);
+      const tipEnd   = m4transformPoint(mCrane, [0.345, 0.275, 0]);
+      return {
+        guide: {
+          creaseA: [pts.neckTop[0], pts.neckTop[1], pts.neckTop[2] - 0.04],
+          creaseB: [pts.neckTop[0], pts.neckTop[1], pts.neckTop[2] + 0.04],
+          start: tipStart, end: tipEnd, now: pts.beakTip,
+        },
+        craneMat: mCrane,
+      };
+    } else {
+      // STEP 9: Spread the Wings & Inflate the Back -> Exact Living Crane Pose!
+      const craneScale = 1.05;
+      const mCrane = m4trs(matOrigin, -0.35 + dealYaw, 0, 0, 1);
+      const wingAng = lerp(1.44, 0.14, et);
+      const tipFlex = lerp(0.02, 0.12, et);
+      const pts = emitArticulatedCrane(buf, paper, mCrane, {
+        spread: et,
+        wingL: wingAng,
+        wingR: wingAng,
+        tipFlexL: tipFlex,
+        tipFlexR: tipFlex,
+        neckPitch: 0.04 * et,
+        headFold: 1.0,
+        tailPitch: 0.03 * et,
+        scale: craneScale,
+      });
+
+      const wStart = m4transformPoint(mCrane, [0.0, 0.52, 0.06]);
+      const wEnd   = m4transformPoint(mCrane, [-0.02, 0.14, 0.52]);
+      const hingeA = m4transformPoint(mCrane, [0.10, 0.08, 0.06]);
+      const hingeB = m4transformPoint(mCrane, [-0.10, 0.08, 0.06]);
+      return {
+        guide: {
+          creaseA: hingeA, creaseB: hingeB,
+          start: wStart, end: wEnd, now: pts.wingTipR,
+        },
+        craneMat: mCrane,
+      };
+    }
+
+    // Transform local guide coords to world space for steps 0..5
+    return {
+      guide: {
+        creaseA: m4transformPoint(M, guideLocal.creaseA),
+        creaseB: m4transformPoint(M, guideLocal.creaseB),
+        start:   m4transformPoint(M, guideLocal.start),
+        end:     m4transformPoint(M, guideLocal.end),
+        now:     m4transformPoint(M, guideLocal.now),
+      },
+      craneMat: M,
+    };
+  }
+
+  /* =========================================================================
+   * 6. STATIC WORKSHOP ROOM GEOMETRY (TATAMI, SHOJI, CYPRESS TABLE, PROPS)
+   * ========================================================================= */
+  function buildWorkshopRoom() {
+    const buf = new MeshBuf(3200);
+    const RW = 4.6, RH = 4.7, Z_BACK = -3.6, Z_FRONT = 4.2;
+
+    // 1. Tatami Floor (y = 0) — 6 mats with woven rush texture (matId = 2)
+    const tatamiCol = [0.76, 0.72, 0.55];
+    buf.quad([-RW, 0, Z_FRONT], [RW, 0, Z_FRONT], [RW, 0, Z_BACK], [-RW, 0, Z_BACK], tatamiCol, 2, 0, [6, 5]);
+    // Dark green cloth tatami borders (heri)
+    const heriCol = [0.16, 0.24, 0.19];
+    for (let gx = -RW; gx <= RW + 0.01; gx += RW / 2) {
+      buf.box(gx, 0.002, (Z_BACK + Z_FRONT) * 0.5, 0.055, 0.004, Z_FRONT - Z_BACK, heriCol, 6, 0);
+    }
+    for (let gz = Z_BACK; gz <= Z_FRONT + 0.01; gz += (Z_FRONT - Z_BACK) / 3) {
+      buf.box(0, 0.002, gz, RW * 2, 0.004, 0.055, heriCol, 6, 0);
+    }
+
+    // 2. Warm Juraku Clay Plaster Walls (matId = 4)
+    const wallCol = [0.76, 0.68, 0.56];
+    const woodDark = [0.24, 0.15, 0.09];
+    const woodCedar = [0.46, 0.30, 0.18];
+    const woodHinoki = [0.64, 0.45, 0.27];
+
+    // Right wall (+X) & Front wall (+Z) & Back wall segments around shoji
+    buf.quad([RW, 0, Z_BACK], [RW, 0, Z_FRONT], [RW, RH, Z_FRONT], [RW, RH, Z_BACK], wallCol, 4, 0, [4, 3]);
+    buf.quad([RW, 0, Z_FRONT], [-RW, 0, Z_FRONT], [-RW, RH, Z_FRONT], [RW, RH, Z_FRONT], wallCol, 4, 0, [5, 3]);
+    // Back wall upper header + right plaster bay + left pillar bay
+    buf.quad([-RW, 3.45, Z_BACK], [RW, 3.45, Z_BACK], [RW, RH, Z_BACK], [-RW, RH, Z_BACK], wallCol, 4, 0, [5, 1]);
+    buf.quad([-RW, 0, Z_BACK], [RW, 0, Z_BACK], [RW, 0.32, Z_BACK], [-RW, 0.32, Z_BACK], woodDark, 1, 0, [5, 0.3]);
+    buf.quad([2.15, 0.32, Z_BACK], [RW, 0.32, Z_BACK], [RW, 3.45, Z_BACK], [2.15, 3.45, Z_BACK], wallCol, 4, 0, [2, 2]);
+    buf.quad([-RW, 0.32, Z_BACK], [-3.35, 0.32, Z_BACK], [-3.35, 3.45, Z_BACK], [-RW, 3.45, Z_BACK], wallCol, 4, 0, [1, 2]);
+
+    // Left wall (-X): shoji window bay in center-back, plaster toward front
+    buf.quad([-RW, 3.45, Z_FRONT], [-RW, 3.45, Z_BACK], [-RW, RH, Z_BACK], [-RW, RH, Z_FRONT], wallCol, 4, 0, [4, 1]);
+    buf.quad([-RW, 0, Z_FRONT], [-RW, 0, Z_BACK], [-RW, 0.42, Z_BACK], [-RW, 0.42, Z_FRONT], woodDark, 1, 0, [4, 0.3]);
+    buf.quad([-RW, 0.42, Z_FRONT], [-RW, 0.42, 1.55], [-RW, 3.45, 1.55], [-RW, 3.45, Z_FRONT], wallCol, 4, 0, [2, 2]);
+
+    // 3. Glowing Shoji Translucent Rice Paper Screens (matId = 3) + Cedar Kumiko Lattice!
+    const shojiCol = [1.0, 0.94, 0.80];
+    // Back shoji panel (-3.35 .. 2.15, y: 0.32 .. 3.45)
+    buf.quad([-3.35, 0.32, Z_BACK + 0.03], [2.15, 0.32, Z_BACK + 0.03], [2.15, 3.45, Z_BACK + 0.03], [-3.35, 3.45, Z_BACK + 0.03], shojiCol, 3, 0, [3, 2]);
+    // Back shoji kumiko lattice bars
+    const bx0 = -3.35, bx1 = 2.15, by0 = 0.32, by1 = 3.45;
+    for (let i = 0; i <= 10; i++) {
+      const x = lerp(bx0, bx1, i / 10);
+      const thick = (i === 0 || i === 5 || i === 10) ? 0.065 : 0.024;
+      buf.box(x, (by0 + by1) * 0.5, Z_BACK + 0.055, thick, by1 - by0, 0.045, woodCedar, 1, 0);
+    }
+    for (let j = 0; j <= 6; j++) {
+      const y = lerp(by0, by1, j / 6);
+      const thick = (j === 0 || j === 6) ? 0.07 : 0.022;
+      buf.box((bx0 + bx1) * 0.5, y, Z_BACK + 0.055, bx1 - bx0, thick, 0.045, woodCedar, 1, 0);
+    }
+    // Lower kickboard panel (koshita) on shoji
+    buf.box((bx0 + bx1) * 0.5, 0.56, Z_BACK + 0.045, bx1 - bx0, 0.48, 0.035, woodCedar, 1, 0);
+
+    // Left shoji window (-X wall, z: -3.2 .. 1.55, y: 0.42 .. 3.45)
+    buf.quad([-RW + 0.03, 0.42, 1.55], [-RW + 0.03, 0.42, -3.2], [-RW + 0.03, 3.45, -3.2], [-RW + 0.03, 3.45, 1.55], shojiCol, 3, 1, [3, 2]);
+    for (let i = 0; i <= 8; i++) {
+      const z = lerp(-3.2, 1.55, i / 8);
+      const thick = (i === 0 || i === 4 || i === 8) ? 0.065 : 0.022;
+      buf.box(-RW + 0.055, 1.935, z, 0.045, 3.03, thick, woodCedar, 1, 0);
+    }
+    for (let j = 0; j <= 6; j++) {
+      const y = lerp(0.42, 3.45, j / 6);
+      const thick = (j === 0 || j === 6) ? 0.065 : 0.022;
+      buf.box(-RW + 0.055, y, -0.825, 0.045, thick, 4.75, woodCedar, 1, 0);
+    }
+
+    // 4. Timber Pillars (Hashira), Ceiling Planks & Exposed Rafters (Hari)
+    const ceilCol = [0.48, 0.36, 0.25];
+    buf.quad([-RW, RH, Z_BACK], [RW, RH, Z_BACK], [RW, RH, Z_FRONT], [-RW, RH, Z_FRONT], ceilCol, 1, 0, [5, 5]);
+    // Corner and wall structural posts
+    for (const [px, pz] of [[-RW + 0.09, Z_BACK + 0.09], [RW - 0.09, Z_BACK + 0.09], [2.18, Z_BACK + 0.08], [-3.38, Z_BACK + 0.08], [-RW + 0.07, 1.54], [RW - 0.09, 0.5]]) {
+      buf.box(px, RH * 0.5, pz, 0.16, RH, 0.18, woodDark, 1, 0);
+    }
+    // Exposed ceiling rafters
+    for (let rz = Z_BACK + 0.8; rz < Z_FRONT - 0.4; rz += 1.45) {
+      buf.box(0, RH - 0.12, rz, RW * 2, 0.18, 0.15, woodDark, 1, 0);
+    }
+    // Horizontal lintel rail (nageshi) around room
+    buf.box(0, 3.48, Z_BACK + 0.07, RW * 2, 0.11, 0.12, woodDark, 1, 0);
+    buf.box(-RW + 0.07, 3.48, (Z_BACK + Z_FRONT) * 0.5, 0.12, 0.11, Z_FRONT - Z_BACK, woodDark, 1, 0);
+    buf.box(RW - 0.07, 3.48, (Z_BACK + Z_FRONT) * 0.5, 0.12, 0.11, Z_FRONT - Z_BACK, woodDark, 1, 0);
+
+    // 5. Right-Wall Display Alcove Shelf (Tokonoma accent) + Ceramic Vase
+    buf.box(RW - 0.26, 1.38, -1.25, 0.44, 0.055, 1.85, woodCedar, 1, 0);
+    buf.box(RW - 0.24, 1.18, -2.02, 0.36, 0.36, 0.05, woodDark, 1, 0);
+    buf.box(RW - 0.24, 1.18, -0.48, 0.36, 0.36, 0.05, woodDark, 1, 0);
+    // Ceramic stoneware vase on shelf
+    buf.cyl(RW - 0.26, 1.41, 1.58, -1.75, 0.07, 0.105, 12, [0.24, 0.28, 0.32], 6, 0);
+    buf.cyl(RW - 0.26, 1.58, 1.72, -1.75, 0.105, 0.055, 12, [0.24, 0.28, 0.32], 6, 0);
+    buf.cyl(RW - 0.26, 1.72, 1.80, -1.75, 0.055, 0.068, 12, [0.28, 0.32, 0.35], 6, 0);
+    // Minimalist plum branch rising from vase
+    buf.box(RW - 0.26, 2.02, -1.72, 0.018, 0.52, 0.018, woodDark, 6, 0);
+    buf.box(RW - 0.30, 2.15, -1.62, 0.014, 0.26, 0.014, woodDark, 6, 0);
+    // Two tiny display cranes resting on the shelf
+    emitArticulatedCrane(buf, PAPERS[0], m4trs([RW - 0.28, 1.41, -1.15], 2.55, 0, 0, 0.46), { spread: 1, wingL: 0.22, wingR: 0.22 });
+    emitArticulatedCrane(buf, PAPERS[3], m4trs([RW - 0.26, 1.41, -0.78], 2.05, 0, 0, 0.42), { spread: 1, wingL: 0.18, wingR: 0.18 });
+
+    // 6. Hanging Senbazuru Crimson Silk Thread near back-right shoji bay
+    const sx = 2.62, sz = -2.75;
+    buf.cyl(sx, 1.45, RH - 0.12, sz, 0.005, 0.005, 6, [0.76, 0.16, 0.15], 6, 0);
+    buf.cyl(sx + 0.42, 1.72, RH - 0.12, sz + 0.22, 0.005, 0.005, 6, [0.76, 0.16, 0.15], 6, 0);
+
+    // 7. Hinoki Cypress Workbench Table (centered at x=0, z=0.32, top y = TABLE_Y = 0.80)
+    const TW = 2.08, TD = 1.18, TT = 0.068;
+    buf.box(0, TABLE_Y - TT * 0.5, MAT_Z, TW, TT, TD, woodHinoki, 1, 0, 1.6);
+    // Under-apron rails
+    buf.box(0, TABLE_Y - TT - 0.045, MAT_Z - TD * 0.42, TW - 0.22, 0.09, 0.04, woodCedar, 1, 0);
+    buf.box(0, TABLE_Y - TT - 0.045, MAT_Z + TD * 0.42, TW - 0.22, 0.09, 0.04, woodCedar, 1, 0);
+    // Four sturdy tapered joinery legs down to tatami
+    for (const [lx, lz] of [[-0.88, MAT_Z - 0.46], [0.88, MAT_Z - 0.46], [-0.88, MAT_Z + 0.46], [0.88, MAT_Z + 0.46]]) {
+      buf.box(lx, (TABLE_Y - TT) * 0.5, lz, 0.075, TABLE_Y - TT, 0.075, woodCedar, 1, 0);
+    }
+    // Lower leg cross stretchers
+    buf.box(-0.88, 0.18, MAT_Z, 0.045, 0.045, 0.92, woodCedar, 1, 0);
+    buf.box( 0.88, 0.18, MAT_Z, 0.045, 0.045, 0.92, woodCedar, 1, 0);
+    buf.box(0, 0.18, MAT_Z - 0.46, 1.76, 0.045, 0.045, woodCedar, 1, 0);
+
+    // 8. Indigo-Dyed Linen Folding Mat on Workbench (high contrast for washi paper!)
+    const matCol = [0.09, 0.13, 0.21];
+    buf.box(0, TABLE_Y + 0.004, MAT_Z, 0.96, 0.008, 0.82, matCol, 5, 0, 2.5);
+    // Thin warm gold border trim around mat
+    const brassCol = [0.74, 0.58, 0.30];
+    buf.box(0, TABLE_Y + 0.0085, MAT_Z - 0.405, 0.96, 0.002, 0.009, brassCol, 6, 0);
+    buf.box(0, TABLE_Y + 0.0085, MAT_Z + 0.405, 0.96, 0.002, 0.009, brassCol, 6, 0);
+    buf.box(-0.475, TABLE_Y + 0.0085, MAT_Z, 0.009, 0.002, 0.82, brassCol, 6, 0);
+    buf.box( 0.475, TABLE_Y + 0.0085, MAT_Z, 0.009, 0.002, 0.82, brassCol, 6, 0);
+
+    // 9. Fanned Stack of Washi Papers on Left Side of Workbench
+    const stackX = -0.74, stackZ = MAT_Z + 0.04;
+    for (let i = 0; i < PAPERS.length; i++) {
+      const p = PAPERS[(PAPERS.length - 1 - i) % PAPERS.length];
+      const sy = TABLE_Y + 0.003 + i * 0.0034;
+      const ang = (i - 3) * 0.055;
+      const sm = m4trs([stackX + (i % 2) * 0.008, sy, stackZ + (i - 3) * 0.006], ang, 0, 0, 1);
+      const s = 0.145;
+      emitPaperTri(buf, [-s, 0, -s], [-s, 0, s], [s, 0, s], [0, 0], [0, 1], [1, 1], p, 0.05, sm, false);
+      emitPaperTri(buf, [-s, 0, -s], [s, 0, s], [s, 0, -s], [0, 0], [1, 1], [1, 0], p, 0.05, sm, false);
+    }
+
+    // 10. Bamboo Bone Folder (Hera) & Ceramic Yunomi Tea Cup on Right Side of Workbench
+    const heraCol = [0.85, 0.75, 0.52];
+    const hm = m4trs([0.66, TABLE_Y + 0.006, MAT_Z + 0.18], 0.22, 0, 0, 1);
+    const ha = m4transformPoint(hm, [-0.014, 0, -0.15]);
+    const hb = m4transformPoint(hm, [ 0.014, 0, -0.15]);
+    const hc = m4transformPoint(hm, [ 0.011, 0,  0.14]);
+    const hd = m4transformPoint(hm, [-0.011, 0,  0.14]);
+    const ht = m4transformPoint(hm, [ 0.0, 0.003, 0.18]);
+    buf.quad(ha, hd, hc, hb, heraCol, 1, 0);
+    buf.tri(hd, ht, hc, [0, 0], [0.5, 1], [1, 0], heraCol, 1, 0);
+
+    // Ceramic Yunomi Teacup + Green Matcha surface
+    const cupX = 0.74, cupZ = MAT_Z - 0.26;
+    buf.cyl(cupX, TABLE_Y, TABLE_Y + 0.095, cupZ, 0.036, 0.044, 14, [0.22, 0.24, 0.26], 6, 0);
+    buf.cyl(cupX, TABLE_Y + 0.082, TABLE_Y + 0.086, cupZ, 0.039, 0.039, 12, [0.32, 0.44, 0.22], 6, 0);
+    // Wooden coaster under cup
+    buf.cyl(cupX, TABLE_Y, TABLE_Y + 0.007, cupZ, 0.058, 0.056, 14, woodDark, 1, 0);
+
+    return buf;
+  }
+
+  /* =========================================================================
+   * 7. LIVING CRANE FLOCK PHYSICS & HANGING SENBAZURU
+   * ========================================================================= */
+  class FlyingCrane {
+    constructor(opts) {
+      this.id = opts.id;
+      this.paperIdx = opts.paperIdx;
+      this.paper = PAPERS[this.paperIdx];
+      this.pos = [...opts.pos];
+      this.vel = [...opts.vel];
+      this.yaw = opts.yaw ?? Math.atan2(this.vel[2], this.vel[0]);
+      this.pitch = 0;
+      this.roll = 0;
+      this.scale = opts.scale ?? 1.05;
+      this.phase = opts.phase ?? 'flying'; // 'awakening' | 'flying'
+      this.awakenT = 0;
+      this.flapPhase = opts.flapPhase ?? rng() * Math.PI * 2;
+      this.flapFreq = 3.2 + rng() * 0.7;
+      this.glideTimer = 1.5 + rng() * 3.0;
+      this.gliding = false;
+      this.orbitAngle = opts.orbitAngle ?? rng() * Math.PI * 2;
+      this.orbitDir = rng() < 0.5 ? 1 : -1;
+      this.orbitR = 1.55 + rng() * 1.45;
+      this.prefY = 1.85 + rng() * 1.65;
+      this.boost = 0;       // Excited flutter burst when tapped!
+      this.userFolded = !!opts.userFolded;
+      this.screenPos = null;
+    }
+
+    update(dt, flock, tNow) {
+      if (this.phase === 'awakening') {
+        this.awakenT += dt;
+        const u = clamp(this.awakenT / 1.55, 0, 1);
+        const eu = easeInOutCubic(u);
+        // Vigorous initial wingbeats lifting gracefully off the folding mat!
+        this.flapPhase += dt * (7.2 - 2.0 * u) * Math.PI * 2 * 0.52;
+        const climb = Math.sin(u * Math.PI * 0.5);
+        this.pos[1] = MAT_Y + climb * 1.28 + Math.sin(this.flapPhase) * 0.03 * u;
+        this.pos[0] = lerp(0, Math.cos(this.orbitAngle) * 0.85, eu);
+        this.pos[2] = lerp(MAT_Z, MAT_Z - 0.55 - Math.sin(u * Math.PI) * 0.35, eu);
+        this.yaw = lerp(-0.35, this.orbitAngle + Math.PI * 0.45, eu);
+        this.pitch = Math.sin(u * Math.PI) * 0.28;
+        this.roll = Math.sin(u * Math.PI) * -0.22;
+        if (u >= 1) {
+          this.phase = 'flying';
+          const spd = 1.15;
+          this.vel = [Math.cos(this.yaw) * spd, 0.18, -Math.sin(this.yaw) * spd];
+        }
+        return;
+      }
+
+      // Active fluttering vs serene gliding cadence
+      this.boost = Math.max(0, this.boost - dt * 1.4);
+      this.glideTimer -= dt;
+      if (this.glideTimer <= 0) {
+        this.gliding = !this.gliding && this.boost < 0.15;
+        this.glideTimer = this.gliding ? (1.1 + rng() * 1.6) : (1.8 + rng() * 2.5);
+      }
+
+      const activeFlap = !this.gliding || this.boost > 0.1 || this.vel[1] > 0.18;
+      const freq = this.flapFreq * (1 + this.boost * 1.35) * (activeFlap ? 1.0 : 0.25);
+      this.flapPhase += dt * freq * Math.PI * 2 * 0.48;
+
+      // Gentle room-circling thermal path + boid separation
+      this.orbitAngle += dt * (0.34 + 0.08 * Math.sin(tNow * 0.3 + this.id)) * this.orbitDir;
+      const targetX = Math.cos(this.orbitAngle) * this.orbitR - 0.25;
+      const targetZ = Math.sin(this.orbitAngle) * (this.orbitR * 0.82) - 0.45;
+      const targetY = this.prefY + Math.sin(tNow * 0.7 + this.id * 1.7) * 0.42 + this.boost * 0.45;
+
+      let ax = (targetX - this.pos[0]) * 0.85;
+      let ay = (targetY - this.pos[1]) * 1.15;
+      let az = (targetZ - this.pos[2]) * 0.85;
+
+      // Soft separation from sibling cranes
+      for (let i = 0; i < flock.length; i++) {
+        const o = flock[i];
+        if (o === this || o.phase !== 'flying') continue;
+        const dx = this.pos[0] - o.pos[0];
+        const dy = this.pos[1] - o.pos[1];
+        const dz = this.pos[2] - o.pos[2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < 0.95 && d2 > 0.0001) {
+          const inv = (0.95 - d2) / Math.sqrt(d2);
+          ax += dx * inv * 1.9;
+          ay += dy * inv * 1.4;
+          az += dz * inv * 1.9;
+        }
+      }
+
+      // Soft room wall, ceiling, floor & worktable keep-out
+      if (this.pos[0] < -3.3) ax += (-3.3 - this.pos[0]) * 4.0;
+      if (this.pos[0] >  3.3) ax -= (this.pos[0] - 3.3) * 4.0;
+      if (this.pos[2] < -2.7) az += (-2.7 - this.pos[2]) * 4.0;
+      if (this.pos[2] >  2.5) az -= (this.pos[2] - 2.5) * 4.0;
+      if (this.pos[1] <  1.35) ay += (1.35 - this.pos[1]) * 5.0;
+      if (this.pos[1] >  3.85) ay -= (this.pos[1] - 3.85) * 4.0;
+
+      // Wingbeat micro-lift pulse
+      if (activeFlap) {
+        ay += -Math.cos(this.flapPhase) * 0.42;
+      }
+
+      this.vel[0] += ax * dt;
+      this.vel[1] += ay * dt;
+      this.vel[2] += az * dt;
+
+      // Keep graceful airspeed in [0.78, 1.85] m/s
+      const spd = Math.hypot(this.vel[0], this.vel[1], this.vel[2]) || 0.001;
+      const targetSpd = 1.08 + this.boost * 0.72 + (this.gliding ? 0.14 : 0);
+      const newSpd = lerp(spd, targetSpd, clamp(dt * 3.0, 0, 1));
+      this.vel[0] = (this.vel[0] / spd) * newSpd;
+      this.vel[1] = clamp((this.vel[1] / spd) * newSpd, -0.75, 0.85);
+      this.vel[2] = (this.vel[2] / spd) * newSpd;
+
+      this.pos[0] = clamp(this.pos[0] + this.vel[0] * dt, -3.9, 3.9);
+      this.pos[1] = clamp(this.pos[1] + this.vel[1] * dt, 1.15, 4.15);
+      this.pos[2] = clamp(this.pos[2] + this.vel[2] * dt, -3.1, 3.2);
+
+      // Smooth heading, pitch & aerodynamic banking roll!
+      // Note: local crane nose faces +X, and m4trs rotates +X by (cos(yaw), 0, -sin(yaw))
+      const desiredYaw = Math.atan2(-this.vel[2], this.vel[0]);
+      let dYaw = desiredYaw - this.yaw;
+      while (dYaw >  Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      this.yaw += dYaw * clamp(dt * 4.8, 0, 1);
+
+      const horiz = Math.hypot(this.vel[0], this.vel[2]) || 0.001;
+      const desiredPitch = clamp(Math.atan2(this.vel[1], horiz) * 0.65, -0.35, 0.38);
+      this.pitch = lerp(this.pitch, desiredPitch, clamp(dt * 5.0, 0, 1));
+
+      const desiredRoll = clamp(-dYaw * 1.45, -0.58, 0.58);
+      this.roll = lerp(this.roll, desiredRoll, clamp(dt * 4.2, 0, 1));
+    }
+
+    emit(buf) {
+      const glidingFactor = (this.gliding && this.boost < 0.1 && this.phase === 'flying') ? 0.18 : 1.0;
+      const amp = (this.phase === 'awakening' ? 0.68 : (0.56 + this.boost * 0.25)) * glidingFactor;
+      const s = Math.sin(this.flapPhase);
+      const sLag = Math.sin(this.flapPhase - 0.62); // Wingtip flex trails main hinge!
+      const wingAng = 0.16 + s * amp;
+      const tipFlex = 0.10 + sLag * 0.34 * glidingFactor;
+      const m = m4trs(this.pos, this.yaw, this.roll, this.pitch, 1);
+      emitArticulatedCrane(buf, this.paper, m, {
+        spread: 1.0,
+        wingL: wingAng,
+        wingR: wingAng,
+        tipFlexL: tipFlex,
+        tipFlexR: tipFlex,
+        neckPitch: -s * 0.06 * glidingFactor,
+        headFold: 1.0,
+        tailPitch: s * 0.05 * glidingFactor,
+        scale: this.scale,
+      });
+    }
+  }
+
+  /* =========================================================================
+   * 8. WEBGL2 SHADERS & RENDERING PIPELINE
+   * ========================================================================= */
+  const glCanvas = document.getElementById('gl');
+  const ovCanvas = document.getElementById('overlay');
+  const ovCtx = ovCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl2', {
+    antialias: true, alpha: false, depth: true, preserveDrawingBuffer: true,
+  });
+  if (!gl) {
+    document.getElementById('step-title').textContent = 'WEBGL2 REQUIRED';
+    document.getElementById('step-hint').textContent = 'Your browser does not support WebGL2.';
+    return;
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh) + '\n' + src);
+    }
+    return sh;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  // --- Shadow Map Program ---
+  const shadowProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uLightVP;
+    void main() { gl_Position = uLightVP * vec4(aPos, 1.0); }`,
+    `#version 300 es
+    precision mediump float;
+    void main() {}`
+  );
+
+  // --- Main Sunlit Workshop + Procedural Washi Shader ---
+  const mainProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec2 aUV;
+    layout(location=3) in vec3 aCol;
+    layout(location=4) in vec2 aMeta;
+    uniform mat4 uVP;
+    uniform mat4 uLightVP;
+    out vec3 vPos;
+    out vec3 vNorm;
+    out vec2 vUV;
+    out vec3 vCol;
+    out vec2 vMeta;
+    out vec4 vLightPos;
+    void main() {
+      vPos = aPos;
+      vNorm = aNorm;
+      vUV = aUV;
+      vCol = aCol;
+      vMeta = aMeta;
+      vLightPos = uLightVP * vec4(aPos + aNorm * 0.012, 1.0);
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vPos;
+    in vec3 vNorm;
+    in vec2 vUV;
+    in vec3 vCol;
+    in vec2 vMeta;
+    in vec4 vLightPos;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform float uTime;
+    uniform sampler2D uShadowMap;
+    out vec4 fragColor;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+
+    float sampleShadow(vec4 lp, float ndl) {
+      vec3 sc = lp.xyz / lp.w * 0.5 + 0.5;
+      if (sc.x < 0.01 || sc.x > 0.99 || sc.y < 0.01 || sc.y > 0.99 || sc.z > 0.995) return 1.0;
+      float bias = max(0.0014 * (1.0 - ndl), 0.00055);
+      vec2 texel = vec2(1.0 / 2048.0);
+      float s = 0.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          float d = texture(uShadowMap, sc.xy + vec2(x, y) * texel * 1.35).r;
+          s += (sc.z - bias <= d) ? 1.0 : 0.0;
+        }
+      }
+      return s / 9.0;
+    }
+
+    // Traditional Japanese Washi motifs (Seigaiha, Sakura, Gold leaf, Asanoha, Shibori)
+    vec3 washiPattern(vec3 baseCol, vec2 uv, float patId) {
+      float fiber = vnoise(uv * 42.0) * 0.5 + vnoise(uv * 130.0) * 0.5;
+      vec3 col = baseCol * (0.91 + 0.16 * fiber);
+      vec3 gold = vec3(0.96, 0.78, 0.34);
+      vec3 cream = vec3(0.96, 0.92, 0.85);
+      int pid = int(floor(patId + 0.05));
+      if (pid == 0) {
+        // Vermilion + delicate hand-scattered kinpaku gold leaf flecks
+        vec2 g = floor(uv * 22.0);
+        float h = hash21(g);
+        if (h > 0.83) {
+          vec2 f = fract(uv * 22.0) - 0.5;
+          float flake = smoothstep(0.16, 0.05, length(f + vec2(h - 0.9, fract(h * 19.0) - 0.5) * 0.35));
+          col = mix(col, gold, flake * 0.82);
+        }
+      } else if (pid == 1) {
+        // Indigo Seigaiha (concentric ocean waves)
+        vec2 p = uv * vec2(7.0, 12.0);
+        if (mod(floor(p.y), 2.0) > 0.5) p.x += 0.5;
+        vec2 f = fract(p) - vec2(0.5, 0.0);
+        float r = length(f);
+        float rings = smoothstep(0.05, 0.0, abs(fract(r * 4.5) - 0.5) - 0.06);
+        col = mix(col, cream * 0.92, rings * 0.34);
+      } else if (pid == 2) {
+        // Sakura blossom flecks
+        vec2 g = floor(uv * 11.0), f = fract(uv * 11.0) - 0.5;
+        if (hash21(g) > 0.58) {
+          float a = atan(f.y, f.x);
+          float r = length(f);
+          float petal = smoothstep(0.20 + 0.06 * cos(a * 5.0), 0.11, r);
+          col = mix(col, vec3(1.0, 0.94, 0.95), petal * 0.58);
+        }
+      } else if (pid == 3) {
+        // Gold ochre diagonal woven linen + subtle gold glint
+        float wv = sin((uv.x + uv.y) * 110.0) * 0.5 + 0.5;
+        col = mix(col, gold * 1.08, wv * 0.18);
+      } else if (pid == 4) {
+        // Celadon Asanoha-inspired geometric lattice
+        vec2 p = fract(uv * 9.0) - 0.5;
+        float d1 = abs(p.x), d2 = abs(p.y), d3 = abs(p.x + p.y) * 0.707, d4 = abs(p.x - p.y) * 0.707;
+        float line = smoothstep(0.032, 0.008, min(min(d1, d2), min(d3, d4)));
+        col = mix(col, cream, line * 0.28);
+      } else if (pid == 5) {
+        // Wisteria with delicate silver-gold speckles
+        float sp = smoothstep(0.88, 0.96, hash21(floor(uv * 28.0)));
+        col = mix(col, vec3(0.96, 0.92, 0.98), sp * 0.70);
+      } else {
+        // Ivory gold-flecked museum washi
+        float sp = smoothstep(0.86, 0.95, hash21(floor(uv * 22.0)));
+        col = mix(col, gold, sp * 0.72);
+      }
+      return col;
+    }
+
+    void main() {
+      int matId = int(floor(vMeta.x + 0.5));
+      bool isPaper = (matId == 0 || matId == 7);
+      vec3 N = normalize(vNorm);
+      if (isPaper && !gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vPos);
+      vec3 L = normalize(uSunDir);
+
+      // Material albedo & roughness
+      vec3 albedo = vCol;
+      float rough = 0.75;
+      float ao = 1.0;
+
+      if (isPaper) {
+        // matId 0: single-sheet two-tone washi; matId 7: folded multi-ply crane (colored outside both faces!)
+        float patId = floor(vMeta.y);
+        float creaseAO = fract(vMeta.y);
+        ao = 1.0 - creaseAO * 0.52;
+        if (matId == 7 || gl_FrontFacing) {
+          albedo = washiPattern(vCol, vUV, patId);
+          if (matId == 7 && !gl_FrontFacing) albedo *= 0.92;
+        } else {
+          float fib = vnoise(vUV * 48.0) * 0.5 + vnoise(vUV * 120.0) * 0.5;
+          albedo = vec3(0.93, 0.88, 0.80) * (0.93 + 0.10 * fib);
+        }
+        rough = 0.58;
+      } else if (matId == 1) {
+        // Hinoki Cypress / Cedar Wood Grain
+        float g = sin(vUV.x * 16.0 + vnoise(vUV * vec2(3.0, 12.0)) * 5.0) * 0.5 + 0.5;
+        float fine = vnoise(vUV * vec2(8.0, 48.0));
+        albedo = vCol * (0.82 + 0.20 * g + 0.07 * fine);
+        rough = 0.44;
+      } else if (matId == 2) {
+        // Woven Tatami Rush
+        float weave = sin(vUV.x * 210.0) * 0.5 + 0.5;
+        float band = vnoise(vUV * vec2(6.0, 26.0));
+        albedo = vCol * (0.85 + 0.10 * weave + 0.08 * band);
+        rough = 0.85;
+      } else if (matId == 3) {
+        // Shoji Translucent Sunlit Rice Paper with gentle swaying exterior bamboo silhouettes!
+        float sway = sin(uTime * 0.85 + vPos.y * 0.7) * 0.09;
+        vec2 bUV = vUV + vec2(sway * (vPos.y * 0.35), 0.0);
+        // Soft bamboo stalks & clustered leaves outside
+        float stalk1 = smoothstep(0.032, 0.012, abs(bUV.x - 0.75 - sin(bUV.y * 2.5) * 0.04));
+        float stalk2 = smoothstep(0.026, 0.010, abs(bUV.x - 1.85 + sin(bUV.y * 2.0) * 0.05));
+        float leaves = smoothstep(0.62, 0.80, vnoise(bUV * vec2(4.2, 5.5) + vec2(0.0, -0.3))) * smoothstep(0.15, 0.85, bUV.y * 0.6);
+        float sil = clamp((stalk1 + stalk2) * 0.48 + leaves * 0.32, 0.0, 0.46);
+        float sunGlow = smoothstep(1.8, 0.0, length(vUV - vec2(1.1, 1.25)));
+        float fiber = vnoise(vUV * 65.0) * 0.05;
+        vec3 warmGlow = mix(vec3(1.02, 0.84, 0.60), vec3(1.48, 1.18, 0.78), sunGlow) - fiber;
+        vec3 litShoji = warmGlow * (1.0 - sil * 0.58);
+        vec3 mapped = litShoji / (1.0 + litShoji * 0.40);
+        fragColor = vec4(pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+        return;
+      } else if (matId == 4) {
+        // Warm Juraku Clay Plaster
+        float grain = vnoise(vUV * 28.0) * 0.06 + vnoise(vUV * 90.0) * 0.04;
+        float heightGrad = smoothstep(0.0, 4.5, vPos.y);
+        albedo = vCol * (0.88 + grain) * mix(0.84, 1.02, heightGrad);
+        rough = 0.92;
+      } else if (matId == 5) {
+        // Indigo-Dyed Linen Folding Mat
+        float w1 = sin(vUV.x * 180.0) * sin(vUV.y * 180.0) * 0.5 + 0.5;
+        float mottle = vnoise(vUV * 12.0);
+        albedo = vCol * (0.82 + 0.16 * mottle + 0.06 * w1);
+        rough = 0.80;
+      }
+
+      // Rich Golden-Hour Workshop Lighting: strong warm sun vs cool-warm shaded cedar
+      float ndl = dot(N, L);
+      float diff = max(ndl, 0.0);
+      float sh = sampleShadow(vLightPos, max(ndl, 0.0));
+      vec3 sunCol = vec3(1.62, 1.18, 0.72);
+      vec3 skyCol = vec3(0.30, 0.30, 0.34);
+      vec3 bounceCol = vec3(0.24, 0.16, 0.10);
+
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 ambient = mix(bounceCol, skyCol, hemi) * ao;
+
+      // Warm shoji side-fill from -X / -Z windows
+      float shojiFill = max(dot(N, normalize(vec3(-0.7, 0.25, -0.65))), 0.0) * 0.26;
+      ambient += vec3(0.88, 0.68, 0.42) * shojiFill * ao;
+
+      // Specular highlight (soft satin for wood/paper)
+      vec3 H = normalize(L + V);
+      float specPow = mix(54.0, 12.0, rough);
+      float spec = pow(max(dot(N, H), 0.0), specPow) * (1.0 - rough) * 0.30 * sh;
+
+      // Subsurface translucent glow when sunlit from behind thin Washi paper!
+      vec3 sss = vec3(0.0);
+      if (isPaper) {
+        float backLit = max(-ndl, 0.0) * 0.44 + pow(max(dot(V, -L), 0.0), 3.0) * 0.30;
+        sss = albedo * sunCol * backLit * (0.35 + 0.65 * sh) * 0.62;
+      }
+
+      vec3 color = albedo * (ambient + sunCol * diff * sh) + sunCol * spec + sss;
+
+      // Delicate warm sunlight room haze (kept subtle so cranes pop sharply against shoji!)
+      float dist = length(uCamPos - vPos);
+      float fog = 1.0 - exp(-dist * dist * 0.0028);
+      vec3 fogCol = vec3(0.42, 0.31, 0.21);
+      color = mix(color, fogCol, clamp(fog, 0.0, 0.22));
+
+      // ACES Filmic Tone Mapping + Gamma
+      color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
+      fragColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+    }`
+  );
+
+  // --- Volumetric Sunbeams Program ---
+  const beamProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec2 aUV;
+    uniform mat4 uVP;
+    out vec2 vUV;
+    void main() {
+      vUV = aUV;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision mediump float;
+    in vec2 vUV;
+    uniform float uTime;
+    out vec4 fragColor;
+    void main() {
+      float edge = sin(vUV.x * 3.14159);
+      float fade = smoothstep(0.0, 0.18, vUV.y) * smoothstep(1.0, 0.12, vUV.y);
+      float shimmer = 0.88 + 0.12 * sin(vUV.x * 9.0 + uTime * 0.4);
+      float alpha = edge * edge * fade * shimmer * 0.075;
+      fragColor = vec4(1.0, 0.86, 0.58, alpha);
+    }`
+  );
+
+  // --- Floating Dust Motes & Awakening Shimmer Particles Program ---
+  const ptProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec4 aCol;
+    layout(location=2) in float aSize;
+    uniform mat4 uVP;
+    uniform float uDpr;
+    out vec4 vCol;
+    void main() {
+      vCol = aCol;
+      vec4 clip = uVP * vec4(aPos, 1.0);
+      gl_Position = clip;
+      gl_PointSize = clamp((aSize * uDpr * 260.0) / max(clip.w, 0.35), 2.0, 26.0);
+    }`,
+    `#version 300 es
+    precision mediump float;
+    in vec4 vCol;
+    out vec4 fragColor;
+    void main() {
+      vec2 d = gl_PointCoord - 0.5;
+      float r = length(d) * 2.0;
+      if (r > 1.0) discard;
+      float glow = pow(1.0 - r, 2.2);
+      fragColor = vec4(vCol.rgb, vCol.a * glow);
+    }`
+  );
+
+  // --- Shadow Map Framebuffer (2048x2048 DEPTH_COMPONENT24) ---
+  const SHADOW_RES = 2048;
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_RES, SHADOW_RES, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const shadowFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  function createMeshVAO(initialData, usage) {
+    const vao = gl.createVertexArray();
+    const vbo = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    if (initialData) gl.bufferData(gl.ARRAY_BUFFER, initialData, usage);
+    const bytes = STRIDE * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, bytes, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, bytes, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, bytes, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, bytes, 32);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, bytes, 44);
+    gl.bindVertexArray(null);
+    return { vao, vbo };
+  }
+
+  // Static Workshop Room VAO
+  const roomMesh = buildWorkshopRoom();
+  const roomVAO = createMeshVAO(roomMesh.slice(), gl.STATIC_DRAW);
+  const roomVertCount = roomMesh.count;
+
+  // Dynamic Origami + Cranes VAO (updated each frame)
+  const dynBuf = new MeshBuf(6000);
+  const dynVAO = createMeshVAO(null, gl.DYNAMIC_DRAW);
+
+  // Volumetric Sunbeam Quads VAO (4 angled sunbeams slanting from shoji windows!)
+  const beamData = [];
+  function addBeam(ox, oy, oz, dir, w, len) {
+    const d = v3norm(dir);
+    const side = v3norm(v3cross(d, [0, 1, 0]));
+    const p0 = v3sub([ox, oy, oz], v3scale(side, w * 0.5));
+    const p1 = v3add([ox, oy, oz], v3scale(side, w * 0.5));
+    const end = v3add([ox, oy, oz], v3scale(d, len));
+    const p2 = v3add(end, v3scale(side, w * 0.85));
+    const p3 = v3sub(end, v3scale(side, w * 0.85));
+    const push = (p, u, v) => beamData.push(p[0], p[1], p[2], u, v);
+    push(p0, 0, 0); push(p1, 1, 0); push(p2, 1, 1);
+    push(p0, 0, 0); push(p2, 1, 1); push(p3, 0, 1);
+  }
+  const sunRayDir = [0.62, -0.68, 0.39];
+  addBeam(-4.35, 3.15, -1.65, sunRayDir, 1.35, 6.2);
+  addBeam(-4.35, 2.95,  0.10, sunRayDir, 1.25, 5.8);
+  addBeam(-1.85, 3.25, -3.45, sunRayDir, 1.40, 6.2);
+  addBeam( 0.55, 3.20, -3.45, sunRayDir, 1.30, 5.9);
+
+  const beamVAO = gl.createVertexArray();
+  const beamVBO = gl.createBuffer();
+  gl.bindVertexArray(beamVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, beamVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(beamData), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+  gl.bindVertexArray(null);
+  const beamVertCount = beamData.length / 5;
+
+  // Floating Dust Motes + Golden Awakening Sparkles VAO
+  const MAX_PTS = 240;
+  const ptArr = new Float32Array(MAX_PTS * 8);
+  const ptVAO = gl.createVertexArray();
+  const ptVBO = gl.createBuffer();
+  gl.bindVertexArray(ptVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, ptArr.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 28);
+  gl.bindVertexArray(null);
+
+  // Ambient dust motes + teacup steam + burst sparkles
+  const dustMotes = [];
+  for (let i = 0; i < 95; i++) {
+    dustMotes.push({
+      x: (rng() - 0.5) * 6.4,
+      y: 0.7 + rng() * 3.4,
+      z: (rng() - 0.5) * 5.6 - 0.3,
+      ph: rng() * Math.PI * 2,
+      spd: 0.25 + rng() * 0.45,
+      size: 0.045 + rng() * 0.055,
+    });
+  }
+  const sparkles = [];
+  function spawnSparkles(pos, count, col = [1.0, 0.88, 0.52]) {
+    for (let i = 0; i < count; i++) {
+      const a = rng() * Math.PI * 2;
+      const up = 0.25 + rng() * 0.95;
+      const spd = 0.2 + rng() * 0.65;
+      sparkles.push({
+        x: pos[0] + (rng() - 0.5) * 0.22,
+        y: pos[1] + (rng() - 0.5) * 0.14,
+        z: pos[2] + (rng() - 0.5) * 0.22,
+        vx: Math.cos(a) * spd,
+        vy: up,
+        vz: Math.sin(a) * spd,
+        life: 0.85 + rng() * 0.9,
+        maxLife: 1.75,
+        col,
+        size: 0.07 + rng() * 0.06,
+      });
+    }
+  }
+
+  // Uniform locations
+  const uShadowLVP = gl.getUniformLocation(shadowProg, 'uLightVP');
+  const uMainVP = gl.getUniformLocation(mainProg, 'uVP');
+  const uMainLVP = gl.getUniformLocation(mainProg, 'uLightVP');
+  const uMainCam = gl.getUniformLocation(mainProg, 'uCamPos');
+  const uMainSun = gl.getUniformLocation(mainProg, 'uSunDir');
+  const uMainTime = gl.getUniformLocation(mainProg, 'uTime');
+  const uMainShadow = gl.getUniformLocation(mainProg, 'uShadowMap');
+  const uBeamVP = gl.getUniformLocation(beamProg, 'uVP');
+  const uBeamTime = gl.getUniformLocation(beamProg, 'uTime');
+  const uPtVP = gl.getUniformLocation(ptProg, 'uVP');
+  const uPtDpr = gl.getUniformLocation(ptProg, 'uDpr');
+
+  const SUN_DIR = v3norm([-0.58, 0.72, -0.38]);
+  const LIGHT_VP = m4mul(
+    m4ortho(-2.7, 2.7, -2.4, 2.4, 0.5, 15.0),
+    m4lookAt(v3scale(SUN_DIR, 6.2), [0, 0.95, 0.12], [0, 1, 0])
+  );
+
+  /* =========================================================================
+   * 9. WORKSHOP STATE, INTERACTION & CAMERA CONTROLLER
+   * ========================================================================= */
+  const state = {
+    step: 0,                // 0..8
+    foldProgress: 0,        // 0..1 continuous fold progress for current step
+    foldVel: 0,
+    snapping: 0,            // 0 = idle/drag, 1 = snapping to 1.0, -1 = springing back to 0.0
+    paperIdx: 0,
+    dealT: 1.0,             // Fresh paper slide-in animation (0 -> 1)
+    foldedCount: 0,
+    autoFold: false,
+    autoPause: 0,
+    cameraMode: 'bench',    // 'bench' | 'room'
+    // Camera spherical orbit around target
+    camYaw: 0.06,
+    camPitch: 0.44,
+    camDist: 1.48,
+    camTarget: [0.0, 0.96, 0.24],
+    goalYaw: 0.06,
+    goalPitch: 0.44,
+    goalDist: 1.48,
+    goalTarget: [0.0, 0.96, 0.24],
+    userOrbited: false,
+    frames: 0,
+    time: 0,
+    lastGuide: null,
+    lastVP: m4ident(),
+    width: 1,
+    height: 1,
+    dpr: 1,
+  };
+
+  // Start with 2 serene workshop cranes gently soaring in the sunlit rafters!
+  const flock = [
+    new FlyingCrane({
+      id: 1, paperIdx: 1, pos: [-1.15, 2.35, -1.25], vel: [0.95, 0.05, 0.55],
+      orbitAngle: 0.4, scale: 1.02, userFolded: false,
+    }),
+    new FlyingCrane({
+      id: 2, paperIdx: 3, pos: [1.35, 2.85, -0.95], vel: [-0.88, -0.04, 0.62],
+      orbitAngle: 3.4, scale: 0.96, userFolded: false,
+    }),
+  ];
+  let nextCraneId = 3;
+
+  // Hanging Senbazuru cranes gently turning on silk threads by the back-right window
+  const hangingCranes = [
+    { x: 2.62, y: 2.85, z: -2.75, paperIdx: 0, ph: 0.2 },
+    { x: 2.62, y: 2.35, z: -2.75, paperIdx: 2, ph: 1.6 },
+    { x: 2.62, y: 1.85, z: -2.75, paperIdx: 3, ph: 3.1 },
+    { x: 3.04, y: 2.60, z: -2.53, paperIdx: 4, ph: 0.9 },
+    { x: 3.04, y: 2.08, z: -2.53, paperIdx: 5, ph: 2.4 },
+  ];
+
+  // Camera presets
+  function updateBenchFraming() {
+    if (state.cameraMode === 'room') {
+      state.goalTarget = [0.0, 1.85, -0.35];
+      state.goalDist = 4.15;
+      if (!state.userOrbited) {
+        state.goalYaw = 0.22;
+        state.goalPitch = 0.14;
+      }
+      return;
+    }
+    // Bench view smoothly frames both the folding mat and the sunlit shoji room + soaring cranes behind it!
+    const compact = state.width < 600;
+    const stepZoom = state.step >= 6 ? 1.18 : (state.step >= 3 ? 1.24 : 1.44);
+    state.goalDist = stepZoom * (compact ? 1.24 : 1.0);
+    state.goalTarget = [0.0, state.step >= 6 ? 1.02 : 0.96, MAT_Z - 0.06];
+    if (!state.userOrbited) {
+      state.goalYaw = state.step >= 6 ? 0.14 : 0.06;
+      state.goalPitch = state.step >= 6 ? 0.32 : 0.44;
+    }
+  }
+
+  /* =========================================================================
+   * 10. UI ELEMENTS & SYNCHRONIZATION
+   * ========================================================================= */
+  const elStepNum = document.getElementById('step-num');
+  const elStepTitle = document.getElementById('step-title');
+  const elStepHint = document.getElementById('step-hint');
+  const elPips = document.getElementById('step-pips');
+  const elFlockLabel = document.getElementById('flock-label');
+  const elViewBtn = document.getElementById('view-btn');
+  const elAutoBtn = document.getElementById('auto-btn');
+  const elAudioBtn = document.getElementById('audio-btn');
+  const elAudioLabel = document.getElementById('audio-label');
+  const elSwatches = document.getElementById('swatches');
+  const elUndoBtn = document.getElementById('undo-btn');
+  const elFoldBtn = document.getElementById('fold-btn');
+  const elToast = document.getElementById('toast');
+
+  // Build 9 step progress pips
+  const pipEls = [];
+  for (let i = 0; i < STEPS.length; i++) {
+    const p = document.createElement('div');
+    p.className = 'pip';
+    elPips.appendChild(p);
+    pipEls.push(p);
+  }
+
+  // Build 7 washi color swatches
+  const swatchEls = [];
+  PAPERS.forEach((p, idx) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (idx === 0 ? ' active' : '');
+    b.style.background = p.hex;
+    b.title = p.name;
+    b.setAttribute('aria-label', p.name);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      selectPaper(idx);
+      audio.playRustle(0.5);
+    });
+    elSwatches.appendChild(b);
+    swatchEls.push(b);
+  });
+
+  let toastTimer = null;
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), 2100);
+  }
+
+  function selectPaper(idx) {
+    state.paperIdx = ((idx % PAPERS.length) + PAPERS.length) % PAPERS.length;
+    swatchEls.forEach((el, i) => el.classList.toggle('active', i === state.paperIdx));
+  }
+
+  function syncUI() {
+    const s = STEPS[state.step];
+    elStepNum.textContent = `${state.step + 1} / ${STEPS.length}`;
+    elStepTitle.textContent = s.name;
+    elStepHint.textContent = s.hint;
+    pipEls.forEach((p, i) => {
+      p.className = 'pip' + (i < state.step ? ' done' : i === state.step ? ' active' : '');
+    });
+    elFlockLabel.textContent = `${state.foldedCount} FOLDED · ${flock.length} FLYING`;
+    elViewBtn.textContent = state.cameraMode === 'bench' ? 'BENCH' : 'ROOM';
+    elViewBtn.classList.toggle('on', state.cameraMode === 'room');
+    elAutoBtn.classList.toggle('on', state.autoFold);
+    elAudioBtn.classList.toggle('muted', audio.muted);
+    elAudioLabel.textContent = audio.muted ? 'MUTED' : 'SOUND';
+    elUndoBtn.disabled = state.step === 0 && state.foldProgress < 0.05;
+    elFoldBtn.textContent = state.step === STEPS.length - 1 ? 'AWAKEN ✦' : 'FOLD ▸';
+    updateBenchFraming();
+  }
+
+  function triggerFoldAdvance() {
+    if (state.dealT < 0.85) return;
+    if (state.snapping === 1) return;
+    state.snapping = 1;
+    audio.playRustle(0.65);
+  }
+
+  function stepBack() {
+    state.snapping = 0;
+    if (state.foldProgress > 0.08) {
+      state.foldProgress = 0;
+    } else if (state.step > 0) {
+      state.step--;
+      state.foldProgress = 0;
+    }
+    audio.playRustle(0.4);
+    syncUI();
+  }
+
+  function releaseFinishedCrane() {
+    // Launch the newly folded crane right off the indigo folding mat with fanned-out takeoff azimuth!
+    const launchAngle = (state.foldedCount * 2.15 + 0.65) % (Math.PI * 2);
+    const launched = new FlyingCrane({
+      id: nextCraneId++,
+      paperIdx: state.paperIdx,
+      pos: [0, MAT_Y, MAT_Z],
+      vel: [0.6, 0.7, -0.5],
+      yaw: -0.35,
+      scale: 1.05,
+      phase: 'awakening',
+      orbitAngle: launchAngle,
+      userFolded: true,
+    });
+    flock.push(launched);
+    // Cap total flock at 24 for silky 60fps
+    if (flock.length > 24) {
+      const idx = flock.findIndex(c => !c.userFolded);
+      flock.splice(idx >= 0 ? idx : 0, 1);
+    }
+    state.foldedCount++;
+    spawnSparkles([0, MAT_Y + 0.16, MAT_Z], 34, [1.0, 0.88, 0.52]);
+    audio.playAwaken();
+    showToast(`ORIZURU #${state.foldedCount} TAKES FLIGHT ✦`);
+
+    // Cycle to next fresh washi sheet and slide it smoothly onto the mat
+    selectPaper(state.paperIdx + 1);
+    state.step = 0;
+    state.foldProgress = 0;
+    state.snapping = 0;
+    state.dealT = 0;
+    state.autoPause = 0.85;
+    syncUI();
+  }
+
+  // Button bindings
+  elFoldBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    if (state.cameraMode === 'room') {
+      state.cameraMode = 'bench';
+      state.userOrbited = false;
+      syncUI();
+    }
+    triggerFoldAdvance();
+  });
+  elUndoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    stepBack();
+  });
+  function toggleCameraMode() {
+    state.cameraMode = state.cameraMode === 'bench' ? 'room' : 'bench';
+    state.userOrbited = false;
+    syncUI();
+  }
+  elViewBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); toggleCameraMode(); });
+  elFlockLabel.parentElement.addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); toggleCameraMode(); });
+  elAutoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    state.autoFold = !state.autoFold;
+    syncUI();
+  });
+  elAudioBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    audio.muted = !audio.muted;
+    syncUI();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    audio.unlock();
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      triggerFoldAdvance();
+    } else if (e.code === 'Backspace' || e.code === 'ArrowLeft') {
+      e.preventDefault();
+      stepBack();
+    } else if (e.code === 'KeyV') {
+      toggleCameraMode();
+    } else if (e.code === 'KeyA') {
+      state.autoFold = !state.autoFold;
+      syncUI();
+    } else if (e.code === 'KeyM') {
+      audio.muted = !audio.muted;
+      syncUI();
+    } else if (e.key >= '1' && e.key <= '7') {
+      selectPaper(parseInt(e.key, 10) - 1);
+      audio.playRustle(0.45);
+    }
+  });
+
+  /* =========================================================================
+   * 11. POINTER INTERACTION: DRAG-TO-FOLD CREASE, ORBIT ROOM, TAP CRANES!
+   * ========================================================================= */
+  const drag = {
+    mode: null, // 'fold' | 'orbit'
+    id: -1,
+    startX: 0, startY: 0,
+    lastX: 0, lastY: 0,
+    moved: 0,
+    foldOriginP: 0,
+    screenStart: null,
+    screenEnd: null,
+  };
+
+  function getHandleScreen() {
+    if (!state.lastGuide) return null;
+    const s = projectToScreen(state.lastVP, state.lastGuide.start, state.width, state.height);
+    const e = projectToScreen(state.lastVP, state.lastGuide.end, state.width, state.height);
+    const n = projectToScreen(state.lastVP, state.lastGuide.now, state.width, state.height);
+    if (!s || !e || !n) return null;
+    return { s, e, n };
+  }
+
+  glCanvas.addEventListener('pointerdown', (e) => {
+    audio.unlock();
+    if (drag.mode) return;
+    const x = e.clientX, y = e.clientY;
+    drag.id = e.pointerId;
+    drag.startX = drag.lastX = x;
+    drag.startY = drag.lastY = y;
+    drag.moved = 0;
+
+    // 1. Check if grabbing the active 3D origami fold handle!
+    const hs = getHandleScreen();
+    const hitR = e.pointerType === 'touch' ? 88 : 66;
+    if (hs && state.dealT >= 0.85 && state.snapping !== 1 && state.cameraMode === 'bench') {
+      const dNow = Math.hypot(x - hs.n.x, y - hs.n.y);
+      const dStart = Math.hypot(x - hs.s.x, y - hs.s.y);
+      if (Math.min(dNow, dStart) <= hitR) {
+        drag.mode = 'fold';
+        drag.foldOriginP = state.foldProgress;
+        drag.screenStart = hs.s;
+        drag.screenEnd = hs.e;
+        state.snapping = 0;
+        glCanvas.setPointerCapture(e.pointerId);
+        audio.playRustle(0.32);
+        return;
+      }
+    }
+
+    // 2. Otherwise orbit the 3D workshop camera!
+    drag.mode = 'orbit';
+    glCanvas.setPointerCapture(e.pointerId);
+  });
+
+  glCanvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== drag.id || !drag.mode) return;
+    const x = e.clientX, y = e.clientY;
+    const dx = x - drag.lastX, dy = y - drag.lastY;
+    drag.lastX = x; drag.lastY = y;
+    drag.moved += Math.hypot(dx, dy);
+
+    if (drag.mode === 'fold' && drag.screenStart && drag.screenEnd) {
+      const vx = drag.screenEnd.x - drag.screenStart.x;
+      const vy = drag.screenEnd.y - drag.screenStart.y;
+      const len2 = Math.max(vx * vx + vy * vy, 1200);
+      const proj = ((x - drag.startX) * vx + (y - drag.startY) * vy) / len2;
+      const nextP = clamp(drag.foldOriginP + proj * 1.15, 0, 1);
+      if (Math.abs(nextP - state.foldProgress) > 0.015) {
+        audio.playRustle(clamp(Math.hypot(dx, dy) / 28, 0.15, 0.8));
+      }
+      state.foldProgress = nextP;
+    } else if (drag.mode === 'orbit') {
+      state.userOrbited = true;
+      state.goalYaw -= dx * 0.0065;
+      state.goalPitch = clamp(state.goalPitch + dy * 0.0055, -0.18, 1.18);
+    }
+  });
+
+  function endPointer(e) {
+    if (e.pointerId !== drag.id || !drag.mode) return;
+    const mode = drag.mode;
+    const moved = drag.moved;
+    drag.mode = null;
+    drag.id = -1;
+
+    if (mode === 'fold') {
+      // Quick tap on handle OR dragged past 42% -> complete the fold cleanly!
+      if (moved < 10 || state.foldProgress >= 0.42) {
+        state.snapping = 1;
+      } else {
+        state.snapping = -1;
+      }
+    } else if (mode === 'orbit' && moved < 10) {
+      // Check if user tapped a living flying crane in the room!
+      let hit = null, bestD = 54;
+      for (const c of flock) {
+        if (!c.screenPos) continue;
+        const d = Math.hypot(e.clientX - c.screenPos.x, e.clientY - c.screenPos.y);
+        if (d < bestD) { bestD = d; hit = c; }
+      }
+      if (hit) {
+        hit.boost = 1.15;
+        hit.gliding = false;
+        hit.orbitDir *= -1;
+        spawnSparkles(hit.pos, 16, hit.paper.rgb);
+        audio.playChime(1.0 + (hit.id % 3) * 0.1);
+        audio.playWingFlap(0.65);
+      }
+    }
+  }
+  glCanvas.addEventListener('pointerup', endPointer);
+  glCanvas.addEventListener('pointercancel', endPointer);
+
+  glCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const minD = state.cameraMode === 'bench' ? 0.92 : 2.1;
+    const maxD = 5.2;
+    state.goalDist = clamp(state.goalDist + e.deltaY * 0.0018, minD, maxD);
+  }, { passive: false });
+
+  /* =========================================================================
+   * 12. 2D CREASE GUIDE & HANDLE OVERLAY
+   * ========================================================================= */
+  function drawCreaseOverlay(tNow) {
+    const w = state.width, h = state.height, dpr = state.dpr;
+    ovCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ovCtx.clearRect(0, 0, w, h);
+
+    if (state.cameraMode !== 'bench' || state.dealT < 0.9 || !state.lastGuide) return;
+    const g = state.lastGuide;
+    const cA = projectToScreen(state.lastVP, g.creaseA, w, h);
+    const cB = projectToScreen(state.lastVP, g.creaseB, w, h);
+    const pS = projectToScreen(state.lastVP, g.start, w, h);
+    const pE = projectToScreen(state.lastVP, g.end, w, h);
+    const pN = projectToScreen(state.lastVP, g.now, w, h);
+    if (!cA || !cB || !pS || !pE || !pN) return;
+
+    const fade = 1 - smoothstep((state.foldProgress - 0.72) / 0.28);
+    if (fade <= 0.02) return;
+
+    ovCtx.save();
+    ovCtx.globalAlpha = fade * 0.88;
+
+    // 1. Crisp dashed origami valley/mountain crease line
+    ovCtx.strokeStyle = 'rgba(255, 240, 205, 0.82)';
+    ovCtx.lineWidth = 1.6;
+    ovCtx.setLineDash([6, 5]);
+    ovCtx.beginPath();
+    ovCtx.moveTo(cA.x, cA.y);
+    ovCtx.lineTo(cB.x, cB.y);
+    ovCtx.stroke();
+    ovCtx.setLineDash([]);
+
+    // 2. Curved fold-direction guide arc from movable point to destination
+    const mx = (pN.x + pE.x) * 0.5;
+    const my = (pN.y + pE.y) * 0.5;
+    const dx = pE.x - pN.x, dy = pE.y - pN.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 22) {
+      const lift = Math.min(dist * 0.24, 42);
+      const cx = mx - (dy / dist) * lift * 0.35;
+      const cy = my - lift;
+
+      ovCtx.strokeStyle = 'rgba(234, 182, 93, 0.88)';
+      ovCtx.lineWidth = 2.0;
+      ovCtx.beginPath();
+      ovCtx.moveTo(pN.x, pN.y);
+      ovCtx.quadraticCurveTo(cx, cy, pE.x, pE.y);
+      ovCtx.stroke();
+
+      // Arrowhead at target
+      const ang = Math.atan2(pE.y - cy, pE.x - cx);
+      ovCtx.fillStyle = 'rgba(234, 182, 93, 0.95)';
+      ovCtx.beginPath();
+      ovCtx.moveTo(pE.x, pE.y);
+      ovCtx.lineTo(pE.x - Math.cos(ang - 0.45) * 9, pE.y - Math.sin(ang - 0.45) * 9);
+      ovCtx.lineTo(pE.x - Math.cos(ang + 0.45) * 9, pE.y - Math.sin(ang + 0.45) * 9);
+      ovCtx.closePath();
+      ovCtx.fill();
+
+      // Target subtle ring
+      ovCtx.strokeStyle = 'rgba(234, 182, 93, 0.48)';
+      ovCtx.lineWidth = 1.3;
+      ovCtx.beginPath();
+      ovCtx.arc(pE.x, pE.y, 7, 0, Math.PI * 2);
+      ovCtx.stroke();
+    }
+
+    // 3. Pulsing grab handle on the movable corner
+    const pulse = 1 + 0.16 * Math.sin(tNow * 4.2);
+    ovCtx.strokeStyle = drag.mode === 'fold' ? '#ffffff' : 'rgba(224, 90, 71, 0.95)';
+    ovCtx.lineWidth = 2.2;
+    ovCtx.beginPath();
+    ovCtx.arc(pN.x, pN.y, 13 * pulse, 0, Math.PI * 2);
+    ovCtx.stroke();
+
+    ovCtx.fillStyle = 'rgba(255, 248, 236, 0.92)';
+    ovCtx.beginPath();
+    ovCtx.arc(pN.x, pN.y, 4.2, 0, Math.PI * 2);
+    ovCtx.fill();
+
+    ovCtx.restore();
+  }
+
+  /* =========================================================================
+   * 13. MAIN SIMULATION & RENDER LOOP
+   * ========================================================================= */
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth, h = window.innerHeight;
+    state.width = w; state.height = h; state.dpr = dpr;
+    glCanvas.width = Math.max(1, Math.round(w * dpr));
+    glCanvas.height = Math.max(1, Math.round(h * dpr));
+    ovCanvas.width = glCanvas.width;
+    ovCanvas.height = glCanvas.height;
+    updateBenchFraming();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  syncUI();
+
+  function stepSim(dt) {
+    state.time += dt;
+
+    // 1. Fresh paper slide-in transition from left washi stack onto folding mat
+    if (state.dealT < 1) {
+      state.dealT = Math.min(1, state.dealT + dt * 2.1);
+    }
+
+    // 2. Auto-fold mode (smoothly folds each step and releases cranes!)
+    if (state.autoFold && state.dealT >= 1 && drag.mode !== 'fold') {
+      if (state.autoPause > 0) {
+        state.autoPause -= dt;
+      } else if (state.snapping === 0) {
+        state.snapping = 1;
+      }
+    }
+
+    // 3. Fold snap / spring-back animation
+    if (state.snapping === 1) {
+      const spd = state.step === 8 ? 1.05 : 1.45;
+      state.foldProgress = Math.min(1, state.foldProgress + dt * spd);
+      if (state.foldProgress >= 1) {
+        state.snapping = 0;
+        if (state.step < STEPS.length - 1) {
+          audio.playCrease(state.step);
+          state.step++;
+          state.foldProgress = 0;
+          state.autoPause = 0.42;
+          syncUI();
+        } else {
+          releaseFinishedCrane();
+        }
+      }
+    } else if (state.snapping === -1) {
+      state.foldProgress = Math.max(0, state.foldProgress - dt * 2.6);
+      if (state.foldProgress <= 0) state.snapping = 0;
+    }
+
+    // 4. Smoothly damp camera toward target orbit & framing
+    const kCam = 1 - Math.exp(-dt * 6.5);
+    state.camYaw = lerp(state.camYaw, state.goalYaw, kCam);
+    state.camPitch = lerp(state.camPitch, state.goalPitch, kCam);
+    state.camDist = lerp(state.camDist, state.goalDist, kCam);
+    state.camTarget[0] = lerp(state.camTarget[0], state.goalTarget[0], kCam);
+    state.camTarget[1] = lerp(state.camTarget[1], state.goalTarget[1], kCam);
+    state.camTarget[2] = lerp(state.camTarget[2], state.goalTarget[2], kCam);
+
+    // 5. Update all living cranes in the room
+    for (let i = 0; i < flock.length; i++) {
+      flock[i].update(dt, flock, state.time);
+    }
+
+    // 6. Update sparkles
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const p = sparkles[i];
+      p.life -= dt;
+      if (p.life <= 0) { sparkles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vy -= 0.35 * dt;
+      p.vx *= 0.985; p.vz *= 0.985;
+    }
+  }
+
+  function render() {
+    const t = state.time;
+
+    // 1. Rebuild dynamic geometry (active workbench paper + living cranes + hanging senbazuru)
+    dynBuf.reset();
+
+    // Active folding paper with smooth slide-in from washi stack
+    const dealEase = easeOutCubic(state.dealT);
+    const dealOff = [lerp(-0.74, 0, dealEase), Math.sin(dealEase * Math.PI) * 0.08, lerp(0.04, 0, dealEase)];
+    const dealYaw = lerp(-0.18, 0, dealEase);
+    const wb = buildWorkbenchPaper(dynBuf, state.step, state.foldProgress, PAPERS[state.paperIdx], dealOff, dealYaw);
+    state.lastGuide = wb.guide;
+
+    // Living cranes fluttering around the room
+    for (let i = 0; i < flock.length; i++) {
+      flock[i].emit(dynBuf);
+    }
+
+    // Hanging senbazuru cranes slowly turning in the warm air current
+    for (let i = 0; i < hangingCranes.length; i++) {
+      const hc = hangingCranes[i];
+      const hm = m4trs([hc.x, hc.y + Math.sin(t * 0.9 + hc.ph) * 0.015, hc.z], t * 0.35 + hc.ph, 0, 0, 1);
+      emitArticulatedCrane(dynBuf, PAPERS[hc.paperIdx], hm, {
+        spread: 1.0, wingL: 0.24, wingR: 0.24, tipFlexL: 0.10, tipFlexR: 0.10, scale: 0.44,
+      });
+    }
+
+    const dynSlice = dynBuf.slice();
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynVAO.vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, dynSlice, gl.DYNAMIC_DRAW);
+
+    // 2. Compute Camera VP matrix
+    const cy = Math.cos(state.camYaw), sy = Math.sin(state.camYaw);
+    const cp = Math.cos(state.camPitch), sp = Math.sin(state.camPitch);
+    const camPos = [
+      state.camTarget[0] + Math.sin(state.camYaw) * cp * state.camDist,
+      Math.max(0.28, state.camTarget[1] + sp * state.camDist),
+      state.camTarget[2] + Math.cos(state.camYaw) * cp * state.camDist,
+    ];
+    // Keep camera inside the room walls
+    camPos[0] = clamp(camPos[0], -4.15, 4.15);
+    camPos[1] = clamp(camPos[1], 0.32, 4.35);
+    camPos[2] = clamp(camPos[2], -3.25, 3.85);
+
+    const aspect = glCanvas.width / Math.max(1, glCanvas.height);
+    const fov = aspect < 0.8 ? 0.96 : 0.78;
+    const vp = m4mul(m4persp(fov, aspect, 0.06, 28.0), m4lookAt(camPos, state.camTarget, [0, 1, 0]));
+    state.lastVP = vp;
+
+    // Cache screen positions of flying cranes for tap interaction & test hook
+    for (let i = 0; i < flock.length; i++) {
+      flock[i].screenPos = projectToScreen(vp, flock[i].pos, state.width, state.height);
+    }
+
+    // 3. PASS 1: Shadow Map Depth Pass
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+    gl.viewport(0, 0, SHADOW_RES, SHADOW_RES);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(uShadowLVP, false, LIGHT_VP);
+
+    gl.bindVertexArray(roomVAO.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, roomVertCount);
+    gl.bindVertexArray(dynVAO.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, dynBuf.count);
+
+    // 4. PASS 2: Main Sunlit Workshop & Washi Scene
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    gl.clearColor(0.24, 0.19, 0.15, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.useProgram(mainProg);
+    gl.uniformMatrix4fv(uMainVP, false, vp);
+    gl.uniformMatrix4fv(uMainLVP, false, LIGHT_VP);
+    gl.uniform3fv(uMainCam, camPos);
+    gl.uniform3fv(uMainSun, SUN_DIR);
+    gl.uniform1f(uMainTime, t);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(uMainShadow, 0);
+
+    gl.bindVertexArray(roomVAO.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, roomVertCount);
+    gl.bindVertexArray(dynVAO.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, dynBuf.count);
+
+    // 5. PASS 3: Additive Volumetric Sunbeams & Dust Motes / Sparkles
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+
+    gl.useProgram(beamProg);
+    gl.uniformMatrix4fv(uBeamVP, false, vp);
+    gl.uniform1f(uBeamTime, t);
+    gl.bindVertexArray(beamVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, beamVertCount);
+
+    // Populate floating dust motes + teacup steam + awakening sparkles
+    let ptCount = 0;
+    for (let i = 0; i < dustMotes.length && ptCount < MAX_PTS; i++) {
+      const m = dustMotes[i];
+      const o = ptCount * 8;
+      ptArr[o]     = m.x + Math.sin(t * m.spd + m.ph) * 0.22;
+      ptArr[o + 1] = m.y + Math.cos(t * m.spd * 0.7 + m.ph) * 0.16;
+      ptArr[o + 2] = m.z + Math.sin(t * m.spd * 0.6 + m.ph * 1.4) * 0.22;
+      ptArr[o + 3] = 1.0; ptArr[o + 4] = 0.90; ptArr[o + 5] = 0.66;
+      ptArr[o + 6] = 0.26 + 0.18 * Math.sin(t * 1.6 + m.ph);
+      ptArr[o + 7] = m.size;
+      ptCount++;
+    }
+    // Delicate rising tea steam wisps above yunomi cup
+    for (let i = 0; i < 10 && ptCount < MAX_PTS; i++) {
+      const cycle = (t * 0.42 + i / 10) % 1;
+      const o = ptCount * 8;
+      ptArr[o]     = 0.74 + Math.sin(cycle * 6.0 + i) * 0.025;
+      ptArr[o + 1] = TABLE_Y + 0.10 + cycle * 0.34;
+      ptArr[o + 2] = MAT_Z - 0.26 + Math.cos(cycle * 5.0 + i) * 0.02;
+      ptArr[o + 3] = 0.96; ptArr[o + 4] = 0.92; ptArr[o + 5] = 0.86;
+      ptArr[o + 6] = Math.sin(cycle * Math.PI) * 0.14;
+      ptArr[o + 7] = 0.08 + cycle * 0.06;
+      ptCount++;
+    }
+    // Awakening & tap sparkles
+    for (let i = 0; i < sparkles.length && ptCount < MAX_PTS; i++) {
+      const p = sparkles[i];
+      const a = clamp(p.life / p.maxLife, 0, 1);
+      const o = ptCount * 8;
+      ptArr[o] = p.x; ptArr[o + 1] = p.y; ptArr[o + 2] = p.z;
+      ptArr[o + 3] = p.col[0]; ptArr[o + 4] = p.col[1]; ptArr[o + 5] = p.col[2];
+      ptArr[o + 6] = a * 0.92;
+      ptArr[o + 7] = p.size * (0.5 + 0.8 * a);
+      ptCount++;
+    }
+
+    gl.useProgram(ptProg);
+    gl.uniformMatrix4fv(uPtVP, false, vp);
+    gl.uniform1f(uPtDpr, state.dpr);
+    gl.bindVertexArray(ptVAO);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ptVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, ptArr.subarray(0, ptCount * 8));
+    gl.drawArrays(gl.POINTS, 0, ptCount);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+
+    // 6. Draw 2D Crease Guide Overlay
+    drawCreaseOverlay(t);
+    state.frames++;
+  }
+
+  let lastTs = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTs) * 0.001, 0.05);
+    lastTs = now;
+    stepSim(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* =========================================================================
+   * 14. DEV / HARNESS TEST HOOK (window.__cranesTest)
+   * ========================================================================= */
+  window.__cranesTest = {
+    get ready() { return state.frames > 0; },
+    get frames() { return state.frames; },
+    state() {
+      return {
+        step: state.step,
+        totalSteps: STEPS.length,
+        stepName: STEPS[state.step].name,
+        foldProgress: +state.foldProgress.toFixed(4),
+        paperId: PAPERS[state.paperIdx].id,
+        paperName: PAPERS[state.paperIdx].name,
+        foldedCount: state.foldedCount,
+        flyingCount: flock.length,
+        cameraMode: state.cameraMode,
+        autoFold: state.autoFold,
+        audioUnlocked: audio.unlocked,
+        muted: audio.muted,
+        roomVerts: roomVertCount,
+        dynVerts: dynBuf.count,
+        cranes: flock.map(c => ({
+          id: c.id,
+          paper: c.paper.id,
+          phase: c.phase,
+          userFolded: c.userFolded,
+          pos: c.pos.map(v => +v.toFixed(3)),
+          flapPhase: +c.flapPhase.toFixed(3),
+          screenPos: c.screenPos ? { x: +c.screenPos.x.toFixed(1), y: +c.screenPos.y.toFixed(1) } : null,
+        })),
+      };
+    },
+    setStep(stepIdx, progress = 0) {
+      state.step = clamp(Math.floor(stepIdx), 0, STEPS.length - 1);
+      state.foldProgress = clamp(progress, 0, 1);
+      state.snapping = 0;
+      state.dealT = 1.0;
+      syncUI();
+      render();
+      return this.state();
+    },
+    advanceStep() {
+      triggerFoldAdvance();
+    },
+    completeCrane() {
+      state.step = STEPS.length - 1;
+      state.foldProgress = 1.0;
+      state.dealT = 1.0;
+      releaseFinishedCrane();
+      render();
+      return this.state();
+    },
+    setPaper(idx) {
+      selectPaper(idx);
+      render();
+      return PAPERS[state.paperIdx].id;
+    },
+    setCameraMode(mode) {
+      state.cameraMode = mode === 'room' ? 'room' : 'bench';
+      state.userOrbited = false;
+      syncUI();
+      state.camYaw = state.goalYaw;
+      state.camPitch = state.goalPitch;
+      state.camDist = state.goalDist;
+      state.camTarget = [...state.goalTarget];
+      render();
+    },
+    setCamera(yaw, pitch, dist) {
+      state.userOrbited = true;
+      state.camYaw = state.goalYaw = yaw;
+      state.camPitch = state.goalPitch = pitch;
+      if (dist != null) state.camDist = state.goalDist = dist;
+      render();
+    },
+    handleScreenPos() {
+      return getHandleScreen();
+    },
+    audit() {
+      // Analytically sweep all 9 fold stages (t = 0, 0.5, 1) and verify zero NaNs & valid meshes
+      const probe = new MeshBuf(1200);
+      let nanCount = 0;
+      const stepTriCounts = [];
+      for (let s = 0; s < STEPS.length; s++) {
+        let minTris = 1e9;
+        for (const p of [0, 0.5, 1]) {
+          probe.reset();
+          buildWorkbenchPaper(probe, s, p, PAPERS[0]);
+          minTris = Math.min(minTris, probe.count / 3);
+          const sl = probe.slice();
+          for (let i = 0; i < sl.length; i++) {
+            if (!Number.isFinite(sl[i])) nanCount++;
+          }
+        }
+        stepTriCounts.push(minTris);
+      }
+      // Verify all flying cranes stay strictly inside the sunlit workshop bounds
+      const inBounds = flock.every(c =>
+        Math.abs(c.pos[0]) < 4.4 && c.pos[1] >= 0.75 && c.pos[1] <= 4.5 && c.pos[2] > -3.5 && c.pos[2] < 3.9
+      );
+      return {
+        steps: STEPS.length,
+        nanCount,
+        stepTriCounts,
+        allStepsRenderGeometry: stepTriCounts.every(n => n >= 2),
+        inBounds,
+        flyingCount: flock.length,
+        foldedCount: state.foldedCount,
+      };
+    },
+  };
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'ORIZURU', accent: '#e05a47',
+  builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' },
+  issues: [], span: '~1 h', shipped: '2026-12-01',
+  assist: 'solo',
+  note: 'interactive origami crane workshop: fold step by step and watch finished cranes flutter around the room',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
