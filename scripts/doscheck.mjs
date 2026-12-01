@@ -167,6 +167,26 @@ for (const n of [1, 2, 3, 4, 5]) {
   r.check('dosshell: pad arrow/verb inks are warm copper, cold chrome tokens gone (#4349)',
     warm(arrowHex?.[1]) && warm(cmdHex?.[1]) && !/#60a5fa|#4ade80/i.test(shellSrc),
     `arrow=${arrowHex?.[1] || 'missing'} verb=${cmdHex?.[1] || 'missing'}`)
+  // #4439 — the chrome band dock: the arcade pills are fixed overlays whose
+  // stack bottom is ≈76px (row 2 = FEEDBACK/PADS at 2.75rem); the glass used
+  // to start at y=11, so chrome text sat on the guest art (title-screen
+  // dragons — ART.md §6). Law: on cabinet-scale viewports (not phones — the
+  // phone-first shelf never spends 84px there) a marquee rail docks the screen
+  // below the stack and carries the title as a nameplate. Mutants: drop the
+  // rail → rail/law red; shrink RAIL_H under the chrome stack → h red; gate
+  // on the surface height instead of the viewport → surfaceBasis red (the
+  // compact-card heuristic would flip on desktop and the rail would oscillate).
+  const railH = /const RAIL_H = (\d+)/.exec(shellSrc)
+  const railShown = /data-dos="marquee"/.test(shellSrc)
+  const railGated = /viewport\.w >= RAIL_MIN_W && viewport\.h >= RAIL_MIN_H/.test(shellSrc)
+  const plateRender = /data-dos="nameplate"[\s\S]{0,1200}>\{label \|\| 'ULTIMA'\}</.test(shellSrc)
+  const basisOk = /const surfaceBasis = surfaceH > 0 \? surfaceH \+ \(rail \? RAIL_H : 0\)/.test(shellSrc)
+    && /const compact = surfaceBasis/.test(shellSrc)
+  r.check('dosshell: glass docks below the chrome stack — marquee rail + title nameplate on cabinet viewports (#4439)',
+    railShown && railGated && plateRender && !!railH && +railH[1] >= 80,
+    `rail=${railShown} gated=${railGated} plate=${plateRender} h=${railH?.[1] || 'missing'}`)
+  r.check('dosshell: compact-card heuristic counts the rail back (no desktop compact-flip, no oscillation) (#4439)',
+    basisOk, `surfaceBasis=${basisOk}`)
   // #4152 — the bar verb line must sit WHOLE at desktop width. ULTIMA V ships
   // the shelf's longest wall (8 pairs ≈ 585px at the card's own 11px/0.1em
   // metrics) and the old 560px box stranded `· T TALK` alone on line two.
@@ -365,6 +385,29 @@ for (const game of games) {
       r.check('ultima1: live CRT glass over the screen — clicks through, under overlays (#4419)',
         glass.found && glass.pe === 'none' && glass.z >= 0 && glass.z < 10 && glass.layers >= 3,
         JSON.stringify(glass))
+      // #4439 — the dock measured, not asserted from the model: at this
+      // cabinet viewport (820x640 ≥ 700x560) the rail must actually be on
+      // screen, the glass must start below the whole fixed chrome stack
+      // (ARCADE/PAUSE row 1 + FEEDBACK/PADS row 2), and the marquee must
+      // name this title. Mutant: rail pinned off / RAIL_H < stack → red.
+      const dock = await page.evaluate(() => {
+        const g = document.querySelector('[data-dos="glass"]')
+        const m = document.querySelector('[data-dos="marquee"]')
+        let chromeBottom = 0
+        for (const s of ['[data-nav="arcade"]', '[data-nav="pause"]', '[data-nav="linkpads"]', '[data-feedback="open"]']) {
+          const e = document.querySelector(s)
+          if (e) chromeBottom = Math.max(chromeBottom, e.getBoundingClientRect().bottom)
+        }
+        return {
+          marquee: !!m,
+          plate: m ? m.textContent.trim() : '',
+          glassTop: g ? Math.round(g.getBoundingClientRect().top) : -1,
+          chromeBottom: Math.round(chromeBottom),
+        }
+      })
+      r.check('ultima1: screen docks below the chrome stack at a cabinet viewport — marquee visible, glass top clears the pills, nameplate names the title (#4439)',
+        dock.marquee && dock.glassTop >= dock.chromeBottom + 8 && dock.plate.includes('ULTIMA I'),
+        JSON.stringify(dock))
       const seen = await untilPoll(page, () => window.__dosTest.keysDebug().captured, bootTimeout)
       r.check('ultima1: pad wired to the captured window handler',
         seen, JSON.stringify(await page.evaluate(() => window.__dosTest.keysDebug())))
