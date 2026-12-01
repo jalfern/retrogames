@@ -138,8 +138,8 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
         return src.slice(i, j === -1 ? src.length : j)
     }
     ok(/type: 'full', supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/ssx')), 'SSX pilots the full pad (TILT offered #3129 audit)')
-    ok(/supports: \['stick', 'tilt'\]/.test(blockOf('/marble-madness')), 'MARBLE MADNESS pilots tilt')
-    ok(/supports: \['dpad', 'stick'\]/.test(blockOf('/pacman')), 'PAC-MAN pilots the switch')
+    ok(/supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/marble-madness')), 'MARBLE MADNESS pilots tilt (#4323 adds FULL)')
+    ok(/supports: \['dpad', 'stick', 'full'\]/.test(blockOf('/pacman')), 'PAC-MAN pilots the switch (#4323 adds FULL)')
     // #3118 rollout grants — supports WITHOUT type: the default stays derived,
     // so an untouched game renders its shipped pad byte-for-byte. R-TYPE's
     // △ THROW entry keeps the #2931 third verb reachable in the diamond.
@@ -184,7 +184,7 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     // the COMET DRIFT pair (lean racer; DRIFT stays an actzone chip) do.
     // Supports-only grants: no type: — the default stays derived (#3118 law).
     {
-        ok(/supports: \['stick', 'tilt', 'dpad'\]/.test(blockOf('/marble-rush')), 'MARBLE RUSH offers TILT (#3129 — the shelf was shaped for it)')
+        ok(/supports: \['stick', 'tilt', 'dpad', 'full'\]/.test(blockOf('/marble-rush')), 'MARBLE RUSH offers TILT (#3129 — the shelf was shaped for it; #4323 adds FULL)')
         ok(/supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/comet-drift')), 'COMET DRIFT offers TILT (#3129 lean racer, full stays offered)')
         ok(/supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/comet-drift-hd')), 'COMET DRIFT HD offers TILT (#3129 lean racer, full stays offered)')
         for (const p of ['/marble-rush', '/comet-drift', '/comet-drift-hd']) {
@@ -246,7 +246,7 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
         ['/homebody', 'stick', '../src/games/Homebody/index.jsx', 'pointerPx(', 'tap-to-order the lot'],
     ]) {
         const block = blockOf(p)
-        ok(new RegExp(`supports: \\['${kinds}', 'pointer'\\]`).test(block), `${p} offers POINTER (#3129)`)
+        ok(new RegExp(`supports: \\['${kinds}', 'pointer', 'full'\\]`).test(block), `${p} offers POINTER (#3129; #4323 adds FULL)`)
         ok(!/\btype: '/.test(block), `${p} grant keeps the derived ${kinds} default`)
         const src = readFileSync(new URL(file, import.meta.url), 'utf8')
         ok(src.includes(verb), `${p} canvas tap verb exists (${why}) — without it POINTER would be a dead pad`)

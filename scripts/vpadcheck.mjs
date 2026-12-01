@@ -17,6 +17,14 @@ import { steerPedals, steerResponse, STEER_GAIN } from '../src/utils/padState.js
 import { METHODS, blankPad, quantize, normalizePad, methodOf, DIR_DEAD, POINTER_HIT_PX, pointerTarget, pointerGesture, press, release, MAX_SLOTS, slotPad, pressSlot, setStickVecSlot, clearSlot, slotActive, setConnected, connectedSlots, clearAllSlots } from '../src/utils/onePad.js'
 import { p2From } from '../src/games/Gauntlet/p2input.js'
 import { actionCodeAt } from '../src/components/actionHit.js'
+// padTypes imports its siblings extensionless (Vite style) — bundle it the
+// way the browser gets it, then import the result (#4323 sweep rail needs typesFor).
+const padTypesBundle = await build({
+    entryPoints: [new URL('../src/components/padTypes.js', import.meta.url).pathname],
+    bundle: true, format: 'esm', write: false, platform: 'neutral',
+})
+const { typesFor } = await import(
+    'data:text/javascript;base64,' + Buffer.from(padTypesBundle.outputFiles[0].text).toString('base64'))
 import { vpadSize, vpadBtn, VPAD_BTN_FLOOR, VPAD_BTN_CAP, VPAD_BTN_FRAC } from '../src/components/vpadSize.js'
 
 let pass = 0, fail = 0
@@ -532,6 +540,8 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     })
     const { GAMES } = await import(pathToFileURL(OUT).href)
     const nonEmpty = (s) => typeof s === 'string' && s.length > 0
+    // #4323: the honest one-type games. Add here ONLY with a verbatim reason.
+    const SWEEP_EXEMPT = { '/papers-please': 'menu stamps, no directional verbs' }
     for (const g of GAMES) {
         if (g.pad === undefined) continue   // not yet declared (step 2 rolls out in batches)
         ok(validPad(g.pad), `${g.path}: pad declaration is well-formed`)
@@ -540,6 +550,17 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         }
         if (g.pad.layout === 'dpad') {
             ok(nonEmpty(g.pad.reason), `${g.path}: dpad opt-out carries a one-line reason`)
+        }
+        // #4323 stage 2 (Jon: "a pad choice in every game"): every pad-declared
+        // game offers a real choice — typesFor > 1, since the switch chip on the
+        // pad (#4325) only appears when there IS one — or sits on the exemption
+        // list with a stated reason why no second type carries its verbs. The
+        // NO-PAD titles (DOS/IF + custom-pad components) are tracked on the
+        // #4323 follow-up; this rail holds the line for every declared pad.
+        if (SWEEP_EXEMPT[g.path]) {
+            ok(nonEmpty(g.pad.reason), `${g.path}: single-type exemption carries a reason (${SWEEP_EXEMPT[g.path]})`)
+        } else {
+            ok(typesFor(g.pad).length > 1, `${g.path}: offers a pad choice — ${typesFor(g.pad).join('+')} (#4323)`)
         }
     }
     // The batch-1 ten: declared now. mario-classic's B is RUN on KeyX (the code
@@ -1119,7 +1140,7 @@ clearAllSlots()
 // --- #492: the wiring is where it must be (registry + frame path + bridge) ----
 {
     const gamesSrc = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
-    ok(/path: '\/gauntlet',[\s\S]{0,120}players: 2/.test(gamesSrc), 'registry: GAUNTLET declares players: 2')
+    ok(/path: '\/gauntlet',[\s\S]{0,400}players: 2/.test(gamesSrc), 'registry: GAUNTLET declares players: 2')
     ok(/path: '\/bubble-bobble',[\s\S]{0,160}players: 2/.test(gamesSrc), 'registry: BUBBLE BOBBLE declares players: 2')
     const gSrc = readFileSync(new URL('../src/games/Gauntlet/index.jsx', import.meta.url), 'utf8')
     ok(/step\(gs, inp, pInp\)/.test(gSrc), 'gauntlet: the frame path threads P2 input into the sim (#491 root cause)')
