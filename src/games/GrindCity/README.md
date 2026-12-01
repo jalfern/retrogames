@@ -2668,3 +2668,24 @@ that earns it honestly and fixed the two economy bugs that hid along the way.
   `grabedge` (release back to 2) both caught. The slice-31 press-invariant
   now counts `plant` as a third verb that may act on a commit tick.
 
+
+#4315 — the real skater (rider.js). Kenney Mini Skate boy (CC0, sha-verified
+GitHub LFS pull, colormap embedded into the GLB so the shelf ships one
+self-contained file) rides both bodies: sim state picks a clip
+(clipForState: skate/skate-stand/skate-air/skate-grab/crouch/die), the clip is
+sampled per frame, and poseSkater's wind-blended D channels compose onto the
+seven bones as offsets (composeHeroTargets), each bone slerping toward target.
+The model faces -Z; FACE folds that author-space flip into every pitch/roll
+offset so the tables stay readable. The board is procedural inside rig.deck —
+dished concave top, kicked tips, grip slab, metal trucks, four wheels on the
+old spin contract (rotation.x caps the axle, rotation.y rolls) — and shares
+rig.mats, so applyDeck/applyWear paint it unchanged; the underside stripe
+tints with the deck's glow. Helm/pads/shoes/socks hang off the bones; the
+primitive body is the fallback until the GLB lands (heroFailed parks a dead
+fetch without holes). Grindcheck adds ten laws + mutants riderclip,
+riderpose, boardrig, riderskin, riderhook.
+Honest gaps: no ankle bones — feet follow hip rotation under deck roll (the
+boardslide keeps feet level while the deck lies sideways); the baked cap sits
+under the purchased helmet dome; the girl body waits for shelf headroom; the
+push-kick leg is not yet animated (the pack's walk clips fight the welded
+stance — one foot on the deck is the safer read).

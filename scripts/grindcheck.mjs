@@ -853,13 +853,13 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const base7 = () => ({ root: { p: [0, 0, 0], q: I4 }, 'leg-left': { q: I4 }, 'leg-right': { q: I4 }, torso: { q: I4 }, 'arm-left': { q: I4 }, 'arm-right': { q: I4 }, head: { q: I4 } })
     const Cc = (c = 0.3, lean = 0, rz0 = 0.35, rz1 = 0.35, rx0 = 0, rx1 = 0) => [0, 0, c, lean, rx0, rx1, rz0, rz1, 0, 0]
     const qt = (t) => POSEMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
-    ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over',
-        qt().root.p[1] < -0.01 && qt()['leg-left'].q[0] < -0.05 && qt()['leg-right'].q[0] < -0.05
-        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0.14), 0.7, 0, 0, undefined); return t.torso.q[0] > 0.1 && t.torso.q[1] > 0.05 && t.head.q[1] > 0.03 })()
+    ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over (world space, FACE folded)',
+        qt().root.p[1] < -0.01 && qt()['leg-left'].q[0] > 0.05 && qt()['leg-right'].q[0] > 0.05
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0.14), 0.7, 0, 0, undefined); return t.torso.q[0] < -0.12 && t.torso.q[1] > 0.05 && t.head.q[1] > 0.03 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0), 0, 0, 0, undefined); return Math.abs(t.torso.q[0]) < 1e-9 && Math.abs(t.root.p[1]) < 1e-9 })())
     ok('#4315 a grab hand reaches the deck and switch mirrors the reach — the free arm never follows it out',
-        (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
-        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
+        (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] < 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] > 0 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
     // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
     const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
