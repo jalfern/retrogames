@@ -38,6 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS } from './park.js'
+import { makeCamRig, camClearance, camPose } from './camrig.js'
 
 const FIXED_DT = 1000 / 60
 const DT = FIXED_DT / 1000
@@ -1031,6 +1032,12 @@ const GrindCityGame = () => {
         let runRig = { pop: 0, roll: 0, save: 0, land: 0 }
         const camPos = new THREE.Vector3(6, 4, -38)
         const camLook = new THREE.Vector3()
+        // #4316 — the camera is a solid body (see camrig.js). DEV knob
+        // ?camrig=0 bypasses the pass so a before/after strip runs old-vs-new
+        // on ONE build (grindcamstrip.mjs), the same isolation trick as ?windx.
+        const camRig = makeCamRig()
+        const skTmp = new THREE.Vector3()
+        const CAM_SOLID = !import.meta.env.DEV || new URLSearchParams(window.location.search).get('camrig') !== '0'
 
         const finishOver = () => {
             const res = pendingResult
@@ -1582,30 +1589,31 @@ const GrindCityGame = () => {
             const wantMode = replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
             camCut = Math.max(0, camCut - DT * 5)
-            const hd = vst.heading
-            const back = camMode === 'action' ? 1.9 : camMode === 'replay' ? 3.4 : attractMode ? 7.2 : 5.6
-            const side = camMode === 'action' ? 2.7 : camMode === 'replay' ? 0.9 : 0
-            const high = camMode === 'action' ? 0.9 : camMode === 'replay' ? 1.15 : 2.4
-            const lead = camMode === 'action' ? 1.1 : camMode === 'replay' ? 2.2 : 3
-            const sx = -Math.sin(hd), sz = Math.cos(hd)   // stage right of the board
-            const tx = vst.x - Math.cos(hd) * back + sx * side
-            const tz = vst.z - Math.sin(hd) * back + sz * side
-            const ty = vst.y + high
-            const lookY = vst.y + (camMode === 'action' ? 0.55 : 0.7)
+            // #4316 — the camera is a solid body. camPose() is the sole pose
+            // source (camrig.js: mode offsets, the air pullback + landing tilt,
+            // the tumble settle); place() collides the smoothed candidate with
+            // the ridden height field before the lens. Chase, action, replay
+            // AND orbit all run through it — free cam may clip nothing.
+            const ideal = camPose(vst, { mode: camMode, attract: attractMode })
             const k = camCut > 0.5 ? 1 : camMode === 'action' ? 0.3 : camMode === 'replay' ? 0.15 : 0.12
             if (orbit) {
                 // #3325 free cam: full orbit around the skater, no cut, no flash
                 camPos.lerp(new THREE.Vector3(vst.x + Math.sin(orbitA) * 4.8, vst.y + 2.0, vst.z + Math.cos(orbitA) * 4.8), 0.3)
                 camLook.lerp(new THREE.Vector3(vst.x, vst.y + 0.9, vst.z), 0.45)
             } else {
-                camPos.lerp(new THREE.Vector3(tx, ty, tz), k)
-                camLook.lerp(new THREE.Vector3(vst.x + Math.cos(hd) * lead + sx * side * 0.45, lookY, vst.z + Math.sin(hd) * lead + sz * side * 0.45), k * 1.5 > 1 ? 1 : k * 1.5)
+                camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
+                camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
+            }
+            if (CAM_SOLID) {
+                skTmp.set(vst.x, vst.y + 0.9, vst.z)
+                camRig.place(camPos, skTmp, DT)   // slide + rise, eased, never under
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
                 camera.position.x += (Math.random() - 0.5) * sim.camShake * 0.5
                 camera.position.y += (Math.random() - 0.5) * sim.camShake * 0.5
             }
+            if (CAM_SOLID) camRig.clamp(camera.position)   // the body outranks the shake
             camera.lookAt(camLook)
             const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10)
             if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix() }
@@ -1826,6 +1834,9 @@ const GrindCityGame = () => {
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
+                // #4316 QA: the live camera body — position + signed clearance
+                // above the ridden height field (grindcamstrip reads this).
+                camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID }),
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
                 snapshot: () => packRun(sim, inputLog),

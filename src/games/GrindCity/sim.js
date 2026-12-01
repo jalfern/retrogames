@@ -6,7 +6,8 @@
 import { parkHeight, gradAt, RAILS, LETTERS, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
-const G = 9.8 * 1.35            // game gravity (snappier than real)
+export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
+                                // camera's landing projection is the SAME parabola land() rides
 const MAXV = 11.5              // m/s ground speed ceiling
 // an inherent cruise floor: gentle ground never hard-sticks. A rider that
 // decays toward a standstill on flat keeps a little roll — a flat plaza
