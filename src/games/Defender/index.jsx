@@ -858,7 +858,10 @@ const DefenderGame = () => {
                     twoPlayer: sim ? sim.twoPlayer : false,
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
+                    overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
                 }),
+                // #4305: DEV-only — extinction script for the desperation leg
+                killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
             }
         }
 
