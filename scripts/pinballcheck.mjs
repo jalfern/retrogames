@@ -2521,6 +2521,38 @@ const wrap = (gs) => {
         !/else if \(kbArmed\) \{ ctx\.shadowColor = pal\.hot/.test(idxSrc))
 }
 
+// --- 8e. #4342 guides + dome gloss + tube slings (art pass laws) ---
+// The #3793 split: guides are FIELD ART (lit hierarchy floor ~0.36-0.5, never
+// white, never lamp blur) while lamps flash. A mutant that dims the guide lines
+// back to hairlines (rail 0.34 / rope 0.22), flattens the bumper dome (no
+// skirt/rim/specular), or re-flattens the slings to one bar + overlay dies.
+{
+    const artSrc = readFileSync(new URL('../src/games/Pinball/art.js', import.meta.url), 'utf8')
+    const idxSrc = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
+    r.check('#4342 lane guides clear the ghost floor at phone scale — rails 0.5, chevrons 0.44, nameplate 0.58, power chevrons 0.18 (art.js)',
+        /ctx\.globalAlpha = 0\.5; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.44; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.58; ctx\.fillStyle = pal\.lane;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.18;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.38; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2;/.test(artSrc))
+    r.check('#4342 shell guides stay field-art class — launch core 0.5 + lw5.5 under-glow, rope 0.36 core lw2.5, no white guide',
+        /globalAlpha = 0\.5 \+ 0\.18 \* Math\.sin\(gs\.tick \/ 8\)/.test(idxSrc) &&
+        /ctx\.lineWidth = 5\.5; ctx\.globalAlpha \*= 0\.32/.test(idxSrc) &&
+        /0\.36 \+ 0\.16 \* Math\.sin\(gs\.tick \/ 9\) \+ \(lit \? 0\.25 : 0\)/.test(idxSrc) &&
+        /ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2\.5/.test(idxSrc))
+    r.check('#4342 pop bumpers are domes — dark skirt under the cap, lower rim-light, upper-left specular',
+        /ctx\.strokeStyle = 'rgba\(0,0,0,0\.45\)'; ctx\.lineWidth = 2\.5/.test(idxSrc) &&
+        /ctx\.arc\(b\.x, b\.y \+ 1\.5, b\.r \+ 1\.5, 0, 7\)/.test(idxSrc) &&
+        /ctx\.arc\(b\.x, b\.y, b\.r - 1\.2, 0\.25, Math\.PI - 0\.25\)/.test(idxSrc) &&
+        /ctx\.ellipse\(0, 0, b\.r \* 0\.34, b\.r \* 0\.2, 0, 0, 7\)/.test(idxSrc))
+    r.check('#4342 slings are round tubes — perpendicular-normal shading: dark edge 7.5, core 6, shaded far side, lit near edge',
+        /let ux = -dy \/ len, uy = dx \/ len/.test(idxSrc) &&
+        /if \(uy > 0\) \{ ux = -ux; uy = -uy \}/.test(idxSrc) &&
+        /ctx\.strokeStyle = 'rgba\(0,0,0,0\.28\)'; ctx\.lineWidth = 7\.5/.test(idxSrc) &&
+        /ctx\.strokeStyle = 'rgba\(0,0,0,0\.18\)'; ctx\.lineWidth = 2/.test(idxSrc) &&
+        /ctx\.lineWidth = 1\.6/.test(idxSrc))
+}
+
 restoreAll()
 if (MUT) {
     const red = r.failed > 0
