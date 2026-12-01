@@ -49,6 +49,21 @@ export function mortarTones(mat) {
 // an rgb triple as a CSS colour
 export const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
+// #4293 — the floor is dark ground of the SAME material as its walls, lit by
+// the hero's torch: corridors near him read as laid flagstone instead of void,
+// and ten worlds stop sharing one black floor. The floor keeps a lower ambient
+// than the walls AND a darkened stone, so at every torch level it stays below
+// the wall bodies — raised brick remains the brightest thing in the frame.
+export const FLOOR_AMBIENT = 0.12
+
+// a stone colour scaled toward black, as #rrggbb
+const scaleHex = (stone, k) => '#' + hex(stone)
+    .map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join('')
+
+export function floorTones(mat) {
+    return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }
+}
+
 // the sum of a colour's channels — brighter stone has a higher lum. The
 // check uses it to prove the torch actually changes how a wall reads.
 export const lum = (c) => c[0] + c[1] + c[2]

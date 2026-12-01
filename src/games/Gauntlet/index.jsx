@@ -31,7 +31,7 @@ import { selfHero, otherHero } from './seat.js'
 import { lowHpPulse, swordTrail, isDraining, deathTint } from './juice.js'
 import { warpGlow, nearArch, trapWarn, stunStars, teleColor, teleSpin, revealFade, debrisVel, DEBRIS_N, FX_TONES } from './fx.js'
 import { walkFrame, hitFlashAlpha, deathProgress } from './hero.js'
-import { torch, litColor, mortarTones, css } from './walls.js'
+import { torch, litColor, mortarTones, css, floorTones, FLOOR_AMBIENT } from './walls.js'
 import { cardCenter, heroAt } from './select.js'
 import { attractFrame, DIM, INFO_MSGS, NET_MSGS } from './attract.js'
 import { p2From } from './p2input.js'
@@ -582,6 +582,8 @@ const GauntletGame = () => {
             ctx.fillRect(0, 0, VW, VH)
             const c0 = Math.floor(camX / PX), r0 = Math.floor(camY / PX)
             const c1 = Math.min(W - 1, c0 + Math.ceil(VW / PX) + 1), r1 = Math.min(H - 1, r0 + Math.ceil(VH / PX) + 1)
+            const gx = h.x, gy = h.y // the torch anchor (walls and floor share it)
+            const ft = floorTones(mat) // #4293: the ground wears the world's material
             // floor first, then wall blocks on top (raised by 2px face + shadow)
             for (let r = r0; r <= r1; r++) {
                 for (let c = c0; c <= c1; c++) {
@@ -589,8 +591,13 @@ const GauntletGame = () => {
                     if (ch === '#') continue
                     const x = Math.round(c * PX - camX), y = Math.round(r * PX - camY)
                     const n = hash2(c, r)
-                    ctx.fillStyle = n < 0.5 ? '#1a1723' : '#171420'
+                    const L = torch(c + 0.5 - gx, r + 0.5 - gy)
+                    ctx.fillStyle = css(litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT))
                     ctx.fillRect(x, y, PX, PX)
+                    // #4293 — a lit mortar seam along each slab so corridors read
+                    // as laid stone; the grain speckle stays above it
+                    ctx.fillStyle = css(litColor(ft.seam, L, FLOOR_AMBIENT))
+                    ctx.fillRect(x, y + PX - 1, PX, 1)
                     ctx.fillStyle = 'rgba(255,255,255,0.035)'
                     ctx.fillRect(x + 2, y + 2, PX - 4, 1)
                     if (n > 0.82) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x + 3 + Math.floor(n * 9), y + 6 + Math.floor(n * 7), 2, 1) }
@@ -700,7 +707,6 @@ const GauntletGame = () => {
             }
             // the torch: the hero's light — bright around him, falling to the
             // dim ambient at the screen's edge. Every wall colour is lit by it.
-            const gx = h.x, gy = h.y
             const { recess, bevel } = mortarTones(mat)
             for (let r = r0; r <= r1; r++) {
                 for (let c = c0; c <= c1; c++) {
