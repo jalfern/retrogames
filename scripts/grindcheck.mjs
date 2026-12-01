@@ -13,6 +13,7 @@ import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../sr
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 
 const dt = 1 / 60
 let fails = 0
@@ -47,7 +48,7 @@ if (MUTI > -1 && !MUT) {
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
-        'weldboots', 'ridersquash', 'pushkick', 'helmdeep', 'grabflip',
+        'weldboots', 'ridersquash', 'pushkick', 'helmdeep', 'grabflip', 'girlurl',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
@@ -890,7 +891,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('#4315 the cabinet straps the rig on without waiting — both bodies attach async (the primitives ride until the GLB lands) and the load failure parks as heroFailed, never as a hole',
         /attachRider\(rig\)/.test(cabSrc) && /attachRider\(ghostRig, \{ ghost: true \}\)/.test(cabSrc)
         && !/await attachRider/.test(cabSrc) && /rig\.heroFailed = true/.test(rdRaw)
-        && /models\/characters\/skater-boy\.glb/.test(rdRaw))
+        // #4359 item 5 re-grounded: the path is per-body now, boy still first
+        && /models\/characters\/\$\{ghost \? 'skater-girl' : 'skater-boy'\}\.glb/.test(rdRaw))
     // the poseSkater hook: wind-blended D (all ten channels) reaches the rider
     const ARTMOD = MUT === 'riderhook' ? await import('data:text/javascript;base64,' + Buffer.from(
         art15.replace('rig.hero && rig.heroPoseFn', 'false && rig.hero && rig.heroPoseFn')
@@ -1014,6 +1016,52 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /if \(grab && reach\) grabArmTargets\(targets, D, reach, lead, flipRad, grab, gripT\)/.test(rdRaw)
         && /at\.flipRot \|\| 0\) \* Math\.PI \/ 180/.test(rdRaw)
         && /s\.grind\.grab\) \? \(s\.grind\.grabT \|\| 0\)/.test(rdRaw))
+
+    // ── #4359 item 5 — the ghost rides its own body (skater girl) ──
+    // Two GLBs, one skeleton: the girl is proved as a drop-in pose-wise, so
+    // the sim-side laws above (clipForState, weldBoots, grabArmTargets) ride
+    // both bodies for free. What is pinned here: the URL wiring, the shelf
+    // citizenship (budget included), and byte-level parity where it matters.
+    const GIRLMOD = MUT === 'girlurl' ? await dataRider(rdRaw.replace("ghost ? 'skater-girl' : 'skater-boy'", "'skater-boy'")) : RD
+    const girlBuf = readFileSync(new URL('../public/models/characters/skater-girl.glb', import.meta.url))
+    const parseGlb = (buf) => JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
+    const girlJ = parseGlb(girlBuf), boyJ = parseGlb(glbBuf)
+    const glbBin = (buf) => {
+        let off = 12
+        while (off + 8 <= buf.length) {
+            const cl = buf.readUInt32LE(off), ct = buf.readUInt32LE(off + 4)
+            if (ct === 0x004e4942) return buf.subarray(off + 8, off + 8 + cl)
+            off += 8 + cl + ((4 - (cl % 4)) % 4)
+        }
+        return null
+    }
+    const atlasOf = (buf) => {
+        const j = parseGlb(buf), bin = glbBin(buf)
+        const im = (j.images || [])[0]
+        if (!im || im.bufferView === undefined || !bin) return null
+        const bv = j.bufferViews[im.bufferView]
+        return bin.subarray(bv.byteOffset, bv.byteOffset + bv.byteLength)
+    }
+    const clipKeys = (j) => Object.fromEntries((j.animations || []).map(a => [a.name,
+        a.channels.reduce((n, ch) => n + j.accessors[a.samplers[ch.sampler].output].count, 0)]))
+    const bonesOf = (j) => [...new Set((j.skins || []).flatMap(s => s.joints.map(n => j.nodes[n].name)))].sort().join('|')
+    const ckGirl = clipKeys(girlJ), ckBoy = clipKeys(boyJ)
+    const girlEntry = shelf15.entries.find(e => e.id === 'skater-girl')
+    ok('#4359 the park has two bodies — modelUrlFor sends the ghost to skater-girl and the player stays on skater-boy, and attachRider fetches per-body (never a hard-coded boy)',
+        /skater-boy\.glb$/.test(GIRLMOD.modelUrlFor(false)) && /skater-girl\.glb$/.test(GIRLMOD.modelUrlFor(true))
+        && /fetch\(modelUrlFor\(ghost\)\)/.test(rdRaw) && GIRLMOD.modelUrlFor(true) !== GIRLMOD.modelUrlFor(false))
+    ok('#4359 the girl is a shelf citizen within budget — CC0 Kenney Mini Skate entry whose sizeBytes match the file on disk, sha provenance in LICENSE, and the whole shelf still under 2.5 MB',
+        !!girlEntry && girlEntry.license === 'CC0-1.0' && /Kenney: Mini Skate/.test(girlEntry.pack)
+        && girlEntry.sizeBytes === girlBuf.length
+        && /character-skate-girl\.glb sha256\s*e611f7d9/.test(lic15)
+        && shelf15.entries.reduce((a, e) => a + e.sizeBytes, 0) < 2.5 * 1024 * 1024)
+    ok('#4359 one skeleton fits both — the girl carries the same seven bones, and every clip the grammar speaks exists with the boy\'s exact key counts (weldBoots and the grab solve transfer by construction)',
+        bonesOf(girlJ) === bonesOf(boyJ)
+        && ['idle', 'skate', 'skate-stand', 'skate-air', 'skate-grab'].every(n => ckGirl[n] !== undefined && ckGirl[n] === ckBoy[n]))
+    ok('#4359 the trim is honest — the girl ships exactly the five clips GrindCity plays (24 dead clips dropped, no static/walk strays) and wears the pack\'s own atlas, byte-for-byte the boy\'s texture',
+        Object.keys(ckGirl).length === 5 && ['static', 'walk', 'sprint', 'jump', 'die'].every(n => ckGirl[n] === undefined)
+        && !!atlasOf(girlBuf) && !!atlasOf(glbBuf) && atlasOf(girlBuf).equals(atlasOf(glbBuf))
+        && createHash('sha256').update(atlasOf(girlBuf)).digest('hex') === '66fd49be148f32e88f6c8cace67120250d1943a7856601158ad0ff24651db0b0')
 }
 
 // ── #3941 slice 11 — the city around the plaza + the first-run coach (#3964 findings 4+7) ──

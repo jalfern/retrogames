@@ -26,7 +26,19 @@ path kenney-mini-skate/3D/sports/Models/GLB format/, objects downloaded via
 the LFS batch API and verified against their pointer sha256:
   skater-boy.glb   <- character-skate-boy.glb  sha256 f2540556bb1bae1aabe08de36b7e6b2c19d366a6fa0f6fd31970ad7272a413d8
 Unmodified pack GLB: full 29-clip animation set kept (skater.js uses a
-subset; the clip set is the pack's own life). One body serves the player
-and the cyan-glass ghost — the shelf byte budget (2.5 MB) keeps the girl
-body out for now; she is the natural next pull when a second real body is
-worth the headroom.
+subset; the clip set is the pack's own life).
+
+Skater rig #4359 item 5 (public/models/characters/skater-girl.glb):
+Same pack, same mirror commit, same pull recipe. The girl now rides as the
+ghost's body, so the rival is unmistakably someone else (before this pull one
+body served both riders). Pack file character-skate-girl.glb sha256
+e611f7d99adb6aa7340c5dfadd82696bb590918b4451698184b9bfeccec71d76 (190388 B),
+verified against its pointer. Trimmed to fit the shelf byte budget (2.5 MB):
+dropped the 24 clips GrindCity never plays, keeping idle/skate/skate-stand/
+skate-air/skate-grab with their original keyframes (no resampling), pruned the
+freed animation channels/accessors, and embedded the pack atlas
+Textures/colormap.png sha256
+66fd49be148f32e88f6c8cace67120250d1943a7856601158ad0ff24651db0b0 — the same
+bytes skater-boy.glb already embeds. Result 125496 B; skeleton, clip names,
+clip durations and per-clip key counts are identical to the boy's, so every
+pose law (weldBoots, grabArmTargets, clipForState) rides both bodies unchanged.
