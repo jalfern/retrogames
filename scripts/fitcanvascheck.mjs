@@ -223,6 +223,27 @@ for (const game of ['QBert', 'Tetris', 'Joust']) {
   ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 224 \/ 256\}px`/.test(src), 'Bubble Bobble pins the clamped box on the container')
 }
 
+// --- 21. #4377 source gate: CONTRA reserves the chrome band ---
+// Contra's stage is fixed inset-0 and scaled to fill, so the drawn 1UP/score
+// row (grid y 4-20) sat under the ARCADE/FEEDBACK chips at every landscape
+// window (#3688/#3916 doctrine: chrome owns the top band). The fix pads the
+// wrap's top by the band and caps the scale by the space below it. If Contra
+// drifts back to the bare fill, these red without a browser.
+{
+  const src = readFileSync(new URL('../src/games/Contra/index.jsx', import.meta.url), 'utf8')
+  ok(/paddingTop: 'calc\(76px \+ var\(--sat, 0px\)\)'/.test(src), 'Contra pads the stage top by the chrome band (+ notch)')
+  ok(/const padTop = parseFloat\(getComputedStyle\(wrap\)\.paddingTop\) \|\| 0/.test(src), 'Contra resize reads the resolved top padding')
+  ok(/const sc = Math\.min\(r\.width \/ W, \(r\.height - padTop\) \/ H\)/.test(src), 'Contra scale is capped by the space below the band')
+  // Mutant that dies: ignore the pad — that is exactly the shipped collision
+  // (canvas top flush with the viewport top, HUD under the chips).
+  const r = { width: 1280, height: 720 }
+  const padTop = 76
+  const real = Math.floor(224 * Math.min(r.width / 384, (r.height - padTop) / 224))
+  const mutant = Math.floor(224 * Math.min(r.width / 384, r.height / 224))
+  ok(mutant === 720 && mutant > real, `ignore-band mutant fills to the viewport top (mutant ${mutant} > real ${real}) — the bug`)
+  ok(real <= r.height - padTop, `real canvas clears the chip stack (bottom-anchored top = ${r.height - real} >= ${padTop})`)
+}
+
 // --- Summary ---
 const total = pass + fail
 console.log(`fitcanvascheck: ${pass}/${total} pass, ${fail} fail`)

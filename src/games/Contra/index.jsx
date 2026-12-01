@@ -1387,7 +1387,17 @@ export default function ContraGame () {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = Math.min(r.width / W, r.height / H)
+            // #4377 (#3688/#3916 doctrine, #4373 shape): chrome owns the top
+            // band — ARCADE/FEEDBACK stack to y~69, PAUSE/PADS mirror it. The
+            // old fill put the drawn 1UP/score row (grid y 4-20) UNDER the
+            // chips at any landscape window. The wrap pads its top by the band
+            // (CSS carries --sat, the notch); resize reads the resolved padding
+            // and caps the scale by the space below it, so the canvas top lands
+            // clear of the chips at every viewport and the HUD reads on jungle,
+            // never on glass. Portrait phones answered ~300px of slack below
+            // the chips before — their scale is width-limited and unchanged.
+            const padTop = parseFloat(getComputedStyle(wrap).paddingTop) || 0
+            const sc = Math.min(r.width / W, (r.height - padTop) / H)
             canvas.style.width = `${Math.floor(W * sc)}px`
             canvas.style.height = `${Math.floor(H * sc)}px`
         }
@@ -1595,7 +1605,7 @@ export default function ContraGame () {
     }, [])
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none">
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ paddingTop: 'calc(76px + var(--sat, 0px))' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'CONTRA')} onResume={handleResume} />}
             <VirtualControls visible={(mode === 'play' || mode === 'attract' || (mode === 'over' && signUI)) && !paused} secondAction={mode === 'attract' ? { label: 'B', code: 'KeyB' } : mode === 'over' ? { label: 'NEXT', code: 'KeyX' } : { label: 'FIRE', code: 'KeyX' }} />
         </div>

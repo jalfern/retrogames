@@ -5076,7 +5076,13 @@ const browser = await launch()
             await pp.goto(`${BASE}/contra?touch=1`, { waitUntil: 'load' })
             await pp.waitForFunction(() => !!window.__contraTest, null, { timeout: 15000 })
             await pp.waitForTimeout(900) // let the attract sim wake so the tap lands as START
-            await pp.tap('canvas')
+            // #4377: the stage reserves the chrome band, so the canvas sits lower
+            // on a landscape phone — its CENTER now falls inside the VirtualControls
+            // strip (full-width bar, pointer-events-auto) and a center tap would be
+            // swallowed. Aim at the upper playfield instead: still an honest
+            // anywhere-on-the-canvas START tap.
+            const cbox = await pp.locator('canvas').boundingBox()
+            await pp.touchscreen.tap(Math.round(cbox.x + cbox.width / 2), Math.round(cbox.y + cbox.height * 0.15))
             let gateUp = false, gateQuiet = false, playing = false
             for (let i = 0; i < 80 && !gateUp; i++) {
                 gateUp = await pp.evaluate(() => !!document.querySelector('[data-auto-record-gate]'))
@@ -5989,7 +5995,10 @@ const browser = await launch()
     const dead2 = await dieToOver({ score: 6100 })
     r.check('#3042 the purse rides across runs — a second death still owes a count', dead2.cont.left === 2, `left=${dead2.cont.left}`)
     await cp.waitForTimeout(1000)
-    await cp.mouse.click(192, 120)
+    // #4377: aim at the canvas, not a raw viewport point — the band reserve
+    // moved the canvas (the over screen hides the pad, so its center is safe).
+    const obox = await cp.locator('canvas').boundingBox()
+    await cp.mouse.click(Math.round(obox.x + obox.width / 2), Math.round(obox.y + obox.height / 2))
     await cp.waitForTimeout(300)
     const tapped = await cp.evaluate(() => window.__contraTest.probe())
     r.check('#3042 a tap answers the count too — the phone pays with the thumb it has',
