@@ -91,7 +91,14 @@ export default function CometDrift() {
         let map = minimapPath(58, 50)
         const relayout = () => {
             const r = host.getBoundingClientRect()
-            const aspect = r.width / Math.max(1, r.height)
+            // #4404: the shared chrome band (~78px) sits above the drawable
+            // area; dock every canvas-source pixel below it so the race HUD
+            // (POS badge, LAP plate, minimap) clears the chrome instead of
+            // hiding behind it.
+            const padTop = parseFloat(getComputedStyle(host).paddingTop) || 0
+            const contentW = r.width
+            const contentH = Math.max(1, r.height - padTop)
+            const aspect = contentW / contentH
             if (aspect >= 1) {
                 H = LAND_H
                 W = Math.max(LAND_W_MIN, Math.min(LAND_W_MAX, Math.round(LAND_H * aspect)))
@@ -112,6 +119,12 @@ export default function CometDrift() {
             frame = ctx.createImageData(W, H)
             px = new Uint32Array(frame.data.buffer)
             map = minimapPath(Math.round(58 * hs), Math.round(50 * hs))
+            // Size the visible box exactly at the source aspect so the canvas
+            // never stretches (no object-contain) — the #4393/#4397 chrome-dock
+            // doctrine, matching Contra/Emberwood/Outpost/CometDriftHD.
+            const sc = Math.min(contentW / W, contentH / H)
+            canvas.style.width = `${Math.floor(W * sc)}px`
+            canvas.style.height = `${Math.floor(H * sc)}px`
         }
         relayout()
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => relayout()) : null
@@ -1490,9 +1503,10 @@ export default function CometDrift() {
     return (
         <div
             className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none"
+            style={{ paddingTop: 'calc(78px + var(--sat, 0px))' }}
             onPointerDown={(e) => tapRef.current && tapRef.current(e)}
         >
-            <canvas ref={canvasRef} data-fit="source" width={LAND_W_MAX} height={LAND_H} className="block w-full h-full object-contain" style={{ imageRendering: 'pixelated', touchAction: 'none' }} />
+            <canvas ref={canvasRef} data-fit="source" width={LAND_W_MAX} height={LAND_H} className="block" style={{ imageRendering: 'pixelated', touchAction: 'none' }} />
             {/* #1637 WATCH — the certified autopilot drives the GP; any input takes over. */}
             {padOn && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
