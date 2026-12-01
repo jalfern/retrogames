@@ -29,7 +29,12 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
   whole run; LINES counts the remaining lines down from 25; the clear pays
   "real score + LEVEL No. x 1000 + HEIGHT x 1000" (capped at 999,999).
   Setup: B from the attract opens GAME TYPE, then LEVEL 0-9 / HEIGHT 0-5
-  (keyboard arrows and fat tap buttons mirror each row). The A path is
+  (keyboard arrows and fat tap buttons mirror each row). Since #4267 both
+  screens are drawn IN the 256x240 frame — our 3x5 font, the selected option
+  lit white/description cyan, a blinking pixel cursor (`cursorArrow` in
+  art.js); the tap targets are transparent divs laid over the canvas rows
+  (geometry from resize()), so keys and taps share one action path and the
+  same blips (move 520Hz; confirm mirrors the level-up 880/1175). The A path is
   byte-identical to the pre-B sim — witness hash 3512235329 (L0/seed7/
   2000 ticks), and HEIGHT 0 advances the RNG not at all (the plain-B seed
   streams exactly like its A twin).

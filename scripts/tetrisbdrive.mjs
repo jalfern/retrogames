@@ -45,12 +45,43 @@ await key('KeyB')
 p = await settle((s) => s.screen === 'type')
 r.check('B from the attract opens GAME TYPE', p.screen === 'type', p.screen)
 r.check('type screen renders both fat tap buttons', await page.evaluate(() => !!document.querySelector('[data-q="type-A"]') && !!document.querySelector('[data-q="type-B"]')))
+// #4267 — the setup screens are drawn IN the canvas (3x5 block font; the
+// selected option lit white, the other dim #787878). Canvas art appears one
+// paint AFTER state flips and headless rAF isn't evenly spaced, so poll the
+// bands (all three read in ONE atomic evaluate) until they match, then grade
+// the polled value: a DOM-only overlay (the pre-#4267 regression) never
+// lights the bands and still fails on timeout.
+const bands = () => page.evaluate(() => {
+    const cv = document.querySelector('canvas[data-tetris-stage]')
+    const g = cv.getContext('2d', { willReadFrequently: true })
+    const lit = (y0, y1) => {
+        const d = g.getImageData(0, y0, 256, y1 - y0).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++
+        return n
+    }
+    return { title: lit(24, 35), a: lit(76, 87), b: lit(116, 127), h: lit(104, 115) }
+})
+const bandsUntil = async (pred, ms = 2000) => {
+    for (let t = 0; t < ms; t += 50) {
+        const v = await bands()
+        if (pred(v)) return v
+        await page.waitForTimeout(50)
+    }
+    return bands()
+}
+let bd = await bandsUntil((v) => v.title > 100 && v.a > 100 && v.b < 30)
+r.check('GAME TYPE is painted IN the canvas, A lit B dim', bd.title > 100 && bd.a > 100 && bd.b < 30, `title ${bd.title} / A ${bd.a} / B ${bd.b}`)
 await page.click('[data-q="type-B"]')
 p = await settle((s) => s.sel.type === 'B')
 r.check('tapping B-TYPE selects it', p.sel.type === 'B', p.sel.type)
+bd = await bandsUntil((v) => v.b > 100 && v.a < 30)
+r.check('the lighting follows the tap (B lit, A dim)', bd.b > 100 && bd.a < 30, `A ${bd.a} / B ${bd.b}`)
 await page.click('[data-q="next"]')
 p = await settle((s) => s.screen === 'level')
 r.check('the OK pill advances to LEVEL/HEIGHT', p.screen === 'level', p.screen)
+bd = await bandsUntil((v) => v.title > 100 && v.h > 100) // h: the HEIGHT row — pins it to the LEVEL screen, not a stale GAME TYPE frame
+r.check('LEVEL/HEIGHT rows are painted IN the canvas', bd.title > 100 && bd.h > 100, `title ${bd.title} / HEIGHT ${bd.h}`)
 r.check('the HEIGHT row appears for B', await page.evaluate(() => !!document.querySelector('[data-q="height"]')))
 
 // 3. keyboard mirrors: LEVEL 5 / HEIGHT 3, START pill into a real B well
