@@ -10,6 +10,15 @@ on:
   schedule:
     - cron: '15 6 * * *'   # after heist-nightly (05:30 UTC), quiet hours
   workflow_dispatch:
+    inputs:
+      poseab:
+        # #4327 — dispatch `poseab=1` to run the grindposedrive A/B leg at CI
+        # shape for pop-catcher calibration; the schedule never sets it, and
+        # the leg is diagnostic (printed numbers) until the clause's r.check
+        # joins the smoke table as binding.
+        description: 'Run the #4327 pose A/B arm in full-smoke (1 = yes)'
+        required: false
+        default: '0'
 
 concurrency:
   group: nightly
@@ -42,6 +51,7 @@ jobs:
       DOG_LITE: "1"
       TAP_ONLY: "1"
       TAP_CANVAS: "1"
+      POSEAB: ${{ github.event.inputs.poseab }}   # '' on schedule = A/B leg off (#4327)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
