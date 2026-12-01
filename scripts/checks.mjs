@@ -136,6 +136,7 @@ export const MANUAL_CHECKS = [
   "scripts/adventurecheck.mjs",
   "scripts/asteroidscheck.mjs",
   "scripts/audcheck.mjs",
+  "scripts/auroracheck.mjs",
   "scripts/autopilotcheck.mjs",
   "scripts/blackholecheck.mjs",
   "scripts/blobcheck.mjs",
