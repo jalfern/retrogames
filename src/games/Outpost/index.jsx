@@ -32,17 +32,52 @@ const PXH = H * CH
 const TOOLS = ['dig', 'farm', 'rally']
 const TOOLCOL = { dig: '#ff7d5d', farm: '#7ddc5d', rally: '#ffd23e' }
 
-// Deterministic per-tile grain for the rock field: the sim never gambles,
-// so the wall never does either — the shade is a pure function of the tile
-// index. Same grain every paint, valid for every seed.
-const ROCK_SHADES = ['#1d2230', '#20263a', '#232838', '#262c42', '#2a3348', '#2f3a52']
-const rockShade = (i) => {
+// Depth for the rock field (#4396): a wide cool value-ramp plus a proximity
+// halo. The grain stays a pure function of the tile index; the halo band is a
+// pure function of the cave layout (Chebyshev BFS from open ground through
+// rock) — so the wall never gambles: same cave, same paint, every seed. But
+// now rock touching a dig face sits in a higher band than deep field, and the
+// bands are disjoint (face ≥ 7, deep ≤ 5), so the face is strictly brighter
+// than anything untouched — depth reads at a glance and the field lights up as
+// the colony carves into it. All shades cool (blue > red): outpostplay pins
+// cool rock, warm zero.
+const ROCK_SHADES = [
+    '#0f1219', '#141824', '#191e2c', '#1e2436', '#232a3f',
+    '#283049', '#2e3854', '#354061', '#3d4a70', '#465580',
+]
+const rockGrain = (i) => {
     let h = (i * 2654435761) >>> 0
     h ^= h >>> 13
     h = (h * 1274126177) >>> 0
     h ^= h >>> 16
-    return ROCK_SHADES[h % ROCK_SHADES.length]
+    return h % ROCK_SHADES.length
 }
+// Chebyshev ring per rock tile, capped at 3: 1 = touches open ground (dig
+// face), 2 = near field, 3 = deep field.
+const rockHalo = (t) => {
+    const d = new Int8Array(W * H).fill(3)
+    let front = []
+    for (let i = 0; i < W * H; i++) if (t[i] !== ROCK) front.push(i)
+    for (let ring = 1; ring <= 2; ring++) {
+        const next = []
+        for (const i of front) {
+            const x = i % W, y = (i / W) | 0
+            for (let oy = -1; oy <= 1; oy++) {
+                for (let ox = -1; ox <= 1; ox++) {
+                    const nx = x + ox, ny = y + oy
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue
+                    const j = ny * W + nx
+                    if (t[j] === ROCK && d[j] > ring) { d[j] = ring; next.push(j) }
+                }
+            }
+        }
+        front = next
+    }
+    return d
+}
+// Bands are disjoint and strictly ordered: deep ≤ idx 5 < near 3–6 < face 7–9
+// (near may reach idx 6, never a face's 7+), so lit rock always reads brighter.
+const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : grain % 6)
 
 let demos = {}
 const demoRun = (seed) => {
@@ -164,13 +199,14 @@ const OutpostGame = () => {
             bgx.fillRect(0, 0, PXW, PXH)
             bgx.font = `${CH - 6}px monospace`
             bgx.textAlign = 'center'
+            const halo = rockHalo(gs.cave.t)
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const i = y * W + x
                     const px = x * CW, py = y * CH
                     const t = gs.cave.t[i]
                     if (t === ROCK) {
-                        bgx.fillStyle = rockShade(i)
+                        bgx.fillStyle = ROCK_SHADES[rockTone(halo[i], rockGrain(i))]
                         bgx.fillText('#', px + CW / 2, py + CH - 7)
                         if (gs.cave.ore[i]) { bgx.fillStyle = '#d8b23e'; bgx.fillText('%', px + CW / 2, py + CH - 7) }
                     } else {

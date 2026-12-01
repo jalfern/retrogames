@@ -61,6 +61,22 @@ const cellPix = (gx, gy) => page.evaluate(([x, y]) => {
     }
     return { cool, warm, gold }
 }, [gx, gy])
+// #4396 depth law helper: brightest cool ('#') ink pixel in a cell's inner
+// window — the dig face must paint brighter than deep field. Mean would wash
+// the bands into near-equal means via AA edges; the bands are disjoint by
+// construction (face ≥ #354061, deep ≤ #283049), so PEAK ink separates with a
+// guaranteed ≥ 49 gap.
+const cellLum = (gx, gy) => page.evaluate(([x, y]) => {
+    const c = document.querySelector('canvas[data-op-stage]')
+    if (!c) return null
+    const d = c.getContext('2d').getImageData(x * 15 + 3, y * 22 + 3, 9, 16).data
+    let n = 0, peak = 0
+    for (let i = 0; i < d.length; i += 4) {
+        const [r, g, b] = [d[i], d[i + 1], d[i + 2]]
+        if (b > r + 8) { n++; if (r + g + b > peak) peak = r + g + b }
+    }
+    return n >= 4 ? peak : null
+}, [gx, gy])
 
 // 1 — attract: the demo colony walks without a single key
 await wait(3500)
@@ -159,6 +175,49 @@ while (spot && (c.x !== spot.x || c.y !== spot.y) && guard++ < 80) {
 r.check(`cursor walked to the rock ${JSON.stringify(spot)}`, c.x === spot.x && c.y === spot.y)
 const pxRock = await cellPix(spot.x, spot.y)
 r.check(`the rock cell paints cool rock pixels ${JSON.stringify(pxRock)}`, pxRock && pxRock.cool >= 6 && pxRock.warm === 0)
+
+// #4396 depth law — the rock field is NOT one flat tone: rock touching open
+// ground (the dig face) paints strictly brighter than untouched deep field.
+// Bands are disjoint by construction (face ≥ 7, deep ≤ 5 on the shade ramp),
+// so any face/deep pair separates; the pair is chosen from live state.
+const depthPair = await page.evaluate(() => {
+    const p = window.__opTest.probe()
+    const t = []
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 36; x++) { const q = p.cellAt(x, y); t.push(q ? q.t : 0) }
+    const d = new Array(720).fill(3)
+    let front = []
+    for (let i = 0; i < 720; i++) if (t[i] !== 0) front.push(i)
+    for (let ring = 1; ring <= 2; ring++) {
+        const next = []
+        for (const i of front) {
+            const x = i % 36, y = (i / 36) | 0
+            for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+                const nx = x + ox, ny = y + oy
+                if (nx < 0 || ny < 0 || nx >= 36 || ny >= 20) continue
+                const j = ny * 36 + nx
+                if (t[j] === 0 && d[j] > ring) { d[j] = ring; next.push(j) }
+            }
+        }
+        front = next
+    }
+    const clean = (x, y) => { const q = p.cellAt(x, y); return q && q.t === 0 && !q.bush && !q.ore }
+    const farFromCursor = (x, y) => Math.abs(x - p.cursor.x) + Math.abs(y - p.cursor.y) >= 3
+    // '@' is near-white and the cyan pile-digits are bright — both pass the
+    // cool filter and would fake a bright deep peak. Keep clear of dwarves.
+    const live = p.dwarves.filter((d) => d.alive)
+    const farFromDwarves = (x, y) => live.every((d) => Math.abs(x - d.x) + Math.abs(y - d.y) >= 2)
+    let face = null, deep = null
+    for (let y = 1; y < 19 && (!face || !deep); y++) for (let x = 1; x < 35 && (!face || !deep); x++) {
+        if (!clean(x, y) || !farFromCursor(x, y) || !farFromDwarves(x, y)) continue
+        if (!face && d[y * 36 + x] === 1) face = { x, y }
+        if (!deep && d[y * 36 + x] === 3) deep = { x, y }
+    }
+    return { face, deep }
+})
+const peakFace = depthPair.face && await cellLum(depthPair.face.x, depthPair.face.y)
+const peakDeep = depthPair.deep && await cellLum(depthPair.deep.x, depthPair.deep.y)
+r.check(`dig-face rock paints brighter than deep field (${JSON.stringify(depthPair)}: face peak ${peakFace} > deep peak ${peakDeep})`,
+    peakFace != null && peakDeep != null && peakFace - peakDeep >= 20)
 await page.keyboard.press('Space')
 await wait(150)
 const afterTap = await probe()
