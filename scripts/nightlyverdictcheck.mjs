@@ -105,8 +105,15 @@ section('C. consumers read the split honestly')
 const mainok = strip(readFileSync(join(here, 'main-ok.sh'), 'utf8'))
 // C1 — the freeze signal blocks real failures only; a cancelled advisory-run
 // must never read as red (it is what left the #1358 evidence muddy in reverse).
-ok(mainok.includes('failure') && mainok.includes('timed_out') && !/concl.*cancelled/.test(mainok),
-  'main-ok.sh blocks only failure/timed_out (cancelled never wedges merges)')
+// C1 — #4280: the freeze reads the last DECIDED verdict, not merely the newest
+// completed row. A cancelled/superseded nightly carries no verdict; it must neither
+// freeze (#1358) nor read as green and mask the failure behind it. So main-ok.sh
+// whitelists the verdict set {success, failure, timed_out} in a jq select and skips
+// the rest — the word `cancelled` never appears in executable code (only stripped
+// comments), and `success` must be in the whitelist so a real green clears the freeze.
+ok(mainok.includes('success') && mainok.includes('failure') && mainok.includes('timed_out')
+   && /select\(/.test(mainok) && !mainok.includes('cancelled'),
+   'main-ok.sh reads the last DECIDED verdict (success/failure/timed_out); cancelled runs are skipped, never green (#4280)')
 ok(mainok.includes('nightly.yml') && !mainok.includes('shoreperf-nightly'),
   'main-ok.sh reads nightly.yml only — the file the split keeps advisory-free')
 
