@@ -248,6 +248,25 @@ console.log('walls')
         ok(t.recess !== t.bevel, `walls: ${name} course is two-toned (recess != bevel)`)
     }
     ok(w.mortarTones(M.red).recess !== w.mortarTones(M.blue).recess, 'walls: the mortar tone differs between materials')
+    // #4293 — the floor wears the world's material and takes the torch, but
+    // stays darker than its walls at every light level (raised brick is the
+    // brightest thing in the frame; corridors read as ground, not void).
+    for (const name of Object.keys(M)) {
+        const f = w.floorTones(M[name])
+        ok(f.a !== f.b && f.seam !== f.a, `floors: ${name} slab is grained (two tones + seam)`)
+        ok(w.lum(w.litColor(f.a, 1, w.FLOOR_AMBIENT)) < w.lum(w.litColor(M[name].dark, 1)),
+            `floors: ${name} slab stays under its wall body at full torch`)
+        ok(w.lum(w.litColor(f.a, 0, w.FLOOR_AMBIENT)) < w.lum(w.litColor(M[name].dark, 0)),
+            `floors: ${name} slab stays under its wall body at the dark edge`)
+        ok(w.lum(w.litColor(f.a, w.torch(1, 0), w.FLOOR_AMBIENT)) > w.lum(w.litColor(f.a, w.torch(10, 0), w.FLOOR_AMBIENT)),
+            `floors: ${name} ground is lit near the hero and dark at the reach`)
+    }
+    ok(w.floorTones(M.red).a !== w.floorTones(M.blue).a, 'floors: the slab tone differs between materials')
+    ok(w.floorTones(M.red).a !== '#1a1723' && w.floorTones(M.red).b !== '#171420',
+        'floors: the old material-blind void tones are gone')
+    const fjsx = readFileSync('src/games/Gauntlet/index.jsx', 'utf8')
+    ok(fjsx.includes('floorTones(mat)') && fjsx.includes('litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)'),
+        'floors: the shell paints the ground through floorTones + the torch')
 }
 
 // ------------------------------------------------------------------- fx ----
@@ -1085,6 +1104,9 @@ if (process.argv.includes('--mutate')) {
         ['Death drain never tints the view', 'src/games/Gauntlet/juice.js', 'if (!draining) return 0', 'return 0'],
         ['walls never fall off with the torch', 'src/games/Gauntlet/walls.js', 'return Math.max(0, Math.min(1, 1 - d / reach))', 'return 1'],
         ['the wall course is one tone', 'src/games/Gauntlet/walls.js', 'return { recess: mat.mortar, bevel: mat.lite }', 'return { recess: mat.mortar, bevel: mat.mortar }'],
+        ['the floor ignores the material (#4293)', 'src/games/Gauntlet/walls.js', 'return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }', "return { a: '#1a1723', b: '#171420', seam: mat.mortar }"],
+        ['the floor outranks its wall (#4293)', 'src/games/Gauntlet/walls.js', 'a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42)', 'a: mat.base, b: mat.lite'],
+        ['the floor never takes the torch (#4293)', 'src/games/Gauntlet/index.jsx', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, 0, FLOOR_AMBIENT)'],
         ['a tap on a card picks no hero', 'src/games/Gauntlet/select.js', 'if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i', 'if (false) return i'],
         ['a pad-driven partner ignores its input', 'src/games/Gauntlet/sim.js', 'if (partnerInp) {', 'if (false) {'],
         ['the partner never opens a slam door', 'src/games/Gauntlet/sim.js', 'openSlamInWay(gs, p, ux, uy)\n        const differentCell', 'const differentCell'],
