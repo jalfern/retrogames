@@ -874,10 +874,10 @@ const DefenderGame = () => {
                 {/* #1654: the discoverable WATCH line, before the first Y press. */}
                 {/* #3533: the solo demo gets no seat in 2P hot-seat; the line says how to take it. */}
                 {attractUi && !paused && (
-                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-1.5 rounded-2xl bg-black/75 border border-emerald-900/80 px-5 py-2.5 pointer-events-none" style={{ bottom: '22%' }}>
+                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-1.5 rounded-2xl bg-black/75 border border-emerald-900/80 px-5 py-2.5 pointer-events-none" style={{ bottom: '24%' }}>
+                        <AttractWatchButton />
                         <div className="text-neutral-200/80 font-mono text-[11px] tracking-widest">PRESS 2 — 2 PLAYER HOT-SEAT (DESKTOP KEYBOARD)</div>
                         <div className="text-emerald-200/80 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</div>
-                        <AttractWatchButton />
                     </div>
                 )}
                 {/* #1637 WATCH — the proven patrol flies; any key, pad push or tap takes over.
