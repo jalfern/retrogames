@@ -178,13 +178,19 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     return () => { if (window.__dosTest === api) delete window.__dosTest }
   }, [loading, error, paused, sheetOpen, label, keys])
 
+  // Cabinet language (#4349): the pad sits under the framed CRT machine and the
+  // copper/ivory boot card (#4130), so it must speak the same palette — warm
+  // graphite keys, ivory ink, copper arrows, bright copper verbs (the loudest
+  // copper, because they are the affordance). The old tokens were generic
+  // dark-gray chrome with Tailwind blue arrows and a neon-green Send: two
+  // frames, two languages (docs/ART.md — one consistent stroke/palette language).
   const btn = {
-    flexShrink: 0, background: '#111', border: '1px solid #444',
-    borderRadius: 6, color: '#aaa', fontFamily: 'monospace', fontSize: 13,
+    flexShrink: 0, background: '#14110c', border: '1px solid #3d352a',
+    borderRadius: 6, color: '#cfc0a4', fontFamily: 'monospace', fontSize: 13,
     padding: '4px 10px', cursor: 'pointer', minWidth: 38, textAlign: 'center',
   }
-  const arrow = { ...btn, color: '#60a5fa', padding: '4px 8px' }
-  const cmd = { ...btn, color: '#fbbf24', minWidth: 30, padding: '4px 7px' }
+  const arrow = { ...btn, color: '#d6ab71', padding: '4px 8px' }
+  const cmd = { ...btn, color: '#f0c274', minWidth: 30, padding: '4px 7px' }
 
   // Boot-card identity (#4130). The five shells are one component, but each
   // title should greet you as itself: label carries the numeral, the map is
@@ -304,7 +310,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 data-dos="sheet"
                 style={{
                   flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))',
-                  gap: 4, padding: '6px 8px', background: '#0d0d0d', borderTop: '1px solid #222',
+                  gap: 4, padding: '6px 8px', background: '#120f0a', borderTop: '1px solid #2b2418',
                 }}
               >
                 {SHEET_KEYS.map((ch) => (
@@ -324,8 +330,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               data-dos="pad"
               style={{
                 flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6,
-                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8, background: '#0a0a0a',
-                borderTop: '1px solid #222',
+                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8, background: '#0d0b08',
+                borderTop: '1px solid #2b2418',
               }}
             >
               <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
@@ -352,7 +358,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 className="dosbtn"
                 aria-expanded={sheetOpen}
                 onClick={() => setSheetOpen((s) => !s)}
-                style={{ ...btn, color: sheetOpen ? '#fde68a' : '#aaa', borderColor: sheetOpen ? '#a16207' : '#444' }}
+                style={{ ...btn, color: sheetOpen ? '#fde68a' : '#cfc0a4', borderColor: sheetOpen ? '#a16207' : '#3d352a' }}
               >KEYS</button>
 
               {/* #4155 — the prompt row must never clip its placeholder mid-word.
@@ -362,7 +368,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   instead of squeezing the input. `flex-basis: 0` keeps it
                   stretching to the full width on its own line. */}
               <form onSubmit={handleSubmit} style={{ flex: '1 0 280px', minWidth: 280, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
+                <span style={{ color: '#8a7f6a', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
                 <input
                   ref={inputRef}
                   value={inputVal}
@@ -371,13 +377,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
                   style={{
                     flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',
-                    color: '#ccc', fontFamily: 'monospace', fontSize: 15, caretColor: '#fff',
+                    color: '#e8dcc8', fontFamily: 'monospace', fontSize: 15, caretColor: '#d6ab71',
                     overflow: 'hidden', textOverflow: 'ellipsis', // #4155 — graceful "…" beats a hard clip if a phone squeezes anyway
                   }}
                 />
                 <button type="submit" className="dossend" style={{
-                  flexShrink: 0, background: '#1a3a1a', border: '1px solid #2a6a2a', borderRadius: 6,
-                  color: '#4ade80', fontFamily: 'monospace', fontSize: 13,
+                  flexShrink: 0, background: '#182512', border: '1px solid #3f5a33', borderRadius: 6,
+                  color: '#9ed386', fontFamily: 'monospace', fontSize: 13,
                   padding: '5px 14px', cursor: 'pointer',
                 }}>
                   Send
