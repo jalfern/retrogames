@@ -14,8 +14,8 @@ on:
       poseab:
         # #4327 — dispatch `poseab=1` to run the grindposedrive A/B arm once
         # at CI shape without waiting for the schedule (calibration reruns).
-        # The schedule never sets it; nightly runs the binding arm via the
-        # grindposedriveab smoke entry instead.
+        # The schedule never sets it; the A/B clause stays DIAGNOSTIC
+        # (poseABlaw line) until a green calibration pass licenses POSEBIND.
         description: 'Run the #4327 pose A/B arm in full-smoke (1 = yes)'
         required: false
         default: '0'
