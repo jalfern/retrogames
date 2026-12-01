@@ -11,19 +11,19 @@ export const WORLD_X = 0
 export const WORLD_Y = 44
 
 const PAL = {
-    dirtA: '#b08050', dirtB: '#a07048', rut: '#8a5c38', speck: '#c89868', speckLo: '#7c5030',
-    fenceA: '#7a6248', fenceB: '#5a4632', wire: '#c8b890',
-    gravel: '#a08658', gravelHi: '#d8bc84', gravelLo: '#5e4628',
-    wet: '#56483a', wetHi: '#8a7048', wetLo: '#3c3226', dampHi: '#c0a070',
-    coarse: '#8d7a60', coarseHi: '#b09878', coarseLo: '#5e4c38',
-    fines: '#c8a878', finesHi: '#e0c898', finesLo: '#8a7048',
-    pit: '#6a4828', pitLo: '#4c3218',
-    green: '#3e8a3a', greenHi: '#5cb050', greenLo: '#245822',
-    steel: '#8a939c', steelHi: '#c8d0d8', steelLo: '#4c565e',
-    yellow: '#e8b020', yellowHi: '#ffd048', yellowLo: '#a06c10',
-    red: '#c03828', redHi: '#e86048', redLo: '#7c1c14',
-    track: '#2c2620', trackHi: '#4a4238',
-    black: '#1c1614', glass: '#58a8c8', glassHi: '#a0e0f0',
+    dirtA: '#c08e5c', dirtB: '#af7e52', rut: '#966840', speck: '#d8a878', speckLo: '#8a6038',
+    fenceA: '#8e724e', fenceB: '#6c553a', wire: '#d8c49a',
+    gravel: '#b08e60', gravelHi: '#ecd198', gravelLo: '#6e5230',
+    wet: '#5e4c3c', wetHi: '#9a7c50', wetLo: '#463a2c', dampHi: '#d4b384',
+    coarse: '#9d8668', coarseHi: '#c0a680', coarseLo: '#6e5540',
+    fines: '#d8b384', finesHi: '#f0d8a0', finesLo: '#9a7c50',
+    pit: '#7a5630', pitLo: '#583c22',
+    green: '#46a03e', greenHi: '#6ed060', greenLo: '#2c6426',
+    steel: '#98a2ac', steelHi: '#d4dce4', steelLo: '#56616c',
+    yellow: '#f0b828', yellowHi: '#ffdd58', yellowLo: '#b07818',
+    red: '#cc4430', redHi: '#f06c4c', redLo: '#8a281e',
+    track: '#342c24', trackHi: '#544a40',
+    black: '#1c1614', glass: '#68b4d0', glassHi: '#b4e8f8',
     ink: '#181418', paper: '#f0e8d0',
 }
 
