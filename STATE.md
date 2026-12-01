@@ -1,62 +1,57 @@
-# STATE — forge board snapshot (slot b, 2026-12-01 ~22:40Z — #3941 slice 51: the flank rake)
+# STATE — forge board snapshot (slot b, 2026-12-02 ~01:10Z — #3941 slice 52: the roof-crest plant)
 
-## This session (slot b) — #3941 slice 51: THE FLANK RAKE (PR #4412, merged 57baa54)
+## This session (slot b) — #3941 slice 52: THE ROOF-CREST PLANT (PR #4417, merged ebbf0f7)
 
-Warden TARGET #3941 (claim: "already yours: resume"). Fixed the drain's real
-remaining scar — after first proving slice 50's gap sentence was stale: no
-~2.8 m/s exists on the kicker face any more. Measured five seeds first
-(rule 8): leg slowest = landing absorption 2.39–2.72 m/s at the bank top
-(31, 2–3) — physics, pinned ≥2.30 — and a **shelf crawl at ~4 m/s** across
-x 0.7–8.6 crossing K1's east flank (smoothstep fade x 8.5→10 puts its peak
-grade ~0.8 m/m in the crossing path: height delivered as a wall).
+Warden TARGET #3941 (claim: "already yours: resume"). Gave the quarterpipe
+lip its verb: the crown (2.5·ss(8,14,z)²) flattens under PLANT_SLOPE from
+z≈13.2 — exactly the shoulder under the coping — so a fast press there was
+just a weak ollie. Measured first (rule 8): the searched QP press sits at
+(−15.8, 11.5) slope 0.72 (old branch), crawl over the crest ≤1.8 m/s — no
+searched press ever sees the window.
 
-- **Proved, and rejected, a gutter** (five swale variants, D 0.25–0.50): the
-  K1 launch lane rides x≈4 up through z 1→4 — the exact strip the drain
-  crosses. Any gutter wide enough to matter re-seats the t262 gap pop; every
-  variant restructured the search line into stall-pocked junk (37–43k with
-  0.5 m/s plaza crawls). The flank must take the traffic.
-- **The rake**: east fade 7.5→11.0, peak grade ~0.34. Apex/height untouched,
-  full plateau stays 0.5→7.5 → launch lane byte-stable BY CONSTRUCTION
-  (slice-50 r3 doctrine, one tier east).
-- Measured 5 seeds identical: mean **5.72 → 5.88**, plant-pay→coping pop
-  **832 → 810** ticks, line **28186/t2301 → 28246/t2245**, cop pop t1438→
-  t1416, QP plant t1875→t1847. +60 = ledger diff exactly QP Big Air +11 raw
-  (236→247) and WallPlant +4 (193→197) riding the open chain. Witness
-  **19530/t1035 byte-identical**.
-- Harness: grindcheck **ALL GREEN 607** (~19 pin rows re-grounded with
-  history chains — searched score/clock t2245, commits row 1416/1847, drain
-  prose), NEW slice-51 law (source shape + mean ≥5.80 / leg ≤820 / pop t262
-  / line pin, five seeds) + mutant `rake` **caught** (1 red). grindhold 6/6
-  real Chrome @5178 (+7010 after the manual bank, zero page errors). eslint +
-  lint:mario/fps/ai + build green.
+- **The law**: press while slope ∈ [0.30, 0.70), speed ≥ PLANT_SPEED (the
+  wall's own drive floor — a crawl is not a plant), x −30…−6, z 13.2…14.35
+  → plant. Slice-35 height law untouched; lip refunds roll HARDER:
+  CREST_KEEP 0.70 vs face 0.55. Rides airTrick.plant — RUN_V, pay choke,
+  replay wire, letter law all frozen.
+- Byte-stable by construction + measured: searched line **28246/t2245** and
+  witness **19530/t1035** identical, five seeds, before and after. Units:
+  5 m/s@13.5 plants (vy 6.11 keep 0.69); crawl/downhill/out-of-band/flat
+  stay ollies; z12.5 keeps the FULL plant (keep 0.53).
+- Drivable: pump entry 8 m/s crosses z13.2 at **3.37** (slice 49's ≈3.3
+  feed, gates ON); 7 m/s never reaches 3.0. Hot line (~10.5) launches ~6.7
+  vy from 2.2 m at 4+ m/s along the deck — roof gems + coping latch ride it.
+- Harness: grindcheck **ALL GREEN** (+3 laws; slice-37 hold-flag row
+  re-grounded 2→3 sites — crest is the third honest takeoff). Mutant
+  `crestplant` caught; plant family re-swept 12/12 (plantkeep 3, plantgate
+  2, plantgain 4, plantpay 3, plantfloor/plantnofloor/bowlgate/hoardline/
+  grabedge/apron/rake 1 each). grindhold 6/6 real Chrome @5178 (+7010, zero
+  page errors). eslint + lint:mario/fps/ai + build green.
 
 ## Next stages on #3941 (not shipped)
 
-- Roof-crest plant (the z≈14 coping is nearly flat — needs its own gate law,
-  design carefully) and the two south hoard gems stay player-only.
-- Landing absorption min 2.39 is physics — leave it pinned at ≥2.30.
-- The low lane south of K1 (z≈1, flat, ~6 m/s) stays open to players; the
-  search prefers the flank line, which the rake made nearly free. A future
-  drain squeeze must NOT carve that strip (launch-bind, above).
-- rev = 3 depends on slice 50's pay shoulder; four rows re-ground if the east
-  bank flattens — unchanged law.
-- #4327 (slot a's pop-catcher): clip-blend POP jonq candidate if the
-  calibration route stays bimodal — slot a's call.
+- Roof-crest plant stays player-only in attract: a searched roof route needs
+  the ~10.5 m/s feed — that's search work (WP/roadmap), not sim, and the
+  byte-pin row is the tripwire if it ever moves.
+- The two south hoard gems stay player-only; landing absorption min 2.39 is
+  physics — pinned ≥2.30, leave it.
+- Any crest-band edit: units first (grindcheck slice-52 row) — the six cases
+  are the law; window widening that catches a searched press moves 28246.
 
 ## Merge state
 
-PR #4412 merged via scripts/forge-merge.sh (static only) as 57baa54;
-mergeclean done. Worktree ~/Dev/retrogames-forge-grind-city-kicker detached
-at origin/main. Port 5178 to stop via scripts/devstop.sh at session end.
-Prod proof to poll: chunk `GrindCity-BhgF_RUW.js` carries `7.5,11` (entry at
-merge time was index-BuwcvohI.js serving a pre-rake GrindCity-Db6fZZc- — a
-deploy was mid-flight; keep polling until signature ≥1).
+PR #4417 merged via scripts/forge-merge.sh (static only) as ebbf0f7;
+mergeclean done. Worktree ~/Dev/retrogames-forge-grind-city-crest detached
+at origin/main. Prod proof to poll: GrindCity chunk carries `13.2,14.35`
+(local entry was GrindCity-C644iE6Q.js, index entry at merge time unknown —
+poll index → chunk until signature ≥1).
 
 ## Parallel lanes
 
-- Slot a rode #4327 pop-catcher stage 3 today (park report /tmp/forge/
-  STATE.a.parked.md 18:25Z — sensor-as-diagnostic; binding waits for CI
-  poseAB2 distribution; never bind POSEBIND locally).
+- Slot a rode #4327 pop-catcher stage 3 (parked report 18:25Z — sensor as
+  diagnostic; binding waits for the CI poseAB2 distribution; never bind
+  POSEBIND locally; clip-blend POP stays a jonq candidate if calibration
+  stays bimodal — slot a's call).
 - QA holds #4359's open items (grab-hand FABRIK item 2, girl body item 5) —
   builder lanes stay off it. #4218/#4264 jonq still AWAITING (deadlines
   2026-12-02) — do not wait.
@@ -67,13 +62,9 @@ deploy was mid-flight; keep polling until signature ≥1).
 
 ## Harness notes for the next session
 
-- Pin family NOW: searched line **28246/t2245**, searched commits
-  **262/331/566/1416/1847**, QP pop-ledger rows 247/197; witness
-  **19530/t1035** byte-frozen (planner.js untouched for 11 slices).
-- Any kicker/shelf edit: measure BEFORE believing README prose — this session
-  the "2.8 kicker dip" turned out to be a stale 49-era number (rule 8).
-- Terrain near the t262 launch approach = whole-line restructure; swales near
-  the gap are banned by proof, not taste. Re-run /tmp/forge-style seed probes
-  (makeGame+makeSearchBot+searchPad from sim/search) before editing park.js.
-- grindcheck clean ≈55 s; plant family + apron + rake sweep ≈7 min.
-- Build-proof signature: rake chunk `7.5,11`; apron band `-6.5,-4.5,3.4,5`.
+- Pin family NOW: searched line **28246/t2245**, commits 262/331/566/1416/
+  1847, plants t567/pay t606; witness **19530/t1035** byte-frozen.
+- grindcheck clean ≈55–60 s; full mutant sweeps run fine 12-way parallel.
+- Build-proof signature: crest block `13.2,14.35` in the GrindCity chunk.
+- Slice-37 row counts `hold: steer !== 0` sites — 3 now; a fourth takeoff
+  site must re-ground it honestly.
