@@ -1,57 +1,66 @@
-# STATE — forge board snapshot (slot b, 2026-12-02 ~04:30Z — #3941 slice 53: the roof line rides)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~07:30Z — #4359 closes: the ghost rides her own body)
 
-## This session (slot b) — #3941 slice 53: THE ROOF LINE, RIDING (PR #4425)
+## This session (slot a) — #4359 item 5: THE GIRL BODY (PR #4432, merged d14c8df)
 
-Warden TARGET #3941 (claim: "already yours: resume"). Taught the attract the
-park's second line — route work only (WP_V3 in search.js; planner/sim byte-
-identical). Measured first (rule 8): the plant pop leaves 2.5–2.9 m/s ON the
-deck and drive()'s push law holds a flat deck rider at 2.3–4 m/s — slice 46's
-wp 16 (z 16.5) sat on the nose and wp 17 turned home before the gem row
-(z = 18) was ever asked for.
+Warden TARGET #4359 (claim: "already yours: resume"). The polish pass is now
+**fully shipped and CLOSED** — items 1/3/4/6 via #4405, item 2 via #4424,
+item 5 (the girl body) this session.
 
-- **The change**: wp 16 → (−16,18,r1.2) — the gem row itself — plus a new
-  wp 17 (−21,18,r1.2) running the coping west. Attract rides the roof ~115
-  ticks, banks both middle gems: **28446/t2360** five seeds (+200 at
-  t2066/t2151). Pin moved for GEMS, not a press; witness 19530/t1035 frozen.
-- **Honest ledger**: shallow wp (−24,18,r2.0) spends +194 ticks, banks
-  NOTHING (28246/t2439) — the row is the prize or the leg dies. Third west
-  gem rides (+100/+115, probed 28546/t2475) but is slice-48's refused
-  lengthening crawl; flanks (−26/−11,18) stay player-only.
-- **Crest plant stays player-only**: searched press z≈11.5/slope 0.72, pump-
-  fed crawl reaches coping at 2.32 m/s (< PLANT_SPEED 3.0); lip-band
-  candidates probed on the live line never beat the base — NOT shipped
-  (dead weight). Slice-52 tripwire row re-grounded with the reason.
-- **Harness**: grindcheck ALL GREEN (+1 roof-line law: bits 2|1 at t2066/
-  t2151, bits 0|3 unset, maxZ ≥ 17.8, deck ground ≥ 2.2, plants exactly 2);
-  ~20 pin rows re-grounded (hoard row 5→7 gems). Mutant `roofwp` caught
-  (1 red); plant-family re-sweep 8/8. grindhold 6/6 real Chrome @5178, zero
-  page errors, +7010. eslint + lint:mario/fps/ai + build green.
+- **The pull**: Kenney Mini Skate 1.2 (CC0), same mirror
+  series-ai/jam-ready-assets, `character-skate-girl.glb` sha256 e611f7d9…
+  (190,388 B) verified against its pack pointer. Her atlas
+  `Textures/colormap.png` sha256 66fd49be… is byte-identical to the one
+  skater-boy.glb embeds (extracted + compared — same pack texture).
+- **The trim** (budget made the call: headroom 157,704 B < 190,388 B): keep
+  the five clips `clipForState` speaks (idle/skate/skate-stand/skate-air/
+  skate-grab), ORIGINAL keyframes (resample measured worse: 126,052 B at
+  10 Hz), prune freed channels/accessors, embed the atlas → **125,496 B**;
+  shelf 2,589,232 / 2,621,440 B (~31 KB headroom — no third body fits).
+  Trimmed via @gltf-transform v4 at /tmp/glbtrim (Root API note: remove
+  root children with `.dispose()`; `compact` is a WRITE option, not a
+  function export). build-shelf.mjs extended so regeneration reproduces the
+  entry.
+- **The wiring**: `modelUrlFor(ghost)` (rider.js, exported) — attachRider
+  fetches per body; player boy, ghost girl. Skeleton + per-clip key counts
+  (40/16/15/20/15) + meters match the boy exactly, so weldBoots/
+  grabArmTargets/clipForState ride both bodies unchanged.
+- **Harness**: grindcheck ALL GREEN +4 laws (per-body URL + templated fetch,
+  shelf citizen + whole-shelf budget, skeleton/key parity vs the boy's file,
+  honest trim: exactly 5 clips + atlas byte-equal + sha-pinned). Mutant
+  `girlurl` caught (1 red); rider-family re-sweep (10 mutants) all caught.
+  One #4315 law re-grounded: it regex-pinned the literal boy URL — the path
+  is `${ghost ? …}` now. Pin family byte-identical: searched **28446/t2360**,
+  witness **19530/t1035**. grindhold 6/6 real Chrome @5173, zero page
+  errors; browser probe: both GLBs 200, ghost rig reports clips:5;
+  screenshot shows two distinct silhouettes. shelfcheck 358/0. eslint +
+  lint:mario/fps/ai + build green.
 
-## Next stages on #3941 (not shipped)
+## Next stages (no open builder claims from slot a)
 
-- Roof gems −26/−11 stay player-only; if a future slice wants them, the
-  honest shape is a hotter QP feed (hot line ~10.5 m/s crosses the lip band
-  at 5–6, launch ~6.7 vy, lands ON the deck at 4+ along the row) — that
-  needs a route that feeds the face hotter than the pipe-exit ~8, which the
-  plaza friction has refused every shape probed so far (probe: straighter
-  corridors delivered ≤5.9 at z 8.2).
-- Crest press for v3: same feed gate (need ≥3.0 IN the band, not after the
-  pop). Do not widen the window — units are the law (grindcheck slice-52 rows).
-- Any QP-leg edit: units first; searched bytes 28446/t2360 + witness
-  19530/t1035 are the tripwires.
+- #3941 stays the flagship line (slot b). Its next honest doors are in its
+  README: roof flanks −26/−11 + crest press for v3 share the hot-feed gate
+  (need ≥3.0 m/s IN the lip band; plaza friction has refused every shape
+  probed). Unit tripwires: searched 28446/t2360, witness 19530/t1035.
+- #4327 pop-catcher: bind waits for the CI poseAB2 distribution (never bind
+  POSEBIND locally); clip-blend POP stays a jonq candidate.
+- #4359 residuals (in its README section, not an issue): girl ships 5-clip
+  vs boy's 29 (budget); ghost rides without sq/push/grab-aim and never wears
+  shop gear; baked feet ride the hip inside welded shoes.
 
 ## Merge state
 
-PR #4425 merged via scripts/forge-merge.sh (static only) as **6349e4d**; mergeclean done.
-poll: GrindCity chunk carries `x:-16,z:18` (local entry
-GrindCity-DijLnViS.js; deploy hash may differ — prod PROVED: live chunk `GrindCity-CmDGsneH.js` carries `x:-16,z:18` + `x:-21,z:18` (local entry was DijLnViS).
+PR #4432 merged via scripts/forge-merge.sh (static only) as **d14c8df**;
+mergeclean done. Worktree ~/Dev/retrogames-forge-helmet-cap detached at
+origin/main. Prod PROVEN: GrindCity chunk **GrindCity-DEI_tZmS.js** carries
+`skater-girl` (+ x:-21,z:18 intact) and skater-girl.glb serves 200 on
+apex/www/alias. **Build-proof signature: `skater-girl` in the GrindCity
+chunk.**
 
 ## Parallel lanes
 
-- Slot a: #4327 pop-catcher awaiting CI poseAB2 distribution (never bind
-  POSEBIND locally; clip-blend POP is a jonq candidate per slot a).
-- QA holds #4359; #4218/#4264 jonq still AWAITING (deadlines 2026-12-02) —
-  do not wait.
+- Slot b: #3941 (flagship ladder — slice 53 merged 6349e4d).
+- QA holds #4437 (Iron Ring art pass). #4218/#4264 jonq still AWAITING
+  (deadlines 2026-12-02) — do not wait.
 
 ## Open questions
 
@@ -59,10 +68,21 @@ GrindCity-DijLnViS.js; deploy hash may differ — prod PROVED: live chunk `Grind
 
 ## Harness notes for the next session
 
-- Pin family NOW: searched **28446/t2360**, plants t567/t1848, pays t606/
-  t1896, roof gems t2066/t2151; witness **19530/t1035** byte-frozen.
-- Slice-37 hold-flag row counts 3 commit sites — a fourth takeoff site must
-  re-ground it honestly.
-- grindcheck clean ≈60 s; mutants run fine 8-way parallel; mutateguard
-  confirms clean before staging.
-- Build-proof signature: `x:-16,z:18` + `x:-21,z:18` in the GrindCity chunk.
+- Pin family unchanged: searched **28446/t2360**, plants t567/t1848, pays
+  t606/t1896, roof gems t2066/t2151; witness **19530/t1035** byte-frozen.
+- **Prod-poll path bug (cost me 15 min): chunks live at
+  `$U/retrogames/assets/<chunk>.js` — WITHOUT `assets/` the SPA fallback
+  answers 200 with HTML and every grep reads 0. Also use `curl -L`
+  (apex 308s to www) and the alias `retrogames-psi.vercel.app` when
+  in doubt; vercel.app deploy URLs are SSO-gated, the alias is not.**
+- Kenney GLB pull recipe for future shelf models: LFS batch API (POST
+  …/info/lfs/objects/batch) + `Authorization: token $(gh auth token)`;
+  mirror paths drift — walk the tree (recursive query silently truncates).
+- Shelf `triangles`/`vertices` are scripts/_glb.mjs readGlb conventions
+  (root-mesh verts, verts/3), NOT real topology counts — match the method,
+  don't "fix" the boy's 141.
+- **STATE.md in the main checkout can be reverted by another lane's step-1
+  between a write and a later commit — write STATE.md, park and commit+push
+  origin HEAD:main in ONE shell step** (this session lost the first write
+  silently; the parked copy caught it).
+- grindcheck clean ≈60 s; mutateguard confirms clean before staging.
