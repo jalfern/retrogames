@@ -682,6 +682,11 @@ const GrindCityGame = () => {
         // stamps it at touchdown, the frame loop eases it back to 0). Purely
         // visual: the sim never carries it, pins and save schema untouched.
         let visSquash = 0
+        // #4359 — kick-push leg reach (item 4): presentation twin of slice 30's
+        // push gate — same flat/slow/grounded/B-held condition, but evaluated
+        // every tick instead of only on the sfx cooldown. The sim never hears
+        // about it; pins frozen by construction.
+        let visPush = 0
         let revertCam = 0            // #3941 slice 2 — a revert earns a fisheye moment
 
         // music bed (#3167): ticks with the sim clock, so pause stops it and
@@ -1497,6 +1502,11 @@ const GrindCityGame = () => {
             }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
+            // #4359: the push-kick channel — same gate as the push sfx above,
+            // every tick: ramps ~100 ms in, eases out ~250 ms after release.
+            visPush = (screenRef.current === 'play' && pad().b && !st.air && !st.grinding && !st.manual
+                && Math.abs(st.slope) < 0.18 && st.speed < PUSH_CAP)
+                ? Math.min(1, visPush + DT * 11) : Math.max(0, visPush - DT * 4)
 
             // letters: spin + hide collected (the replay watches them pop again)
             letterObjs.forEach((l, i) => {
@@ -1571,7 +1581,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash)
+            poseSkater(rig, actor, clock, visSquash, visPush)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
