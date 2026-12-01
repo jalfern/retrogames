@@ -681,9 +681,11 @@ const MarbleMadnessGame = () => {
                     to sit at top:72% while the pill rode bottom:24%, so on every 4:3
                     canvas the pill wrote through it (ART.md rule 6). Pill stays first in
                     the DOM (phone contract reads the pill window clean of the attract
-                    block's bottom anchor); the hint docks below it, clear of the chip. */}
+                    block's bottom anchor); the hint docks below it, clear of the chip.
+                    The column keeps the shared 24% anchor (watchphonecheck's clear band
+                    above the pad zone) — docking below lifts the pill, never lowers it. */}
                 {screen === 'attract' && (
-                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '16%' }}>
+                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
                         <p data-attract-hint className="text-center font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</p>
                     </div>
