@@ -11,7 +11,13 @@
 // until rig.hero is set, art.js poses the boxes exactly as before.
 import * as THREE from 'three'
 
-const modelUrl = () => `${(import.meta.env && import.meta.env.BASE_URL) || '/'}models/characters/skater-boy.glb`
+// #4359 item 5 — two bodies from Mini Skate ride the park: the player keeps
+// the boy, the ghost (the park's own record, the rival on the mini-map) wears
+// his sister. Same pack, same skeleton — every pose law below is body-agnostic;
+// exported so grindcheck can pin the URL wiring without a browser.
+export function modelUrlFor(ghost) {
+    return `${(import.meta.env && import.meta.env.BASE_URL) || '/'}models/characters/${ghost ? 'skater-girl' : 'skater-boy'}.glb`
+}
 
 // Kenney unit → rig scale: the pack stands 0.773 m; the park's skater reads
 // ~1.05 m over the deck (head + cap on the primitive rig).
@@ -410,7 +416,7 @@ export function attachRider(rig, { ghost = false } = {}) {
     if (!rig.g || rig.hero || rig.heroFailed) return Promise.resolve(false)
     return Promise.all([
         import('three/examples/jsm/loaders/GLTFLoader.js'),
-        fetch(modelUrl()).then((res) => { if (!res.ok) throw new Error(`skater glb ${res.status}`); return res.arrayBuffer() }),
+        fetch(modelUrlFor(ghost)).then((res) => { if (!res.ok) throw new Error(`skater glb ${res.status}`); return res.arrayBuffer() }),
     ]).then(async ([mod, buf]) => {
         const gltf = await new mod.GLTFLoader().parseAsync(buf, '')
         const clips = {}
@@ -426,6 +432,8 @@ export function attachRider(rig, { ghost = false } = {}) {
         model.position.y = RIDER_Y
         model.rotation.y = RIDER_YAW
         if (ghost) {
+            // #4359 item 5: the ghost now rides its own body (skater-girl) —
+            // different silhouette, still dressed in the park's cyan glass.
             gltf.scene.traverse((o) => {
                 if (!o.isMesh) return
                 o.material = o.material.clone()

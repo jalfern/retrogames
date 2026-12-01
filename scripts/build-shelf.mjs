@@ -521,15 +521,24 @@ const characters = ['rogue', 'knight', 'barbarian', 'mage', 'rogue_plain'].map((
     }
 })
 
-// #4315 — Grind City skater rigs: Kenney Mini Skate (CC0), pulled unmodified
-// from a GitHub LFS mirror, sha256-verified against the pack pointers (full
-// license + provenance in public/models/characters/LICENSE.txt). Forward is
-// local +Z (the skate clips ride a board nose toward +Z), ~0.77 m chibi-tall.
+// #4315 — Grind City skater rigs: Kenney Mini Skate (CC0), pulled from a
+// GitHub LFS mirror, sha256-verified against the pack pointers (full license +
+// provenance in public/models/characters/LICENSE.txt). Forward is local +Z
+// (the skate clips ride a board nose toward +Z), ~0.77 m chibi-tall.
+// #4359 item 5 — the girl body rides as the ghost's body. The pack GLB arrives
+// with 29 clips and an external Textures/colormap.png; the shelf byte budget
+// ships her trimmed to the five clips GrindCity plays (idle/skate/skate-stand/
+// skate-air/skate-grab, keyframes untouched) with the pack atlas embedded —
+// the same atlas skater-boy.glb already carries.
 const SKATE_PACK = 'Kenney: Mini Skate 1.2'
 const SKATE_AUTHOR = 'Kenney (kenney.nl)'
 const SKATE_SRC = 'https://kenney.nl/assets/mini-skate'
 const SKATE_NOTE = 'Unmodified pack GLB (29 clips incl. skate/skate-air/skate-grab); GitHub LFS mirror pull, sha256-verified; see public/models/characters/LICENSE.txt'
-for (const [id, label] of [['skater-boy', 'Skater boy (rigged, 29-clip set)']]) {
+const SKATE_GIRL_NOTE = 'Pack GLB (sha256 e611f7d9…) trimmed to the 5 clips GrindCity plays, unused tracks pruned, pack colormap atlas embedded; GitHub LFS mirror pull, sha-verified; see public/models/characters/LICENSE.txt'
+for (const [id, label, note] of [
+    ['skater-boy', 'Skater boy (rigged, 29-clip set)', SKATE_NOTE],
+    ['skater-girl', 'Skater girl (rigged, 5-clip set; ghost body)', SKATE_GIRL_NOTE],
+]) {
     const p = join(ROOT, `public/models/characters/${id}.glb`)
     if (!existsSync(p)) continue
     const r = readGlb(p)
@@ -542,7 +551,7 @@ for (const [id, label] of [['skater-boy', 'Skater boy (rigged, 29-clip set)']]) 
         author: SKATE_AUTHOR,
         license: 'CC0-1.0',
         source: SKATE_SRC,
-        note: SKATE_NOTE,
+        note,
         path: `models/characters/${id}.glb`,
         format: 'glb',
         solid: false,

@@ -8,9 +8,9 @@
   "facing": "forward = local +Z, up = +Y; \"fronted\" models face +Z, \"radial\" have no meaningful front, \"rigged\" carry facing in the pose",
   "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
   "totals": {
-    "count": 46,
-    "bytes": 2463736,
-    "triangles": 3923,
+    "count": 47,
+    "bytes": 2589232,
+    "triangles": 4072,
     "categories": [
       "characters",
       "vehicles",
@@ -186,6 +186,37 @@
       "sizeBytes": 196412,
       "triangles": 141,
       "vertices": 423,
+      "meters": {
+        "w": 0.78,
+        "h": 0.37,
+        "d": 0.28
+      },
+      "tags": [
+        "character",
+        "humanoid",
+        "skater"
+      ],
+      "facing": "rigged",
+      "facingVerified": false
+    },
+    {
+      "id": "skater-girl",
+      "name": "skater girl",
+      "summary": "Skater girl (rigged, 5-clip set; ghost body)",
+      "category": "characters",
+      "pack": "Kenney: Mini Skate 1.2",
+      "author": "Kenney (kenney.nl)",
+      "license": "CC0-1.0",
+      "source": "https://kenney.nl/assets/mini-skate",
+      "note": "Pack GLB (sha256 e611f7d9…) trimmed to the 5 clips GrindCity plays, unused tracks pruned, pack colormap atlas embedded; GitHub LFS mirror pull, sha-verified; see public/models/characters/LICENSE.txt",
+      "path": "models/characters/skater-girl.glb",
+      "format": "glb",
+      "solid": false,
+      "rigged": true,
+      "units": "metres",
+      "sizeBytes": 125496,
+      "triangles": 149,
+      "vertices": 446,
       "meters": {
         "w": 0.78,
         "h": 0.37,

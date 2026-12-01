@@ -2760,10 +2760,12 @@ the deck's own attitude; the bake's feet still ride the hip, hidden inside the
 shoes); ~~the baked cap sits under the purchased helmet dome~~ covered — the
 dome's skirt now falls below the skull line (#4359); ~~the push-kick leg is
 not yet animated~~ authored kick on the hero's trail leg (#4359; the primitive
-fallback and the ghost still read a still stance); the girl body waits for
-shelf headroom, and the grab hand still reaches on the pose table without
-solving onto the rail mid-flip (#4359 item 2, open) — both recorded in the
-#4359 section at the end.
+fallback and the ghost still read a still stance); ~~the girl body waits for
+shelf headroom~~ the ghost rides her now (#4359 item 5 — she ships clipped to
+the five played clips with the pack atlas embedded to fit the shelf budget);
+~~the grab hand still reaches on the pose table without solving onto the rail
+mid-flip~~ solved — grabArmTargets aims the grip point through the deck's live
+pose (#4359 item 2) — both recorded in the #4359 sections at the end.
 ## Ride the secret bowl (#3941 slice 47): the attract skates the hidden park
 
 - The classics' attract lines always skated the hidden part of the park, and
@@ -2987,10 +2989,11 @@ witness (19530/t1035) are byte-identical, and every pin stands.
   laws re-pinned for the visPush call arg (slice-8 squash wire, slice-10
   cabinet hook, and base7 gains leg positions so the kick's ground-reach is
   provable). 606 green; grindhold 6/6 real Chrome, zero page errors.
-- **Honest gaps left (still #4359):** the grab hand reaches on the pose table
-  but doesn't solve onto the deck edge mid-flip (item 2 — 2-bone FABRIK in
-  roll space against the 7-joint rig is its own slice); the girl body waits
-  for shelf headroom (item 5); the baked feet under the welded shoes still
+- **Honest gaps left (still #4359):** ~~the grab hand reaches on the pose
+  table but doesn't solve onto the deck edge mid-flip (item 2)~~ — closed by
+  grabArmTargets (#4424, see item 2 note in rider.js and the grindcheck grab
+  block); ~~the girl body waits for shelf headroom (item 5)~~ — closed below;
+  the baked feet under the welded shoes still
   ride the hip (the shoes carry the weld, the bake cannot); the primitive
   fallback and the ghost ride without sq/push (hero-only channels).
 
@@ -3124,3 +3127,48 @@ witness (19530/t1035) are byte-identical, and every pin stands.
   on the nose, west leg deleted) caught — exactly 1 red. Plant family
   re-swept for the new route: plantkeep, plantgate, plantpay, plantgain,
   hoardline, grabedge, apron, rake — all caught.
+
+# #4359 item 5 — the ghost rides its own body (skater girl)
+
+Item 5 from the polish pass: one GLB served both riders, so the cyan rival was
+the player's own body in glass. She rides Kenney's skater girl now —
+unmistakably someone else, same skeleton under the glass.
+
+- **The pull.** Same pack, same mirror, same recipe as #4315: Kenney Mini Skate
+  1.2 (CC0) from the GitHub LFS mirror series-ai/jam-ready-assets, pack file
+  `character-skate-girl.glb` sha256 `e611f7d99adb6aa7340c5dfadd82696bb590918b4451698184b9bfeccec71d76`
+  (190,388 B), verified against its pointer. The pack ships her with an
+  external `Textures/colormap.png` reference; the atlas (sha256
+  `66fd49be148f32e88f6c8cace67120250d1943a7856601158ad0ff24651db0b0`) is the
+  very file `skater-boy.glb` already embeds, so it came along for free.
+- **The trim (why she is 5-clip, not 29-clip).** Headroom was 157,704 B; the
+  unmodified pack file is 190,388 B. The honest squeeze: drop the 24 clips
+  GrindCity never plays (`clipForState` speaks exactly
+  `skate / skate-stand / skate-air / skate-grab`, with `idle` as the fallback —
+  keep those five), prune the freed channels and accessors, embed the atlas.
+  Keyframes untouched: resampling measured WORSE (126,052 B at 10 Hz — the
+  pack's keys are already sparse), so the shipped GLB carries the pack's own
+  curves. Result 125,496 B; shelf totals 2,589,232 B under the 2.5 MB gate
+  (~31 KB headroom left — a third skater body still does not fit).
+- **Why it's a drop-in.** She shares the boy's skeleton (`root, leg-left,
+  leg-right, torso, arm-left, arm-right, head`), her five clips carry his exact
+  per-clip key counts (idle 40, skate 16, skate-stand 15, skate-air 20,
+  skate-grab 15), and her meters match (0.78 × 0.37 × 0.28 m). Every pose law
+  — weldBoots, grabArmTargets, clipForState, the hero crouch/sq/push channels
+  — rides both bodies unchanged; the tint recipe rides the girl meshes as-is.
+- **The wiring.** `modelUrlFor(ghost)` (rider.js, exported for grindcheck)
+  sends `attachRider`'s fetch per-body: player stays boy, ghost is girl.
+  `index.jsx` is untouched; both bodies still attach async and `heroFailed`
+  still parks a dead fetch on the primitive.
+- **Harness:** grindcheck +4 laws (URL per body + never hard-coded boy; shelf
+  citizenship incl. entry sizeBytes on disk, LICENSE sha provenance and the
+  whole-shelf budget; skeleton + key-count parity against the boy's own file;
+  honest trim — exactly five clips, no static/walk strays, atlas byte-equal to
+  the boy's and sha-pinned). Mutant `girlurl` (ghost URL back to boy) —
+  exactly 1 red. shelfcheck green with the new entry (47 items).
+- **Honest gaps left:** the girl ships five clips, the boy keeps his full
+  29-clip set — the budget made the call, and the pack's own life lives in
+  LICENSE.txt if a future pull frees room; the ghost still rides without
+  sq/push/grab-aim (hero-only channels) and never wears the shop's fitout;
+  `modelLibrary.js` lists free candidates and was not touched (she is shelf,
+  not library).
