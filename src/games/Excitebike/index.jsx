@@ -420,8 +420,26 @@ const ExcitebikeGame = () => {
 
         // ---- paint --------------------------------------------------------------
         const drawTerrain = (tr, camX) => {
-            // sky
-            ctx.fillStyle = PAL.sky; ctx.fillRect(0, 0, W, H)
+            // sky — vertical gradient, light horizon band back toward the
+            // hills, not a flat wash. Pinned to the world, so the haze sits
+            // on the horizon line as the terrain scrolls.
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+            skyGrad.addColorStop(0, '#3f6fd8');
+            skyGrad.addColorStop(0.45, PAL.sky);
+            skyGrad.addColorStop(0.8, '#a8c8f8');
+            skyGrad.addColorStop(1, '#d8e8ff');
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H)
+            // static pixel clouds, slow-parallax with the far hills
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 0.5
+            for (let ci = 0; ci < 4; ci++) {
+                const wx0 = ci * 151
+                const sx0 = Math.round(((wx0 - camX * 0.15) % 640 + 640) % 640)
+                if (sx0 < -40 || sx0 > W + 40) continue
+                const cy0 = 26 + (ci % 3) * 17
+                ctx.fillRect(sx0, cy0, 18, 2); ctx.fillRect(sx0 + 4, cy0 - 2, 9, 2)
+            }
+            ctx.globalAlpha = 1
             // parallax hills (two layers, slower than the ground)
             for (const [par, col, amp, base] of [[0.3, PAL.hillFar, 26, H - 70], [0.55, PAL.hillNear, 18, H - 50]]) {
                 ctx.fillStyle = col
@@ -432,11 +450,20 @@ const ExcitebikeGame = () => {
                 }
             }
             // ground: fill from the sampled surface to the bottom, per 2px column
+            // a vertical gradient so the dirt reads deeper at the bottom
+            const dirtGrad = ctx.createLinearGradient(0, H * 0.55, 0, H)
+            dirtGrad.addColorStop(0, PAL.dirt)
+            dirtGrad.addColorStop(1, '#7a4a1a')
             for (let sx = 0; sx < W; sx += 2) {
                 const wx = ((camX + sx) % LAP + LAP) % LAP
                 const gy = g2s(groundY(tr.ground, wx))
-                ctx.fillStyle = PAL.dirt
+                ctx.fillStyle = dirtGrad
                 ctx.fillRect(sx, gy, 2, H - gy)
+                // static sparse speckle, seeded by world x so it does not swim
+                if ((Math.floor(wx / 5) % 7) < 2) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.16)'
+                    ctx.fillRect(sx, gy + 9 + (wx % 3), 2, 2)
+                }
                 ctx.fillStyle = PAL.edge
                 ctx.fillRect(sx, gy, 2, 3)
                 // surface dashes roll with the ground for a sense of speed
