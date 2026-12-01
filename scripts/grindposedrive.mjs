@@ -151,17 +151,34 @@ const settleRange = settle.length ? Math.max(...settle.map((s) => s.R)) - Math.m
 // to sit away from both anchors — at the CI box's sparse sampling the grid
 // lands wherever the catch-up cap puts it, and the shirt's redness is not
 // monotone through the morph (it dips toward cruise while the knees wind, and
-// the plaza's brick carries the crop on some seeds). The honest anchor test is
-// not WHICH frame the grid caught — it is that cruise and settle read apart by
-// more than noise. A pop makes g0 already sit on the rail pose, so totShift
-// collapses to noise and this floor refuses it at any frame rate; a real ease
-// keeps totShift at cruise→rail distance and passes.
+// the plaza's brick carries the crop on some seeds). Two honest nets replace
+// it. (1) cruise vs settle must read apart by more than noise: a pop that the
+// state-chain sees at the latch collapses totShift — except that the pixel
+// chain lags state by ≤1 frame, so totShift alone can be fooled by a stale
+// cruise-looking edge frame. (2) So the wind window is judged against the RAIL
+// LEVEL (median just after the ease completes; settle itself carries a second
+// offset — the Feeble releases before settle and the pose winds again): a pop
+// parks every live mid frame at that level, while a real ease spends its mid
+// window climbing toward it (the morph runs late — knees and lean before the
+// shirt). Median over the live frames — one stale edge or one dip cannot flip
+// it either way, and the CI grid always has ≥2 live frames in the window.
 const settleMed = settle.length
     ? settle.slice().sort((a, b) => a.R - b.R)[Math.floor(settle.length / 2)].R
     : g0 ? g0.R : 0
 const totShift = g0 ? Math.abs(settleMed - g0.R) : 0
 const popFloor = Math.max(1.5, 2 * nu)
-const easeOk = maxMid > Math.max(2.0, 2.0 * nu) && totShift >= popFloor
+// net (2): the live mid window must still sit below the rail level it climbs to.
+const midLive = mid.filter((s) => rel(s) >= EASE * 0.3)
+const post = best.filter((s) => rel(s) > EASE && rel(s) <= EASE + 0.35)
+const railRef = post.length >= 2
+    ? post.slice().sort((a, b) => a.R - b.R)[Math.floor(post.length / 2)].R
+    : settleMed
+const railTot = g0 ? Math.abs(railRef - g0.R) : 0
+const midAway = midLive.length
+    ? midLive.map((s) => Math.abs(s.R - railRef)).sort((a, b) => a - b)[Math.floor(midLive.length / 2)]
+    : 0
+const awayFloor = Math.max(0.35 * railTot, 1.0 + nu)
+const easeOk = maxMid > Math.max(2.0, 2.0 * nu) && totShift >= popFloor && midAway >= awayFloor
 // drift test: a leak keeps TRAVELLING (systematic trend at the ease's own
 // amplitude); a held pose merely wobbles around its settle point — the rail's
 // balance wobble is symmetric, so thirds-means stay together.
@@ -191,9 +208,9 @@ const litOk = best.length > 0 && best.every((s) => s.M > 16)
 r.check('the crop senses light, not the black of a dead draw buffer (the pixel arm is alive)', litOk,
     `maxChannel ${best.length ? Math.max(...best.map((s) => s.M)) : 0} over ${best.length} pose frames`)
 
-r.check(`the wind-in is real in pixels: mid-wind frames transient hard off the cruise pose (floor max(2.0,2ν)), and cruise vs settle read apart by ≥ max(1.5,2ν) — a pop sits on the rail pose at the latch and collapses that distance; ease=${EASE.toFixed(2)}s at windx=${WINDX})`,
+r.check(`the wind-in is real in pixels: mid-wind frames transient hard off the cruise pose (floor max(2.0,2ν)), cruise vs settle read apart by ≥ max(1.5,2ν), and the live wind window is still climbing (median distance from the rail level ≥ max(0.35·rail, 1+ν)) — a pop lands on the rail pose at the latch and fails one net or the other at any frame rate; ease=${EASE.toFixed(2)}s at windx=${WINDX})`,
     best.length >= Math.max(8, Math.ceil(fpsWarm * EASE)) && mid.length >= 2 && easeOk,
-    `${evidence} tot=${totShift.toFixed(1)} popFloor=${popFloor.toFixed(1)}`)
+    `${evidence} tot=${totShift.toFixed(1)} popFloor=${popFloor.toFixed(1)} midAway=${midAway.toFixed(1)}/${awayFloor.toFixed(1)} railTot=${railTot.toFixed(1)}`)
 
 r.check('…and settles: crop content holds on the library pose for the rest of the rail ride — no ease drift (wobble is symmetric, a leak is a trend)',
     settle.length >= 4 && drift <= DRIFT_HOLD,
