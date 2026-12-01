@@ -1116,11 +1116,11 @@ console.log('phone HUD (#478 item 8 — portrait scale, readable floor, safe-are
     for (let h = 540; h <= 1400; h += 20) { const s = hudScale(390, h); if (s < prevH - 1e-12) monoH = false; prevH = s }
     ok(monoH, 'portrait scale grows monotonically with height (no popping between phone sizes)')
     ok(hudScale(390, 2400) <= 2, `a portrait tablet still clamps (u=${hudScale(390, 2400)})`)
-    ok(HUD_PORTRAIT_MAX <= 1.35 && CHROME_BAND >= 42, `the lift stays sane (${HUD_PORTRAIT_MAX}x cap) and the chrome band outstands the buttons (${CHROME_BAND} >= 42)`)
-    ok(hudTop(0) >= 42, `desktop row still clears the #437 buttons (top ${hudTop(0)} over a ~41px button bottom)`)
+    ok(HUD_PORTRAIT_MAX <= 1.35 && CHROME_BAND >= 78, `the lift stays sane (${HUD_PORTRAIT_MAX}x cap) and the chrome band outstands the left stack (${CHROME_BAND} >= 78 — ARCADE y12-38, FEEDBACK y44-70)`)
+    ok(hudTop(0) >= 78, `desktop row docks below the whole chrome stack (top ${hudTop(0)} over the left stack's ~70px bottom)`)
     ok(hudTop(47) === CHROME_BAND + 47, `a notched phone pushes the row by the same inset the chrome rides (${hudTop(47)} for a 47px notch)`)
     let collides = false
-    for (const sat of [0, 20, 47, 59]) if (hudTop(sat) - sat < 42) collides = true
+    for (const sat of [0, 20, 47, 59]) if (hudTop(sat) - sat < 78) collides = true
     ok(!collides, 'ARCADE/PAUSE never overlap the instrument row at any safe-area inset (>=1px gap on every notch)')
     const SRC8 = readFileSync(SHARD, 'utf8')
     ok(SRC8.includes('hudScale(cssW, cssH)') && SRC8.includes('hudTop(safeTop)'), 'index.jsx drives scale + top from the shared laws')
@@ -2147,17 +2147,52 @@ if (!SKIP_BROWSER) {
                 const r = el.getBoundingClientRect()
                 return { x: r.left, y: r.top, w: r.width, h: r.height, bottom: r.bottom, right: r.right }
             }
-            return { hud, arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]') }
+            return { hud, arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]') }
         })
-        const { hud, arcade, pause } = m
+        const { hud, arcade, pause, feedback } = m
+        const leftStack = Math.max(arcade.bottom, feedback ? feedback.bottom : 0)
         ok(hud.u >= 1.1, `portrait 390x844 draws a thumb-readable cluster (u=${hud.u.toFixed(2)})`)
-        ok(hud.pos.y >= arcade.bottom && hud.speed.y >= arcade.bottom, `POS/speed sit below ARCADE (top ${arcade.bottom.toFixed(0)}px vs row ${hud.pos.y.toFixed(0)}/${hud.speed.y.toFixed(0)})`)
-        ok(hud.mini.y >= pause.bottom && hud.lap.y >= pause.bottom && hud.pos.y >= arcade.bottom, `every panel starts below the chrome row (buttons bottom ${pause.bottom.toFixed(0)}px vs rows ${hud.mini.y.toFixed(0)}/${hud.pos.y.toFixed(0)})`)
+        ok(hud.pos.y >= leftStack && hud.speed.y >= leftStack, `POS/speed dock below the WHOLE left stack (arcade ${arcade.bottom.toFixed(0)}px, feedback ${feedback ? feedback.bottom.toFixed(0) : 'n/a'}px vs rows ${hud.pos.y.toFixed(0)}/${hud.speed.y.toFixed(0)})`)
+        ok(hud.mini.y >= pause.bottom && hud.lap.y >= pause.bottom && hud.pos.y >= leftStack, `every panel starts below the chrome row (buttons bottom ${pause.bottom.toFixed(0)}px vs rows ${hud.mini.y.toFixed(0)}/${hud.pos.y.toFixed(0)})`)
         ok(hud.lap.x >= hud.pos.x + hud.pos.w && hud.lap.x + hud.lap.w <= hud.mini.x, 'LAP / POS / minimap do not overlap each other at portrait scale')
         ok(hud.mini.x + hud.mini.w <= hud.W && hud.mini.y + hud.mini.h <= hud.H && hud.pos.y + hud.pos.h <= hud.H, 'every panel stays inside the viewport')
         ok(hud.pos.w >= 40 && hud.lap.h >= 26, `panels themselves grew with the scale (POS ${hud.pos.w.toFixed(0)}x${hud.pos.h.toFixed(0)}, LAP h ${hud.lap.h})`)
     } finally {
         await b4.close()
+    }
+
+    // #4397 (QA art pass): the canvas play HUD must dock below the #437 corner
+    // chrome on DESKTOP too — the phone section only measured ARCADE's bottom
+    // (~38px), which is exactly the hole that let the POS panel write over the
+    // FEEDBACK pill (bottom ~70px) at 1280x720. Measure the live pills from the
+    // DOM and the live panel geometry from the shell's own layout.
+    await new Promise((r) => setTimeout(r, 1500))
+    const b6 = await launch()
+    try {
+        const page6 = await openGame(b6, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await page6.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await page6.keyboard.press('Space')
+        await page6.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        const m = await page6.evaluate(() => {
+            const hud = window.__cometHDTest.hud()
+            const rect = (sel) => {
+                const el = document.querySelector(sel)
+                if (!el) return null
+                const r = el.getBoundingClientRect()
+                return { x: r.left, y: r.top, w: r.width, h: r.height, bottom: r.bottom, right: r.right }
+            }
+            return { hud, attract: window.__cometHDTest.attract(), arcade: rect('[data-nav="arcade"]'), pause: rect('[data-nav="pause"]'), feedback: rect('[data-feedback="open"]') }
+        })
+        const { hud, attract, arcade, pause, feedback } = m
+        const leftStack = Math.max(arcade.bottom, feedback ? feedback.bottom : 0)
+        const rightStack = pause.bottom
+        ok(hud.pos.y >= leftStack && hud.speed.y >= leftStack, `POS/speed dock below the whole left stack (arcade ${arcade.bottom.toFixed(0)}px, feedback ${feedback ? feedback.bottom.toFixed(0) : 'n/a'}px vs rows ${hud.pos.y.toFixed(0)}/${hud.speed.y.toFixed(0)})`)
+        ok(hud.lap.y >= Math.max(leftStack, rightStack), `LAP docks below both stacks (left ${leftStack.toFixed(0)}px / right ${rightStack.toFixed(0)}px vs row ${hud.lap.y.toFixed(0)})`)
+        ok(hud.mini.y >= rightStack && hud.mini.y >= leftStack, `minimap docks below both stacks (left ${leftStack.toFixed(0)}px / right ${rightStack.toFixed(0)}px vs row ${hud.mini.y.toFixed(0)})`)
+        ok(attract.band[0] >= leftStack, `the attract band starts below the left stack (band ${attract.band[0].toFixed(0)} vs ${leftStack.toFixed(0)})`)
+        ok(hud.u >= 1.5, `desktop draws a coarse readable cluster (u=${hud.u.toFixed(2)})`)
+    } finally {
+        await b6.close()
     }
 
     // #478 item 9: device-loss self-heal, retested headlessly. ?gl=webgl-node

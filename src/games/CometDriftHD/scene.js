@@ -1065,10 +1065,13 @@ export const hudScale = (w, h) => {
     const portrait = h > w * 1.4 ? Math.min(HUD_PORTRAIT_MAX, h / 560) : 1
     return Math.max(HUD_MIN, Math.min(2, base * portrait))
 }
-// The #437 corner chrome sits at 12px + var(--sat) with a ~29px button; the
-// HUD row must start below it on NOTCHED phones too, so the band rides the
-// same safe-area inset the chrome does.
-export const CHROME_BAND = 46
+// The #437 corner chrome owns the top band — the LEFT stack is ARCADE at
+// y12-38 (12px + ~26px button) and FEEDBACK at y44-70 (2.75rem + ~26px), the
+// RIGHT side is PAUSE at y12-38. Dock the HUD row below the TALLEST stack
+// (FEEDBACK, ~70px) rather than below ARCADE (~38px), or the POS panel
+// re-paints over the FEEDBACK pill. On NOTCHED phones the chrome rides the
+// same safe-area inset, so the band adds the identical inset.
+export const CHROME_BAND = 78
 export const hudTop = (safeTop) => CHROME_BAND + Math.max(0, safeTop)
 
 // ---- #511 item 4: the attract screen's vertical stack. Fractions of H put
