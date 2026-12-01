@@ -1046,13 +1046,14 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 // in two steps, and returning to base snaps — landing squash owns the exit.
 // Presentation by construction again: sim.js never hears about it (pins frozen).
 // MUT=wind pops the pose (ease→1), MUT=step strands clock-less entries,
-// MUT=snapout smears the landing exit.
+// MUT=snapout smears the landing exit, MUT=windpopdead deafens the #4327 pop knob.
 {
     const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artMut = MUT === 'wind' ? artRaw.replace('pw.w * pw.w * (3 - 2 * pw.w)', '1')
         : MUT === 'step' ? artRaw.replace('dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP', 'dtw > 0 ? dtw / (POSE_WIND * WSCALE) : 0')
         : MUT === 'snapout' ? artRaw.replace('SNAP_KEYS.has(key)', 'false')
         : MUT === 'windx' ? artRaw.replace('Number.isFinite(v) ? Math.max(1, Math.min(10, v)) : 1', '1')
+        : MUT === 'windpopdead' ? artRaw.replace("POP = v === true || v === 'true'", 'POP = false')
         : artRaw
     const dataSrc = artMut
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
@@ -1077,9 +1078,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         r.brim.position, r.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
         r.legs.map(l => [l.scale.y, l.position.y])])
     const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
-    ok('wind has teeth: cache, ease curve, clock-step and base-snap exist verbatim (slice 12)',
+    ok('wind has teeth: cache, ease curve, clock-step, pop-gate and base-snap exist verbatim (slice 12, #4327 pop arm)',
         /export const POSE_WIND = 0\.14/.test(artRaw) && /pw\.w \* pw\.w \* \(3 - 2 \* pw\.w\)/.test(artRaw)
-        && /dtw > 0 \? dtw \/ \(POSE_WIND \* WSCALE\) : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw))
+        && /dtw > 0 \? dtw \/ \(POSE_WIND \* WSCALE\) : WIND_STEP/.test(artRaw) && /SNAP_KEYS\.has\(key\)/.test(artRaw)
+        && /POP \? 1 : pw\.w \* pw\.w/.test(artRaw))
     {
         const r = fakeRig()
         const grabSt = airState({ airTrick: fakeTrick({ grab: 'Indy' }) })
@@ -1144,9 +1146,32 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             return mid && poseSig(r) === poseOf(grabSt).sig         // knob off → completes bit-exact, no leak
         })(),
         'windx 5 half-wind still easing; restored 1 settles exact')
+    // #4327 — the in-page pop arm: grindposedrive's A/B control. POP must be
+    // exactly the shipped `wind` mutant at runtime: off by default, strict in
+    // what it accepts, and when armed the ease collapses to a one-frame snap
+    // (the thing the slice-12 between-frames law forbids), restoring clean.
+    ok('windpop knob (#4327): defaults off, accepts only true/"true", arms a real snap, restores clean ease',
+        AM.posePop() === false
+        && AM.setPosePop(true) === true && AM.posePop() === true
+        && AM.setPosePop('true') === true && AM.setPosePop('junk') === false && AM.setPosePop(null) === false
+        && (() => {
+            const grabSt = airState({ airTrick: fakeTrick({ grab: 'Indy' }) })
+            const full = poseOf(grabSt).sig
+            AM.setPosePop(true)
+            const rp = fakeRig()
+            AM.poseSkater(rp, airState(), 0)
+            AM.poseSkater(rp, grabSt, 1 / 60)
+            const snapped = poseSig(rp) === full            // pop: first grab frame sits on the pose
+            AM.setPosePop(false)
+            const re = fakeRig()
+            AM.poseSkater(re, airState(), 0)
+            AM.poseSkater(re, grabSt, 1 / 60)
+            return snapped && poseSig(re) !== full          // knob off: one tick later is still easing
+        })(),
+        'pop = first-frame full pose; restored = strictly between')
     const simSrc12 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about wind-in (pins/schema/RUN_V frozen)',
-        !/POSE_WIND|poseKeyOf|WIND_STEP|WSCALE|setPoseWindScale/.test(simSrc12))
+        !/POSE_WIND|poseKeyOf|WIND_STEP|WSCALE|setPoseWindScale|setPosePop|posePop|POPPED/.test(simSrc12))
 }
 
 // ── #3941 slice 13 — ATTRACT TEACHES: the classic first loop demonstrates the coach beats live ──

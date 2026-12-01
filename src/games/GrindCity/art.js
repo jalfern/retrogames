@@ -627,6 +627,17 @@ export function setPoseWindScale(n) {
 }
 export const poseWindScale = () => WSCALE
 
+// #4327 — DEV pop arm: the shipped `wind` mutant as a runtime knob. POP forces
+// the wind-in curve to 1, i.e. the exact pose the slice-12 law forbids, and
+// grindposedrive drives it as the pop-vs-ease control arm (same seed, same box,
+// same sensor — the separation margin is measured per run, not calibrated).
+// Truthy strings only; the setter lives behind import.meta.env.DEV in the
+// cabinet, and grindposedrive is the only caller. Presentation-only: like
+// WSCALE the sim never hears about it.
+let POP = false
+export function setPosePop(v) { POP = v === true || v === 'true'; return POP }
+export const posePop = () => POP
+
 // Identity of the currently worn pose. Channels that animate continuously
 // (deckFlip off sim rot, spin twist, sway wobbles) are NOT part of it — they
 // ride the sim exactly and never wind.
@@ -742,7 +753,7 @@ export function poseSkater(rig, s, t, sq = 0) {
         const dtw = t - pw.t; pw.t = t
         if (pw.w < 1) pw.w = Math.min(1, pw.w + (dtw > 0 ? dtw / (POSE_WIND * WSCALE) : WIND_STEP))
         if (pw.w >= 1) pw.cur = T.slice()     // settle lands exactly on target
-        else { const e = pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
+        else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }
     const D = pw.cur
     deck.rotation.x = D[0]
