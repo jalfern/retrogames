@@ -2623,6 +2623,25 @@ pulled in rather than blocked, so free-cam stays free.
   waits a run across the page — see "Waiting line" above.
 
 
+### Rails are solid too (#4343 L4)
+
+The height field alone is not the whole park: `RAILS` float ABOVE it (deckedge
+coping sits 0.7 m over the slab, drop-in descends 3.2 m through open air). A
+margin-only body rode 0.22 m over the deckedge coping on the witness line —
+bar radius 0.055 + near plane 0.1 + bail shake 0.25 → the bar visibly stabbed
+the frame at the drop-in. Fix, per the issue's prescription (shrink, not a
+bigger margin): `CAM_RAIL_R = 0.45` is the body's keep-off radius around every
+rail AXIS. `place()` treats a rail on the skater→ideal line exactly like
+ground — the slide walk stops before tube entry (so rails also feed the eased
+L2 lift); `clamp()` gets a vertical push-out `pos.y ≥ axisY + CAM_RAIL_R` as
+the last word over shake, always upward, never sideways (a lateral pop would
+read as a hitch). `grindcamcheck` proves it with its OWN segment maths:
+witness line min 0.47 m, ride sweep (8 rails × 2 directions × chase/action/
+replay, 6846 poses) all clear, and the sweep is non-vacuous — closest ideal
+pose before the pass sits 0.41 m inside the keep-off. Kill-lines: set
+`CAM_RAIL_R = 0` or drop the rail term from `clear()`/`clamp()` → both L4
+rows red.
+
 ## Teach the plant (#3941 slice 46): the attract plants for real
 
 The plant verb (#3941 slice 35) lived behind the play gate for eleven slices:
