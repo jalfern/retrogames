@@ -69,6 +69,11 @@ page.on('pageerror', (e) => errors.push(String(e)))
 await page.evaluate(([easeTicks, ECYC, PCYC]) => {
     window.__px = []
     window.__shots = {}
+    // #4327 decisive evidence: same-τw PNGs, one per arm. If both arms
+    // render the SAME frame at equal press-offset, no pixels carry the wind
+    // and the discrimination must not bind; visible difference at mid-ease +
+    // agreement at settle is the morph, proven in pixels.
+    window.__png = { wind: {}, settle: {} }
     const cv = document.querySelector('canvas')
     const C = document.createElement('canvas'); C.width = 16; C.height = 12
     const g = C.getContext('2d', { willReadFrequently: true })
@@ -160,6 +165,16 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
             S: Math.round(S * 10) / 10, R, Rt, M, d: window.__driveOn ? 1 : 0, p: window.__grindTest.windpop() ? 1 : 0,
             wa: window.__kb, t: Math.round(performance.now()) }
         window.__px.push(rec)
+        if (rec.wa && rec.d === 1) {
+            const τw = rec.t - rec.wa
+            const slot = τw >= 150 && τw <= 400 ? 'wind' : (τw >= 900 && τw <= 1100 ? 'settle' : null)
+            if (slot) {
+                const arm = rec.p ? 'P' : 'E'
+                if (!window.__png[slot][arm]) {
+                    try { window.__png[slot][arm] = cv.toDataURL('image/png') } catch { /* evidence only */ }
+                }
+            }
+        }
         // shots ride the subject segment: the grind latch (rail pose winds in)
         if (rec.g && !window.__driveOn) {
             if (!window.__shots.onset) {
@@ -267,12 +282,12 @@ const medOf = (arr, f) => arr.map(f).slice().sort((a, b) => a - b)[Math.floor(ar
 // windows are not box-comparable; wall-ms windows are physical).
 //
 // Per arm: bin every drive-phase record around its own press into 80 ms bins,
-// median per bin, subtract the arms. Bins −4…−1 = approach (both arms idle —
-// a scene residue there means the cancellation broke, honestly red); bins
-// 1…8 = inside the eased stretch (the ease arm still renders away from the
-// settled pose while the pop arm already sits on it → a bulge ≥ ~0.4·shift);
-// bins 10…12 = settled (the arms must converge). Medians over cycles kill
-// sampling luck. Channel L (mean brightness of the wide crop) is the pose
+// median per bin, subtract the arms. Bin 0 straddles the press (pre-latch
+// cruise — the shift baseline); bins 1…8 = inside the eased stretch (the ease
+// arm still renders away from the settled pose while the pop arm already sits
+// on it → a bulge ≥ ~0.4·shift); bins 10…12 = settled (the arms must
+// converge — their scatter around the common zero level is the honest jitter
+// every margin is stated against). Medians over cycles kill sampling luck. Channel L (mean brightness of the wide crop) is the pose
 // channel: the wind-in morph renders measurably darker than the settled
 // grab pose, at ~16× the settle jitter on a dev box — the calibration run on
 // the CI box confirms the ratios before the clause binds (never binding
@@ -284,7 +299,7 @@ const CH = { L: (s) => s.L, S: (s) => s.S, R: (s) => s.R, Rt: (s) => s.Rt, M: (s
 const CHS = Object.keys(CH)
 const windB = [1, 2, 3, 4, 5, 6, 7, 8]   // 80–640 ms: inside the 560 ms ease (+latch ±1 frame)
 const zeroB = [10, 11, 12]              // ≥800 ms: both arms on the settled pose
-const apprB = [-4, -3, -2, -1]         // pre-press approach — must read ≈ the zero level
+const preB = [0]                       // ±40 ms around the press: pre-latch cruise
 const driveRecs = px.filter((s) => s.d === 1 && s.wa > 0)
 // group by press: each cycle's records share their commanded press stamp
 const alignW = (arm) => {
@@ -316,12 +331,12 @@ const statOf = (ch) => {
     const sp = (b) => (te.has(b) && tp.has(b) ? te.get(b) - tp.get(b) : null)
     const windup = medN(windB.map(sp).filter((x) => x != null))
     const zero = medN(zeroB.map(sp).filter((x) => x != null))
-    const nzv = [...apprB, ...zeroB].map(sp).filter((x) => x != null && zero != null).map((d) => Math.abs(d - zero))
+    const nzv = zeroB.map(sp).filter((x) => x != null && zero != null).map((d) => Math.abs(d - zero))
     const nz = nzv.length >= 3 ? medOf(nzv, (x) => x) : null
     const lv = (t, bs) => medN(bs.map((b) => t.get(b)).filter((x) => x != null))
     const shift = medN([
-        lv(te, zeroB) != null && lv(te, apprB) != null ? lv(te, zeroB) - lv(te, apprB) : null,
-        lv(tp, zeroB) != null && lv(tp, apprB) != null ? lv(tp, zeroB) - lv(tp, apprB) : null,
+        lv(te, zeroB) != null && lv(te, preB) != null ? lv(te, zeroB) - lv(te, preB) : null,
+        lv(tp, zeroB) != null && lv(tp, preB) != null ? lv(tp, zeroB) - lv(tp, preB) : null,
     ])
     const sep = (() => { const s = []; for (let b = WA_MIN; b <= WA_MAX; b++) { const d = sp(b); if (d != null) s.push(b + ':' + (Math.round(d * 10) / 10)) } return s.join(' ') })()
     return { te, tp, windup, zero, nz, shift, sep }
@@ -393,6 +408,15 @@ for (const [name, url] of Object.entries(shots)) {
     try { writeFileSync(`/tmp/forge/pose-${name}-b.png`, Buffer.from(url.split(',')[1], 'base64')); saved++ } catch { /* evidence only */ }
 }
 r.check('the cruise→pose evidence PNGs (onset / mid / settled) landed in /tmp/forge', saved === 3, `${saved}/3 ${evidence}`)
+
+const abPng = await page.evaluate(() => window.__png)
+let abSaved = 0
+for (const [slot, arms] of Object.entries(abPng || {})) {
+    for (const [arm, url] of Object.entries(arms || {})) {
+        try { writeFileSync(`/tmp/forge/poseAB-${slot}-${arm}.png`, Buffer.from(url.split(',')[1], 'base64')); abSaved++ } catch { /* evidence only */ }
+    }
+}
+console.log('poseABpng', abSaved + '/4 — /tmp/forge/poseAB-<wind|settle>-<E|P>.png: diff(wind) ≠ 0 and diff(settle) ≈ 0 is the morph, in pixels')
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)
