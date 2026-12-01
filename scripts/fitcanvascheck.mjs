@@ -195,6 +195,34 @@ for (const game of ['QBert', 'Tetris', 'Joust']) {
   ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 4 \/ 3\}px`/.test(src), 'Pac-Man pins the clamped box on the container')
 }
 
+// --- 18. #4368 source gate: SMASH TV clamps its stage in resize ---
+// The 768px-wide aspect box grew 744px tall at a 720px shell — the canvas HUD
+// row clipped and the SCORE/ROOM/LIVES strip sat below the fold (Arkanoid and
+// Bubble Bobble share the pattern). If any of the three drifts back to the
+// bare class chain, these red without a browser.
+{
+  const src = readFileSync(new URL('../src/games/SmashTV/index.jsx', import.meta.url), 'utf8')
+  ok(/from '\.\.\/\.\.\/utils\/fitCanvas'/.test(src), 'Smash TV imports fitCanvas')
+  ok(/const sw = fitStage\(parent\.clientWidth, parent\.clientHeight - 32, 256 \/ 248, 768\)/.test(src), 'Smash TV resize caps the stage by both axes')
+  ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 248 \/ 256\}px`/.test(src), 'Smash TV pins the clamped box on the container')
+}
+
+// --- 19. #4368 source gate: ARKANOID clamps its stage in resize ---
+{
+  const src = readFileSync(new URL('../src/games/Arkanoid/index.jsx', import.meta.url), 'utf8')
+  ok(/from '\.\.\/\.\.\/utils\/fitCanvas'/.test(src), 'Arkanoid imports fitCanvas')
+  ok(/const sw = fitStage\(parent\.clientWidth, parent\.clientHeight - 32, 256 \/ 224, 640\)/.test(src), 'Arkanoid resize caps the stage by both axes')
+  ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 224 \/ 256\}px`/.test(src), 'Arkanoid pins the clamped box on the container')
+}
+
+// --- 20. #4368 source gate: BUBBLE BOBBLE clamps its stage in resize ---
+{
+  const src = readFileSync(new URL('../src/games/BubbleBobble/index.jsx', import.meta.url), 'utf8')
+  ok(/from '\.\.\/\.\.\/utils\/fitCanvas'/.test(src), 'Bubble Bobble imports fitCanvas')
+  ok(/const sw = fitStage\(parent\.clientWidth, parent\.clientHeight - 32, 256 \/ 224, 640\)/.test(src), 'Bubble Bobble resize caps the stage by both axes')
+  ok(/style\.width = `\$\{sw\}px`/.test(src) && /style\.height = `\$\{sw \* 224 \/ 256\}px`/.test(src), 'Bubble Bobble pins the clamped box on the container')
+}
+
 // --- Summary ---
 const total = pass + fail
 console.log(`fitcanvascheck: ${pass}/${total} pass, ${fail} fail`)
