@@ -10,7 +10,7 @@
 //
 //   npm run padlayoutcheck
 
-import { reachReport, padLayout, PAD_FACE_KEYS } from '../src/pages/padLayout.js'
+import { reachReport, padLayout, PAD_FACE_KEYS, PHONE_PAD_TYPES, PHONE_BTN_BUMP, PHONE_BUMP_MIN_SIDE, resolvePhoneType } from '../src/pages/padLayout.js'
 import { vpadSize } from '../src/components/vpadSize.js'
 
 let pass = 0, fail = 0
@@ -39,12 +39,36 @@ for (const [, w, h] of VIEWPORTS) {
     ok(L.aim.w < L.stick, `right stick < left stick at ${w}x${h}`)
 }
 
-// Sizes still follow the vpadSize law (never re-scaled here).
+// #4320 — the phone takes a bounded thumb bump for the face buttons where
+// the short side has room; SE-class screens stay at the vpad floor (there the
+// bigger diamond would collide with the shoulder rail — reachReport agrees).
+// The stick and the game-side bar (vpadSize itself) never re-scale.
 {
-    const L = padLayout(844, 390)
+    const roomy = padLayout(844, 390)
     const sz = vpadSize(844, 390)
-    ok(L.btn === sz.btn && L.stick === sz.stick, `padLayout reuses vpadSize btn/stick (${L.btn}/${L.stick})`)
+    ok(roomy.btn === sz.btn + PHONE_BTN_BUMP, `phone faces take the +${PHONE_BTN_BUMP} thumb bump at 844x390 (${roomy.btn} vs base ${sz.btn})`)
+    ok(roomy.stick === sz.stick, `stick still reuses vpadSize (${roomy.stick})`)
+    const se = padLayout(667, 375)
+    ok(se.btn === vpadSize(667, 375).btn, `SE landscape keeps the vpad floor — no bump below ${PHONE_BUMP_MIN_SIDE}-px short side (${se.btn})`)
 }
+
+// --- #4320: phone pad types -----------------------------------------------------
+ok(PHONE_PAD_TYPES.includes('console') && PHONE_PAD_TYPES.includes('compact') && PHONE_PAD_TYPES.length >= 2,
+    `the phone offers a choice of pads (${PHONE_PAD_TYPES.join(', ')})`)
+ok(resolvePhoneType(null, null) === 'console', 'default phone pad is console')
+ok(resolvePhoneType('compact', null) === 'compact', 'a saved choice is honoured')
+ok(resolvePhoneType('compact', 'console') === 'console', '?padtype= overrides the saved choice (QA hook)')
+ok(resolvePhoneType('tilt', null) === 'console', 'a type the phone cannot draw falls back to console')
+for (const [label, w, h] of VIEWPORTS) {
+    for (const t of PHONE_PAD_TYPES) {
+        const { ok: good, fails } = reachReport(w, h, t)
+        ok(good, `${t} skin thumb-reachable at ${label}` + (fails.length ? ` — ${fails.join('; ')}` : ''))
+    }
+    const wide = padLayout(w, h, 'console')
+    const tight = padLayout(w, h, 'compact')
+    ok(tight.r < wide.r && tight.r > tight.btn, `compact arm is tighter than console but still no overlap at ${w}x${h} (${tight.r} < ${wide.r}, > ${tight.btn})`)
+}
+
 
 // --- mutant that dies: the old layout, faces in a row between the sticks ----
 // A/B/X/Y on the horizontal mid-line, centred between the two bottom sticks —

@@ -4,7 +4,15 @@ import { makePadPeer, makeTransport, RELAY_DEFAULT } from '../utils/linkPeers.js
 import { quantize, DIR_DEAD } from '../utils/onePad.js'
 import { vpadSize } from '../components/vpadSize.js'
 import { chipCls, KNOB, STICK_RING } from '../components/padSkin.js'
-import { padLayout } from './padLayout.js'
+import { urlPadType } from '../components/padTypes.js'
+import { padLayout, PHONE_PAD_TYPES, PHONE_PAD_TYPE_LABELS, resolvePhoneType } from './padLayout.js'
+
+// #4320 — the phone remembers its own pad look. Same storage pattern as the
+// game-side bar (padTypes.js): one key, private mode never throws, and the
+// shared ?padtype= override wins for QA shots.
+const PHONE_PAD_KEY = 'retrogames:padlink:type'
+const readPhonePad = () => { try { return localStorage.getItem(PHONE_PAD_KEY) } catch { return null } }
+const writePhonePad = (t) => { try { localStorage.setItem(PHONE_PAD_KEY, t) } catch { /* private mode */ } }
 
 // /retrogames/pad — the PHONE half of link pads (#893). Full-screen
 // landscape controller: left stick (move), right stick (aim), four face
@@ -33,6 +41,8 @@ export default function PadLink() {
     const [sz, setSz] = useState(() => vpadSize(window.innerWidth, window.innerHeight))
     const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth)
     const [heldUI, setHeldUI] = useState({})
+    const [padType, setPadType] = useState(() => resolvePhoneType(readPhonePad(), urlPadType()))
+    if (import.meta.env.DEV) window.__padtype = padType
     const clientRef = useRef(null)
     const padRef = useRef({
         up: false, down: false, left: false, right: false,
@@ -96,24 +106,37 @@ export default function PadLink() {
     // --- sticks ---------------------------------------------------------------
     const useStickHandlers = (which, size) => {
         const zone = useRef(null)
+        const knobRef = useRef(null)
         const active = useRef(-1)
         const center = useRef({ x: 0, y: 0 })
         const travel = size * 0.32
+        // #4320 — the nub rides the thumb. Written straight to the DOM (the
+        // stream runs at ~120/s; React state per move would be silly). The
+        // visual travel is a touch under the electrical one so the knob's
+        // edge never leaves the ring.
+        const visTravel = size * 0.30
+        const knobTo = (ox, oy) => {
+            if (knobRef.current) knobRef.current.style.transform =
+                `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px))`
+        }
         const set = (dx, dy) => {
             const len = Math.hypot(dx, dy) || 1
             const m = Math.min(1, len / travel)
             const p = padRef.current
             if (which === 'move') { p.xv = clamp1((dx / len) * m); p.yv = clamp1((dy / len) * m) }
             else { p.ax = clamp1((dx / len) * m); p.ay = clamp1((dy / len) * m) }
+            knobTo((dx / len) * m * visTravel, (dy / len) * m * visTravel)
             setHeldUI((prev) => ({ ...prev, [which]: m > 0.05 }))
         }
         const reset = () => {
             const p = padRef.current
             if (which === 'move') { p.xv = 0; p.yv = 0 } else { p.ax = 0; p.ay = 0 }
+            knobTo(0, 0)
             setHeldUI((prev) => ({ ...prev, [which]: false }))
         }
         return {
             ref: zone,
+            knobRef,
             onTouchStart: (e) => {
                 const t = e.changedTouches[0]
                 const r = zone.current.getBoundingClientRect()
@@ -146,12 +169,12 @@ export default function PadLink() {
         onPointerLeave: () => { padRef.current[field] = false; setHeldUI((p) => ({ ...p, [codeLabel]: false })) },
     })
 
-    const L = padLayout(window.innerWidth, window.innerHeight)
+    const L = padLayout(window.innerWidth, window.innerHeight, padType)
     const move = useStickHandlers('move', L.stick)
     const aim = useStickHandlers('aim', L.aim)
 
     const stickEl = (handlers, label, size, knobSize) => {
-        const { ref, ...rest } = handlers
+        const { ref, knobRef, ...rest } = handlers
         return (
             <div
                 ref={ref}
@@ -160,8 +183,21 @@ export default function PadLink() {
                 style={{ width: size, height: size }}
                 {...rest}
             >
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 bg-neutral-500/50 rounded-full" />
+                {padType === 'compact' && label === 'MOVE' ? (
+                    /* #4320 compact skin: the left zone wears a d-pad cross —
+                       same ring, same touch law, classic cabinet look. */
+                    <div data-pad="cross" className="absolute inset-0">
+                        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-white/12 ring-1 ring-white/20"
+                            style={{ width: knobSize * 0.62, height: size * 0.72 }} />
+                        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-white/12 ring-1 ring-white/20"
+                            style={{ width: size * 0.72, height: knobSize * 0.62 }} />
+                    </div>
+                ) : (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 bg-neutral-500/50 rounded-full" />
+                )}
                 <div
+                    ref={knobRef}
+                    data-pad={`knob-${label}`}
                     className={`absolute top-1/2 left-1/2 ${KNOB}`}
                     style={{ width: knobSize, height: knobSize, transform: 'translate(-50%, -50%)' }}
                 />
@@ -254,8 +290,22 @@ export default function PadLink() {
                 <span className="text-[11px] tracking-[0.3em] text-white/50">{rtt ? `${rtt} MS` : '—'}</span>
             </div>
 
+            {/* #4320 — pad-type switch ON the pad: one tap cycles the look,
+                the choice is remembered (localStorage), input stream unchanged. */}
+            <button
+                data-pad="padtype"
+                onClick={() => {
+                    const t = PHONE_PAD_TYPES[(PHONE_PAD_TYPES.indexOf(padType) + 1) % PHONE_PAD_TYPES.length]
+                    setPadType(t); writePhonePad(t); buzz()
+                }}
+                className="absolute left-1/2 -translate-x-1/2 rounded-full px-3 py-1 font-mono text-[9px] tracking-[0.3em] text-white/50 ring-1 ring-white/20 bg-white/5 active:bg-white/20"
+                style={{ top: `calc(${sat} + ${L.sh}px + 24px)` }}
+            >
+                PAD · {PHONE_PAD_TYPE_LABELS[padType]} ▸
+            </button>
+
             {portrait && (
-                <div data-pad="rotate-hint" className="absolute left-0 right-0 flex justify-center font-mono text-[10px] tracking-[0.3em] text-amber-300/70 animate-pulse" style={{ top: `calc(${sat} + ${L.sh}px + 34px)` }}>
+                <div data-pad="rotate-hint" className="absolute left-0 right-0 flex justify-center font-mono text-[10px] tracking-[0.3em] text-amber-300/70 animate-pulse" style={{ top: `calc(${sat} + ${L.sh}px + 52px)` }}>
                     ROTATE THE PHONE LANDSCAPE FOR THE FULL PAD
                 </div>
             )}

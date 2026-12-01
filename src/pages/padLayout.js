@@ -15,9 +15,36 @@ import { vpadSize } from '../components/vpadSize.js'
 
 export const PAD_FACE_KEYS = ['A', 'B', 'X', 'Y']
 
-export const padLayout = (w, h) => {
-    const { btn, gap, stick, knob } = vpadSize(w, h)
-    const r = btn + gap                 // diamond arm: centre-to-centre spacing
+// #4320 — the phone's face buttons read too small for thumbs. The game-side
+// bar keeps vpadSize's diameter byte-for-byte; the PHONE takes a bounded
+// thumb bump (+8px) whenever the short side has the room for it (≥390 —
+// iPhone SE-class screens are already the vpad floor and stay untouched,
+// there the diamond would collide with the shoulder rail).
+export const PHONE_BTN_BUMP = 8
+export const PHONE_BUMP_MIN_SIDE = 390
+
+// #4320 — the phone's own pad types (the game-side list in padTypes.js is
+// for the on-screen bar; the link pad has one stream and two drawn looks).
+//   console  today: analog ring + roomy diamond
+//   compact  d-pad cross left, tight diamond right (more screen clear)
+export const PHONE_PAD_TYPES = ['console', 'compact']
+export const PHONE_PAD_TYPE_LABELS = { console: 'CONSOLE', compact: 'COMPACT' }
+
+// Saved choice + ?padtype= resolve against the phone's list; default console.
+export function resolvePhoneType(saved, urlOverride = null) {
+    if (urlOverride && PHONE_PAD_TYPES.includes(urlOverride)) return urlOverride
+    if (saved && PHONE_PAD_TYPES.includes(saved)) return saved
+    return 'console'
+}
+
+export const padLayout = (w, h, type = 'console') => {
+    const base = vpadSize(w, h)
+    const btn = base.btn + (Math.min(w, h) >= PHONE_BUMP_MIN_SIDE ? PHONE_BTN_BUMP : 0)
+    const { stick, knob } = base
+    const gap = Math.round(btn * 0.14)
+    // diamond arm: centre-to-centre spacing. The compact skin tightens the
+    // arm to the closest the no-overlap law allows (arm > btn).
+    const r = btn + (type === 'compact' ? Math.max(2, Math.round(gap * 0.5)) : gap)
     const pad = Math.max(10, Math.round(btn * 0.14))
     const aim = Math.round(stick * 0.66)
     const aimKnob = Math.round(aim * 0.34)
@@ -58,8 +85,8 @@ const intersect = (a, b) => {
 }
 
 // A landscape viewport where every control lands under a thumb and none collide.
-export const reachReport = (w, h) => {
-    const L = padLayout(w, h)
+export const reachReport = (w, h, type = 'console') => {
+    const L = padLayout(w, h, type)
     const fails = []
     const push = (ok, msg) => { if (!ok) fails.push(msg); return ok }
 
