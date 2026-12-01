@@ -4,7 +4,8 @@
 // the rail grind (slice 14), and since slice 30 the push off flat ground.
 // Shown at the moment they apply and never repeated once demonstrated (slice 35
 // adds the eighth: the plant; slice 39 the ninth: the manual's spin ask; slice 43 the tenth:
-// the revert, live-only). Pure module: decides
+// the revert, live-only; slice 45 the eleventh + twelfth: the flip and its
+// double, live-only). Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
@@ -37,6 +38,16 @@ export const HINTS = [
     // taught it: the chip says it in the manual's own vocabulary — steer
     // commits, the hold grows it, `360!` is what the HUD will answer.
     { id: 'manspin', text: 'STEER + HOLD IN A MANUAL — 360!' },
+    // #3941 slice 45 — TEACH THE FLIP. Slice 43 gave the board its catch and
+    // its double, and recorded the honest gap: the coach had no flip beat. Two
+    // gates, one per commit: the single names itself at the start of an air
+    // where a FULL rotation still reaches its catch (`flipAsk` — the sim's own
+    // projected-landing window), the double while the hold is alive and a FULL
+    // second turn still fits (`dflipAsk`). The chip dying mid-hold is the
+    // release lesson: the air can no longer pay 720 (slice 43's all-or-nothing
+    // law). Live-only like revert and manspin — the attract never asks twice.
+    { id: 'flip', text: 'TAP B IN AIR — FLIP' },
+    { id: 'dflip', text: 'HOLD B — DOUBLE FLIP' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -121,6 +132,14 @@ export function pickHint(st, flags) {
     // slice-30 doctrine — the live manual is a moment no older beat owns.
     if (!f.manspin && st.manual && (st.manualArm === true
         || (st.manualHold === true && fin(st.manualTarget) && Math.abs(st.manualTarget) < 720))) return 'manspin'
+    // #3941 slice 45 — TEACH THE FLIP at its two honest windows: the gates
+    // read the sim's own ask flags, which sit at the CATCH threshold while
+    // the pay margins ride below them (read = commit — the teach never
+    // exceeds the law). Placed LAST, slice-30 doctrine: early air belongs to
+    // the grab beat until it's earned, falling air to the manual beat; the
+    // open face of a big air is the flip's to name.
+    if (!f.flip && st.flipAsk === true) return 'flip'
+    if (!f.dflip && st.dflipAsk === true) return 'dflip'
     return null
 }
 
@@ -210,6 +229,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'flip', 'dflip', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

@@ -425,6 +425,7 @@
     "grindcheck": "node scripts/grindcheck.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
     "grindflipdrive": "node scripts/grindflipdrive.mjs",
+    "grindflipcoach": "node scripts/grindflipcoach.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
     "grindmanspin": "node scripts/grindmanspin.mjs",
     "grindspincoach": "node scripts/grindspincoach.mjs",

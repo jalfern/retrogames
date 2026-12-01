@@ -51,7 +51,8 @@ if (MUTI > -1 && !MUT) {
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
         'teachspin', 'teacharm', 'teachhold', 'teachcap', 'teachwire', 'teachearn', 'spintally',
         'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
-        'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore']
+        'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
+        'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -891,8 +892,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly ten beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin'
+    ok('the coach teaches exactly twelve beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue; slice 45 the flip and its double)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -5529,7 +5530,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 39 the ask has a beat and honest words — manspin joins the roster NINTH, phone-brief, naming the full verb: steer commits, the hold grows it, and 360! is the HUD\'s own answer (slice-38 vocabulary)',
         C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'STEER + HOLD IN A MANUAL — 360!' && h.text.length <= 34)
-        && C39.HINTS.at(-1).id === 'manspin')
+        && C39.HINTS.at(-3).id === 'manspin')   // slice 45 grew the tail (flip, dflip) — manspin keeps its ninth seat
 
     ok('#3941 slice 39 gate truth-table — the arm window (steer can still commit) and the hold-alive window under the cap (steer still buys the next half-turn) name manspin; a released steer, the 720 cap, no manual, junk inputs and a spent beat all stay silent',
         C39.pickHint(armed, SPENT) === 'manspin'
@@ -5904,7 +5905,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 43 the glue has a beat and honest words — revert joins the roster TENTH (right after the plant it connects), phone-brief, naming the connective verb the HUD answers; the card still speaks only its seven (#4291)',
         C43.HINTS.some((h) => h.id === 'revert' && h.text === 'PLANT OFF THE WALL — REVERT' && h.text.length <= 34)
-        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin')
+        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip')   // slice 45 grew the tail after the glue; revert keeps its tenth seat
 
     ok('#3941 slice 43 gate truth-table — the plant-earned climb (slice-35\'s own numbers: slope ≥ 0.70, speed ≥ 3, rolling) and the plant arc (airPlant) name revert; the first wall still teaches PLANT, and a slow/shallow climb, a plain air, junk flags, the lobby and a spent beat all stay silent',
         C43.pickHint(climb43, SPENT43) === 'revert'
@@ -6117,6 +6118,152 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const ev = s.events.join(' ')
             return s.score === 20602 && s.tick === 1276 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }))
+}
+
+// ── TEACH THE FLIP (#3941 slice 45) — the coach names the flip and its double ──
+{
+    const coRaw45 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut45 = coRaw45
+    if (MUT === 'flipbeat') coMut45 = coRaw45.replace("return 'flip'", 'return null')
+    if (MUT === 'dflipbeat') coMut45 = coRaw45.replace("return 'dflip'", 'return null')
+    const C45 = coMut45 === coRaw45 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut45).toString('base64'))
+
+    const simRaw45 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simMut45 = simRaw45
+    if (MUT === 'askshort') simMut45 = simRaw45.replace('canSpin >= FLIP_DEG', 'canSpin >= FLIP_DEG - FLIP_SLACK')
+    if (MUT === 'daskdead') simMut45 = simRaw45.replace('at.flip && at.flipHold && (at.flipTurns || 1) === 1', 'at.flip && (at.flipTurns || 1) === 1')
+    if (MUT === 'askwire') simMut45 = simRaw45.replace('flipAsk: !!(at && !at.flip && canSpin >= FLIP_DEG),', 'flipAsk: false,')
+    const S45 = simMut45 === simRaw45
+        ? { makeGame, step, stateOf }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut45
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut45 = MUT === 'noflipearn'
+        ? cabRaw45.replace("else if (e.startsWith('trick:Flip:')) markBeat('flip')", "else if (e.startsWith('trick:Flip:')) void 0")
+        : MUT === 'nodflipearn'
+            ? cabRaw45.replace("else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')", "else if (e.startsWith('trick:Double Flip:')) void 0")
+            : cabRaw45
+
+    // one popped air at a chosen pop, riding a pad script; drains events and
+    // mirrors the wire every tick (the chip's own view).
+    const airRun = (vy, padOf) => {
+        const s = S45.makeGame(7, 'run'); s.phase = 'play'
+        s.x = 6; s.z = -31.5; s.y = parkHeight(6, -31.5); s.heading = 0; s.speed = 6
+        const tk = (p) => { S45.step(s, p); return s.events.splice(0) }   // drain (#1170)
+        tk({ a: true }); s.vy = vy
+        const wires = []; const ev = []
+        let k = 0
+        while (k++ < 240) {
+            const w = S45.stateOf(s)
+            if (w.air) wires.push({ ask: w.flipAsk, dask: w.dflipAsk, hold: w.airFlipHold, turns: w.airFlipTurns })
+            const landed = w.air
+            ev.push(...tk(padOf(k)))
+            if (landed && !s.air) break
+        }
+        return { wires, ev: ev.join(' '), phase: s.phase, s }
+    }
+    const holdPad = (k) => ({ b: k >= 2 })
+
+    // honesty math, independent of the sim's own tells: G = 9.8·1.35 and the
+    // flip rate 1020°/s are the doctrine's constants, spelled out here on
+    // purpose — a shared-constant mutant slips, a re-derived one does not.
+    const GG = 9.8 * 1.35
+    const flipT = (w) => (w.vy + Math.sqrt(Math.max(0, w.vy * w.vy + 2 * GG * Math.max(0, w.y - parkHeight(w.x, w.z))))) / GG
+
+    ok('#3941 slice 45 the flip has its beats and honest words — flip and dflip join the roster ELEVENTH + TWELFTH, phone-brief, naming the verb and the hold: TAP B IN AIR — FLIP, HOLD B — DOUBLE FLIP',
+        C45.HINTS.some((h) => h.id === 'flip' && h.text === 'TAP B IN AIR — FLIP' && h.text.length <= 34)
+        && C45.HINTS.some((h) => h.id === 'dflip' && h.text === 'HOLD B — DOUBLE FLIP' && h.text.length <= 34)
+        && C45.HINTS.at(-2).id === 'flip' && C45.HINTS.at(-1).id === 'dflip')
+
+    ok('#3941 slice 45 gate truth-table — the un-pressed ask names flip, the live hold names dflip; the asked single (hold dead) stays silent on the double, spent beats never return, and junk on the wire teaches nothing',
+        C45.pickHint({ phase: 'play', air: true, flipAsk: true, dflipAsk: false }, { started: 1, pump: 1, ollie: 1 }) === 'flip'
+        && C45.pickHint({ phase: 'play', air: true, airFlipHold: true, dflipAsk: true }, { started: 1, pump: 1, ollie: 1, grab: 1 }) === 'dflip'
+        && C45.pickHint({ phase: 'play', air: true, airFlipHold: false, dflipAsk: false }, { started: 1, pump: 1, ollie: 1, grab: 1 }) === null
+        && C45.pickHint({ phase: 'play', air: true, flipAsk: 'x', dflipAsk: 'y' }, { started: 1 }) === null
+        && C45.pickHint({ phase: 'play', air: true, flipAsk: true }, { started: 1, flip: 1 }) === null
+        && C45.pickHint({ phase: 'play', air: true, dflipAsk: true }, { started: 1, dflip: 1 }) === null)
+
+    ok('#3941 slice 45 live-only, like the glue and the ask — no attract loop may name the flip: pickDemo stays silent for flip and dflip on every loop, and the card roster (DEMO_BASE/LOOP_EXTRA/DEMO_BEATS) is untouched (the attract still never asks twice)',
+        [undefined, [], ['manual'], ['grind'], ['spot']].every((extra) =>
+            C45.pickDemo({ phase: 'play', air: true, flipAsk: true }, {}, extra) === null
+            && C45.pickDemo({ phase: 'play', air: true, airFlipHold: true, dflipAsk: true }, {}, extra) === null)
+        && !C45.DEMO_BASE.includes('flip') && !C45.DEMO_BASE.includes('dflip')
+        && !C45.DEMO_BEATS.includes('flip') && !C45.DEMO_BEATS.includes('dflip'))
+
+    ok('#3941 slice 45 the ask IS the catch-law — over every tick of a popped, held air (vy 4.14 to 6.5, two launch spots) the wire says flipAsk exactly while an un-pressed board can still spin a FULL turn into its catch, and dflipAsk exactly while the hold is alive, the ask stands at one, and a FULL second turn still fits — recomputed here from park height, vy and the doctrine constants (G = 9.8·1.35, 1020 degrees/s)',
+        (() => {
+            const spots = [[6, -31.5, 0], [-12, -2, 0]]
+            for (const [bx, bz, hd] of spots) {
+                for (const vy of [4.14, 4.6, 5.0, 5.5, 6.0, 6.5]) {
+                    const s = S45.makeGame(7, 'run'); s.phase = 'play'
+                    s.x = bx; s.z = bz; s.y = parkHeight(bx, bz); s.heading = hd; s.speed = 6
+                    const tk = (p) => { S45.step(s, p); s.events.splice(0) }
+                    tk({ a: true }); s.vy = vy
+                    let k = 0
+                    while (k++ < 240 && s.air) {
+                        const w = S45.stateOf(s)
+                        const deg = 1020 * flipT(w)
+                        const rot = s.airTrick && s.airTrick.flip ? Math.abs(s.airTrick.flipRot) : 0
+                        const turns = s.airTrick ? (s.airTrick.flipTurns || 1) : 1
+                        const hold = !!(s.airTrick && s.airTrick.flip && s.airTrick.flipHold)
+                        const wantAsk = !!(s.airTrick && !s.airTrick.flip && deg >= 360)
+                        const wantD = !!(s.airTrick && s.airTrick.flip && hold && turns === 1 && deg >= 720 - rot)
+                        if (w.flipAsk !== wantAsk || w.dflipAsk !== wantD) return false
+                        tk({ b: k >= 2 })
+                    }
+                }
+            }
+            return true
+        })())
+
+    ok('#3941 slice 45 the ask pays what it names — press-and-release at the LAST lit tick of the single ask at every pop height (4.14…6.5) and the air banks a Flip clean; hold from the kick at every pop where the double ask ever lights and the air banks Double Flip clean — the chip never names a commit the landing refuses',
+        [4.14, 4.6, 5.0, 5.5, 6.0, 6.5].every((vy) => {
+            const probe = airRun(vy, () => ({}))
+            const lastAsk = probe.wires.map((w) => w.ask).lastIndexOf(true)
+            if (lastAsk < 0) return false
+            const r = airRun(vy, (k) => ({ b: k === lastAsk + 2 }))   // wires[0] is air tick 1; press at the last lit view + its step
+            return /trick:Flip:\d/.test(r.ev) && !/Double/.test(r.ev) && r.phase === 'play'
+        })
+        && [5.0, 5.5, 6.0, 6.5].every((vy) => {
+            const r = airRun(vy, holdPad)
+            return r.wires.some((w) => w.dask) && /trick:Double Flip:\d/.test(r.ev) && r.phase === 'play'
+        }))
+
+    ok('#3941 slice 45 the short air never PROMISES a double — at bare-pop heights (4.14, 4.5) dflipAsk stays dark across the WHOLE air while the single ask still lights. The held bare pop is the border case slice 43 made dangerous (committing blind can complete on downhill luck or eat it mid-second-turn) — that is exactly the commit the chip refuses to bless: dark ask, no extend announced from a promise, the ask NEVER over',
+        [4.14, 4.5].every((vy) => {
+            const h = airRun(vy, holdPad)
+            const t = airRun(vy, () => ({}))
+            return !h.wires.some((w) => w.dask) && t.wires.some((w) => w.ask)
+                && (h.phase === 'play' || h.phase === 'tumble')
+        }))
+
+    ok('#3941 slice 45 release kills the ask on the wire — let B up mid-first-turn and dflipAsk goes dark from the next tick to the ground even if the board is re-pressed (slice-43 kill law, taught in real time: the chip dying is the release lesson); the air still catches clean and banks its Flip',
+        (() => {
+            const r = airRun(5.5, (k) => ({ b: k === 2 || k === 3 || (k >= 20 && k <= 40) }))
+            const darks = r.wires.map((w) => w.dask)
+            const relI = 3   // index of the last wire view that could read the hold
+            return darks.some(Boolean) && darks.slice(relI + 1).every((d) => d === false)
+                && !/Double/.test(r.ev) && /trick:Flip:\d/.test(r.ev) && r.phase === 'play'
+        })())
+
+    ok('#3941 slice 45 earned-quiet at the BANK, not the press — eatBeat(flip/dflip) shuts the gates, the store codec carries both keys additively (old stores stay honest stores), and the cabinet retires the beats on the PAID events trick:Flip: / trick:Double Flip: — never on the flip press or flip:extend',
+        (() => {
+            const f = C45.eatBeat({ started: 1 }, 'flip')
+            const g = C45.eatBeat(f, 'dflip')
+            return f.flip === 1 && g.dflip === 1
+                && C45.pickHint({ phase: 'play', air: true, flipAsk: true }, { started: 1, pump: 1, ollie: 1, ...g }) === null
+                && C45.pickHint({ phase: 'play', air: true, dflipAsk: true }, { started: 1, pump: 1, ollie: 1, grab: 1, ...g }) === null
+                && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).flip === 1
+                && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).dflip === 1
+                && JSON.stringify(C45.validFlags({ v: 1, flip: 'x', dflip: 'y' })) === '{}'
+                && JSON.stringify(C45.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
+                && cabMut45.includes("else if (e.startsWith('trick:Flip:')) markBeat('flip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')")
+                && !cabMut45.includes("e === 'flip') markBeat") && !cabMut45.includes("e === 'flip:extend') markBeat")
+        })())
 }
 
 if (MUT) {
