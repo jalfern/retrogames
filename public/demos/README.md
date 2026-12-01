@@ -112,6 +112,9 @@ peaks then rests, flake drift.
 - `fox.html` — RENARD, procedural red fox rotary gallop on Canvas 2D (#2261, the Qwen corner of the fox battle), below.
 - `horse-gemini-hd.html` — THOROUGHBRED, procedural smooth-skinned HD 3D
   thoroughbred transverse gallop in WebGL2 (guest Gemini 4 Carbon build), below.
+- `nightmarket.html` — NIGHT MARKET, interactive Taipei-style night market
+  street in raw WebGL2 with rising steam, glowing lanterns & signs, crowds, and
+  sizzling stalls (guest Gemini 4 Neon build), below.
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -412,3 +415,37 @@ advancing, zero page errors, wall painted, season set/RTT + drag law + spring
 vs summer luminance delta, trunk/pot/pad pixels, tap-to-prune + hold-others,
 phone 390x844 boot/paint/no-errors, self-contained file + honest credits card
 + index entry + no games.js registration.
+
+## nightmarket.html engine notes (NIGHT MARKET)
+
+Guest Gemini 4 Neon build: an interactive, walkable Taipei-style night market
+street at night in raw zero-library WebGL2 (single HTML file, zero external
+libraries, zero image or audio assets).
+
+How it works: a 70 m Raohe-inspired pedestrian corridor framed by ornate
+entrance (`饒河街觀光夜市`) and exit Paifang archways, multi-story shophouse
+arcades (`騎樓`) with lit apartment windows and AC units, 16 projecting vertical
+neon shop signs, 13 catenary rows of swaying ribbed red/gold paper lanterns,
+and a distant glowing Taipei 101 skyline. A procedural 2048×1024 Canvas 2D
+texture atlas renders crisp Traditional Chinese + English lightboxes and neon
+calligraphy uploaded to WebGL2 with mipmaps. Eight interactive hero stalls
+(Pepper Bun, Oyster Omelette, Brown Sugar Boba, Stinky Tofu, Charcoal Sausage,
+Herbal Pork Ribs, Popcorn Chicken, Mango Shaved Ice) alternate down both sides
+alongside atmospheric filler stalls, each with bespoke cooking props, an
+animated vendor, rising curling-noise steam plumes (380 billboards), additive
+sizzle sparks/embers (200 particles), and dynamic warm stall lights. 42
+articulated shoppers stroll both lanes and gently part around the player.
+Rendering runs a 4-pass WebGL2 pipeline: half-res mirrored street reflection
+FBO (sampled with procedural puddle mask + Fresnel ripple on wet asphalt),
+main HDR scene pass, half-res bloom extract + separable Gaussian blur, and
+ACES filmic tonemapping. Synthesized Web Audio (unlocked on first interaction)
+layers crowd murmur, proximity-panned high-frequency food sizzle, steam hiss,
+stride-synced wet footsteps, and wok-sizzle order bursts.
+
+Controls: drag to look around, WASD/Arrows/wheel (or phone ▲/▼ buttons) to
+wander down the street, `E` / `Space` / tap a stall to stop at its counter,
+`F` / Order button to trigger a fresh sizzle + steam burst and log the dish,
+`Tab` for next stall, `P` for guided stroll, `M` for mute. `window.__nightmarketTest`
+exposes `ready`, `frames`, `pose()`, `setPose()`, `stopAtStall()`, `leaveStall()`,
+`orderCurrent()`, `stalls()`, `crowd()`, `particles()`, `audioState()`, and
+`setAutoStroll()`. Verified by `npm run nightmarketcheck`.

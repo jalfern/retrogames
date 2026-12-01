@@ -1,0 +1,3172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>NIGHT MARKET — Taipei Street Demo</title>
+<style>
+  :root {
+    --accent: #ff6b35;
+    --gold: #ffcf6e;
+    --jade: #36e5c5;
+    --panel: rgba(12, 10, 18, 0.78);
+    --line: rgba(255, 210, 160, 0.22);
+    --text: #f5ede2;
+    --dim: #b4a395;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100vh; height: 100dvh;
+    overflow: hidden; background: #070812; color: var(--text);
+    font-family: ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  canvas#scene {
+    position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh;
+    display: block; cursor: grab;
+  }
+  canvas#scene.dragging { cursor: grabbing; }
+
+  /* Top-left compact title & tasting badge */
+  #topbar {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 4; pointer-events: none;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .title-pill {
+    display: inline-flex; align-items: baseline; gap: 8px;
+    padding: 6px 11px; border-radius: 999px;
+    background: rgba(10, 8, 16, 0.62);
+    border: 1px solid rgba(255, 165, 95, 0.26);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .title-zh {
+    font-family: "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", "Heiti TC", sans-serif;
+    font-size: 13px; font-weight: 700; color: var(--gold); letter-spacing: .12em;
+    text-shadow: 0 0 10px rgba(255, 120, 50, 0.65);
+  }
+  .title-en {
+    font-size: 10px; font-weight: 700; letter-spacing: .24em; color: var(--text);
+  }
+  #tasted-badge {
+    display: none; align-self: flex-start;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(255, 107, 53, 0.22);
+    border: 1px solid rgba(255, 140, 80, 0.42);
+    font-size: 9px; letter-spacing: .18em; color: var(--gold);
+  }
+  #tasted-badge.show { display: inline-block; }
+
+  /* Top-right controls */
+  #controls {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 5; display: flex; gap: 6px; align-items: center;
+  }
+  .pill-btn {
+    min-height: 32px; padding: 6px 10px; border-radius: 999px;
+    background: rgba(10, 8, 16, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--text); cursor: pointer;
+    font: 9px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .18em; text-transform: uppercase;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: #fff; }
+  .pill-btn.active {
+    background: rgba(255, 107, 53, 0.28);
+    border-color: var(--accent); color: var(--gold);
+  }
+
+  /* Nearby stall floating prompt */
+  #near-prompt {
+    position: fixed;
+    left: 50%; bottom: calc(max(54px, env(safe-area-inset-bottom) + 46px));
+    transform: translateX(-50%) translateY(8px);
+    z-index: 5; opacity: 0; pointer-events: none;
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  #near-prompt.show {
+    opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0);
+  }
+  #near-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 36px; padding: 8px 15px; border-radius: 999px;
+    background: rgba(18, 12, 22, 0.84);
+    border: 1px solid rgba(255, 175, 95, 0.55);
+    color: #fff6e8; cursor: pointer;
+    font: 10px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .14em; text-transform: uppercase;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 110, 50, 0.28);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  #near-btn .zh {
+    font-family: "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", sans-serif;
+    font-size: 13px; color: var(--gold); letter-spacing: .08em;
+  }
+  #near-btn:hover { border-color: #fff; background: rgba(34, 20, 28, 0.92); }
+
+  /* Stopped stall interactive card */
+  #stall-card {
+    position: fixed;
+    top: max(76px, calc(env(safe-area-inset-top) + 68px));
+    left: max(12px, env(safe-area-inset-left));
+    width: min(296px, calc(100vw - 24px));
+    z-index: 6; padding: 13px 15px; border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--stall-accent, rgba(255, 150, 80, 0.55));
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.62), 0 0 26px rgba(255, 100, 40, 0.16);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    opacity: 0; pointer-events: none; transform: translateY(-6px);
+    transition: opacity .24s ease, transform .24s ease;
+  }
+  #stall-card.open { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  .sc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .sc-zh {
+    font-family: "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", sans-serif;
+    font-size: 20px; font-weight: 800; color: var(--stall-accent, var(--gold));
+    letter-spacing: .08em;
+    text-shadow: 0 0 14px rgba(255, 130, 60, 0.45);
+  }
+  .sc-price {
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    color: var(--gold); padding: 2px 7px; border-radius: 999px;
+    background: rgba(255, 207, 110, 0.14); border: 1px solid rgba(255, 207, 110, 0.3);
+  }
+  .sc-en {
+    margin-top: 2px; font-size: 10px; letter-spacing: .2em;
+    text-transform: uppercase; color: #fff;
+  }
+  .sc-desc {
+    margin-top: 8px; font-size: 11px; line-height: 1.55;
+    color: #d7cabd; font-family: system-ui, -apple-system, sans-serif;
+  }
+  .sc-status {
+    margin-top: 8px; font-size: 9px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--jade); min-height: 13px;
+  }
+  .sc-actions {
+    margin-top: 11px; display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .sc-btn {
+    flex: 1 1 auto; min-height: 34px; padding: 7px 10px; border-radius: 8px;
+    cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08); color: #fff;
+    font: 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .14em; text-transform: uppercase;
+    transition: background .18s, border-color .18s, transform .1s;
+  }
+  .sc-btn:active { transform: scale(0.97); }
+  .sc-btn.primary {
+    background: linear-gradient(135deg, rgba(255, 107, 53, 0.85), rgba(235, 65, 50, 0.85));
+    border-color: rgba(255, 200, 140, 0.65); color: #fff; font-weight: 700;
+  }
+  .sc-btn.primary:hover { filter: brightness(1.12); }
+  .sc-btn:hover { border-color: var(--gold); }
+
+  /* Mobile touch walk controls (only on coarse pointer / narrow touch) */
+  #touch-walk {
+    display: none; position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(max(76px, env(safe-area-inset-bottom) + 68px));
+    z-index: 5; gap: 8px;
+  }
+  @media (pointer: coarse), (max-width: 560px) {
+    #touch-walk { display: flex; }
+  }
+  @media (max-width: 640px) {
+    .title-en { display: none; }
+    .title-pill { padding: 6px 9px; }
+    .pill-btn { padding: 6px 8px; letter-spacing: .12em; font-size: 8.5px; }
+    #controls { gap: 4px; }
+  }
+  .walk-btn {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(12, 10, 18, 0.64);
+    border: 1px solid rgba(255, 190, 130, 0.34);
+    color: var(--gold); font-size: 15px; font-weight: 700;
+    display: grid; place-items: center; cursor: pointer;
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  }
+  .walk-btn.pressed {
+    background: rgba(255, 107, 53, 0.38); border-color: #fff; color: #fff;
+  }
+
+  /* Bottom-left HUD caption (#hud reserved by credits.js reserveCaption) */
+  #hud {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 5; pointer-events: none;
+    font: 9.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .16em; text-transform: uppercase;
+    color: rgba(245, 232, 214, 0.72);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  }
+
+  @media (max-height: 440px) {
+    #stall-card { padding: 10px 12px; width: min(276px, calc(100vw - 24px)); }
+    .sc-zh { font-size: 16px; }
+    .sc-desc { font-size: 10px; margin-top: 4px; }
+    .sc-actions { margin-top: 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Interactive Taipei night market street"></canvas>
+
+<div id="topbar">
+  <div class="title-pill">
+    <span class="title-zh">饒河夜市</span>
+    <span class="title-en">TAIPEI NIGHT MARKET</span>
+  </div>
+  <div id="tasted-badge">0 / 8 TASTED</div>
+</div>
+
+<div id="controls">
+  <button id="btn-stroll" class="pill-btn" type="button" title="Toggle guided stroll (P)">STROLL</button>
+  <button id="btn-next" class="pill-btn" type="button" title="Stop at next stall (Tab)">STALLS ▸</button>
+  <button id="btn-audio" class="pill-btn" type="button" title="Toggle market sound (M)">SOUND OFF</button>
+</div>
+
+<div id="near-prompt">
+  <button id="near-btn" type="button">
+    <span>STOP AT</span>
+    <span class="zh" id="near-zh">蚵仔煎</span>
+    <span id="near-en">OYSTER OMELETTE</span>
+    <span>[E]</span>
+  </button>
+</div>
+
+<div id="stall-card" role="dialog" aria-label="Stall counter">
+  <div class="sc-head">
+    <div class="sc-zh" id="sc-zh">胡椒餅</div>
+    <div class="sc-price" id="sc-price">NT$60</div>
+  </div>
+  <div class="sc-en" id="sc-en">CHARCOAL PEPPER BUN</div>
+  <div class="sc-desc" id="sc-desc">Crisp sesame dough baked on glowing clay oven walls, packed with black-pepper pork and sweet scallion steam.</div>
+  <div class="sc-status" id="sc-status">HOT FROM THE CHARCOAL OVEN</div>
+  <div class="sc-actions">
+    <button id="sc-order" class="sc-btn primary" type="button">ORDER / SIZZLE [F]</button>
+    <button id="sc-next" class="sc-btn" type="button">NEXT</button>
+    <button id="sc-leave" class="sc-btn" type="button">WALK ON</button>
+  </div>
+</div>
+
+<div id="touch-walk" aria-label="Walk controls">
+  <button id="tw-fwd" class="walk-btn" type="button" aria-label="Walk forward">▲</button>
+  <button id="tw-back" class="walk-btn" type="button" aria-label="Walk backward">▼</button>
+</div>
+
+<div id="hud">DRAG TO LOOK · WASD / ARROWS WALK · E STOP AT STALL · F ORDER</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1. SEEDED PRNG & MATH HELPERS
+   * ========================================================================= */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rand = mulberry32(20261201);
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, x) => {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+  function hexToRgb01(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+
+  /* Matrix 4x4 (column-major) */
+  function mat4Perspective(fovY, aspect, near, far) {
+    const f = 1 / Math.tan(fovY * 0.5);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  }
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1,
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        o[c * 4 + r] =
+          a[r] * b[c * 4] +
+          a[4 + r] * b[c * 4 + 1] +
+          a[8 + r] * b[c * 4 + 2] +
+          a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return o;
+  }
+
+  /* =========================================================================
+   * 2. NIGHT MARKET STALL DEFINITIONS (8 HERO STALLS + 6 FILLER STALLS)
+   * ========================================================================= */
+  const HERO_STALLS = [
+    {
+      id: 'pepper-bun',
+      zh: '胡椒餅', en: 'CHARCOAL PEPPER BUN', shortEn: 'PEPPER BUN',
+      price: 'NT$60', side: -1, z: -9.5,
+      accent: '#ff6b2b', awningA: '#c92a2a', awningB: '#f6ebd8',
+      signBg: '#2b0b08', signFg: '#ffd27d', signRim: '#ff6b2b',
+      kind: 'oven', steamRate: 1.15, sparkRate: 1.2, sizzleBase: 0.68,
+      cookStatus: 'CHARCOAL CLAY OVEN · CRACKLING AT 300°C',
+      orderStatus: 'FRESH BUN PULLED FROM THE CLAY WALL — PIPING HOT!',
+      desc: 'Crisp sesame crust blistered on glowing clay barrel walls, bursting with black-pepper pork and sweet scallion steam.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'oyster-omelette',
+      zh: '蚵仔煎', en: 'SIZZLING OYSTER OMELETTE', shortEn: 'OYSTER OMELETTE',
+      price: 'NT$80', side: 1, z: -15.0,
+      accent: '#ffb830', awningA: '#d97706', awningB: '#fff3d6',
+      signBg: '#241404', signFg: '#ffe484', signRim: '#ffae24',
+      kind: 'griddle', steamRate: 1.35, sparkRate: 1.5, sizzleBase: 1.0,
+      cookStatus: 'CAST-IRON FLAT TOP · LOUD OIL SIZZLE',
+      orderStatus: 'SPATULA FLIP! SWEET RED SAUCE DRIZZLED OVER CRISPY EGG!',
+      desc: 'Plump coastal oysters folded into crisp golden egg, chewy sweet-potato starch, bok choy, and glossy coral-red glaze.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'boba-tea',
+      zh: '珍珠奶茶', en: 'BROWN SUGAR BOBA TEA', shortEn: 'BOBA TEA',
+      price: 'NT$65', side: -1, z: -21.5,
+      accent: '#36e5c5', awningA: '#0f766e', awningB: '#ecfdf5',
+      signBg: '#062624', signFg: '#8fffe9', signRim: '#2ee6c5',
+      kind: 'boba', steamRate: 0.72, sparkRate: 0.15, sizzleBase: 0.35,
+      cookStatus: 'WARM TAPIOCA PEARLS SIMMERING IN DARK CARAMEL',
+      orderStatus: 'SHAKER RATTLES — TIGER-STRIPED BROWN SUGAR BOBA SEALED!',
+      desc: 'Slow-simmered molasses tapioca pearls swirled into chilled Taipei mountain oolong milk tea with warm caramel steam.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'stinky-tofu',
+      zh: '臭豆腐', en: 'CRISPY STINKY TOFU', shortEn: 'STINKY TOFU',
+      price: 'NT$70', side: 1, z: -27.5,
+      accent: '#ff4769', awningA: '#be123c', awningB: '#ffe4e6',
+      signBg: '#290713', signFg: '#ff9eb5', signRim: '#ff3b6b',
+      kind: 'fryer', steamRate: 1.45, sparkRate: 1.35, sizzleBase: 0.95,
+      cookStatus: 'ROLLING GOLDEN OIL WOK · CRISPY BUBBLING FRY',
+      orderStatus: 'STRAINER LIFTED! GARLIC SOY & PICKLED CABBAGE PILED HIGH!',
+      desc: 'Unmistakable night-market aroma: shatter-crisp golden fermented tofu hollowed and filled with garlic sauce and tangy kimchi.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'sausage',
+      zh: '大腸包小腸', en: 'CHARCOAL SAUSAGE ROLL', shortEn: 'TAIWAN SAUSAGE',
+      price: 'NT$75', side: -1, z: -34.0,
+      accent: '#ff5233', awningA: '#b91c1c', awningB: '#fef2f2',
+      signBg: '#2a0905', signFg: '#ffc299', signRim: '#ff5233',
+      kind: 'grill', steamRate: 1.25, sparkRate: 1.65, sizzleBase: 0.92,
+      cookStatus: 'RED-HOT CHARCOAL TROUGH · EMBER DRIP SIZZLE',
+      orderStatus: 'GLAZED SAUSAGE SIZZLES ON COALS WITH CRISP RAW GARLIC!',
+      desc: 'Sweet rice-wine pork sausage charred over white-hot binchotan coals, tucked inside a grilled sticky-rice bun with basil and garlic.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'herbal-ribs',
+      zh: '藥燉排骨', en: 'HERBAL PORK RIB SOUP', shortEn: 'HERBAL RIBS',
+      price: 'NT$110', side: 1, z: -40.5,
+      accent: '#f59e0b', awningA: '#92400e', awningB: '#fef3c7',
+      signBg: '#221204', signFg: '#fde68a', signRim: '#f59e0b',
+      kind: 'soup', steamRate: 1.75, sparkRate: 0.2, sizzleBase: 0.52,
+      cookStatus: 'TWIN CAULDRONS · BILLOWING ANGELICA & GINGER STEAM',
+      orderStatus: 'LADLE OF DEEP AMBER BROTH POURED — STEAM CLOUDS RISE!',
+      desc: 'Midnight-black ten-herb broth fragrant with danggui, goji berries, and tender pork ribs warming the damp Taipei evening.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'popcorn-chicken',
+      zh: '鹽酥雞', en: 'BASIL POPCORN CHICKEN', shortEn: 'POPCORN CHICKEN',
+      price: 'NT$70', side: -1, z: -47.0,
+      accent: '#fbbf24', awningA: '#ca8a04', awningB: '#fefce8',
+      signBg: '#241804', signFg: '#fef08a', signRim: '#facc15',
+      kind: 'fryer', steamRate: 1.2, sparkRate: 1.4, sizzleBase: 0.94,
+      cookStatus: 'FLASH-FRYING WITH FRESH THAI BASIL & WHITE PEPPER',
+      orderStatus: 'CRISP BASIL SNAPS IN HOT OIL — FIVE-SPICE PAPER BAG READY!',
+      desc: 'Bite-sized marinated chicken fried crisp with popping emerald Thai basil leaves, crushed garlic, and five-spice pepper salt.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+    {
+      id: 'mango-ice',
+      zh: '芒果雪花冰', en: 'MANGO SHAVED ICE', shortEn: 'MANGO ICE',
+      price: 'NT$140', side: 1, z: -53.5,
+      accent: '#ff922b', awningA: '#0284c7', awningB: '#fef9c3',
+      signBg: '#082032', signFg: '#ffe066', signRim: '#38bdf8',
+      kind: 'ice', steamRate: 0.55, sparkRate: 0.1, sizzleBase: 0.25,
+      cookStatus: 'RIBBONS OF SNOW-FINE MILK ICE & RIPE IRWIN MANGO',
+      orderStatus: 'GOLDEN MANGO CUBES & CONDENSED MILK CROWN THE SNOW!',
+      desc: 'Feathery ribbons of milk-snow ice piled high with sweet Pingtung Irwin mangoes, mango sorbet, and condensed milk.',
+      tasted: false, sizzleBoost: 0, cookBurst: 0,
+    },
+  ];
+
+  // Filler stalls between hero stalls so both sides feel tightly packed
+  const FILLER_STALLS = [
+    { zh: '雞蛋糕', en: 'EGG CAKES', price: '$50', side: 1, z: -8.5, awningA: '#d9480f', awningB: '#fff4e6', signBg: '#281105', signFg: '#ffd8a8', signRim: '#fd7e14' },
+    { zh: '木瓜牛奶', en: 'PAPAYA MILK', price: '$65', side: -1, z: -15.5, awningA: '#e8590c', awningB: '#fff9db', signBg: '#2b1206', signFg: '#ffc078', signRim: '#ff922b' },
+    { zh: '地瓜球', en: 'SWEET POTATO BALLS', price: '$50', side: 1, z: -21.2, awningA: '#eab308', awningB: '#fef9c3', signBg: '#261a04', signFg: '#fef08a', signRim: '#facc15' },
+    { zh: '蔥油餅', en: 'SCALLION PANCAKE', price: '$55', side: -1, z: -27.8, awningA: '#15803d', awningB: '#f0fdf4', signBg: '#082212', signFg: '#bbf7d0', signRim: '#22c55e' },
+    { zh: '愛玉冰', en: 'AIYU JELLY', price: '$50', side: 1, z: -34.2, awningA: '#0e7490', awningB: '#ecfeff', signBg: '#062028', signFg: '#a5f3fc', signRim: '#22d3ee' },
+    { zh: '滷味', en: 'BRAISED LUWEI', price: '$80', side: -1, z: -40.5, awningA: '#991b1b', awningB: '#fee2e2', signBg: '#240808', signFg: '#fca5a5', signRim: '#ef4444' },
+    { zh: '潤餅捲', en: 'PEANUT ICE ROLL', price: '$60', side: 1, z: -47.0, awningA: '#7e22ce', awningB: '#faf5ff', signBg: '#1e082e', signFg: '#e9d5ff', signRim: '#c084fc' },
+    { zh: '豆花', en: 'TOFU PUDDING', price: '$55', side: -1, z: -53.5, awningA: '#b45309', awningB: '#fef3c7', signBg: '#241405', signFg: '#fde68a', signRim: '#f59e0b' },
+  ];
+
+  // Vertical Taipei neon signs projecting from the shophouses
+  const NEON_SIGNS_DEF = [
+    { zh: '饒河美食', bg: '#22060d', fg: '#ffdd88', rim: '#ff3355', side: -1, z: -6.5, y: 5.2, h: 3.1, w: 0.95 },
+    { zh: '古早味茶', bg: '#052224', fg: '#80fff0', rim: '#14e8cc', side: 1, z: -7.5, y: 5.6, h: 3.2, w: 0.95 },
+    { zh: '炭烤名店', bg: '#2b0d04', fg: '#ffe0a3', rim: '#ff6a1a', side: -1, z: -12.8, y: 6.4, h: 3.5, w: 1.0 },
+    { zh: '冰果室', bg: '#081b36', fg: '#9be7ff', rim: '#38bdf8', side: 1, z: -13.5, y: 4.9, h: 2.8, w: 0.9 },
+    { zh: '夜市小吃', bg: '#260624', fg: '#ffb3f0', rim: '#f038d0', side: -1, z: -18.5, y: 5.4, h: 3.2, w: 0.95 },
+    { zh: '大腸麵線', bg: '#291203', fg: '#ffdf73', rim: '#f59e0b', side: 1, z: -19.5, y: 6.8, h: 3.4, w: 1.0 },
+    { zh: '青蛙下蛋', bg: '#062614', fg: '#9effb8', rim: '#22e568', side: -1, z: -25.0, y: 6.1, h: 3.3, w: 0.95 },
+    { zh: '招牌臭豆腐', bg: '#2e0512', fg: '#ffb3c6', rim: '#ff2e63', side: 1, z: -26.0, y: 5.5, h: 3.6, w: 1.0 },
+    { zh: '十全藥燉', bg: '#291404', fg: '#ffe8a3', rim: '#ff9900', side: -1, z: -31.8, y: 5.3, h: 3.2, w: 0.95 },
+    { zh: '現榨果汁', bg: '#08241c', fg: '#b3ffe8', rim: '#2dd4bf', side: 1, z: -33.0, y: 6.6, h: 3.1, w: 0.95 },
+    { zh: '碳烤香腸', bg: '#2b0905', fg: '#ffd0a6', rim: '#ff4d2e', side: -1, z: -38.5, y: 6.4, h: 3.3, w: 0.95 },
+    { zh: '麻油雞', bg: '#240b1e', fg: '#ffc4eb', rim: '#ec4899', side: 1, z: -39.5, y: 5.1, h: 2.9, w: 0.9 },
+    { zh: '鹽酥雞王', bg: '#291a03', fg: '#fff099', rim: '#facc15', side: -1, z: -45.5, y: 5.7, h: 3.4, w: 1.0 },
+    { zh: '芒果雪花', bg: '#061d33', fg: '#ffe57a', rim: '#38bdf8', side: 1, z: -46.5, y: 6.2, h: 3.3, w: 0.95 },
+    { zh: '百年老店', bg: '#2e0707', fg: '#ffd773', rim: '#ef4444', side: -1, z: -53.0, y: 5.5, h: 3.3, w: 0.95 },
+    { zh: '觀光夜市', bg: '#1e082e', fg: '#c8f5ff', rim: '#a855f7', side: 1, z: -55.0, y: 5.9, h: 3.4, w: 1.0 },
+  ];
+
+  // Add derived world coordinates for hero stalls
+  HERO_STALLS.forEach((s, idx) => {
+    s.index = idx;
+    s.x = s.side * 3.85;
+    s.counterX = s.side * 2.82;
+    s.steamX = s.side * 3.18;
+    s.steamY = 1.18;
+    s.lightColor = hexToRgb01(s.accent);
+    // Ideal camera pose when stopped at this stall: frames counter, sizzling food, vendor & signboard
+    s.stopCamX = s.side * 0.42;
+    s.stopCamZ = s.z + 0.65;
+    s.stopYaw = s.side < 0 ? Math.PI * 0.44 : -Math.PI * 0.44;
+    s.stopPitch = 0.04;
+  });
+
+  /* =========================================================================
+   * 3. WEBGL2 CONTEXT & SHADER COMPILER
+   * ========================================================================= */
+  const canvas = document.getElementById('scene');
+  const gl = canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: false,
+    depth: true,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+
+  if (!gl) {
+    document.body.innerHTML = '<div style="padding:32px;color:#ffd27d;font:14px monospace">WebGL2 is required for NIGHT MARKET.</div>';
+    return;
+  }
+
+  const hasFloatFBO = !!gl.getExtension('EXT_color_buffer_float');
+  const hasLinearFloat = !!gl.getExtension('OES_texture_float_linear');
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      console.error('Shader compile error:', log);
+      throw new Error('Shader compile failed: ' + log);
+    }
+    return sh;
+  }
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(p);
+      console.error('Program link error:', log);
+      throw new Error('Program link failed: ' + log);
+    }
+    return p;
+  }
+
+  /* =========================================================================
+   * 4. PROCEDURAL CANVAS 2D TEXTURE ATLAS (SIGNS, ARCHWAY, MENUS)
+   * ========================================================================= */
+  const ATLAS_W = 2048;
+  const ATLAS_H = 1024;
+  const atlasRects = {};
+
+  function buildSignAtlas() {
+    const c = document.createElement('canvas');
+    c.width = ATLAS_W;
+    c.height = ATLAS_H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#09070d';
+    ctx.fillRect(0, 0, ATLAS_W, ATLAS_H);
+
+    function regRect(key, x, y, w, h) {
+      // Inset by 1.5px to prevent mipmap bleed
+      atlasRects[key] = [
+        (x + 1.5) / ATLAS_W,
+        (y + 1.5) / ATLAS_H,
+        (x + w - 1.5) / ATLAS_W,
+        (y + h - 1.5) / ATLAS_H,
+      ];
+    }
+
+    // 1) Grand Entrance Archway Plaque (top-left 1024 x 220)
+    {
+      const x = 8, y = 8, w = 1008, h = 204;
+      regRect('arch_main', x, y, w, h);
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, '#7c0f16');
+      grad.addColorStop(0.5, '#b8171c');
+      grad.addColorStop(1, '#5c090e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+
+      // Ornate gold double border
+      ctx.strokeStyle = '#ffcf5c';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(x + 12, y + 12, w - 24, h - 24);
+      ctx.strokeStyle = '#ff8c38';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 24, y + 24, w - 48, h - 48);
+
+      // Corner medallions
+      for (const cx of [x + 56, x + w - 56]) {
+        ctx.beginPath();
+        ctx.arc(cx, y + h * 0.5, 22, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffbe3d';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, y + h * 0.5, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#8b1015';
+        ctx.fill();
+      }
+
+      // Main Traditional Chinese title
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#ffaa22';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#fff1b8';
+      ctx.font = '900 84px "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", "Heiti TC", sans-serif';
+      ctx.fillText('饒河街觀光夜市', x + w * 0.5, y + h * 0.43);
+
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffd166';
+      ctx.font = '700 24px ui-monospace, "SF Mono", Menlo, sans-serif';
+      ctx.fillText('TAIPEI NIGHT MARKET  ·  STREET FOOD & LANTERNS', x + w * 0.5, y + h * 0.80);
+      ctx.shadowBlur = 0;
+    }
+
+    // 2) Far Archway Plaque (top-right 1008 x 204)
+    {
+      const x = 1032, y = 8, w = 1008, h = 204;
+      regRect('arch_far', x, y, w, h);
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, '#5a0c18');
+      grad.addColorStop(0.5, '#991522');
+      grad.addColorStop(1, '#440812');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#ffbe42';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(x + 12, y + 12, w - 24, h - 24);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#ff8833';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffe9a8';
+      ctx.font = '900 82px "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", sans-serif';
+      ctx.fillText('夜市美食街', x + w * 0.5, y + h * 0.45);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffbe66';
+      ctx.font = '700 24px ui-monospace, Menlo, sans-serif';
+      ctx.fillText('OPEN TILL MIDNIGHT · 歡迎光臨', x + w * 0.5, y + h * 0.80);
+    }
+
+    // 3) Horizontal Stall Header Lightboxes (8 hero + 8 filler = 16 in 4x4 grid, y=224..640)
+    const allStalls = [
+      ...HERO_STALLS.map((s, i) => ({ key: 'hero_' + i, zh: s.zh, en: s.shortEn, price: s.price, bg: s.signBg, fg: s.signFg, rim: s.signRim })),
+      ...FILLER_STALLS.map((s, i) => ({ key: 'fill_' + i, zh: s.zh, en: s.en, price: s.price, bg: s.signBg, fg: s.signFg, rim: s.signRim })),
+    ];
+    const cellW = 504, cellH = 98;
+    allStalls.forEach((st, idx) => {
+      const col = idx % 4;
+      const row = Math.floor(idx / 4);
+      const x = 8 + col * (cellW + 6);
+      const y = 224 + row * (cellH + 6);
+      regRect(st.key, x, y, cellW, cellH);
+
+      // Backlit lightbox gradient
+      const g = ctx.createRadialGradient(x + cellW * 0.5, y + cellH * 0.5, 20, x + cellW * 0.5, y + cellH * 0.5, cellW * 0.62);
+      g.addColorStop(0, st.rim);
+      g.addColorStop(0.28, st.bg);
+      g.addColorStop(1, '#09060c');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, cellW, cellH);
+
+      // Inner warm fluorescent wash
+      ctx.fillStyle = 'rgba(255, 240, 210, 0.14)';
+      ctx.fillRect(x + 8, y + 8, cellW - 16, cellH - 16);
+
+      // Glowing frame
+      ctx.strokeStyle = st.rim;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(x + 5, y + 5, cellW - 10, cellH - 10);
+
+      // Red seal stamp on left
+      ctx.fillStyle = '#d62828';
+      ctx.fillRect(x + 18, y + 22, 34, 54);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 20, y + 24, 30, 50);
+      ctx.fillStyle = '#fff5d6';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 18px "PingFang TC", "Noto Sans TC", sans-serif';
+      ctx.fillText('名', x + 35, y + 38);
+      ctx.fillText('產', x + 35, y + 60);
+
+      // Big Chinese name
+      ctx.textAlign = 'left';
+      ctx.shadowColor = st.rim;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = st.fg;
+      const zhSize = st.zh.length >= 5 ? 42 : 48;
+      ctx.font = `900 ${zhSize}px "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", sans-serif`;
+      ctx.fillText(st.zh, x + 66, y + 40);
+      ctx.shadowBlur = 0;
+
+      // English subline
+      ctx.fillStyle = '#fff1dc';
+      ctx.font = '700 15px ui-monospace, Menlo, sans-serif';
+      ctx.fillText(st.en, x + 68, y + 77);
+
+      // Price tag pill on right
+      ctx.fillStyle = 'rgba(255, 225, 130, 0.92)';
+      ctx.fillRect(x + cellW - 104, y + 22, 86, 54);
+      ctx.fillStyle = '#240905';
+      ctx.textAlign = 'center';
+      ctx.font = '900 22px ui-monospace, Menlo, sans-serif';
+      ctx.fillText(st.price, x + cellW - 61, y + 51);
+    });
+
+    // 4) 16 Vertical Projecting Neon Signs (bottom strip y=648..1016, 16 slots of 124 x 364)
+    NEON_SIGNS_DEF.forEach((ns, idx) => {
+      const w = 120, h = 364;
+      const x = 8 + idx * 127;
+      const y = 650;
+      regRect('neon_' + idx, x, y, w, h);
+
+      const g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, ns.bg);
+      g.addColorStop(0.5, ns.bg);
+      g.addColorStop(1, '#07050c');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+
+      // Double neon border
+      ctx.strokeStyle = ns.rim;
+      ctx.lineWidth = 7;
+      ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 12, y + 12, w - 24, h - 24);
+
+      // Vertical Chinese characters
+      const chars = [...ns.zh];
+      const step = (h - 56) / chars.length;
+      const fsize = Math.min(64, Math.floor(step * 0.78));
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = ns.rim;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = ns.fg;
+      ctx.font = `900 ${fsize}px "PingFang TC", "Noto Sans TC", "Hiragino Sans CNS", sans-serif`;
+      chars.forEach((ch, ci) => {
+        ctx.fillText(ch, x + w * 0.5, y + 32 + step * (ci + 0.5));
+      });
+      ctx.shadowBlur = 0;
+    });
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  const signAtlasTex = buildSignAtlas();
+
+  /* =========================================================================
+   * 5. GEOMETRY BUILDER HELPERS (STATIC MESHES & DYNAMIC BUFFERS)
+   * ========================================================================= */
+  // Vertex format for solid world geometry:
+  // pos(3), norm(3), col(3), emissive(1), matType(1) = 11 floats per vertex
+  // matType: 0=matte/wood/plaster, 1=metal/gloss, 2=lantern paper, 3=window facade, 4=food/sizzle
+  class MeshBuilder {
+    constructor() {
+      this.verts = [];
+      this.idx = [];
+    }
+    addQuad(p0, p1, p2, p3, n, col, emissive = 0, mat = 0) {
+      const base = this.verts.length / 11;
+      for (const p of [p0, p1, p2, p3]) {
+        this.verts.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], emissive, mat);
+      }
+      this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    addBox(cx, cy, cz, sx, sy, sz, col, emissive = 0, mat = 0) {
+      const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+      const x0 = cx - hx, x1 = cx + hx;
+      const y0 = cy - hy, y1 = cy + hy;
+      const z0 = cz - hz, z1 = cz + hz;
+      // +X
+      this.addQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], col, emissive, mat);
+      // -X
+      this.addQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], col, emissive, mat);
+      // +Y
+      this.addQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], col, emissive, mat);
+      // -Y
+      this.addQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col, emissive, mat);
+      // +Z
+      this.addQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col, emissive, mat);
+      // -Z
+      this.addQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col, emissive, mat);
+    }
+    addSlopedAwning(cx, cy, cz, depthX, heightY, lenZ, side, colA, colB, stripes = 7) {
+      // Slopes inward toward street center
+      const xBack = cx + side * depthX * 0.5;
+      const xFront = cx - side * depthX * 0.5;
+      const yBack = cy + heightY * 0.5;
+      const yFront = cy - heightY * 0.5;
+      const ny = depthX;
+      const nx = -side * heightY;
+      const nl = Math.hypot(nx, ny) || 1;
+      const nTop = [nx / nl, ny / nl, 0];
+      const nBot = [-nx / nl, -ny / nl, 0];
+      const segLen = lenZ / stripes;
+      for (let i = 0; i < stripes; i++) {
+        const z0 = cz - lenZ * 0.5 + i * segLen;
+        const z1 = z0 + segLen;
+        const c = (i % 2 === 0) ? colA : colB;
+        if (side < 0) {
+          this.addQuad([xBack, yBack, z0], [xBack, yBack, z1], [xFront, yFront, z1], [xFront, yFront, z0], nTop, c, 0.06, 0);
+          this.addQuad([xFront, yFront - 0.04, z0], [xFront, yFront - 0.04, z1], [xBack, yBack - 0.04, z1], [xBack, yBack - 0.04, z0], nBot, c, 0.14, 0);
+        } else {
+          this.addQuad([xFront, yFront, z0], [xFront, yFront, z1], [xBack, yBack, z1], [xBack, yBack, z0], nTop, c, 0.06, 0);
+          this.addQuad([xBack, yBack - 0.04, z0], [xBack, yBack - 0.04, z1], [xFront, yFront - 0.04, z1], [xFront, yFront - 0.04, z0], nBot, c, 0.14, 0);
+        }
+      }
+      // Front valance lip
+      const vx = xFront;
+      this.addBox(vx, yFront - 0.14, cz, 0.06, 0.28, lenZ, colA, 0.08, 0);
+    }
+    addCylinder(cx, cy, cz, rBot, rTop, h, segs, col, emissive = 0, mat = 0) {
+      const y0 = cy - h * 0.5, y1 = cy + h * 0.5;
+      const base = this.verts.length / 11;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        this.verts.push(cx + ca * rBot, y0, cz + sa * rBot, ca, 0, sa, col[0], col[1], col[2], emissive, mat);
+        this.verts.push(cx + ca * rTop, y1, cz + sa * rTop, ca, 0, sa, col[0], col[1], col[2], emissive, mat);
+      }
+      for (let i = 0; i < segs; i++) {
+        const b = base + i * 2;
+        this.idx.push(b, b + 2, b + 3, b, b + 3, b + 1);
+      }
+      // Top cap
+      const topC = this.verts.length / 11;
+      this.verts.push(cx, y1, cz, 0, 1, 0, col[0], col[1], col[2], emissive, mat);
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        this.verts.push(cx + Math.cos(a) * rTop, y1, cz + Math.sin(a) * rTop, 0, 1, 0, col[0], col[1], col[2], emissive, mat);
+      }
+      for (let i = 0; i < segs; i++) {
+        this.idx.push(topC, topC + 1 + i + 1, topC + 1 + i);
+      }
+    }
+    addLantern(cx, cy, cz, rx, ry, col, emissive = 1.65) {
+      // Ribbed paper lantern ellipsoid + black top/bottom caps + gold tassel
+      const segs = 10, rings = 6;
+      const base = this.verts.length / 11;
+      for (let r = 0; r <= rings; r++) {
+        const v = r / rings;
+        const phi = (v - 0.5) * Math.PI;
+        const cp = Math.cos(phi), sp = Math.sin(phi);
+        const rib = 1 + 0.045 * Math.sin(v * Math.PI * 6);
+        for (let s = 0; s <= segs; s++) {
+          const th = (s / segs) * Math.PI * 2;
+          const ct = Math.cos(th), st = Math.sin(th);
+          const x = cx + ct * cp * rx * rib;
+          const y = cy + sp * ry;
+          const z = cz + st * cp * rx * rib;
+          const glowBoost = emissive * (0.72 + 0.48 * Math.pow(cp, 1.3));
+          this.verts.push(x, y, z, ct * cp, sp, st * cp, col[0], col[1], col[2], glowBoost, 2);
+        }
+      }
+      const stride = segs + 1;
+      for (let r = 0; r < rings; r++) {
+        for (let s = 0; s < segs; s++) {
+          const i0 = base + r * stride + s;
+          const i1 = i0 + 1;
+          const i2 = i0 + stride;
+          const i3 = i2 + 1;
+          this.idx.push(i0, i2, i3, i0, i3, i1);
+        }
+      }
+      // Top & bottom wooden caps
+      this.addCylinder(cx, cy + ry * 0.96, cz, rx * 0.42, rx * 0.36, 0.06, 6, [0.16, 0.09, 0.06], 0, 0);
+      this.addCylinder(cx, cy - ry * 0.96, cz, rx * 0.36, rx * 0.42, 0.06, 6, [0.16, 0.09, 0.06], 0, 0);
+      // Gold tassel
+      this.addBox(cx, cy - ry - 0.14, cz, 0.032, 0.24, 0.032, [0.98, 0.78, 0.22], 0.42, 0);
+    }
+    buildVAO() {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.verts), gl.STATIC_DRAW);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      const use32 = this.verts.length / 11 > 65535;
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, use32 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), gl.STATIC_DRAW);
+      const stride = 11 * 4;
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 36);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 40);
+      gl.bindVertexArray(null);
+      return { vao, count: this.idx.length, type: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    }
+  }
+
+  // Textured Signboard Builder: pos(3), uv(2), brightness(1), flickerId(1) = 7 floats
+  class SignBuilder {
+    constructor() {
+      this.verts = [];
+      this.idx = [];
+    }
+    addSignQuad(p0, p1, p2, p3, rectKey, brightness = 1.45, flickerId = 0) {
+      const r = atlasRects[rectKey];
+      const base = this.verts.length / 7;
+      // p0=bottom-left, p1=bottom-right, p2=top-right, p3=top-left
+      this.verts.push(
+        p0[0], p0[1], p0[2], r[0], r[3], brightness, flickerId,
+        p1[0], p1[1], p1[2], r[2], r[3], brightness, flickerId,
+        p2[0], p2[1], p2[2], r[2], r[1], brightness, flickerId,
+        p3[0], p3[1], p3[2], r[0], r[1], brightness, flickerId,
+      );
+      this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    buildVAO() {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.verts), gl.STATIC_DRAW);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.idx), gl.STATIC_DRAW);
+      const stride = 7 * 4;
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 20);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 24);
+      gl.bindVertexArray(null);
+      return { vao, count: this.idx.length };
+    }
+  }
+
+  /* =========================================================================
+   * 6. CONSTRUCT THE TAIPEI NIGHT MARKET STREET SCENE
+   * ========================================================================= */
+  const worldMesh = new MeshBuilder();
+  const signMesh = new SignBuilder();
+  const glowHalos = []; // { x, y, z, r, g, b, size, pulse }
+
+  // 6A. Entrance & Far Paifang Archways (饒河街觀光夜市)
+  function buildArchway(z, plaqueKey, main) {
+    const pillarCol = [0.58, 0.08, 0.07];
+    const goldCol = [0.95, 0.72, 0.20];
+    const roofCol = [0.22, 0.11, 0.08];
+    const tileRim = [0.82, 0.56, 0.16];
+    const spanX = 5.1;
+
+    // Two tall crimson lacquered pillars with stone pedestals
+    for (const side of [-1, 1]) {
+      const px = side * spanX;
+      worldMesh.addBox(px, 0.45, z, 0.85, 0.9, 0.85, [0.24, 0.22, 0.24], 0, 0);
+      worldMesh.addCylinder(px, 2.85, z, 0.28, 0.25, 4.4, 10, pillarCol, 0.06, 1);
+      worldMesh.addCylinder(px, 4.95, z, 0.34, 0.34, 0.18, 10, goldCol, 0.25, 1);
+      // Flanking lantern pair on archway pillars
+      worldMesh.addLantern(px - side * 0.62, 4.15, z + 0.25, 0.25, 0.32, [1.0, 0.07, 0.03], 1.55);
+      glowHalos.push({ x: px - side * 0.62, y: 4.15, z: z + 0.25, r: 1.0, g: 0.20, b: 0.06, size: 1.7, pulse: 0.6 });
+    }
+    // Lower and upper crossbeams
+    worldMesh.addBox(0, 4.42, z, spanX * 2 + 0.8, 0.24, 0.48, pillarCol, 0.08, 0);
+    worldMesh.addBox(0, 5.56, z, spanX * 2 + 1.2, 0.24, 0.55, pillarCol, 0.08, 0);
+    // Glowing plaque housing
+    worldMesh.addBox(0, 5.00, z, 7.6, 1.44, 0.36, [0.35, 0.05, 0.04], 0.12, 0);
+    // Upturned Taiwanese temple-style double eaves
+    worldMesh.addBox(0, 5.88, z, spanX * 2 + 2.0, 0.22, 1.35, roofCol, 0.04, 0);
+    worldMesh.addBox(0, 6.08, z, spanX * 2 + 1.1, 0.20, 0.85, roofCol, 0.04, 0);
+    worldMesh.addBox(0, 6.26, z, spanX * 2 + 0.4, 0.14, 0.36, tileRim, 0.38, 1);
+    // Upturned roof corner horns
+    for (const side of [-1, 1]) {
+      worldMesh.addBox(side * (spanX + 1.15), 6.04, z, 0.55, 0.26, 1.2, tileRim, 0.22, 1);
+    }
+    // Warm neon strip along arch soffit
+    worldMesh.addBox(0, 4.26, z, spanX * 1.9, 0.07, 0.12, [1.0, 0.72, 0.30], 1.55, 1);
+
+    // Front and back illuminated calligraphy plaques
+    const pw = 3.7, ph = 0.70, py = 5.00;
+    signMesh.addSignQuad(
+      [-pw, py - ph, z + 0.20], [pw, py - ph, z + 0.20],
+      [pw, py + ph, z + 0.20], [-pw, py + ph, z + 0.20],
+      plaqueKey, main ? 1.50 : 1.35, 0
+    );
+    signMesh.addSignQuad(
+      [pw, py - ph, z - 0.20], [-pw, py - ph, z - 0.20],
+      [-pw, py + ph, z - 0.20], [pw, py + ph, z - 0.20],
+      plaqueKey, 1.25, 0
+    );
+    glowHalos.push({ x: 0, y: 4.95, z: z + 0.3, r: 1.0, g: 0.36, b: 0.10, size: 3.8, pulse: 0.2 });
+  }
+  buildArchway(-2.0, 'arch_main', true);
+  buildArchway(-63.5, 'arch_far', false);
+
+  // 6B. Multi-Story Taipei Shophouse Facades (騎樓) along both sides
+  for (const side of [-1, 1]) {
+    let bz = 8.0;
+    let bIdx = 0;
+    while (bz > -68.0) {
+      const len = 5.5 + rand() * 3.8;
+      const cz = bz - len * 0.5;
+      const height = 10.5 + rand() * 6.5;
+      const bx = side * 6.9;
+      const wallTone = 0.08 + rand() * 0.06;
+      const tintR = wallTone * (0.95 + rand() * 0.2);
+      const tintG = wallTone * (0.92 + rand() * 0.15);
+      const tintB = wallTone * (1.08 + rand() * 0.22);
+
+      // Main building mass
+      worldMesh.addBox(bx + side * 1.4, height * 0.5, cz, 3.0, height, len - 0.15, [tintR, tintG, tintB], 0, 0);
+      // Ground-floor arcade (騎樓) columns + soffit
+      worldMesh.addBox(bx - side * 0.35, 3.65, cz, 1.1, 0.28, len, [tintR * 1.2, tintG * 1.15, tintB * 1.1], 0, 0);
+      worldMesh.addBox(bx - side * 0.72, 1.8, bz - 0.35, 0.38, 3.6, 0.38, [0.16, 0.15, 0.17], 0, 0);
+
+      // Upper apartment windows (warm lit & dim curtained)
+      const floors = Math.floor((height - 4.4) / 2.9);
+      for (let fl = 0; fl < floors; fl++) {
+        const wy = 5.1 + fl * 2.85;
+        // Balcony ledge & railing
+        worldMesh.addBox(bx - side * 0.24, wy - 0.95, cz, 0.55, 0.14, len - 0.6, [0.11, 0.11, 0.14], 0, 0);
+        worldMesh.addBox(bx - side * 0.48, wy - 0.55, cz, 0.05, 0.65, len - 0.7, [0.09, 0.09, 0.12], 0, 1);
+
+        const winCols = Math.max(2, Math.floor(len / 2.2));
+        for (let wc = 0; wc < winCols; wc++) {
+          const wz = bz - (wc + 0.5) * (len / winCols);
+          const lit = rand() < 0.44;
+          const warm = rand() < 0.75;
+          const wCol = lit
+            ? (warm ? [1.0, 0.74, 0.38] : [0.58, 0.85, 1.0])
+            : [0.05, 0.06, 0.10];
+          const wEm = lit ? (0.65 + rand() * 0.55) : 0.0;
+          worldMesh.addBox(bx - side * 0.12, wy, wz, 0.08, 1.25, 0.95, wCol, wEm, 3);
+        }
+        // Taiwanese exterior AC condenser unit
+        if (rand() < 0.7) {
+          const acz = cz + (rand() - 0.5) * (len - 1.5);
+          worldMesh.addBox(bx - side * 0.36, wy - 0.4, acz, 0.44, 0.52, 0.72, [0.22, 0.23, 0.25], 0, 1);
+        }
+      }
+      bz -= len;
+      bIdx++;
+    }
+  }
+
+  // 6C. Vertical Projecting Taipei Neon Signs
+  NEON_SIGNS_DEF.forEach((ns, idx) => {
+    const sx = ns.side * 4.45;
+    const xInner = sx - ns.side * ns.w * 0.5;
+    const xOuter = sx + ns.side * ns.w * 0.5;
+    // Steel wall mounting brackets
+    worldMesh.addBox(ns.side * 5.6, ns.y + ns.h * 0.36, ns.z, 2.2, 0.08, 0.08, [0.14, 0.14, 0.17], 0, 1);
+    worldMesh.addBox(ns.side * 5.6, ns.y - ns.h * 0.36, ns.z, 2.2, 0.08, 0.08, [0.14, 0.14, 0.17], 0, 1);
+    // Lightbox metal casing
+    worldMesh.addBox(sx, ns.y, ns.z, ns.w + 0.08, ns.h + 0.08, 0.20, [0.09, 0.08, 0.12], 0, 1);
+
+    const y0 = ns.y - ns.h * 0.5;
+    const y1 = ns.y + ns.h * 0.5;
+    const xL = Math.min(xInner, xOuter);
+    const xR = Math.max(xInner, xOuter);
+    const fId = (idx % 5 === 2) ? (idx + 1) : 0; // subtle neon hum/flicker on select signs
+    // Front face (+Z, facing viewer walking in)
+    signMesh.addSignQuad([xL, y0, ns.z + 0.115], [xR, y0, ns.z + 0.115], [xR, y1, ns.z + 0.115], [xL, y1, ns.z + 0.115], 'neon_' + idx, 1.55, fId);
+    // Back face (-Z)
+    signMesh.addSignQuad([xR, y0, ns.z - 0.115], [xL, y0, ns.z - 0.115], [xL, y1, ns.z - 0.115], [xR, y1, ns.z - 0.115], 'neon_' + idx, 1.35, fId);
+
+    const rc = hexToRgb01(ns.rim);
+    glowHalos.push({ x: sx, y: ns.y, z: ns.z + 0.2, r: rc[0], g: rc[1], b: rc[2], size: 2.9, pulse: 0.25 });
+  });
+
+  // 6D. Build All 8 Hero Interactive Stalls + 8 Atmospheric Filler Stalls
+  function buildStallGeometry(st, atlasKey, isHero) {
+    const side = st.side;
+    const cx = side * 3.85;
+    const cz = st.z;
+    const lenZ = isHero ? 4.35 : 3.45;
+    const depthX = 1.95;
+    const counterX = side * 2.92;
+    const awA = hexToRgb01(st.awningA);
+    const awB = hexToRgb01(st.awningB);
+    const accent = hexToRgb01(st.signRim || st.accent || '#ff8833');
+
+    // Stall cart base (warm lacquered wood + stainless steel lower trim)
+    worldMesh.addBox(counterX + side * 0.42, 0.48, cz, 1.05, 0.96, lenZ - 0.16, [0.22, 0.13, 0.08], 0, 0);
+    // Stainless steel countertop
+    worldMesh.addBox(counterX + side * 0.36, 0.98, cz, 1.22, 0.09, lenZ - 0.04, [0.64, 0.66, 0.70], 0.04, 1);
+    // Front kickplate glow accent strip
+    worldMesh.addBox(counterX - side * 0.11, 0.16, cz, 0.06, 0.14, lenZ - 0.24, accent, 0.55, 1);
+    // Corner stainless awning poles
+    for (const dz of [-lenZ * 0.46, lenZ * 0.46]) {
+      worldMesh.addCylinder(counterX - side * 0.04, 1.68, cz + dz, 0.036, 0.036, 2.35, 6, [0.58, 0.60, 0.65], 0, 1);
+      worldMesh.addCylinder(cx + side * 0.88, 1.85, cz + dz, 0.042, 0.042, 2.75, 6, [0.42, 0.44, 0.48], 0, 1);
+    }
+
+    // Striped slanted corrugated awning
+    worldMesh.addSlopedAwning(cx, 2.98, cz, depthX + 0.45, 0.52, lenZ + 0.15, side, awA, awB, isHero ? 9 : 7);
+
+    // Horizontal backlit signboard mounted on awning fascia facing into the street
+    const signX = counterX - side * 0.14;
+    const sY0 = 2.48, sY1 = 3.16;
+    const sZ0 = cz - lenZ * 0.44, sZ1 = cz + lenZ * 0.44;
+    // Sign frame box
+    worldMesh.addBox(signX + side * 0.07, (sY0 + sY1) * 0.5, cz, 0.14, (sY1 - sY0) + 0.06, lenZ * 0.90, [0.10, 0.08, 0.12], 0, 1);
+    if (side < 0) {
+      // Faces +X
+      signMesh.addSignQuad([signX + 0.01, sY0, sZ1], [signX + 0.01, sY0, sZ0], [signX + 0.01, sY1, sZ0], [signX + 0.01, sY1, sZ1], atlasKey, isHero ? 1.55 : 1.25, 0);
+    } else {
+      // Faces -X
+      signMesh.addSignQuad([signX - 0.01, sY0, sZ0], [signX - 0.01, sY0, sZ1], [signX - 0.01, sY1, sZ1], [signX - 0.01, sY1, sZ0], atlasKey, isHero ? 1.55 : 1.25, 0);
+    }
+
+    // Warm dangling tungsten bare bulbs beneath awning (2 per stall)
+    for (const dz of [-lenZ * 0.25, lenZ * 0.25]) {
+      const bx = counterX + side * 0.28;
+      const by = 2.34;
+      worldMesh.addBox(bx, 2.55, cz + dz, 0.018, 0.36, 0.018, [0.1, 0.1, 0.1], 0, 0);
+      worldMesh.addCylinder(bx, by, cz + dz, 0.055, 0.04, 0.09, 8, [1.0, 0.90, 0.65], 2.2, 2);
+      glowHalos.push({ x: bx, y: by, z: cz + dz, r: 1.0, g: 0.78, b: 0.42, size: isHero ? 1.55 : 1.15, pulse: 0.15 });
+    }
+
+    // Small red hanging stall corner lantern
+    if (isHero) {
+      const lx = counterX - side * 0.26;
+      const lz = cz + lenZ * 0.44;
+      worldMesh.addLantern(lx, 2.22, lz, 0.17, 0.23, [1.0, 0.07, 0.03], 1.55);
+      glowHalos.push({ x: lx, y: 2.22, z: lz, r: 1.0, g: 0.22, b: 0.06, size: 1.15, pulse: 0.5 });
+    }
+
+    // Back prep table, dark lacquered shelving & spice jars behind the vendor
+    worldMesh.addBox(cx + side * 0.96, 0.85, cz, 0.45, 1.7, lenZ - 0.3, [0.09, 0.06, 0.06], 0, 0);
+    worldMesh.addBox(cx + side * 0.82, 1.62, cz, 0.22, 0.05, lenZ - 0.5, [0.20, 0.12, 0.08], 0, 0);
+    if (isHero) {
+      for (let ji = 0; ji < 6; ji++) {
+        const jz = cz - 1.3 + ji * 0.52;
+        const jCol = ji % 2 === 0 ? [0.82, 0.24, 0.16] : [0.88, 0.72, 0.32];
+        worldMesh.addCylinder(cx + side * 0.80, 1.76, jz, 0.055, 0.05, 0.22, 6, jCol, 0.08, 1);
+      }
+    }
+
+    // Plastic red/blue Taiwanese night market stools beside stall
+    for (const dz of [-lenZ * 0.34, lenZ * 0.34]) {
+      if (isHero && rand() < 0.7) {
+        const sx = counterX - side * 0.34;
+        const sc = rand() < 0.5 ? [0.78, 0.14, 0.14] : [0.15, 0.38, 0.76];
+        worldMesh.addBox(sx, 0.44, cz + dz, 0.32, 0.05, 0.32, sc, 0, 1);
+        worldMesh.addBox(sx - 0.11, 0.22, cz + dz - 0.11, 0.04, 0.44, 0.04, sc, 0, 1);
+        worldMesh.addBox(sx + 0.11, 0.22, cz + dz - 0.11, 0.04, 0.44, 0.04, sc, 0, 1);
+        worldMesh.addBox(sx - 0.11, 0.22, cz + dz + 0.11, 0.04, 0.44, 0.04, sc, 0, 1);
+        worldMesh.addBox(sx + 0.11, 0.22, cz + dz + 0.11, 0.04, 0.44, 0.04, sc, 0, 1);
+      }
+    }
+
+    // Specialized Cooking Equipment & Food Props!
+    const px = counterX + side * 0.34;
+    if (st.kind === 'oven') {
+      // Cylindrical clay barrel tandoor oven with glowing orange charcoal hearth
+      worldMesh.addCylinder(px, 1.32, cz - 0.55, 0.44, 0.40, 0.72, 12, [0.46, 0.22, 0.14], 0.05, 0);
+      worldMesh.addCylinder(px, 1.66, cz - 0.55, 0.34, 0.34, 0.08, 12, [1.0, 0.44, 0.08], 2.2, 4);
+      glowHalos.push({ x: px, y: 1.72, z: cz - 0.55, r: 1.0, g: 0.45, b: 0.10, size: 1.3, pulse: 0.8 });
+      // Tray of golden sesame pepper buns
+      worldMesh.addBox(px, 1.05, cz + 0.65, 0.64, 0.05, 1.05, [0.72, 0.74, 0.78], 0, 1);
+      for (let bi = 0; bi < 8; bi++) {
+        const bx = px + ((bi % 2) - 0.5) * 0.26;
+        const bz = cz + 0.26 + Math.floor(bi / 2) * 0.25;
+        worldMesh.addCylinder(bx, 1.12, bz, 0.095, 0.075, 0.09, 8, [0.85, 0.52, 0.18], 0.18, 4);
+      }
+    } else if (st.kind === 'griddle') {
+      // Wide cast-iron oyster omelette flat top + bubbling golden omelettes + red sauce pot
+      worldMesh.addBox(px, 1.07, cz - 0.15, 0.84, 0.10, 1.75, [0.11, 0.11, 0.13], 0.04, 1);
+      // Hot glowing orange burner rim underneath
+      worldMesh.addBox(px, 1.01, cz - 0.15, 0.88, 0.04, 1.78, [1.0, 0.38, 0.08], 1.4, 4);
+      // 4 sizzling golden omelettes with green bok choy flecks
+      for (let oi = 0; oi < 4; oi++) {
+        const oz = cz - 0.72 + oi * 0.42;
+        worldMesh.addCylinder(px - side * 0.06, 1.135, oz, 0.17, 0.15, 0.035, 10, [0.98, 0.78, 0.26], 0.48, 4);
+        worldMesh.addBox(px - side * 0.04, 1.16, oz + 0.02, 0.12, 0.025, 0.09, [0.22, 0.72, 0.24], 0.18, 4);
+      }
+      // Glossy coral-red sauce pot & egg basket
+      worldMesh.addCylinder(px, 1.16, cz + 1.15, 0.18, 0.19, 0.26, 10, [0.76, 0.78, 0.82], 0, 1);
+      worldMesh.addCylinder(px, 1.29, cz + 1.15, 0.16, 0.16, 0.03, 10, [0.92, 0.22, 0.16], 0.35, 4);
+      glowHalos.push({ x: px, y: 1.26, z: cz - 0.15, r: 1.0, g: 0.65, b: 0.22, size: 1.5, pulse: 0.9 });
+    } else if (st.kind === 'boba') {
+      // Glowing tea urns, simmering tapioca pearl pot, stacked cups
+      for (let ti = 0; ti < 3; ti++) {
+        worldMesh.addCylinder(px + side * 0.14, 1.32, cz - 0.95 + ti * 0.48, 0.17, 0.17, 0.56, 10, [0.76, 0.79, 0.84], 0.08, 1);
+      }
+      // Warm amber brown-sugar pearl pot
+      worldMesh.addCylinder(px - side * 0.12, 1.14, cz + 0.35, 0.23, 0.25, 0.24, 10, [0.24, 0.14, 0.10], 0.1, 1);
+      worldMesh.addCylinder(px - side * 0.12, 1.26, cz + 0.35, 0.22, 0.22, 0.03, 10, [0.78, 0.42, 0.12], 0.85, 4);
+      // Cup towers + glowing neon strip on counter
+      for (let ci = 0; ci < 3; ci++) {
+        worldMesh.addCylinder(px - side * 0.12, 1.24, cz + 0.92 + ci * 0.22, 0.065, 0.078, 0.44, 8, [0.94, 0.96, 0.98], 0.25, 1);
+      }
+      worldMesh.addBox(counterX - side * 0.06, 0.96, cz, 0.05, 0.05, lenZ - 0.3, [0.22, 0.95, 0.82], 1.6, 1);
+    } else if (st.kind === 'fryer') {
+      // Gleaming deep frying wok with golden bubbling oil + heat-lamp golden food tray
+      worldMesh.addCylinder(px, 1.14, cz - 0.42, 0.36, 0.46, 0.26, 12, [0.66, 0.68, 0.74], 0.05, 1);
+      worldMesh.addCylinder(px, 1.25, cz - 0.42, 0.41, 0.41, 0.03, 12, [0.98, 0.66, 0.14], 0.95, 4);
+      // Crisp golden tofu / chicken pieces in fryer & glass showcase
+      for (let fi = 0; fi < 6; fi++) {
+        const a = (fi / 6) * Math.PI * 2;
+        worldMesh.addBox(px + Math.cos(a) * 0.18, 1.28, cz - 0.42 + Math.sin(a) * 0.18, 0.10, 0.07, 0.10, [0.94, 0.66, 0.20], 0.35, 4);
+      }
+      // Illuminated warm food display tray
+      worldMesh.addBox(px - side * 0.06, 1.12, cz + 0.78, 0.66, 0.16, 1.18, [0.82, 0.64, 0.26], 0.45, 4);
+      glowHalos.push({ x: px, y: 1.38, z: cz - 0.42, r: 1.0, g: 0.62, b: 0.18, size: 1.45, pulse: 0.95 });
+    } else if (st.kind === 'grill') {
+      // Long charcoal trough grill with red-hot glowing coals & glossy sausages
+      worldMesh.addBox(px, 1.12, cz - 0.1, 0.56, 0.20, 1.85, [0.16, 0.16, 0.18], 0, 1);
+      // Bed of glowing white-orange charcoal embers
+      worldMesh.addBox(px, 1.23, cz - 0.1, 0.46, 0.05, 1.72, [1.0, 0.34, 0.06], 2.25, 4);
+      // Glossy crimson-glazed Taiwanese sausages lined up on the grate
+      for (let si = 0; si < 9; si++) {
+        const sz = cz - 0.82 + si * 0.18;
+        worldMesh.addBox(px, 1.29, sz, 0.34, 0.06, 0.065, [0.76, 0.16, 0.11], 0.38, 4);
+      }
+      // Garlic bowl
+      worldMesh.addCylinder(px, 1.10, cz + 1.22, 0.18, 0.22, 0.16, 8, [0.92, 0.88, 0.78], 0.12, 0);
+      glowHalos.push({ x: px, y: 1.32, z: cz - 0.1, r: 1.0, g: 0.36, b: 0.08, size: 1.75, pulse: 1.1 });
+    } else if (st.kind === 'soup') {
+      // Twin steaming deep cauldrons of herbal pork rib soup + bowl stacks
+      for (const dz of [-0.52, 0.45]) {
+        worldMesh.addCylinder(px, 1.22, cz + dz, 0.36, 0.39, 0.44, 12, [0.68, 0.70, 0.74], 0.06, 1);
+        worldMesh.addCylinder(px, 1.43, cz + dz, 0.35, 0.35, 0.03, 12, [0.56, 0.26, 0.08], 0.75, 4);
+      }
+      // Stack of white porcelain soup bowls
+      for (let bi = 0; bi < 3; bi++) {
+        worldMesh.addCylinder(px - side * 0.14, 1.16, cz + 1.16 + bi * 0.22, 0.09, 0.11, 0.30, 8, [0.92, 0.90, 0.86], 0.12, 1);
+      }
+      glowHalos.push({ x: px, y: 1.54, z: cz, r: 1.0, g: 0.72, b: 0.32, size: 1.55, pulse: 0.45 });
+    } else if (st.kind === 'ice') {
+      // Tropical mango pyramid + blue-white ice shaver + mango shaved ice display
+      worldMesh.addBox(px, 1.28, cz - 0.55, 0.48, 0.52, 0.52, [0.22, 0.68, 0.92], 0.32, 1);
+      // Mound of shaved ice topped with mango
+      worldMesh.addCylinder(px - side * 0.1, 1.14, cz + 0.18, 0.18, 0.06, 0.26, 10, [1.0, 0.92, 0.66], 0.58, 4);
+      // Pyramid of ripe Irwin mangoes
+      for (let mi = 0; mi < 9; mi++) {
+        const mx = px + ((mi % 3) - 1) * 0.16;
+        const mz = cz + 0.72 + Math.floor(mi / 3) * 0.18;
+        worldMesh.addCylinder(mx, 1.12, mz, 0.075, 0.06, 0.14, 7, [0.98, 0.64, 0.10], 0.32, 4);
+      }
+      worldMesh.addBox(counterX - side * 0.06, 0.96, cz, 0.05, 0.05, lenZ - 0.3, [1.0, 0.76, 0.18], 1.5, 1);
+    } else {
+      // Atmospheric filler stall props (steam baskets, warm jars, glowing display)
+      worldMesh.addCylinder(px, 1.18, cz - 0.35, 0.26, 0.28, 0.36, 10, [0.68, 0.52, 0.30], 0.1, 0);
+      worldMesh.addBox(px, 1.14, cz + 0.48, 0.58, 0.24, 0.85, [0.85, 0.66, 0.34], 0.38, 4);
+    }
+  }
+
+  HERO_STALLS.forEach((st, i) => buildStallGeometry(st, 'hero_' + i, true));
+  FILLER_STALLS.forEach((st, i) => buildStallGeometry(st, 'fill_' + i, false));
+
+  // 6E. Overhead Strung Red Taiwanese Lanterns (燈籠) crisscrossing the street
+  const LANTERN_ROWS = 13;
+  for (let r = 0; r < LANTERN_ROWS; r++) {
+    const z = -5.2 - r * 4.55;
+    const count = 5;
+    // Overhead dark suspension wire segments
+    for (let i = 0; i < count + 1; i++) {
+      const t0 = i / (count + 1);
+      const t1 = (i + 1) / (count + 1);
+      const x0 = lerp(-4.8, 4.8, t0);
+      const x1 = lerp(-4.8, 4.8, t1);
+      const sag0 = Math.sin(t0 * Math.PI) * 0.78;
+      const sag1 = Math.sin(t1 * Math.PI) * 0.78;
+      const y0 = 4.68 - sag0;
+      const y1 = 4.68 - sag1;
+      worldMesh.addBox((x0 + x1) * 0.5, (y0 + y1) * 0.5, z, Math.abs(x1 - x0) + 0.05, 0.025, 0.025, [0.08, 0.07, 0.10], 0, 0);
+    }
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const x = lerp(-3.75, 3.75, u);
+      const sag = Math.sin(u * Math.PI) * 0.78;
+      const y = 4.35 - sag;
+      // Alternate classic deep crimson-red & rich festival amber-gold lanterns
+      const isGold = ((r + i) % 4 === 1);
+      const col = isGold ? [1.0, 0.44, 0.05] : [1.0, 0.07, 0.03];
+      worldMesh.addLantern(x, y, z, 0.21, 0.28, col, isGold ? 1.50 : 1.62);
+      if (i === 1 || i === 2 || i === 3) {
+        glowHalos.push({ x, y, z, r: col[0], g: col[1] * 0.75, b: col[2] * 0.45, size: 1.45, pulse: 0.35 + (r + i) * 0.17 });
+      }
+    }
+  }
+
+  // 6F. Distant Taipei 101 Silhouette & Horizon Towers (beyond far archway)
+  {
+    const tx = 5.5, tz = -155.0;
+    const towerCol = [0.06, 0.09, 0.15];
+    const rimJade = [0.18, 0.72, 0.68];
+    const rimGold = [0.95, 0.72, 0.30];
+    // Base pedestal
+    worldMesh.addBox(tx, 9.0, tz, 11.5, 18.0, 11.5, towerCol, 0.04, 0);
+    // 8 iconic inverted-trapezoid bamboo tiers
+    for (let k = 0; k < 8; k++) {
+      const ty = 20.5 + k * 5.2;
+      const w = 9.2 - k * 0.18;
+      worldMesh.addBox(tx, ty, tz, w, 4.6, w, towerCol, 0.06, 0);
+      // Glowing jade/gold tier collar
+      worldMesh.addBox(tx, ty + 2.15, tz, w + 0.7, 0.42, w + 0.7, k % 2 === 0 ? rimJade : rimGold, 1.35, 1);
+    }
+    // Pinnacle & spire
+    worldMesh.addBox(tx, 64.5, tz, 4.5, 6.0, 4.5, towerCol, 0.08, 0);
+    worldMesh.addCylinder(tx, 74.0, tz, 0.45, 0.15, 15.0, 6, [0.45, 0.65, 0.75], 0.5, 1);
+    glowHalos.push({ x: tx, y: 81.5, z: tz + 0.5, r: 1.0, g: 0.16, b: 0.18, size: 5.5, pulse: 1.8 });
+
+    // Flanking distant Taipei skyline silhouettes
+    const bgTowers = [
+      [-26, -145, 12, 34], [-13, -150, 10, 42], [22, -148, 13, 38], [36, -142, 11, 29],
+    ];
+    for (const [bx, bz, bw, bh] of bgTowers) {
+      worldMesh.addBox(bx, bh * 0.5, bz, bw, bh, bw, [0.05, 0.06, 0.12], 0.02, 0);
+      worldMesh.addBox(bx, bh - 0.5, bz + bw * 0.51, bw * 0.75, 0.35, 0.2, [0.95, 0.55, 0.25], 0.85, 1);
+    }
+  }
+
+  // 6G. Raised Sidewalk Curbs along the stall fronts
+  for (const side of [-1, 1]) {
+    worldMesh.addBox(side * 4.55, 0.05, -31.0, 3.6, 0.10, 82.0, [0.10, 0.09, 0.12], 0, 0);
+    worldMesh.addBox(side * 2.75, 0.06, -31.0, 0.18, 0.12, 82.0, [0.17, 0.15, 0.18], 0.01, 0);
+  }
+
+  const staticWorldVAO = worldMesh.buildVAO();
+  const staticSignVAO = signMesh.buildVAO();
+
+  /* =========================================================================
+   * 7. DYNAMIC CHARACTERS (42 BUSTLING SHOPPERS + 16 STALL VENDORS)
+   * ========================================================================= */
+  // Stylized articulated 3D figures rendered via dynamic VBO each frame (~600 boxes)
+  const JACKET_PALETTE = [
+    [0.14, 0.18, 0.28], [0.48, 0.15, 0.16], [0.18, 0.34, 0.30],
+    [0.62, 0.44, 0.20], [0.26, 0.18, 0.36], [0.76, 0.70, 0.62],
+    [0.12, 0.12, 0.16], [0.58, 0.22, 0.34], [0.20, 0.38, 0.54],
+  ];
+  const PANTS_PALETTE = [
+    [0.10, 0.12, 0.18], [0.16, 0.16, 0.20], [0.22, 0.18, 0.14], [0.08, 0.10, 0.14],
+  ];
+  const SKIN_TONE = [0.84, 0.68, 0.56];
+  const HAIR_TONE = [0.07, 0.06, 0.08];
+
+  const crowd = [];
+  const CROWD_COUNT = 42;
+  for (let i = 0; i < CROWD_COUNT; i++) {
+    const dir = (i % 2 === 0) ? -1 : 1; // -1 walks down street, +1 walks toward entrance
+    const laneX = (dir < 0 ? -0.95 : 0.95) + (rand() - 0.5) * 1.1;
+    const z = -4.5 - (i / CROWD_COUNT) * 56.0 + (rand() - 0.5) * 1.6;
+    const speed = 0.65 + rand() * 0.55;
+    const height = 1.56 + rand() * 0.22;
+    const hasCup = rand() < 0.45;
+    const cupCol = rand() < 0.5 ? [0.95, 0.80, 0.45] : [0.35, 0.92, 0.80];
+    crowd.push({
+      x: laneX, z, baseLaneX: laneX, dir, speed, height,
+      phase: rand() * Math.PI * 2,
+      jacket: JACKET_PALETTE[Math.floor(rand() * JACKET_PALETTE.length)],
+      pants: PANTS_PALETTE[Math.floor(rand() * PANTS_PALETTE.length)],
+      hasCup, cupCol,
+      pauseTimer: rand() < 0.22 ? (1.5 + rand() * 3.5) : 0,
+      pauseStallSide: rand() < 0.5 ? -1 : 1,
+      yaw: dir < 0 ? 0 : Math.PI,
+    });
+  }
+
+  // Vendors standing behind every hero & filler stall
+  const vendors = [
+    ...HERO_STALLS.map((s) => ({
+      x: s.side * 3.92, z: s.z, side: s.side, isHero: true, stall: s,
+      apron: hexToRgb01(s.awningA), shirt: [0.16, 0.16, 0.20],
+      hatCol: [0.10, 0.10, 0.13], phase: rand() * Math.PI * 2, height: 1.68,
+    })),
+    ...FILLER_STALLS.map((s) => ({
+      x: s.side * 3.92, z: s.z, side: s.side, isHero: false, stall: null,
+      apron: hexToRgb01(s.awningA), shirt: [0.22, 0.20, 0.18],
+      hatCol: [0.18, 0.14, 0.12], phase: rand() * Math.PI * 2, height: 1.66,
+    })),
+  ];
+
+  // Dynamic character mesh buffer (max 700 boxes * 24 verts = 16800 verts)
+  const MAX_CHAR_BOXES = 700;
+  const charVerts = new Float32Array(MAX_CHAR_BOXES * 24 * 11);
+  const charIdx = new Uint16Array(MAX_CHAR_BOXES * 36);
+  for (let b = 0; b < MAX_CHAR_BOXES; b++) {
+    const vb = b * 24, ib = b * 36;
+    for (let f = 0; f < 6; f++) {
+      const fv = vb + f * 4, fi = ib + f * 6;
+      charIdx[fi] = fv; charIdx[fi + 1] = fv + 1; charIdx[fi + 2] = fv + 2;
+      charIdx[fi + 3] = fv; charIdx[fi + 4] = fv + 2; charIdx[fi + 5] = fv + 3;
+    }
+  }
+  const charVAO = gl.createVertexArray();
+  gl.bindVertexArray(charVAO);
+  const charVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, charVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, charVerts.byteLength, gl.DYNAMIC_DRAW);
+  const charIBO = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, charIBO);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, charIdx, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 44, 24);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 44, 36);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 44, 40);
+  gl.bindVertexArray(null);
+
+  let charBoxCount = 0;
+  function pushRotBox(ox, oy, oz, yaw, lx, ly, lz, sx, sy, sz, col, emissive = 0, pitchX = 0) {
+    if (charBoxCount >= MAX_CHAR_BOXES) return;
+    const cy = Math.cos(yaw), syw = Math.sin(yaw);
+    const cp = Math.cos(pitchX), sp = Math.sin(pitchX);
+    const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+    let off = charBoxCount * 24 * 11;
+    charBoxCount++;
+
+    function writeFace(pts, nx, ny, nz) {
+      // Rotate normal by pitchX then yaw
+      const ny1 = ny * cp - nz * sp;
+      const nz1 = ny * sp + nz * cp;
+      const rnx = nx * cy + nz1 * syw;
+      const rnz = -nx * syw + nz1 * cy;
+      for (let i = 0; i < 4; i++) {
+        const px = pts[i][0], py = pts[i][1], pz = pts[i][2];
+        const py1 = py * cp - pz * sp + ly;
+        const pz1 = py * sp + pz * cp + lz;
+        const px1 = px + lx;
+        const wx = ox + px1 * cy + pz1 * syw;
+        const wy = oy + py1;
+        const wz = oz - px1 * syw + pz1 * cy;
+        charVerts[off++] = wx; charVerts[off++] = wy; charVerts[off++] = wz;
+        charVerts[off++] = rnx; charVerts[off++] = ny1; charVerts[off++] = rnz;
+        charVerts[off++] = col[0]; charVerts[off++] = col[1]; charVerts[off++] = col[2];
+        charVerts[off++] = emissive; charVerts[off++] = 0;
+      }
+    }
+    writeFace([[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]], 1, 0, 0);
+    writeFace([[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]], -1, 0, 0);
+    writeFace([[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]], 0, 1, 0);
+    writeFace([[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]], 0, -1, 0);
+    writeFace([[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]], 0, 0, 1);
+    writeFace([[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]], 0, 0, -1);
+  }
+
+  function updateCharacters(dt, t, camX, camZ) {
+    charBoxCount = 0;
+    // Update shoppers
+    for (let i = 0; i < crowd.length; i++) {
+      const p = crowd[i];
+      if (p.pauseTimer > 0) {
+        p.pauseTimer -= dt;
+        const targetYaw = p.pauseStallSide < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        p.yaw += wrapAngle(targetYaw - p.yaw) * Math.min(1, dt * 4);
+      } else {
+        p.z += p.dir * p.speed * dt;
+        p.phase += dt * p.speed * 5.2;
+        if (p.z < -61.5) p.z = -3.0;
+        if (p.z > -2.5) p.z = -61.0;
+
+        // Gentle parting around player camera
+        const dx = p.x - camX;
+        const dz = p.z - camZ;
+        const d2 = dx * dx + dz * dz;
+        let targetX = p.baseLaneX + Math.sin(t * 0.35 + i) * 0.22;
+        if (d2 < 2.2) {
+          const push = (dx >= 0 ? 1 : -1) * (1.5 - Math.sqrt(d2)) * 0.9;
+          targetX = clamp(targetX + push, -2.15, 2.15);
+        }
+        p.x += (targetX - p.x) * Math.min(1, dt * 2.8);
+        const targetYaw = p.dir < 0 ? 0 : Math.PI;
+        p.yaw += wrapAngle(targetYaw - p.yaw) * Math.min(1, dt * 4);
+
+        // Occasional stall browse pause when near a stall
+        if (Math.abs(p.x) > 1.15 && Math.sin(t * 0.21 + i * 3.7) > 0.996) {
+          p.pauseTimer = 2.0 + (i % 3) * 1.1;
+          p.pauseStallSide = p.x < 0 ? -1 : 1;
+        }
+      }
+
+      const moving = p.pauseTimer <= 0;
+      const swing = moving ? Math.sin(p.phase) * 0.48 : 0;
+      const bob = moving ? Math.abs(Math.sin(p.phase)) * 0.045 : 0;
+      const s = p.height / 1.70;
+
+      // Shoes + tapered legs
+      pushRotBox(p.x, bob, p.z, p.yaw, -0.095 * s, 0.05 * s, -0.02 * s, 0.11 * s, 0.09 * s, 0.20 * s, [0.08, 0.08, 0.10], 0);
+      pushRotBox(p.x, bob, p.z, p.yaw, 0.095 * s, 0.05 * s, -0.02 * s, 0.11 * s, 0.09 * s, 0.20 * s, [0.08, 0.08, 0.10], 0);
+      pushRotBox(p.x, bob, p.z, p.yaw, -0.095 * s, 0.44 * s, 0, 0.12 * s, 0.72 * s, 0.13 * s, p.pants, 0, swing);
+      pushRotBox(p.x, bob, p.z, p.yaw, 0.095 * s, 0.44 * s, 0, 0.12 * s, 0.72 * s, 0.13 * s, p.pants, 0, -swing);
+      // Torso jacket + optional night-market backpack
+      pushRotBox(p.x, bob, p.z, p.yaw, 0, 1.07 * s, 0, 0.36 * s, 0.56 * s, 0.21 * s, p.jacket, 0.02);
+      if (i % 3 === 0) {
+        pushRotBox(p.x, bob, p.z, p.yaw, 0, 1.08 * s, 0.14 * s, 0.24 * s, 0.36 * s, 0.11 * s, [0.10, 0.10, 0.14], 0);
+      }
+      // Neck + head + hair cap
+      pushRotBox(p.x, bob, p.z, p.yaw, 0, 1.38 * s, 0, 0.09 * s, 0.08 * s, 0.09 * s, SKIN_TONE, 0.01);
+      pushRotBox(p.x, bob, p.z, p.yaw, 0, 1.51 * s, 0, 0.20 * s, 0.22 * s, 0.21 * s, SKIN_TONE, 0.02);
+      pushRotBox(p.x, bob, p.z, p.yaw, 0, 1.59 * s, 0.01 * s, 0.22 * s, 0.12 * s, 0.23 * s, HAIR_TONE, 0);
+      // Arms
+      pushRotBox(p.x, bob, p.z, p.yaw, -0.23 * s, 1.04 * s, 0, 0.10 * s, 0.48 * s, 0.10 * s, p.jacket, 0.02, -swing * 0.8);
+      const rArmPitch = p.hasCup ? -0.58 : (swing * 0.8);
+      pushRotBox(p.x, bob, p.z, p.yaw, 0.23 * s, 1.04 * s, p.hasCup ? -0.06 * s : 0, 0.10 * s, 0.48 * s, 0.10 * s, p.jacket, 0.02, rArmPitch);
+      if (p.hasCup) {
+        // Glowing boba tea cup / snack held in hand
+        pushRotBox(p.x, bob, p.z, p.yaw, 0.24 * s, 1.06 * s, -0.26 * s, 0.08 * s, 0.14 * s, 0.08 * s, p.cupCol, 0.45);
+      }
+    }
+
+    // Update stall vendors behind counters
+    for (let i = 0; i < vendors.length; i++) {
+      const v = vendors[i];
+      const faceYaw = v.side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      const boost = v.stall ? v.stall.cookBurst : 0;
+      const cookFreq = 3.2 + boost * 5.5;
+      const armWave = Math.sin(t * cookFreq + v.phase) * (0.35 + boost * 0.45);
+      const lean = Math.sin(t * 1.4 + v.phase) * 0.05;
+      const s = v.height / 1.70;
+
+      // Torso + apron
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0, 1.06 * s, lean, 0.40 * s, 0.58 * s, 0.23 * s, v.shirt, 0.04);
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0, 0.98 * s, -0.11 * s + lean, 0.34 * s, 0.52 * s, 0.05 * s, v.apron, 0.08);
+      // Head + chef cap/headband
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0, 1.50 * s, lean, 0.22 * s, 0.23 * s, 0.22 * s, SKIN_TONE, 0.04);
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0, 1.60 * s, lean, 0.24 * s, 0.10 * s, 0.24 * s, v.hatCol, 0.02);
+      // Cooking arms + spatula/ladle
+      pushRotBox(v.x, 0.10, v.z, faceYaw, -0.25 * s, 1.06 * s, -0.10 * s, 0.11 * s, 0.46 * s, 0.11 * s, v.shirt, 0.03, -0.65 + armWave * 0.5);
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0.25 * s, 1.06 * s, -0.12 * s, 0.11 * s, 0.46 * s, 0.11 * s, v.shirt, 0.03, -0.78 - armWave);
+      // Shiny cooking utensil (spatula/tongs/ladle) in right hand
+      pushRotBox(v.x, 0.10, v.z, faceYaw, 0.25 * s, 1.05 * s + Math.sin(t * cookFreq + v.phase) * 0.06, -0.36 * s, 0.05 * s, 0.04 * s, 0.34 * s, [0.85, 0.88, 0.92], 0.25);
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, charVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, charVerts.subarray(0, charBoxCount * 24 * 11));
+  }
+
+  /* =========================================================================
+   * 8. PARTICLES: VOLUMETRIC RISING STEAM + SIZZLE SPARKS + LIGHT HALOS
+   * ========================================================================= */
+  // Particle instance buffer: pos(3), size(1), alpha(1), col(3), seed(1), kind(1) = 10 floats
+  // kind: 0 = curling soft steam, 1 = sizzle spark / ember, 2 = atmospheric light halo
+  const MAX_STEAM = 380;
+  const MAX_SPARKS = 200;
+  const MAX_HALOS = glowHalos.length;
+  const MAX_PARTICLES = MAX_STEAM + MAX_SPARKS + MAX_HALOS;
+
+  const steamPool = [];
+  const sparkPool = [];
+
+  function spawnSteamParticle(p, stall, burst = false) {
+    const spreadZ = stall.kind === 'soup' ? 0.68 : 0.56;
+    p.x = stall.steamX + (rand() - 0.5) * 0.34;
+    p.y = stall.steamY + (rand() * 0.14);
+    p.z = stall.z + (rand() - 0.5) * spreadZ;
+    p.vx = -stall.side * (0.04 + rand() * 0.10) + (rand() - 0.5) * 0.05;
+    p.vy = (burst ? 0.92 : 0.54) + rand() * 0.38;
+    p.vz = (rand() - 0.5) * 0.08;
+    p.age = 0;
+    p.life = (burst ? 2.8 : 2.3) + rand() * 1.6;
+    p.size0 = burst ? (0.24 + rand() * 0.12) : (0.17 + rand() * 0.11);
+    p.size1 = burst ? (1.15 + rand() * 0.45) : (0.86 + rand() * 0.38);
+    p.alpha = (burst ? 0.25 : 0.155) * Math.min(1.25, stall.steamRate);
+    // Warmly tinted translucent vapor catching each stall's tungsten bulb & accent neon
+    const lc = stall.lightColor;
+    p.r = lerp(0.88, lc[0], 0.38);
+    p.g = lerp(0.80, lc[1], 0.32);
+    p.b = lerp(0.74, lc[2], 0.28);
+    p.seed = rand() * 100.0;
+    p.stall = stall;
+  }
+
+  function spawnSparkParticle(p, stall, burst = false) {
+    p.x = stall.steamX + (rand() - 0.5) * 0.34;
+    p.y = stall.steamY + 0.02 + rand() * 0.06;
+    p.z = stall.z + (rand() - 0.5) * 0.60;
+    p.vx = (rand() - 0.5) * (burst ? 1.0 : 0.45) - stall.side * 0.14;
+    p.vy = (burst ? 1.35 : 0.68) + rand() * (burst ? 1.05 : 0.72);
+    p.vz = (rand() - 0.5) * (burst ? 1.0 : 0.45);
+    p.age = 0;
+    p.life = 0.40 + rand() * 0.72;
+    p.size = (burst ? 0.040 : 0.026) + rand() * 0.020;
+    const hot = rand();
+    p.r = 1.0;
+    p.g = 0.32 + hot * 0.40;
+    p.b = 0.04 + hot * 0.12;
+    p.seed = rand() * 100.0;
+    p.stall = stall;
+  }
+
+  // Initialize steam and sparks pre-warmed across all 8 stalls (plus gentle steam on filler stalls)
+  for (let i = 0; i < MAX_STEAM; i++) {
+    const st = HERO_STALLS[i % HERO_STALLS.length];
+    const p = {};
+    spawnSteamParticle(p, st, false);
+    p.age = rand() * p.life;
+    p.y += p.vy * p.age;
+    p.x += p.vx * p.age;
+    steamPool.push(p);
+  }
+  const hotStalls = HERO_STALLS.filter((s) => s.sparkRate > 0.5);
+  for (let i = 0; i < MAX_SPARKS; i++) {
+    const st = hotStalls[i % hotStalls.length];
+    const p = {};
+    spawnSparkParticle(p, st, false);
+    p.age = rand() * p.life;
+    sparkPool.push(p);
+  }
+
+  function triggerStallBurst(stall) {
+    stall.sizzleBoost = 1.0;
+    stall.cookBurst = 1.0;
+    // Respawn a wave of dramatic steam & sizzle sparks at this stall
+    let steamSpawned = 0;
+    for (let i = 0; i < steamPool.length && steamSpawned < 26; i++) {
+      if (steamPool[i].stall === stall || steamPool[i].age > steamPool[i].life * 0.65) {
+        spawnSteamParticle(steamPool[i], stall, true);
+        steamSpawned++;
+      }
+    }
+    let sparkSpawned = 0;
+    for (let i = 0; i < sparkPool.length && sparkSpawned < 32; i++) {
+      if (sparkPool[i].stall === stall || sparkPool[i].age > sparkPool[i].life * 0.5) {
+        spawnSparkParticle(sparkPool[i], stall, true);
+        sparkSpawned++;
+      }
+    }
+  }
+
+  // Particle instanced VAO
+  const quadVerts = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+  const particleData = new Float32Array(MAX_PARTICLES * 10);
+  const particleVAO = gl.createVertexArray();
+  gl.bindVertexArray(particleVAO);
+  const pQuadVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pQuadVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+
+  const pInstVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pInstVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, particleData.byteLength, gl.DYNAMIC_DRAW);
+  const pStride = 10 * 4;
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, pStride, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, pStride, 12); gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, pStride, 16); gl.vertexAttribDivisor(3, 1);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, pStride, 20); gl.vertexAttribDivisor(4, 1);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, pStride, 32); gl.vertexAttribDivisor(5, 1);
+  gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, pStride, 36); gl.vertexAttribDivisor(6, 1);
+  gl.bindVertexArray(null);
+
+  let steamDrawCount = 0;
+  let additiveDrawStart = 0;
+  let additiveDrawCount = 0;
+
+  function updateParticles(dt, t) {
+    let idx = 0;
+    // 1. Alpha-blended curling steam plumes
+    for (let i = 0; i < steamPool.length; i++) {
+      const p = steamPool[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        spawnSteamParticle(p, p.stall, p.stall.cookBurst > 0.3);
+      }
+      const u = p.age / p.life;
+      const swirlX = Math.sin(t * 1.4 + p.seed + u * 4.0) * 0.14;
+      const swirlZ = Math.cos(t * 1.1 + p.seed * 1.3 + u * 3.5) * 0.12;
+      p.x += (p.vx + swirlX) * dt;
+      p.y += p.vy * (1.0 - 0.35 * u) * dt;
+      p.z += (p.vz + swirlZ) * dt;
+
+      const env = Math.sin(Math.min(1, u * 4.5) * Math.PI * 0.5) * Math.pow(1 - u, 1.35);
+      const sz = lerp(p.size0, p.size1, Math.pow(u, 0.72));
+      const o = idx * 10;
+      particleData[o] = p.x; particleData[o + 1] = p.y; particleData[o + 2] = p.z;
+      particleData[o + 3] = sz;
+      particleData[o + 4] = p.alpha * env;
+      particleData[o + 5] = p.r; particleData[o + 6] = p.g; particleData[o + 7] = p.b;
+      particleData[o + 8] = p.seed;
+      particleData[o + 9] = 0.0;
+      idx++;
+    }
+    steamDrawCount = idx;
+    additiveDrawStart = idx;
+
+    // 2. Additive sizzle sparks & charcoal embers
+    for (let i = 0; i < sparkPool.length; i++) {
+      const p = sparkPool[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        spawnSparkParticle(p, p.stall, p.stall.cookBurst > 0.2);
+      }
+      const u = p.age / p.life;
+      p.vy -= 1.35 * dt; // gravity arc on oil pops & drifting embers
+      if (p.stall.kind === 'grill' || p.stall.kind === 'oven') p.vy += 1.55 * dt; // buoyant embers rise!
+      p.x += (p.vx + Math.sin(t * 7.0 + p.seed) * 0.18) * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.y < p.stall.steamY - 0.12) p.age = p.life;
+
+      const fade = (1 - u) * (1 - u);
+      const o = idx * 10;
+      particleData[o] = p.x; particleData[o + 1] = p.y; particleData[o + 2] = p.z;
+      particleData[o + 3] = p.size * (0.6 + 0.6 * (1 - u));
+      particleData[o + 4] = fade * 1.4;
+      particleData[o + 5] = p.r; particleData[o + 6] = p.g; particleData[o + 7] = p.b;
+      particleData[o + 8] = p.seed;
+      particleData[o + 9] = 1.0;
+      idx++;
+    }
+
+    // 3. Atmospheric warm light halos (bulbs, lanterns, signs, Taipei 101 beacon)
+    for (let i = 0; i < glowHalos.length; i++) {
+      const h = glowHalos[i];
+      const flick = 0.88 + 0.12 * Math.sin(t * (2.2 + h.pulse * 1.7) + i * 2.1);
+      const o = idx * 10;
+      particleData[o] = h.x; particleData[o + 1] = h.y; particleData[o + 2] = h.z;
+      particleData[o + 3] = h.size * (0.94 + 0.06 * flick);
+      particleData[o + 4] = 0.14 * flick;
+      particleData[o + 5] = h.r; particleData[o + 6] = h.g; particleData[o + 7] = h.b;
+      particleData[o + 8] = i;
+      particleData[o + 9] = 2.0;
+      idx++;
+    }
+    additiveDrawCount = idx - additiveDrawStart;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, pInstVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, particleData.subarray(0, idx * 10));
+  }
+
+  /* =========================================================================
+   * 9. GLSL SHADERS (SKY, WORLD, SIGNS, WET STREET, PARTICLES, BLOOM, TONEMAP)
+   * ========================================================================= */
+  const FS_QUAD_VS = `#version 300 es
+  out vec2 vUv;
+  void main() {
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    vUv = p;
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  }`;
+
+  // 9A. Humid Taipei Night Sky Shader
+  const skyProg = createProgram(FS_QUAD_VS, `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform vec3 uCamFwd;
+  uniform vec3 uCamRight;
+  uniform vec3 uCamUp;
+  uniform float uTanHalfFov;
+  uniform float uAspect;
+  uniform float uTime;
+  out vec4 outColor;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+  void main() {
+    vec2 ndc = vUv * 2.0 - 1.0;
+    vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+    float y = clamp(rd.y, -0.2, 1.0);
+    // Deep indigo Taipei night zenith -> warm urban magenta-amber smog horizon
+    vec3 zenith = vec3(0.022, 0.032, 0.085);
+    vec3 midSky = vec3(0.075, 0.055, 0.145);
+    vec3 horizon = vec3(0.24, 0.11, 0.14);
+    vec3 col = mix(horizon, midSky, smoothstep(-0.04, 0.24, y));
+    col = mix(col, zenith, smoothstep(0.18, 0.72, y));
+
+    // Warm city glow down the street corridor (-Z)
+    float streetAlign = max(0.0, -rd.z);
+    float urbanGlow = pow(streetAlign, 3.0) * exp(-abs(y - 0.04) * 7.5);
+    col += vec3(0.32, 0.14, 0.08) * urbanGlow;
+
+    // Soft drifting nocturnal humid clouds
+    if (rd.y > 0.02) {
+      vec2 cp = rd.xz / (rd.y + 0.18) * 1.4 + vec2(uTime * 0.012, -uTime * 0.008);
+      float c1 = sin(cp.x * 2.1 + sin(cp.y * 1.7)) * 0.5 + 0.5;
+      float c2 = sin(cp.y * 3.3 - cp.x * 1.9) * 0.5 + 0.5;
+      float cloud = smoothstep(0.45, 0.92, c1 * c2) * smoothstep(0.02, 0.28, rd.y);
+      col += vec3(0.10, 0.055, 0.085) * cloud;
+    }
+
+    // Delicate pinpoint stars near zenith
+    if (rd.y > 0.18) {
+      vec2 grid = (rd.xz / (rd.y + 0.14)) * 95.0;
+      vec2 sp = floor(grid);
+      vec2 fp = fract(grid) - 0.5;
+      float st = hash21(sp);
+      if (st > 0.986) {
+        vec2 jitter = vec2(hash21(sp + 19.1), hash21(sp + 47.3)) - 0.5;
+        float d = length(fp - jitter * 0.55);
+        float pt = smoothstep(0.14, 0.02, d);
+        float tw = 0.55 + 0.45 * sin(uTime * 2.2 + st * 90.0);
+        col += vec3(0.85, 0.90, 1.0) * pt * tw * smoothstep(0.18, 0.46, rd.y) * 0.55;
+      }
+    }
+    outColor = vec4(col, 1.0);
+  }`);
+
+  // 9B. World Geometry Shader (stalls, buildings, lanterns, crowd, vendors)
+  const worldProg = createProgram(`#version 300 es
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  layout(location=2) in vec3 aCol;
+  layout(location=3) in float aEmissive;
+  layout(location=4) in float aMat;
+
+  uniform mat4 uViewProj;
+  uniform float uTime;
+  uniform float uMirrorY;
+
+  out vec3 vWorldPos;
+  out vec3 vNorm;
+  out vec3 vCol;
+  out float vEmissive;
+  out float vMat;
+
+  void main() {
+    vec3 pos = aPos;
+    // Gentle evening breeze sway on hanging lanterns (mat == 2 and y > 2.0)
+    if (abs(aMat - 2.0) < 0.1 && pos.y > 2.0) {
+      float sway = sin(uTime * 1.65 + pos.z * 0.65 + pos.x * 0.9) * 0.055;
+      pos.x += sway;
+      pos.z += cos(uTime * 1.25 + pos.z * 0.4) * 0.025;
+    }
+    vec3 wp = pos;
+    vec3 wn = aNorm;
+    if (uMirrorY < 0.0) {
+      wp.y = -wp.y;
+      wn.y = -wn.y;
+    }
+    vWorldPos = wp;
+    vNorm = wn;
+    vCol = aCol;
+    vEmissive = aEmissive;
+    vMat = aMat;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`, `#version 300 es
+  precision highp float;
+  in vec3 vWorldPos;
+  in vec3 vNorm;
+  in vec3 vCol;
+  in float vEmissive;
+  in float vMat;
+
+  uniform vec3 uCamPos;
+  uniform float uTime;
+  uniform float uMirrorY;
+  uniform vec4 uStallLights[8]; // xyz = pos, w = boost
+  uniform vec3 uStallColors[8];
+
+  out vec4 outColor;
+
+  void main() {
+    if (uMirrorY < 0.0 && vWorldPos.y > 0.02) discard;
+
+    vec3 wp = vWorldPos;
+    if (uMirrorY < 0.0) wp.y = -wp.y;
+    vec3 N = normalize(vNorm);
+    if (uMirrorY < 0.0) N.y = -N.y;
+    vec3 V = normalize(uCamPos - vWorldPos);
+
+    // Night ambient (cool indigo sky above, warm lantern bounce below)
+    vec3 amb = mix(vec3(0.14, 0.075, 0.045), vec3(0.055, 0.068, 0.13), N.y * 0.5 + 0.5);
+    vec3 lit = vCol * amb;
+
+    // Overhead repeating warm lantern corridor illumination
+    float rowPhase = fract((-wp.z - 5.2) / 4.55);
+    float nearLantern = exp(-pow((rowPhase - 0.5) * 2.8, 2.0)) * smoothstep(-65.0, -56.0, wp.z) * smoothstep(2.0, -2.5, wp.z);
+    vec3 lanDir = normalize(vec3(-wp.x * 0.4, 4.1 - wp.y, 0.0));
+    float lanNdl = max(0.0, dot(N, lanDir)) * 0.65 + 0.35;
+    float lanAtt = 1.0 / (1.0 + 0.055 * (wp.x * wp.x + (wp.y - 3.9) * (wp.y - 3.9)));
+    lit += vCol * vec3(1.15, 0.44, 0.16) * lanNdl * lanAtt * (0.48 + 0.45 * nearLantern);
+
+    // 8 dynamic stall lights (warm tungsten + colored accent + sizzle flicker)
+    float specPow = (abs(vMat - 1.0) < 0.1 || abs(vMat - 4.0) < 0.1) ? 36.0 : 10.0;
+    float specStr = (abs(vMat - 1.0) < 0.1) ? 0.55 : ((abs(vMat - 4.0) < 0.1) ? 0.35 : 0.10);
+    for (int i = 0; i < 8; i++) {
+      vec3 lp = uStallLights[i].xyz;
+      float boost = uStallLights[i].w;
+      vec3 Lvec = lp - wp;
+      float d2 = dot(Lvec, Lvec);
+      if (d2 > 140.0) continue;
+      float att = (1.65 + 0.75 * boost) / (1.0 + 0.14 * d2);
+      float flick = 0.94 + 0.06 * sin(uTime * (8.0 + float(i) * 2.1) + float(i) * 1.7);
+      vec3 L = normalize(Lvec);
+      float ndl = max(0.0, dot(N, L)) * 0.78 + 0.22;
+      vec3 lcol = mix(vec3(1.0, 0.76, 0.44), uStallColors[i], 0.42) * flick;
+      lit += vCol * lcol * ndl * att;
+      vec3 H = normalize(L + V);
+      lit += lcol * pow(max(0.0, dot(N, H)), specPow) * specStr * att;
+    }
+
+    // Emissive contribution (lanterns, glowing coals, bulbs, windows)
+    float em = vEmissive;
+    if (abs(vMat - 2.0) < 0.1) {
+      // Subsurface paper lantern glow with subtle bamboo rib bands
+      float rib = 0.86 + 0.14 * sin(wp.y * 54.0);
+      float fres = pow(1.0 - max(0.0, abs(dot(N, V))), 1.5);
+      em *= rib * (1.05 - 0.28 * fres);
+    } else if (abs(vMat - 4.0) < 0.1) {
+      // Sizzling food / glowing charcoal pulse
+      em *= 0.90 + 0.16 * sin(uTime * 11.0 + wp.z * 4.0 + wp.x * 3.0);
+    }
+    lit += vCol * em;
+
+    // Humid Taipei night market atmospheric depth fog
+    float dist = length(uCamPos - vWorldPos);
+    float fog = 1.0 - exp(-dist * dist * 0.00018);
+    vec3 fogCol = vec3(0.14, 0.068, 0.095);
+    lit = mix(lit, fogCol, clamp(fog, 0.0, 0.82));
+
+    outColor = vec4(lit, 1.0);
+  }`);
+
+  // 9C. Illuminated Textured Signboard Shader
+  const signProg = createProgram(`#version 300 es
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec2 aUv;
+  layout(location=2) in float aBright;
+  layout(location=3) in float aFlicker;
+
+  uniform mat4 uViewProj;
+  uniform float uMirrorY;
+
+  out vec2 vUv;
+  out vec3 vWorldPos;
+  out float vBright;
+  out float vFlicker;
+
+  void main() {
+    vec3 wp = aPos;
+    if (uMirrorY < 0.0) wp.y = -wp.y;
+    vUv = aUv;
+    vWorldPos = wp;
+    vBright = aBright;
+    vFlicker = aFlicker;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`, `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  in vec3 vWorldPos;
+  in float vBright;
+  in float vFlicker;
+
+  uniform sampler2D uAtlas;
+  uniform vec3 uCamPos;
+  uniform float uTime;
+
+  out vec4 outColor;
+
+  void main() {
+    vec4 tex = texture(uAtlas, vUv);
+    float fl = 1.0;
+    if (vFlicker > 0.5) {
+      float f = sin(uTime * 19.0 + vFlicker * 3.7) * sin(uTime * 7.3 + vFlicker);
+      fl = f > 0.91 ? 0.72 : 1.0;
+    }
+    vec3 col = tex.rgb * vBright * fl;
+    float dist = length(uCamPos - vWorldPos);
+    float fog = 1.0 - exp(-dist * dist * 0.00014);
+    col = mix(col, vec3(0.16, 0.075, 0.10), clamp(fog, 0.0, 0.72));
+    outColor = vec4(col, 1.0);
+  }`);
+
+  // 9D. Wet Rain-Kissed Taipei Asphalt Street Shader (Samples Real-Time Reflection FBO)
+  const streetProg = createProgram(`#version 300 es
+  layout(location=0) in vec3 aPos;
+  uniform mat4 uViewProj;
+  out vec3 vWorldPos;
+  out vec4 vClipPos;
+  void main() {
+    vWorldPos = aPos;
+    vClipPos = uViewProj * vec4(aPos, 1.0);
+    gl_Position = vClipPos;
+  }`, `#version 300 es
+  precision highp float;
+  in vec3 vWorldPos;
+  in vec4 vClipPos;
+
+  uniform sampler2D uReflTex;
+  uniform vec3 uCamPos;
+  uniform float uTime;
+  uniform vec4 uStallLights[8];
+  uniform vec3 uStallColors[8];
+
+  out vec4 outColor;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = p * 2.03 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    vec2 p = vWorldPos.xz;
+    // Asphalt grain + subtle painted lane center line & gutter grates
+    float grain = noise(p * 18.0) * 0.5 + noise(p * 42.0) * 0.5;
+    float puddleNoise = fbm(p * 0.36 + vec2(3.1, 7.4));
+    float puddle = smoothstep(0.42, 0.66, puddleNoise);
+    float roughness = mix(0.36, 0.05, puddle);
+
+    vec3 baseCol = vec3(0.042, 0.040, 0.052) * (0.82 + 0.36 * grain);
+    // Faint weathered Taiwanese lane markings near curbs
+    float edgeLine = smoothstep(0.09, 0.04, abs(abs(p.x) - 2.42));
+    baseCol = mix(baseCol, vec3(0.32, 0.26, 0.14), edgeLine * 0.45);
+    // Darker wet puddle interior
+    baseCol *= mix(1.0, 0.62, puddle);
+
+    // Subtle micro-ripple surface normal
+    vec2 nGrad = vec2(
+      noise(p * 9.0 + vec2(0.1, 0.0)) - noise(p * 9.0 - vec2(0.1, 0.0)),
+      noise(p * 9.0 + vec2(0.0, 0.1)) - noise(p * 9.0 - vec2(0.0, 0.1))
+    );
+    vec3 N = normalize(vec3(nGrad.x * (0.28 - 0.22 * puddle), 1.0, nGrad.y * (0.28 - 0.22 * puddle)));
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float ndv = max(0.001, dot(N, V));
+    float fresnel = mix(0.18, 0.92, pow(1.0 - ndv, 3.2));
+
+    // Diffuse & glossy stall light pools on wet asphalt
+    vec3 lit = baseCol * vec3(0.32, 0.24, 0.36);
+    float specExp = mix(22.0, 140.0, puddle);
+    for (int i = 0; i < 8; i++) {
+      vec3 lp = uStallLights[i].xyz;
+      float boost = uStallLights[i].w;
+      vec3 Lvec = lp - vWorldPos;
+      float d2 = dot(Lvec, Lvec);
+      if (d2 > 140.0) continue;
+      float att = (1.55 + 0.65 * boost) / (1.0 + 0.15 * d2);
+      vec3 L = normalize(Lvec);
+      vec3 lcol = mix(vec3(1.0, 0.74, 0.42), uStallColors[i], 0.45);
+      lit += baseCol * lcol * max(0.0, dot(N, L)) * att * 1.45;
+      vec3 H = normalize(L + V);
+      lit += lcol * pow(max(0.0, dot(N, H)), specExp) * att * mix(0.35, 1.15, puddle);
+    }
+
+    // Overhead lantern warm stripe bounce along the center lane
+    float rowPhase = fract((-p.y - 5.2) / 4.55);
+    float lpool = exp(-pow((rowPhase - 0.5) * 2.5, 2.0)) * smoothstep(3.8, 0.4, abs(p.x));
+    lit += vec3(0.24, 0.07, 0.03) * lpool * (0.4 + 0.6 * puddle);
+
+    // Sample mirrored reflection FBO with damp-asphalt blur & ripple distortion
+    vec2 screenUv = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
+    vec2 ripple = nGrad * mix(0.022, 0.004, puddle) + vec2(0.0, sin(p.y * 5.0 + uTime * 2.2) * 0.0015 * puddle);
+    vec2 rUv = clamp(screenUv + ripple, vec2(0.004), vec2(0.996));
+    vec3 refl = texture(uReflTex, rUv).rgb;
+    // Soft vertical streak blur on rougher damp asphalt
+    refl = 0.50 * refl
+         + 0.25 * texture(uReflTex, clamp(rUv + vec2(0.0, 0.012 * roughness), vec2(0.004), vec2(0.996))).rgb
+         + 0.25 * texture(uReflTex, clamp(rUv - vec2(0.0, 0.012 * roughness), vec2(0.004), vec2(0.996))).rgb;
+
+    float reflWeight = fresnel * mix(0.42, 0.92, puddle);
+    vec3 col = lit + refl * reflWeight * 0.88;
+
+    float dist = length(uCamPos - vWorldPos);
+    float fog = 1.0 - exp(-dist * dist * 0.00018);
+    col = mix(col, vec3(0.14, 0.068, 0.095), clamp(fog, 0.0, 0.84));
+    outColor = vec4(col, 1.0);
+  }`);
+
+  // Street plane VAO
+  const streetVAO = gl.createVertexArray();
+  gl.bindVertexArray(streetVAO);
+  const streetVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, streetVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -5.0, 0.0, 10.0,   5.0, 0.0, 10.0,   5.0, 0.0, -78.0,
+    -5.0, 0.0, 10.0,   5.0, 0.0, -78.0, -5.0, 0.0, -78.0,
+  ]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+  gl.bindVertexArray(null);
+
+  // 9E. Particle Shader (Volumetric Curling Steam, Sizzle Sparks, Light Halos)
+  const particleProg = createProgram(`#version 300 es
+  layout(location=0) in vec2 aQuad;
+  layout(location=1) in vec3 aPos;
+  layout(location=2) in float aSize;
+  layout(location=3) in float aAlpha;
+  layout(location=4) in vec3 aCol;
+  layout(location=5) in float aSeed;
+  layout(location=6) in float aKind;
+
+  uniform mat4 uViewProj;
+  uniform vec3 uCamRight;
+  uniform vec3 uCamUp;
+
+  out vec2 vLocal;
+  out float vAlpha;
+  out vec3 vCol;
+  out float vSeed;
+  out float vKind;
+
+  void main() {
+    vec3 wp = aPos + (uCamRight * aQuad.x + uCamUp * aQuad.y) * aSize;
+    vLocal = aQuad;
+    vAlpha = aAlpha;
+    vCol = aCol;
+    vSeed = aSeed;
+    vKind = aKind;
+    gl_Position = uViewProj * vec4(wp, 1.0);
+  }`, `#version 300 es
+  precision highp float;
+  in vec2 vLocal;
+  in float vAlpha;
+  in vec3 vCol;
+  in float vSeed;
+  in float vKind;
+
+  uniform float uTime;
+  out vec4 outColor;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+  }
+
+  void main() {
+    float r2 = dot(vLocal, vLocal);
+    if (r2 > 1.0) discard;
+    float r = sqrt(r2);
+
+    if (vKind < 0.5) {
+      // Soft organic curling steam puff
+      float ang = vSeed * 0.37 + uTime * 0.25;
+      mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+      vec2 np = rot * vLocal * 2.1 + vec2(vSeed, -uTime * 0.55);
+      float wisp = noise(np) * 0.65 + noise(np * 2.2 + 4.1) * 0.35;
+      float radial = smoothstep(1.0, 0.08, r);
+      float a = radial * smoothstep(0.18, 0.85, wisp) * vAlpha;
+      if (a < 0.004) discard;
+      // Subtle top warm highlight inside each steam billow
+      vec3 c = vCol * (0.85 + 0.30 * (0.5 - vLocal.y) + 0.20 * wisp);
+      outColor = vec4(c, a);
+    } else if (vKind < 1.5) {
+      // Crisp incandescent golden-orange sizzle spark / charcoal ember
+      float core = exp(-r2 * 16.0);
+      vec3 c = mix(vCol * 1.8, vec3(1.0, 0.88, 0.52), core * 0.55);
+      outColor = vec4(c * core * vAlpha, core * vAlpha);
+    } else {
+      // Soft humid atmospheric lantern/bulb halo
+      float halo = pow(1.0 - r, 3.2);
+      outColor = vec4(vCol * halo * vAlpha, halo * vAlpha);
+    }
+  }`);
+
+  // 9F. Post-Processing: Bloom Extract, Separable Gaussian Blur, ACES Filmic Composite
+  const bloomExtractProg = createProgram(FS_QUAD_VS, `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uScene;
+  out vec4 outColor;
+  void main() {
+    vec3 c = texture(uScene, vUv).rgb;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float k = smoothstep(0.68, 1.35, l);
+    outColor = vec4(c * k, 1.0);
+  }`);
+
+  const blurProg = createProgram(FS_QUAD_VS, `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uDir;
+  out vec4 outColor;
+  void main() {
+    vec3 acc = texture(uTex, vUv).rgb * 0.227027;
+    acc += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+    acc += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+    acc += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+    acc += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+    outColor = vec4(acc, 1.0);
+  }`);
+
+  const compositeProg = createProgram(FS_QUAD_VS, `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloom;
+  out vec4 outColor;
+
+  vec3 aces(vec3 x) {
+    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+  }
+  void main() {
+    vec3 hdr = texture(uScene, vUv).rgb;
+    vec3 bloom = texture(uBloom, vUv).rgb;
+    vec3 col = hdr + bloom * 0.44;
+    // Slight warm nocturnal cinematic lift
+    col = aces(col * 1.06);
+    // Gentle cinema vignette
+    vec2 q = vUv - 0.5;
+    float vig = 1.0 - dot(q, q) * 0.36;
+    col *= clamp(vig, 0.72, 1.0);
+    // Gamma encode
+    col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+    outColor = vec4(col, 1.0);
+  }`);
+
+  /* =========================================================================
+   * 10. FRAMEBUFFERS (MAIN HDR, REFLECTION, BLOOM PING-PONG)
+   * ========================================================================= */
+  let mainFBO, mainTex, mainDepth;
+  let reflFBO, reflTex, reflDepth;
+  let bloomFBO = [null, null], bloomTex = [null, null];
+  let viewW = 1, viewH = 1, halfW = 1, halfH = 1;
+
+  function makeColorTex(w, h, useFloat) {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    const ifmt = useFloat ? gl.RGBA16F : gl.RGBA8;
+    const type = useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, gl.RGBA, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  function makeFBO(w, h, withDepth, useFloat) {
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    const tex = makeColorTex(w, h, useFloat);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    let depth = null;
+    if (withDepth) {
+      depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, depth };
+  }
+
+  function destroyFBO(obj) {
+    if (!obj) return;
+    if (obj.fbo) gl.deleteFramebuffer(obj.fbo);
+    if (obj.tex) gl.deleteTexture(obj.tex);
+    if (obj.depth) gl.deleteRenderbuffer(obj.depth);
+  }
+
+  let mainObj, reflObj, b0Obj, b1Obj;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(2, Math.floor(window.innerWidth * dpr));
+    const h = Math.max(2, Math.floor(window.innerHeight * dpr));
+    if (w === viewW && h === viewH && mainObj) return;
+    viewW = w; viewH = h;
+    halfW = Math.max(2, Math.floor(w * 0.5));
+    halfH = Math.max(2, Math.floor(h * 0.5));
+    canvas.width = w;
+    canvas.height = h;
+
+    destroyFBO(mainObj); destroyFBO(reflObj); destroyFBO(b0Obj); destroyFBO(b1Obj);
+    const flt = hasFloatFBO && hasLinearFloat;
+    mainObj = makeFBO(viewW, viewH, true, flt);
+    reflObj = makeFBO(halfW, halfH, true, false);
+    b0Obj = makeFBO(halfW, halfH, false, flt);
+    b1Obj = makeFBO(halfW, halfH, false, flt);
+    mainFBO = mainObj.fbo; mainTex = mainObj.tex;
+    reflFBO = reflObj.fbo; reflTex = reflObj.tex;
+    bloomFBO = [b0Obj.fbo, b1Obj.fbo];
+    bloomTex = [b0Obj.tex, b1Obj.tex];
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /* =========================================================================
+   * 11. SYNTHESIZED WEB AUDIO SOUNDSCAPE (CROWD, PROXIMITY SIZZLE, FOOTSTEPS)
+   * ========================================================================= */
+  const audio = {
+    ctx: null,
+    unlocked: false,
+    muted: false,
+    master: null,
+    sizzleGain: null,
+    sizzlePan: null,
+    steamGain: null,
+    crowdGain: null,
+    sizzleLevel: 0,
+    noiseBuf: null,
+    stepAccum: 0,
+
+    init() {
+      if (this.unlocked) {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        const ctx = new AC();
+        this.ctx = ctx;
+        const master = ctx.createGain();
+        master.gain.value = this.muted ? 0 : 0.72;
+        master.connect(ctx.destination);
+        this.master = master;
+
+        // 3-second looping white/pink noise buffer
+        const len = ctx.sampleRate * 3;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
+
+        // 1) Warm night market crowd murmur
+        const crowdSrc = ctx.createBufferSource();
+        crowdSrc.buffer = buf; crowdSrc.loop = true;
+        const crowdF1 = ctx.createBiquadFilter();
+        crowdF1.type = 'bandpass'; crowdF1.frequency.value = 460; crowdF1.Q.value = 1.6;
+        const crowdLfo = ctx.createOscillator();
+        crowdLfo.frequency.value = 0.24;
+        const crowdLfoGain = ctx.createGain();
+        crowdLfoGain.gain.value = 110;
+        crowdLfo.connect(crowdLfoGain); crowdLfoGain.connect(crowdF1.frequency);
+        const crowdGain = ctx.createGain();
+        crowdGain.gain.value = 0.085;
+        crowdSrc.connect(crowdF1); crowdF1.connect(crowdGain); crowdGain.connect(master);
+        crowdSrc.start(); crowdLfo.start();
+        this.crowdGain = crowdGain;
+
+        // 2) Spatialized Food Sizzle (high-pass + crackle AM)
+        const sizSrc = ctx.createBufferSource();
+        sizSrc.buffer = buf; sizSrc.loop = true;
+        const sizHP = ctx.createBiquadFilter();
+        sizHP.type = 'highpass'; sizHP.frequency.value = 3400;
+        const sizBP = ctx.createBiquadFilter();
+        sizBP.type = 'peaking'; sizBP.frequency.value = 5800; sizBP.gain.value = 5;
+        const sizGain = ctx.createGain();
+        sizGain.gain.value = 0.03;
+        const sizPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        sizSrc.connect(sizHP); sizHP.connect(sizBP); sizBP.connect(sizGain);
+        if (sizPan) { sizGain.connect(sizPan); sizPan.connect(master); }
+        else { sizGain.connect(master); }
+        sizSrc.start();
+        this.sizzleGain = sizGain;
+        this.sizzlePan = sizPan;
+
+        // 3) Rising steam / boiling cauldron hiss
+        const stmSrc = ctx.createBufferSource();
+        stmSrc.buffer = buf; stmSrc.loop = true;
+        const stmBP = ctx.createBiquadFilter();
+        stmBP.type = 'bandpass'; stmBP.frequency.value = 1750; stmBP.Q.value = 1.2;
+        const stmGain = ctx.createGain();
+        stmGain.gain.value = 0.02;
+        stmSrc.connect(stmBP); stmBP.connect(stmGain); stmGain.connect(master);
+        stmSrc.start();
+        this.steamGain = stmGain;
+
+        this.unlocked = true;
+        updateAudioBtn();
+      } catch {
+        /* Web Audio blocked or unavailable */
+      }
+    },
+
+    setMuted(m) {
+      this.muted = !!m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
+      }
+      updateAudioBtn();
+    },
+
+    updateSpatial(camX, camZ, camYaw, nearestStall, nearestDist, moveSpeed, dt) {
+      if (!this.unlocked || !this.ctx || this.muted) {
+        this.sizzleLevel = 0;
+        return;
+      }
+      const now = this.ctx.currentTime;
+      const prox = clamp(1.0 - nearestDist / 11.5, 0, 1);
+      const boost = nearestStall ? nearestStall.sizzleBoost : 0;
+      const base = nearestStall ? nearestStall.sizzleBase : 0.4;
+      const crackle = 0.80 + 0.20 * Math.sin(now * 37.0) * Math.cos(now * 53.0);
+      const sLevel = (0.02 + prox * prox * base * 0.17 + boost * 0.16) * crackle;
+      this.sizzleLevel = sLevel;
+      this.sizzleGain.gain.setTargetAtTime(sLevel, now, 0.06);
+
+      const stRate = nearestStall ? nearestStall.steamRate : 1.0;
+      this.steamGain.gain.setTargetAtTime(0.015 + prox * stRate * 0.045 + boost * 0.05, now, 0.08);
+
+      if (this.sizzlePan && nearestStall) {
+        const dx = nearestStall.x - camX;
+        const dz = nearestStall.z - camZ;
+        const rightX = Math.cos(camYaw), rightZ = Math.sin(camYaw);
+        const pan = clamp((dx * rightX + dz * rightZ) / (Math.hypot(dx, dz) || 1), -0.85, 0.85);
+        this.sizzlePan.pan.setTargetAtTime(pan, now, 0.08);
+      }
+
+      // Soft wet-pavement footsteps synced to stride
+      if (moveSpeed > 0.35) {
+        this.stepAccum += dt * moveSpeed * 1.45;
+        if (this.stepAccum >= 1.0) {
+          this.stepAccum -= 1.0;
+          this.playFootstep();
+        }
+      }
+    },
+
+    playFootstep() {
+      if (!this.unlocked || !this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(105 + Math.random() * 25, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
+      g.gain.setValueAtTime(0.032, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + 0.075);
+    },
+
+    playOrderSizzle(stall) {
+      if (!this.unlocked || !this.ctx || this.muted || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      // 1) Energetic cooking sizzle / steam whoosh burst
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(stall.kind === 'ice' ? 2800 : 4800, now);
+      bp.frequency.exponentialRampToValueAtTime(2200, now + 1.15);
+      bp.Q.value = 0.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(now, Math.random() * 1.2, 1.3);
+
+      // 2) Warm pentatonic confirmation bell (C5 -> E5 -> G5)
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const ng = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        const t0 = now + idx * 0.065;
+        ng.gain.setValueAtTime(0.001, t0);
+        ng.gain.linearRampToValueAtTime(0.055, t0 + 0.015);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+        osc.connect(ng); ng.connect(this.master);
+        osc.start(t0); osc.stop(t0 + 0.36);
+      });
+    },
+  };
+
+  /* =========================================================================
+   * 12. CAMERA, NAVIGATION & INTERACTIVE STALL STATE
+   * ========================================================================= */
+  const cam = {
+    x: 0.0,
+    y: 1.64,
+    z: 6.2,
+    yaw: 0.0,     // 0 looks down -Z right through the glowing Raohe entrance archway
+    pitch: 0.08,
+    bobPhase: 0.0,
+    moveSpeed: 0.0,
+  };
+
+  const nav = {
+    keys: new Set(),
+    touchFwd: false,
+    touchBack: false,
+    dragging: false,
+    dragMoved: false,
+    lastX: 0,
+    lastY: 0,
+    stoppedStall: -1,
+    glideTarget: null, // { x, z, yaw, pitch, stallIdx }
+    autoStroll: false,
+    nearestStall: 0,
+    nearestDist: 99,
+    tastedCount: 0,
+  };
+
+  // DOM references
+  const btnStroll = document.getElementById('btn-stroll');
+  const btnNext = document.getElementById('btn-next');
+  const btnAudio = document.getElementById('btn-audio');
+  const nearPrompt = document.getElementById('near-prompt');
+  const nearBtn = document.getElementById('near-btn');
+  const nearZh = document.getElementById('near-zh');
+  const nearEn = document.getElementById('near-en');
+  const stallCard = document.getElementById('stall-card');
+  const scZh = document.getElementById('sc-zh');
+  const scPrice = document.getElementById('sc-price');
+  const scEn = document.getElementById('sc-en');
+  const scDesc = document.getElementById('sc-desc');
+  const scStatus = document.getElementById('sc-status');
+  const scOrder = document.getElementById('sc-order');
+  const scNext = document.getElementById('sc-next');
+  const scLeave = document.getElementById('sc-leave');
+  const tastedBadge = document.getElementById('tasted-badge');
+
+  function updateAudioBtn() {
+    if (!audio.unlocked) {
+      btnAudio.textContent = 'SOUND OFF';
+      btnAudio.classList.remove('active');
+    } else if (audio.muted) {
+      btnAudio.textContent = 'MUTED';
+      btnAudio.classList.remove('active');
+    } else {
+      btnAudio.textContent = 'SOUND ON';
+      btnAudio.classList.add('active');
+    }
+  }
+
+  function updateStallCard(stall) {
+    stallCard.style.setProperty('--stall-accent', stall.accent);
+    scZh.textContent = stall.zh;
+    scPrice.textContent = stall.price;
+    scEn.textContent = stall.en;
+    scDesc.textContent = stall.desc;
+    scStatus.textContent = stall.tasted ? stall.orderStatus : stall.cookStatus;
+    scOrder.textContent = stall.tasted ? 'SIZZLE AGAIN [F]' : 'ORDER / SIZZLE [F]';
+    stallCard.classList.add('open');
+  }
+
+  function stopAtStall(idx, instant = false) {
+    const i = ((idx % HERO_STALLS.length) + HERO_STALLS.length) % HERO_STALLS.length;
+    const st = HERO_STALLS[i];
+    nav.autoStroll = false;
+    btnStroll.classList.remove('active');
+    nav.stoppedStall = i;
+    updateStallCard(st);
+    nearPrompt.classList.remove('show');
+    if (instant) {
+      cam.x = st.stopCamX;
+      cam.z = st.stopCamZ;
+      cam.yaw = st.stopYaw;
+      cam.pitch = st.stopPitch;
+      nav.glideTarget = null;
+    } else {
+      nav.glideTarget = { x: st.stopCamX, z: st.stopCamZ, yaw: st.stopYaw, pitch: st.stopPitch, stallIdx: i };
+    }
+  }
+
+  function leaveStall() {
+    if (nav.stoppedStall < 0) return;
+    nav.stoppedStall = -1;
+    stallCard.classList.remove('open');
+    // Gently turn back down the street when clicking Walk On
+    nav.glideTarget = { x: clamp(cam.x * 0.35, -0.7, 0.7), z: cam.z, yaw: 0.0, pitch: 0.03, stallIdx: -1 };
+  }
+
+  function orderAtCurrentStall() {
+    if (nav.stoppedStall < 0) return null;
+    const st = HERO_STALLS[nav.stoppedStall];
+    if (!st.tasted) {
+      st.tasted = true;
+      nav.tastedCount++;
+      tastedBadge.textContent = `${nav.tastedCount} / ${HERO_STALLS.length} TASTED`;
+      tastedBadge.classList.add('show');
+    }
+    triggerStallBurst(st);
+    audio.init();
+    audio.playOrderSizzle(st);
+    updateStallCard(st);
+    return { id: st.id, tasted: st.tasted, tastedCount: nav.tastedCount };
+  }
+
+  function nextStall() {
+    if (nav.stoppedStall >= 0) {
+      stopAtStall(nav.stoppedStall + 1);
+    } else {
+      // Pick the first stall ahead of the player, or wrap to stall 0
+      let pick = HERO_STALLS.findIndex((s) => s.z < cam.z - 1.5);
+      if (pick < 0) pick = 0;
+      stopAtStall(pick);
+    }
+  }
+
+  // UI Button events
+  btnStroll.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.init();
+    nav.autoStroll = !nav.autoStroll;
+    if (nav.autoStroll) {
+      nav.stoppedStall = -1;
+      nav.glideTarget = null;
+      stallCard.classList.remove('open');
+    }
+    btnStroll.classList.toggle('active', nav.autoStroll);
+  });
+  btnNext.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.init();
+    nextStall();
+  });
+  btnAudio.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!audio.unlocked) {
+      audio.muted = false;
+      audio.init();
+    } else {
+      audio.setMuted(!audio.muted);
+    }
+  });
+  nearBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.init();
+    if (nav.nearestStall >= 0) stopAtStall(nav.nearestStall);
+  });
+  scOrder.addEventListener('click', (e) => { e.stopPropagation(); orderAtCurrentStall(); });
+  scNext.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); stopAtStall(nav.stoppedStall + 1); });
+  scLeave.addEventListener('click', (e) => { e.stopPropagation(); leaveStall(); });
+
+  // Mobile touch walk buttons
+  function bindHoldBtn(el, prop) {
+    const down = (e) => {
+      e.preventDefault(); e.stopPropagation(); audio.init();
+      nav[prop] = true; el.classList.add('pressed');
+      if (nav.stoppedStall >= 0) { nav.stoppedStall = -1; stallCard.classList.remove('open'); }
+      nav.autoStroll = false; btnStroll.classList.remove('active'); nav.glideTarget = null;
+    };
+    const up = (e) => { e.preventDefault(); nav[prop] = false; el.classList.remove('pressed'); };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  bindHoldBtn(document.getElementById('tw-fwd'), 'touchFwd');
+  bindHoldBtn(document.getElementById('tw-back'), 'touchBack');
+
+  // Pointer drag-to-look + click-on-stall picking
+  canvas.addEventListener('pointerdown', (e) => {
+    audio.init();
+    nav.dragging = true;
+    nav.dragMoved = false;
+    nav.lastX = e.clientX;
+    nav.lastY = e.clientY;
+    canvas.classList.add('dragging');
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!nav.dragging) return;
+    const dx = e.clientX - nav.lastX;
+    const dy = e.clientY - nav.lastY;
+    nav.lastX = e.clientX;
+    nav.lastY = e.clientY;
+    if (Math.hypot(dx, dy) > 2) nav.dragMoved = true;
+    nav.glideTarget = null;
+    cam.yaw = wrapAngle(cam.yaw + dx * 0.0046);
+    cam.pitch = clamp(cam.pitch + dy * 0.0038, -0.52, 0.72);
+  });
+  function endDrag(e) {
+    if (!nav.dragging) return;
+    nav.dragging = false;
+    canvas.classList.remove('dragging');
+    // Quick tap on canvas without dragging: ray-check if tapping a nearby stall
+    if (!nav.dragMoved && e && typeof e.clientX === 'number') {
+      const pick = pickStallByScreen(e.clientX, e.clientY);
+      if (pick >= 0) stopAtStall(pick);
+    }
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', () => { nav.dragging = false; canvas.classList.remove('dragging'); });
+
+  // Wheel strolls smoothly down/up the market street
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    audio.init();
+    nav.autoStroll = false; btnStroll.classList.remove('active');
+    nav.glideTarget = null;
+    if (nav.stoppedStall >= 0) { nav.stoppedStall = -1; stallCard.classList.remove('open'); }
+    const step = clamp(e.deltaY * 0.008, -1.2, 1.2);
+    cam.x = clamp(cam.x - Math.sin(cam.yaw) * step, -2.1, 2.1);
+    cam.z = clamp(cam.z - Math.cos(cam.yaw) * step, -60.5, 7.2);
+  }, { passive: false });
+
+  // Keyboard navigation
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    audio.init();
+    const k = e.code;
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(k)) {
+      nav.keys.add(k);
+      nav.autoStroll = false; btnStroll.classList.remove('active');
+      nav.glideTarget = null;
+      if (nav.stoppedStall >= 0) {
+        nav.stoppedStall = -1;
+        stallCard.classList.remove('open');
+      }
+      if (k.startsWith('Arrow')) e.preventDefault();
+    } else if (k === 'KeyE' || k === 'Space') {
+      e.preventDefault();
+      if (nav.stoppedStall >= 0) orderAtCurrentStall();
+      else if (nav.nearestDist < 7.5 && nav.nearestStall >= 0) stopAtStall(nav.nearestStall);
+      else nextStall();
+    } else if (k === 'KeyF') {
+      if (nav.stoppedStall >= 0) orderAtCurrentStall();
+    } else if (k === 'Tab') {
+      e.preventDefault();
+      nextStall();
+    } else if (k === 'Escape') {
+      if (nav.stoppedStall >= 0) leaveStall();
+    } else if (k === 'KeyP') {
+      nav.autoStroll = !nav.autoStroll;
+      btnStroll.classList.toggle('active', nav.autoStroll);
+      if (nav.autoStroll) { nav.stoppedStall = -1; stallCard.classList.remove('open'); }
+    } else if (k === 'KeyM') {
+      if (!audio.unlocked) { audio.muted = false; audio.init(); }
+      else audio.setMuted(!audio.muted);
+    }
+  });
+  window.addEventListener('keyup', (e) => { nav.keys.delete(e.code); });
+
+  function getCamBasis() {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    // yaw=0 => forward = (0, 0, -1)
+    const fwd = [-sy * cp, sp, -cy * cp];
+    const right = [cy, 0, -sy];
+    const up = [
+      right[1] * fwd[2] - right[2] * fwd[1],
+      right[2] * fwd[0] - right[0] * fwd[2],
+      right[0] * fwd[1] - right[1] * fwd[0],
+    ];
+    const ulen = Math.hypot(up[0], up[1], up[2]) || 1;
+    up[0] /= ulen; up[1] /= ulen; up[2] /= ulen;
+    return { fwd, right, up };
+  }
+
+  function pickStallByScreen(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const { fwd, right, up } = getCamBasis();
+    const tanHalf = Math.tan((56 * Math.PI / 180) * 0.5);
+    const aspect = viewW / viewH;
+    let rdx = fwd[0] + right[0] * nx * aspect * tanHalf + up[0] * ny * tanHalf;
+    let rdy = fwd[1] + right[1] * nx * aspect * tanHalf + up[1] * ny * tanHalf;
+    let rdz = fwd[2] + right[2] * nx * aspect * tanHalf + up[2] * ny * tanHalf;
+    const rl = Math.hypot(rdx, rdy, rdz) || 1;
+    rdx /= rl; rdy /= rl; rdz /= rl;
+
+    let bestIdx = -1, bestT = 22.0;
+    for (let i = 0; i < HERO_STALLS.length; i++) {
+      const s = HERO_STALLS[i];
+      // Bounding sphere around stall counter & sign
+      const bx = s.side * 3.3, by = 1.85, bz = s.z;
+      const ocx = bx - cam.x, ocy = by - cam.y, ocz = bz - cam.z;
+      const proj = ocx * rdx + ocy * rdy + ocz * rdz;
+      if (proj < 0.8 || proj > bestT) continue;
+      const d2 = (ocx - rdx * proj) ** 2 + (ocy - rdy * proj) ** 2 + (ocz - rdz * proj) ** 2;
+      if (d2 < 2.2 * 2.2) {
+        bestT = proj;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function updateCameraAndNav(dt, t) {
+    let moveFwd = 0, moveStrafe = 0;
+    if (nav.keys.has('KeyW') || nav.keys.has('ArrowUp') || nav.touchFwd) moveFwd += 1;
+    if (nav.keys.has('KeyS') || nav.keys.has('ArrowDown') || nav.touchBack) moveFwd -= 1;
+    if (nav.keys.has('KeyD') || nav.keys.has('ArrowRight')) moveStrafe += 1;
+    if (nav.keys.has('KeyA') || nav.keys.has('ArrowLeft')) moveStrafe -= 1;
+
+    const brisk = (nav.keys.has('ShiftLeft') || nav.keys.has('ShiftRight')) ? 1.65 : 1.0;
+    const speed = 3.25 * brisk;
+    let frameSpeed = 0;
+
+    if (moveFwd !== 0 || moveStrafe !== 0) {
+      const len = Math.hypot(moveFwd, moveStrafe) || 1;
+      moveFwd /= len; moveStrafe /= len;
+      const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+      const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+      cam.x = clamp(cam.x + (fx * moveFwd + rx * moveStrafe) * speed * dt, -2.15, 2.15);
+      cam.z = clamp(cam.z + (fz * moveFwd + rz * moveStrafe) * speed * dt, -60.5, 7.2);
+      frameSpeed = speed;
+    } else if (nav.glideTarget) {
+      const g = nav.glideTarget;
+      const k = 1.0 - Math.exp(-dt * 4.4);
+      const ox = cam.x, oz = cam.z;
+      cam.x = lerp(cam.x, g.x, k);
+      cam.z = lerp(cam.z, g.z, k);
+      cam.yaw = wrapAngle(cam.yaw + wrapAngle(g.yaw - cam.yaw) * k);
+      cam.pitch = lerp(cam.pitch, g.pitch, k);
+      frameSpeed = Math.hypot(cam.x - ox, cam.z - oz) / Math.max(dt, 0.001);
+      if (Math.hypot(cam.x - g.x, cam.z - g.z) < 0.04 && Math.abs(wrapAngle(cam.yaw - g.yaw)) < 0.02) {
+        nav.glideTarget = null;
+      }
+    } else if (nav.autoStroll) {
+      const strollSpeed = 1.75;
+      cam.z -= strollSpeed * dt;
+      if (cam.z < -59.5) cam.z = 2.0;
+      const weave = Math.sin(cam.z * 0.14) * 0.55;
+      cam.x += (weave - cam.x) * Math.min(1, dt * 1.5);
+      if (!nav.dragging) {
+        const glance = Math.sin(cam.z * 0.22) * 0.24;
+        cam.yaw += wrapAngle(glance - cam.yaw) * Math.min(1, dt * 1.4);
+        cam.pitch += (0.04 - cam.pitch) * Math.min(1, dt * 1.4);
+      }
+      frameSpeed = strollSpeed;
+    }
+
+    cam.moveSpeed = frameSpeed;
+    if (frameSpeed > 0.2) {
+      cam.bobPhase += dt * Math.min(frameSpeed, 5.0) * 3.1;
+    }
+    const bobY = frameSpeed > 0.2 ? Math.sin(cam.bobPhase) * 0.032 : Math.sin(t * 1.1) * 0.006;
+    cam.y = 1.64 + bobY;
+
+    // Nearest hero stall detection + decay cooking bursts
+    let nearIdx = 0, nearD = 999;
+    for (let i = 0; i < HERO_STALLS.length; i++) {
+      const s = HERO_STALLS[i];
+      s.sizzleBoost = Math.max(0, s.sizzleBoost - dt * 0.42);
+      s.cookBurst = Math.max(0, s.cookBurst - dt * 0.55);
+      const d = Math.hypot(cam.x - s.counterX, cam.z - s.z);
+      if (d < nearD) { nearD = d; nearIdx = i; }
+    }
+    nav.nearestStall = nearIdx;
+    nav.nearestDist = nearD;
+
+    if (nav.stoppedStall < 0 && nearD < 4.7) {
+      const ns = HERO_STALLS[nearIdx];
+      nearZh.textContent = ns.zh;
+      nearEn.textContent = ns.shortEn;
+      nearPrompt.classList.add('show');
+    } else {
+      nearPrompt.classList.remove('show');
+    }
+  }
+
+  /* =========================================================================
+   * 13. MAIN RENDER LOOP (REFLECTION PASS -> MAIN HDR -> BLOOM -> TONEMAP)
+   * ========================================================================= */
+  const stallLightsArr = new Float32Array(8 * 4);
+  const stallColorsArr = new Float32Array(8 * 3);
+  for (let i = 0; i < 8; i++) {
+    const s = HERO_STALLS[i];
+    stallLightsArr[i * 4] = s.counterX + s.side * 0.25;
+    stallLightsArr[i * 4 + 1] = 2.25;
+    stallLightsArr[i * 4 + 2] = s.z;
+    stallLightsArr[i * 4 + 3] = 0;
+    stallColorsArr[i * 3] = s.lightColor[0];
+    stallColorsArr[i * 3 + 1] = s.lightColor[1];
+    stallColorsArr[i * 3 + 2] = s.lightColor[2];
+  }
+
+  // Uniform location caches
+  function getUniforms(prog, names) {
+    const out = {};
+    for (const n of names) out[n] = gl.getUniformLocation(prog, n);
+    return out;
+  }
+  const uSky = getUniforms(skyProg, ['uCamFwd', 'uCamRight', 'uCamUp', 'uTanHalfFov', 'uAspect', 'uTime']);
+  const uWorld = getUniforms(worldProg, ['uViewProj', 'uTime', 'uMirrorY', 'uCamPos', 'uStallLights', 'uStallColors']);
+  const uSign = getUniforms(signProg, ['uViewProj', 'uMirrorY', 'uAtlas', 'uCamPos', 'uTime']);
+  const uStreet = getUniforms(streetProg, ['uViewProj', 'uReflTex', 'uCamPos', 'uTime', 'uStallLights', 'uStallColors']);
+  const uPart = getUniforms(particleProg, ['uViewProj', 'uCamRight', 'uCamUp', 'uTime']);
+  const uExtract = getUniforms(bloomExtractProg, ['uScene']);
+  const uBlur = getUniforms(blurProg, ['uTex', 'uDir']);
+  const uComp = getUniforms(compositeProg, ['uScene', 'uBloom']);
+
+  const emptyVAO = gl.createVertexArray();
+  const FOV_RAD = 56 * Math.PI / 180;
+  const TAN_HALF_FOV = Math.tan(FOV_RAD * 0.5);
+
+  let simTime = 0;
+  let lastNow = performance.now();
+  let frameCount = 0;
+
+  function drawSky(fwd, right, up, aspect, t) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.useProgram(skyProg);
+    gl.uniform3fv(uSky.uCamFwd, fwd);
+    gl.uniform3fv(uSky.uCamRight, right);
+    gl.uniform3fv(uSky.uCamUp, up);
+    gl.uniform1f(uSky.uTanHalfFov, TAN_HALF_FOV);
+    gl.uniform1f(uSky.uAspect, aspect);
+    gl.uniform1f(uSky.uTime, t);
+    gl.bindVertexArray(emptyVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
+  function drawWorldAndSigns(vp, camPos, t, mirrorY, drawChars) {
+    gl.useProgram(worldProg);
+    gl.uniformMatrix4fv(uWorld.uViewProj, false, vp);
+    gl.uniform1f(uWorld.uTime, t);
+    gl.uniform1f(uWorld.uMirrorY, mirrorY);
+    gl.uniform3fv(uWorld.uCamPos, camPos);
+    gl.uniform4fv(uWorld.uStallLights, stallLightsArr);
+    gl.uniform3fv(uWorld.uStallColors, stallColorsArr);
+
+    gl.bindVertexArray(staticWorldVAO.vao);
+    gl.drawElements(gl.TRIANGLES, staticWorldVAO.count, staticWorldVAO.type, 0);
+
+    if (drawChars && charBoxCount > 0) {
+      gl.bindVertexArray(charVAO);
+      gl.drawElements(gl.TRIANGLES, charBoxCount * 36, gl.UNSIGNED_SHORT, 0);
+    }
+
+    gl.useProgram(signProg);
+    gl.uniformMatrix4fv(uSign.uViewProj, false, vp);
+    gl.uniform1f(uSign.uMirrorY, mirrorY);
+    gl.uniform3fv(uSign.uCamPos, camPos);
+    gl.uniform1f(uSign.uTime, t);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, signAtlasTex);
+    gl.uniform1i(uSign.uAtlas, 0);
+    gl.bindVertexArray(staticSignVAO.vao);
+    gl.drawElements(gl.TRIANGLES, staticSignVAO.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function renderFrame(dt) {
+    simTime += dt;
+    resize();
+
+    updateCameraAndNav(dt, simTime);
+    for (let i = 0; i < 8; i++) {
+      stallLightsArr[i * 4 + 3] = HERO_STALLS[i].sizzleBoost;
+    }
+    updateCharacters(dt, simTime, cam.x, cam.z);
+    updateParticles(dt, simTime);
+    audio.updateSpatial(cam.x, cam.z, cam.yaw, HERO_STALLS[nav.nearestStall], nav.nearestDist, cam.moveSpeed, dt);
+
+    const aspect = viewW / viewH;
+    const { fwd, right, up } = getCamBasis();
+    const eye = [cam.x, cam.y, cam.z];
+    const center = [cam.x + fwd[0], cam.y + fwd[1], cam.z + fwd[2]];
+    const proj = mat4Perspective(FOV_RAD, aspect, 0.12, 260.0);
+    const view = mat4LookAt(eye, center, [0, 1, 0]);
+    const vp = mat4Mul(proj, view);
+
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+
+    // ---- PASS 1: Half-Res Wet Street Reflection FBO ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, reflFBO);
+    gl.viewport(0, 0, halfW, halfH);
+    gl.clearColor(0.03, 0.025, 0.055, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.CULL_FACE);
+    drawWorldAndSigns(vp, eye, simTime, -1.0, false);
+
+    // ---- PASS 2: Main HDR Scene FBO ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mainFBO);
+    gl.viewport(0, 0, viewW, viewH);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+
+    // Sky
+    drawSky(fwd, right, up, aspect, simTime);
+
+    // Solid world + stalls + glowing signs + crowds + vendors
+    drawWorldAndSigns(vp, eye, simTime, 1.0, true);
+
+    // Wet rain-slicked Taipei street with real-time reflections
+    gl.useProgram(streetProg);
+    gl.uniformMatrix4fv(uStreet.uViewProj, false, vp);
+    gl.uniform3fv(uStreet.uCamPos, eye);
+    gl.uniform1f(uStreet.uTime, simTime);
+    gl.uniform4fv(uStreet.uStallLights, stallLightsArr);
+    gl.uniform3fv(uStreet.uStallColors, stallColorsArr);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, reflTex);
+    gl.uniform1i(uStreet.uReflTex, 0);
+    gl.bindVertexArray(streetVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // Volumetric curling steam (standard alpha blend)
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    gl.useProgram(particleProg);
+    gl.uniformMatrix4fv(uPart.uViewProj, false, vp);
+    gl.uniform3fv(uPart.uCamRight, right);
+    gl.uniform3fv(uPart.uCamUp, up);
+    gl.uniform1f(uPart.uTime, simTime);
+    gl.bindVertexArray(particleVAO);
+
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, steamDrawCount);
+
+    // Sizzle sparks, embers & warm light halos (additive)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    // Offset instance pointer via re-bind or sub-draw using vertexAttribPointer offset
+    const byteOff = additiveDrawStart * 40;
+    gl.bindBuffer(gl.ARRAY_BUFFER, pInstVBO);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, byteOff + 0);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 40, byteOff + 12);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, byteOff + 16);
+    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 40, byteOff + 20);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 40, byteOff + 32);
+    gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 40, byteOff + 36);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, additiveDrawCount);
+    // Restore pointer offset 0 for next frame
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 0);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 40, 12);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, 16);
+    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 40, 20);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 40, 32);
+    gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 40, 36);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+
+    // ---- PASS 3: Half-Res Bloom Extract + Separable Blur ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[0]);
+    gl.viewport(0, 0, halfW, halfH);
+    gl.useProgram(bloomExtractProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, mainTex);
+    gl.uniform1i(uExtract.uScene, 0);
+    gl.bindVertexArray(emptyVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(blurProg);
+    gl.uniform1i(uBlur.uTex, 0);
+    // Horizontal blur
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[1]);
+    gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+    gl.uniform2f(uBlur.uDir, 1.8 / halfW, 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Vertical blur
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO[0]);
+    gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
+    gl.uniform2f(uBlur.uDir, 0.0, 1.8 / halfH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ---- PASS 4: Composite + ACES Filmic Tonemap to Screen ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, viewW, viewH);
+    gl.useProgram(compositeProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, mainTex);
+    gl.uniform1i(uComp.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+    gl.uniform1i(uComp.uBloom, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    frameCount++;
+    window.__nightmarketTest.frames = frameCount;
+  }
+
+  function loop(now) {
+    const dt = clamp((now - lastNow) * 0.001, 0.001, 0.05);
+    lastNow = now;
+    renderFrame(dt);
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================================
+   * 14. DEV / HARNESS TEST HOOK
+   * ========================================================================= */
+  window.__nightmarketTest = {
+    ready: false,
+    frames: 0,
+    pose() {
+      return {
+        x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch,
+        stoppedStall: nav.stoppedStall,
+        autoStroll: nav.autoStroll,
+        tastedCount: nav.tastedCount,
+        nearestStall: nav.nearestStall,
+        nearestDist: nav.nearestDist,
+      };
+    },
+    setPose(p = {}) {
+      nav.autoStroll = false;
+      btnStroll.classList.remove('active');
+      nav.glideTarget = null;
+      if (typeof p.x === 'number') cam.x = clamp(p.x, -2.2, 2.2);
+      if (typeof p.z === 'number') cam.z = clamp(p.z, -61.0, 7.5);
+      if (typeof p.yaw === 'number') cam.yaw = wrapAngle(p.yaw);
+      if (typeof p.pitch === 'number') cam.pitch = clamp(p.pitch, -0.6, 0.75);
+      renderFrame(1 / 60);
+      return this.pose();
+    },
+    stopAtStall(idx, instant = true) {
+      stopAtStall(idx, instant);
+      renderFrame(1 / 60);
+      return this.pose();
+    },
+    leaveStall() {
+      leaveStall();
+      nav.glideTarget = null;
+      renderFrame(1 / 60);
+      return this.pose();
+    },
+    orderCurrent() {
+      const res = orderAtCurrentStall();
+      renderFrame(1 / 60);
+      return res;
+    },
+    setAutoStroll(on) {
+      nav.autoStroll = !!on;
+      btnStroll.classList.toggle('active', nav.autoStroll);
+      if (nav.autoStroll) { nav.stoppedStall = -1; stallCard.classList.remove('open'); }
+      return nav.autoStroll;
+    },
+    stalls() {
+      return HERO_STALLS.map((s) => ({
+        index: s.index, id: s.id, zh: s.zh, en: s.en, price: s.price,
+        x: s.x, z: s.z, side: s.side, tasted: s.tasted,
+        steamRate: s.steamRate, sizzleBoost: s.sizzleBoost,
+      }));
+    },
+    crowd() {
+      let moving = 0;
+      for (const p of crowd) if (p.pauseTimer <= 0) moving++;
+      return {
+        count: crowd.length,
+        vendorCount: vendors.length,
+        movingCount: moving,
+        sampleZ: crowd.slice(0, 6).map((p) => Number(p.z.toFixed(3))),
+      };
+    },
+    particles() {
+      return {
+        steamCount: steamPool.length,
+        sparkCount: sparkPool.length,
+        haloCount: glowHalos.length,
+        sampleSteamY: steamPool.slice(0, 6).map((p) => Number(p.y.toFixed(3))),
+      };
+    },
+    audioState() {
+      return { unlocked: audio.unlocked, muted: audio.muted, sizzleLevel: audio.sizzleLevel };
+    },
+    step(dt = 0.05) {
+      renderFrame(dt);
+      return this.pose();
+    },
+  };
+
+  // Boot first frame synchronously so ready is immediate and clean
+  renderFrame(1 / 60);
+  window.__nightmarketTest.ready = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'NIGHT MARKET', accent: '#ff6b35',
+  builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' },
+  issues: [], span: '~1 h', shipped: '2026-12-01',
+  assist: 'solo',
+  note: 'interactive Taipei night market street in zero-library WebGL2 — lanterns, rising steam, crowds, sizzling stalls',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
