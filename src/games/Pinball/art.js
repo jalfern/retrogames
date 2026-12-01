@@ -33,7 +33,7 @@ export const PAL = {
     hotSoft: 'rgba(255,61,94,0.85)',
     hotGlass: 'rgba(255,61,94,0.20)',
     glowOff: 'rgba(127,216,255,0.15)',
-    hotDim: 'rgba(255,61,94,0.25)',
+    hotDim: 'rgba(255,61,94,0.62)',
     kickerRgb: '255,176,46',
 };
 
@@ -66,7 +66,7 @@ export const PAL_EMBER = {
     hotSoft: 'rgba(255,77,58,0.85)',
     hotGlass: 'rgba(255,77,58,0.20)',
     glowOff: 'rgba(255,207,138,0.15)',
-    hotDim: 'rgba(255,77,58,0.25)',
+    hotDim: 'rgba(255,77,58,0.62)',
     kickerRgb: '255,158,74',
 };
 
@@ -107,7 +107,7 @@ export const PAL_TIDE = {
     hotSoft: 'rgba(255,210,61,0.85)',
     hotGlass: 'rgba(255,210,61,0.20)',
     glowOff: 'rgba(122,240,216,0.15)',
-    hotDim: 'rgba(255,210,61,0.25)',
+    hotDim: 'rgba(255,210,61,0.62)',
     kickerRgb: '255,122,89',
 };
 
@@ -140,7 +140,7 @@ export const PAL_TOXIC = {
     hotSoft: 'rgba(255,159,28,0.85)',
     hotGlass: 'rgba(255,159,28,0.20)',
     glowOff: 'rgba(200,255,138,0.15)',
-    hotDim: 'rgba(255,159,28,0.25)',
+    hotDim: 'rgba(255,159,28,0.62)',
     kickerRgb: '182,255,61',
 };
 
@@ -173,7 +173,7 @@ export const PAL_NOIR = {
     hotSoft: 'rgba(255,92,122,0.85)',
     hotGlass: 'rgba(255,92,122,0.20)',
     glowOff: 'rgba(192,168,255,0.15)',
-    hotDim: 'rgba(255,92,122,0.25)',
+    hotDim: 'rgba(255,92,122,0.62)',
     kickerRgb: '255,46,166',
 };
 
@@ -206,7 +206,7 @@ export const PAL_GLACIER = {
     hotSoft: 'rgba(255,106,46,0.85)',
     hotGlass: 'rgba(255,106,46,0.20)',
     glowOff: 'rgba(168,228,255,0.15)',
-    hotDim: 'rgba(255,106,46,0.25)',
+    hotDim: 'rgba(255,106,46,0.62)',
     kickerRgb: '232,244,255',
 };
 
@@ -244,7 +244,7 @@ export const PAL_INFERNO = {
     hotSoft: 'rgba(255,45,26,0.85)',
     hotGlass: 'rgba(255,45,26,0.20)',
     glowOff: 'rgba(255,177,77,0.15)',
-    hotDim: 'rgba(255,45,26,0.25)',
+    hotDim: 'rgba(255,45,26,0.62)',
     kickerRgb: '255,243,208',
 };
 
@@ -360,8 +360,8 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         ctx.beginPath(); ctx.moveTo(v.laneCx - 8, y); ctx.lineTo(v.laneCx, y + 12); ctx.lineTo(v.laneCx + 8, y); ctx.stroke();
     }
     // "LOCK TOWER" nameplate glow above the capture mouth
-    ctx.globalAlpha = 0.35; ctx.fillStyle = pal.hot;
-    ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+    ctx.globalAlpha = 0.72; ctx.fillStyle = pal.hot;
+    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
     ctx.fillText('LOCK', v.laneCx, 424);
     ctx.restore();
     // orbit channel — rails up the flank with climbing chevrons ("this lane
