@@ -46,9 +46,9 @@ const ATTRACT_MSGS = [
     'SHOUT ORDERS - PRESS V (MIC)',
     'ANY SEAT: HUMAN, CPU OR MODEL',
 ]
-const GRADE_COLOR = { coarse: '#b09878', fines: '#e0c898' }
-const PAL_DECK_A = '#a08658' // deck stones, two gravel tints (#1390)
-const PAL_DECK_B = '#d8bc84'
+const GRADE_COLOR = { coarse: '#c8a880', fines: '#f0d8a0' }
+const PAL_DECK_A = '#b08e60' // deck stones, two gravel tints (#1390)
+const PAL_DECK_B = '#ecd198'
 
 export default function GravelYard() {
     const canvasRef = useRef(null)
@@ -602,7 +602,7 @@ export default function GravelYard() {
             for (const p of hud.plumes) p.t--
             hud.plumes = hud.plumes.filter((p) => p.t > 0)
 
-            ctx.fillStyle = '#1a120c'
+            ctx.fillStyle = '#221410'
             ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
             if (!g) return
             ctx.save()
@@ -767,20 +767,20 @@ export default function GravelYard() {
             ctx.restore()
 
             // ---------- HUD top bar ----------
-            ctx.fillStyle = '#241812'
+            ctx.fillStyle = '#2c1c12'
             ctx.fillRect(0, 0, CANVAS_W, 42)
             ctx.fillStyle = '#e8b020'
             ctx.fillRect(0, 42, CANVAS_W, 2)
             ctx.font = '9px "Press Start 2P", monospace'
             ctx.fillStyle = Math.floor(t / 40) % 2 ? '#ffd048' : '#e8b020'
             ctx.fillText('GRAVEL', 6, 12)
-            ctx.fillStyle = '#c8b890'
+            ctx.fillStyle = '#e8d8b0'
             ctx.fillText('YARD', 6, 24)
             const remain = Math.max(0, SHIFT_TICKS - g.tick)
             const mm = Math.floor(remain / 3600), ss = Math.floor((remain % 3600) / 60)
-            ctx.fillStyle = remain < 1800 && Math.floor(t / 20) % 2 ? '#ff5252' : '#f0e8d0'
+            ctx.fillStyle = remain < 1800 && Math.floor(t / 20) % 2 ? '#ff5252' : '#fff4d0'
             ctx.fillText(`${mm}:${ss < 10 ? '0' : ''}${ss}`, 6, 37)
-            ctx.fillStyle = hud.popT > 0 ? '#ffe082' : '#f0e8d0'
+            ctx.fillStyle = hud.popT > 0 ? '#ffe082' : '#fff4d0'
             ctx.fillText(`${g.score}C`, 120, 12)
             if (hud.popT > 0 && hud.popCents > 0) { // cents ticker floats up off the score
                 ctx.font = '8px "Press Start 2P", monospace'
@@ -790,7 +790,7 @@ export default function GravelYard() {
                 ctx.globalAlpha = 1
                 ctx.font = '9px "Press Start 2P", monospace'
             }
-            ctx.fillStyle = '#a89878'
+            ctx.fillStyle = '#d8c49a'
             ctx.fillText(`GOAL ${QUOTA}C`, 120, 24)
             for (let i = 0; i < MAX_STRIKES; i++) {
                 ctx.fillStyle = i < g.strikes ? '#ff5252' : '#3a281c'
@@ -802,12 +802,12 @@ export default function GravelYard() {
                 const ox = 210 + i * 78 + bx, oy = 4
                 ctx.fillStyle = '#120c08'; ctx.fillRect(ox, oy, 72, 30)
                 ctx.fillStyle = GRADE_COLOR[o.grade]; ctx.fillRect(ox + 2, oy + 2, 8, 8)
-                ctx.fillStyle = '#f0e8d0'
+                ctx.fillStyle = '#fff4d0'
                 ctx.font = '6px "Press Start 2P", monospace'
                 ctx.fillText(o.grade === 'coarse' ? 'COARSE' : 'FINES', ox + 13, oy + 9)
                 ctx.fillText(`x${o.units}`, ox + 52, oy + 9)
                 const frac = Math.max(0, o.left / o.total)
-                ctx.fillStyle = '#241812'; ctx.fillRect(ox + 2, oy + 20, 68, 5)
+                ctx.fillStyle = '#2c1c12'; ctx.fillRect(ox + 2, oy + 20, 68, 5)
                 ctx.fillStyle = frac > 0.5 ? '#58d048' : frac > 0.25 ? '#f8d038' : '#f05030'
                 ctx.fillRect(ox + 2, oy + 20, Math.round(68 * frac), 5)
                 if (g.pin === o.id) { // #1759: pinned order — gold frame + thumbtack
@@ -824,9 +824,9 @@ export default function GravelYard() {
             {
                 const gx = 396, gy = 8
                 ctx.font = '6px "Press Start 2P", monospace'
-                ctx.fillStyle = '#8a7458'
+                ctx.fillStyle = '#d8c49a'
                 ctx.fillText('GATE', gx, gy + 4)
-                ctx.fillStyle = '#c8b890'
+                ctx.fillStyle = '#e8d8b0'
                 ctx.beginPath()
                 ctx.moveTo(gx, gy + 8); ctx.lineTo(gx + 18, gy + 8); ctx.lineTo(gx + 12, gy + 18); ctx.lineTo(gx + 6, gy + 18)
                 ctx.closePath(); ctx.fill()
@@ -834,7 +834,7 @@ export default function GravelYard() {
                 ctx.fillStyle = '#120c08'; ctx.fillRect(gx + 9 - (slotW >> 1), gy + 16, slotW, 3)
                 ctx.fillStyle = g.plant.running ? '#58d048' : '#3a281c'
                 ctx.fillRect(gx + 9 - (slotW >> 1), gy + 17, Math.max(1, slotW - 1), 1)
-                ctx.fillStyle = '#a89878'
+                ctx.fillStyle = '#d8c49a'
                 ctx.fillText(g.plant.gate === 'wide' ? 'WIDE' : g.plant.gate === 'medium' ? 'MED' : 'NARO', gx + 22, gy + 18)
             }
 
@@ -880,10 +880,10 @@ export default function GravelYard() {
             }
 
             // bottom strip
-            ctx.fillStyle = '#241812'
+            ctx.fillStyle = '#2c1c12'
             ctx.fillRect(0, CANVAS_H - 12, CANVAS_W, 12)
             ctx.font = '6px "Press Start 2P", monospace'
-            ctx.fillStyle = '#8a7458'
+            ctx.fillStyle = '#c8a878'
             const legend = ['DIG', 'TRK', 'OPR']
             const seatTags = legend.slice(0, Math.max(3, g.seats)).map((n, i) => {
                 if (i === 0) return n + ' YOU'
@@ -896,23 +896,32 @@ export default function GravelYard() {
             // ---------- screens ----------
             const sc = screenRef.current
             if (sc !== 'play' && sc !== 'over') {
-                ctx.fillStyle = 'rgba(12,7,4,0.82)'
+                ctx.fillStyle = 'rgba(18,11,6,0.52)'
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
             }
             if (sc === 'attract') {
                 ctx.textAlign = 'center'
+                // golden-hour glow behind the title — the yard's sun-warmth
+                const glow = ctx.createRadialGradient(CANVAS_W / 2, 96, 10, CANVAS_W / 2, 96, 210)
+                glow.addColorStop(0, 'rgba(255,190,90,0.28)')
+                glow.addColorStop(1, 'rgba(255,190,90,0)')
+                ctx.fillStyle = glow
+                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
                 ctx.font = '16px "Press Start 2P", monospace'
-                ctx.fillStyle = Math.floor(t / 24) % 2 ? '#ffd048' : '#e8b020'
+                ctx.fillStyle = '#241608'
+                ctx.fillText('GRAVEL', CANVAS_W / 2 + 1, 85)
+                ctx.fillText('YARD', CANVAS_W / 2 + 1, 107)
+                ctx.fillStyle = Math.floor(t / 24) % 2 ? '#ffd048' : '#eab020'
                 ctx.fillText('GRAVEL', CANVAS_W / 2, 84)
-                ctx.fillStyle = '#c8b890'
+                ctx.fillStyle = '#e8d8b0'
                 ctx.fillText('YARD', CANVAS_W / 2, 106)
                 ctx.font = '7px "Press Start 2P", monospace'
-                ctx.fillStyle = '#f0e8d0'
+                ctx.fillStyle = '#fff4d0'
                 ctx.fillText(ATTRACT_MSGS[Math.floor(t / 150) % ATTRACT_MSGS.length], CANVAS_W / 2, 142)
                 // #1654: every pilot advertises its guide on the title (and the
                 // crew exists offline only — the wire is the online guide).
-                if (!netRef.current.active) { ctx.fillStyle = '#7dd39a'; ctx.fillText(WATCH_ATTRACT_HINT, CANVAS_W / 2, 196) }
-                if (Math.floor(t / 32) % 2) { ctx.fillStyle = '#58d048'; ctx.fillText('PRESS ANY KEY  /  TAP', CANVAS_W / 2, 216) }
+                if (!netRef.current.active) { ctx.fillStyle = '#8fe0ae'; ctx.fillText(WATCH_ATTRACT_HINT, CANVAS_W / 2, 196) }
+                if (Math.floor(t / 32) % 2) { ctx.fillStyle = '#7ef058'; ctx.fillText('PRESS ANY KEY  /  TAP', CANVAS_W / 2, 216) }
                 ctx.textAlign = 'left'
             } else if (sc === 'select') {
                 ctx.textAlign = 'center'
@@ -924,33 +933,33 @@ export default function GravelYard() {
                     const px = CANVAS_W / 2 - 72 + (n - 1) * 52
                     ctx.fillStyle = n === selectRef.current ? '#e8b020' : '#4a3418'
                     ctx.fillRect(px, 92, 40, 28)
-                    ctx.fillStyle = n === selectRef.current ? '#241812' : '#8a7458'
+                    ctx.fillStyle = n === selectRef.current ? '#241812' : '#d8c49a'
                     ctx.font = '9px "Press Start 2P", monospace'
                     ctx.fillText(String(n), px + 15, 112)
                     ctx.font = '5px "Press Start 2P", monospace'
-                    ctx.fillStyle = n === selectRef.current ? '#f0e8d0' : '#8a7458'
+                    ctx.fillStyle = n === selectRef.current ? '#fff4d0' : '#d8c49a'
                     ctx.fillText(names[n - 1], px + 2, 132)
                 }
                 ctx.font = '7px "Press Start 2P", monospace'
-                ctx.fillStyle = '#c8b890'
+                ctx.fillStyle = '#e8d8b0'
                 ctx.fillText('ARROWS PICK   SPACE START', CANVAS_W / 2, 158)
-                ctx.fillStyle = partnerHumanRef.current ? '#58d048' : '#8a7458'
+                ctx.fillStyle = partnerHumanRef.current ? '#58d048' : '#d8c49a'
                 ctx.fillText(`P: TRUCK SEAT ${partnerHumanRef.current ? 'HUMAN (WASD F/G)' : 'CPU'}`, CANVAS_W / 2, 174)
-                ctx.fillStyle = '#8a7458'
+                ctx.fillStyle = '#c8a878'
                 ctx.fillText('UNFILLED SEATS RUN BY THE CREW (CPU)', CANVAS_W / 2, 192)
                 ctx.textAlign = 'left'
             } else if (sc === 'over') {
                 const g2 = gsRef.current
-                ctx.fillStyle = 'rgba(12,7,4,0.72)'
+                ctx.fillStyle = 'rgba(18,11,6,0.62)'
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
                 ctx.textAlign = 'center'
                 ctx.font = '12px "Press Start 2P", monospace'
                 ctx.fillStyle = g2.win ? '#58d048' : '#ff5252'
                 ctx.fillText(g2.win ? 'CLEAN SHIFT!' : g2.strikes >= MAX_STRIKES ? 'YARD RUINED' : 'SHIFT OVER', CANVAS_W / 2, 92)
                 ctx.font = '8px "Press Start 2P", monospace'
-                ctx.fillStyle = '#f0e8d0'
+                ctx.fillStyle = '#fff4d0'
                 ctx.fillText(`${g2.score}C OF ${QUOTA}   HAULED ${g2.delivered}`, CANVAS_W / 2, 118)
-                ctx.fillStyle = '#c8b890'
+                ctx.fillStyle = '#e8d8b0'
                 ctx.fillText(g2.win ? 'THE FOREMAN NODS' : `GOAL WAS ${QUOTA}C${g2.strikes >= MAX_STRIKES ? ' - THREE REFUSALS' : ''}`, CANVAS_W / 2, 136)
                 if (Math.floor(t / 30) % 2) { ctx.fillStyle = '#ffd048'; ctx.fillText('SPACE FOR THE NEXT SHIFT', CANVAS_W / 2, 166) }
                 if (g2.win && hud.stampT > 0) { // #1306 the foreman's stamp slams in
