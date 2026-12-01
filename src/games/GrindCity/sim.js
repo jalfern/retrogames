@@ -68,6 +68,30 @@ export const PLANT_GAIN = 0.9    // share of the climb momentum (speed·slope) c
 // shows up as time, exactly slice 33's doctrine. The drain law (grindcheck)
 // pins all three so a KEEP walked back goes red.
 export const PLANT_KEEP = 0.55   // horizontal drive surviving the plant — the height is bought with the ride, the roll is kept
+// ROOF-CREST PLANT (#3941 slice 52 — the lip gets its own law): the south
+// quarterpipe's crown is a smoothstep squared, so its grade FALLS below
+// PLANT_SLOPE from z ≈ 13.2 — the very shoulder under the coping, where a
+// real skater stabs the board into the transition and rockets off the roof
+// line. The old law called that press an ollie (vy ≈ 4.6 + 0.16·speed) — the
+// crest's honest reward had no verb. The crest gate keeps the plant's energy
+// law (climb = speed·slope → vy, height bought, slice 35) but replaces the
+// steepness requirement with the roof's own geography: the band under K1's
+// coping (x −30…−6, z 13.2…14.35) and a minimum grade that still proves you
+// drive INTO the lip (0.30 m/m — a deck cruise is ~0 and stays an ollie).
+// The lip pays its roll back harder than the full wall (CREST_KEEP 0.70 vs
+// PLANT_KEEP 0.55): the board never scrapes up the face — you stab the
+// shoulder and the coping throws you along the roof, which is the whole point
+// of the second line. The searched line is untouched BY CONSTRUCTION: its QP
+// press sits at z ≈ 11.5 with slope 0.72 (old plant branch, tested first;
+// the crest gate only speaks where slope < PLANT_SLOPE), and the post-plant
+// crawl over the crest runs ≤ 1.8 m/s — below even the plant's own drive
+// floor, so no searched press ever sees this window.
+export const CREST_Z0 = 13.2     // m — where the crown's grade drops under PLANT_SLOPE
+export const CREST_Z1 = 14.35    // m — the coping line (rail z = 14.3) plus a hair
+export const CREST_X0 = -30.0    // m — the roof deck's honest x-band (wall band −32…−4 minus its fades)
+export const CREST_X1 = -6.0
+export const CREST_SLOPE = 0.30  // m/m — proof of drive into the lip; flatter is a cruise, not a plant
+export const CREST_KEEP = 0.70   // the lip takes less roll than the full wall — the reward for cresting with speed
 const GRIND_LL = 0.6          // latch radius, metres
 const GRIND_DY = 0.42         // latch vertical tolerance
 // #3941 slice 28 — THE LIP CATCHES: a lip rail (kind 'rail' flagged `lip`) sits
@@ -1129,6 +1153,12 @@ export function step(s, input, dt = 1 / 60) {
 
     if (aEdge && !manualStarted) {   // ollie — a stiffer deck pops higher (#3941 slice 20)
         s.air = true
+        // #3941 slice 52 — the crest window, resolved BEFORE the wall law:
+        // it only claims presses the wall gate cannot see (slope < PLANT_SLOPE),
+        // so every plant the old law made stays byte-identical.
+        const crest = slope < PLANT_SLOPE && slope >= CREST_SLOPE &&
+            s.speed >= PLANT_SPEED && s.z >= CREST_Z0 && s.z <= CREST_Z1 &&
+            s.x >= CREST_X0 && s.x <= CREST_X1
         if (slope >= PLANT_SLOPE && s.speed >= PLANT_SPEED) {
             // WALL PLANT (#3941 slice 35): the wall takes the board. The climb
             // you were carrying converts into pop; the horizontal ride pays for
@@ -1137,6 +1167,23 @@ export function step(s, input, dt = 1 / 60) {
             const climb = s.speed * slope
             s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
             s.speed *= PLANT_KEEP
+            lift(s)   // amplitude base + spend a full meter (#3941)
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
+            s.chainClean = 0
+            s.chainPts += 10
+            ev(s, 'plant')
+        } else if (crest) {
+            // ROOF-CREST PLANT (#3941 slice 52): the shoulder under the coping
+            // takes the board. Same bought height as the wall plant (climb·
+            // PLANT_GAIN into vy, slice 35's law untouched) — the difference is
+            // WHERE the money lands: launched from ~2.2 m on the lip and paid
+            // back 70 % of the drive, so the pop carries along the roof line
+            // instead of dying back on the face. Rides airTrick exactly like the
+            // wall plant — no new persistent state; RUN_V, pins, replay wire and
+            // the WALL PLANT pay choke at land() stay frozen.
+            const climb = s.speed * slope
+            s.vy = OLLIE_VY + climb * PLANT_GAIN + s.rig.pop * RIG_POP
+            s.speed *= CREST_KEEP
             lift(s)   // amplitude base + spend a full meter (#3941)
             s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: steer * 180, hold: steer !== 0, plant: true, plantPts: TRICK_PTS.WallPlant + Math.round(climb * 30) }
             s.chainClean = 0
