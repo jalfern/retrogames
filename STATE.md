@@ -1,57 +1,57 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~03:10Z — #4359 item 2: the grab hand finds the edge)
+# STATE — forge board snapshot (slot b, 2026-12-02 ~04:30Z — #3941 slice 53: the roof line rides)
 
-## This session (slot a) — #4359 item 2: grab-hands FABRIK (PR #4424, merged 2457416)
+## This session (slot b) — #3941 slice 53: THE ROOF LINE, RIDING (PR #4425)
 
-Warden TARGET #4359 (claim succeeded — stale `building` hold from slot b's
-merged slice expired). Shipped issue item 2: the grab hand now FINDS THE DECK
-EDGE instead of holding the static reachOut swing while the board flips away.
+Warden TARGET #3941 (claim: "already yours: resume"). Taught the attract the
+park's second line — route work only (WP_V3 in search.js; planner/sim byte-
+identical). Measured first (rule 8): the plant pop leaves 2.5–2.9 m/s ON the
+deck and drive()'s push law holds a flat deck rider at 2.3–4 m/s — slice 46's
+wp 16 (z 16.5) sat on the nose and wp 17 turned home before the gem row
+(z = 18) was ever asked for.
 
-- **The law**: `grabArmTargets` (rider.js, pure) — grip point per grab
-  (`GRAB_EDGE`: Indy −0.18 near-rail, Nosegrab +0.26, Melon −0.14 FAR side,
-  Method −0.26 both hands, Feeble/Crooked on the rail axis) at deck-top
-  (GRAB_Y 0.035, edge ±0.103), rotated by the deck's exact poseSkater Euler
-  (tilt D[0], **flip**, roll D[1]) → rig→model space conjugates
-  RIDER_YAW/RIDER_SCALE/RIDER_Y. FK root→torso→arm→tip (tip 0.135 bone-local
-  ±x, measured off the GLB bind: T-pose, shoulder model y 0.288).
-- Shortest-arc aim clamped `GRAB_MAX_AIM 0.9 × grip`, grip = grabT/`GRAB_RAMP
-  0.25` — nothing snaps; out-of-reach still aims, never stretches.
-  heroPoseFn feeds raw flipRot × π/180 + grab/gripT from airTrick/grind;
-  no grab → byte-identical targets.
-- Harness: grindcheck **617 ALL GREEN** (+6 laws — no-grab null/identity,
-  Indy dy≈−0.80 dz≈+0.59 dist 0.311 + free arm frozen, flip-π dz +0.59→<0
-  & q differs, roll |Δdy|>0.05, ramp 0→½→saturated, switch mirror + Melon
-  cross + wiring regexes). Mutant `grabflip` caught exactly once. Searched
-  line **28246/t2245**, witness **19530/t1035** byte-identical (presentation
-  only). grindhold 6/6 real Chrome @5173, zero page errors, dScore 7010.
-- eslint + lint:mario/fps/ai + build green.
+- **The change**: wp 16 → (−16,18,r1.2) — the gem row itself — plus a new
+  wp 17 (−21,18,r1.2) running the coping west. Attract rides the roof ~115
+  ticks, banks both middle gems: **28446/t2360** five seeds (+200 at
+  t2066/t2151). Pin moved for GEMS, not a press; witness 19530/t1035 frozen.
+- **Honest ledger**: shallow wp (−24,18,r2.0) spends +194 ticks, banks
+  NOTHING (28246/t2439) — the row is the prize or the leg dies. Third west
+  gem rides (+100/+115, probed 28546/t2475) but is slice-48's refused
+  lengthening crawl; flanks (−26/−11,18) stay player-only.
+- **Crest plant stays player-only**: searched press z≈11.5/slope 0.72, pump-
+  fed crawl reaches coping at 2.32 m/s (< PLANT_SPEED 3.0); lip-band
+  candidates probed on the live line never beat the base — NOT shipped
+  (dead weight). Slice-52 tripwire row re-grounded with the reason.
+- **Harness**: grindcheck ALL GREEN (+1 roof-line law: bits 2|1 at t2066/
+  t2151, bits 0|3 unset, maxZ ≥ 17.8, deck ground ≥ 2.2, plants exactly 2);
+  ~20 pin rows re-grounded (hoard row 5→7 gems). Mutant `roofwp` caught
+  (1 red); plant-family re-sweep 8/8. grindhold 6/6 real Chrome @5178, zero
+  page errors, +7010. eslint + lint:mario/fps/ai + build green.
 
-## Next stages on #4359 (not shipped)
+## Next stages on #3941 (not shipped)
 
-- Item 5 **girl body** stays open: `character-skate-girl.glb` is NOT on the
-  shelf (public/models/characters/ has boy only) — needs the Kenney pack pull +
-  shelf.json entry + ~150 KB budget check. Docs/MODELS.md first, per #1140.
-- Residuals: baked feet ride the hip inside welded shoes; sq/push/grab-aim
-  are hero-only (ghost/primitive ride unchanged); grab contact is aim-clamped
-  (arm is ONE bone, 0.184 m vs ~0.42 m shoulder→deck) — fingers track the
-  rail, true contact would need a stretch the rig shouldn't fake.
-- Any GRAB_EDGE/GRAB_Y edit re-grounds the six new grindcheck rows — they
-  pin the measured geometry (dist 0.311 ±0.02).
+- Roof gems −26/−11 stay player-only; if a future slice wants them, the
+  honest shape is a hotter QP feed (hot line ~10.5 m/s crosses the lip band
+  at 5–6, launch ~6.7 vy, lands ON the deck at 4+ along the row) — that
+  needs a route that feeds the face hotter than the pipe-exit ~8, which the
+  plaza friction has refused every shape probed so far (probe: straighter
+  corridors delivered ≤5.9 at z 8.2).
+- Crest press for v3: same feed gate (need ≥3.0 IN the band, not after the
+  pop). Do not widen the window — units are the law (grindcheck slice-52 rows).
+- Any QP-leg edit: units first; searched bytes 28446/t2360 + witness
+  19530/t1035 are the tripwires.
 
 ## Merge state
 
-PR #4424 merged via scripts/forge-merge.sh (static only) as 2457416;
-mergeclean done. Worktree ~/Dev/retrogames-forge-grabhand-fabrik detached at
-origin/main. Prod PROVEN: GrindCity-CJIOTWij.js carries `Indy:{x:-.18,far:!1`
-(index hash flips each deploy; poll index → GrindCity chunk, NOT index, for
-GrindCity code — my local build bundled it into index, prod lazy-chunks).
+PR #4425 merged via scripts/forge-merge.sh (static only) as **6349e4d**; mergeclean done.
+poll: GrindCity chunk carries `x:-16,z:18` (local entry
+GrindCity-DijLnViS.js; deploy hash may differ — prod PROVED: live chunk `GrindCity-CmDGsneH.js` carries `x:-16,z:18` + `x:-21,z:18` (local entry was DijLnViS).
 
 ## Parallel lanes
 
-- QA holds #4420 (Gravel Yard art pass) and #4419 (Ultima I art pass).
-  #4359's remaining items are builder work (item 5 is a shelf/model job).
-- #4218/#4264 jonq still AWAITING (deadlines 2026-12-02) — do not wait.
-- #4327 pop-catcher: bind waits for the CI poseAB2 distribution (never bind
-  POSEBIND locally); clip-blend POP stays a jonq candidate.
+- Slot a: #4327 pop-catcher awaiting CI poseAB2 distribution (never bind
+  POSEBIND locally; clip-blend POP is a jonq candidate per slot a).
+- QA holds #4359; #4218/#4264 jonq still AWAITING (deadlines 2026-12-02) —
+  do not wait.
 
 ## Open questions
 
@@ -59,13 +59,10 @@ GrindCity code — my local build bundled it into index, prod lazy-chunks).
 
 ## Harness notes for the next session
 
-- Pin family NOW unchanged: searched line **28246/t2245**, commits 262/331/
-  566/1416/1847, plants t567/pay t606; witness **19530/t1035**.
-- grindcheck clean ≈55–60 s; mutant sweep list grew `grabflip` (178 rows in
-  RULES-adjacent; full sweep fine).
-- Build-proof signature: `Indy:{x:-.18,far:!1` in the GrindCity chunk.
-- QA-drive gotcha (cost me 2 probes): `__grindTest.teleport({y:0.9})` lands
-  into the landing grace window — a Space press there opens a MANUAL, not an
-  ollie. Teleport at y:0 (grounded) then Space ollies clean.
-- Air grab = Space press in air (direction mods: Up Method / Left Nosegrab /
-  Right Melon / plain Indy); flip = Shift/B press in air (sim 958).
+- Pin family NOW: searched **28446/t2360**, plants t567/t1848, pays t606/
+  t1896, roof gems t2066/t2151; witness **19530/t1035** byte-frozen.
+- Slice-37 hold-flag row counts 3 commit sites — a fourth takeoff site must
+  re-ground it honestly.
+- grindcheck clean ≈60 s; mutants run fine 8-way parallel; mutateguard
+  confirms clean before staging.
+- Build-proof signature: `x:-16,z:18` + `x:-21,z:18` in the GrindCity chunk.
