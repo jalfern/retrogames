@@ -659,9 +659,18 @@ function land(s) {
     // the genre's connective verb — it pays as its own unique AND restarts the
     // bank clock, so the line flows rails→ramp→air instead of banking out the
     // moment the board touches. No new inputs: the landing is the input.
+    // #3941 slice 42 — REVERT OFF THE PLANT: the roll floor is waived for a
+    // plant landing. The plant already bought its height with speed (`speed *=
+    // PLANT_KEEP` at the press, so a pumped ~4 m/s climb leaves the wall near
+    // 1.9 m/s — under REVERT_SPEED by construction), and every classic reverts
+    // a wallride on the roll-off, not at cruise speed. Charging the floor here
+    // a second time is what made plant→revert a rare fluke. A plant still has
+    // to land ON a transition (the wall face), so the floor only disappears for
+    // the verb that paid for it; every other revert keeps the 4 m/s floor.
     const landedTrick = amp !== null ||
         (at !== null && (at.grab !== null || at.flip !== 0 || Math.abs(at.spin) > 0 || at.plant === true))
-    if (landedTrick && s.speed >= REVERT_SPEED && isTransition(s.lastSlope)) {
+    const plantOff = at !== null && at.plant === true
+    if (landedTrick && (plantOff || s.speed >= REVERT_SPEED) && isTransition(s.lastSlope)) {
         const paid = addTrick(s, 'Revert', TRICK_PTS.Revert)
         say(s, `REVERT +${paid}`)
         ev(s, 'revert')

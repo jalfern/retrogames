@@ -2172,6 +2172,53 @@ keys.
 
 
 
+## Revert off the plant (#3941 slice 42): the wallride flows
+
+Slice 35 gave the walls a verb and immediately made the plant *a landed trick
+for the Revert* (slice 2's `landedTrick` includes `at.plant`), and its own
+honest note admitted the combo was "rare in this park's geometry." The reason
+was arithmetic, not luck: the plant buys its height with horizontal speed
+(`speed *= PLANT_KEEP` at the press), so a pumped ~4 m/s climb leaves the wall
+near **1.7 m/s** — and slice 2's revert roll-floor (`REVERT_SPEED` 4.0) then
+charged that same bought speed a *second* time to allow the connective verb. A
+real driven plant almost never reverts; only a staged fast one did (the slice-35
+test parks the rider at 5 m/s by hand).
+
+The classics revert a wallride on the *roll-off*, not at cruise speed. So slice
+42 waives the floor **for plant landings only** (`plantOff = at && at.plant`):
+
+```js
+const plantOff = at !== null && at.plant === true
+if (landedTrick && (plantOff || s.speed >= REVERT_SPEED) && isTransition(s.lastSlope)) { … }
+```
+
+Two rules keep it honest and local. The waiver keys on `at.plant`, so **every
+other verb keeps the 4 m/s floor** — park a grabbed air on the same wall still
+rolling and it pays no Revert (parking still earns nothing). And the shared
+`isTransition` gate stays: the revert still needs a landing still on a climbing
+face, so a plant cleared clean over the coping onto flat plaza never reverts. A
+clean plant that touches the quarterpipe face now flows straight into
+`REVERT +100` on top of `WALL PLANT +…` — the reader sees the bank it just
+earned, read = commit.
+
+Economy and feel, not physics: no `PLANT_*` constant moved, no attract line
+plants, so the demo is untouched. Harness: grindcheck **555 laws / 186 mutants
+ALL GREEN** — four new (the gate reads plant-only behind the shared transition;
+the wallride pays WallPlant **and** Revert below the floor on five seeds; a
+plain grab at the same sub-floor speed pays no revert; the fix is invisible to
+the demo — witness **19530/t1035** rev 1 and searched **20602/t1276** rev 0
+byte-identical with plant silent, five seeds). New mutants `plantnofloor`
+(drop the waiver → the combo vanishes) and `floorforall` (waive the floor for
+everything → parking reverts), each verified red.
+
+**Still honest:** the attract still rides no plant, so neither verb is *shown*
+in the demo — the coach names the plant (slice 35) but never the plant→revert
+combo, so the connective half stays player-only. Teaching it without breaking
+the nine-beat / DEMO-word laws is the natural next slice; until then the chip
+promises the pop and the revert arrives as an unadvertised reward for landing
+the plant on the wall.
+
+
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
   beat names the ask at its honest windows (arm + hold-alive), earns on the paid
@@ -2213,11 +2260,19 @@ keys.
   nothing — climbing one was pure debt, and the game had no wall verb.~~
   **Closed by #3941 slice 35:** the WALL PLANT — A on a ≥0.70 wall at ≥3 m/s
   converts the climb into pop and pays it at a clean landing (see "Wall plant"
-  above). **Still honest:** the plant's pop usually carries the rider OVER the
-  crest, so a Revert straight out of a plant needs the roll line's speed and a
-  landing still climbing — legal and pinned, but rare in this park's geometry;
-  and no attract loop rides plant-steep walls, so the verb stays player-only
-  (the coach chip names it, the demo never promises it).
+  above). ~~**Still honest:** the plant's pop usually carries the rider OVER
+  the crest, so a Revert straight out of a plant needs the roll line's speed
+  and a landing still climbing — legal and pinned, but rare in this park's
+  geometry~~ — **Closed by #3941 slice 42:** the plant already paid its speed
+  buying height (`speed *= PLANT_KEEP` leaves the wall near 1.7 m/s, under the
+  4 m/s revert floor), so the floor is now waived for plant landings — the
+  classic reverts a wallride on the roll-off, not at cruise speed. A clean
+  plant that touches a climbing face flows into `REVERT +100` on every line.
+  **Still honest:** the waiver is plant-only (every other verb keeps the floor)
+  and the shared transition gate stays, so a plant cleared over the coping onto
+  flat plaza still never reverts; and no attract loop rides plant-steep walls,
+  so neither verb is *shown* in the demo — the coach chip names the plant, the
+  plant→revert combo stays player-only.
 - ~~**Open since #3941 slice 29:** the *inherent* half of #3406 — momentum you
   never touch a button for — is still the old bleed (`ROLL` 0.045/s, `CARVE`
   0.10).~~ **Closed by #3941 slice 31:** ROLL halves (0.0225) — the plazas
