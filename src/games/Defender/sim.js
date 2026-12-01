@@ -672,6 +672,7 @@ export function createSim({ rand, height, twoPlayer = false }) {
         speedMode: false,      // #3456 stage 3: landerless wave — the mutants run hot
         waveClock: WAVE_TIME,  // #3453: per-wave countdown; at 0 the landers go urgent
         urgent: false,
+        overrun: false,        // #4305: desperation law fired — every human lost, the planet is mutants-only
         bonus: false,          // #3453: the fifth wave is a Meteor Storm
         meteorsDown: 0,        // rocks vaporized this bonus wave (12 in 5 s = +5,000)
         bonusTimer: 0,         // the storm's 5-second full-clear window
@@ -1137,6 +1138,35 @@ export function createSim({ rand, height, twoPlayer = false }) {
         })
         s.enemies = s.enemies.filter((e) => !e.dead)
         s.lasers = s.lasers.filter((l) => l.life > 0)
+
+        // --- Desperation law (#4305): the Williams manual's own line —
+        // "If all Humans are killed, all Landers turn into Mutants." Once the
+        // planet's humans are extinct, every surviving lander turns hostile on
+        // the spot: the rescue chain is over and what remains is a pure hunt
+        // (and a landerless planet runs hot — next tick speedMode reads it).
+        // A falling or carried human still counts ALIVE (catchable), so the
+        // desperation waits for the last human to truly die. The conversion
+        // draws no dice: rand-FREE, the seed stream cannot shift. New waves
+        // spawn onto a dead planet and convert a tick after arrival — the
+        // shells flash green exactly like the ground/top mutates, so the tell
+        // is learned once.
+        if (humansAlive(s.humans) === 0) {
+            let turned = 0
+            s.enemies.forEach((e) => {
+                if (e.type !== 'lander' || e.dead) return
+                e.type = 'mutant'
+                e.state = 'hunt'
+                e.target = null
+                e.carry = null
+                e.vy = -1.5
+                flashBurst(e.x, e.y, '#b1ff5e') // the same mutation flash, learned once
+                turned += 1
+            })
+            if (turned > 0) {
+                s.overrun = true // the scanner reds — the planet is lost for good
+                s.events.push({ t: 'overrun', n: turned })
+            }
+        }
 
         // --- Falling humans: mid-air catch, then delivery ---
         s.humans.forEach((h, i) => {

@@ -60,6 +60,18 @@ on one seeded stream.
   whole press path is rand-FREE — the seed stream cannot shift, `watchRoute`
   never presses, so the WITNESS replay is byte-identical with the bomb aboard.
   White screen-wash + subsonic boom.
+- **Desperation law (#4305 — POLISH never-dry)**: the Williams manual's own line
+  — *"If all Humans are killed, all Landers turn into Mutants."* On the tick the
+  last human truly dies (falling/carried humans still count ALIVE — the rescue is
+  the waiver), every surviving lander turns hostile on the spot: `hunt` mutants at
+  the mutant table (1500), the same green mutation flash, and a new wave spawning
+  onto a dead planet converts a tick after arrival — the dead planet then runs hot
+  (#3456's speedup chains off it: no landers left = speeders). Rand-FREE edge:
+  the conversion draws no dice, so the seed stream cannot shift, and the patrol
+  defends hard enough that all 40 witness seeds keep the waiver alive (the pin
+  streams are byte-stable with the law aboard). Tells: the human counter blinks
+  red once the planet is lost (`sim.overrun`), and `PLANET OVERRUN` names the
+  edge where it happens on a two-voice descending alarm.
 - Attract mode flies the route on its own (chase + shoot) and is invulnerable;
   any key or tap starts (b16 pattern).
 - **Hot-seat two-player (#3533)**: press `2` in the attract shell (or `1`/`2` at
@@ -89,6 +101,9 @@ npm run defendercheck            # Node: determinism, score law, rescue chain, d
                                #   §grace (#3445: the grace burns to zero on the clock alone, a
                                #   second crash lands nudged-free, ArrowDown reaches GAME OVER,
                                #   attract invulnerability pinned BY COPY)
+                               #   §desperation (#4305: extinction converts every lander, the
+                               #   waiver counts falling/carried humans, dead-planet wave spawns
+                               #   turn on arrival, 1500 payout, rand-free edge, tell by copy)
                                #   + WITNESS: survival CLAIMED — 20/20 on both 20-seed sets,
                                #     banks/waves/rescues re-pinned, haul guns + speeder +
                                #     close-out + momentum laws each tested directly, and the

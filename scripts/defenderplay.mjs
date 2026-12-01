@@ -170,6 +170,50 @@ r.check('the QA contract declares b (bots/replays can press the bomb)', !!meta &
     r.check('a crashed run still plays on (world keeps turning)', after.screen === 'play', JSON.stringify({ screen: after.screen, bombs: after.bombs, humans: after.humans }))
 }
 
+// desperation law (#4305) on the live board: extinction turns the planet —
+// the probe sees overrun, and the human counter BLINKS red in pixels on the
+// score-sheet strip (pre-extinction the strip is quiet, post it pulses:
+// bright phase, dark phase, a pulse — the tell really draws).
+{
+    await page.evaluate(() => window.__game.reset(11))
+    await page.waitForTimeout(250)
+    const pre = await probe()
+    r.check('the desperation-script run opens with a full street', pre.humans === 5 && pre.overrun === false, JSON.stringify({ h: pre.humans, o: pre.overrun }))
+    // bright-red pixels in the human-counter strip (right side, below the
+    // WAVE row): #ff5555 glyph ink — the score red sits on the LEFT and the
+    // non-urgent WAVE row is green, so a live read here is the counter alone
+    const redStrip = () => page.evaluate(() => {
+        const c = document.querySelector('canvas')
+        const g = c.getContext('2d')
+        const x0 = Math.floor(c.width * 0.72), x1 = c.width
+        const y0 = Math.floor(c.height * 0.098), y1 = Math.floor(c.height * 0.118)
+        const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data
+        let red = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 100 && d[i + 2] < 100) red++
+        return red
+    })
+    const preSamples = []
+    for (let i = 0; i < 3; i++) { preSamples.push(await redStrip()); await page.waitForTimeout(180) }
+    await page.evaluate(() => window.__defenderTest.killHumans())
+    let over = null
+    const o0 = (await probe()).tick
+    for (let i = 0; i < 80; i++) {
+        over = await probe()
+        if (over.overrun === true) break
+        if (over.tick - o0 > 120) break
+        await page.waitForTimeout(50)
+    }
+    r.check('extinction on the live board flips the desperation flag (probe.overrun)', over.overrun === true && over.humans === 0, JSON.stringify({ o: over.overrun, h: over.humans }))
+    const postSamples = []
+    for (let i = 0; i < 10; i++) { postSamples.push(await redStrip()); await page.waitForTimeout(180) }
+    const preMax = Math.max(...preSamples)
+    const postMax = Math.max(...postSamples)
+    const postMin = Math.min(...postSamples)
+    r.check('the lost planet reads in pixels — the human counter pulses red',
+        postMax >= 8 && postMax > preMax && postMin < postMax,
+        `pre=[${preSamples}] post=[${postSamples}]`)
+}
+
 r.check('zero page errors across the whole drive', errors.length === 0, errors.join(' | '))
 
 clearTimeout(HARD)

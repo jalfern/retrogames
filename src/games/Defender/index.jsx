@@ -138,6 +138,14 @@ const DefenderGame = () => {
                 else if (ev.t === 'waveUrgent') { audioController.playSweep(600, 1200, 0.2, 'square', 0.15); audioController.playSweep(500, 1000, 0.25, 'sawtooth', 0.1, null, 0.22) }
                 else if (ev.t === 'abduct') audioController.playTone(120, 0.12, 'triangle', 0.1)
                 else if (ev.t === 'humanDied') audioController.playSweep(500, 120, 0.2, 'sawtooth', 0.14)
+                // #4305: desperation law — the last human died and the landers
+                // went mutants on the spot. Two low falling voices (the planet
+                // is lost) and the sheet names it; the counter above blinks red.
+                else if (ev.t === 'overrun') {
+                    audioController.playSweep(420, 90, 0.5, 'sawtooth', 0.18)
+                    audioController.playSweep(320, 70, 0.6, 'square', 0.1, null, 0.25)
+                    popups.push({ x: sim.player.x, y: sim.player.y - 26, text: 'PLANET OVERRUN', life: 110 })
+                }
                 // #3443: the smart bomb's boom — a subsonic sweep under a white
                 // noise crack, layered over the per-kill pops already fired.
                 else if (ev.t === 'bomb') { audioController.playNoise(0.3, 0.3); audioController.playSweep(90, 30, 0.45, 'sawtooth', 0.22); audioController.playFilteredNoise(0.55, 0.24, 140, 0.08) } // #3453 item 3: a low-passed rumble rolls in just after the crack — three voices, a cabinet-sized boom
@@ -608,7 +616,7 @@ const DefenderGame = () => {
                 const secsLeft2 = Math.max(0, Math.ceil(sim.waveClock / 60))
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft2).padStart(2, '0')}`, viewWidth / 2, MINIMAP_HEIGHT + 16)
-                ctx.fillStyle = '#ffffff'
+                ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
                 ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${sim.humans.length}`, viewWidth / 2, MINIMAP_HEIGHT + 32)
                 // shared bomb stock, centered
                 for (let i = 0; i < sim.bombs; i++) {
@@ -649,7 +657,7 @@ const DefenderGame = () => {
                 const secsLeft = Math.max(0, Math.ceil(sim.waveClock / 60))
                 ctx.fillStyle = sim.urgent ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#ffd23f') : '#9fe39f'
                 ctx.fillText(`WAVE ${sim.wave}  ${String(secsLeft).padStart(2, '0')}`, viewWidth - 8, MINIMAP_HEIGHT + 16)
-                ctx.fillStyle = '#ffffff'
+                ctx.fillStyle = sim.overrun ? ((sim.tick >> 3) % 2 ? '#ff5555' : '#7a1f1f') : '#ffffff'
                 ctx.fillText(`${sim.humans.filter((h) => h.state !== 'dead').length}/${sim.humans.length}`, viewWidth - 8, MINIMAP_HEIGHT + 32)
                 // remaining ships
                 for (let i = 0; i < sim.lives - 1; i++) {
@@ -850,7 +858,10 @@ const DefenderGame = () => {
                     twoPlayer: sim ? sim.twoPlayer : false,
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
+                    overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
                 }),
+                // #4305: DEV-only — extinction script for the desperation leg
+                killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
             }
         }
 
