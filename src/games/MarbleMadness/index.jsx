@@ -676,13 +676,16 @@ const MarbleMadnessGame = () => {
                         <WatchButton on={watching} />
                     </div>
                 )}
+                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                    #4402: pill and hint share one bottom-anchored column — the hint used
+                    to sit at top:72% while the pill rode bottom:24%, so on every 4:3
+                    canvas the pill wrote through it (ART.md rule 6). Pill stays first in
+                    the DOM (phone contract reads the pill window clean of the attract
+                    block's bottom anchor); the hint docks below it, clear of the chip. */}
                 {screen === 'attract' && (
-                    <p className="absolute inset-x-0 z-[70] text-center font-mono text-[11px] tracking-widest text-emerald-300/90" style={{ top: '72%' }}>{WATCH_ATTRACT_HINT}</p>
-                )}
-                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-                {screen === 'attract' && (
-                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '16%' }}>
                         <AttractWatchButton />
+                        <p data-attract-hint className="text-center font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</p>
                     </div>
                 )}
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'MARBLE MADNESS')} onResume={handleResume} />}
