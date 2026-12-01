@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
-import { createPadHost } from '../utils/padlink.js'
-import { linkLabelsOf } from './gamepadMap'
-import { makeHostPeer, makeTransport, RELAY_DEFAULT } from '../utils/linkPeers.js'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import * as linkRoom from '../utils/linkRoom.js'
+import { linkLabelsOf } from './gamepadMap.js'
 import { encode as qrEncode, joinUrl, toSvgPath } from '../utils/qrcode.js'
 
 // LINK PADS host glue (#893): the game screen half of iPhone-as-controller.
@@ -11,20 +10,31 @@ import { encode as qrEncode, joinUrl, toSvgPath } from '../utils/qrcode.js'
 // open/close). Publishes `retrogames:linkpads { count }` like GamepadBridge
 // publishes `retrogames:pads`, so a game can react to linked phones.
 //
+// #4321 — the room survives route changes: the host is a module-level singleton
+// (utils/linkRoom.js) and this component never closes the room on unmount. The
+// only way to end the room is the pill/card CLOSE button (host side), which is
+// the same code + QR every game — the phone's HOME menu switches games from the
+// phone side; the host navigates here (GameRoute owns the router call).
+//
 // WebRTC: host-side data channel per phone, unordered + no retransmits
 // (padlink's contract). ICE is host candidates only — the direct path is the
 // point (same Wi-Fi); when ICE can't pair within RTC_WAIT_MS the pad state
 // just keeps riding the relay, and the pill says RELAY.
 
-const LinkPads = ({ secondAction, pad }) => {
-    const [ui, setUi] = useState({ open: false, phase: 'idle', code: '', pads: [], relay: '', labels: '' })
-    const hostRef = useRef(null)
+const LinkPads = ({ secondAction, pad, games = [], onSwitch = null }) => {
+    const [ui, setUi] = useState(linkRoom.getState)
     // #3395: at phone width (≤380px) the waiting card cannot clear the game's
     // top HUD band — it is 418px tall against a ~210px free zone — so the
     // waiting state collapses to a pill there and the card only opens on an
     // explicit tap (transient, deliberate, closable). Wide screens unchanged.
     const [narrow, setNarrow] = useState(() => typeof matchMedia === 'function' && matchMedia('(max-width: 380px)').matches)
     const [expanded, setExpanded] = useState(false)
+    const onSwitchRef = useRef(onSwitch)
+    useEffect(() => { onSwitchRef.current = onSwitch }, [onSwitch])
+
+    // The shared host — every route change keeps the same room (same code + QR).
+    useEffect(() => linkRoom.subscribe(setUi), [])
+
     useEffect(() => {
         if (typeof matchMedia !== 'function') return
         const mq = matchMedia('(max-width: 380px)')
@@ -32,10 +42,20 @@ const LinkPads = ({ secondAction, pad }) => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
-    const secondRef = useRef(secondAction)
-    useEffect(() => { secondRef.current = secondAction }, [secondAction])
-    const padRef = useRef(pad)
-    useEffect(() => { padRef.current = pad }, [pad])
+
+    // Per game, the room's identity (labels + secondAction + game list) refreshes
+    // in place — the room itself is never re-created or re-opened. The onSwitch
+    // closure reads the CURRENT game's callback, so a switch tapped on a stale
+    // phone route still lands on whatever route is mounted when it fires.
+    useEffect(() => {
+        if (!linkRoom.isOpen()) return
+        linkRoom.inject({
+            secondAction,
+            labels: linkLabelsOf(pad),
+            games,
+            onSwitch: (route) => onSwitchRef.current?.(route),
+        })
+    }, [pad, secondAction, games])
 
     // Runtime QR of the exact join URL the phone needs (#926) — one camera-tap
     // instead of typing the 4-letter code. Kept mask-deterministic so the same
@@ -50,60 +70,35 @@ const LinkPads = ({ secondAction, pad }) => {
         }
     }, [ui.code, ui.relay, ui.labels])
 
-    const syncUi = useCallback((snapshot) => {
-        setUi((prev) => ({ ...prev, ...snapshot }))
-        window.dispatchEvent(new CustomEvent('retrogames:linkpads', { detail: { count: snapshot.pads ? snapshot.pads.length : 0 } }))
-    }, [])
-
     const open = useCallback(() => {
-        if (hostRef.current) return
-        const q = new URLSearchParams(window.location.search)
-        const relayParam = q.get('relay') || ''
-        const relay = (relayParam || RELAY_DEFAULT).replace(/^http/, 'ws')
-        const host = createPadHost({
-            relay,
-            makeTransport,
-            secondAction: secondRef.current,
-            makePeer: typeof RTCPeerConnection !== 'undefined' ? makeHostPeer : null,
-            dispatch: (code, type) => {
-                const key = code === 'Space' ? ' ' : code === 'Enter' ? 'Enter' : code
-                window.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }))
-            },
-            onPhase: (phase) => setUi((prev) => ({ ...prev, phase })),
-            onPads: (p) => setUi((prev) => ({ ...prev, pads: p.pads })),
+        linkRoom.ensureOpen({
+            secondAction,
+            labels: linkLabelsOf(pad),
+            games,
+            onSwitch: (route) => onSwitchRef.current?.(route),
         })
-        hostRef.current = host
-        const code = host.open()
-        setUi({ open: true, phase: 'connecting', code, pads: [], relay: relayParam, labels: linkLabelsOf(padRef.current) })
-        if (import.meta.env.DEV) window.__padlink = host
-        let raf = 0
-        const loop = () => { raf = requestAnimationFrame(loop); host.pump() }
-        raf = requestAnimationFrame(loop)
-        host._raf = raf
-    }, [])
+    }, [secondAction, pad, games])
 
     const close = useCallback(() => {
-        const host = hostRef.current
-        if (!host) return
-        cancelAnimationFrame(host._raf)
-        host.close()
-        hostRef.current = null
-        setUi({ open: false, phase: 'idle', code: '', pads: [], relay: '', labels: '' })
+        linkRoom.close()
         setExpanded(false)
-        window.dispatchEvent(new CustomEvent('retrogames:linkpads', { detail: { count: 0 } }))
     }, [])
 
     useEffect(() => {
         const q = new URLSearchParams(window.location.search)
         if (q.get('pads') === '1') open()
-        return () => { if (hostRef.current) close() }
-    }, [open, close])
+    }, [open])
 
     useEffect(() => {
-        const h = () => syncUi({ pads: hostRef.current ? hostRef.current.pads : [] })
-        const iv = setInterval(h, 700)
-        return () => clearInterval(iv)
-    }, [syncUi])
+        if (import.meta.env.DEV) {
+            window.__padlink = {
+                get code() { return ui.code },
+                get pads() { return ui.pads },
+                relay: ui.relay,
+                close,
+            }
+        }
+    }, [ui, close])
 
     if (!ui.open && !ui.code) {
         return (

@@ -77,6 +77,74 @@ export function decodeLabels(raw) {
     return out
 }
 
+// ---- #4321 — the phone menu's game list (display-only meta) ----------------
+// The host pushes the in-repo registry to the phones: { t:'pad', k:'games',
+// g:[{p,l}] } — path + label ONLY, never in a pad packet, sanitised at BOTH
+// ends. Display-only metadata, the same law as #2929's labels: a bad string
+// renders as a bad string nowhere. The wire form drops anything that is not a
+// route look-alike; the phone drops anything that is not one either (and the
+// host validates a switch against its own allow-list before navigating — the
+// phone is never trusted with a raw path).
+export const GAMES_ROUTE_RE = /^\/[a-z0-9][a-z0-9-]*$/
+export const GAMES_MAX = 24             // hard cap on the menu (newest first)
+export const GAMES_MAX_BYTES = 470     // stay under the relay's 512B budget
+export const GAMES_LABEL_MAX = 18
+
+const cleanGameLabel = (s) =>
+    String(s || '').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim().slice(0, GAMES_LABEL_MAX)
+
+const cleanRoute = (p) => {
+    const s = String(p || '').trim()
+    return GAMES_ROUTE_RE.test(s) ? s : ''
+}
+
+// Host half of the wire form: entries are registry rows ({ p, l, added? }) —
+// sorted newest-first, deduped by path, sanitised, capped and truncated by
+// bytes until it fits the 512B budget. Pure.
+export function encodeGames(entries) {
+    const rows = [...(Array.isArray(entries) ? entries : [])]
+    rows.sort((a, b) => String((b && b.added) || '').localeCompare(String((a && a.added) || '')))
+    const seen = new Set()
+    const out = []
+    for (const e of rows) {
+        const p = cleanRoute(e && e.p)
+        if (!p || seen.has(p)) continue
+        const l = cleanGameLabel(e && e.l)
+        if (!l) continue
+        seen.add(p)
+        out.push({ p, l })
+        if (out.length >= GAMES_MAX) break
+    }
+    let i = out.length
+    while (i > 0) {
+        const g = out.slice(0, i)
+        const size = JSON.stringify({ t: 'pad', k: 'games', g }).length
+        if (size <= GAMES_MAX_BYTES) return { t: 'pad', k: 'games', g }
+        i--
+    }
+    return { t: 'pad', k: 'games', g: [] }
+}
+
+// Phone half: the wire list back to { p, l } pairs a phone may render —
+// anything that is not a route look-alike is dropped, the count and the label
+// are capped, and duplicates never survive. Pure.
+export function decodeGames(raw) {
+    const out = []
+    if (!Array.isArray(raw)) return out
+    const seen = new Set()
+    for (const e of raw) {
+        if (out.length >= GAMES_MAX) break
+        if (!e || typeof e !== 'object') continue
+        const p = cleanRoute(e.p)
+        if (!p || seen.has(p)) continue
+        const l = cleanGameLabel(e.l)
+        if (!l) continue
+        seen.add(p)
+        out.push({ p, l })
+    }
+    return out
+}
+
 // digital pad fields -> bit mask, tiny wire form.
 const BIT = { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32, start: 64, boost: 128 }
 const BIT_FIELDS = ['up', 'down', 'left', 'right', 'a', 'b', 'start', 'boost']
@@ -191,6 +259,13 @@ export function createPadHost(opts = {}) {
             const pad = { seat: slot, peer: null, chan: null, lastSeen: now(), rtt: 0, mode: 'relay', keys: new Set(), lastKeys: new Set(), pingAt: 0, offerAt: 0, needOffer: false }
             pads.set(slot, pad)
             announce()
+            // #4321 — the phone menu's game list rides here: the host pushes
+            // its OWN allow-list of routes (display-only, never in a pad
+            // packet) so every phone renders the same list. Broadcast to the
+            // room (phones ignore a list for a different purpose; there is
+            // none). Read per join so a re-injected registry wins.
+            const games = encodeGames(opts.games || [])
+            if (games.g.length) { try { room.send('pad', games) } catch { /* relay only */ } }
             if (makePeer) {
                 pad.peer = makePeer()
                 wirePeer(pad)
@@ -257,6 +332,18 @@ export function createPadHost(opts = {}) {
 
     function hostRecv(msg, _viaPeer) {
         if (!msg) return
+        // #4321 — display-only meta, never game-affecting. The host ignores a
+        // pushed list (it owns it) and answers a switch ONLY inside its own
+        // allow-list; a raw, unknown or hostile route is dropped here.
+        if (msg.k === 'games') return
+        if (msg.k === 'switch') {
+            const p = typeof msg.p === 'string' ? msg.p.trim() : ''
+            const allow = (opts.games || []).map((g) => String((g && g.p) || '')).filter(Boolean)
+            if (p && allow.includes(p) && typeof opts.onSwitch === 'function') {
+                try { opts.onSwitch(p) } catch { /* the caller owns the route change */ }
+            }
+            return
+        }
         if (msg.k === 'sig') {
             // signaling for the host only (from a phone seat); fragments first.
             const data = sigIn.push(msg)
@@ -438,6 +525,15 @@ export function createPadClient(opts = {}) {
 
         recv(obj) {
             if (!obj || obj.t !== 'pad') return
+            // #4321 — display-only menu meta. `games` is what the host pushes
+            // (decode + sanitise here, never render raw); `switch` is the
+            // host's call to make — a phone never navigates itself.
+            if (obj.k === 'games') {
+                const g = decodeGames(obj.g)
+                if (g.length && typeof opts.onGames === 'function') opts.onGames(g)
+                return
+            }
+            if (obj.k === 'switch') return
             if (obj.k === 'q') {
                 if ((obj.d | 0) !== client.seat) return
                 const sent = client.pending.get(obj.c)
@@ -463,6 +559,16 @@ export function createPadClient(opts = {}) {
                 return
             }
             if (obj.k === 'kicked') { client.clearReseat(); client.hadSeat = false; client.setPhase('gone'); client.stop() }
+        },
+
+        // #4321 — the phone's only host-ward intent: ask the host to switch
+        // games. Format is checked at send time; the host re-validates against
+        // its own allow-list before navigating anything.
+        sendSwitch(route) {
+            if (!client.code) return false
+            const p = (typeof route === 'string') ? route.trim() : ''
+            if (!GAMES_ROUTE_RE.test(p)) return false
+            return room.send('pad', { t: 'pad', k: 'switch', p })
         },
 
         start() {

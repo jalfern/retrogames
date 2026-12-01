@@ -42,6 +42,10 @@ export default function PadLink() {
     const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth)
     const [heldUI, setHeldUI] = useState({})
     const [padType, setPadType] = useState(() => resolvePhoneType(readPhonePad(), urlPadType()))
+    // #4321 — the games list the HOST pushed to phones (decoded + re-sanitised,
+    // display-only): the HOME pill opens a full-screen menu over this pad.
+    const [games, setGames] = useState([])
+    const [menuOpen, setMenuOpen] = useState(false)
     if (import.meta.env.DEV) window.__padtype = padType
     const clientRef = useRef(null)
     const padRef = useRef({
@@ -89,6 +93,7 @@ export default function PadLink() {
             onSeat: setSeat,
             onRtt: setRtt,
             onMode: setMode,
+            onGames: (g) => setGames(g),
             onError: () => setPhase('gone'),
         })
         clientRef.current = client
@@ -282,6 +287,14 @@ export default function PadLink() {
 
             {/* HUD status: centred below START so it never sits on the shoulders */}
             <div className="absolute left-0 right-0 flex items-center justify-center gap-4 font-mono text-white/80" style={{ top: `calc(${sat} + ${L.sh}px + 6px)` }}>
+                <button
+                    data-pad="home"
+                    aria-label="Home — switch games"
+                    onClick={() => setMenuOpen(true)}
+                    className="absolute left-[3px] rounded-full px-3 py-1.5 font-mono text-[10px] tracking-[0.3em] text-white/60 ring-1 ring-white/20 bg-white/5 active:bg-white/20"
+                >
+                    HOME
+                </button>
                 <span className="text-[11px] tracking-[0.3em] text-sky-300">{code}</span>
                 <span className="text-[11px] tracking-[0.3em]">{seat ? `P${seat}` : '···'}</span>
                 <span className={`text-[11px] tracking-[0.3em] ${mode === 'direct' ? 'text-emerald-300' : 'text-amber-300'}`}>
@@ -331,6 +344,35 @@ export default function PadLink() {
                 {faceBtn('b', 'B', 'bg-orange-500/25', { left: L.r * 2, top: L.r }, labels.b)}
                 {faceBtn('a', 'A', 'bg-red-500/25', { left: L.r, top: L.r * 2 }, labels.a)}
             </div>
+
+            {menuOpen && (
+                <div className="absolute inset-0 bg-neutral-950 flex flex-col items-center justify-center gap-5 font-mono text-white select-none">
+                    <p className="text-[10px] tracking-[0.4em] text-white/40">RETROGAMES · CHOOSE A GAME</p>
+                    {games.length === 0 ? (
+                        <p className="text-[10px] tracking-[0.3em] text-white/35">NO GAMES YET — WAITING ON THE HOST</p>
+                    ) : (
+                        <div className="flex flex-col gap-2 w-full max-w-md px-6 max-h-[62vh] overflow-y-auto">
+                            {games.map((g) => (
+                                <button
+                                    key={g.p}
+                                    data-pad="home-game"
+                                    onClick={() => { setMenuOpen(false); buzz(); clientRef.current?.sendSwitch(g.p) }}
+                                    className="w-full text-left px-5 py-3 rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 active:bg-white/20 text-[12px] tracking-[0.2em] text-white/90"
+                                >
+                                    {g.l}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    <button
+                        data-pad="home-close"
+                        onClick={() => setMenuOpen(false)}
+                        className="px-6 py-2 rounded-full border border-white/25 text-[10px] tracking-[0.3em] text-white/70 hover:bg-white/10"
+                    >
+                        CLOSE
+                    </button>
+                </div>
+            )}
 
             {phase === 'connecting' && (
                 <div className="absolute inset-0 flex items-center justify-center bg-neutral-950/70 font-mono text-white/60 text-xs tracking-[0.3em] animate-pulse">

@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { GAMES } from './config/games'
 import GamesList from './components/GamesList'
 import GamepadBridge from './components/GamepadBridge'
@@ -57,6 +57,14 @@ function LoadingCard() {
 // game"): a tap anywhere synthesizes the start key (Space), exactly like a
 // keyboard keydown — no per-game pointerdown handlers. Taps on the on-screen
 // controls ([data-vc]) and on UI chrome keep their own semantics; pointer-
+// #4321 — the game list the host pushes to phones (games-list handshake).
+// Derived from the registry, shown once per route — the phone lists whatever
+// rides the wire, never this render. Same law as GamesList: hidden entries never
+// ride (and the host re-validates every switch against this exact list anyway).
+// `visibility` is prep for a future role split — the phone menu shows private
+// titles alongside public ones until it is wired to the wire.
+const GAMES_LIST = GAMES.filter((g) => !g.hidden).map((g) => ({ p: g.path, l: g.label, added: g.added }))
+
 // method games own their canvas and opt out by declaration.
 function useTapStart(game) {
   useEffect(() => {
@@ -76,6 +84,7 @@ function useTapStart(game) {
 
 // Wrapper for direct routes
 function GameRoute({ game }) {
+  const navigate = useNavigate()
   const { setGameInfo } = useContext(GameLabelContext)
   const Component = game.component
   const pad = game.pad || null
@@ -91,12 +100,17 @@ function GameRoute({ game }) {
 
   useTapStart(game)
 
+  // #4321 — the phone sends a switch request; the host validates against its own
+  // allow-list (utils/padlink.js) and only then navigates. The phone never
+  // navigates itself.
+  const onSwitch = useCallback((route) => navigate(route), [navigate])
+
   const extraButtons = useMemo(() => extraButtonsOf(pad), [pad])
 
   return (
     <PadContext.Provider value={pad}>
       <GamepadBridge secondAction={padButton(pad)?.code} extraButtons={extraButtons} />
-      <LinkPads secondAction={padButton(pad)?.code} pad={pad} />
+      <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} />
       <Suspense fallback={<LoadingCard />}>
         <Component />
       </Suspense>
