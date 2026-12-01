@@ -687,11 +687,18 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
 
         {/* CRT overlays (#4365): scanlines the eye can actually see (the old
             0.03 was invisible at d1), a curved-glass vignette, and the faint
-            phosphor haze the beam puts on the glass at the centre. */}
-        <div className="absolute inset-0 pointer-events-none opacity-[0.07]"
+            phosphor haze the beam puts on the glass at the centre.
+            #4385: the 0.07 × 0.35 pair measured ~4% modulation at d1 — still
+            invisible. Honest pitch now: 1 dark line per 3 at 0.38 (black stays
+            black, green phosphor stripes like a real mask), the field rolls one
+            pitch per loop, and a faint green wash breathes — a period tube is
+            never pixel-still. Overlays stay pointer-events-none; motion-safe. */}
+        <div className="absolute inset-0 pointer-events-none motion-safe:animate-[z-crt-roll_4s_linear_infinite]"
              style={{
-               background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0.35) 4px)'
+               background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.38) 0px, rgba(0,0,0,0.38) 1px, transparent 1px, transparent 3px)'
              }} />
+        <div className="absolute inset-0 pointer-events-none opacity-0 motion-safe:animate-[z-crt-flicker_0.21s_steps(3,end)_infinite]"
+             style={{ background: 'rgba(51,255,51,0.035)' }} />
         <div className="absolute inset-0 pointer-events-none"
              style={{
                background: 'radial-gradient(ellipse at 50% 50%, rgba(51,255,51,0.028) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)'
