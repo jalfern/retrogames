@@ -7,7 +7,7 @@
 // eyeball it" is not a thing here. What IS provable: every pill wrapper rides
 // the same safe-area insets as GameChrome (PAUSE lives at 12px + var(--sat),
 // ~29px tall — the band CometDrift's scene.js already pins as CHROME_BAND
-// 46), the toast default clears the pill and clamps to the viewport, and the
+// 78), the toast default clears the pill and clamps to the viewport, and the
 // HUD-corner geometry for LL/Kart can be re-derived at Node from constants
 // parsed straight out of the shipped source (the pins below). Computed
 // margins, not eyeballed ones. The "does it look nice" capture stays the QA
@@ -27,7 +27,7 @@ const PILL_W = 112, PILL_H = 44         // WatchButton's fixed size (pinned belo
 const CHROME_INSET = 0.75 * REM        // #437 corner inset (GameChrome literals, pinned)
 const CHROME_H = 29                    // ~29px chrome button (CometDrift scene.js, pinned)
 const GAP = 8                          // thumb gap between stacked tappable chrome
-const BAND = 46                        // CometDrift CHROME_BAND (pinned below)
+const BAND = 78                        // CometDrift CHROME_BAND (pinned below)
 const TOAST_H1 = 24, TOAST_H2 = 38    // one/two wrapped lines of the banner (py-1 + border + 13px lines)
 const MONO_ADV = 0.58                  // conservative monospace advance (em); real UI mono ≥ 0.6
 const TRACK = 0.1                      // tracking-widest = 0.1em
@@ -70,8 +70,8 @@ const chrome = read('../src/components/GameChrome.jsx')
 rep.check('pin: PAUSE stays at 0.75rem + --sat/--sar (model still holds)',
     /top: 'calc\(0\.75rem \+ var\(--sat, 0px\)\)', right: 'calc\(0\.75rem \+ var\(--sar, 0px\)\)'/.test(chrome))
 const comet = read('../src/games/CometDriftHD/scene.js')
-rep.check('pin: CometDrift CHROME_BAND 46 unchanged (shared chrome law)',
-    comet.includes('CHROME_BAND = 46'))
+rep.check('pin: CometDrift CHROME_BAND 78 unchanged (shared chrome law)',
+    comet.includes('CHROME_BAND = 78'))
 
 // The banner's real width at 11px mono + tracking-widest + px-3 padding.
 const toastTextW = TOAST_TEXT.length * 11 * (MONO_ADV + TRACK) + 24
