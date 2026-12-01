@@ -1290,7 +1290,14 @@ const GrindCityGame = () => {
                         dust(fx.dust, vst.x, vst.y + 0.02, vst.z, -hx, -hz, lv)
                     }
                 }
-                if (e === 'revert') revertCam = 0.9   // ride the wall out in the wide lens (#3941)
+                if (e === 'revert') {
+                    revertCam = 0.9   // ride the wall out in the wide lens (#3941)
+                    // #3941 slice 43 (#4291): the glue verb demonstrated — the
+                    // chip retires on the PAID revert, never the press (read =
+                    // commit). markBeat self-gates attract, so the bot's
+                    // per-loop revert never speaks for the player.
+                    markBeat('revert')
+                }
             }
             tickEvents = []
             // slice 29: the kick-push earns its own crouch click — flat, slow,
@@ -1351,6 +1358,12 @@ const GrindCityGame = () => {
                 // unburned and re-arm at the next armed manual (slice 13 grammar).
                 if (coachId === 'manspin' && !(st.manual && (st.manualArm === true
                     || (st.manualHold === true && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)))) coachId = null
+                // #3941 slice 43 (#4291): the revert chip obeys its own two
+                // moments (slice-39 closer shape) — the arc closes the tick the
+                // plant flag does, the climb closes when the wall ask dies.
+                if (coachId === 'revert' && !(st.air ? st.airPlant === true
+                    : (coachFlags.plant === 1 && !st.air && !st.grinding && !st.stall && !st.manual
+                        && st.slope >= 0.70 && st.speed >= 3))) coachId = null
                 const el = hud.coach.current
                 if (el) {
                     if (coachId) {
