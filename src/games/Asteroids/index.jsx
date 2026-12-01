@@ -282,10 +282,15 @@ const AsteroidsGame = () => {
                 ctx.restore()
             }
 
-            // Draw Asteroids
+            // Draw Asteroids — tumble on their own draw-time angle (#4423).
+            // Large rocks drift slow, small rocks zip; the phase rides the
+            // rock's own velocity, so no two same-tier rocks trace the same
+            // figure. Draw-time only: no sim field, no dice, no hash change.
             gs.asteroids.forEach(a => {
                 ctx.save()
                 ctx.translate(a.x, a.y)
+                const tumble = a.size >= 30 ? 0.014 : a.size >= 20 ? 0.021 : 0.03
+                ctx.rotate(gs.tickN * tumble + Math.atan2(a.vy, a.vx))
                 ctx.beginPath()
                 a.vertices.forEach((v, i) => {
                     if (i === 0) ctx.moveTo(v.x, v.y)
