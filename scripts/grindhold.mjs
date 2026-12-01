@@ -1,11 +1,13 @@
-// grindhold — #3941 slice 40: THE THINKER RIDES THE LADDER, SEEN ON THE PAGE.
-// The Node laws pin the searched line's Manual720 in code; this leg proves the
-// BROWSER: the THINKING attract (?style=3) holds steer through a ground manual,
-// the HUD names the rungs as they complete (MANUAL 360 → 540 → 720), the wire
-// carries the alive hold, the announce speaks 360! 540! 720!, the bank pays,
-// and the coach chip stays silent the whole time (v3 performs, teaches nothing —
-// slice-13's gate). Sampling the contract view + the real msg DOM at rAF
-// cadence — never pixel guesses (slice-35+ browser doctrine).
+// grindhold — #3941 slice 40, re-grounded by slice 48: THE THINKER'S DECISION,
+// SEEN ON THE PAGE. The Node laws pin the searched line's manual choice in code;
+// this leg proves the BROWSER: the THINKING attract (?style=3) rides a PLAIN
+// manual (spin lives and dies on the wire, no rung ever arms, no rung announce
+// ever sounds — slice 48's value law keeps the feed for the bowl's crest plant),
+// then the same wire speaks OFF THE MAP! and pays the hoard + plant + Mega
+// (>1000 pts) that the decision bought. The coach chip stays silent throughout
+// (v3 performs, teaches nothing — slice-13's gate). The ladder machinery itself
+// stays proven by grindcheck's rung rows, which drive it directly. Sampling the
+// contract view + the real msg DOM at rAF cadence — never pixel guesses.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -42,51 +44,49 @@ await page.evaluate(() => {
             score: s.score,
             coachHint: s.coach ? s.coach.hint : null,
             msg: s.msg || '',
+            secret: !!s.secret,
         })
     }, 16)
 })
 
-// the rung targets climb; the last manual-name lands ~0.45 s after the 720
-// target appears (physics completes the final half-turn) — ride past the bank.
-const rung = (t) => page.waitForFunction(`Math.abs(window.__grindTest.state().manualTarget || 0) >= ${t}`, null, { timeout: 25000 }).then(() => true).catch(() => false)
-const r360 = await rung(360)
-const r540 = await rung(540)
-const r720 = await rung(720)
-await page.waitForFunction(() => !window.__grindTest.state().manual, null, { timeout: 4000 }).catch(() => {})
-await page.waitForTimeout(300)
+// slice 48 re-ground: on this line the value law keeps the feed and rides the
+// PLAIN manual — the wire shows spin alive (target 180) and NO extension ever
+// arming (no 360 rung, no extend announce); then the bowl pays the crest the
+// plain bank bought: OFF THE MAP! rings and the score jumps by the hoard +
+// plant + Mega. The ladder stays proven where it is driven (grindcheck rungs).
+const manualGone = await page.waitForFunction(() => {
+    const s = window.__grindTest.state()
+    return !s.manual && window.__s40.some((x) => x.manual)
+}, null, { timeout: 25000 }).then(() => true).catch(() => false)
+// ride ~8 s past the bank — to see the secret open and the crest pay
+await page.waitForTimeout(8000)
 
-// the bank: manualName read the sizes as they completed, and the announce spoke
-const named = await page.evaluate(() => {
-    const seen = { m360: false, m540: false, m720: false, hold: false, spoke: {} }
+// the bank: plain spin only (never past one half-turn), no phantom ladder,
+// and the real line's announce + payoff reach the wire.
+const seen = await page.evaluate(() => {
+    const out = { m180: false, extend: false, rungName: false, spoke: {}, score0: 0, score1: 0, secret: false }
     for (const s of window.__s40) {
-        if (s.name === 'MANUAL 360') seen.m360 = true
-        if (s.name === 'MANUAL 540') seen.m540 = true
-        if (s.name === 'MANUAL 720') seen.m720 = true
-        if (s.manual && s.hold) seen.hold = true
-        if (['360!', '540!', '720!'].includes(s.msg)) seen.spoke[s.msg] = true
+        if (s.manual && s.target === 180) out.m180 = true
+        if (s.manual && s.target >= 360) out.extend = true
+        if (/MANUAL [3-9]/.test(s.name)) out.rungName = true
+        if (['360!', '540!', '720!'].includes(s.msg)) out.spoke[s.msg] = true
+        if (s.secret) out.secret = true
     }
-    return seen
+    const man = window.__s40.filter((s) => s.manual)
+    out.score0 = man.length ? man[0].score : 0
+    out.score1 = window.__s40[window.__s40.length - 1].score
+    return out
 })
-await page.evaluate(() => { clearInterval(window.__s40iv); window.__s40end = window.__s40.length; return true })
+await page.evaluate(() => { clearInterval(window.__s40iv); return true })
 const samples = await page.evaluate(() => window.__s40)
 const coachQuiet = samples.filter((s) => s.manual).every((s) => s.coachHint == null)
 
-r.check('the thinker holds — manualHold is alive on the wire through the ride, and manualTarget climbs 360 → 540 → 720',
-    r360 && r540 && r720 && named.hold, `360=${r360} 540=${r540} 720=${r720} hold=${named.hold}`)
-r.check('the HUD names every rung as physics completes it — MANUAL 360 → MANUAL 540 → MANUAL 720, then the bank',
-    named.m360 && named.m540 && named.m720, `360=${named.m360} 540=${named.m540} 720=${named.m720}`)
-r.check('the watcher learns it by ear — the announce channel speaks 360!, 540! and 720! on the live page (msg wire on the DEV hook; HUD mounts only in play, attract answers through the same sim)',
-    !!(named.spoke['360!'] && named.spoke['540!'] && named.spoke['720!']),
-    `spoke=${JSON.stringify(named.spoke)}`)
-r.check('the ride pays — score jumped by at least 400 across the manual (the Manual720 bank reaches the run score)',
-    (() => {
-        const man = samples.filter((s) => s.manual)
-        return man.length > 40 && man[man.length - 1].score - man[0].score >= 400
-    })(),
-    (() => {
-        const man = samples.filter((s) => s.manual)
-        return man.length ? `ticks=${man.length} dScore=${man[man.length - 1].score - man[0].score}` : 'no manual'
-    })())
+r.check('the thinker rides the plain manual — spin lives and dies on the wire, and NO rung ever arms (no target past 180, no rung name; grindcheck pins the bank trick:Manual:58 — value law kept the feed for the crest)',
+    manualGone && !seen.extend && !seen.rungName, `gone=${manualGone} t180=${seen.m180} extend=${seen.extend} rungName=${seen.rungName}`)
+r.check('the watcher hears no phantom ladder — the announce speaks 360!/540!/720! never, because nothing extended',
+    Object.keys(seen.spoke).length === 0, `spoke=${JSON.stringify(seen.spoke)}`)
+r.check('the ride pays what it decided — the secret opens on the wire (latched state field, not a transient msg) and the score gains ≥ 1000 from the manual bank onward (hoard + plant + Mega)',
+    seen.secret && seen.score1 - seen.score0 >= 1000, `secret=${seen.secret} dScore=${seen.score1 - seen.score0}`)
 r.check('v3 performs but teaches nothing — the coach chip stayed silent through every manual tick (slice-13 gate intact)',
     coachQuiet, `manualTicks=${samples.filter((s) => s.manual).length}`)
 r.check('zero page errors across the whole leg', errors.length === 0, errors.slice(0, 2).join(' | '))

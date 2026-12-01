@@ -5772,16 +5772,18 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
             .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
 
-    ok('#3941 slice 40 schedule steer is authority, not an OR — one steerMerge helper, called at all three word sites (rollout proof + live sched overlay + commit word[0]), so proof and execution merge identically; the planner keeps reciting, untouched (no authority machinery in planner.js)',
-        (srchRaw40.match(/steerMerge\(/g) || []).length === 3
-        && (srchRaw40.match(/const steerMerge = \(p, w\) =>/g) || []).length === 1
+    ok('#3941 slice 40 schedule steer is authority, not an OR — one steerMerge helper, called at all three word sites (rollout proof + live sched overlay + commit word[0]), so proof and execution merge identically; the planner keeps reciting, untouched (no authority machinery in planner.js). Slice 48 note: this row reads the MUTATED source (holdsteal/proofblind delete a site) — the authority machinery is load-bearing whether or not this line\'s budget currently rides a rung',
+        (srchMut40.match(/steerMerge\(/g) || []).length === 3
+        && (srchMut40.match(/const steerMerge = \(p, w\) =>/g) || []).length === 1
         && !/steerMerge|ladderSched/.test(readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')))
 
-    ok('#3941 slice 40 the ladder joins the candidate space honestly — five rung-schedules (360/540/720 × phases, both dirs) beside the plain manuals, and the manual horizon 110→240 so the view reaches the bank AND the recovery after it (slice-31 doctrine: a commit blind to the aftermath is not a commit)',
-        (srchRaw40.match(/ladderSched\(/g) || []).length === 5
-        && (srchRaw40.match(/const ladderSched = \(off, dir, steerLen, aLen\) =>/g) || []).length === 1
-        && srchRaw40.includes("cands: [manualSched(2, 25), manualSched(2, 45), manualSched(6, 40), ...c], hz: 240")
-        && srchRaw40.includes('for (const dir of [1, -1])'))
+    ok('#3941 slice 40 the ladder joins the candidate space honestly — five rung-schedules (360/540/720 × phases, both dirs, their derived windows intact) spread into the manual candidates beside the plain manuals, horizon 240 so the view reaches the bank AND the recovery after it (slice-31 doctrine: a commit blind to the aftermath is not a commit; no hz:110 re-blinding anywhere). Slice 48 note: read on the MUTATED source — the rungs are OFFERED even when the line prices them out; noladder/laddercut/ladderblind die on the shape (slice-40\'s machine stays in the shop even when idle)',
+        (srchMut40.match(/ladderSched\(/g) || []).length === 5
+        && (srchMut40.match(/const ladderSched = \(off, dir, steerLen, aLen\) =>/g) || []).length === 1
+        && srchMut40.includes("cands: [manualSched(2, 25), manualSched(2, 45), manualSched(6, 40), ...c], hz: 240")
+        && srchMut40.includes('for (const dir of [1, -1])')
+        && srchMut40.includes(', dir, 49, 77)') && srchMut40.includes(', dir, 76, 103)') && srchMut40.includes(', dir, 103, 130)')
+        && !srchMut40.includes('hz: 110'))
 
     ok('#3941 slice 40 rung arithmetic is the sim\'s own, not magic numbers — one half-turn at MANUAL_SPIN_RATE 400°/s is exactly 27 ticks at 60 Hz, so the schedule windows (~48/75/102) are the rung ticks derived, and the longest ride (130 words + bank) fits the 240 horizon it is priced in',
         Math.round(180 / (MANUAL_SPIN_RATE / 60)) === 27
@@ -5789,7 +5791,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && 130 + 1 < 240)
 
     ok('#3941 slice 40 the burn law is honest at the widened horizon — manual-spin ticks are exempt from SCRUB_K pricing in exactly one place, symmetric across base and candidates; and on the committed manual ride the excess burn beyond the no-trick base stays under 0.9 m/s (pre-exemption it measured 1.0+ — the double-count that silently vetoed every ladder). Slice 48 note: the committed manual is now the PLAIN bank (the rungs lose on price at this gate) — the exemption still guards the spin ticks the line actually rides',
-        (srchRaw40.match(/!\(c\.manual && c\.manual\.spin\)/g) || []).length === 1
+        (srchMut40.match(/!\(c\.manual && c\.manual\.spin\)/g) || []).length === 1
         && (() => {
             const s = makeGame(7, 'run'); s.phase = 'play'
             const bot = SR40.makeSearchBot()
