@@ -47,7 +47,7 @@ if (MUTI > -1 && !MUT) {
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
-        'weldboots', 'ridersquash', 'pushkick', 'helmdeep',
+        'weldboots', 'ridersquash', 'pushkick', 'helmdeep', 'grabflip',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
@@ -839,6 +839,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const SQMOD = MUT === 'ridersquash' ? await dataRider(rdRaw.replace('sqKnee: -0.45,', 'sqKnee: 0,')) : RD
     const PUSHMOD = MUT === 'pushkick' ? await dataRider(rdRaw.replace('kickHip: 0.85,', 'kickHip: 0,')) : RD
     const HELMMOD = MUT === 'helmdeep' ? await dataRider(rdRaw.replace('Math.PI * 0.72', 'Math.PI * 0.5')) : RD
+    const GRABMOD = MUT === 'grabflip' ? await dataRider(rdRaw.replace('new THREE.Euler(D[0], flipRad || 0, D[1])', 'new THREE.Euler(D[0], 0, D[1])')) : RD
     // clip grammar: every sim state has a word, and the pack on the shelf
     // actually carries every word the grammar can speak.
     const ck = CLIPMOD.clipForState
@@ -967,6 +968,52 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && Math.abs(p1['leg-left'].q[0] - p0['leg-left'].q[0]) < 1e-9 && Math.abs(p1['leg-left'].p[1] - p0['leg-left'].p[1]) < 1e-9
         && p2['leg-left'].q[0] < -0.3 && p2['leg-left'].p[1] < p0['leg-left'].p[1] - 0.02
         && Math.abs(p2['leg-right'].q[0] - p0['leg-right'].q[0]) < 1e-9)
+    // ── #4359 item 2 — the grab hand finds the deck edge (SSX solveGrabHand) ──
+    const gNull = GRABMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
+    const gNullSnap = JSON.stringify(gNull)
+    ok('#4359 grabArmTargets touches nothing when it should not — null on an unknown grab, null when no hand reaches, byte-identical targets both ways (cruise never aimed)',
+        GRABMOD.grabArmTargets(gNull, Cc(), 0, 0, 0, 'Indy', 0.3) === null
+        && GRABMOD.grabArmTargets(gNull, Cc(), 1, 0, 0, null, 0.3) === null
+        && JSON.stringify(gNull) === gNullSnap)
+    const GC = (roll = 0) => { const c = Cc(0.3, 0.14, 2.1, 0.35, 0.5, 0); c[1] = roll; return c }
+    const gIndy = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const gFree = JSON.stringify(gIndy['arm-right'].q)
+    const gBase = JSON.stringify(gIndy['arm-left'].q)
+    const gd0 = GRABMOD.grabArmTargets(gIndy, GC(), 1, 0, 0, 'Indy', 0.3)
+    ok('#4359 an Indy hand aims down onto the deck edge — the grip vector reads down the body and out along the board (dy ≈ −0.80, dz ≥ 0.5, reach 0.31 model units) and actually moves the bone target; the free arm is never dragged',
+        !!gd0 && Math.abs(gd0['arm-left'].dy + 0.802) < 0.06 && gd0['arm-left'].dz > 0.5
+        && Math.abs(gd0['arm-left'].dist - 0.311) < 0.02 && JSON.stringify(gIndy['arm-left'].q) !== gBase
+        && JSON.stringify(gIndy['arm-right'].q) === gFree)
+    const gFlip = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const gfd = GRABMOD.grabArmTargets(gFlip, GC(), 1, 0, Math.PI, 'Indy', 0.3)
+    ok('#4359 the grip rides the flip — at deck.rotation.y = π the Indy point swings to the far side of the board (dz +0.59 → < 0) and the aim lands on a different quaternion (this is the fix: the hand tracks the rail through the flip)',
+        gd0['arm-left'].dz > 0.5 && gfd['arm-left'].dz < 0
+        && Math.abs(gFlip['arm-left'].q[0] - gIndy['arm-left'].q[0]) > 0.05)
+    const gRoll = GRABMOD.composeHeroTargets(base7(), GC(0.5), 0, 1, 0, undefined)
+    const grd = GRABMOD.grabArmTargets(gRoll, GC(0.5), 1, 0, 0, 'Indy', 0.3)
+    ok('#4359 deck roll moves the grip height — laying the deck over 0.5 rad drags the aim vector steeper (|Δdy| > 0.05), the hand follows the edge down the rail side',
+        Math.abs(grd['arm-left'].dy - gd0['arm-left'].dy) > 0.05)
+    const gRamp = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const gRSnap = JSON.stringify(gRamp['arm-left'].q)
+    const grz = GRABMOD.grabArmTargets(gRamp, GC(), 1, 0, 0, 'Indy', 0)
+    const gHalf = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const grh = GRABMOD.grabArmTargets(gHalf, GC(), 1, 0, 0, 'Indy', GRABMOD.GRAB_RAMP / 2)
+    const gFull = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const grf = GRABMOD.grabArmTargets(gFull, GC(), 1, 0, 0, 'Indy', GRABMOD.GRAB_RAMP)
+    const gOver = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
+    const gro = GRABMOD.grabArmTargets(gOver, GC(), 1, 0, 0, 'Indy', GRABMOD.GRAB_RAMP * 2)
+    ok('#4359 the grip ramps — grabT 0 aims but moves nothing (byte-identical), half-time pulls half the correction (0.4 < grip < 0.6), and past the ramp the solve saturates (grip 1, q stable)',
+        grz['arm-left'].grip === 0
+        && JSON.stringify(gRamp['arm-left'].q) === gRSnap
+        && grh['arm-left'].grip > 0.4 && grh['arm-left'].grip < 0.6
+        && gro['arm-left'].grip === 1 && JSON.stringify(gFull['arm-left'].q) === JSON.stringify(gOver['arm-left'].q))
+    ok('#4359 switch puts the grip on the other hand and Melon reaches across the body — with lead=1 the Indy spec aims arm-right only, and the far-side spec lands 0.1+ model units further across than the near-side one',
+        (() => { const t = GRABMOD.composeHeroTargets(base7(), Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5), 0, 1, 1, undefined); const c = Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5); const d = GRABMOD.grabArmTargets(t, c, 1, 1, 0, 'Indy', 0.3); return !!d && !!d['arm-right'] && !d['arm-left'] && d['arm-right'].dz > 0.5 })()
+        && (() => { const c = Cc(0.3, 0.16, 0.35, 2.1, 0, 0.6); const tf = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const df = GRABMOD.grabArmTargets(tf, c, 2, 0, 0, 'Melon', 0.3); const tn = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const dn = GRABMOD.grabArmTargets(tn, c, 2, 0, 0, 'Indy', 0.3); return df['arm-right'].dz > 0.3 && Math.abs(df['arm-right'].dx - dn['arm-right'].dx) > 0.1 })())
+    ok('#4359 heroPoseFn feeds the solve the raw flip exactly as poseSkater writes it — flipRot × π/180 from s.airTrick, grab and grip time from airTrick/grind, aim only while a hand reaches',
+        /if \(grab && reach\) grabArmTargets\(targets, D, reach, lead, flipRad, grab, gripT\)/.test(rdRaw)
+        && /at\.flipRot \|\| 0\) \* Math\.PI \/ 180/.test(rdRaw)
+        && /s\.grind\.grab\) \? \(s\.grind\.grabT \|\| 0\)/.test(rdRaw))
 }
 
 // ── #3941 slice 11 — the city around the plaza + the first-run coach (#3964 findings 4+7) ──
