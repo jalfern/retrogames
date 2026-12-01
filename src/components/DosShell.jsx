@@ -282,9 +282,17 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             game, sized and drawn by js-dos. */}
         <div ref={surfaceRef} style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
           <div style={{
-            position: 'relative', flex: 1, borderRadius: 10, overflow: 'hidden',
-            background: '#04060a', border: '1px solid #232a36',
-            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), 0 0 34px rgba(0,0,0,0.55)',
+            position: 'relative', flex: 1, borderRadius: 12, overflow: 'hidden',
+            background: '#04060a',
+            // #4384 — the frame was a flat 1px outline on black: a dark
+            // rectangle the eye read as leftover border, not a machine. Now it
+            // is machined like the #4379 keycaps, at machine scale: a metal
+            // keyline around the chassis, a top-light sheen and a dark bottom
+            // lip on the bezel, chassis thickness + desk drop so it sits on a
+            // surface, and the screen's copper bleeding softly onto the frame.
+            // The canvas inside is untouched — every layer is bezel-side.
+            border: '1px solid #0b0e15',
+            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(158,180,214,0.12), inset 0 -1px 0 rgba(0,0,0,0.9), 0 0 0 1px #2a3242, 0 3px 0 rgba(0,0,0,0.85), 0 8px 22px rgba(0,0,0,0.55), 0 0 34px rgba(0,0,0,0.55), 0 0 46px rgba(214,171,113,0.05)',
           }}>
             {/* DOS canvas — takes all remaining space */}
             <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />
