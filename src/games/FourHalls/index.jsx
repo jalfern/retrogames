@@ -197,20 +197,30 @@ const FourHallsGame = () => {
                 let base = mat.base, lite = mat.lite, dark = mat.dark
                 if (ch === 'D' || ch === 'L') { base = '#6b4a22'; lite = '#9c7038'; dark = '#3d2a12' }
                 if (ch === 'X') { base = '#1d5a7d'; lite = '#54c8ff'; dark = '#0e2e42' }
-                const band = Math.floor((side === 0 ? h.y + (mapY + (stepX < 0 ? 1 : 0)) * 0 : h.x + (stepY < 0 ? 1 : 0)) * 0)
                 const wallX = side === 0 ? h.y + (sdX - ddx) * rdy : h.x + (sdY - ddy) * rdx
                 const wx = wallX - Math.floor(wallX)
                 let col = side === 0 ? base : dark
                 const stripe = wx > 0.06 && wx < 0.94
-                ctx.fillStyle = stripe ? col : mat.mortar
-                ctx.globalAlpha = fog
-                ctx.fillRect(x, y0, 1, lh)
-                // horizontal mortar lines every half cell
+                // masonry: per-band deterministic block variation (stable per
+                // map cell + band — no shimmer) with a 1px mortar line at
+                // each band joint, so the wall reads as stone, not a gradient
+                const bands = Math.max(4, Math.min(12, Math.round(lh / 16)))
+                const bandH = lh / bands
+                for (let b = 0; b < bands; b++) {
+                    const by = y0 + lh * b / bands
+                    const j = (mapX * 31 + mapY * 17 + b * 13 + (side * 5)) % 6
+                    // edge columns read as mortar; otherwise vary the block
+                    // honestly (col/lite/dark) — never a mortar-filled band
+                    const bc = !stripe ? mat.mortar : j === 5 ? lite : j === 4 ? dark : col
+                    ctx.fillStyle = bc
+                    ctx.globalAlpha = fog
+                    ctx.fillRect(x, by, 1, bandH + 0.6)
+                }
+                // a 1px joint at the very top of each band except the first
                 ctx.fillStyle = mat.mortar
-                for (let m = 1; m < 6; m++) {
-                    const my = y0 + (lh * m) / 6
-                    ctx.globalAlpha = fog * (stripe ? 0.55 : 0.9)
-                    ctx.fillRect(x, my, 1, Math.max(1, lh * 0.02))
+                for (let b = 1; b < bands; b++) {
+                    ctx.globalAlpha = fog * 0.85
+                    ctx.fillRect(x, y0 + lh * b / bands, 1, Math.max(1, lh * 0.02))
                 }
                 if (ch === 'D' || ch === 'L') {
                     const d = doorAt(gs, mapX, mapY)
@@ -228,7 +238,6 @@ const FourHallsGame = () => {
                     ctx.fillRect(x, y0 + lh * 0.35, 1, lh * 0.3)
                 }
                 ctx.globalAlpha = 1
-                void band
             }
         }
 
