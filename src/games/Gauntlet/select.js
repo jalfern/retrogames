@@ -10,6 +10,25 @@ export const CARD_Y = 108
 export const CARD_STEP = 72
 export const FIRST_CARD_CX = 52
 
+// One layout language for all four cards (issue #4299): a single portrait
+// bounding box, one nameplate baseline, one bar rhythm — every offset measured
+// off CARD_Y so the row reads as one system, not four magic numbers. The card
+// body itself keeps coming from cardRect() so pixels on screen and pixels a
+// finger hits remain one definition; this block is render-only and the
+// hit-test constants above (CARD_W/H/Y/STEP, cardCenter, cardRect, heroAt)
+// are deliberately untouched (gauntletcheck's select laws + the mutate guard).
+export const CARD_LAYOUT = {
+    artY: CARD_Y + 20,                                   // portrait centre (art spans +7..+33)
+    artSize: 26,                                        // one portrait scale for every hero
+    plateY: CARD_Y + 49,                                // nameplate baseline (glyphs +43..+50)
+    plateSize: 7,
+    digitY: CARD_Y + 12,                                // hero number, top-left corner
+    barYs: [CARD_Y + 56, CARD_Y + 62, CARD_Y + 68],      // hp / speed / range rows
+    barH: 4,
+    barW: 48,
+    barDX: -24,                                         // bar left edge relative to card centre
+}
+
 export function cardCenter(i) { return FIRST_CARD_CX + i * CARD_STEP }
 
 export function cardRect(i) {
