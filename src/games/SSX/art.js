@@ -844,7 +844,26 @@ export function buildSky(course) {
     // low enough to sit inside the chase-cam frame, just above the ridge line;
     // index.jsx re-anchors it each frame relative to the rider's heading (#665)
     const sd = SUN[course.theme] || SUN.day
-    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(course.theme === 'dusk' ? 46 : 30, 20), new THREE.MeshBasicMaterial({ color: T.sun, fog: false }))
+    // #4406 art pass: the disc carries its own luminance — hot white core,
+    // theme tint through the mids, a slightly darker, softened limb. A flat
+    // single-colour disc reads as a decal at MODERN; centre→rim falloff makes
+    // it a ball of light. Painted per theme on a shared 128px canvas.
+    const discCvs = document.createElement('canvas')
+    discCvs.width = discCvs.height = 128
+    const dctx = discCvs.getContext('2d')
+    const sunHex = hex(T.sun)
+    const dg = dctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    dg.addColorStop(0, 'rgba(255,255,255,1)')
+    dg.addColorStop(0.34, 'rgba(255,255,255,0.92)')
+    dg.addColorStop(0.72, sunHex)
+    dg.addColorStop(0.9, sunHex)
+    dg.addColorStop(1, `${sunHex}00`)
+    dctx.fillStyle = dg
+    dctx.fillRect(0, 0, 128, 128)
+    const discTex = new THREE.CanvasTexture(discCvs)
+    discTex.colorSpace = THREE.SRGBColorSpace
+    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(course.theme === 'dusk' ? 46 : 30, 40), new THREE.MeshBasicMaterial({ map: discTex, transparent: true, depthWrite: false, fog: false }))
+    sunDisc.renderOrder = -2 // behind the halo sprite, in front of the dome
     sunDisc.position.set(Math.sin(sd.az) * Math.cos(sd.el) * 680, Math.sin(sd.el) * 680, Math.cos(sd.az) * Math.cos(sd.el) * 680)
     sunDisc.lookAt(0, sunDisc.position.y * 0.4, 0)
     g.add(sunDisc)
@@ -852,12 +871,15 @@ export function buildSky(course) {
     // sun sits in the sky instead of being pasted onto it. Child of the disc,
     // so index.jsx's per-frame anchoring carries it for free; additive over a
     // bright sky still reads, the night moon gets a thinner veil.
+    // #4406: the inner stop used to sit at r=12 — a constant-alpha core whose
+    // edge kinked visibly against the disc (the hard two-tone line the critique
+    // caught). Fall off from the exact centre so every solar edge is smooth.
     const haloCvs = document.createElement('canvas')
     haloCvs.width = haloCvs.height = 128
     const hctx = haloCvs.getContext('2d')
-    const hg = hctx.createRadialGradient(64, 64, 12, 64, 64, 64)
-    hg.addColorStop(0, 'rgba(255,255,255,0.38)')
-    hg.addColorStop(0.3, 'rgba(255,255,255,0.14)')
+    const hg = hctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    hg.addColorStop(0, 'rgba(255,255,255,0.30)')
+    hg.addColorStop(0.35, 'rgba(255,255,255,0.11)')
     hg.addColorStop(1, 'rgba(255,255,255,0)')
     hctx.fillStyle = hg
     hctx.fillRect(0, 0, 128, 128)
