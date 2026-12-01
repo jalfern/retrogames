@@ -81,7 +81,17 @@ export function parkHeight(x, z) {
     // with a grindable coping, and its east end is a long ramp back to plaza.
     h += ROOF_Y * ss(14, 14.6, z) * (1 - ss(22, 23.5, z)) * band(x, -32, -30, -6, 2)
     // Kicker K1 — launches you over the trench (faces +z)
-    if (z > 1 && z < 4.5) h += 1.0 * Math.pow(ss(1, 4, z), 2) * band(x, -1, 0.5, 8.5, 10)
+    // THE FLANK RAKE (#3941 slice 51): the east fade used to land on a 0.8 m
+    // shelf with a smoothstep peak grade ~0.8 m/m right in the drain's path —
+    // westbound traffic crossed K1 at z≈3.4, stalled to ~4 m/s and crawled the
+    // shelf. Raked wider (peak grade ~0.34, a gentle poured flank) the same
+    // height costs the same energy but far less speed, and the crawl becomes a
+    // carry. Measured 5 seeds identical: leg ground mean 5.72 → 5.88, plant-pay
+    // → coping pop 832 → 810 ticks, bank 28186 → 28246 (+11 raw at the QP Big
+    // Air, +4 at the WallPlant — the hotter feed riding the open chain). The
+    // launch lane (x ≈ 4, full plateau 0.5→7.5) and the apex
+    // height are untouched by construction — the gap pop does not move.
+    if (z > 1 && z < 4.5) h += 1.0 * Math.pow(ss(1, 4, z), 2) * band(x, -1, 0.5, 7.5, 11.0)
     // Kicker K2 (plaza toy, faces -z)
     if (z < -3.5 && z > -6.5) h += 0.8 * Math.pow(ss(0, 1, (-z - 3.5) / 3), 2) * band(x, -20, -19, -15, -14)
     // Secret bowl (#3246) — hidden east of the plaza, off every driven line
