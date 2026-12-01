@@ -48,6 +48,17 @@ ok(new Set(entries.map((e) => e.dir)).size === entries.length, 'each WATCH title
 // Titles honestly without an attract ▶ WATCH — see PR #<this>. Multi-screen
 // boots (title → hero-select) must not promise "watch" from a button that
 // only inserts a coin; Zork has no attract screen at all.
+// #4367 — titles whose shell geometry diverges from the canvas stage: the shared
+// shell-relative bottom:'24%' lands ON the canvas content (the HI-SCORE line).
+// Each named exception carries its justification; the pill anchors to the
+// stage instead, riding the canvas's own safe strip (root-caused to #4367:
+// SmashTV's shell is taller than its stage, which is why the shell-relative
+// anchor swallows a canvas line — and which the toast and the HUD band make
+// impossible to fix from the shell side).
+const ATTRACT_ANCHOR_OVERRIDE = {
+    SmashTV: { re: /bottom: '16%'/, note: 'stage-anchored safe strip (shell band overflows the stage) — #4367' },
+}
+
 const SKIP_ATTRACT = {
     Zork: 'no attract screen (vm boots into the story)',
     IronRing: 'title → fighter select (a WATCH tap would not land in a run)',
@@ -122,7 +133,11 @@ for (const { path, dir } of entries) {
     const ai = src.indexOf('<AttractWatchButton')
     const ab = src.slice(Math.max(0, ai - 400), ai + 200)
     ok(/(screen|phase|uiMode) === 'attract'|attractUi/.test(ab), `${short}: attract button scoped to the attract screen`)
-    ok(ab.includes("bottom: '24%'"), `${short}: attract button sits in the clear band above the pad zone`)
+    const anchorOverride = ATTRACT_ANCHOR_OVERRIDE[dir]
+    ok(anchorOverride ? anchorOverride.re.test(ab) : ab.includes("bottom: '24%'"),
+        anchorOverride
+            ? `${short}: attract button sits in the canvas safe strip — ${anchorOverride.note}`
+            : `${short}: attract button sits in the clear band above the pad zone`)
     ok(ab.includes('z-[70]'), `${short}: attract button stacks above the attract overlay`)
     if (src.includes('net.active') || src.includes('netUi')) {
         ok(/!net\.active|!netUi/.test(ab), `${short}: net play excludes the attract WATCH (no guide online)`)
