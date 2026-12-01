@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -2212,11 +2212,59 @@ byte-identical with plant silent, five seeds). New mutants `plantnofloor`
 everything → parking reverts), each verified red.
 
 **Still honest:** the attract still rides no plant, so neither verb is *shown*
-in the demo — the coach names the plant (slice 35) but never the plant→revert
-combo, so the connective half stays player-only. Teaching it without breaking
-the nine-beat / DEMO-word laws is the natural next slice; until then the chip
-promises the pop and the revert arrives as an unadvertised reward for landing
-the plant on the wall.
+in the demo — ~~the coach names the plant (slice 35) but never the plant→revert
+combo~~ — **Closed by #3941 slice 43 (#4291):** the tenth beat names the glue at
+the combo's own moments (see "Teach the glue" below). The attract *still* rides
+no plant — the fix taught the player, not the demo; whether the v3 thinker ever
+learns to plant is its own (pin-moving) question.
+
+
+## Teach the glue (#3941 slice 43, #4291): the coach names the plant→revert
+
+Slice 42 made plant→revert reliable, but the lesson said nothing about it: the
+plant chip names the pop and the `REVERT +100` still arrived unadvertised. The
+tenth beat closes that — `PLANT OFF THE WALL — REVERT`, gated at the two honest
+moments of the combo it names. CLIMB: slice-35's own gate (grounded, slope
+≥ 0.70, speed ≥ 3) with the plant already earned — the first steep wall still
+teaches PLANT, every wall after it teaches the glue, so the wall's lesson
+evolves with the rider. ARC: the board committed to a plant, seen through a new
+presentation-channel mirror `airPlant` in `stateOf` (true only while
+`airTrick.plant` is true — the exact flag slice 42's waiver pays by; RUN_V
+stays 11, replay wire frozen, sim physics untouched).
+
+Live-only, slice-39 doctrine: the id never joins `DEMO_BASE`/`LOOP_EXTRA`/
+`DEMO_BEATS`, so `pickDemo` refuses it, the seven-word card is byte-frozen and
+both attract lines are byte-stable (witness **19530/t1035** rev 1, searched
+**20602/t1276** rev 0, plant silent, five seeds). The chip retires on the PAID
+`revert` event (`markBeat`, which self-gates attract) — never the press; the
+cabinet closer mirrors both gate moments so the ask never outlives its window.
+Read = commit, in the other direction than slice 35: during the arc the verb is
+*already payable* (slice 42 made the roll-off pay), so naming it mid-flight is
+naming money — and the arc chip speaks BEFORE the landing banks it.
+
+Harness: grindcheck **563 laws / 193 mutants ALL GREEN** — eight new (roster
+tenth + honest words; gate truth-table incl. the plant-earned evolve and slow/
+shallow/plain-air silence; earned-quiet + strict codec; mirror honesty incl. a
+plain ollie's air never wearing the flag; read=commit — the staged plant lands
+below the floor on the transition and banks plant+revert on five seeds, the
+revert landing exact at the chip's close; cabinet wiring — paid-event retire,
+closer, teach-gate roster, no demoMark, coach zero-import; demo byte-freeze).
+Seven mutants `revertgain`/`revertclimb`/`revertarc`/`revertwire`/
+`revertleak`/`revertmirror`/`revertstore`, each verified red. Browser: new
+`grindrevertcoach` (real keys, dev 5178) proves on the PAGE the arc names the
+glue before the payout, the flag flips with the REVERT HUD line as the chip
+retires, and the second plant stays quiet while REVERT +100 still speaks — 5/5
+twice; `grindgrabdrive` still 8/8. The plant press is a ~150 ms zone on the
+wall (speed decays through 3 m/s) and CDP latency can spike past it — the leg
+retries the SAME real drive and judges the attempt whose flags prove the plant,
+keys staying real.
+
+**Still honest:** the attract doesn't plant (no demo loop rides walls at plant
+slope — slice-13's honesty law stands; teaching the player ≠ teaching the demo).
+The revert chip on a first-run arc loses the first ~120 ms to nothing and the
+descent to the manual beat while that lesson is still unearned — the priority
+chain keeps the foundational verbs first; mid-run (grab/manual earned) the arc
+is fully the glue's.
 
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the

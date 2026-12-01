@@ -1174,6 +1174,12 @@ export function stateOf(s) {
         // #3941 slice 37: the held-spin target on the state wire — QA legs read
         // what the rider committed (and whether the hold grew it) while airborne.
         airSpin: s.air && s.airTrick ? s.airTrick.spin : 0,
+        // #3941 slice 43 (#4291): the plant ride on the wire — the teach chip
+        // names the roll-off revert while the board is committed to a plant
+        // (the exact flag slice 42's waiver pays by). Presentation-channel
+        // additive like airSpin — hashState hashes the raw sim, so RUN_V,
+        // pins and the replay wire stay frozen.
+        airPlant: s.air && s.airTrick ? s.airTrick.plant === true : false,
         // #3941 slice 38: the manual's live committed target (mirror of airSpin)
         manualTarget: s.manual ? (s.manual.target || 0) : 0,
         // #3941 slice 39: the two windows the teach chip names the ask by,

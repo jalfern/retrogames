@@ -49,7 +49,8 @@ if (MUTI > -1 && !MUT) {
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
         'teachspin', 'teacharm', 'teachhold', 'teachcap', 'teachwire', 'teachearn', 'spintally',
-        'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder']
+        'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
+        'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -889,8 +890,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly nine beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,manspin'
+    ok('the coach teaches exactly ten beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -904,9 +905,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && CO.pickHint(roll({ air: true, airT: 0.05 }), F({ pump: 1, ollie: 1 })) === null)
         ok('speed is the precondition: the pump outranks the other two beats on a hill',
             CO.pickHint(roll({ slope: 0.3 }), F()) === 'pump')
-        ok('coaching is earned-quiet: demonstrated beats never return, and the pre-first-run lobby belongs to the card (slice 35 re-ground: the steep hill with pump/ollie/grab spent now names the PLANT — its own word — and falls silent once the plant is spent too)',
+        ok('coaching is earned-quiet: demonstrated beats never return, and the pre-first-run lobby belongs to the card (slice 35 re-ground: the steep hill with pump/ollie/grab spent now names the PLANT — its own word — and falls silent once the plant is spent too; slice 43 re-ground: after the plant the wall names the GLUE, and silence returns only when the revert is spent as well)',
             CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1 })) === 'plant'
-            && CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1, plant: 1 })) === null
+            && CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1, plant: 1 })) === 'revert'
+            && CO.pickHint(roll({ slope: 0.9, z: 3, x: 4 }), F({ pump: 1, ollie: 1, grab: 1, plant: 1, revert: 1 })) === null
             && CO.pickHint(roll({ slope: 0.9 }), {}) === null
             && CO.pickHint(roll({ air: true, airT: 2 }), { pump: 1, ollie: 1 }) === null)
         ok('pickHint is total: junk state reads as nothing-to-teach, never a throw',
@@ -5817,6 +5819,156 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // loop rides — witness and searched stay byte-identical, rev counts + plant
     // silence unchanged, five seeds.
     ok('#3941 slice 42 the fix is invisible to the demo — witness v0 19530/t1035 (one revert) and searched v3 20602/t1276 (zero) byte-identical with plant silent, five seeds',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
+            return s.score === 19530 && s.tick === 1035 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+        }) && [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
+            return s.score === 20602 && s.tick === 1276 && s.won && s.revCount === 0 && !s.events.join(' ').includes('plant')
+        }))
+}
+
+// ── TEACH THE GLUE (#3941 slice 43, #4291) — the coach names the plant→revert combo ──
+// A live-only tenth beat (slice-39 precedent): the card never speaks it, the
+// attract stays byte-frozen, and the chip obeys the combo's two honest moments
+// — the plant-ready climb once the plant is earned (slice-35's own gate) and
+// the plant's own arc (the new airPlant wire mirror). It retires on the PAID
+// revert (read = commit). MUT=revertgain drops the beat, revertclimb/revertarc
+// kill one honest moment each, revertleak signs it onto the card, revertstore
+// erases the codec key, revertmirror blinds the wire, revertwire untethers the
+// retirement.
+{
+    const coRaw43 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut43 = coRaw43
+    if (MUT === 'revertgain') coMut43 = coRaw43.replace("return 'revert'", 'return null')
+    if (MUT === 'revertclimb') coMut43 = coRaw43.replace('const revClimb = f.plant === 1', 'const revClimb = false')
+    if (MUT === 'revertarc') coMut43 = coRaw43.replace('const revArc = st.air && st.airPlant === true', 'const revArc = false')
+    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'revertstore') coMut43 = coRaw43.replace("'plant', 'revert', 'manspin'", "'plant', 'manspin'")
+    const C43 = coMut43 === coRaw43 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut43).toString('base64'))
+
+    const simRaw43 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut43 = MUT === 'revertmirror'
+        ? simRaw43.replace('airPlant: s.air && s.airTrick ? s.airTrick.plant === true : false,', 'airPlant: false,')
+        : simRaw43
+    const S43 = simMut43 === simRaw43
+        ? { makeGame, step, stateOf, RUN_V, isTransition, REVERT_SPEED }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut43
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    const cabRaw43 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut43 = MUT === 'revertwire' ? cabRaw43.replace("markBeat('revert')", 'void 0') : cabRaw43
+
+    const SPENT43 = { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1, plant: 1 }
+    const climb43 = { phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.9, speed: 4 }
+    const arc43 = { phase: 'play', air: true, grinding: false, stall: false, manual: false, airPlant: true, speed: 2, vy: 1 }
+
+    // staged quarterpipe plant (slice-35 staging, slice-42 seeds): the whole
+    // combo on the real sim, wire-sampled every tick.
+    const plant43 = (seed) => {
+        const s = S43.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = -15; s.z = 9; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = 6
+        const r = { pressTick: -1, arcTicks: 0, arcBad: 0, offBad: 0, landTick: -1, revertTick: -1,
+            landSlope: null, landSpeed: null, planted: false, ev: [] }
+        for (let t = 0; t < 60 * 12 && r.landTick < 0; t++) {
+            const g = { left: false, right: false, up: false, down: false, a: false, b: false }
+            if (!s.air && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED) g.a = true
+            const n0 = s.events.length
+            S43.step(s, g)
+            const evn = s.events.slice(n0)
+            r.ev.push(...evn)
+            const w = S43.stateOf(s)
+            if (r.pressTick < 0 && evn.includes('plant')) { r.pressTick = t; r.planted = true }
+            if (r.planted) {
+                if (s.air) { r.arcTicks++; if (w.airPlant !== true) r.arcBad++ }
+                else if (t > r.pressTick) { r.landTick = t; r.landSlope = w.slope; r.landSpeed = w.speed }
+            }
+            if (w.airPlant === true && !s.air) r.offBad++
+            if (evn.includes('revert') && r.revertTick < 0) r.revertTick = t
+        }
+        return { ...r, ev: r.ev.join(' ') }
+    }
+
+    ok('#3941 slice 43 the glue has a beat and honest words — revert joins the roster TENTH (right after the plant it connects), phone-brief, naming the connective verb the HUD answers; the card still speaks only its seven (#4291)',
+        C43.HINTS.some((h) => h.id === 'revert' && h.text === 'PLANT OFF THE WALL — REVERT' && h.text.length <= 34)
+        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin')
+
+    ok('#3941 slice 43 gate truth-table — the plant-earned climb (slice-35\'s own numbers: slope ≥ 0.70, speed ≥ 3, rolling) and the plant arc (airPlant) name revert; the first wall still teaches PLANT, and a slow/shallow climb, a plain air, junk flags, the lobby and a spent beat all stay silent',
+        C43.pickHint(climb43, SPENT43) === 'revert'
+        && C43.pickHint(arc43, SPENT43) === 'revert'
+        && C43.pickHint(climb43, { ...SPENT43, revert: 1 }) === null
+        && C43.pickHint(arc43, { ...SPENT43, revert: 1 }) === null
+        && C43.pickHint({ ...arc43, airPlant: false }, SPENT43) === null
+        && C43.pickHint({ ...arc43, airPlant: 'x' }, SPENT43) === null
+        && C43.pickHint({ ...climb43, speed: 2.9 }, SPENT43) === null
+        && C43.pickHint({ ...climb43, slope: 0.69 }, SPENT43) === null
+        && C43.pickHint(climb43, { started: 1, pump: 1, ollie: 1, grab: 1 }) === 'plant'
+        && C43.pickHint({ phase: 'play', manual: true, slope: 0.9, speed: 4 }, SPENT43) === null
+        && C43.pickHint(climb43, {}) === null
+        && C43.pickHint({ phase: 'play', air: true, airPlant: NaN, slope: NaN, speed: NaN }, SPENT43) === null)
+
+    ok('#3941 slice 43 earned-quiet and a strict codec — doing the revert retires the lesson (eatBeat blocks both moments), the store carries the key additively (old stores stay honest stores: never demonstrated) and junk never survives',
+        (() => {
+            const f = C43.eatBeat({ started: 1 }, 'revert')
+            return f.revert === 1 && C43.pickHint(climb43, { ...SPENT43, ...f }) === null
+                && C43.pickHint(arc43, { ...SPENT43, ...f }) === null
+                && C43.validFlags({ v: 1, revert: 1, started: 1 }).revert === 1
+                && JSON.stringify(C43.validFlags({ v: 1, revert: 'x' })) === '{}'
+                && JSON.stringify(C43.validFlags({ v: 2, revert: 1 })) === '{}'
+                && JSON.stringify(C43.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
+        })())
+
+    ok('#3941 slice 43 the mirror is honest — airPlant is true ONLY inside a committed plant: false on a fresh board, false through a plain ollie\'s air, true on EVERY tick of the staged plant\'s arc, never once while grounded; RUN_V stays 11 (presentation additive, replay wire frozen)',
+        (() => {
+            const ollie = S43.makeGame(7, 'run'); ollie.phase = 'play'
+            ollie.x = -15; ollie.z = 9; ollie.y = 0; ollie.vy = 0; ollie.heading = Math.PI / 2; ollie.speed = 6
+            let ollieBad = 0, ollieAir = 0
+            for (let t = 0; t < 200; t++) {
+                S43.step(ollie, { a: true })
+                const w = S43.stateOf(ollie)
+                if (w.air) { ollieAir++; if (w.airPlant !== false) ollieBad++ }
+                if (ollieAir > 0 && !w.air) break
+            }
+            const rs = [7, 3, 42, 101, 999].map(plant43)
+            return ollieAir > 0 && ollieBad === 0
+                && rs.every((r) => r.arcTicks > 0 && r.arcBad === 0 && r.offBad === 0)
+                && S43.stateOf(S43.makeGame(7, 'run')).airPlant === false
+                && S43.RUN_V === 11
+        })())
+
+    ok('#3941 slice 43 read = commit on the combo — what the chip names, the board pays: the staged plant lands on the transition BELOW the roll floor and the SAME landing banks plant + revert, five seeds; and the revert lands exactly the tick the arc chip closes (named while payable, banked at close)',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const r = plant43(sd)
+            return r.planted && r.pressTick > 0 && r.landTick > r.pressTick
+                && r.ev.includes('plant:paid') && /trick:Revert:100/.test(r.ev)
+                && r.landSpeed < REVERT_SPEED && S43.isTransition(r.landSlope)
+                && r.revertTick === r.landTick
+        }))
+
+    ok('#3941 slice 43 the cabinet wires the verb honestly — the beat retires ONLY on the paid revert (markBeat on the revert event, never the press), the live closer mirrors both gate moments (coachId === revert), the attract teach-gate keeps its exact loop roster, the bot never signs a revert word (no demoMark), and the coach stays presentation-pure (imports no sim)',
+        /e === 'revert'\)\s*\{[^}]*markBeat\('revert'\)/.test(cabMut43)
+        && /coachId === 'revert'/.test(cabRaw43)
+        && cabRaw43.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1')
+        && !/demoMark\('revert'\)/.test(cabRaw43)
+        && !/from '\.\/sim\.js'/.test(coRaw43))
+
+    ok('#3941 slice 43 the card never speaks it (slice-13 honesty, slice-39 precedent) — pickDemo refuses revert in both moments under every honest extra, and the seven-word card is byte-frozen: BASE, LOOP_EXTRA, BEATS and the tally all hold their exact shapes',
+        C43.pickDemo(climb43, SPENT43, []) === null
+        && C43.pickDemo(climb43, SPENT43, ['manual', 'grind', 'spot']) === null
+        && C43.pickDemo(arc43, SPENT43, ['manual']) === null
+        && C43.pickDemo(arc43, {}, []) === null
+        && JSON.stringify(C43.DEMO_BASE) === '["pump","ollie","grab","push"]'
+        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
+        && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
+
+    ok('#3941 slice 43 invisible to the demo — the beat lives only behind the play gate: witness v0 19530/t1035 (one revert) and searched v3 20602/t1276 (zero) byte-identical with plant silent, five seeds',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0

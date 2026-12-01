@@ -3,7 +3,8 @@
 // signature extra verbs the genre teaches explicitly: the manual on landing and
 // the rail grind (slice 14), and since slice 30 the push off flat ground.
 // Shown at the moment they apply and never repeated once demonstrated (slice 35
-// adds the eighth: the plant; slice 39 the ninth: the manual's spin ask). Pure module: decides
+// adds the eighth: the plant; slice 39 the ninth: the manual's spin ask; slice 43 the tenth:
+// the revert, live-only). Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
@@ -27,6 +28,10 @@ export const HINTS = [
     // #3941 slice 35 — the wall, named. The park's steepest surfaces (pipe
     // walls, the south quarterpipe) reach 1.6 m/m; since slice 35 they pay.
     { id: 'plant', text: 'A ON THE WALL — PLANT = BIG AIR' },
+    // #3941 slice 43 (#4291) — the glue, named. Slice 42 made plant→revert
+    // reliable; the chip teaches the connective half right where the combo
+    // lives. Live-only like plant and manspin: no card word, no demo loop.
+    { id: 'revert', text: 'PLANT OFF THE WALL — REVERT' },
     // #3941 slice 39 — the held-steer ask, named. Slice 38 grew the ground
     // ladder (steer completes the 180, holding rides 360/540/720) but nobody
     // taught it: the chip says it in the manual's own vocabulary — steer
@@ -89,6 +94,21 @@ export function pickHint(st, flags) {
     // demonstrated; after that the steep climb is the plant's to name.
     if (!f.plant && rolling(st) && fin(st.slope) && st.slope >= 0.70
         && fin(st.speed) && st.speed >= 3) return 'plant'
+    // #3941 slice 43 (#4291) — the revert taught at the two honest moments of
+    // the combo it names. CLIMB: slice-35's own gate (the exact press the sim
+    // converts) with the plant already earned — the first steep wall still
+    // teaches PLANT; every wall after it teaches the glue. ARC: the board is
+    // committed to a plant (`airPlant`, the wire mirror of the sim's ride
+    // flag), and slice 42 made that roll-off pay REVERT on the landing by
+    // construction — read = commit in the other direction: the chip names the
+    // verb while the ride that pays it is already flying. Earned-quiet as
+    // ever: the paid `revert` event retires the beat (cabinet wire). The id
+    // stays out of DEMO_BASE/LOOP_EXTRA/DEMO_BEATS (slice-13 honesty — and
+    // slice-39 doctrine: a live-only beat never signs the card).
+    const revClimb = f.plant === 1 && rolling(st) && fin(st.slope) && st.slope >= 0.70
+        && fin(st.speed) && st.speed >= 3
+    const revArc = st.air && st.airPlant === true
+    if (!f.revert && (revClimb || revArc)) return 'revert'
     // #3941 slice 39 — the held-steer ask, taught at its two honest windows
     // (slice 14's twin-gate shape): ARM = the manual is uncommitted and still
     // inside the steer-capture window (t < 0.6 s — a press here still commits
@@ -190,6 +210,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'manspin', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }
