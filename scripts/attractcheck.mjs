@@ -455,9 +455,79 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     }
 }
 
+// ---- BeeZee #4410 — the attract opening pose reads the meadow -----------------
+// First paint used to face the hive dome head-on: a brown blob over the footer
+// watermark, the run-about meadow reduced to horizon specks (QA #4410).
+// ESTABLISH (attract.js) yaws/pitch/lifts the attract camera off the hive
+// axis; the shell gates it to attract and decays it over `settle` seconds, so
+// it is an establishing shot, not a camera bias. Laws below: the pose values,
+// the shell wiring, and the geometry — dome off-centre but on-screen with
+// ≥3 unoccluded flower heads low-centre at k=1, dome re-centred at k=0.
+// The projection mirrors index.jsx exactly (rotation.set, then rotateY, then
+// rotateX; θ = PI + yaw, φ = -pitch) at the 16:9 audit viewport.
+async function checkEstablish() {
+    const { ESTABLISH } = await import('../src/games/Beezee/attract.js')
+    const { newGame } = await import('../src/games/Beezee/sim.js')
+    console.log('attract — BEEZEE opening pose (#4410)')
+    const E = ESTABLISH || {}
+    ok(E.yaw >= 0.4 && E.yaw <= 0.6, 'ESTABLISH yaws the view 23-34° off the hive axis', JSON.stringify(E))
+    ok(E.pitch <= -0.08 && E.pitch >= -0.25, 'ESTABLISH tilts down onto the meadow', String(E.pitch))
+    ok(E.lift >= 0.15 && E.lift <= 0.3, 'ESTABLISH lifts the camera a touch', String(E.lift))
+    ok(E.settle >= 2 && E.settle <= 6, 'the pose settles within seconds (not a bias)', String(E.settle))
+
+    const jsx = readFileSync('src/games/Beezee/index.jsx', 'utf8')
+    ok(/import \{ PRESS, MESSAGES, ESTABLISH \} from '\.\/attract\.js'/.test(jsx), 'the shell imports ESTABLISH from attract.js')
+    ok(/screenRef\.current === 'attract' \? Math\.max\(0, 1 - gs\.t \/ ESTABLISH\.settle\) : 0/.test(jsx),
+        'the weight decays only while attract owns the screen (play target = 0)')
+    ok(jsx.includes('ESTABLISH.yaw * estK') && jsx.includes('ESTABLISH.pitch * estK') && jsx.includes('ESTABLISH.lift * estK'),
+        'all three axes ride the single decaying weight estK')
+    // the projection below mirrors the dome art and the sim spawn — pin both.
+    ok(jsx.includes('SphereGeometry(1.15 - i * 0.22') && jsx.includes('s.position.y = 0.3 + i * 0.72'),
+        'hive tier art unchanged (coM ≈ (0, 1.15, 0), occluder sphere r 1.2 hold)')
+
+    const gs = newGame(0) // CLOVER MEADOW — the attract garden
+    const b = gs.bee
+    ok(b.x === 0 && b.z === 5.5 && b.yaw === Math.PI, 'sim spawn unchanged (camera math mirrors it)', `${b.x},${b.y},${b.z}`)
+    const TAN_V = Math.tan(38 * Math.PI / 180), ASP = 16 / 9
+    const proj = (p, k) => {
+        const th = Math.PI + b.yaw + E.yaw * k
+        const ph = -b.pitch + E.pitch * k
+        const v = [p[0] - b.x, p[1] - (b.y + 0.04 + E.lift * k), p[2] - b.z]
+        const ca = Math.cos(-th), sa = Math.sin(-th)
+        const X = v[0] * ca + v[2] * sa, Y = v[1], Z = -v[0] * sa + v[2] * ca
+        const cb = Math.cos(-ph), sb = Math.sin(-ph)
+        const uY = Y * cb + Z * sb
+        const uZ = -Y * sb + Z * cb
+        return uZ >= -0.05 ? null : { x: X / (-uZ * TAN_V * ASP), y: uY / (-uZ * TAN_V) }
+    }
+    const OC = [0, 0.35, 0] // front tier sphere (art-pinned above)
+    const behindDome = (p) => {
+        const d = [p[0] - b.x, p[1] - b.y - 0.04, p[2] - b.z]
+        const f = [OC[0] - b.x, OC[1] - b.y - 0.04, OC[2] - b.z]
+        const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+        const t = (f[0] * d[0] + f[1] * d[1] + f[2] * d[2]) / dd
+        if (t <= 0 || t >= 1) return false
+        return Math.hypot(f[0] - d[0] * t, f[1] - d[1] * t, f[2] - d[2] * t) < 1.2
+    }
+    const domeK = proj([0, 1.15, 0], 1)
+    ok(domeK && Math.abs(domeK.x) >= 0.25 && Math.abs(domeK.x) <= 0.9,
+        'opening frame: the hive reads off-centre but stays on-screen (goal visible)', domeK && domeK.x.toFixed(2))
+    let bloom = 0
+    for (const f of gs.world.flowers) {
+        if (behindDome([f.x, f.stemH + 0.09, f.z])) continue
+        const s = proj([f.x, f.stemH + 0.09, f.z], 1)
+        if (s && s.x > -0.85 && s.x < 0.85 && s.y > -0.85 && s.y < 0.1) bloom++
+    }
+    ok(bloom >= 3, 'opening frame: ≥3 flower heads sit low-centre, unoccluded, rings toward the bee', `${bloom}`)
+    const dome0 = proj([0, 1.15, 0], 0)
+    ok(dome0 && Math.abs(dome0.x) <= 0.06 && Math.abs(dome0.y) <= 0.12,
+        'settled view centres the dome again — the pose is an opening shot, not a bias', dome0 && `${dome0.x.toFixed(3)},${dome0.y.toFixed(3)}`)
+}
+
 async function run() {
     for (const mod of MODULES) await audit(mod)
     for (const t of REACT_TITLES) await auditReact(t)
+    await checkEstablish()
 
     if (process.argv.includes('--mutate')) {
         console.log('mutants (each MUST die)')
@@ -484,6 +554,31 @@ async function run() {
             }
             ok(died === MUTANTS.length, `${label}: all ${MUTANTS.length} attract mutants die`, `${died}/${MUTANTS.length}`)
         }
+    }
+
+    if (process.argv.includes('--mutate')) {
+        console.log('mutants (#4410 opening pose — each MUST die)')
+        const mf = 'src/games/Beezee/attract.js'
+        const bzi = 'src/games/Beezee/index.jsx'
+        const bzMutants = [
+            ['the opening pose is dead', mf, 'yaw: 0.45', 'yaw: 0'],
+            ['the opening pose swings the wrong shoulder', mf, 'yaw: 0.45', 'yaw: -0.45'],
+            ['the opening pose never settles', mf, 'settle: 4', 'settle: 4000'],
+            ['the offset leaks past attract (no screen gate)', bzi,
+                "screenRef.current === 'attract' ? Math.max(0, 1 - gs.t / ESTABLISH.settle) : 0",
+                'Math.max(0, 1 - gs.t / ESTABLISH.settle)'],
+        ]
+        let bzDied = 0
+        for (const [name, file, from, to] of bzMutants) {
+            const orig = readFileSync(file, 'utf8')
+            if (!orig.includes(from)) { ok(false, `#4410 anchor: ${name}`, `missing: ${from}`); continue }
+            plant(file, orig.replace(from, to))
+            const res = spawnSync(process.execPath, ['scripts/attractcheck.mjs'], { encoding: 'utf8' })
+            if (res.status !== 0) { bzDied++; ok(true, `#4410 mutant dies: ${name}`) }
+            else { ok(false, `#4410 mutant dies: ${name}`, 'child passed despite the bug') }
+            pull(file)
+        }
+        ok(bzDied === bzMutants.length, `#4410: all ${bzMutants.length} opening-pose mutants die`, `${bzDied}/${bzMutants.length}`)
     }
 
     console.log(`\n${passes} passed, ${fails} failed`)
