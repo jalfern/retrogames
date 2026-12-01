@@ -9,7 +9,7 @@
   "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
   "totals": {
     "count": 46,
-    "bytes": 2458224,
+    "bytes": 2463736,
     "triangles": 3923,
     "categories": [
       "characters",
@@ -183,7 +183,7 @@
       "solid": false,
       "rigged": true,
       "units": "metres",
-      "sizeBytes": 190900,
+      "sizeBytes": 196412,
       "triangles": 141,
       "vertices": 423,
       "meters": {

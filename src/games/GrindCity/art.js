@@ -545,6 +545,10 @@ export function applyDeck(rig, style) {
     deck.emissive.setHex(style.glow)
     grip.color.setHex(style.tape)
     wheel.color.setHex(style.wheels)
+    if (rig.mats.art) { // #4315 real board: the underside stripe wears the glow
+        rig.mats.art.color.setHex(style.glow ? style.glow : 0xffffff)
+        rig.mats.art.emissive.setHex(style.glow)
+    }
 }
 
 // #3941 slice 17 — the rest of the fitout. `worn` is the resolved set from
@@ -554,8 +558,16 @@ export function applyDeck(rig, style) {
 // hangs on the rig; this only flips visibility and colours, never geometry.
 export function applyWear(rig, worn) {
     if (!rig || !rig.mats || !worn) return
+    rig.lastWorn = worn                       // #4315: the GLB rig re-dresses when it lands
     const m = rig.mats
-    if (rig.helmG) {
+    if (rig.hero) {
+        // #4315 — the real skater wears the fitout on its bones (helm dome
+        // over the baked cap; pads/shoes hang off the leg + arm joints). The
+        // primitive helm and cap stay parked; the knee/elbow arrays on the rig
+        // were swapped to the bone-mounted gear when the rig attached.
+        if (rig.heroHelm) rig.heroHelm.visible = worn.helm.id !== 'cap'
+        if (rig.heroCap) rig.heroCap.visible = worn.helm.id === 'cap'
+    } else if (rig.helmG) {
         m.helm.color.setHex(worn.helm.color)
         m.helm.metalness = worn.helm.metal
         m.helm.roughness = 0.55 - 0.3 * worn.helm.metal
@@ -743,6 +755,11 @@ export function poseSkater(rig, s, t, sq = 0) {
     // grindcheck pose tests carry no ankles — optional here, law elsewhere).
     const cq = 1 - D[2] * 0.8
     if (rig.ankles) for (const a of rig.ankles) a.scale.y = cq > 0.01 ? 1 / cq : 100
+    // #4315 — real skater: sample the pack's own clip for the state and
+    // compose the wind-blended channels onto the bones (rider.js). The
+    // primitive transforms written above ride on harmlessly: they belong to
+    // hidden boxes. A rig that never attached (no GLB) is untouched law.
+    if (rig.hero && rig.heroPoseFn) rig.heroPoseFn(s, D, twist, t)
     arms[0].rotation.x = D[4]; arms[1].rotation.x = D[5]
     arms[0].rotation.z = D[6]; arms[1].rotation.z = -D[7]   // landing pushes the arms wide (#3941 slice 8)
     arms[0].position.y = D[8]; arms[1].position.y = D[9]

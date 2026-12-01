@@ -46,6 +46,7 @@ if (MUTI > -1 && !MUT) {
         'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'plantnofloor', 'floorforall',
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
+        'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
@@ -814,6 +815,104 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
         !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+}
+
+// ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
+{
+    const RD = await import('../src/games/GrindCity/rider.js')
+    const T = await import('three')
+    const rdRaw = readFileSync(new URL('../src/games/GrindCity/rider.js', import.meta.url), 'utf8')
+    const cab15 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const art15 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const shelf15 = JSON.parse(readFileSync(new URL('../public/models/shelf.json', import.meta.url), 'utf8'))
+    const lic15 = readFileSync(new URL('../public/models/characters/LICENSE.txt', import.meta.url), 'utf8')
+    const glbBuf = readFileSync(new URL('../public/models/characters/skater-boy.glb', import.meta.url))
+    const glbJson = JSON.parse(glbBuf.slice(20, 20 + glbBuf.readUInt32LE(12)).toString('utf8'))
+    const THREE_URL = new URL('../node_modules/three/build/three.module.js', import.meta.url).href
+    const dataRider = (src) => import('data:text/javascript;base64,' + Buffer.from(
+        src.replace("from 'three'", `from '${THREE_URL}'`)).toString('base64'))
+    const CLIPMOD = MUT === 'riderclip' ? await dataRider(rdRaw.replace("'skate-grab' : 'skate-air'", "'skate-air' : 'skate-air'")) : RD
+    const POSEMOD = MUT === 'riderpose' ? await dataRider(rdRaw.replace('torsoCrouch: 0.50', 'torsoCrouch: 0')) : RD
+    const BOARDMOD = MUT === 'boardrig' ? await dataRider(rdRaw.replace('w.rotation.x = Math.PI / 2', 'w.rotation.z = Math.PI / 2')) : RD
+    // clip grammar: every sim state has a word, and the pack on the shelf
+    // actually carries every word the grammar can speak.
+    const ck = CLIPMOD.clipForState
+    ok('#4315 every state picks its own clip — tumble bails, grabbed air reaches, free air flies, stall crouches, rails/manuals/cruise ride, and a parked skater stands',
+        ck({ phase: 'tumble' }) === 'die' && ck({ phase: 'play', air: true, airTrick: { grab: 'Indy' } }) === 'skate-grab'
+        && ck({ phase: 'play', air: true, airTrick: null }) === 'skate-air' && ck({ phase: 'play', stall: {} }) === 'crouch'
+        && ck({ phase: 'play', grind: {} }) === 'skate' && ck({ phase: 'play', manual: {} }) === 'skate'
+        && ck({ phase: 'play', speed: 5 }) === 'skate' && ck({ phase: 'play', speed: 0 }) === 'skate-stand')
+    const packClips = new Set((glbJson.animations || []).map(a => a.name))
+    const packNodes = new Set((glbJson.nodes || []).map(n => n.name))
+    ok('#4315 the pack owns what the grammar speaks — all six state clips and all seven bones ship in skater-boy.glb',
+        ['die', 'skate-grab', 'skate-air', 'crouch', 'skate', 'skate-stand'].every(c => packClips.has(c))
+        && ['root', 'leg-left', 'leg-right', 'torso', 'arm-left', 'arm-right', 'head'].every(b => packNodes.has(b)))
+    // pose grammar on a fake sampler: crouch compresses and folds, twist
+    // looks over, a grab hand reaches out, switch mirrors which one.
+    const I4 = [0, 0, 0, 1]
+    const base7 = () => ({ root: { p: [0, 0, 0], q: I4 }, 'leg-left': { q: I4 }, 'leg-right': { q: I4 }, torso: { q: I4 }, 'arm-left': { q: I4 }, 'arm-right': { q: I4 }, head: { q: I4 } })
+    const Cc = (c = 0.3, lean = 0, rz0 = 0.35, rz1 = 0.35, rx0 = 0, rx1 = 0) => [0, 0, c, lean, rx0, rx1, rz0, rz1, 0, 0]
+    const qt = (t) => POSEMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
+    ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over',
+        qt().root.p[1] < -0.01 && qt()['leg-left'].q[0] < -0.05 && qt()['leg-right'].q[0] < -0.05
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0.14), 0.7, 0, 0, undefined); return t.torso.q[0] > 0.1 && t.torso.q[1] > 0.05 && t.head.q[1] > 0.03 })()
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0), 0, 0, 0, undefined); return Math.abs(t.torso.q[0]) < 1e-9 && Math.abs(t.root.p[1]) < 1e-9 })())
+    ok('#4315 a grab hand reaches the deck and switch mirrors the reach — the free arm never follows it out',
+        (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
+    // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
+    const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
+    const bRig = () => ({ deck: new T.Group(), mats: mkMats(), wheels: [] })
+    const br = bRig()
+    BOARDMOD.buildRealBoard(br)
+    ok('#4315 the board is real — a dished kicked deck with grip, metal trucks and FOUR wheels that honour the spin contract (rotation.x caps the axle; rotation.y rolls)',
+        br.wheels.length === 4 && br.wheels.every(w => Math.abs(w.rotation.x - Math.PI / 2) < 1e-6)
+        && new Set(br.wheels.map(w => `${Math.sign(w.position.x)}:${Math.sign(w.position.z)}`)).size === 4
+        && br.deck.children.length >= 12 && !!br.mats.truck)
+    const nOnce = br.deck.children.length
+    BOARDMOD.buildRealBoard(br)
+    ok('#4315 the board swaps once — a second attach is a no-op (wheels never double onto the spin list)',
+        br.deck.children.length === nOnce && br.wheels.length === 4)
+    // provenance + wiring laws
+    const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
+    const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')
+    ok('#4315 the rig is a shelf citizen — CC0 Kenney Mini Skate, sha-verified provenance in LICENSE, entry in shelf.json',
+        !!shelfBoy && shelfBoy.license === 'CC0-1.0' && /Kenney: Mini Skate/.test(shelfBoy.pack)
+        && /Mini Skate \(1\.2\)/.test(lic15) && /CC0 1\.0 Universal/.test(lic15)
+        && /skater-boy\.glb\s*<- character-skate-boy\.glb\s+sha256 f2540556/.test(lic15))
+    ok('#4315 the cabinet straps the rig on without waiting — both bodies attach async (the primitives ride until the GLB lands) and the load failure parks as heroFailed, never as a hole',
+        /attachRider\(rig\)/.test(cabSrc) && /attachRider\(ghostRig, \{ ghost: true \}\)/.test(cabSrc)
+        && !/await attachRider/.test(cabSrc) && /rig\.heroFailed = true/.test(rdRaw)
+        && /models\/characters\/skater-boy\.glb/.test(rdRaw))
+    // the poseSkater hook: wind-blended D (all ten channels) reaches the rider
+    const ARTMOD = MUT === 'riderhook' ? await import('data:text/javascript;base64,' + Buffer.from(
+        art15.replace('rig.hero && rig.heroPoseFn', 'false && rig.hero && rig.heroPoseFn')
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+            .replace(/from '\.\/(park|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+            .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
+    ).toString('base64')) : await import('../src/games/GrindCity/art.js')
+    let hookCalls = []
+    const hRig = {
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } }, head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+        hero: {}, heroPoseFn: (s, D, twist, t) => hookCalls.push({ crouch: D[2], rz: [D[6], D[7]], twist, t, len: D.length }),
+    }
+    ARTMOD.poseSkater(hRig, { x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: { t: 0.4, grab: 'Indy', flip: 0, flipRot: 0, spin: 0, rot: 0 }, sw: false }, 1.0)
+    ok('#4315 the hook is the wind, not a side channel — poseSkater hands the rider the full 10-channel blended D, the twist and the clock, once per frame, and a rig without a rider pays nothing',
+        hookCalls.length === 1 && hookCalls[0].len === 10 && hookCalls[0].t === 1.0
+        && hookCalls[0].crouch > 0.1 && hookCalls[0].rz[0] > 1.5)
+    const hRig2 = { ...hRig, hero: undefined, heroPoseFn: undefined }
+    hookCalls = []
+    ARTMOD.poseSkater(hRig2, { x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: null, sw: false }, 1.0)
+    ok('#4315 fallback is free — no hero attached, zero pose hooks fire (the box skater still owns every frame)',
+        hookCalls.length === 0)
 }
 
 // ── #3941 slice 11 — the city around the plaza + the first-run coach (#3964 findings 4+7) ──
