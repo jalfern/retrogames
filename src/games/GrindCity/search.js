@@ -77,6 +77,26 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // spends the feed on the wiggle and the rim seeps over unpaid — no press ever
 // cashes on that shape (probe-measured: the V5 line pays gems instead of verbs).
 // planner.js stays byte-identical; wp 7 (the plant's route anchor) unmoved.
+// #3941 slice 53 — THE ROOF LINE, RIDING. The deck has hung above the attract
+// since #3246, and slice 46 parked wp 16 on its NOSE (z 16.5): the plant pop
+// carried the rider to z ≈16.4 and wp 17 turned it home before the deck's own
+// prize row — the four gems along z = 18 — ever entered its reach. Measured
+// first (rule 8): the arrival is 2.5–2.9 m/s ON the deck, and drive()'s own
+// push law (flat, <5) walks it north — a push-line, not the crawl slice 48
+// refused (min roof-grounded speed 2.3, five seeds identical). So wp 16 now
+// asks for the gem row itself (−16,18) and a fresh waypoint runs the line WEST
+// along the coping to (−21,18): the attract rides the park's second line for
+// ~115 ticks and banks its two middle gems (+200, t2066/t2309-ish). The far
+// gems (−26/−11,18) stay player-only — measured, not assumed: a wp that only
+// kisses the deck (z 16.5 r 2.0) spends 194 ticks and collects NOTHING; the
+// row IS the prize or the leg is dead weight. The roof-CREST plant stays
+// player-only exactly as slice 52 left it — the searched press still sits at
+// z ≈11.5/slope 0.72 (wall branch) and the deck-bound line crosses the lip
+// band below PLANT_SPEED: a crawl is not a plant, and the lip candidates the
+// probe offered never beat the base on the line's own value law. planner.js
+// byte-identical; sim, RUN_V and every other verb's pins untouched. The
+// searched line re-grounds at **28446/t2360**: +200 is exactly the two gems,
+// +115 the deck ride; witness v0 stays 19530/t1035.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
@@ -97,7 +117,9 @@ const WP_V3 = [
                                     // wall toe z≈8) — southbound at ~6 into the quarterpipe base
     { x: -15.2, z: 13.6, r: 1.0 },  // INTO the face — slope crosses PLANT_SLOPE at z≈11.2;
                                     // consumed during the plant's climb/air leg
-    { x: -15.7, z: 16.5, r: 1.8 },  // roof deck — reached riding up after the plant pays (the crest line)
+    { x: -16.0, z: 18.0, r: 1.2 },  // slice 53 — the deck's gem row: ride up the nose, push to z 18,
+                                     // bank the (-16,18) gem — the roof line's prize, not its doorstep
+    { x: -21.0, z: 18.0, r: 1.2 },  // slice 53 — run the line WEST along the coping to the second gem
     { x: -14.5, z: 11.5, r: 2.2 },  // roll over the north crest: the face pays ~8 m/s, northbound
     { x: -12, z: -1, r: 1.9 },      // letter A — the closing letter, the win fires here
     { x: -2, z: 12, r: 5.0 },      // cruise tail
