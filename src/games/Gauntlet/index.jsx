@@ -909,6 +909,10 @@ const GauntletGame = () => {
             const px = VW + MAP_MARGIN, py = MAP_MARGIN, s = MAP_CELL
             ctx.fillStyle = '#05050c'
             ctx.fillRect(px - 2, py - 2, W * s + 4, H * s + 4)
+            // #4298: the map wears its own frame — a crisp slate border makes the
+            // instrument read at a glance instead of melting into the column.
+            ctx.strokeStyle = '#3d4961'
+            ctx.strokeRect(px - 2.5, py - 2.5, W * s + 5, H * s + 5)
             const h = selfEnt()
             const map = gs.explored[gs.level]
             for (let r = 0; r < H; r++) {
@@ -928,7 +932,9 @@ const GauntletGame = () => {
                                         : ch === 'L' ? '#ffd23f'
                                             : ch === 'P' || ch === 'p' ? '#e08fff'
                                                 : ch === 'S' ? '#ffe27a'
-                                                    : ch === 't' ? '#7d5233' : '#1a2436'
+                                                    // #4298: explored floor lifted off the ink — walked
+                                                    // passages read as open space, walls stay the lit rails
+                                                    : ch === 't' ? '#7d5233' : '#26374f'
                     }
                     ctx.fillRect(px + c * s, py + r * s, s, s)
                 }
