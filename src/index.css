@@ -283,6 +283,34 @@ select,
   }
 }
 
+/* #4419 ULTIMA art pass — the glass outlives the boot card. The card already
+   speaks CRT glass (#4227) and the bezel is machined (#4384), but every glass
+   layer used to leave when the card cleared, so the running game sat
+   pixel-still in a machine that promised a tube. These drive the DosShell
+   screen glass (scanlines + copper phosphor breath), motion-safe — the same
+   shared-chrome pattern as z-crt-roll. Roll shifts one pitch per loop so the
+   repeating scanline pattern loops seamlessly; the breath is a full cycle. */
+@keyframes dos-crt-roll {
+  from {
+    background-position-y: 0;
+  }
+
+  to {
+    background-position-y: 3px;
+  }
+}
+
+@keyframes dos-crt-breathe {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
 @keyframes z-crt-flicker {
   0%,
   100% {
