@@ -2689,3 +2689,49 @@ boardslide keeps feet level while the deck lies sideways); the baked cap sits
 under the purchased helmet dome; the girl body waits for shelf headroom; the
 push-kick leg is not yet animated (the pack's walk clips fight the welded
 stance — one foot on the deck is the safer read).
+## Ride the secret bowl (#3941 slice 47): the attract skates the hidden park
+
+- The classics' attract lines always skated the hidden part of the park, and
+  this park has one: the bowl east of the plaza (#3246), off every driven line.
+  v3 now rides it. Trench landing (~7.5 m/s, letter E banked) → east past the
+  trench corner → pour down the bowl's NW rim → floor line across the gem
+  hoard → far-rim climb, where slice 35's plant gate opens on the bowl's own
+  geometry (measured slope 0.74 at pre-tax 3.11 m/s) → the pop arcs above the
+  lip (apex 0.32 m over level) and pays on the rim transition it lands back on
+  (Big Air + WallPlant + Revert) → drains west through the hoard → pushed
+  plaza leg → the classic pipe leg intact (K, coping Nosegrab + Revert,
+  east-rim exit, corridor, slice 46's quarterpipe plant, roof, crest, letter A,
+  win). The attract teaches WALL PLANT at TWO sites, the secret wall and the
+  quarterpipe.
+- **The honest shape:** waypoint 7 sits past the rim, but the rim can also be
+  seeped over without a press (measured: 27 ticks, h ≈ 0, nothing paid) — the
+  plant BUYS the exit, it does not rescue it: the line's own value law prices
+  the pressed rollout +1090 pts over the base at the gate, five seeds identical
+  (the commit bar is 40). One more honest number: the rim entry launches
+  (drop-away law), which spends the drop into vy, not vx — bowl feed is driven
+  entry + net rim-to-press drop, measured 3.1 m/s at the gate (quarterpipe
+  3.3; both clear PLANT_SPEED 3.0, and pump keeps adding while the face holds).
+- **Firsts:** v3 is the first line in the game to find the SECRET SPOT
+  (secretFound true; 3 of the 6 hoard gems lie on its floor line). The witness
+  never nears the hole (min r² ≈ 23 off centre; its one gem is a far plaza
+  corner).
+- **Harness:** grindcheck ALL GREEN re-ground — searched pin 26292/t1892 →
+  26790/t2872 (every searched law carries this amendment's reason; net +498:
+  the bowl plant, its Big Air and Revert and the hoard gems pay more than the
+  coping pop lost at the slower re-entry, and the detour is ~16 s of line).
+  Commits re-pinned 262/331/760/1945/2388 (gap, Manual720, BOWL plant, coping
+  pop, quarterpipe PLANT). The slice-46 exactly-one-plant law is amended to two
+  sites, event and payoff both. New slice-47 laws: secret spot + hoard (searched
+  3, witness never inside r² ≤ 5), two-site plants with letters holding across
+  both (press #1 inside the hole r² < 1, apex above lip level, paid on the rim
+  transition; press #2 at the quarterpipe), and the value-law exit margin ≥ 1000
+  at wp 7. New mutant `bowlgate` (bowl candidate route-gate → false) caught;
+  `plantgate` now kills both gates (2 red). Witness v0 19530/t1035 stays
+  byte-identical — planner.js untouched byte-for-byte.
+- **Honest gaps left:** the westbound leg after the bowl drain is pushed
+  (≈3.4–5 m/s, t 1130→1770) — the plant buys height with horizontal drive
+  (KEEP 0.45), so the drain is honest but it is the line's slowest stretch.
+  And the bowl pop rides 0.32 m above the lip — it lands back on its own wall,
+  not on the plaza beyond the hole; a cresting bowl exit wants ~1.5 m/s more
+  entry than the trench landing feeds. Both stay player-only, like every
+  roof-crest before them.

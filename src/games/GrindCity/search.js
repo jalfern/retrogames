@@ -43,11 +43,39 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // landing, K the pipe floor, A closes after the wall). planner.js stays
 // byte-identical — WP, the witness line, the rail/spot choreography are the
 // planner's, none of them moves.
+// #3941 slice 47 — THE SECRET BOWL. The classics' attract modes always skated
+// the hidden part of the park, and this park has one: the bowl east of the
+// plaza, off every driven line (#3246). v3 now rides it. The trench landing
+// (~7.5 m/s, letter E banked) runs EAST past the trench corner and pours down
+// the bowl's NW rim through the gem hoard; the far rim climb is the plant's
+// own gate rewritten in bowl geometry — slope crosses PLANT_SLOPE at r≈0.75
+// (the (1−r²)^0.7 wall steepens toward vertical at the rim), height ≈ −1.35 m,
+// and the rim-to-press drop hands back 2·G·1.35 ≈ 35 m²/s² on top of the
+// driven entry, so speed at the gate is far above PLANT_SPEED 3.0 (pump adds
+// more). The plant pops the board over the lip and pays on the rim transition
+// it lands back on (the Revert is the rim cashing the plant), then the line
+// drains west through the hoard, pumping, back into the classic pipe leg
+// that slice 46 left intact. The honest shape: waypoint 7 sits past the rim,
+// and the rim can be seeped over without the plant (measured: 27 ticks, h≈0,
+// nothing paid) — the plant commits because it BUYS the exit: the same escape
+// priced by the line's own value law is worth ~1090 pts more pressed (plant +
+// Big Air + Revert, five seeds identical). Waypoint 7 exists so the route
+// asks the question; the rollout answers before the press. Letter order is
+// untouched (E lands before the detour, K and A after it) and the quarterpipe
+// plant of slice 46 stays — the attract now teaches WALL PLANT at TWO sites,
+// the quarterpipe AND the secret wall. planner.js still byte-identical.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
     { x: 4, z: 3.2, r: 1.5 },       // kicker lip — launch the trench on drop-in speed
     { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
+    { x: 14.5, z: 11.0, r: 2.6 },   // slice 47 — east past the trench corner, the bowl run
+    { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
+    { x: 26.0, z: 6.5, r: 2.0 },    // floor line across the secret gems
+    { x: 31.2, z: 3.0, r: 2.0 },    // past the SE rim — the climb/PLANT leg; the pop
+                                     // carries the board to this point mid-air, and the line drains west through the hole
+    { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
+    { x: -4.0, z: 3.0, r: 3.5 },    // mid plaza
     { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
     { x: -35, z: -3.8, r: 1.2 },    // letter K at the U-turn apex on the floor
     { x: -44, z: 0, r: 2.4 },       // far coping — pop (slice-46's grab fix pays it), the U-turn reverses east
@@ -95,7 +123,7 @@ export function makeSearchBot(start = {}) {
         i: start.i ?? 0, cool: 0, rc: 0, nSearch: 0, nCommit: 0,
         wasAir: false, wasGrind: false,
         sched: null, sc: 0,          // committed overlay words
-        mDone: false, rDone: false, cDone: false, gDone: false, pDone: false,
+        mDone: false, rDone: false, cDone: false, gDone: false, pDone: false, bpDone: false,
     }
 }
 
@@ -119,7 +147,7 @@ export function drive(s, bot) {
         if (s.lastSlope > 0.18 && !s.air) pad.b = true
         return pad
     }
-    if (bot.i === 6 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 7
+    if (bot.i === 12 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 13
     if (bot.i < WP_V3.length) {
         const w = WP_V3[bot.i]
         if (Math.hypot(s.x - w.x, s.z - w.z) < w.r) bot.i++
@@ -214,7 +242,26 @@ function candidates(s, bot) {
     // the crest clearance, the banked WallPlant at the clean landing (pay()
     // line 663 — a bail returns null and dies by the law every air obeys),
     // and the clock the KEEP-scrubbed ride costs after it.
-    if (bot.i === 9 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.pDone) {
+    // #3941 slice 47 — THE SECRET BOWL plant. Same sim gate as the quarterpipe
+    // press (grounded, slope ≥ PLANT_SLOPE, speed ≥ PLANT_SPEED), but spelled on
+    // the bowl's far rim while the route homes on waypoint 7 — a point past the
+    // rim that no climb reaches WITHOUT the plant. The candidates are the same
+    // 1-tick A edges at 0–3; the rollout prices the pop out of the hole (plant
+    // event on the wall, plant:paid on the plaza landing, the westbound leg it
+    // buys). The base rollout is the honest counterfactual — circling the bowl —
+    // so this gate commits the plant or the attract visibly stalls in the hole.
+    if (bot.i === 7 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.bpDone) {
+        const c = []
+        for (const off of [0, 1, 2, 3]) {
+            const w = []
+            for (let t = 0; t < off; t++) w.push(0)
+            w.push(16)                       // A rising edge on the bowl wall
+            w.push(0)
+            c.push(w)
+        }
+        return { kind: 'plantb', cands: c, hz: 240 }
+    }
+    if (bot.i === 15 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.pDone) {
         const c = []
         for (const off of [0, 1, 2, 3]) {
             const w = []
@@ -225,7 +272,7 @@ function candidates(s, bot) {
         }
         return { kind: 'plant', cands: c, hz: 240 }
     }
-    if (bot.i === 6 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
+    if (bot.i === 12 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
         const c = []
         for (const off of [0, 2, 4, 6]) { c.push(popSched(off, true, false)); c.push(popSched(off, true, true)) }
         c.push(popSched(2, false, false))
@@ -419,6 +466,7 @@ export function searchPad(s, bot) {
                 if (trig.kind === 'coping') bot.cDone = true
                 if (trig.kind === 'rail') bot.rDone = true
                 if (trig.kind === 'plant') bot.pDone = true
+                if (trig.kind === 'plantb') bot.bpDone = true
                 if (bot.sched.length <= 1) bot.sched = null
                 const p = drive(s, bot)
                 if (!s.grind && !s.stall) {
