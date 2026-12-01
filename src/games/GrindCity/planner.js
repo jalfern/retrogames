@@ -141,10 +141,16 @@ function botInner(st, bot) {
     // v1 adds the FLIP — the pump holds B up the kicker face, so the press
     // waits for the first airborne tick that arrives with B released, giving a
     // real rising edge; the 57-tick gap air then clears the 300° bail floor.
+    // #4307 — the FLIP loop holds B through the catch: the sim extends the
+    // flip exactly once at 360° (cap ×2, the Double Flip) and clamps flat at
+    // 720°, so the hold rides the first catch and releases at the 720 clamp
+    // (turns === 2) — one bot-side press (the flipF latch, unchanged), the
+    // landing stays un-pressed and never soft-pushed.
     if (bot.gseq > 0) {
         bot.gseq++
         if (bot.gseq === 1) pad.a = true
         if (bot.v === 1 && st.air && !bot.flipF && !bot.bWas) { pad.b = true; bot.flipF = true }
+        else if (bot.v === 1 && st.air && bot.flipF && (st.airFlipTurns || 1) < 2) pad.b = true
         if (bot.gseq >= 10 && st.z < 8.2) pad.a = true
         if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
     } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {
