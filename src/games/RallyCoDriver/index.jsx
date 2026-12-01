@@ -47,8 +47,8 @@ const KM_PER_UNIT = 0.15 * 3.6 * 60 // v (units/tick) -> km/h at 60 Hz
 // roadside scenery catches the headlights within reach. All screen-space
 // presentation; sim.js is never touched here.
 const NIGHT_SKY = ['#0b1322', '#070c16', '#05070d', '#04060a'] // far -> near (rule 3: skies have gradients)
-const HORIZON_GLOW = 'rgba(96,118,158,0.16)' // dusk band where the sky meets the far tree-line
-const STAR_MIN_A = 0.2 // low-contrast screens must still read the stars
+const HORIZON_GLOW = 'rgba(96,118,158,0.26)' // dusk band where the sky meets the far tree-line
+const STAR_MIN_A = 0.3 // low-contrast screens must still read the stars
 const LIT_TREE = '#1e2a3b' // moon/headlight rim on the road-facing flank
 const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
@@ -768,6 +768,22 @@ export default function RallyCoDriver() {
             return d
         }
 
+        // the horizon mass: seeded jagged silhouette peaks, stable per stage,
+        // never the sim's rng. Atmosphere, not set-dressing.
+        const ridgeCache = new Map()
+        const ridgeFor = (seed) => {
+            let r = ridgeCache.get(seed)
+            if (!r) {
+                const rng = mulberry32((seed ^ 0x77e19) | 0)
+                r = []
+                for (let i = 0; i < 13; i++) {
+                    r.push({ x: (i / 12) * W + (rng() - 0.5) * 24, h: 8 + rng() * 22 })
+                }
+                ridgeCache.set(seed, r)
+            }
+            return r
+        }
+
         // the sky over a stage: seeded, so the stars are the same stars all
         // stage (and every replay). Kept to the top band, where the glow reads
         // as a distant horizon; size and alpha give them a little hierarchy.
@@ -819,6 +835,30 @@ export default function RallyCoDriver() {
                 ctx.fillStyle = '#cfd9ee'
                 ctx.fillRect(st.x, st.y, st.s, st.s)
             }
+            ctx.globalAlpha = 1
+            // far ridge along the horizon: a jagged dark mass the glow
+            // sits over; stars draw behind the silhouette, never over it
+            const ridge = ridgeFor(g.seed)
+            ctx.globalAlpha = skyL * 0.9
+            ctx.fillStyle = '#0a111e'
+            ctx.beginPath()
+            ctx.moveTo(0, H * 0.44)
+            for (const p of ridge) ctx.lineTo(p.x, H * 0.44 - p.h)
+            ctx.lineTo(W, H * 0.44)
+            ctx.closePath()
+            ctx.fill()
+            // a cool rim on the ridge edge, so the mass reads as land, not void
+            ctx.globalAlpha = skyL * 0.55
+            ctx.strokeStyle = 'rgba(148,168,200,0.6)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            for (let i = 0; i < ridge.length; i++) {
+                const p = ridge[i]
+                const ry = H * 0.44 - p.h
+                if (i === 0) ctx.moveTo(0, ry)
+                else ctx.lineTo(p.x, ry)
+            }
+            ctx.stroke()
             ctx.globalAlpha = 1
 
             const pts = roadPts(g)
@@ -1153,8 +1193,8 @@ export default function RallyCoDriver() {
             {
                 const stName = (CURATED.find((c) => c.seed === g.seed) || {}).name || `SEED ${g.seed}`
                 ctx.textAlign = 'center'
-                ctx.font = 'bold 9px monospace'
-                ctx.fillStyle = g.weather === 'rain' ? '#7ec8ff' : g.weather === 'mist' ? '#a9b8d8' : '#8b93a3'
+                ctx.font = 'bold 10px monospace'
+                ctx.fillStyle = g.weather === 'rain' ? '#7ec8ff' : g.weather === 'mist' ? '#b9c9e8' : '#a3afbe'
                 ctx.fillText(`${stName} · ${g.weather.toUpperCase()}`, W / 2, 15)
             }
             // lap + time — chrome clearance (#4077): PAUSE/PADS ride y 5–27 and
@@ -1260,8 +1300,18 @@ export default function RallyCoDriver() {
         const drawAttract = (g) => {
             drawWorld(g)
             // dim the world so the title owns the frame
-            ctx.fillStyle = 'rgba(4,6,12,0.55)'
+            ctx.fillStyle = 'rgba(4,6,12,0.72)'
             ctx.fillRect(0, 0, W, H)
+            // poster scrim: the stacked title owns the middle band — the
+            // ghosted scene peeks above and below it (ART: text never sits on the scene)
+            ctx.beginPath()
+            if (ctx.roundRect) ctx.roundRect(6, 68, W - 12, 174, 8)
+            else ctx.rect(6, 68, W - 12, 174)
+            ctx.fillStyle = 'rgba(4,7,13,0.84)'
+            ctx.fill()
+            ctx.strokeStyle = 'rgba(255,244,214,0.14)'
+            ctx.lineWidth = 1
+            ctx.stroke()
             ctx.textAlign = 'center'
             ctx.font = 'bold 26px monospace'
             ctx.fillStyle = '#dcd8cc'
