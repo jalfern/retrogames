@@ -2829,3 +2829,45 @@ stance — one foot on the deck is the safer read).
   hearing OFF THE MAP!. **New mutant `hoardline`** (wp6 walked back to slice
   47's position) caught — the richer take lives in the ROUTE, not the physics.
   `npm run grindcheck` is the gate; `--mutate hoardline` proves the row bites.
+
+## The plant pays its roll back (#3941 slice 49): the drain stops crawling
+
+- **The fourth #3406 factor.** Jon's note — "need more inherent momentum. i
+  kinda stall out" — got push (s29), carry (s31) and the carve brake (s33);
+  the scar the richer bowl line still carried was the plant itself: KEEP 0.45
+  spent 55 % of the horizontal drive at every plant, and slice 47/48's honest
+  gap named the result — the westbound drain after the bowl plant is the
+  line's slowest stretch. A real rock n' roll pays the exit back: the lip
+  throws you onto the transition and you ride away with it. So
+  **PLANT_KEEP 0.45 → 0.55** — the height stays bought (PLANT_GAIN, the climb
+  convert, the tax order, all untouched), but the landing keeps its roll.
+- **Measured, five seeds identical (the bank is frozen — momentum shows up as
+  time, slice 33's doctrine):** the landing dip off the bowl plant lifts
+  2.00 → 2.45 m/s, the drain push-leg's ground mean 4.68 → 4.86 m/s, the leg
+  runs 1014 → 982 ticks, and the whole line finishes 2584 → 2504 ticks at the
+  SAME bank: 27179 pts, commits 262/331/566/1615/2059 (everything upstream of
+  the plant rides tick-identical; the coping pop and the quarterpipe plant
+  arrive 32 ticks earlier), letters S-T-E-K-A, two plants, two paid, zero
+  bails. The rim value law still margins 1719 pts (was 1727 — the pressed
+  rollout lands hotter but the 240-tick horizon closes a hair sooner): the
+  plant still BUYS the exit, not rescues it.
+- **One honest retune:** slice 35's bail scenario enters at 7 m/s (was 6) —
+  with the roll kept, the blind landing reaches the deck instead of the wall,
+  so the boundary where a blind flip gets eaten moved with the drive. The
+  ORDER of that law did not move: bail still returns above the payout.
+- **Honest gaps left:** the drain is faster but it is still the park's slowest
+  leg (mean 4.86 vs the pipe leg's 7+) — the plaza between the bowl and the
+  kicker stays a push stretch, and the plant landing dip is still sub-2.5 m/s;
+  a plaza that ends the crawl is geometry work, not a constant. The roof-crest
+  plant stays player-only (the gap-first feed still brings ≈3.3 at that gate).
+- **Harness:** grindcheck ALL GREEN re-ground — searched pin 27179/t2584 →
+  27179/t2504 across 31 rows; slice-35 laws re-ground to KEEP 0.55 (gate
+  regex, height law: pumped climb leaves the wall at ~2.4, bites at >0.6×);
+  NEW slice-49 drain law (dip ≥ 2.30, mean ≥ 4.78, leg ≤ 995, five seeds);
+  new mutant `plantkeep` (KEEP walked back to 0.45) caught 3 red, and the
+  plant family re-swept — plantgate 2, plantgain 4, plantpay 3, plantfloor 1,
+  plantnofloor 1, bowlgate 1, hoardline 1, grabedge 1 — all caught. The
+  witness v0 19530/t1035 stays byte-identical (planner.js untouched).
+  `npm run grindcheck` is the gate; `--mutate plantkeep` proves the row bites.
+  Real Chrome: `npm run grindhold` 6/6 — the thinker still rides the plain
+  manual, pays OFF THE MAP! +6071, zero page errors.
