@@ -90,6 +90,7 @@
     "bombcheck": "node scripts/bombcheck.mjs",
     "bonsaicheck": "node scripts/bonsaicheck.mjs",
     "auroracheck": "node scripts/auroracheck.mjs",
+    "cranescheck": "node scripts/cranescheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
     "defusecheck": "node scripts/defusecheck.mjs",
     "defuselinkcheck": "node scripts/defuselinkcheck.mjs",

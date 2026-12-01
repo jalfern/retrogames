@@ -120,6 +120,8 @@ peaks then rests, flake drift.
 - `aurora.html` — AURORA, volumetric northern lights over a frozen lake with
   reflected curtains, etched skaters' trails, and tap-to-ripple geomagnetic light
   waves in WebGL2 (guest Gemini 4 Neon build), below.
+- `cranes.html` — ORIZURU, interactive 3D origami crane workshop with living
+  fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -521,3 +523,34 @@ sky, reflected aurora on the frozen lake, etched skaters' trails visible in
 foreground ice, tap-to-ripple spawns wavefront and measurably brightens the
 aurora + reflection, drag-to-look updates pose, phone 390×844 layout & HUD
 clearance, and demo law).
+
+## cranes.html engine notes (ORIZURU)
+
+Guest Gemini 4 Neon build: an interactive 3D origami crane workshop in raw
+zero-library WebGL2 (single self-contained HTML file, zero external libraries
+or image/audio assets).
+
+How it works: a sunlit Japanese timber-and-tatami workshop with glowing
+translucent shoji screens (animated swaying bamboo silhouettes), a hinoki
+cypress workbench with an indigo linen folding mat, fanned stack of seven
+traditional washi papers, bamboo bone folder, steaming ceramic yunomi teacup,
+hanging senbazuru silk threads, volumetric sunbeams, and a 1024² 3×3 PCF
+directional shadow map. Nine continuous 3D articulated origami steps
+(diagonal fold, quarter triangle, squash square base, 22.5° kite folds, petal
+bird base, slim neck & tail, inside reverse fold, crane head beak, and wing
+spread/body inflation) let the user either drag each active 3D crease handle
+continuously or tap/press Space to fold. Finishing Step 9 shares the exact
+articulated crane mesh (two-segment bending wings, inflated pyramid body,
+raised neck/beak and tail, double-sided procedural washi patterns with
+subsurface backlit glow) as the crane lifts off the mat and joins the living
+boids/thermal-gliding flock fluttering around the room. Synthesized Web Audio
+adds paper rustle, crease press, ascending pentatonic koto plucks, and soft
+wing flaps on first interaction. `window.__cranesTest` exposes `ready`,
+`frames`, `state`, `setStep`, `advanceStep`, `completeCrane`, `setPaper`,
+`setCameraMode`, `setCamera`, `handleScreenPos`, and `audit`.
+
+Verified by `npm run cranescheck`: demo law, index card href, boot with zero
+errors, all 9 fold stages finite and geometrically distinct, drag-to-fold +
+tap/step completion launching a new user crane into the living flock, wingbeat
+and flight displacement, paper palette switching, camera orbit/room view,
+mute toggle, and 390×844 phone portrait layout clear of `#credits-tag`.
