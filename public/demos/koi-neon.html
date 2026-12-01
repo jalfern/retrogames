@@ -1,0 +1,3779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>NISHIKIGOI — Living Woodblock Koi Pond</title>
+<style>
+  :root {
+    --ink: #1a1d21;
+    --paper: #f3ece0;
+    --vermilion: #d94a36;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #142228;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #pond {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+  #hud {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 6;
+    pointer-events: none;
+    font: 10px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: rgba(246, 240, 228, .86);
+    text-shadow: 0 1px 4px rgba(8, 14, 18, .85), 0 0 12px rgba(8, 14, 18, .65);
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: rgba(10, 18, 22, .38);
+    border: 1px solid rgba(244, 236, 222, .14);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  #hud b {
+    color: #f6c28b;
+    letter-spacing: .28em;
+    font-weight: 700;
+  }
+  #controls {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 6;
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .pill {
+    appearance: none;
+    min-height: 32px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(244, 236, 222, .22);
+    background: rgba(12, 20, 24, .54);
+    color: rgba(246, 240, 228, .84);
+    font: 9px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    cursor: pointer;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    transition: color .2s, border-color .2s, background .2s;
+  }
+  .pill:hover {
+    color: #fff;
+    border-color: rgba(235, 114, 86, .75);
+    background: rgba(18, 28, 34, .74);
+  }
+  .pill[aria-pressed="true"] {
+    border-color: rgba(240, 182, 112, .65);
+    color: #ffe2bc;
+  }
+</style>
+</head>
+<body>
+<canvas id="pond" aria-label="Interactive Japanese woodblock koi pond"></canvas>
+<div id="controls" role="toolbar" aria-label="Pond atmosphere controls">
+  <button class="pill" id="btn-theme" type="button" title="Cycle garden light (T)">DAY</button>
+  <button class="pill" id="btn-sound" type="button" aria-pressed="false" title="Toggle pond sound (M)">SOUND OFF</button>
+</div>
+<div id="hud"><b>NISHIKIGOI</b> · TAP WATER TO RIPPLE · [T] LIGHT · [M] SOUND</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================================
+   * 1. SEEDED PRNG & MATH UTILITIES
+   * ========================================================================= */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = mulberry32(20261201);
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const wrapAngle = (a) => {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  };
+  const dist2 = (ax, ay, bx, by) => {
+    const dx = ax - bx, dy = ay - by;
+    return dx * dx + dy * dy;
+  };
+  const hypot = Math.hypot;
+
+  /* =========================================================================
+   * 2. LIGHTING THEMES (SHIN-HANGA MINERAL PALETTES)
+   *    Inspired by Kawase Hasui, Ohara Koson & Hiroshi Yoshida woodblock prints
+   * ========================================================================= */
+  const THEMES = {
+    day: {
+      id: 1, label: 'DAY',
+      shallow: '#2f6564', mid: '#1c444c', deep: '#0e2430', abyss: '#091822',
+      pebbleLight: '#8b8f84', pebbleMid: '#5a6868', pebbleDark: '#2d3b42',
+      skyTop: [0.58, 0.72, 0.76], skyBot: [0.88, 0.87, 0.80],
+      causticTint: [0.88, 0.95, 0.86], causticAmp: 0.24,
+      reflStrength: 0.24, specColor: [1.0, 0.96, 0.86],
+      lanternGlow: 0.22, duskFactor: 0.0,
+      mapleLeaf: ['#b93629', '#d24a32', '#95271f', '#e0683c'],
+      mossLight: '#6b8048', mossDark: '#3f512e',
+      stoneLight: '#8a8981', stoneMid: '#646662', stoneDark: '#3a3e40',
+      paperTint: [0.97, 0.94, 0.88],
+      shadowColor: 'rgba(6, 16, 24, 0.34)',
+      waterDepthRgb: [16, 46, 56],
+    },
+    morning: {
+      id: 0, label: 'MIST',
+      shallow: '#456f72', mid: '#2a5059', deep: '#17313d', abyss: '#0f222c',
+      pebbleLight: '#979b94', pebbleMid: '#68777a', pebbleDark: '#394850',
+      skyTop: [0.70, 0.79, 0.82], skyBot: [0.95, 0.92, 0.88],
+      causticTint: [0.92, 0.96, 0.96], causticAmp: 0.14,
+      reflStrength: 0.34, specColor: [0.98, 0.97, 0.94],
+      lanternGlow: 0.36, duskFactor: 0.12,
+      mapleLeaf: ['#c2453a', '#d85c48', '#9c322a', '#e27b58'],
+      mossLight: '#768a5c', mossDark: '#47593b',
+      stoneLight: '#949792', stoneMid: '#6d7272', stoneDark: '#434a4e',
+      paperTint: [0.96, 0.95, 0.92],
+      shadowColor: 'rgba(12, 24, 32, 0.26)',
+      waterDepthRgb: [28, 60, 68],
+    },
+    dusk: {
+      id: 2, label: 'DUSK',
+      shallow: '#233b4a', mid: '#142636', deep: '#0b1624', abyss: '#060d18',
+      pebbleLight: '#5a5f66', pebbleMid: '#37414d', pebbleDark: '#1c2430',
+      skyTop: [0.14, 0.20, 0.34], skyBot: [0.68, 0.44, 0.36],
+      causticTint: [0.98, 0.72, 0.42], causticAmp: 0.11,
+      reflStrength: 0.30, specColor: [0.76, 0.84, 0.96],
+      lanternGlow: 1.0, duskFactor: 0.88,
+      mapleLeaf: ['#8f2521', '#a83426', '#691918', '#bf4b2c'],
+      mossLight: '#495b38', mossDark: '#2a3722',
+      stoneLight: '#656970', stoneMid: '#454a54', stoneDark: '#252a34',
+      paperTint: [0.92, 0.88, 0.84],
+      shadowColor: 'rgba(4, 8, 16, 0.42)',
+      waterDepthRgb: [10, 22, 36],
+    },
+  };
+  const THEME_ORDER = ['day', 'morning', 'dusk'];
+  let currentThemeKey = 'day';
+  const urlParams = new URLSearchParams(location.search);
+  const paramTheme = (urlParams.get('theme') || '').toLowerCase();
+  if (THEMES[paramTheme]) currentThemeKey = paramTheme;
+
+  /* =========================================================================
+   * 3. SYNTHESIZED JAPANESE GARDEN AUDIO (WEB AUDIO API, ZERO ASSETS)
+   *    Unlocked only on first user gesture.
+   * ========================================================================= */
+  const audio = {
+    ctx: null,
+    master: null,
+    muted: false,
+    unlocked: false,
+    ambientNode: null,
+    ambientGain: null,
+    yoScale: [587.33, 659.25, 783.99, 880.00, 987.77, 1174.66], // D5 E5 G5 A5 B5 D6
+
+    unlock() {
+      if (this.unlocked) {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.65;
+        this.master.connect(this.ctx.destination);
+        this.unlocked = true;
+        this._startAmbient();
+        updateSoundButton();
+      } catch (_) {}
+    },
+
+    setMuted(m) {
+      this.muted = !!m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.65, this.ctx.currentTime, 0.06);
+      }
+      updateSoundButton();
+    },
+
+    _makeNoiseBuffer(durSec) {
+      const sr = this.ctx.sampleRate;
+      const len = Math.max(1, Math.floor(sr * durSec));
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        data[i] = (b0 + b1 + b2 + w * 0.18) * 0.5;
+      }
+      return buf;
+    },
+
+    _startAmbient() {
+      if (!this.ctx || this.ambientNode) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._makeNoiseBuffer(3.0);
+      src.loop = true;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1150;
+      bp.Q.value = 1.4;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2200;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.032, this.ctx.currentTime + 1.6);
+      src.connect(bp);
+      bp.connect(lp);
+      lp.connect(g);
+      g.connect(this.master);
+      src.start();
+      this.ambientNode = src;
+      this.ambientGain = g;
+    },
+
+    // Authentic Minnaert rising-pitch bubble droplet + soft surface splash + faint suikinkutsu harmonic
+    playPlop(intensity = 1.0, nx = 0.5) {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const inten = clamp(intensity, 0.2, 1.4);
+
+      // 1) Bubble chirp (rising sine)
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      const baseF = 240 + (1 - inten * 0.3) * 190 + Math.random() * 90;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 2.55, now + 0.065);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.18 * inten, now + 0.008);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc.connect(og);
+      og.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.16);
+
+      // 2) Soft filtered splash texture
+      const nsrc = this.ctx.createBufferSource();
+      nsrc.buffer = this._makeNoiseBuffer(0.18);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(880 + Math.random() * 350, now);
+      bp.Q.value = 2.1;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.09 * inten, now + 0.012);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      nsrc.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.master);
+      nsrc.start(now);
+
+      // 3) Subtle suikinkutsu (Japanese water harp) pentatonic shimmer
+      if (inten > 0.45) {
+        const idx = clamp(Math.floor(nx * this.yoScale.length), 0, this.yoScale.length - 1);
+        const hOsc = this.ctx.createOscillator();
+        const hg = this.ctx.createGain();
+        hOsc.type = 'sine';
+        hOsc.frequency.setValueAtTime(this.yoScale[idx], now + 0.015);
+        hg.gain.setValueAtTime(0.0001, now + 0.015);
+        hg.gain.linearRampToValueAtTime(0.028 * inten, now + 0.04);
+        hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        hOsc.connect(hg);
+        hg.connect(this.master);
+        hOsc.start(now + 0.015);
+        hOsc.stop(now + 0.9);
+      }
+    },
+
+    playTailSplash(strength = 0.7) {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const nsrc = this.ctx.createBufferSource();
+      nsrc.buffer = this._makeNoiseBuffer(0.22);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.frequency.setValueAtTime(420, now);
+      lp.frequency.exponentialRampToValueAtTime(190, now + 0.2);
+      lp.Q.value = 1.6;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.09 * clamp(strength, 0.2, 1.0), now + 0.02);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+      nsrc.connect(lp);
+      lp.connect(ng);
+      ng.connect(this.master);
+      nsrc.start(now);
+    },
+
+    playBambooClack() {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [392, 830].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.86, now + 0.09);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(i === 0 ? 0.11 : 0.055, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      });
+    },
+
+    playFrogCroak() {
+      if (!this.unlocked || this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      for (let k = 0; k < 2; k++) {
+        const t0 = now + k * 0.14;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210 + k * 24, t0);
+        osc.frequency.exponentialRampToValueAtTime(340 + k * 30, t0 + 0.075);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 540;
+        bp.Q.value = 3.5;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.042, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.095);
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.11);
+      }
+    },
+  };
+
+  /* =========================================================================
+   * 4. CANVAS & HYBRID WEBGL2 / CANVAS2D RENDERER SETUP
+   * ========================================================================= */
+  const mainCanvas = document.getElementById('pond');
+  const bedCanvas = document.createElement('canvas');
+  const underCanvas = document.createElement('canvas');
+  const overCanvas = document.createElement('canvas');
+  const bedCtx = bedCanvas.getContext('2d');
+  const underCtx = underCanvas.getContext('2d');
+  const overCtx = overCanvas.getContext('2d');
+
+  let gl = null;
+  let fallback2d = null;
+  let glProg = null;
+  let glVao = null;
+  let texUnder = null, texOver = null, texWave = null;
+  let glUni = {};
+  let rendererMode = '2d';
+
+  try {
+    gl = mainCanvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+  } catch (_) { gl = null; }
+
+  function initWebGL2() {
+    if (!gl) {
+      fallback2d = mainCanvas.getContext('2d');
+      rendererMode = '2d';
+      return;
+    }
+    const vsSrc = `#version 300 es
+      precision highp float;
+      out vec2 vUv;
+      void main() {
+        vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }
+    `;
+    const fsSrc = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler2D uUnder;
+      uniform sampler2D uOver;
+      uniform sampler2D uWave;
+      uniform vec2 uRes;
+      uniform float uTime;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyBot;
+      uniform vec3 uCausticTint;
+      uniform float uCausticAmp;
+      uniform float uReflStrength;
+      uniform vec3 uSpecColor;
+      uniform float uLanternGlow;
+      uniform float uDusk;
+      uniform vec2 uLanternUv;
+      uniform vec3 uPaperTint;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      // Soft cellular caustic shimmer
+      float causticPattern(vec2 p, float t) {
+        vec2 q1 = p * 5.2 + vec2(t * 0.16, -t * 0.12);
+        vec2 q2 = p * 7.8 + vec2(-t * 0.13, t * 0.18);
+        float n1 = sin(q1.x + sin(q1.y * 1.3 + t * 0.5)) * cos(q1.y + cos(q1.x * 1.1 - t * 0.4));
+        float n2 = sin(q2.x * 1.2 - cos(q2.y + t * 0.6)) * cos(q2.y * 0.9 + sin(q2.x - t * 0.35));
+        float c = abs(n1 + n2 * 0.8);
+        return pow(clamp(1.0 - c * 0.82, 0.0, 1.0), 3.4);
+      }
+
+      void main() {
+        // Flip Y for Canvas2D textures
+        vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+        float aspect = uRes.x / max(uRes.y, 1.0);
+        vec2 pAspect = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+
+        // Wave heightfield + surface normal from PDE grid
+        vec4 w = texture(uWave, uv);
+        vec2 grad = (w.rg - 0.5) * 2.0; // -1..1 slope
+        float h = (w.b - 0.5) * 2.0;
+        float crest = w.a;
+
+        // Subtle ambient micro-breeze on open water
+        float breezeX = sin(uv.x * 26.0 + uTime * 0.9 + uv.y * 9.0) * 0.0012;
+        float breezeY = cos(uv.y * 22.0 - uTime * 0.75 + uv.x * 7.0) * 0.0012;
+        vec2 totalSlope = grad + vec2(breezeX, breezeY) * 18.0;
+
+        // Physical Snell refraction of underwater world (pebbles, shadows, koi!)
+        vec2 clampedSlope = totalSlope / (1.0 + length(totalSlope) * 0.45);
+        vec2 refractOff = clampedSlope * vec2(0.0145 / max(aspect * 0.65, 0.65), 0.0145);
+        vec2 uvr = clamp(uv + refractOff, 0.001, 0.999);
+        // Subtle chromatic dispersion on steeper ripples
+        float slopeMag = length(grad);
+        vec2 disp = refractOff * 0.11 * clamp(slopeMag * 2.2, 0.0, 1.0);
+        float rCh = texture(uUnder, clamp(uvr + disp, 0.001, 0.999)).r;
+        float gCh = texture(uUnder, uvr).g;
+        float bCh = texture(uUnder, clamp(uvr - disp, 0.001, 0.999)).b;
+        vec3 underCol = vec3(rCh, gCh, bCh);
+
+        // Animated dappled caustics modulated by wave curvature
+        float caust = causticPattern(pAspect * 2.1 + grad * 0.35, uTime);
+        float centerMask = 1.0 - smoothstep(0.18, 0.72, length(pAspect));
+        underCol += uCausticTint * caust * uCausticAmp * (0.45 + 0.55 * centerMask);
+
+        // Fresnel sky + drifting woodblock cloud + maple canopy reflection
+        vec2 reflUv = uv + clampedSlope * 0.048;
+        float skyGrad = clamp(reflUv.y * 1.15 - 0.05, 0.0, 1.0);
+        vec3 skyRefl = mix(uSkyTop, uSkyBot, skyGrad);
+        float cloud = smoothstep(0.46, 0.74,
+          vnoise(vec2(reflUv.x * 3.2 * aspect + uTime * 0.018, reflUv.y * 2.8)) * 0.65 +
+          vnoise(vec2(reflUv.x * 6.5 * aspect - uTime * 0.01, reflUv.y * 5.2)) * 0.35);
+        skyRefl = mix(skyRefl, uSpecColor * 0.96, cloud * 0.28 * (1.0 - uDusk * 0.55));
+
+        // Reflected crimson maple blush along upper corners
+        float mapleRefl = smoothstep(0.55, 0.02, reflUv.y) *
+          (smoothstep(0.42, 0.04, reflUv.x) + smoothstep(0.58, 0.96, reflUv.x)) * 0.45;
+        skyRefl = mix(skyRefl, vec3(0.66, 0.20, 0.17) * (1.0 - uDusk * 0.45), clamp(mapleRefl, 0.0, 0.5));
+
+        // Stone lantern warm amber water reflection (glows richly at dusk!)
+        vec2 lDelta = vec2((reflUv.x - uLanternUv.x) * aspect, (reflUv.y - uLanternUv.y) * 0.62);
+        float lDist = length(lDelta);
+        float lGlow = exp(-lDist * 4.8) * uLanternGlow;
+        float lShimmer = exp(-abs(reflUv.x - uLanternUv.x + clampedSlope.x * 0.08) * 18.0) *
+                         smoothstep(uLanternUv.y - 0.04, uLanternUv.y + 0.36, reflUv.y) *
+                         exp(-max(0.0, reflUv.y - uLanternUv.y) * 2.6) * uLanternGlow;
+        vec3 lanternCol = vec3(1.0, 0.68, 0.30) * (lGlow * 0.55 + lShimmer * 0.98);
+
+        // Combine refracted underwater + Fresnel reflection
+        float fresnel = clamp(uReflStrength * 0.40 + slopeMag * 0.36 + (1.0 - uv.y) * 0.08, 0.06, 0.56);
+        vec3 waterCol = mix(underCol, skyRefl, fresnel * 0.54) + lanternCol;
+
+        // Shin-Hanga woodblock ripple crests & indigo troughs
+        vec2 lightDir = normalize(vec2(-0.55, -0.83));
+        float litSlope = dot(clampedSlope, lightDir);
+        float specHighlight = smoothstep(0.16, 0.68, litSlope) * (0.45 + 0.55 * clamp(crest * 1.5, 0.0, 1.0));
+        float troughShadow = smoothstep(0.14, 0.62, -litSlope);
+        waterCol += uSpecColor * specHighlight * (0.34 - uDusk * 0.15);
+        waterCol *= (1.0 - troughShadow * 0.22);
+        // Subtle crisp woodblock white-foam crescent on fresh tap ripples
+        float ringLine = smoothstep(0.32, 0.78, abs(h) * 2.0) * smoothstep(0.12, 0.52, slopeMag);
+        waterCol = mix(waterCol, uSpecColor * 0.95, ringLine * (0.18 - uDusk * 0.07));
+
+        // Composite crisp above-water flora, lily pads, flowers, stones, lantern & maple
+        vec4 over = texture(uOver, uv);
+        vec3 col = mix(waterCol, over.rgb, over.a);
+
+        // Subtle warm lantern bloom over nearby stone/pads at dusk
+        float nearL = exp(-length(vec2((uv.x - uLanternUv.x) * aspect, uv.y - uLanternUv.y)) * 6.5) * uLanternGlow;
+        col += vec3(1.0, 0.68, 0.30) * nearL * 0.18;
+
+        // Shin-Hanga finishing: subtle washi mulberry paper fiber + mokume cedar woodgrain
+        vec2 px = uv * uRes;
+        float washi = (vnoise(px * 0.42) - 0.5) * 0.036 +
+                      (vnoise(vec2(px.x * 0.08, px.y * 0.55)) - 0.5) * 0.022;
+        float mokume = (sin(uv.y * 190.0 + vnoise(uv * vec2(3.5, 18.0)) * 5.0) * 0.5 + 0.5) * 0.018;
+        col = col * mix(vec3(1.0), uPaperTint, 0.14) + vec3(washi + mokume * 0.5);
+
+        // Gentle bokashi edge vignette
+        float vig = 1.0 - smoothstep(0.55, 1.05, length((uv - 0.5) * vec2(1.15, 1.15)));
+        col *= (0.86 + 0.14 * vig);
+
+        // Delicate traditional woodblock print margin & thin sumi inner keyline
+        vec2 edgePx = min(px, uRes - px);
+        float m = min(edgePx.x, edgePx.y);
+        float borderW = clamp(min(uRes.x, uRes.y) * 0.013, 6.0, 12.0);
+        if (m < borderW) {
+          vec3 paperCol = mix(vec3(0.92, 0.88, 0.80), vec3(0.16, 0.18, 0.20), uDusk * 0.72);
+          paperCol += vec3(washi * 1.4);
+          col = paperCol;
+        } else if (m < borderW + 1.5) {
+          col = mix(col, vec3(0.11, 0.13, 0.15), 0.78);
+        }
+
+        fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    function compile(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(sh));
+        return null;
+      }
+      return sh;
+    }
+    const vs = compile(gl.VERTEX_SHADER, vsSrc);
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) {
+      gl = null;
+      fallback2d = mainCanvas.getContext('2d');
+      rendererMode = '2d';
+      return;
+    }
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, vs);
+    gl.attachShader(glProg, fs);
+    gl.linkProgram(glProg);
+    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) {
+      gl = null;
+      fallback2d = mainCanvas.getContext('2d');
+      rendererMode = '2d';
+      return;
+    }
+    glVao = gl.createVertexArray();
+
+    function makeTex() {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    texUnder = makeTex();
+    texOver = makeTex();
+    texWave = makeTex();
+
+    const names = [
+      'uUnder', 'uOver', 'uWave', 'uRes', 'uTime',
+      'uSkyTop', 'uSkyBot', 'uCausticTint', 'uCausticAmp',
+      'uReflStrength', 'uSpecColor', 'uLanternGlow', 'uDusk',
+      'uLanternUv', 'uPaperTint',
+    ];
+    for (const n of names) glUni[n] = gl.getUniformLocation(glProg, n);
+    rendererMode = 'webgl2';
+  }
+  initWebGL2();
+
+  /* =========================================================================
+   * 5. VIEWPORT & RESPONSIVE WORLD GEOMETRY
+   * ========================================================================= */
+  let vw = window.innerWidth || 1280;
+  let vh = window.innerHeight || 720;
+  let scaleU = Math.min(vw, vh);
+  let dpr = 1;
+  let layerScale = 1;
+
+  // 2D Wave PDE grid (dynamically sized with square cells so ripples stay circular)
+  let gw = 160, gh = 100;
+  let waveCurr = new Float32Array(gw * gh);
+  let wavePrev = new Float32Array(gw * gh);
+  let waveNext = new Float32Array(gw * gh);
+  let wavePixels = new Uint8Array(gw * gh * 4);
+  let waveEnergyVal = 0;
+
+  // Propagating ripple rings (for koi/visitor sensory startle + calligraphic crest strokes)
+  const rippleRings = [];
+  let rippleCountTotal = 0;
+
+  // Static garden geometry rebuilt on resize
+  let bankStones = [];
+  let submergedPebbles = [];
+  let sunkenLeaves = [];
+  let pondWeeds = [];
+  let mapleBranches = [];
+  let spoutPoint = { x: 0, y: 0 };
+  let lanternPos = { x: 0, y: 0 };
+  let verandaGeom = null;
+
+  // Pond walkable/swimmable boundary test
+  function isInsideStone(x, y, pad = 0) {
+    for (let i = 0; i < bankStones.length; i++) {
+      const s = bankStones[i];
+      const dx = (x - s.x) / (s.rx + pad);
+      const dy = (y - s.y) / (s.ry + pad);
+      if (dx * dx + dy * dy < 1.0) return true;
+    }
+    return false;
+  }
+
+  function resizeWaveGrid() {
+    const aspect = vw / Math.max(vh, 1);
+    const area = 16500;
+    gw = clamp(Math.round(Math.sqrt(area * aspect)), 84, 210);
+    gh = clamp(Math.round(Math.sqrt(area / aspect)), 84, 210);
+    waveCurr = new Float32Array(gw * gh);
+    wavePrev = new Float32Array(gw * gh);
+    waveNext = new Float32Array(gw * gh);
+    wavePixels = new Uint8Array(gw * gh * 4);
+  }
+
+  function addWaveImpulse(wx, wy, radiusPx, strength) {
+    const cx = (wx / vw) * (gw - 1);
+    const cy = (wy / vh) * (gh - 1);
+    const rx = Math.max(1.4, (radiusPx / vw) * gw);
+    const ry = Math.max(1.4, (radiusPx / vh) * gh);
+    const x0 = Math.max(2, Math.floor(cx - rx * 1.4));
+    const x1 = Math.min(gw - 3, Math.ceil(cx + rx * 1.4));
+    const y0 = Math.max(2, Math.floor(cy - ry * 1.4));
+    const y1 = Math.min(gh - 3, Math.ceil(cy + ry * 1.4));
+    for (let j = y0; j <= y1; j++) {
+      const dy = (j - cy) / ry;
+      for (let i = x0; i <= x1; i++) {
+        const dx = (i - cx) / rx;
+        const r2 = dx * dx + dy * dy;
+        if (r2 < 1.9) {
+          const w = Math.exp(-r2 * 2.6);
+          const idx = j * gw + i;
+          waveCurr[idx] = clamp(waveCurr[idx] - strength * w, -1.5, 1.5);
+        }
+      }
+    }
+  }
+
+  function sampleWave(wx, wy) {
+    const fx = clamp((wx / vw) * (gw - 1), 1, gw - 2);
+    const fy = clamp((wy / vh) * (gh - 1), 1, gh - 2);
+    const ix = fx | 0, iy = fy | 0;
+    const idx = iy * gw + ix;
+    const h = waveCurr[idx];
+    const gx = (waveCurr[idx + 1] - waveCurr[idx - 1]) * 0.5;
+    const gy = (waveCurr[idx + gw] - waveCurr[idx - gw]) * 0.5;
+    return { h, gx, gy };
+  }
+
+  function stepWaveField() {
+    const c2 = 0.23; // stable for 9-point isotropic Laplacian
+    const damp = 0.985;
+    let energy = 0;
+
+    for (let j = 1; j < gh - 1; j++) {
+      const row = j * gw;
+      const up = row - gw;
+      const dn = row + gw;
+      // Gentle boundary absorption near edges
+      const ey = Math.min(j, gh - 1 - j);
+      const byDamp = ey < 5 ? 0.90 + ey * 0.017 : damp;
+      for (let i = 1; i < gw - 1; i++) {
+        const idx = row + i;
+        const lap =
+          (waveCurr[idx - 1] + waveCurr[idx + 1] + waveCurr[up + i] + waveCurr[dn + i]) * 0.2 +
+          (waveCurr[up + i - 1] + waveCurr[up + i + 1] + waveCurr[dn + i - 1] + waveCurr[dn + i + 1]) * 0.05 -
+          waveCurr[idx];
+        const ex = Math.min(i, gw - 1 - i);
+        const localDamp = ex < 5 ? Math.min(byDamp, 0.90 + ex * 0.017) : byDamp;
+        let next = (2.0 * waveCurr[idx] - wavePrev[idx] + c2 * lap * 4.0) * localDamp;
+        if (next > 1.35) next = 1.35;
+        else if (next < -1.35) next = -1.35;
+        waveNext[idx] = next;
+        energy += next * next;
+      }
+    }
+    const tmp = wavePrev;
+    wavePrev = waveCurr;
+    waveCurr = waveNext;
+    waveNext = tmp;
+    waveEnergyVal = energy / (gw * gh);
+
+    // Pack gradient + height + crest into RGBA8 for WebGL2 normal/refraction map
+    for (let j = 0; j < gh; j++) {
+      const j0 = j > 0 ? j - 1 : 0;
+      const j1 = j < gh - 1 ? j + 1 : gh - 1;
+      for (let i = 0; i < gw; i++) {
+        const i0 = i > 0 ? i - 1 : 0;
+        const i1 = i < gw - 1 ? i + 1 : gw - 1;
+        const idx = j * gw + i;
+        const h = waveCurr[idx];
+        const gx = (waveCurr[j * gw + i1] - waveCurr[j * gw + i0]) * 3.1;
+        const gy = (waveCurr[j1 * gw + i] - waveCurr[j0 * gw + i]) * 3.1;
+        const p = idx * 4;
+        wavePixels[p]     = clamp(Math.round((gx * 0.5 + 0.5) * 255), 0, 255);
+        wavePixels[p + 1] = clamp(Math.round((gy * 0.5 + 0.5) * 255), 0, 255);
+        wavePixels[p + 2] = clamp(Math.round((h * 0.45 + 0.5) * 255), 0, 255);
+        wavePixels[p + 3] = clamp(Math.round(clamp(Math.abs(h) * 3.2, 0, 1) * 255), 0, 255);
+      }
+    }
+  }
+
+  /* =========================================================================
+   * 6. JAPANESE GARDEN ENVIRONMENT LAYOUT & STATIC POND BED PAINTING
+   * ========================================================================= */
+  function buildGardenLayout() {
+    const grng = mulberry32(88421);
+    const portrait = vh > vw;
+    const S = scaleU;
+
+    // Mossy granite bank boulders along pond corners/edges
+    bankStones = [];
+    const stoneSpecs = portrait ? [
+      // Top-left spout cluster
+      { nx: 0.05, ny: 0.04, rx: 0.18, ry: 0.075, rot: 0.18, moss: 0.72 },
+      { nx: 0.22, ny: 0.02, rx: 0.14, ry: 0.06, rot: -0.1, moss: 0.55 },
+      { nx: 0.02, ny: 0.12, rx: 0.11, ry: 0.07, rot: 0.45, moss: 0.80 },
+      // Top-right lantern promontory
+      { nx: 0.92, ny: 0.06, rx: 0.19, ry: 0.085, rot: -0.22, moss: 0.78 },
+      { nx: 0.76, ny: 0.025, rx: 0.14, ry: 0.055, rot: 0.12, moss: 0.62 },
+      { nx: 0.98, ny: 0.16, rx: 0.10, ry: 0.075, rot: -0.5, moss: 0.58 },
+      // Mid-right stone accent
+      { nx: 0.99, ny: 0.56, rx: 0.09, ry: 0.07, rot: -0.18, moss: 0.70 },
+      // Bottom-right mossy edge
+      { nx: 0.93, ny: 0.96, rx: 0.18, ry: 0.07, rot: 0.25, moss: 0.76 },
+      { nx: 0.76, ny: 0.99, rx: 0.15, ry: 0.05, rot: -0.1, moss: 0.50 },
+    ] : [
+      // Top-left spout cluster
+      { nx: 0.04, ny: 0.06, rx: 0.105, ry: 0.11, rot: 0.16, moss: 0.75 },
+      { nx: 0.14, ny: 0.02, rx: 0.085, ry: 0.075, rot: -0.12, moss: 0.62 },
+      { nx: 0.015, ny: 0.18, rx: 0.065, ry: 0.09, rot: 0.35, moss: 0.80 },
+      // Top-right lantern promontory
+      { nx: 0.93, ny: 0.09, rx: 0.11, ry: 0.125, rot: -0.2, moss: 0.82 },
+      { nx: 0.82, ny: 0.025, rx: 0.09, ry: 0.07, rot: 0.1, moss: 0.65 },
+      { nx: 0.985, ny: 0.24, rx: 0.06, ry: 0.095, rot: -0.4, moss: 0.60 },
+      // Mid-left stepping stone
+      { nx: 0.01, ny: 0.52, rx: 0.055, ry: 0.08, rot: 0.2, moss: 0.70 },
+      // Bottom-right mossy bank
+      { nx: 0.94, ny: 0.94, rx: 0.11, ry: 0.095, rot: 0.22, moss: 0.78 },
+      { nx: 0.82, ny: 0.985, rx: 0.095, ry: 0.065, rot: -0.08, moss: 0.55 },
+    ];
+    for (const sp of stoneSpecs) {
+      const pts = [];
+      const n = 12;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const wob = 0.84 + grng() * 0.28;
+        pts.push({ a, r: wob });
+      }
+      bankStones.push({
+        x: sp.nx * vw, y: sp.ny * vh,
+        rx: sp.rx * vw, ry: sp.ry * vh,
+        rot: sp.rot, moss: sp.moss, pts,
+        seed: grng(),
+      });
+    }
+
+    // Bamboo shishi-odoshi drop point (top-left mossy bank, clearly visible below maple)
+    spoutPoint = {
+      x: vw * (portrait ? 0.23 : 0.145),
+      y: vh * (portrait ? 0.145 : 0.185),
+    };
+    // Yukimi-doro snow-viewing stone lantern (top-right mossy promontory, clear of controls)
+    lanternPos = {
+      x: vw * (portrait ? 0.87 : 0.905),
+      y: vh * (portrait ? 0.155 : 0.205),
+    };
+    // Weathered cedar veranda corner (bottom-left)
+    verandaGeom = {
+      w: vw * (portrait ? 0.34 : 0.18),
+      h: vh * (portrait ? 0.13 : 0.21),
+    };
+
+    // Submerged river pebbles & mossy sunken stones
+    submergedPebbles = [];
+    const pebbleCount = 155;
+    for (let i = 0; i < pebbleCount; i++) {
+      const px = grng() * vw;
+      const py = grng() * vh;
+      const edgeD = Math.min(px / vw, 1 - px / vw, py / vh, 1 - py / vh);
+      const r = (0.008 + grng() * 0.022) * S * (edgeD < 0.22 ? 1.25 : 0.88);
+      submergedPebbles.push({
+        x: px, y: py,
+        rx: r * (0.78 + grng() * 0.45),
+        ry: r * (0.58 + grng() * 0.35),
+        rot: grng() * Math.PI,
+        tone: grng(),
+        depth: clamp(edgeD * 3.1, 0.1, 1.0),
+      });
+    }
+
+    // Sunken aged maple leaves resting on pond floor
+    sunkenLeaves = [];
+    for (let i = 0; i < 8; i++) {
+      sunkenLeaves.push({
+        x: (0.14 + grng() * 0.72) * vw,
+        y: (0.16 + grng() * 0.68) * vh,
+        size: (0.018 + grng() * 0.014) * S,
+        rot: grng() * Math.PI * 2,
+        alpha: 0.24 + grng() * 0.18,
+      });
+    }
+
+    // Gently swaying submerged ribbon pond weeds near shallow stone edges
+    pondWeeds = [];
+    for (let i = 0; i < 18; i++) {
+      const side = i % 4;
+      let wx, wy;
+      if (side === 0) { wx = (0.05 + grng() * 0.25) * vw; wy = (0.12 + grng() * 0.35) * vh; }
+      else if (side === 1) { wx = (0.72 + grng() * 0.24) * vw; wy = (0.18 + grng() * 0.42) * vh; }
+      else if (side === 2) { wx = (0.58 + grng() * 0.32) * vw; wy = (0.72 + grng() * 0.22) * vh; }
+      else { wx = (0.12 + grng() * 0.28) * vw; wy = (0.62 + grng() * 0.22) * vh; }
+      pondWeeds.push({
+        x: wx, y: wy,
+        len: (0.055 + grng() * 0.065) * S,
+        blades: 3 + Math.floor(grng() * 3),
+        phase: grng() * Math.PI * 2,
+        angle: -Math.PI * 0.5 + (grng() - 0.5) * 1.4,
+      });
+    }
+
+    // Overhanging Japanese Maple (Momiji) branches in top-left & top-right corners
+    mapleBranches = [];
+    function makeMapleCluster(rootX, rootY, dirAngle, reach, seedOffset) {
+      const mrng = mulberry32(5510 + seedOffset);
+      const twigs = [];
+      const leaves = [];
+      const mainEnd = {
+        x: rootX + Math.cos(dirAngle) * reach,
+        y: rootY + Math.sin(dirAngle) * reach,
+      };
+      const ctrl = {
+        x: lerp(rootX, mainEnd.x, 0.5) + (mrng() - 0.5) * reach * 0.22,
+        y: lerp(rootY, mainEnd.y, 0.5) + reach * 0.12,
+      };
+      twigs.push({ x0: rootX, y0: rootY, cx: ctrl.x, cy: ctrl.y, x1: mainEnd.x, y1: mainEnd.y, w: S * 0.008 });
+
+      for (let b = 0; b < 5; b++) {
+        const t = 0.25 + (b / 4) * 0.72;
+        const bx = (1 - t) * (1 - t) * rootX + 2 * (1 - t) * t * ctrl.x + t * t * mainEnd.x;
+        const by = (1 - t) * (1 - t) * rootY + 2 * (1 - t) * t * ctrl.y + t * t * mainEnd.y;
+        const ba = dirAngle + (b % 2 === 0 ? 1 : -1) * (0.35 + mrng() * 0.45);
+        const bl = reach * (0.28 + mrng() * 0.26);
+        const ex = bx + Math.cos(ba) * bl;
+        const ey = by + Math.sin(ba) * bl;
+        twigs.push({ x0: bx, y0: by, cx: (bx + ex) * 0.5, cy: (by + ey) * 0.5 + bl * 0.14, x1: ex, y1: ey, w: S * 0.0038 });
+
+        const lc = 5 + Math.floor(mrng() * 4);
+        for (let k = 0; k < lc; k++) {
+          const lt = 0.25 + mrng() * 0.85;
+          leaves.push({
+            x: lerp(bx, ex, lt) + (mrng() - 0.5) * S * 0.045,
+            y: lerp(by, ey, lt) + (mrng() - 0.5) * S * 0.04,
+            size: (0.017 + mrng() * 0.016) * S,
+            rot: ba + (mrng() - 0.5) * 1.4,
+            colIdx: Math.floor(mrng() * 4),
+            phase: mrng() * Math.PI * 2,
+          });
+        }
+      }
+      mapleBranches.push({ rootX, rootY, twigs, leaves, phase: seedOffset * 1.3 });
+    }
+    makeMapleCluster(-vw * 0.02, vh * 0.01, 0.28, S * (portrait ? 0.34 : 0.29), 1);
+    makeMapleCluster(vw * 0.08, -vh * 0.03, 0.92, S * (portrait ? 0.22 : 0.21), 2);
+    makeMapleCluster(vw * 1.02, vh * 0.02, Math.PI - 0.34, S * (portrait ? 0.30 : 0.26), 3);
+  }
+
+  // Paint the rich static pond bed into bedCanvas (called on resize / theme change)
+  function renderPondBed() {
+    const th = THEMES[currentThemeKey];
+    const ctx = bedCtx;
+    ctx.save();
+    ctx.scale(layerScale, layerScale);
+
+    // 1. Multi-stop Shin-Hanga bokashi water depth gradient
+    const cx = vw * 0.50, cy = vh * 0.52;
+    const rad = Math.max(vw, vh) * 0.72;
+    const g = ctx.createRadialGradient(cx, cy, rad * 0.06, cx, cy, rad);
+    g.addColorStop(0.00, th.abyss);
+    g.addColorStop(0.38, th.deep);
+    g.addColorStop(0.74, th.mid);
+    g.addColorStop(1.00, th.shallow);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Subtle bokashi sunlit diagonal wash from upper-left garden opening
+    const sunG = ctx.createLinearGradient(0, 0, vw * 0.85, vh * 0.9);
+    sunG.addColorStop(0, currentThemeKey === 'dusk' ? 'rgba(90, 62, 58, 0.14)' : 'rgba(135, 185, 165, 0.16)');
+    sunG.addColorStop(0.55, 'rgba(30, 70, 80, 0.04)');
+    sunG.addColorStop(1, 'rgba(5, 12, 20, 0.16)');
+    ctx.fillStyle = sunG;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // 2. Submerged river pebbles (warmer & crisper in shallows, cool & faint in deep center)
+    for (let i = 0; i < submergedPebbles.length; i++) {
+      const p = submergedPebbles[i];
+      const vis = 0.22 + (1 - p.depth) * 0.48;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+
+      // Soft bottom shadow
+      ctx.fillStyle = `rgba(4, 10, 16, ${(vis * 0.45).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(p.rx * 0.18, p.ry * 0.22, p.rx * 1.04, p.ry * 1.02, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pebble body
+      const col = p.tone > 0.68 ? th.pebbleLight : p.tone > 0.30 ? th.pebbleMid : th.pebbleDark;
+      ctx.globalAlpha = vis;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle sunlit upper rim + sumi ink contour
+      ctx.fillStyle = 'rgba(232, 238, 224, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(-p.rx * 0.22, -p.ry * 0.22, p.rx * 0.46, p.ry * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(10, 18, 22, 0.32)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Sunken aged maple leaves on the pond bed
+    for (let i = 0; i < sunkenLeaves.length; i++) {
+      const lf = sunkenLeaves[i];
+      ctx.save();
+      ctx.translate(lf.x, lf.y);
+      ctx.rotate(lf.rot);
+      ctx.globalAlpha = lf.alpha;
+      drawMapleLeafShape(ctx, lf.size, '#6b2920', 'rgba(12, 16, 18, 0.45)');
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   * 7. WATER LILIES: PADS & MULTI-STAGE, MULTI-COLOR FLOWERS
+   * ========================================================================= */
+  // 5 floral palettes (blush sakura pink, ivory cream, warm apricot peach, soft butter yellow, lotus lavender)
+  const LILY_PALETTES = {
+    pink:     { outer: '#d67488', mid: '#f0a6b4', tip: '#fce3e7', base: '#b04d63', stamen: '#f4c44e' },
+    ivory:    { outer: '#d8d4c5', mid: '#f2efe4', tip: '#fffdf7', base: '#c4ba9b', stamen: '#f2b738' },
+    peach:    { outer: '#d98468', mid: '#f4b294', tip: '#fde4d2', base: '#b55c42', stamen: '#f5be3e' },
+    yellow:   { outer: '#d4b868', mid: '#f1dc8a', tip: '#fcf3cb', base: '#a88c3a', stamen: '#e89628' },
+    lavender: { outer: '#9b83b5', mid: '#c4b0dc', tip: '#ebe2f6', base: '#725c8f', stamen: '#f3c654' },
+  };
+
+  let lilyPads = [];
+  let floatingLeaves = [];
+
+  function buildWaterLilies() {
+    const lrng = mulberry32(41779);
+    const portrait = vh > vw;
+    const S = scaleU;
+    lilyPads = [];
+
+    // 4 organic botanical clusters (leaving ample open water in center for tapping & swimming)
+    const clusters = portrait ? [
+      { nx: 0.24, ny: 0.24, count: 6, spread: 0.16 },
+      { nx: 0.78, ny: 0.34, count: 6, spread: 0.16 },
+      { nx: 0.22, ny: 0.68, count: 6, spread: 0.16 },
+      { nx: 0.75, ny: 0.78, count: 6, spread: 0.16 },
+    ] : [
+      { nx: 0.20, ny: 0.27, count: 6, spread: 0.125 },
+      { nx: 0.78, ny: 0.30, count: 6, spread: 0.125 },
+      { nx: 0.25, ny: 0.76, count: 6, spread: 0.125 },
+      { nx: 0.74, ny: 0.76, count: 6, spread: 0.130 },
+    ];
+
+    // Assign blooms covering ALL 5 colors and ALL 5 bloom stages (0.12 tight bud -> 0.96 late open)
+    const bloomSpecs = [
+      { color: 'pink',     stage: 0.84 }, // Full radiant sakura-pink bloom
+      { color: 'ivory',    stage: 0.55 }, // Half-open cream cup
+      { color: 'yellow',   stage: 0.14 }, // Tight emerging yellow bud
+      { color: 'peach',    stage: 0.88 }, // Full peach-apricot bloom
+      { color: 'lavender', stage: 0.34 }, // Cracking opening lavender bud
+      { color: 'pink',     stage: 0.96 }, // Late mature bloom with loose petal
+      { color: 'ivory',    stage: 0.82 }, // Full ivory lotus bloom
+      { color: 'peach',    stage: 0.18 }, // Tight peach bud
+      { color: 'yellow',   stage: 0.62 }, // Half-open yellow cup
+      { color: 'lavender', stage: 0.80 }, // Full lavender bloom
+      { color: 'pink',     stage: 0.42 }, // Opening pink goblet
+      { color: 'ivory',    stage: 0.94 }, // Late ivory bloom
+    ];
+    let bloomIdx = 0;
+
+    clusters.forEach((cl, ci) => {
+      const cx = cl.nx * vw;
+      const cy = cl.ny * vh;
+      for (let i = 0; i < cl.count; i++) {
+        const ang = (i / cl.count) * Math.PI * 2 + ci * 0.9 + (lrng() - 0.5) * 0.55;
+        const dist = (i === 0 ? 0.16 : 0.46 + lrng() * 0.58) * cl.spread * S;
+        let x = cx + Math.cos(ang) * dist;
+        let y = cy + Math.sin(ang) * dist;
+        const r = (0.036 + lrng() * 0.032) * S * (i === 0 ? 1.18 : 1.0);
+        x = clamp(x, r * 1.25, vw - r * 1.25);
+        y = clamp(y, r * 1.25, vh - r * 1.25);
+
+        // Gently push apart overlapping pads in the same cluster
+        for (let k = 0; k < lilyPads.length; k++) {
+          const o = lilyPads[k];
+          const dx = x - o.x, dy = y - o.y;
+          const d = hypot(dx, dy);
+          const minD = (r + o.r) * 0.86;
+          if (d > 0.01 && d < minD) {
+            const push = (minD - d) * 0.6;
+            x += (dx / d) * push;
+            y += (dy / d) * push;
+          }
+        }
+        if (isInsideStone(x, y, r * 0.35)) continue;
+
+        // Place a flower on ~half the pads (ensuring every cluster has multiple stages/colors)
+        let flower = null;
+        if (i < 3 && bloomIdx < bloomSpecs.length) {
+          const bs = bloomSpecs[bloomIdx++];
+          flower = {
+            color: bs.color,
+            stage: bs.stage,
+            baseStage: bs.stage,
+            size: r * (0.48 + lrng() * 0.16),
+            rot: lrng() * Math.PI * 2,
+            offX: (lrng() - 0.5) * r * 0.28,
+            offY: (lrng() - 0.5) * r * 0.28,
+            bloomRate: 0.0022 + lrng() * 0.0018,
+          };
+        }
+
+        // Dew beads on pad
+        const dews = [];
+        if (lrng() < 0.65) {
+          const dc = 1 + Math.floor(lrng() * 3);
+          for (let d = 0; d < dc; d++) {
+            const da = lrng() * Math.PI * 2;
+            const dr = (0.22 + lrng() * 0.5) * r;
+            dews.push({ x: Math.cos(da) * dr, y: Math.sin(da) * dr, r: (1.5 + lrng() * 2.2) * (S / 720) });
+          }
+        }
+
+        lilyPads.push({
+          id: lilyPads.length,
+          cluster: ci,
+          baseX: x, baseY: y, x, y,
+          r,
+          notchAngle: ang + Math.PI * 0.25 + (lrng() - 0.5) * 0.9,
+          notchSpan: 0.24 + lrng() * 0.14,
+          hueShift: lrng(), // olive-jade -> chartreuse -> bronze-rimmed
+          bronzeRim: lrng() < 0.32,
+          veins: 9 + Math.floor(lrng() * 5),
+          phase: lrng() * Math.PI * 2,
+          bob: 0, tiltX: 0, tiltY: 0,
+          dews,
+          flower,
+        });
+      }
+    });
+
+    // Floating fallen crimson maple leaves drifting gently on the surface
+    floatingLeaves = [];
+    for (let i = 0; i < 6; i++) {
+      floatingLeaves.push({
+        x: (0.15 + lrng() * 0.7) * vw,
+        y: (0.15 + lrng() * 0.7) * vh,
+        vx: (lrng() - 0.5) * 4,
+        vy: (lrng() - 0.5) * 4,
+        rot: lrng() * Math.PI * 2,
+        vrot: (lrng() - 0.5) * 0.18,
+        size: (0.015 + lrng() * 0.011) * S,
+        colIdx: Math.floor(lrng() * 4),
+        falling: false, fallZ: 0,
+      });
+    }
+  }
+
+  /* =========================================================================
+   * 8. AUTHENTIC NISHIKIGOI KOI VARIETIES & NATURAL ETHOLOGY
+   *    Varieties researched from Japanese Nishikigoi breed standards:
+   *    Kohaku, Taisho Sanke, Showa Sanshoku, Tancho, Yamabuki Ogon,
+   *    Platinum Ogon, Asagi, Shusui, Shiro Utsuri, Hi Utsuri.
+   * ========================================================================= */
+  const KOI_VARIETIES = [
+    {
+      name: 'Kohaku',
+      base: '#f6f1e6', belly: '#e2d9c8', fin: 'rgba(248, 243, 232, 0.76)',
+      sizeScale: 1.14, pattern: 'kohaku',
+      hiColor: '#d93824', hiHighlight: '#ec5838',
+    },
+    {
+      name: 'Taisho Sanke',
+      base: '#f7f3ea', belly: '#e4ddd0', fin: 'rgba(248, 244, 236, 0.76)',
+      sizeScale: 1.06, pattern: 'sanke',
+      hiColor: '#d63b25', sumiColor: '#17191d',
+    },
+    {
+      name: 'Showa Sanshoku',
+      base: '#232831', belly: '#313844', fin: 'rgba(235, 230, 220, 0.74)',
+      motoguro: true, darkBase: true,
+      sizeScale: 1.10, pattern: 'showa',
+      hiColor: '#d43624', whiteColor: '#f5f0e6',
+    },
+    {
+      name: 'Tancho',
+      base: '#f9f6ef', belly: '#e4dfd4', fin: 'rgba(250, 247, 240, 0.78)',
+      sizeScale: 1.02, pattern: 'tancho',
+      hiColor: '#d82d26',
+    },
+    {
+      name: 'Yamabuki Ogon',
+      base: '#e5b23c', belly: '#f6d574', fin: 'rgba(245, 214, 126, 0.74)',
+      metallic: true,
+      sizeScale: 1.08, pattern: 'ogon',
+      scaleEdge: '#c0871d',
+    },
+    {
+      name: 'Asagi',
+      base: '#6f8ea6', belly: '#e35532', fin: 'rgba(235, 118, 76, 0.72)',
+      asagiBlush: true,
+      sizeScale: 0.98, pattern: 'asagi',
+      netDark: '#2f4c68', netLight: '#b9cddc', hiColor: '#dd4a2a',
+    },
+    {
+      name: 'Shusui',
+      base: '#84a3ba', belly: '#e4522e', fin: 'rgba(242, 146, 98, 0.72)',
+      asagiBlush: true,
+      sizeScale: 0.94, pattern: 'shusui',
+      mirrorColor: '#1f3652', hiColor: '#de4828',
+    },
+    {
+      name: 'Shiro Utsuri',
+      base: '#212730', belly: '#2d3541', fin: 'rgba(238, 236, 230, 0.76)',
+      motoguro: true, darkBase: true,
+      sizeScale: 1.00, pattern: 'shiro-utsuri',
+      whiteColor: '#f6f3ec',
+    },
+    {
+      name: 'Platinum Ogon',
+      base: '#e7ebf0', belly: '#cfd7e0', fin: 'rgba(244, 248, 252, 0.80)',
+      metallic: true,
+      sizeScale: 0.90, pattern: 'platinum',
+      scaleEdge: '#b7c3d0',
+    },
+    {
+      name: 'Hi Utsuri',
+      base: '#22262f', belly: '#313642', fin: 'rgba(240, 134, 68, 0.74)',
+      motoguro: true, darkBase: true,
+      sizeScale: 0.88, pattern: 'hi-utsuri',
+      hiColor: '#e85b26',
+    },
+  ];
+
+  // Spine geometry profile (width half-fraction at each of 12 normalized spine stations)
+  const SPINE_N = 12;
+  const SPINE_WIDTH = [0.10, 0.21, 0.275, 0.285, 0.262, 0.225, 0.184, 0.145, 0.108, 0.075, 0.048, 0.028];
+
+  let koiList = [];
+
+  function generatePatternSeeds(variety, seed) {
+    const prng = mulberry32(seed);
+    const patches = [];
+    if (variety.pattern === 'kohaku') {
+      // Sandan (3-step) classic bold crimson saddles
+      patches.push({ s: 0.14, u: (prng() - 0.5) * 0.15, rs: 0.13, ru: 0.92, col: variety.hiColor });
+      patches.push({ s: 0.42, u: (prng() - 0.5) * 0.22, rs: 0.16, ru: 1.02, col: variety.hiColor });
+      patches.push({ s: 0.71, u: (prng() - 0.5) * 0.18, rs: 0.12, ru: 0.88, col: variety.hiColor });
+    } else if (variety.pattern === 'sanke') {
+      // Red saddles + discrete black sumi spots strictly on body (never on head!)
+      patches.push({ s: 0.16, u: 0.08, rs: 0.13, ru: 0.95, col: variety.hiColor });
+      patches.push({ s: 0.48, u: -0.1, rs: 0.17, ru: 0.96, col: variety.hiColor });
+      patches.push({ s: 0.74, u: 0.05, rs: 0.10, ru: 0.80, col: variety.hiColor });
+      // Discrete sumi stepping spots (s >= 0.25)
+      for (let k = 0; k < 5; k++) {
+        patches.push({
+          s: 0.26 + k * 0.115 + (prng() - 0.5) * 0.04,
+          u: (k % 2 === 0 ? 1 : -1) * (0.28 + prng() * 0.36),
+          rs: 0.042 + prng() * 0.025,
+          ru: 0.36 + prng() * 0.20,
+          col: variety.sumiColor,
+        });
+      }
+    } else if (variety.pattern === 'showa') {
+      // Black base overlaid with bold white & red patches, keeping black V across head
+      patches.push({ s: 0.08, u: -0.35, rs: 0.06, ru: 0.5, col: variety.whiteColor });
+      patches.push({ s: 0.28, u: 0.12, rs: 0.14, ru: 1.05, col: variety.whiteColor });
+      patches.push({ s: 0.56, u: -0.15, rs: 0.15, ru: 1.05, col: variety.whiteColor });
+      patches.push({ s: 0.80, u: 0.05, rs: 0.10, ru: 0.95, col: variety.whiteColor });
+      patches.push({ s: 0.22, u: -0.18, rs: 0.12, ru: 0.88, col: variety.hiColor });
+      patches.push({ s: 0.46, u: 0.22, rs: 0.14, ru: 0.92, col: variety.hiColor });
+      patches.push({ s: 0.68, u: -0.08, rs: 0.10, ru: 0.80, col: variety.hiColor });
+      // Signature black menware head band on top
+      patches.push({ s: 0.11, u: 0.02, rs: 0.055, ru: 0.85, col: variety.base });
+    } else if (variety.pattern === 'shiro-utsuri' || variety.pattern === 'hi-utsuri') {
+      const c = variety.whiteColor || variety.hiColor;
+      patches.push({ s: 0.11, u: 0.28, rs: 0.08, ru: 0.68, col: c });
+      patches.push({ s: 0.33, u: -0.16, rs: 0.13, ru: 1.05, col: c });
+      patches.push({ s: 0.58, u: 0.18, rs: 0.13, ru: 1.05, col: c });
+      patches.push({ s: 0.82, u: -0.05, rs: 0.09, ru: 0.95, col: c });
+    }
+    return patches;
+  }
+
+  function buildKoi() {
+    const krng = mulberry32(99103);
+    const S = scaleU;
+    koiList = [];
+    for (let i = 0; i < KOI_VARIETIES.length; i++) {
+      const v = KOI_VARIETIES[i];
+      const len = (0.128 + krng() * 0.024) * S * v.sizeScale;
+      // Distribute organically around open water channels
+      const ang = (i / KOI_VARIETIES.length) * Math.PI * 2 + 0.4;
+      const rad = (0.14 + krng() * 0.22) * S;
+      const x = clamp(vw * 0.5 + Math.cos(ang) * rad * (vw / S) * 0.72, vw * 0.18, vw * 0.82);
+      const y = clamp(vh * 0.5 + Math.sin(ang) * rad * (vh / S) * 0.72, vh * 0.18, vh * 0.82);
+      const heading = ang + Math.PI * 0.5 + (krng() - 0.5) * 0.8;
+      const baseSpeed = (0.044 + krng() * 0.020) * S;
+      const spine = [];
+      for (let s = 0; s < SPINE_N; s++) {
+        const d = (s / (SPINE_N - 1)) * len;
+        spine.push({ x: x - Math.cos(heading) * d, y: y - Math.sin(heading) * d });
+      }
+      koiList.push({
+        id: i,
+        variety: v,
+        patches: generatePatternSeeds(v, 3100 + i * 73),
+        len,
+        x, y,
+        vx: Math.cos(heading) * baseSpeed,
+        vy: Math.sin(heading) * baseSpeed,
+        heading,
+        targetHeading: heading,
+        speed: baseSpeed,
+        baseSpeed,
+        depth: 0.24 + krng() * 0.34, // 0 = near surface, 1 = deep floor
+        targetDepth: 0.25 + krng() * 0.35,
+        phase: krng() * Math.PI * 2,
+        turnBend: 0,
+        finSweep: 0,
+        state: 'cruise', // 'cruise' | 'startled' | 'hiding' | 'peeking' | 'investigate'
+        stateTimer: 2 + krng() * 5,
+        startle: 0,
+        hidingPad: null,
+        wanderPhase: krng() * Math.PI * 2,
+        wanderRate: 0.35 + krng() * 0.4,
+        boldness: 0.35 + krng() * 0.5, // elders calmer, younger more skittish
+        spine,
+        lastWakeT: 0,
+      });
+    }
+  }
+
+  function findBestHidingPad(koi, awayX, awayY) {
+    let best = null;
+    let bestScore = Infinity;
+    for (let i = 0; i < lilyPads.length; i++) {
+      const p = lilyPads[i];
+      if (p.r < koi.len * 0.25) continue;
+      const dKoi = hypot(p.x - koi.x, p.y - koi.y);
+      const dTap = hypot(p.x - awayX, p.y - awayY);
+      // Prefer pads reasonably close to koi, large enough for shelter, and further from tap
+      const score = dKoi - dTap * 0.65 - p.r * 1.4;
+      if (score < bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function triggerKoiStartle(koi, srcX, srcY, strength, cascade) {
+    const dx = koi.x - srcX;
+    const dy = koi.y - srcY;
+    const d = Math.max(1, hypot(dx, dy));
+    const fleeAng = Math.atan2(dy, dx);
+    const panic = clamp(strength * (1.25 - koi.boldness * 0.45), 0.35, 1.35);
+
+    koi.startle = Math.max(koi.startle, panic);
+    // Decide whether to dart straight underneath a lily pad to hide!
+    const hidePad = findBestHidingPad(koi, srcX, srcY);
+    if (hidePad && (panic > 0.52 || d < scaleU * 0.32)) {
+      koi.hidingPad = hidePad;
+      koi.state = 'startled';
+      koi.stateTimer = 1.6 + Math.random() * 1.1;
+      koi.targetHeading = Math.atan2(hidePad.y - koi.y, hidePad.x - koi.x);
+      koi.targetDepth = 0.72; // Dive deeper as darting under pad
+    } else {
+      koi.hidingPad = null;
+      koi.state = 'startled';
+      koi.stateTimer = 1.2 + Math.random() * 0.9;
+      koi.targetHeading = fleeAng + (Math.random() - 0.5) * 0.45;
+      koi.targetDepth = 0.62;
+    }
+
+    // Immediate C-start burst velocity + turbulent water vortex impulse
+    const burst = koi.baseSpeed * (3.2 + panic * 1.6);
+    koi.speed = Math.max(koi.speed, burst);
+    const turnDelta = wrapAngle(koi.targetHeading - koi.heading);
+    koi.turnBend = clamp(turnDelta * 0.9, -1.2, 1.2);
+    koi.heading = wrapAngle(koi.heading + turnDelta * 0.45);
+    addWaveImpulse(koi.x - Math.cos(koi.heading) * koi.len * 0.35, koi.y - Math.sin(koi.heading) * koi.len * 0.35, koi.len * 0.24, 0.34 * panic);
+    if (koi.depth < 0.42 && panic > 0.6) audio.playTailSplash(panic * 0.65);
+
+    // Social contagion: nearby koi sense the sudden C-start acceleration
+    if (cascade) {
+      for (let j = 0; j < koiList.length; j++) {
+        const o = koiList[j];
+        if (o === koi || o.state === 'hiding' || o.startle > 0.55) continue;
+        const od = hypot(o.x - koi.x, o.y - koi.y);
+        if (od < scaleU * 0.26) {
+          triggerKoiStartle(o, srcX, srcY, strength * 0.62, false);
+        }
+      }
+    }
+  }
+
+  function updateKoi(dt, t) {
+    const S = scaleU;
+    const margin = S * 0.085;
+
+    for (let i = 0; i < koiList.length; i++) {
+      const k = koiList[i];
+      k.stateTimer -= dt;
+      k.startle = Math.max(0, k.startle - dt * 0.42);
+      k.wanderPhase += dt * k.wanderRate;
+
+      // 1. Check expanding ripple rings sweeping across this koi
+      for (let r = 0; r < rippleRings.length; r++) {
+        const rp = rippleRings[r];
+        if (rp.hitKoi.has(k.id)) continue;
+        const d = hypot(k.x - rp.x, k.y - rp.y);
+        if (Math.abs(d - rp.radius) < S * 0.055 && rp.radius < rp.maxRadius * 0.78) {
+          rp.hitKoi.add(k.id);
+          const atten = 1 - rp.radius / (rp.maxRadius * 0.85);
+          if (atten > 0.18 && k.state !== 'hiding') {
+            triggerKoiStartle(k, rp.x, rp.y, rp.strength * atten, true);
+          }
+        }
+      }
+
+      // 2. State machine & natural social flocking (Boids + Koi Ethology)
+      let desiredAngle = k.heading;
+      let desiredSpeed = k.baseSpeed;
+      let turnRate = 1.8;
+
+      if (k.state === 'startled') {
+        turnRate = 5.4;
+        desiredSpeed = k.baseSpeed * (2.6 + k.startle * 1.4);
+        if (k.hidingPad) {
+          const dx = k.hidingPad.x - k.x;
+          const dy = k.hidingPad.y - k.y;
+          const distPad = hypot(dx, dy);
+          desiredAngle = Math.atan2(dy, dx);
+          if (distPad < k.hidingPad.r * 0.72) {
+            // Tucked underneath the lily pad canopy!
+            k.state = 'hiding';
+            k.stateTimer = 3.2 + Math.random() * 2.8;
+            k.targetDepth = 0.76;
+            desiredSpeed = k.baseSpeed * 0.14;
+          }
+        } else {
+          desiredAngle = k.targetHeading;
+        }
+        if (k.stateTimer <= 0 && k.state === 'startled') {
+          k.state = 'cruise';
+          k.hidingPad = null;
+          k.targetDepth = 0.25 + Math.random() * 0.32;
+        }
+      } else if (k.state === 'hiding') {
+        turnRate = 2.1;
+        desiredSpeed = k.baseSpeed * 0.10;
+        k.targetDepth = 0.78;
+        if (k.hidingPad) {
+          // Stay tucked beneath pad center, gently orienting outward toward open water
+          const dx = k.hidingPad.x - k.x;
+          const dy = k.hidingPad.y - k.y;
+          const d = hypot(dx, dy);
+          if (d > k.hidingPad.r * 0.35) {
+            desiredAngle = Math.atan2(dy, dx);
+            desiredSpeed = k.baseSpeed * 0.42;
+          } else {
+            desiredAngle = Math.atan2(vh * 0.5 - k.hidingPad.y, vw * 0.5 - k.hidingPad.x);
+          }
+        }
+        // Only emerge when timer expires AND ripples are calm
+        if (k.stateTimer <= 0 && waveEnergyVal < 0.008) {
+          k.state = 'peeking';
+          k.stateTimer = 1.6 + Math.random() * 1.2;
+          k.targetDepth = 0.45;
+        }
+      } else if (k.state === 'peeking') {
+        turnRate = 1.6;
+        desiredSpeed = k.baseSpeed * 0.48;
+        if (k.hidingPad) {
+          desiredAngle = Math.atan2(vh * 0.5 - k.hidingPad.y, vw * 0.5 - k.hidingPad.x) + Math.sin(k.wanderPhase) * 0.35;
+        }
+        if (k.stateTimer <= 0) {
+          k.state = 'cruise';
+          k.hidingPad = null;
+          k.targetDepth = 0.20 + Math.random() * 0.35;
+        }
+      } else {
+        // Calm cruising: loose koi shoaling + gentle wandering + curious bank/pad grazing
+        let sepX = 0, sepY = 0;
+        let aliX = 0, aliY = 0, aliN = 0;
+        let cohX = 0, cohY = 0, cohN = 0;
+
+        for (let j = 0; j < koiList.length; j++) {
+          if (i === j) continue;
+          const o = koiList[j];
+          if (o.state === 'hiding') continue;
+          const dx = o.x - k.x, dy = o.y - k.y;
+          const d = hypot(dx, dy);
+          const personalSpace = (k.len + o.len) * 0.42;
+          if (d > 0.01 && d < personalSpace) {
+            const push = (personalSpace - d) / personalSpace;
+            sepX -= (dx / d) * push * 2.2;
+            sepY -= (dy / d) * push * 2.2;
+          } else if (d < S * 0.30) {
+            aliX += Math.cos(o.heading);
+            aliY += Math.sin(o.heading);
+            aliN++;
+            // Smaller koi softly trail larger elder koi
+            const weight = o.len > k.len ? 1.35 : 0.75;
+            cohX += o.x * weight;
+            cohY += o.y * weight;
+            cohN += weight;
+          }
+        }
+
+        // Gentle avoidance of turtle if close
+        if (turtle.active && turtle.state !== 'leaving') {
+          const dx = k.x - turtle.x, dy = k.y - turtle.y;
+          const d = hypot(dx, dy);
+          if (d > 0.01 && d < S * 0.16) {
+            sepX += (dx / d) * 1.4;
+            sepY += (dy / d) * 1.4;
+          }
+        }
+
+        // Combine steering forces
+        let fx = Math.cos(k.heading) * 1.35 + sepX * 1.4;
+        let fy = Math.sin(k.heading) * 1.35 + sepY * 1.4;
+        if (aliN > 0) {
+          fx += (aliX / aliN) * 0.42;
+          fy += (aliY / aliN) * 0.42;
+        }
+        if (cohN > 0) {
+          const cx = cohX / cohN - k.x;
+          const cy = cohY / cohN - k.y;
+          const cd = Math.max(1, hypot(cx, cy));
+          fx += (cx / cd) * 0.24;
+          fy += (cy / cd) * 0.24;
+        }
+
+        // Smooth organic wander
+        const wAngle = k.heading + Math.sin(k.wanderPhase) * 0.55 + Math.cos(k.wanderPhase * 0.47) * 0.32;
+        fx += Math.cos(wAngle) * 0.45;
+        fy += Math.sin(wAngle) * 0.45;
+
+        // Soft pond boundary & bank-stone steering
+        if (k.x < margin) fx += ((margin - k.x) / margin) * 2.6;
+        if (k.x > vw - margin) fx -= ((k.x - (vw - margin)) / margin) * 2.6;
+        if (k.y < margin) fy += ((margin - k.y) / margin) * 2.6;
+        if (k.y > vh - margin) fy -= ((k.y - (vh - margin)) / margin) * 2.6;
+
+        // Steer around bank stones & cedar veranda corner
+        for (let s = 0; s < bankStones.length; s++) {
+          const st = bankStones[s];
+          const dx = k.x - st.x, dy = k.y - st.y;
+          const rx = st.rx + k.len * 0.55, ry = st.ry + k.len * 0.55;
+          const normD = hypot(dx / rx, dy / ry);
+          if (normD < 1.25 && normD > 0.01) {
+            const push = (1.25 - normD) * 2.4;
+            fx += (dx / (normD * rx)) * push;
+            fy += (dy / (normD * ry)) * push;
+          }
+        }
+        if (verandaGeom && k.x < verandaGeom.w * 1.15 && k.y > vh - verandaGeom.h * 1.15) {
+          fx += 1.6; fy -= 1.6;
+        }
+
+        desiredAngle = Math.atan2(fy, fx);
+        // Gentle cruise speed modulation (lazy glide + occasional slow surface rise)
+        desiredSpeed = k.baseSpeed * (0.82 + 0.28 * Math.sin(k.wanderPhase * 0.7));
+        if (k.stateTimer <= 0) {
+          k.stateTimer = 3.5 + Math.random() * 5.0;
+          k.targetDepth = 0.12 + Math.random() * 0.45;
+        }
+      }
+
+      // 3. Smooth heading, turning curvature, speed & depth integration
+      const dAng = wrapAngle(desiredAngle - k.heading);
+      const maxStep = turnRate * dt;
+      const appliedTurn = clamp(dAng, -maxStep, maxStep);
+      k.heading = wrapAngle(k.heading + appliedTurn);
+      k.turnBend = lerp(k.turnBend, clamp(appliedTurn / Math.max(dt, 0.008) * 0.24, -1.1, 1.1), clamp(dt * 7, 0, 1));
+      k.speed = lerp(k.speed, desiredSpeed, clamp(dt * (k.state === 'startled' ? 7.5 : 2.6), 0, 1));
+      k.depth = lerp(k.depth, k.targetDepth, clamp(dt * (k.state === 'startled' ? 3.5 : 1.1), 0, 1));
+
+      k.vx = Math.cos(k.heading) * k.speed;
+      k.vy = Math.sin(k.heading) * k.speed;
+      k.x = clamp(k.x + k.vx * dt, S * 0.04, vw - S * 0.04);
+      k.y = clamp(k.y + k.vy * dt, S * 0.04, vh - S * 0.04);
+
+      // Gentle surface dimple wake when swimming near the water surface or darting
+      if ((k.depth < 0.24 || k.state === 'startled') && t - k.lastWakeT > (k.state === 'startled' ? 0.06 : 0.19)) {
+        k.lastWakeT = t;
+        const wakeStr = k.state === 'startled' ? 0.14 : 0.032;
+        addWaveImpulse(k.x, k.y, k.len * 0.14, wakeStr);
+      }
+
+      // 4. Advance swimming undulation phase & update 12-node articulated spine
+      const swimFreq = 2.6 + (k.speed / Math.max(k.baseSpeed, 1)) * 4.4;
+      k.phase += dt * swimFreq;
+      // Pectoral fins fold back when darting fast, fan out gently while gliding
+      const targetFin = k.state === 'startled' ? 0.85 : 0.18 + Math.sin(k.phase * 0.5) * 0.16;
+      k.finSweep = lerp(k.finSweep, targetFin, clamp(dt * 6, 0, 1));
+
+      // Compute flexed spine from head (0) -> caudal peduncle (11)
+      const segLen = k.len / (SPINE_N - 1);
+      k.spine[0].x = k.x;
+      k.spine[0].y = k.y;
+      let curAng = k.heading;
+      for (let s = 1; s < SPINE_N; s++) {
+        const frac = s / (SPINE_N - 1);
+        // Traveling sinusoidal wave growing from head to tail + smooth turn curvature
+        const waveAmp = (0.045 + Math.pow(frac, 1.65) * 0.34) * (k.state === 'hiding' ? 0.35 : 1.0);
+        const segBend = Math.sin(k.phase - frac * 4.4) * waveAmp + k.turnBend * 0.19 * (0.4 + frac);
+        curAng = k.heading + segBend;
+        k.spine[s].x = k.spine[s - 1].x - Math.cos(curAng) * segLen;
+        k.spine[s].y = k.spine[s - 1].y - Math.sin(curAng) * segLen;
+      }
+    }
+  }
+
+  /* =========================================================================
+   * 9. OCCASIONAL GARDEN VISITORS: POND TURTLE, FROG & DRAGONFLY
+   * ========================================================================= */
+  const turtle = {
+    active: false,
+    state: 'idle', // 'idle' | 'swimming' | 'breathing' | 'diving' | 'leaving'
+    x: 0, y: 0, heading: 0, speed: 0, depth: 0.28, targetDepth: 0.25,
+    limbPhase: 0, headExt: 1.0, timer: 0, breathTimer: 0,
+    targetX: 0, targetY: 0, exitX: 0, exitY: 0,
+    nextVisitIn: 7.5, // First turtle glides in naturally soon after load
+    lastWakeT: 0,
+  };
+
+  const frog = {
+    active: false,
+    state: 'idle', // 'idle' | 'entering' | 'perched' | 'leaping' | 'swimming'
+    x: 0, y: 0, z: 0, heading: 0,
+    pad: null,
+    kickPhase: 0, breathPhase: 0, timer: 0,
+    leapStartX: 0, leapStartY: 0, leapEndX: 0, leapEndY: 0, leapT: 0,
+    targetX: 0, targetY: 0,
+    nextVisitIn: 3.0, // First frog hops onto a pad naturally within seconds
+    lastWakeT: 0,
+  };
+
+  const dragonfly = {
+    active: false,
+    x: 0, y: 0, heading: 0,
+    targetX: 0, targetY: 0,
+    hoverTimer: 0, wingPhase: 0,
+    nextVisitIn: 11.0,
+    state: 'idle', // 'idle' | 'approach' | 'hover' | 'depart'
+  };
+
+  function spawnTurtle() {
+    const S = scaleU;
+    const fromLeft = Math.random() < 0.5;
+    const y0 = vh * (0.28 + Math.random() * 0.44);
+    const y1 = vh * (0.26 + Math.random() * 0.48);
+    turtle.active = true;
+    turtle.state = 'swimming';
+    turtle.x = fromLeft ? -S * 0.08 : vw + S * 0.08;
+    turtle.y = y0;
+    turtle.targetX = vw * (fromLeft ? 0.52 + Math.random() * 0.14 : 0.34 + Math.random() * 0.14);
+    turtle.targetY = vh * (0.35 + Math.random() * 0.30);
+    turtle.exitX = fromLeft ? vw + S * 0.12 : -S * 0.12;
+    turtle.exitY = y1;
+    turtle.heading = Math.atan2(turtle.targetY - turtle.y, turtle.targetX - turtle.x);
+    turtle.speed = S * 0.036;
+    turtle.depth = 0.24;
+    turtle.targetDepth = 0.16;
+    turtle.headExt = 1.0;
+    turtle.timer = 16 + Math.random() * 8;
+    turtle.breathTimer = 3.5 + Math.random() * 3.0;
+  }
+
+  function spawnFrog() {
+    if (!lilyPads.length) return;
+    // Choose a broad pad without a giant full bloom blocking the center
+    const candidates = lilyPads.filter((p) => p.r > scaleU * 0.042);
+    const pad = candidates[Math.floor(Math.random() * candidates.length)] || lilyPads[0];
+    const fromEdgeX = pad.x < vw * 0.5 ? -scaleU * 0.05 : vw + scaleU * 0.05;
+    const fromEdgeY = clamp(pad.y + (Math.random() - 0.5) * vh * 0.2, vh * 0.12, vh * 0.88);
+    frog.active = true;
+    frog.pad = pad;
+    frog.state = 'swimming';
+    frog.x = fromEdgeX;
+    frog.y = fromEdgeY;
+    frog.z = 0;
+    frog.targetX = pad.x;
+    frog.targetY = pad.y;
+    frog.heading = Math.atan2(pad.y - fromEdgeY, pad.x - fromEdgeX);
+    frog.timer = 8.0;
+    frog.kickPhase = 0;
+  }
+
+  function startleFrogFrom(sx, sy) {
+    if (!frog.active) return;
+    if (frog.state === 'perched') {
+      const ang = Math.atan2(frog.y - sy, frog.x - sx) + (Math.random() - 0.5) * 0.5;
+      const leapDist = scaleU * 0.16;
+      frog.state = 'leaping';
+      frog.leapStartX = frog.x;
+      frog.leapStartY = frog.y;
+      frog.leapEndX = clamp(frog.x + Math.cos(ang) * leapDist, scaleU * 0.1, vw - scaleU * 0.1);
+      frog.leapEndY = clamp(frog.y + Math.sin(ang) * leapDist, scaleU * 0.1, vh - scaleU * 0.1);
+      frog.heading = ang;
+      frog.leapT = 0;
+      frog.pad = null;
+      // Pad dips on push-off!
+      addWaveImpulse(frog.leapStartX, frog.leapStartY, scaleU * 0.04, 0.22);
+    } else if (frog.state === 'swimming') {
+      // Swim rapidly toward nearest pond edge
+      frog.targetX = frog.x < vw * 0.5 ? -scaleU * 0.09 : vw + scaleU * 0.09;
+      frog.targetY = clamp(frog.y + (Math.random() - 0.5) * scaleU * 0.25, vh * 0.15, vh * 0.85);
+      frog.pad = null;
+    }
+  }
+
+  function updateVisitors(dt, t) {
+    const S = scaleU;
+
+    // --- Turtle ---
+    if (!turtle.active) {
+      turtle.nextVisitIn -= dt;
+      if (turtle.nextVisitIn <= 0) spawnTurtle();
+    } else {
+      turtle.timer -= dt;
+      turtle.breathTimer -= dt;
+      if (turtle.state === 'swimming') {
+        const dx = turtle.targetX - turtle.x;
+        const dy = turtle.targetY - turtle.y;
+        const d = hypot(dx, dy);
+        const wantAng = Math.atan2(dy, dx);
+        turtle.heading = wrapAngle(turtle.heading + clamp(wrapAngle(wantAng - turtle.heading), -dt * 1.1, dt * 1.1));
+        turtle.speed = lerp(turtle.speed, S * 0.036, dt * 2.2);
+        turtle.headExt = lerp(turtle.headExt, 1.0, dt * 2.5);
+        turtle.depth = lerp(turtle.depth, turtle.targetDepth, dt * 1.2);
+        turtle.limbPhase += dt * 3.1;
+        turtle.x += Math.cos(turtle.heading) * turtle.speed * dt;
+        turtle.y += Math.sin(turtle.heading) * turtle.speed * dt;
+
+        if (t - turtle.lastWakeT > 0.15 && turtle.depth < 0.35) {
+          turtle.lastWakeT = t;
+          addWaveImpulse(turtle.x - Math.cos(turtle.heading) * S * 0.025, turtle.y - Math.sin(turtle.heading) * S * 0.025, S * 0.024, 0.075);
+        }
+
+        if (turtle.breathTimer <= 0 && d < S * 0.35) {
+          turtle.state = 'breathing';
+          turtle.timer = Math.max(turtle.timer, 3.0);
+          turtle.breathTimer = 2.6 + Math.random() * 1.6;
+          turtle.targetDepth = 0.02;
+          // Crisp breath ripple around turtle nose!
+          addWaveImpulse(turtle.x + Math.cos(turtle.heading) * S * 0.045, turtle.y + Math.sin(turtle.heading) * S * 0.045, S * 0.022, 0.24);
+        } else if (d < S * 0.08 || turtle.timer <= 0) {
+          turtle.state = 'leaving';
+          turtle.targetX = turtle.exitX;
+          turtle.targetY = turtle.exitY;
+        }
+      } else if (turtle.state === 'breathing') {
+        turtle.speed = lerp(turtle.speed, S * 0.005, dt * 2.5);
+        turtle.depth = lerp(turtle.depth, 0.02, dt * 2.4);
+        turtle.headExt = lerp(turtle.headExt, 1.12, dt * 2.5);
+        turtle.limbPhase += dt * 1.0;
+        turtle.x += Math.cos(turtle.heading) * turtle.speed * dt;
+        turtle.y += Math.sin(turtle.heading) * turtle.speed * dt;
+        turtle.breathTimer -= dt;
+        if (turtle.breathTimer <= 0) {
+          turtle.state = 'leaving';
+          turtle.targetX = turtle.exitX;
+          turtle.targetY = turtle.exitY;
+          turtle.targetDepth = 0.22;
+        }
+      } else if (turtle.state === 'diving') {
+        turtle.depth = lerp(turtle.depth, 0.72, dt * 3.0);
+        turtle.headExt = lerp(turtle.headExt, 0.45, dt * 5.0);
+        turtle.speed = lerp(turtle.speed, S * 0.056, dt * 3.5);
+        turtle.limbPhase += dt * 5.4;
+        const dx = turtle.exitX - turtle.x, dy = turtle.exitY - turtle.y;
+        turtle.heading = wrapAngle(turtle.heading + clamp(wrapAngle(Math.atan2(dy, dx) - turtle.heading), -dt * 1.8, dt * 1.8));
+        turtle.x += Math.cos(turtle.heading) * turtle.speed * dt;
+        turtle.y += Math.sin(turtle.heading) * turtle.speed * dt;
+        if (turtle.x < -S * 0.1 || turtle.x > vw + S * 0.1 || turtle.y < -S * 0.1 || turtle.y > vh + S * 0.1) {
+          turtle.active = false;
+          turtle.state = 'idle';
+          turtle.nextVisitIn = 14 + Math.random() * 12;
+        }
+      } else if (turtle.state === 'leaving') {
+        const dx = turtle.exitX - turtle.x, dy = turtle.exitY - turtle.y;
+        turtle.heading = wrapAngle(turtle.heading + clamp(wrapAngle(Math.atan2(dy, dx) - turtle.heading), -dt * 1.2, dt * 1.2));
+        turtle.speed = lerp(turtle.speed, S * 0.042, dt * 2.0);
+        turtle.depth = lerp(turtle.depth, 0.28, dt * 1.5);
+        turtle.headExt = lerp(turtle.headExt, 0.95, dt * 2.0);
+        turtle.limbPhase += dt * 3.5;
+        turtle.x += Math.cos(turtle.heading) * turtle.speed * dt;
+        turtle.y += Math.sin(turtle.heading) * turtle.speed * dt;
+        if (t - turtle.lastWakeT > 0.16 && turtle.depth < 0.38) {
+          turtle.lastWakeT = t;
+          addWaveImpulse(turtle.x, turtle.y, S * 0.022, 0.065);
+        }
+        if (turtle.x < -S * 0.1 || turtle.x > vw + S * 0.1 || turtle.y < -S * 0.1 || turtle.y > vh + S * 0.1) {
+          turtle.active = false;
+          turtle.state = 'idle';
+          turtle.nextVisitIn = 15 + Math.random() * 12;
+        }
+      }
+    }
+
+    // --- Frog ---
+    if (!frog.active) {
+      frog.nextVisitIn -= dt;
+      if (frog.nextVisitIn <= 0) spawnFrog();
+    } else if (frog.state === 'perched') {
+      frog.breathPhase += dt * 4.2;
+      frog.timer -= dt;
+      if (frog.pad) {
+        frog.x = frog.pad.x + frog.pad.tiltX * 0.6;
+        frog.y = frog.pad.y + frog.pad.tiltY * 0.6;
+      }
+      if (frog.timer <= 0) {
+        // Voluntarily leap into pond and swim away
+        const ang = Math.atan2(vh * 0.5 - frog.y, vw * 0.5 - frog.x) + (Math.random() - 0.5) * 1.2;
+        frog.state = 'leaping';
+        frog.leapStartX = frog.x;
+        frog.leapStartY = frog.y;
+        frog.leapEndX = clamp(frog.x + Math.cos(ang) * S * 0.15, S * 0.12, vw - S * 0.12);
+        frog.leapEndY = clamp(frog.y + Math.sin(ang) * S * 0.15, S * 0.12, vh - S * 0.12);
+        frog.heading = ang;
+        frog.leapT = 0;
+        frog.pad = null;
+        addWaveImpulse(frog.leapStartX, frog.leapStartY, S * 0.036, 0.20);
+      }
+    } else if (frog.state === 'leaping') {
+      frog.leapT += dt * 2.4;
+      const p = clamp(frog.leapT, 0, 1);
+      frog.x = lerp(frog.leapStartX, frog.leapEndX, p);
+      frog.y = lerp(frog.leapStartY, frog.leapEndY, p);
+      frog.z = Math.sin(p * Math.PI) * S * 0.055;
+      if (p >= 1) {
+        // Plop splash into water!
+        frog.z = 0;
+        frog.state = 'swimming';
+        frog.targetX = frog.x < vw * 0.5 ? -S * 0.09 : vw + S * 0.09;
+        frog.targetY = clamp(frog.y + (Math.random() - 0.5) * vh * 0.35, vh * 0.14, vh * 0.86);
+        addWaveImpulse(frog.x, frog.y, S * 0.032, 0.58);
+        spawnRippleRing(frog.x, frog.y, 0.65);
+        audio.playPlop(0.65, frog.x / vw);
+      }
+    } else if (frog.state === 'swimming') {
+      const tx = frog.pad ? frog.pad.x : frog.targetX;
+      const ty = frog.pad ? frog.pad.y : frog.targetY;
+      const dx = tx - frog.x, dy = ty - frog.y;
+      const d = hypot(dx, dy);
+      const wantAng = Math.atan2(dy, dx);
+      frog.heading = wrapAngle(frog.heading + clamp(wrapAngle(wantAng - frog.heading), -dt * 3.2, dt * 3.2));
+
+      // Rhythmic breaststroke kick-and-glide speed burst
+      frog.kickPhase += dt * 4.4;
+      const kickCycle = frog.kickPhase % (Math.PI * 2);
+      const thrust = kickCycle < 1.3 ? Math.sin((kickCycle / 1.3) * Math.PI) : 0.15;
+      const spd = S * (0.042 + thrust * 0.095);
+      frog.x += Math.cos(frog.heading) * spd * dt;
+      frog.y += Math.sin(frog.heading) * spd * dt;
+
+      if (thrust > 0.65 && t - frog.lastWakeT > 0.22) {
+        frog.lastWakeT = t;
+        addWaveImpulse(frog.x - Math.cos(frog.heading) * S * 0.018, frog.y - Math.sin(frog.heading) * S * 0.018, S * 0.020, 0.14);
+      }
+
+      if (frog.pad && d < frog.pad.r * 0.65) {
+        // Hop up onto the lily pad!
+        frog.state = 'perched';
+        frog.x = frog.pad.x;
+        frog.y = frog.pad.y;
+        frog.timer = 6.5 + Math.random() * 5.0;
+        addWaveImpulse(frog.pad.x, frog.pad.y, frog.pad.r * 0.6, 0.22);
+        if (Math.random() < 0.7) audio.playFrogCroak();
+      } else if (!frog.pad && (frog.x < -S * 0.08 || frog.x > vw + S * 0.08 || frog.y < -S * 0.08 || frog.y > vh + S * 0.08)) {
+        frog.active = false;
+        frog.state = 'idle';
+        frog.nextVisitIn = 12 + Math.random() * 12;
+      }
+    }
+
+    // --- Dragonfly ---
+    if (!dragonfly.active) {
+      dragonfly.nextVisitIn -= dt;
+      if (dragonfly.nextVisitIn <= 0 && lilyPads.length) {
+        const bloomPads = lilyPads.filter((p) => p.flower && p.flower.stage > 0.5);
+        const dest = bloomPads[Math.floor(Math.random() * bloomPads.length)] || lilyPads[0];
+        dragonfly.active = true;
+        dragonfly.state = 'approach';
+        dragonfly.x = Math.random() < 0.5 ? -30 : vw + 30;
+        dragonfly.y = vh * (0.15 + Math.random() * 0.45);
+        dragonfly.targetX = dest.x + (dest.flower ? dest.flower.offX : 0);
+        dragonfly.targetY = dest.y + (dest.flower ? dest.flower.offY : 0);
+        dragonfly.heading = Math.atan2(dragonfly.targetY - dragonfly.y, dragonfly.targetX - dragonfly.x);
+        dragonfly.hoverTimer = 2.4 + Math.random() * 2.2;
+      }
+    } else {
+      dragonfly.wingPhase += dt * 58;
+      if (dragonfly.state === 'approach') {
+        const dx = dragonfly.targetX - dragonfly.x;
+        const dy = dragonfly.targetY - dragonfly.y;
+        const d = hypot(dx, dy);
+        dragonfly.heading = Math.atan2(dy, dx);
+        const spd = clamp(d * 2.4, S * 0.06, S * 0.42);
+        dragonfly.x += Math.cos(dragonfly.heading) * spd * dt;
+        dragonfly.y += Math.sin(dragonfly.heading) * spd * dt;
+        if (d < 8) dragonfly.state = 'hover';
+      } else if (dragonfly.state === 'hover') {
+        dragonfly.hoverTimer -= dt;
+        dragonfly.x += Math.sin(t * 7.5) * 0.25;
+        dragonfly.y += Math.cos(t * 6.2) * 0.25;
+        if (dragonfly.hoverTimer <= 0) {
+          dragonfly.state = 'depart';
+          dragonfly.targetX = dragonfly.x < vw * 0.5 ? -60 : vw + 60;
+          dragonfly.targetY = vh * (0.1 + Math.random() * 0.5);
+        }
+      } else if (dragonfly.state === 'depart') {
+        const dx = dragonfly.targetX - dragonfly.x;
+        const dy = dragonfly.targetY - dragonfly.y;
+        dragonfly.heading = Math.atan2(dy, dx);
+        dragonfly.x += Math.cos(dragonfly.heading) * S * 0.52 * dt;
+        dragonfly.y += Math.sin(dragonfly.heading) * S * 0.52 * dt;
+        if (dragonfly.x < -50 || dragonfly.x > vw + 50) {
+          dragonfly.active = false;
+          dragonfly.state = 'idle';
+          dragonfly.nextVisitIn = 15 + Math.random() * 14;
+        }
+      }
+    }
+  }
+
+  /* =========================================================================
+   * 10. AMBIENT WATER SPOUT, DRIFTING LEAVES & TAP INTERACTION
+   * ========================================================================= */
+  let spoutDropTimer = 0;
+  let shishiCycle = 0;
+  let leafDropTimer = 4.5;
+
+  function spawnRippleRing(x, y, strength = 1.0) {
+    rippleCountTotal++;
+    rippleRings.push({
+      x, y,
+      radius: 4,
+      maxRadius: scaleU * (0.42 + strength * 0.24),
+      speed: scaleU * (0.28 + strength * 0.08),
+      strength,
+      alpha: clamp(0.65 * strength, 0.2, 0.85),
+      hitKoi: new Set(),
+    });
+    if (rippleRings.length > 26) rippleRings.shift();
+  }
+
+  function tapPond(wx, wy, strength = 1.0, playSound = true) {
+    const S = scaleU;
+    addWaveImpulse(wx, wy, S * 0.032 * (0.85 + strength * 0.25), 0.92 * strength);
+    spawnRippleRing(wx, wy, strength);
+
+    // Immediate reaction for koi very close to the tap impact
+    for (let i = 0; i < koiList.length; i++) {
+      const k = koiList[i];
+      const d = hypot(k.x - wx, k.y - wy);
+      if (d < S * 0.24) {
+        triggerKoiStartle(k, wx, wy, strength * (1.15 - d / (S * 0.30)), true);
+        rippleRings[rippleRings.length - 1].hitKoi.add(k.id);
+      }
+    }
+    // Startle turtle if tapped nearby
+    if (turtle.active && hypot(turtle.x - wx, turtle.y - wy) < S * 0.24 && turtle.state !== 'diving') {
+      turtle.state = 'diving';
+      addWaveImpulse(turtle.x, turtle.y, S * 0.03, 0.32);
+    }
+    // Startle frog if tapped nearby
+    if (frog.active && hypot(frog.x - wx, frog.y - wy) < S * 0.26) {
+      startleFrogFrom(wx, wy);
+    }
+    if (playSound) audio.playPlop(strength, wx / Math.max(vw, 1));
+  }
+
+  function updatePondAtmosphere(dt, t) {
+    const S = scaleU;
+
+    // 1. Expand ripple rings
+    for (let i = rippleRings.length - 1; i >= 0; i--) {
+      const rp = rippleRings[i];
+      rp.radius += rp.speed * dt;
+      rp.alpha = (1 - rp.radius / rp.maxRadius) * 0.55 * rp.strength;
+      if (rp.radius >= rp.maxRadius) rippleRings.splice(i, 1);
+    }
+
+    // 2. Bamboo shishi-odoshi gentle water trickle & periodic tip-clack
+    spoutDropTimer -= dt;
+    if (spoutDropTimer <= 0) {
+      spoutDropTimer = 0.42 + Math.random() * 0.18;
+      addWaveImpulse(spoutPoint.x, spoutPoint.y, S * 0.016, 0.16);
+    }
+    shishiCycle += dt;
+    if (shishiCycle > 17.5) {
+      shishiCycle = 0;
+      addWaveImpulse(spoutPoint.x, spoutPoint.y, S * 0.028, 0.42);
+      audio.playBambooClack();
+    }
+
+    // 3. Lily pads bob & tilt softly with passing waves, flowers slowly breathe
+    for (let i = 0; i < lilyPads.length; i++) {
+      const p = lilyPads[i];
+      const w = sampleWave(p.x, p.y);
+      p.bob = lerp(p.bob, w.h * 9.0, clamp(dt * 8, 0, 1));
+      p.tiltX = lerp(p.tiltX, w.gx * 16.0, clamp(dt * 7, 0, 1));
+      p.tiltY = lerp(p.tiltY, w.gy * 16.0, clamp(dt * 7, 0, 1));
+      p.x = p.baseX + Math.sin(t * 0.45 + p.phase) * 1.4 + p.tiltX * 0.55;
+      p.y = p.baseY + Math.cos(t * 0.38 + p.phase) * 1.4 + p.tiltY * 0.55;
+      if (p.flower) {
+        // Gentle living floral breathing (stays faithfully in its distinct stage)
+        p.flower.stage = clamp(p.flower.baseStage + Math.sin(t * 0.16 + p.phase) * 0.022, 0.08, 0.98);
+      }
+    }
+
+    // 4. Drifting crimson maple leaves pushed softly by wave slopes
+    leafDropTimer -= dt;
+    if (leafDropTimer <= 0 && mapleBranches.length) {
+      leafDropTimer = 8.5 + Math.random() * 6.5;
+      const br = mapleBranches[Math.floor(Math.random() * mapleBranches.length)];
+      const lf = br.leaves[Math.floor(Math.random() * br.leaves.length)];
+      if (lf) {
+        const slot = floatingLeaves[Math.floor(Math.random() * floatingLeaves.length)];
+        slot.x = lf.x;
+        slot.y = lf.y;
+        slot.vx = (Math.random() - 0.5) * 10;
+        slot.vy = 6 + Math.random() * 8;
+        slot.falling = true;
+        slot.fallZ = 1.0;
+        slot.colIdx = lf.colIdx;
+      }
+    }
+    for (let i = 0; i < floatingLeaves.length; i++) {
+      const fl = floatingLeaves[i];
+      if (fl.falling) {
+        fl.fallZ -= dt * 0.55;
+        fl.x += Math.sin(t * 3.0 + i) * 14 * dt + fl.vx * dt;
+        fl.y += 14 * dt;
+        fl.rot += 1.4 * dt;
+        if (fl.fallZ <= 0) {
+          fl.falling = false;
+          fl.fallZ = 0;
+          addWaveImpulse(fl.x, fl.y, S * 0.015, 0.18);
+        }
+      } else {
+        const w = sampleWave(fl.x, fl.y);
+        fl.vx = fl.vx * 0.985 + w.gx * 55 * dt + Math.sin(t * 0.3 + i) * 1.4 * dt;
+        fl.vy = fl.vy * 0.985 + w.gy * 55 * dt + Math.cos(t * 0.27 + i) * 1.4 * dt;
+        fl.x += fl.vx * dt;
+        fl.y += fl.vy * dt;
+        fl.rot += fl.vrot * dt;
+        if (fl.x < -30) fl.x = vw + 25;
+        if (fl.x > vw + 30) fl.x = -25;
+        if (fl.y < -30) fl.y = vh + 25;
+        if (fl.y > vh + 30) fl.y = -25;
+      }
+    }
+  }
+
+  /* =========================================================================
+   * 11. HAND-CRAFTED SHIN-HANGA DRAWING ROUTINES
+   * ========================================================================= */
+  function drawMapleLeafShape(ctx, size, fill, stroke) {
+    ctx.beginPath();
+    // 5-lobed Japanese momiji maple leaf
+    const lobes = [
+      { a: -Math.PI * 0.50, l: 1.00 },
+      { a: -Math.PI * 0.18, l: 0.84 },
+      { a:  Math.PI * 0.16, l: 0.56 },
+      { a: -Math.PI * 0.82, l: 0.84 },
+      { a:  Math.PI * 0.84, l: 0.56 },
+    ];
+    // Order clockwise around stem
+    const pts = [
+      [-0.08, 0.25], [-0.54, 0.34], [-0.30, 0.05], [-0.82, -0.18], [-0.34, -0.26],
+      [-0.44, -0.68], [-0.14, -0.45], [0.00, -1.00], [0.14, -0.45], [0.44, -0.68],
+      [0.34, -0.26], [0.82, -0.18], [0.30, 0.05], [0.54, 0.34], [0.08, 0.25],
+    ];
+    ctx.moveTo(pts[0][0] * size, pts[0][1] * size);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0] * size, pts[i][1] * size);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = Math.max(0.6, size * 0.06);
+      ctx.stroke();
+    }
+    // Tiny delicate veins
+    ctx.strokeStyle = 'rgba(24, 14, 12, 0.25)';
+    ctx.lineWidth = Math.max(0.4, size * 0.035);
+    ctx.beginPath();
+    for (let i = 0; i < lobes.length; i++) {
+      const lb = lobes[i];
+      ctx.moveTo(0, size * 0.16);
+      ctx.lineTo(Math.cos(lb.a) * size * lb.l * 0.72, Math.sin(lb.a) * size * lb.l * 0.72);
+    }
+    ctx.stroke();
+  }
+
+  // Helper: evaluate point & normal along a koi's 12-node spine at normalized s in [0..1]
+  function spineSample(spine, s) {
+    const f = clamp(s, 0, 1) * (SPINE_N - 1);
+    const i = Math.min(SPINE_N - 2, f | 0);
+    const t = f - i;
+    const p0 = spine[i], p1 = spine[i + 1];
+    const x = lerp(p0.x, p1.x, t);
+    const y = lerp(p0.y, p1.y, t);
+    const tx = p0.x - p1.x; // forward tangent (tail -> head)
+    const ty = p0.y - p1.y;
+    const d = Math.max(1e-4, hypot(tx, ty));
+    const nx = -ty / d; // left normal
+    const ny = tx / d;
+    const w = lerp(SPINE_WIDTH[i], SPINE_WIDTH[i + 1], t);
+    return { x, y, tx: tx / d, ty: ty / d, nx, ny, w };
+  }
+
+  function buildKoiBodyPath(ctx, spine, len, scaleW = 1.0) {
+    const left = [], right = [];
+    for (let i = 0; i < SPINE_N; i++) {
+      const s = i / (SPINE_N - 1);
+      const sp = spineSample(spine, s);
+      const hw = SPINE_WIDTH[i] * len * 0.5 * scaleW;
+      left.push({ x: sp.x + sp.nx * hw, y: sp.y + sp.ny * hw });
+      right.push({ x: sp.x - sp.nx * hw, y: sp.y - sp.ny * hw });
+    }
+    // Rounded snout apex
+    const head = spineSample(spine, 0);
+    const snoutX = head.x + head.tx * len * 0.048;
+    const snoutY = head.y + head.ty * len * 0.048;
+
+    ctx.beginPath();
+    ctx.moveTo(snoutX, snoutY);
+    for (let i = 0; i < SPINE_N - 1; i++) {
+      const mx = (left[i].x + left[i + 1].x) * 0.5;
+      const my = (left[i].y + left[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(left[i].x, left[i].y, mx, my);
+    }
+    ctx.lineTo(left[SPINE_N - 1].x, left[SPINE_N - 1].y);
+    ctx.lineTo(right[SPINE_N - 1].x, right[SPINE_N - 1].y);
+    for (let i = SPINE_N - 1; i > 0; i--) {
+      const mx = (right[i].x + right[i - 1].x) * 0.5;
+      const my = (right[i].y + right[i - 1].y) * 0.5;
+      ctx.quadraticCurveTo(right[i].x, right[i].y, mx, my);
+    }
+    ctx.quadraticCurveTo(right[0].x, right[0].y, snoutX, snoutY);
+    ctx.closePath();
+  }
+
+  function drawKoiShadow(ctx, k) {
+    const ox = 10 + k.depth * 24;
+    const oy = 14 + k.depth * 28;
+    ctx.save();
+    ctx.translate(ox, oy);
+    buildKoiBodyPath(ctx, k.spine, k.len, 0.98);
+    ctx.fillStyle = `rgba(5, 13, 20, ${(0.28 - k.depth * 0.09).toFixed(3)})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawKoi(ctx, k) {
+    const v = k.variety;
+    const L = k.len;
+    const spine = k.spine;
+    const th = THEMES[currentThemeKey];
+    const head = spineSample(spine, 0);
+    const shoulder = spineSample(spine, 0.24);
+    const pelvic = spineSample(spine, 0.54);
+    const tailBase = spineSample(spine, 1.0);
+
+    ctx.save();
+
+    // 1. Graceful flowing pectoral fins (drawn underneath torso)
+    function drawPectoral(side) {
+      const baseAngle = Math.atan2(shoulder.ty, shoulder.tx);
+      const sweep = side * (1.28 + k.finSweep * 0.72);
+      const finAng = baseAngle + sweep;
+      const rootX = shoulder.x + shoulder.nx * side * (L * 0.095);
+      const rootY = shoulder.y + shoulder.ny * side * (L * 0.095);
+      const finLen = L * 0.23;
+      const finW = L * 0.125;
+
+      ctx.save();
+      ctx.translate(rootX, rootY);
+      ctx.rotate(finAng);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(finLen * 0.42, -finW * side * 0.55, finLen * 0.98, -finW * side * 0.25, finLen, finW * side * 0.12);
+      ctx.bezierCurveTo(finLen * 0.85, finW * side * 0.72, finLen * 0.30, finW * side * 0.65, 0, finW * side * 0.16);
+      ctx.closePath();
+
+      const fg = ctx.createLinearGradient(0, 0, finLen, 0);
+      if (v.motoguro) {
+        fg.addColorStop(0.0, '#191d24');
+        fg.addColorStop(0.32, '#242932');
+        fg.addColorStop(0.45, v.fin);
+        fg.addColorStop(1.0, 'rgba(245, 240, 232, 0.25)');
+      } else if (v.asagiBlush) {
+        fg.addColorStop(0.0, 'rgba(222, 74, 42, 0.88)');
+        fg.addColorStop(0.42, 'rgba(235, 128, 86, 0.65)');
+        fg.addColorStop(1.0, 'rgba(244, 236, 224, 0.22)');
+      } else {
+        fg.addColorStop(0.0, v.fin);
+        fg.addColorStop(1.0, 'rgba(245, 240, 232, 0.18)');
+      }
+      ctx.fillStyle = fg;
+      ctx.fill();
+
+      // Delicate fin rays + subtle woodblock outline
+      ctx.strokeStyle = 'rgba(20, 24, 28, 0.24)';
+      ctx.lineWidth = Math.max(0.6, L * 0.008);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (let r = 1; r <= 4; r++) {
+        const rf = r / 5;
+        ctx.moveTo(finLen * 0.08, finW * side * 0.05);
+        ctx.lineTo(finLen * (0.72 + rf * 0.18), finW * side * (-0.28 + rf * 0.82));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawPectoral(1);
+    drawPectoral(-1);
+
+    // Smaller pelvic fins
+    for (const side of [1, -1]) {
+      const pAng = Math.atan2(pelvic.ty, pelvic.tx) + side * (1.52 + k.finSweep * 0.5);
+      const rx = pelvic.x + pelvic.nx * side * (L * 0.07);
+      const ry = pelvic.y + pelvic.ny * side * (L * 0.07);
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(pAng);
+      ctx.beginPath();
+      ctx.ellipse(L * 0.055, 0, L * 0.068, L * 0.032, 0, 0, Math.PI * 2);
+      ctx.fillStyle = v.fin;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Flowing bifurcated caudal (tail) veil fin
+    {
+      const tailAng = Math.atan2(-tailBase.ty, -tailBase.tx) + Math.sin(k.phase - 5.1) * 0.34;
+      const tLen = L * 0.25;
+      const tSpread = L * 0.135;
+      ctx.save();
+      ctx.translate(tailBase.x, tailBase.y);
+      ctx.rotate(tailAng);
+      ctx.beginPath();
+      ctx.moveTo(0, -L * 0.016);
+      ctx.bezierCurveTo(tLen * 0.38, -tSpread * 0.68, tLen * 0.85, -tSpread * 1.05, tLen, -tSpread * 0.76);
+      ctx.quadraticCurveTo(tLen * 0.66, 0, tLen, tSpread * 0.76);
+      ctx.bezierCurveTo(tLen * 0.85, tSpread * 1.05, tLen * 0.38, tSpread * 0.68, 0, L * 0.016);
+      ctx.closePath();
+
+      const tg = ctx.createLinearGradient(0, 0, tLen, 0);
+      tg.addColorStop(0.0, v.fin);
+      tg.addColorStop(0.65, v.fin);
+      tg.addColorStop(1.0, 'rgba(248, 244, 236, 0.14)');
+      ctx.fillStyle = tg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(18, 22, 26, 0.26)';
+      ctx.lineWidth = Math.max(0.6, L * 0.008);
+      ctx.stroke();
+
+      // Tail rays
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.24)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (let r = -2; r <= 2; r++) {
+        ctx.moveTo(2, 0);
+        ctx.lineTo(tLen * 0.88, tSpread * r * 0.32);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Articulated Dorsal Body + Clipped Variety Patterns
+    buildKoiBodyPath(ctx, spine, L, 1.0);
+    ctx.save();
+    ctx.clip();
+
+    // Base body color
+    ctx.fillStyle = v.base;
+    ctx.fillRect(k.x - L * 1.35, k.y - L * 1.35, L * 2.7, L * 2.7);
+
+    // Authentic variety markings mapped in flexing spine coordinates!
+    if (v.pattern === 'kohaku' || v.pattern === 'sanke' || v.pattern === 'showa' ||
+        v.pattern === 'shiro-utsuri' || v.pattern === 'hi-utsuri') {
+      for (let p = 0; p < k.patches.length; p++) {
+        const pt = k.patches[p];
+        const sp = spineSample(spine, pt.s);
+        const px = sp.x + sp.nx * pt.u * sp.w * L * 0.45;
+        const py = sp.y + sp.ny * pt.u * sp.w * L * 0.45;
+        const ang = Math.atan2(sp.ty, sp.tx);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = pt.col;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.rs * L, pt.ru * sp.w * L * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (v.pattern === 'tancho') {
+      // Single centered circular vermilion hinomaru crown on the head
+      const crown = spineSample(spine, 0.11);
+      ctx.fillStyle = v.hiColor;
+      ctx.beginPath();
+      ctx.arc(crown.x, crown.y, L * 0.056, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 22, 16, 0.35)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else if (v.pattern === 'asagi') {
+      // Smooth continuous persimmon-red lateral flank ribbons + indigo-blue reticulated scale net!
+      for (const side of [-1, 1]) {
+        ctx.strokeStyle = v.hiColor;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = L * 0.068;
+        ctx.beginPath();
+        for (let s = 0.14; s <= 0.84; s += 0.05) {
+          const sp = spineSample(spine, s);
+          const hw = sp.w * L * 0.44;
+          const fx = sp.x + sp.nx * hw * side;
+          const fy = sp.y + sp.ny * hw * side;
+          if (s <= 0.145) ctx.moveTo(fx, fy);
+          else ctx.lineTo(fx, fy);
+        }
+        ctx.stroke();
+      }
+      // Reticulated net scales along dorsal back
+      for (let row = 0; row < 11; row++) {
+        const s = 0.22 + row * 0.062;
+        const sp = spineSample(spine, s);
+        const hw = sp.w * L * 0.32;
+        const cols = row < 7 ? 3 : 2;
+        for (let c = 0; c < cols; c++) {
+          const u = cols === 1 ? 0 : (c / (cols - 1) - 0.5) * 1.25 + (row % 2 ? 0.12 : -0.12);
+          const sx = sp.x + sp.nx * hw * u;
+          const sy = sp.y + sp.ny * hw * u;
+          ctx.fillStyle = v.netDark;
+          ctx.beginPath();
+          ctx.arc(sx, sy, L * 0.020, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = v.netLight;
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+        }
+      }
+    } else if (v.pattern === 'shusui') {
+      // Doitsu scaleless sky-blue skin + continuous fiery red lower flanks + 2 mirror-scale rows!
+      for (const side of [-1, 1]) {
+        ctx.strokeStyle = v.hiColor;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = L * 0.062;
+        ctx.beginPath();
+        for (let s = 0.16; s <= 0.80; s += 0.05) {
+          const sp = spineSample(spine, s);
+          const hw = sp.w * L * 0.46;
+          const fx = sp.x + sp.nx * hw * side;
+          const fy = sp.y + sp.ny * hw * side;
+          if (s <= 0.165) ctx.moveTo(fx, fy);
+          else ctx.lineTo(fx, fy);
+        }
+        ctx.stroke();
+      }
+      // Two crisp parallel dorsal mirror-scale rows
+      for (let row = 0; row < 11; row++) {
+        const s = 0.20 + row * 0.063;
+        const sp = spineSample(spine, s);
+        const off = sp.w * L * 0.145;
+        const sr = L * (0.022 - row * 0.0008);
+        for (const side of [-1, 1]) {
+          ctx.fillStyle = v.mirrorColor;
+          ctx.beginPath();
+          ctx.arc(sp.x + sp.nx * off * side, sp.y + sp.ny * off * side, Math.max(1.4, sr), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(215, 232, 246, 0.55)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+    } else if (v.pattern === 'ogon' || v.pattern === 'platinum') {
+      // Metallic shimmering scale crescents
+      ctx.strokeStyle = v.scaleEdge;
+      ctx.lineWidth = 0.75;
+      for (let row = 0; row < 10; row++) {
+        const s = 0.22 + row * 0.068;
+        const sp = spineSample(spine, s);
+        const ang = Math.atan2(sp.ty, sp.tx);
+        const hw = sp.w * L * 0.36;
+        for (let c = -1; c <= 1; c++) {
+          const sx = sp.x + sp.nx * hw * c * 0.65;
+          const sy = sp.y + sp.ny * hw * c * 0.65;
+          ctx.beginPath();
+          ctx.arc(sx, sy, L * 0.024, ang + Math.PI * 0.62, ang + Math.PI * 1.38);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Subtle hand-carved dorsal scale texture on non-metallic patterned koi
+    if (!v.metallic && v.pattern !== 'asagi' && v.pattern !== 'shusui') {
+      ctx.strokeStyle = 'rgba(20, 24, 28, 0.11)';
+      ctx.lineWidth = 0.65;
+      for (let row = 0; row < 8; row++) {
+        const s = 0.26 + row * 0.075;
+        const sp = spineSample(spine, s);
+        const ang = Math.atan2(sp.ty, sp.tx);
+        const hw = sp.w * L * 0.34;
+        for (let c = -1; c <= 1; c++) {
+          ctx.beginPath();
+          ctx.arc(sp.x + sp.nx * hw * c * 0.6, sp.y + sp.ny * hw * c * 0.6, L * 0.023, ang + 2.0, ang + 4.3);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Cylindrical 3D dorsal highlight ridge along spine (gives organic rounded volume!)
+    ctx.strokeStyle = v.metallic ? 'rgba(255, 252, 232, 0.44)' : 'rgba(255, 252, 244, 0.22)';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = L * 0.075;
+    ctx.beginPath();
+    for (let s = 1; s < SPINE_N - 2; s++) {
+      if (s === 1) ctx.moveTo(spine[s].x, spine[s].y);
+      else ctx.lineTo(spine[s].x, spine[s].y);
+    }
+    ctx.stroke();
+
+    // Soft Beer-Lambert water depth tint (deeper koi fade subtly into the indigo-jade pool)
+    if (k.depth > 0.16) {
+      const da = clamp((k.depth - 0.14) * 0.52, 0, 0.44);
+      ctx.fillStyle = `rgba(${th.waterDepthRgb[0]}, ${th.waterDepthRgb[1]}, ${th.waterDepthRgb[2]}, ${da.toFixed(3)})`;
+      ctx.fillRect(k.x - L * 1.35, k.y - L * 1.35, L * 2.7, L * 2.7);
+    }
+
+    ctx.restore(); // end body clip
+
+    // 4. Crisp Shin-Hanga sumi-ink contour outline around koi body
+    //    Dark-based varieties get a subtle cool lacquer rim catchlight so their continuous
+    //    sleek body reads unmistakably even over deep pond shadows.
+    buildKoiBodyPath(ctx, spine, L, 1.0);
+    if (v.darkBase) {
+      ctx.strokeStyle = `rgba(176, 198, 212, ${(0.34 - k.depth * 0.12).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.1, L * 0.015);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(14, 18, 22, ${(0.56 - k.depth * 0.22).toFixed(3)})`;
+    ctx.lineWidth = Math.max(0.9, L * 0.012);
+    ctx.stroke();
+
+    // 5. Delicate whiskers (barbels) & glossy eyes
+    const snoutSp = spineSample(spine, 0.03);
+    const eyeSp = spineSample(spine, 0.105);
+    ctx.strokeStyle = 'rgba(220, 200, 175, 0.58)';
+    ctx.lineWidth = Math.max(0.65, L * 0.007);
+    for (const side of [-1, 1]) {
+      const bx = snoutSp.x + snoutSp.nx * side * (L * 0.042);
+      const by = snoutSp.y + snoutSp.ny * side * (L * 0.042);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(
+        bx + (snoutSp.tx * 0.4 + snoutSp.nx * side * 0.9) * L * 0.045,
+        by + (snoutSp.ty * 0.4 + snoutSp.ny * side * 0.9) * L * 0.045,
+        bx + (snoutSp.tx * 0.15 + snoutSp.nx * side * 1.25) * L * 0.068,
+        by + (snoutSp.ty * 0.15 + snoutSp.ny * side * 1.25) * L * 0.068
+      );
+      ctx.stroke();
+
+      // Eye
+      const ex = eyeSp.x + eyeSp.nx * side * (eyeSp.w * L * 0.44);
+      const ey = eyeSp.y + eyeSp.ny * side * (eyeSp.w * L * 0.44);
+      ctx.fillStyle = '#12151a';
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(1.4, L * 0.017), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.72)';
+      ctx.beginPath();
+      ctx.arc(ex - L * 0.004, ey - L * 0.004, Math.max(0.6, L * 0.006), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 6. Flowing translucent dorsal fin riding the curved spine
+    ctx.save();
+    ctx.beginPath();
+    const dStart = spineSample(spine, 0.30);
+    ctx.moveTo(dStart.x, dStart.y);
+    for (let s = 0.34; s <= 0.72; s += 0.06) {
+      const sp = spineSample(spine, s);
+      const tilt = Math.sin(k.phase - s * 4.4) * L * 0.048 + k.turnBend * L * 0.03;
+      ctx.lineTo(sp.x + sp.nx * tilt, sp.y + sp.ny * tilt);
+    }
+    for (let s = 0.72; s >= 0.30; s -= 0.06) {
+      const sp = spineSample(spine, s);
+      ctx.lineTo(sp.x, sp.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = v.fin;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(18, 22, 26, 0.32)';
+    ctx.lineWidth = Math.max(0.65, L * 0.008);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   * 12. TURTLE, FROG & DRAGONFLY RENDERING
+   * ========================================================================= */
+  function drawTurtle(ctx, isShadow) {
+    if (!turtle.active) return;
+    const S = scaleU;
+    const L = S * 0.088;
+    const W = L * 0.76;
+
+    ctx.save();
+    if (isShadow) {
+      ctx.translate(turtle.x + 8 + turtle.depth * 22, turtle.y + 12 + turtle.depth * 26);
+      ctx.rotate(turtle.heading);
+      ctx.fillStyle = `rgba(5, 12, 18, ${(0.28 - turtle.depth * 0.08).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, L * 0.56, W * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    ctx.translate(turtle.x, turtle.y);
+    ctx.rotate(turtle.heading);
+
+    // 4 articulated paddling webbed flippers (alternating swimming gait)
+    const limbs = [
+      { x: L * 0.24, y: -W * 0.42, s: -1, front: true, ph: 0 },
+      { x: L * 0.24, y:  W * 0.42, s:  1, front: true, ph: Math.PI },
+      { x: -L * 0.28, y: -W * 0.38, s: -1, front: false, ph: Math.PI },
+      { x: -L * 0.28, y:  W * 0.38, s:  1, front: false, ph: 0 },
+    ];
+    for (const lb of limbs) {
+      const sweep = Math.sin(turtle.limbPhase + lb.ph) * 0.55;
+      const baseA = lb.front ? lb.s * 0.95 : lb.s * 2.15;
+      ctx.save();
+      ctx.translate(lb.x, lb.y);
+      ctx.rotate(baseA + sweep * lb.s);
+      ctx.fillStyle = '#4f5d3e';
+      ctx.strokeStyle = '#1b2218';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.ellipse(L * 0.14, 0, L * 0.17, L * 0.075, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Small tapered tail
+    ctx.fillStyle = '#475438';
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.46, -L * 0.04);
+    ctx.lineTo(-L * 0.66, 0);
+    ctx.lineTo(-L * 0.46, L * 0.04);
+    ctx.closePath();
+    ctx.fill();
+
+    // Extending neck & head with olive-amber cheek stripes
+    const hx = L * (0.44 + turtle.headExt * 0.20);
+    ctx.fillStyle = '#586744';
+    ctx.strokeStyle = '#192016';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.ellipse(hx - L * 0.10, 0, L * 0.14, L * 0.075, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx, 0, L * 0.12, L * 0.085, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Bright dark eyes + ochre cheek dash
+    ctx.fillStyle = '#c8a654';
+    ctx.fillRect(hx - L * 0.06, -L * 0.055, L * 0.06, L * 0.02);
+    ctx.fillRect(hx - L * 0.06, L * 0.035, L * 0.06, L * 0.02);
+    ctx.fillStyle = '#121614';
+    ctx.beginPath();
+    ctx.arc(hx + L * 0.05, -L * 0.042, 1.5, 0, Math.PI * 2);
+    ctx.arc(hx + L * 0.05, L * 0.042, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Domed carapace with hexagonal Japanese pond turtle scutes
+    const cg = ctx.createRadialGradient(-L * 0.08, -W * 0.1, L * 0.04, 0, 0, L * 0.56);
+    cg.addColorStop(0.0, '#726a46');
+    cg.addColorStop(0.55, '#4b4a33');
+    cg.addColorStop(0.88, '#323526');
+    cg.addColorStop(1.0, '#22261c');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, L * 0.50, W * 0.50, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#141814';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Scute mosaic ink seams (central ridge + lateral plates)
+    ctx.strokeStyle = 'rgba(20, 22, 16, 0.58)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, L * 0.40, W * 0.39, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let s = -1; s <= 1; s++) {
+      const sx = s * L * 0.19;
+      ctx.beginPath();
+      ctx.moveTo(sx - L * 0.09, 0);
+      ctx.lineTo(sx - L * 0.04, -W * 0.15);
+      ctx.lineTo(sx + L * 0.04, -W * 0.15);
+      ctx.lineTo(sx + L * 0.09, 0);
+      ctx.lineTo(sx + L * 0.04, W * 0.15);
+      ctx.lineTo(sx - L * 0.04, W * 0.15);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx, -W * 0.15); ctx.lineTo(sx, -W * 0.44);
+      ctx.moveTo(sx, W * 0.15); ctx.lineTo(sx, W * 0.44);
+      ctx.stroke();
+    }
+
+    // Wet specular glint on shell dome
+    ctx.fillStyle = 'rgba(245, 240, 222, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(-L * 0.10, -W * 0.12, L * 0.18, W * 0.11, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle water depth glaze if diving
+    if (turtle.depth > 0.14) {
+      const th = THEMES[currentThemeKey];
+      ctx.fillStyle = `rgba(${th.waterDepthRgb[0]}, ${th.waterDepthRgb[1]}, ${th.waterDepthRgb[2]}, ${(turtle.depth * 0.45).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, L * 0.65, W * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawFrog(ctx) {
+    if (!frog.active) return;
+    const S = scaleU;
+    const sz = S * 0.028 * (1 + frog.z / (S * 0.18));
+
+    ctx.save();
+    ctx.translate(frog.x, frog.y - frog.z);
+    ctx.rotate(frog.heading);
+
+    // Shadow on pad or water
+    ctx.fillStyle = 'rgba(8, 16, 12, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(2, 4 + frog.z * 0.7, sz * 0.95, sz * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const swimming = frog.state === 'swimming' || frog.state === 'leaping';
+    const kickExt = swimming ? (frog.state === 'leaping' ? 1.0 : Math.max(0, Math.sin(frog.kickPhase))) : 0;
+
+    // Hind legs (folded when perched, extending powerfully during leap/kick!)
+    ctx.strokeStyle = '#24361d';
+    ctx.fillStyle = '#5f8740';
+    ctx.lineWidth = 1.0;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      if (!swimming) {
+        ctx.ellipse(-sz * 0.25, side * sz * 0.56, sz * 0.46, sz * 0.24, side * 0.35, 0, Math.PI * 2);
+      } else {
+        const legLen = sz * (0.65 + kickExt * 0.85);
+        const legSpread = sz * (0.58 - kickExt * 0.22);
+        ctx.moveTo(-sz * 0.35, side * sz * 0.25);
+        ctx.quadraticCurveTo(-sz * 0.55 - legLen * 0.35, side * legSpread, -sz * 0.35 - legLen, side * (legSpread * 0.55));
+        ctx.lineTo(-sz * 0.25 - legLen * 0.85, side * (legSpread * 0.22));
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Front arms
+      ctx.beginPath();
+      ctx.ellipse(sz * 0.34, side * sz * 0.46, sz * 0.26, sz * 0.12, side * -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Plump moss-green torso with gentle breathing pulse
+    const breath = frog.state === 'perched' ? 1 + Math.sin(frog.breathPhase) * 0.045 : 1;
+    const fg = ctx.createRadialGradient(sz * 0.12, -sz * 0.1, sz * 0.1, 0, 0, sz * 0.9);
+    fg.addColorStop(0.0, '#8cb85c');
+    fg.addColorStop(0.65, '#59823c');
+    fg.addColorStop(1.0, '#365426');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sz * 0.78 * breath, sz * 0.54 * breath, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1d2b16';
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+
+    // Subtle dorsal stripe & dappled spots
+    ctx.strokeStyle = 'rgba(218, 232, 165, 0.52)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-sz * 0.55, 0);
+    ctx.lineTo(sz * 0.55, 0);
+    ctx.stroke();
+
+    // Naturalist golden-bronze eyes (sleek, refined Japanese woodblock proportions)
+    for (const side of [-1, 1]) {
+      const ex = sz * 0.42, ey = side * sz * 0.25;
+      ctx.fillStyle = '#cfa844';
+      ctx.beginPath();
+      ctx.arc(ex, ey, sz * 0.125, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1b2614';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.fillStyle = '#111510';
+      ctx.beginPath();
+      ctx.arc(ex + sz * 0.03, ey, sz * 0.068, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawDragonfly(ctx) {
+    if (!dragonfly.active) return;
+    const S = scaleU;
+    const L = S * 0.036;
+    ctx.save();
+    ctx.translate(dragonfly.x, dragonfly.y);
+    ctx.rotate(dragonfly.heading);
+
+    // Gossamer flickering wings
+    const wf = Math.sin(dragonfly.wingPhase) * 0.18;
+    ctx.fillStyle = 'rgba(232, 245, 250, 0.46)';
+    ctx.strokeStyle = 'rgba(40, 75, 92, 0.35)';
+    ctx.lineWidth = 0.6;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(side * (1.25 + wf));
+      ctx.beginPath();
+      ctx.ellipse(L * 0.38, 0, L * 0.42, L * 0.10, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(-L * 0.12, 0);
+      ctx.rotate(side * (1.58 - wf));
+      ctx.beginPath();
+      ctx.ellipse(L * 0.34, 0, L * 0.38, L * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Iridescent cobalt-teal slender abdomen & thorax
+    ctx.strokeStyle = '#257c9c';
+    ctx.lineWidth = Math.max(1.6, L * 0.08);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.85, 0);
+    ctx.lineTo(L * 0.22, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#36a2be';
+    ctx.beginPath();
+    ctx.ellipse(L * 0.18, 0, L * 0.14, L * 0.085, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   * 13. WATER LILY PAD & 5-STAGE BLOOMING FLOWER RENDERING
+   * ========================================================================= */
+  function drawLilyPad(ctx, p) {
+    const r = p.r * (1 + p.bob * 0.008);
+    const dusk = THEMES[currentThemeKey].duskFactor;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // Subtle meniscus water contact shadow right around the floating rim
+    ctx.fillStyle = 'rgba(6, 18, 22, 0.32)';
+    ctx.beginPath();
+    ctx.arc(2.2, 3.2, r * 1.03, p.notchAngle + p.notchSpan, p.notchAngle + Math.PI * 2 - p.notchSpan);
+    ctx.lineTo(2.2, 3.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Organic slightly-ruffled pad silhouette with classic V-sinus notch
+    function tracePadPath() {
+      const a0 = p.notchAngle + p.notchSpan;
+      const a1 = p.notchAngle + Math.PI * 2 - p.notchSpan;
+      const steps = 28;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const a = lerp(a0, a1, t);
+        const rimWob = 1 + Math.sin(a * 5 + p.phase) * 0.028 + Math.cos(a * 9 - p.phase) * 0.014;
+        const rr = r * rimWob;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+    }
+
+    // Rich mineral woodblock green-jade / chartreuse / bronze-edged fill
+    const g = ctx.createRadialGradient(-r * 0.22, -r * 0.22, r * 0.08, 0, 0, r * 1.05);
+    if (p.hueShift < 0.35) {
+      g.addColorStop(0, dusk > 0.5 ? '#4e6c42' : '#799c53');
+      g.addColorStop(0.68, dusk > 0.5 ? '#355132' : '#4f763e');
+      g.addColorStop(1, p.bronzeRim ? '#6b4735' : (dusk > 0.5 ? '#263c27' : '#39582e'));
+    } else if (p.hueShift < 0.72) {
+      g.addColorStop(0, dusk > 0.5 ? '#406046' : '#658f56');
+      g.addColorStop(0.68, dusk > 0.5 ? '#2b4735' : '#40683f');
+      g.addColorStop(1, p.bronzeRim ? '#643d30' : (dusk > 0.5 ? '#1f3528' : '#2d4d2f'));
+    } else {
+      g.addColorStop(0, dusk > 0.5 ? '#596b3d' : '#8da854');
+      g.addColorStop(0.68, dusk > 0.5 ? '#3d512f' : '#5e7d3c');
+      g.addColorStop(1, '#455c2d');
+    }
+    tracePadPath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Botanical radiating veins
+    ctx.strokeStyle = dusk > 0.5 ? 'rgba(145, 175, 118, 0.20)' : 'rgba(182, 212, 134, 0.34)';
+    ctx.lineWidth = Math.max(0.7, r * 0.022);
+    const aStart = p.notchAngle + p.notchSpan + 0.18;
+    const aEnd = p.notchAngle + Math.PI * 2 - p.notchSpan - 0.18;
+    ctx.beginPath();
+    for (let v = 0; v < p.veins; v++) {
+      const va = lerp(aStart, aEnd, v / Math.max(1, p.veins - 1));
+      const vl = r * 0.86;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(va) * vl, Math.sin(va) * vl);
+      // Small Y-fork near rim
+      const fx = Math.cos(va) * vl * 0.65, fy = Math.sin(va) * vl * 0.65;
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(Math.cos(va + 0.14) * vl * 0.94, Math.sin(va + 0.14) * vl * 0.94);
+    }
+    ctx.stroke();
+
+    // Subtle sunlit crescent + crisp sumi-ink edge contour
+    tracePadPath();
+    ctx.strokeStyle = 'rgba(16, 26, 18, 0.58)';
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+
+    // Glistening dew droplets on pad
+    for (let d = 0; d < p.dews.length; d++) {
+      const dw = p.dews[d];
+      ctx.fillStyle = 'rgba(14, 28, 22, 0.35)';
+      ctx.beginPath();
+      ctx.arc(dw.x + 0.8, dw.y + 1.0, dw.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(232, 246, 248, 0.68)';
+      ctx.beginPath();
+      ctx.arc(dw.x, dw.y, dw.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(dw.x - dw.r * 0.3, dw.y - dw.r * 0.3, dw.r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawWaterLilyFlower(ctx, p) {
+    const fl = p.flower;
+    if (!fl) return;
+    const pal = LILY_PALETTES[fl.color] || LILY_PALETTES.pink;
+    const st = fl.stage; // 0.08..0.98 across 5 distinct botanical bloom stages!
+    const sz = fl.size;
+    const fx = p.x + fl.offX;
+    const fy = p.y + fl.offY;
+
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(fl.rot);
+
+    // Soft cast shadow onto lily pad
+    ctx.fillStyle = 'rgba(10, 22, 16, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(2.5, 3.5, sz * (0.42 + st * 0.52), sz * (0.38 + st * 0.50), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Helper: draw one pointed lotus/water-lily petal
+    function drawPetal(angle, len, wid, colInner, colOuter) {
+      ctx.save();
+      ctx.rotate(angle);
+      const pg = ctx.createLinearGradient(0, 0, len, 0);
+      pg.addColorStop(0.0, colInner);
+      pg.addColorStop(0.62, colOuter);
+      pg.addColorStop(1.0, pal.tip);
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(len * 0.34, -wid, len * 0.78, -wid * 0.72, len, 0);
+      ctx.bezierCurveTo(len * 0.78, wid * 0.72, len * 0.34, wid, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(36, 22, 28, 0.32)';
+      ctx.lineWidth = 0.72;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (st < 0.25) {
+      // STAGE 1: Tight Emerging Bud (olive sepals clasping a peeking colored tip)
+      const budL = sz * 0.68;
+      // 4 dark-olive sepals
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.3;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillStyle = '#3d5e32';
+        ctx.strokeStyle = '#1a2a16';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(budL * 0.35, -budL * 0.28, budL * 0.76, -budL * 0.18, budL * 0.88, 0);
+        ctx.bezierCurveTo(budL * 0.76, budL * 0.18, budL * 0.35, budL * 0.28, 0, 0);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      // Peeking teardrop petal tip in the middle
+      const cg = ctx.createRadialGradient(-2, -2, 1, 0, 0, budL * 0.45);
+      cg.addColorStop(0, pal.tip);
+      cg.addColorStop(0.7, pal.mid);
+      cg.addColorStop(1, pal.base);
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, budL * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34, 22, 26, 0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else if (st < 0.48) {
+      // STAGE 2: Cracking Half-Bud (goblet of 6 upright unfurling petals)
+      const open = smoothstep(0.25, 0.48, st);
+      const pLen = sz * (0.58 + open * 0.18);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.25;
+        drawPetal(a, pLen * 0.84, pLen * 0.28, '#36552c', '#4c703b');
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        drawPetal(a, pLen, pLen * 0.34, pal.base, pal.outer);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.35;
+        drawPetal(a, pLen * 0.66, pLen * 0.26, pal.outer, pal.mid);
+      }
+    } else {
+      // STAGE 3 (Half-Open Cup), STAGE 4 (Full Radiant Bloom), & STAGE 5 (Late Mature Open)
+      const open = smoothstep(0.45, 0.92, st);
+      const late = smoothstep(0.88, 0.98, st);
+
+      // Green calyx sepals peeking beneath outer petals
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillStyle = '#38582e';
+        ctx.beginPath();
+        ctx.ellipse(sz * 0.48, 0, sz * 0.46, sz * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Outer tier (8–10 petals)
+      const outerN = 9;
+      const outerL = sz * (0.76 + open * 0.28 + late * 0.08);
+      for (let i = 0; i < outerN; i++) {
+        const a = (i / outerN) * Math.PI * 2;
+        drawPetal(a, outerL, outerL * 0.26, pal.base, pal.outer);
+      }
+      // Mid tier (8 petals, rotated half-step)
+      const midN = 8;
+      const midL = sz * (0.62 + open * 0.24);
+      for (let i = 0; i < midN; i++) {
+        const a = (i / midN) * Math.PI * 2 + Math.PI / midN;
+        drawPetal(a, midL, midL * 0.25, pal.outer, pal.mid);
+      }
+      // Inner cup tier (7 petals)
+      const inN = 7;
+      const inL = sz * (0.44 + open * 0.18);
+      for (let i = 0; i < inN; i++) {
+        const a = (i / inN) * Math.PI * 2 + 0.22;
+        drawPetal(a, inL, inL * 0.24, pal.mid, pal.tip);
+      }
+
+      // Glowing golden-amber stamen crown (larger & richer in full/late bloom!)
+      const stR = sz * (0.14 + open * 0.14);
+      const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, stR * 1.15);
+      sg.addColorStop(0, '#fff2a6');
+      sg.addColorStop(0.55, pal.stamen);
+      sg.addColorStop(1, '#c47b1c');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, stR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate radial stamen filaments
+      ctx.strokeStyle = '#ffdf78';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      const stamN = 12;
+      for (let k = 0; k < stamN; k++) {
+        const sa = (k / stamN) * Math.PI * 2;
+        ctx.moveTo(Math.cos(sa) * stR * 0.3, Math.sin(sa) * stR * 0.3);
+        ctx.lineTo(Math.cos(sa) * stR * 1.18, Math.sin(sa) * stR * 1.18);
+      }
+      ctx.stroke();
+
+      // Stage 5 (Late mature bloom): 1–2 detached petals floating gently nearby!
+      if (late > 0.2) {
+        ctx.save();
+        ctx.translate(sz * 1.32, sz * 0.42);
+        ctx.rotate(0.75);
+        drawPetal(0, sz * 0.44, sz * 0.13, pal.mid, pal.tip);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   * 14. JAPANESE GARDEN ARCHITECTURE & BORDER FLORA (ABOVE-WATER LAYER)
+   *     Mossy bank boulders, bamboo shishi-odoshi, yukimi-doro lantern,
+   *     weathered cedar veranda, overhanging swaying Japanese maple boughs,
+   *     and red artist hanko seal stamp.
+   * ========================================================================= */
+  function drawGardenEnvironment(ctx, t) {
+    const th = THEMES[currentThemeKey];
+    const S = scaleU;
+
+    // 1. Mossy garden boulders (iwakura) along banks — smooth organic splines + clustered moss
+    for (let i = 0; i < bankStones.length; i++) {
+      const s = bankStones[i];
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+
+      function traceStone(sc) {
+        const n = s.pts.length;
+        const coords = [];
+        for (let k = 0; k < n; k++) {
+          const pt = s.pts[k];
+          coords.push([Math.cos(pt.a) * s.rx * pt.r * sc, Math.sin(pt.a) * s.ry * pt.r * sc]);
+        }
+        ctx.beginPath();
+        const startX = (coords[n - 1][0] + coords[0][0]) * 0.5;
+        const startY = (coords[n - 1][1] + coords[0][1]) * 0.5;
+        ctx.moveTo(startX, startY);
+        for (let k = 0; k < n; k++) {
+          const nxt = coords[(k + 1) % n];
+          const mx = (coords[k][0] + nxt[0]) * 0.5;
+          const my = (coords[k][1] + nxt[1]) * 0.5;
+          ctx.quadraticCurveTo(coords[k][0], coords[k][1], mx, my);
+        }
+        ctx.closePath();
+      }
+
+      // Delicate waterline meniscus ring + dark wet base shadow
+      ctx.strokeStyle = 'rgba(218, 232, 228, 0.18)';
+      ctx.lineWidth = 2.0;
+      traceStone(1.09);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(6, 14, 20, 0.44)';
+      traceStone(1.05);
+      ctx.fill();
+
+      // Weathered granite stone body
+      const sg = ctx.createLinearGradient(-s.rx, -s.ry, s.rx, s.ry);
+      sg.addColorStop(0.0, th.stoneLight);
+      sg.addColorStop(0.55, th.stoneMid);
+      sg.addColorStop(1.0, th.stoneDark);
+      traceStone(1.0);
+      ctx.fillStyle = sg;
+      ctx.fill();
+
+      // Organic overlapping velvet moss cushions + subtle granite cleft lines
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(20, 24, 28, 0.22)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-s.rx * 0.55, s.ry * 0.15);
+      ctx.quadraticCurveTo(0, -s.ry * 0.08, s.rx * 0.52, s.ry * 0.22);
+      ctx.stroke();
+
+      for (let m = 0; m < 3; m++) {
+        const mx = (-0.28 + m * 0.24 + (s.seed - 0.5) * 0.14) * s.rx;
+        const my = (-0.22 + (m % 2) * 0.18) * s.ry;
+        const mr = s.rx * s.moss * (0.48 + (m === 1 ? 0.18 : 0));
+        const mg = ctx.createRadialGradient(mx - mr * 0.18, my - mr * 0.18, mr * 0.08, mx, my, mr);
+        mg.addColorStop(0.0, th.mossLight);
+        mg.addColorStop(0.68, th.mossDark);
+        mg.addColorStop(1.0, 'rgba(40, 56, 30, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, mr, mr * 0.78, m * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Sumi woodblock ink contour
+      traceStone(1.0);
+      ctx.strokeStyle = 'rgba(16, 20, 22, 0.68)';
+      ctx.lineWidth = 1.45;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Bamboo Shishi-odoshi (deer-scarer water spout) at top-left mossy bank
+    {
+      const sx = spoutPoint.x, sy = spoutPoint.y;
+      const tipAnim = shishiCycle > 16.4 ? Math.sin(((shishiCycle - 16.4) / 1.1) * Math.PI) * 0.26 : 0;
+      const bLen = S * 0.115;
+      const bW = S * 0.017;
+      ctx.save();
+      ctx.translate(sx - bLen * 0.75, sy - bLen * 0.36);
+      ctx.rotate(0.42 + tipAnim);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(8, 16, 18, 0.34)';
+      ctx.fillRect(-bLen * 0.2, 5, bLen * 1.1, bW);
+
+      // Jointed bamboo stalk
+      const bg = ctx.createLinearGradient(0, -bW * 0.5, 0, bW * 0.5);
+      bg.addColorStop(0.0, '#96a868');
+      bg.addColorStop(0.45, '#6d8247');
+      bg.addColorStop(1.0, '#45542d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(-bLen * 0.25, -bW * 0.5, bLen * 1.12, bW);
+      ctx.strokeStyle = '#1b2416';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-bLen * 0.25, -bW * 0.5, bLen * 1.12, bW);
+
+      // Bamboo node rings + black hemp cord binding
+      ctx.strokeStyle = '#334022';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(bLen * 0.24, -bW * 0.55); ctx.lineTo(bLen * 0.24, bW * 0.55);
+      ctx.moveTo(bLen * 0.62, -bW * 0.55); ctx.lineTo(bLen * 0.62, bW * 0.55);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#1a1816';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(bLen * 0.04, -bW * 0.58); ctx.lineTo(bLen * 0.10, bW * 0.58);
+      ctx.moveTo(bLen * 0.10, -bW * 0.58); ctx.lineTo(bLen * 0.04, bW * 0.58);
+      ctx.stroke();
+      ctx.restore();
+
+      // Slender glistening falling water trickle from spout tip into pond
+      const streamAlpha = 0.52 + Math.sin(t * 18) * 0.12;
+      ctx.strokeStyle = `rgba(225, 242, 244, ${streamAlpha.toFixed(3)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(sx - S * 0.012, sy - S * 0.015);
+      ctx.quadraticCurveTo(sx - S * 0.002, sy - S * 0.004, sx, sy);
+      ctx.stroke();
+      // Foam bead at impact
+      ctx.fillStyle = 'rgba(240, 248, 250, 0.55)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5 + Math.sin(t * 14) * 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Yukimi-doro (Snow-Viewing Stone Lantern) at upper-right mossy promontory
+    {
+      const lx = lanternPos.x, ly = lanternPos.y;
+      const lr = S * 0.052;
+      ctx.save();
+      ctx.translate(lx, ly);
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(8, 14, 20, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(5, 7, lr * 1.12, lr * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm shoji-paper fire-box glow peeking from beneath the stone umbrella!
+      const flicker = 0.92 + Math.sin(t * 6.5) * 0.05 + Math.cos(t * 11.2) * 0.03;
+      const glowA = th.lanternGlow * flicker;
+      const glow = ctx.createRadialGradient(0, lr * 0.15, lr * 0.08, 0, lr * 0.15, lr * 1.55);
+      glow.addColorStop(0.0, `rgba(255, 212, 128, ${(0.88 * glowA).toFixed(3)})`);
+      glow.addColorStop(0.45, `rgba(255, 158, 62, ${(0.34 * glowA).toFixed(3)})`);
+      glow.addColorStop(1.0, 'rgba(255, 130, 40, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, lr * 0.15, lr * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hexagonal stone umbrella roof (kasa) viewed from above
+      const lg = ctx.createRadialGradient(-lr * 0.25, -lr * 0.25, lr * 0.08, 0, 0, lr * 1.08);
+      lg.addColorStop(0.0, th.stoneLight);
+      lg.addColorStop(0.65, th.stoneMid);
+      lg.addColorStop(1.0, th.stoneDark);
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+        const px = Math.cos(a) * lr;
+        const py = Math.sin(a) * lr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(18, 22, 24, 0.78)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Roof ridge lines + central lotus finial (hoju) + lichen patch
+      ctx.strokeStyle = 'rgba(24, 28, 30, 0.36)';
+      ctx.lineWidth = 1.0;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * lr, Math.sin(a) * lr);
+        ctx.stroke();
+      }
+      ctx.fillStyle = th.mossLight;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.ellipse(-lr * 0.34, -lr * 0.18, lr * 0.26, lr * 0.16, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = th.stoneLight;
+      ctx.beginPath();
+      ctx.arc(0, 0, lr * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(18, 22, 24, 0.72)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Weathered Cedar Engawa (Veranda) Corner at bottom-left
+    if (verandaGeom) {
+      const vw0 = verandaGeom.w, vh0 = verandaGeom.h;
+      ctx.save();
+      // Deep drop shadow onto water
+      ctx.fillStyle = 'rgba(5, 10, 16, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(0, vh - vh0 - 6);
+      ctx.lineTo(vw0 + 10, vh);
+      ctx.lineTo(0, vh);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clip to diagonal cedar deck corner
+      ctx.beginPath();
+      ctx.moveTo(0, vh - vh0);
+      ctx.lineTo(vw0, vh);
+      ctx.lineTo(0, vh);
+      ctx.closePath();
+      ctx.save();
+      ctx.clip();
+
+      const woodDark = currentThemeKey === 'dusk' ? '#2c231e' : '#534133';
+      const woodLight = currentThemeKey === 'dusk' ? '#3d3028' : '#715946';
+      const wg = ctx.createLinearGradient(0, vh - vh0, vw0, vh);
+      wg.addColorStop(0, woodLight);
+      wg.addColorStop(1, woodDark);
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, vh - vh0 - 2, vw0 + 2, vh0 + 4);
+
+      // Cedar planks & nail pegs
+      const plankN = 5;
+      ctx.strokeStyle = 'rgba(18, 13, 10, 0.62)';
+      ctx.lineWidth = 1.4;
+      for (let i = 1; i < plankN; i++) {
+        const py = vh - vh0 + (i / plankN) * vh0;
+        ctx.beginPath();
+        ctx.moveTo(0, py);
+        ctx.lineTo(vw0, py);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Crisp sumi beam rim
+      ctx.strokeStyle = 'rgba(18, 14, 12, 0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, vh - vh0);
+      ctx.lineTo(vw0, vh);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Floating crimson maple leaves on water surface
+    for (let i = 0; i < floatingLeaves.length; i++) {
+      const fl = floatingLeaves[i];
+      ctx.save();
+      const sc = 1 + fl.fallZ * 0.45;
+      ctx.translate(fl.x, fl.y);
+      ctx.rotate(fl.rot);
+      ctx.scale(sc, sc);
+      if (fl.falling) {
+        ctx.fillStyle = 'rgba(8, 14, 20, 0.24)';
+        ctx.beginPath();
+        ctx.arc(fl.fallZ * 18, fl.fallZ * 24, fl.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawMapleLeafShape(ctx, fl.size, th.mapleLeaf[fl.colIdx], 'rgba(26, 12, 10, 0.45)');
+      ctx.restore();
+    }
+
+    // 6. Overhanging Japanese Maple (Momiji) Branches swaying gently in breeze
+    for (let i = 0; i < mapleBranches.length; i++) {
+      const br = mapleBranches[i];
+      const sway = Math.sin(t * 0.72 + br.phase) * 0.022 + Math.cos(t * 1.15 + br.phase) * 0.01;
+      ctx.save();
+      ctx.translate(br.rootX, br.rootY);
+      ctx.rotate(sway);
+      ctx.translate(-br.rootX, -br.rootY);
+
+      // Branches
+      ctx.strokeStyle = currentThemeKey === 'dusk' ? '#1c1614' : '#352620';
+      ctx.lineCap = 'round';
+      for (let k = 0; k < br.twigs.length; k++) {
+        const tw = br.twigs[k];
+        ctx.lineWidth = tw.w;
+        ctx.beginPath();
+        ctx.moveTo(tw.x0, tw.y0);
+        ctx.quadraticCurveTo(tw.cx, tw.cy, tw.x1, tw.y1);
+        ctx.stroke();
+      }
+      // Layered crimson palmate maple leaves
+      for (let k = 0; k < br.leaves.length; k++) {
+        const lf = br.leaves[k];
+        const lFlutter = Math.sin(t * 1.8 + lf.phase) * 0.09;
+        ctx.save();
+        ctx.translate(lf.x, lf.y);
+        ctx.rotate(lf.rot + lFlutter);
+        drawMapleLeafShape(ctx, lf.size, th.mapleLeaf[lf.colIdx], 'rgba(22, 12, 10, 0.48)');
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 7. Delicate traditional vermilion artist hanko seal stamp (top-left inner margin, clear of HUD/credits)
+    {
+      const sz = clamp(S * 0.032, 20, 28);
+      const hx = clamp(S * 0.032, 18, 28);
+      const hy = clamp(S * 0.032, 18, 28);
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.fillStyle = currentThemeKey === 'dusk' ? 'rgba(186, 56, 42, 0.78)' : 'rgba(196, 54, 38, 0.84)';
+      ctx.fillRect(0, 0, sz, sz);
+      ctx.strokeStyle = 'rgba(248, 238, 224, 0.82)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(2.2, 2.2, sz - 4.4, sz - 4.4);
+      // Stylized seal strokes ("錦" simplified woodblock seal mark)
+      ctx.beginPath();
+      const m = sz * 0.5;
+      ctx.moveTo(m, 5); ctx.lineTo(m, sz - 5);
+      ctx.moveTo(5.5, m * 0.72); ctx.lineTo(sz - 5.5, m * 0.72);
+      ctx.moveTo(6.5, m * 1.32); ctx.lineTo(sz - 6.5, m * 1.32);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================================
+   * 15. PER-FRAME LAYER RENDERING & WEBGL2 / 2D COMPOSITING
+   * ========================================================================= */
+  function renderUnderwater(t) {
+    const ctx = underCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Blit cached pond bed
+    ctx.drawImage(bedCanvas, 0, 0);
+
+    ctx.save();
+    ctx.scale(layerScale, layerScale);
+
+    // 1. Gently swaying submerged ribbon weeds
+    const weedCol = currentThemeKey === 'dusk' ? 'rgba(28, 52, 42, 0.52)' : 'rgba(42, 86, 62, 0.46)';
+    ctx.strokeStyle = weedCol;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < pondWeeds.length; i++) {
+      const wd = pondWeeds[i];
+      const w = sampleWave(wd.x, wd.y);
+      for (let b = 0; b < wd.blades; b++) {
+        const a = wd.angle + (b - (wd.blades - 1) * 0.5) * 0.34;
+        const sway = Math.sin(t * 1.15 + wd.phase + b) * 8 + w.gx * 26;
+        const ex = wd.x + Math.cos(a) * wd.len + sway;
+        const ey = wd.y + Math.sin(a) * wd.len + w.gy * 26;
+        ctx.lineWidth = 2.6 - b * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(wd.x, wd.y);
+        ctx.quadraticCurveTo((wd.x + ex) * 0.5 + sway * 0.5, (wd.y + ey) * 0.5, ex, ey);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Deep cast shadows of lily pads on the pond bed (gives unmistakable water depth!)
+    const shadowOffX = 16, shadowOffY = 20;
+    ctx.fillStyle = THEMES[currentThemeKey].shadowColor;
+    for (let i = 0; i < lilyPads.length; i++) {
+      const p = lilyPads[i];
+      ctx.beginPath();
+      ctx.arc(p.x + shadowOffX, p.y + shadowOffY, p.r * 0.96, p.notchAngle + p.notchSpan, p.notchAngle + Math.PI * 2 - p.notchSpan);
+      ctx.lineTo(p.x + shadowOffX, p.y + shadowOffY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 3. Cast shadows of swimming koi & turtle on the pond floor
+    for (let i = 0; i < koiList.length; i++) drawKoiShadow(ctx, koiList[i]);
+    if (turtle.active) drawTurtle(ctx, true);
+
+    // 4. Depth-sorted underwater creatures (deepest first -> nearest surface last)
+    const swimmers = koiList.map((k) => ({ kind: 'koi', depth: k.depth, obj: k }));
+    if (turtle.active && turtle.depth > 0.06) {
+      swimmers.push({ kind: 'turtle', depth: turtle.depth, obj: turtle });
+    }
+    swimmers.sort((a, b) => b.depth - a.depth);
+    for (let i = 0; i < swimmers.length; i++) {
+      if (swimmers[i].kind === 'koi') drawKoi(ctx, swimmers[i].obj);
+      else drawTurtle(ctx, false);
+    }
+
+    // 5. Delicate woodblock calligraphic concentric ripple arcs on the water
+    for (let i = 0; i < rippleRings.length; i++) {
+      const rp = rippleRings[i];
+      if (rp.alpha < 0.02) continue;
+      ctx.strokeStyle = `rgba(242, 238, 224, ${(rp.alpha * 0.52).toFixed(3)})`;
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.radius, -2.5, -0.35);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(242, 238, 224, ${(rp.alpha * 0.36).toFixed(3)})`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.radius, 0.5, 2.2);
+      ctx.stroke();
+      if (rp.radius > 16) {
+        ctx.strokeStyle = `rgba(18, 40, 52, ${(rp.alpha * 0.34).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius - 7, 0.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function renderAboveWater(t) {
+    const ctx = overCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, overCanvas.width, overCanvas.height);
+    ctx.save();
+    ctx.scale(layerScale, layerScale);
+
+    // 1. Surfacing turtle (when poking head out to breathe at surface!)
+    if (turtle.active && turtle.depth <= 0.06) {
+      drawTurtle(ctx, false);
+    }
+
+    // 2. Swimming frog (below lily pad tops until it hops onto one)
+    if (frog.active && frog.state === 'swimming') {
+      drawFrog(ctx);
+    }
+
+    // 3. Floating lily pads (occluding koi swimming underneath!)
+    for (let i = 0; i < lilyPads.length; i++) {
+      drawLilyPad(ctx, lilyPads[i]);
+    }
+
+    // 4. Water lily flowers across 5 distinct bloom stages & 5 colors
+    for (let i = 0; i < lilyPads.length; i++) {
+      if (lilyPads[i].flower) drawWaterLilyFlower(ctx, lilyPads[i]);
+    }
+
+    // 5. Perched or leaping frog (above lily pads!)
+    if (frog.active && (frog.state === 'perched' || frog.state === 'leaping')) {
+      drawFrog(ctx);
+    }
+
+    // 6. Mossy stones, bamboo spout, stone lantern, cedar veranda, maple boughs & hanko stamp
+    drawGardenEnvironment(ctx, t);
+
+    // 7. Skimming iridescent dragonfly
+    drawDragonfly(ctx);
+
+    ctx.restore();
+  }
+
+  function compositeFrame(t) {
+    const th = THEMES[currentThemeKey];
+    if (gl && glProg) {
+      gl.viewport(0, 0, mainCanvas.width, mainCanvas.height);
+      gl.useProgram(glProg);
+      gl.bindVertexArray(glVao);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texUnder);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, underCanvas);
+      gl.uniform1i(glUni.uUnder, 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, texOver);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, overCanvas);
+      gl.uniform1i(glUni.uOver, 1);
+
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, texWave);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels);
+      gl.uniform1i(glUni.uWave, 2);
+
+      gl.uniform2f(glUni.uRes, mainCanvas.width, mainCanvas.height);
+      gl.uniform1f(glUni.uTime, t);
+      gl.uniform3fv(glUni.uSkyTop, th.skyTop);
+      gl.uniform3fv(glUni.uSkyBot, th.skyBot);
+      gl.uniform3fv(glUni.uCausticTint, th.causticTint);
+      gl.uniform1f(glUni.uCausticAmp, th.causticAmp);
+      gl.uniform1f(glUni.uReflStrength, th.reflStrength);
+      gl.uniform3fv(glUni.uSpecColor, th.specColor);
+      gl.uniform1f(glUni.uLanternGlow, th.lanternGlow);
+      gl.uniform1f(glUni.uDusk, th.duskFactor);
+      gl.uniform2f(glUni.uLanternUv, lanternPos.x / Math.max(vw, 1), lanternPos.y / Math.max(vh, 1));
+      gl.uniform3fv(glUni.uPaperTint, th.paperTint);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else if (fallback2d) {
+      fallback2d.setTransform(1, 0, 0, 1, 0, 0);
+      fallback2d.drawImage(underCanvas, 0, 0, mainCanvas.width, mainCanvas.height);
+      fallback2d.drawImage(overCanvas, 0, 0, mainCanvas.width, mainCanvas.height);
+    }
+  }
+
+  /* =========================================================================
+   * 16. RESIZE, UI CONTROLS & POINTER INTERACTION
+   * ========================================================================= */
+  function resize() {
+    vw = Math.max(320, window.innerWidth || 1280);
+    vh = Math.max(320, window.innerHeight || 720);
+    scaleU = Math.min(vw, vh);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    mainCanvas.width = Math.round(vw * dpr);
+    mainCanvas.height = Math.round(vh * dpr);
+
+    // Keep offscreen layer canvases crisp yet fast for GPU upload
+    const maxDim = 1280;
+    const rawScale = Math.min(dpr, 1.5);
+    layerScale = Math.min(rawScale, maxDim / Math.max(vw, vh));
+    const lw = Math.max(2, Math.round(vw * layerScale));
+    const lh = Math.max(2, Math.round(vh * layerScale));
+
+    bedCanvas.width = lw; bedCanvas.height = lh;
+    underCanvas.width = lw; underCanvas.height = lh;
+    overCanvas.width = lw; overCanvas.height = lh;
+
+    resizeWaveGrid();
+    buildGardenLayout();
+    buildWaterLilies();
+    if (!koiList.length) buildKoi();
+    else {
+      // Gently keep existing koi in bounds on viewport resize
+      for (const k of koiList) {
+        k.x = clamp(k.x, scaleU * 0.1, vw - scaleU * 0.1);
+        k.y = clamp(k.y, scaleU * 0.1, vh - scaleU * 0.1);
+        k.hidingPad = null;
+      }
+    }
+    renderPondBed();
+  }
+
+  const btnTheme = document.getElementById('btn-theme');
+  const btnSound = document.getElementById('btn-sound');
+
+  function setTheme(name) {
+    if (!THEMES[name]) return;
+    currentThemeKey = name;
+    btnTheme.textContent = THEMES[name].label;
+    renderPondBed();
+  }
+
+  function updateSoundButton() {
+    const active = audio.unlocked && !audio.muted;
+    btnSound.textContent = active ? 'SOUND ON' : 'SOUND OFF';
+    btnSound.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  btnTheme.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btnTheme.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    const nextIdx = (THEME_ORDER.indexOf(currentThemeKey) + 1) % THEME_ORDER.length;
+    setTheme(THEME_ORDER[nextIdx]);
+  });
+
+  btnSound.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!audio.unlocked) {
+      audio.muted = false;
+      audio.unlock();
+    } else {
+      audio.setMuted(!audio.muted);
+    }
+  });
+
+  let pointerDown = false;
+  let lastDragX = 0, lastDragY = 0;
+
+  mainCanvas.addEventListener('pointerdown', (e) => {
+    audio.unlock();
+    pointerDown = true;
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    lastDragX = x; lastDragY = y;
+    tapPond(x, y, 1.0, true);
+  });
+
+  mainCanvas.addEventListener('pointermove', (e) => {
+    if (!pointerDown) return;
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (hypot(x - lastDragX, y - lastDragY) > 16) {
+      lastDragX = x; lastDragY = y;
+      addWaveImpulse(x, y, scaleU * 0.022, 0.38);
+      if (Math.random() < 0.25) spawnRippleRing(x, y, 0.42);
+      // Gentle startle while trailing a finger through the pond
+      for (let i = 0; i < koiList.length; i++) {
+        const k = koiList[i];
+        if (hypot(k.x - x, k.y - y) < scaleU * 0.14 && k.state === 'cruise') {
+          triggerKoiStartle(k, x, y, 0.55, false);
+        }
+      }
+    }
+  });
+
+  window.addEventListener('pointerup', () => { pointerDown = false; });
+  window.addEventListener('pointercancel', () => { pointerDown = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 't' || e.key === 'T') {
+      const nextIdx = (THEME_ORDER.indexOf(currentThemeKey) + 1) % THEME_ORDER.length;
+      setTheme(THEME_ORDER[nextIdx]);
+    } else if (e.key === 'm' || e.key === 'M') {
+      if (!audio.unlocked) { audio.muted = false; audio.unlock(); }
+      else audio.setMuted(!audio.muted);
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  /* =========================================================================
+   * 17. MAIN LOOP & DEV TEST HOOK
+   * ========================================================================= */
+  resize();
+  setTheme(currentThemeKey);
+  updateSoundButton();
+
+  // Seed one gentle welcoming ripple near the bamboo spout on boot
+  addWaveImpulse(spoutPoint.x, spoutPoint.y, scaleU * 0.024, 0.28);
+
+  let frames = 0;
+  let simTime = 0;
+  let lastNow = performance.now();
+  let waveAccum = 0;
+
+  function tick(now) {
+    const dt = clamp((now - lastNow) / 1000, 0.001, 0.05);
+    lastNow = now;
+    simTime += dt;
+    frames++;
+
+    // Fixed-step wave PDE (60 Hz) so ripple speed is frame-rate independent
+    waveAccum = Math.min(waveAccum + dt, 0.06);
+    const waveStep = 1 / 60;
+    while (waveAccum >= waveStep) {
+      stepWaveField();
+      waveAccum -= waveStep;
+    }
+
+    updatePondAtmosphere(dt, simTime);
+    updateKoi(dt, simTime);
+    updateVisitors(dt, simTime);
+
+    renderUnderwater(simTime);
+    renderAboveWater(simTime);
+    compositeFrame(simTime);
+
+    requestAnimationFrame(tick);
+  }
+
+  window.__koineonTest = {
+    ready: true,
+    get frames() { return frames; },
+    get time() { return simTime; },
+    renderer: () => rendererMode,
+    theme: () => currentThemeKey,
+    setTheme: (name) => setTheme(name),
+    tap: (nx, ny, strength = 1.0) => {
+      tapPond(clamp(nx, 0.02, 0.98) * vw, clamp(ny, 0.02, 0.98) * vh, strength, false);
+    },
+    rippleCount: () => rippleCountTotal,
+    activeRipples: () => rippleRings.length,
+    waveEnergy: () => waveEnergyVal,
+    koi: () => koiList.map((k) => ({
+      id: k.id,
+      variety: k.variety.name,
+      x: k.x / vw,
+      y: k.y / vh,
+      speed: k.speed,
+      baseSpeed: k.baseSpeed,
+      depth: k.depth,
+      state: k.state,
+      startle: k.startle,
+      hidingPad: k.hidingPad ? k.hidingPad.id : null,
+    })),
+    lilies: () => lilyPads.map((p) => ({
+      id: p.id,
+      x: p.x / vw,
+      y: p.y / vh,
+      r: p.r / scaleU,
+      hasFlower: !!p.flower,
+      stage: p.flower ? p.flower.stage : null,
+      color: p.flower ? p.flower.color : null,
+      bob: p.bob,
+    })),
+    visitors: () => ({
+      turtle: { active: turtle.active, state: turtle.state, x: turtle.x / vw, y: turtle.y / vh, depth: turtle.depth },
+      frog: { active: frog.active, state: frog.state, x: frog.x / vw, y: frog.y / vh, onPad: frog.pad ? frog.pad.id : null },
+      dragonfly: { active: dragonfly.active, state: dragonfly.state },
+    }),
+    spawnVisitor: (kind) => {
+      if (kind === 'turtle') {
+        spawnTurtle();
+        turtle.x = vw * 0.42;
+        turtle.y = vh * 0.46;
+        turtle.depth = 0.14;
+      } else if (kind === 'frog') {
+        spawnFrog();
+        if (frog.pad) {
+          frog.state = 'perched';
+          frog.x = frog.pad.x;
+          frog.y = frog.pad.y;
+          frog.timer = 8.0;
+        }
+      }
+    },
+  };
+
+  requestAnimationFrame(tick);
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'NISHIKIGOI',
+  accent: '#e0533c',
+  builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' },
+  issues: [],
+  span: '~2 h',
+  shipped: '2026-12-01',
+  assist: 'solo',
+  note: 'woodblock-styled interactive koi pond with water lilies, turtle and frog',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

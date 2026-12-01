@@ -211,6 +211,9 @@ export const MANUAL_CHECKS = [
   // #3603: KOI POND — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run koicheck.
   "scripts/koicheck.mjs",
+  // NISHIKIGOI (koi-neon.html) — guest Gemini 4 Neon browser-driven demo gate;
+  // advisory from the lane: npm run koineoncheck.
+  "scripts/koineoncheck.mjs",
   "scripts/landerreplaycheck.mjs",
   "scripts/learnedwalkcheck.mjs",
   "scripts/levelcheck.mjs",

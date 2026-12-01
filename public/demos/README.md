@@ -122,6 +122,8 @@ peaks then rests, flake drift.
   waves in WebGL2 (guest Gemini 4 Neon build), below.
 - `cranes.html` — ORIZURU, interactive 3D origami crane workshop with living
   fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
+- `koi-neon.html` — NISHIKIGOI, living Shin-Hanga woodblock koi pond with 2D wave PDE
+  optical refraction in WebGL2 + Canvas 2D (guest Gemini 4 Neon build), below.
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -554,3 +556,41 @@ errors, all 9 fold stages finite and geometrically distinct, drag-to-fold +
 tap/step completion launching a new user crane into the living flock, wingbeat
 and flight displacement, paper palette switching, camera orbit/room view,
 mute toggle, and 390×844 phone portrait layout clear of `#credits-tag`.
+
+## koi-neon.html engine notes (NISHIKIGOI)
+
+Guest Gemini 4 Neon build: an interactive Japanese garden koi pond stylized as
+a living Shin-Hanga woodblock print (Kawase Hasui / Ohara Koson / Hiroshi Yoshida
+mineral palette) with real-time optical water physics. Self-contained single HTML
+file, zero external libraries, zero image/audio assets — everything is drawn and
+synthesized at runtime.
+
+How it works: a hybrid Canvas 2D + WebGL2 pipeline fills any viewport seamlessly
+(responsive landscape desktop and portrait phone 390×844 without letterboxing).
+A cached pond bed paints bokashi depth washes, submerged river pebbles, and sunken
+maple leaves; each frame updates a square-cell 2D damped wave-equation PDE (9-point
+isotropic Laplacian) whose gradients upload to a WebGL2 fragment shader that
+physically refracts the underwater pass, projects animated caustics, reflects
+drifting clouds/maple canopy/stone lantern glow via Fresnel grazing, adds crisp
+woodblock wave-crest highlights, and finishes the composited frame with subtle
+washi mulberry-paper fiber, mokume baren grain, and a traditional print border.
+
+Pond ecology: ten articulated 12-spine-node Nishikigoi varieties (Kohaku, Taisho
+Sanke, Showa Sanshoku, Tancho, Yamabuki Ogon, Asagi, Shusui, Shiro Utsuri,
+Platinum Ogon, Hi Utsuri) cruise with loose shoaling, turning curvature, flowing
+fins, and depth-tinted shadows. Taps inject physical waves and expanding rings
+that trigger C-start escape reflexes, social contagion, and darting underneath
+floating lily pads to hide until calm. Water lilies feature 24 notched pads with
+dew droplets and 12 flowers spanning 5 colors (pink, ivory, peach, yellow,
+lavender) and 5 bloom stages (tight bud through late open bloom). A pond turtle
+(alternating 4-flipper swim + surface breathing + startled diving) and a garden
+frog (lily-pad perch + parabolic leap splash + frog-kick swim) visit regularly
+under overhanging swaying maple boughs, mossy bank boulders, a bamboo
+shishi-odoshi water spout, cedar veranda corner, and yukimi-doro stone lantern.
+Synthesized Web Audio (Minnaert rising bubble plop, suikinkutsu pentatonic shimmer,
+tail splash, bamboo clack, frog croak, soft trickle) unlocks on first gesture.
+
+`window.__koineonTest` exposes `ready`, `frames`, `time`, `renderer()`, `theme()`,
+`setTheme(name)`, `tap(nx, ny)`, `rippleCount()`, `activeRipples()`, `waveEnergy()`,
+`koi()`, `lilies()`, `visitors()`, and `spawnVisitor(kind)`. Verified by
+`npm run koineoncheck`.

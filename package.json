@@ -91,6 +91,7 @@
     "bonsaicheck": "node scripts/bonsaicheck.mjs",
     "auroracheck": "node scripts/auroracheck.mjs",
     "cranescheck": "node scripts/cranescheck.mjs",
+    "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
     "defusecheck": "node scripts/defusecheck.mjs",
     "defuselinkcheck": "node scripts/defuselinkcheck.mjs",
