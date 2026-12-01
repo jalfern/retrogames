@@ -2751,11 +2751,16 @@ tints with the deck's glow. Helm/pads/shoes/socks hang off the bones; the
 primitive body is the fallback until the GLB lands (heroFailed parks a dead
 fetch without holes). Grindcheck adds ten laws + mutants riderclip,
 riderpose, boardrig, riderskin, riderhook.
-Honest gaps: no ankle bones — feet follow hip rotation under deck roll (the
-boardslide keeps feet level while the deck lies sideways); the baked cap sits
-under the purchased helmet dome; the girl body waits for shelf headroom; the
-push-kick leg is not yet animated (the pack's walk clips fight the welded
-stance — one foot on the deck is the safer read).
+Honest gaps (#4315, later verdicts named): ~~no ankle bones — feet follow hip
+rotation under deck roll~~ welded by #4359 (weldBoots pins the shoe soles to
+the deck's own attitude; the bake's feet still ride the hip, hidden inside the
+shoes); ~~the baked cap sits under the purchased helmet dome~~ covered — the
+dome's skirt now falls below the skull line (#4359); ~~the push-kick leg is
+not yet animated~~ authored kick on the hero's trail leg (#4359; the primitive
+fallback and the ghost still read a still stance); the girl body waits for
+shelf headroom, and the grab hand still reaches on the pose table without
+solving onto the rail mid-flip (#4359 item 2, open) — both recorded in the
+#4359 section at the end.
 ## Ride the secret bowl (#3941 slice 47): the attract skates the hidden park
 
 - The classics' attract lines always skated the hidden part of the park, and
@@ -2931,3 +2936,57 @@ stance — one foot on the deck is the safer read).
   plantgate 2, plantgain 4, plantpay 3, plantfloor 1, plantnofloor 1,
   bowlgate 1, hoardline 1 — all caught. Witness byte-identical (planner.js
   and the entire drain corridor west of x 21.5 unchanged).
+
+# #4359 — real-skater polish: welded soles, a heavier landing, the push kick
+
+Follow-ons the GLB slice (#4315) left open, four of six closed. All of it is
+presentation: sim.js is untouched, the searched line (28186/t2301) and the
+witness (19530/t1035) are byte-identical, and every pin stands.
+
+- **weldBoots (item 1, SSX's pattern).** The pack has seven bones — the feet
+  are baked into body-mesh — so there is no ankle to rotate. The welded read
+  comes from our own painted shoes instead: `weldBoots(D)` (rider.js) returns
+  the deck's top-surface attitude — tilt D[0], roll D[1] — conjugated from
+  rig space into model space by RIDER_YAW (rig +z roll lands on model +x, +x
+  tilt lands on model −z), and heroPoseFn slerps both shoes to it every frame.
+  The soles now sit ON the grip tape through grinds (deck roll ±0.1), manuals
+  (the 180 wobbles the deck ±0.22 under planted feet), grabs (Melon lays the
+  board −0.16 while the legs keep the tuck) — and through the crouch itself,
+  whose knee pitch the bake used to drag into the feet. The flip is excluded by
+  construction: deckFlip rides deck.rotation.y outside the wind array, so a
+  board mid-kickflip never turns the feet with it.
+- **Squash that reads on the GLB (item 6).** landSquash's `sq` reaches the rig
+  through channel D[2], where on the bones it was indistinguishable from a
+  held crouch (only the hidden primitive legs scaled). poseSkater now forwards
+  `sq` beside D, and composeHeroTargets rides it EXTRA — deeper hip drop
+  (0.06/rad·sq), harder knee bend (−0.45), deeper torso fold (0.35) — so a
+  6 m/s touchdown compresses beyond any pose the wind channel alone can ask
+  for, and the snap-key landing frame stamps it crisp. sq = 0 reproduces the
+  pre-#4359 pose exactly.
+- **The push finally has a leg (item 4).** The pack's walk clips fight the
+  welded stance, so the cabinet rides a presentation twin of slice 30's own
+  push gate (flat |slope| < 0.18, grounded, below PUSH_CAP, B held — the same
+  numbers, evaluated every tick, never through the sim): `visPush` ramps ~100 ms
+  in, eases ~250 ms out. composeHeroTargets swings the trail leg on it: raw
+  +0.85 hip (toe forward, opposing the crouch fold), sole reaching 3 cm toward
+  the ground on the drive half, cadence sin(t·8.5) — and `sw` mirrors which
+  leg kicks. The lead leg never moves.
+- **The helmet hides the cap (item 3).** The hero dome was a 0.085 sphere
+  ending at θ = 0.62π — a crown that stopped above the baked cap. It is
+  0.095 @ 0.72π now: the rim sits below the head-bone origin and the purchased
+  lids actually cover the skull.
+- **Harness:** grindcheck +6 laws in the #4359 block (weld axes + identity +
+  flip-exclusion, helmet skirt on real geometry via exported buildGear — rim
+  r·cosθ + y < 0 — sq-vs-crouch depth comparison with the sq-0 identity,
+  trail-leg kick direction/ground-reach/sw-mirror with the lead leg pinned
+  still, poseSkater forwarding sq and push). Four new mutants — `weldboots`,
+  `ridersquash`, `pushkick`, `helmdeep` — each exactly 1 red. Three existing
+  laws re-pinned for the visPush call arg (slice-8 squash wire, slice-10
+  cabinet hook, and base7 gains leg positions so the kick's ground-reach is
+  provable). 606 green; grindhold 6/6 real Chrome, zero page errors.
+- **Honest gaps left (still #4359):** the grab hand reaches on the pose table
+  but doesn't solve onto the deck edge mid-flip (item 2 — 2-bone FABRIK in
+  roll space against the 7-joint rig is its own slice); the girl body waits
+  for shelf headroom (item 5); the baked feet under the welded shoes still
+  ride the hip (the shoes carry the weld, the bake cannot); the primitive
+  fallback and the ghost ride without sq/push (hero-only channels).

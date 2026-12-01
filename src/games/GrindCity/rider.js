@@ -57,6 +57,21 @@ export const OFFS = {
     reachSwing: 0.55,
     breathY: 0.0045,                  // idle life on the gate
     breathYaw: 0.028,
+    // #4359 — landing squash the crouch grammar alone doesn't buy: sq is the
+    // landSquash depth already inside channel D[2], but on the GLB that reads
+    // as ordinary crouch (the primitive legs scale; bones don't). These ride
+    // ON TOP, proportional to sq alone, so a hard landing compresses harder
+    // than a held crouch at the same total depth.
+    sqDrop: 0.06,                     // hips driven deeper by the impact
+    sqKnee: -0.45,                    // knees bend harder (same sign as legCrouch)
+    sqFold: 0.35,                     // torso folds over the impact
+    // #4359 — the push-kick leg: the pack's walk clips fight the welded
+    // stance, so the PUSH verb gets an authored kick instead — trail leg
+    // swings forward (raw sign opposes legCrouch: toe out front, near the
+    // ground on the forward half of the stroke), cadence on the clock.
+    kickHip: 0.85,
+    kickDrop: 0.03,
+    kickCad: 8.5,
 }
 
 const CLIP_CYCLE = { skate: 0.5166, idle: 1.3333 }
@@ -64,6 +79,27 @@ const CLIP_CYCLE = { skate: 0.5166, idle: 1.3333 }
 const tmpQ = new THREE.Quaternion()
 const tmpE = new THREE.Euler()
 const tmpP = new THREE.Vector3()
+const tmpQ2 = new THREE.Quaternion()
+const tmpQ3 = new THREE.Quaternion()
+const tmpE2 = new THREE.Euler()
+
+// #4359 weldBoots (item 1, the SSX pattern): the deck's own top-surface
+// attitude from the wind channels — tilt D[0] and roll D[1]. The flip rides
+// deck.rotation.y outside the wind array, so a mid-flip board can never drag
+// the feet. Returned in MODEL space: the hero model hangs off rig.g with a
+// RIDER_YAW twist the deck doesn't carry, so rig-space attitude is conjugated
+// by the yaw (an axis mapping — roll about rig +z lands on model +x, tilt on
+// model −z). The shoe meshes slerp to this every frame in heroPoseFn, pinning
+// soles onto the grip tape through grinds, manuals and grabs — and through the
+// crouch, whose knee pitch the bake used to carry into the feet.
+const Q_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), RIDER_YAW)
+export function weldBoots(D) {
+    tmpE2.set(D[0], 0, D[1])
+    tmpQ2.setFromEuler(tmpE2)
+    tmpQ3.copy(Q_YAW).invert()
+    tmpQ2.premultiply(tmpQ3).multiply(Q_YAW)
+    return [tmpQ2.x, tmpQ2.y, tmpQ2.z, tmpQ2.w]
+}
 
 function sampleClip(clip, time) {
     const pose = {}
@@ -84,7 +120,7 @@ function sampleClip(clip, time) {
 
 // Pure target composition — grindcheck drives it with a fake sampler, so the
 // pose grammar itself is provable in Node without the GLB or real THREE clips.
-export function composeHeroTargets(base, C, twist, reach, lead, t) {
+export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push = 0) {
     const [crouch, lean] = [C[2], C[3]]
     const O = OFFS
     const out = {}
@@ -103,14 +139,24 @@ export function composeHeroTargets(base, C, twist, reach, lead, t) {
         bone(name).p = [b[0] + dx * FACE, b[1] + dy, b[2] + dz * FACE]
     }
     const breath = t === undefined ? 0 : Math.sin(t * 2.1)
-    pb('root', 0, -crouch * O.rootDropPerCrouch + breath * O.breathY, 0)
+    pb('root', 0, -crouch * O.rootDropPerCrouch - sq * O.sqDrop + breath * O.breathY, 0)
     qb('root', 0, breath * O.breathYaw * 0.3, 0)
     const keep = Math.max(O.legSpreadKeep, 1 - crouch * 0.6)
+    // the kick rides the trail leg (regular kicks the right foot; switch
+    // mirrors). Phase needs the clock; a clockless caller holds full reach.
+    const kickPhase = push > 0 ? (t === undefined ? 1 : Math.sin(t * O.kickCad)) : 0
+    const kickName = lead === 0 ? 'leg-right' : 'leg-left'
     for (const [side, sgn] of [['leg-left', 1], ['leg-right', -1]]) {
-        qb(side, crouch * O.legCrouch, 0, sgn * 0.04 * crouch)
-        pb(side, 0, crouch * 0.018 * keep, 0)
+        let x = crouch * O.legCrouch + sq * O.sqKnee
+        let dy = crouch * 0.018 * keep
+        if (side === kickName && push > 0) {
+            x += kickPhase * O.kickHip                                   // toe forward (opposes the crouch fold)
+            dy -= (0.5 + 0.5 * kickPhase) * push * O.kickDrop          // foot reaches the ground on the drive half
+        }
+        qb(side, x, 0, sgn * 0.04 * crouch)
+        pb(side, 0, dy, 0)
     }
-    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean, twist * O.torsoTwist, 0)
+    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean + sq * O.sqFold, twist * O.torsoTwist, 0)
     qb('head', crouch * O.headSpot, twist * O.headTwist, 0)
     const names = ['arm-left', 'arm-right']
     const sgns = [1, -1]
@@ -220,17 +266,23 @@ export function buildRealBoard(rig) {
 }
 
 // ── gear that rides the bones ──────────────────────────────────────────────
-function buildGear(rig, hero) {
+// Exported for grindcheck (#4359): the helmet skirt and the welded-shoe list
+// are provable on a fake hero — the GLB never loads in Node.
+export function buildGear(rig, hero) {
     const { head } = hero.bones
     const lm = rig.mats
+    rig.heroShoes = []
     if (head) {
         const helm = new THREE.Group()
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), lm.helm)
-        dome.position.y = 0.055
+        // #4359 (item 3): the dome's skirt reaches below the head equator —
+        // at 0.62π it stopped above the baked cap, which then showed under
+        // the helmet. 0.72π at r 0.095 covers the skull line.
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.72), lm.helm)
+        dome.position.y = 0.05
         dome.castShadow = true
         helm.add(dome)
         const visor = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.11), lm.helm)
-        visor.position.set(0, 0.052, -0.085)
+        visor.position.set(0, 0.048, -0.085)
         helm.add(visor)
         helm.position.set(0, 0.115, -0.004)
         helm.visible = false
@@ -255,6 +307,7 @@ function buildGear(rig, hero) {
         const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.035, 0.15), lm.foot)
         shoe.position.set(0, -0.16, -0.03)
         lb.add(shoe)
+        rig.heroShoes.push(shoe)   // #4359: weldBoots pins these to the deck
         const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.045, 10), lm.sole)
         sock.position.set(0, -0.125, -0.012)
         lb.add(sock)
@@ -325,14 +378,14 @@ export function attachRider(rig, { ghost = false } = {}) {
             window.__skater = { ok: true, ghost: !!ghost, clips: Object.keys(clips).length, bones: Object.keys(bones).length }
         }
         // poseSkater drives it: clip sample + wind-blended channels → bones.
-        rig.heroPoseFn = (s, D, twist, t) => {
+        rig.heroPoseFn = (s, D, twist, t, sq = 0, push = 0) => {
             const clipName = clipForState(s)
             const clip = clips[clipName] || clips.idle || clips['skate-stand']
             const dur = CLIP_CYCLE[clipName] || clip.duration || 0
             const base = clip ? sampleClip(clip, dur ? t % dur : 0) : {}
             const lead = s.sw ? 1 : 0
             const reach = (D[6] > 1.5 ? 1 : 0) | (D[7] > 1.5 ? 2 : 0)   // poseSkater's hands bitmask, re-read from the wind-blended rz spread
-            const targets = composeHeroTargets(base, D, twist, reach, lead, t)
+            const targets = composeHeroTargets(base, D, twist, reach, lead, t, sq, push)
             const a = ghost ? 0.36 : 0.34
             for (const name of Object.keys(targets)) {
                 const b = bones[name]
@@ -341,6 +394,11 @@ export function attachRider(rig, { ghost = false } = {}) {
                 if (tg.p) { tmpP.set(tg.p[0], tg.p[1], tg.p[2]); b.position.lerp(tmpP, a) }
                 if (tg.q) { tmpQ.set(tg.q[0], tg.q[1], tg.q[2], tg.q[3]); b.quaternion.slerp(tmpQ, a) }
             }
+            // #4359 weldBoots: soles chase the deck's own attitude (the bake
+            // has no ankle joints, so the shoes carry the weld themselves).
+            const wq = weldBoots(D)
+            tmpQ.set(wq[0], wq[1], wq[2], wq[3])
+            for (const sh of rig.heroShoes || []) sh.quaternion.slerp(tmpQ, a)
         }
         return true
     }).catch((e) => {

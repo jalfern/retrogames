@@ -655,7 +655,7 @@ function poseKeyOf(s) {
 }
 
 /** Pose the rig for the sim state (call every rendered frame). */
-export function poseSkater(rig, s, t, sq = 0) {
+export function poseSkater(rig, s, t, sq = 0, push = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -770,7 +770,9 @@ export function poseSkater(rig, s, t, sq = 0) {
     // compose the wind-blended channels onto the bones (rider.js). The
     // primitive transforms written above ride on harmlessly: they belong to
     // hidden boxes. A rig that never attached (no GLB) is untouched law.
-    if (rig.hero && rig.heroPoseFn) rig.heroPoseFn(s, D, twist, t)
+    // #4359: sq (landing squash) and push (kick-push reach) are forwarded —
+    // both presentation-only, both die with the primitives on a no-GLB rig.
+    if (rig.hero && rig.heroPoseFn) rig.heroPoseFn(s, D, twist, t, sq, push)
     arms[0].rotation.x = D[4]; arms[1].rotation.x = D[5]
     arms[0].rotation.z = D[6]; arms[1].rotation.z = -D[7]   // landing pushes the arms wide (#3941 slice 8)
     arms[0].position.y = D[8]; arms[1].position.y = D[9]

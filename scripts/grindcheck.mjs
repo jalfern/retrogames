@@ -47,6 +47,7 @@ if (MUTI > -1 && !MUT) {
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
+        'weldboots', 'ridersquash', 'pushkick', 'helmdeep',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
         'manspinclamp', 'manspinext', 'manspinhold', 'manspincap', 'manspinpay', 'manspinwire',
@@ -605,9 +606,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -814,7 +815,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -834,6 +835,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const CLIPMOD = MUT === 'riderclip' ? await dataRider(rdRaw.replace("'skate-grab' : 'skate-air'", "'skate-air' : 'skate-air'")) : RD
     const POSEMOD = MUT === 'riderpose' ? await dataRider(rdRaw.replace('torsoCrouch: 0.50', 'torsoCrouch: 0')) : RD
     const BOARDMOD = MUT === 'boardrig' ? await dataRider(rdRaw.replace('w.rotation.x = Math.PI / 2', 'w.rotation.z = Math.PI / 2')) : RD
+    const WELDMOD = MUT === 'weldboots' ? await dataRider(rdRaw.replace('tmpE2.set(D[0], 0, D[1])', 'tmpE2.set(0, 0, 0)')) : RD
+    const SQMOD = MUT === 'ridersquash' ? await dataRider(rdRaw.replace('sqKnee: -0.45,', 'sqKnee: 0,')) : RD
+    const PUSHMOD = MUT === 'pushkick' ? await dataRider(rdRaw.replace('kickHip: 0.85,', 'kickHip: 0,')) : RD
+    const HELMMOD = MUT === 'helmdeep' ? await dataRider(rdRaw.replace('Math.PI * 0.72', 'Math.PI * 0.5')) : RD
     // clip grammar: every sim state has a word, and the pack on the shelf
     // actually carries every word the grammar can speak.
     const ck = CLIPMOD.clipForState
@@ -850,7 +855,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // pose grammar on a fake sampler: crouch compresses and folds, twist
     // looks over, a grab hand reaches out, switch mirrors which one.
     const I4 = [0, 0, 0, 1]
-    const base7 = () => ({ root: { p: [0, 0, 0], q: I4 }, 'leg-left': { q: I4 }, 'leg-right': { q: I4 }, torso: { q: I4 }, 'arm-left': { q: I4 }, 'arm-right': { q: I4 }, head: { q: I4 } })
+    const base7 = () => ({ root: { p: [0, 0, 0], q: I4 }, 'leg-left': { p: [0, 0, 0], q: I4 }, 'leg-right': { p: [0, 0, 0], q: I4 }, torso: { q: I4 }, 'arm-left': { q: I4 }, 'arm-right': { q: I4 }, head: { q: I4 } })
     const Cc = (c = 0.3, lean = 0, rz0 = 0.35, rz1 = 0.35, rx0 = 0, rx1 = 0) => [0, 0, c, lean, rx0, rx1, rz0, rz1, 0, 0]
     const qt = (t) => POSEMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
     ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over (world space, FACE folded)',
@@ -902,7 +907,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
         arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
         wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
-        hero: {}, heroPoseFn: (s, D, twist, t) => hookCalls.push({ crouch: D[2], rz: [D[6], D[7]], twist, t, len: D.length }),
+        hero: {}, heroPoseFn: (s, D, twist, t, sq, push) => hookCalls.push({ crouch: D[2], rz: [D[6], D[7]], twist, t, len: D.length, sq, push }),
     }
     ARTMOD.poseSkater(hRig, { x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: { t: 0.4, grab: 'Indy', flip: 0, flipRot: 0, spin: 0, rot: 0 }, sw: false }, 1.0)
     ok('#4315 the hook is the wind, not a side channel — poseSkater hands the rider the full 10-channel blended D, the twist and the clock, once per frame, and a rig without a rider pays nothing',
@@ -913,6 +918,55 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ARTMOD.poseSkater(hRig2, { x: 0, y: 1, z: 0, heading: 0, speed: 8, vy: 2, phase: 'play', manual: null, grind: null, stall: null, air: true, airTrick: null, sw: false }, 1.0)
     ok('#4315 fallback is free — no hero attached, zero pose hooks fire (the box skater still owns every frame)',
         hookCalls.length === 0)
+
+    // ── #4359 — welded soles, squash that reads on the GLB, the push kick ──
+    hookCalls = []
+    ARTMOD.poseSkater(hRig, { x: 0, y: 0, z: 0, heading: 0, speed: 4, vy: 0, phase: 'play', manual: null, grind: null, stall: null, air: false, airTrick: null, sw: false }, 1.0, 0.25, 0.8)
+    ok('#4359 poseSkater forwards the new channels beside D — sq (landing squash) and push (kick reach) reach the hook undivided, the ten-channel wind intact',
+        hookCalls.length === 1 && hookCalls[0].sq === 0.25 && hookCalls[0].push === 0.8 && hookCalls[0].len === 10)
+    const eul3 = (q) => new T.Euler().setFromQuaternion(new T.Quaternion(q[0], q[1], q[2], q[3]), 'XYZ')
+    const wq0 = eul3(WELDMOD.weldBoots([0, 0, 0]))
+    const wqR = eul3(WELDMOD.weldBoots([0, 0.1, 0]))    // roll D[1]: the deck lies sideways on a rail
+    const wqT = eul3(WELDMOD.weldBoots([0.2, 0, 0]))     // tilt D[0]: nose down off a lip
+    const wqB = eul3(WELDMOD.weldBoots([0.2, 0.1, 0]))
+    ok('#4359 weldBoots pins soles to the deck-top attitude — rig-space roll lands on model +x, tilt on model −z (RIDER_YAW conjugated), and a level deck welds to identity',
+        Math.abs(wq0.x) < 1e-9 && Math.abs(wq0.z) < 1e-9
+        && wqR.x > 0.07 && Math.abs(wqR.z) < 0.02 && Math.abs(wqR.y) < 0.02
+        && wqT.z < -0.15 && Math.abs(wqT.x) < 0.02
+        && wqB.x > 0.07 && wqB.z < -0.15 && Math.abs(wqB.y) < 0.03)
+    ok('#4359 the weld reads only the two attitude channels — the flip (deck.rotation.y) is not even an input, and heroPoseFn slerps the mounted shoes to the weld every frame',
+        /tmpE2\.set\(D\[0\], 0, D\[1\]\)/.test(rdRaw)
+        && /for \(const sh of rig\.heroShoes \|\| \[\]\) sh\.quaternion\.slerp\(tmpQ, a\)/.test(rdRaw))
+    const hrig = () => ({ mats: mkMats(), knees: [], elbows: [], heroShoes: [] })
+    const hhg = { bones: { head: new T.Group() }, legBones: [new T.Group(), new T.Group()], armBones: [new T.Group(), new T.Group()] }
+    const hg1 = hrig()
+    HELMMOD.buildGear(hg1, hhg)
+    const domeP = hg1.heroHelm.children[0].geometry.parameters
+    ok('#4359 the helmet skirt passes the skull line — rim (r·cosθ + y-offset) sits below the head-bone origin, so the baked cap hides under the dome — and the fitout mounts complete: two shoes for the weld, two knees, two elbows',
+        domeP.thetaLength >= Math.PI * 0.7 && domeP.radius >= 0.09
+        && hg1.heroHelm.children[0].position.y + domeP.radius * Math.cos(domeP.thetaLength) < 0
+        && hg1.heroShoes.length === 2 && hg1.knees.length === 2 && hg1.elbows.length === 2)
+    // squash depth beyond the crouch grammar (item 6): same channel, extra fold.
+    const q0 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
+    const q1 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0.3, 0)
+    const q0b = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0, 0)
+    ok('#4359 sq reads heavy on the bones — at the same wind crouch, a 0.3 squash drops the hips ≥ 12 mm further, bends both knees and folds the torso deeper; sq 0 reproduces the pre-#4359 pose exactly',
+        q1.root.p[1] <= q0.root.p[1] - 0.012
+        && q1['leg-left'].q[0] >= q0['leg-left'].q[0] + 0.02 && q1['leg-right'].q[0] >= q0['leg-right'].q[0] + 0.02
+        && q1.torso.q[0] <= q0.torso.q[0] - 0.02
+        && JSON.stringify(q0b) === JSON.stringify(q0))
+    // the push kick (item 4): trail leg swings toe-forward, sole near the
+    // ground, on the clock's forward half; the lead leg never moves; switch
+    // mirrors which leg kicks.
+    const kickT = Math.PI / 2 / RD.OFFS.kickCad          // full forward reach of the stroke
+    const p0 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, kickT, 0, 0)
+    const p1 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, kickT, 0, 1)
+    const p2 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 1, kickT, 0, 1)
+    ok('#4359 the push kicks the trail leg — regular swings the RIGHT foot forward past level (q[0] < −0.3, opposing the crouch fold) with the sole reaching down, the lead leg never moves, and switch mirrors the kick',
+        p1['leg-right'].q[0] < -0.3 && p1['leg-right'].p[1] < p0['leg-right'].p[1] - 0.02
+        && Math.abs(p1['leg-left'].q[0] - p0['leg-left'].q[0]) < 1e-9 && Math.abs(p1['leg-left'].p[1] - p0['leg-left'].p[1]) < 1e-9
+        && p2['leg-left'].q[0] < -0.3 && p2['leg-left'].p[1] < p0['leg-left'].p[1] - 0.02
+        && Math.abs(p2['leg-right'].q[0] - p0['leg-right'].q[0]) < 1e-9)
 }
 
 // ── #3941 slice 11 — the city around the plaza + the first-run coach (#3964 findings 4+7) ──
