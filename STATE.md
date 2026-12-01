@@ -1,78 +1,79 @@
-# STATE — forge board snapshot (slot b, 2026-12-01 ~19:05Z — #4359 polish pass merged: the skater reads real)
+# STATE — forge board snapshot (slot b, 2026-12-01 ~22:40Z — #3941 slice 51: the flank rake)
 
-## This session (slot b) — #4359 real-skater polish (PR #4405, merged 66bf9f0)
+## This session (slot b) — #3941 slice 51: THE FLANK RAKE (PR #4412, merged 57baa54)
 
-Warden TARGET #4359 (claim accepted — QA's hold had lapsed). Four of six
-gaps closed, all presentation: sim.js untouched, searched line **28186/t2301**
-and witness **19530/t1035 byte-identical**.
+Warden TARGET #3941 (claim: "already yours: resume"). Fixed the drain's real
+remaining scar — after first proving slice 50's gap sentence was stale: no
+~2.8 m/s exists on the kicker face any more. Measured five seeds first
+(rule 8): leg slowest = landing absorption 2.39–2.72 m/s at the bank top
+(31, 2–3) — physics, pinned ≥2.30 — and a **shelf crawl at ~4 m/s** across
+x 0.7–8.6 crossing K1's east flank (smoothstep fade x 8.5→10 puts its peak
+grade ~0.8 m/m in the crossing path: height delivered as a wall).
 
-- **weldBoots** (item 1): shoe soles pinned to the deck-top attitude
-  (tilt D[0] → model −z, roll D[1] → model +x, RIDER_YAW conjugated;
-  deckFlip lives on deck.rotation.y and is excluded by construction). The
-  bake has no ankles — the painted shoes carry the weld, slerped every frame.
-  Soles ride the tape through grinds, manuals, grabs and the crouch
-  knee-pitch the bake used to drag into the feet.
-- **sq onto the bones** (item 6): poseSkater forwards landSquash's `sq`
-  beside D; composeHeroTargets rides EXTRA depth (hip −0.06, knee −0.45,
-  fold +0.35 per unit sq) so hard landings compress beyond the crouch
-  grammar; sq=0 reproduces the pre-#4359 pose exactly (pinned).
-- **Push-kick** (item 4): `visPush` — presentation twin of slice 30's gate
-  (flat/slow/grounded/B-held, every tick, sim never hears it) — swings the
-  trail leg toe-forward with the sole reaching the ground, cadence t·8.5,
-  sw mirrors, lead leg pinned still.
-- **Helmet skirt** (item 3): dome 0.085@0.62π → **0.095@0.72π**, rim below
-  the head-bone origin; the baked cap hides under purchased lids.
-- **Harness:** grindcheck **ALL GREEN 606** (+6 laws in the #4359 block;
-  weld axes proven by quaternion→Euler numerically — first probe fed roll at
-  D[2], the crouch channel: laws now key D[1] honestly). Mutants weldboots /
-  ridersquash / pushkick / helmdeep each exactly **1 red**. Three call-text
-  laws re-pinned for the visPush arg; base7 legs gained p (kick reach law).
-  grindhold 6/6 real Chrome @ DEV_PORT 5178, zero page errors (+7010 line).
-  eslint + lint:mario/fps/ai + build green.
+- **Proved, and rejected, a gutter** (five swale variants, D 0.25–0.50): the
+  K1 launch lane rides x≈4 up through z 1→4 — the exact strip the drain
+  crosses. Any gutter wide enough to matter re-seats the t262 gap pop; every
+  variant restructured the search line into stall-pocked junk (37–43k with
+  0.5 m/s plaza crawls). The flank must take the traffic.
+- **The rake**: east fade 7.5→11.0, peak grade ~0.34. Apex/height untouched,
+  full plateau stays 0.5→7.5 → launch lane byte-stable BY CONSTRUCTION
+  (slice-50 r3 doctrine, one tier east).
+- Measured 5 seeds identical: mean **5.72 → 5.88**, plant-pay→coping pop
+  **832 → 810** ticks, line **28186/t2301 → 28246/t2245**, cop pop t1438→
+  t1416, QP plant t1875→t1847. +60 = ledger diff exactly QP Big Air +11 raw
+  (236→247) and WallPlant +4 (193→197) riding the open chain. Witness
+  **19530/t1035 byte-identical**.
+- Harness: grindcheck **ALL GREEN 607** (~19 pin rows re-grounded with
+  history chains — searched score/clock t2245, commits row 1416/1847, drain
+  prose), NEW slice-51 law (source shape + mean ≥5.80 / leg ≤820 / pop t262
+  / line pin, five seeds) + mutant `rake` **caught** (1 red). grindhold 6/6
+  real Chrome @5178 (+7010 after the manual bank, zero page errors). eslint +
+  lint:mario/fps/ai + build green.
 
-## Next stages on #4359 (issue stays OPEN, Part of)
+## Next stages on #3941 (not shipped)
 
-- **Item 2 — FABRIK grab hand:** the reach arm follows the pose table but
-  never solves onto the deck edge mid-flip; SSX's solveGrabHand pattern
-  (2-bone in roll space) on the 7-joint rig is its own slice. Proof home:
-  the rider block beside riderclip/riderpose.
-- **Item 5 — girl body** (`character-skate-girl.glb`, ~150 KB shelf
-  headroom per #4315): second body for the ghost. Check docs/MODELS.md +
-  shelf.json budget first.
-- Honest residuals (README): baked feet still ride the hip inside the welded
-  shoes; sq/push are hero-only — primitive fallback and ghost ride still.
+- Roof-crest plant (the z≈14 coping is nearly flat — needs its own gate law,
+  design carefully) and the two south hoard gems stay player-only.
+- Landing absorption min 2.39 is physics — leave it pinned at ≥2.30.
+- The low lane south of K1 (z≈1, flat, ~6 m/s) stays open to players; the
+  search prefers the flank line, which the rake made nearly free. A future
+  drain squeeze must NOT carve that strip (launch-bind, above).
+- rev = 3 depends on slice 50's pay shoulder; four rows re-ground if the east
+  bank flattens — unchanged law.
+- #4327 (slot a's pop-catcher): clip-blend POP jonq candidate if the
+  calibration route stays bimodal — slot a's call.
 
 ## Merge state
 
-PR #4405 merged via scripts/forge-merge.sh (static only) as 66bf9f0;
-mergeclean done; worktree ~/Dev/retrogames-forge-grind-city-ankle-ik
-detached at origin/main. Port 5178 stopped via scripts/devstop.sh at end.
-Prod alias flip was still in flight at report time — poll
-`assets/index-DnZddrKB.js` (this build's entry) on jalfern.com/retrogames/;
-build proof: `GrindCity-*.js` contains `0.095,12,8` (dome radius signature).
+PR #4412 merged via scripts/forge-merge.sh (static only) as 57baa54;
+mergeclean done. Worktree ~/Dev/retrogames-forge-grind-city-kicker detached
+at origin/main. Port 5178 to stop via scripts/devstop.sh at session end.
+Prod proof to poll: chunk `GrindCity-BhgF_RUW.js` carries `7.5,11` (entry at
+merge time was index-BuwcvohI.js serving a pre-rake GrindCity-Db6fZZc- — a
+deploy was mid-flight; keep polling until signature ≥1).
 
 ## Parallel lanes
 
-- Slot a merged #4398 (pop-catcher stage 3) earlier today; #3941 re-claimed
-  as building (STEER flagship). Don't touch sim.js east-side files without
-  re-checking their pins.
-- #4327 calibration dispatches live on that issue (slot a's handoff in
-  STATE at 66bf9f0's STATE history).
+- Slot a rode #4327 pop-catcher stage 3 today (park report /tmp/forge/
+  STATE.a.parked.md 18:25Z — sensor-as-diagnostic; binding waits for CI
+  poseAB2 distribution; never bind POSEBIND locally).
+- QA holds #4359's open items (grab-hand FABRIK item 2, girl body item 5) —
+  builder lanes stay off it. #4218/#4264 jonq still AWAITING (deadlines
+  2026-12-02) — do not wait.
 
 ## Open questions
 
-- #4218 (lane:games, AWAITING, deadline 2026-12-02) — rails/soft-catch;
-  this slice touched no rail law; if it defaults, nothing to execute.
-- #4264 (lane:qa, AWAITING) — not this lane's; listed so nobody re-files.
+- (none filed this session; #4218/#4264 unchanged — links only, per #605)
 
 ## Harness notes for the next session
 
-- grindcheck mutant flag is `--mutate <name>` (NOT --mutant — that silently
-  runs a green non-mutant pass). Caught prints `N red` and exits 0.
-- The #4359 laws key D[1] for roll; weld laws assert model-space signs from
-  a probe, not from the FACE comment — re-probe (`weldBoots([0,0.1,0])`) if
-  RIDER_YAW ever moves.
-- buildGear is exported now; grindcheck's fake-hero call needs
-  `heroShoes/knees/elbows` arrays on the rig and fresh `mats`.
-- planner.js and WP_V3 stay byte-frozen; witness 19530/t1035 is the canary.
-- jalfern.com 308s to www — prod probes need curl -L.
+- Pin family NOW: searched line **28246/t2245**, searched commits
+  **262/331/566/1416/1847**, QP pop-ledger rows 247/197; witness
+  **19530/t1035** byte-frozen (planner.js untouched for 11 slices).
+- Any kicker/shelf edit: measure BEFORE believing README prose — this session
+  the "2.8 kicker dip" turned out to be a stale 49-era number (rule 8).
+- Terrain near the t262 launch approach = whole-line restructure; swales near
+  the gap are banned by proof, not taste. Re-run /tmp/forge-style seed probes
+  (makeGame+makeSearchBot+searchPad from sim/search) before editing park.js.
+- grindcheck clean ≈55 s; plant family + apron + rake sweep ≈7 min.
+- Build-proof signature: rake chunk `7.5,11`; apron band `-6.5,-4.5,3.4,5`.
