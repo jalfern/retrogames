@@ -138,6 +138,22 @@ for (const n of [1, 2, 3, 4, 5]) {
     sheetHang, `nowrap=${/whiteSpace: 'nowrap'/.test(shellSrc)} hanging=${sheetHang}`)
   r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
     /\\u00A0/.test(shellSrc), 'nbsp pairing present')
+  // #4384 — the machine frame must read as a machined bezel, not a flat 1px
+  // outline on black: outer metal keyline + top-light sheen + dark bottom lip
+  // + desk drop (the #4379 keycap language at machine scale) + the screen's
+  // copper bleed. Mutants each go red: drop any of the four depth layers or
+  // the copper bleed, or revert to the old flat `#232a36` outline.
+  const bezelLayers = [
+    ['keyline', /0 0 0 1px #2a3242/],
+    ['sheen', /inset 0 1px 0 rgba\(158,180,214,0\.12\)/],
+    ['bottom-lip', /inset 0 -1px 0 rgba\(0,0,0,0\.9\)/],
+    ['desk-drop', /0 8px 22px rgba\(0,0,0,0\.55\)/],
+    ['copper-bleed', /0 0 46px rgba\(214,171,113,0\.05\)/],
+  ]
+  const bezelMissing = bezelLayers.filter(([, re]) => !re.test(shellSrc)).map(([k]) => k)
+  r.check('dosshell: machine frame is a machined bezel, not a flat outline (#4384)',
+    bezelMissing.length === 0 && !/border: '1px solid #232a36'/.test(shellSrc),
+    `missing=${bezelMissing.join('') || '-'}`)
   // #4349 — the pad must speak the cabinet's palette (docs/ART.md: one
   // consistent stroke/palette language across the frame). The card is copper +
   // ivory (#d6ab71/#e8dcc8) on warm graphite; the pad used to ship Tailwind-blue
