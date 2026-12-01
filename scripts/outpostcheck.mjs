@@ -529,6 +529,17 @@ if (MUT) {
     }
 }
 
+// -------------------------------------------------------------- chrome law ----
+section('CHROME.LAW — the play HUD docks below the top band (#4393)')
+{
+    const raw = readFileSync(join(SRC, 'index.jsx'), 'utf8')
+    const row = raw.match(/className="absolute left-3 right-3 flex items-center gap-3[^"]*"\s+style=\{\{ top: 'calc\((\d+(?:\.\d+)?)rem/)
+    ok(!!row, 'the play HUD row carries a calc(Nrem) dock below the chrome stack')
+    ok(row && parseFloat(row[1]) >= 6.5,
+        `HUD dock is ${row ? `${row[1]}rem` : 'missing'} — chrome owns the band (ARCADE y12-38, FEEDBACK y44-70, WATCH y56-100), so the DEPTH row starts at ≥6.5rem (#3916 doctrine)`)
+    ok(!/absolute top-2 left-3 right-3/.test(raw), 'nothing returns to top-2 left-3 — ARCADE lives there; the DEPTH plate superimposed it (#4393)')
+}
+
 console.log(`\noutpostcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach((f) => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)
