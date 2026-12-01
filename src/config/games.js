@@ -258,7 +258,7 @@ export const GAMES = [
     {
         path: '/mario',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'qwen',
         added: '2026-09-13',
         component: SuperMarioGame,
@@ -270,7 +270,7 @@ export const GAMES = [
     {
         path: '/mario-classic',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'RUN', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'RUN', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'qwen',
         added: '2026-09-13',
         component: SuperMarioClassicGame,
@@ -282,7 +282,7 @@ export const GAMES = [
     },
     {
         path: '/ironkeep',
-        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'ShiftLeft' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'ShiftLeft' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'qwen',
         added: '2026-09-13',
         component: IronKeepGame,
@@ -303,7 +303,7 @@ export const GAMES = [
     },
     {
         path: '/beezee',
-        pad: { layout: 'stick', buttons: [{ label: 'UV', code: 'KeyV' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'UV', code: 'KeyV' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-09',
         component: BeeGame,
@@ -332,7 +332,7 @@ export const GAMES = [
     },
     {
         path: '/boulder-dash',
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-10',
         component: BoulderDashGame,
@@ -343,7 +343,7 @@ export const GAMES = [
     },
     {
         path: '/sonar',
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-10',
         component: SonarGame,
@@ -354,7 +354,7 @@ export const GAMES = [
     },
     {
         path: '/metroid',
-        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         // #4269: the shared footer (JALFERN.COM + METROID-LITE) printed over the
         // floor row the hunter walks — the game owns its bottom band
         // (Frogger #3436 precedent; lemmings #4258, asteroids #4203)
@@ -369,7 +369,7 @@ export const GAMES = [
     },
     {
         path: '/momentum',
-        pad: { layout: 'stick', buttons: [], aLabel: 'JUMP', analog: false },
+        pad: { layout: 'stick', buttons: [], aLabel: 'JUMP', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         // #3851: the attract copy and the shared bottom footer are two bottom-centre texts — the
         // footer paints straight over the PRESS line (Frogger #3436 precedent: the game owns its bottom band)
         footer: 'none',
@@ -407,7 +407,7 @@ export const GAMES = [
     },
     {
         path: '/polarity',
-        pad: { layout: 'stick', buttons: [{ label: 'X', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'X', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-10',
         component: PolarityGame,
@@ -418,7 +418,7 @@ export const GAMES = [
     },
     {
         path: '/missile-battle',
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-11',
         component: MissileBattleGame,
@@ -431,7 +431,7 @@ export const GAMES = [
         path: '/simcity-min',
         // #3882: the tool strip owns the canvas bottom band — the shared JALFERN.COM footer painted over PARK/POWER/ZONE (Frogger #3436 precedent)
         footer: 'none',
-        pad: { layout: 'dpad', buttons: [{ label: 'TOOL', code: 'KeyT' }], analog: false, reason: 'grid city builder — place the tool on the cursor' },
+        pad: { layout: 'dpad', buttons: [{ label: 'TOOL', code: 'KeyT' }], analog: false, reason: 'grid city builder — place the tool on the cursor · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-11',
         component: SimCityMinGame,
@@ -442,7 +442,7 @@ export const GAMES = [
     },
     {
         path: '/outpost',
-        pad: { layout: 'dpad', buttons: [{ label: 'T', code: 'KeyT' }], analog: false, reason: 'grid colony builder — designate a job on the cursor' },
+        pad: { layout: 'dpad', buttons: [{ label: 'T', code: 'KeyT' }], analog: false, reason: 'grid colony builder — designate a job on the cursor · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-11',
         component: OutpostGame,
@@ -464,7 +464,7 @@ export const GAMES = [
     },
     {
         path: '/lode-runner',
-        pad: { layout: 'stick', buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-11',
         component: LodeRunnerLiteGame,
@@ -475,7 +475,7 @@ export const GAMES = [
     },
     {
         path: '/dogfight',
-        pad: { layout: 'stick', buttons: [{ label: 'TH', code: 'KeyE' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'TH', code: 'KeyE' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-12',
         component: DogfightGame,
@@ -486,7 +486,7 @@ export const GAMES = [
     },
     {
         path: '/paperboy',
-        pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'F', code: 'KeyF' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-12',
         component: PaperboyGame,
@@ -502,7 +502,7 @@ export const GAMES = [
     },
     {
         path: '/ten-deep',
-        pad: { layout: 'dpad', buttons: [{ label: 'F', code: 'KeyF' }], analog: false, reason: 'turn-based battle — the arrows pick the target; B is mode-aware (padB in the sim): DESCEND/LEAVE/DRINK/fire-or-GUARD' },
+        pad: { layout: 'dpad', buttons: [{ label: 'F', code: 'KeyF' }], analog: false, reason: 'turn-based battle — the arrows pick the target; B is mode-aware (padB in the sim): DESCEND/LEAVE/DRINK/fire-or-GUARD · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-26',
         component: TenDeepGame,
@@ -527,7 +527,7 @@ export const GAMES = [
     },
     {
         path: '/excitebike',
-        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyG' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyG' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-13',
         component: ExcitebikeGame,
@@ -574,7 +574,7 @@ export const GAMES = [
     },
     {
         path: '/tetris',
-        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog' },
+        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-13',
         component: TetrisGame,
@@ -596,7 +596,7 @@ export const GAMES = [
     },
     {
         path: '/qbert',
-        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'cube-grid diagonal hops — each dpad arrow is one diagonal, like the cabinet stick' },
+        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'cube-grid diagonal hops — each dpad arrow is one diagonal, like the cabinet stick · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-14',
         component: QBertGame,
@@ -608,7 +608,7 @@ export const GAMES = [
     {
         path: '/arkanoid',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: ArkanoidGame,
@@ -647,7 +647,7 @@ export const GAMES = [
     {
         path: '/emberwood',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'KeyX' }], aLabel: 'ACT', analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'KeyX' }], aLabel: 'ACT', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-21',
         component: EmberwoodGame,
@@ -659,7 +659,7 @@ export const GAMES = [
     },
     {
         path: '/minesweeper',
-        pad: { layout: 'dpad', buttons: [{ label: 'FLAG', code: 'KeyB' }], aLabel: 'DIG', analog: false, supports: ['dpad', 'pointer'], reason: 'cell cursor — flag or dig one tile at a time; pointer offered #3129 — the 1990 original is a mouse game and the shell already lives it: tap digs the cell under it, press-and-hold flags (#1353)' },
+        pad: { layout: 'dpad', buttons: [{ label: 'FLAG', code: 'KeyB' }], aLabel: 'DIG', analog: false, supports: ['dpad', 'pointer', 'full'], reason: 'cell cursor — flag or dig one tile at a time; pointer offered #3129 — the 1990 original is a mouse game and the shell already lives it: tap digs the cell under it, press-and-hold flags (#1353) · full pad offered #4323 sweep' , },
         builtBy: 'forge',
         added: '2026-10-12',
         component: MinesweeperGame,
@@ -671,7 +671,7 @@ export const GAMES = [
     {
         path: '/pong',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: PongGame,
@@ -683,7 +683,7 @@ export const GAMES = [
     {
         path: '/invaders',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: SpaceInvadersGame,
@@ -695,7 +695,7 @@ export const GAMES = [
     {
         path: '/pacman',
         tapStart: true,
-        pad: { method: 'dpad', ways: 4, supports: ['dpad', 'stick'], buttons: [], reads: ['up', 'down', 'left', 'right'], reason: 'grid maze — 4-way cell movement; diamond-gate stick + swipe, buffered turns (#439)' },
+        pad: { method: 'dpad', ways: 4, supports: ['dpad', 'stick', 'full'], buttons: [], reads: ['up', 'down', 'left', 'right'], reason: 'grid maze — 4-way cell movement; diamond-gate stick + swipe, buffered turns (#439) · full pad offered #4323 sweep' , },
         builtBy: 'claude',
         added: '2026-02-26',
         component: PacmanGame,
@@ -707,7 +707,7 @@ export const GAMES = [
     {
         path: '/asteroids',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: AsteroidsGame,
@@ -723,7 +723,7 @@ export const GAMES = [
     {
         path: '/donkeykong',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: DonkeyKongGame,
@@ -735,7 +735,7 @@ export const GAMES = [
     {
         path: '/centipede',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: CentipedeGame,
@@ -747,7 +747,7 @@ export const GAMES = [
     {
         path: '/defender',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'ShiftLeft' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'ShiftLeft' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: DefenderGame,
@@ -759,7 +759,7 @@ export const GAMES = [
     {
         path: '/pitfall',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: PitfallGame,
@@ -770,7 +770,7 @@ export const GAMES = [
     },
     {
         path: '/frogger',
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         // #3436: the bottom-centre JALFERN.COM mark floats on the canvas' bottom bank (the
         // canvas HUD already carries the title) — canvas-HUD-as-title opt-out, Britannia precedent (#1221).
         footer: 'none',
@@ -794,13 +794,13 @@ export const GAMES = [
         // call: B = FAST, the center battery (the only launcher that outruns a
         // smart bomb, manual §6), fired at the live crosshair. KeyB, not
         // Digit2: attract `2` keeps meaning "two player".
-        pad: { layout: 'stick', reads: ['a', 'b'], aLabel: 'FIRE', buttons: [{ label: 'FAST', code: 'KeyB' }] },
+        pad: { layout: 'stick', reads: ['a', 'b'], aLabel: 'FIRE', buttons: [{ label: 'FAST', code: 'KeyB' }] , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         controls: ['Mouse Move / Arrow Keys: Aim', 'Click / Space: Fire ABM — the nearest battery in range launches', '1 / 2 / 3: fire the LEFT / CENTER / RIGHT battery from any aim — 2 is the fast one, the smart-bomb answer (phones: FAST button)', WATCH_HELP + ' — the sweep-proven gunner meets every warhead high and never lets the fire touch the ground', 'Press 2 at the title: two-player alternating vs the CPU — a human P2 joins on WASD + F; Z/X/C name the LEFT/CENTER/RIGHT batteries on P2 waves', '?: Pause and read the controls'],
     },
     {
         path: '/adventure',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
         component: AdventureGame,
@@ -969,7 +969,7 @@ export const GAMES = [
     {
         path: '/dig-dug',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: DigDugGame,
@@ -982,7 +982,7 @@ export const GAMES = [
         path: '/bubble-bobble',
         tapStart: true,
         players: 2,
-        pad: { layout: 'stick', buttons: [{ label: 'BUB', code: 'KeyB' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BUB', code: 'KeyB' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: BubbleBobbleGame,
@@ -993,7 +993,7 @@ export const GAMES = [
     },
     {
         path: '/marble-madness',
-        pad: { layout: 'stick', buttons: [], analog: true, supports: ['stick', 'tilt'] },
+        pad: { layout: 'stick', buttons: [], analog: true, supports: ['stick', 'tilt', 'full'] , reason: '#4323 sweep — full pad offered: the same verbs through the same channels (#3108 law)'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: MarbleMadnessGame,
@@ -1004,7 +1004,7 @@ export const GAMES = [
     },
     {
         path: '/gauntlet',
-        pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         players: 2,
         builtBy: 'forge',
         added: '2026-10-14',
@@ -1018,7 +1018,7 @@ export const GAMES = [
     },
     {
         path: '/four-halls',
-        pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-15',
         component: FourHallsGame,
@@ -1029,7 +1029,7 @@ export const GAMES = [
     },
     {
         path: '/smash-tv',
-        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'KeyB' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'BOMB', code: 'KeyB' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: SmashTVGame,
@@ -1040,7 +1040,7 @@ export const GAMES = [
     },
     {
         path: '/out-run',
-        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyB' }], analog: true },
+        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyB' }], analog: true , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-14',
         component: OutRunGame,
@@ -1051,7 +1051,7 @@ export const GAMES = [
     },
     {
         path: '/lunar-lander',
-        pad: { layout: 'stick', buttons: [{ label: 'ZOOM', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'ZOOM', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-15',
         component: LunarLanderGame,
@@ -1073,7 +1073,7 @@ export const GAMES = [
     },
     {
         path: '/tempest',
-        pad: { layout: 'stick', buttons: [], analog: false },
+        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-15',
         component: TempestGame,
@@ -1084,7 +1084,7 @@ export const GAMES = [
     },
     {
         path: '/bards-tale',
-        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'turn-based battle — the arrows pick the target' },
+        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'turn-based battle — the arrows pick the target · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-15',
         component: BardsTaleGame,
@@ -1124,7 +1124,7 @@ export const GAMES = [
     {
         path: '/prince-of-persia',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-15',
         component: PrinceOfPersiaGame,
@@ -1135,7 +1135,7 @@ export const GAMES = [
     },
     {
         path: '/civilization-v',
-        pad: { layout: 'stick', buttons: [{ label: 'E', code: 'KeyE' }], analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'E', code: 'KeyE' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-15',
         component: CivilizationVGame,
@@ -1146,7 +1146,7 @@ export const GAMES = [
     },
     {
         path: '/magic-carpet',
-        pad: { layout: 'dpad', buttons: [{ label: '✦', code: 'KeyX' }], analog: false, reason: 'free flight — dpad turns and climbs, ✦ casts the right hand; aiming is the carpet heading itself' },
+        pad: { layout: 'dpad', buttons: [{ label: '✦', code: 'KeyX' }], analog: false, reason: 'free flight — dpad turns and climbs, ✦ casts the right hand; aiming is the carpet heading itself · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-18',
         visibility: 'private',
@@ -1158,7 +1158,7 @@ export const GAMES = [
     },
     {
         path: '/garden-guard',
-        pad: { layout: 'dpad', buttons: [{ label: '✿', code: 'Space' }, { label: '↻', code: 'KeyB' }], analog: false, supports: ['dpad', 'pointer'], reason: 'pick a card then a tile — arrows move the planter, ✿ plants/digs, ↻ cycles the hand; tap the lawn directly on touch; pointer offered #3129 — the tap verb is complete, so the pad chrome can leave the lawn entirely' },
+        pad: { layout: 'dpad', buttons: [{ label: '✿', code: 'Space' }, { label: '↻', code: 'KeyB' }], analog: false, supports: ['dpad', 'pointer', 'full'], reason: 'pick a card then a tile — arrows move the planter, ✿ plants/digs, ↻ cycles the hand; tap the lawn directly on touch; pointer offered #3129 — the tap verb is complete, so the pad chrome can leave the lawn entirely · full pad offered #4323 sweep' , },
         builtBy: 'forge',
         added: '2026-10-23',
         visibility: 'private',
@@ -1171,7 +1171,7 @@ export const GAMES = [
     {
         path: '/blob-battle',
         tapStart: false,
-        pad: { layout: 'dpad', buttons: [{ label: 'ROT', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'orb pair placement — slide/rotate/soft-drop/hard-drop, no analog' },
+        pad: { layout: 'dpad', buttons: [{ label: 'ROT', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'orb pair placement — slide/rotate/soft-drop/hard-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-23',
         visibility: 'private',
@@ -1184,7 +1184,7 @@ export const GAMES = [
 
     {
         path: '/homebody',
-        pad: { layout: 'stick', buttons: [{ label: '✓', code: 'Space' }, { label: '⚒', code: 'KeyB' }], aLabel: '✓', analog: true, supports: ['stick', 'pointer'], reason: 'walk the resident with the stick, ✓ uses whatever is in reach, ⚒ opens the buy catalog; tap-to-order on touch; pointer offered #3129 — tap-a-thing-to-order-it is the native idiom of this game, pointer hides the stick and hands the lot to the thumb' },
+        pad: { layout: 'stick', buttons: [{ label: '✓', code: 'Space' }, { label: '⚒', code: 'KeyB' }], aLabel: '✓', analog: true, supports: ['stick', 'pointer', 'full'], reason: 'walk the resident with the stick, ✓ uses whatever is in reach, ⚒ opens the buy catalog; tap-to-order on touch; pointer offered #3129 — tap-a-thing-to-order-it is the native idiom of this game, pointer hides the stick and hands the lot to the thumb · full pad offered #4323 sweep' , },
         builtBy: 'forge',
         added: '2026-10-23',
         visibility: 'private',
@@ -1197,7 +1197,7 @@ export const GAMES = [
 
     {
         path: '/iron-ring',
-        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'six verbs down to two on glass: A punches, B kicks, and one direction + button throws a special' },
+        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'six verbs down to two on glass: A punches, B kicks, and one direction + button throws a special · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-25',
         visibility: 'private',
@@ -1210,7 +1210,7 @@ export const GAMES = [
 
     {
         path: '/viper-pit',
-        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'glass fighter: A punches, B kicks, GUARD sits beside them; specials are one direction + button after the motion' },
+        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'glass fighter: A punches, B kicks, GUARD sits beside them; specials are one direction + button after the motion · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-26',
         visibility: 'private',
@@ -1222,7 +1222,7 @@ export const GAMES = [
     },
     {
         path: '/britannia',
-        pad: { layout: 'dpad', aLabel: 'GATE', buttons: [], analog: false, reason: 'arrows walk and sail; the one on-screen action (GATE/Space) answers the moongate when it whirls — dismiss is Escape / tap-outside, so no second button' },
+        pad: { layout: 'dpad', aLabel: 'GATE', buttons: [], analog: false, reason: 'arrows walk and sail; the one on-screen action (GATE/Space) answers the moongate when it whirls — dismiss is Escape / tap-outside, so no second button · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         // #1221: the bottom-centre JALFERN mark sat in the middle of the map on
         // iPhone landscape (the pad band's top-band move is portrait-only) — the
         // canvas HUD already carries the title, so the shell footer opts out here.
@@ -1239,7 +1239,7 @@ export const GAMES = [
     },
     {
         path: '/pick-rush',
-        pad: { layout: 'dpad', buttons: [{ label: 'GRAB', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP' },
+        pad: { layout: 'dpad', buttons: [{ label: 'GRAB', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-28',
         visibility: 'private',
@@ -1253,7 +1253,7 @@ export const GAMES = [
 
     {
         path: '/tidy-bot',
-        pad: { layout: 'dpad', buttons: [{ label: 'USE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], analog: false, reason: 'walk the bot, USE grabs/places/opens/closes, TOSS hurls cargo, pulls a marked rack pick, or starts a shut washer' },
+        pad: { layout: 'dpad', buttons: [{ label: 'USE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], analog: false, reason: 'walk the bot, USE grabs/places/opens/closes, TOSS hurls cargo, pulls a marked rack pick, or starts a shut washer · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-28',
         visibility: 'private',
@@ -1266,7 +1266,7 @@ export const GAMES = [
     },
     {
         path: '/robot-lab',
-        pad: { layout: 'stick', buttons: [{ label: 'GRIP', code: 'Space' }, { label: 'LIFT', code: 'ShiftLeft' }], analog: true, reason: 'drive the gripper: stick reaches, GRIP grabs/latches, LIFT flips the stick to vertical' },
+        pad: { layout: 'stick', buttons: [{ label: 'GRIP', code: 'Space' }, { label: 'LIFT', code: 'ShiftLeft' }], analog: true, reason: 'drive the gripper: stick reaches, GRIP grabs/latches, LIFT flips the stick to vertical · full pad offered #4323 sweep' , supports: ['stick', 'full']},
         builtBy: 'forge',
         added: '2026-10-28',
         visibility: 'private',
@@ -1279,7 +1279,7 @@ export const GAMES = [
     },
     {
         path: '/floor-boss',
-        pad: { layout: 'dpad', buttons: [{ label: 'PICK', code: 'Space' }, { label: 'TOOL', code: 'KeyB' }], reason: 'cursor with the dpad, PICK clicks (dispatch/repair/nudge), TOOL cycles rack/hire' },
+        pad: { layout: 'dpad', buttons: [{ label: 'PICK', code: 'Space' }, { label: 'TOOL', code: 'KeyB' }], reason: 'cursor with the dpad, PICK clicks (dispatch/repair/nudge), TOOL cycles rack/hire · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-30',
         visibility: 'private',
@@ -1292,7 +1292,7 @@ export const GAMES = [
     },
     {
         path: '/short-order-shout',
-        pad: { layout: 'dpad', buttons: [{ label: 'TAKE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter' },
+        pad: { layout: 'dpad', buttons: [{ label: 'TAKE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
@@ -1305,7 +1305,7 @@ export const GAMES = [
     },
     {
         path: '/gravel-yard',
-        pad: { layout: 'dpad', buttons: [{ label: 'DIG', code: 'Space' }, { label: 'DUMP', code: 'KeyB' }], reason: 'the yard runs on one law: arrows drive where you face, DIG works the cell in front (cut gravel at the pile, load at a bay, cycle the gate at the console), DUMP lets it go (into the hopper, at the dock, and it also jogs a jammed screen)' },
+        pad: { layout: 'dpad', buttons: [{ label: 'DIG', code: 'Space' }, { label: 'DUMP', code: 'KeyB' }], reason: 'the yard runs on one law: arrows drive where you face, DIG works the cell in front (cut gravel at the pile, load at a bay, cycle the gate at the console), DUMP lets it go (into the hopper, at the dock, and it also jogs a jammed screen) · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
@@ -1318,7 +1318,7 @@ export const GAMES = [
     },
     {
         path: '/talk-me-down',
-        pad: { layout: 'dpad', aLabel: 'DO', buttons: [{ label: 'PAGE', code: 'KeyB' }], reason: 'wires, dials and glyphs want exact aiming: arrows aim at the module part, DO commits the verb (cut/SET/press), PAGE flips the manual rail' },
+        pad: { layout: 'dpad', aLabel: 'DO', buttons: [{ label: 'PAGE', code: 'KeyB' }], reason: 'wires, dials and glyphs want exact aiming: arrows aim at the module part, DO commits the verb (cut/SET/press), PAGE flips the manual rail · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
@@ -1331,7 +1331,7 @@ export const GAMES = [
     },
     {
         path: '/fire-crew',
-        pad: { layout: 'dpad', aLabel: 'SOAK', buttons: [{ label: 'FLARE', code: 'KeyB' }], reason: 'the hose is the thumb business: arrows aim the nozzle, SOAK opens the line, FLARE punches light through the smoke; rescue and ladder ride autopilot on phones' },
+        pad: { layout: 'dpad', aLabel: 'SOAK', buttons: [{ label: 'FLARE', code: 'KeyB' }], reason: 'the hose is the thumb business: arrows aim the nozzle, SOAK opens the line, FLARE punches light through the smoke; rescue and ladder ride autopilot on phones · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
@@ -1356,7 +1356,7 @@ export const GAMES = [
     },
     {
         path: '/bomb-defuse',
-        pad: { layout: 'dpad', aLabel: 'ACT', buttons: [{ label: 'HOLD', code: 'KeyB' }], reason: 'every step asks for two things at once: the d-pad aims the cutter arm, ACT turns the key / snips / seats the needle, HOLD pins the stabilizer bar' },
+        pad: { layout: 'dpad', aLabel: 'ACT', buttons: [{ label: 'HOLD', code: 'KeyB' }], reason: 'every step asks for two things at once: the d-pad aims the cutter arm, ACT turns the key / snips / seats the needle, HOLD pins the stabilizer bar · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-11-07',
         visibility: 'private',
@@ -1408,7 +1408,7 @@ export const GAMES = [
     },
     {
         path: '/pinball',
-        pad: { layout: 'dpad', aLabel: 'PULL', buttons: [{ label: 'PULL', code: 'Space' }, { label: 'NUDGE', code: 'KeyB' }], reason: 'the thumb flips (dpad left/right), the fingers pull the plunger and nudge — three-button pinball, rung 1' },
+        pad: { layout: 'dpad', aLabel: 'PULL', buttons: [{ label: 'PULL', code: 'Space' }, { label: 'NUDGE', code: 'KeyB' }], reason: 'the thumb flips (dpad left/right), the fingers pull the plunger and nudge — three-button pinball, rung 1 · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'claude',
         added: '2026-11-24',
         visibility: 'private',
@@ -1425,7 +1425,7 @@ export const GAMES = [
     },
     {
         path: '/stomptown',
-        pad: { layout: 'dpad', aLabel: 'PUNCH', buttons: [{ label: 'EAT', code: 'KeyB' }], reason: 'the monster seam: arrows run the street and scale towers, the thumb throws punches, the finger eats what runs' },
+        pad: { layout: 'dpad', aLabel: 'PUNCH', buttons: [{ label: 'EAT', code: 'KeyB' }], reason: 'the monster seam: arrows run the street and scale towers, the thumb throws punches, the finger eats what runs · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-11-23',
         visibility: 'private',
@@ -1439,7 +1439,7 @@ export const GAMES = [
     {
         path: '/grind-city',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: 'PUMP', code: 'ShiftLeft' }], aLabel: 'OLLIE', analog: false },
+        pad: { layout: 'stick', buttons: [{ label: 'PUMP', code: 'ShiftLeft' }], aLabel: 'OLLIE', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-11-24',
         visibility: 'private',
@@ -1451,10 +1451,10 @@ export const GAMES = [
     },
     {
         path: '/tidal-rush',        pad: {
-            method: 'stick', analog: true, supports: ['dpad'],
+            method: 'stick', analog: true, supports: ['dpad', 'full'],
             aLabel: 'SPIN',
             buttons: [{ label: 'BOOST', code: 'ShiftLeft' }],
-            reason: 'the left thumb IS the handlebar — push soft to rail a gate, push hard to throw the ski sideways; throttle rides the stick up-line, B burns the sprint',
+            reason: 'the left thumb IS the handlebar — push soft to rail a gate, push hard to throw the ski sideways; throttle rides the stick up-line, B burns the sprint · full pad offered #4323 sweep (d-pad rails digitally, ✕ SPIN · ○ BOOST)',
         },
         // #4129: the game's own bottom band (toast row + sprint bar + legend) and
         // the attract copy both sit bottom-centre — the shared JALFERN.COM footer
@@ -1473,9 +1473,9 @@ export const GAMES = [
     {
         path: '/skyward',
         pad: {
-            layout: 'stick', analog: true, method: 'stick', supports: ['stick', 'dpad'],
+            layout: 'stick', analog: true, method: 'stick', supports: ['stick', 'dpad', 'full'],
             aLabel: 'GO', buttons: [{ label: 'DROP', code: 'KeyB' }],
-            reason: 'a flyer lives on the analog: thumb banks and pitches the three craft, GO starts the exercise at a marker and holds the belt lit, DROP lets the crates go',
+            reason: 'a flyer lives on the analog: thumb banks and pitches the three craft, GO starts the exercise at a marker and holds the belt lit, DROP lets the crates go · full pad offered #4323 sweep (d-pad banks digitally, ✕ GO · ○ DROP)',
         },
         builtBy: 'forge',
         added: '2026-11-24',
@@ -1489,7 +1489,7 @@ export const GAMES = [
     {
         path: '/marble-rush',
         pad: {
-            layout: 'stick', buttons: [], analog: true, method: 'stick', supports: ['stick', 'tilt', 'dpad'],
+            layout: 'stick', buttons: [], analog: true, method: 'stick', supports: ['stick', 'tilt', 'dpad', 'full'],
             aLabel: 'GO',
             reason: 'one analog vector IS the marble — push the stick and the chrome ball leans into it; deliberately the shape a tilt controller will drive next, and tilt granted #3129 (a 2-axis lean steers AND throttles through the same padState the stick writes)',
         },
