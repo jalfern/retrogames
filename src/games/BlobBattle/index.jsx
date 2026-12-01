@@ -397,7 +397,7 @@ const BlobBattleGame = () => {
             }
             if (w.next && !w.over) {
                 const px = seat === 0 ? x - 20 : x + COLS * CELL + 4
-                text(ctx, 'NEXT', px, WELL_Y, PALETTE.dim, 1)
+                text(ctx, 'NEXT', px, WELL_Y, PALETTE.wall, 1)
                 ctx.globalAlpha = 0.9
                 ctx.drawImage(orbsSmall[w.next[0]], px, WELL_Y + 8, 8, 8)
                 ctx.drawImage(orbsSmall[w.next[1]], px + 8, WELL_Y + 8, 8, 8)
@@ -422,13 +422,15 @@ const BlobBattleGame = () => {
             const names = mode === 'online'
                 ? (mySeat === 0 ? ['YOU', 'RIVAL'] : ['RIVAL', 'YOU'])
                 : mode === 'local' ? ['P1', 'P2'] : ['YOU', 'CPU']
-            text(ctx, names[0], WELL_X0, WELL_Y + ROWS * CELL + 6, PALETTE.dim, 1)
-            text(ctx, names[1], WELL_X1, WELL_Y + ROWS * CELL + 6, PALETTE.dim, 1)
+            text(ctx, names[0], WELL_X0, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
+            text(ctx, names[1], WELL_X1 + 8, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
             text(ctx, String(s.wells[0].score).padStart(6, '0'), WELL_X0 + 30, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
-            text(ctx, String(s.wells[1].score).padStart(6, '0'), WELL_X1 - textWidth(String(s.wells[1].score).padStart(6, '0'), 2), WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
-            text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 1) / 2, WELL_Y + 96, PALETTE.dim, 1)
+            text(ctx, String(s.wells[1].score).padStart(6, '0'), WELL_X1 - textWidth(String(s.wells[1].score).padStart(6, '0'), 2) - 8, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
+            // #4345: centred HUD labels at scale 1 were illegible mush when the
+            // 368x240 board upscaled — the centre column (128px wide) fits scale 2.
+            text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 2) / 2, WELL_Y + 94, PALETTE.dim, 2)
             if (mode === 'online') {
-                text(ctx, 'ROOM ' + net.code, cx - textWidth('ROOM ' + net.code, 1) / 2, H - 12, PALETTE.dim, 1)
+                text(ctx, 'ROOM ' + net.code, cx - textWidth('ROOM ' + net.code, 2) / 2, H - 14, PALETTE.dim, 2)
                 if (stalledTicks > 30) text(ctx, 'SYNC...', cx - textWidth('SYNC...', 2) / 2, WELL_Y + 116, PALETTE.bad, 2)
             }
         }
