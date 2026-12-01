@@ -221,14 +221,21 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // carries eight and the ⌨ sheet the rest — but the sheet is 36 unlabeled
   // letters, so the cold boot taught only half the wall. The card has the
   // minute or two, so teach the whole game: every registry letter the bar
-  // omits, in registry order, dimmer below the bar line and prefixed with the
-  // ⌨ glyph so it reads as the sheet's key. Same per-title truth law as
-  // #4140 — words come from THIS title's own controls (U1 S=Steal, U4
-  // S=Search), and titles with no letter verbs (KQ, Zork) simply stay quiet.
-  const sheetLegend = (() => {
-    const rest = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map(verbPair)
-    return rest.length ? `\u2328${nb}${rest.join(' · ')}` : ''
-  })()
+  // omits, in registry order, dimmer below the bar line and led by a marker so
+  // it reads as the sheet's key. Same per-title truth law as #4140 — words come
+  // from THIS title's own controls (U1 S=Steal, U4 S=Search), and titles with
+  // no letter verbs (KQ, Zork) simply stay quiet.
+  // #4383 — two holes in that line, both visible in the before shot:
+  // 1. the ⌨ glyph (U+2328) ships no glyph in the monospace fallbacks — the
+  //    marker rendered as a tofu box the size of a letter, so a marker that
+  //    identifies the sheet is unreadable. The marker is now text-safe
+  //    ([KEYS]) — no glyphs anyone's monospace can't render.
+  // 2. the separator text was free-flowing next to nowrap pairs, so a wrap
+  //    stranded a trailing `·` at the end of a line. Each pair now carries
+  //    its own leading separator inside a nowrap span: the break can only
+  //    land BETWEEN items, and the separator hangs at the start of the line
+  //    it belongs to — never at the end of the line it stranded.
+  const sheetItems = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map((ch) => ({ ch, pair: verbPair(ch) }))
 
   return (
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
@@ -310,9 +317,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     {legend}
                   </div>
                 )}
-                {sheetLegend && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 8 : 10, letterSpacing: '0.08em', color: '#6d6656', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                    {sheetLegend}
+                {sheetItems.length > 0 && (
+                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 8 : 10, letterSpacing: '0.08em', color: '#6d6656', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                    {sheetItems.map(({ ch, pair }, i) => (
+                      <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+                        {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
