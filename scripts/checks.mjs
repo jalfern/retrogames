@@ -217,6 +217,9 @@ export const MANUAL_CHECKS = [
   "scripts/mountainscheck.mjs",
   "scripts/mystviewcheck.mjs",
   "scripts/neonraincheck.mjs",
+  // NIGHT MARKET — browser-driven demo gate (needs the dev server);
+  // advisory from the lane: npm run nightmarketcheck.
+  "scripts/nightmarketcheck.mjs",
   "scripts/oceancheck.mjs",
   // #3647: ORRERY — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run orrerycheck.
