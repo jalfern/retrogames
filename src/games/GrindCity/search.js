@@ -64,6 +64,19 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // untouched (E lands before the detour, K and A after it) and the quarterpipe
 // plant of slice 46 stays — the attract now teaches WALL PLANT at TWO sites,
 // the quarterpipe AND the secret wall. planner.js still byte-identical.
+// #3941 slice 48 — THE RICHER BOWL LINE. The hoard is a plus of six gems around
+// the bowl centre; slice 47's floor waypoint sat on the centre line and paid two.
+// Walking it 0.7 m north onto the hoard's UPPER ARC (wp 6 → (26.7,7.0), r 1.6)
+// takes the fall line past FOUR of the six at ≈7.2 m/s, and the deeper feed lifts
+// the plant's pop past MEGA_RISE — the bowl press pays MEGA AIR and its apex
+// clears the lip by ≈1.3 m: the pop now exits the hole, landing on the plaza past
+// the rim (the crest exit slice 47 priced as the gap). Honest trades, measured:
+// the flat plaza landing pays no Revert (the rim cash moves to coping +
+// quarterpipe — the plant buys height, the rim cashes it), and the two SOUTH
+// gems (24,6)/(26,4) stay player-only: the lower floor line that sweeps them
+// spends the feed on the wiggle and the rim seeps over unpaid — no press ever
+// cashes on that shape (probe-measured: the V5 line pays gems instead of verbs).
+// planner.js stays byte-identical; wp 7 (the plant's route anchor) unmoved.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
@@ -71,7 +84,7 @@ const WP_V3 = [
     { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
     { x: 14.5, z: 11.0, r: 2.6 },   // slice 47 — east past the trench corner, the bowl run
     { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
-    { x: 26.0, z: 6.5, r: 2.0 },    // floor line across the secret gems
+    { x: 26.7, z: 7.0, r: 1.6 },    // slice 48 — the hoard's upper arc: a floor line north pays FOUR gems
     { x: 31.2, z: 3.0, r: 2.0 },    // past the SE rim — the climb/PLANT leg; the pop
                                      // carries the board to this point mid-air, and the line drains west through the hole
     { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
