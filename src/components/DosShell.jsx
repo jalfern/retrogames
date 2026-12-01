@@ -185,7 +185,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // dark-gray chrome with Tailwind blue arrows and a neon-green Send: two
   // frames, two languages (docs/ART.md — one consistent stroke/palette language).
   const btn = {
-    flexShrink: 0, background: '#14110c', border: '1px solid #3d352a',
+    flexShrink: 0, background: 'linear-gradient(180deg, #382d1c 0%, #221a0f 55%, #15100a 100%)',
+    border: '1px solid #4c4231',
     borderRadius: 6, color: '#cfc0a4', fontFamily: 'monospace', fontSize: 13,
     padding: '4px 10px', cursor: 'pointer', minWidth: 38, textAlign: 'center',
   }
@@ -235,10 +236,36 @@ function DosShell({ bundleUrl, label, keys = [] }) {
         @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
         @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(214,171,113,.34), 0 0 44px rgba(214,171,113,.14) } 50% { text-shadow: 0 0 24px rgba(214,171,113,.5), 0 0 64px rgba(214,171,113,.2) } }
-        .dosbtn:hover { border-color: #5c5142 !important; color: #e8dcc8 !important }
-        .dosbtn:active { transform: translateY(1px) }
-        .dossend:hover { background: #24331f !important; border-color: #4c7a3f !important }
-        .dossend:active { transform: translateY(1px) }
+        /* Keycap machining (#4379): the pad was flat fills — a box on a box with
+           0 depth. The card already speaks CRT-glass (#4130 vignette + scanlines);
+           the keys now get the same treatment: top-light sheen, dark bottom edge,
+           dark outer drop shadow, and a glow on hover. Geometry, inks and the
+           #4349 warm-copper law are untouched. */
+        .dosbtn {
+          box-shadow: inset 0 2px 0 rgba(238,220,186,0.30), inset 0 -2px 0 rgba(0,0,0,0.68), 0 2px 0 rgba(0,0,0,0.90), 0 4px 7px rgba(0,0,0,0.45);
+          text-shadow: 0 1px 0 rgba(0,0,0,0.95);
+          transition: box-shadow 120ms ease, border-color 120ms ease, color 120ms ease;
+        }
+        .dosbtn:hover {
+          border-color: #6b5c43 !important;
+          color: #efe3c8 !important;
+          box-shadow: inset 0 2px 0 rgba(238,220,186,0.36), inset 0 -2px 0 rgba(0,0,0,0.54), 0 2px 0 rgba(0,0,0,0.90), 0 4px 8px rgba(0,0,0,0.45), 0 0 18px rgba(214,171,113,0.28);
+        }
+        .dosbtn:active {
+          transform: translateY(2px);
+          box-shadow: inset 0 2px 0 rgba(238,220,186,0.12), inset 0 -1px 0 rgba(0,0,0,0.62);
+        }
+        .dossend {
+          box-shadow: inset 0 2px 0 rgba(217,233,190,0.32), inset 0 -2px 0 rgba(0,0,0,0.62), 0 2px 0 rgba(0,0,0,0.90), 0 4px 7px rgba(0,0,0,0.45);
+          text-shadow: 0 1px 0 rgba(0,0,0,0.90);
+          transition: box-shadow 120ms ease, border-color 120ms ease;
+        }
+        .dossend:hover {
+          background: linear-gradient(180deg, #38521f 0%, #203612 100%) !important;
+          border-color: #5d8a4d !important;
+          box-shadow: inset 0 2px 0 rgba(217,233,190,0.34), inset 0 -2px 0 rgba(0,0,0,0.52), 0 2px 0 rgba(0,0,0,0.90), 0 4px 8px rgba(0,0,0,0.45), 0 0 15px rgba(122,160,86,0.24);
+        }
+        .dossend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(217,233,190,0.12), inset 0 -1px 0 rgba(0,0,0,0.58) }
       `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
 
@@ -382,7 +409,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   }}
                 />
                 <button type="submit" className="dossend" style={{
-                  flexShrink: 0, background: '#182512', border: '1px solid #3f5a33', borderRadius: 6,
+                  flexShrink: 0, background: 'linear-gradient(180deg, #2f4a1e 0%, #1d3010 55%, #13220a 100%)',
+                  border: '1px solid #4c6b3c', borderRadius: 6,
                   color: '#9ed386', fontFamily: 'monospace', fontSize: 13,
                   padding: '5px 14px', cursor: 'pointer',
                 }}>
