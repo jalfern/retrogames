@@ -275,11 +275,17 @@ const SimCityMinGame = () => {
             ctx.fillStyle = 'rgba(0,0,0,0.55)'
             ctx.fillRect(0, PXH - barH, PXW, barH)
             ctx.font = 'bold 11px monospace'
+            // #4358 legibility: idle labels read as grey-on-black fog; the strip now
+            // carries a colour legend — a chip of each tool's tile colour before its
+            // name — so the menu teaches the world it paints (docs/ART.md HUD clarity).
             TOOLNAMES.forEach((nm, i) => {
                 const bx = 6 + i * 56
-                ctx.fillStyle = i === toolIdx && screenRef.current === 'play' ? TOOLCOLS[i] : '#5b6270'
-                ctx.fillText(nm, bx, PXH - 6)
-                if (i === toolIdx && screenRef.current === 'play') { ctx.fillRect(bx - 3, PXH - 16, 50, 2) }
+                const sel = i === toolIdx && screenRef.current === 'play'
+                ctx.fillStyle = TOOLCOLS[i]
+                ctx.fillRect(bx, PXH - 13, 6, 6)
+                ctx.fillStyle = sel ? TOOLCOLS[i] : '#a7afbd'
+                ctx.fillText(nm, bx + 9, PXH - 6)
+                if (sel) { ctx.fillRect(bx - 3, PXH - 16, 52, 2) }
             })
         }
 
