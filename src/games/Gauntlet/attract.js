@@ -12,6 +12,9 @@ import { cycleAttract } from '../../utils/attractLines.js'
 export const HOLD = 144
 export const HUD = 40
 
+// #4300: the WATCH hint used to sit permanently under the ticker — two info
+// lines at once against rule 6. It joins the cycle instead; the slot stays
+// single-line (26 chars, inside the 28 fit rule both checkers pin).
 export const INFO_MSGS = [
     'ARROWS WALK AND FACE',
     'SPACE SWINGS THE SWORD',
@@ -19,6 +22,7 @@ export const INFO_MSGS = [
     'FOOD HOLDS OFF DEATH',
     'V SUMMONS THE VOICE',
     'TEN MAZES AWAITS',
+    WATCH_ATTRACT_HINT,
 ]
 
 // #1641: while the trained net actually holds seat 2 in the live demo, the
@@ -35,6 +39,7 @@ export const NET_MSGS = [...INFO_MSGS, 'BC NET PLAYS SEAT 2', HO ? `HELD-OUT ${H
 
 export const PRESS = 'PRESS ANY KEY TO CHOOSE'
 import { WATCH_ATTRACT_HINT } from '../../utils/watch.js'
+export { WATCH_ATTRACT_HINT } // pinned by gauntletcheck's #4300 laws
 
 export const DIM = 'rgba(3,3,12,0.55)'
 
@@ -47,7 +52,6 @@ export function attractFrame(tick, w, h, hud = HUD, hi = 0, msgs = INFO_MSGS) {
     const lines = [
         { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 10), col: '#8fa3d8', glow: 0 },
         { text: PRESS, x: w / 2, y: Math.min(h * 0.58, h - hud - 40), size: fitSize(PRESS, w, 18), col: '#e9f7ff', glow: 0, blink: true },
-        { text: WATCH_ATTRACT_HINT, x: w / 2, y: Math.min(h * 0.64, h - hud - 32), size: fitSize(WATCH_ATTRACT_HINT, w, 9), col: '#8fa3d8', glow: 0 },
         { text: `HI-SCORE ${String(hi).padStart(6, '0')}`, x: w / 2, y: Math.min(h * 0.70, h - hud - 24), size: 8, col: '#5dc8ff', glow: 0 },
     ]
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)

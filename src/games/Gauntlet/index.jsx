@@ -956,7 +956,7 @@ const GauntletGame = () => {
             ctx.fillRect(VW + 8, hy + 22, PW - 16, 5)
             ctx.fillStyle = h.hp > h.maxHp * 0.3 ? '#e83a3a' : (gs.tick >> 2) % 2 ? '#ff8a5d' : '#7d1414'
             ctx.fillRect(VW + 8, hy + 22, (PW - 16) * Math.max(0, h.hp / h.maxHp), 5)
-            text('HEALTH', VW + PW / 2, hy + 33, 5, '#8fa3d8')
+            text('HEALTH', VW + PW / 2, hy + 35, 5, '#8fa3d8') // #4300: 3px clear of the bar, KEYS rhythm (9px) kept
             text(`KEYS ${gs.keys}`, VW + PW / 2, hy + 44, 7, '#ffd23f', 2)
             text(`GOLD ${gs.gold}`, VW + PW / 2, hy + 53, 7, '#c9d4ea')
             const hudOther = otherEnt()

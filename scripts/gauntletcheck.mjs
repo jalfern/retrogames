@@ -1044,17 +1044,21 @@ console.log('attract (rule 6)')
 const CW = 320, CH = 240, HT = 40, VH = CH - HT
 {
     const A = await import('../src/games/Gauntlet/attract.js')
-    const { attractFrame, INFO_MSGS, HOLD, PRESS, DIM, estWidth } = A
+    const { attractFrame, INFO_MSGS, HOLD, PRESS, DIM, estWidth, WATCH_ATTRACT_HINT } = A
     ok(INFO_MSGS.length >= 2, 'has more than one message to cycle', `${INFO_MSGS.length}`)
     ok(INFO_MSGS.every((s) => s.length <= 28), 'every message fits one short line',
         INFO_MSGS.filter((s) => s.length > 28).join(' | '))
     ok(!INFO_MSGS.some((s) => /scripts?\/|\.mjs|audit|attract mode/i.test(s)), 'no harness leak in a visible message')
-    let stacked = 0, overHud = 0, clipped = 0
+    // #4300: the WATCH hint rides the cycle now, so nothing but the prompt
+    // (blink) and the score readout may share the frame with the info slot.
+    ok(INFO_MSGS.includes(WATCH_ATTRACT_HINT), 'the watch hint joins the cycle (#4300)', WATCH_ATTRACT_HINT)
+    let stacked = 0, overHud = 0, clipped = 0, chrome = 0
     const seen = new Set()
     for (let t = 0; t < HOLD * INFO_MSGS.length + 5; t++) {
         const lines = attractFrame(t, CW, CH, HT, 999999)
         const info = lines.filter((l) => INFO_MSGS.includes(l.text))
         if (info.length !== 1) stacked++
+        if (lines.filter((l) => !l.blink && !String(l.text).startsWith('HI-SCORE')).length !== 1) chrome++
         info.forEach((l) => seen.add(l.text))
         for (const l of lines) {
             if (l.y + l.size > VH) overHud++
@@ -1065,6 +1069,7 @@ const CW = 320, CH = 240, HT = 40, VH = CH - HT
     ok(seen.size === INFO_MSGS.length, 'the slot cycles every message', `${seen.size}/${INFO_MSGS.length}`)
     ok(overHud === 0, 'no attract line enters the HUD band', `${overHud} lines at y+size > ${VH}`)
     ok(clipped === 0, 'no attract line clips the frame', `${clipped}`)
+    ok(chrome === 0, 'nothing but the prompt and HI readout shares the info slot (#4300)', `${chrome} crowded frames`)
     let on = 0, off = 0
     for (let t = 0; t < 48; t++) (attractFrame(t, CW, CH, HT, 0).some((l) => l.text === PRESS) ? on++ : off++)
     ok(on > 0 && off > 0, 'the press prompt blinks', `on ${on} off ${off}`)
@@ -1136,6 +1141,7 @@ if (process.argv.includes('--mutate')) {
         ['the hero never flashes on a strike', 'src/games/Gauntlet/sim.js', 'h.hp -= kind.dmg\n                h.hitT = CFG.hitFlash', 'h.hp -= kind.dmg'],
         ['the hero never collapses when dying', 'src/games/Gauntlet/hero.js', '(deadT <= 0 ? 0 : Math.min(1, (CFG.deathFreeze - deadT) / CFG.deathFreeze))', '(deadT <= 0 ? 0 : 0)'],
         ['the HUD-over attract caption returns', 'src/games/Gauntlet/attract.js', "        { text: PRESS,", "        { text: 'DEMO PLAYS THE PROVEN FULL QUEST', x: w / 2, y: h - 14, size: 7, col: '#5d7094', glow: 0 },\n        { text: PRESS,"],
+        ['the watch hint stacks under the ticker again (#4300)', 'src/games/Gauntlet/attract.js', "        { text: PRESS,", "        { text: WATCH_ATTRACT_HINT, x: w / 2, y: h * 0.64, size: 9, col: '#8fa3d8', glow: 0 },\n        { text: PRESS,"],
         ['an attract message leaks the harness', 'src/games/Gauntlet/attract.js', "'TEN MAZES AWAITS',", "'gauntletcheck audits the HUD band',"],
         ['#554 guest draws only the partner (host invisible)', 'src/games/Gauntlet/seat.js', 'selfHero(gs, role) === gs.hero ? gs.partner : gs.hero', 'gs.partner'],
         ['#554 guest self resolves to the hero', 'src/games/Gauntlet/seat.js', "role === 'guest' && gs.partner ? gs.partner : gs.hero", 'gs.hero'],
