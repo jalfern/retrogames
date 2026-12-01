@@ -2871,3 +2871,44 @@ stance — one foot on the deck is the safer read).
   `npm run grindcheck` is the gate; `--mutate plantkeep` proves the row bites.
   Real Chrome: `npm run grindhold` 6/6 — the thinker still rides the plain
   manual, pays OFF THE MAP! +6071, zero page errors.
+
+## The east apron (#3941 slice 50): geometry ends the crawl
+
+- **The gap the constant couldn't reach.** Slice 49 paid the plant its roll
+  back, but its own honest gap named the rest: the drain was STILL the park's
+  slowest leg — ground mean 4.86 m/s against the pipe leg's 7+, a 20 m flat
+  between the bowl exit and the kicker where every meter had to be pushed.
+  Constants were squeezed dry; the cure is terrain. A real bowl is ringed by
+  an apron — the poured run-off that catches you off the coping and keeps you
+  MOVING — so the SE rim now sits on one: **APRON_H 1.1 m** (park.js), a
+  graded bank landing-zone-to-plaza along the drain's own corridor.
+- **Carved BY the hole, not around it.** The bank's height multiplies a ramp
+  in r3 (0 → 1 across r3 1.02→1.3): inside the secret's footprint it is
+  exactly zero. The rim, the floor, and both plant gates (slice 35's constants
+  and slice 47/48's press-site law at ≈(29.5,4.6)) are untouched BY
+  CONSTRUCTION — no re-ground of the gates was needed, and the witness v0
+  19530/t1035 stayed byte-identical, as the slice-47 exit-margin law (≥1000)
+  did. West edge at x = 21.5 (past THE SPOT's pad), north fade at z 3.4→5.0
+  (the drain meets the trench corridor far west of both).
+- **Measured, five seeds identical:** the pop lands high on the shoulder
+  (pay tick at (30.6, 3.6), slope 0.444 — a transition, so the rim finally
+  pays the Revert the flat plaza withheld: **revCount 2 → 3**), the landing
+  dip rides 2.45 → 2.53 m/s, the leg's ground mean **4.86 → 5.72**, and the
+  clock falls 2504 → **2301** ticks. The bank grows 27179 → **28186**, and
+  the growth is exactly the sim's own money: the apron Revert (100 raw) rides
+  the still-open bowl chain to +939 at its bank, and the hotter feed adds
+  +13 raw to the quarterpipe Big Air (+68 banked). Nothing else was paid for.
+- **Honest gaps left:** the leg still dips on the kicker face (~2.8 m/s at
+  z≈3.4 before the roller takes over) — a launch lane there is a harder
+  sentence and its own slice; the two south hoard gems and the roof-crest
+  plant stay player-only, untouched this slice.
+- **Harness:** grindcheck **ALL GREEN** — searched pins re-grounded across the
+  family (27179/t2504 → 28186/t2301; cop pop t1438, QP plant t1875, dip and
+  mean prose folded into the slice-49 row), slice-47's pay-site law now keys
+  `isTransition(lastSlope)` where it keyed flat ground, and the NEW slice-50
+  apron law pins the constant's source shape, the r3 exclusion pattern,
+  dip ≥ 2.45 / mean ≥ 5.55 / leg ≤ 850 / rev = 3 on five seeds. New mutant
+  `apron` (APRON_H → 0) caught; plant family re-swept — plantkeep 3,
+  plantgate 2, plantgain 4, plantpay 3, plantfloor 1, plantnofloor 1,
+  bowlgate 1, hoardline 1 — all caught. Witness byte-identical (planner.js
+  and the entire drain corridor west of x 21.5 unchanged).
