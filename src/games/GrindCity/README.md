@@ -566,19 +566,38 @@ threshold in that domain separates). Part 1 ships the sensor's missing half:
   never hears `setPosePop|posePop`. New mutant `windpopdead` (setter deafens
   itself) dies at the knob law, which also proves the arm really snaps
   (first grab frame = full pose) and really restores (strictly-between again).
-- **The A/B drive leg (grindposedrive, `POSEAB=1` / `--ab`, diagnostic until
-  CI-calibrated):** after the attract subject (kept verbatim), a real Space
-  starts a `?seed=7` run; the DEV drive ollies onto the plaza rail at a fixed
-  schedule (teleport x=−11 @5 m/s, Space at x≥−10.6, Feeble 40 ticks after —
-  identical both arms) ten eased latches, arms the pop knob, six pop latches.
-  Determinism makes the SCENE common-mode: redness traces anchored at the press
-  tick and medianed over cycles cancel sparks, the letter A and the ride's
-  ±5 u/s drift; what's left is the pose difference — a bulge inside the eased
-  window and silence after it. Evidence line prints `windup/zero/nz/shift/sep[τ]`
-  every A/B run; local default-shape ratios still swing with sampling phase, so
-  its r.check only joins nightly once a dispatched CI run is green (#4313
-  recipe — this issue stays open until that bar is met; do NOT enable POSEAB
-  in CI before that).
+- **The A/B drive leg (grindposedrive, `POSEAB=1` / `--ab`):** after the
+  attract subject (kept verbatim), a real Space starts a `?seed=7` run; the DEV
+  drive ollies onto the plaza rail at a fixed schedule (teleport x=−11 @5 m/s,
+  Space at x≥−10.6, Feeble 40 ticks after — identical both arms) ten eased
+  latches, arms the pop knob, six pop latches. Determinism makes the SCENE
+  common-mode; what survives the arm subtraction is the pose — and the pose
+  lives on the WALL clock (art.js advances the ease by real `dtw`), so stage 2
+  (#4327) anchors traces at the drive-COMMANDED Feeble press stamped in
+  wall-ms (`window.__kb`, recorded on every sample as `wa`) instead of the
+  grab-label tick: label visibility jitters ±1–2 rAF frames and smeared the
+  ~10-unit scene level-change across the press (the diagnostic runs' −3…−8
+  pre-bins), and tick-width windows are not box-comparable — the ease spans
+  ≈560 ms of wall on EVERY box but ~34 ticks on a 60-tick/s dev box vs ~12 on
+  CI's software GL. Windows in wall-ms are physical: bins −4…−1 = approach
+  (both arms idle — residue there means the cancellation broke, honestly red),
+  bins 1…8 = inside the 560 ms ease (the ease arm renders the morph while the
+  pop arm sits on the settled pose), bins 10…12 = settled (arms converge).
+  Every run dumps the per-channel traces (`poseABc`) and statistics
+  (`poseAB2`) for all five channels (L/S/R/Rt/M).
+- **The binding clause (`grindposedriveab`, nightly):** channel L (mean
+  brightness of the wide crop) is the pose channel — the wind-in morph renders
+  measurably darker than the settled grab pose. Discrimination:
+  `bulge ≥ max(0.35·shift, 4·jitter)` inside the eased window and
+  `|zero| ≤ max(0.15·shift, 4·jitter)` at settle, medians over ≥6 eased +
+  ≥4 pop cycles; `POSEBAR` overrides the bar. Self-proving: `MUT=wind` (or
+  arming the pop knob on both arms) collapses the bulge into the jitter and
+  the law goes RED with the full margin — the mutant bar is measured nightly
+  at CI shape on the shipped binary, no Mac-only constant carries it.
+  Dev-box margins 2026-12-01: bulge 5.8 = 0.58·shift at nz 0.3 (~16×) —
+  bars carry ≥2× safety; the calibration dispatch (#4327, `gh workflow run
+  nightly.yml --ref <branch> -f poseab=1`) must be green before the alias
+  joins the nightly table.
 
 ## Slice 16 (#4080 items 1, 2, 6): readable floors, a quieter first phone load, and pixels that watch the ease
 

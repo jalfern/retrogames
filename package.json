@@ -439,6 +439,7 @@
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",
     "grindposedrive": "node scripts/grindposedrive.mjs",
+    "grindposedriveab": "POSEAB=1 node scripts/grindposedrive.mjs",
     "tidaldrive": "node scripts/tidaldrive.mjs",
     "invadersdrive": "node scripts/invadersdrive.mjs",
     "plumbingcheck": "node scripts/plumbingcheck.mjs"

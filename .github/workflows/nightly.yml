@@ -12,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       poseab:
-        # #4327 — dispatch `poseab=1` to run the grindposedrive A/B leg at CI
-        # shape for pop-catcher calibration; the schedule never sets it, and
-        # the leg is diagnostic (printed numbers) until the clause's r.check
-        # joins the smoke table as binding.
+        # #4327 — dispatch `poseab=1` to run the grindposedrive A/B arm once
+        # at CI shape without waiting for the schedule (calibration reruns).
+        # The schedule never sets it; nightly runs the binding arm via the
+        # grindposedriveab smoke entry instead.
         description: 'Run the #4327 pose A/B arm in full-smoke (1 = yes)'
         required: false
         default: '0'
