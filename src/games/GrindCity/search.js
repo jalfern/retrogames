@@ -52,15 +52,18 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // (the (1−r²)^0.7 wall steepens toward vertical at the rim), height ≈ −1.35 m,
 // and the rim-to-press drop hands back 2·G·1.35 ≈ 35 m²/s² on top of the
 // driven entry, so speed at the gate is far above PLANT_SPEED 3.0 (pump adds
-// more). The plant pops the board OUT of the hole — over the rim, onto the
-// east plaza — and the line runs west, pumping, back into the classic pipe leg
-// that slice 46 left intact. Waypoint 7 sits PAST the rim, unreachable without
-// the plant: the route itself asks the question, and the rollout answers —
-// commit prices the plant or the attract is stuck circling the bowl, so every
-// seed proves the verb the same way slice 46 did. Letter order is untouched
-// (E lands before the detour, K and A after it) and the quarterpipe plant of
-// slice 46 stays — the attract now teaches WALL PLANT at TWO sites, the
-// quarterpipe AND the secret wall. planner.js still byte-identical.
+// more). The plant pops the board over the lip and pays on the rim transition
+// it lands back on (the Revert is the rim cashing the plant), then the line
+// drains west through the hoard, pumping, back into the classic pipe leg
+// that slice 46 left intact. The honest shape: waypoint 7 sits past the rim,
+// and the rim can be seeped over without the plant (measured: 27 ticks, h≈0,
+// nothing paid) — the plant commits because it BUYS the exit: the same escape
+// priced by the line's own value law is worth ~1090 pts more pressed (plant +
+// Big Air + Revert, five seeds identical). Waypoint 7 exists so the route
+// asks the question; the rollout answers before the press. Letter order is
+// untouched (E lands before the detour, K and A after it) and the quarterpipe
+// plant of slice 46 stays — the attract now teaches WALL PLANT at TWO sites,
+// the quarterpipe AND the secret wall. planner.js still byte-identical.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
@@ -70,7 +73,7 @@ const WP_V3 = [
     { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
     { x: 26.0, z: 6.5, r: 2.0 },    // floor line across the secret gems
     { x: 31.2, z: 3.0, r: 2.0 },    // past the SE rim — the climb/PLANT leg; the pop
-                                     // lands the board here, on the plaza outside the hole
+                                     // carries the board to this point mid-air, and the line drains west through the hole
     { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
     { x: -4.0, z: 3.0, r: 3.5 },    // mid plaza
     { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
