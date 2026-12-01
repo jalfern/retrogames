@@ -101,6 +101,7 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
     // never mid-latch — so every segment belongs wholly to one arm.
     window.__driveOn = false
     window.__d2 = false
+    window.__kb = 0
     let dCyc = 0, dSub = 'idle', dSubK = 0, spaceK = -1
     // Scheduling is blind (tick-clock), success is measured: a grind can open
     // and close BETWEEN polls on a saturated box, so the machine must never
@@ -129,7 +130,12 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
             if (s.g) dSub = 'ride'
             else if (k - spaceK > 30) dSub = 'ride'                      // rolled through, watch for a late latch
         } else if (dSub === 'ride') {
-            if (spaceK > 0 && k - spaceK >= 40) { GT.press('KeyB'); spaceK = -1 }   // Feeble, fixed offset from the ollie
+            // #4327 stage 2: stamp the Feeble press in BOTH domains. The wind
+            // clock (art.js) is WALL time, and the pk label's first visible
+            // frame jitters ±1-2 rAF frames around the latch — so the A/B
+            // windows must be wall-ms anchored at the commanded press, not
+            // sim-ticks anchored at label visibility.
+            if (spaceK > 0 && k - spaceK >= 40) { GT.press('KeyB'); window.__kb = Math.round(performance.now()); spaceK = -1 }   // Feeble, fixed offset from the ollie
             if (k - dSubK >= CYCLE_T - 60) { GT.release('KeyB'); GT.release('Space'); dSub = 'idle'; dSubK = k - 60; dCyc++
                 if (dCyc >= ECYC + PCYC) window.__d2 = true }
         }
@@ -151,7 +157,7 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
         const pk = s.airGrab || s.railGrab || null
         const rec = { k: s.tick, a: !!s.air, pk, g: !!s.grinding, x: s.x, L: Math.round(L * 10) / 10,
             S: Math.round(S * 10) / 10, R, Rt, M, d: window.__driveOn ? 1 : 0, p: window.__grindTest.windpop() ? 1 : 0,
-            t: Math.round(performance.now()) }
+            wa: window.__kb, t: Math.round(performance.now()) }
         window.__px.push(rec)
         // shots ride the subject segment: the grind latch (rail pose winds in)
         if (rec.g && !window.__driveOn) {
@@ -329,6 +335,67 @@ const num = (x) => (x == null ? '-' : Math.round(x * 10) / 10)
 console.log('posepx', px.length, 'frames;', evidence)
 console.log('poseAB', abEv, `windup=${num(windup)} zero=${num(zero)} nz=${num(nz)} shiftRef=${num(shiftRef)} bulge=${num(windup != null && zero != null ? Math.abs(windup - zero) : null)} bar=${BAR}`,
     `sep[τ]=${sepTrace}`)
+
+// ── #4327 stage 2 — press-anchored WALL-ms traces, every channel ─────────
+// The wind clock is wall time (art.js advances the ease by real dtw), and the
+// grab label's first visible frame jitters ±1–2 rAF frames around the latch —
+// two reasons the tick-anchored windows above smear the 10-unit scene
+// level-change across the press (the local runs' −3..−8 pre-bins). Anchoring
+// at the drive-COMMANDED Feeble press (window.__kb, both arms identical
+// schedule) in WALL ms makes the windows physical: the ease spans
+// POSE_WIND·WSCALE ≈ 560 ms on every box, the latch follows the press within
+// a frame, and approach/settle windows are honest on any sampler.
+// Diagnostic dump — every channel's per-arm median trace, sep, and the four
+// statistics; the CI-shape calibration run picks the channel and bars, and a
+// follow-up promotes the winning channel's clause to binding.
+const medN = (v) => (v.length ? medOf(v, (x) => x) : null)
+const TBW = 80
+const CH = { L: (s) => s.L, S: (s) => s.S, R: (s) => s.R, Rt: (s) => s.Rt, M: (s) => s.M }
+const WA_MIN = -4, WA_MAX = 13   // −320…1040 ms around the press
+const alignW = (segs) => {
+    const out = []
+    for (const sg of segs) {
+        const m = {}
+        for (const ch of Object.keys(CH)) m[ch] = new Map()
+        let n = 0
+        for (const s of sg) {
+            if (!s.wa) continue
+            const b = Math.round((s.t - s.wa) / TBW)
+            if (b < WA_MIN || b > WA_MAX) continue
+            for (const ch of Object.keys(CH)) m[ch].set(b, CH[ch](s))
+            n++
+        }
+        if (n >= 8) out.push(m)
+    }
+    return out
+}
+const awE = alignW(easeSegs), awP = alignW(popSegs)
+const trW = (arr, ch) => {
+    const t = new Map()
+    for (let b = WA_MIN; b <= WA_MAX; b++) {
+        const v = arr.map((m) => m[ch].get(b)).filter((x) => x != null)
+        if (v.length >= 2) t.set(b, medOf(v, (x) => x))
+    }
+    return t
+}
+const fmtT = (t) => [...t.entries()].map(([b, v]) => b + ':' + (Math.round(v * 10) / 10)).join(' ')
+const windB = [1, 2, 3, 4, 5, 6, 7, 8]   // 80–640 ms ≈ inside the 560 ms ease
+const zeroB = [9, 10, 11, 12]           // ≥720 ms: both arms settled
+const apprB = [-4, -3, -2, -1]         // pre-press approach — must read ≈ zero
+console.log('poseABw', `alignE=${awE.length} alignP=${awP.length} bin=${TBW}ms`)
+for (const ch of Object.keys(CH)) {
+    const te = trW(awE, ch), tp = trW(awP, ch)
+    const sp = (b) => (te.has(b) && tp.has(b) ? te.get(b) - tp.get(b) : null)
+    const wu = medN(windB.map(sp).filter((x) => x != null))
+    const z = medN(zeroB.map(sp).filter((x) => x != null))
+    const nzv = [...apprB, ...zeroB].map(sp).filter((x) => x != null && z != null).map((d) => Math.abs(d - z))
+    const nzc = nzv.length >= 3 ? medOf(nzv, (x) => x) : null
+    const lv = (t, bs) => medN(bs.map((b) => t.get(b)).filter((x) => x != null))
+    const sh = medN([lv(te, zeroB) != null && lv(te, apprB) != null ? lv(te, zeroB) - lv(te, apprB) : null,
+        lv(tp, zeroB) != null && lv(tp, apprB) != null ? lv(tp, zeroB) - lv(tp, apprB) : null])
+    console.log('poseABc', ch.padEnd(2), 'E=[' + fmtT(te) + '] P=[' + fmtT(tp) + ']')
+    console.log('poseAB2', ch.padEnd(2), `windup=${num(wu)} zero=${num(z)} nz=${num(nzc)} shift=${num(sh)} bulge=${num(wu != null && z != null ? Math.abs(wu - z) : null)}`)
+}
 
 const litOk = best.length > 0 && best.every((s) => s.M > 16)
 r.check('the crop senses light, not the black of a dead draw buffer (the pixel arm is alive)', litOk,
