@@ -55,7 +55,19 @@ const OLLIE_VY = 4.6
 export const PLANT_SLOPE = 0.70  // m/m — steeper than a carve holds: the wall takes the board
 export const PLANT_SPEED = 3.0   // m/s — you drive into a wall; a crawl is not a plant
 export const PLANT_GAIN = 0.9    // share of the climb momentum (speed·slope) converted into extra pop
-export const PLANT_KEEP = 0.45   // horizontal drive surviving the plant — the height is bought with the ride
+// #3941 slice 49 — the plant stops costing a leg (#3406's fourth factor after
+// push s29 / carry s31 / carve s33). Slice 47/48's honest gap named the stall
+// verbatim: the westbound drain after the bowl plant runs 3.4–5 m/s because the
+// plant spends 55 % of the ride for its height (README slice 47/48). Real rock
+// n' roll pays the exit back: the lip throws you onto the transition and you
+// ride away with it. The height stays bought — PLANT_GAIN (speed·slope into pop)
+// is untouched — but the landing now keeps 55 % of the horizontal drive. Measured
+// on the searched line, five seeds: the plant-landing dip lifts 2.00 → 2.45 m/s,
+// the drain leg's ground mean 4.68 → 4.86, and the whole line finishes 2584 →
+// 2504 ticks with the bank (score, tricks, letters) byte-identical — momentum
+// shows up as time, exactly slice 33's doctrine. The drain law (grindcheck)
+// pins all three so a KEEP walked back goes red.
+export const PLANT_KEEP = 0.55   // horizontal drive surviving the plant — the height is bought with the ride, the roll is kept
 const GRIND_LL = 0.6          // latch radius, metres
 const GRIND_DY = 0.42         // latch vertical tolerance
 // #3941 slice 28 — THE LIP CATCHES: a lip rail (kind 'rail' flagged `lip`) sits
