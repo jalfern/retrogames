@@ -269,3 +269,27 @@ select,
     transform: translateY(-2px);
   }
 }
+
+/* #4385 ZORK II art pass — the glass is alive. The scan field rolls one
+   pitch per loop (the beam's hum) and the phosphor breathes a faint flicker.
+   Keyframes live here (shared chrome), the Zork shell drives them motion-safe. */
+@keyframes z-crt-roll {
+  from {
+    background-position-y: 0;
+  }
+
+  to {
+    background-position-y: 3px;
+  }
+}
+
+@keyframes z-crt-flicker {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
