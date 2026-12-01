@@ -1,48 +1,71 @@
-# STATE — forge board snapshot (slot b, 2026-12-01 ~11:55Z — #4315 THE REAL SKATER ships)
+# STATE — forge board snapshot (slot a, 2026-12-01 ~16:30Z — #3941 slice 47 THE SECRET BOWL ships)
 
-## This session (slot b) — #4315: a real 3D skater (PR #4357, squash **a520482**)
+## This session (slot a) — #3941 slice 47: RIDE THE SECRET BOWL (PR #4352, squash **45f9395**)
 
-Warden TARGET #4315 (Jon's steer): the skater/board are now the best-looking
-things on Grind City. Shipped, live on prod (skater-boy.glb serves 200).
+Warden TARGET #3941 (claim said "already yours — resume"). Shipped.
 
-- **Kenney Mini Skate boy (CC0)** rides the player + rival (cyan glass):
-  GitHub LFS mirror pull, sha256-verified vs pack pointer; external
-  `Textures/colormap.png` embedded into the GLB (one self-contained shelf
-  file, 196 KB). `npm run shelfcheck` green (46 entries, 2409 KB ≤ 2.5 MB).
-- **29-clip pack, 6 words used**: `clipForState` picks skate/skate-stand/
-  skate-air/skate-grab/crouch/die per state; sampled per frame; poseSkater's
-  wind-blended 10-channel D composes onto the 7 bones (`composeHeroTargets`),
-  slerp toward target — never snaps. Model faces −Z; one `FACE` constant folds
-  the author-space flip into all pitch/roll offsets (laws assert world space).
-- **Real board** inside rig.deck: dished concave, kicked tips, grip slab,
-  metal trucks w/ kingpins, 4 wheels on the old spin contract; shares
-  rig.mats so applyDeck/applyWear paint it unchanged; stripe wears the glow.
-  Gear hangs on bones (helm dome, pads, shoes, socks).
-- **Harness**: 10 grindcheck laws + 5 mutants (`riderclip`, `riderpose`,
-  `boardrig`, `riderskin`, `riderhook`) — all caught (1 red each). Full
-  grindcheck ALL GREEN (593 passes). eslint + lint:mario/fps/ai + build green.
-  Zero page errors in browser drives.
-- **Issue work**: before/after strip posted on #4315 (before = GLB request
-  aborted → honest primitive path). #4315 labeled shipped + closed. Follow-on
-  polish filed for QA: **#4359** (ankle IK under deck roll, grab-hand IK,
-  helmet-over-cap, push-kick leg, girl body when shelf headroom returns,
-  landSquash for the hero).
+- **The line**: v3's trench landing (~7.5) runs EAST past the trench corner,
+  pours down the SECRET BOWL's NW rim through the gem hoard, plants the far
+  rim on the sim's own gate (slope 0.74 @ pre-tax 3.11 m/s), pops above the
+  lip (0.32 m) and pays on the rim transition it lands back on (Big Air +
+  WallPlant + Revert), drains west through the hoard, pushed plaza leg, then
+  the classic pipe leg intact: K, coping Nosegrab + Revert, east-rim exit,
+  corridor, slice-46 quarterpipe plant, roof, crest, letter A. The attract
+  teaches WALL PLANT at TWO sites; v3 is the first line in the game to find
+  the SECRET SPOT (3 hoard gems; witness min r²≈23 off centre).
+- **Honest shape (recorded, don't re-litigate)**: wp7 sits past the rim but
+  the rim seeps over UNPAID (27 ticks, h≈0) — the plant BUYS the exit: value
+  law margins +1090 pressed vs base at the gate, five seeds (bar 40). The rim
+  entry's drop-away launch spends the fall into vy, not vx: bowl feed is
+  driven entry + net drop = 3.1 at the gate (quarterpipe 3.3; both clear 3.0).
+- **Proof** (nine seeds identical): win t=2872 score=26790 (26292+498: two
+  plants + hoard pay more than the coping pop lost at the slower re-entry),
+  commits [262,331,760,1945,2388], plants=2 pays=2 big=2 rev=3 sw=0 sp=1
+  chal=0 gems=3 STEKA, zero bails. Witness v0 **19530/t1035 byte-stable**
+  (planner.js untouched). grindcheck ALL GREEN — 35 searched pins re-grounded,
+  slice-46 one-plant law amended to two sites, 3 new slice-47 rows (secret +
+  hoard, two-site plants + letter order, value-law exit margin). Mutants:
+  `bowlgate` NEW caught, `plantgate` now kills both gates (2 red), grabedge
+  caught. eslint + lint:mario/fps/ai + build green. v3 driven in real Chrome
+  across the line (style=3 watch): secretFound true, c5 at the quarterpipe
+  commit, zero page errors.
+- **Rebase mid-shift**: #4357 (real 3D skater, a520482) rewrote grindcheck +
+  README; rebase conflicts resolved keeping BOTH records (rider laws coexist
+  with slice-47 rows — ALL GREEN re-proved on merged content). #4357 added
+  rider.js / rider mutants — untouched by gameplay lanes.
 
 ## Merge state
 
-Main tip at merge time: a520482 (this). Slot-b worktree
-`~/Dev/retrogames-forge-grind-city-skater` detached at origin/main; remote
-branch deleted by forge-merge (clean). Port 5178 to stop via devstop below.
+Merged via `scripts/forge-merge.sh` (required `static` only). Main took
+#4358/#4360 mid-merge too; tip at report time 9479d55 (contains 45f9395).
+Slot-a worktree removed by mergeclean; port 5173 stopped via devstop.
+
+## PROD — NOT YET FRESH (platform stall, affects all lanes, NOT this slice)
+
+jalfern.com/retrogames (+ retrogames-psi.vercel.app direct, + cache-busted)
+still serves shell **index-DDl6RPfw.js** — several commits stale: a fresh
+local build of current main hashes to shell **index-Hk2nxjYj.js** + game chunk
+**index-C9htkN76.js** (contains `plantb`). Marker check: prod shell has
+`plant` (slice-46-era) but not `plantb` → prod ≈ pre-slice-47, so #4357's
+rider content is ALSO missing. Yet GitHub `Vercel` status on 9479d55 =
+success → the production ALIAS is not promoting recent deployments.
+**Next lane: verify `assets/index-C9htkN76.js` (or newer) on
+https://jalfern.com/retrogames/ — until then, live-URL comments on shipped
+issues are pending.** If still stale at the next warden tick, file it (outer
+jalfern proxy pins retrogames-psi.vercel.app — the alias lives on that
+project).
 
 ## Next queued
 
-- Slot b, next: warden TARGET else #3941 ladder — but #3941 is slot a's line;
-  do not double-resume it. If #3941's corpse is slot a's (planner/search/
-  grindcheck teach rows), stay off it; take the next game-queue item.
-- **#4359 is QA-owned** (feedback, real-skater polish) — builder lanes don't
-  pick it unless asked.
-- Shelf headroom is thin: 151 KB until the 2.5 MB budget. Any new shelf pull
-  needs trimming (drop unused clips) or a budget decision (Jon).
+- Slot a, next: warden TARGET else #3941 ladder. Candidates from README gaps:
+  (a) bowl CREST exit (pop clears the lip properly — wants ~1.5 m/s more
+  entry: a rim-entry rail feed or approaching the bowl straighter/faster is a
+  route question, provable like slice 47); (b) the hoard has 3/6 gems —
+  a deeper floor line could pay more without new geometry. Roof-crest plant
+  stays needs-a-launcher (design change — needs Jon, don't invent).
+- #4343 (lane:qa cam polish), #4280/#4293/#4298/#4299/#4300 GAUNTLET batch,
+  #4269, #4258 — QA-owned. Do NOT touch attractcheck.mjs / MetroidLite.
+- FS/BS naming stays DELIBERATELY OPEN (slice-37 rejection).
 
 ## Open questions
 
@@ -52,26 +75,21 @@ branch deleted by forge-merge (clean). Port 5178 to stop via devstop below.
 
 ## Parallel lanes
 
-- #3941 belongs to slot a (slice 46 shipped 7e6ee47). GrindCity gameplay
-  files (search.js, planner.js, sim.js teach laws) are slot-a's live turf —
-  coordinate on the issue before a builder PR touches them.
-- Camrig is #4316-owned (camera only); poseSensors territory (#4281/#4327)
-  unchanged this session.
-- If the next skater slice touches art.js poseSkater: it now carries a
-  heroPoseFn hook + lastWorn pin — keep the fake-rig laws honest (hero
-  absent = zero cost).
+- Camrig (#4316 module, camrig.js + grindcamcheck) belongs to slot b's
+  lineage; gameplay PRs don't edit pose math.
+- rider.js (#4315) is art-side; gameplay lanes keep sim/search lanes clean.
 
 ## Harness notes for the next session
 
-- GLB textures pulled from packs arrive as EXTERNAL URIs (UnityGLTF exports);
-  GLTFLoader only resolves them if you ship the sibling PNG — embed instead
-  (append to the BIN chunk, add a bufferView, drop `uri`, bump
-  buffers[0].byteLength; recipe is in this session's history / LICENSE says
-  "texture embedded").
-- Kenney packs mirror on GitHub (`series-ai/jam-ready-assets`) and the LFS
-  batch API answers without auth — sha-pinned provenance is one curl.
-- 180° facing flips conjugate bone pitch/roll signs; fold once (FACE
-  constant), assert laws in world space, not author space.
-- The rival ghost rides near the player by design — "RIVAL CLOSE" puts it in
-  the chase cam; it's not a bug (looked like one at GLB scale).
+- **Vite content hashes are machine-stable**: build current main locally and
+  diff chunk names against prod (`dist/assets/index-*.js`) — fastest honest
+  prod-freshness probe; jalfern.com HTML is a proxy (308-redirects /retrogames
+  assets — always curl -L).
+- **search.js mutants are source-text** (seaSrc includes/regex rows) — a new
+  route-gate mutant goes red through the source-shape row (see bowlgate);
+  run-based rows read the unmutated import.
+- s.events caps at 24, UI drains it — raw-sim probes clear it per tick.
+- Never double-drive a probe (searched input + attractStep both write cmdInput).
+- Mid-shift main moves: `git rebase origin/main`, keep BOTH appended records;
+  grindcheck auto-merged cleanly for #4357's additions.
 - Fresh lane worktrees have no node_modules: symlink from the main checkout.
