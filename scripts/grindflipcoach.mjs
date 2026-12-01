@@ -72,30 +72,28 @@ const bigAir = async (hold) => {
     const air = await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 }).then(() => true).catch(() => false)
     await keyUp('Space')
     if (!air) { await keyUp('KeyB'); return false }
-    if (!hold) {
-        await keyDown('KeyB')                   // the single ask is lit — the press is the answer
-        await page.waitForTimeout(60)          // a tap: one word-tick, then release before the catch
-        await keyUp('KeyB')
-    } else {
-        // The double ask lives ~150 ms at the front of the climb (the CATCH
-        // threshold is strict by design) — a Node-side keyDown chain cannot
-        // land inside it: the waitForFunction round-trip eats the window. The
-        // press therefore rides the wire the instant the board is climbing
-        // (rAF cadence inside the page; slice-37 press/release channel, and
-        // the honest ask law behind it is pinned tick-exact in grindcheck).
-        await page.evaluate(() => {
-            cancelAnimationFrame(window.__p45)
-            window.__p45 = () => {
-                const s = window.__grindTest.state()
-                if (s.air && !s.airFlip && s.vy > 2) { window.__grindTest.press('KeyB'); return }
-                if (s.air) { requestAnimationFrame(window.__p45); return }
-                window.__grindTest.release('KeyB')
-            }
+    // The B press rides the wire, timed by rAF inside the page (slice-37
+    // press/release channel): the double ask lives ~150 ms at the front of
+    // the climb (the CATCH threshold is strict by design) and even the single
+    // ask window shrinks with CDP jitter — a Node-side keyDown chain loses it
+    // under multi-lane load. Press the frame the board is climbing; a tap
+    // releases ~70 ms later (before the catch), a hold rides to the ground.
+    // The honest ask law behind the press is pinned tick-exact in grindcheck,
+    // and the pop that starts the air is a real key above.
+    await page.evaluate((holdIt) => {
+        cancelAnimationFrame(window.__p45)
+        let t0 = 0
+        window.__p45 = () => {
+            const s = window.__grindTest.state()
+            if (!s.air) { window.__grindTest.release('KeyB'); return }
+            if (!s.airFlip && s.vy > 2) { window.__grindTest.press('KeyB'); t0 = performance.now() }
+            else if (s.airFlip && !holdIt && t0 && performance.now() - t0 > 70) window.__grindTest.release('KeyB')
             requestAnimationFrame(window.__p45)
-        })
-    }
+        }
+        requestAnimationFrame(window.__p45)
+    }, hold)
     await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
-    if (hold) await page.evaluate(() => { cancelAnimationFrame(window.__p45); window.__grindTest.release('KeyB') })
+    await page.evaluate(() => { cancelAnimationFrame(window.__p45); window.__grindTest.release('KeyB') })
     return true
 }
 
