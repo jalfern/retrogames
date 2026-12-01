@@ -1208,7 +1208,16 @@ const SmashTVGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#05050c] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[768px] aspect-[256/248] shadow-[0_0_40px_rgba(224,58,58,0.25)]" />
+            <div ref={stageRef} className="relative w-full max-w-[768px] aspect-[256/248] shadow-[0_0_40px_rgba(224,58,58,0.25)]">
+                {/* #4367 — attract WATCH pill rides the canvas's own safe strip
+                    (below the HI-SCORE line at h*0.70), anchored to the stage
+                    instead of the shell, so it can't swallow a line. */}
+                {screen === 'attract' && (
+                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '16%' }}>
+                        <AttractWatchButton />
+                    </div>
+                )}
+            </div>
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
                 <span>ROOM <span ref={setHud('room')} className="text-[#e9f7ff]">1/9</span></span>
@@ -1217,12 +1226,6 @@ const SmashTVGame = () => {
             {/* #1637 WATCH — the proven brain runs seat 1; any seat-1 input takes over. */}
             {screen === 'play' && watching && (
                 <WatchToast className="absolute z-50" />
-            )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
             )}
             {screen === 'play' && !paused && (
                 <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
