@@ -1016,8 +1016,11 @@ const MinesweeperGame = () => {
                 </div>
             </div>
 
-            <div className={`absolute inset-x-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`} style={{ top: 40 }}>
-                <div ref={setHud('toast')} className="text-center text-amber-100 font-mono font-bold text-sm transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+            {/* #4287: the toast lives in the play area (the house style — ArenaArchery
+                top-1/4, BardsTale top-[28%]), not the top chrome band, so it never
+                draws over the ARCADE/FEEDBACK/PAUSE/PADS buttons. */}
+            <div className={`absolute inset-x-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`} style={{ top: '26%' }}>
+                <div ref={setHud('toast')} className="text-center text-amber-100 font-mono font-bold text-lg transition-opacity duration-500 px-4" style={{ opacity: 0, textShadow: '0 0 12px #f60, 0 2px 6px #000' }} />
             </div>
 
             {screen === 'attract' && (
