@@ -204,6 +204,23 @@ export const manualHalfTurns = (rot) => Math.floor((Math.abs(rot) + 1e-6) / 180)
 export const manualSpinName = (n) => (n <= 0 ? 'Manual' : `Manual${n * 180}`)
 export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TRICK_PTS.Manual) * n
 
+// TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
+// the classics COMPLETE a flip — one whole turn and the board stops flat at the
+// catch — and price doubles as their own trick. Until this slice `flipRot` ran at
+// 1020°/s until the rider touched down, so a long air visibly over-rotated a
+// second turn while the economy paid one `Flip`, and landing mid-second-rotation
+// paid it anyway. FLIP_DEG is one turn; the bail/pay margin keeps slice 1's
+// honest 60° slack (the shipped single-flip line 300 = 360 − 60) and rides the
+// turns, so a double asks for 660 − pad. FLIP_MAX_TURNS caps the ask at two —
+// three turns at 1020°/s is a bigger number, not a bigger verb (slice 38's
+// ceiling doctrine, at 360° granularity). `flipPts(1)` is byte-identical to the
+// old flat 80, and `flipName(1)` the old 'Flip'.
+export const FLIP_DEG = 360
+export const FLIP_SLACK = 60
+export const FLIP_MAX_TURNS = 2
+export const flipName = (n) => (n >= 2 ? 'Double Flip' : 'Flip')
+export const flipPts = (n) => TRICK_PTS.Flip * n
+
 // SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
 // clean trick commit deposits charge (a Revert, the flow verb, deposits 2) and
 // the meter caps at SPECIAL_MAX. A full meter WAITS on the board — the next
@@ -262,7 +279,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         grind: null,             // {ri,t,vt,bal,drift,name,grab,grabT,trickle}
         stall: null,             // {ri,rt,t,bal,drift,trickle} — tail-in on a coping lip (#3289)
         manual: null,            // {t,spin,steer,dir,target,rot,hold} (slice 38 fields on commit)
-        airTrick: null,          // {t,grab,flip,flipDir,spin,hold,rot,flipRot}
+        airTrick: null,          // {t,grab,flip,flipDir,spin,hold,rot,flipRot,flipTurns,flipHold}
         manualT: 0,
         grindCd: 0,
         airVXZ: 0,             // scratch: speed at the last launch (read falsy-safe; declared so the #3470 snapshot schema sees every field step() can carry)
@@ -592,14 +609,15 @@ function land(s) {
         // Surviving ≠ completing: the switch law keeps its own 145°
         // (landsSwitch never reads the rig), so pads can't fake a stance.
         const padDeg = s.rig.land * RIG_LAND
-        if (at.flip !== 0 && Math.abs(at.flipRot) < 300 - padDeg) bailedAir = true
+        const flipCap = FLIP_DEG * (at.flipTurns || 1)
+        if (at.flip !== 0 && Math.abs(at.flipRot) < flipCap - FLIP_SLACK - padDeg) bailedAir = true
         if (!bailedAir && Math.abs(at.spin) > 0 && Math.abs(at.rot) < Math.abs(at.spin) - 35 - padDeg) bailedAir = true
         if (!bailedAir) {
             // #3941 slice 41 — the name the rider authored sets the price; the
             // paid toast speaks it at the moment it banks (read = commit).
             if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
             if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0) addTrick(s, 'Flip', TRICK_PTS.Flip)
+            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1), flipPts(at.flipTurns || 1))
         }
         s.airTrick = null
     }
@@ -748,7 +766,7 @@ function tryLatch(s) {
             const padDeg = s.rig.land * RIG_LAND
             if (at.grab) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
             if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0 && Math.abs(at.flipRot) >= 300 - padDeg) addTrick(s, 'Flip', TRICK_PTS.Flip)
+            if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1), flipPts(at.flipTurns || 1))
         }
         s.airTrick = null
         s.stats.grinds++
@@ -901,8 +919,32 @@ export function step(s, input, dt = 1 / 60) {
                 say(s, `${at.grab.toUpperCase()} GRAB`)
                 ev(s, 'grab')
             }
-            if (bEdge && at.flip === 0) { at.flip = 1; at.flipDir = s.speed > 5 ? 1 : -1; ev(s, 'flip') }
-            if (at.flip !== 0) at.flipRot += dt * 1020 * at.flipDir
+            if (bEdge && at.flip === 0) {
+                at.flip = 1; at.flipDir = s.speed > 5 ? 1 : -1
+                at.flipTurns = 1; at.flipHold = true
+                ev(s, 'flip')
+            }
+            if (at.flip !== 0) {
+                // THE CATCH (#3941 slice 43): the rotation COMPLETES — it runs to
+                // 360° × flipTurns and stops flat under the rider mid-air, so the
+                // board never over-rotates past the trick it gets paid for. The
+                // hold idiom (slice 37 hold-to-spin, slice 38 manual ladder) asks
+                // again at the catch: B held CONTINUOUSLY from the kick extends the
+                // flip exactly once — cap ×2, the Double Flip — and releasing
+                // before the catch freezes the target at one turn (re-pressing
+                // after a release stays dead, slice 38's kill law).
+                if (!b) at.flipHold = false
+                const cap = FLIP_DEG * (at.flipTurns || 1)
+                const stepDeg = 1020 * dt
+                if (Math.abs(at.flipRot) + stepDeg >= cap) {
+                    at.flipRot = cap * at.flipDir   // clamp ON the boundary — flat
+                    if (at.flipHold && (at.flipTurns || 1) < FLIP_MAX_TURNS) {
+                        at.flipTurns = (at.flipTurns || 1) + 1
+                        say(s, `${FLIP_DEG * at.flipTurns}!`)
+                        ev(s, 'flip:extend')
+                    }
+                } else at.flipRot += stepDeg * at.flipDir
+            }
             // HOLD-TO-SPIN (#3941 slice 37): steer held CONTINUOUSLY toward the
             // committed spin keeps asking — at each half-turn boundary the target
             // extends another 180 and the HUD speaks the new number. Releasing
@@ -1160,6 +1202,7 @@ export function stateOf(s) {
         manualT: Math.round(Math.max(0, s.manualT) * 1000) / 1000,
     // flip tell (#3233 item 4): read-only — hashState hashes the sim, not this
     airFlip: !!(s.air && s.airTrick && s.airTrick.flip),
+    airFlipTurns: s.air && s.airTrick && s.airTrick.flip ? (s.airTrick.flipTurns || 1) : 0,
         // manual identity (#3233 tail): the live name + the value it WOULD pay
         // if released this tick — the same law the commit uses, so the chip can
         // never over-promise. Additive; packIn and the replay wire untouched.

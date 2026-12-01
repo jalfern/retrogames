@@ -2266,6 +2266,57 @@ descent to the manual beat while that lesson is still unearned — the priority
 chain keeps the foundational verbs first; mid-run (grab/manual earned) the arc
 is fully the glue's.
 
+## Twice the flip (#3941 slice 43): the board catches, doubles pay
+
+Until this slice `flipRot` ran at 1020°/s until the rider touched down: a long
+air visibly over-rotated the board through a second (and third) turn while the
+economy paid one `Flip +80`, and landing *mid*-second-rotation paid it anyway.
+The classics COMPLETE a flip — one whole turn, and the board stops flat at the
+catch — and price doubles as their own trick. Slice 43 writes the completion law
+with the game's own hold idiom (slice 37 hold-to-spin, slice 38 manual ladder),
+at 360° granularity — and one law, not three:
+
+- **The catch.** Rotation clamps ON `360° × flipTurns` (`FLIP_DEG`, sim.js):
+  the board stops flat mid-air and never over-rotates past the trick it gets
+  paid for.
+- **Hold asks.** B held CONTINUOUSLY from the kick extends the flip exactly
+  once at the catch — `720!` on the announce — and caps there (`FLIP_MAX_TURNS`
+  2, slice 38's ceiling doctrine at the turn): **Double Flip +160**, a distinct
+  chain unique.
+- **Release kills.** Letting B up before the catch freezes the demand at one
+  turn for the whole air; a late re-press is dead (slice 38's kill law at flip
+  granularity).
+- **The margin rides the turns.** `land()` and the rail latch bail iff
+  `|flipRot| < 360·turns − 60 − pad`: the single keeps today's exact 300−pad
+  (`flipPts(1)=80`, `flipName(1)=Flip` — byte-identical economy), a demanded
+  double asks 660−pad. Commit late and the second turn eats it — doubles are
+  all-or-nothing like singles.
+
+**Demo byte-stable:** no bot line ever holds B through a catch — the searcher's
+`popSched` taps B for one word-tick and the planner taps once and latches
+(`flipF`) — so witness **19530/t1035** and searched **20602/t1276** are
+byte-identical, five seeds, `flip:extend` never fires, `Double Flip` never
+banks; RUN_V stays 11 and the `airFlipTurns` state tell is additive.
+
+Harness: grindcheck ALL GREEN (190 mutants) — seven new laws (one-site source
+gate + single-economy identity; the catch clamps ON 360 and freezes; the hold
+extends exactly once and banks `trick:Double Flip:1xx+`; the cap ×2; the
+release-kill; the margin riding turns — 500° bails, 680° rides clean; the live
+tell reads 1/2; five-seed demo byte-stability) and four new mutants
+(`nocatch` over-rotation returns, `noextend` the double never pays, `holdnope`
+the release stops killing the ask, `marginflat` a short double pays), each
+verified red. Two existing probes re-grounded with reason, same laws, same
+judged degrees: slice 20's pad-flip fake now carries `flipDir +1` like every
+real rotating board (the catch clamps at 360), and slice 26's source-shape law
+reads the margin in its turns form. Browser `grindflipdrive` 8/8 real keys:
+tap stays single and lands clean, the hold grows 1→2 mid-air with `720!` and
+banks the double on the wire, the re-press stays dead, bail/restart clean.
+
+**Still honest:** the attract never asks twice — neither the catch-freeze nor
+the double is *shown* in the demo, and the coach has no flip beat (the DEMO
+word roster is untouched), so the double is a player-only verb until a teaching
+slice claims it.
+
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth

@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
@@ -44,6 +44,7 @@ if (MUTI > -1 && !MUT) {
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
         'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'plantnofloor', 'floorforall',
+        'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'flatgrab', 'methodflat', 'toastnoprice',
         'spinhold', 'spinext', 'spinprice', 'spinname', 'spinbnd',
@@ -3483,11 +3484,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 20 pads widen flips too — but never past the edge: 297° rides clean on full kit (barefoot bails it), 281° is short even at 16°',
         (() => {
             // flipRot runs 1020°/s; one tick before touchdown it sits at the
-            // named value + 17°, so the law judges exactly its degrees.
+            // named value − 17° and ADVANCES onto it at land(). (#3941 slice 43
+            // re-ground: the catch clamps at 360, so the fake flips the sign
+            // its rot — flipDir is +1 like every real rotating board — but the
+            // law still judges exactly the degrees it always did.)
             const landFlip = (rig, fr) => {
                 const s = S20.makeGame(3, 'run'); s.phase = 'play'
                 if (rig) S20.applyRig(s, rig)
-                Object.assign(s, { x: 6, z: -8, y: 0.005, heading: Math.PI / 2, speed: 4, vy: -0.5, air: true, airVXZ: 4, airTrick: { t: 0, grab: null, flip: -360, flipDir: -1, flipRot: fr + 1020 / 60, spin: 0, spinDir: 0, rot: 0 } })
+                Object.assign(s, { x: 6, z: -8, y: 0.005, heading: Math.PI / 2, speed: 4, vy: -0.5, air: true, airVXZ: 4, airTrick: { t: 0, grab: null, flip: 360, flipDir: 1, flipRot: fr - 1020 / 60, spin: 0, spinDir: 0, rot: 0 } })
                 let t = 0
                 while (t < 10 && s.air) { S20.step(s, IN()); t++ }
                 return s.phase === 'tumble'
@@ -3896,9 +3900,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 26 bare-approach honesty: a plain ollie into the rail banks only the grind — the flip/spin pay is for the finished rotation, not for arriving',
         br.grind && !br.sawFlip && !br.sawSpin, JSON.stringify(br))
     const simRaw26 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 2900)
-    ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad)',
-        /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*300/.test(tl26))
+    // slice-43 note: window widened 2900→3200 — the latch grew a comment line
+    // when slice 41's name-priced grab landed here; the flip pay line ran past
+    // the old cut. Same probe, same window-of-record, honest plumbing.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 3200)
+    ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
+        /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
 
 // ── #3941 slice 27 — THE LINE PAYS ITS DEPTH: the SPOT payout rides the chain ──
@@ -5979,6 +5986,134 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
             return s.score === 20602 && s.tick === 1276 && s.won && s.revCount === 0 && !s.events.join(' ').includes('plant')
+        }))
+}
+
+// ── TWICE THE FLIP (#3941 slice 43) — the board catches, doubles pay ───────
+{
+    const simRaw43 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const CLAMP43 = 'at.flipRot = cap * at.flipDir   // clamp ON the boundary — flat'
+    const EXT43 = 'if (at.flipHold && (at.flipTurns || 1) < FLIP_MAX_TURNS) {'
+    const KILL43 = 'if (!b) at.flipHold = false'
+    const MARG43 = 'Math.abs(at.flipRot) < flipCap - FLIP_SLACK - padDeg'
+
+    ok('#3941 slice 43 the law is one site — clamp/extend/kill/margin are each exactly one line in sim.js, and the single-flip economy is byte-identical (flipPts(1)=80, flipName(1)=Flip, margin 360−60=300)',
+        simRaw43.split(CLAMP43).length - 1 === 1
+        && simRaw43.split(EXT43).length - 1 === 1
+        && simRaw43.split(KILL43).length - 1 === 1
+        && simRaw43.split(MARG43).length - 1 === 1
+        && flipPts(1) === TRICK_PTS.Flip && flipName(1) === 'Flip'
+        && FLIP_DEG - FLIP_SLACK === 300 && flipPts(2) === 160 && flipName(2) === 'Double Flip' && FLIP_MAX_TURNS === 2)
+
+    const mut43 = MUT === 'nocatch' ? simRaw43.replace(CLAMP43, 'if (Math.abs(at.flipRot) < cap) at.flipRot += stepDeg * at.flipDir')
+        : MUT === 'noextend' ? simRaw43.replace(EXT43, 'if (false) {')
+            : MUT === 'holdnope' ? simRaw43.replace(KILL43, 'if (false) at.flipHold = false')
+                : MUT === 'marginflat' ? simRaw43.replace(MARG43, 'Math.abs(at.flipRot) < FLIP_DEG - FLIP_SLACK - padDeg')
+                    : simRaw43
+    const S43 = mut43 === simRaw43
+        ? { makeGame, step }
+        : await import('data:text/javascript;base64,' + Buffer.from(mut43
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // pop an ollie on the flat run-up and ride the B through the air however b() asks
+    const flipRun = (bFn) => {
+        const s = S43.makeGame(3, 'run'); s.phase = 'play'
+        s.x = -2; s.z = -8; s.y = 0; s.vy = 0; s.heading = Math.PI / 2; s.speed = 6
+        let maxRot = 0, ext = 0, maxTurns = 0
+        const ev = []
+        const says = new Set()
+        let lastMsg = ''
+        S43.step(s, { left: false, right: false, up: false, down: false, a: true, b: false })   // pop
+        for (let t = 0; t < 90 && s.air; t++) {
+            const g = { left: false, right: false, up: false, down: false, a: false, b: !!bFn(t) }
+            const n0 = s.events.length
+            S43.step(s, g)
+            ev.push(...s.events.slice(n0))
+            if (s.msg && s.msg !== lastMsg) { says.add(s.msg); lastMsg = s.msg }
+            if (s.airTrick) { maxRot = Math.max(maxRot, Math.abs(s.airTrick.flipRot)); ext += s.events.slice(n0).filter((e) => e === 'flip:extend').length }
+            maxTurns = Math.max(maxTurns, stateOf(s).airFlipTurns)
+        }
+        return { s, maxRot, ext, maxTurns, ev: ev.join(' '), says, phase: s.phase }
+    }
+    const INX = { left: false, right: false, up: false, down: false, a: false, b: false }
+    const landDouble = (fr) => {
+        const s = S43.makeGame(3, 'run'); s.phase = 'play'
+        Object.assign(s, { x: 6, z: -8, y: 0.005, heading: Math.PI / 2, speed: 4, vy: -0.5, air: true, airVXZ: 4, airTrick: { t: 0.5, grab: null, flip: 1, flipDir: 1, flipRot: fr, spin: 0, spinDir: 0, rot: 0, flipTurns: 2, flipHold: false } })
+        for (let t = 0; t < 10 && s.air; t++) S43.step(s, INX)
+        return { tumbled: s.phase === 'tumble', ev: s.events.join(' ') }
+    }
+
+    // the completion law: a tapped flip rotates ONE turn and stops flat — the
+    // board never over-rotates past the trick it gets paid for.
+    ok('#3941 slice 43 THE CATCH — a tapped flip clamps ON 360° and freezes flat for the rest of the air (no over-rotation), then pays Flip exactly as before',
+        (() => {
+            const r = flipRun((t) => t === 0)
+            return r.maxRot === 360 && r.ext === 0 && r.phase === 'play'
+                && /trick:Flip:/.test(r.ev) && !/Double/.test(r.ev)
+        })())
+
+    // the hold idiom (slice 37 at 360° granularity): B continuous from the kick
+    // asks again at the catch — exactly once, and the double pays its own rung.
+    ok('#3941 slice 43 hold through the catch — B continuous from the kick extends the flip exactly once (one flip:extend, the 720! announce lands), clamps ON 720, and banks Double Flip 160-raw (trick:Double Flip:1xx..2xx), clean landing',
+        (() => {
+            const r = flipRun((t) => t <= 60)
+            const m = r.ev.match(/trick:Double Flip:(\d+)/)
+            return r.maxRot === 720 && r.ext === 1 && r.says.has('720!') && r.phase === 'play'
+                && !!m && +m[1] >= 160 && !/trick:Flip:\d/.test(r.ev.replace(m[0], ''))
+        })())
+
+    // the cap: two turns is the whole ask (slice 38 ceiling doctrine) — holding
+    // forever never buys a third.
+    ok('#3941 slice 43 cap ×2 — holding B past both catches never extends a third time: exactly one flip:extend, rotation stops flat at 720',
+        (() => {
+            const r = flipRun(() => true)
+            return r.maxRot === 720 && r.ext === 1 && r.phase === 'play'
+        })())
+
+    // releasing before the catch kills the ask for the whole air — re-pressing
+    // later is dead (slice 38 kill law at flip granularity), the flip stays a
+    // paid single.
+    ok('#3941 slice 43 release kills the hold — let B up before the catch, press it again mid-second, and the air still catches at 360 paying a plain Flip (re-press is dead)',
+        (() => {
+            const r = flipRun((t) => (t >= 0 && t <= 4) || t >= 20)
+            return r.maxRot === 360 && r.ext === 0 && r.phase === 'play' && /trick:Flip:/.test(r.ev)
+        })())
+
+    // the bail margin RIDES the turns: mid-second concrete is a bail, and the
+    // double keeps the same 60° slack at its own boundary (660 − pad).
+    ok('#3941 slice 43 the margin rides the turns — landing a demanded double at 500° eats it (BAILED, all-or-nothing like the single), while 680° rides clean on the same 60° slack and banks Double Flip',
+        (() => {
+            const short = landDouble(500)
+            const clean = landDouble(680)
+            return short.tumbled && !short.ev.includes('trick:Double')
+                && !clean.tumbled && clean.ev.includes('trick:Double Flip:')
+        })())
+
+    // the state tell (read = commit for HUD/sensors): live turn count, additive.
+    ok('#3941 slice 43 the tell reads it — stateOf().airFlipTurns names the demanded turns WHILE the board is turning (1 for a tap, 2 for a held double) and 0 outside a flip',
+        (() => {
+            const tap = flipRun((t) => t === 0)
+            const dbl = flipRun(() => true)
+            const s0 = makeGame(5, 'run'); s0.phase = 'play'
+            return tap.maxTurns === 1 && dbl.maxTurns === 2 && stateOf(s0).airFlipTurns === 0
+        })())
+
+    // demo silence: no bot line ever holds B through a catch (search taps one
+    // word-tick, planner taps once and latches) — pins byte-identical, five seeds.
+    ok('#3941 slice 43 invisible to the demo — witness v0 19530/t1035 and searched v3 20602/t1276 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip)',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
+            const ev = s.events.join(' ')
+            return s.score === 19530 && s.tick === 1035 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+        }) && [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
+            const ev = s.events.join(' ')
+            return s.score === 20602 && s.tick === 1276 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }))
 }
 
