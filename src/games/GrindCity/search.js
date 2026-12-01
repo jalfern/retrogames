@@ -17,10 +17,50 @@
 // proven through the same rollout — the thinking loop says 360! 540! 720! for
 // real.
 
-import { step, unpackIn, CARVE, TURN } from './sim.js'
+import { step, unpackIn, CARVE, TURN, PLANT_SLOPE, PLANT_SPEED } from './sim.js'
 import { WP } from './planner.js'
 
 const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts ride 60 Hz)
+
+// #3941 slice 46 — TEACH THE PLANT. v3 rides the park's SECOND LINE, the one
+// no classic loop ever rides. The first draft spent the drop-in's speed on the
+// plant and then starved the gap: trench flight needs ~7.5 m/s AT the kicker,
+// the plaza caps driven speed at PUSH_CAP 6.5, and measured 5.7 at the lip left
+// the flight short of the far lip — energy, not steering; no route-shape closes
+// it. So the line RESHAPES around the physics: the gap keeps the classic's fuel
+// (the witness's own first legs: drop-in → T → kicker → trench at ~8), and the
+// plant gets the park's second speed source — the pipe's EAST RIM exit hands
+// back ~what the drop-in paid in (~8 m/s at rim height) — aimed SOUTH instead
+// of at the plaza: a left carve in the flat corridor between the trench's north
+// lip (z=4) and the quarterpipe's toe (z≈8) carries ~6 into the base, the face
+// shows slope ≥0.70 @ speed ≥3.0, and the plant converts the climb into a pop
+// that pays on the transition it lands back on (a REVERT chains behind it — the
+// attract says WALL PLANT for real, and the roll-out proves it before the press).
+// Roof-cresting the plant is this line's honest gap (README): cresting wants
+// ~6.5 m/s AT the press; the gap-first line feeds the gate ~3.3 — the ledger,
+// not a steering miss. Letters are order-free (slice 24: the win fires at
+// whatever letter lands last; S rides the drop-in, T the run-up, E the gap
+// landing, K the pipe floor, A closes after the wall). planner.js stays
+// byte-identical — WP, the witness line, the rail/spot choreography are the
+// planner's, none of them moves.
+const WP_V3 = [
+    { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
+    { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
+    { x: 4, z: 3.2, r: 1.5 },       // kicker lip — launch the trench on drop-in speed
+    { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
+    { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
+    { x: -35, z: -3.8, r: 1.2 },    // letter K at the U-turn apex on the floor
+    { x: -44, z: 0, r: 2.4 },       // far coping — pop (slice-46's grab fix pays it), the U-turn reverses east
+    { x: -25, z: -2, r: 3.0 },      // exit the pipe EAST over the rim — ~8 m/s back out
+    { x: -17, z: 7.0, r: 1.6 },     // carve left in the flat corridor (trench lip z=4,
+                                    // wall toe z≈8) — southbound at ~6 into the quarterpipe base
+    { x: -15.2, z: 13.6, r: 1.0 },  // INTO the face — slope crosses PLANT_SLOPE at z≈11.2;
+                                    // consumed during the plant's climb/air leg
+    { x: -15.7, z: 16.5, r: 1.8 },  // roof deck — reached riding up after the plant pays (the crest line)
+    { x: -14.5, z: 11.5, r: 2.2 },  // roll over the north crest: the face pays ~8 m/s, northbound
+    { x: -12, z: -1, r: 1.9 },      // letter A — the closing letter, the win fires here
+    { x: -2, z: 12, r: 5.0 },      // cruise tail
+]
 
 // #3941 slice 40 — schedule steer is AUTHORITY, not an OR. When a word names a
 // direction, it replaces the waypoint steer for that tick (drive() homes on the
@@ -55,7 +95,7 @@ export function makeSearchBot(start = {}) {
         i: start.i ?? 0, cool: 0, rc: 0, nSearch: 0, nCommit: 0,
         wasAir: false, wasGrind: false,
         sched: null, sc: 0,          // committed overlay words
-        mDone: false, rDone: false, cDone: false, gDone: false,
+        mDone: false, rDone: false, cDone: false, gDone: false, pDone: false,
     }
 }
 
@@ -72,15 +112,16 @@ export function drive(s, bot) {
         bot.wasGrind = true
         return pad
     }
-    if (bot.wasGrind && !s.grind) { bot.wasGrind = false; if (bot.i === 7) bot.i = 8 }
+    // slice-46: the v3 second-line carries no rail leg — a post-grind waypoint
+    // skip would jump the letter order; the route advances honest on arrival.
     if (s.x <= -43.5 && Math.cos(s.heading) < -0.05) {
         pad.right = true
         if (s.lastSlope > 0.18 && !s.air) pad.b = true
         return pad
     }
-    if (bot.i === 5 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 6
-    if (bot.i < WP.length) {
-        const w = WP[bot.i]
+    if (bot.i === 6 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 7
+    if (bot.i < WP_V3.length) {
+        const w = WP_V3[bot.i]
         if (Math.hypot(s.x - w.x, s.z - w.z) < w.r) bot.i++
         const err = Math.atan2(w.z - s.z, w.x - s.x) - s.heading
         const e = ((err + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI
@@ -107,11 +148,18 @@ export function drive(s, bot) {
 
 // ── candidate schedules ────────────────────────────────────────────────────
 // Words are packIn layouts (a=16, b=32) so merge/rollback is one number.
+// #3941 slice 46 — the grab gets its own edge PAST the sim's 0.05 s air gate:
+// the old release was 2 ticks, so the re-press landed on at.t = 3·(1/60) =
+// 0.049999… — strictly below `at.t > 0.05` (sim.js) — and the press then HELD,
+// so no later tick ever rose. Every v3 grab therefore paid 0 and every pop
+// priced understated (measured: coping candidates pts=0). The witness's own
+// choreography releases 13 ticks (planner.js seq 1..13, press at 14); mirror
+// that spacing here — proof now prices the grab the rider actually catches.
 const popSched = (off, grab, flip) => {
     const w = []
     for (let t = 0; t < off; t++) w.push(0)
     w.push(16)                       // ollie (A edge)
-    w.push(0, 0)                     // release — the grab needs its own edge
+    w.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)   // release — clear the grab gate, then edge
     if (grab) for (let t = 0; t < 24; t++) w.push(16)
     w.push(0)
     if (flip) { w.push(0, 0, 32, 0) }   // flip tap mid-air
@@ -147,6 +195,7 @@ function candidates(s, bot) {
     // of the far lip, stalls in the hole). The offsets then search up the
     // lip so the searched line keeps the letter-E approach the witness rides.
     if (bot.i === 2 && !s.air && !s.grind && !s.manual && s.z > 1.6 && s.z < 3.6 && s.speed > 3.5 && !bot.gDone) {
+        // (i===2 = the kicker waypoint is the target — the planner's own gate index)
         const c = []
         for (const off of [0, 3, 6, 9]) { c.push(popSched(off, true, false)); c.push(popSched(off, true, true)) }
         // PROVEN AIR: a gap plan commits only if the rollout actually clears the
@@ -154,18 +203,37 @@ function candidates(s, bot) {
         // than waiting one more search tick on the pumping kicker face.
         return { kind: 'gap', cands: c, hz: 320, need: 'gap' }
     }
-    if (bot.i === 5 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
+    // #3941 slice 46 — THE PLANT candidate. The route (WP_V3) parks the thinker
+    // mid-climb; this fires on the sim's OWN gate, spelled in raw state:
+    // grounded, `lastSlope ≥ PLANT_SLOPE` (sim.js sets lastSlope = slope on the
+    // very ground tick the ollie branch prices — the same quantity the plant
+    // answers to), `speed ≥ PLANT_SPEED` (you drive into a wall; a crawl is not
+    // a plant). Candidates are 1-tick A edges at 0–3 ticks — press now, or let
+    // the face keep steepening and re-think (rc=4): the window is the wall's.
+    // hz 240 so the commit sees the WHOLE convert: the climb popped into vy,
+    // the crest clearance, the banked WallPlant at the clean landing (pay()
+    // line 663 — a bail returns null and dies by the law every air obeys),
+    // and the clock the KEEP-scrubbed ride costs after it.
+    if (bot.i === 9 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.pDone) {
+        const c = []
+        for (const off of [0, 1, 2, 3]) {
+            const w = []
+            for (let t = 0; t < off; t++) w.push(0)
+            w.push(16)                       // A rising edge on the wall
+            w.push(0)
+            c.push(w)
+        }
+        return { kind: 'plant', cands: c, hz: 240 }
+    }
+    if (bot.i === 6 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
         const c = []
         for (const off of [0, 2, 4, 6]) { c.push(popSched(off, true, false)); c.push(popSched(off, true, true)) }
         c.push(popSched(2, false, false))
         return { kind: 'coping', cands: c, hz: 320 }
     }
-    if (bot.i === 7 && !s.air && !s.grind && s.speed > 4 && Math.hypot(s.x - WP[7].x, s.z - WP[7].z) < 4.0 && !bot.rDone) {
-        const c = []
-        for (const off of [0, 2, 4, 6, 8]) c.push(popSched(off, false, false))
-        // PROVEN AIR again: a rail pop commits only when the rollout LATCHES.
-        return { kind: 'rail', cands: c, hz: 180, need: 'grind' }
-    }
+    // slice-46: the rail candidate retires from v3's line. Its pop sits on the
+    // pipe-exit leg, and the grind bleeds the ~9 m/s the trench flight needs —
+    // v3's showcase is the PLANT (the rail loops v4/v5 keep their own demo).
     // manual off a landing: press inside the grace window, hold, release.
     // #3941 slice 40: the ladder rungs join the candidate space — the plain
     // manuals keep their moments (order is first-max, ties fall earlier), and
@@ -350,6 +418,7 @@ export function searchPad(s, bot) {
                 if (trig.kind === 'gap') bot.gDone = true
                 if (trig.kind === 'coping') bot.cDone = true
                 if (trig.kind === 'rail') bot.rDone = true
+                if (trig.kind === 'plant') bot.pDone = true
                 if (bot.sched.length <= 1) bot.sched = null
                 const p = drive(s, bot)
                 if (!s.grind && !s.stall) {

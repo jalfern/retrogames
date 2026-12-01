@@ -2621,3 +2621,50 @@ pulled in rather than blocked, so free-cam stays free.
   `art.js`, never stored on sim), so the pack is JSON-exact: the contract now
   ships `snapshot()`/`restore(s)` (#381 double-restore law) and the cabinet
   waits a run across the page — see "Waiting line" above.
+
+
+## Teach the plant (#3941 slice 46): the attract plants for real
+
+The plant verb (#3941 slice 35) lived behind the play gate for eleven slices:
+no attract loop ever reached slope 0.70 at 3 m/s, so `WALL PLANT` was a word
+the player could earn but never see. Slice 46 gives the thinker (v3) a route
+that earns it honestly and fixed the two economy bugs that hid along the way.
+
+- **Route shape (search.js WP_V3):** drop-in → T → kicker → GAP on the
+  classic's own fuel (~8 m/s, PROVEN AIR unchanged) → E → pipe mouth → K at
+  the floor apex → far-coping POP (Nosegrab + Big Air, the first attract to
+  fund it — see the grab fix) → REVERT → east rim exit with ~8 m/s → carve
+  south through the corridor between the trench lip (z=4) and the quarterpipe
+  toe (z≈8) → the PLANT at z≈11.5 (slope 0.71) → pays on the transition it
+  lands back on → REVERT → ride up over the crest, roll the north face back
+  down (~8 m/s northbound) → letter A closes, win t=1892 score 26292,
+  deterministic on every seed probed (7/3/11/23/42/99/101/125/999 identical).
+- **Why plant-first died:** the first draft dived the quarterpipe straight off
+  the drop-in (plant proven, lands the roof) — and then starved the gap: the
+  trench flight needs ~7.5 m/s at the kicker, the plaza caps driven speed at
+  PUSH_CAP, and the pipe's rim exit hands back only entry speed. 5.7 m/s at
+  the lip landed ~0.6 m short — energy, not steering. Letters being order-free
+  (slice 24) is what lets the gap keep the fast first lap and A close late.
+- **The grab edge bug (fixes EVERY searched air):** popSched released A for
+  only 2 ticks, so the grab re-press landed at `at.t` = 3·(1/60) = 0.0499… —
+  strictly *below* the sim's `at.t > 0.05` gate — and then HELD, so no later
+  tick ever rose. Every v3 grab silently priced at 0 pts, which is also why
+  the coping pop never committed (its value was 0-grab-priced). The planner's
+  own choreography releases 13 ticks (seq 1..13, press at 14); search.js now
+  mirrors that spacing. Indy over the trench, Nosegrab off the coping.
+- **Honest gaps left:** the roof-crest plant (plant the face, land ON the deck)
+  needs ~6.5 m/s at the press; the gap-first line feeds the gate ~3.3 — the
+  first draft proved the drop-in can pay it but then the gap goes unpaid; the
+  park physics carry both, one lap cannot. The 2.5 m roof elevator still shows
+  (the line rides down it), just plant-to-roof stays player-only.
+- **Harness:** grindcheck ALL GREEN re-ground — searched pin 20602/t1276 →
+  26292/t1892 (all searched laws carry this amendment's reason), witness v0
+  19530/t1035 byte-identical (planner.js untouched byte-for-byte). Commits
+  re-pinned at 262/331/957/1400 (gap, Manual720, coping pop, plant); gap
+  margin re-measured 890 pts over the runner-up, plant commits at +4160 vs
+  its own base. New slice-46 laws: plant gate is the sim's own constants,
+  proven-before-pressed, plant+pays once per run five seeds, classics never
+  plant, grab edge past the air gate. Mutants `plantgate` (gate→false) and
+  `grabedge` (release back to 2) both caught. The slice-31 press-invariant
+  now counts `plant` as a third verb that may act on a commit tick.
+
