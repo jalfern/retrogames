@@ -16,6 +16,63 @@ import { attractFrame, DIM } from './attract.js'
 // zigzag, barrel arcs, zero deaths — and any other key, pad push or tap
 // takes over from exactly where the watcher left the runner.
 
+// #4318 art pass — the attract title in original block capitals. macOS Chrome
+// maps `monospace` to Courier, so the old fillText drew the biggest element in
+// the frame in hairline serifs: out of era for a 1981-cabinet look and
+// platform-dependent. The cabinet's attract letters are chunky blocks, so we
+// draw our own: a 7-row bitmap per glyph at an integer cell size on the
+// 224×256 world canvas (crisp through any integer-ish upscale), red with a
+// dark drop-shade. Original arrangement, generated in code (docs/ART.md).
+const TITLE_GLYPHS = {
+    D: [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
+    O: [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+    N: [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+    K: [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
+    E: [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+    Y: [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
+    G: [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
+    ' ': null,
+}
+const TITLE_COLS = 5 // bitmap columns per glyph
+const TITLE_ROWS = 7 // bitmap rows per glyph
+const TITLE_TRACK = 1 // letter tracking, in cells
+const TITLE_SPACE = 3 // the word space, in cells
+
+function titleCells(text) {
+    let cells = 0
+    for (const ch of text) cells += (ch === ' ' ? TITLE_SPACE : TITLE_COLS + TITLE_TRACK)
+    return cells - TITLE_TRACK
+}
+
+// Draw `text` centred on (cx, cy) as block capitals; cell = integer px.
+function drawBlockTitle(ctx, text, cx, cy, col, shade) {
+    const p = Math.max(2, Math.min(
+        Math.floor((GW * 0.9) / titleCells(text)),
+        Math.floor((GH * 0.15) / TITLE_ROWS),
+    ))
+    const w = (titleCells(text)) * p
+    let x = Math.round(cx - w / 2)
+    const top = Math.round(cy - (TITLE_ROWS * p) / 2)
+    for (const ch of text) {
+        const g = TITLE_GLYPHS[ch]
+        if (g) {
+            for (let r = 0; r < TITLE_ROWS; r++) {
+                for (let c = 0; c < TITLE_COLS; c++) {
+                    if (!(g[r] & (1 << (TITLE_COLS - 1 - c)))) continue
+                    const px = x + c * p
+                    const py = top + r * p
+                    ctx.fillStyle = shade // drop-shade peeks right…
+                    ctx.fillRect(px + p, py, p, p)
+                    ctx.fillRect(px, py + p, p, p)
+                    ctx.fillStyle = col
+                    ctx.fillRect(px, py, p, p)
+                }
+            }
+        }
+        x += (ch === ' ' ? TITLE_SPACE : TITLE_COLS + TITLE_TRACK) * p
+    }
+}
+
 const DonkeyKongGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -811,6 +868,12 @@ const DonkeyKongGame = () => {
                 ctx.fillRect(0, 0, GW, GH)
                 ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, GW, GH)) {
+                    if (l.text === 'DONKEY KONG') {
+                        // #4318 — block capitals, not the serif `monospace`
+                        // fallback (macOS Chrome renders monospace as Courier).
+                        drawBlockTitle(ctx, l.text, l.x, l.y - l.size * 0.35, l.col, '#4d0808')
+                        continue
+                    }
                     ctx.font = `${l.size}px monospace`
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
