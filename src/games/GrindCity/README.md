@@ -3081,3 +3081,46 @@ witness (19530/t1035) are byte-identical, and every pin stands.
   feed lands at ~3.7 on the mid-face; the crest plant is the second line's
   verb, players' only); the two south hoard gems stay player-only; landing
   absorption stays pinned ≥ 2.30 (physics).
+
+## The roof line, riding (#3941 slice 53): the attract takes the deck and its gems
+
+- **The deck had a prize and a doorstep.** Since #3246 the roof deck carried
+  four gems along z = 18 — the second line's payoff — while wp 16 parked the
+  attract on the deck's NOSE (z 16.5): the QP plant pop carried the rider to
+  z ≈ 16.4, and wp 17 (−14.5, 11.5) turned it home before the gem row ever
+  entered its reach. Measured first (rule 8): the plant pays back onto the
+  face at ~2.5 m/s and the pop's carry leaves 2.5–2.9 m/s ON the deck — and
+  drive()'s own push law (flat, < 5 m/s) keeps a deck rider at 2.3–4 m/s.
+  The deck was never unreachable; the ROUTE just never asked for it.
+- **The ROUTE, not the physics.** wp 16 now asks for the gem row itself
+  (−16, 18, r 1.2 — the old r 1.8 at z 16.5 caught the nose and skipped the
+  row) and a NEW wp 17 runs the coping west to (−21, 18). The attract rides
+  the park's second line for ~115 ticks and banks its two middle gems:
+  **28446/t2360**, five seeds identical, +200 at t2066/t2151. The pin moved
+  for GEMS, not for a press — the witness stays **19530/t1035** byte-frozen
+  (planner.js and sim.js untouched; wp16/17 live only in search.js's WP_V3).
+- **Why only two of the four.** A wp must catch the ROW: probed, a shallow
+  wp (−24, 18, r 2.0) caught the deck at z ≈ 16, spent +194 ticks and banked
+  NOTHING (28246/t2439) — the row is the prize or the leg is dead weight.
+  Reaching −26 after the west wp still rides (probed three-gem line
+  28546/t2475) but pays the same +100 with another ~115-tick crawl — the
+  lengthening-crawl ledger slice 48 refused when it dropped the south hoard
+  pair; the attract banks two of the row and the flanks stay player-only —
+  an honest ledger, not an oversight.
+- **The crest plant stays player-only, and the tripwire says so.** Slice 52's
+  law is one press-tick away and v3 still never sees it: the searched press
+  sits at z ≈ 11.5/slope 0.72 (wall branch) and the pump-fed crawl reaches
+  the coping at **2.32 m/s** (≤ 1.8 on slice 52's nose wp; both under
+  PLANT_SPEED 3.0). Lip-band candidates (offsets reaching z 12.6+) were
+  probed on the live line: they never beat the base on the value law, so the
+  attract presses where it always did. The slice-52 tripwire row carries the
+  new pins and the reason.
+- **Harness:** grindcheck **ALL GREEN** (+1 law: wp source shape + five-seed
+  gem-row proof — bits 2|1 banked at t2066/t2151, bits 0|3 (−26/−11, 18)
+  never set, maxZ ≥ 17.8, slowest grounded deck tick ≥ 2.2 m/s, plants stay
+  exactly two, line 28446/t2360). Pin family re-grounded (~20 rows; the
+  slice-47 hoard row re-grounded 5→7 gems with the two new rows' ledger; the
+  slice-52 tripwire re-grounded with its reason). Mutant `roofwp` (wp 16 back
+  on the nose, west leg deleted) caught — exactly 1 red. Plant family
+  re-swept for the new route: plantkeep, plantgate, plantpay, plantgain,
+  hoardline, grabedge, apron, rake — all caught.
