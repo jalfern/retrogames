@@ -244,6 +244,26 @@ for (const game of ['QBert', 'Tetris', 'Joust']) {
   ok(real <= r.height - padTop, `real canvas clears the chip stack (bottom-anchored top = ${r.height - real} >= ${padTop})`)
 }
 
+// --- 22. #4433 source gate: SHORT ORDER SHOUT reserves the chrome band ---
+// The canvas was CSS-sized min(100%, 960px) against the full viewport, so the
+// drawn HUD band (SHORT ORDER / clock / ticket rail, canvas y 6-38) sat under
+// the FEEDBACK pill and the WATCH pill at every window (#3688/#3916 doctrine).
+// The wrap pads its top by the band and resize caps the box by the space below
+// it (#4373 shape, Contra's #4377). Source pins + a computed mutant, no browser.
+{
+  const src = readFileSync(new URL('../src/games/ShortOrderShout/index.jsx', import.meta.url), 'utf8')
+  ok(/paddingTop: 'calc\(6\.5rem \+ var\(--sat, 0px\)\)'/.test(src), 'SOS pads the stage top by the chrome band (+ notch)')
+  ok(/const padTop = parseFloat\(getComputedStyle\(wrap\)\.paddingTop\) \|\| 0/.test(src), 'SOS resize reads the resolved top padding')
+  ok(/const sw = Math\.min\(r\.width, 960, \(r\.height - padTop\) \* CANVAS_W \/ CANVAS_H\)/.test(src), 'SOS box is capped by the space below the band')
+  ok(!/width: 'min\(100%, 960px\)'/.test(src), 'the canvas never returns to a bare viewport-width CSS size (#4433 collision)')
+  const r = { width: 1280, height: 720 }
+  const padTop = 104 // 6.5rem — clears WATCH (y56-100)
+  const real = Math.floor(Math.min(r.width, 960, (r.height - padTop) * 320 / 224) * 224 / 320)
+  const mutant = Math.floor(Math.min(r.width, 960) * 224 / 320)
+  ok(mutant > real, `ignore-band mutant fills past the chip stack (mutant ${mutant} > real ${real}) — the bug`)
+  ok(real <= r.height - padTop, `real canvas clears the chip stack (needed ${padTop}, got ${r.height - real})`)
+}
+
 // --- Summary ---
 const total = pass + fail
 console.log(`fitcanvascheck: ${pass}/${total} pass, ${fail} fail`)

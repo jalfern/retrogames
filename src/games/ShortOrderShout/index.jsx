@@ -50,6 +50,7 @@ const ATTRACT_MSGS = [
 
 export default function ShortOrderShout() {
     const canvasRef = useRef(null)
+    const wrapRef = useRef(null)
     const [paused, setPaused] = useState(false)
     const pausedRef = useRef(false)
     pausedRef.current = paused
@@ -144,6 +145,33 @@ export default function ShortOrderShout() {
             canvas: () => canvasRef.current,
         }
     }
+
+    // #4433 (#3688/#3916 doctrine, #4373 shape): chrome owns the top band —
+    // ARCADE y12-38 + FEEDBACK y44-70 (left), PAUSE/PADS mirror, WATCH pill
+    // y56-100 (right). The canvas was CSS-sized to `min(100%, 960px)` and
+    // centred against the full viewport, so the drawn HUD (SHORT ORDER / the
+    // clock / the ticket rail) sat UNDER the chips at every window — the
+    // FEEDBACK pill clipped the title mid-glyph. The wrap pads its top by the
+    // band (+ notch) and this resize caps the box by the space below it, so
+    // the canvas top lands clear of the chip stack at every viewport. The
+    // bottom-hint/voice rows keep their slack (canvas ends above the footer).
+    // Layout-only: no gameplay, controls or difficulty change.
+    useEffect(() => {
+        const cvs = canvasRef.current
+        const wrap = wrapRef.current
+        if (!cvs || !wrap) return undefined
+        const resize = () => {
+            const r = wrap.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            const padTop = parseFloat(getComputedStyle(wrap).paddingTop) || 0
+            const sw = Math.min(r.width, 960, (r.height - padTop) * CANVAS_W / CANVAS_H)
+            cvs.style.width = `${Math.floor(sw)}px`
+            cvs.style.height = `${Math.floor(sw * CANVAS_H / CANVAS_W)}px`
+        }
+        resize()
+        window.addEventListener('resize', resize)
+        return () => window.removeEventListener('resize', resize)
+    }, [])
 
     useEffect(() => {
         const cvs = canvasRef.current
@@ -1615,10 +1643,10 @@ export default function ShortOrderShout() {
     const game = GAMES.find((g) => g.label === 'SHORT ORDER SHOUT')
 
     return (
-        <div className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none">
+        <div ref={wrapRef} className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none" style={{ paddingTop: 'calc(6.5rem + var(--sat, 0px))' }}>
             <canvas
                 ref={canvasRef}
-                style={{ imageRendering: 'pixelated', width: 'min(100%, 960px)', touchAction: 'none' }}
+                style={{ imageRendering: 'pixelated', touchAction: 'none' }}
                 aria-label="Short Order Shout"
             />
             {paused && game && <PauseOverlay game={game} onResume={() => setPaused(false)} />}
