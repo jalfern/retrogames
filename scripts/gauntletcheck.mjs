@@ -169,6 +169,28 @@ console.log('minimap')
     ok(new Set([0, 4, 8, 12].map((t) => mm.stairsPulse(2, t))).size === 3 && mm.stairsPulse(1, 8) === 1, 'minimap: the pulse dims and peaks', [0, 1, 2, 3, 4].map((t) => mm.stairsPulse(1, t)).join(','))
 }
 
+// ---------------------------------------------- minimap explored-area contrast ----
+// #4298 (art pass): the RIGHT-column map painted explored FLOOR as faint grey on
+// a near-black panel, so the walked corridors didn't separate from the void at a
+// glance. The floor band is lifted off the ink and the map wears a border. Prove
+// the separation stays in the render, not just this session: read the live source
+// and assert the explored-floor colour sits above the panel-ground colour.
+console.log('minimap contrast (#4298)')
+{
+    const jsx = readFileSync('src/games/Gauntlet/index.jsx', 'utf8')
+    const mPanel = jsx.match(/ctx\.fillStyle = '#([0-9a-fA-F]{6})'\s*\n\s*ctx\.fillRect\(px - 2, py - 2/)
+    const mFloor = jsx.match(/: ch === 't' \? '#[0-9a-fA-F]{6}' : '#([0-9a-fA-F]{6})'/)
+    // luminance of a #rrggbb hex
+    const lum = (h) => { const n = parseInt(h, 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 }
+    const panel = mPanel ? mPanel[1] : null, floor = mFloor ? mFloor[1] : null
+    ok(!!panel && !!floor, 'minimap: panel-ground and explored-floor colours read', `${panel} / ${floor}`)
+    const gap = floor && panel ? lum(floor) - lum(panel) : -1
+    // the floor must read clearly lighter than the panel void it sits on
+    ok(gap >= 0.12, 'minimap: explored floor separates from the panel void (#4298)', floor && panel ? `Δlum ${gap.toFixed(3)} floor#${floor} panel#${panel}` : 'unparsed')
+    // the map area wears its own border (a strokeRect inside the panel)
+    ok(/ctx\.strokeStyle\s*=[\s\S]{0,80}?ctx\.strokeRect\(px - /.test(jsx) || /ctx\.strokeRect\(px - [\d.]+, py - [\d.]+, W \* s/.test(jsx), 'minimap: the map wears a frame (#4298)', 'no border strokeRect in the map block')
+}
+
 // ---------------------------------------------------------------- select ----
 // The character-select cards: one definition (select.js) feeds both the
 // painter and the touch test, and a tap must always land where the pixels
@@ -1101,6 +1123,8 @@ if (process.argv.includes('--mutate')) {
         // the guest (selfEnt() === gs.partner) blinds the world to the host.
         ['#554 world reverts to the partner-only guard', 'src/games/Gauntlet/index.jsx', '            const other = otherEnt()\n            if (other && !other.down) {', '            const other = gs.partner && selfEnt() !== gs.partner ? gs.partner : null\n            if (other && !other.down) {'],
         ['#554 minimap drops the other hero', 'src/games/Gauntlet/index.jsx', 'const mo = otherEnt()', 'const mo = null'],
+        ['#4298 explored floor sinks back into the ink', 'src/games/Gauntlet/index.jsx', ": ch === 't' ? '#7d5233' : '#26374f'", ": ch === 't' ? '#7d5233' : '#0a1220'"],
+        ['#4298 the map border is removed', 'src/games/Gauntlet/index.jsx', "ctx.strokeStyle = '#3d4961'\n            ctx.strokeRect(px - 2.5, py - 2.5, W * s + 5, H * s + 5)", "ctx.strokeStyle = '#05050c'"],
         ['#554 HUD hides the other hero online', 'src/games/Gauntlet/index.jsx', 'hudOther && !hudOther.down && (gs.partnerHuman || net.role)', 'hudOther && !hudOther.down && gs.partnerHuman'],
         ['#554 shell stops routing through seat.js', 'src/games/Gauntlet/index.jsx', 'const otherEnt = () => otherHero(gs, net.role)', 'const otherEnt = () => null'],
         // anchor re-pinned 2026-11-06 (#601 main-fix): #1655 added the `pull`
