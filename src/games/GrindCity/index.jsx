@@ -1278,6 +1278,13 @@ const GrindCityGame = () => {
                 // 180 alone. No demoMark: no attract line ever extends (slice 38's
                 // player-only proof), so no loop may name it (slice 13's honesty).
                 else if (e === 'manual:extend') markBeat('manspin')
+                // #3941 slice 45: the flip and its double demonstrate at the
+                // BANK — the chips retire on `trick:Flip:` / `trick:Double Flip:`
+                // (paid events, plant:paid doctrine), never on the kick press,
+                // which a bail can undo. No demoMark: the attract never asks
+                // twice (slice 13's honesty law stands).
+                else if (e.startsWith('trick:Flip:')) markBeat('flip')
+                else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep

@@ -1186,6 +1186,14 @@ export function step(s, input, dt = 1 / 60) {
 
 /** JSON state for the contract + checks. */
 export function stateOf(s) {
+    // #3941 slice 45 — TEACH THE FLIP ask math (tells below): time-to-landing
+    // projected onto the surface UNDER the board (the very contact test land()
+    // runs at this instant), and the degrees the board can still spin at the
+    // flip rate (1020°/s — slice 43's own step) across it.
+    const at = s.air ? s.airTrick : null
+    const yRel = s.air ? Math.max(0, s.y - parkHeight(s.x, s.z)) : 0
+    const tLand = s.air ? (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * G * yRel))) / G : 0
+    const canSpin = 1020 * tLand   // deg still reachable at flip speed (#43's step)
     return {
         tick: s.tick, score: s.score, done: s.done, won: s.won,
         phase: s.phase, mode: s.mode, seed: s.seed,
@@ -1233,6 +1241,21 @@ export function stateOf(s) {
         // still alive.
         manualArm: s.manual ? !s.manual.spin && s.manual.t < 0.6 : false,
         manualHold: s.manual ? !!s.manual.hold : false,
+        // #3941 slice 45 — TEACH THE FLIP: the ask mirror + the two honest
+        // windows (slice 39's manualArm/manualHold doctrine at flip granularity).
+        // `airFlipHold` = B still alive from the kick (the flag slice 43's catch
+        // extends off); `flipAsk` = a flip still un-pressed and a FULL single
+        // rotation reaches its catch inside the projected air; `dflipAsk` = the
+        // ask is alive and a FULL second rotation reaches the second catch.
+        // Both thresholds are the CATCH (FLIP_DEG·turns) while the pay margins
+        // are catch − FLIP_SLACK − pad (lines in land()/latch above), so the
+        // chip sits strictly above danger: it never names a flip the air won't
+        // pay. Presentation-channel additive — hashState hashes the raw sim,
+        // so RUN_V, pins and the replay wire stay frozen.
+        airFlipHold: !!(at && at.flip && at.flipHold),
+        flipAsk: !!(at && !at.flip && canSpin >= FLIP_DEG),
+        dflipAsk: !!(at && at.flip && at.flipHold && (at.flipTurns || 1) === 1
+            && canSpin >= FLIP_DEG * FLIP_MAX_TURNS - Math.abs(at.flipRot || 0)),
         stall: !!s.stall,
         stallT: s.stall ? Math.round(s.stall.t * 100) / 100 : 0,
         stallBal: s.stall ? Math.round(s.stall.bal * 1000) / 1000 : 0,
