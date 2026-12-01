@@ -472,6 +472,11 @@ export const GAMES = [
     },
     {
         path: '/lode-runner',
+        // #4413 art pass — the bottom band is the game's own surface (the
+        // brick floor the runner stands on); the shared JALFERN.COM footer
+        // painted semi-transparent over it in both attract and play, so the
+        // entry opts the footer out (Frogger #3436 precedent).
+        footer: 'none',
         pad: { layout: 'stick', buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         added: '2026-10-11',
