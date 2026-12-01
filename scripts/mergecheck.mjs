@@ -77,7 +77,17 @@ emit() { if [[ -n "$jqexpr" ]]; then print -r -- "$1" | jq -r "$jqexpr"; else pr
    fi
  }
 case "$1" in
-  run) emit '[]' ;;
+  run)
+    # #4280 - FAKE_RUNS drives gh run list so a test can prove main-ok.sh reads
+    # the last DECIDED verdict: a newest cancelled row must not mask an older
+    # failure, and must never read as green on its own. Default stays the old [].
+    case "\${FAKE_RUNS:-empty}" in
+      cancel_then_fail)    emit '[{"conclusion":"cancelled","url":"c1"},{"conclusion":"failure","url":"f1"}]' ;;
+      fail_then_cancel)    emit '[{"conclusion":"failure","url":"f1"},{"conclusion":"cancelled","url":"c1"}]' ;;
+      green_after_cancel)  emit '[{"conclusion":"cancelled","url":"c1"},{"conclusion":"success","url":"s1"}]' ;;
+      all_cancelled)       emit '[{"conclusion":"cancelled","url":"c1"},{"conclusion":"skipped","url":"k1"}]' ;;
+      *)                   emit '[]' ;;
+    esac ;;
   pr)
     case "$2" in
       checks)
@@ -378,6 +388,29 @@ say('J — the API fallback cannot smuggle a red through (#3269): a failure conc
     ok((r.stdout + r.stderr).includes('#3269 fallback'), 'says the verdict came from the API');
     ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
     ok(git(['rev-parse', 'origin/main'], s.plumb, s.env).stdout.trim() === s.base, 'origin/main untouched');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('K — #4280 main-ok.sh reads the last DECIDED nightly verdict, not the newest row');
+{
+    // The freeze bypass, replayed: a fresh dispatch superseded the in-progress
+    // nightly, so the newest completed row was `cancelled` while the last real
+    // verdict was `failure`. The old `--limit 1` read answered "main ok" and three
+    // PRs merged. main-ok.sh must instead skip non-verdict runs to the last
+    // deciding one.
+    const s = buildSandbox('verdict', { withSquat: false });
+    const mainokp = path.join(s.lane, 'scripts', 'main-ok.sh');
+    let r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'cancel_then_fail' });
+    ok(r.status === 1 && (r.stdout + r.stderr).includes('MAIN RED'),
+       `newest cancelled masking a prior failure stays RED (#4280; got ${r.status})`);
+    r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'fail_then_cancel' });
+    ok(r.status === 1 && (r.stdout + r.stderr).includes('MAIN RED'),
+       `failure under a newer cancelled run still RED (got ${r.status})`);
+    r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'green_after_cancel' });
+    ok(r.status === 0 && r.stdout.includes('main ok'),
+       `a real green clears the freeze despite a newer cancelled row (#1358; got ${r.status})`);
+    r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'all_cancelled' });
+    ok(r.status === 0, `cancelled/skipped-only never wedges merges (#1358; got ${r.status})`);
     fs.rmSync(s.root, { recursive: true, force: true });
 }
 

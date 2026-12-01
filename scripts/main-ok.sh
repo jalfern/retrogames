@@ -7,7 +7,17 @@
 
 set -u
 REPO=${REPO:-jalfern/retrogames}
-latest() { gh run list --repo "$REPO" --workflow "$1" --branch main --status completed --limit 1 --json conclusion,url 2>/dev/null --jq '.[0] // empty'; }
+# #4280 — read the last DECIDED verdict, not merely the newest completed row.
+# A run that ended `cancelled`/`skipped` carries no verdict: a fresh dispatch that
+# supersedes an in-progress nightly lands as the newest `--status completed` row and,
+# under the old `--limit 1` read, answered "main ok" — masking the real failure still
+# governing main (three PRs merged 22:31–23:47 on 2026-11-30 while nightly
+# 46490360918 = failure was the last verdict). So take a window of completed runs and
+# pick the newest one that actually decided, from the verdict set {success, failure,
+# timed_out}. A cancelled run still never *wedges* merges (#1358) — it is skipped,
+# never treated as green.
+latest() { gh run list --repo "$REPO" --workflow "$1" --branch main --status completed --limit 20 --json conclusion,url 2>/dev/null \
+    | jq '[.[] | select(.conclusion == "success" or .conclusion == "failure" or .conclusion == "timed_out")][0] // empty'; }
 
 nightly=$(latest nightly.yml)
 if [[ -n "$nightly" ]]; then
