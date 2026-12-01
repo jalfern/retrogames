@@ -251,6 +251,22 @@ const MissileBattleGame = () => {
             ctx.fillStyle = b.alive ? '#9d7bff' : '#4a3355'
             ctx.beginPath(); ctx.moveTo(b.x - 10, CFG.groundY); ctx.lineTo(b.x, CFG.groundY - 12); ctx.lineTo(b.x + 10, CFG.groundY); ctx.closePath(); ctx.fill()
             if (b.alive) {
+                // #4380: the arcade bank silhouette — three launch tubes fanned
+                // toward the field the battery covers (left leans right, right
+                // leans left, centre straight up), each with a bright muzzle cap.
+                // Until this, bases were the same dome family as the cities and
+                // nothing on the skyline said *this shoots back*.
+                const tilt = i === 0 ? 2 : i === 2 ? -2 : 0
+                ctx.strokeStyle = '#cdb4ff'
+                ctx.lineWidth = 1
+                for (const dx of [-4, 0, 4]) {
+                    ctx.beginPath()
+                    ctx.moveTo(b.x + dx + 0.5, CFG.groundY - 7)
+                    ctx.lineTo(b.x + dx + tilt + 0.5, CFG.groundY - 13)
+                    ctx.stroke()
+                    ctx.fillStyle = '#e8dcff'
+                    ctx.fillRect(b.x + dx + tilt, CFG.groundY - 15, 2, 2)
+                }
                 ctx.fillStyle = '#e8dcff'
                 for (let k = 0; k < b.ammo; k++) ctx.fillRect(b.x - 9 + (k % 5) * 4, CFG.groundY - 3 - Math.floor(k / 5) * 3, 3, 2)
             }
