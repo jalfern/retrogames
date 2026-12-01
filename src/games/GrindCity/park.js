@@ -44,6 +44,19 @@ export const LEDGE_Y = 1.2
 export const SPOT = { x0: 15.5, x1: 21.0, bankZ0: -13.5, bankZ1: -9.5, lipZ: -5.5, footZ: -2.5 }
 export const SPOT_PAD = { x0: 15.5, x1: 21.0, z0: -2.5, z1: 1.0 }
 
+// THE APRON (#3941 slice 50): the east rim's graded run-off. A real bowl is
+// ringed by an apron — the poured transition that catches you off the coping
+// and keeps you MOVING — and this park's drain paid for the secret's existence:
+// the bowl pop lands east of the rim at ~2.5 m/s and the 20 m back to the
+// kicker was a push-crawl (slice 49's honest gap: park's slowest leg, mean
+// 4.86). So the SE rim sits on a bank: the landing arrives ~1.1 m above the
+// plaza and the ride-out converts it — geometry, not a constant. The shape
+// keeps three promises: it vanishes inside the hole (r3 ≥ ramp starts at the
+// rim, so the secret bowl and both plant gates are byte-identical), it stops
+// at x = 21.5 so THE SPOT's pad and rails never feel it, and it fades north
+// of z = 5.0 so the trench corridor and letter lanes stay plaza-flat.
+export const APRON_H = 1.1
+
 /** Park surface height at (x, z). Every feature blends to its neighbours. */
 export function parkHeight(x, z) {
     let h = 0
@@ -74,6 +87,14 @@ export function parkHeight(x, z) {
     // Secret bowl (#3246) — hidden east of the plaza, off every driven line
     const r3 = ((x - SECRET.x) / SECRET.r) ** 2 + ((z - SECRET.z) / SECRET.r) ** 2
     if (r3 < 1) h += SECRET.floor * Math.pow(1 - r3, 0.7)
+    // THE APRON (#3941 slice 50) — graded east run-off off the bowl's SE rim.
+    // The hole exclusion rides r3 itself: 0 at the rim, full height ~2.8 m past
+    // it, so the hole, its lip and both plant gates are untouched by
+    // construction — the bank is carved BY the hole, not around it. West edge at
+    // x = 21.5 (SPOT pad starts at 15.5 and the pad's own east boundary is
+    // 21.0); z fades out by 5.0 — the drain crosses the trench's north lane at
+    // x < 13, far west of the bank).
+    if (r3 > 1.02) h += APRON_H * ss(21.5, 31.5, x) * band(z, -6.5, -4.5, 3.4, 5.0) * ss(1.02, 1.3, r3)
     // THE SPOT (#3941 slice 21) — bank → ledge → down-3 stairs → manual pad,
     // east of the kicker. The x-ends fade with the same band the whole park
     // uses; every z-stage meets its neighbour at an equal height (top of the
