@@ -32,7 +32,7 @@ import { lowHpPulse, swordTrail, isDraining, deathTint } from './juice.js'
 import { warpGlow, nearArch, trapWarn, stunStars, teleColor, teleSpin, revealFade, debrisVel, DEBRIS_N, FX_TONES } from './fx.js'
 import { walkFrame, hitFlashAlpha, deathProgress } from './hero.js'
 import { torch, litColor, mortarTones, css, floorTones, FLOOR_AMBIENT } from './walls.js'
-import { cardCenter, heroAt } from './select.js'
+import { cardRect, heroAt, CARD_LAYOUT } from './select.js'
 import { attractFrame, DIM, INFO_MSGS, NET_MSGS } from './attract.js'
 import { p2From } from './p2input.js'
 import { slotPad, connectedSlots } from '../../utils/onePad'
@@ -1104,23 +1104,32 @@ const GauntletGame = () => {
                     if (!roomUp && demoBrainDropped && (gs.partnerMode || 'off') !== 'model') text('DEMO BRAIN UNSEATS AT HERO SELECT · PRESS M TO SEAT IT', CW / 2, 86, 7, '#5d7094')
                     HERO_ORDER.forEach((hk, i) => {
                         const hd = HEROES[hk]
-                        const cx = cardCenter(i)
+                        const L = CARD_LAYOUT
+                        // pixels a finger hits and pixels on screen are cardRect's;
+                        // the card body is drawn from it, never magic numbers (#403, #4299)
+                        const r = cardRect(i)
+                        const cx = r.x + r.w / 2
                         const sel = i === selectHero
                         ctx.fillStyle = '#0b0e18'
-                        ctx.fillRect(cx - 30, 108, 60, 78)
+                        ctx.fillRect(r.x, r.y, r.w, r.h)
                         ctx.strokeStyle = sel ? '#ffd23f' : '#3d4a66'
                         ctx.lineWidth = sel ? 2 : 1
-                        ctx.strokeRect(cx - 30, 108, 60, 78)
+                        ctx.strokeRect(r.x, r.y, r.w, r.h)
                         ctx.lineWidth = 1
-                        sprite(hk, cx, 130, 26, false)
-                        text(hd.name, cx, 156, 7, sel ? '#ffd23f' : '#cfd8ff', sel ? 4 : 0)
-                        text(`${i + 1}`, cx - 22, 120, 8, '#8fa3d8')
-                        ctx.fillStyle = '#301010'; ctx.fillRect(cx - 24, 162, 48, 4)
-                        ctx.fillStyle = '#e83a3a'; ctx.fillRect(cx - 24, 162, 48 * (hd.hp / 170), 4)
-                        ctx.fillStyle = '#101a33'; ctx.fillRect(cx - 24, 168, 48, 4)
-                        ctx.fillStyle = '#5dc8ff'; ctx.fillRect(cx - 24, 168, 48 * (hd.speed / 1.12), 4)
-                        ctx.fillStyle = '#12261a'; ctx.fillRect(cx - 24, 174, 48, 4)
-                        ctx.fillStyle = '#5dff8f'; ctx.fillRect(cx - 24, 174, 48 * (hd.arrow / 18), 4)
+                        sprite(hk, cx, L.artY, L.artSize, false)
+                        text(hd.name, cx, L.plateY, L.plateSize, sel ? '#ffd23f' : '#cfd8ff', sel ? 4 : 0)
+                        text(`${i + 1}`, cx - 22, L.digitY, 8, '#8fa3d8')
+                        const bars = [
+                            { frac: hd.hp / 170, row: L.barYs[0], col: '#e83a3a', bg: '#301010' },
+                            { frac: hd.speed / 1.12, row: L.barYs[1], col: '#5dc8ff', bg: '#101a33' },
+                            { frac: hd.arrow / 18, row: L.barYs[2], col: '#5dff8f', bg: '#12261a' },
+                        ]
+                        for (const { frac, row, col, bg } of bars) {
+                            ctx.fillStyle = bg
+                            ctx.fillRect(cx + L.barDX, row, L.barW, L.barH)
+                            ctx.fillStyle = col
+                            ctx.fillRect(cx + L.barDX, row, L.barW * frac, L.barH)
+                        }
                     })
                     const pm = gs.partnerMode || 'off'
                     if (!roomUp) {
