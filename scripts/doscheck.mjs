@@ -122,6 +122,19 @@ for (const n of [1, 2, 3, 4, 5]) {
     sheetBuilds && sheetRenders, `builds=${sheetBuilds} renders=${sheetRenders}`)
   r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
     /\\u00A0/.test(shellSrc), 'nbsp pairing present')
+  // #4349 — the pad must speak the cabinet's palette (docs/ART.md: one
+  // consistent stroke/palette language across the frame). The card is copper +
+  // ivory (#d6ab71/#e8dcc8) on warm graphite; the pad used to ship Tailwind-blue
+  // arrows (#60a5fa), gray ink and a neon-green Send (#4ade80). Law: the arrow
+  // and verb inks are WARM (red channel beats blue) and neither cold token may
+  // return to the shell. Mutant: arrow back to #60a5fa → red on the channel
+  // test, not just a string match.
+  const arrowHex = /const arrow = \{[^}]*color:\s*'#([0-9a-fA-F]{6})'/.exec(shellSrc)
+  const cmdHex = /const cmd = \{[^}]*color:\s*'#([0-9a-fA-F]{6})'/.exec(shellSrc)
+  const warm = (hex) => !!hex && parseInt(hex.slice(0, 2), 16) > parseInt(hex.slice(4, 6), 16)
+  r.check('dosshell: pad arrow/verb inks are warm copper, cold chrome tokens gone (#4349)',
+    warm(arrowHex?.[1]) && warm(cmdHex?.[1]) && !/#60a5fa|#4ade80/i.test(shellSrc),
+    `arrow=${arrowHex?.[1] || 'missing'} verb=${cmdHex?.[1] || 'missing'}`)
   // #4152 — the bar verb line must sit WHOLE at desktop width. ULTIMA V ships
   // the shelf's longest wall (8 pairs ≈ 585px at the card's own 11px/0.1em
   // metrics) and the old 560px box stranded `· T TALK` alone on line two.
@@ -132,9 +145,20 @@ for (const n of [1, 2, 3, 4, 5]) {
   // without widening the box → red again. Phones still wrap — only at verb
   // boundaries, the #4145 nbsp law.
   const barDiv = /style=\{\{([^}]*)\}\}>\s*\{legend\}\s*</.exec(shellSrc)
-  const barMax = barDiv ? +(/maxWidth:\s*(\d+)/.exec(barDiv[1]) || [])[1] : 0
-  const barFs = barDiv ? +(/fontSize:\s*(\d+)/.exec(barDiv[1]) || [])[1] : 0
-  const barLs = barDiv ? +(/letterSpacing:\s*'([0-9.]+)em'/.exec(barDiv[1]) || [])[1] : 0
+  // #4349 (drift fix) — #4248 made the card compact-aware (`compact ? 9 : 11`)
+  // and these bare-number regexes silently fell to NaN, so all five ultima rows
+  // went red on main. The check is a DESKTOP law (phones wrap at verb
+  // boundaries), so read the desktop branch: the number after the ternary.
+  const barNum = (css, key, dflt) => {
+    const m = new RegExp(key + ":\\s*([^,}]*)").exec(css || '')
+    if (!m) return dflt === undefined ? NaN : dflt
+    const seg = m[1].split(':').pop() // desktop branch when the value is a compact ternary
+    const n = /([0-9]*\.?[0-9]+)/.exec(seg) // first number in that branch (units/quotes skipped)
+    return n ? +n[1] : (dflt === undefined ? NaN : dflt)
+  }
+  const barMax = barDiv ? barNum(barDiv[1], 'maxWidth') : 0
+  const barFs = barDiv ? barNum(barDiv[1], 'fontSize') : 0
+  const barLs = barDiv ? barNum(barDiv[1], 'letterSpacing') : 0
   const barPad = barDiv ? +(/padding:\s*'0 (\d+)px'/.exec(barDiv[1]) || [, '16'])[1] : 16
   const barLineFor = async (n) => {
     const idx = await readFile(new URL(`../src/games/Ultima${n}/index.jsx`, import.meta.url), 'utf8')
