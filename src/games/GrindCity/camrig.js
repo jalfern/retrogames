@@ -19,16 +19,23 @@
 //   L3 NO SNAPS — the lift eases (never appears in one tick from clear);
 //      eases back out at the same rate. Smoothed candidates enter, so a hard
 //      camCut lands on an already-resolved pose, never below ground.
+//   L4 RAILS ARE SOLID (#4343) — the height field alone let the body pass
+//      ~0.22 m over the deckedge coping on the witness line (bar radius 0.055,
+//      near plane 0.1, shake 0.25 → the bar stabs the frame). Every RAILS
+//      segment is a keep-off cylinder of CAM_RAIL_R around its axis: the slide
+//      walk treats a rail like ground (stop before entry), and clamp() pushes
+//      the body vertically over the nearest axis — same idiom as L1.
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
 // grindcamcheck proves it; a second copy of the math would prove nothing.
 
-import { parkHeight } from './park.js'
+import { parkHeight, RAILS } from './park.js'
 import { G } from './sim.js'
 
 export const CAM_MARGIN = 0.9     // m of clear air the camera body keeps above any surface
 export const CAM_MIN_D = 1.7      // never closer to the skater than this (the rig's own volume)
+export const CAM_RAIL_R = 0.45    // L4: m of clearance the body keeps from any rail axis (bar 0.055 + near 0.1 + shake 0.25 + slack)
 const LIFT_K = 1.6                // blocked-share → extra look-down lift
 const LIFT_MAX = 0.5             // that lift's ceiling (m) — more than this is a crane shot, not a fix
 export const LIFT_RATE = 3.0      // L3: metres per second the lift may gain or give (grindcamcheck re-derives the no-snap bound from it)
@@ -36,6 +43,22 @@ const SAMPLES = 12                // ground samples along the skater→camera li
 
 /** Signed clearance of a camera position: ≥0 ⇔ the body is out of the park. */
 export const camClearance = (x, y, z) => y - parkHeight(x, z) - CAM_MARGIN
+
+/** L4: distance from a point to the nearest rail AXIS (3D, segment-clamped),
+ *  plus that axis point's height — the vertical push-out is always upward. */
+export function railProximity(x, y, z) {
+    let best = null
+    for (const r of RAILS) {
+        const dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az
+        const L2 = dx * dx + dy * dy + dz * dz
+        let t = L2 === 0 ? 0 : ((x - r.ax) * dx + (y - r.ay) * dy + (z - r.az) * dz) / L2
+        t = Math.max(0, Math.min(1, t))
+        const ay = r.ay + dy * t
+        const d = Math.hypot(x - (r.ax + dx * t), y - ay, z - (r.az + dz * t))
+        if (!best || d < best.d) best = { d, y: ay, id: r.id }
+    }
+    return best
+}
 
 /**
  * The ideal camera pose for one frame (before the solid-body pass). `st` is a
@@ -92,7 +115,9 @@ export function makeCamRig() {
             if (d > CAM_MIN_D) {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
+                // L4: a rail on the sight line is as hard as the ground it crosses.
                 const clear = (t) => sk.y + uy * t + 1e-9 >= groundAt(t) + CAM_MARGIN
+                    && railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R
                 blocked = !clear(d)
                 if (blocked) {
                     // Slide closer: coarse walk from the skater outward to the
@@ -152,6 +177,10 @@ export function makeCamRig() {
         clamp(pos) {
             const g = parkHeight(pos.x, pos.z) + CAM_MARGIN
             if (pos.y < g) pos.y = g
+            // L4: and over any rail axis it still touches — push up, never
+            // sideways (a lateral pop would read as a camera hitch).
+            const h = railProximity(pos.x, pos.y, pos.z)
+            if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R
         },
         debug() { return { lift } },
     }

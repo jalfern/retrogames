@@ -3,15 +3,18 @@
 // camera below the ridden surface; bails at five park features settle with the
 // camera above ground; every feature × heading × mode sweep stays clear; the
 // air pose pulls back and tilts down at the landing; the tumble pose settles
-// closer and higher; the lift eases (no snaps); and index.jsx cannot re-grow a
-// private copy of the pose math (the single-source pin).
+// closer and higher; the lift eases (no snaps); every RAILS axis keeps
+// CAM_RAIL_R of respect for the camera body (#4343 L4); and index.jsx cannot
+// re-grow a private copy of the pose math (the single-source pin).
 // Run: npm run grindcamcheck
 // Kill-line (the #601 mutant pattern): delete the final clamp in
 // camrig.js place() — "LAW" — this check goes red on the sweep/tumble rows.
+// L4 kill-lines: set CAM_RAIL_R = 0, or drop the rail term from clear()/clamp()
+// in camrig.js — the witness-rail row and the ride-sweep row go red.
 
 import { makeGame, step, stateOf } from '../src/games/GrindCity/sim.js'
-import { parkHeight, BOUND, SECRET } from '../src/games/GrindCity/park.js'
-import { makeCamRig, camPose, camClearance, LIFT_RATE } from '../src/games/GrindCity/camrig.js'
+import { parkHeight, BOUND, SECRET, RAILS, railAt, railClosest } from '../src/games/GrindCity/park.js'
+import { makeCamRig, camPose, camClearance, LIFT_RATE, CAM_RAIL_R } from '../src/games/GrindCity/camrig.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +39,21 @@ function frame(rig, st) {
 // laws don't consume — chase vs action both take the collision pass)
 const modeOf = (st) => (st.grinding || st.manual || st.stall || st.railGrab || st.airBig || st.airGrab ? 'action' : 'chase')
 
+// ── #4343 L4 helpers — INDEPENDENT measurement (own segment maths, so the
+// law can't pass by sharing a bug with the fix) ──────────────────────────────
+const railNear = (p) => {
+    let best = { d: Infinity, id: '' }
+    for (const r of RAILS) {
+        const vx = r.bx - r.ax, vy = r.by - r.ay, vz = r.bz - r.az
+        const L2 = vx * vx + vy * vy + vz * vz
+        let t = L2 === 0 ? 0 : ((p.x - r.ax) * vx + (p.y - r.ay) * vy + (p.z - r.az) * vz) / L2
+        t = Math.max(0, Math.min(1, t))
+        const d = Math.hypot(p.x - (r.ax + vx * t), p.y - (r.ay + vy * t), p.z - (r.az + vz * t))
+        if (d < best.d) best = { d, id: r.id }
+    }
+    return best
+}
+
 // ── boot + determinism smoke ───────────────────────────────────────────────
 {
     const s = makeGame(1, 'run'); s.phase = 'play'
@@ -57,6 +75,7 @@ const modeOf = (st) => (st.grinding || st.manual || st.stall || st.railGrab || s
     const rig = makeCamRig()
     let bad = 0, minC = Infinity, minAt = -1, tumble = 0
     let worst = null
+    let minRail = Infinity, railAt_ = -1, railId = ''
     for (let t = 1; t <= 1800; t++) {
         const st = stateOf(s)
         step(s, botPad(st, bot))
@@ -64,10 +83,14 @@ const modeOf = (st) => (st.grinding || st.manual || st.stall || st.railGrab || s
         if (stateOf(s).phase === 'tumble') tumble++
         if (f.clear < -1e-9) { bad++; if (!worst) worst = `t=${t} clear=${f.clear.toFixed(2)} at ${f.p.x.toFixed(1)},${f.p.z.toFixed(1)}` }
         if (f.clear < minC) { minC = f.clear; minAt = t }
+        const rp = railNear(f.p)
+        if (rp.d < minRail) { minRail = rp.d; railAt_ = t; railId = rp.id }
     }
     const end = stateOf(s)
     ok('#4316 the witness line rides 1800 ticks with the camera NEVER under the park',
         bad === 0, `min clear ${minC.toFixed(2)} m @t${minAt}${worst ? ' FIRST: ' + worst : ''} letters=${Object.keys(end.letters).length}/5 bails=${end.stats ? 0 : 0}`)
+    ok('#4343 L4 the witness line keeps CAM_RAIL_R off every rail axis',
+        minRail >= CAM_RAIL_R - 1e-9, `min ${minRail.toFixed(2)} m (${railId}) @t${railAt_} — bar 0.055 + near 0.1 + shake 0.25 ≤ ${CAM_RAIL_R}`)
     ok('…and the witness line really rode the park (letters prove the transitions)',
         Object.keys(end.letters).length >= 4, `${Object.keys(end.letters).length}/5 letters`)
 }
@@ -183,6 +206,48 @@ ok('every bail spot tumbled (the injections really bailed)', tumbleSeen === SPOT
     rig.clamp(p)
     ok('post-shake clamp pulls a buried camera back over the surface',
         camClearance(p.x, p.y, p.z) >= -1e-9, `bowl-floor centre lifted to clear ${camClearance(p.x, p.y, p.z).toFixed(2)} m`)
+}
+
+// ── #4343 L4 ride sweep: grind every rail, both directions, all modes ─────
+{
+    let bad = 0, ticks = 0, minC = Infinity
+    let minPost = Infinity, minPostWhere = '', minIdeal = Infinity, minIdealAt = ''
+    for (const r of RAILS) {
+        const len = Math.hypot(r.bx - r.ax, r.bz - r.az)
+        const dir = Math.atan2(r.bz - r.az, r.bx - r.ax)
+        const steps = Math.ceil(len / 0.12) + 1
+        for (const hd of [dir, dir + Math.PI]) {
+            for (const mode of ['chase', 'action', 'replay']) {
+                const rig = makeCamRig()
+                let px = r.ax, pz = r.az
+                const ux = Math.cos(hd), uz = Math.sin(hd)
+                for (let t = 0; t < steps; t++) {
+                    px += ux * 0.12; pz += uz * 0.12
+                    const railY = railAt(r, railClosest(r, px, pz).t).y
+                    const st = { x: px, y: railY + 0.06, z: pz, heading: hd, speed: 6, phase: 'play',
+                        air: false, vy: 0, airRise: 0, grinding: false, manual: false, stall: false,
+                        railGrab: null, airBig: false, airGrab: null }
+                    const ideal = camPose(st, { mode, attract: false }).pos
+                    const b = railNear(ideal)
+                    if (b.d < minIdeal) { minIdeal = b.d; minIdealAt = `${r.id} ${mode} t${t}` }
+                    const p = { x: ideal.x, y: ideal.y, z: ideal.z }
+                    rig.place(p, { x: st.x, y: st.y + 0.9, z: st.z }, dt)
+                    rig.clamp(p)
+                    const a = railNear(p)
+                    ticks++
+                    if (a.d < CAM_RAIL_R - 1e-9) { bad++; if (!minPostWhere) minPostWhere = `${r.id} ${mode} t${t} → ${a.id} ${a.d.toFixed(2)} m` }
+                    if (a.d < minPost) minPost = a.d
+                    const c = camClearance(p.x, p.y, p.z)
+                    if (c < -1e-9) bad++
+                    if (c < minC) minC = c
+                }
+            }
+        }
+    }
+    ok(`#4343 L4 ride sweep: ${RAILS.length} rails × both directions × chase/action/replay (${ticks} poses) — the cam body never enters a rail tube, and stays over the ground`,
+        bad === 0, `min rail dist ${minPost.toFixed(2)} m, min ground clear ${minC.toFixed(2)} m${bad ? ` first-bad ${minPostWhere}` : ''}`)
+    ok('#4343 L4 the sweep had real bites to catch (some ideal poses sit inside a rail tube before the pass)',
+        minIdeal < CAM_RAIL_R, `closest ideal ${minIdeal.toFixed(2)} m (${minIdealAt}) vs ${CAM_RAIL_R} m keep-off`)
 }
 
 // ── single-source pins: the proof can never drift from what renders ────────
