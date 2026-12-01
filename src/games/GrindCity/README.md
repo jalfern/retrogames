@@ -19,7 +19,8 @@ the park and every trick name are ours.
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). |
-| `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
+| `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. Pure Node+browser; `grindcamcheck` proves it. |
+| `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay — all resolved through `camrig.js`), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
 determinism proof, the #3246 gem/secret/roof physics legs, the #3233 manual
@@ -2397,7 +2398,60 @@ would bail with or without the chip — the bail law is slice 43's and is
 untouched). And the beats stay live-only lessons: the attract that holds is
 the FLIP loop's showcase press (#4307/#4314), not the chip — no flip word
 joins the card, so the demo and the coach never repeat each other.
->>>>>>> e4f083e (GrindCity slice 45: grindcheck laws + mutants + grindflipcoach browser leg + README)
+
+## Cam as a solid body (#4316 slice 46): the camera never leaves the park
+
+Jon's play feedback: the chase cam could end up **under** the park — below
+the floor, inside ramps and bowls, looking up through the ground at the
+skater, especially around transitions, bowls, drops and bails. Tony Hawk /
+SSX fix it by treating the camera as a solid thing in the world. Because the
+park is ONE analytic height field (painted == ridden), the fix is exact, not
+approximated: `camClearance(x,y,z) = y − parkHeight(x,z) − CAM_MARGIN` is a
+provable number, and one module owns the whole law — `camrig.js`:
+
+- **NEVER UNDER** — after every pass, `camera.y ≥ parkHeight(x,z) + 0.9 m`
+  on every tick, in every mode (chase, action/fisheye, replay, orbit,
+  attract), after shake. Post-shake `clamp()` is the last word: the body
+  outranks the effect.
+- **SLIDE + RISE, no snaps** — when the ideal pose sits in geometry, march
+  the skater→ideal line (coarse + binary refine) and place just before the
+  block (slide closer); then lift at least MARGIN above the highest ground
+  ANYWHERE on the line — inside a bowl that rim sits in the blocked span, so
+  the shot clears the lip and looks down the transition, and the sight-line
+  can never graze it either. The lift eases (3 m/s both ways); smoothed
+  candidates ease back out on their own. A camCut (`k=1`) lands on an
+  already-resolved pose, never below ground.
+- **AIR** — the pose pulls back (up to +55 % at 4 m of rise) and tilts down
+  at the projected landing: honest `tLand` off the live vy/height onto the
+  surface ahead, using the sim's OWN exported gravity `G` — one parabola for
+  physics and camera, pinned by a source law.
+- **BAIL** — while `phase==='tumble'` the pose settles closer (−22 %) and
+  higher (+0.9 m) behind the skater; control returns when the bail clock
+  ends, and so does the settle.
+- **SINGLE SOURCE** — `camPose()` is the only pose math: `index.jsx` renders
+  it, `grindcamcheck` proves it; drift between proof and pixels is pinned
+  red (no private `back = camMode` math may regrow).
+
+Run `npm run grindcamcheck` (Node, ~2 s): the witness bot line rides 1800
+ticks clear (letters 5/5 — the line really crosses the park), five FORCED
+bails (bowl 5 m, halfpipe throat, trench floor, secret bowl, drop-in) tumble
+with the camera above ground every tick and an eased lift, an 11-feature ×
+12-heading × chase/action/replay sweep (6600 poses) stays clear, the pose
+laws pin pullback/tilt/settle against the constants, and the clamp law buries
+a camera in the bowl floor and watches it lifted. Kill-proven: remove the
+clamp body → the row goes red at −1.30 m. Browser strip before/after on one
+build (`?camrig=0` isolates the old path): halfpipe min clearance went from
+**−0.95 m over 74 frames under** to 0; secret bowl −1.07 m/14 frames to 0.
+`grindcamcheck` joins the `skate` scope (nightly + PR `static` ride it); the
+strip itself lives on #4316 as the human pass.
+
+**Still honest:** the camera body is a point with a margin, not a swept
+sphere — steep rails (RAILS, ~0.7 m posts) and the skater rig itself aren't
+obstacles the rig slides around; the margin absorbs both in practice, and the
+sweep proves no frame under the SURFACE. The lift's ceiling (0.5 m) means a
+skater dead-centre at the bowl floor keeps the camera lip-height, not crane
+shots. And orbit (#3325) keeps its full sweep — near terrain its radius is
+pulled in rather than blocked, so free-cam stays free.
 
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
