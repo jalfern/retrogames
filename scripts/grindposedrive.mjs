@@ -21,16 +21,30 @@
 // Three PNGs (onset / mid / settled) land in /tmp/forge as the human pass.
 // Windows are WORLD seconds (tick-anchored, never setTimeout floors); a
 // starved sampler fails with its fps on the record, never blesses silence.
-import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
+import { launch, openGame, Report, requireDevServer, opt, throttleCPU } from './lib/harness.mjs'
 import { writeFileSync } from 'node:fs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const WINDX = 4   // capture scale: ease 0.14s → 0.56s, visible even at ~8 fps
+// #4281 — the CI box renders GrindCity in software GL. Opened desktop-shaped
+// (900×760 @ deviceScaleFactor 2 = 2.7 MP/frame) it starves to ~0.5 fps and
+// the pixel arm never catches the wind-in. Heist's convention on that box:
+// LITE = 640×426 at dsf 1 (~0.27 MP — a tenth of the raster), and the
+// --throttle knob reproduces a saturated runner's frame pacing on a dev box.
+const LITE = process.env.HEIST_LITE ? process.env.HEIST_LITE !== '0'
+    : process.env.CI === 'true' || process.argv.includes('--lite')
+const THR = Number(opt(process.argv, '--throttle', 1)) || 1
+const VIEW = LITE ? { width: 640, height: 426 } : { width: 900, height: 760 }
+const DSF = LITE ? 1 : 2
+// A throttled repro box reaches the rail in slow motion; give it wall-room to
+// finish the subject ride. Unthrottled (CI included) keeps the old ceiling.
+const WAIT_CAP = THR > 1 ? 300000 : 170000
 await requireDevServer(BASE)
 const { POSE_WIND } = await import('../src/games/GrindCity/art.js')
 const EASE = POSE_WIND * WINDX
 const browser = await launch()
-const page = await openGame(browser, { url: BASE + `?windx=${WINDX}&style=4`, hook: '__grindTest', wait: 500 })
+const page = await openGame(browser, { url: BASE + `?windx=${WINDX}&style=4`, hook: '__grindTest', wait: 500, viewport: VIEW, dsf: DSF })
+if (THR > 1) await throttleCPU(page, THR)
 const r = new Report('grindposedrive')
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -92,7 +106,7 @@ await page.evaluate((easeTicks) => {
 }, Math.round(EASE * 60))
 
 let waited = 0
-while (waited < 170000) {   // the RAIL loop reaches its latch ~110 s world; headroom for CI
+while (waited < WAIT_CAP) {   // the RAIL loop latches ~22 s world (~90 frames in); headroom for a starved box
     if (await page.evaluate(() => !!window.__pxdone)) break
     await page.waitForTimeout(500)
     waited += 500
