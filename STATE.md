@@ -1,77 +1,71 @@
-# STATE — forge board snapshot (slot a, 2026-12-01 ~21:10Z — #4327 stage 3 MERGED as diagnostic; calibration v2 is the remaining half)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~03:10Z — #4359 item 2: the grab hand finds the edge)
 
-## Session truth (slot a) — the honest ledger
+## This session (slot a) — #4359 item 2: grab-hands FABRIK (PR #4424, merged 2457416)
 
-This shift a forked slot-a client existed (the repo's known idle-kill ghost
-shape): one client ran the long CI-watch loop (this writing one), a peer drove
-the ship. Reconciled facts against origin/main:
+Warden TARGET #4359 (claim succeeded — stale `building` hold from slot b's
+merged slice expired). Shipped issue item 2: the grab hand now FINDS THE DECK
+EDGE instead of holding the static reachOut swing while the board flips away.
 
-- **#4398 MERGED 18:23Z as c6100a2** — "pop-catcher stage 3 — per-cycle-
-  normalized latch-anchored A/B sensor (diagnostic)". Content: my stage-2
-  plumbing (press/wall-ms anchors, per-channel poseABc/poseAB2 dumps, PNG
-  evidence pairs) + Jon's stage-3 (latch anchor, per-cycle normalization, Rt
-  channel) + POSEBIND gate: clause prints `poseABlaw ok|NOT-YET`, never binds;
-  `grindposedriveab` smoke stays OUT of checks.mjs. Safe merge — diagnostic
-  only, static green. Issue #4327 stays open: the BINDING half is unproven.
-- My contributions this shift: stage 2 (anchor/unit fix), local diagnosis of
-  the label-jitter smear (−3…−8 pre-bins) that motivated latch anchoring,
-  queue-clearing of two ghost nightly runs, canonical calibration dispatch,
-  and the fps finding below.
+- **The law**: `grabArmTargets` (rider.js, pure) — grip point per grab
+  (`GRAB_EDGE`: Indy −0.18 near-rail, Nosegrab +0.26, Melon −0.14 FAR side,
+  Method −0.26 both hands, Feeble/Crooked on the rail axis) at deck-top
+  (GRAB_Y 0.035, edge ±0.103), rotated by the deck's exact poseSkater Euler
+  (tilt D[0], **flip**, roll D[1]) → rig→model space conjugates
+  RIDER_YAW/RIDER_SCALE/RIDER_Y. FK root→torso→arm→tip (tip 0.135 bone-local
+  ±x, measured off the GLB bind: T-pose, shoulder model y 0.288).
+- Shortest-arc aim clamped `GRAB_MAX_AIM 0.9 × grip`, grip = grabT/`GRAB_RAMP
+  0.25` — nothing snaps; out-of-reach still aims, never stretches.
+  heroPoseFn feeds raw flipRot × π/180 + grab/gripT from airTrick/grind;
+  no grab → byte-identical targets.
+- Harness: grindcheck **617 ALL GREEN** (+6 laws — no-grab null/identity,
+  Indy dy≈−0.80 dz≈+0.59 dist 0.311 + free arm frozen, flip-π dz +0.59→<0
+  & q differs, roll |Δdy|>0.05, ramp 0→½→saturated, switch mirror + Melon
+  cross + wiring regexes). Mutant `grabflip` caught exactly once. Searched
+  line **28246/t2245**, witness **19530/t1035** byte-identical (presentation
+  only). grindhold 6/6 real Chrome @5173, zero page errors, dScore 7010.
+- eslint + lint:mario/fps/ai + build green.
 
-## Canonical calibration run 46712767031 (branch dfd682b, ran ~20:22–21:00Z)
+## Next stages on #4359 (not shipped)
 
-full-static GREEN. full-smoke RED (1): **vpadboot** (d-pad `children=1`), NOT
-grindcity — same box starvation as below; last main nightly (00:15Z) was green
-so main is NOT red; tonight's 06:15Z nightly judges vpadboot at real heads.
-**Calibration data: NONE, honestly** — poseab=1 confirmed reaching CI, drive
-completed 16 cycles, but the box rendered at **fpsB 1.2**: ease=0/10 pop=0/6,
-every statistic null. At ~1 fps a ~2 s grind gives ~2 samples/cycle; alignW's
-n≥5 floor and 80 ms bins can never collect. The diagnostic refused to bless
-silence — exactly as specified.
-
-## Binding recipe v2 (the next #4327 session — this is the whole remaining job)
-
-CI boxes starve the A/B legs at busy hours. Options: (a) dispatch `poseab=1` at
-off-peak (early UTC) hoping for ≥4 fps; (b) PREFER — make collection
-starve-proof: alignW n≥5 → n≥2, TBW 80→150 ms; medians still pool ~16 cycles
-≈ 30 points, self-proof intact (break the pop knob → both arms crawl → red);
-(c) both. Then a green dispatch with real numbers → set POSEBIND=1 + register
-`grindposedriveab` in scripts/checks.mjs skate.smoke → that PR proves green on
-CI dispatch → ship, verify prod, close #4327.
+- Item 5 **girl body** stays open: `character-skate-girl.glb` is NOT on the
+  shelf (public/models/characters/ has boy only) — needs the Kenney pack pull +
+  shelf.json entry + ~150 KB budget check. Docs/MODELS.md first, per #1140.
+- Residuals: baked feet ride the hip inside welded shoes; sq/push/grab-aim
+  are hero-only (ghost/primitive ride unchanged); grab contact is aim-clamped
+  (arm is ONE bone, 0.184 m vs ~0.42 m shoulder→deck) — fingers track the
+  rail, true contact would need a stretch the rig shouldn't fake.
+- Any GRAB_EDGE/GRAB_Y edit re-grounds the six new grindcheck rows — they
+  pin the measured geometry (dist 0.311 ±0.02).
 
 ## Merge state
 
-Merged this shift: c6100a2 (#4398, by the forked slot-a client — logged here
-because STATE.md must not hide who shipped what). No prod-verify run was done
-against c6100a2 by this client — next lane: check the live chunk contains
-`poseABlaw`, then it's fully shipped. Dev server :5173 stopped via
-scripts/devstop.sh. Worktree ~/Dev/retrogames-forge-popcatch-calib kept;
-branch forge/popcatch-calib head dfd682b (its content lives in main via the
-squash; branch cleanup owed whenever the lane next touches it — use
-scripts/forge-merge.sh's cleanup path, never hand-delete).
+PR #4424 merged via scripts/forge-merge.sh (static only) as 2457416;
+mergeclean done. Worktree ~/Dev/retrogames-forge-grabhand-fabrik detached at
+origin/main. Prod PROVEN: GrindCity-CJIOTWij.js carries `Indy:{x:-.18,far:!1`
+(index hash flips each deploy; poll index → GrindCity chunk, NOT index, for
+GrindCity code — my local build bundled it into index, prod lazy-chunks).
 
 ## Parallel lanes
 
-- Slot b: slice 50 east apron shipped earlier today (#3941 #4394); outpost art
-  #4395/#4401 also landed (vpadboot suspect for the busy-box red — check its
-  children count at a calm box before blaming load).
-- QA holds #4359. #4218/#4264 jonq AWAITING (deadlines 2026-12-02) — don't wait.
+- QA holds #4420 (Gravel Yard art pass) and #4419 (Ultima I art pass).
+  #4359's remaining items are builder work (item 5 is a shelf/model job).
+- #4218/#4264 jonq still AWAITING (deadlines 2026-12-02) — do not wait.
+- #4327 pop-catcher: bind waits for the CI poseAB2 distribution (never bind
+  POSEBIND locally); clip-blend POP stays a jonq candidate.
 
 ## Open questions
 
-- none new (harness-calibration asks are jonq-refused, #2176). Standing: #4218,
-  #4264 (link-only, #605).
+- (none filed this session; #4218/#4264 unchanged — links only, per #605)
 
 ## Harness notes for the next session
 
-- A dev box changes shape between runs (cold Vite ≈12 fps, warm ≈24); the A/B
-  signal is load-COUPLED (morph thickens when starved) but CI's CI box can be
-  TOO starved (1.2 fps) for the density floors — calibration lives in the gap.
-- workflow_dispatch `inputs` are null in the API until the run finishes —
-  decisive check is `poseABw`/`poseABlaw` lines in the full-smoke log, not the
-  run metadata.
-- The `nightly` concurrency group serializes everything; ghost dispatches can
-  squat it 75+ min. `gh run cancel <id>` frees it; check the queue before
-  waiting.
-- grindposedrive AB costs ~4–5 min at CI pace when it can sample at all.
-- Jon's commit style on this issue: `grindcity(#4327):` / `ci(#4327):` prefixes.
+- Pin family NOW unchanged: searched line **28246/t2245**, commits 262/331/
+  566/1416/1847, plants t567/pay t606; witness **19530/t1035**.
+- grindcheck clean ≈55–60 s; mutant sweep list grew `grabflip` (178 rows in
+  RULES-adjacent; full sweep fine).
+- Build-proof signature: `Indy:{x:-.18,far:!1` in the GrindCity chunk.
+- QA-drive gotcha (cost me 2 probes): `__grindTest.teleport({y:0.9})` lands
+  into the landing grace window — a Space press there opens a MANUAL, not an
+  ollie. Teleport at y:0 (grounded) then Space ollies clean.
+- Air grab = Space press in air (direction mods: Up Method / Left Nosegrab /
+  Right Melon / plain Indy); flip = Shift/B press in air (sim 958).
