@@ -2750,7 +2750,53 @@ stance — one foot on the deck is the safer read).
 - **Honest gaps left:** the westbound leg after the bowl drain is pushed
   (≈3.4–5 m/s, t 1130→1770) — the plant buys height with horizontal drive
   (KEEP 0.45), so the drain is honest but it is the line's slowest stretch.
-  And the bowl pop rides 0.32 m above the lip — it lands back on its own wall,
-  not on the plaza beyond the hole; a cresting bowl exit wants ~1.5 m/s more
-  entry than the trench landing feeds. Both stay player-only, like every
-  roof-crest before them.
+  And the bowl pop rode 0.32 m above the lip, landing back on its own wall —
+  a cresting bowl exit wanted ~1.5 m/s more entry than the trench landing
+  fed. The crest was reached by slice 48 (below); the pushed drain stays.
+
+## The richer bowl line (#3941 slice 48): four gems, a crest, and a re-priced manual
+
+- **One waypoint, a better line.** The hoard is a plus of six gems around the
+  bowl centre (arms at ±2, a diagonal at (27.4,7.4)). Slice 47's floor waypoint
+  sat on the centre line and paid two; moving it **north onto the hoard's
+  upper arc — wp 6 → (26.7, 7.0), r 1.6** — takes the fall line past FOUR of
+  the six at ≈7.2 m/s (#4,#5,#7,#9; the line misses #6/#8 by 1.59/2.49 m).
+  The cleaner, steeper feed also lifts everything downstream: trench-to-plant
+  arrives earlier (press t 761 → 570), and the whole line finishes 4 s sooner.
+- **The pop crests.** With the deeper feed the plant's rise passes MEGA_RISE:
+  apex ≈1.32 m ABOVE lip level, at x past the rim — the pop now exits the hole
+  and pays **plant + Mega Air on the plaza past the rim** (31.1, 3.2). The
+  honest cost: flat plaza pays no Revert, so the searched line banks TWO
+  reverts (coping, quarterpipe) where slice 47 banked three — the plant buys
+  height, not the rim cash, and the value law agrees: pressed vs base at the
+  bowl gate margins **1727 pts (was 1090)**, 43× the commit bar.
+- **Manual720 retires from the attract (player-only now, measured).** The
+  richer feed re-prices the manual gate: within the 240-tick horizon the PLAIN
+  manual beats the best 720 rung **19 pts** (6713 vs 6694 — the rung still
+  banks its 541 inside the view, but the burn lands right on the plant gate's
+  thin budget: feed 3.1 vs PLANT_SPEED 3.0 m/s). The searcher takes the plant;
+  the plain bank (trick:Manual:58) keeps the crest, which out-earns the extra
+  half-turns several times over. The ladder machinery stays proven — the
+  slice-38/40 sim rows still drive the rungs directly, and the burn exemption
+  row now measures the spin ticks the line actually rides. Zero extends on the
+  attract, five seeds identical.
+- **Still player-only:** hoard gems #6 (24,6) and #8 (26,4). A floor line that
+  sweeps the south arm (probe variant: wp5→(23.5,6.9)) collects them but spends
+  the feed on the wiggle — the rim then seeps over UNPAID (no plant ever cashes
+  on that shape): +200 raw for the two gems against losing the whole crest leg
+  (plant margin alone is 1727), so the line stays north.
+  #8 is only reachable in the drain if the drain reaches the floor, and the
+  crawl-back never has the metres for it.
+- **Ledger (five seeds identical):** win 27179/t2584 (was 26790/t2872),
+  commits 262/331/**566**/**1647**/**2090** (bowl plant, coping, quarterpipe),
+  plants 2 / pays 2, Mega + Big Air, two Reverts, Indy + Nosegrab, five gems
+  (hoard 4 + corner), secretFound, letters S-T-E-K-A across both plants, zero
+  bails. Witness v0 19530/t1035 byte-identical (planner.js untouched).
+- **Harness:** grindcheck ALL GREEN re-ground (pin text chains the history;
+  slice-47 laws amended to the crest shape — press r² < 1, apex ≥ 1 m, pay
+  past the rim on flat; value law 1727; hoard 4 + total 5). Slice-40 laws
+  re-pinned to the zero-extend decision (plain bank trick:Manual:58 seed 7);
+  the by-ear law now proves the watcher hears no phantom ladder while still
+  hearing OFF THE MAP!. **New mutant `hoardline`** (wp6 walked back to slice
+  47's position) caught — the richer take lives in the ROUTE, not the physics.
+  `npm run grindcheck` is the gate; `--mutate hoardline` proves the row bites.
