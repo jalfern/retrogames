@@ -90,8 +90,35 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const compact = surfaceH > 0 && surfaceH < 500
-  const tiny = surfaceH > 0 && surfaceH < 400
+  // Chrome band dock (#4439). The arcade pills (ARCADE/PAUSE row 1,
+  // FEEDBACK/PADS row 2) are fixed-position overlays; the measured chrome
+  // stack bottom is ≈76px at desktop insets (2.75rem + ~32px pill). The glass
+  // used to start at y=11 — chrome text sat ON the guest art (the title
+  // screen's corner dragons were the before-shot; ART.md §6: text never
+  // drawn over the HUD). On cabinet-scale viewports the shell now docks the
+  // screen below the stack with a marquee rail: the classic cabinet top band
+  // carrying the title nameplate — the live shell never said which Ultima it
+  // was (the game label reached nowhere on screen after boot). The rail also
+  // grains the dead top board (ART.md §3). Phones keep the tight layout:
+  // 84px off a phone screen is not a trade the phone-first shelf makes, and
+  // notch insets move the pills anyway.
+  const RAIL_H = 84 // chrome stack ~76px + 8px thumb gap (watchpillcheck model)
+  const RAIL_MIN_W = 700
+  const RAIL_MIN_H = 560
+  const [viewport, setViewport] = useState({ w: 0, h: 0 })
+  useEffect(() => {
+    const update = () => setViewport({ w: window.innerWidth, h: window.innerHeight })
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  const rail = viewport.w >= RAIL_MIN_W && viewport.h >= RAIL_MIN_H
+  // The rail steals RAIL_H from the surface — the card heuristics must count
+  // it back or a desktop would flip itself into the compact card (and the
+  // height feedback loop would oscillate the rail).
+  const surfaceBasis = surfaceH > 0 ? surfaceH + (rail ? RAIL_H : 0) : 0
+  const compact = surfaceBasis > 0 && surfaceBasis < 500
+  const tiny = surfaceBasis > 0 && surfaceBasis < 400
 
   // '?' toggles the shared PauseOverlay (arcade convention, AGENTS step 2).
   useEffect(() => {
@@ -275,6 +302,39 @@ function DosShell({ bundleUrl, label, keys = [] }) {
         .dossend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(217,233,190,0.12), inset 0 -1px 0 rgba(0,0,0,0.58) }
       `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
+
+        {/* Marquee rail (#4439) — the cabinet's top band, docked above the
+            screen on cabinet-scale viewports so the fixed chrome pills live on
+            this board instead of on the glass (chrome stack bottom ≈76px; the
+            screen starts at RAIL_H + 10px padding below it). The rail's own
+            art: woodgrain board (fine angled grain over a graphite-to-coal
+            gradient — texture, not flat fill, ART.md §3) and a machined
+            nameplate in the keycap language (#4379) carrying THIS title.
+            All gradients, all original. */}
+        {rail && (
+          <div
+            data-dos="marquee"
+            style={{
+              flexShrink: 0, height: RAIL_H, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.05) 0px, rgba(214,171,113,0.05) 1px, transparent 1px, transparent 9px), linear-gradient(180deg, #241a0e 0%, #171008 45%, #0f0a05 100%)',
+              borderBottom: '1px solid #2b2418',
+              boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.10), 0 3px 0 rgba(0,0,0,0.7)',
+            }}
+          >
+            <span
+              data-dos="nameplate"
+              style={{
+                fontFamily: 'monospace', fontWeight: 700, fontSize: 15, lineHeight: 1,
+                letterSpacing: '0.3em', textIndent: '0.3em',
+                color: '#f0c274', textShadow: '0 1px 0 rgba(0,0,0,0.95), 0 0 18px rgba(214,171,113,0.25)',
+                padding: '8px 20px', borderRadius: 8,
+                background: 'linear-gradient(180deg, #382d1c 0%, #221a0f 55%, #15100a 100%)',
+                border: '1px solid #4c4231',
+                boxShadow: 'inset 0 2px 0 rgba(238,220,186,0.30), inset 0 -2px 0 rgba(0,0,0,0.68), 0 2px 0 rgba(0,0,0,0.90), 0 5px 12px rgba(0,0,0,0.50), 0 0 22px rgba(214,171,113,0.10)',
+              }}
+            >{label || 'ULTIMA'}</span>
+          </div>
+        )}
 
         {/* Emulator surface — a framed CRT-ish machine, not a floating
             rectangle (#4130, the KingsQuest #4113 pattern applied to the
