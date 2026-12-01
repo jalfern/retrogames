@@ -90,6 +90,20 @@ export function textWidth(str, scale = 1) {
     return String(str).length * 4 * scale - scale
 }
 
+// Pixel cursor for the setup screens (#4267): a solid direction arrow, 5px on
+// its axis — the same bevel-free block language as the font. dir: the point
+// the arrow aims at.
+export function cursorArrow(ctx, x, y, dir = 'right', color = '#f8f8f8') {
+    ctx.fillStyle = color
+    const w = (i) => 3 - Math.abs(2 - i) // [1,2,3,2,1] — half-width per step row
+    for (let i = 0; i < 5; i++) {
+        if (dir === 'right') ctx.fillRect(x, y + i, w(i), 1)
+        else if (dir === 'left') ctx.fillRect(x + 3 - w(i), y + i, w(i), 1)
+        else if (dir === 'up') ctx.fillRect(x + i, y, 1, w(i))
+        else ctx.fillRect(x + i, y + 3 - w(i), 1, w(i))
+    }
+}
+
 // The marquee column of coloured blocks, like the NES side art.
 export function artColumn(ctx, x, y, h, t, s = 8) {
     const seq = [1, 5, 6, 3, 7, 2, 4]

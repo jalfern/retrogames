@@ -20,7 +20,7 @@ import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { musicStep } from './music.js'
-import { blockTile, text5, artColumn } from './art.js'
+import { blockTile, text5, artColumn, cursorArrow } from './art.js'
 
 const SIM_MS = FIXED_DT
 const W = 256, H = 240
@@ -43,6 +43,9 @@ const TetrisGame = () => {
     // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
     const [sel, setSel] = useState({ type: 'A', level: 0, height: 0 })
     const selRef = useRef({ type: 'A', level: 0, height: 0 })
+    // #4267 — where the canvas sits (x, y, scale) so the transparent menu tap
+    // targets can be laid out over the drawn rows.
+    const [tapGeom, setTapGeom] = useState(null)
     // selRef is authoritative (the keyboard lives in the loop closure); compute
     // OUTSIDE the updater — StrictMode double-invokes updaters, and a mutation
     // in there would fire twice.
@@ -224,7 +227,53 @@ const TetrisGame = () => {
             text5(ctx, 'DOWN:DROP', X, FY + 168, '#787878', 1)
         }
 
+        // #4267 — GAME TYPE / LEVEL rendered IN the 256x240 frame: white 3x5
+        // block letters, the selected option lit, a blinking pixel cursor —
+        // the cartridge's setup language, original art from our own font kit.
+        const paintMenu = () => {
+            const v = selRef.current
+            const blink = Math.floor(performance.now() / 400) % 2 === 0
+            const white = '#f8f8f8', dim = '#787878', dimmer = '#585858', cyan = '#00e8f8'
+            const cen = (str, scale) => (W - textW(str, scale)) / 2
+            ctx.fillStyle = '#000'
+            ctx.fillRect(0, 0, W, H)
+            if (screenRef.current === 'type') {
+                text5(ctx, 'GAME TYPE', cen('GAME TYPE', 2), 24, white, 2)
+                text5(ctx, 'A-TYPE', cen('A-TYPE', 2), 76, v.type === 'A' ? white : dim, 2)
+                text5(ctx, 'ENDLESS - SPEED UP EVERY 10 LINES', cen('ENDLESS - SPEED UP EVERY 10 LINES', 1), 94, v.type === 'A' ? cyan : dimmer, 1)
+                text5(ctx, 'B-TYPE', cen('B-TYPE', 2), 116, v.type === 'B' ? white : dim, 2)
+                text5(ctx, 'FIXED 25 LINES - SPEED PINNED', cen('FIXED 25 LINES - SPEED PINNED', 1), 134, v.type === 'B' ? cyan : dimmer, 1)
+                const selLabel = v.type === 'A' ? 'A-TYPE' : 'B-TYPE'
+                const selY = v.type === 'A' ? 76 : 116
+                if (blink) cursorArrow(ctx, cen(selLabel, 2) - 9, selY + 2, 'right', white)
+                text5(ctx, 'UP/DOWN PICKS', cen('UP/DOWN PICKS', 1), 168, dim, 1)
+                text5(ctx, 'SPACE GOES ON  B BACKS OUT', cen('SPACE GOES ON  B BACKS OUT', 1), 180, dim, 1)
+            } else {
+                const title = v.type === 'B' ? 'LEVEL / HEIGHT' : 'LEVEL'
+                text5(ctx, title, cen(title, 2), 24, white, 2)
+                const lvl = `LEVEL ${v.level}`
+                text5(ctx, lvl, cen(lvl, 2), 64, white, 2)
+                if (blink) {
+                    cursorArrow(ctx, cen(lvl, 2) - 9, 66, 'left', cyan)
+                    cursorArrow(ctx, cen(lvl, 2) + textW(lvl, 2) + 6, 66, 'right', cyan)
+                }
+                if (v.type === 'B') {
+                    const hLabel = `HEIGHT ${v.height}`
+                    text5(ctx, hLabel, cen(hLabel, 2), 104, white, 2)
+                    if (blink) {
+                        cursorArrow(ctx, cen(hLabel, 2) + textW(hLabel, 2) + 6, 104, 'up', cyan)
+                        cursorArrow(ctx, cen(hLabel, 2) + textW(hLabel, 2) + 6, 109, 'down', cyan)
+                    }
+                    text5(ctx, '25 LINES - PINNED SPEED', cen('25 LINES - PINNED SPEED', 1), 134, cyan, 1)
+                    text5(ctx, 'UP/DOWN HEIGHT', cen('UP/DOWN HEIGHT', 1), 176, dim, 1)
+                }
+                text5(ctx, 'LEFT/RIGHT LEVEL', cen('LEFT/RIGHT LEVEL', 1), 164, dim, 1)
+                text5(ctx, 'SPACE STARTS  B BACKS OUT', cen('SPACE STARTS  B BACKS OUT', 1), v.type === 'B' ? 188 : 176, dim, 1)
+            }
+        }
+
         const paint = () => {
+            if (screenRef.current === 'type' || screenRef.current === 'level') { paintMenu(); return }
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
             const s = screenRef.current === 'play' || screenRef.current === 'over' ? gs : demo
@@ -306,20 +355,20 @@ const TetrisGame = () => {
                 return
             }
             if (sc === 'type') {
-                if (code === 'ArrowUp' || code === 'ArrowDown') setSelBoth((v) => ({ ...v, type: v.type === 'A' ? 'B' : 'A' }))
-                else if (code === 'Space' || code === 'Enter') setSc('level')
-                else if (code === 'KeyB' || code === 'Escape') setSc('attract')
+                // #4267 — arrows/keys and taps share the body's menu helpers
+                // (refs only), so the canvas cursor and the blips agree.
+                if (code === 'ArrowUp' || code === 'ArrowDown') menuToggleType()
+                else if (code === 'Space' || code === 'Enter') menuNext()
+                else if (code === 'KeyB' || code === 'Escape') menuBack('attract')
                 return
             }
             if (sc === 'level') {
-                if (code === 'ArrowLeft') setSelBoth((v) => ({ ...v, level: (v.level + 9) % 10 }))
-                else if (code === 'ArrowRight') setSelBoth((v) => ({ ...v, level: (v.level + 1) % 10 }))
-                else if (code === 'ArrowUp') setSelBoth((v) => (v.type === 'B' ? { ...v, height: (v.height + 5) % 6 } : v))
-                else if (code === 'ArrowDown') setSelBoth((v) => (v.type === 'B' ? { ...v, height: (v.height + 1) % 6 } : v))
-                else if (code === 'Space' || code === 'Enter') {
-                    startPlay(selRef.current.level, undefined, { mode: selRef.current.type, height: selRef.current.height })
-                    return
-                } else if (code === 'KeyB' || code === 'Escape') { setSc('type'); return }
+                if (code === 'ArrowLeft') menuLevel(-1)
+                else if (code === 'ArrowRight') menuLevel(1)
+                else if (code === 'ArrowUp') menuHeight(-1)
+                else if (code === 'ArrowDown') menuHeight(1)
+                else if (code === 'Space' || code === 'Enter') { menuStart(); return }
+                else if (code === 'KeyB' || code === 'Escape') { menuBack('type'); return }
                 return
             }
             if (sc === 'over') {
@@ -370,6 +419,7 @@ const TetrisGame = () => {
             const s = fitFill(W, H, r.width - 8, r.height - 60)
             canvas.style.width = `${W * s}px`
             canvas.style.height = `${H * s}px`
+            setTapGeom({ x: (r.width - W * s) / 2, y: (r.height - H * s) / 2, s }) // #4267
         }
         window.addEventListener('resize', resize)
 
@@ -531,6 +581,34 @@ const TetrisGame = () => {
         const v = selRef.current
         if (startPlayRef.current) startPlayRef.current(v.level, undefined, { mode: v.type, height: v.height })
     }
+    // #4267 — the setup blips and menu actions, shared by the keyboard (inside
+    // the loop closure) and the fat tap targets so keys and taps sound alike.
+    // Confirm mirrors the in-game level-up pitch (880/1175); move is a blip.
+    const sfxMove = () => audioController.playTone(520, 0.03, 'square', 0.05)
+    const sfxOk = () => {
+        audioController.playTone(880, 0.06, 'square', 0.07)
+        setTimeout(() => audioController.playTone(1175, 0.1, 'square', 0.07), 70)
+    }
+    const sfxBack = () => audioController.playTone(300, 0.05, 'square', 0.05)
+    const menuToggleType = () => { setSelBoth((v) => ({ ...v, type: v.type === 'A' ? 'B' : 'A' })); sfxMove() }
+    const menuSetType = (t) => {
+        if (selRef.current.type === t) return
+        setSelBoth((v) => ({ ...v, type: t })); sfxMove()
+    }
+    const menuLevel = (d) => { setSelBoth((v) => ({ ...v, level: (v.level + d + 10) % 10 })); sfxMove() }
+    const menuHeight = (d) => {
+        if (selRef.current.type !== 'B') return // the cartridge has no HEIGHT row for A
+        setSelBoth((v) => ({ ...v, height: (v.height + d + 6) % 6 })); sfxMove()
+    }
+    const menuNext = () => { sfxOk(); setScState('level') }
+    const menuStart = () => { sfxOk(); startSel() }
+    const menuBack = (to) => { sfxBack(); setScState(to) }
+    // Canvas px -> screen px for the transparent menu buttons (tapGeom is set
+    // by resize() in the loop effect; the JSX only renders it once non-null).
+    const tapRect = (x, y, w, h) => ({
+        left: tapGeom.x + x * tapGeom.s, top: tapGeom.y + y * tapGeom.s,
+        width: w * tapGeom.s, height: h * tapGeom.s,
+    })
     const play = screen === 'play'
 
     return (
@@ -565,53 +643,40 @@ const TetrisGame = () => {
                 </div>
             )}
 
-            {/* #4265 — the cartridge setup: GAME TYPE, then LEVEL/HEIGHT.
-                The pad stays hidden on menus (shell law), so every option is
-                a fat tap target; keyboard arrows mirror each row verbatim. */}
-            {(screen === 'type' || screen === 'level') && (
-                <div className="absolute inset-0 z-[65] bg-black/85 flex flex-col items-center justify-center text-center px-6 font-mono">
-                    <div className="w-[min(260px,80vw)]">
-                        <div className="text-cyan-300 text-lg font-bold mb-4 tracking-widest">{screen === 'type' ? 'GAME TYPE' : 'LEVEL / HEIGHT'}</div>
-                        {screen === 'type' ? (
-                            <div>
-                                {['A', 'B'].map((t) => (
-                                    <button key={t} type="button" data-q={`type-${t}`}
-                                        onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, type: t })) }}
-                                        className={`block w-full my-2 px-3 py-2 border-2 text-sm text-left ${sel.type === t ? 'border-cyan-300 text-cyan-200' : 'border-cyan-800 text-cyan-500'}`}>
-                                        {t}-TYPE <span className="text-[10px]">{t === 'A' ? 'ENDLESS - SPEED UP EVERY 10 LINES' : 'FIXED 25 LINES - SPEED PINNED'}</span>
-                                    </button>
-                                ))}
-                                <button type="button" data-q="next"
-                                    onPointerDown={(e) => { e.stopPropagation(); setScState('level') }}
-                                    className="mt-3 px-4 py-1 border-2 border-amber-300 text-amber-200 text-sm font-bold">
-                                    OK &#9654;
-                                </button>
-                            </div>
-                        ) : (
-                            <div>
-                                <button type="button" data-q="level"
-                                    onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, level: (v.level + 1) % 10 })) }}
-                                    className="block w-full my-2 px-3 py-2 border-2 border-cyan-300 text-cyan-200 text-sm text-left">
-                                    LEVEL {sel.level} <span className="text-[10px]">TAP OR LEFT/RIGHT</span>
-                                </button>
-                                {sel.type === 'B' && (
-                                    <button type="button" data-q="height"
-                                        onPointerDown={(e) => { e.stopPropagation(); setSelBoth((v) => ({ ...v, height: (v.height + 1) % 6 })) }}
-                                        className="block w-full my-2 px-3 py-2 border-2 border-cyan-300 text-cyan-200 text-sm text-left">
-                                        HEIGHT {sel.height} <span className="text-[10px]">TAP OR UP/DOWN</span>
-                                    </button>
-                                )}
-                                <button type="button" data-q="start"
-                                    onPointerDown={(e) => { e.stopPropagation(); startSel() }}
-                                    className="mt-3 px-4 py-1 border-2 border-amber-300 text-amber-200 text-sm font-bold">
-                                    START &#9654;
-                                </button>
-                            </div>
-                        )}
-                        <span className="block mt-4 text-[10px] tracking-widest text-cyan-400/80">
-                            {screen === 'type' ? 'UP/DOWN PICKS - SPACE GOES ON - B BACKS OUT' : 'SPACE STARTS - B BACKS OUT'}
-                        </span>
-                    </div>
+            {/* #4267 — the cartridge setup is now drawn IN the canvas (see
+                paintMenu): white block letters, lit selection, blinking cursor.
+                These are the same fat tap targets, made transparent so the two
+                layers read as one screen; the pad stays hidden on menus (shell
+                law). Keys and taps share the menu helpers, so both blip. */}
+            {(screen === 'type' || screen === 'level') && tapGeom && (
+                <div className="absolute inset-0 z-[65]" style={{ touchAction: 'manipulation' }}>
+                    {screen === 'type' ? (
+                        <>
+                            <button type="button" data-q="type-A" aria-label="A-TYPE"
+                                onPointerDown={(e) => { e.stopPropagation(); menuSetType('A') }}
+                                style={tapRect(8, 64, 240, 48)} className="absolute bg-transparent" />
+                            <button type="button" data-q="type-B" aria-label="B-TYPE"
+                                onPointerDown={(e) => { e.stopPropagation(); menuSetType('B') }}
+                                style={tapRect(8, 104, 240, 48)} className="absolute bg-transparent" />
+                            <button type="button" data-q="next" aria-label="OK"
+                                onPointerDown={(e) => { e.stopPropagation(); menuNext() }}
+                                style={tapRect(8, 152, 240, 80)} className="absolute bg-transparent" />
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" data-q="level" aria-label="Level"
+                                onPointerDown={(e) => { e.stopPropagation(); menuLevel(1) }}
+                                style={tapRect(8, 48, 240, 44)} className="absolute bg-transparent" />
+                            {sel.type === 'B' && (
+                                <button type="button" data-q="height" aria-label="Height"
+                                    onPointerDown={(e) => { e.stopPropagation(); menuHeight(1) }}
+                                    style={tapRect(8, 92, 240, 44)} className="absolute bg-transparent" />
+                            )}
+                            <button type="button" data-q="start" aria-label="Start"
+                                onPointerDown={(e) => { e.stopPropagation(); menuStart() }}
+                                style={tapRect(8, 152, 240, 80)} className="absolute bg-transparent" />
+                        </>
+                    )}
                 </div>
             )}
 
