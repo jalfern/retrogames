@@ -24,7 +24,7 @@ import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOT
 const SIM_MS = 1000 / 60
 
 const COL = {
-    wall: '#1c2130', wallLine: '#323a52', paper: '#d8d2b8', paperLine: '#8f8a70',
+    wall: '#242c40', wallLine: '#323a52', paper: '#d8d2b8', paperLine: '#8f8a70',
     ink: '#20242e', red: '#d84343', green: '#49b25a', gold: '#e8c15a', text: '#cfd6e6',
     // #1908 LEGIBILITY — the wanted rows are 9px on a dark wall at the fit-law
     // ceiling (worst bottom y=356 vs the scale box at 358: two px of slack, the
@@ -661,10 +661,27 @@ const PapersPleaseMinGame = () => {
         }
 
         const paint = () => {
-            ctx.fillStyle = COL.wall
+            // #4289 booth structure: the wall and the room were ONE flat fill —
+            // the "booth" read as a dark panel. The ruled wall now keeps its own
+            // panel tone, the void goes a step darker (the room behind the glass),
+            // and the jamb at the wall's edge gives the panel an edge — a dark
+            // seam, a lit highlight and a soft falloff into the void. Pure paint:
+            // geometry, texts and every probe stay untouched.
+            ctx.fillStyle = '#181c28'
             ctx.fillRect(0, 0, CW, CHS)
+            ctx.fillStyle = COL.wall
+            ctx.fillRect(0, 0, 250, CHS)
             ctx.strokeStyle = COL.wallLine
             for (let y = 14; y < CHS; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(250, y); ctx.stroke() }
+            ctx.fillStyle = '#0d111c'
+            ctx.fillRect(250, 0, 2, CHS)
+            ctx.fillStyle = '#35405e'
+            ctx.fillRect(252, 0, 1, CHS)
+            const jamb = ctx.createLinearGradient(253, 0, 264, 0)
+            jamb.addColorStop(0, 'rgba(0,0,0,0.34)')
+            jamb.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = jamb
+            ctx.fillRect(253, 0, 11, CHS)
             const { day, view } = current(gs)
             // the wall: date, rulebook, entry list, wanted sheet, scale
             // #1891 the header prints the month NAME (the original's wall):
@@ -676,10 +693,10 @@ const PapersPleaseMinGame = () => {
                 const words = t.split(' ')
                 let line = ''
                 for (const w of words) {
-                    if ((line + w).length > WALL.ruleWrap) { text(line, WALL.x + 2, yy, WALL.ruleSize, '#9fb0d6'); yy += WALL.ruleLine; line = '' }
+                    if ((line + w).length > WALL.ruleWrap) { text(line, WALL.x + 2, yy, WALL.ruleSize, '#b0b9d6'); yy += WALL.ruleLine; line = '' }
                     line += w + ' '
                 }
-                text(line, WALL.x + 2, yy, WALL.ruleSize, '#9fb0d6'); yy += WALL.ruleLine
+                text(line, WALL.x + 2, yy, WALL.ruleSize, '#b0b9d6'); yy += WALL.ruleLine
                 yy += WALL.ruleGap
             }
             const rows = wallRows(day, day.rules.map((r) => RULES[r].text))
@@ -814,13 +831,22 @@ const PapersPleaseMinGame = () => {
                 // #2120 PAPERS IN HAND — cards draw at home + desk offset with
                 // the settle dy riding along. The carried card rides last (on
                 // top) tilted in the fingers with a lifted shadow. At rest at
-                // home NOTHING of this runs: no offset, no shadow, no tilt —
-                // the resting draw stays pixel-identical to every pin in law.
+                // home the only decoration that differs from the old flat
+                // draw is the soft resting shadow under the bottom edge —
+                // decor only, no clamp/geometry/probe change.
                 const drawCard = (k) => {
                     const c = CARDS[k], o = desk[k]
                     const cx = c.x + o.x, cy = c.y + dy + o.y
                     const lifted = o.x !== 0 || o.y !== 0
                     const tiltNow = carried && carried.which === k ? carried.tilt : 0
+                    // #4289 resting lift: a flat card on the counter still
+                    // reads as a card if it sheds a soft shadow — the resting
+                    // stack was levitating on the void. Decor only; the carried
+                    // card keeps the lifted shadow above, shadow-off stays off.
+                    if (!lifted && !tiltNow) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.34)'
+                        ctx.fillRect(cx + 4, cy + c.h + 2, c.w - 8, 5)
+                    }
                     ctx.save()
                     if (tiltNow) {
                         const mx = cx + c.w / 2, my = cy + c.h / 2
@@ -870,7 +896,7 @@ const PapersPleaseMinGame = () => {
             // every paper), and papersplay proves both those pixels and the
             // quiet stranger's empty field.
             if (shown && shown.mutter && !shown.say) {
-                text(shown.mutter, BUBBLE.x + 6, BUBBLE.y + 16, 9, '#9fb0d6')
+                text(shown.mutter, BUBBLE.x + 6, BUBBLE.y + 16, 9, '#b0b9d6')
             }
             // #2087 the same-frame witness: count the murmur field while THIS
             // face is on the glass (same hue/paper law as bubblePix), so every
@@ -898,7 +924,7 @@ const PapersPleaseMinGame = () => {
             // exactly when present, and papersplay proves those pixels.
             if (shown && shown.aside) {
                 text(shown.aside.tag, ASIDE.x + 4, ASIDE.y + 9, ASIDE.tag, COL.gold)
-                text(shown.aside.line, ASIDE.x + 4, ASIDE.y + 20, ASIDE.line, '#9fb0d6')
+                text(shown.aside.line, ASIDE.x + 4, ASIDE.y + 20, ASIDE.line, '#b0b9d6')
             }
             // controls strip + last call feedback
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
@@ -980,7 +1006,7 @@ const PapersPleaseMinGame = () => {
                 // the day says so; both lines ride when both beats land.
                 ctx.fillRect(0, 150, CW, (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0))
                 text(banner.text, CW / 2, 196, 26, COL.gold, 'center')
-                text(banner.sub, CW / 2, 224, 12, '#9fb0d6', 'center')
+                text(banner.sub, CW / 2, 224, 12, '#b0b9d6', 'center')
                 if (banner.month) text(`* NEW MONTH: ${banner.month} *`, CW / 2, 248, 13, COL.gold, 'center')
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
             }
