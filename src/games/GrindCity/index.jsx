@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -607,7 +607,12 @@ const GrindCityGame = () => {
         // #4080 item 6 — DEV capture knob (?windx=2..10): slows only the
         // presentation wind-in so the pixel sensor can see it on a slow box.
         // Absent/default = 1 = shipped timing; prod never reads it.
-        if (import.meta.env.DEV) setPoseWindScale(new URLSearchParams(window.location.search).get('windx'))
+        // #4327 — ?windpop=1 arms the in-page pop mutant (presentation-only,
+        // same solitude); grindposedrive's A/B leg toggles it live too.
+        if (import.meta.env.DEV) {
+            setPoseWindScale(new URLSearchParams(window.location.search).get('windx'))
+            setPosePop(new URLSearchParams(window.location.search).get('windpop'))
+        }
         let bot = makeAttractBot(style0)
         let attractV = style0           // style rotation (#3233 item 4): classic → flip → grab → think
         let attractMode = true
@@ -1854,6 +1859,9 @@ const GrindCityGame = () => {
                 // DEV-only QA teleport (#3289 drive legs reach the coping/rail without
                 // burning 10 s of real skating; the verbs still fire through real keys)
                 teleport: (p) => { Object.assign(sim, p); sim.air = false },
+                // #4327 — live pop-arm toggle for grindposedrive's A/B leg; call
+                // with no argument to read which arm the pixel recorder is on.
+                windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
             }
             mountDbg({
                 title: 'GRIND CITY',
