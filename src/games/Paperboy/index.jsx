@@ -735,19 +735,23 @@ const PaperboyGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
+                {/* #4317 art pass (QA): dock the HUD below the chrome column (ARCADE/FEEDBACK left,
+                    PAUSE/PADS right sit at 0.75-4.75rem) — at top-2 the MAPLE STREET pill landed on
+                    ARCADE and the score printed over PAUSE. Score rides the left cluster as well;
+                    the right corner belongs to the WATCH dock (#1656). */}
+                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <span ref={setHud('stage')} className="border border-lime-300/60 text-lime-200 px-2 py-0.5 rounded bg-black/40">MAPLE STREET</span>
                     <span className="text-amber-200">PAPERS <b ref={setHud('papers')}>29</b></span>
                     <span className="text-red-300">LIVES <b ref={setHud('lives')}>x3</b></span>
                     <span className="text-cyan-200">DOORS <b ref={setHud('doors')}>0/77</b></span>
                     <span ref={setHud('streak')} className="text-yellow-300 font-bold" />
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
-                    <span className="text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
+                    <span className="text-2xl font-bold tracking-wider" style={{ color: '#fff3c4', textShadow: '0 2px 0 #000, 0 0 8px rgba(0,0,0,0.85), 0 3px 10px #000' }}><span ref={setHud('score')}>000000</span></span>
+                    <span className="text-yellow-200/80"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
-                <div className="absolute top-9 left-3 right-3 h-1 bg-white/10 rounded">
-                    <div ref={setHud('prog')} className="h-1 bg-lime-400/80 rounded" style={{ width: '0%' }} />
+                <div className="absolute h-1 bg-black/40 rounded-full" style={{ top: 'calc(7.1rem + var(--sat, 0px))', left: '0.75rem', right: '10rem' }}>
+                    <div ref={setHud('prog')} className="h-1 bg-lime-400/90 rounded-full" style={{ width: '0%' }} />
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-2xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-[34%] text-center text-amber-100 font-mono font-bold text-2xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
             </div>
 
             {screen === 'attract' && (
