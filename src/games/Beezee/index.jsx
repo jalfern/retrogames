@@ -24,7 +24,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { newGame, step, autopilot, windAt, CFG, FIXED_DT, GARDENS } from './sim.js'
-import { PRESS, MESSAGES } from './attract.js'
+import { PRESS, MESSAGES, ESTABLISH } from './attract.js'
 
 const texFrom = (w, h, paint) => {
     const c = document.createElement('canvas')
@@ -485,6 +485,9 @@ const BeeGame = () => {
 
         let lastUv = false
         let bankV = 0 // #3150 smoothed visual roll toward gs.bank (camera tell for steering)
+        let estK = 1 // #4410 establishing-shot weight: 1 at attract first paint,
+        // decayed over ESTABLISH.settle seconds; a takeover zeroes the target and
+        // the smoothing tails it out (~0.5 s) instead of snapping the horizon.
         let padThrust = 0 // #1637 WATCH: ticks where the pad actually consumed thrust — prover-only signal (an idle watcher never thrusts; wind drift and contact-pollination can happen with no brain at all)
         const doSim = () => {
             contractTick += 1
@@ -524,10 +527,16 @@ const BeeGame = () => {
             const b = gs.bee
             const dayF = Math.min(1, gs.t / CFG.day)
 
-            camera.position.set(b.x, b.y + 0.04 + Math.sin(gs.t * 9) * (input.thrust ? 0.02 : 0.007), b.z)
+            // #4410: attract opens ESTABLISH'd off the hive axis (see attract.js)
+            // — the dome reads as the goal off-centre and 2-3 flower heads with
+            // their petal rings sit in the lower frame. gs.t drives the decay only
+            // while attract owns the screen; elsewhere the target is 0.
+            const estTarget = screenRef.current === 'attract' ? Math.max(0, 1 - gs.t / ESTABLISH.settle) : 0
+            estK += (estTarget - estK) * 0.15
+            camera.position.set(b.x, b.y + 0.04 + Math.sin(gs.t * 9) * (input.thrust ? 0.02 : 0.007) + ESTABLISH.lift * estK, b.z)
             camera.rotation.set(0, 0, b.stuck > 0 ? Math.sin(gs.t * 7) * 0.09 : 0)
-            camera.rotateY(Math.PI + b.yaw)
-            camera.rotateX(-b.pitch + Math.sin(gs.t * 13) * 0.005)
+            camera.rotateY(Math.PI + b.yaw + ESTABLISH.yaw * estK)
+            camera.rotateX(-b.pitch + Math.sin(gs.t * 13) * 0.005 + ESTABLISH.pitch * estK)
             // #3150: bank into the turn — rolls the whole frame, so steering reads
             // as motion even against a busy meadow. gs.bank never touches physics.
             // Sign: left steer rolls the horizon clockwise-in-frame (right end
