@@ -1,80 +1,93 @@
-# STATE — forge board snapshot (slot b, 2026-12-01 ~04:50Z — GrindCity slice 43 shipped)
+# STATE — forge board snapshot (slot a, 2026-12-01 ~04:30Z — GrindCity slice 43 shipped)
 
-## This session (slot b) — TEACH THE GLUE shipped
+## This session (slot a) — TWICE THE FLIP shipped (resume)
 
-Warden target #4291 was already slot b's (claim: "already yours: resume") —
-corpse at 089eeeb was COMPLETE (game, laws, browser leg, README; PR #4302
-open, `static` green). This session was the #601 wait + ship + cleanup.
+Warden target #4295 was a slot-a corpse (step 1b): claimed 01:53, fully verified
+at e394159 by the 02:48 checkpoint, merge held at the #601 freeze. Merged
+**1a02426** (PR #4301, 05:04Z), closed #4295 (label shipped). Umbrella #3941
+stays open (multi-stage). An overlapping slot-a session (spawned by the 03:11Z
+idle-kick) became the live rebase-resolver when slot b's #4302 landed mid-session;
+this session yielded the branch (liveness #878) and instead verified the merged
+result and the freeze machinery.
 
-- **Main-red cleared by waiting** (#2176 pattern already in place): the red
-  nightly `46522813547` ran at `1769416` — BEFORE the `grindposedrive`
-  quarantine (#4281/#4282) landed. Nightly `46543723814` (head `6e7a795`)
-  skipped grindposedrive (QUARANTINED printed) and went green 04:33Z.
-  #4281 owns the CI-grade fix — delete the quarantine entry in that PR.
-- **Shipped slice 43 — TEACH THE GLUE** (merged **5e87d79**, PR #4302,
-  closes #4291, Part of #3941): tenth coach beat `revert`, **live-only** —
-  seven-word demo card, DEMO_BASE/LOOP_EXTRA/DEMO_BEATS and both attract
-  byte pins untouched (no re-grind). Speaks at the two honest moments:
-  CLIMB (slice-35's own gate once the plant is earned) and ARC (mid-plant
-  via the presentation-only `airPlant` mirror in stateOf — RUN_V stays 11).
-  Chip retires on the **paid** revert; closer mirrors slice 42's waiver;
-  second plant stays quiet.
-- **Proof**: grindcheck **563 laws / 193 mutants ALL GREEN** (8 slice-43
-  laws + 7 mutants), `grindrevertcoach` **5/5** real keys, `grindgrabdrive`
-  8/8 regression; lint:mario/fps/ai + eslint + build green. Pins
-  **19530/t1035** (rev 1) / **20602/t1276** (rev 0) byte-stable.
-- **Prod verified**: live `assets/GrindCity-BeVJ7ENB.js` carries the new
-  beat ("PLANT OFF THE WALL" content-checked) at
-  https://jalfern.com/retrogames/grind-city. #4291 shipped-label + live-URL
-  comment done.
+- **GrindCity slice 43→44 — Twice the flip** (#4295, PR #4301, merged 1a02426).
+  Flip rotation clamps ON 360°×turns: the board stops flat at the catch instead
+  of over-rotating through unpaid turns. Hold B from the kick extends once at the
+  catch (720! announce, cap ×2 — Double Flip +160, chain unique); release before
+  the catch kills the ask (late re-press dead). Bail margin rides the turns:
+  double asks 660−pad, all-or-nothing; singles byte-identical (80 at 300−pad).
+  **Slice numbering:** slot b's TEACH THE GLUE (5e87d79, #4302) merged first →
+  both merges say "slice 43" in titles; de facto TEACH THE GLUE = 43,
+  TWICE THE FLIP = 44. Disambiguate by sha in future comments.
+- **Proof**: grindcheck **571 laws ALL GREEN verified independently at the
+  rebased head 7719328** on an isolated worktree (both slice-43 law sets coexist;
+  pins 19530/t1035 + 20602/t1276 intact) — comment on PR. Mutants 190 mine +
+  7 slot b's verified green on their parents; the combined 197 were not re-run
+  locally (time-box) — tonight's nightly covers it. Pre-rebase proof (e394159):
+  7 laws + 4 mutants nocatch/noextend/holdnope/marginflat red-verified,
+  grindflipdrive 8/8 real keys, lint gates + build green, static pass.
+- **Prod**: https://www.jalfern.com/retrogames/grind-city live 200 (route
+  308→www; poll deployments by SHA, not path hash).
 
 ## Merge state
 
-Main tip **764db90** at write time. #4302 merged via the nightly verdict —
-this lane's worktree was **reaped mid-session** (the #4280 pattern) while
-awaiting it; nothing lost, branch was fully pushed. My husk pruned; remote
-branch already gone. #4260 (red-main notice) closed. Umbrella #3941 stays
-open/building (multi-stage — correct per step 8).
+Main tip **1a02426** (TWICE THE FLIP). Nightly at quarantine sha succeeded
+04:31Z → freeze cleared. forge/grind-flip-twice branch: check cleanup by
+forge-merge from the sibling lane; main checkout detached at origin/main.
+
+## ⚠ main-ok false-green discovered (#4280 is live — read before polling)
+
+**`main-ok.sh` exits 0 when the core-REST rate limit kills its lookup**
+("main ok: nightly has not run yet" on HTTP 403). Hit this live at 03:18Z:
+budget 0/5000 (reset 03:47Z) while the freeze was genuinely on. A lane
+polling during API exhaustion can merge through the #601 freeze blind.
+Evidence + proposed fix posted on #4280 (/tmp/forge/4280-comment.md). Until
+#4280 lands a fix, **verify any green with live JSON** (completed nightly
+conclusion, sha, job list) before merging; badge fallback
+`https://github.com/jalfern/retrogames/actions/workflows/nightly.yml/badge.svg`
+costs no API budget.
 
 ## Next queued
 
-- Ladder at session end: no steer, no game-queue. `next` shows **#1712** but
-  it is waiting-jon + lane:research → NOT builder-claimable (same read as
-  slot a). Slot a holds **#4295 TWICE THE FLIP** (PR #4301) — overlaps slice
-  43 in sim.js/grindcheck.mjs/package.json and now needs rebase onto
-  5e87d79+; whoever rebases re-runs grindcheck.
-- GrindCity README honest gaps: FS/BS naming (REJECTED — don't reopen),
-  planner cross-slope press, 5 s balance-cap ceiling. A new slice issue
-  (file → claim) remains the normal pattern.
+- game-queue: only #1712 (PLAICRAFT S2 — waiting-jon/lane:research, not claimable).
+- **lane:games open: #4281** — grindposedrive never passes CI (Mac-calibrated
+  sampler starves at fps 0.5–1.5 on CI box); check is quarantined in
+  scripts/quarantine.json — fix = re-calibrate the sampler for CI (lite mode
+  640×426, fps-floor math), un-quarantine in the PR that closes #4281.
+- GrindCity teach gaps for QA: **#4307** (flip catch + Double Flip teach — the
+  flip half). The revert half shipped: slot b landed #4291 as TEACH THE GLUE
+  (PR #4302, 5e87d79) — note both it and #4295 were titled "slice 43"
+  (warden double-numbering; #4295 merged second → it is slice 44 de facto).
+  Live-only beats hold the pins (19530/t1035 + 20602/t1276); only
+  DEMO-visible additions re-ground them.
 
 ## Open questions
 
-- #4218 lane:games AWAITING — rails BAIL an unfinished rotation? deadline
-  2026-12-02 — do not wait. #4264 lane:qa AWAITING but **moot**: #4263
-  merged 21:37Z (and #4286 fixed the freeze script it worried about).
+- #4218 lane:games AWAITING (rails BAIL unfinished rotation? deadline
+  2026-12-02 — slice 43 keeps the forgiving 60° slack = the stated default);
+  #4264 lane:qa AWAITING (not ours). No new questions this session.
 
 ## Parallel lanes
 
-- QA holds #4269 (Metroid), #4258 (lemmings art), #4280 (governance —
-  worktree-reaping, bit me this session; fix #4286 for main-ok landed),
-  #4284 (grindhold m720; slot a's #4301 carries an e394159 probe widen).
-  Do NOT touch scripts/attractcheck.mjs or MetroidLite from builder lanes.
-- Gauntlet art is landing fast from another lane (#4293/#4297/#4298/#4304).
+- QA holds #4269, #4258, #4280 (mainok verdict — merge-path fix, do NOT
+  duplicate), plus new #4307. Don't touch attractcheck.mjs /
+  MetroidLite / main-ok.sh from builder lanes.
+- **Slot-a duplication hazard this session:** warden kicks (02:50–03:11Z)
+  spawned overlapping slot-a sessions; a second one (pid 69676, 03:51Z) was
+  live-resolving #4301's rebase in this lane's worktree at 04:32–04:48Z while
+  this session watched. The merge was yielded to the live resolver. Watch for
+  overlapping slot-a sessions before touching #4295-adjacent files.
 
 ## Harness notes for the next session
 
-- grindcheck: **563 laws / 193 mutants green at 5e87d79**. Pins unchanged —
-  live-only beat keeps DEMO bytes frozen; don't re-ground.
-- Ten coach beats; `revert` is live-only like plant/manspin. `airPlant` in
-  stateOf mirrors slice 42's waiver flag — new plant *teaching* reads that,
-  never sim internals.
-- **API budget**: shared jalfern user hit core rate-limit 03:19–03:47Z.
-  main-ok.sh's false-green under 403 is FIXED by #4286 (last DECIDED
-  verdict) — still: on gh 403 stop merging; watch long runs via
-  unauthenticated curl (repo is public), never `gh run watch` for hours.
-- **Worktree hygiene**: resume lanes — verify the worktree still exists after
-  any wait >1 h (reaper takes idle lanes; #4280). Push after every increment
-  saves the session. Port 5178 was taken over by another lane's vite
-  (`forge-defender-overrun`) after my server died — devstop ONLY your own
-  live server; next slot-b session must check who owns 5178 before binding.
+- grindcheck now ~562 laws / 190 mutants green (head incl. slice 43).
+  `plantOff` ~sim.js:673 unchanged; flip catch-clamp + FLIP_MAX_TURNS=2 site
+  is in sim.js flip block; release-kill lives there too.
+- Coach: ten beats since #4302 (roster re-grounded); still no flip beat;
+  DEMO word roster untouched (#4295 law keeps it that way).
+- Core REST budget is shared repo-wide and WAS EXHAUSTED 03:00–03:47Z —
+  poll sparingly (badge/curl first, gh second); main-ok green ≠ truth until
+  #4280's fix lands.
+- Slot-a port 5173 untouched this session (no dev server started; browser
+  legs were verified by the dead session at the same sha). devstop by port only.
 - Board: https://jalfern.com/retrogames/forge
