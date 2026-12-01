@@ -97,6 +97,25 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // byte-identical; sim, RUN_V and every other verb's pins untouched. The
 // searched line re-grounds at **28446/t2360**: +200 is exactly the two gems,
 // +115 the deck ride; witness v0 stays 19530/t1035.
+// #3941 slice 54 — THE BIG BOWL. The park's deepest feature hung off every
+// driven line exactly as the secret once did: a 5 m hole at (38,−7) (park.js)
+// no attract had ever ridden. v3 now drops into it: the secret pop's landing
+// east of the rim runs the apron shoulder and over the NE rim, falls to the
+// floor (y −4.9 — the deepest point any attract line has touched) and climbs
+// the SW rim through the same plant gate as the others — press t829 slope 0.71
+// speed 5.45, pop rising ≈2.9 m (MEGA) almost to rim height — and pays west-
+// bound straight at the letter lanes. Measured first (rule 8), shape-swept: the
+// deep dip won (a shallow one reaches only y −3.55 and presses slower at the
+// gate, 4.99 vs 5.45 — the deeper the fall, the hotter the press, the higher
+// the pop). Five seeds identical: **31546/t2894** — +3100 over 534 ticks vs
+// slice 53's 28446/t2360, THREE WallPlants (the park's third press site, the
+// bowl's own rim), zero bails, seven gems + secret untouched. Honest ledger:
+// the exit is a crawl — the plant's KEEP scrubs the roll and the rim exit
+// leaves ~2 m/s for the pushed leg to rebuild (and the flat plaza landing pays
+// no Revert, slice 48's precedent — the plant cashes itself). The leg buys the
+// park's deepest line at ≈5.8 pts/tick in an attract whose story is hidden
+// holes. planner.js byte-identical; witness frozen at 19530/t1035; the searched
+// line moves for the bowl, not for a press.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
@@ -107,6 +126,10 @@ const WP_V3 = [
     { x: 26.7, z: 7.0, r: 1.6 },    // slice 48 — the hoard's upper arc: a floor line north pays FOUR gems
     { x: 31.2, z: 3.0, r: 2.0 },    // past the SE rim — the climb/PLANT leg; the pop
                                      // carries the board to this point mid-air, and the line drains west through the hole
+    { x: 37.0, z: -5.5, r: 1.4 },   // slice 54 — THE BIG BOWL floor: drop its NE rim to
+                                     // the 5 m bottom (the park's deepest point, never ridden)
+    { x: 28.0, z: -11.0, r: 2.0 },  // slice 54 — past the bowl's SW rim: the climb/PLANT
+                                     // leg again; the pop carries the board west to this point mid-air
     { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
     { x: -4.0, z: 3.0, r: 3.5 },    // mid plaza
     { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
@@ -158,7 +181,7 @@ export function makeSearchBot(start = {}) {
         i: start.i ?? 0, cool: 0, rc: 0, nSearch: 0, nCommit: 0,
         wasAir: false, wasGrind: false,
         sched: null, sc: 0,          // committed overlay words
-        mDone: false, rDone: false, cDone: false, gDone: false, pDone: false, bpDone: false,
+        mDone: false, rDone: false, cDone: false, gDone: false, pDone: false, bpDone: false, bcDone: false,
     }
 }
 
@@ -182,7 +205,7 @@ export function drive(s, bot) {
         if (s.lastSlope > 0.18 && !s.air) pad.b = true
         return pad
     }
-    if (bot.i === 12 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 13
+    if (bot.i === 14 && s.x < -30 && Math.cos(s.heading) > 0.2) bot.i = 15
     if (bot.i < WP_V3.length) {
         const w = WP_V3[bot.i]
         if (Math.hypot(s.x - w.x, s.z - w.z) < w.r) bot.i++
@@ -296,7 +319,23 @@ function candidates(s, bot) {
         }
         return { kind: 'plantb', cands: c, hz: 240 }
     }
-    if (bot.i === 15 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.pDone) {
+    // #3941 slice 54 — THE BIG BOWL plant. Same sim gate as both earlier presses,
+    // spelled on the west rim of the park's deepest feature while the route homes
+    // on waypoint 9 — a point past that rim. The 5 m hole pays double the secret's
+    // rim-to-press drop, so the press arrives hot and the pop flies the board out
+    // of the hole westbound, straight at the letter lanes.
+    if (bot.i === 9 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.bcDone) {
+        const c = []
+        for (const off of [0, 1, 2, 3]) {
+            const w = []
+            for (let t = 0; t < off; t++) w.push(0)
+            w.push(16)                       // A rising edge on the big bowl's wall
+            w.push(0)
+            c.push(w)
+        }
+        return { kind: 'plantc', cands: c, hz: 240 }
+    }
+    if (bot.i === 17 && !s.air && !s.grind && !s.manual && s.lastSlope >= PLANT_SLOPE && s.speed >= PLANT_SPEED && !bot.pDone) {
         const c = []
         for (const off of [0, 1, 2, 3]) {
             const w = []
@@ -307,7 +346,7 @@ function candidates(s, bot) {
         }
         return { kind: 'plant', cands: c, hz: 240 }
     }
-    if (bot.i === 12 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
+    if (bot.i === 14 && !s.air && !s.grind && !s.manual && s.x <= -41.0 && s.speed > 4 && !bot.cDone) {
         const c = []
         for (const off of [0, 2, 4, 6]) { c.push(popSched(off, true, false)); c.push(popSched(off, true, true)) }
         c.push(popSched(2, false, false))
@@ -502,6 +541,7 @@ export function searchPad(s, bot) {
                 if (trig.kind === 'rail') bot.rDone = true
                 if (trig.kind === 'plant') bot.pDone = true
                 if (trig.kind === 'plantb') bot.bpDone = true
+                if (trig.kind === 'plantc') bot.bcDone = true
                 if (bot.sched.length <= 1) bot.sched = null
                 const p = drive(s, bot)
                 if (!s.grind && !s.stall) {

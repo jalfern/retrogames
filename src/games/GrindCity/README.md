@@ -3172,3 +3172,42 @@ unmistakably someone else, same skeleton under the glass.
   sq/push/grab-aim (hero-only channels) and never wears the shop's fitout;
   `modelLibrary.js` lists free candidates and was not touched (she is shelf,
   not library).
+
+## The Big Bowl (#3941 slice 54): the attract drops the park's deepest hole
+
+- **The deepest feature, finally ridden.** park.js has always carried a 5 m bowl
+  east of the plaza at (38, −7) — deeper than the secret (−2.4) — and no attract
+  line ever touched it (letters live west; the driven loop never swung east of
+  x ≈ 31 after the secret drain). Slice 54 routes v3 through it: after the secret
+  pop lands on the apron east of the rim, wp 8 (37, −5.5) pours over the NE rim
+  to the floor (deepest ridden point y −4.9), and wp 9 (28, −11) sits past the
+  SW rim so the climb meets the SAME plant gate the other two sites use —
+  press t828, slope 0.71, speed 5.45 — and the pop (rise ≈ 2.9 m, past
+  MEGA_RISE) leaves the hole westbound at the letter lanes. Third press site,
+  second MEGA, five seeds identical at **31546/t2894** (+3100 over 534 ticks
+  vs slice 53's 28446/t2360); witness v0 stays 19530/t1035 byte-frozen and
+  planner.js is untouched (the change lives entirely in search.js WP_V3 + a
+  `plantc` candidate mirroring `plantb`).
+- **Why the deep dip.** Shape-swept (rule 8, seed 7): a shallow entry (wp
+  34.5, −2.5) bottoms at y −3.55 and arrives at the gate at 4.99 m/s; the
+  deep dip falls 1.4 m further, presses hotter (5.45) and pays +268 for 58
+  ticks — the deeper the fall, the hotter the press, the higher the pop. A
+  north-rim exit was probed too and REFUSED the press outright (the west rim
+  climb is the only feed the gate sees) — the SW exit is load-bearing, not
+  preference. wp 9 stays south of the SPOT pad; the searched line still never
+  latches a rail (grinds 0 across five seeds).
+- **Honest ledger.** The bowl press pops onto FLAT plaza past its rim — slice
+  48's precedent — so it pays plant + MEGA but no Revert (reverts stay 3),
+  and PLANT_KEEP leaves the exit at ~2 m/s: the pushed rebuild leg got ~90
+  ticks longer and the slice-51 drain-mean row re-grounded 5.80 → 5.60
+  (measured 5.66) with this reason. Commit margins five seeds identical:
+  gap 1552, manual 942, plantb 2711, plantc 3806 (the strongest commit on
+  the line), coping 562, plant 2061. Coping/QP pins shifted with the leg:
+  coping t1416 → t1890, QP press t1847 → t2332, roof gems t2066/t2151 →
+  t2599/t2677 (bits 2|1 unchanged, far-row flanks still player-only).
+- **Harness:** grindcheck ALL GREEN re-ground (~20 rows: scores/ticks, plant
+  counts 2→3, commit table five→six rows, wp references +2). New mutant
+  `bowlcgate` (wp 9 candidate gate → false): caught, 1 red — the press is a
+  decision, not scenery; without it the line strands in the hole. Re-swept:
+  plantgate (now three sites, 2 red), bowlgate, roofwp, crestplant, grabedge
+  — all caught. grindhold 6/6 real Chrome @5178, zero page errors.
