@@ -124,9 +124,14 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
     // eases in ~6% and the vignette tightens (both ease back on release).
     let chargeZ = 1
 
-    const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x3c3226, 1.15)
+    // #4416 art pass: the vale is the declared "dusk-amber" mood, but a bright
+    // cool sky fill (0xbfd8ff) flooded every shadow blue and flattened ground,
+    // trees and rock into one murky band. Warm the sky to dusk rose-amber and
+    // let the amber sun be the key: deeper shadow separation, warm light, the
+    // mood the palette already promises. Intensity trimmed so the sun leads.
+    const hemi = new THREE.HemisphereLight(0xd8b49a, 0x463422, 1.02)
     scene.add(hemi)
-    const sun = new THREE.DirectionalLight(0xffd9a0, 2.4)
+    const sun = new THREE.DirectionalLight(0xffc987, 2.5)
     sun.position.set(FX(-80), 200, 150)
     sun.target.position.set(128, 88, 0)
     if (!lite) {
