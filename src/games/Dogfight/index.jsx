@@ -211,6 +211,28 @@ const sparkTex = () => texFrom(32, 32, (x, w) => {
     x.fillStyle = g; x.fillRect(0, 0, w, w)
 })
 
+// A code-generated vertical sky (docs/ART.md MODERN: skies have gradients).
+// Canvas top = zenith, mid ≈ horizon band, bottom = haze below the deck.
+const skyTex = () => texFrom(4, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0.00, '#2f5f9e')
+    g.addColorStop(0.42, '#6f9fd0')
+    g.addColorStop(0.50, '#cfe3ec')
+    g.addColorStop(0.55, '#e7e6ce')
+    g.addColorStop(1.00, '#7f8a6a')
+    x.fillStyle = g; x.fillRect(0, 0, w, h)
+})
+
+// Soft warm sun halo — additive sprite, brighter core, haze falloff.
+const sunHaloTex = () => texFrom(128, 128, (x, w) => {
+    const g = x.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2)
+    g.addColorStop(0.00, 'rgba(255,252,235,1)')
+    g.addColorStop(0.18, 'rgba(255,244,205,0.85)')
+    g.addColorStop(0.55, 'rgba(255,228,170,0.32)')
+    g.addColorStop(1.00, 'rgba(255,220,160,0)')
+    x.fillStyle = g; x.fillRect(0, 0, w, w)
+})
+
 function buildBiplane(faction) {
     const g = new THREE.Group()
     const body = faction === 0 ? 0xb8a06a : 0x7a7d6b
@@ -285,16 +307,32 @@ const DogfightGame = () => {
         renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2))
 
         const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0x9db8d8)
-        scene.fog = new THREE.FogExp2(0xa8c2dd, 0.00042)
+        scene.background = new THREE.Color(0xaec6e0)
+        scene.fog = new THREE.FogExp2(0xcfe3ec, 0.00040)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.5, 2600)
         scene.add(camera)
-        const sun = new THREE.DirectionalLight(0xfff3d0, 1.7)
+        const sun = new THREE.DirectionalLight(0xfff2cf, 2.15)
         sun.position.set(-140, 260, 90)
-        scene.add(sun, new THREE.HemisphereLight(0xbfd8f2, 0x4c5636, 0.75))
+        scene.add(sun, new THREE.HemisphereLight(0xbfd8f2, 0x4c5636, 0.5))
 
         const disposables = []
         const keep = (o) => { disposables.push(o); return o }
+
+        // Gradient sky dome (BackSide, unfogged) so the horizon carries depth
+        // instead of a flat fill — the single biggest MODERN fidelity lift here.
+        const skyDome = new THREE.Mesh(
+            keep(new THREE.SphereGeometry(2560, 32, 16)),
+            keep(new THREE.MeshBasicMaterial({ map: keep(skyTex()), side: THREE.BackSide, fog: false, depthWrite: false })),
+        )
+        scene.add(skyDome)
+        // A visible sun where the key light actually comes from, for direction.
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: keep(sunHaloTex()), transparent: true, depthWrite: false,
+            blending: THREE.AdditiveBlending, opacity: 0.9, fog: false,
+        }))
+        const sunDir = sun.position.clone().normalize().multiplyScalar(2300)
+        halo.position.copy(sunDir); halo.scale.set(420, 420, 1)
+        scene.add(halo)
 
         const gTex = keep(groundTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
@@ -537,6 +575,9 @@ const DogfightGame = () => {
             camera.lookAt(p.x + f.x * 16, p.y + f.y * 16 + 1.4, p.z + f.z * 16)
             camera.fov = 72 + Math.min(10, Math.max(0, (p.v - 60) * 0.14))
             camera.updateProjectionMatrix()
+            // Sky follows the camera so its surface is never inside the far clip.
+            skyDome.position.copy(camera.position)
+            halo.position.copy(camera.position).addScaledVector(sunDir, 0.8)
 
             placePlane(scout, p)
             if (!p.alive) scout.visible = false
