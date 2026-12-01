@@ -3,8 +3,9 @@
 // no humans and dice off Math.random. This gate pins what is true now: the
 // whole planet comes from ONE seeded stream (?seed=N replays the world), the
 // 1981 law holds (lander 150, mutant 1500, catch 250, deliver 500, wave 1000,
-// bonus@10k, abduction → mutation chain, friendly fire), the ship CAN die and
-// the run reaches an honest terminal, and every human start honors ?seed=N.
+// bonus@10k, abduction → mutation chain, friendly fire), the desperation law
+// runs (#4305: all humans dead → every lander turns mutant), the ship CAN die
+// and the run reaches an honest terminal, and every human start honors ?seed=N.
 // `--mutant` re-plants pre-port bugs; every mutant MUST turn something red.
 //
 //   npm run defendercheck
@@ -1338,6 +1339,128 @@ console.log('Meteor Storm (#3453):')
         'the storm column is identical every deal — the seed stream never shifts')
 }
 
+// ------------------------------------------------- desperation law (#4305) ----
+// The Williams manual's own line: "If all Humans are killed, all Landers turn
+// into Mutants." The arcade never potters on a dead planet — the survivors
+// turn hostile on the spot. Pinned here: extinction converts, the waiver holds
+// while ANY human lives (walk, falling, abducted or carried), a new wave
+// spawning onto a dead planet converts on arrival, converted shells pay the
+// mutant 1500, the edge draws no dice, and the tell exists by name.
+console.log('desperation law (#4305): all humans dead — all landers go mutants')
+{
+    // 1) extinction converts every surviving lander on the spot
+    {
+        const s = newSim(4305)
+        for (let i = 0; i < 20; i++) s.step({ right: true })
+        const landersBefore = s.enemies.filter((e) => e.type === 'lander').length
+        ok(landersBefore > 0, `the field holds landers before the extinction (${landersBefore})`)
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.events.length = 0
+        s.step({ right: true })
+        const landersAfter = s.enemies.filter((e) => e.type === 'lander').length
+        const ev = s.events.filter((e) => e.t === 'overrun')
+        ok(landersAfter === 0 && s.enemies.every((e) => e.type === 'mutant' && e.state === 'hunt'),
+            'on the extinction tick every surviving lander is a hunt mutant — none stay shells',
+            `landers after=${landersAfter}`)
+        ok(ev.length === 1 && ev[0].n >= 1 && s.overrun === true,
+            'the desperation edge is announced exactly once and the sheet marks the planet lost',
+            `events=${ev.length} n=${ev[0] ? ev[0].n : '-'} overrun=${s.overrun}`)
+    }
+    // 2) no premature desperation while the street still lives
+    {
+        const s = newSim(4306)
+        let sawOverrun = false, sawLander = false
+        for (let i = 0; i < 600; i++) {
+            s.step({ right: i % 9 < 5 })
+            if (s.events.some((e) => e.t === 'overrun')) sawOverrun = true
+            if (s.enemies.some((e) => e.type === 'lander')) sawLander = true
+        }
+        ok(!sawOverrun && humansAlive(s.humans) === HUMAN_COUNT && sawLander,
+            `a living planet keeps its landers — 600 ticks, ${humansAlive(s.humans)}/${HUMAN_COUNT} humans, zero overrun events`)
+    }
+    // 3) the waiver counts the last human ALIVE while falling — desperation
+    //    waits for the true death, not the slip
+    {
+        const s = newSim(4307)
+        s.humans.forEach((h, i) => { if (i > 0) h.state = 'dead' })
+        s.humans[0].state = 'falling'; s.humans[0].vy = 1
+        let overrunTick = -1, extinctTick = -1
+        for (let i = 0; i < 600; i++) {
+            s.step({ right: true })
+            if (overrunTick < 0 && s.events.some((e) => e.t === 'overrun')) overrunTick = i
+            if (extinctTick < 0 && humansAlive(s.humans) === 0) extinctTick = i
+            if (overrunTick >= 0 && extinctTick >= 0) break
+        }
+        ok(extinctTick >= 0 && overrunTick === extinctTick,
+            `the edge waits for the fall to end — overrun lands on the death tick itself (extinct t${extinctTick}, overrun t${overrunTick})`,
+            `extinct=${extinctTick} overrun=${overrunTick}`)
+    }
+    // 4) a human in the harness keeps the planet alive — the rescue IS the waiver
+    {
+        const s = newSim(4308)
+        s.humans.forEach((h, i) => { if (i > 0) h.state = 'dead' })
+        s.humans[0].state = 'carried'
+        s.carrying = 0
+        s.player.invuln = 10000 // hold the duel out of this measure
+        for (let i = 0; i < 120; i++) s.step({ right: true })
+        ok(!s.overrun && s.enemies.some((e) => e.type === 'lander'),
+            'the last human, held in the harness, is ALIVE — the landers stay landers')
+    }
+    // 5) a new wave spawning onto a dead planet turns hostile on arrival
+    {
+        const s = newSim(4309)
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.enemies = [] // force the wave beat
+        let spawnTick = -1, convertTick = -1, speedupAfter = 0
+        for (let i = 0; i < 900; i++) {
+            s.step({ right: true })
+            const landers = s.enemies.filter((e) => e.type === 'lander').length
+            if (spawnTick < 0 && landers > 0) spawnTick = i
+            else if (spawnTick >= 0 && landers === 0 && s.enemies.length > 0 && convertTick < 0) convertTick = i
+            else if (convertTick >= 0) {
+                speedupAfter += s.events.filter((e) => e.t === 'speedup').length
+                if (speedupAfter >= 1) break
+            }
+        }
+        ok(spawnTick >= 0 && convertTick > spawnTick && convertTick - spawnTick <= 2,
+            `a wave that spawns on a dead planet converts within ${convertTick >= 0 && spawnTick >= 0 ? convertTick - spawnTick : '?'} tick(s) of arrival (${spawnTick} → ${convertTick})`,
+            `spawn=${spawnTick} convert=${convertTick}`)
+        ok(speedupAfter >= 1, 'and the landerless dead planet runs hot — the #3456 speedup chains off desperation', `speedup=${speedupAfter}`)
+    }
+    // 6) converted shells pay the mutant table, not the lander 150
+    {
+        const s = newSim(4310)
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.enemies = [{ x: (s.player.x + 140) % WORLD_WIDTH, y: s.player.y, vx: 0, vy: 0, type: 'lander', state: 'wander', carry: null, target: null }]
+        const before = s.score
+        let ke = null
+        for (let i = 0; i < 60 && !ke; i++) {
+            s.step({ fire: true })
+            ke = s.events.find((e) => e.t === 'killLander' || e.t === 'killMutant') || null
+        }
+        ok(ke !== null && ke.t === 'killMutant' && ke.pts === SCORE_MUTANT,
+            `a desperate shell killed by the laser pays ${SCORE_MUTANT} as a mutant — never the lander 150 (got ${ke ? `${ke.t} ${ke.pts}` : 'no kill'})`)
+    }
+    // 7) the edge draws no dice — seed stream cannot shift
+    {
+        const script = (sd) => {
+            const s = newSim(sd)
+            const out = []
+            for (let i = 0; i < 400; i++) {
+                if (i === 120) s.humans.forEach((h) => { h.state = 'dead' }) // the planet dies mid-run
+                s.step({ right: i % 9 < 5, up: i % 13 < 3, fire: i % 7 === 0 })
+                out.push(`${s.tick}|${s.score}|${s.overrun}|${s.enemies.map((e) => `${e.type[0]}${e.x.toFixed(3)}:${e.y.toFixed(3)}`).join(',')}|${s.particles.length}`)
+            }
+            return out.join(';')
+        }
+        ok(script(4311) === script(4311), 'extinction mid-run replays byte-for-byte — the desperation edge draws no rand')
+        ok(script(4311) !== script(4312), 'and the script is still seed-honest (different seed, different world)')
+    }
+    // 8) copy + draw: the tell exists, named
+    ok(jsx.includes("text: 'PLANET OVERRUN'"), 'the overrun names itself on the sheet (the player learns the rule by its name)')
+    ok(jsx.includes('sim.overrun ?'), 'and the human counter blinks red while the planet is lost')
+}
+
 if (process.argv.includes('--mutant')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/Defender/index.jsx'
@@ -1514,6 +1637,12 @@ if (process.argv.includes('--mutant')) {
         ['#3453 s2 the speeder stops flashing (static hull returns)', I,
             `(sim.speedMode ? ((tickN >> 2) % 2 === 0 ? '#ffd23c' : '#ff9d3c') : '#ff5555')`,
             `(sim.speedMode ? '#ff9d3c' : '#ff5555')`],
+        ['#4305 desperation never fires (overrun conversion deleted)', S,
+            `if (humansAlive(s.humans) === 0) {`,
+            `if (false && humansAlive(s.humans) === 0) {`],
+        ['#4305 desperation fires early (waiver inverted — shells mutate while humans live)', S,
+            `if (humansAlive(s.humans) === 0) {`,
+            `if (humansAlive(s.humans) >= 0) {`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
