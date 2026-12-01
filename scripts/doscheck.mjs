@@ -349,6 +349,22 @@ for (const game of games) {
       }))
       r.check('ultima1: the pad is on screen (d-pad, verb buttons, ⌨ toggle)',
         dom.dpad && dom.keys >= 6 && dom.sheetToggle, JSON.stringify(dom))
+      // #4419 — live CRT glass: the screen wears its scanlines/vignette/phosphor
+      // AFTER the boot card clears (the card's glass used to leave with it).
+      // Laws: glass never eats clicks (pointer-events none — js-dos must still
+      // get the canvas), and it sits under the overlays (boot card z10, error
+      // plate z11). The raw canvas under it stays untouched (#4384 law — the
+      // sample/inject-key legs below still read and drive it).
+      const glass = await page.evaluate(() => {
+        const g = document.querySelector('[data-dos="glass"]')
+        if (!g) return { found: false }
+        const cs = getComputedStyle(g)
+        const z = parseInt(cs.zIndex, 10)
+        return { found: true, pe: cs.pointerEvents, z: Number.isNaN(z) ? -1 : z, layers: g.children.length }
+      })
+      r.check('ultima1: live CRT glass over the screen — clicks through, under overlays (#4419)',
+        glass.found && glass.pe === 'none' && glass.z >= 0 && glass.z < 10 && glass.layers >= 3,
+        JSON.stringify(glass))
       const seen = await untilPoll(page, () => window.__dosTest.keysDebug().captured, bootTimeout)
       r.check('ultima1: pad wired to the captured window handler',
         seen, JSON.stringify(await page.evaluate(() => window.__dosTest.keysDebug())))

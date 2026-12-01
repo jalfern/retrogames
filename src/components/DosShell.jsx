@@ -297,6 +297,34 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             {/* DOS canvas — takes all remaining space */}
             <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />
 
+            {/* Live CRT glass (#4419) — the glass that outlives the boot card.
+                Layered IN FRONT of the screen, never on it: the js-dos canvas is
+                never restyled (#4384 law — doscheck still reads the raw pixels
+                through preserveDrawingBuffer), pointer-events-none keeps every
+                click reaching the emulator, and z-index 5 sits under the boot
+                card (10) and the error plate (11). Same stack as Zork's #4365:
+                scanlines + curved-glass vignette + phosphor wash — but copper,
+                this cabinet's phosphor (#4130 palette). Motion-safe: the roll
+                and breath are the only animation here; reduced-motion players
+                keep the static glass. */}
+            <div data-dos="glass" style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none' }}>
+              <div
+                className="motion-safe:animate-[dos-crt-roll_4s_linear_infinite]"
+                style={{
+                  position: 'absolute', inset: 0,
+                  background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 1px, transparent 1px, transparent 3px)',
+                }}
+              />
+              <div style={{
+                position: 'absolute', inset: 0,
+                background: 'radial-gradient(ellipse at 50% 46%, rgba(214,171,113,0.030) 0%, transparent 55%, rgba(0,0,0,0.34) 100%)',
+              }} />
+              <div
+                className="motion-safe:animate-[dos-crt-breathe_3.5s_ease-in-out_infinite]"
+                style={{ position: 'absolute', inset: 0, background: 'rgba(214,171,113,0.022)' }}
+              />
+            </div>
+
             {/* A boot that can take a minute is not a broken page: greet the
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
