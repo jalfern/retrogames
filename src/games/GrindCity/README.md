@@ -2292,11 +2292,15 @@ at 360° granularity — and one law, not three:
   double asks 660−pad. Commit late and the second turn eats it — doubles are
   all-or-nothing like singles.
 
-**Demo byte-stable:** no bot line ever holds B through a catch — the searcher's
-`popSched` taps B for one word-tick and the planner taps once and latches
-(`flipF`) — so witness **19530/t1035** and searched **20602/t1276** are
+**Demo byte-stable:** the graded lines stay byte-identical — the searcher's
+`popSched` still taps B for one word-tick and the witness line taps once and
+latches (`flipF`) — so witness **19530/t1035** and searched **20602/t1276** are
 byte-identical, five seeds, `flip:extend` never fires, `Double Flip` never
-banks; RUN_V stays 11 and the `airFlipTurns` state tell is additive.
+banks; RUN_V stays 11 and the `airFlipTurns` state tell is additive. The one
+attract loop that holds B through the catch is the **FLIP loop (v1, #4307)**:
+one bot-side press (the same `flipF` latch) and a hold branch in the gap-air
+line that banks `Double Flip +160` and `720!` on the wire — a showcase line
+re-grounded by its own law, with the two graded pins untouched.
 
 Harness: grindcheck ALL GREEN (190 mutants) — seven new laws (one-site source
 gate + single-economy identity; the catch clamps ON 360 and freezes; the hold
@@ -2312,10 +2316,15 @@ reads the margin in its turns form. Browser `grindflipdrive` 8/8 real keys:
 tap stays single and lands clean, the hold grows 1→2 mid-air with `720!` and
 banks the double on the wire, the re-press stays dead, bail/restart clean.
 
-**Still honest:** the attract never asks twice — neither the catch-freeze nor
-the double is *shown* in the demo, and the coach has no flip beat (the DEMO
-word roster is untouched), so the double is a player-only verb until a teaching
-slice claims it.
+**Still honest:** the coach still has no flip beat (the DEMO word roster and
+the seven-word card are untouched, so the flip chip does not repeat itself
+anywhere), the graded lines never hold, and the FLIP loop alone carries the
+whole ask twice over: the board clamps flat at the catch (the new visible verb)
+and the double pays `Double Flip +160` — one hold, one announce, one double.
+The catch in the other showcase lines stays flat too (the sim clamps any air at
+360°/turns — the searched line's single flip visibly catches as well) — a
+coach beat for the flip is still a player-only ask until a teaching slice
+claims it.
 
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the

@@ -401,8 +401,8 @@ function drive(seed) {
     }
     for (const seed of [7, 3, 42, 101, 999]) {
         const f = runV(seed, 1)
-        ok(`seed ${seed}: flip line lands the Flip, never bails, still wins`,
-            f.bails === 0 && f.tricks.some(e => e.startsWith('trick:Flip:')) && f.won,
+        ok(`seed ${seed}: flip line holds B and lands the Double Flip, never bails, still wins`,
+            f.bails === 0 && f.tricks.some(e => e.startsWith('trick:Double Flip:')) && f.won,
             `bails=${f.bails} tricks=${JSON.stringify(f.tricks)}`)
         const m = runV(seed, 2)
         ok(`seed ${seed}: manual line lands a Manual, never bails, still wins`,
@@ -6099,8 +6099,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return tap.maxTurns === 1 && dbl.maxTurns === 2 && stateOf(s0).airFlipTurns === 0
         })())
 
-    // demo silence: no bot line ever holds B through a catch (search taps one
-    // word-tick, planner taps once and latches) — pins byte-identical, five seeds.
+    // demo silence: the graded lines never hold B through a catch (search taps
+    // one word-tick, witness latches the press) — pins byte-identical, five
+    // seeds. The FLIP loop (v1, #4307) is the one line that holds B and banks
+    // the double — pinned by its own re-grounded law above, not this one.
     ok('#3941 slice 43 invisible to the demo — witness v0 19530/t1035 and searched v3 20602/t1276 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip)',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
