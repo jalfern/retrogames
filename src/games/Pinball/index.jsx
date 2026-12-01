@@ -755,9 +755,15 @@ const PinballGame = () => {
             const og = tb.outlaneGuide
             ctx.beginPath(); ctx.moveTo(og.x1, og.y1); ctx.lineTo(og.x2, og.y2); ctx.stroke()
 
-            // lane guide glow down the launch lane
-            ctx.save(); ctx.globalAlpha = 0.35 + 0.25 * Math.sin(gs.tick / 8)
-            ctx.strokeStyle = pal.lane; ctx.lineWidth = 2
+            // lane guide glow down the launch lane — #4342 item 1: a lit rubber,
+            // not a ghost hairline at phone scale: soft under-glow band + thicker
+            // core, still under the lamp class (no white, no blur).
+            ctx.save(); ctx.globalAlpha = 0.5 + 0.18 * Math.sin(gs.tick / 8)
+            ctx.strokeStyle = pal.lane; ctx.lineCap = 'round'
+            ctx.lineWidth = 5.5; ctx.globalAlpha *= 0.32
+            ctx.beginPath(); ctx.moveTo(tb.plunger.x, 520); ctx.lineTo(tb.plunger.x, 210); ctx.stroke()
+            ctx.globalAlpha = 0.5 + 0.18 * Math.sin(gs.tick / 8)
+            ctx.lineWidth = 2.5
             ctx.beginPath(); ctx.moveTo(tb.plunger.x, 520); ctx.lineTo(tb.plunger.x, 210); ctx.stroke()
             ctx.restore()
 
@@ -770,8 +776,8 @@ const PinballGame = () => {
                 const lit = gs.lockFlash > 0 || gs.mbFlash > 0
                 // lane rope glow while the lane is armed (pulses when a lock is banked)
                 ctx.save()
-                ctx.globalAlpha = 0.22 + 0.18 * Math.sin(gs.tick / 9) + (lit ? 0.25 : 0)
-                ctx.strokeStyle = pal.lane; ctx.lineWidth = 2
+                ctx.globalAlpha = 0.36 + 0.16 * Math.sin(gs.tick / 9) + (lit ? 0.25 : 0)
+                ctx.strokeStyle = pal.lane; ctx.lineWidth = 2.5
                 ctx.beginPath(); ctx.moveTo(v.laneCx, 200); ctx.lineTo(v.laneCx, 430); ctx.stroke()
                 ctx.restore()
                 // descending LANE rollovers
@@ -1064,19 +1070,45 @@ const PinballGame = () => {
                 }
                 ctx.strokeStyle = pal.chrome; ctx.lineWidth = 3
                 ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, 7); ctx.stroke()
+                // #4342 item 2 — the cap sits IN a dark rubber skirt, so the dome
+                // reads as a body above the ring instead of a flat disc under it.
+                ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.5
+                ctx.beginPath(); ctx.arc(b.x, b.y + 1.5, b.r + 1.5, 0, 7); ctx.stroke()
                 const cap = ctx.createRadialGradient(b.x - 4, b.y - 5, 2, b.x, b.y, b.r)
                 cap.addColorStop(0, glow > 0 ? '#ffffff' : pal.capHi); cap.addColorStop(1, pal.hot)
                 ctx.fillStyle = cap; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill()
+                // dome gloss (MODERN bar): soft specular upper-left + rim-light on
+                // the lower edge — the classic lit-plastic dome, cap colours intact.
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.6
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 1.2, 0.25, Math.PI - 0.25); ctx.stroke()
+                ctx.save()
+                ctx.translate(b.x - b.r * 0.38, b.y - b.r * 0.45); ctx.rotate(-0.6)
+                ctx.fillStyle = glow > 0 ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.5)'
+                ctx.beginPath(); ctx.ellipse(0, 0, b.r * 0.34, b.r * 0.2, 0, 0, 7); ctx.fill()
+                ctx.restore()
                 ctx.restore()
             })
 
-            // slingshots
+            // slingshots — #4342 item 3: the rubber reads as a ROUND tube (dark
+            // outer edge, core colour, shaded far side, lit near edge), not a
+            // flat bar. Hit flash keeps its bloom and lights the whole tube.
             tb.slings.forEach((s, i) => {
+                const dx = s.x2 - s.x1, dy = s.y2 - s.y1, len = Math.hypot(dx, dy) || 1
+                let ux = -dy / len, uy = dx / len
+                if (uy > 0) { ux = -ux; uy = -uy }   // highlight rides the up-facing side
                 ctx.save()
-                if (fl.slings[i] > 0) { ctx.shadowColor = pal.sling; ctx.shadowBlur = 14 }
-                ctx.strokeStyle = pal.sling; ctx.lineWidth = 6; ctx.lineCap = 'round'
+                const hit = fl.slings[i] > 0
+                if (hit) { ctx.shadowColor = pal.sling; ctx.shadowBlur = 14 }
+                ctx.lineCap = 'round'
+                ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 7.5
                 ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke()
-                ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.stroke()
+                ctx.shadowBlur = 0
+                ctx.strokeStyle = pal.sling; ctx.lineWidth = 6
+                ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke()
+                ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 2
+                ctx.beginPath(); ctx.moveTo(s.x1 - ux * 2, s.y1 - uy * 2); ctx.lineTo(s.x2 - ux * 2, s.y2 - uy * 2); ctx.stroke()
+                ctx.strokeStyle = hit ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.6
+                ctx.beginPath(); ctx.moveTo(s.x1 + ux * 1.5, s.y1 + uy * 1.5); ctx.lineTo(s.x2 + ux * 1.5, s.y2 + uy * 1.5); ctx.stroke()
                 ctx.restore()
             })
 

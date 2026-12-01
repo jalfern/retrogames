@@ -330,7 +330,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     // big stylised chevrons — original art: power lanes, centred on the bank
     const bcx = tb ? tb.view.bankCx : 187;
     ctx.save();
-    ctx.globalAlpha = 0.12;
+    ctx.globalAlpha = 0.18;
     ctx.strokeStyle = pal.lane; ctx.lineWidth = 3;
     for (let i = 0; i < 3; i++) {
         const y = 340 + i * 26;
@@ -354,7 +354,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     ctx.save();
     ctx.globalAlpha = 0.10; ctx.fillStyle = pal.lane;
     ctx.fillRect(v.laneBedX, 192, v.laneBedW, 280);
-    ctx.globalAlpha = 0.22; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.38; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2;
     for (let i = 0; i < 5; i++) {
         const y = 220 + i * 44;
         ctx.beginPath(); ctx.moveTo(v.laneCx - 8, y); ctx.lineTo(v.laneCx, y + 12); ctx.lineTo(v.laneCx + 8, y); ctx.stroke();
@@ -371,15 +371,15 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     ctx.save();
     ctx.globalAlpha = 0.09; ctx.fillStyle = pal.lane;
     ctx.fillRect(v.railBedX, v.chTop, v.railBedW, v.chBot - v.chTop + 15);
-    ctx.globalAlpha = 0.34; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = pal.lane; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(v.railX1, v.chTop); ctx.lineTo(v.railX1, v.chBot - 3); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(v.railX2, v.chTop); ctx.lineTo(v.railX2, v.chBot - 3); ctx.stroke();
-    ctx.globalAlpha = 0.30; ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.44; ctx.lineWidth = 2.5;
     for (const yy of [156, 192, 318, 352, 386]) {
         ctx.beginPath(); ctx.moveTo(v.railCx - 9, yy); ctx.lineTo(v.railCx, yy - 11); ctx.lineTo(v.railCx + 9, yy); ctx.stroke();
     }
     // vertical nameplate — "O R B I T" down the middle of the channel
-    ctx.globalAlpha = 0.42; ctx.fillStyle = pal.lane;
+    ctx.globalAlpha = 0.58; ctx.fillStyle = pal.lane;
     ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
     const lbl = 'ORBIT';
     for (let i = 0; i < lbl.length; i++) ctx.fillText(lbl[i], v.railCx, 250 + i * 13);
