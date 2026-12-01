@@ -1,7 +1,6 @@
 {
   "doc": "#2176 — red-main-2h quarantine list. One nightly check may be quarantined (skipped by scripts/run-checks.mjs in both modes) while a red main is fixed properly. Every entry MUST name an OPEN issue: {\"label\": \"<npm alias, or alias -- --mutate>\", \"issue\": <n>, \"reason\": \"<one line>\"}. Entries without an issue number are ignored (with a warning). Remove the entry in the PR that fixes the check.",
   "checks": [
-    {"label": "missileplay", "issue": 4000, "reason": "tick-wait still flakes on saturated CI after #3969 (nightly 46214214175 NIGHTLY RED (1): missileplay); #4000 owns re-hardening"},
-    {"label": "grindposedrive", "issue": 4281, "reason": "new gate (#4235) never passed CI — wind-in sampler starves on the CI box (nightly 46518731624 fps=1.5 span=29f, 46522813547 fps=0.5 span=9f) while green locally at fps 33; #4281 owns the CI-grade fix"}
+    {"label": "missileplay", "issue": 4000, "reason": "tick-wait still flakes on saturated CI after #3969 (nightly 46214214175 NIGHTLY RED (1): missileplay); #4000 owns re-hardening"}
   ]
 }
