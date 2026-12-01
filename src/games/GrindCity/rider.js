@@ -101,6 +101,89 @@ export function weldBoots(D) {
     return [tmpQ2.x, tmpQ2.y, tmpQ2.z, tmpQ2.w]
 }
 
+// ── #4359 (item 2): the grab hand finds the deck edge ────────────────────
+// SSX solved the grab arm with 2-bone FABRIK in roll space. This pack has no
+// elbow — the arm is ONE bone, bound T-pose, tip 0.135 out in bone-local ±x
+// (measured off skater-boy.glb) — so the adaptation is FABRIK's backward
+// reach at a single joint: place the grip point on the deck's edge, aim the
+// bone at it, and clamp the correction so the slice-10 grammar still shows.
+// The grip point rides the deck's own attitude (tilt D[0], flip, roll D[1]),
+// so through a kickflip the rail spins away from the static reachOut swing
+// and the fingers chase it. Positions: rig space ↔ model space conjugates
+// RIDER_YAW/RIDER_SCALE/RIDER_Y — weldBoots established the mapping for
+// attitudes; this adds the points. Pure: grindcheck drives it with fake
+// bases, no GLB needed.
+export const GRAB_EDGE = {
+    Indy: { x: -0.18, far: false },          // reach back toward the tail, near rail
+    Nosegrab: { x: 0.26, far: false },      // the nose rail, front hand
+    Melon: { x: -0.14, far: true },        // trail hand crosses to the far rail
+    Method: { x: -0.26, far: false },      // both hands over the tail
+    Feeble: { x: 0.1, far: false },         // rail grabs: reach down the deck's length
+    Crooked: { x: -0.1, far: false },
+}
+export const GRAB_MAX_AIM = 0.9            // rad: the correction cap — grammar survives
+export const GRAB_RAMP = 0.25             // s: grip tightens, nothing snaps
+const GRAB_Y = 0.035                     // deck-top edge height, rig space
+const DECK_EDGE_Z = 0.103               // half-width of the real deck
+const TORSO_AT = [0, 0.17625, -0.02875] // torso origin in root space (GLB rest)
+const ARM_AT = [0.0999, 0.1115, 0.0115] // arm origin in torso space (|x| side)
+const HAND_LEN = 0.135                  // shoulder→tip along bone-local ±x (bind T-pose)
+const HAND_Z = 0.0024                   // tip drift, measured
+
+/** Aim the reaching arms' target quaternions at the deck's edge. Mutates
+ *  `targets` (composeHeroTargets output); returns per-arm diagnostics
+ *  { dx, dy, dz, dist, grip } in model space for the harness, or null. */
+export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null, gripT = 0) {
+    const spec = grab ? GRAB_EDGE[grab] : null
+    if (!spec || !reach || !targets) return null
+    const grip = Math.max(0, Math.min(1, gripT / GRAB_RAMP))
+    const deckQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(D[0], flipRad || 0, D[1]))
+    const invYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -RIDER_YAW)
+    const rootQ = targets.root && targets.root.q ? new THREE.Quaternion(targets.root.q[0], targets.root.q[1], targets.root.q[2], targets.root.q[3]) : new THREE.Quaternion()
+    const rootP = targets.root && targets.root.p ? new THREE.Vector3(targets.root.p[0], targets.root.p[1], targets.root.p[2]) : new THREE.Vector3()
+    const tq = targets.torso && targets.torso.q
+    const torsoQ = rootQ.clone().multiply(tq ? new THREE.Quaternion(tq[0], tq[1], tq[2], tq[3]) : new THREE.Quaternion())
+    const pTorso = rootP.clone().add(new THREE.Vector3(TORSO_AT[0], TORSO_AT[1], TORSO_AT[2]).applyQuaternion(rootQ))
+    const names = ['arm-left', 'arm-right']
+    const diag = {}
+    for (let i = 0; i < 2; i++) {
+        if (!(reach & (i === lead ? 1 : 2))) continue
+        const at = targets[names[i]] && targets[names[i]].q
+        if (!at) continue
+        const side = i === 0 ? 1 : -1     // arm-left rides model +x (bind measurement)
+        const pSh = pTorso.clone().add(new THREE.Vector3(side * ARM_AT[0], ARM_AT[1], ARM_AT[2]).applyQuaternion(torsoQ))
+        const armWorld = torsoQ.clone().multiply(new THREE.Quaternion(at[0], at[1], at[2], at[3]))
+        const pHand = pSh.clone().add(new THREE.Vector3(side * HAND_LEN, 0, HAND_Z).applyQuaternion(armWorld))
+        // grip point: deck-local edge → the deck's own attitude (the flip is
+        // the whole point) → model space
+        const edgeZ = (spec.far ? -side : side) * DECK_EDGE_Z
+        const pGrab = new THREE.Vector3(spec.x, GRAB_Y, edgeZ).applyQuaternion(deckQ)
+        pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0)).divideScalar(RIDER_SCALE).applyQuaternion(invYaw)
+        const v = pGrab.clone().sub(pSh)
+        const dist = v.length()
+        if (dist < 1e-6) continue
+        v.divideScalar(dist)
+        const cur = pHand.clone().sub(pSh)
+        const cl = cur.length()
+        if (cl < 1e-6) continue
+        cur.divideScalar(cl)
+        const ang = Math.acos(Math.max(-1, Math.min(1, cur.dot(v))))
+        diag[names[i]] = { dx: v.x, dy: v.y, dz: v.z, dist, grip }
+        const want = ang * grip
+        if (want < 1e-4) continue
+        const axis = cur.clone().cross(v)
+        const al = axis.length()
+        if (al < 1e-6) continue
+        axis.divideScalar(al)
+        const qd = new THREE.Quaternion().setFromAxisAngle(axis, Math.min(want, GRAB_MAX_AIM))
+        // rotate in model space, express back into the bone's local frame
+        const qNew = torsoQ.clone().invert().multiply(qd).multiply(torsoQ)
+            .multiply(new THREE.Quaternion(at[0], at[1], at[2], at[3]))
+        targets[names[i]].q = [qNew.x, qNew.y, qNew.z, qNew.w]
+    }
+    return diag
+}
+
 function sampleClip(clip, time) {
     const pose = {}
     for (const tr of clip.tracks) {
@@ -386,6 +469,14 @@ export function attachRider(rig, { ghost = false } = {}) {
             const lead = s.sw ? 1 : 0
             const reach = (D[6] > 1.5 ? 1 : 0) | (D[7] > 1.5 ? 2 : 0)   // poseSkater's hands bitmask, re-read from the wind-blended rz spread
             const targets = composeHeroTargets(base, D, twist, reach, lead, t, sq, push)
+            // #4359 (item 2): while a grab is held, the reach arms aim at the
+            // deck's edge and ride it through flips — the flip arrives raw
+            // (deck.rotation.y's formula, same as poseSkater's).
+            const at = s.airTrick
+            const grab = (s.air && at && at.grab) || (s.grind && s.grind.grab) || null
+            const gripT = (s.air && at && at.grab) ? (at.t || 0) : ((s.grind && s.grind.grab) ? (s.grind.grabT || 0) : 0)
+            const flipRad = (s.air && at && at.flip) ? (at.flipRot || 0) * Math.PI / 180 : 0
+            if (grab && reach) grabArmTargets(targets, D, reach, lead, flipRad, grab, gripT)
             const a = ghost ? 0.36 : 0.34
             for (const name of Object.keys(targets)) {
                 const b = bones[name]
