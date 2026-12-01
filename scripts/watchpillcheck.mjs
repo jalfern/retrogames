@@ -350,6 +350,30 @@ const scEntry = scCfg.slice(scCfg.indexOf("path: '/simcity-min'"), scCfg.indexOf
 rep.check("pin: /simcity-min keeps footer:'none' — the tool strip owns the bottom band (#3882)",
     /path: '\/simcity-min',[\s\S]{0,200}footer: 'none'/.test(scCfg), scEntry.slice(0, 80))
 
+// ---- BeeZee #4408 — HUD row docks below the WATCH pill column ----------------------
+// #3916 dropped the row (SUN bar, nectar pips, pollen, ml-auto score) to 6.5rem —
+// clear of the old pill band, but #4048 lifted the docked pill to 4.75rem (y76-120)
+// and the top-right score stayed half-swallowed at every viewport (QA shots). The
+// row now rides the WatchToast law: 8rem = pill bottom 120 + the 8px thumb gap.
+// Pins: the dock + the score lane identity; clearance re-derived at every viewport.
+const bzIdx = read('../src/games/Beezee/index.jsx')
+const bzHud = bzIdx.split('\n').find((l) => l.includes('left-4 right-4 flex items-center') && l.includes('style={{')) || ''
+const bzTop = OFF(bzHud, 'top')
+rep.check('pin: BeeZee HUD row docks ≥8rem below --sat with the ml-auto score (#4408)',
+    Boolean(bzTop) && bzTop.base >= 8 * REM && bzTop.has === 'sat' &&
+    bzIdx.includes('ml-auto text-2xl font-bold') && bzIdx.includes('id="bee-score"'),
+    bzHud.trim().slice(0, 110))
+let bzWorst = Infinity
+for (const vp of VPS) {
+    const pill = { x: vp.w - 0.75 * REM - (vp.sar || 0) - PILL_W, y: vp.sat + 4.75 * REM, w: PILL_W, h: PILL_H }
+    const w = 5 * 24 * MONO_ADV   // "00000" at text-2xl mono, right-4 anchored
+    const hud = { x: vp.w - REM - (vp.sar || 0) - w, y: (bzTop ? bzTop.base : 2 * REM) + vp.sat, w, h: 32 }
+    if (intersect(hud, pill)) rep.check(`BeeZee score clears pill on ${vp.name}`, false, JSON.stringify({ hud, pill }))
+    const vertGap = hud.y + hud.h <= pill.y ? pill.y - (hud.y + hud.h) : hud.y - (pill.y + pill.h)
+    if (hud.x + hud.w > pill.x && vertGap < bzWorst) bzWorst = vertGap
+}
+rep.check(`BeeZee score keeps ≥4px off the pill everywhere (worst ${bzWorst.toFixed(1)}px)`, bzWorst >= 4)
+
 // ---- PickRush #4042 — fuse chip centred; nothing game-inked under the pill ----------
 // The fuse box + REC beacon sat in the canvas top-right corner, and the docked
 // WATCH pill hangs over exactly that viewport column at mid-size windows (QA
