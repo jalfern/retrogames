@@ -551,6 +551,35 @@ the hand travels, the nose lifts, the knees drive up. Now it does too.
   never by a phone. — *#4080 item 6:* the capture side of this limit is closed
   by the DEV `?windx` knob + `grindposedrive` (see slice 16).
 
+## #4327 (part 1): an in-page pop arm — the mutant becomes a knob
+
+#4281/#4313/#4335 made `grindposedrive` CI-grade but proved its anchor-between
+pop-catcher is grid-luck at 4–8 fps (real midMin 0.3–1.4 vs pop 0–1.8 — no
+threshold in that domain separates). Part 1 ships the sensor's missing half:
+
+- **`setPosePop(v)` / `posePop()` (art.js):** the shipped `wind` mutant
+  (`ease→1`) as a runtime, presentation-only knob — `POP ? 1 : <smoothstep>`
+  gates the very same curve text grindcheck mutates, and the substring stays
+  verbatim so MUT=wind still bites. Truthy-only (`true`/`'true'`), default
+  off; wired via `?windpop=1` and `__grindTest.windpop()` (getter/setter),
+  behind `import.meta.env.DEV` like `windx`. Solitude law extended: sim.js
+  never hears `setPosePop|posePop`. New mutant `windpopdead` (setter deafens
+  itself) dies at the knob law, which also proves the arm really snaps
+  (first grab frame = full pose) and really restores (strictly-between again).
+- **The A/B drive leg (grindposedrive, `POSEAB=1` / `--ab`, diagnostic until
+  CI-calibrated):** after the attract subject (kept verbatim), a real Space
+  starts a `?seed=7` run; the DEV drive ollies onto the plaza rail at a fixed
+  schedule (teleport x=−11 @5 m/s, Space at x≥−10.6, Feeble 40 ticks after —
+  identical both arms) ten eased latches, arms the pop knob, six pop latches.
+  Determinism makes the SCENE common-mode: redness traces anchored at the press
+  tick and medianed over cycles cancel sparks, the letter A and the ride's
+  ±5 u/s drift; what's left is the pose difference — a bulge inside the eased
+  window and silence after it. Evidence line prints `windup/zero/nz/shift/sep[τ]`
+  every A/B run; local default-shape ratios still swing with sampling phase, so
+  its r.check only joins nightly once a dispatched CI run is green (#4313
+  recipe — this issue stays open until that bar is met; do NOT enable POSEAB
+  in CI before that).
+
 ## Slice 16 (#4080 items 1, 2, 6): readable floors, a quieter first phone load, and pixels that watch the ease
 
 The QA polish pass, builder's hand.
