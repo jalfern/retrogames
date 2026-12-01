@@ -180,24 +180,44 @@ const Bob = () => {
                 ctx.fillRect(x, y, 1, 1)
             }
         }
+        // Platforms and floor read as rock, not flat strips: mortar courses,
+        // staggered joints and sparse grain, in the theme's own three tones
+        // (platLite / plat / platDark). Deterministic per platform (no RNG).
         const drawPlatforms = (t) => {
             for (const p of gs.lv.platforms) {
                 const y = FIELD_Y0 + p.row * CELL
+                const x = p.c0 * CELL
+                const w = (p.c1 - p.c0 + 1) * CELL
+                // main course body
                 ctx.fillStyle = t.plat
-                ctx.fillRect(p.c0 * CELL, y, (p.c1 - p.c0 + 1) * CELL, 6)
-                ctx.fillStyle = t.platLite
-                ctx.fillRect(p.c0 * CELL, y, (p.c1 - p.c0 + 1) * CELL, 2)
+                ctx.fillRect(x, y, w, 6)
+                // sparse deterministic grain
                 ctx.fillStyle = t.platDark
-                ctx.fillRect(p.c0 * CELL, y + 5, (p.c1 - p.c0 + 1) * CELL, 1)
-                for (let c = p.c0; c <= p.c1; c += 2) {
-                    ctx.fillStyle = t.platDark
-                    ctx.fillRect(c * CELL + 7, y + 2, 2, 3)
+                for (let px = x + 3; px < x + w - 2; px += 6) {
+                    const g = hash2(px >> 2, p.row * 7 + 3)
+                    if (g % 3 === 0) ctx.fillRect(px, y + 3 + (g % 2), 1, 1)
                 }
+                // mortar: a horizontal course line plus staggered vertical joints
+                ctx.fillStyle = t.platDark
+                ctx.fillRect(x, y + 3, w, 1)
+                const stagger = (p.row % 2) * 4
+                for (let px = x + stagger + 6; px < x + w - 2; px += 12) ctx.fillRect(px, y + 1, 1, 2)
+                // top light lip and dark base (kept)
+                ctx.fillStyle = t.platLite
+                ctx.fillRect(x, y, w, 2)
+                ctx.fillStyle = t.platDark
+                ctx.fillRect(x, y + 5, w, 1)
             }
+            // the floor is a brick course too: light top, mortar mid-line, joints
             ctx.fillStyle = t.platDark
             ctx.fillRect(0, H - 4, W, 4)
             ctx.fillStyle = t.plat
+            ctx.fillRect(0, H - 4, W, 3)
+            ctx.fillStyle = t.platLite
             ctx.fillRect(0, H - 4, W, 1)
+            ctx.fillStyle = t.platDark
+            ctx.fillRect(0, H - 2, W, 1)
+            for (let x = 8; x < W; x += 24) ctx.fillRect(x - 1, H - 4, 2, 3)
         }
         const drawWalls = (t) => {
             // the cave is boxed in: thick brick walls on both sides, drawn over
@@ -205,12 +225,19 @@ const Bob = () => {
             for (const x0 of [0, W - 8]) {
                 ctx.fillStyle = t.platDark
                 ctx.fillRect(x0, 0, 8, H)
-                ctx.fillStyle = t.plat
-                for (let y = 0; y < H; y += 10) ctx.fillRect(x0 + 1, y + 2, 6, 3)
+                for (let y = 0; y < H; y += 10) {
+                    ctx.fillStyle = t.plat
+                    ctx.fillRect(x0 + 1, y + 2, 6, 3)
+                    ctx.fillStyle = t.platLite
+                    ctx.fillRect(x0 + 1, y + 2, 6, 1)
+                    ctx.fillStyle = t.platDark
+                    ctx.fillRect(x0 + 1, y + 4, 6, 1)
+                }
                 ctx.fillStyle = t.platLite
                 ctx.fillRect(x0 === 0 ? 7 : x0, 0, 1, H)
             }
         }
+
         const drawWater = () => {
             if (!gs.lv.water) return
             const y = H - CELL
