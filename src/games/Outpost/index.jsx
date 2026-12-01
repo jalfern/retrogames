@@ -451,7 +451,12 @@ const OutpostGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
+                {/* #4393: chrome (GameChrome #437 + WATCH #1637) owns the top band —
+                    ARCADE y12-38, FEEDBACK y44-70 (left); PAUSE y12-38, PADS y44-70,
+                    WATCH y56-100 (right). The old top-2 row wrote the DEPTH plate
+                    straight onto ARCADE. Dock below the tallest stack — Sonar's #3688
+                    doctrine as shipped by Beezee #3916. Layout-only. */}
+                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
                     <span ref={setHud('depth')} className="border border-yellow-300/60 text-yellow-200 px-2 py-0.5 rounded bg-black/40">DEPTH 1/3</span>
                     <span ref={setHud('dwarves')} className="text-blue-200">@4/4</span>
                     <span ref={setHud('food')} className="text-green-300">FOOD 6</span>
