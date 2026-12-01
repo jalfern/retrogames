@@ -17,7 +17,7 @@ export const HINT_TTL = 8            // seconds of mercy before a hint steps asi
 export const HINTS = [
     { id: 'pump', text: 'HOLD B ON A SLOPE — PUMP = SPEED' },
     { id: 'ollie', text: 'OLLIE AT THE LIP — FLY THE GAP' },
-    { id: 'grab', text: 'HOLD A IN THE AIR — GRAB IT' },
+    { id: 'grab', text: 'HOLD A IN AIR — GRAB PAYS BY REACH' },
     { id: 'manual', text: 'TAP A AS YOU LAND — MANUAL' },
     { id: 'grind', text: 'HOLD B ON A RAIL — FEEBLE GRIND' },
     { id: 'spot', text: 'GRIND IT, LAND IT — SPOT LINE +600' },

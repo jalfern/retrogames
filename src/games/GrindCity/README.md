@@ -59,9 +59,14 @@ the commit tick, every-open-tick honesty, re-arm without burn, earned-quiet +
 additive store codec, strict additivity against all eight older moments, the cap
 mirroring MANUAL_SPIN_MAX, demo-refusal with the seven-word card byte-frozen,
 presentation wires and byte-stable pins at RUN_V 11, cabinet earn-on-extend +
-live closer) and
-41+26 mutants: letters, gap,
-replay, bed, gems, shade, grab, stall, tell, variety, nearmiss, bestline,
+live closer), the #3941 grab-pricing laws (rung ladder — INDY 60 = the legacy
+floor + unknown-name fallback, the landing event AND the toast carry the rung
+price on all four rungs, the priced SPOT seal ×5 seeds, the lip family keeps its
+own 70, economy-not-physics: RUN_V 11 + the searched line byte-stable). The
+mutant roster: `RULES` in `scripts/grindcheck.mjs` is the single source of
+truth (184 rules, bare `--mutate` nightly); the founding names below drifted
+long ago and are kept for history only — letters, gap, replay, bed, gems,
+shade, grab, stall, tell, variety, nearmiss, bestline,
 bankline, codec, beats, store, sharewire, sfxduck, clone, need, sched,
 searchwire, restore, unpackclone, valid, runwire, runage, bankcap, ampl, revert,
 stance, special, charge, chal, ghost, verdict, stage, tour, squash, ladder,
@@ -69,7 +74,8 @@ recapfold, recaptape, recapwire, poses, twist, tuck, mirror, strollers, lanes,
 sunward, coach, lifewire, wind, step, snapout, teach, teachdone, teachloop,
 teachgate, teachfloor, teachtally, teachgrind, teachmanual, teachdemo,
 teachbeats, teachping, teachrail, railpop, railhold, teachspin, teacharm,
-teachhold, teachcap, teachwire, teachearn, spintally).
+teachhold, teachcap, teachwire, teachearn, spintally, holdsteal, proofblind, ladderblind, burnblind, laddercut,
+noladder, flatgrab, methodflat, toastnoprice).
 Deep-drive the cabinet with
 `DEV_PORT=5178 node scripts/lib/gcdrive.mjs` (also proves the REPLAY screen,
 the skip and the action-cam cut-in, the #3374 near-miss replay + badge, the
@@ -2115,7 +2121,56 @@ hold — route work, not chip work." This is that route work: the THINKING rider
   steering-mirror-symmetric for this line (byte-identical score both ways) —
   never ship an undead mutant.
 
-## Honest gaps
+## Price the grabs (#3941 slice 41): the name the rider authors is the price
+
+Slice 36 let the rider CHOOSE the grab — direction + A at the reach: UP Method,
+LEFT Nosegrab, RIGHT Melon, plain Indy — but froze the economy flat: all four paid
+`TRICK_PTS.Grab` alike, and its own honest-gap note recorded that "the classics
+priced some grabs apart". This slice closes that half: the authored name IS the
+payout, priced by the classic's own difficulty read on the four poses (GRAB_PTS
+in `sim.js`):
+
+| grab | ask | price |
+|---|---|---|
+| Indy | same-side reach — the genre default | 60 (= the legacy `Grab` floor) |
+| Nosegrab | front hand across to the nose | 90 |
+| Melon | back hand reaches ACROSS the body to the heel rail | 110 |
+| Method | deep back arch, knees to chest — the showpiece | 140 |
+
+The law shape: `grabPts(name)` pays at both grab-money sites — `land()` and the
+rail latch (slice 25's seal keeps its moment, gains the rung) — and unknown names
+fall back to `TRICK_PTS.Grab`, so the old 60 is permanently the floor. The press
+tick still speaks the bare name (authorship moment); the paid toast speaks the
+price at the moment it banks (`METHOD GRAB +140`) — read = commit, the chip never
+promises what a bail could eat. The lip family (Feeble/Crooked, held-B on a rail)
+is a different verb and keeps its own 70; no rung reuses their names.
+
+Economy, not physics, provably: score feeds no law (chain mult counts unique
+NAMES, pads bank per clean chain), so no tick moves anywhere. The searched line
+catches no hand — 20602/t1276 survives byte-identical, five seeds. The planner
+lines DO name grabs by their steer-at-press (slice 36 authorship reads them too):
+v0/v1/v2/v4 ride one Melon, v5 one Nosegrab, so the witness pin re-grounds
+19380 → **19530** (+50 raw Melon, ×3 line mult) at the SAME tick 1035 — the
+re-ground itself is the physics-invariance proof. The help strip and the coach's
+grab beat name the ladder; the attract teaches what the wallet now pays.
+
+**Economy drift, honest:** run banks and shared `?line=` codes store pre-slice-41
+scores for lines that now pay their grabs richer. Nothing corrupts — a re-ridden
+line simply beats its stored score and updates the record (`beatsLine` recency
+rules already handle it), and `RUN_V` stays 11 because no sim state grew.
+
+Harness: grindcheck **551 laws / 184 mutants ALL GREEN** — five new (rung table
++ floor + fallback; landing event AND toast = rung price on all four rungs; the
+priced SPOT seal on five real seeds; lip-family isolation; economy-not-physics),
+the slice-36 economy-free law rewritten as the rung-pricing law (prices hardcoded
+so a table edit dies, not just a lookup edit), and `grabscore`/`latcheat`
+re-anchored to the `grabPts` pay site. New mutants: `flatgrab` (ladder collapses
+to the floor), `methodflat` (Method pays Indy — the table-edit proof),
+`toastnoprice` (the money word vanishes from the toast). Browser leg
+`grindgrabdrive` grown to pin each rung's toast AND its banked ×2 rise with real
+keys.
+
+
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
@@ -2143,12 +2198,17 @@ hold — route work, not chip work." This is that route work: the THINKING rider
 - ~~**Open since #3941 slice 10, first recorded by this slice:** the pose
   library drew four grab silhouettes, but which name the HUD spoke and the
   chain paid was trick-counter roulette — nothing the rider did chose it.~~
-  **Closed by #3941 slice 36:** direction + A authors the grab — UP Method,
-  LEFT Nosegrab, RIGHT Melon, plain Indy — and the press names it while the
-  air still holds (see "Named grabs" above). **Still honest:** the classics
-  priced some grabs apart and tagged them frontside/backside by the spin;
-  here all four pay `TRICK_PTS.Grab` alike under one name — the naming is
-  authorship, not economy, and the spin keeps its own line.
+   **Closed by #3941 slice 36:** direction + A authors the grab — UP Method,
+   LEFT Nosegrab, RIGHT Melon, plain Indy — and the press names it while the
+   air still holds (see “Named grabs” above). ~~**Still honest:** the classics
+   priced some grabs apart and tagged them frontside/backside by the spin;
+   here all four pay `TRICK_PTS.Grab` alike under one name — the naming is
+   authorship, not economy, and the spin keeps its own line.~~ **Closed by
+   #3941 slice 41:** the classics’ pricing half — the authored name now IS the
+   price, INDY 60 < NOSEGRAB 90 < MELON 110 < METHOD 140 (see “Price the
+   grabs” above). **Still honest:** frontside/backside tagging of grabs by the
+   spin stays open — the slice-37 rejection (no canonical facing anchor under a
+   chase cam) covers it, and the spin keeps its own line.
 - ~~**Open since the drop-in, first recorded by this slice:** the walls paid
   nothing — climbing one was pure debt, and the game had no wall verb.~~
   **Closed by #3941 slice 35:** the WALL PLANT — A on a ≥0.70 wall at ≥3 m/s

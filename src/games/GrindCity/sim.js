@@ -116,6 +116,25 @@ export const TRICK_PTS = {
     WallPlant: 120,
 }
 
+// PRICE THE GRABS (#3941 slice 41 — the classics priced grabs apart): slice 36
+// let the rider CHOOSE the grab by direction at the reach, but froze the economy
+// flat. This makes the authored name the price, by reach difficulty — the genre's
+// own difficulty read on the four poses: Indy is the same-side default, Nosegrab
+// reaches the nose with the front hand, Melon reaches ACROSS the body to the
+// heel-side rail, and Method — deep back arch, knees to chest — is the showpiece.
+// `TRICK_PTS.Grab` (60) survives as Indy's price and as the fallback for any
+// future name: the floor never moved. The lip family (Feeble/Crooked, held-B on
+// a rail) is a different verb and keeps its own 70 — unchanged here.
+// Economy only, physics untouched: score feeds no law (chain mult counts unique
+// NAMES, pads bank per clean chain), so every bot line lands at its old ticks.
+// Neither bot line ever authors a grab in the AIR — v3 catches no hand — but the
+// planner's lines DO name one on their gap/latch air (slice 36's naming at the
+// press): v0/v1/v2/v4 ride one Melon, v5 one Nosegrab, so those lines' scores
+// shift by the fixed per-name deltas and their pins are re-grounded with reason
+// (ticks identical — the proof it is economy, not physics).
+export const GRAB_PTS = { Indy: 60, Nosegrab: 90, Melon: 110, Method: 140 }
+export const grabPts = (name) => (Number.isFinite(GRAB_PTS[name]) ? GRAB_PTS[name] : TRICK_PTS.Grab)
+
 // REVERT (#3941 slice 2 — the genre's glue): land a trick ON a transition,
 // still rolling, and the landing itself pays as its own trick while the chain
 // keeps flowing — the bank clock restarts inside the wall, so the line rides
@@ -576,7 +595,9 @@ function land(s) {
         if (at.flip !== 0 && Math.abs(at.flipRot) < 300 - padDeg) bailedAir = true
         if (!bailedAir && Math.abs(at.spin) > 0 && Math.abs(at.rot) < Math.abs(at.spin) - 35 - padDeg) bailedAir = true
         if (!bailedAir) {
-            if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
+            // #3941 slice 41 — the name the rider authored sets the price; the
+            // paid toast speaks it at the moment it banks (read = commit).
+            if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
             if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
             if (at.flip !== 0) addTrick(s, 'Flip', TRICK_PTS.Flip)
         }
@@ -716,7 +737,7 @@ function tryLatch(s) {
         if (s.airTrick) {
             const at = s.airTrick
             const padDeg = s.rig.land * RIG_LAND
-            if (at.grab) addTrick(s, at.grab, TRICK_PTS.Grab)
+            if (at.grab) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
             if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
             if (at.flip !== 0 && Math.abs(at.flipRot) >= 300 - padDeg) addTrick(s, 'Flip', TRICK_PTS.Flip)
         }
@@ -863,9 +884,10 @@ export function step(s, input, dt = 1 / 60) {
                 // a pose they never asked for. Directions steer authorship, not
                 // physics: UP arches the back (Method), LEFT reaches the nose,
                 // RIGHT tucks the knee (Melon), a plain A stays Indy, the genre
-                // default. All pay TRICK_PTS.Grab alike — the name is yours,
-                // not a price (authorship law). Names are grips, not travel:
-                // switch stance never flips them.
+                // default. Slice 36 froze the economy flat ("the name is yours,
+                // not a price"); slice 41 made the authored name the price — the
+                // ladder lives in GRAB_PTS and pays at land()/latch. Names are
+                // grips, not travel: switch stance never flips them.
                 at.grab = input.up ? 'Method' : input.left ? 'Nosegrab' : input.right ? 'Melon' : 'Indy'
                 say(s, `${at.grab.toUpperCase()} GRAB`)
                 ev(s, 'grab')

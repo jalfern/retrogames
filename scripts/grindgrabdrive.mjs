@@ -23,14 +23,16 @@ await page.keyboard.press('Space')
 await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
 r.check('the run starts from the attract with a real key', true)
 
+// rung prices (#3941 slice 41): the classic's reach ladder — the sim's GRAB_PTS
+// mirrored here so the browser proves the wire AND the wallet, not just the name.
 const MODS = [
-    ['Method', 'ArrowUp'],
-    ['Nosegrab', 'ArrowLeft'],
-    ['Melon', 'ArrowRight'],
-    ['Indy', null],
+    ['Method', 'ArrowUp', 140],
+    ['Nosegrab', 'ArrowLeft', 90],
+    ['Melon', 'ArrowRight', 110],
+    ['Indy', null, 60],
 ]
 const seen = []
-for (const [want, mod] of MODS) {
+for (const [want, mod, price] of MODS) {
     // settled on flat ground, honest speed, off the manual grace
     await page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 6000 })
     await page.evaluate(() => window.__grindTest.teleport({ x: 5, z: -10, y: 0, heading: 0, speed: 6, vy: 0 }))
@@ -61,21 +63,30 @@ for (const [want, mod] of MODS) {
     if (mod) await page.keyboard.up(mod)
     await page.keyboard.up('Space')
     await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
+    // #3941 slice 41: the landing toast speaks the RUNG — read = commit in the
+    // player's own language (the press tick stays a bare name; the money word
+    // arrives at the concrete).
+    let priced = false
+    try {
+        await page.waitForFunction((t) => document.body.innerText.includes(t), `${want.toUpperCase()} GRAB +${price}`, { timeout: 1500 })
+        priced = true
+    } catch { /* recorded below */ }
     // pay: the chain banks ~1.5–2 s after the last trick (addTrick credits
     // chainPts, score moves at the bank) — poll the bank; this flat line has
-    // nothing else to bank, so the rise is the grab's own money.
+    // nothing else to bank, so the rise is the grab's own money × the ×2 line
+    // multiplier (slice 41 rung ladder).
     let paid = false
     try {
-        await page.waitForFunction((before) => window.__grindTest.state().score - before >= 60, scoreBefore, { timeout: 4000 })
+        await page.waitForFunction(([before, want2]) => window.__grindTest.state().score - before >= want2, [scoreBefore, price * 2], { timeout: 4000 })
         paid = true
     } catch { /* recorded below */ }
-    seen.push({ want, got: name, voiced, paid })
+    seen.push({ want, price, got: name, voiced, priced, paid })
     await page.waitForTimeout(250)
 }
 
 for (const s of seen) {
-    r.check(`real keys: ${s.want} — direction + Space commits, the HUD says it, the chain pays it`,
-        s.got === s.want && s.voiced && s.paid, `airGrab=${s.got} voiced=${s.voiced} paid=${s.paid}`)
+    r.check(`real keys: ${s.want} — direction + Space commits, the HUD says it, the landing pays rung ${s.price} (bank ×2)`,
+        s.got === s.want && s.voiced && s.priced && s.paid, `airGrab=${s.got} voiced=${s.voiced} priced=${s.priced} paid=${s.paid}`)
 }
 
 // die and restart — the slice still sits inside the full loop
