@@ -129,7 +129,10 @@ The park keeps secrets off the win line:
   along the wall crest. The wall fades into the deck with complementary
   curves, so the crest holds a constant height — physics and mesh share
   `parkHeight`, no hump. A coping rail runs the edge; the east end is a
-  long ramp back to the plaza.
+  long ramp back to the plaza. Drive INTO the shoulder under the coping
+  (grade ≥ 0.30, speed ≥ 3.0) and press for the **roof-crest plant**
+  (slice 52) — pop from ~2.2 m with 70 % of the drive kept, landing over
+  the deck or latching the coping on the way down.
 - **Gems** — 14 score-mode objects, **+100 each**: four along the roof (the
   second line's payday), six packed in the secret bowl, four at the far
   corners. Collecting all 14 pays a one-time **GEM RUN +1500**. The win law
@@ -3032,3 +3035,49 @@ witness (19530/t1035) are byte-identical, and every pin stands.
   ~6 m/s) is open to players and the search prefers the flank's line, which
   after the rake costs almost nothing; roof-crest plant and the two south
   hoard gems stay player-only.
+
+## The roof-crest plant (#3941 slice 52): the lip gets its verb
+
+- **The gap the wall law couldn't reach.** Slice 35's plant demands grade
+  ≥ 0.70 — but the quarterpipe crown is `2.5·ss(8,14,z)²`, and a smoothstep
+  squared FLATTENS toward its top: from z ≈ 13.2 the grade is already under
+  the requirement, right where a real skater stabs the board into the shoulder
+  under the coping and rockets off the roof line. Measured first (rule 8): the
+  searched line's QP press sits at (−15.8, 11.5) slope 0.72 — 2.7 m below the
+  crest — and its crawl over the coping runs ≤ 1.8 m/s, so the crest's honest
+  reward had no verb, only a weak ollie (vy ≈ 4.6 + 0.16·speed).
+- **CREST PLANT**: the same drive floor as the wall (`PLANT_SPEED` — a crawl
+  is not a plant) and a grade proof of its own (`CREST_SLOPE` 0.30 — proof
+  you drive INTO the lip; the deck cruise is ≈0 and stays an ollie), inside
+  the roof's own geography (x −30…−6, z 13.2…14.35). Energy law untouched
+  (vy = OLLIE_VY + climb·PLANT_GAIN, slice 35) but the lip refunds its roll
+  HARDER — `CREST_KEEP` 0.70 vs the face's 0.55: the board never scrapes up
+  the wall, you stab the shoulder and the coping throws you along the deck.
+  Rides `airTrick.plant` — no new persistent state; RUN_V, the WALL PLANT
+  pay choke, replay wire and letter law all frozen.
+- **Byte-stable BY CONSTRUCTION** — the gate only speaks where
+  `slope < PLANT_SLOPE`, so every plant the old law made stays in the old
+  branch; and no searched press ever enters the window. Measured, five seeds:
+  searched line **28246/t2245** and witness v0 **19530/t1035** identical
+  before and after. Unit cases: shoulder press at 5 m/s plants (vy 6.11,
+  keeps 0.69); 2.5 m/s / downhill / outside the x band / flat deck stay
+  ollies; z 12.5 at grade 0.84 still buys the FULL wall plant (keep 0.53).
+- **Drivable, not a cheat door**: pump held, an 8 m/s entry crosses z 13.2 at
+  **3.37 m/s** — the ≈3.3 gap-first feed slice 49's honest gap named gates ON
+  — while a 7 m/s entry never brings 3.0 to the window. The hot second line
+  (~10.5 m/s, the README roof gate) crosses at ~5–6 m/s: launch ≈ 6.7 vy
+  from 2.2 m up with 4+ m/s along the deck — the roof gems and a coping
+  latch ride off it. It stays player-only in attract: the search's own line
+  never feeds that window (pinned).
+- **Harness:** grindcheck **ALL GREEN** (+3 laws: gate shape + six live unit
+  cases, searched-line/witness byte tripwire, entry-speed reachability; and
+  the slice-37 hold-flag row re-grounded 2→3 — the crest is the third honest
+  takeoff commit site, each carrying `hold`). Mutant `crestplant` (window
+  grade → impossible) caught; plant family re-swept — plantkeep 3, plantgate
+  2, plantgain 4, plantpay 3, plantfloor 1, plantnofloor 1, bowlgate 1,
+  hoardline 1, grabedge 1, apron 1, rake 1 — all caught. grindhold 6/6 real
+  Chrome @5178, zero page errors.
+- **Honest gaps left:** the searched line still never takes the roof (its QP
+  feed lands at ~3.7 on the mid-face; the crest plant is the second line's
+  verb, players' only); the two south hoard gems stay player-only; landing
+  absorption stays pinned ≥ 2.30 (physics).

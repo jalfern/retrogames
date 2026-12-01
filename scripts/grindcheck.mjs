@@ -43,7 +43,7 @@ if (MUTI > -1 && !MUT) {
         'thinkpush', 'thinkfast',
         'carvehalve', 'carveburn', 'burnfact',
         'helmrows', 'padrows', 'skaterows',
-        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'apron', 'rake',
+        'plantgain', 'plantpay', 'plantfloor', 'plantgate', 'bowlgate', 'hoardline', 'plantnofloor', 'floorforall', 'plantkeep', 'apron', 'rake', 'crestplant',
         'nocatch', 'noextend', 'holdnope', 'marginflat',
         'grabname', 'grabswap', 'grabscore', 'grabsay',
         'riderclip', 'riderpose', 'boardrig', 'riderskin', 'riderhook',
@@ -5383,9 +5383,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         return { s, committed, wire: wire.join(' '), msgs, chain: s.chain.join('+') }
     }
 
-    ok('#3941 slice 37 the verb lives in one gated block — hold+spin guard, the release kill, and the boundary extend sit at ONE site in the air step, and BOTH commit sites carry the hold flag at takeoff',
+    ok('#3941 slice 37 the verb lives in one gated block — hold+spin guard, the release kill, and the boundary extend sit at ONE site in the air step, and EVERY takeoff commit site carries the hold flag at launch (two since slice 35; three since slice 52 added the crest plant at the lip)',
         /if \(at\.hold && at\.spin !== 0\) \{/.test(simRaw37) && KILL_LINE.test(simRaw37) && EXT_BODY.test(simRaw37)
-        && (simRaw37.match(/hold: steer !== 0/g) || []).length === 2)
+        && (simRaw37.match(/hold: steer !== 0/g) || []).length === 3)
 
     ok('#3941 slice 37 takeoff commits like it always did — steer·180 with the hold armed; a tap (steer released before the boundary) pays the OLD bytes: name Spin, price Spin base, no extend word',
         (() => {
@@ -6702,6 +6702,76 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return d.mean >= 5.80 && d.leg <= 820 && d.pop === 262 && d.score === 28246 && d.tick === 2245
         }),
         (() => { const d = rake51(7); return `mean=${d.mean.toFixed(2)} leg=${d.leg} pop=${d.pop}` })())
+}
+
+// ── #3941 slice 52: THE ROOF-CREST PLANT — the lip under the coping converts ─
+// The QP crown (2.5·ss(8,14,z)²) drops under PLANT_SLOPE from z ≈ 13.2 — exactly
+// the shoulder below the coping where a real skater stabs the board and rockets
+// off the roof line. Slice 52 gives that strip its own law: drive into a grade
+// ≥ CREST_SLOPE with the plant's own drive floor (PLANT_SPEED — a crawl is not
+// a plant) inside the roof's geography, and the sim plants — slice 35's height
+// law (climb·PLANT_GAIN), paid back with MORE roll than the face (CREST_KEEP
+// 0.70 vs 0.55, the lip throws you along the deck). The searched line is
+// byte-stable by construction: its press sits at z ≈ 11.5/slope 0.72 — the wall
+// branch, tested first — and its crawl over the crest runs ≤ 1.8 m/s. Probed
+// five seeds (slice 52 session, before AND after the branch): 28246/t2245 and
+// witness 19530/t1035 identical. Mutant `crestplant` closes the window (grade
+// requirement → impossible): the shape test and the live crest case go red.
+{
+    const simRaw52 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cpSrc = MUT === 'crestplant'
+        ? simRaw52.replace('slope >= CREST_SLOPE', 'slope >= 9')
+        : simRaw52
+    const S52 = cpSrc === simRaw52
+        ? { makeGame, step }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(cpSrc
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const atWall52 = (x, z, hdg, v) => {
+        const s = S52.makeGame(7, 'run'); s.phase = 'play'
+        s.x = x; s.z = z; s.y = 0; s.heading = hdg; s.speed = v; s.vy = 0; s.air = false
+        S52.step(s, {})   // settle onto the surface (one ride tick)
+        return s
+    }
+    const press52 = (s) => {
+        const v0 = s.speed
+        S52.step(s, { a: true })
+        return { plant: !!(s.airTrick && s.airTrick.plant), vy: s.vy, keep: s.speed / v0 }
+    }
+    ok('#3941 slice 52 the crest gets its verb — sim.js exports the roof window (x −30…−6, z 13.2…14.35) with grade proof CREST_SLOPE 0.30 and the lip refund CREST_KEEP 0.70, and the gate lives AFTER the wall law demanding slope < PLANT_SLOPE — every plant the old law made stays in the old branch BY CONSTRUCTION; live units: a driven press on the shoulder plants (vy 5.6–6.6, keeps 66–72 % of the drive — more than the face\'s 55), while a crawl (2.5 m/s), a press pointed downhill, one outside the x band and one on the flat deck stay ollies, and z 12.5 at grade 0.84 still buys the FULL wall plant (keep ≤ 0.56); crestplant closes the window and this row goes red',
+        /export const CREST_Z0 = 13\.2/.test(cpSrc) && /export const CREST_Z1 = 14\.35/.test(cpSrc)
+        && /export const CREST_X0 = -30\.0/.test(cpSrc) && /export const CREST_X1 = -6\.0/.test(cpSrc)
+        && /export const CREST_SLOPE = 0\.30/.test(cpSrc) && /export const CREST_KEEP = 0\.70/.test(cpSrc)
+        && /slope < PLANT_SLOPE && slope >= CREST_SLOPE/.test(cpSrc) && /\} else if \(crest\) \{/.test(cpSrc)
+        && (() => { const r = press52(atWall52(-15, 13.5, Math.PI / 2, 5)); return r.plant && r.vy >= 5.6 && r.vy <= 6.6 && r.keep >= 0.66 && r.keep <= 0.72 })()
+        && !press52(atWall52(-15, 13.5, Math.PI / 2, 2.5)).plant
+        && !press52(atWall52(-15, 13.5, -Math.PI / 2, 5)).plant
+        && !press52(atWall52(-31, 13.5, Math.PI / 2, 5)).plant
+        && !press52(atWall52(-15, 15, Math.PI / 2, 5)).plant
+        && (() => { const r = press52(atWall52(-15, 12.5, Math.PI / 2, 5)); return r.plant && r.keep <= 0.56 })())
+    ok('#3941 slice 52 the searched line never sees the window — the lip gets its verb and attract does not blink: five seeds identical at 28246/t2245 and the witness v0 stays 19530/t1035 — the searched QP press sits at z ≈ 11.5/slope 0.72 (the wall branch) and the crawl over the crest runs ≤ 1.8 m/s, below the drive floor; any widening that catches a searched press moves these numbers — this pin is the tripwire',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const s = makeGame(sd, 'run'); s.phase = 'play'
+            const b = makeSearchBot()
+            while (!s.done) step(s, searchPad(s, b))
+            return s.score === 28246 && s.tick === 2245
+        })
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 })())
+    ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band (measured 3.37 at z 13.20 — the ≈3.3 gap-first feed the slice-49 honest gap named gates ON), while a 7 m/s entry never brings 3.0 into the window (its best is the crawl) — the plant is bought with entry speed, exactly like the wall\'s',
+        (() => {
+            const crestFeed = (v0) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                s.x = -15; s.z = 7.4; s.y = 0; s.heading = Math.PI / 2; s.speed = v0; s.vy = 0; s.air = false
+                let best = 0
+                for (let t = 0; t < 400 && !s.done && s.z <= 14.5; t++) {
+                    step(s, { b: true })
+                    if (s.z >= 13.2 && s.z <= 14.35) best = Math.max(best, s.speed)
+                }
+                return best
+            }
+            return crestFeed(8) >= 3.0 && crestFeed(7) < 3.0
+        })())
 }
 
 if (MUT) {
