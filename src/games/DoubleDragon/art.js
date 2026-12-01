@@ -413,12 +413,31 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     for (let gy = DEEP_TOP + 4; gy < H; gy += 3) {
         for (let gx = 0; gx < W; gx += 4) {
             const wx = Math.floor((gx + camX) / 4)
-            if (R(wx * 131 + gy * 17) > 0.82) {
+            if (R(wx * 131 + gy * 17) > 0.78) {
                 ctx.fillStyle = R(wx + gy) > 0.5 ? '#333746' : '#262a38'
                 ctx.fillRect(gx, gy, 2, 1)
             }
         }
     }
+    // world-anchored tar seams — the street's own join lines, wobbly by seed
+    for (let i = 0; i < 6; i++) {
+        const wx = 130 * i + 40
+        const sx = Math.round(wx - camX)
+        if (sx < -4 || sx > W + 4) continue
+        ctx.fillStyle = 'rgba(24,26,38,0.5)'
+        for (let y = DEEP_TOP + 2; y < H; y += 10) {
+            const wob = Math.round(R(Math.floor(wx / 10) + Math.floor(y / 10)) * 2) - 1
+            ctx.fillRect(sx + wob, y, 1, 10)
+        }
+    }
+    // a curb seam where the street meets the grass and a shadow gutter at the
+    // near edge — texture the band instead of grading it alone
+    ctx.fillStyle = 'rgba(70,76,98,0.75)'
+    ctx.fillRect(0, DEEP_TOP + 2, W, 1)
+    ctx.fillStyle = 'rgba(10,12,20,0.42)'
+    ctx.fillRect(0, H - 8, W, 8)
+    ctx.fillStyle = 'rgba(86,92,116,0.5)'
+    ctx.fillRect(0, H - 9, W, 1)
     // oil stain patches
     for (let i = 0; i < 3; i++) {
         const wx = 180 * i + 90
@@ -432,7 +451,7 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     for (let i = 0; i < 6; i++) {
         const lx = i * 190 + 60 - camX
         if (lx > -80 && lx < W + 80) {
-            const g = ctx.createRadialGradient(lx, DEEP_TOP + 20, 4, lx, DEEP_TOP + 20, 70)
+            const g = ctx.createRadialGradient(lx, DEEP_TOP + 34, 4, lx, DEEP_TOP + 34, 76)
             g.addColorStop(0, 'rgba(255,190,90,0.16)')
             g.addColorStop(1, 'rgba(255,190,90,0)')
             ctx.fillStyle = g
