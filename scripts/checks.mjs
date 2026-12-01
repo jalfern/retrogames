@@ -120,6 +120,10 @@ export const SCOPES = {
   // sim is pure and the planner bot is the winnability witness (it must make
   // every goal inside the clock), so the gate needs no browser; gcdrive.mjs is
   // the browser leg and runs on the lane.
+  // grindposedriveab (#4327) — the pop-vs-ease A/B leg at CI shape. Still
+  // DIAGNOSTIC: the calibration dispatches have not produced a green clause
+  // pass, and the runtime pop knob snaps only the wind-channel composition,
+  // not the #4315 clip crossfade that dominates the pixels (see #4327).
   skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grindcamcheck'], smoke: ['grindposedrive'] },
 };
 

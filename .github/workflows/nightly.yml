@@ -10,6 +10,15 @@ on:
   schedule:
     - cron: '15 6 * * *'   # after heist-nightly (05:30 UTC), quiet hours
   workflow_dispatch:
+    inputs:
+      poseab:
+        # #4327 — dispatch `poseab=1` to run the grindposedrive A/B arm once
+        # at CI shape without waiting for the schedule (calibration reruns).
+        # The schedule never sets it; the A/B clause stays DIAGNOSTIC
+        # (poseABlaw line) until a green calibration pass licenses POSEBIND.
+        description: 'Run the #4327 pose A/B arm in full-smoke (1 = yes)'
+        required: false
+        default: '0'
 
 concurrency:
   group: nightly
@@ -42,6 +51,7 @@ jobs:
       DOG_LITE: "1"
       TAP_ONLY: "1"
       TAP_CANVAS: "1"
+      POSEAB: ${{ github.event.inputs.poseab }}   # '' on schedule = A/B leg off (#4327)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

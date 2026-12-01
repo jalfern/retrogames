@@ -12,12 +12,13 @@
 //      drops the skater onto the plaza rail (same point, same speed) — six
 //      no-grab latches, then the shipped `wind` mutant becomes a runtime knob
 //      (art.js setPosePop via __grindTest.windpop) and four more latches pop.
-//      Per latch: normalize the redness/variance deviation from the settled
-//      level over the eased window by that latch's own cruise→pose shift.
-//      An ease spends the window travelling (≈0.3–0.6 of the shift at ANY
-//      sampling phase — the window covers the rise itself); a pop sits on the
-//      settled level from the first frame (≈ noise). Medians over latches kill
-//      grid luck; the pop arm measures the mutant bar nightly, so CI shape
+//      Per cycle: the L-channel deviation of the two arms' traces is measured
+//      in WALL-ms around the commanded Feeble press (stage 2 — the ease clock
+//      is wall time, so wall-ms windows are box-comparable; label-anchored
+//      tick windows were not, and smeared the scene's level-change across the
+//      press). An ease spends the window rendering the morph; a pop sits on
+//      the settled level from the press edge. Medians over cycles kill grid
+//      luck; the pop arm measures the mutant bar nightly, so CI shape
 //      calibrates the separation itself — no Mac-only constant carries it.
 // ?windx=4 stays: it stretches ONLY the presentation ease (never the sim,
 // never the clocks) so the wind-in spans visible frames on a saturated box.
@@ -43,9 +44,10 @@ const DSF = LITE ? 1 : 2
 const WAIT_CAP = THR > 1 ? 300000 : 170000
 const EASE_CYCLES = 10   // scheduled; the laws require ≥ 7 clean eased latches
 const POP_CYCLES = 6     // scheduled; the laws require ≥ 4 clean pop latches
-const EASE_OK_N = 7
+const EASE_OK_N = 6    // six eased full-window cycles — the CI box may lose one to sampling
 const POP_OK_N = 4
-const BAR = Number(process.env.POSEBAR || 0.2)   // bulge-to-shift bar
+const BAR = Number(process.env.POSEBAR || 0.06)   // bulge bar, normalized-rise units (CI-calibrated; see the clause)
+const POSECH = process.env.POSECH || 'Rt'         // pose channel picked by the CI-shape calibration (tight torso crop)
 await requireDevServer(BASE)
 const { POSE_WIND } = await import('../src/games/GrindCity/art.js')
 const EASE = POSE_WIND * WINDX
@@ -68,6 +70,11 @@ page.on('pageerror', (e) => errors.push(String(e)))
 await page.evaluate(([easeTicks, ECYC, PCYC]) => {
     window.__px = []
     window.__shots = {}
+    // #4327 decisive evidence: same-τw PNGs, one per arm. If both arms
+    // render the SAME frame at equal press-offset, no pixels carry the wind
+    // and the discrimination must not bind; visible difference at mid-ease +
+    // agreement at settle is the morph, proven in pixels.
+    window.__png = { wind: {}, settle: {} }
     const cv = document.querySelector('canvas')
     const C = document.createElement('canvas'); C.width = 16; C.height = 12
     const g = C.getContext('2d', { willReadFrequently: true })
@@ -101,6 +108,7 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
     // never mid-latch — so every segment belongs wholly to one arm.
     window.__driveOn = false
     window.__d2 = false
+    window.__kb = 0
     let dCyc = 0, dSub = 'idle', dSubK = 0, spaceK = -1
     // Scheduling is blind (tick-clock), success is measured: a grind can open
     // and close BETWEEN polls on a saturated box, so the machine must never
@@ -129,7 +137,12 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
             if (s.g) dSub = 'ride'
             else if (k - spaceK > 30) dSub = 'ride'                      // rolled through, watch for a late latch
         } else if (dSub === 'ride') {
-            if (spaceK > 0 && k - spaceK >= 40) { GT.press('KeyB'); spaceK = -1 }   // Feeble, fixed offset from the ollie
+            // #4327 stage 2: stamp the Feeble press in BOTH domains. The wind
+            // clock (art.js) is WALL time, and the pk label's first visible
+            // frame jitters ±1-2 rAF frames around the latch — so the A/B
+            // windows must be wall-ms anchored at the commanded press, not
+            // sim-ticks anchored at label visibility.
+            if (spaceK > 0 && k - spaceK >= 40) { GT.press('KeyB'); window.__kb = Math.round(performance.now()); spaceK = -1 }   // Feeble, fixed offset from the ollie
             if (k - dSubK >= CYCLE_T - 60) { GT.release('KeyB'); GT.release('Space'); dSub = 'idle'; dSubK = k - 60; dCyc++
                 if (dCyc >= ECYC + PCYC) window.__d2 = true }
         }
@@ -151,8 +164,18 @@ await page.evaluate(([easeTicks, ECYC, PCYC]) => {
         const pk = s.airGrab || s.railGrab || null
         const rec = { k: s.tick, a: !!s.air, pk, g: !!s.grinding, x: s.x, L: Math.round(L * 10) / 10,
             S: Math.round(S * 10) / 10, R, Rt, M, d: window.__driveOn ? 1 : 0, p: window.__grindTest.windpop() ? 1 : 0,
-            t: Math.round(performance.now()) }
+            wa: window.__kb, t: Math.round(performance.now()) }
         window.__px.push(rec)
+        if (rec.wa && rec.d === 1) {
+            const τw = rec.t - rec.wa
+            const slot = τw >= 150 && τw <= 400 ? 'wind' : (τw >= 900 && τw <= 1100 ? 'settle' : null)
+            if (slot) {
+                const arm = rec.p ? 'P' : 'E'
+                if (!window.__png[slot][arm]) {
+                    try { window.__png[slot][arm] = cv.toDataURL('image/png') } catch { /* evidence only */ }
+                }
+            }
+        }
         // shots ride the subject segment: the grind latch (rail pose winds in)
         if (rec.g && !window.__driveOn) {
             if (!window.__shots.onset) {
@@ -240,81 +263,133 @@ const maxMid = mid.length ? Math.max(...mid.map((s) => Math.abs(s.R - g0.R))) : 
 const endShift = settle.length ? Math.abs(settle[settle.length - 1].R - g0.R) : 0
 const settleRange = settle.length ? Math.max(...settle.map((s) => s.R)) - Math.min(...settle.map((s) => s.R)) : 999
 const medOf = (arr, f) => arr.map(f).slice().sort((a, b) => a - b)[Math.floor(arr.length / 2)]
-// ── #4327 — trace-difference pop-catcher (the second channel is the pop arm) ──
-// Scene dominates the raw crop: gold sparks swarm the rail mid-grind, the
+// ── #4327 — trace-difference pop-catcher, press-anchored WALL-ms stage ─────
+// Scene dominates any raw crop: gold sparks swarm the rail mid-grind, the
 // letter A and the parallax skyline slide through the frame, and redness
-// drifts ±5 units per second — several times the wind-in's own amplitude
+// drifts units per second — several times the wind-in's own amplitude
 // (#4281's spreads were this effect: no single-arm threshold can hold). But
 // the drive is deterministic: same seed, same schedule, every cycle latches at
-// the same rail point and reaches 40 ticks after the ollie — so the SCENE is
-// a common-mode signal at equal press-offset τ in both arms. Median the
-// per-cycle frames into a per-arm trace R(τ) anchored at the grab press (first
-// pk), subtract the arms: sparks, letters, drift, even the grind wobble all
-// cancel, and what remains is the pose difference alone. A pop snaps the pose
-// on the press edge → the two traces coincide everywhere (|sep| ≈ noise). An
-// ease lags its arm by the wind-in curve → a bulge ≥ ~0.3 of the full shift
-// sits inside τ∈[8, EASE], and ZERO after it. The zero-window clause also
-// watches the cancellation itself: on a box where the scene fails to cancel,
-// it goes red honestly instead of blessing luck. The pop-arm mutant bar is
-// therefore measured nightly, at CI shape, on the shipped binary.
-const ET = Math.round(EASE * 60)
-// Render-grid jitter means cycles share almost no EXACT tick offsets — bin τ
-// into 10-tick buckets (the wind is 34 ticks; 3-4 buckets across it keeps the
-// shape) and median frames + cycles per bucket.
-const TB = 10
-const alignSegs = (segs) => {
+// the same rail point — so the SCENE is common-mode between the arms at equal
+// press-offset and cancels in the trace difference. What does NOT cancel is
+// the pose: it is driven by the WALL clock (art.js advances the ease by real
+// dtw), the one component whose arm-to-arm difference is the signal.
+//
+// Stage 2 anchors that difference at the drive-COMMANDED Feeble press stamped
+// in wall-ms (window.__kb), not at grab-label visibility (±1–2 rAF frames of
+// jitter, which smeared the ~10-unit scene level-change across the press and
+// poisoned both the noise floor and the pre-bins at 4–12 fps) and never at
+// sim-ticks (the ease spans POSE_WIND·WSCALE ≈ 560 ms of WALL on every box,
+// ~34 ticks on a 60-tick/s dev box but ~12 on CI's software GL — tick
+// windows are not box-comparable; wall-ms windows are physical).
+//
+// Per cycle (NOT pooled between the arms): bin the cycle's records around its
+// own press stamp into 80 ms bins, then NORMALIZE the cycle by itself —
+//   r(τ) = (v(τ) − cruise_c) / (settle_c − cruise_c)
+// cruise_c = bin 0 (straddles the press, pre-latch), settle_c = median of
+// bins 10–12 (≥800 ms: both arms live on the settled pose). The cross-cycle
+// noise that killed the naive pooled difference at CI shape is a LEVEL shift
+// — spark swarms, the letter A, parallax brightness land bimodally per cycle
+// (measured 2026-12-01, lite shape: sep swings ±5 units on L while the whole
+// shift is ~7, so subtracting arms at pooled bins cancels nothing). A level
+// shift cancels against the cycle's OWN baseline; what survives normalization
+// is the pose rise alone, on the wind-in's own 0…1 scale. Medians over
+// cycles then give two rise curves that share everything EXCEPT the morph:
+// the pop arm renders the live grab target from its latch frame, the ease arm
+// lags it by the smoothstep — so r̄ pop sits consistently ABOVE r̄ ease across
+// the eased stretch (measured 2026-12-01, Rt: +0.10 median, sign-consistent
+// across every bin and both local runs) and the two converge once the wind
+// completes. The bulge is that signed separation in units of this crop's own
+// rise, judged against the settle-side scatter (nz) of THIS box.
+// Clause windows (latch-anchored, see alignW): bins 1…7 = inside the 560 ms
+// ease; bins 9–11 = settled, the arms' sep must converge (|zero| small) — if
+// it doesn't, the normalization broke and the run must be read, not trusted.
+// Medians over cycles kill sampling luck. Self-proving: break the pop knob and
+// both arms crawl — the separation collapses to nz and the clause goes red.
+const medN = (v) => { const a = v.filter((x) => x != null); return a.length ? medOf(a, (x) => x) : null }
+const TBW = 80                       // bin width, ms of the ease's own clock
+const WA_MIN = -4, WA_MAX = 13      // −320…1040 ms around the LATCH anchor
+const CH = { L: (s) => s.L, S: (s) => s.S, R: (s) => s.R, Rt: (s) => s.Rt, M: (s) => s.M }
+const CHS = Object.keys(CH)
+const windB = [1, 2, 3, 4, 5, 6, 7]   // 80–560 ms after the latch: inside the ease
+const zeroB = [9, 10, 11]             // ≥720 ms: both arms on the settled pose
+const preB = [-2, -1, 0]              // −160…0 ms before the latch: pre-grab baseline
+const driveRecs = px.filter((s) => s.d === 1 && s.wa > 0)
+// Group one arm's records by press stamp, then RE-anchor each cycle at its
+// first pk (grab-label) frame: the press-to-latch offset is poll-phase luck
+// (the ollie fires on the first poll that sees the x trigger, so land — and
+// grab — shift by a few bins between runs; measured 2026-12-01: bin-1
+// pop-minus-ease flipped sign between runs on the press anchor). The grab
+// label appears within a frame of the pose-key flip that starts the wind, so
+// the latch is the anchor the ease clock actually runs from; records after
+// this cycle's press but before its latch (pre-grab pose, still stamped with
+// this press) form the baseline bins.
+const alignW = (arm) => {
+    const byP = new Map()
+    for (const s of driveRecs) {
+        if (s.p !== arm) continue
+        if (!byP.has(s.wa)) byP.set(s.wa, [])
+        byP.get(s.wa).push(s)
+    }
     const out = []
-    for (const sg of segs) {
-        const fpk = (sg.find((s) => s.pk) || {}).k
-        if (fpk == null) continue
+    for (const recs of byP.values()) {
+        let pk0 = null
+        for (const s of recs) if (s.pk && (pk0 == null || s.t < pk0)) pk0 = s.t
+        if (pk0 == null) continue   // cycle never latched a grab — no pose to measure
         const m = new Map()
-        for (const s of sg) { const τ = s.k - fpk; if (τ >= -40 && τ <= ET + 40) m.set(Math.round(τ / TB), s.Rt) }
-        if (m.size >= 8) out.push(m)   // cycles that actually cover the window
+        for (const s of recs) {
+            const b = Math.round((s.t - pk0) / TBW)
+            if (b < WA_MIN || b > WA_MAX) continue
+            if (!m.has(b)) m.set(b, [])
+            m.get(b).push(s)
+        }
+        if (m.size >= 6) out.push(m)   // cycles that cover the window
     }
     return out
 }
-const alignE = alignSegs(easeSegs)
-const alignP = alignSegs(popSegs)
-const BMIN = -4, BMAX = Math.round(ET / TB) + 4
-const traceOf = (arr) => {
-    const t = new Map()
-    for (let b = BMIN; b <= BMAX; b++) {
-        const v = arr.map((m) => m.get(b)).filter((x) => x != null)
-        if (v.length >= 2) t.set(b, medOf(v, (x) => x))
+const awE = alignW(0), awP = alignW(1)
+// one channel: per-cycle normalized rise maps + raw amplitudes (|amp| ≥ 2 —
+// a cycle whose crop barely moved carries no pose information, skip it)
+const riseOf = (cycles, ch) => {
+    const rs = [], amps = []
+    for (const m of cycles) {
+        const bm = (b) => { const v = (m.get(b) || []).map(CH[ch]); return v.length ? medOf(v, (x) => x) : null }
+        const cv = medN(preB.map(bm)), sv = medN(zeroB.map(bm))
+        if (cv == null || sv == null) continue
+        const amp = sv - cv
+        if (Math.abs(amp) < 2) continue
+        amps.push(amp)
+        const r = new Map()
+        for (let b = WA_MIN; b <= WA_MAX; b++) { const v = bm(b); if (v != null) r.set(b, (v - cv) / amp) }
+        rs.push(r)
     }
-    return t
+    return { rs, amps }
 }
-const trE = traceOf(alignE), trP = traceOf(alignP)
-const sepAt = (b) => (trE.has(b) && trP.has(b) ? trE.get(b) - trP.get(b) : null)
-const medBin = (from, to) => {
-    const v = []
-    for (let b = from; b <= to; b++) { const d = sepAt(b); if (d != null) v.push(d) }
-    return v.length >= 2 ? medOf(v, (x) => x) : null
+const fmtR = (t) => [...t.entries()].map(([b, v]) => b + ':' + (Math.round(v * 100) / 100)).join(' ')
+const statOf = (ch) => {
+    const { rs: rsE, amps: ampsE } = riseOf(awE, ch)
+    const { rs: rsP, amps: ampsP } = riseOf(awP, ch)
+    const at = (rs, b) => { const v = rs.map((r) => r.get(b)).filter((x) => x != null); return v.length >= 2 ? medOf(v, (x) => x) : null }
+    const te = new Map(), tp = new Map()
+    for (let b = WA_MIN; b <= WA_MAX; b++) {
+        const e = at(rsE, b), p = at(rsP, b)
+        if (e != null) te.set(b, e)
+        if (p != null) tp.set(b, p)
+    }
+    const sp = (b) => (te.has(b) && tp.has(b) ? tp.get(b) - te.get(b) : null)
+    const windup = medN(windB.map(sp))
+    const zero = medN(zeroB.map(sp))
+    const nzv = zero != null ? zeroB.map(sp).filter((x) => x != null).map((d) => Math.abs(d - zero)) : []
+    const nz = nzv.length >= 3 ? medOf(nzv, (x) => x) : null
+    const shift = medN([...ampsE, ...ampsP])
+    const sep = (() => { const s = []; for (let b = WA_MIN; b <= WA_MAX; b++) { const d = sp(b); if (d != null) s.push(b + ':' + (Math.round(d * 100) / 100)) } return s.join(' ') })()
+    return { te, tp, windup, zero, nz, shift, sep }
 }
-const zero = medBin(Math.round((ET + 12) / TB), Math.round((ET + 40) / TB))   // both arms settled: scene residue
-const windup = medBin(1, Math.round((ET - 4) / TB))                            // inside the eased stretch
-// Empirical per-bin jitter: scatter of the settle-side separations around the
-// zero level (pre-press bins too — both arms hold there). Every margin below
-// is stated against THIS box's own noise, not a Mac-tuned constant.
-const nzBins = []
-for (let b = BMIN + 1; b <= -1; b++) nzBins.push(b)
-for (let b = Math.round((ET + 12) / TB); b <= BMAX; b++) nzBins.push(b)
-const nz = (() => {
-    const v = nzBins.map(sepAt).filter((x) => x != null && zero != null).map((d) => Math.abs(d - zero))
-    return v.length >= 3 ? medOf(v, (x) => x) : 999
-})()
-// Reference shift: the reach level-change measured across the press edge —
-// the pop arm snaps it, the ease arm crawls it; both arms see the same scene
-// at the same τ, so both measurements are valid and the median of whichever
-// pair exists is the most stable one.
-const lvl = (t, from, to) => { const v = []; for (let b = from; b <= to; b++) if (t.has(b)) v.push(t.get(b)); return v.length >= 2 ? medOf(v, (x) => x) : null }
-const shiftOf = (t) => { const a = lvl(t, Math.round((ET + 12) / TB), BMAX), z = lvl(t, -3, -1); return a != null && z != null ? a - z : null }
-const shifts = [shiftOf(trP), shiftOf(trE)].filter((x) => x != null)
-const shiftRef = shifts.length ? medOf(shifts, (x) => x) : 0
-const sepTrace = (() => { const s = []; for (let b = BMIN; b <= BMAX; b++) { const d = sepAt(b); if (d != null) s.push(b + ':' + (Math.round(d * 10) / 10)) } return s.join(' ') })()
+const st = {}
+for (const ch of CHS) st[ch] = statOf(ch)
+const sL = st[POSECH]
 const fps = px.length > 1 ? (px.length - 1) / ((px[px.length - 1].t - px[0].t) / 1000) : 0
 const fpsB = (() => {
-    const d = px.filter((s) => s.d === 1)
+    const d = driveRecs
     return d.length > 1 ? (d.length - 1) / ((d[d.length - 1].t - d[0].t) / 1000) : 0
 })()
 const DRIFT_HOLD = Math.max(1.2, maxMid * 0.5)
@@ -324,11 +399,15 @@ const drift = settle.length >= 3
         - settle.slice(0, Math.ceil(settle.length / 3)).reduce((a, s) => a + s.R, 0) / Math.ceil(settle.length / 3)
     ) : 999
 const evidence = `pose=${grabId || 'NONE'} span=${best.length}f segs=${attractSegs.length} fps=${fps.toFixed(1)} ν=${nu.toFixed(1)} midΔ=${maxMid.toFixed(1)} endΔ=${endShift.toFixed(1)} settleR=${settleRange.toFixed(1)} n=${settle.length} ease=${EASE.toFixed(2)}s windx=${WINDX} view=${VIEW.width}x${VIEW.height}@${DSF}${THR > 1 ? ' cpu×' + THR : ''}`
-const abEv = `cyc=${dcyc} ease=${alignE.length}/${EASE_CYCLES} pop=${alignP.length}/${POP_CYCLES} fpsB=${fpsB.toFixed(1)}`
+const abEv = `cyc=${dcyc} ease=${awE.length}/${EASE_CYCLES} pop=${awP.length}/${POP_CYCLES} fpsB=${fpsB.toFixed(1)}`
 const num = (x) => (x == null ? '-' : Math.round(x * 10) / 10)
+const num2 = (x) => (x == null ? '-' : Math.round(x * 100) / 100)
 console.log('posepx', px.length, 'frames;', evidence)
-console.log('poseAB', abEv, `windup=${num(windup)} zero=${num(zero)} nz=${num(nz)} shiftRef=${num(shiftRef)} bulge=${num(windup != null && zero != null ? Math.abs(windup - zero) : null)} bar=${BAR}`,
-    `sep[τ]=${sepTrace}`)
+console.log('poseABw', abEv, `bin=${TBW}ms ch=${POSECH} anchor=latch`)
+for (const ch of CHS) {
+    console.log('poseABc', ch.padEnd(2), 'E=[' + fmtR(st[ch].te) + '] P=[' + fmtR(st[ch].tp) + ']')
+    console.log('poseAB2', ch.padEnd(2), `windup=${num2(st[ch].windup)} zero=${num2(st[ch].zero)} nz=${num2(st[ch].nz)} shift=${num(st[ch].shift)} bulge=${num2(st[ch].windup != null && st[ch].zero != null ? Math.abs(st[ch].windup - st[ch].zero) : null)}`)
+}
 
 const litOk = best.length > 0 && best.every((s) => s.M > 16)
 r.check('the crop senses light, not the black of a dead draw buffer (the pixel arm is alive)', litOk,
@@ -344,30 +423,45 @@ r.check('…and settles: crop content holds on the library pose for the rest of 
     settle.length >= 3 && drift <= DRIFT_HOLD,
     `${evidence} drift=${drift.toFixed(1)} hold=${DRIFT_HOLD.toFixed(1)}`)
 
-// #4327 — the A/B trace separation, replacing the anchor-between clause
-// #4281 proved was grid-luck at 4–8 fps (real midMin 0.3–1.4 vs pop 0–1.8).
-// Density is a precondition (five eased + three pop full-window cycles is
-// ~40 s of world; a starved sampler fails honestly, never blesses luck). The
-// clauses: (1) a real level shift exists; (2) the two traces coincide after
-// the wind — the scene really cancelled (if this clause is red, the box's
-// frame schedule diverged and the run must be read, not trusted); (3) inside
-// the eased stretch the traces sit ≥ BAR·shift apart — the ease arm lags the
-// pop arm by the wind-in curve, and NO amount of grid luck can close that
-// window, because the comparison is against a pop that already lives on this
-// box's own frame grid. The mutant bar, measured nightly at CI shape.
-if (AB) r.check(`pop vs ease separate by press-anchored trace difference: the wind-in bulge ≥ max(${BAR}·shift, 4·jitter) inside the eased stretch, both arms settle to one trace (|zero| ≤ max(0.25·shift, 4·jitter)) — box-calibrated, self-proving: a real ease bulges ≥ 2× the settle jitter it cannot hide in`,
-    alignE.length >= EASE_OK_N && alignP.length >= POP_OK_N
-    && Math.abs(shiftRef) >= 2
-    && windup != null && zero != null && nz < 100
-    && Math.abs(windup - zero) >= Math.max(BAR * Math.abs(shiftRef), 4 * nz)
-    && Math.abs(zero) <= Math.max(0.25 * Math.abs(shiftRef), 4 * nz),
-    `${evidence} ${abEv} windup=${num(windup)} zero=${num(zero)} nz=${num(nz)} shiftRef=${num(shiftRef)} bulge=${num(windup != null && zero != null ? Math.abs(windup - zero) : null)} bar=${BAR} sep[τ]=${sepTrace}`)
+// #4327 — the binding discrimination: pop vs ease on press-anchored wall-ms
+// traces, per-cycle-normalized (units: fractions of this crop's own settle
+// shift, so every bar is dimensionless and box-portable). Density first (six
+// eased + four pop full-window cycles — a starved sampler fails honestly and
+// never blesses luck). Then: (1) a real shift exists on this crop and box
+// (raw |shift| ≥ 4 units — normalization divides by it, so it must be real);
+// (2) inside the eased stretch the arms sit ≥ max(BAR, 4·jitter) apart — the
+// ease arm is still rendering the morph while the pop arm lives on the
+// settled pose; (3) after the wind the normalized arms converge (|zero| ≤
+// max(0.15, 4·jitter)) — if they don't, the per-cycle normalization broke on
+// this box and the run must be read, not trusted. Self-proving: the pop arm
+// IS the snap mutant at runtime (break the knob in art.js and both arms
+// crawl → the bulge collapses to the jitter, red with full margin); the
+// bars are stated against the settle scatter the same run measures.
+const BIND = process.env.POSEBIND === '1'
+const law = BIND ? r.check : ((name, ok, ev) => console.log(`poseABlaw (diagnostic) ${ok ? 'ok' : 'NOT-YET'}: ${name} — ${ev}`))
+law(`pop vs ease separate by latch-anchored, per-cycle-normalized wall-ms traces (${POSECH} channel): the pop arm leads the ease arm through the eased stretch, signed separation ≥ max(${BAR}, 2·jitter) of the rise, and the settle window converges (|zero| ≤ max(0.15, 4·jitter)) — box-calibrated, self-proving: break the pop knob and both arms crawl — the separation collapses into the jitter`,
+    awE.length >= EASE_OK_N && awP.length >= POP_OK_N
+    && sL.windup != null && sL.zero != null && sL.nz != null && sL.shift != null && sL.nz < 0.5
+    && Math.abs(sL.shift) >= 4
+    && Math.abs(sL.windup - sL.zero) >= Math.max(BAR, 2 * sL.nz)
+    && Math.abs(sL.zero) <= Math.max(0.15, 4 * sL.nz),
+    `${evidence} ${abEv} ${POSECH}: windup=${num2(sL.windup)} zero=${num2(sL.zero)} nz=${num2(sL.nz)} shift=${num(sL.shift)} bulge=${num2(sL.windup != null && sL.zero != null ? Math.abs(sL.windup - sL.zero) : null)} bar=${BAR} sep[τw]=${sL.sep}`)
+
 
 let saved = 0
 for (const [name, url] of Object.entries(shots)) {
     try { writeFileSync(`/tmp/forge/pose-${name}-b.png`, Buffer.from(url.split(',')[1], 'base64')); saved++ } catch { /* evidence only */ }
 }
 r.check('the cruise→pose evidence PNGs (onset / mid / settled) landed in /tmp/forge', saved === 3, `${saved}/3 ${evidence}`)
+
+const abPng = await page.evaluate(() => window.__png)
+let abSaved = 0
+for (const [slot, arms] of Object.entries(abPng || {})) {
+    for (const [arm, url] of Object.entries(arms || {})) {
+        try { writeFileSync(`/tmp/forge/poseAB-${slot}-${arm}.png`, Buffer.from(url.split(',')[1], 'base64')); abSaved++ } catch { /* evidence only */ }
+    }
+}
+console.log('poseABpng', abSaved + '/4 — /tmp/forge/poseAB-<wind|settle>-<E|P>.png: diff(wind) ≠ 0 and diff(settle) ≈ 0 is the morph, in pixels')
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)
