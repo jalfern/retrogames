@@ -575,12 +575,26 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
     return () => { if (window.__zorkTest === api) delete window.__zorkTest }
   }, [sendCommand, game, route, startAi, stopAi])
 
+  // Art pass (#4365): the story renders as a period CRT, not as text floating
+  // on a web page. Monitor chrome — dark room, plastic bezel with bevel, the
+  // phosphor spilling green onto the frame, a curved-glass vignette and honest
+  // scanlines. All CSS, all original; the prose layout and every testid are
+  // untouched, and the pill/strip anchoring (the #1663/#2876 laws) still rides
+  // the screen container exactly as before.
   return (
-    <div className="fixed inset-0 bg-black flex items-center justify-center"
+    <div className="fixed inset-0 flex items-center justify-center p-2 sm:p-4"
+         style={{ background: 'radial-gradient(ellipse at 50% 45%, #101010 0%, #000000 78%)' }}
          onClick={handleContainerClick}>
+      {/* CRT bezel: dark plastic with a top bevel highlight, inner edge shade,
+          phosphor spill and a drop shadow that lifts the monitor off the page. */}
+      <div className="relative w-full h-full max-w-4xl max-h-full rounded-[22px] p-3 sm:p-3.5"
+           style={{
+             background: 'linear-gradient(180deg, #1d1d1d 0%, #141414 55%, #0c0c0c 100%)',
+             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -2px 8px rgba(0,0,0,0.7), 0 0 48px rgba(51,255,51,0.10), 0 14px 44px rgba(0,0,0,0.85)'
+           }}>
       <div ref={containerRef}
-           className="relative w-full h-full max-w-4xl max-h-full flex flex-col font-mono text-sm sm:text-base"
-           style={{ color: '#33ff33', textShadow: '0 0 5px rgba(51, 255, 51, 0.5)' }}>
+           className="relative w-full h-full flex flex-col font-mono text-sm sm:text-base rounded-[12px] overflow-hidden"
+           style={{ color: '#33ff33', textShadow: '0 0 5px rgba(51, 255, 51, 0.5)', background: '#050505' }}>
 
         {/* #3962: the status band — the story draws it (v3_status via the
             rock-202 grid), we only reverse it: room name left, score and turns
@@ -671,13 +685,20 @@ function ZorkGame({ storyFile, label, route = '/zork' }) {
 
         {canWatch && aiOn && <WatchToast className="absolute z-50" />}
 
-        {/* Scanline overlay for CRT effect */}
-        <div className="absolute inset-0 pointer-events-none opacity-[0.03]"
+        {/* CRT overlays (#4365): scanlines the eye can actually see (the old
+            0.03 was invisible at d1), a curved-glass vignette, and the faint
+            phosphor haze the beam puts on the glass at the centre. */}
+        <div className="absolute inset-0 pointer-events-none opacity-[0.07]"
              style={{
-               background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px)'
+               background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0.35) 4px)'
+             }} />
+        <div className="absolute inset-0 pointer-events-none"
+             style={{
+               background: 'radial-gradient(ellipse at 50% 50%, rgba(51,255,51,0.028) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)'
              }} />
 
         {paused && game && <PauseOverlay game={game} onResume={handleResume} />}
+      </div>
       </div>
     </div>
   )
