@@ -277,30 +277,59 @@ const ArenaArcheryGame = () => {
                 ti++
             }
 
+            // #4362 stone that reads at a glance: runs of solid cells merge
+            // into one masonry mass — bevels and shadows are painted ONLY at
+            // the mass's air boundary, never at interior seams.
+            const solidAt = (x, y) => (x < 0 || x >= g.W || y < 0 || y >= g.H
+                ? true : g.grid[y * g.W + x] === 1)
             for (let y = 0; y < g.H; y++) {
                 for (let x = 0; x < g.W; x++) {
                     if (g.grid[y * g.W + x] !== 1) continue
                     const px = x * CW, py = y * CW
                     const r = hash2(x, y)
-                    // three stone tones — no cell looks like its neighbour
-                    bgx.fillStyle = r < 0.34 ? '#343c50' : r < 0.67 ? '#3a4258' : '#404b64'
+                    // four stone tones, lifted a step so ledges separate
+                    // from the night sky behind them
+                    bgx.fillStyle = r < 0.28 ? '#3c4459' : r < 0.55 ? '#434d65' : r < 0.8 ? '#4a556e' : '#414a61'
                     bgx.fillRect(px, py, CW, CW)
                     if (r < 0.5) {
-                        // a dark speckle, seeded — grain, never random
+                        // dark speckle, seeded — grain, never random
                         bgx.fillStyle = 'rgba(0,0,0,0.28)'
                         bgx.fillRect(px + 3 + ((r * 60) | 0) % (CW - 6), py + 3 + ((r * 93) | 0) % (CW - 6), 2, 1)
+                        bgx.fillStyle = 'rgba(0,0,0,0.20)'
+                        bgx.fillRect(px + 2 + ((r * 137) | 0) % (CW - 4), py + 6 + ((r * 179) | 0) % (CW - 8), 1, 2)
                     }
                     if (r > 0.33) {
                         // a single warm fleck
                         bgx.fillStyle = 'rgba(255, 214, 130, 0.10)'
                         bgx.fillRect(px + 2 + ((r * 47) | 0) % (CW - 5), py + 2 + ((r * 71) | 0) % (CW - 5), 1, 2)
                     }
-                    // top light strip, bottom shade, right edge (unchanged)
-                    bgx.fillStyle = '#4a5573'
-                    bgx.fillRect(px, py, CW, 3)
-                    bgx.fillStyle = '#2a3044'
-                    bgx.fillRect(px, py + CW - 3, CW, 3)
-                    bgx.fillRect(px + CW - 2, py, 2, CW)
+                    if (r > 0.55 && r < 0.8) {
+                        // a mortar seam through the middle of some blocks
+                        bgx.fillStyle = 'rgba(10, 13, 24, 0.35)'
+                        bgx.fillRect(px + 1, py + (CW >> 1), CW - 2, 1)
+                    }
+                    // boundary bevels — cap where light falls, shade under
+                    if (!solidAt(x, y - 1)) {
+                        bgx.fillStyle = '#596585'
+                        bgx.fillRect(px, py, CW, 3)
+                        bgx.fillStyle = '#6d7b9e'
+                        bgx.fillRect(px, py, CW, 1)
+                    }
+                    if (!solidAt(x, y + 1)) {
+                        bgx.fillStyle = '#1c2133'
+                        bgx.fillRect(px, py + CW - 3, CW, 3)
+                        // soft drop shadow hanging under the ledge lip
+                        bgx.fillStyle = 'rgba(6, 8, 18, 0.35)'
+                        bgx.fillRect(px + 1, py + CW, CW - 2, 2)
+                    }
+                    if (!solidAt(x - 1, y)) {
+                        bgx.fillStyle = '#525d7c'
+                        bgx.fillRect(px, py + 1, 2, CW - 2)
+                    }
+                    if (!solidAt(x + 1, y)) {
+                        bgx.fillStyle = '#181d2e'
+                        bgx.fillRect(px + CW - 2, py, 2, CW)
+                    }
                 }
             }
 
