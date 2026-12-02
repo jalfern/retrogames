@@ -134,39 +134,53 @@ function drawShot(ctx, q) {
 // original) — bottom-edge chrome sat in the VirtualControls pad zone on every
 // view where the canvas reaches the screen bottom. drawScene now renders under
 // this band (translate by HUD); coordinates below are band-relative (y 0..64).
+// #4524: the shell chrome pills (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right)
+// park ON this band, so the band's left/right edges are inert black — the
+// painted content lives in the pill-clear center column at the top and in the
+// full-width second row below (the one region no pill reaches on a short
+// viewport). Attract/gameover/win draw no HUD at all.
 function drawHud(ctx, s) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, HUD)
-    ctx.fillStyle = '#f8f8f8'
     ctx.font = '8px monospace'
-    ctx.fillText('LIFE', 8, 12)
+    // Row A (y 4..26): LIFE hearts + RUPEE + BOMB + RING — the center column.
+    ctx.fillStyle = '#f8f8f8'
+    ctx.fillText('LIFE', 52, 13)
     for (let i = 0; i < Math.ceil(s.maxHearts / 2); i++) {
         const v = s.hearts - i * 2
         ctx.fillStyle = v >= 2 ? '#f80000' : v === 1 ? '#a00000' : '#400000'
-        const x = 8 + (i % 8) * 12; const y = 18 + Math.floor(i / 8) * 12
+        const x = 84 + i * 10; const y = 6
         ctx.fillRect(x + 1, y + 1, 8, 5); ctx.fillRect(x + 1, y - 1, 3, 3); ctx.fillRect(x + 6, y - 1, 3, 3)
     }
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText('MAP', 8, 50)
-    // minimap 3x3 + interiors
+    ctx.fillStyle = '#f8f8f8'
+    ctx.fillText('RUPEE', 122, 13)
+    ctx.fillStyle = '#00d800'; ctx.fillRect(124, 17, 6, 9)
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 132, 25)
+    ctx.fillText('BOMB', 160, 13)
+    ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(164, 21, 4, 0, 7); ctx.fill()
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 171, 25)
+    ctx.fillText('RING', 196, 13)
+    ctx.fillStyle = '#f858f8'; ctx.beginPath(); ctx.arc(202, 22, 4, 0, 7); ctx.fill()
+    ctx.fillStyle = '#585858'; ctx.fillRect(198, 24, 31, 3)
+    ctx.fillStyle = '#f858f8'; ctx.fillRect(198, 24, 28, 3)
+    // Row B (y 34..60): MAP + minimap (left), screen name (center-left), flags
+    // (right) — full width, clear of every pill on every viewport.
+    ctx.fillStyle = '#f8f8f8'; ctx.font = '8px monospace'
+    ctx.fillText('MAP', 6, 42)
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
         const cur = s.scr === `${c},${r}`
         ctx.fillStyle = cur ? '#f8d800' : '#585858'
-        ctx.fillRect(34 + c * 8, 42 + r * 6, 6, 4)
+        ctx.fillRect(34 + c * 8, 36 + r * 6, 6, 4)
     }
     const it = s.scr
-    if (it.startsWith('D') || it.startsWith('CAVE') || it === 'SHOP') { ctx.fillStyle = '#f85800'; ctx.fillText('·INT·', 34, 62) }
-    ctx.fillStyle = '#f8f8f8'
-    ctx.fillText('RUPEE', 100, 14); ctx.fillStyle = '#00d800'; ctx.fillRect(102, 18, 6, 9)
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 112, 24)
-    ctx.fillText('BOMB', 100, 38); ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(105, 46, 4, 0, 7); ctx.fill()
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 112, 50)
-    ctx.fillText('RING', 160, 14); ctx.fillStyle = '#f858f8'
-    ctx.beginPath(); ctx.arc(166, 46, 5, 0, 7); ctx.fill()
-    ctx.fillStyle = '#585858'; ctx.fillRect(174, 14, 78, 8)
-    ctx.fillStyle = '#f8f8f8'
+    if (it.startsWith('D') || it.startsWith('CAVE') || it === 'SHOP') { ctx.fillStyle = '#f85800'; ctx.fillText('·INT·', 34, 58) }
     const scr = screenOf(s.scr)
-    ctx.fillText((scr.name || '').slice(0, 12), 174, 30)
-    ctx.fillText(s.flags.sword ? 'BR:MASTER SWORD' : 'BR : - - - - - -', 174, 42)
-    ctx.fillText(s.flags.bombsTaken || s.flags.bought ? 'IT:BOMB' : 'IT : - - - -', 174, 54)
+    ctx.fillStyle = '#f8f8f8'
+    ctx.font = '7px monospace'
+    // #4524: right cluster stays inside the pill-clear center zone.
+    const name = ((scr.name || '').slice(0, 12))
+    const br = s.flags.sword ? 'BR: MASTER SWORD' : 'BR : - - - - - -'
+    ctx.fillText(name + (name ? '  ' : '') + br, 76, 44)
+    ctx.fillText(s.flags.bombsTaken || s.flags.bought ? 'IT: BOMB' : 'IT : - - - -', 76, 55)
 }
 
 export default function Zelda() {
@@ -248,25 +262,11 @@ export default function Zelda() {
             draw(ctx, g, st, game.tick)
         }
 
-        const draw = (c, g, st, t) => {
-            c.fillStyle = '#000'; c.fillRect(0, 0, W, H)
-            if (st.screen === 'attract' || st.screen === 'gameover' || st.screen === 'win') {
-                c.fillStyle = '#000'; c.fillRect(0, 0, W, H)
-                c.textAlign = 'center'
-                c.fillStyle = '#f8d800'; c.font = 'bold 20px monospace'
-                c.fillText('THE LEGEND OF', W / 2, 70)
-                c.fillText('Z E L D A', W / 2, 96)
-                c.fillStyle = '#f8f8f8'; c.font = '8px monospace'
-                c.fillText('HYRULE DEMO  -  FAN TRIBUTE', W / 2, 120)
-                if (st.screen === 'attract' && (t >> 5) % 2) { c.fillText('PRESS ANY KEY', W / 2, 170) }
-                if (st.screen === 'gameover') { c.fillStyle = '#f80000'; c.fillText('GAME OVER', W / 2, 150) }
-                if (st.screen === 'win') {
-                    c.fillStyle = '#f8d800'; c.fillText('YOU GOT THE TRIFORCE', W / 2, 140)
-                    c.fillStyle = '#f8f8f8'; c.fillText('PEACE RETURNS TO HYRULE', W / 2, 158)
-                }
-                c.textAlign = 'left'
-                return
-            }
+        // The scene under the top HUD band — same pixels in play, attract,
+        // gameover and win (attract/gameover draw it dimmed, not black).
+        // #4524: attract draws the frozen start frame with a local clock so the
+        // overworld bobs/shimmer behind the title instead of a static void.
+        const drawScene = (c, g, st, t) => {
             const scr = screenOf(g.scr)
             c.save(); c.translate(0, HUD) // #3132: scene renders under the top HUD band
             for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
@@ -278,7 +278,7 @@ export default function Zelda() {
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
-            if (st.screen === 'play') drawLink(c, g)
+            drawLink(c, g)
             if (g.talk) {
                 c.fillStyle = '#f8d800'; c.font = 'bold 9px monospace'
                 c.fillText(g.talk.lines[Math.min(g.talk.i, g.talk.lines.length - 1)] || '', 24, PLAY_H - 20)
@@ -291,6 +291,31 @@ export default function Zelda() {
                 for (let i = 0; i < 8; i++) { const bh = (PLAY_H / 8); const h2 = i % 2 ? p * bh : (1 - p) * bh; c.fillRect(i * (W / 8), 0, W / 8, h2) }
             }
             c.restore() // end of the #3132 scene translate — HUD + attract text stay screen-fixed
+        }
+
+        const draw = (c, g, st, t) => {
+            c.fillStyle = '#000'; c.fillRect(0, 0, W, H)
+            if (st.screen === 'attract' || st.screen === 'gameover' || st.screen === 'win') {
+                // #4524: the game off, not a void — the frozen start frame behind a dim
+                const at = (st.at || 0) + 1; st.at = at
+                drawScene(c, g, st, at)
+                c.fillStyle = 'rgba(0,0,0,0.66)'; c.fillRect(0, 0, W, H)
+                c.textAlign = 'center'
+                c.fillStyle = '#f8d800'; c.font = 'bold 20px monospace'
+                c.fillText('THE LEGEND OF', W / 2, 70)
+                c.fillText('Z E L D A', W / 2, 96)
+                c.fillStyle = '#f8f8f8'; c.font = '8px monospace'
+                c.fillText('HYRULE DEMO  -  FAN TRIBUTE', W / 2, 120)
+                if (st.screen === 'attract' && (at >> 5) % 2) { c.fillText('PRESS ANY KEY', W / 2, 170) }
+                if (st.screen === 'gameover') { c.fillStyle = '#f80000'; c.fillText('GAME OVER', W / 2, 150) }
+                if (st.screen === 'win') {
+                    c.fillStyle = '#f8d800'; c.fillText('YOU GOT THE TRIFORCE', W / 2, 140)
+                    c.fillStyle = '#f8f8f8'; c.fillText('PEACE RETURNS TO HYRULE', W / 2, 158)
+                }
+                c.textAlign = 'left'
+                return
+            }
+            drawScene(c, g, st, t)
             drawHud(c, g)
         }
 
