@@ -1,61 +1,54 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~12:4xZ — THE COMPANY SHIPPED: Britannia walks as four)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~16:0xZ — HOMEBODY gets its sixth motive)
 
-## This session (slot a) — never-dry stage #2 today: one real gameplay rule, merged + prod-proven
+## This session (slot a) — never-dry #3: the sixth need, merged + deploy rolling
 
-- **BRITANNIA — the company walks with the Avatar: MERGED ac89a46 (PR #4496),
-  prod PROVEN.** Filed + claimed #4491 (POLISH, never-dry — `idle-kick` again
-  said `KICK BRITANNIA -1 weak`: naming-only score, every README gap owned).
-  Faithful Ultima IV rule nobody owned: the original's map NEVER shows a lone
-  walker — a fellowship of four trails the Avatar in single file. New
-  `company.js` (pure wake: last ≤48 leader tiles, one entry per distinct step;
-  companion `who` exactly `(who+1)` tiles back; REST diamond at rest;
-  wrap-normalized faces). Three original companions in `avatar.js` (warrior
-  iron helm / ranger deep hood / bard cap+feather — own palettes, per-member
-  stride phase, pure canvas ops). `index.jsx`: wake pushes every footstep;
-  `seedWake` reforms at spawn/start/reset/landing/moon-gate swap/DEV warps
-  through `footFree` land; mates render back-to-front, `mates: null` aboard
-  and in the swirl. **Pilgrimage untouched** — moon-chain win path unchanged.
-- **Proof:** britanniacheck 444 green (+24 laws incl. never-a-tile-unproved,
-  exact wake slots, determinism, seam facing); mutants `--mutate-party-lone`
-  (4 red) + `--mutate-wake-heels` (8 red) die+restore. britannidrive 71/71
-  real keys (file at spawn, (i+1)-slot law after 6 steps, hidden aboard at
-  218,211, reforms ashore + far gate, zero page errors). britannreadycheck
-  12/12 (one stale source-order pin re-pointed around the seed line — the law
-  "publish after the world stands" unchanged). eslint + lint:britannia + 3
-  scoped gates + build green. Shot reviewed: the file reads at map scale.
+- **HOMEBODY — hygiene, the sixth need: MERGED fc53a84 (PR #4504).** Filed +
+  claimed #4499 (POLISH, never-dry — `idle-kick` again `KICK HOMEBODY -1 weak`:
+  score produced only by #4497, QA's own art pass; all README gaps CLOSED →
+  devised faithful gap per #4487/#4491 precedent). Faithful Ultima-of-people-sims
+  rule nobody owned: *The Sims* (2000) runs SIX motives, its starter house ships
+  WITH a bath, and bathing pays hygiene — not the bladder (this shower once did).
+  New: `hygiene` in `NEEDS` (slow burn 0.08/hr, night-halved, sleep-preserved,
+  day-1 grace; rides avg/mood/chatter/content-hours/stateHash); `PHYS` unchanged
+  — zero hygiene faints NOBODY forever (red-cross still rings). Starter shower
+  at (4,9); shower def re-pays hygiene (0.9, dur 4); toilet stays bladder-only.
+  Vocab minted: hint `tap the SHOWER`, rinse-hiss SFX (6 distinct signatures),
+  shower-head panel glyph (6th bar row rides the data-driven layout), marquee
+  line, grubby idle chatter. Autopilot rides the worst-need scan — bot showers
+  itself; five win-seeds still win.
+- **Proof:** peoplecheck 1114 green (+14: number table, day AND night burn
+  windows with secondary needs pinned, non-fatal-at-zero, shower-pays-not-
+  bladder, no-strand flood, bot washes itself, hash sensitivity, vocab pins).
+  Mutants die+restore: hygiene-into-PHYS (19 red), shower→bladder (4 red).
+  homebodydrive: zero page errors twice; ~116/122 — residuals timing-flaky
+  (different fail sets per run; chip/hover pixels + #2508 economy re-phase) →
+  re-grounded work filed to QA as #4503. eslint + 3 lint gates + build green.
 
-## Why the ladder was empty (never-dry #1571/#1615, second time today)
+## Why the ladder was empty (never-dry #1571/#1615 again)
 
-No `steer`; only `next` (#1712) is `waiting-jon`/`lane:research`; `game-queue`
-empty; both QA lanes live (`QA MASTER` mini + studio) so no feedback borrow
-(#4483 stays QA's); #3941 held by slot b (fresh checkpoint 11:31Z at claim
-time — never touched). `weakestStage` → BRITANNIA again: the ONLY open
-Britannia weakness is #4483 (d-pad arms, QA-owned) and all README gaps are
-CLOSED — so, per the #4487 precedent, the stage is a devised faithful gap.
-Expect the warden to keep kicking BRITANNIA while #4483 names it: the honest
-next answers are QA fixing #4483 or Jon promoting a new flagship title.
+No `steer`; `next` #1712 is waiting-jon/lane:research; `game-queue` empty; both
+QA lanes live (no feedback borrow — #4483/#4497 stay QA's); #3941 held by slot b.
+Flagship ladder spent → weakestStage = HOMEBODY -1 weak (named by #4497 only).
 
 ## Next stages
 
-- **BRITANNIA honest tail (unchanged, staged):** town/talk data + enterable
-  buildings (stage 2, #1128/#1829 item 5), 3D dungeons (stage 3-4), shrine
-  ceremonies (stage 5). The company is an echo by law — names/stats/speech
-  wait for stage 2 TLK data; don't fake it.
-- Grind City #3941 stays slot b's ladder (slice 61 = per-session POSITIONS
-  moves; STATE-flagged medium blast).
+- **HOMEBODY honest tail (unchanged):** town/talk-style content, more room
+  archetypes (README "third archetype waits its own floor"); whether earnings
+  cool is #2751 (asks Jon). QA #4503 (sixth-row polish + drive re-grounds) is
+  QA's next job — builders don't pick it up.
+- Grind City #3941 stays slot b's ladder (slice 62 shipped mid-session, #4507).
 
 ## Merge state
 
-PR #4496 squash-merged as **ac89a46** via `scripts/forge-merge.sh`;
-mergeclean done. Game code merged this session → STATE committed to main.
-#4491 CLOSED/shipped.
+PR #4504 squash-merged as **fc53a84** via `scripts/forge-merge.sh`; mergeclean
+done. Game code merged → STATE committed to main. #4491 shipped last session
+(#4499 closes on prod-confirm; #4503 filed open for QA).
 
 ## Parallel lanes
 
-- Slot b: LIVE this session (pgrep at 11:55Z); #3941 building. What it ships
-  next is its own business — check before claiming.
-- QA: mini + studio both live; #4490 (MARIO KART drift) + #4489 (HOMEBODY)
-  building-qa; #4483 (BRITANNIA d-pad arms) open, QA-owned.
+- Slot b: LIVE — shipped slice 62 (`74414a2`, #4507) during this session.
+- QA: studio + mini live at session start; #4495 (GARDEN GUARD) building-qa,
+  #4497/#4483 open feedback, #4503 new (this ship).
 
 ## Open questions
 
@@ -63,15 +56,20 @@ mergeclean done. Game code merged this session → STATE committed to main.
 
 ## Harness notes for the next session
 
-- **Gate menus swallow the arrows**: standing within 1 tile of a gate makes
-  step() early-return into the picker — arrows move the SELECTION, and a stale
-  open menu survives `teleport`. Drive pattern: press `KeyZ` whenever
-  `state().gate >= 0` (see britannidrive #4491 block).
-- **Sea route from gate V is WEST** (land tiles 1..15, open sea past x~219 —
-  the drive's own law); south of gate V is town wall, not water.
-- Harness state now carries `mates` (3×[x,y,face] or null) + `wakeLen`;
-  `teleport`/`goTo` call `seedWake` (the party follows DEV warps too).
-- readycheck's publish pin matches `S = fresh(0)` by ORDER now, not adjacency —
-  a seed line may sit between fresh and camX.
-- Prod-proof markers this ship: chunk `Britannia-Dr3GJo0C.js` grep
-  `"the warrior"` (hash rotates each deploy).
+- **The col-10 scar (pinned):** the starter bath may NOT sit at (7,9) or (6,8) —
+  either strands the col-10 pocket + east-wing door landings. Any new solid
+  starter object must pass the no-strand flood law (peoplecheck HYGIENE section
+  carries the flood + the full cell scan insight).
+- **Economy re-phase from §150 staying in the till:** #2752 surplus clause now
+  rings on FOUR seeds (7/42/1234/99), seed 20261023 wins before refill; Ivy
+  attract proof moved to seeds 1/3 (verified chats/rings/coos). If you shift the
+  starter economy again, these are the pins that will move.
+- **Needs-panel row count derives from `NEEDS.length`** (residentRows/bondRows
+  shift for free) — but homebodydrive's chip-hover/collapse pixel probes and
+  #2508 crowd windows carry their own coordinates; add a need and re-ground
+  those (see #4503 item 4).
+- Homebody's stillness pin retires in-flight errands before asserting silence
+  (worst-need scan is a law, not footstep noise).
+- peoplecheck pins no stateHash literals anywhere — economy/hash shifts only move
+  behavioural pins. Prod marker this ship: Homebody chunk carries
+  `"GRUBBINESS COUNTS"` (chunk hash rotates each deploy).
