@@ -44,8 +44,8 @@ export function makeSky(pal) {
                 vec3 col = mix(uLow, uMid, smoothstep(0.42, 0.62, h));
                 col = mix(col, uTop, smoothstep(0.58, 0.92, h));
                 float d = max(dot(vP, normalize(uSunDir)), 0.0);
-                col += uSunCol * pow(d, 220.0) * 1.6;               // disc
-                col += uSunCol * pow(d, 14.0) * 0.22;                // bloom
+                col += uSunCol * pow(d, 420.0) * 2.0;               // disc
+                col += uSunCol * pow(d, 60.0) * 0.16;                // soft halo
                 gl_FragColor = vec4(col, 1.0);
             }`,
     })
@@ -92,12 +92,18 @@ export function makeClouds(seed, n) {
     c.width = 128
     c.height = 128
     const g = c.getContext('2d')
-    const grd = g.createRadialGradient(64, 64, 6, 64, 64, 62)
-    grd.addColorStop(0, 'rgba(255,255,255,0.85)')
-    grd.addColorStop(0.55, 'rgba(255,255,255,0.35)')
-    grd.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = grd
-    g.fillRect(0, 0, 128, 128)
+    function lobe(x, y, r, a) {
+        const lg = g.createRadialGradient(x, y, 1, x, y, r)
+        lg.addColorStop(0, `rgba(255,255,255,${a})`)
+        lg.addColorStop(0.55, `rgba(255,255,255,${a * 0.45})`)
+        lg.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = lg
+        g.fillRect(0, 0, 128, 128)
+    }
+    lobe(64, 66, 46, 0.9)
+    lobe(46, 62, 26, 0.72)
+    lobe(84, 60, 24, 0.66)
+    lobe(64, 44, 22, 0.62)
     const tex = new THREE.CanvasTexture(c)
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.8 })
     const group = new THREE.Group()
@@ -324,7 +330,7 @@ export function makeMarble(env) {
     tex.colorSpace = THREE.SRGBColorSpace
     const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(MARBLE_R, 28, 20),
-        new THREE.MeshStandardMaterial({ map: tex, color: 0xdfeef8, metalness: 0.9, roughness: 0.1, envMap: env, envMapIntensity: 1.3 }),
+        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.92, roughness: 0.09, envMap: env, envMapIntensity: 2.0, emissive: 0x1b2c44, emissiveIntensity: 0.22 }),
     )
     // contact shadow blob
     const sc2 = document.createElement('canvas')

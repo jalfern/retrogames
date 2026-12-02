@@ -127,6 +127,11 @@ const MarbleRushGame = () => {
             bars = []
             gate = null
             const pal = SKY_PALETTES[course.sky] || SKY_PALETTES.day
+            // Linear fog in the palette's fog tone so distant shelf edges sink
+            // into atmosphere instead of reading as sharp props. The sky dome is
+            // a fog-free ShaderMaterial; only lit materials fade.
+            if (!scene.fog) scene.fog = new THREE.Fog(pal.fog, 70, 300)
+            else scene.fog.color.set(pal.fog)
             if (envStage !== course.sky) {
                 if (env) env.dispose()
                 env = makeEnv(renderer, pal)
