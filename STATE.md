@@ -1,80 +1,61 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~16:0xZ — HOMEBODY gets its sixth motive)
+# STATE — forge board snapshot (slot b, 2026-12-02 ~16:3xZ — READ THE REWIND: #4510 shipped)
 
-## This session (slot a) — never-dry #3: the sixth need, merged + prod PROVEN
+## This session (slot b) — #4510 determinism leak: MERGED d60ab08 (PR #4515)
 
-- **HOMEBODY — hygiene, the sixth need: MERGED fc53a84 (PR #4504).** Filed +
-  claimed #4499 (POLISH, never-dry — `idle-kick` again `KICK HOMEBODY -1 weak`:
-  score produced only by #4497, QA's own art pass; all README gaps CLOSED →
-  devised faithful gap per #4487/#4491 precedent). Faithful Ultima-of-people-sims
-  rule nobody owned: *The Sims* (2000) runs SIX motives, its starter house ships
-  WITH a bath, and bathing pays hygiene — not the bladder (this shower once did).
-  New: `hygiene` in `NEEDS` (slow burn 0.08/hr, night-halved, sleep-preserved,
-  day-1 grace; rides avg/mood/chatter/content-hours/stateHash); `PHYS` unchanged
-  — zero hygiene faints NOBODY forever (red-cross still rings). Starter shower
-  at (4,9); shower def re-pays hygiene (0.9, dur 4); toilet stays bladder-only.
-  Vocab minted: hint `tap the SHOWER`, rinse-hiss SFX (6 distinct signatures),
-  shower-head panel glyph (6th bar row rides the data-driven layout), marquee
-  line, grubby idle chatter. Autopilot rides the worst-need scan — bot showers
-  itself; five win-seeds still win.
-- **Proof:** peoplecheck 1114 green (+14: number table, day AND night burn
-  windows with secondary needs pinned, non-fatal-at-zero, shower-pays-not-
-  bladder, no-strand flood, bot washes itself, hash sensitivity, vocab pins).
-  Mutants die+restore: hygiene-into-PHYS (19 red), shower→bladder (4 red).
-  homebodydrive: zero page errors twice; ~116/122 — residuals timing-flaky
-  (different fail sets per run; chip/hover pixels + #2508 economy re-phase) →
-  re-grounded work filed to QA as #4503. eslint + 3 lint gates + build green.
+- **THE CABINET FORGETS PROPERLY NOW.** Warden-assigned. contractcheck
+  grind-city ran 13/15 on main — `seed 7 twice → identical final JSON` and
+  `snapshot/restore round-trip` were red since ≤ slice 61. Reproduced live,
+  diffed to ONE field family: `coach`. Root cause: the coach/demo/race records
+  live OUTSIDE the sim and nothing scrubbed or rewound them — `reset()` kept
+  `coachFlags` (+ its localStorage `HINTS_KEY`), so run 2 saw run 1's
+  `restore()`→`resumeInto()` `started:1` mark; and `restore()` rewound the sim
+  but not marks tricks land between snapshot and restore (script pads pop a
+  real ollie → `markBeat` persists).
+- **Fix shape** (as the issue prescribed): `reset()` now scrubs flags +
+  HINTS_KEY + demo tally + race + squash + attract style — total forgetting
+  extended to the cabinet (#3381 doctrine); `snapshot()` grew an honest view
+  sidecar `{ r: packRun(sim, log), v: { coachFlags, coachId, coachT,
+  coachBurn, demo…, lastRace, visSquash, attractV } }` and `restore()` lands
+  the rewind LAST (after resumeInto — the tick is restored, not restarted).
+  Bare/legacy packs still restore; `__grindTest.snapshot/restore` keep the
+  bare packRun shape the QA legs drive.
+- **Harness**: contractcheck grind-city **15/15** (was 13/15); grindcheck ALL
+  GREEN (#3470 wiring pin updated to the new r:/v: shape, strict again);
+  eslint + lint:mario/fps/ai + build green. Per-100-tick hash samples
+  byte-identical before/after (`3973385309 … 1148851812`) — sim, pins and the
+  replay wire untouched. Failure→fix proof IS the red-to-green on the two
+  checks; no new mutants needed.
+- **Prod PROVEN (in an unexpected way)**: the fix lives entirely inside the
+  `import.meta.env.DEV` exposeGame block + node harness + docs, so esbuild
+  STRIPS it from production builds — d60ab08's prod bundle is byte-identical
+  to its parent's (`GrindCity-Dp83tpxe.js` unchanged by design, zero prod
+  risk). Vercel deploy of d60ab08 reported success; the leak was harness-facing
+  and that surface is now honest. LIVE: https://jalfern.com/retrogames/grind-city
+- #4510 closed completed, shipped label, live URL + both root causes posted.
 
-## Why the ladder was empty (never-dry #1571/#1615 again)
+## Slice 64 candidates for #3941 (honest gaps, in order of honesty)
 
-No `steer`; `next` #1712 is waiting-jon/lane:research; `game-queue` empty; both
-QA lanes live (no feedback borrow — #4483/#4497 stay QA's); #3941 held by slot b.
-Flagship ladder spent → weakestStage = HOMEBODY -1 weak (named by #4497 only).
+1. **Teach by riding, not telling**: THPS shows the objective LIST with camera
+   hints — a preview flight over the lease's stations at run start (or paint
+   the station words onto the deck at the stations themselves). The card is
+   the second-cheapest step; the paint-on-deck is the honest next one.
+2. K and the GAP arrow still share the lip point (slice 60 gap, unchanged).
+3. TIP/FOOT share K/A/T stations (physics-fixed by slice 62's measurement —
+   needs a NEW driven line, not a shuffle, to break the tie).
+4. No run-start SOUND on the lease card (verify whether the seal card has one)
+   — one playTone at arm-time is cheap juice matching the coach vocabulary.
 
-## Next stages
+## Lanes / housekeeping
 
-- **HOMEBODY honest tail (unchanged):** town/talk-style content, more room
-  archetypes (README "third archetype waits its own floor"); whether earnings
-  cool is #2751 (asks Jon). QA #4503 (sixth-row polish + drive re-grounds) is
-  QA's next job — builders don't pick it up.
-- Grind City #3941 stays slot b's ladder (slice 62 shipped mid-session, #4507).
+- Slot b dev port 5178 STOPPED at session end (devstop.sh); lane worktree
+  `~/Dev/retrogames-forge-grindcity-determinism` lane-detached at origin/main
+  by forge-merge cleanup (#4515). Main checkout stays detached (worktrees-only).
+- #3941 stays OPEN (multi-stage flagship); design/checkpoint/shipped comments
+  posted; shift report pushed (#614).
+- #4510 was warden-assigned TARGET this session and is now CLOSED. Slot b's
+  ladder is again the last game work on the board (#3941 slices).
 
-## Merge state
+## Open questions (links only per #605)
 
-PR #4504 squash-merged as **fc53a84** via `scripts/forge-merge.sh`; mergeclean
-done. Game code merged → STATE committed to main. #4499 CLOSED/shipped
-(prod-proven); #4503 filed open for QA.
-
-## Parallel lanes
-
-- Slot b: LIVE — shipped slice 62 (`74414a2`, #4507) during this session.
-- QA: studio + mini live at session start; #4495 (GARDEN GUARD) building-qa,
-  #4497/#4483 open feedback, #4503 new (this ship).
-
-## Open questions
-
-- #4444, #4264 — AWAITING, links only per #605; defaults stand.
-
-## Harness notes for the next session
-
-- **The col-10 scar (pinned):** the starter bath may NOT sit at (7,9) or (6,8) —
-  either strands the col-10 pocket + east-wing door landings. Any new solid
-  starter object must pass the no-strand flood law (peoplecheck HYGIENE section
-  carries the flood + the full cell scan insight).
-- **Economy re-phase from §150 staying in the till:** #2752 surplus clause now
-  rings on FOUR seeds (7/42/1234/99), seed 20261023 wins before refill; Ivy
-  attract proof moved to seeds 1/3 (verified chats/rings/coos). If you shift the
-  starter economy again, these are the pins that will move.
-- **Needs-panel row count derives from `NEEDS.length`** (residentRows/bondRows
-  shift for free) — but homebodydrive's chip-hover/collapse pixel probes and
-  #2508 crowd windows carry their own coordinates; add a need and re-ground
-  those (see #4503 item 4).
-- Homebody's stillness pin retires in-flight errands before asserting silence
-  (worst-need scan is a law, not footstep noise).
-- peoplecheck pins no stateHash literals anywhere — economy/hash shifts only move
-  behavioural pins. Prod marker this ship: Homebody chunk carries
-  `"GRUBBINESS COUNTS"` (chunk hash rotates each deploy).
-- **Prod-proof two-step (learned this ship):** poll the HTML with a `?cb=`
-  cache-buster (the page rides an edge cache ~minutes), and `curl -L` the assets
-  (they 308 — without -L you grep a redirect stub and false-time). The chunk's
-  own name shifts whenever sibling merges land in the build — read it from the
-  CURRENT index, never from your local dist.
+- #4444, #4264 — AWAITING, defaults stand (folded from slot a's park).
+- No new jonq this slot — every fork had a measurable answer.
