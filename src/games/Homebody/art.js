@@ -94,6 +94,8 @@ export function drawStrollTrail(ctx, dots, k) {
 
 const P = {
     grass: '#69a23f', grass2: '#5d9236', grass3: '#77b04a',
+    // #4497 item 4: the mown-stripe green — a visible-but-calm notch below the base
+    grassStripe: '#5f9938',
     path: '#c9b48a', path2: '#bda87e',
     floor: '#c89a62', floor2: '#bd8d55', floorSeam: '#9a6f3f',
     wall: '#7c5030', wallTop: '#96653f', wallLine: '#5f3c22',
@@ -145,7 +147,17 @@ export function groundCanvas() {
             const ch = MAP[r][c]
             const x = tileX(c), y = tileY(r)
             if (ch === '.') {
-                g.fillStyle = P.grass; g.fillRect(x, y, TILE, TILE)
+                // #4497 item 4: the lawn read flat at a glance — uniform speckle, no
+                // depth. Mown stripes now run down the lot (two-tile bands, alternating
+                // one notch deeper) and the tiles the house stands against take a soft
+                // cast on their south and east faces, so the building sits ON the lot.
+                // Same palette, same speckle — depth inside the era's limits.
+                g.fillStyle = Math.floor(c / 2) % 2 === 0 ? P.grass : P.grassStripe
+                g.fillRect(x, y, TILE, TILE)
+                let cast = 0
+                if (r >= 9 && r <= 11 && MAP[8][c] !== '.') cast = [0.12, 0.07, 0.03][r - 9]   // south face of the house
+                if (r >= 1 && r <= 8 && (c === 12 || c === 13)) cast = c === 12 ? 0.10 : 0.05   // east face
+                if (cast > 0) { g.fillStyle = `rgba(24,38,14,${cast})`; g.fillRect(x, y, TILE, TILE) }
                 for (let i = 0; i < 7; i++) {
                     g.fillStyle = rnd() < 0.5 ? P.grass2 : P.grass3
                     g.fillRect(x + Math.floor(rnd() * TILE), y + Math.floor(rnd() * TILE), 2, 1)
@@ -1938,18 +1950,40 @@ export function drawSay(ctx, b) {
 }
 
 // -------------------------------------------------------------- thoughts ---
+// #4497 item 2: shared word-safe wrap — a line never breaks mid-word, and a
+// single word too long for the box is ellipsized, never cut mid-glyph.
+export function wrapText(c, text, maxW) {
+    const out = []
+    let cur = ''
+    for (const wd of String(text).split(' ')) {
+        const t = cur ? cur + ' ' + wd : wd
+        if (c.measureText(t).width > maxW && cur) { out.push(cur); cur = wd } else cur = t
+    }
+    if (cur) out.push(cur)
+    for (let i = 0; i < out.length; i++) {
+        let l = out[i]
+        if (c.measureText(l).width <= maxW) continue
+        while (l.length > 1 && c.measureText(l + '…').width > maxW) l = l.slice(0, -1)
+        out[i] = l.replace(/\s+$/, '') + '…'
+    }
+    return out
+}
 export function drawThoughts(ctx, s) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'
     let y = LOT_Y + 8
     for (const th of s.thoughts) {
         const a = Math.min(1, th.t / 2)
         ctx.font = '10px monospace'
-        const w = ctx.measureText(th.text).width + 14
+        // the card used to clamp to the gutter but not the text — a long line ran
+        // past the cream card mid-word ("…trots ins|"). It now wraps inside the card.
+        const lines = wrapText(ctx, th.text, PANEL_X - 24 - 14)
+        const bw = Math.min(Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, PANEL_X - 24)
+        const bh = lines.length * 12 + 3
         ctx.fillStyle = `rgba(248,244,230,${(0.88 * a).toFixed(3)})`
-        rr(ctx, 12, y, Math.min(w, PANEL_X - 24), 15, 4); ctx.fill()
+        rr(ctx, 12, y, bw, bh, 4); ctx.fill()
         ctx.fillStyle = `rgba(60,42,23,${a.toFixed(3)})`
-        ctx.fillText(th.text, 19, y + 3)
-        y += 19
+        lines.forEach((l, i) => ctx.fillText(l, 19, y + 3 + i * 12))
+        y += bh + 4
     }
 }
 function rr(ctx, x, y, w, h, r) {
