@@ -2379,6 +2379,24 @@ const PILOTS = [
             const btn = await page.$('[data-watch-attract="1"]')
             rep.check('invaders: attract presents the one-tap ▶ WATCH button', !!btn)
             if (btn) {
+                // #4454: the band rides the stage, not the shell — it lies fully
+                // below the letterboxed stage floor (normal viewports) or fully
+                // above the bunker rim (near-7/8 where no strip exists). The old
+                // shell-bottom:'24%' sat 16 px onto the fort tops at 1280×720.
+                const geo = await page.evaluate(() => {
+                    const cont = document.querySelector('.fixed.inset-0 > .relative')
+                    const hint = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Y — WATCH THE PROVEN ROUTE' && d.children.length === 0)
+                    const pill = document.querySelector('[data-watch-attract]')
+                    const cr = cont.getBoundingClientRect(), hr = hint.getBoundingClientRect(), pr = pill.getBoundingClientRect()
+                    const s = Math.max(1, Math.floor(Math.min((cr.width - 4) / 224, (cr.height - 4) / 256)))
+                    const oy = Math.floor((cr.height - 4 - 256 * s) / 2)
+                    return { bandTop: hr.top, pillBottom: pr.bottom, fortTop: cr.top + 2 + oy + 208 * s, stageBottom: cr.top + 2 + oy + 256 * s, contBottom: cr.bottom, contTop: cr.top }
+                })
+                rep.check('invaders: #4454 the WATCH band never lands on the forts',
+                    geo.bandTop >= geo.stageBottom - 1 || geo.pillBottom <= geo.fortTop + 1,
+                    `band ${Math.round(geo.bandTop)}–${Math.round(geo.pillBottom)}, fortTop=${Math.round(geo.fortTop)}, stageBottom=${Math.round(geo.stageBottom)}`)
+                rep.check('invaders: #4454 the band stays inside the shell',
+                    geo.pillBottom <= geo.contBottom + 1 && geo.bandTop >= geo.contTop)
                 const bx = await btn.boundingBox()
                 await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2)
                 await page.waitForFunction((h) => window[h].watching(), H, { timeout: 4000 }).catch(() => {})

@@ -235,3 +235,19 @@ decay granularity rewires the proven route and needs its own session.
   law); the original's exact march waveform is absent — no period audio material in
   repo defines it, and #3582 judged the closer two-pulse envelope an unprovable
   re-tune, not owed against ART.md (the bonus-life jingle IS shipped).
+- **CLOSED by #4454:** ~~the attract chrome band (`Y — WATCH THE PROVEN ROUTE` +
+  ▶ WATCH) pinned at shell-relative `bottom:'24%'` sat on the forts — 16 px over
+  the middle forts' rims at 1280×720, all three on the phone.~~ Root cause was two
+  layer-deep: the shell's `border-2` made `resize()` measure 4 px taller than the
+  canvas's real box (the bottom 4 px of world clipped since the attract shipped),
+  and the world's integer letterbox (s=2 desktop, s=1 phone) makes any shell-%
+  anchor land wherever the art happens not to be. Fix: `resize()` now measures the
+  content box (`clientWidth/Height`), and the band anchors in px — riding the black
+  letterbox under the stage when it has room (87/75 px desktop/phone), else the
+  bunker rim + 6 in stage units. `.band-probe` invariant: band fully below the
+  stage floor or fully above the rim, never between; watchphonecheck carries the
+  named stage-anchor override (SmashTV #4367 precedent).
+  Honest remainder: in the fallback (viewports so near 7:8 the letterbox can't
+  hold the band, e.g. 350×740) the band rides above the rim and can touch the
+  blinking PRESS line — legible, off the art, and rarer than the fort collision
+  it replaced.

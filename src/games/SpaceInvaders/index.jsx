@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { attractFrame, DIM, INFO_MSGS, estWidth } from './attract.js'
-import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_ROWS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
+import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_Y, BUNKER_ROWS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -80,6 +80,14 @@ const SpaceInvadersGame = () => {
     const [attractUi, setAttractUi] = React.useState(true) // #1637: DOM mirror of the attract flag
     const [watching, setWatching] = React.useState(false) // #1637 WATCH: mirrors the seat flag for the chrome
     const watchingRef = useRef(false)
+    // #4454: the attract WATCH band rides the STAGE, not the shell. The world is
+    // integer-scaled and letterboxed inside the 7/8 shell (scale 2 at 1280×720,
+    // scale 1 at 390px), so the old shell-relative bottom:'24%' landed the pill
+    // 16 px onto the middle forts' tops at desktop and across all three on the
+    // phone — the same root cause as SmashTV #4367. resize() places it: on the
+    // black letterbox under the stage when that strip has room (87 px desktop,
+    // 76 px phone), else anchored above the bunker rim in stage units.
+    const [bandBottom, setBandBottom] = React.useState(0)
 
     const handleResume = () => {
         setPaused(false)
@@ -113,7 +121,12 @@ const SpaceInvadersGame = () => {
         let initialized = false
         const resize = () => {
             if (!containerRef.current || !canvas) return
-            const { width, height } = containerRef.current.getBoundingClientRect()
+            // #4454: measure the content box (client*), not getBoundingClientRect —
+            // the container's border-2 made every view calc 4 px too tall, clipping
+            // the canvas bottom and desynchronising the letterbox the DOM attract
+            // band rides in (the fort overlap's root cause).
+            const width = containerRef.current.clientWidth
+            const height = containerRef.current.clientHeight
             if (width === 0 || height === 0) return
             const dpr = window.devicePixelRatio || 1
             canvas.width = width * dpr
@@ -127,6 +140,16 @@ const SpaceInvadersGame = () => {
             viewScale = Math.max(1, Math.floor(Math.min(width / GW, height / GH)))
             viewOX = Math.floor((width - GW * viewScale) / 2)
             viewOY = Math.floor((height - GH * viewScale) / 2)
+            // #4454: keep the attract WATCH band off the forts (see bandBottom).
+            // ATTRACT_BAND_H = measured band height (hint 16.5 + gap-2 8 + pill 44 ≈ 69,
+            // rounded up). The strip path needs belowStage to hold the band plus a
+            // pixel of air (phone's letterbox is 75 px); otherwise anchor above the
+            // bunker rim in stage units — near-7/8 viewports where no strip exists.
+            const ATTRACT_BAND_H = 69
+            const belowStage = height - GH * viewScale - viewOY
+            setBandBottom(belowStage >= ATTRACT_BAND_H + 2
+                ? belowStage - ATTRACT_BAND_H
+                : belowStage + (GH - BUNKER_Y) * viewScale + 6) // rim + 6, in container px
             if (!initialized) {
                 initialized = true
             }
@@ -633,9 +656,10 @@ const SpaceInvadersGame = () => {
             <div ref={containerRef} className="relative w-full max-w-[600px] aspect-[7/8] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
                 <canvas ref={canvasRef} className="block w-full h-full" style={{ background: 'black' }} />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'SPACE INVADERS')} onResume={handleResume} />}
-                {/* #1654: the discoverable WATCH line, before the first Y press. */}
+                {/* #1654: the discoverable WATCH line, before the first Y press.
+                    #4454: bottom rides the stage letterbox computed in resize(). */}
                 {attractUi && !paused && (
-                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}>
+                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: bandBottom }}>
                         <div className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</div>
                         <AttractWatchButton />
                     </div>

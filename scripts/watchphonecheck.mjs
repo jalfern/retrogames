@@ -57,6 +57,7 @@ ok(new Set(entries.map((e) => e.dir)).size === entries.length, 'each WATCH title
 // impossible to fix from the shell side).
 const ATTRACT_ANCHOR_OVERRIDE = {
     SmashTV: { re: /bottom: '16%'/, note: 'stage-anchored safe strip (shell band overflows the stage) — #4367' },
+    SpaceInvaders: { re: /bottom: bandBottom/, note: 'stage-anchored px from resize() — the integer-letterboxed stage makes shell-% land on the bunkers (measured pill-on-fort at 1280×720 and 390×844) — #4454' },
 }
 
 const SKIP_ATTRACT = {
