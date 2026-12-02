@@ -98,16 +98,29 @@ const makeClassic = () => {
             banner: '#ffd23f', level: '#9fe8b4',
         },
         paintRooms: (ctx) => {
-            // kitchen: sage checker tile
+            // kitchen: sage checker tile, per-tile grain tint so the two
+            // tones never read as a flat camera-test wallpaper
             ctx.fillStyle = '#b9c2a4'; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
+            const grainT = bg('tilegrain', 140, (r) => r())
+            let gi = 0
             for (let ty = WALL; ty < VIEW_H - WALL; ty += 16) {
                 for (let tx = WALL; tx < VIEW_W - WALL; tx += 16) {
                     if (((tx + ty) / 16) % 2 === 0) continue
-                    ctx.fillStyle = '#a7b191'; ctx.fillRect(tx, ty, 16, 16)
+                    const g = grainT[gi++]
+                    const d = Math.round((g - 0.5) * 16)
+                    ctx.fillStyle = `rgb(${167 + d}, ${177 + d}, ${145 + d})`
+                    ctx.fillRect(tx, ty, 16, 16)
+                    // one speck per alternate tile — cheap grout life, no noise field
+                    if (gi % 5 === 0) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(tx + 3 + Math.floor(g * 8), ty + 4, 1, 1) }
                 }
             }
             // dining: oak planks (right half, below kitchen line)
             ctx.fillStyle = '#9a6a38'; ctx.fillRect(TABLE.x - 20, 100, VIEW_W - WALL - TABLE.x + 20, VIEW_H - WALL - 100)
+            // plank seams every 8px — dark line with a 1px highlight just under it
+            ctx.fillStyle = 'rgba(74,44,20,0.55)'
+            for (let y = 100 + 8; y < VIEW_H - WALL; y += 8) ctx.fillRect(TABLE.x - 20, y, VIEW_W - WALL - TABLE.x + 20, 1)
+            ctx.fillStyle = 'rgba(216,164,102,0.20)'
+            for (let y = 100 + 9; y < VIEW_H - WALL; y += 8) ctx.fillRect(TABLE.x - 20, y, VIEW_W - WALL - TABLE.x + 20, 1)
             for (const p of bg('plank', 8, (r) => [TABLE.x - 20 + Math.floor(r() * 140), 104 + Math.floor(r() * 120)])) {
                 ctx.fillStyle = 'rgba(120,80,40,0.5)'; ctx.fillRect(p[0], p[1], 24 + (p[1] % 3) * 6, 1)
                 ctx.fillStyle = 'rgba(210,160,100,0.25)'; ctx.fillRect(p[0], p[1] + 2, 18, 1)
@@ -123,8 +136,28 @@ const makeClassic = () => {
             ctx.fillStyle = '#71492b'
             ctx.fillRect(0, 0, VIEW_W, 3); ctx.fillRect(0, VIEW_H - WALL, VIEW_W, 3)
             ctx.fillRect(0, 0, 3, VIEW_H); ctx.fillRect(VIEW_W - WALL, 0, 3, VIEW_H)
+            // skirting at the wall/floor boundary: inner light trim + a soft
+            // shadow just inside the floorline, so the walls sit on the room
+            ctx.fillStyle = 'rgba(210,170,120,0.28)'
+            ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, 1)
+            ctx.fillRect(WALL, VIEW_H - WALL - 1, VIEW_W - WALL * 2, 1)
+            ctx.fillRect(WALL, WALL, 1, VIEW_H - WALL * 2)
+            ctx.fillRect(VIEW_W - WALL - 1, WALL, 1, VIEW_H - WALL * 2)
+            ctx.fillStyle = 'rgba(30,18,10,0.22)'
+            ctx.fillRect(WALL, WALL + 1, VIEW_W - WALL * 2, 3)
+            ctx.fillRect(WALL, VIEW_H - WALL - 4, VIEW_W - WALL * 2, 3)
+            ctx.fillRect(WALL + 1, WALL, 3, VIEW_H - WALL * 2)
+            ctx.fillRect(VIEW_W - WALL - 4, WALL, 3, VIEW_H - WALL * 2)
         },
         paintCounter: (ctx) => {
+            // soft grounding shadows first, on the floor right beneath the
+            // furniture so it sits in the room instead of on top of it
+            ctx.fillStyle = 'rgba(0,0,0,0.20)'
+            ctx.fillRect(COUNTER.x - 1, COUNTER.y + COUNTER.h + 1, COUNTER.w + 2, 3)
+            ctx.fillRect(STOVE.x - 1, STOVE.y + STOVE.h + 1, STOVE.w + 2, 3)
+            for (const p of PLANTS) {
+                ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h + 1.5, p.w * 0.72, 1.8, 0, 0, Math.PI * 2); ctx.fill()
+            }
             // counter with speckled laminate + steel sink
             ctx.fillStyle = '#7a6a52'; ctx.fillRect(COUNTER.x, COUNTER.y, COUNTER.w, COUNTER.h)
             ctx.fillStyle = '#d9d8cc'; ctx.fillRect(COUNTER.x + 1, COUNTER.y + 1, COUNTER.w - 2, COUNTER.h - 2)
@@ -149,17 +182,27 @@ const makeClassic = () => {
             }
         },
         paintTable: (ctx) => {
+            // soft grounding shadow beneath the table's foot
+            ctx.fillStyle = 'rgba(0,0,0,0.22)'
+            ctx.fillRect(TABLE.x - 3, TABLE.y + TABLE.h + 1, TABLE.w + 6, 4)
             ctx.fillStyle = '#6e4423'; ctx.fillRect(TABLE.x - 2, TABLE.y - 2, TABLE.w + 4, TABLE.h + 4)
             ctx.fillStyle = '#8a5a30'; ctx.fillRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h)
             ctx.fillStyle = 'rgba(220,180,130,0.18)'
             for (const g of bg('tblgrain', 12, (r) => [TABLE.x + 3 + Math.floor(r() * (TABLE.w - 6)), TABLE.y + 3 + Math.floor(r() * (TABLE.h - 6))])) ctx.fillRect(g[0], g[1], 14, 1)
-            // cloth
+            // cloth — flat red with a woven stripe rhythm so it reads cloth
             ctx.fillStyle = '#c4453a'; ctx.fillRect(TABLE.x + 10, TABLE.y + 8, TABLE.w - 20, TABLE.h - 16)
+            ctx.fillStyle = 'rgba(110,28,22,0.30)'
+            for (let y = TABLE.y + 11; y < TABLE.y + TABLE.h - 9; y += 6) ctx.fillRect(TABLE.x + 10, y, TABLE.w - 20, 1.6)
+            ctx.fillStyle = 'rgba(255,240,230,0.12)'
+            for (let y = TABLE.y + 14; y < TABLE.y + TABLE.h - 9; y += 6) ctx.fillRect(TABLE.x + 10, y, TABLE.w - 20, 1)
             ctx.strokeStyle = 'rgba(255,240,230,0.35)'; ctx.lineWidth = 1
             ctx.strokeRect(TABLE.x + 13, TABLE.y + 11, TABLE.w - 26, TABLE.h - 22)
         },
         paintContainer: (ctx, c, gs2, tick, skip) => {
             const cc = c.id === 'dw' ? gs2.dw : gs2.fr
+            // soft grounding shadow just below the appliance's body
+            ctx.fillStyle = 'rgba(0,0,0,0.20)'
+            ctx.fillRect(c.x + 1, c.y + c.h + 1, c.w - 2, 4)
             // cavity + rack when open
             const openT = Math.min(1, cc.door)
             ctx.fillStyle = '#3a2c1e'; ctx.fillRect(c.x, c.y, c.w, c.h)
@@ -294,6 +337,12 @@ const makeClassic = () => {
             }
         },
         paintHud: (ctx, gs2, tick) => {
+            // whole-room vignette — painted before the HUD strip so the
+            // numbers stay crisp over a darker room (presentation only)
+            const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * 0.55, VIEW_H * 0.30, VIEW_W / 2, VIEW_H * 0.55, VIEW_H * 0.85)
+            vg.addColorStop(0, 'rgba(20,12,6,0)')
+            vg.addColorStop(1, 'rgba(20,12,6,0.20)')
+            ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             ctx.fillStyle = 'rgba(16,10,8,0.78)'; ctx.fillRect(0, 0, VIEW_W, 26)
             ctx.fillStyle = 'rgba(255,220,160,0.12)'; ctx.fillRect(0, 25, VIEW_W, 1)
             ctx.font = 'bold 8px monospace'
