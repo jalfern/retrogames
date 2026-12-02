@@ -3634,3 +3634,34 @@ every pin.
   move at run start (no one-shot callout yet); the attract's random seed
   shows all three spots but the attract overlay doesn't say which; K and
   the GAP arrow still share the lip point (slice 60 gap, unchanged).
+
+### Slice 62 — THE WHOLE WORD SHIFTS (all three leases spell)
+
+- **Park** (`park.js`): every lease now carries its own full word at measured
+  GROUNDED crossings of the frozen lines — DRAIN 72/261/332/868/1034 (home,
+  still identity-`LETTERS`), TIP 29/331/868/911/1034 (tip · K ≡ `GAP_LAND` ·
+  pipe floor · pipe-exit rail), FOOT 102/331/868/911/1034 (the same descent,
+  S earned all the way down). Both pins byte-identical on every layout:
+  witness 19530/t1035, searched 33594/t2894 (verified at seeds 7, 5, 33594).
+- **The descent is fixed; the ramp is free** — letters bank only on the
+  grounded path (sim.js bank loop is airborne-skipped), and every driven line
+  must reach every station: the far COPING fails because the SPOT loop exits
+  from the pipe and never rides the far rim; the run-out FLATS fail because
+  v3 flies them on its diagonal to the door (measured: a T parked at
+  (-17,-2.2) banks on v0 at t989 and on nothing else — the searched word
+  never closes and the pin times out). Landing → floor → rail → door is the
+  grounded order all lines share, so TIP and FOOT share the trench run and
+  differ at the OPENING (S banks 73 ticks apart). E holds the door at t1034
+  everywhere — that is what keeps the win tick and the +50×5 freeze standing.
+- **Harness**: grindcheck ALL GREEN (+2 rows over s61: the whole-word shift
+  law — WORDS62 stamps per layout, pairwise ≥25 (min S 30), moves-from-home,
+  three distinct stamp sets — and the searched pin extended to a FOOT seed);
+  the s60 pop law is layout-aware (DRAIN: K 1–12 ticks before the air; the
+  drain leases: K ≡ landing, after the pop, never before t249). New mutant
+  `lettershift` (both GAP_LAND rows +6 m east — K never banks on the line)
+  caught 3 red; `wordstay` 4, `sdetached` 4 still stand.
+- **Honest gaps left**: TIP and FOOT share the K/A/T stations (opening-only
+  difference — see above for why the descent can't rotate); the chip says
+  WORD @ <lease> but no callout announces the shift at run start; the anchor
+  tables still point at the home LETTERS rows (harmless: every rotated
+  station lies on the same physical lines the anchors steer).
