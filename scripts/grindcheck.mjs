@@ -57,7 +57,8 @@ if (MUTI > -1 && !MUT) {
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
         'arrownext', 'fliplane', 'pitblind',
-        'wordscramble', 'freespawn']
+        'wordscramble', 'freespawn',
+        'pitface', 'freecommit']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7173,9 +7174,91 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /import \{[^}]*overVoid[^}]*\} from '\.\/park\.js'/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         && /if \(overVoid\(s\.x, s\.z\)\) s\.overHole = true/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')))
     const cab58 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 58 the cabinet hands the arrow its height (the fifth leg of the state it already owns) and teaches the pit law on its own ticker line',
-        /nextObjective\(vst\.letters,\s*vst\.gapDone,\s*vst\.x,\s*vst\.z,\s*vst\.y\)/.test(cab58)
-        && cab58.includes('THE ARROW SENDS YOU BACK TO THE LIP'))
+    ok('#3941 slice 58 the cabinet hands the arrow its height (the fifth leg of the state it already owns) and teaches the pit law on its own ticker line (slice 59 widened the call with the facing leg and reworded the line to the heading law — the height leg stands)',
+        /nextObjective\(vst\.letters,\s*vst\.gapDone,\s*vst\.x,\s*vst\.z,\s*vst\.y(?:,\s*vst\.heading)?\)/.test(cab58)
+        && cab58.includes('THE ARROW READS YOUR FACE'))
+}
+
+// ── #4464 slice 59 — the arrow reads the face (#4464 polish) ──────────────
+// QA polish pass on the objective arrow after slice 58. THPS's arrow reads
+// which way you're pointed, commits a landing only when the gap is actually
+// under the board, and doesn't price at close range. Three laws, surface-only
+// arithmetic in park.js (the sim never reads the selector):
+// 1. Heading-aware pit exit: grounded in the pit, a north-facing rider aims
+//    GAP_LAND — the north wall +2.2 m off the floor is a ride-up bank (land()
+//    carries max(0.94·speed, airVXZ) and the flat pit floor takes pushes),
+//    while the south rim +3.2 m (GAP_LIP +4.2 m) is the harder side. Facing
+//    south or an unreported heading keeps slice 58's conservative lip.
+// 2. Commit over the void: AIRBORNE inside the z corridor but not over the
+//    hole (x outside the trench) the lip wins — no landing is promised while
+//    solid ground is under the board. Grounded beside the hole keeps slice
+//    58's LAND (the pad is reachable on wheels).
+// 3. The same face test governs airborne-over-void, so a hop out of the pit
+//    at a fixed heading never flip-flops: north-bound reads LAND at contact
+//    and apex; south-bound reads LIP at both (slice 58's named flicker dies).
+// Plus the cabinet drops the metre price under 3 m. Physics byte-identical:
+// pins stand (witness 19530/t1035).
+// Mutant `pitface`: the pit heading test inverts — north-facing posts aim the
+// lip again, laws 1 and 3 red. Mutant `freecommit`: the committed test drops
+// its surface evidence — airborne-over-solid promises the landing again,
+// law 2 red.
+{
+    const parkRaw59 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc59 = MUT === 'pitface'
+        ? parkRaw59.replace('face !== null && face > 1e-9', 'face !== null && face < -1e-9')
+        : MUT === 'freecommit'
+            ? parkRaw59.replace(' && (grounded || sunk)', ' && true')
+            : parkRaw59
+    const PN59 = pSrc59 === parkRaw59
+        ? { nextObjective, GAP_LIP, GAP_LAND, overVoid, AIM_AIR }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc59).toString('base64'))
+    const fiveAll59 = Object.fromEntries(LETTERS.map(l => [l.k, true]))
+    const g59 = (x, z, y, h) => PN59.nextObjective(fiveAll59, false, x, z, y, h)
+    const H59 = (x, z) => parkHeight(x, z)
+    const pit59 = [[4, 6], [5, 7], [0, 8], [8, 7]]
+    const N = Math.PI / 2, S = -Math.PI / 2, EXACT_S = Math.PI
+    ok('#4464 the pit reads the face: GROUNDED on the pit floor facing due north (+z, sin = 1) the chip aims GAP_LAND — the north wall is the shorter honest exit (+2.2 m off the floor as a bank; the lip side costs +3.2 m to the rim, +4.2 at GAP_LIP; and the anchor sits past the north edge on solid ground, never in the hole) — while facing south it keeps slice 58: the lip',
+        pit59.every(([x, z]) => PN59.overVoid(x, z))
+        && pit59.every(([x, z]) => {
+            const rn = g59(x, z, H59(x, z), N)
+            return rn && rn.x === PN59.GAP_LAND.x && rn.z === PN59.GAP_LAND.z
+                && PN59.GAP_LAND.z > GAP.z1 && H59(PN59.GAP_LAND.x, PN59.GAP_LAND.z) >= GAP.floor
+                && Math.abs(rn.d - Math.hypot(x - PN59.GAP_LAND.x, z - PN59.GAP_LAND.z)) < 1e-9
+        })
+        && pit59.every(([x, z]) => g59(x, z, H59(x, z), S).z === PN59.GAP_LIP.z))
+    ok('#4464 due south is south: a heading of exactly π (sin = 1.2e-16, float dust) reads SOUTH at the pit — the facing test carries an epsilon, so a turned-around rider is never aimed at the north pad by a rounding artefact',
+        pit59.every(([x, z]) => g59(x, z, H59(x, z), EXACT_S).z === PN59.GAP_LIP.z))
+    ok('#4464 commit needs the gap under the board: AIRBORNE inside the z corridor over SOLID ground (x outside the trench, both flanks, any facing) the lip wins — no landing is promised while the ground is there; airborne OVER the void facing north keeps slice 57: the landing',
+        [[14, 7], [-4, 7]].every(([x, z]) =>
+            [N, S, null].every(h => {
+                const r = g59(x, z, H59(x, z) + 3, h)
+                return r && r.z === PN59.GAP_LIP.z && !PN59.overVoid(x, z) && H59(x, z) >= GAP.floor
+            }))
+        && [[5, 7], [10, 9]].every(([x, z]) => {
+            const r = g59(x, z, H59(x, z) + 3, N)
+            return r && r.z === PN59.GAP_LAND.z && PN59.overVoid(x, z)
+        }))
+    ok('#4464 slice 58 survives where it was right: grounded BESIDE the hole keeps the landing (the pad is reachable on wheels), and an unreported heading stays conservative — pit posts with no hdg aim the lip grounded and the landing airborne, exactly the slice 58 law',
+        [[14, 7], [-4, 7]].every(([x, z]) => g59(x, z, H59(x, z), N).z === PN59.GAP_LAND.z
+            && g59(x, z, H59(x, z), null).z === PN59.GAP_LAND.z)
+        && pit59.every(([x, z]) => g59(x, z, H59(x, z), null).z === PN59.GAP_LIP.z
+            && g59(x, z, H59(x, z) + 3, null).z === PN59.GAP_LAND.z))
+    ok('#4464 the flicker dies: a hop at a FIXED heading never flip-flops the chip — pit posts at north aim GAP_LAND through contact margin and apex, pit posts at south aim the lip through both (slice 58\'s AIM_AIR flip, named open in #4464, is gone)',
+        pit59.every(([x, z]) =>
+            [H59(x, z), H59(x, z) + PN59.AIM_AIR, H59(x, z) + 3].every(y => g59(x, z, y, N).z === PN59.GAP_LAND.z)
+            && [H59(x, z), H59(x, z) + PN59.AIM_AIR, H59(x, z) + 3].every(y => g59(x, z, y, S).z === PN59.GAP_LIP.z)))
+    ok('#4464 the arrow still never aims the void under ANY evidence — grounded, flying or absent, any facing, across pit, corridor, flanks and north posts',
+        [[4, 6], [5, 7], [0, 8], [5, 5.5], [10, 9], [5, 13], [20, 20], [-30, 7], [14, 7]].every(([x, z]) =>
+            [null, H59(x, z), H59(x, z) + 3].every(y =>
+                [N, S, EXACT_S, null].every(h => {
+                    const r = g59(x, z, y, h)
+                    return r && (r.z <= GAP.z0 || r.z >= GAP.z1) && H59(r.x, r.z) >= GAP.floor
+                }))))
+    const cab59 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#4464 the cabinet hands the arrow the facing (sixth leg vst.heading — plain state it already owns), teaches the new law on its ticker, and drops the metre price at close range: the label shows the bare name under 3 m and keeps the priced form beyond it (slice 56\'s NEXT ${k} prefix stands)',
+        /nextObjective\(vst\.letters,\s*vst\.gapDone,\s*vst\.x,\s*vst\.z,\s*vst\.y,\s*vst\.heading\)/.test(cab59)
+        && cab59.includes('THE ARROW READS YOUR FACE')
+        && /nxT\.d < 3 \? `NEXT \$\{nxT\.k\}` : `NEXT \$\{nxT\.k\} \\u00b7 \$\{Math\.round\(nxT\.d\)\} m`/.test(cab59))
 }
 
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
