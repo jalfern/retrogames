@@ -1568,6 +1568,7 @@ const HomebodyGame = () => {
                     collapse: gs.people.map((_, pi) => (collapseCache.has(pi) ? COLLAPSE_FRAMES : 0)),   // #2474 item 4: which rows are ghosting (QA-visible, view-only)
                     hoverName: hoverReveal ? hoverReveal.name : null,   // #2474 item 2: the name the pointer is reading (QA-visible)
                     queueRows: residentRows(gs).map((r) => r.queueY),   // #4503: the live y of each resident's chip row (null when no row) — the drive hovers these instead of a constant that went stale when hygiene added the sixth bar
+                    bondYs: Object.fromEntries(bondRows(gs).map((r) => [r.key, r.y])),   // #4503: the live y of each BONDS row for pxAt re-grounds (the fern/ivy pip probes hit a 5-need-era seat otherwise)
                 }) : { screen: screenRef.current, seed },
                 // #1637 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
