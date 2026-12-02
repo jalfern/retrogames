@@ -599,6 +599,18 @@ const PongGame = () => {
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4">
             <div ref={containerRef} className="relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black" style={{ width: 'min(100%, 600px, calc((100dvh - 2rem) * 0.75))', aspectRatio: '3 / 4' }}>
                 <canvas ref={canvasRef} className="block w-full h-full" />
+                {/* #4441-art — the era glass: scanlines over the whole screen.
+                    Pong was a tube, so every frame is emitted through glass —
+                    a 1972 table never sat pixel-still. Pure dressing (the #4419
+                    law: pointer-events-none, the canvas itself is untouched),
+                    no geometry, physics or seed change. The roll is motion-safe:
+                    reduced-motion players keep the static glass. */}
+                <div
+                    className="absolute inset-0 pointer-events-none motion-safe:animate-[z-crt-roll_4s_linear_infinite]"
+                    style={{
+                        background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.32) 0px, rgba(0,0,0,0.32) 1px, transparent 1px, transparent 3px)',
+                    }}
+                />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PONG')} onResume={handleResume} />}
                 {watching && screen !== 'attract' && <WatchToast className="absolute z-50" />}
                 {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
