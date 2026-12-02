@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -215,6 +215,7 @@ const GearIcon = ({ slotKey, g, dim }) => (
 const cycleReplaySpeed = (s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1)
 const MESSAGES = [
     'RUN 01 · SCORE TARGET · S-K-A-T-E · THE GAP',
+    'THE ARROW HUNTS YOUR NEXT LETTER · FOLLOW IT AND THE LINE WRITES ITSELF',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
@@ -325,6 +326,9 @@ const GrindCityGame = () => {
         score: { current: null }, time: { current: null }, combo: { current: null },
         msg: { current: null }, mult: { current: null }, flash: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
+        // #3941 slice 56 — the objective arrow: THPS's screen hardware, which
+        // way to the next letter (and the gap once S-K-A-T-E is spelled)
+        nx: { current: null },
         gem: { current: null }, cut: { current: null }, callout: { current: null },
         manual: { current: null }, switchT: { current: null }, rigChip: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
@@ -369,6 +373,8 @@ const GrindCityGame = () => {
         buildSky(scene)
         buildPark(scene)
         const letterObjs = buildLetters(scene)
+        // #3941 slice 56 — screen-space projection scratch for the objective arrow
+        const nxScratch = [new THREE.Vector3(), new THREE.Vector3()]
         const gemObjs = buildGems(scene)
         const roofLine = buildRoofLine(scene)
         const secretHint = buildSecretHint(scene)
@@ -1509,13 +1515,18 @@ const GrindCityGame = () => {
                 ? Math.min(1, visPush + DT * 11) : Math.max(0, visPush - DT * 4)
 
             // letters: spin + hide collected (the replay watches them pop again)
+            // #3941 slice 56: the one the arrow is hunting breathes brighter —
+            // the world mirror of the HUD chip, so eyes on the park still find
+            // the objective without lifting to the strip.
+            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z)
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const got = vst.letters['SKATE'[i]]
                 const target = got ? 0.001 : 1
                 const s0 = l.sp.scale.x + (target - l.sp.scale.x) * 0.2
                 l.sp.scale.setScalar(s0)
-                l.glow.intensity = got ? 0 : 0.6
+                l.glow.intensity = got ? 0 : (nxT && nxT.kind === 'letter' && nxT.k === LETTERS[i].k)
+                    ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
             })
 
             // roof line (#3246 pass): UP marker bobs gently over the crest
@@ -1804,6 +1815,27 @@ const GrindCityGame = () => {
                 hud.gem.current.textContent = `\u25C6 GEMS ${st.gems}/${st.gemTotal}`
                 hud.gem.current.style.color = st.gems > 0 ? '#7dffb0' : 'rgba(255,255,255,.35)'
             }
+            // #3941 slice 56 — objective arrow (THPS's screen hardware): the
+            // glyph turns to the SCREEN bearing of the next objective — both
+            // rider and target projected through the live camera, so it stays
+            // honest in the chase cam, the orbit cam and the replay alike with
+            // no camera-yaw bookkeeping. Nearest letter, then the trench; dark
+            // once every goal is banked (there is nothing left to find).
+            if (hud.nx.current) {
+                const el = hud.nx.current
+                if (nxT && vst.phase === 'play') {
+                    nxScratch[0].set(nxT.x, nxT.y + 1.0, nxT.z).project(camera)
+                    nxScratch[1].set(vst.x, vst.y + 0.5, vst.z).project(camera)
+                    const dx = nxScratch[0].x - nxScratch[1].x
+                    const dy = -(nxScratch[0].y - nxScratch[1].y)
+                    el.querySelector('[data-q="next-arrow-glyph"]').style.transform =
+                        `rotate(${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1)}deg)`
+                    el.querySelector('[data-q="next-arrow-label"]').textContent =
+                        `NEXT ${nxT.k} \u00b7 ${Math.round(nxT.d)} m`
+                    el.style.color = nxT.kind === 'gap' ? '#7dffb0' : '#ffd35e'
+                    el.style.opacity = '0.9'
+                } else el.style.opacity = '0'
+            }
             if (hud.speed.current) hud.speed.current.textContent = `SPEED ${replaySpeed}\u00d7${orbitOn ? ' \u27f3 ORBIT' : ''}`
             // #3374: a sub-2 s near-miss replay wears its own badge — the run was
             // short because letters, not time, is what earned it the replay.
@@ -2002,6 +2034,14 @@ const GrindCityGame = () => {
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
                             <div ref={hud.tgt} className="font-bold">◇ SCORE {SCORE_GOAL}</div>
                             <div ref={hud.gem} className="font-bold" />
+                            {/* #3941 slice 56 — the objective arrow: the glyph spins to
+                                the screen bearing of the nearest objective, the label
+                                names it and its range. Letter while uncollected, gold
+                                when the only job left is the trench. */}
+                            <div ref={hud.nx} data-q="next-arrow" className="font-black italic tracking-[0.12em]" style={{ opacity: 0 }}>
+                                <span data-q="next-arrow-glyph" className="inline-block">➤</span>
+                                <span data-q="next-arrow-label" className="ml-1" />
+                            </div>
                         </div>
                         {/* Goal/trick banner: below the checklist + inset on phones so it
                             never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}

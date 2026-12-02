@@ -3308,3 +3308,44 @@ smallest verbs deserved.
   caught, exactly 1 red. Economy family re-swept: revert, special, charge,
   plantpay, plantgate, plantkeep, bowlcgate, hoardline, pushwitness, pushoff,
   grabname, methodflat — all caught.
+
+## The arrow knows the line (#3941 slice 56): the park finally answers WHERE
+
+Jon's flagship note is *"i kinda stall out"* — and the honest answer was
+partly in the furniture: the cabinet tells you the win needs S-K-A-T-E and
+the gap, but never **where** they are. THPS's classic hardware is the
+objective arrow on screen; this slice bolts ours on. Pure presentation —
+`sim.js`, `planner.js`, `search.js` untouched, so the pin family stands
+byte-identical WITH the slice in: searched **33594/t2894** five seeds,
+witness **19530/t1035** (grindcheck ALL GREEN, unchanged rows).
+
+- **The selector** (`park.js`, new): `nextObjective(letters, gapDone, x, z)`
+  is surface arithmetic next to the fixtures it reads — the **nearest
+  uncollected letter** (order-free, same law as the win since slice 24),
+  the **GAP anchor** (`GAP_CENTER`, the trench's own middle) once S-K-A-T-E
+  is spelled, and `null` when everything is banked — nothing left to find.
+  Frozen-argument purity law: it writes nothing it is handed.
+- **The chip** (`index.jsx`): `➤ NEXT K · 18 m`, gold for letters, teal for
+  the trench, under the S-K-A-T-E strip. The glyph's rotation is the
+  **screen bearing**: rider and target are both pushed through the live
+  camera's `project()` and the arrow turns by the atan2 of that delta — so
+  chase cam, orbit cam, free cam and replay all get a true arrow with zero
+  camera-yaw bookkeeping. Dark outside the live phase (menus, over).
+- **The world mirror**: the hunted letter breathes (`glow 0.85 ± 0.35 @ 5 Hz`)
+  while the others hold their steady 0.6 — eyes on the park find the
+  objective without lifting to the HUD. Collected letters still collapse.
+- **The cabinet teaches it**: new ticker line "THE ARROW HUNTS YOUR NEXT
+  LETTER · FOLLOW IT AND THE LINE WRITES ITSELF", and the attract, riding a
+  line that banks letters at t345…t1828, demos the chip the whole way.
+- **Honest gaps left**: the arrow aims at the nearest objective, not at the
+  *best* one — chasing the closest letter can cost the chain (that's the
+  player's call, exactly like THPS's own arrow); the label rounds distance to
+  whole metres; the gap anchor is the trench middle, not the exact in-run
+  best line into it.
+- **Harness**: grindcheck ALL GREEN (+7 rows: nearest-law at five rider posts
+  against an independent recomputation from the untouched LETTERS table, the
+  never-points-at-banked rotation, the gap hand-over with GAP_CENTER's own
+  arithmetic, dark-when-banked, frozen-arg purity, the cabinet wire — including
+  the screen-space projection law `project(camera)` on BOTH ends and the
+  `vst.phase === 'play'` gate — and the ticker line). New mutant `arrownext`
+  (nearest-test flipped to farthest) — caught, exactly 1 red.

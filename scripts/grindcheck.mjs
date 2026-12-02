@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_CENTER, nextObjective } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -55,7 +55,8 @@ if (MUTI > -1 && !MUT) {
         'teachspin', 'teacharm', 'teachhold', 'teachcap', 'teachwire', 'teachearn', 'spintally',
         'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
-        'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn']
+        'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
+        'arrownext']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -6972,6 +6973,79 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && r.maxZ >= 17.8 && r.minGround >= 2.2 && r.plants === 3
                 && r.g1 === 2599 && r.g2 === 2677
         }))
+}
+
+// ── #3941 slice 56 — the objective arrow (#3941 flagship) ─────────────────
+// Jon's note on the flagship: "i kinda stall out" — the park never answered
+// WHERE the next objective is. THPS's screen hardware is the objective arrow;
+// this slice bolts ours on as pure presentation: the selection is one pure
+// surface selector in park.js (nearest uncollected letter, then the trench,
+// dark when banked — order-free like the win, slice 24), the chip + glyph is
+// cabinet DOM, the bearing projects rider→target through the live camera so
+// it stays honest in chase/orbit/replay cams with no yaw bookkeeping.
+// sim.js, planner.js and search.js are untouched: the pin family stands
+// byte-identical WITH this slice in — searched 33594/t2894 five seeds and
+// witness 19530/t1035, rows above. Mutant `arrownext`: the nearest-test
+// flipped to farthest — the hunts-the-nearest law goes red.
+{
+    const parkRaw56 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc56 = MUT === 'arrownext' ? parkRaw56.replace('if (!best || d < best.d)', 'if (!best || d > best.d)') : parkRaw56
+    const PN = pSrc56 === parkRaw56
+        ? { nextObjective, GAP_CENTER }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc56).toString('base64'))
+    const fiveAll = Object.fromEntries(LETTERS.map(l => [l.k, true]))
+    // independent recomputation of the min-distance uncollected letter — the
+    // law never asks the selector to grade its own arithmetic
+    const nearest = (x, z, got) => {
+        let b = null
+        for (const l of LETTERS) {
+            if (got[l.k]) continue
+            const d = Math.hypot(x - l.x, z - l.z)
+            if (!b || d < b.d) b = { k: l.k, d }
+        }
+        return b
+    }
+    const posts56 = [[6, -28], [-30, -4], [0, 0], [-12, 3], [30, 12]]
+    ok('#3941 slice 56 the arrow hunts the NEAREST uncollected letter — order-free like the win (slice 24): at five rider posts the selector returns exactly the min-distance letter, recomputed independently from the untouched LETTERS table',
+        posts56.every(([x, z]) => {
+            const r = PN.nextObjective({}, false, x, z)
+            const n = nearest(x, z, {})
+            return r && r.kind === 'letter' && r.k === n.k && Math.abs(r.d - n.d) < 1e-9
+        }))
+    ok('#3941 slice 56 never points at a banked letter: dropping any ONE letter from the hunt re-targets another, never the collected one',
+        LETTERS.every(l => {
+            const r = PN.nextObjective({ [l.k]: true }, false, 0, 0)
+            return r && r.kind === 'letter' && r.k !== l.k
+        }))
+    ok('#3941 slice 56 the gap hand-over: with S-K-A-T-E spelled but the trench unpaid the target is the GAP anchor — GAP_CENTER (the trench\'s own middle), distance the plain world hypot',
+        (() => {
+            const r = PN.nextObjective(fiveAll, false, 20, 20)
+            return r && r.kind === 'gap' && r.k === 'GAP'
+                && r.x === GAP_CENTER.x && r.z === GAP_CENTER.z
+                && r.x === (GAP.x0 + GAP.x1) / 2 && r.z === (GAP.z0 + GAP.z1) / 2
+                && Math.abs(r.d - Math.hypot(20 - GAP_CENTER.x, 20 - GAP_CENTER.z)) < 1e-9
+        })())
+    ok('#3941 slice 56 dark when banked: every letter + the gap leaves nothing to find — the selector answers null',
+        PN.nextObjective(fiveAll, true, 0, 0) === null)
+    ok('#3941 slice 56 the selector is pure surface arithmetic: it never writes its arguments (frozen state would throw in the strict module) and reads no sim state — sim.js/planner.js/search.js stay untouched by this slice',
+        (() => {
+            const frozen = Object.freeze({})
+            const r = PN.nextObjective(frozen, false, 6, -28)
+            return r !== null && Object.keys(frozen).length === 0
+        })())
+    const cab56 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 56 cabinet wire: the chip rides the sim HUD (data-q next-arrow + glyph + label), the bearing projects BOTH rider and target through the live camera (screen-space honesty — no manual yaw math anywhere in the slice), the glyph rotates by the atan2 of that screen delta, the label prices the range, the gap leg reads teal, the chip only lights in live phase, and the world mirror pulses the hunted letter\'s own glow',
+        /import \{[^}]*nextObjective[^}]*\} from '\.\/park\.js'/.test(cab56)
+        && /data-q="next-arrow"/.test(cab56) && /data-q="next-arrow-glyph"/.test(cab56) && /data-q="next-arrow-label"/.test(cab56)
+        && /nxScratch\[0\]\.set\(nxT\.x[^)]*\)\.project\(camera\)/.test(cab56)
+        && /nxScratch\[1\]\.set\(vst\.x[^)]*\)\.project\(camera\)/.test(cab56)
+        && /Math\.atan2\(dy, dx\) \* 180 \/ Math\.PI/.test(cab56)
+        && /NEXT \$\{nxT\.k\}/.test(cab56)
+        && /nxT\.kind === 'gap' \? '#7dffb0' : '#ffd35e'/.test(cab56)
+        && /vst\.phase === 'play'/.test(cab56)
+        && /nxT\.k === LETTERS\[i\]\.k/.test(cab56))
+    ok('#3941 slice 56 the cabinet teaches the arrow on its own ticker line (the attract advertises the hardware it demos)',
+        cab56.includes('THE ARROW HUNTS YOUR NEXT LETTER'))
 }
 
 if (MUT) {
