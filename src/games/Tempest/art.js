@@ -76,7 +76,7 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // web — the cabinet's whole read is perspective, so the falloff carries it.
     ctx.strokeStyle = hue
     const SEG_T = [0, 0.34, 0.68, 1]
-    const SEG_A = [0.15, 0.32, 0.56]
+    const SEG_A = [0.18, 0.44, 0.62]
     for (let i = 0; i < n; i += step) {
         for (let k = 0; k < 3; k++) {
             const p0 = ringPt(g, i, SEG_T[k])
@@ -89,7 +89,7 @@ export function drawTube(ctx, g, tick, opts = {}) {
 
     // depth hoops (#3617): two faint rings between the far ring and the rim —
     // the perspective cue that makes the faces read as a receding tunnel
-    for (const [t, ha, lw] of [[0.34, 0.18, 0.8], [0.68, 0.3, 1]]) {
+    for (const [t, ha, lw] of [[0.34, 0.26, 0.9], [0.68, 0.38, 1.05]]) {
         ctx.globalAlpha = ha * a
         ctx.lineWidth = lw
         ctx.beginPath()
@@ -106,20 +106,24 @@ export function drawTube(ctx, g, tick, opts = {}) {
     const pulse = 0.55 + 0.45 * Math.sin(tick * 0.06)
     const [gr, gg, gb] = hexRgb(hue)
     const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, RF * 0.92)
-    grad.addColorStop(0, `rgba(${gr},${gg},${gb},${0.16 * pulse * a})`)
+    grad.addColorStop(0, `rgba(${gr},${gg},${gb},${0.26 * pulse * a})`)
     grad.addColorStop(1, `rgba(${gr},${gg},${gb},0)`)
     ctx.fillStyle = grad
     ctx.beginPath(); ctx.arc(CX, CY, RF * 0.92, 0, Math.PI * 2); ctx.fill()
 
-    // far ring
+    // far ring, faintly powered — glows with the rim pulse instead of going flat
+    ctx.save()
+    ctx.shadowColor = hue
+    ctx.shadowBlur = (5 + 2.5 * Math.sin(tick * 0.06)) * a
     ctx.strokeStyle = hue
-    ctx.lineWidth = 1.4
+    ctx.lineWidth = 1.8
     ctx.beginPath()
     for (let i = 0; i <= n; i++) {
         const p = ringPt(g, i, 0)
         if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y)
     }
     ctx.stroke()
+    ctx.restore()
 
     // ridge chevrons (diamond tubes): bulging mid-depth lines on alternating faces
     if (g.ridge) {
