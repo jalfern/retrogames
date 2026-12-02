@@ -66,6 +66,15 @@ r.check('the plates are bent RIBBONS in page geometry: every row midpoint sits o
     })(),
     drift.join(' '))
 
+// #3941 slice 68 — page geometry of the hug: seatWordGeometry must actually
+// have baked park.wordSeatDy into the plates. The hook measures each plate's
+// own vertices against parkHeight + CLEAR in the live scene; the rigid chord
+// used to leave up to 37 mm here (LIP) — now every vertex must sit ≤ 3 mm.
+const resids = p7.map((d) => `${d.word}:${d.resid}`)
+r.check('#3941 slice 68 the hug is page geometry: every vertex of every armed plate sits within 3 mm of parkHeight + CLEAR on the live page (all five resids ≤ 0.003) — the seat park promises is the seat art bakes',
+    p7.every((d) => typeof d.resid === 'number' && d.resid >= 0 && d.resid <= 0.003),
+    resids.join(' '))
+
 // ride the face for real (keys), then drop a board on the LAND station: the
 // bent word K wipes exactly where physics pays.
 await page.keyboard.down('ArrowUp')

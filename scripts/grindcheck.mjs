@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -7894,6 +7894,95 @@ const WORDS62 = {
         && cab67.includes('arc: A67[j].arc')
         && art67.includes('export function arcWordGeometry') && art67.includes('arcWordGeometry([0, 0, 0, 0, 0])')
         && !simRaw67.includes('SADDLE_ARCS') && !simRaw67.includes('arcWordGeometry'))
+}
+
+// ── #3941 slice 68 — HUG THE CONCRETE: plates seat their vertices onto parkHeight ──
+// A rigid chord pose (slice 64) matches the ground at its two ±0.6 m sample
+// points and NOWHERE else — measured first (rule 8): the LIP plate floats
+// +3.7 cm at the kicker's ss² crest, RAIL sinks 1.4 cm at the pipe wall,
+// FLOOR 1.5 cm across the parabola — hairlines a player reads as a leaning
+// sign, not spray paint. park.wordSeatDy answers the local +y lift that puts a
+// baked plate vertex exactly SEAT_CLEAR above the surface beneath it (fixed
+// point: the lift rides the centre normal, which nudges x/z too — two passes
+// converge to <2 mm even on the crest). Anchors seat 0, so the posed centre,
+// yaw and chord tilt every WORDS64–67 law pins are untouched BY CONSTRUCTION;
+// flats seat nothing (honesty law), slopes must pay (load-bearing law). These
+// audit the mirror at plate density (0.2×0.1 m, the resolution the bake
+// actually uses), which is what art.seatWordGeometry writes into the geometry.
+// sim.js never mentions seats — view-side seed math, both pins byte-identical.
+{
+    const parkRaw68 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const RET68 = 'return solve(X + 2 * (x * y - w * z) * dy, Z + 2 * (y * z + w * x) * dy)'
+    const pSrc68 = MUT === 'seatoff'
+        ? parkRaw68.replace(RET68, 'return 0')
+        : MUT === 'seatlift'
+            ? parkRaw68.replace(RET68, RET68.slice(0, -1) + ') + 0.006')
+            : MUT === 'seatchord'
+                ? parkRaw68.replace('export const SEAT_E = 0.6', 'export const SEAT_E = 0.05')
+                : parkRaw68
+    const PN68 = pSrc68 === parkRaw68
+        ? { deckWordsAt, parkHeight, wordSeatDy }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc68).toString('base64'))
+    // mirror of the CABINET pose (index.jsx slice 64: e = 0.6, +0.05 lift),
+    // written here independently — if wordSeatDy poses differently, it fails
+    const E68 = 0.6, C68 = 0.05
+    const pose68 = (W) => {
+        const nX = PN68.parkHeight(W.x + E68, W.z) - PN68.parkHeight(W.x - E68, W.z)
+        const nZ = PN68.parkHeight(W.x, W.z + E68) - PN68.parkHeight(W.x, W.z - E68)
+        const nl = Math.hypot(-nX, 2 * E68, -nZ)
+        let tx = -nZ / nl, ty = 0, tz = nX / nl, tw = 1 + 2 * E68 / nl
+        const tl = Math.hypot(tx, ty, tz, tw); tx /= tl; ty /= tl; tz /= tl; tw /= tl
+        const hy = Math.sin(W.yaw / 2), cy = Math.cos(W.yaw / 2)
+        const x = tx * cy - tz * hy, y = tw * hy, z = tz * cy + tx * hy, w = tw * cy
+        return {
+            R00: 1 - 2 * (y * y + z * z), R01: 2 * (x * y - w * z), R02: 2 * (x * z + w * y),
+            R10: 2 * (x * y + w * z), R11: 1 - 2 * (x * x + z * z), R12: 2 * (y * z - w * x),
+            R20: 2 * (x * z - w * y), R21: 2 * (y * z + w * x), R22: 1 - 2 * (x * x + y * y),
+        }
+    }
+    const audit68 = (sd) => PN68.deckWordsAt(sd).map((W) => {
+        const R = pose68(W)
+        const H0 = PN68.parkHeight(W.x, W.z) + C68
+        let resid = 0, rigid = 0, work = 0
+        for (let ix = 0; ix <= 12; ix++) for (let iz = 0; iz <= 9; iz++) {
+            const lx = -1.2 + ix * 0.2, lz = -0.45 + iz * 0.1
+            const dy = PN68.wordSeatDy(W, lx, lz)
+            const wx0 = W.x + R.R00 * lx + R.R02 * lz, wz0 = W.z + R.R20 * lx + R.R22 * lz
+            rigid = Math.max(rigid, Math.abs(H0 + R.R10 * lx + R.R12 * lz - PN68.parkHeight(wx0, wz0) - C68))
+            const wx = wx0 + R.R01 * dy, wz = wz0 + R.R21 * dy
+            const wy = H0 + R.R10 * lx + R.R12 * lz + R.R11 * dy
+            resid = Math.max(resid, Math.abs(wy - PN68.parkHeight(wx, wz) - C68))
+            work = Math.max(work, Math.abs(dy))
+        }
+        const anchor = PN68.wordSeatDy(W, 0, 0)
+        return { word: W.word, resid, rigid, work, anchor }
+    })
+    const AUD68 = [19530, 7, 5].map(audit68)
+    const W68 = (li, spot) => AUD68[li][SESSIONS[li].spots.indexOf(spot)]
+    ok('#3941 slice 68 the seat is anchored and view-side: wordSeatDy(W,0,0) === 0 EXACTLY for every word of every lease (the plate centre is the slice-64 pose by construction — position, chord tilt and yaw stay legal), the cabinet bakes it at seed change through art.seatWordGeometry (which drives park.wordSeatDy per vertex), and sim.js never mentions seats or their constants — physics pays nothing, both pins byte-identical',
+        AUD68.every((rows) => rows.every((a) => a.anchor === 0))
+        && readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8').includes('seatWordGeometry(arcWordGeometry(')
+        && readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8').includes('export function seatWordGeometry')
+        && !readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8').includes('wordSeatDy')
+        && !readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8').includes('SEAT_'))
+    ok('#3941 slice 68 paint HUGS: at plate density (0.2×0.1 m, all 15 words) every vertex sits within 3 mm of parkHeight + CLEAR once seated — where the rigid chord left up to 37 mm (LIP), 15 mm (FLOOR), 14 mm (RAIL). The gaps the eye caught, the law now forbids',
+        AUD68.every((rows) => rows.every((a) => a.resid <= 0.003))
+        && W68(0, 'LIP').rigid >= 0.03 && W68(1, 'RAIL').rigid >= 0.01 && W68(0, 'FLOOR').rigid >= 0.01)
+    ok('#3941 slice 68 the seat is honest: it lifts where the ground curves and NOTHING where it is flat — LAND and DOOR (plaza concrete) stay within 1 mm of unbaked everywhere on all three leases, while the slopes must pay: LIP carries at least 0.03 m of lift (the kicker crest), FLOOR at least 0.015 m (the pipe parabola), RAIL at least 0.012 m (the far wall) — a seat that did nothing, or did it everywhere, is a bug',
+        [0, 1, 2].every((li) => W68(li, 'LAND').work <= 0.001 && W68(li, 'DOOR').work <= 0.001)
+        && W68(0, 'LIP').work >= 0.03
+        && [0, 1, 2].every((li) => W68(li, 'FLOOR').work >= 0.015)
+        && [1, 2].every((li) => W68(li, 'RAIL').work >= 0.012))
+    ok('#3941 slice 68 seats are seed math like the arcs: same-layout siblings (19530/33594, 7/1, 5/2) seat every vertex of every word to 1e-12, and wordSeatDy is deterministic (same call twice, same number) — a replayed seed hugs the same concrete it skate\'d',
+        PN68.deckWordsAt(33594).every((W, j) => {
+            const A = audit68(33594)[j], B = AUD68[0][j]
+            return A.word === B.word && Math.abs(A.resid - B.resid) < 1e-12 && Math.abs(A.work - B.work) < 1e-12
+        })
+        && PN68.deckWordsAt(1).every((W, j) => {
+            const A = audit68(1)[j], B = AUD68[1][j]
+            return Math.abs(A.work - B.work) < 1e-12
+        })
+        && PN68.wordSeatDy(PN68.deckWordsAt(7)[0], 0.7, -0.3) === PN68.wordSeatDy(PN68.deckWordsAt(7)[0], 0.7, -0.3))
 }
 
 if (MUT) {

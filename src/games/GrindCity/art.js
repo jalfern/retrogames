@@ -3,7 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy } from './park.js'
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 const RANGE = BOUND + 4          // a little beyond the walls
@@ -449,6 +449,22 @@ export function arcWordGeometry(devs) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
     geo.setIndex(idx)
+    return geo
+}
+
+// #3941 slice 68 — HUG THE CONCRETE: lift every baked vertex of a word plate
+// onto parkHeight (park.wordSeatDy — the same chord-pose math index.jsx runs,
+// the single source grindcheck WORDS68 audits). Runs at seed change only, in
+// the mesh's baked local frame: local +y is the centre normal, so adding dy
+// slides each row/corner along it until it CLEARs the ground beneath it. The
+// anchor (lx,lz)=(0,0) seats 0, so the plate centre, yaw and coarse tilt are
+// exactly the slice-64 pose — every earlier law stands; this only closes the
+// hairline float/sink the rigid chord left at the pipe wall and kicker crest.
+// MeshBasicMaterial ignores normals, so the normal attribute stays flat.
+export function seatWordGeometry(geo, W) {
+    const p = geo.getAttribute('position')
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + wordSeatDy(W, p.getX(i), p.getZ(i)))
+    p.needsUpdate = true
     return geo
 }
 
