@@ -489,6 +489,54 @@ export const deckWordsAt = (seed) => {
     return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j], arc: A[j] }))
 }
 
+// #3941 slice 68 — HUG THE CONCRETE: per-vertex seating for a word plate.
+// Slices 64–67 posed each plate as a RIGID plane: centre on parkHeight + CLEAR,
+// attitude from the coarse ±0.6 m chord normal (SEAT_E). A chord matches the
+// ground at its two sample points and nowhere else — measured (rule 8: measure
+// before you judge), the rigid RAIL plate sinks 1.4 cm at the pipe wall and the
+// LIP plate on the kicker's ss² crest floats +3.7 cm at its near edge: hairline
+// gaps a player reads as a leaning sign, not spray paint. The fix is the same
+// trick the roof chevron already uses (art.buildRoofLine samples parkHeight per
+// vertex): lift each baked plate vertex onto the surface it covers.
+// wordSeatDy(W, lx, lz) answers the LOCAL +y offset (along the plate's baked
+// normal) that puts the vertex covering local (lx, 0, lz) exactly CLEAR above
+// parkHeight at its world position. The pose is reconstructed here — the SAME
+// math index.jsx runs (chord normal at SEAT_E, then yaw about local +y, in the
+// same multiply order) — in plain JS, so grindcheck WORDS68 audits the exact
+// formula the cabinet bakes: anchor (0,0) seats 0 by construction (every
+// slice-64 law about the posed centre stands untouched), one refinement pass
+// re-samples x/z at the lifted point (the tilt tilts the horizontal too).
+// Seed math like everything here: seats are pure functions of the station, so
+// a replayed seed hugs the same concrete it skate'd; the sim never sees them.
+export const SEAT_E = 0.6
+export const SEAT_CLEAR = 0.05
+export function wordSeatDy(W, lx, lz) {
+    const nX = parkHeight(W.x + SEAT_E, W.z) - parkHeight(W.x - SEAT_E, W.z)
+    const nZ = parkHeight(W.x, W.z + SEAT_E) - parkHeight(W.x, W.z - SEAT_E)
+    // quaternion UP → n̂ (closed form for a fixed reference axis, then yaw q = qt·qy)
+    const nl = Math.hypot(-nX, 2 * SEAT_E, -nZ)
+    const a = -nX / nl, b = 2 * SEAT_E / nl, c = -nZ / nl
+    let tx = c, ty = 0, tz = -a, tw = 1 + b
+    const tl = Math.hypot(tx, ty, tz, tw) || 1
+    tx /= tl; ty /= tl; tz /= tl; tw /= tl
+    const hy = Math.sin(W.yaw / 2), cy = Math.cos(W.yaw / 2)
+    const x = tx * cy - tz * hy, y = tw * hy, z = tz * cy + tx * hy, w = tw * cy
+    // rows of R = quat→matrix we need to keep y exact: world y = H0 + R10·lx + R11·dy + R12·lz
+    const R10 = 2 * (x * y + w * z)
+    const R11 = 1 - 2 * (x * x + z * z)
+    const R12 = 2 * (y * z - w * x)
+    const H0 = parkHeight(W.x, W.z) + SEAT_CLEAR
+    const solve = (px, pz) => (parkHeight(px, pz) + SEAT_CLEAR - H0 - R10 * lx - R12 * lz) / R11
+    const X = W.x + (1 - 2 * (y * y + z * z)) * lx + 2 * (x * z + w * y) * lz
+    const Z = W.z + 2 * (x * z - w * y) * lx + (1 - 2 * (x * x + y * y)) * lz
+    // fixed-point lift: the lift rides the normal, so it nudges x/z too (tilt
+    // ≤ ~0.4 rad). Two passes converge to <1 mm even on the kicker crest,
+    // where parkHeight's ss² curvature is the sharpest in the park.
+    let dy = solve(X, Z)
+    dy = solve(X + 2 * (x * y - w * z) * dy, Z + 2 * (y * z + w * x) * dy)
+    return solve(X + 2 * (x * y - w * z) * dy, Z + 2 * (y * z + w * x) * dy)
+}
+
 // The gap of the day: fly the trench along +z without touching it.
 export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 

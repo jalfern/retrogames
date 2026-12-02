@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, seatWordGeometry } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -1617,8 +1617,13 @@ const GrindCityGame = () => {
                 // a carved word bends along the line instead of lying at one
                 // frozen angle. Rebuilt only when the seed changes (restart /
                 // replay swap); during a lease the arc is a constant.
+                // #3941 slice 68 — and each vertex is seated onto parkHeight
+                // (art.seatWordGeometry → park.wordSeatDy) so the plate HUGS
+                // the concrete: no hairline float off the kicker crest, no sunk
+                // edge at the pipe wall. Anchor (0,0) seats 0 — the centre pose
+                // every WORDS64–67 law pins is untouched; only the rim follows.
                 if (d.seed !== vst.seed) {
-                    const gA = arcWordGeometry(W.arc.map((a) => a - W.yaw))
+                    const gA = seatWordGeometry(arcWordGeometry(W.arc.map((a) => a - W.yaw)), W)
                     d.mesh.geometry.dispose()
                     d.mesh.geometry = gA
                     d.seed = vst.seed
@@ -2051,6 +2056,21 @@ const GrindCityGame = () => {
                             o.push([Math.round(sx / 4 * 1000) / 1000, Math.round(sz / 4 * 1000) / 1000])
                         }
                         return o
+                    })(),
+                    // #3941 slice 68 — seat residuals straight off the page
+                    // geometry: the largest |vertex − parkHeight − CLEAR| over
+                    // the plate's own vertices. Proves the cabinet actually
+                    // BAKED the hug (not just park's mirror math).
+                    resid: (() => {
+                        const pos = d.mesh.geometry.getAttribute('position')
+                        d.mesh.updateMatrixWorld()
+                        let mx = 0
+                        for (let i = 0; i < pos.count; i++) {
+                            TMPV.set(pos.getX(i), pos.getY(i), pos.getZ(i))
+                            d.mesh.localToWorld(TMPV)
+                            mx = Math.max(mx, Math.abs(TMPV.y - parkHeight(TMPV.x, TMPV.z) - 0.05))
+                        }
+                        return Math.round(mx * 10000) / 10000
                     })(),
                     // #3941 slice 65 — the word's world text-top (the baked local
                     // +z through the mesh quaternion); its horizontal bearing is the

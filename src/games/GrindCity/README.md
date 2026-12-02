@@ -3894,3 +3894,44 @@ every pin.
   crease can float like a small sign; a finer normal is a cheap follow-up).
   K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (needs a NEW
   driven line, priced on #3941); still no preview flight.
+
+## Slice 68 — HUG THE CONCRETE (per-vertex seating for deck paint)
+
+- **The finding** (measured before touching anything, rule 8): the slice-64
+  pose is a RIGID plane — centre on parkHeight + 0.05, attitude from a coarse
+  ±0.6 m chord normal. A chord matches the ground at its two sample points
+  and nowhere else. At plate density (0.2×0.1 m over the full 2.4×0.9 m) the
+  rigid LIP plate floated +37 mm at the kicker's ss² crest, FLOOR 15 mm and
+  RAIL 14 mm at the pipe parabola — hairlines the eye reads as a leaning
+  sign, not spray paint (grindarc-rail.png, slice 67).
+- **The fix is the roof chevron's own trick** (buildRoofLine samples
+  parkHeight per vertex): `park.wordSeatDy(W, lx, lz)` answers the local +y
+  lift that puts a baked plate vertex exactly SEAT_CLEAR (0.05 m) above
+  parkHeight beneath it, reconstructed from the SAME pose the cabinet runs
+  (chord normal at SEAT_E, yaw about local +y, same multiply order — plain
+  JS, no THREE, so grindcheck audits the exact formula). The lift rides the
+  centre normal, which nudges x/z too; two fixed-point passes converge to
+  <2 mm even on the crest. `art.seatWordGeometry` bakes it per vertex at
+  seed change (restart/replay), so during a lease the hug is a constant.
+- **Why every earlier law stands**: the anchor `wordSeatDy(W,0,0) === 0`
+  EXACTLY — plate centre, chord tilt and yaw are the slice-64 pose by
+  construction, so WORDS64/65/66/67 (position, tilt, bearing, arc rows) are
+  untouched; seats are seed math (stations are seed-fixtured), invariant to
+  1e-12 across same-layout siblings; sim.js never mentions seats, so witness
+  19530/t1035 and searched 33594/t2894 stay byte-identical.
+- **Harness**: grindcheck ALL GREEN (+4 WORDS68 laws: anchor + view-side
+  purity; the hug — ≤3 mm over all 15 words × 130 sample points where the
+  rigid chord left up to 37; honesty — LAND/DOOR ≤1 mm of lift (flat concrete
+  seats nothing) while LIP ≥0.03 m, FLOOR ≥0.015 m, RAIL ≥0.012 m must pay;
+  seed-invariance to 1e-12 + determinism). Mutants NEW `seatoff` (return 0),
+  `seatlift` (bias +6 mm everywhere) and `seatchord` (pose the seat at ±0.05
+  while the cabinet poses at ±0.6) caught at 2/3/1 red. `grindarcdrive` 9/9
+  (+1 page-side law: every armed plate's own vertices ≤3 mm off the concrete
+  through matrixWorld — RAIL 0.0001, flats 0.0000), zero page errors;
+  /tmp/forge/grindseat-{lip,rail}.png show the paint lying in the concrete.
+- **Honest gaps left**: seating samples the analytic parkHeight, but the
+  ground MESH is triangulated at a coarser grid — a plate vertex can still
+  catch light against a flat mesh facet mid-slope (bounded by mesh curvature,
+  a hairline). Rows stay straight quads between arc stations (slice 67 gap).
+  K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (needs a NEW
+  driven line, priced on #3941); still no preview flight.
