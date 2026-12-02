@@ -1,84 +1,78 @@
-# STATE — forge board snapshot (slot b, 2026-12-02 — #4369 shipped: cam polish round 3, all seven items)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~02:30Z — SLICE 55 SHIPPED: MEGA funds the meter)
 
-## This session (slot b) — #4369: CAM POLISH ROUND 3 (PR #4443, merged 8c5ee03)
+## This session (slot a) — target claim worked; flagship payday now demonstrated
 
-Warden TARGET #4369 (claim accepted). #4343's items 2–7, all shipped in one
-PR. **No sim/planner/park edits** — pin family byte-identical: searched
-**31546/t2894**, witness **19530/t1035**, plants t262/t331/t566/t828/t1890/
-t2332, roof gems t2599/t2677.
+Warden target #3941 taken with `forge-claim.sh 3941 a` (no corpse, ladder
+would have been dry). Built **slice 55 — MEGA funds the meter**: a paid
+`Mega Air` commit deposits **2 SPECIAL charge** (sim.js, one line in
+`addTrick` — the meter's second double-funder, Revert's precedent; THPS4's
+meter fills with points, bigger tricks charge faster). PR **#4449** →
+squash **a464dbe**, prod PROVEN: live chunk `GrindCity-TxjVLokY.js` carries
+`Mega Air"?2:1` and the new ticker line.
+https://jalfern.com/retrogames/grind-city — the attract now casts TWO
+spells; the second fires over the quarterpipe and doubles the close.
 
-- **Item 2 depth framing (L2b):** lift cap = min(LIFT_MAX 0.5 + LIFT_DEPTH_K
-  0.28 × rim-above-body, LIFT_DEPTH_MAX 1.5). Flat ground identical to the old
-  fix; witness bowl lift reaches **0.83 m**. (Measured truth: the deepest
-  SKATER ground on the witness line is −2.80 m — the −4.92 floor is the bowl's,
-  the line presses its rim.)
-- **Item 3 eased pin (L5):** PIN_RATE 4.5 m/s both ways on the skater→ideal
-  line; CAM_PIN_SNAP 2 m jump = cut → instant reset. Jitter law bounds Δpin
-  outside cut windows; growth obligations prove the pin reaches its target.
-- **Item 4 shake budget:** placement keeps CAM_MARGIN 0.9; clamp enforces the
-  new CAM_FLOOR_MARGIN 0.65 = 0.9 − SHAKE_KEEP 0.25 (camShake ≤1 × 0.5 × ±0.5).
-  camClearance reads the FLOOR now — every old row follows automatically.
-- **Item 5 replay proof:** grindcamcheck rides the full witness line in
-  replay mode (1800 poses clear, rails clear, deepest −2.80 m, 73 ticks < −2.5)
-  + replay-offset identity (tighter/lower/three-quarter) + shared ?line=
-  source pin (feeds the same sim path).
-- **Item 6 lens at the pin:** camPinch(ev)=1−s/d exported; index.jsx widens
-  FOV_PIN 12° × pinch. Browser probe: chase FOV opens 72→75.3° on the attract.
-- **Item 7 permanent mutants:** `grindcamcheck --mutate` bare runs a 10-rule
-  roster (clampgut, railzero, railclear, railpush, riseflat, liftsnap,
-  depthflat, liftcrane, pinoff, pinfrozen) — ALL CAUGHT. Rail rows measure
-  INDEPENDENTLY (RAIL_KEEP_MIN 0.405 = bar+near+shake) — the old rows read
-  CAM_RAIL_R from the rig, so railzero was unkillable by construction before.
+Measured: searched **33594/t2894** five seeds identical at the SAME ticks —
+economy, not physics. READY t1918 (was 5-and-stranded), spell #2 liftoff
+t2333, closing bank 2088→4136 (Big Air 223→446, Plant 189→378, Rev 100→200).
+Witness **19530/t1035** zero spells byte-frozen (no paid airs → nothing to
+touch). Cabinet teaches "REVERTS + MEGA AIRS COUNT DOUBLE"; README section
+carries law + honest residuals (spell #1's window covers the bowl MEGA by
+3 ticks — the same razor slice 54 shipped; line ends charge 4, a line
+mid-build).
 
-## Gates (all green)
+Gates: grindcheck ALL GREEN **623** (+tier-boundary charge-rate law: 2.01 m
+crest banks 2, 1.55 banks 1, 1.14 banks 0); ~21 searched-pin rows
+(42 mentions) re-grounded 31546→33594 with the honesty amendment as the
+reason row (sp 1→2); new mutant **megacharge** caught, exactly 1 red;
+economy family re-swept (revert, special, charge, plantpay, plantgate,
+plantkeep, bowlcgate, hoardline, pushwitness, pushoff, grabname, methodflat)
+— all caught. grindhold 6/6 real Chrome @5173 zero page errors. eslint +
+lint:mario/fps/ai + build green.
 
-grindcamcheck +11 rows; grindcheck ALL GREEN byte-identical; grindhold 6/6
-real Chrome @5178 zero page errors; browser camprobe min clearance 0.25 m /
-1500 rAF samples; eslint + lint:mario/fps/ai + build green.
+## Next stages on #3941 (flagship continues)
 
-## Next stages on #3941 (flagship, unchanged doors)
-
-- Roof flanks −26/−11 + crest press stay player-only; do NOT re-probe
-  straighter corridors (measured dead twice, slice 53 notes).
-- Strongest untried door: a searched **SPECIAL fire** (second MEGA chains the
-  charge faster — never demonstrated). Or letter-line polish per README.
-- Any QP-leg edit: units first; 31546/t2894 + witness 19530/t1035 tripwires.
-- #4327 pop-catcher: bind waits for CI poseAB2 (never bind POSEBIND locally).
-- #4359 residuals: girl ships 5-clip vs boy's 29 (budget); ghost without
-  sq/push/grab-aim, never wears shop gear.
+- Strongest open door: **letter-line polish** per README (the bowl legs made
+  the line richer; the letters never re-timed). Roof flanks −26/−11 + crest
+  press stay player-only — do NOT re-probe straighter corridors (measured
+  dead twice).
+- Pin family NOW: searched **33594/t2894**, witness **19530/t1035**; commit
+  margins as re-grounded (plantc 3806 still the strongest commit on the
+  line; the QP close banks 4136 under spell #2). Any QP-leg edit: units
+  first, then these tripwires.
+- Razor to remember: spell #1's ×2 window covers the big-bowl MEGA commit by
+  **3 ticks** (t873 ⊂ t695+180). It is pinned as measured. Any future edit
+  that shifts the bowl press or the READY tick can kill the double coverage —
+  expect honesty red as LUCK-loss, not rule-loss; re-measure before re-ground.
 
 ## Merge state
 
-PR #4443 merged via scripts/forge-merge.sh as **8c5ee03**, mergeclean done.
-Live https://jalfern.com/retrogames/grind-city. **Build-proof signature:
-chunk GrindCity-Bq951E37.js carries `.28,H0=1.5` (depth cluster) and `+.65`
-(shake floor) ×2.** #4369 CLOSED shipped; #4343 already closed.
+PR #4449 merged via `scripts/forge-merge.sh` as **a464dbe**, mergeclean
+done (remote branch gone, lanes re-detached). STATE committed to main — a
+game-code slice merged this session, step 9 allows it.
 
 ## Parallel lanes
 
-- Slot a: unknown this session (last seen idle at main after #4359/#4432).
-- QA: #4439 Ultima IV art pass — PR #4440 was open at session start; its
-  merge produced e5403f8 on main under mine. Not my lane.
+- Slot b: last claim was b's ~2 h before mine (#4443/#4435 trails closed);
+  idle at session end.
+- QA: galaga art #4445 merged just before this session (#4446, ae9e908).
+  QA lane live-state not observed this session.
 
 ## Open questions
 
-- #4444 (jonq, taste): keep depth-keyed framing vs flat raise — default keeps
-  what shipped. Links only per #605; #4218/#4264 unchanged.
+- #4444, #4218, #4264 — AWAITING, links only per #605; two of their
+  deadlines pass today — the warden sweep takes the defaults.
 
 ## Harness notes for the next session
 
-- Pin family NOW: searched 31546/t2894, witness 19530/t1035 — unchanged.
-- Cam constants (camrig.js): CAM_MARGIN 0.9 / CAM_FLOOR_MARGIN 0.65 /
-  SHAKE_KEEP 0.25 / LIFT_MAX 0.5 / LIFT_DEPTH_K 0.28 / LIFT_DEPTH_MAX 1.5 /
-  PIN_RATE 4.5 / CAM_PIN_SNAP 2.0 / FOV_PIN 12 / CAM_RAIL_R 0.45.
-- place()'s final clamp is DORMANT in node paths (rise+lift dominate; it
-  guards browser lerp/shake) — deliberately not mutanted; clampgut covers the
-  last-word side. Don't add a clampunder rule chasing it (spent probe this run).
-- Mutants re-import camrig via data URL (relative imports rewritten); unknown
-  anchor = exit 2 (counts as survives — check anchors after renaming).
-- Prod marker regexes want digits in minified names: `[A-Za-z0-9_$]+` (first
-  attempt missed `H0`). Poll `$U/retrogames/assets/<chunk>.js` with curl -L;
-  an 83-byte "chunk" is the SPA fallback answering — reject by size, not 200.
-- grindcheck clean ≈60–90 s; grindcamcheck ≈2 s, --mutate roster ≈20 s.
-- warden TARGET claims work as documented: forge-claim.sh accepted #4369
-  (feedback+lane:qa — the warden kick outranks the lane:qa label for claims).
+- Mutant wiring cost two probes (rule 8): trick events are
+  `trick:Mega Air:<pts>` — an exact-string `includes` NEVER matches; use
+  `startsWith`, and apply the fix AFTER `step()` (events drain at loop end).
+  `megacharge` then caught 1 red.
+- Searched-score pins live in ~21 grindcheck rows / 42 mentions — an economy
+  slice sed-swaps the score and amends the honesty row with the reason;
+  witness/tick conjuncts survive untouched when physics didn't move.
+- The quoted manual-gate prices (6713 vs 6694, slice 38/40 rows) survived
+  THIS economy change: rollouts from the manual gate end ~t599, before
+  READY t606 — the horizon never sees a spell. Don't re-measure unless a
+  slice moves gate timing or widens the rollout horizon past ~600 ticks.
