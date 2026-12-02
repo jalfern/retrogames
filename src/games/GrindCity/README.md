@@ -39,8 +39,9 @@ RUN_V 4 old-shape refusal, both bot lines byte-identical with zero flips), the
 #3941 special-meter laws (cap 6, charge from commits only, revert double,
 full-waits-fires-at-next-liftoff, ×2 economy pair, ×1.25→×2 stack order,
 exact 3 s window, bail never refunds, RUN_V 5 refusal, both bot lines
-byte-identical — the cap keeps attract silent), the #3941 challenge-routing
-laws (objective values 400/800/1200 + 1500 crown, the full tour rides, one
+byte-identical — the cap kept attract silent until slice 55 gave the meter
+a third double-funder and the searched line learned to fire), the
+#3941 challenge-routing laws (objective values 400/800/1200 + 1500 crown, the full tour rides, one
 tour per run, bonuses RAW under switch, strictly sequential, free skate
 silent, tour survives a bail, RUN_V 6 / v5 packs retire), the #3941 rival-ghost
 laws (fallback rival recites the witness at its pinned score, deterministic bot
@@ -101,7 +102,7 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 | A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) · **A on a steep wall (≥0.7)** = WALL PLANT — the climb converts into pop (#3941) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
 | steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
-| (no button) | 6 paid commits fill the **SPECIAL meter** (Reverts count 2) — when it's full your next air fires 3 s of slow-motion with **×2 scoring** (#3941) |
+| (no button) | 6 paid commits fill the **SPECIAL meter** (Reverts and MEGA airs count 2, #3941 slice 55) — when it's full your next air fires 3 s of slow-motion with **×2 scoring** (#3941) |
 | `?` | how-to-play overlay |
 | `R` (attract, #3474) | resume the waiting line — the run you left mid-page |
 
@@ -3264,3 +3265,46 @@ unmistakably someone else, same skeleton under the glass.
   decision, not scenery; without it the line strands in the hole. Re-swept:
   plantgate (now three sites, 2 red), bowlgate, roofwp, crestplant, grabedge
   — all caught. grindhold 6/6 real Chrome @5178, zero page errors.
+
+## MEGA funds the meter (#3941 slice 55): the deepest airs charge the spell twice as fast
+
+THPS4's special meter fills with TRICK POINTS — bigger tricks charge faster,
+and the spell is the run's headline. Our slice-4 mirror counted commits —
+every trick deposited 1 charge and only Reverts counted double — so the park's
+biggest commit (a MEGA AIR, ~800 raw) charged the meter the same as a rail-
+grab wink. The economy that rewarded flow funded it slower than the board's
+smallest verbs deserved.
+
+- **The law** (`sim.js`, one line inside `addTrick`): `Mega Air` deposits
+  **2 charges**, alongside Revert — the meter's second double-funder, same
+  "verb funds the spell it names" precedent. Cap 6 and every fire law
+  unchanged: the meter still WAITS on the board and the next liftoff spends
+  it. Big Air still deposits 1 — the double lives at the tier boundary
+  (probe measured: a 2.01 m crest banks 2, a 1.55 m crest banks 1, a
+  1.14 m crest banks nothing).
+- **What it buys the attract**: with its two MEGA counting double, the
+  searched line refills the meter by the coping (READY t1918, where the
+  pre-slice earned 5 and stranded full at the line's end), and the next
+  liftoff fires OVER THE QUARTERPIPE (t2333) so the closing chain lands ×2:
+  Big Air 223→446, WallPlant 189→378, Revert 100→200, bank 2088→4136.
+  The attract now demonstrates the flagship's full payoff loop — TWO spells,
+  the second doubling the biggest bank on the line.
+- **Same ride**: pin **33594/t2894** five seeds identical at the SAME ticks —
+  the rule is pay-time arithmetic at the single `addTrick` choke and physics
+  never reads the meter (slice 4's identical-physics economy pair still
+  proves it). The witness line stays byte-frozen at 19530/t1035 with zero
+  spells: it throws no paid airs, so the new deposit has nothing to touch.
+  The cabinet ticker teaches the double in one line ("REVERTS + MEGA AIRS
+  COUNT DOUBLE").
+- **Honest residual**: spell #1's ×2 window covers the big-bowl MEGA commit
+  by 3 ticks (t873 inside t695+180) — the same razor the line has carried
+  since slice 54; the honesty law pins it as measured, not as luck. The run
+  ends with charge 4 — a line mid-build — instead of the pre-slice wasted
+  full meter.
+- **Harness**: grindcheck ALL GREEN (+1 law: the tier-boundary charge-rate
+  probe). All searched-pin rows (~21 across 42 mentions) re-grounded
+  31546 → 33594 with the honesty amendment carrying the reason; witness and
+  ticks byte-frozen. New mutant `megacharge` (a Mega commit charges one) —
+  caught, exactly 1 red. Economy family re-swept: revert, special, charge,
+  plantpay, plantgate, plantkeep, bowlcgate, hoardline, pushwitness, pushoff,
+  grabname, methodflat — all caught.
