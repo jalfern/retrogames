@@ -7732,6 +7732,12 @@ const WORDS62 = {
         ? { deckWordsAt, SADDLE_YAWS }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc66).toString('base64'))
     const wrap66 = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+    ok('#3941 slice 66 the word rows carry the table (load-bearing): over seeds 0..23 deckWordsAt\'s yaw is SADDLE_YAWS[seed%3][j] EXACTLY — the same frozen number on the same lease, no recomputation, no drift — this is the line the cabinet poses from',
+        Array.from({ length: 24 }, (_, seed) => {
+            const W = PN66.deckWordsAt(seed)
+            const Y = PN66.SADDLE_YAWS[seed % 3]
+            return W.length === 5 && W.every((w, j) => Math.abs(w.yaw - Y[j]) < 1e-9)
+        }).every(Boolean))
     // drive a lease and record the RAW sim heading at each bank tick, plus
     // the crossing sample (±40 ticks around the deep commit — is the rider
     // moving east or west through the plate?)
