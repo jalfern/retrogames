@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -1612,6 +1612,17 @@ const GrindCityGame = () => {
             const wds64 = deckWordsAt(vst.seed)
             wds64.forEach((W, j) => {
                 const d = deckWords[j]
+                // #3941 slice 67 — the plate's five v-rows fan by the measured
+                // deviation of each flow-station heading from the posed yaw, so
+                // a carved word bends along the line instead of lying at one
+                // frozen angle. Rebuilt only when the seed changes (restart /
+                // replay swap); during a lease the arc is a constant.
+                if (d.seed !== vst.seed) {
+                    const gA = arcWordGeometry(W.arc.map((a) => a - W.yaw))
+                    d.mesh.geometry.dispose()
+                    d.mesh.geometry = gA
+                    d.seed = vst.seed
+                }
                 const e = 0.6
                 const nX = parkHeight(W.x + e, W.z) - parkHeight(W.x - e, W.z)
                 const nZ = parkHeight(W.x, W.z + e) - parkHeight(W.x, W.z - e)
@@ -2021,16 +2032,20 @@ const GrindCityGame = () => {
                 windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
                 // #3941 slice 64 — deck-paint view for drive legs: the word
                 // painted on the spot it teaches, plus its teach-until-ridden fade.
-                deckPaint: () => deckWords.map((d, j) => ({
+                deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
                     vis: d.mesh.visible, op: Math.round(d.mesh.material.opacity * 100) / 100,
+                    // #3941 slice 67 — the plate's fan: the five flow-station
+                    // headings the rows are bent to, so drive legs can prove
+                    // the curve, not just the base turn.
+                    arc: A67[j].arc.map((a) => Math.round(a * 10000) / 10000),
                     // #3941 slice 65 — the word's world text-top (the baked local
                     // +z through the mesh quaternion); its horizontal bearing is the
                     // yaw actually posed, so drive legs can prove the turn.
                     yaw: Math.round(Math.atan2(TMPV.copy(TXZ).applyQuaternion(d.mesh.quaternion).x,
                         TMPV.z) * 100) / 100,
-                })),
+                })) },
             }
             mountDbg({
                 title: 'GRIND CITY',

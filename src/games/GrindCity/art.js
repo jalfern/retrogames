@@ -389,21 +389,67 @@ export function wordPaintTexture(word) {
 
 export function buildDeckWords(scene) {
     return [0, 1, 2, 3, 4].map(() => {
-        const geo = new THREE.PlaneGeometry(2.4, 0.9)
-        // baked flat (local +y = surface normal), then spun half a turn in-plane
-        // so the top of the word faces north (+z): the drain flows drop-in →
-        // landing, so a rider skating it (camera behind, looking north) reads
-        // every word upright the way you read road text approaching it.
-        geo.rotateX(-Math.PI / 2)
-        geo.rotateY(Math.PI)
+        // #3941 slice 67 — the plate is a 5-row ribbon (arcWordGeometry) so a
+        // carving word can fan its rows; flat devs reproduce the old plane
+        // exactly (same corners, same uv map). index.jsx re-poses the geometry
+        // when the seed changes; everything else about the decal is slice 64:
+        // local +y is the surface normal, the word's top faces its ride heading
+        // once index.jsx yaws the mesh, and index.jsx tilts it onto the
+        // heightfield. No depthWrite: the depth-writing letter cards, drawn
+        // before it, win any overlap — the spinning gold outranks paint.
+        const geo = arcWordGeometry([0, 0, 0, 0, 0])
         const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
             transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false,
         }))
         mesh.renderOrder = 2
         mesh.visible = false
         scene.add(mesh)
-        return { mesh, word: null }
+        return { mesh, word: null, seed: -1 }
     })
+}
+
+// #3941 slice 67 — PER-PASS CURVATURE geometry. devs[k] is the k-th row's yaw
+// DEVIATION (rad) from the mesh's posed yaw, rows running v=0→1 along the
+// plate's baked text-up axis (flow, +z local). The row centres walk a ribbon:
+// joint i sits where row i−1's flow direction ends, and rows share their
+// boundary corners exactly (joint lateral offsets use the mean of the two row
+// yaws), so the five quads tile with no slits however hard the word bends.
+// Baked-frame uv (u=0 at local +x, v=1 at local +z) matches the old plane, so
+// the same word canvas drapes over the arc unchanged.
+export function arcWordGeometry(devs) {
+    const HW = 1.2, HH = 0.45, STEP = (2 * HH) / devs.length
+    const dJ = [devs[0]]
+    for (let i = 1; i < devs.length; i++) dJ.push((devs[i - 1] + devs[i]) / 2)
+    dJ.push(devs[devs.length - 1])
+    const P = [[0, -HH]]
+    for (let i = 0; i < devs.length; i++) P.push([
+        P[i][0] + Math.sin(devs[i]) * STEP,
+        P[i][1] + Math.cos(devs[i]) * STEP,
+    ])
+    const pos = [], uvs = [], nor = [], idx = []
+    for (let i = 0; i < devs.length; i++) {
+        const b0 = [-Math.cos(dJ[i]) * HW, Math.sin(dJ[i]) * HW]
+        const b1 = [-Math.cos(dJ[i + 1]) * HW, Math.sin(dJ[i + 1]) * HW]
+        const quad = [
+            [P[i][0] + b0[0], P[i][1] + b0[1]],
+            [P[i][0] - b0[0], P[i][1] - b0[1]],
+            [P[i + 1][0] - b1[0], P[i + 1][1] - b1[1]],
+            [P[i + 1][0] + b1[0], P[i + 1][1] + b1[1]],
+        ]
+        for (const [x, z] of quad) {
+            pos.push(x, 0, z)
+            uvs.push((HW - x) / (2 * HW), (z + HH) / (2 * HH))
+            nor.push(0, 1, 0)
+        }
+        const v0 = i * 4
+        idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    geo.setIndex(idx)
+    return geo
 }
 
 // ── gems (#3246): score-mode objects, spinning octahedra ──────────────────

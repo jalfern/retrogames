@@ -429,11 +429,64 @@ export const SADDLE_YAWS = [
     // THE FOOT — S@t102 · K@t331 · A@t868 · T@t911 · E@t1034
     [-0.0673, 0.0502, 1.3201, 1.2809, 1.5551],
 ]
+// #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
+// driven line CARVES across the plate: off the witness, the saddle turns 13.5°
+// while the rider crosses THE LAND (the landing carve keeps curving after the
+// paid bank), ~9° across THE RAIL, and dead 0° across the drop-in faces, the
+// lip and the floor — the U-turn's wide part spends itself over 14 m of pipe,
+// not under the word. So each word carries FIVE headings, one per v-row of the
+// plate: SADDLE_ARCS[layout][j][k] is the paint-frame heading (π/2 − h) at
+// flow station ARC_D[k] metres along the word's text-up axis (+ = ahead, the
+// direction the line rides over it), sampled at the tick the rider's position
+// crosses that plane (bank ±40 window; a plane past the ride-end freeze takes
+// the final approach heading — THE DOOR stops the line at itself, so its row
+// is flat at the frozen value, which is what the rider watched all the way in).
+// Seed-invariant per layout (measured identical to full precision on
+// 19530/3/33594, 7/1, 5/2) — pure seed math like the rest; a replay bends
+// over the same carve it skate'd. Note these are ABSOLUTE crossed headings,
+// NOT deviations from SADDLE_YAWS: the bank fires at radius contact ~1.0–1.5 m
+// BEFORE plate centre, so WORDS66's frozen value is the APPROACH heading while
+// row k is the CROSSING heading (at THE LAND they differ by 0.43 rad — the
+// carve between contact and centre). The mesh keeps posing at Y[j]; the
+// geometry fans its rows by (arc[k] − yaw), so every slice-64/65/66 law and
+// the deckPaint view-side bearing stand untouched. grindcheck WORDS67 re-drives
+// the witness and audits every crossing plane against this table (±0.01 rad,
+// 75 audited numbers), pins the bend where the line bends (LAND monotone,
+// sweep ≥ 0.15 every lease) and the flat where it doesn't, and keeps both
+// sim pins byte-identical — sim.js never mentions the arcs.
+export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
+export const SADDLE_ARCS = [
+    // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
+    [
+        [-0.0673, -0.0673, -0.0673, -0.0673, -0.0673],
+        [0.0894, 0.0894, 0.0894, 0.0894, 0.0894],
+        [-0.3023, -0.3806, -0.4198, -0.4981, -0.5373],
+        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
+        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+    ],
+    // THE TIP
+    [
+        [-0.0304, -0.0304, -0.0304, -0.0304, -0.0304],
+        [-0.0281, -0.0673, -0.1456, -0.1848, -0.2239],
+        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
+        [1.3592, 1.4376, 1.4767, 1.5159, 1.5159],
+        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+    ],
+    // THE FOOT
+    [
+        [-0.0673, -0.0673, -0.0673, -0.0673, -0.0673],
+        [-0.0281, -0.0673, -0.1456, -0.1848, -0.2239],
+        [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
+        [1.3592, 1.4376, 1.4767, 1.5159, 1.5159],
+        [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
+    ],
+]
 export const deckWordsAt = (seed) => {
     const li = (seed >>> 0) % SESSIONS.length
     const g = SESSIONS[li]
     const Y = SADDLE_YAWS[li]
-    return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j] }))
+    const A = SADDLE_ARCS[li]
+    return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j], arc: A[j] }))
 }
 
 // The gap of the day: fly the trench along +z without touching it.

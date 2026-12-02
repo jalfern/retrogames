@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -60,7 +60,7 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift']
+        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7782,6 +7782,117 @@ const WORDS62 = {
     ok('#3941 slice 66 the table is view-side seed math: the cabinet reads it through deckWordsAt, sim.js never mentions yaw or the saddle table, and the refinement left every pin standing (witness 19530/t1035 re-driven above) — the whole change is how the park LOOKS at the moment you bank, never what the physics pays',
         PN66.SADDLE_YAWS.length === 3 && PN66.SADDLE_YAWS.every((r) => r.length === 5)
         && !simRaw66.includes('yaw') && !simRaw66.includes('SADDLE'))
+}
+
+// ── #3941 slice 67 — BEND IT LIKE THE LINE: the plates arc the carve ───────
+// Slice 66 froze one heading per word — the saddle at the bank tick. But the
+// bank fires at radius contact ~1.0–1.5 m BEFORE plate centre, and the driven
+// line keeps carving across the plate: measured off the witness, the heading
+// turns 13.5° while the rider crosses THE LAND (the landing carve rolls on
+// after the paid bank), ~9° across THE RAIL, and 0° across the faces, the lip
+// and the floor — the pipe U-turn spends itself over 14 m, not under the word.
+// So words are ribbons: SADDLE_ARCS[layout][j][k] is the paint-frame heading
+// at flow station ARC_D[k] along the plate's text-up axis, taken at the tick
+// the rider crosses that plane (bank ±40; a plane past the ride-end freeze —
+// THE DOOR stops the line at itself — takes the final approach heading). The
+// mesh still poses at SADDLE_YAWS (every WORDS65/66 law and the deckPaint
+// bearing stand), the geometry fans the rows by the deviation. These are
+// ABSOLUTE crossed headings: arc[2] is the CROSSING heading, not the frozen
+// one — the laws audit the crossings, never arc[2] === Y[j]. The arcs are
+// seed-invariant per layout (re-driven below to 1e-9 on sibling seeds), and
+// sim.js never mentions them, so both pins stay byte-identical.
+{
+    const parkRaw67 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc67 = MUT === 'arcflat'
+        ? parkRaw67.replace('arc: A[j]', 'arc: [Y[j], Y[j], Y[j], Y[j], Y[j]]')
+        : MUT === 'arcreverse'
+            ? parkRaw67.replace('arc: A[j]', 'arc: [...A[j]].reverse()')
+            : parkRaw67
+    const PN67 = pSrc67 === parkRaw67
+        ? { deckWordsAt, SADDLE_YAWS, SADDLE_ARCS, ARC_D }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc67).toString('base64'))
+    const wrap67 = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+    ok('#3941 slice 67 the rows carry the arcs (load-bearing): over seeds 0..23 each word\'s arc is SADDLE_ARCS[seed%3][j] EXACTLY — five stations of the lease\'s own table, no recomputation — table shape 3 leases × 5 words × 5 stations, stations at ±0.36…0 m along text-up, every heading a sane angle',
+        Array.from({ length: 24 }, (_, seed) => {
+            const W = PN67.deckWordsAt(seed)
+            const A = PN67.SADDLE_ARCS[seed % 3]
+            return W.length === 5 && W.every((w, j) => w.arc.length === 5 && w.arc.every((a, k) => a === A[j][k]))
+        }).every(Boolean)
+        && PN67.SADDLE_ARCS.length === 3 && PN67.SADDLE_ARCS.every((r) => r.length === 5 && r.every((row) => row.length === 5 && row.every((v) => Math.abs(v) < Math.PI)))
+        && PN67.ARC_D.join(',') === '-0.36,-0.18,0,0.18,0.36')
+    // drive a witness and measure the plane-crossing heading of every word
+    const ride67 = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const b = makeBot(0)
+        const rows = []
+        let t = 0
+        while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); rows.push({ t, x: s.x, z: s.z, h: s.heading }); t++ }
+        const li = seed % 3, Y = PN67.SADDLE_YAWS[li], A = PN67.SADDLE_ARCS[li], ys = []
+        for (let j = 0; j < 5; j++) {
+            const C = SESSIONS[li].s[j]
+            const tv = { x: Math.sin(Y[j]), z: Math.cos(Y[j]) }
+            const bank = WORDS62[li]['SKATE'[j]]
+            const win = rows.filter((r) => r.t >= bank - 40 && r.t <= bank + 40)
+            ys.push(PN67.ARC_D.map((d) => {
+                let best = null
+                for (const r of win) {
+                    const flow = (r.x - C.x) * tv.x + (r.z - C.z) * tv.z
+                    const gap = Math.abs(flow - d)
+                    if (!best || gap < best.gap) best = { gap, h: r.h }
+                }
+                return wrap67(Math.PI / 2 - (best.gap <= 0.15 ? best.h : win[win.length - 1].h))
+            }))
+        }
+        return { ys, won: !!s.won, score: s.score, tEnd: t }
+    }
+    const live67 = [19530, 7, 5].map(ride67)
+    ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (19530/t1035 pin stands, score 19530 won, order intact) every one of the 75 flow-station headings in SADDLE_ARCS equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run',
+        live67.every((d, li) => d.won && d.score === 19530 && d.tEnd === 1035
+            && d.ys.length === 5 && d.ys.every((row, j) => row.length === 5
+                && row.every((v, k) => Math.abs(wrap67(v - SADDLE_ARCS[li][j][k])) < 0.01))))
+    ok('#3941 slice 67 the bends are seed-invariant like the pins: same-layout siblings (3, 33594 vs 19530; 1 vs 7; 2 vs 5) cross every plane at the same headings to 1e-9 — a replayed seed bends over the same carve it skate\'d',
+        [3, 33594].every((sd) => ride67(sd).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[0].ys[j][k]) < 1e-9)))
+        && ride67(1).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[1].ys[j][k]) < 1e-9))
+        && ride67(2).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[2].ys[j][k]) < 1e-9)))
+    ok('#3941 slice 67 the fan is honest: it bends where the line bends and lies flat where it doesn\'t — LAND sweeps at least 0.15 rad monotone on every lease (the landing carve), RAIL sweeps at least 0.10 rad monotone on TIP and FOOT, and every row\'s deviation from the posed yaw stays inside 0.6 rad (the plate follows the line, it never spins off it)',
+        [0, 1, 2].every((li) => {
+            const jL = SESSIONS[li].spots.indexOf('LAND')
+            const row = SADDLE_ARCS[li][jL]
+            const sweep = wrap67(row[4] - row[0])
+            return sweep <= -0.15 && row.every((v, k) => k === 0 || wrap67(v - row[k - 1]) <= 1e-9)
+        })
+        && [1, 2].every((li) => {
+            const row = SADDLE_ARCS[li][SESSIONS[li].spots.indexOf('RAIL')]
+            return wrap67(row[4] - row[0]) >= 0.10 && row.every((v, k) => k === 0 || wrap67(v - row[k - 1]) >= -1e-9)
+        })
+        && SADDLE_ARCS.every((rows, li) => rows.every((row, j) => row.every((v) => Math.abs(wrap67(v - SADDLE_YAWS[li][j])) <= 0.6))))
+    ok('#3941 slice 67 the straight parts stay straight and the door still stops the line: the drop-in faces (DRAIN/TIP/FOOT) and every FLOOR row hold spread ≤ 0.02 rad across the plate (the U-turn\'s other 30° lives over pipe, not under the word), and DOOR lies flat at its frozen yaw because the ride ends before plate centre — flow at the ride freeze ≤ −0.9 m short, so the flat row is observation, not invention',
+        [0, 1, 2].every((li) => {
+            const jF = SESSIONS[li].spots.indexOf('FLOOR')
+            const spread = (row) => Math.max(...row) - Math.min(...row)
+            return spread(SADDLE_ARCS[li][0]) <= 0.02 && spread(SADDLE_ARCS[li][jF]) <= 0.02
+        })
+        && [0, 1, 2].every((li) => {
+            const row = SADDLE_ARCS[li][4]
+            return Math.max(...row.map((v) => Math.abs(wrap67(v - SADDLE_YAWS[li][4])))) <= 0.01
+        })
+        && live67.every((d, li) => {
+            const C = SESSIONS[li].s[4]
+            const tv = { x: Math.sin(SADDLE_YAWS[li][4]), z: Math.cos(SADDLE_YAWS[li][4]) }
+            const s = makeGame([19530, 7, 5][li], 'run'); s.phase = 'play'
+            const b = makeBot(0)
+            let t = 0, last = { x: s.x, z: s.z }
+            while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); last = { x: s.x, z: s.z }; t++ }
+            return (last.x - C.x) * tv.x + (last.z - C.z) <= -0.9
+        }))
+    const cab67 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const art67 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw67 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 67 the bend is view-side seed math: the cabinet fans the plate through arcWordGeometry(W.arc…) and re-poses only when the seed changes, the plate starts as the flat ribbon (buildDeckWords), the drive hook reads the table (deckPaint exposes arc), and sim.js never mentions SADDLE_ARCS or the ribbon — witness 19530/t1035 re-driven above byte-standing, so the whole change is how the paint BENDS at the moment you ride it, never what the physics pays',
+        cab67.includes('arcWordGeometry(W.arc.map') && cab67.includes('d.seed !== vst.seed')
+        && cab67.includes('arc: A67[j].arc')
+        && art67.includes('export function arcWordGeometry') && art67.includes('arcWordGeometry([0, 0, 0, 0, 0])')
+        && !simRaw67.includes('SADDLE_ARCS') && !simRaw67.includes('arcWordGeometry'))
 }
 
 if (MUT) {
