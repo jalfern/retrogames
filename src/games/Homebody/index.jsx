@@ -56,7 +56,7 @@ import {
     drawGround, drawGate, drawItem, drawPerson, nightTint, drawPanel, drawTopBar,
     drawIceTruck, TRUCK_W,   // #2508 item 1: the truck gets wheels — the view-side arrival and drive-off
     drawCurbKids, crowdKids,   // #2508 item 5: the crowd at the truck — draw-only kids, day-arithmetic count
-    drawCatalog, catalogHit, tabHit, speedHit, drawBuildCursor, drawWingGhost, drawThoughts, drawClouds,   // #2227: speedHit — the dial's tap route; #2689: drawWingGhost — the kit's site preview
+    drawCatalog, catalogHit, tabHit, speedHit, drawBuildCursor, drawWingGhost, drawThoughts, drawClouds, wrapText,   // #2227: speedHit — the dial's tap route; #2689: drawWingGhost — the kit's site preview · #4497: word-safe wrap
     drawPet,   // #2197: Miso
     drawKid,   // #2203: Pip
     drawSay,   // #2135: the spoken-word bubble over the pair
@@ -1165,12 +1165,25 @@ const HomebodyGame = () => {
             // house row, where nothing living is.
             const y = 348
             c.font = `bold ${small ? 14 : 20}px monospace`
-            const w = c.measureText(text).width + 34
+            // #4497 item 2: long toasts ran straight off both canvas edges — the
+            // centered draw showed "…trots ins|". Word-wrap up to two lines inside
+            // the canvas; a lone overlong word gets an ellipsis, never a mid-glyph cut.
+            let lines = wrapText(c, text, W - 40)
+            if (lines.length > 2) {
+                let tail = lines.slice(1).join(' ')
+                while (tail.length > 1 && c.measureText(tail + '…').width > W - 40) tail = tail.slice(0, -1)
+                lines = [lines[0], tail.replace(/\s+$/, '') + '…']
+            }
+            const lh = small ? 16 : 24
+            const w = Math.min(Math.max(...lines.map((l) => c.measureText(l).width)) + 34, W - 8)
+            const bh = lines.length === 1 ? 30 : lines.length * lh + 8
+            const y0 = y + 1 - bh / 2
             c.fillStyle = 'rgba(28,36,54,0.88)'
-            c.fillRect(W / 2 - w / 2, y - 14, w, 30)
+            c.fillRect(W / 2 - w / 2, y0, w, bh)
             c.strokeStyle = '#ffd24a'; c.lineWidth = 1
-            c.strokeRect(W / 2 - w / 2 + 0.5, y - 13.5, w - 1, 29)
-            c.fillStyle = '#ffe9a8'; c.fillText(text, W / 2, y + 1)
+            c.strokeRect(W / 2 - w / 2 + 0.5, y0 + 0.5, w - 1, bh - 1)
+            c.fillStyle = '#ffe9a8'
+            lines.forEach((l, i) => c.fillText(l, W / 2, y + 1 + (i - (lines.length - 1) / 2) * lh))
         }
 
         const paintAttract = () => {
@@ -1783,7 +1796,8 @@ const HomebodyGame = () => {
 
             {screen === 'attract' && (
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/45 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
-                    <h1 className="text-5xl font-black mb-2 tracking-wide" style={{ color: '#ffd24a', textShadow: '3px 3px 0 #2c5aa0, 0 8px 22px #000' }}>HOMEBODY</h1>
+                    {/* #4497 item 3: the 8/22px black bloom smeared onto the subtitle — the hard teal offset alone is the house style */}
+                    <h1 className="text-5xl font-black mb-2 tracking-wide" style={{ color: '#ffd24a', textShadow: '3px 3px 0 #2c5aa0' }}>HOMEBODY</h1>
                     <p className="font-mono text-[11px] text-sky-100/70 mb-4 tracking-widest">A LITTLE SUBURBAN LIFE SIM</p>
                     {/* #4489 watch-in-flow — the pill rides the copy stack: a
                         24%-of-bottom float over a variable-height stack crossed
