@@ -6,9 +6,9 @@ import { GAP_LIP } from './park.js'
 
 export const WP = [
     { x: 5, z: -16, r: 3.0 },      // bottom of the drop-in (speed!)
-    { x: 4, z: -4.5, r: 2.0 },     // letter T, the gap lane
+    { x: 4, z: -4.5, r: 2.0 },     // letter K, the gap lane (#3941 slice 59 relabel)
     { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },  // kicker lip — launch (#3941 slice 57: one exported point)
-    { x: 5, z: 12.5, r: 2.6 },     // letter E, past the trench
+    { x: 5, z: 12.5, r: 2.6 },     // letter A, past the trench
     { x: -25, z: 4, r: 3.5 },      // halfpipe mouth
     { x: -44, z: 0, r: 2.4 },      // far coping — air time
     { x: -25, z: -2, r: 3.0 },     // exit the pipe east
@@ -33,16 +33,17 @@ export function makeBot(v = 0) {
 }
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
-// is the last letter, and letter A sits on the pipe-exit leg ~30 ticks BEFORE
-// the rail pop gate can open — so no pinned attract line ever latched. WP_RAIL
-// keeps the same start but dives south of A to the plaza rail's line: the latch
+// is the last letter, and the pipe-exit letter sits ~30 ticks BEFORE the rail
+// pop gate can open — so no pinned attract line ever latched. WP_RAIL
+// keeps the same start but dives south of it to the plaza rail's line: the latch
 // corridor (±0.6 m) passes 2.4+ m clear of the letter, the feeble slide is the
-// demo, and A becomes the post-grind letter — S-K-A-T-E closes AFTER the rail
+// demo, and the exit letter (E since the #3941 slice 59 relabel) becomes the
+// post-grind letter — S-K-A-T-E closes AFTER the rail
 // (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
 // as they are: the witness/searched pins and the finding itself stay untouched.
 export const WP_RAIL = WP.slice(0, 7).concat([
     { x: -12.8, z: -4.2, r: 1.0 },   // pop zone — aims the fall at mid-rail
-    { x: -12, z: -1, r: 1.9 },       // letter A — the post-grind letter
+    { x: -12, z: -1, r: 1.9 },       // letter E — the post-grind letter
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
 
@@ -51,35 +52,37 @@ export const WP_RAIL = WP.slice(0, 7).concat([
 // residual was "the bot doesn't know the spot exists yet"). Three facts drive
 // the shape: (1) the drop-in is the park's only big speed source, and a rail
 // crossing wants a shallow angle to carry vt — so the Trench gap and the
-// kicker run FIRST; (2) letter A at 26 m down a 2.2 m/s flat crawl is out of
-// reach — at the speed floor the steering authority cannot correct a 2° error
-// before x gets there, and the crawl drifts ~2 m past the letter; the pipe
-// run is the park's only fast line through A, so it closes the run; (3) the
-// classic pipe exit passes within 1 m of letter A, so both closing letters
+// kicker run FIRST; (2) letter E at 26 m down a 2.2 m/s flat crawl is out
+// of reach — at the speed floor the steering authority cannot correct a 2°
+// error before x gets there, and the crawl drifts ~2 m past the letter; the
+// pipe run is the park's only fast line through it, so it closes the run
+// (#3941 slice 59 relabel: the closing letter is E, the deep floor letter
+// is T — the drain order spells the word); the classic pipe exit passes
+// within 1 m of letter E, so both closing letters
 // ride it: the post-demo crawl (no precision needed — just the mouth) dives
-// in, the far-wall U-turn banks letter K off the floor, and the exit sprints
-// east through A — the win fires AFTER the sentence at whatever letter is
+// in, the far-wall U-turn banks letter T off the floor, and the exit sprints
+// east through E — the win fires AFTER the sentence at whatever letter is
 // last, slice 15's ordering trick at full park scale.
 // Indices 0–6 mirror WP exactly, so the gap and kicker gates fire unchanged;
 // v0–v4 never read this table: the pins and every law hold.
 export const WP_SPOT = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed!)
-    { x: 4, z: -4.5, r: 2.0 },      // letter T
+    { x: 4, z: -4.5, r: 2.0 },      // letter K
     { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch (the gap, ~8 m/s)
-    { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
+    { x: 5, z: 12.5, r: 2.6 },      // letter A, past the trench
     { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
     { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza
     { x: 20.5, z: 2.6, r: 1.3 },    // pop zone — ollie SW onto the rail's line
     { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
-    { x: -35, z: -3.8, r: 1.2 },    // letter K — the pipe floor, off the U-turn
-    { x: -25, z: -2, r: 3.0 },      // exit east — letter A lies on the run-out
+    { x: -35, z: -3.8, r: 1.2 },    // letter T — the pipe floor, off the U-turn
+    { x: -25, z: -2, r: 3.0 },      // exit east — letter E lies on the run-out
     // #3941 slice 33 — the exit waypoint moves ONTO the letter: with the
     // released carve the eastbound run-out holds its line farther south and
-    // the old (-25,-2)→cruise aim sweeps past A's arm. Re-tuned for the
+    // the old (-25,-2)→cruise aim sweeps past E's arm. Re-tuned for the
     // momentum the line now keeps, so the closing letter rides the run-out
     // again — the same route intent, re-grounded on the new physics.
-    { x: -12.5, z: -1, r: 1.4 },   // letter A — aim through the closing letter
-    { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at A first)
+    { x: -12.5, z: -1, r: 1.4 },   // letter E — aim through the closing letter
+    { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at E first)
 ]
 
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
