@@ -726,6 +726,11 @@ const MissileCommandGame = () => {
                 ctx.globalAlpha = 1
             })
 
+            // #QA-4530: the attract owns the screen — no HUD, no crosshair.
+            // The live demo behind the dim is the backdrop; the marquee is the
+            // only message on it (ART.md rule 6 — one message, never a score
+            // or an aiming cursor layered into the marquee).
+            if (!attractUiRef.current) {
             ctx.strokeStyle = '#ff00ff'
             ctx.lineWidth = 2
             const cx = gs.crosshair.x, cy = gs.crosshair.y
@@ -763,6 +768,7 @@ const MissileCommandGame = () => {
                 ctx.fillStyle = '#0000ff'
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 60)
             }
+            }
 
             if (attractUiRef.current) {
                 attractTick++
@@ -777,7 +783,7 @@ const MissileCommandGame = () => {
                 ctx.textAlign = 'start'
             }
 
-            if (gs.state === 'waveEnd') {
+            if (gs.state === 'waveEnd' && !attractUiRef.current) {
                 ctx.fillStyle = '#00ff00'
                 ctx.font = '40px monospace'
                 ctx.fillText(`WAVE COMPLETE`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
@@ -792,7 +798,7 @@ const MissileCommandGame = () => {
                 }
             }
 
-            if (gs.state === 'gameOver') {
+            if (gs.state === 'gameOver' && !attractUiRef.current) {
                 ctx.fillStyle = '#ff0000'
                 ctx.font = '60px monospace'
                 ctx.fillText(`THE END`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
@@ -1040,7 +1046,7 @@ const MissileCommandGame = () => {
                 (reads a/b, button 1 KeyB): phones call the center battery at
                 the tapped crosshair. KeyB (not Digit2) so at attract it is an
                 inert ad — attract 2 keeps meaning "two player". */}
-            <VirtualControls visible={!paused} />
+            <VirtualControls visible={!paused && !attractUi} />
         </div>
     )
 }
