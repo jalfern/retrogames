@@ -192,13 +192,26 @@ export function railClosest(rail, x, z) {
     return { t, d: Math.hypot(x - px, z - pz) }
 }
 
-// ── Letters S-K-A-T-E, laid on the loop line around the park ─────────────
+// ── Letters S-K-A-T-E — spell the drain (#3941 slice 59) ────────────────
+// The keys are free; the positions are physical facts. The park's drain
+// flows drop-in → gap lane → north landing → pipe-floor plate → exit
+// run-out, and every driven line (WP, WP_RAIL, WP_SPOT, WP_V3) rides that
+// order, so the keys now read S-K-A-T-E left-to-right as you skate it —
+// the strip lights slot 1,2,3,4,5 in a clean run, and the word closes on
+// the exit blast. Nothing else moves: the sim pays +50 per letter
+// identity-free and search.js counts letters without naming them, so the
+// relabel is physics-invisible — the witness/searched pins stand
+// byte-identical BY CONSTRUCTION (grindcheck proves it).
+// S is earned, not gifted: old S sat 0.9 m from the rider at t0 — banked
+// free on the spawn pad, the word's first letter before the run began. It
+// now floats 1.1 m above the drop-in face, 6.4 m from the pad — beyond
+// LETTER_R — so the word only starts when you commit to the ramp.
 export const LETTERS = [
-    { k: 'S', x: 6, z: -30.5, y: DECK_Y + 1.1 },
-    { k: 'K', x: -35, z: -3.8, y: -2.8 + 1.1 },
-    { k: 'A', x: -12, z: -1, y: 1.1 },
-    { k: 'T', x: 4, z: -4, y: 1.1 },
-    { k: 'E', x: 5, z: 13, y: 1.1 },
+    { k: 'S', x: 5.8, z: -25, y: parkHeight(5.8, -25) + 1.1 },  // mid drop-in — the commit
+    { k: 'K', x: 4, z: -4, y: 1.1 },                             // gap lane, before the lip
+    { k: 'A', x: 5, z: 13, y: 1.1 },                             // north landing, past the trench
+    { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                  // pipe-floor plate — the deep commit
+    { k: 'E', x: -12, z: -1, y: 1.1 },                           // exit run-out — closes at speed
 ]
 
 // The gap of the day: fly the trench along +z without touching it.

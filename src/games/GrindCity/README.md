@@ -117,8 +117,9 @@ bailing forfeits the unbanked chain — the same rule as the real games.
 Deck → **drop-in ramp** → flat run-up → **trench (the gap)** → **halfpipe**
 (both walls rideable, coping air over the pipe) → **boardslide rail** over the
 pool edge → final flat, with S‑K‑A‑T‑E floating along the line. Speed only
-comes from heights, so the route is laid out downhill from the deck; letter K
-sits on a plate just above the pipe crossing.
+comes from heights, so the route is laid out downhill from the deck; letter T
+sits on a plate just above the pipe crossing (the letters read the drain in
+word order since #3941 slice 59 — see "Spell the drain" below).
 
 ## The second line, gems and the secret spot (#3246)
 
@@ -3428,3 +3429,54 @@ world facts the cabinet already owns: height and terrain.
   frames agree with an independent recomputation from the park tables, 46/46
   grounded-on-pit-floor frames name the lip distance, 25/25 corridor-flying
   frames name the landing (a real kicker launch), zero page errors.
+
+## Spell the drain (#3941 slice 59): the word reads the way the park flows
+
+The letters were in the wrong places — not the positions, the KEYS. The
+park's drain is a physical fact: drop-in → gap lane → north landing →
+pipe-floor plate → exit run-out, and every driven line (WP, WP_RAIL, WP_SPOT,
+WP_V3) has always ridden that order. The old table stamped those five spots
+S-T-E-K-A: the strip lit 1,4,5,2,3, S was banked FREE on the spawn pad
+(0.9 m from the rider at t0), and the word closed at alphabetically-first
+letter A. THPS's letters read along the line you ride; ours read scrambled.
+
+- **The relabel** (`park.js`): the four positions every line already banks
+  keep their coordinates and swap keys to match the drain — gap lane = K,
+  north landing = A, pipe-floor plate = T, exit run-out = E. The witness now
+  banks **S-K-A-T-E** left-to-right and the word closes on E as the board
+  blasts east out of the pipe — the run's signature speed moment.
+- **S is earned**: it left the pad for the drop-in face at (5.8, −25),
+  floating `parkHeight + 1.1` like its siblings, 6.5 m from the spawn —
+  beyond `LETTER_R`. The word starts when you commit to the ramp; the arrow's
+  first instruction is now the drop itself (live-probed: `NEXT S · 6 m`).
+- **Physics-invisible BY CONSTRUCTION**: the sim pays +50 per letter
+  identity-free and `search.js` counts letters without naming them — no
+  decision, gate or value reads a key. Pins stand byte-identical: searched
+  **33594/t2894** five seeds, witness **19530/t1035**, and the drain stamps
+  {S:72,K:215,A:332,T:868,E:1034} seed-invariantly. That byte-freeze is the
+  proof the slice moved nothing but labels — the STATE warning about the
+  "POSITIONS re-time big-blast" was about moving positions under aiming
+  waypoints; reading the keys along the existing line closes the player-facing
+  half of that job with zero re-ground.
+- **Identity couplings re-grounded**: WP_RAIL's post-grind closer (A→E),
+  slice-31's searcher banks E→A (the landing), slice-47's letter-order law
+  S-T-E-K-A→S-K-A-T-E, and the comment tables in planner/search name the new
+  identities, values byte-stable.
+- **Harness**: grindcheck ALL GREEN (+6 rows: drain spelling five seeds, tick
+  stamps + byte-identical pin, v3 spelling at 33594/t2894, earned-S
+  (spawn-distance + mid-descent bank), the table law (word order, distinct
+  spots, flat identity-free payout), the ticker line). Mutants `wordscramble`
+  (swap K/T keys — spelling stops matching the ride) caught 4 red,
+  `freespawn` (S back on the pad) caught 2 red; `pitblind` — slice 58's
+  mutant, caught 3 red but never registered in the nightly `RULES` roster —
+  is now registered too. Browser: grindhold 6/6; live strip probe 4/4 (run
+  starts with zero letters banked, arrow names S at start, S banks mid-descent
+  at tick 88 unsteered, zero page errors).
+- **Honest gaps left**: the arrow still aims NEAREST, not next-in-word — an
+  arrow-chasing rider banks A, then rides toward E at the exit and banks it
+  before dropping in for T, spelling S-K-A-E-T (a fine route, word still
+  closes; nearest-not-best is player's call, slice 56's open gap); a rider who
+  skips the pipe entirely still must go back for T, which THPS also charges
+  for a letter tucked in the bowl; the letters stay static fixtures (THPS
+  sometimes moves objectives between sessions — that would be a POSITIONS
+  re-time, still open).

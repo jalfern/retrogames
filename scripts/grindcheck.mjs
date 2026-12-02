@@ -56,7 +56,8 @@ if (MUTI > -1 && !MUT) {
         'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
-        'arrownext', 'fliplane']
+        'arrownext', 'fliplane', 'pitblind',
+        'wordscramble', 'freespawn']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1559,12 +1560,14 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const seeds15 = [3, 5, 7, 11, 42]
     const MIN15 = Math.round(C15.DEMO_MIN * 60)
     const flr15 = (id) => Math.round(C15.demoFloor(id) * 60)
-    // The ride, proven on the sim: latch, held feeble, letter A only after the
-    // slide, win follows the demo. Runs the module under test (clean or mutant).
+    // The ride, proven on the sim: latch, held feeble, the closing letter E
+    // only after the slide, win follows the demo. Runs the module under test
+    // (clean or mutant). (#3941 slice 59 relabel: the exit-run-out letter is
+    // E — the drain's closer — where slice 15 named it A.)
     const ride15 = (seed) => {
         const s = makeGame(seed, 'run'); s.phase = 'play'
         const bot = PE.makeBot(4)
-        let t = 0, grind = 0, g0 = 0, grab = null, paid = '', aTick = 0, bail = false
+        let t = 0, grind = 0, g0 = 0, grab = null, paid = '', eTick = 0, bail = false
         while (t < 4200 && !s.done) {
             s.events.splice(0, s.events.length)
             step(s, PE.botPad(stateOf(s), bot))
@@ -1573,19 +1576,19 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             const st = stateOf(s)
             if (st.grinding) { if (!grind) g0 = t; grind++ }
             if (st.railGrab && !grab) grab = st.railGrab
-            if (st.letters.A && !aTick) aTick = t
+            if (st.letters.E && !eTick) eTick = t
             if (st.phase === 'tumble') bail = true
             t++
         }
-        return { won: !!s.won, score: s.score, grind, g0, grab, paid, aTick, bail, letters: Object.keys(s.letters).length }
+        return { won: !!s.won, score: s.score, grind, g0, grab, paid, eTick, bail, letters: Object.keys(s.letters).length }
     }
     const rides15 = seeds15.map(ride15)
     ok('the RAIL loop really rides the plaza rail, seed-invariant: latches near mid-span, slides ~4 s, and the Feeble COMMITS past the 0.30 s floor (event, not the held flag), zero bails',
         rides15.every((r) => r.grind >= 120 && /^trick:Feeble:\d+$/.test(r.paid) && !r.bail),
         JSON.stringify(rides15.map((r) => `${r.grind}t/${r.paid || 'NO-COMMIT'}${r.bail ? '!bail' : ''}`).join(' ')))
-    ok('the dead-rail finding, fixed and pinned: on WP_RAIL letter A arrives AFTER the grind and the win follows the demo (~30 s of the 2:00 clock, honest)',
-        rides15.every((r) => r.aTick > r.g0 + r.grind && r.won && r.letters === 5 && r.score >= 19000),
-        JSON.stringify(rides15.map((r) => `A@${r.aTick}>end${r.g0 + r.grind} win=${r.won}:${r.score}`).join(' ')))
+    ok('the dead-rail finding, fixed and pinned: on WP_RAIL the closing letter E arrives AFTER the grind and the win follows the demo (~30 s of the 2:00 clock, honest) — #3941 slice 59 relabels the exit-run-out letter A→E, the finding itself unchanged',
+        rides15.every((r) => r.eTick > r.g0 + r.grind && r.won && r.letters === 5 && r.score >= 19000),
+        JSON.stringify(rides15.map((r) => `E@${r.eTick}>end${r.g0 + r.grind} win=${r.won}:${r.score}`).join(' ')))
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
@@ -4770,22 +4773,22 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return commits >= 2 && mismatch === 0
         })(), 'every first word rides its commit tick')
 
-    ok('#3941 slice 31 the searcher buys letters over chains — the first press waits past the 6th tick (off 0 and 3 — the schedules whose rollouts report no letter — lose to the letter line at its true price), carries the flip, banks E, and wins: seed-invariant',
+    ok('#3941 slice 31 the searcher buys letters over chains — the first press waits past the 6th tick (off 0 and 3 — the schedules whose rollouts report no letter — lose to the letter line at its true price), carries the flip, banks A (the north landing — #3941 slice 59 relabel, was E), and wins: seed-invariant',
         [7, 3, 42, 125, 999].every((sd) => {
             const g = S31.makeGame(sd, 'run'); g.phase = 'play'
             const b = SR31.makeSearchBot()
-            let k = 0, firstWords = null, sawE = false, flip = false
+            let k = 0, firstWords = null, sawA = false, flip = false
             while (!g.done && k++ < 7200) {
                 const had = b.sched !== null
                 const p = SR31.searchPad(g, b)
                 if (!had && b.sched && !firstWords) firstWords = b.sched
                 S31.step(g, p)
-                for (const e of g.events) { if (e === 'letter:E') sawE = true; if (e === 'flip') flip = true }
+                for (const e of g.events) { if (e === 'letter:A') sawA = true; if (e === 'flip') flip = true }
                 g.events.length = 0
             }
             const off = firstWords ? firstWords.findIndex((w) => w !== 0) : -1
             return off >= 6 && firstWords[off] === 16
-                && flip && sawE && !!g.won
+                && flip && sawA && !!g.won
         }))
 
     ok('#3941 slice 31 the searched line lands soft on purpose — every touchdown of the v3 line arrives inside SOFT_SWING of the direction the air started with (the debt the law charges, the attract never owes)',
@@ -6669,7 +6672,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return !s.secretFound && stateOf(s).gems === 1 && minR3 > 5
         }))
 
-    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-T-E-K-A is untouched — E before the bowl plants, K between the big-bowl press and the quarterpipe, A last; five seeds identical',
+    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-K-A-T-E is untouched by the rides\' physics (#3941 slice 59 relabel: the drain now spells the word — A lands before the bowl plants, T sits between the big-bowl press and the quarterpipe, E closes last); five seeds identical',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pays = 0
@@ -6693,7 +6696,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && sites[1] && Math.hypot(sites[1].x - 33.0, sites[1].z + 10.0) < 1.2
                 && ((sites[1].x - 38) / 8) ** 2 + ((sites[1].z + 7) / 9) ** 2 < 1
                 && Math.hypot(sites[2].x + 15.8, sites[2].z - 11.5) < 1.2 && sites[2].r3 > 5
-                && lt.S < lt.T && lt.T < lt.E && lt.E < lt.K && lt.K < lt.A
+                && lt.S < lt.K && lt.K < lt.A && lt.A < lt.T && lt.T < lt.E
         }))
 
     ok('#3941 slice 47 the plant BUYS the exit, it does not rescue it — at the bowl gate the no-press rider seeps over the rim unpaid (rollout prices nothing but a corner gem, and spends the whole horizon crawling), while the pressed rollout cashes plant + MEGA AIR (slice 48: the pop crests, and the pressed leg is worth MORE still): the line\'s OWN value law margins ≥ 1000 pts at wp7 (measured 1719, was 1727 at slice 48 — slice 49 lands hotter and the 240-tick horizon closes a hair sooner, the exit is still bought, not rescued), five seeds identical — the commit bar is 40, the honest answer is forty-three times over',
@@ -7173,6 +7176,72 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 58 the cabinet hands the arrow its height (the fifth leg of the state it already owns) and teaches the pit law on its own ticker line',
         /nextObjective\(vst\.letters,\s*vst\.gapDone,\s*vst\.x,\s*vst\.z,\s*vst\.y\)/.test(cab58)
         && cab58.includes('THE ARROW SENDS YOU BACK TO THE LIP'))
+}
+
+// ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
+// The positions are physical facts (every driven line already rides
+// drop-in → gap lane → north landing → pipe floor → exit run-out); the KEYS
+// are free, and they were placed to spell S-K-A-T-E in that order. The sim
+// pays +50 per letter identity-free and search.js counts letters without
+// naming them — so the relabel is physics-invisible: both pins stand
+// byte-identical, proven here as BY CONSTRUCTION, not as luck.
+{
+    // Module under test: park.js (clean or mutant) chained into a sim built
+    // on it, so the mutant table drives the ride exactly as shipped code does.
+    const DIR59 = new URL('../src/games/GrindCity/', import.meta.url).href
+    const parkRaw59 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc59 = MUT === 'wordscramble'
+        ? parkRaw59.replace("{ k: 'K', x: 4", "{ k: 'T', x: 4").replace("{ k: 'T', x: -35", "{ k: 'K', x: -35")
+        : MUT === 'freespawn'
+            ? parkRaw59.replace("{ k: 'S', x: 5.8, z: -25", "{ k: 'S', x: 6, z: -30.5")
+            : parkRaw59
+    const PN59 = pSrc59 === parkRaw59
+        ? { LETTERS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc59).toString('base64'))
+    const simRaw59 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const S59 = pSrc59 === parkRaw59
+        ? { makeGame, step, stateOf }
+        : await import('data:text/javascript;base64,' + Buffer.from(simRaw59
+            .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(pSrc59).toString('base64')}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${DIR59}levels.js'`)).toString('base64'))
+    const WORD = 'SKATE'
+    const bankDrive = (seed, searcher = false) => {
+        const s = S59.makeGame(seed, 'run'); s.phase = 'play'
+        const b = searcher ? makeSearchBot() : makeBot(0)
+        const order = [], ticks = {}
+        let t = 0
+        while (t < 7200 && !s.done) {
+            S59.step(s, searcher ? searchPad(s, b) : botPad(S59.stateOf(s), b))
+            for (const l of PN59.LETTERS) if (s.letters[l.k] && !(l.k in ticks)) { ticks[l.k] = t; order.push(l.k) }
+            t++
+        }
+        return { order: order.join(''), ticks, t, won: !!s.won, score: s.score }
+    }
+    const drains = [7, 1, 5, 3, 42].map((sd) => bankDrive(sd))
+    ok('#3941 slice 59 the drain spells the word: the witness line banks S-K-A-T-E in WORD order on five seeds — slot 1 lights, then 2, 3, 4, 5 — and the word closes on the exit run-out (E) as the board blasts east; the strip never lights scrambled',
+        drains.every((d) => d.order === WORD && d.won),
+        drains.map((d) => `${d.order}@${d.t}${d.won ? '' : '!NOWIN'}`).join(' '))
+    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 and the drain stamps its ticks {S:72,K:215,A:332,T:868,E:1034} — the same ride, the word now reads along it',
+        drains.every((d) => d.score === 19530 && d.t === 1035
+            && d.ticks.S === 72 && d.ticks.K === 215 && d.ticks.A === 332 && d.ticks.T === 868 && d.ticks.E === 1034))
+    const drainV3 = bankDrive(7, true)
+    ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 33594/t2894 — search.js counts letters without naming them, so the relabel moved nothing but the labels',
+        drainV3.order === WORD && drainV3.score === 33594 && drainV3.t === 2894 && drainV3.won,
+        `${drainV3.order}:${drainV3.score}/t${drainV3.t}`)
+    const fresh59 = S59.makeGame(1, 'run')
+    const sRow59 = PN59.LETTERS.find(l => l.k === 'S')
+    ok('#3941 slice 59 S is earned, not gifted: old S sat on the spawn pad (0.9 m from the rider — banked free at t0). The new S floats 1.1 m above the drop-in face, 6.5 m from the pad — beyond LETTER_R 1.5, so the spawn CANNOT bank it — and the witness banks it at t72 mid-descent: the word starts only when the rider commits to the ramp',
+        Math.hypot(sRow59.x - fresh59.x, sRow59.z - fresh59.z) > 1.5
+        && Math.abs(sRow59.y - (parkHeight(sRow59.x, sRow59.z) + 1.1)) < 0.01
+        && drains.every((d) => d.ticks.S > 20))
+    ok('#3941 slice 59 the table law: exactly five letters spelling S-K-A-T-E, declared in word order (which now matches the drain), at five distinct spots, S on the descent above the plaza — and the keys carry no positional privilege anywhere: payouts are flat +50 identity-free',
+        PN59.LETTERS.length === 5 && PN59.LETTERS.map(l => l.k).join('') === WORD
+        && new Set(PN59.LETTERS.map(l => `${l.x},${l.z}`)).size === 5
+        && sRow59.z < -20 && sRow59.x > 4 && sRow59.y > 1
+        && /s\.score \+= 50/.test(simRaw59))
+    const cab59 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 59 the cabinet teaches the drain on its own ticker line',
+        cab59.includes('S-K-A-T-E READS THE DRAIN'))
 }
 
 if (MUT) {

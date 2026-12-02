@@ -47,7 +47,7 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // #3941 slice 47 — THE SECRET BOWL. The classics' attract modes always skated
 // the hidden part of the park, and this park has one: the bowl east of the
 // plaza, off every driven line (#3246). v3 now rides it. The trench landing
-// (~7.5 m/s, letter E banked) runs EAST past the trench corner and pours down
+// (~7.5 m/s, letter A banked) runs EAST past the trench corner and pours down
 // the bowl's NW rim through the gem hoard; the far rim climb is the plant's
 // own gate rewritten in bowl geometry — slope crosses PLANT_SLOPE at r≈0.75
 // (the (1−r²)^0.7 wall steepens toward vertical at the rim), height ≈ −1.35 m,
@@ -119,9 +119,9 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // line moves for the bowl, not for a press.
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
-    { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
+    { x: 4, z: -4.5, r: 2.0 },      // letter K, the gap lane (the classic's leg)
     { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the trench on drop-in speed
-    { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
+    { x: 5, z: 12.5, r: 2.6 },      // letter A, past the trench
     { x: 14.5, z: 11.0, r: 2.6 },   // slice 47 — east past the trench corner, the bowl run
     { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
     { x: 26.7, z: 7.0, r: 1.6 },    // slice 48 — the hoard's upper arc: a floor line north pays FOUR gems
@@ -134,7 +134,7 @@ const WP_V3 = [
     { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
     { x: -4.0, z: 3.0, r: 3.5 },    // mid plaza
     { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
-    { x: -35, z: -3.8, r: 1.2 },    // letter K at the U-turn apex on the floor
+    { x: -35, z: -3.8, r: 1.2 },    // letter T at the U-turn apex on the floor
     { x: -44, z: 0, r: 2.4 },       // far coping — pop (slice-46's grab fix pays it), the U-turn reverses east
     { x: -25, z: -2, r: 3.0 },      // exit the pipe EAST over the rim — ~8 m/s back out
     { x: -17, z: 7.0, r: 1.6 },     // carve left in the flat corridor (trench lip z=4,
@@ -145,7 +145,7 @@ const WP_V3 = [
                                      // bank the (-16,18) gem — the roof line's prize, not its doorstep
     { x: -21.0, z: 18.0, r: 1.2 },  // slice 53 — run the line WEST along the coping to the second gem
     { x: -14.5, z: 11.5, r: 2.2 },  // roll over the north crest: the face pays ~8 m/s, northbound
-    { x: -12, z: -1, r: 1.9 },      // letter A — the closing letter, the win fires here
+    { x: -12, z: -1, r: 1.9 },      // letter E — the closing letter, the win fires here
     { x: -2, z: 12, r: 5.0 },      // cruise tail
 ]
 
@@ -451,7 +451,7 @@ export function rollout(s0, bot0, words, hz) {
 // uncertainty the horizon cannot see (will the crawl-back ever earn it?).
 // Slice 31 re-ground 400 → 3000: loosening the bleed made the gap decision
 // weigh a deep Revert chain (+2450 bank) against a letter, and at 400 the
-// chain won — the searcher dropped letter E for a bigger trick and the run
+// chain won — the searcher dropped letter A for a bigger trick and the run
 // could never win. A letter's true share outranks chain variance.
 export const LETTER_FUTURE = 3000
 // Soft landings cost future ticks (#3941 slice 31): a board that touches down
