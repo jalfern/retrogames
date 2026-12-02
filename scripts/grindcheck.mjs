@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -7621,6 +7621,52 @@ const WORDS62 = {
         && !cab63.includes('K RIDES THE LIP, POP IT')
         && cab63.includes('READ THE DROP-IN CALL')
         && !simRaw63.includes('leaseCall'))
+}
+
+// ── #3941 slice 64 — TEACH BY RIDING: the words ride the deck they teach ──
+// The card (slice 63) told you where the stations are; slice 64 paints them.
+// deckWordsAt(seed) is the paint table, and it must be the CARD'S OWN math:
+// positions byte-identical to lettersAt(seed) (the spots the bank loop pays),
+// words the roster names, which WORDS63 pinned to stationName(that spot) —
+// so painted == steered == named, one identity on three surfaces. The paint
+// shelf is exactly the union of the rosters — eight cans, none spare. The
+// cabinet pose-and-wipe is view-side: sim.js never mentions the paint, so
+// witness and searched pins stay byte-identical, and the teach-until-ridden
+// fade rides the same vst.letters signal the gold letter cards read.
+{
+    const parkRaw64 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc64 = MUT === 'paintfixed'
+        ? parkRaw64.replace('return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j] }))',
+            'return SESSIONS[0].s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: SESSIONS[0].spots[j] }))')
+        : MUT === 'paintdrift'
+            ? parkRaw64.replace('x: L.x, z: L.z, word: g.spots[j]', 'x: L.x + 0.3, z: L.z, word: g.spots[j]')
+            : parkRaw64
+    const PN64 = pSrc64 === parkRaw64
+        ? { deckWordsAt, PAINT_CANS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc64).toString('base64'))
+    ok('#3941 slice 64 paint == steered == named: over seeds 0..23 deckWordsAt is the lease\'s own table — five rows, positions byte-identical to lettersAt(seed) (same spots the bank loop pays), word[j] === the lease roster\'s station[j] === stationName(that spot) — the word you read at a station is the name its physics answers to; pure seed math, a replay skate\'d over the paint it read',
+        Array.from({ length: 24 }, (_, seed) => {
+            const W = PN64.deckWordsAt(seed)
+            const S = lettersAt(seed)
+            const g = SESSIONS[seed % 3]
+            return W.length === 5
+                && W.every((w, j) => w.x === S[j].x && w.z === S[j].z && w.k === S[j].k
+                    && w.word === g.spots[j] && stationName({ x: w.x, z: w.z }) === w.word)
+        }).every(Boolean))
+    ok('#3941 slice 64 the paint shelf holds exactly the rosters\' eight words — DRAIN LIP LAND FLOOR DOOR TIP RAIL FOOT — none spare, none missing (no can for a station the park never asks for)',
+        PN64.PAINT_CANS.length === 8
+        && [...new Set(SESSIONS.flatMap((g) => g.spots))].sort().join(',') === [...PN64.PAINT_CANS].sort().join(','))
+    const cab64 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw64 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 64 the cabinet paints and the sim stays clean: deck decals are built (buildDeckWords), posed from deckWordsAt(vst.seed) on the heightfield (parkHeight + setFromUnitVectors tilt), wiped by the teach-until-ridden gate (opacity eases on vst.letters[\'SKATE\'][j]), the lease ARMS with the two-note triangle beside leaseCallT = 3.2 in startGame — and sim.js never mentions the paint, so both pins stay byte-identical',
+        cab64.includes('buildDeckWords(scene)')
+        && cab64.includes('deckWordsAt(vst.seed)')
+        && cab64.includes('wordPaintTexture(W.word)')
+        && cab64.includes('setFromUnitVectors(UPV')
+        && /leaseCallT = 3\.2[\s\S]{0,400}playTone\(392/.test(cab64)
+        && cab64.includes('playTone(587, 0.1, \'triangle\', 0.05, 0.08)')
+        && !simRaw64.includes('deckWords')
+        && !simRaw64.includes('wordPaint'))
 }
 
 if (MUT) {
