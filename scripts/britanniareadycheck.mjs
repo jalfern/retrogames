@@ -88,7 +88,7 @@ r.check('the landing honours the world it woke in: the gate menu only ever shows
 
 // --- C. source laws: shape pinned so no refactor republishes early ---
 const src = readFileSync(`${ROOT}src/games/Britannia/index.jsx`, 'utf8')
-const cWorld = src.indexOf('S = fresh(0)\n            S.camX')
+const cWorld = src.indexOf('S = fresh(0)') // #4491: seedWake may sit between the fresh and the camera — the law is the ORDER, not the adjacency
 const cPublish = src.search(/if \(devUp\) devUp\(\)/)
 r.check('source law: the publish runs inside load(), after the world stands',
     cWorld > -1 && cPublish > cWorld, `world@${cWorld} publish@${cPublish}`)
