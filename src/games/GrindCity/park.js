@@ -204,6 +204,27 @@ export const LETTERS = [
 // The gap of the day: fly the trench along +z without touching it.
 export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 
+// ── The objective line (#3941 slice 56) ────────────────────────────────────
+// THPS's arrow answers one question: WHERE IS THE OBJECTIVE NEXT. It reads
+// the surface, not the sim — letters and the gap are park fixtures, and the
+// rider's position is plain world state. Order-free like the win itself
+// (slice 24: the goal fires at whatever letter lands last): the arrow points
+// at the NEAREST uncollected letter, and once S-K-A-T-E is spelled the job
+// left on the line is the trench — so the arrow hands over to the gap. When
+// every objective is banked there is nothing left to find, and it goes dark.
+export const GAP_CENTER = { x: (GAP.x0 + GAP.x1) / 2, z: (GAP.z0 + GAP.z1) / 2 }
+export const nextObjective = (letters, gapDone, x, z) => {
+    let best = null
+    for (const l of LETTERS) {
+        if (letters[l.k]) continue
+        const d = Math.hypot(x - l.x, z - l.z)
+        if (!best || d < best.d) best = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
+    }
+    if (best) return best
+    if (!gapDone) return { kind: 'gap', k: 'GAP', x: GAP_CENTER.x, z: GAP_CENTER.z, y: 0.6, d: Math.hypot(x - GAP_CENTER.x, z - GAP_CENTER.z) }
+    return null
+}
+
 // ── GEMS (#3246) — score-mode objects, +100 each ──────────────────────────
 // Optional points off the win line, laid in three clusters: four along the
 // roof (the second line's prize), six packed inside the secret bowl, four
