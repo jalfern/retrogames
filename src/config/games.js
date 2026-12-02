@@ -1303,6 +1303,11 @@ export const GAMES = [
     },
     {
         path: '/pick-rush',
+        // #4506 art pass — the shell footer painted JALFERN.COM + PICK RUSH grey
+        // text straight over the game's own attract marquee (CONVEYOR LIVE…) and
+        // the WATCH prompt (same class as adventure #4479 / garden-guard #4495),
+        // so the game owns its bottom band and the chrome stays elsewhere.
+        footer: 'none',
         pad: { layout: 'dpad', buttons: [{ label: 'GRAB', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-28',
