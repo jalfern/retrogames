@@ -3721,3 +3721,46 @@ every pin.
   contractcheck grind-city 15/15 (was 13/15); the per-100-tick hash samples
   are byte-identical before and after — sim, pins and the replay wire untouched;
   `__grindTest.snapshot/restore` keep the bare packRun shape for the QA legs.
+
+## Slice 64 — TEACH BY RIDING (#3941)
+
+- **Park** (`park.js`): `deckWordsAt(seed)` is the paint table — pure seed
+  math like `leaseCallAt`, and it is the CARD'S OWN math: positions ARE the
+  `lettersAt(seed)` rows (same objects' numbers, so painted == steered by
+  construction, not by agreement), and each word is the roster name, which
+  WORDS63 already pins to `stationName(that spot)` — painted == named. The
+  words of all three leases draw from eight cans (`PAINT_CANS`: DRAIN LIP
+  LAND FLOOR DOOR TIP RAIL FOOT) — the union, none spare.
+- **Look** (`art.js`): `wordPaintTexture(word)` caches one canvas per word
+  (dark plate, orange border, gold stencil text — the park signage family);
+  `buildDeckWords(scene)` returns five planes baked flat into XZ
+  (`rotateX(-PI/2)` then `rotateY(PI)` so the top of the word faces north —
+  the drain flows drop-in→landing, so the camera reading it is reading road
+  text), `depthWrite: false`: the depth-writing letter cards win any overlap,
+  the spinning gold outranks paint.
+- **Cabinet** (`index.jsx`): the view loop poses the decals per frame from
+  `deckWordsAt(vst.seed)` — position at `parkHeight + 0.05`, tilt onto the
+  local surface via `setFromUnitVectors` with a normal from central
+  differences of `parkHeight` (±0.6 m), so a word on the drop-in face is
+  spray paint, not a leaning sign. TEACH UNTIL RIDDEN: opacity eases toward
+  `vst.letters['SKATE'][j]` — the same signal the letter meshes read — so the
+  park wipes each word as you bank its letter, and a spelled lease leaves
+  clean concrete. `startGame` snaps opacity to full (the park REPAINTS the
+  fresh lease — crisp with the card, not creeping in behind it; attract may
+  have ridden words away before you dropped) and the lease ARMS with a rising
+  two-note triangle (392→587) beside `leaseCallT = 3.2`. Sim never sees any
+  of it — witness 19530/t1035 and searched 33594/t2894 stand byte-identical.
+- **Harness**: grindcheck ALL GREEN (+3 WORDS64 laws: paint==steer==named
+  over seeds 0..23, the eight-can shelf, cabinet wired + `sim.js` silent).
+  Mutants `paintfixed` (paint ignores the seed) and `paintdrift` (positions
+  leave the letter rows) both caught, 1 red each. Headless drive
+  (`__grindTest.deckPaint`): seed 7 paints TIP LAND FLOOR RAIL DOOR crisp at
+  the physics spots; riding S wipes TIP, riding A wipes FLOOR, the rest keep
+  teaching; a fresh seed-3 run paints DRAIN LIP LAND FLOOR DOOR on its own
+  seats; zero page errors.
+- **Honest gaps left**: the paint faces north everywhere — T (pipe floor,
+  approached riding west) and E (exit run-out, east) read side-on; per-station
+  yaw is the next honest touch. The tilt rides a coarse ±0.6 m heightfield
+  difference, so paint on the lip edge can float over a hard crease. K/GAP-lip
+  share and TIP/FOOT share unchanged; still no preview flight (the paint is
+  the cheap THPS analogue — the flying camera stays parked).

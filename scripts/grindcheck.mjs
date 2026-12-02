@@ -60,7 +60,7 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome']
+        'rosterlie', 'callhome', 'paintfixed', 'paintdrift']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red

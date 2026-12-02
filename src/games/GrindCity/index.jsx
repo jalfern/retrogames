@@ -854,6 +854,11 @@ const GrindCityGame = () => {
             // volume — it must not fight the run-mode start blip below.
             audioController.playTone(392, 0.07, 'triangle', 0.05)
             audioController.playTone(587, 0.1, 'triangle', 0.05, 0.08)
+            // #3941 slice 64 — and the park repaints the fresh lease: opacity
+            // snaps to full so the words are crisp with the card, not creeping
+            // in behind it (attract may have ridden some of them away). Banked
+            // letters still wipe their word as before — the fade-out stays.
+            deckWords.forEach((d) => { d.mesh.material.opacity = 1; d.mesh.visible = true })
             // #3941 slice 11: dropping in retires the flow card — the coach
             // chips teach the rest by standing at the park.
             if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }

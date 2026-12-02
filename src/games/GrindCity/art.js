@@ -390,7 +390,12 @@ export function wordPaintTexture(word) {
 export function buildDeckWords(scene) {
     return [0, 1, 2, 3, 4].map(() => {
         const geo = new THREE.PlaneGeometry(2.4, 0.9)
-        geo.rotateX(-Math.PI / 2)   // baked flat: local +y is the surface normal
+        // baked flat (local +y = surface normal), then spun half a turn in-plane
+        // so the top of the word faces north (+z): the drain flows drop-in →
+        // landing, so a rider skating it (camera behind, looking north) reads
+        // every word upright the way you read road text approaching it.
+        geo.rotateX(-Math.PI / 2)
+        geo.rotateY(Math.PI)
         const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
             transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false,
         }))
