@@ -212,7 +212,15 @@ export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 // at the NEAREST uncollected letter, and once S-K-A-T-E is spelled the job
 // left on the line is the trench — so the arrow hands over to the gap. When
 // every objective is banked there is nothing left to find, and it goes dark.
-export const GAP_CENTER = { x: (GAP.x0 + GAP.x1) / 2, z: (GAP.z0 + GAP.z1) / 2 }
+// Slice 57 — the arrow marks what you must HIT, never the void between.
+// GAP_LIP is the kicker's pop point, the same spot all three driven lines
+// name as their takeoff waypoint: WP, WP_SPOT and WP_V3 now wire onto this
+// constant, so what used to be a comment-only coincidence is structural.
+// GAP_LAND sits past the trench's north edge — the sim pays a clear when the
+// landing grounds at z ≥ GAP.z1 − 1.2, so past z1 is solid ground, aimable.
+// Both anchors are OUTSIDE the hole: the arrow never aims into it.
+export const GAP_LIP = { x: 4, z: 3.2, y: parkHeight(4, 3.2) + 1.0 }
+export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
 export const nextObjective = (letters, gapDone, x, z) => {
     let best = null
     for (const l of LETTERS) {
@@ -221,7 +229,15 @@ export const nextObjective = (letters, gapDone, x, z) => {
         if (!best || d < best.d) best = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
     }
     if (best) return best
-    if (!gapDone) return { kind: 'gap', k: 'GAP', x: GAP_CENTER.x, z: GAP_CENTER.z, y: 0.6, d: Math.hypot(x - GAP_CENTER.x, z - GAP_CENTER.z) }
+    if (!gapDone) {
+        // In the trench corridor the rider is airborne over the hole (the
+        // walls rise from -1 m floors — no honest ground line runs through
+        // it): hand the arrow to the landing. Outside it, aim the lip; a
+        // failed try re-arms to the same lip for the second run-up.
+        const flying = z > GAP.z0 && z < GAP.z1
+        const a = flying ? GAP_LAND : GAP_LIP
+        return { kind: 'gap', k: 'GAP', x: a.x, z: a.z, y: a.y, d: Math.hypot(x - a.x, z - a.z) }
+    }
     return null
 }
 

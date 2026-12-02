@@ -6,8 +6,8 @@
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
-import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_CENTER, nextObjective } from '../src/games/GrindCity/park.js'
+import { botPad, makeBot, WP, WP_SPOT } from '../src/games/GrindCity/planner.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -56,7 +56,7 @@ if (MUTI > -1 && !MUT) {
         'holdsteal', 'proofblind', 'ladderblind', 'burnblind', 'laddercut', 'noladder',
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
-        'arrownext']
+        'arrownext', 'fliplane']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -6991,7 +6991,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const parkRaw56 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc56 = MUT === 'arrownext' ? parkRaw56.replace('if (!best || d < best.d)', 'if (!best || d > best.d)') : parkRaw56
     const PN = pSrc56 === parkRaw56
-        ? { nextObjective, GAP_CENTER }
+        ? { nextObjective, GAP_LIP, GAP_LAND }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc56).toString('base64'))
     const fiveAll = Object.fromEntries(LETTERS.map(l => [l.k, true]))
     // independent recomputation of the min-distance uncollected letter — the
@@ -7017,13 +7017,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const r = PN.nextObjective({ [l.k]: true }, false, 0, 0)
             return r && r.kind === 'letter' && r.k !== l.k
         }))
-    ok('#3941 slice 56 the gap hand-over: with S-K-A-T-E spelled but the trench unpaid the target is the GAP anchor — GAP_CENTER (the trench\'s own middle), distance the plain world hypot',
+    ok('#3941 slice 56+57 the gap hand-over: with S-K-A-T-E spelled, the trench unpaid and the rider OUTSIDE the corridor, the target is the takeoff lip GAP_LIP — what the player must hit — distance the plain world hypot',
         (() => {
             const r = PN.nextObjective(fiveAll, false, 20, 20)
             return r && r.kind === 'gap' && r.k === 'GAP'
-                && r.x === GAP_CENTER.x && r.z === GAP_CENTER.z
-                && r.x === (GAP.x0 + GAP.x1) / 2 && r.z === (GAP.z0 + GAP.z1) / 2
-                && Math.abs(r.d - Math.hypot(20 - GAP_CENTER.x, 20 - GAP_CENTER.z)) < 1e-9
+                && r.x === PN.GAP_LIP.x && r.z === PN.GAP_LIP.z
+                && Math.abs(r.d - Math.hypot(20 - PN.GAP_LIP.x, 20 - PN.GAP_LIP.z)) < 1e-9
         })())
     ok('#3941 slice 56 dark when banked: every letter + the gap leaves nothing to find — the selector answers null',
         PN.nextObjective(fiveAll, true, 0, 0) === null)
@@ -7046,6 +7045,65 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /nxT\.k === LETTERS\[i\]\.k/.test(cab56))
     ok('#3941 slice 56 the cabinet teaches the arrow on its own ticker line (the attract advertises the hardware it demos)',
         cab56.includes('THE ARROW HUNTS YOUR NEXT LETTER'))
+}
+
+// ── #3941 slice 57 — the arrow aims the lip (#3941 flagship) ──────────────
+// Slice 56's honest gap, named in its own README: the gap anchor was the
+// trench middle — the one place the rider must NOT land. THPS marks the
+// takeoff spot. This slice moves the anchor to what the player can hit:
+// GAP_LIP (the kicker's pop point) outside the trench, GAP_LAND (past the
+// north edge — a clear pays at z ≥ z1−1.2) while the rider is in the
+// corridor, and the lip again north of an unpaid try. Both anchors sit
+// outside the hole. The planner/search takeoff WPs wire onto GAP_LIP, so
+// the coincidence between arrow and driven line becomes structural.
+// sim physics byte-identical: pins stand (witness 19530/t1035).
+// Mutant `fliplane`: the corridor test goes dead (z < z1 → z < z0) — the
+// airborne hand-over to the landing never happens, law 2 goes red.
+{
+    const parkRaw57 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc57 = MUT === 'fliplane' ? parkRaw57.replace('z < GAP.z1', 'z < GAP.z0') : parkRaw57
+    const PN57 = pSrc57 === parkRaw57
+        ? { nextObjective, GAP_LIP, GAP_LAND }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc57).toString('base64'))
+    const fiveAll57 = Object.fromEntries(LETTERS.map(l => [l.k, true]))
+    const gapAt = (x, z) => PN57.nextObjective(fiveAll57, false, x, z)
+    ok('#3941 slice 57 the lip is actionable, not decorative: GAP_LIP sits ON kicker K1 (inside its rising face 1 < z < 4.5 and its full-height lane 0.5 < x < 7.5), south of the trench front edge, and floats 1 m off the real terrain there — the sim reads terrain through parkHeight, so the law re-computes it independently',
+        PN57.GAP_LIP.z > 1 && PN57.GAP_LIP.z < 4.5 && PN57.GAP_LIP.z < GAP.z0
+        && PN57.GAP_LIP.x > 0.5 && PN57.GAP_LIP.x < 7.5
+        && Math.abs(PN57.GAP_LIP.y - (parkHeight(PN57.GAP_LIP.x, PN57.GAP_LIP.z) + 1.0)) < 1e-9)
+    ok('#3941 slice 57 the airborne hand-over: inside the trench corridor (z0 < z < z1 — the rider is over the hole) the arrow aims GAP_LAND, past the north edge well beyond the clear line z ≥ z1−1.2, on solid ground (independent terrain check), distance the hypot to the landing',
+        [[5, 7], [4, 5], [10, 9]].every(([x, z]) => {
+            const r = gapAt(x, z)
+            return r && r.kind === 'gap' && r.x === PN57.GAP_LAND.x && r.z === PN57.GAP_LAND.z
+                && PN57.GAP_LAND.z > GAP.z1 && parkHeight(PN57.GAP_LAND.x, PN57.GAP_LAND.z) > GAP.floor
+                && Math.abs(r.d - Math.hypot(x - PN57.GAP_LAND.x, z - PN57.GAP_LAND.z)) < 1e-9
+        }))
+    ok('#3941 slice 57 a failed try re-arms the lip (north posts aim the takeoff point again), and at NO post — north, south or corridor — does the anchor sit inside the hole: the arrow never aims the void',
+        [[5, 13], [20, 20], [4, 3.5]].every(([x, z]) => {
+            const r = gapAt(x, z)
+            return r && r.x === PN57.GAP_LIP.x && r.z === PN57.GAP_LIP.z
+        })
+        && [[4, 3.5], [5, 7], [10, 9], [5, 13], [20, 20], [-30, 7]].every(([x, z]) => {
+            const r = gapAt(x, z)
+            return !(r.z > GAP.z0 && r.z < GAP.z1)
+        }))
+    ok('#3941 slice 57 approach monotonicity: rolling the launch lane south of the lip, the chip distance strictly shrinks (the arrow prices the spot you steer for); crossing into the corridor, it hands to the landing and still strictly shrinks to it',
+        (() => {
+            const south = [0, 1.5, 3.0].map(z => gapAt(4, z))
+            const air = [4.5, 7, 9].map(z => gapAt(4, z))
+            return south.every(r => r.z === PN57.GAP_LIP.z)
+                && air.every(r => r.z === PN57.GAP_LAND.z)
+                && south[0].d > south[1].d && south[1].d > south[2].d
+                && air[0].d > air[1].d && air[1].d > air[2].d
+        })())
+    ok('#3941 slice 57 the wire is structural, not comment-coincidence: planner.js and search.js each import GAP_LIP from park.js, the takeoff rows in WP, WP_SPOT and WP_V3 are the constant (values unchanged: WP[2] and WP_SPOT[2] still sit at (4, 3.2) — the pins never felt it)',
+        /import \{[^}]*GAP_LIP[^}]*\} from '\.\/park\.js'/.test(readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8'))
+        && /import \{[^}]*GAP_LIP[^}]*\} from '\.\/park\.js'/.test(readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8'))
+        && (readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8').match(/x: GAP_LIP\.x, z: GAP_LIP\.z/g) || []).length === 2
+        && (readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8').match(/x: GAP_LIP\.x, z: GAP_LIP\.z/g) || []).length === 1
+        && WP[2].x === 4 && WP[2].z === 3.2 && WP_SPOT[2].x === 4 && WP_SPOT[2].z === 3.2)
+    ok('#3941 slice 57 the cabinet teaches the new law on the ticker (the attract advertises what the chip now does)',
+        readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8').includes('IT FINDS YOUR LANDING'))
 }
 
 if (MUT) {
