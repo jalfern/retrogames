@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -60,7 +60,7 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome', 'paintfixed', 'paintdrift']
+        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7636,8 +7636,9 @@ const WORDS62 = {
 {
     const parkRaw64 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc64 = MUT === 'paintfixed'
-        ? parkRaw64.replace('return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j] }))',
-            'return SESSIONS[0].s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: SESSIONS[0].spots[j] }))')
+        ? parkRaw64
+            .replace('return g.s.map((L, j) => {', 'return SESSIONS[0].s.map((L, j) => {')
+            .replace('word: g.spots[j], yaw:', 'word: SESSIONS[0].spots[j], yaw:')
         : MUT === 'paintdrift'
             ? parkRaw64.replace('x: L.x, z: L.z, word: g.spots[j]', 'x: L.x + 0.3, z: L.z, word: g.spots[j]')
             : parkRaw64
@@ -7667,6 +7668,52 @@ const WORDS62 = {
         && cab64.includes('playTone(587, 0.1, \'triangle\', 0.05, 0.08)')
         && !simRaw64.includes('deckWords')
         && !simRaw64.includes('wordPaint'))
+}
+
+// ── #3941 slice 65 — READ IT FROM THE SADDLE: the paint turns to its line ──
+// Slice 64 painted the words but faced them all north; the five north-flowing
+// stations read fine, while THE FLOOR (ridden west, WP i4→i5 drives to the far
+// coping) and THE DOOR (eastbound run-out) lay side-on under the rider. The
+// bake's frame says text-top = travel direction (art.js: upright for anyone
+// looking along the line), so each word's yaw is the ride heading — the vector
+// from the previous station to this one. The lease spells its spots in ride
+// order; j=0's approach is the roll-over at DROPIN_CREST, the coping line the
+// drop-in declares. Pure seed math (replay reads the turn it skate'd); the WP
+// legs cross-check the east/west signs; sim.js never mentions yaw, so witness
+// 19530/t1035 and searched 33594/t2894 stand byte-identical.
+{
+    const parkRaw65 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc65 = MUT === 'yawfixed'
+        ? parkRaw65.replace('yaw: Math.atan2(dx, dz)', 'yaw: 0')
+        : MUT === 'yawflip'
+            ? parkRaw65.replace('yaw: Math.atan2(dx, dz)', 'yaw: Math.atan2(dz, dx)')
+            : parkRaw65
+    const PN65 = pSrc65 === parkRaw65
+        ? { deckWordsAt }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc65).toString('base64'))
+    const rideHeading = (seed) => {
+        const S = lettersAt(seed)
+        return S.map((L, j) => {
+            const P = j === 0 ? DROPIN_CREST : S[j - 1]
+            return Math.atan2(L.x - P.x, L.z - P.z)
+        })
+    }
+    ok('#3941 slice 65 yaw IS the ride line: over seeds 0..23 each deck word\'s yaw === atan2 of the vector from the PREVIOUS station to this one (j = 0 from the drop-in crest) — the lease\'s own ride order, pure seed math; a replayed seed reads the same turn it skate\'d',
+        Array.from({ length: 24 }, (_, seed) => {
+            const W = PN65.deckWordsAt(seed)
+            const H = rideHeading(seed)
+            return W.length === 5 && W.every((w, j) => Math.abs(w.yaw - H[j]) < 1e-9)
+        }).every(Boolean))
+    ok('#3941 slice 65 no word sits side-on any more: FLOOR (ridden west into the far coping) turns west (yaw < −0.9, sin < −0.85); RAIL and DOOR (ridden east out of the pipe) turn east (yaw > 0.9, sin > 0.85); the five north-flowing stations DRAIN TIP FOOT LIP LAND keep slice 64\'s road-text look (|yaw| < 0.25)',
+        Array.from({ length: 24 }, (_, seed) => PN65.deckWordsAt(seed)).every((W) => W.every((w) =>
+            (w.word === 'FLOOR' && w.yaw < -0.9 && Math.sin(w.yaw) < -0.85)
+            || ((w.word === 'RAIL' || w.word === 'DOOR') && w.yaw > 0.9 && Math.sin(w.yaw) > 0.85)
+            || ((w.word === 'DRAIN' || w.word === 'TIP' || w.word === 'FOOT' || w.word === 'LIP' || w.word === 'LAND') && Math.abs(w.yaw) < 0.25))))
+    const simRaw65 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 65 the WP legs back the turns and the sim stays clean: WP i4→i5 drives WEST into the floor, i5→i6 and i6→i7 drive EAST past rail and door — signs matching the paint\'s sines; DROPIN_CREST sits on the deckedge roll-over line (z −29.5, face lane x 5–6); and sim.js never mentions yaw, so both pins stay byte-identical',
+        WP[5].x - WP[4].x < 0 && WP[6].x - WP[5].x > 0 && WP[7].x - WP[6].x > 0
+        && DROPIN_CREST.z === -29.5 && DROPIN_CREST.x >= 5 && DROPIN_CREST.x <= 6
+        && !simRaw65.includes('yaw'))
 }
 
 if (MUT) {

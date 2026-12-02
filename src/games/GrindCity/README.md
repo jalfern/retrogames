@@ -3764,3 +3764,39 @@ every pin.
   difference, so paint on the lip edge can float over a hard crease. K/GAP-lip
   share and TIP/FOOT share unchanged; still no preview flight (the paint is
   the cheap THPS analogue — the flying camera stays parked).
+
+## Slice 65 — READ IT FROM THE SADDLE (per-station yaw)
+
+- **The turn**: `deckWordsAt(seed)` rows grow a `yaw` — the ride heading at
+  each station, measured as the vector from the PREVIOUS station to this one
+  (the lease spells its spots in ride order; j=0's approach is `DROPIN_CREST`
+  (5.5, −29.5), the deckedge roll-over line the drop-in declares). FLOOR is
+  ridden WEST (WP i4→i5 drives to the far coping) so it turns west; RAIL and
+  DOOR turn east out of the pipe; the five north-flowing stations (DRAIN TIP
+  FOOT LIP LAND) keep slice 64's look — their headings are ≈0, so their paint
+  is untouched. The cabinet applies it as `tilt · Rot_y(yaw)`: yaw about the
+  plate's own baked normal (local +y), then the heightfield tilt lands it, so
+  the word turns IN the surface, never leans out of it. Pure seed math like
+  the table itself — a replayed seed reads the same turn it skate'd; sim.js
+  never mentions yaw, so witness 19530/t1035 and searched 33594/t2894 stand
+  byte-identical.
+- **Harness**: grindcheck ALL GREEN (+3 WORDS65 laws: yaw == the ride line
+  over seeds 0..23; no word side-on — FLOOR west, RAIL/DOOR east, north band
+  unchanged; WP legs back the signs and the sim stays clean). Mutants
+  `yawfixed` (yaw pinned to 0) and `yawflip` (atan2 args swapped) caught,
+  2 red each; slice 64's `paintfixed` pattern was re-anchored to the new
+  table body and still dies. `npm run grindyawdrive` (7/7): seed 7 arms all
+  five words crisp at ≤250 ms, page quaternions match the table within
+  0.15 rad, the ride wipes TIP on the face and the west-turned FLOOR wipes
+  exactly where physics pays at the pipe floor, seed 0 poses DRAIN/LIP/LAND
+  north + FLOOR west + DOOR east, zero page errors. `npm run grindyawshot`
+  captures the saddle view (`/tmp/forge/grindyaw-saddle.png`): the attract
+  bot's westbound pass shows FLOOR running along the descent line.
+- **Honest gaps left**: the heading is the lease's ride ORDER, not a
+  per-line projection — the WP witness enters the floor ~11° more northbound
+  than previous-station→FLOOR measures (inside the word's half-width, so the
+  rider still reads the word square, but a per-pass heading would tighten it;
+  WORDS65 pins the signs only). The tilt rides slice 64's coarse ±0.6 m
+  heightfield difference, so paint at a hard crease can float. K/GAP-lip share
+  and TIP/FOOT share unchanged (the next lift — breaking the K↔GAP-arrow lip
+  share needs a NEW driven line, priced on #3941); still no preview flight.

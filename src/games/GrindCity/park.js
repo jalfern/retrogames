@@ -387,9 +387,29 @@ export const leaseCallAt = (seed) => {
 // The words of all three leases draw from eight cans: DRAIN LIP LAND FLOOR
 // DOOR TIP RAIL FOOT — grindcheck WORDS64 shelves them.
 export const PAINT_CANS = ['DRAIN', 'LIP', 'LAND', 'FLOOR', 'DOOR', 'TIP', 'RAIL', 'FOOT']
+// #3941 slice 65 — READ IT FROM THE SADDLE. Slice 64 faced every word north,
+// which suits the five north-flowing stations (drop-in face, lip, landing) but
+// leaves the east-west legs side-on: THE FLOOR is ridden WEST (the line drives
+// to the far coping and out of the pipe) and THE DOOR sits on an eastbound
+// run-out, so those riders crossed their word along its baseline. The bake's
+// frame (art.js) is text-up = travel direction, reading axis = the rider's
+// right, upright for anyone looking along the line — so per station, yaw is
+// simply the ride heading: the vector from the PREVIOUS station to this one
+// (the lease spells its spots in ride order, and the WP legs measure the same
+// way: WP i4→i5 drives west into the floor, i5→i6 east out of the pipe, and
+// WORDS65 cross-checks the signs). j = 0 has no previous station — its
+// approach is the roll-over at the drop-in crest, the coping line the park
+// declares at z −29.5 (deckedge) in the face lane x 5–6 — so the crest is the
+// virtual first waypoint. Pure seed math like the rest: replay reads the paint
+// it skate'd; the sim never sees yaw, both pins byte-identical.
+export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 export const deckWordsAt = (seed) => {
     const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
-    return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j] }))
+    return g.s.map((L, j) => {
+        const P = j === 0 ? DROPIN_CREST : g.s[j - 1]
+        const dx = L.x - P.x, dz = L.z - P.z
+        return { k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Math.atan2(dx, dz) }
+    })
 }
 
 // The gap of the day: fly the trench along +z without touching it.
