@@ -2009,6 +2009,21 @@ const GrindCityGame = () => {
                     allTimeV = false; setAllTime(false)
                     sharedMode = false; setSharedPts(null)
                     lastShareCode = null
+                    // #4510: total forgetting reaches the cabinet's own record.
+                    // The coach marks and the attract-demo tally live OUTSIDE the
+                    // sim (localStorage + view vars), so a reset that left them
+                    // standing let run-to-run view state ride the contract JSON —
+                    // one page's second seed-7 drive saw the first drive's
+                    // restore mark `started` and failed determinism. Same law as
+                    // STORE_KEY above: a harness session starts with no memory.
+                    coachFlags = {}
+                    try { window.localStorage.removeItem(HINTS_KEY) } catch { /* nothing to forget */ }
+                    coachId = null; coachT = 0; coachBurn = {}
+                    demoSeen = {}; demoLit = {}; demoId = null; demoT = 0; demoDoneV = false
+                    setDemoV({ seen: {}, done: false, sealed: 0 })
+                    setCoachCard(false)   // the harness drops in on the deck, not the card
+                    lastRace = null
+                    visSquash = 0; attractV = style0
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
@@ -2024,8 +2039,34 @@ const GrindCityGame = () => {
                 // #3470: the contract's mid-run state save — snapshot packs the
                 // plain sim + pad log, restore resumes the exact tick. One pack
                 // may be restored any number of times (#381 — unpackRun deep-copies).
-                snapshot: () => packRun(sim, inputLog),
-                restore: (p) => { resumeInto(p); return stateOf(sim) },
+                // #4510: the sim was never the whole truth at a tick — the coach's
+                // trick marks and the demo tally live outside it, and tricks land
+                // between snapshot and restore (script pads pop a real ollie), so
+                // a faithful rewind carries a view sidecar `v` and puts those
+                // records back exactly as they were. Bare packs still restore
+                // (legacy shape — they just can't rewind what they don't carry).
+                snapshot: () => ({
+                    r: packRun(sim, inputLog),
+                    v: {
+                        coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
+                        demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, attractV,
+                    },
+                }),
+                restore: (p) => {
+                    resumeInto(p && p.r ? p.r : p)
+                    if (p && p.v) {
+                        // resumeInto retires the flow card with a `started` mark —
+                        // the rewind lands last: the tick is restored, not restarted.
+                        coachFlags = { ...p.v.coachFlags }; persistCoach()
+                        coachId = p.v.coachId; coachT = p.v.coachT; coachBurn = { ...p.v.coachBurn }
+                        demoSeen = { ...p.v.demoSeen }; demoLit = { ...p.v.demoLit }
+                        demoId = p.v.demoId; demoT = p.v.demoT; demoDoneV = p.v.demoDoneV
+                        lastRace = p.v.lastRace ? { ...p.v.lastRace } : null
+                        visSquash = p.v.visSquash; attractV = p.v.attractV
+                    }
+                    return stateOf(sim)
+                },
                 state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
