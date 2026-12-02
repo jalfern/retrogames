@@ -422,18 +422,43 @@ const STARS = []
         const x = (s >>> 8) % 256
         s = (s * 1103515245 + 12345) >>> 0
         const y = (s >>> 8) % 46
-        STARS.push([x, y + 6])
+        s = (s * 1103515245 + 12345) >>> 0
+        const phase = (s >>> 8) % 628 / 100
+        const speed = 0.04 + ((s >>> 8) % 40) / 1000
+        STARS.push([x, y + 6, phase, speed])
     }
 }
 
-export function paintBg(ctx, Wn, Hn) {
+// The classic backdrop: a three-stop gradient, a warm horizon glow the
+// pyramid floats on, and a seeded starfield that twinkles — the one surface
+// that is alive while the heap sits still, so it earns its motion. Geometry
+// (x/y/twinkle rate) is derived from the fixed LCG seed above and never from
+// Math.random, so the frame is a pure function of (tick, geometry) and stays
+// pinnable by qbertcheck.
+export function paintBg(ctx, Wn, Hn, tick = 0) {
     const grd = ctx.createLinearGradient(0, 0, 0, Hn)
     grd.addColorStop(0, '#101040')
     grd.addColorStop(0.7, '#301858')
     grd.addColorStop(1, '#481828')
     ctx.fillStyle = grd
     ctx.fillRect(0, 0, Wn, Hn)
-    for (const [x, y] of STARS) px(ctx, x, y, 1, 1, '#a8a8e0')
+    // warm horizon glow behind the pyramid base — the cabinet's own floor light
+    const glow = ctx.createRadialGradient(Wn / 2, Hn * 0.86, 6, Wn / 2, Hn * 0.86, Wn * 0.58)
+    glow.addColorStop(0, 'rgba(248,128,0,0.34)')
+    glow.addColorStop(0.5, 'rgba(248,88,0,0.14)')
+    glow.addColorStop(1, 'rgba(248,88,0,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, Wn, Hn)
+    // twinkling stars — brightness oscillates by a fixed per-star phase
+    for (let i = 0; i < STARS.length; i++) {
+        const [x, y, phase, speed] = STARS[i]
+        const tw = Math.sin(tick * speed + phase)
+        const a = 0.3 + 0.7 * (0.5 + 0.5 * tw)
+        ctx.globalAlpha = Math.max(0.12, Math.min(1, a))
+        ctx.fillStyle = tw > 0.55 ? '#e8e8ff' : '#a8a8e0'
+        ctx.fillRect(x, y, 1, 1)
+    }
+    ctx.globalAlpha = 1
 }
 
 export function lifeGlyph(ctx, x, y) {
