@@ -154,6 +154,13 @@ export function makeWorld(mapBytes) {
 export const isSea = v => v === 0
 export const isLand = v => v !== 0
 
+// #4487: the grey rock (terrain 3) is the original's mountain — impassable on foot.
+// In Ultima IV (Origin, 1985) you cross Britannia by passes and coasts, never over
+// the peaks; the EGA map paints this tile as grey stone (see ega.js FLAT). Sea boards
+// (a ship), hills/heath/plains walk — only terrain 3 bars the foot. Named, not guessed:
+// the same value the rain-shadow relief calls ROCK and the town/chapel FLAT laws refuse.
+export const isRock = v => v === 3
+
 // Stars: the original map marks dungeons, shrines and moongates with bright
 // 4-arm stars. Detect: a bright core, a solid bright cross at +/-1 and lit
 // arms at +/-2, with dark diagonals to reject thick coastlines.

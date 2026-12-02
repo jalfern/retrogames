@@ -8,13 +8,13 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { inflateRawSync } from 'node:zlib'
 import { plant, pull } from './lib/mutateguard.mjs'
-import { zipRead, makeWorld, findStars, isSea, MAPW, MAP_BYTES } from '../src/games/Britannia/britmap.js'
+import { zipRead, makeWorld, findStars, isSea, isLand, isRock, MAPW, MAP_BYTES } from '../src/games/Britannia/britmap.js'
 import { WX, WX_EPOCH, SNOW_LINE, stormNight, weatherAt, flashAt, flashOnset, isFrozen, reliefBias, ROCK, SHADOW_D, SHADOW_MAX, UPLIFT_MAX, SUMMIT, windOf, driftOf, windNow, WX_WIND_NAME } from '../src/games/Britannia/weather.js'
 import { AMB, AMB_CELL, CELL_DRIFT, ambientAt, rollOf, flockOf, flightOf, progressOf } from '../src/games/Britannia/ambient.js'
 import { FACES, faceFor, walkFrame, drawAvatar } from '../src/games/Britannia/avatar.js'
 import { WARP_LEN, WARP_PEAK, warpActive, warpFlash, warpSwapAt, warpRing, warpMotes } from '../src/games/Britannia/warp.js'
 import { MOONS, PHASES, DAY_TICKS, moonPhase, moonName, phaseLit, PHASE_FLAVOR, gateFlavor, routeDest, ROUTE_OFFSET } from '../src/games/Britannia/moons.js'
-import { shadeAt, mixHex, builtPalette, cobbleBlock } from '../src/games/Britannia/tiles.js'
+import { shadeAt, mixHex, builtPalette, cobbleBlock, TERR } from '../src/games/Britannia/tiles.js'
 import { TOWN_R, FLAT as TOWN_FLAT, townScore, hasCottage, stepVoice } from '../src/games/Britannia/towns.js'
 import { decodeCon, decodeRecord, CON_TERR, FLAT } from '../src/games/Britannia/ega.js'
 import { SWELL_TILE, SWELL_PH, PH_T, crest, crestLane, foam, landSides, foamPatches, SPLAT, splatIntensity, dimples, splashStrikes, SPLAT_GAP, ROUGH_MEMORY, seaRough, crestGain, foamGain, SAIL_DRAG, shipCd, SURF_FLOOR, surfVoice, surfDue } from '../src/games/Britannia/swell.js'
@@ -71,6 +71,10 @@ const MUT = {
     '--mutate-toast-same': { target: 'src/games/Britannia/village.js', from: 'export const townToast = (gi) => TOWN_TOASTS[((gi % TOWN_TOASTS.length) + TOWN_TOASTS.length) % TOWN_TOASTS.length]', to: 'export const townToast = (gi) => TOWN_TOASTS[0]', name: 'all eight towns greet with one line' },
     '--mutate-lamp-dark': { target: 'src/games/Britannia/village.js', from: 'export const lampLit = (tx, ty) => cottageSeed(tx, ty) % 3 !== 0', to: 'export const lampLit = (tx, ty) => false', name: 'every lamp shuttered — the town dies at nightfall' },
     '--mutate-roof-flat': { target: 'src/games/Britannia/village.js', from: 'export const roofShade = (tx, ty) => cottageSeed(tx, ty) % 2', to: 'export const roofShade = (tx, ty) => 0', name: 'one shade for every roof — the shingle variance is gone' },
+    // #4487 mountains: --mutate-rock-free re-opens the peaks (the gap this stage
+    // closes); --mutate-rock-hill makes hills impassable too — hills must stay walk.
+    '--mutate-rock-free': { target: 'src/games/Britannia/index.jsx', from: '} else if (isRock(v)) {', to: '} else if (false) {', name: 'mountains made walkable' },
+    '--mutate-rock-hill': { target: 'src/games/Britannia/britmap.js', from: 'export const isRock = v => v === 3', to: 'export const isRock = v => v === 3 || v === 4', name: 'hills made impassable' },
 }
 const mutKey = Object.keys(MUT).find(k => ARGS.includes(k))
 if (mutKey) {
@@ -1837,6 +1841,33 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     ok(/barrest the way/.test(wIdx) && /enterest the town by its gate/.test(wIdx), 'index.jsx: the wall knocks and the gate threshold both speak')
     ok(/walls: wallTriples\(walls\)/.test(wIdx) && /opens: openTriples\(wallOpens\)/.test(wIdx), 'index.jsx: walls and gates ride the harness state (panel parity)')
     ok(/buildBrickStamps/.test(readFileSync('src/games/Britannia/ega.js', 'utf8')), 'ega.js: BRICK.CON (the held city tileset) is decoded for classic walls')
+}
+
+// #4487 mountain law — the grey peaks bar the foot (Ultima IV, Origin 1985)
+{
+    const idx = readFileSync('src/games/Britannia/index.jsx', 'utf8')
+    ok(isRock(3) === true && isRock(0) === false && isRock(1) === false && isRock(4) === false && isRock(6) === false && isRock(7) === false && isRock(8) === false,
+        'isRock names terrain 3 alone (sea boards, hills/heath/plains/sand/grass walk)')
+    ok(!isSea(3) && isLand(3) && isRock(3), 'terrain 3 is land AND rock — a peak, not water')
+    let rockTiles = 0
+    for (let y = 0; y < MAPW; y++) for (let x = 0; x < MAPW; x++) if (isRock(world.get(x, y))) rockTiles++
+    ok(rockTiles > 200, `real Britannia has mountains to bar the foot (${rockTiles} rock tiles, ${(rockTiles / land * 100).toFixed(1)}% of land)`)
+    // painted where blocked: the mountain tile renders the grey stone palette
+    ok(/^#4c4636/.test(TERR[3][0]), 'the mountain tile renders grey stone (the peak is seen before it is felt)')
+    // never strands: the same set of gates stands on foot whether or not the peaks
+    // bar the way (gates V/VI are isles — the ship's business both ways)
+    const footFree = bfs(gates[0].x, gates[0].y, v => !isSea(v))
+    const footRock = bfs(gates[0].x, gates[0].y, v => !isSea(v) && !isRock(v))
+    const gatesReach = (seen) => gates.filter(g => seen.has(wrap(g.x) + ',' + wrap(g.y))).length
+    ok(gatesReach(footFree) === gatesReach(footRock) && gatesReach(footRock) === 6,
+        `mountains strand no reachable gate: ${gatesReach(footRock)}/8 foot-reachable with rock vs ${gatesReach(footFree)}/8 without (the isles stay the ship's business)`)
+    // no arrival is walled in by rock: every gate keeps a foot exit or its own warp
+    ok(gates.every(g => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const v = world.get(g.x + dx, g.y + dy); return !isSea(v) && !isRock(v) })),
+        'no gate is locked by stone: every landing keeps a foot exit (and the gate to warp on)')
+    ok(/else if \(isRock\(v\)\)/.test(idx), "index.jsx: the pilgrim's foot asks the mountain before it steps")
+    ok(/the mountain barrest the way/.test(idx), 'index.jsx: the first grey mile names the way round')
+    ok(/rockKnocks: S\.rockKnocks\.size/.test(idx), 'index.jsx: mountain knocks ride the harness state (drive parity)')
+    ok(/playSweep\(58, 32/.test(idx) && /playNoise\(0\.14, 0\.12\)/.test(idx), 'index.jsx: the mountain has its own lowest knock (distinct from wall and chapel)')
 }
 
 console.log(fails ? `\nBRITANNIA: ${fails} FAILURES` : '\nBRITANNIA: all checks pass')
