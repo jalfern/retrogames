@@ -435,6 +435,7 @@
     "grindmanspin": "node scripts/grindmanspin.mjs",
     "grindspincoach": "node scripts/grindspincoach.mjs",
     "grindrevertcoach": "node scripts/grindrevertcoach.mjs",
+    "grindfacedrive": "node scripts/grindfacedrive.mjs",
     "grindhold": "node scripts/grindhold.mjs",
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",

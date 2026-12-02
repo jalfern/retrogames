@@ -3480,3 +3480,50 @@ letter A. THPS's letters read along the line you ride; ours read scrambled.
   for a letter tucked in the bowl; the letters stay static fixtures (THPS
   sometimes moves objectives between sessions — that would be a POSITIONS
   re-time, still open).
+## The arrow reads the face (#4464 polish): heading, commitment, price
+
+Slice 58's own honest gaps, filed back as #4464 after slice 58 shipped. THPS's
+arrow reads which way you are POINTED and commits a landing only when the gap
+is actually under the board. Three laws, all surface-only arithmetic in
+`park.js` — the sim never reads the selector.
+
+- **Headings** (`nextObjective`, sixth leg `hdg`, the rider's own heading):
+  grounded in the pit, a north-facing rider (`sin(hdg)` above a 1e-9 epsilon
+  — due south at exactly π is float dust, not north) aims `GAP_LAND`: the
+  north wall rises +2.2 m off the pit floor as a poured bank, land() carries
+  `max(0.94·speed, airVXZ)` up it, and the flat floor (gm < 0.18) takes
+  pushes — while the south rim costs +3.2 m (GAP_LIP itself +4.2). The lip
+  was never the nearer exit for a north-facing stalled rider; slice 58's
+  "second run-up" law stands for south-facing riders and an unreported
+  heading (null hdg reproduces slice 58 exactly).
+- **Commitment needs the gap under the board**: AIRBORNE inside the z
+  corridor over SOLID ground (x outside the trench — both flanks) re-aims the
+  LIP, at any facing; no landing is promised while ground is there. Grounded
+  beside the hole keeps slice 58's unconditional LAND (the pad is reachable
+  on wheels). Airborne OVER the void facing south aims the lip — a backward
+  escape promises the retry spot, not the far pad.
+- **The flicker dies as a corollary**: at a FIXED heading the chip no longer
+  flip-flops over the AIM_AIR margin — north reads LAND through contact and
+  apex, south reads LIP through both. The evidence that changes the answer
+  is now the FACE (continuous through a hop), not the ground/air contact flip.
+- **Close-range price** (cabinet): under 3 m the label drops the metre number
+  (`NEXT GAP`, `NEXT K`) — rounded metres at arm's length hide more than they
+  tell; beyond it the priced form stands (slice 56's prefix untouched).
+  Letters still aim NEAREST, not best — player's call, like THPS (#4464's
+  fifth note: unchanged by design).
+- **Physics byte-identical**: park.js/presentation only; sim.js, planner.js
+  and search.js untouched. Pins stand — witness 19530/t1035.
+- **Honest gaps left**: letter POSITIONS re-time (the big re-ground job,
+  #3941's own); roof flanks −26/−11 measured dead twice (#4464: do not
+  re-probe); a rider beside the hole who ollies straight up will see LAND →
+  LIP → LAND — honest per the commitment law, a small echo of the old
+  flicker, left as the law reads.
+- **Harness**: grindcheck ALL GREEN (+7 rows: pit reads the face (four floor
+  posts × north LAND with independent anchor check, south keeps the lip),
+  due-south epsilon, commit-over-void both flanks × three facings, slice 58
+  survival (beside-hole grounded, null-heading conservatism), flicker-free
+  hops at fixed heading, never-the-void under any evidence × any facing, and
+  the cabinet's sixth leg + reworded ticker + the two-branch label). New
+  mutants `pitface` (heading test inverts) — caught, 2 red — and `freecommit`
+  (committed loses its surface evidence) — caught, 1 red. `pitblind` and
+  `fliplane` still caught.
