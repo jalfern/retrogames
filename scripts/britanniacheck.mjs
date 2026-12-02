@@ -11,7 +11,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { zipRead, makeWorld, findStars, isSea, isLand, isRock, MAPW, MAP_BYTES } from '../src/games/Britannia/britmap.js'
 import { WX, WX_EPOCH, SNOW_LINE, stormNight, weatherAt, flashAt, flashOnset, isFrozen, reliefBias, ROCK, SHADOW_D, SHADOW_MAX, UPLIFT_MAX, SUMMIT, windOf, driftOf, windNow, WX_WIND_NAME } from '../src/games/Britannia/weather.js'
 import { AMB, AMB_CELL, CELL_DRIFT, ambientAt, rollOf, flockOf, flightOf, progressOf } from '../src/games/Britannia/ambient.js'
-import { FACES, faceFor, walkFrame, drawAvatar } from '../src/games/Britannia/avatar.js'
+import { FACES, faceFor, walkFrame, drawAvatar, MATES } from '../src/games/Britannia/avatar.js'
 import { WARP_LEN, WARP_PEAK, warpActive, warpFlash, warpSwapAt, warpRing, warpMotes } from '../src/games/Britannia/warp.js'
 import { MOONS, PHASES, DAY_TICKS, moonPhase, moonName, phaseLit, PHASE_FLAVOR, gateFlavor, routeDest, ROUTE_OFFSET } from '../src/games/Britannia/moons.js'
 import { shadeAt, mixHex, builtPalette, cobbleBlock, TERR } from '../src/games/Britannia/tiles.js'
@@ -23,6 +23,7 @@ import { plotVillage, cottageSeed, villageTriples, KEEP_RING, PLAZA_MIN_TS, door
 import { plotWalls, wallTriples, openTriples } from '../src/games/Britannia/walls.js'
 import { HULL_MAX, STRAIN_STORM, strain, wear, repair, nearestCoast, GROAN_GAP, sailState } from '../src/games/Britannia/hull.js'
 import { START_GOLD, FARE, TRIBUTE, payToll, tribute, moorReach } from '../src/games/Britannia/purse.js'
+import { PARTY, REST, WAKE_CAP, pushWake, resetWake, memberState } from '../src/games/Britannia/company.js'
 
 // Prove-it-can-fail mutants (#1876): --mutate-shrine shrinks SHRINE_DIST to 1
 // (sanctums onto the gate's approach ring), --mutate-block deletes the foot
@@ -75,6 +76,11 @@ const MUT = {
     // closes); --mutate-rock-hill makes hills impassable too — hills must stay walk.
     '--mutate-rock-free': { target: 'src/games/Britannia/index.jsx', from: '} else if (isRock(v)) {', to: '} else if (false) {', name: 'mountains made walkable' },
     '--mutate-rock-hill': { target: 'src/games/Britannia/britmap.js', from: 'export const isRock = v => v === 3', to: 'export const isRock = v => v === 3 || v === 4', name: 'hills made impassable' },
+    // #4491 company: --mutate-party-lone sends the Avatar back out alone (the
+    // gap this stage closes); --mutate-wake-heels folds every companion onto
+    // the leader's own tile — the strung-out file collapses into a heap.
+    '--mutate-party-lone': { target: 'src/games/Britannia/company.js', from: 'export const PARTY = 3', to: 'export const PARTY = 0', name: 'the Avatar walks alone again' },
+    '--mutate-wake-heels': { target: 'src/games/Britannia/company.js', from: 'const slot = wake.length - 1 - (who + 1)', to: 'const slot = wake.length - 1', name: 'every companion trampling the Avatar\'s heels' },
 }
 const mutKey = Object.keys(MUT).find(k => ARGS.includes(k))
 if (mutKey) {
@@ -1868,6 +1874,81 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     ok(/the mountain barrest the way/.test(idx), 'index.jsx: the first grey mile names the way round')
     ok(/rockKnocks: S\.rockKnocks\.size/.test(idx), 'index.jsx: mountain knocks ride the harness state (drive parity)')
     ok(/playSweep\(58, 32/.test(idx) && /playNoise\(0\.14, 0\.12\)/.test(idx), 'index.jsx: the mountain has its own lowest knock (distinct from wall and chapel)')
+}
+
+// #4491 the company — the Avatar never walks alone (Ultima IV, Origin 1985)
+{
+    const idx = readFileSync('src/games/Britannia/index.jsx', 'utf8')
+    const av = readFileSync('src/games/Britannia/avatar.js', 'utf8')
+    // the fellowship: four on the map, three trailing
+    ok(PARTY === 3, 'the fellowship is four: the Avatar plus three companions, as the original\'s map walked')
+    ok(MATES.length === PARTY && new Set(MATES.map(m => m.CLOAK)).size === PARTY && new Set(MATES.map(m => m.HEAD)).size === PARTY && MATES.every(m => m.name && m.TRIM && m.SKIN),
+        'three distinct companions on the shelf (own cloak, trim, skin and headgear each — never a clone of the Avatar)')
+    ok(!/Math\.random|Date\.now|document\./.test(av.slice(av.indexOf('export const MATES'))), 'drawCompanion stays pure canvas ops — seeded art, headless-provable')
+    // bunched at the leader's feet while the wake is short (spawn, landing, warp)
+    const rest0 = resetWake([], 60, 60)
+    const rest = [0, 1, 2].map(w => memberState(rest0, 60, 60, false, 0, w))
+    ok(rest.every((m, i) => m.resting && m.x === 60 + REST[i][0] && m.y === 60 + REST[i][1]),
+        'the party bunches at the leader\'s feet before the trail runs deep (the diamond the map gathers in at rest)')
+    ok(new Set(rest.map(m => m.x + ',' + m.y)).size === PARTY && rest.every(m => m.x !== 60 || m.y !== 60),
+        'companions never stand on the Avatar\'s own tile (no heel-standing heap at rest)')
+    // the wake law: every companion sits on a tile the leader himself stood on.
+    // Replay a fixed march — no dice anywhere, so the trail is pure history.
+    const march = []
+    const w = resetWake([], 20, 20)
+    const path = [[1, 0], [1, 0], [0, 1], [1, 0], [-1, 0], [0, 1], [0, 1], [1, 0], [1, 0], [1, 0], [0, -1], [1, 0]]
+    let cx = 20
+    let cy = 20
+    const seenByLeader = new Set(['20,20'])
+    for (const [dx, dy] of path) {
+        cx = wrap(cx + dx); cy = wrap(cy + dy)
+        if (w[w.length - 1].x === cx && w[w.length - 1].y === cy) continue // a refusal leaves no ghost step
+        pushWake(w, cx, cy)
+        seenByLeader.add(cx + ',' + cy)
+        march.push([cx, cy])
+    }
+    const deep = [0, 1, 2].map(i => memberState(w, cx, cy, true, 5, i))
+    ok(deep.every((m, i) => m.x === w[w.length - 2 - i].x && m.y === w[w.length - 2 - i].y),
+        'every companion stands exactly (i+1) tiles back in the leader\'s own wake')
+    ok(deep.every(m => seenByLeader.has(m.x + ',' + m.y)),
+        'no companion ever occupies a tile the pilgrim has not proved safe')
+    ok(new Set(deep.map(m => m.x + ',' + m.y)).size === PARTY && deep.every(m => m.x !== cx || m.y !== cy),
+        'after a mile the file is strung out: three distinct tiles, none under the Avatar')
+    ok(deep.every((m, i) => i === 0 || (m.x !== deep[i - 1].x || m.y !== deep[i - 1].y)),
+        'the file never doubles back onto itself (single file, first-in-first-walked)')
+    // faces: a mate looks along the trail toward the leader — the file reads walking
+    const turns = resetWake([], 10, 10)
+    pushWake(turns, 10, 9); pushWake(turns, 11, 9)
+    ok(memberState(turns, 11, 9, true, 1, 0).face === 'right' && memberState(turns, 11, 9, true, 1, 1).face === 'up',
+        'the trailing mates face along the path toward the pilgrim (right at the corner, up the lane behind)')
+    ok(memberState([{ x: 1, y: 5 }, { x: 0, y: 5 }, { x: 255, y: 5 }], 255, 5, true, 1, 0).face === 'left',
+        'the seam reads true: a mate at x=0 has the leader at x=255 one tile west, and faces him')
+    // refusals leave no ghost steps; boarding and warps reform the company
+    const before = w.length
+    pushWake(w, cx, cy)
+    ok(w.length === before, 're-pressing the same tile leaves no phantom footstep in the wake')
+    const marchLen = w.length // resetWake works in place — bank the march length before collapsing w
+    const aboard = resetWake(w, 100, 100)
+    ok(aboard.length === 1 && memberState(aboard, 100, 100, false, 0, 0).resting,
+        'the wake collapses to the leader on board and warp — the company reforms at the far side, not marooned')
+    // determinism + cap
+    const wA = resetWake([], 20, 20)
+    const wB = resetWake([], 20, 20)
+    for (const [dx, dy] of path) { cx = wrap(cx + dx); cy = wrap(cy + dy); pushWake(wA, cx, cy); pushWake(wB, cx, cy) }
+    ok(JSON.stringify(wA) === JSON.stringify(wB) && wA.length === marchLen,
+        'the wake is deterministic: the same march replays tile-identical (replay and RL-friendly)')
+    const capped = resetWake([], 0, 0)
+    for (let i = 1; i <= WAKE_CAP + 60; i++) pushWake(capped, wrap(i), 0)
+    ok(capped.length === WAKE_CAP, `the wake caps at ${WAKE_CAP} tiles (a long march never grows the trail)`)
+    const capMates = [0, 1, 2].map(i => memberState(capped, wrap(WAKE_CAP + 60), 0, true, 3, i))
+    ok(capMates.every(m => !m.resting), 'even at cap the file walks the wake, never the rest diamond')
+    // wiring pins: the real game records, reforms, hides and paints the company
+    ok(/pushWake\(S\.trail, nx, ny\)/.test(idx), 'index.jsx: every footstep is recorded in the wake')
+    ok((idx.match(/seedWake\(S\)/g) || []).length >= 5, `index.jsx: the company forms up at spawn, start, reset, landing, warp and the DEV seats (${(idx.match(/seedWake\(S\)/g) || []).length} sites)`)
+    ok(/resetWake\(S\.trail, nx, ny\)/.test(idx), 'index.jsx: boarding collapses the wake — the company goes below decks with the hull')
+    ok(/mates: S\.ship \|\| S\.warp \? null/.test(idx), 'index.jsx: the company rides the warp and the ship out of sight, as the swirl and the hull should')
+    ok(/drawCompanion\(ctx, q\.m\.face/.test(idx), 'index.jsx: the companions are painted on foot, back-to-front around the Avatar')
+    ok(/wakeLen: S\.trail\.length/.test(idx), 'index.jsx: the wake rides the harness state (drive parity)')
 }
 
 console.log(fails ? `\nBRITANNIA: ${fails} FAILURES` : '\nBRITANNIA: all checks pass')
