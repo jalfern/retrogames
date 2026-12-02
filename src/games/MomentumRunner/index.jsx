@@ -82,11 +82,17 @@ const paintBack = (ctx, c, P, tick, zone) => {
     const horizon = (f, base) => base - c.y * f * 0.45
     if (zone === 0) {
         // far: a low moon + a dim distant skyline
-        ctx.fillStyle = 'rgba(200,230,255,0.85)'
-        circle(ctx, VIEW_W * 0.84 - c.x * 0.05, 44 - c.y * 0.03, 15); ctx.fill()
-        ctx.fillStyle = 'rgba(140,180,220,0.25)'
-        circle(ctx, VIEW_W * 0.84 - c.x * 0.05 - 5, 40 - c.y * 0.03, 5); ctx.fill()
-        ctx.fillStyle = P.sky1
+        const mx = VIEW_W * 0.84 - c.x * 0.05, my = 44 - c.y * 0.03
+        const mg = ctx.createRadialGradient(mx - 4, my - 4, 2, mx, my, 16)
+        mg.addColorStop(0, 'rgba(240,248,255,0.95)')
+        mg.addColorStop(0.62, 'rgba(200,225,250,0.55)')
+        mg.addColorStop(1, 'rgba(140,180,220,0.08)')
+        ctx.fillStyle = mg; circle(ctx, mx, my, 15); ctx.fill()
+        ctx.strokeStyle = P.glow + '0.30)'; ctx.lineWidth = 1
+        circle(ctx, mx, my, 15); ctx.stroke()
+        ctx.fillStyle = 'rgba(140,180,220,0.22)'
+        circle(ctx, mx - 5, my - 4, 4.5); ctx.fill()
+        ctx.fillStyle = 'rgba(120,160,205,0.30)'
         for (const b of bgSet(zone, 'far', 26, 11)) {
             const sx = b.x - c.x * 0.14; if (sx < -60 || sx > VIEW_W + 60) continue
             const h = 30 + b.h * 90
@@ -455,10 +461,10 @@ const MomentumGame = () => {
             const ph = wheelAng
             // local under-glow: keeps the neon halo but leaves the core's colour
             // exact, so the paint-check can prove the body is really here
-            const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 16)
-            hg.addColorStop(0, 'rgba(102,246,255,0.38)')
+            const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 10)
+            hg.addColorStop(0, 'rgba(102,246,255,0.30)')
             hg.addColorStop(1, 'rgba(102,246,255,0)')
-            ctx.fillStyle = hg; circle(ctx, 0, 0, 16); ctx.fill()
+            ctx.fillStyle = hg; circle(ctx, 0, 0, 10); ctx.fill()
             if (p.mode === 'air' || p.rolling) {
                 // curled into a glowing ball
                 ctx.fillStyle = HERO_DARK; circle(ctx, 0, 0, BODY_R); ctx.fill()
@@ -558,16 +564,24 @@ const MomentumGame = () => {
                 // below the deck line — the sim's spatial contract sees none of it.
                 const depth = botCl - Math.max(py1, py2)
                 if (depth > 52) {
+                    // a soft neon haze fading down from the deck, so the void
+                    // reads as a place, not a flat gap
+                    const hazeTop = Math.max(py1, py2)
+                    const haze = ctx.createLinearGradient(0, hazeTop, 0, botCl)
+                    haze.addColorStop(0, 'rgba(0,0,0,0)')
+                    haze.addColorStop(1, P.glow + '0.12)')
+                    ctx.fillStyle = haze
+                    ctx.fillRect(px1, hazeTop, px2 - px1, depth)
                     const rail = (y0, lw, col, off, pat) => {
                         ctx.setLineDash([pat, pat * 1.6])
                         ctx.lineDashOffset = off
                         ctx.strokeStyle = col; ctx.lineWidth = lw
                         ctx.beginPath(); ctx.moveTo(px1, py1 + y0); ctx.lineTo(px2, py2 + y0); ctx.stroke()
                     }
-                    rail(40, 2, P.glow + '0.16)', -(tick * 1.7) % 42, 16)
-                    rail(62, 1.5, 'rgba(150,165,195,0.11)', -(tick * 0.9) % 42, 16)
+                    rail(40, 2, P.glow + '0.26)', -(tick * 1.7) % 42, 16)
+                    rail(62, 1.5, 'rgba(150,165,195,0.18)', -(tick * 0.9) % 42, 16)
                     ctx.setLineDash([])
-                    ctx.strokeStyle = P.seam; ctx.lineWidth = 1
+                    ctx.strokeStyle = 'rgba(150,180,220,0.26)'; ctx.lineWidth = 1.5
                     for (let wx = Math.ceil(x1 / 56) * 56; wx < x2; wx += 56) {
                         const px = wx - dx0, ptop = yAt(wx) - dy0 + 10
                         ctx.beginPath(); ctx.moveTo(px, ptop); ctx.lineTo(px, ptop + 54); ctx.stroke()
