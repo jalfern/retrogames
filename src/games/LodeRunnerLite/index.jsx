@@ -97,6 +97,7 @@ const LodeRunnerLiteGame = () => {
         let bgDirty = true
 
         const art = buildArt()                    // every sprite/tile, runtime-generated
+        let vignette = null                         // lazy, paint-time only
         const ANIM_MS = 450                        // crumble/refill cosmetic window
         const animAt = new Map()                   // cell index -> { kind, t0 }
         const movedT = new WeakMap()               // entity -> { x, y, t } for run frames
@@ -354,6 +355,16 @@ const LodeRunnerLiteGame = () => {
         // ---------------------------------------------------------------- paint ----
         const paintBg = () => {
             bgx.fillStyle = art.wallPattern || (art.wallPattern = bgx.createPattern(art.wall, 'repeat'))   // #4022: dark masonry, not a flat fill
+            bgx.fillRect(0, 0, PXW, PXH)
+            // a subtle bottom-dark vignette over the hall: the vault deepens
+            // toward the floor (paint-only, no sim). Every pixel stays ≤ the
+            // navy's sum and the hue stays blue-dominant.
+            if (!vignette) {
+                vignette = bgx.createLinearGradient(0, 0, 0, PXH)
+                vignette.addColorStop(0.5, 'rgba(5, 7, 15, 0)')
+                vignette.addColorStop(1, 'rgba(5, 7, 15, 0.55)')
+            }
+            bgx.fillStyle = vignette
             bgx.fillRect(0, 0, PXW, PXH)
             const src = screenRef.current === 'attract' && demoG ? demoG : gs
             const now = performance.now()
