@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -218,8 +218,8 @@ const MESSAGES = [
     'THE ARROW HUNTS YOUR NEXT LETTER · FOLLOW IT AND THE LINE WRITES ITSELF',
     'THE GAP ARROW MARKS THE LIP · OVER THE HOLE IT FINDS YOUR LANDING',
     'GROUNDED IN THE PIT? THE ARROW READS YOUR FACE · FACING NORTH, THE WALL IS YOUR WAY OUT',
-    'S-K-A-T-E READS THE DRAIN · COMMIT THE DROP-IN — K RIDES THE LIP, POP IT',
-    'THE WORD MOVES HOUSE — S RIDES THE TIP, THE DRAIN OR THE FOOT · YOUR SEED PICKS',
+    'S-K-A-T-E SITS WHERE THE LINE RIDES — EVERY LEASE SPELLS THE WORD IN RIDE ORDER',
+    'THE WHOLE WORD MOVES HOUSE — TIP, DRAIN OR FOOT RE-SITS S-K-A-T-E · READ THE DROP-IN CALL',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
@@ -333,6 +333,11 @@ const GrindCityGame = () => {
         // #3941 slice 61 — the session chip: which drop-in moment this seed
         // parked the word's first letter at (THE TIP / THE DRAIN / THE FOOT)
         smove: { current: null },
+        // #3941 slice 63 — READ YOUR LEASE: the one-shot drop-in card (tag +
+        // the lease's whole word, station by station)
+        lease: { current: null },
+        leaseTag: { current: null },
+        leaseLine: { current: null },
         // #3941 slice 56 — the objective arrow: THPS's screen hardware, which
         // way to the next letter (and the gap once S-K-A-T-E is spelled)
         nx: { current: null },
@@ -594,6 +599,9 @@ const GrindCityGame = () => {
         let loopSeen = {}
         let loopSealT = 0
         let sealN = 0
+        // #3941 slice 63 — READ YOUR LEASE: timer for the one-shot drop-in
+        // lease card (seconds; presentation-only, same lineage as the seal card)
+        let leaseCallT = 0
         const demoMark = (id) => {
             // the riding bot did the beat at its own gate — pending proof. The
             // chip keeps its demoFloor seconds, then retires (frame law).
@@ -830,6 +838,9 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
+            // #3941 slice 63 — READ YOUR LEASE: a new run is a new lease —
+            // announce where the word lives before the first trick.
+            leaseCallT = 3.2
             // #3941 slice 11: dropping in retires the flow card — the coach
             // chips teach the rest by standing at the park.
             if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }
@@ -1513,6 +1524,27 @@ const GrindCityGame = () => {
                 const sealEl = hud.coach.current
                 if (sealEl) { sealEl.textContent = 'ALL SEVEN IN ONE LINE — YOUR TURN'; sealEl.style.opacity = 1 }
             }
+            // #3941 slice 63 — READ YOUR LEASE: the drop-in lease card. THPS
+            // reads you the objectives before the session; the park shouts it
+            // once here — the lease tag and its whole word, station by station
+            // — then steps aside and lets the chip keep naming it (slice 61).
+            // View-loop timer only, seal-card lineage: the sim never sees it,
+            // so both pins stay byte-identical.
+            if (leaseCallT > 0) {
+                leaseCallT -= DT
+                const cw = hud.lease.current
+                if (cw) {
+                    if (leaseCallT > 0 && screenRef.current === 'play' && sim) {
+                        const c63 = leaseCallAt(sim.seed)
+                        if (hud.leaseTag.current) hud.leaseTag.current.textContent = c63.tag
+                        if (hud.leaseLine.current) hud.leaseLine.current.textContent = c63.line
+                        cw.style.opacity = Math.min(1, leaseCallT / 0.7).toFixed(3)
+                    } else {
+                        cw.style.opacity = '0'
+                        leaseCallT = 0
+                    }
+                }
+            }
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
             // #4359: the push-kick channel — same gate as the push sfx above,
@@ -2066,6 +2098,12 @@ const GrindCityGame = () => {
                                 <span data-q="next-arrow-glyph" className="inline-block">➤</span>
                                 <span data-q="next-arrow-label" className="ml-1" />
                             </div>
+                        </div>
+                        {/* #3941 slice 63 — lease card: one shot per run at drop-in,
+                            naming where this seed hung the word, whole roster under it */}
+                        <div ref={hud.lease} data-q="lease-call" className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 whitespace-nowrap rounded border border-[#ffd35e]/50 bg-black/55 px-4 py-1.5 text-center drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
+                            <div ref={hud.leaseTag} data-q="lease-tag" className="text-lg font-black italic tracking-[0.22em] text-[#ffd35e] sm:text-2xl" />
+                            <div ref={hud.leaseLine} data-q="lease-line" className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]" />
                         </div>
                         {/* Goal/trick banner: below the checklist + inset on phones so it
                             never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}

@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -59,7 +59,8 @@ if (MUTI > -1 && !MUT) {
         'arrownext', 'fliplane', 'pitblind',
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
-        'wordstay', 'sdetached', 'lettershift']
+        'wordstay', 'sdetached', 'lettershift',
+        'rosterlie', 'callhome']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7348,8 +7349,9 @@ const WORDS62 = {
         && sRow59.z < -20 && sRow59.x > 4 && sRow59.y > 1
         && /s\.score \+= 50/.test(simRaw59))
     const cab59 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 59 the cabinet teaches the drain on its own ticker line',
-        cab59.includes('S-K-A-T-E READS THE DRAIN'))
+    ok('#3941 slice 59 the cabinet teaches the drain on its own ticker line (slice 63 re-homed the wording honestly: since slice 62 the word spells at EVERY lease, so the line now teaches the ride-order spell instead of the home drain — the teaching stands, the half-truth died)',
+        cab59.includes('S-K-A-T-E SITS WHERE THE LINE RIDES')
+        && cab59.includes('EVERY LEASE SPELLS THE WORD IN RIDE ORDER'))
 }
 
 // ── #3941 slice 60 — K RIDES THE LIP: time pickups to their tricks ────────
@@ -7556,10 +7558,66 @@ const WORDS62 = {
         `7:${v3tip.score}/t${v3tip.t} 5:${v3foot.score}/t${v3foot.t} 33594:${v3home.score}/t${v3home.t}`)
     const cab61 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s lease (slice 62: the chip says WORD — the whole word moved, not just S)',
-        cab61.includes('THE WORD MOVES HOUSE')
+        cab61.includes('WHOLE WORD MOVES HOUSE')
         && cab61.includes('lettersAt(vst.seed)')
         && cab61.includes('data-q="session-spot"')
         && cab61.includes("'WORD @ ' + sessionTagAt(st.seed)"))
+}
+
+// ── #3941 slice 63 — READ YOUR LEASE: the names are physics, the card is seed ──
+// Slice 62 moved the word; slice 63 says it out loud. Every lease carries a
+// five-station roster, and it is NOT a free string: each name must equal what
+// stationName() derives from PHYSICS constants — exit-row identity = DOOR,
+// GAP_LIP = LIP, the north landing deck (the z-band holding GAP_LAND z=12 and
+// the home A row z=13) = LAND, the pipe floor plate = FLOOR, the pipe-exit
+// lip = RAIL, the drop-in-face z bands = TIP/DRAIN/FOOT. That is the word's
+// first NAMING law — painted name == steered spot (the WP-anchor story as a
+// law, not a comment). The drop-in card rides pure seed derivation: the same
+// seed reads the same card, and the sim never sees any of it.
+{
+    const parkRaw63 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc63 = MUT === 'rosterlie'
+        ? parkRaw63.replace("spots: ['TIP', 'LAND'", "spots: ['TIP', 'LIP'")
+        : MUT === 'callhome'
+            ? parkRaw63.replace('tag: g.tag, line: g.s.map', 'tag: SESSIONS[0].tag, line: SESSIONS[0].s.map')
+            : parkRaw63
+    const PN63 = pSrc63 === parkRaw63
+        ? { SESSIONS, stationName, leaseCallAt, sessionTagAt, LETTERS, GAP_LIP, GAP_LAND }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc63).toString('base64'))
+    ok('#3941 slice 63 painted name == steered spot: all fifteen stations answer to the name stationName() derives from their own physics — spots[j] === stationName(station[j]) on every lease — and the constants read right themselves: the exit row is DOOR, GAP_LIP is LIP, GAP_LAND (z=12) and the home A row (z=13) share the LAND deck — no label can lie about the park',
+        PN63.SESSIONS.length === 3
+        && PN63.SESSIONS.every((g) => g.spots.length === 5
+            && g.s.every((L, j) => PN63.stationName(L) === g.spots[j]))
+        && PN63.stationName(PN63.LETTERS[4]) === 'DOOR'
+        && PN63.stationName(PN63.GAP_LIP) === 'LIP'
+        && PN63.stationName(PN63.GAP_LAND) === 'LAND'
+        && PN63.stationName({ x: 5, z: 13, y: 1.1 }) === 'LAND',
+        PN63.SESSIONS.map((g) => g.s.map((L, j) => `${g.spots[j]}@${PN63.stationName(L)}`).join(' ')).join(' | '))
+    ok('#3941 slice 63 three rosters, one word: DRAIN reads S DRAIN · K LIP · A LAND · T FLOOR · E DOOR (home — K on the pop, slice 60 whole); TIP and FOOT re-sit the descent — S opens at the roll-over or is earned at the FOOT, K moves onto the LANDING (K marks a committed moment in every lease, slice 60\'s law wearing new boots), A sits FLOOR, T sits RAIL, and E holds the DOOR everywhere',
+        PN63.SESSIONS.map((g) => g.spots.join(' ')).join(' | ')
+        === 'DRAIN LIP LAND FLOOR DOOR | TIP LAND FLOOR RAIL DOOR | FOOT LAND FLOOR RAIL DOOR')
+    ok('#3941 slice 63 the card reads the lease: over seeds 0..23 leaseCallAt tags the SAME lease the word stands on (tag === sessionTagAt === SESSIONS[seed%3].tag) and prints its roster in ride order — five tokens, letter j of SKATE with station j of the pinned table, one phone-safe line ≤ 64 chars; pure seed math, replay reads the card it skate\'d on',
+        Array.from({ length: 24 }, (_, seed) => {
+            const c = PN63.leaseCallAt(seed)
+            const g = PN63.SESSIONS[seed % 3]
+            const toks = c.line.split(' · ')
+            return c.tag === PN63.sessionTagAt(seed) && c.tag === g.tag
+                && toks.length === 5
+                && toks.every((tok, j) => tok === 'SKATE'[j] + ' ' + g.spots[j])
+                && c.line.length <= 64
+        }).every(Boolean))
+    const cab63 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw63 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 63 the cabinet reads it and the sim stays clean: the drop-in card is wired (lease-call/lease-tag/lease-line), armed on every fresh run (leaseCallT = 3.2 in startGame, not resumeInto), painted from leaseCallAt(sim.seed) in the view loop — sim.js never mentions the card, so both pins stay byte-identical — and the ticker now teaches the WHOLE word: the slice-61 S-only line and the DRAIN-only "K RIDES THE LIP" claim are dead',
+        cab63.includes('data-q="lease-call"')
+        && cab63.includes('data-q="lease-tag"')
+        && cab63.includes('data-q="lease-line"')
+        && cab63.includes('leaseCallT = 3.2')
+        && cab63.includes('leaseCallAt(sim.seed)')
+        && !cab63.includes('S RIDES THE TIP, THE DRAIN OR THE FOOT')
+        && !cab63.includes('K RIDES THE LIP, POP IT')
+        && cab63.includes('READ THE DROP-IN CALL')
+        && !simRaw63.includes('leaseCall'))
 }
 
 if (MUT) {

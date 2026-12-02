@@ -3665,3 +3665,44 @@ every pin.
   WORD @ <lease> but no callout announces the shift at run start; the anchor
   tables still point at the home LETTERS rows (harmless: every rotated
   station lies on the same physical lines the anchors steer).
+
+### Slice 63 — READ YOUR LEASE (the names are physics; the park reads it aloud)
+
+- **Park** (`park.js`): every lease carries a five-station ROSTER beside its
+  letters — DRAIN `S DRAIN · K LIP · A LAND · T FLOOR · E DOOR`, TIP
+  `S TIP · K LAND · A FLOOR · T RAIL · E DOOR`, FOOT `S FOOT · K LAND ·
+  A FLOOR · T RAIL · E DOOR`. The names are not free strings:
+  `stationName(L)` derives each name from PHYSICS CONSTANTS — exit-row
+  identity (`LETTERS[4]`) = DOOR, `GAP_LIP` = LIP, the landing-deck z-band
+  (`LAND_Z0/Z1`, holding `GAP_LAND` z=12 and the home A row z=13) = LAND,
+  `PIPE_FLOOR` (-35,-3.8) and `PIPE_RAIL` (-27,-2.7) = FLOOR/RAIL, and the
+  drop-in-face z bands (`FACE_TIP_Z`/`FACE_FOOT_Z`) = TIP/DRAIN/FOOT. That is
+  the anchors' "painted == steered" story at last as a LAW, not a comment
+  (slice 62's honest gap #4 — partly: the WP tables still *reference* home
+  LETTERS rows; what is newly pinned is that the NAMES describe the rides).
+  `leaseCallAt(seed)` is pure seed math like `lettersAt` — the same seed reads
+  the same card a replay skate'd on.
+- **Cabinet** (`index.jsx`): a one-shot drop-in card names the lease and prints
+  its whole word (view-loop timer `leaseCallT`, seal-card lineage — the sim
+  never sees it, both pins byte-identical; armed in `startGame`, NOT
+  `resumeInto`, so a resumed run doesn't re-read a lease already read). The
+  slice-61 chip keeps naming it after the card fades. Two stale ticker lines
+  died honestly: "K RIDES THE LIP, POP IT" was home-only since slice 62, and
+  "S RIDES THE TIP…" still taught slice 61's one-letter move — the ticker now
+  teaches the WHOLE word and points at the new call.
+- **Harness**: grindcheck ALL GREEN (+4 laws: painted name == steered spot on
+  all fifteen stations and the constants reading right themselves; the three
+  pinned rosters; `leaseCallAt` == the layout the word stands on over 24
+  seeds, phone-safe ≤ 64 chars; the cabinet wired + sim purity + the dead
+  lines stay dead). `cab59` re-homed its pin honestly — it had pinned a line
+  slice 62 made half-true. New mutants `rosterlie` (TIP K named LIP while it
+  rides GAP_LAND) caught 2 red and `callhome` (card always reads DRAIN)
+  caught 1 red. Headless drive: seeds 1/2/3 show the right tag + roster at
+  drop-in, poll-fade to 0, chip unchanged, zero page errors.
+- **Honest gaps left**: the card teaches by telling, not by riding — THPS
+  shows the objective LIST with camera hints, and there is still no preview
+  flight of the stations; the ticker names the leases but no line in the park
+  is marked with its station word (painting the roster onto the deck at the
+  stations themselves is the next honest step); K and the GAP arrow still share
+  the lip point (slice 60 gap, unchanged); TIP/FOOT still share K/A/T (opening
+  only, physics-fixed as measured in slice 62).
