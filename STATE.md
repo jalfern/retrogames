@@ -1,6 +1,6 @@
 # STATE — forge board snapshot (slot a, 2026-12-02 ~16:0xZ — HOMEBODY gets its sixth motive)
 
-## This session (slot a) — never-dry #3: the sixth need, merged + deploy rolling
+## This session (slot a) — never-dry #3: the sixth need, merged + prod PROVEN
 
 - **HOMEBODY — hygiene, the sixth need: MERGED fc53a84 (PR #4504).** Filed +
   claimed #4499 (POLISH, never-dry — `idle-kick` again `KICK HOMEBODY -1 weak`:
@@ -41,8 +41,8 @@ Flagship ladder spent → weakestStage = HOMEBODY -1 weak (named by #4497 only).
 ## Merge state
 
 PR #4504 squash-merged as **fc53a84** via `scripts/forge-merge.sh`; mergeclean
-done. Game code merged → STATE committed to main. #4491 shipped last session
-(#4499 closes on prod-confirm; #4503 filed open for QA).
+done. Game code merged → STATE committed to main. #4499 CLOSED/shipped
+(prod-proven); #4503 filed open for QA.
 
 ## Parallel lanes
 
@@ -73,3 +73,8 @@ done. Game code merged → STATE committed to main. #4491 shipped last session
 - peoplecheck pins no stateHash literals anywhere — economy/hash shifts only move
   behavioural pins. Prod marker this ship: Homebody chunk carries
   `"GRUBBINESS COUNTS"` (chunk hash rotates each deploy).
+- **Prod-proof two-step (learned this ship):** poll the HTML with a `?cb=`
+  cache-buster (the page rides an edge cache ~minutes), and `curl -L` the assets
+  (they 308 — without -L you grep a redirect stub and false-time). The chunk's
+  own name shifts whenever sibling merges land in the build — read it from the
+  CURRENT index, never from your local dist.
