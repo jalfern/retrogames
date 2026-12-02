@@ -21,7 +21,8 @@ import { containMap } from '../../utils/fitCanvas'
 import { zipRead, makeWorld, findStars, isSea, isRock, MAPW } from './britmap.js'
 import { WX, WX_NAME, WX_WIND_NAME, windNow, driftOf, weatherAt, flashAt, flashOnset, isFrozen, reliefBias } from './weather.js'
 import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } from './ambient.js'
-import { faceFor, walkFrame, drawAvatar } from './avatar.js'
+import { faceFor, walkFrame, drawAvatar, drawCompanion } from './avatar.js'
+import { PARTY, pushWake, resetWake, memberState } from './company.js'
 import { WARP_LEN, warpFlash, warpRing, warpMotes, warpSwapAt } from './warp.js'
 import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock } from './tiles.js'
 import { townScore, stepVoice } from './towns.js'
@@ -117,12 +118,47 @@ const BritanniaGame = () => {
             walled: new Set(), // towns whose stone the pilgrim has felt (wall knock)
             rockKnocks: new Set(), // #4487: distinct mountain tiles he has tried to climb
             entered: new Set(), // towns whose gate he has walked through
+            trail: [], // #4491: the wake — tiles the pilgrim stood on, oldest first
             wind: windNow(0, seed >>> 0), // #1853: the day's first pressure reading
             splat: -99, // #1829: last tick the sea spoke a drop
             hull: HULL_MAX, worn: 0, groan: -99, // #1829 hazard: strain on the planks (integer + fraction) + groan throttle
             gold: START_GOLD, day: 0, // #2345 purse: the original's 250, and the day whose tithe has already been paid
             coins: null, purseFlash: 0, // #2351: the toll made seen — coin arc + HUD flash (cosmetic, never hashed)
         })
+
+        // #4491: is the foot free here? The wake-seed asks the same refusals the
+        // step chain makes (sea boards, rock bars, and the three stone tables
+        // knock) — so the company never forms on ground the pilgrim cannot stand.
+        const footFree = (x, y) => {
+            const v = terrainAt(x, y)
+            if (isSea(v) || isRock(v)) return false
+            const k = x + ',' + y
+            return !shrineBlock.has(k) && !villageBlock.has(k) && !wallBlock.has(k)
+        }
+        // seedWake: the fellowship forms up behind wherever the leader next
+        // stands — spawn, landing, the far side of a warp. The chain walks
+        // neighbour-to-neighbour through free land, so every companion sits on
+        // a tile a pilgrim's foot could reach; thin ground (an isle) simply
+        // bunches the file short instead of stretching it into the sea.
+        const seedWake = (st) => {
+            resetWake(st.trail, st.x, st.y)
+            const chain = []
+            let cx = st.x
+            let cy = st.y
+            const used = new Set([cx + ',' + cy])
+            while (chain.length < PARTY) {
+                const nxt = [[0, -1], [-1, 0], [1, 0], [0, 1]]
+                    .map(([dx, dy]) => [((cx + dx) % MAPW + MAPW) % MAPW, ((cy + dy) % MAPW + MAPW) % MAPW])
+                    .find(([nx, ny]) => footFree(nx, ny) && !used.has(nx + ',' + ny))
+                if (!nxt) break
+                chain.push({ x: nxt[0], y: nxt[1] })
+                used.add(nxt[0] + ',' + nxt[1])
+                cx = nxt[0]
+                cy = nxt[1]
+            }
+            st.trail.unshift(...chain.reverse())
+            return st
+        }
 
         const load = async () => {
             const res = await fetch(`${import.meta.env.BASE_URL}games/ultima4.jsdos`)
@@ -151,6 +187,7 @@ const BritanniaGame = () => {
             wallBlock = wallBlockMap(walls)
             openBy = new Map(wallOpens.map((o) => [o.x + ',' + o.y, o.gi]))
             S = fresh(0)
+            seedWake(S) // #4491: the company forms at the pilgrim's back before the first frame
             S.camX = S.x * TILE; S.camY = S.y * TILE
             // #2770: the contract publishes only now — the first state() is
             // drivable, the first step advances. Input that arrived during the
@@ -292,6 +329,7 @@ const BritanniaGame = () => {
                 if (!S.warp.swapped && warpSwapAt(age)) {
                     const g = gates[S.warp.dest]
                     S.x = g.x; S.y = g.y; S.ship = false
+                    seedWake(S) // #4491: the whole fellowship rides the moonlight — they reform at the far gate
                     S.warp.swapped = true
                     S.visited.add(S.warp.dest)
                     audioController.playSweep(200, 900, 0.5, 'sine', 0.22)
@@ -350,6 +388,7 @@ const BritanniaGame = () => {
             if (S.ship) {
                 if (!isSea(v)) {
                     S.ship = false; S.x = nx; S.y = ny; S.cd = SHIP_CD
+                    seedWake(S) // #4491: the company steps ashore with him and forms up on the sand
                     S.face = faceFor(dx, dy); S.anim++
                     audioController.playNoise(0.2, 0.12)
                     S.toast = 90; S.toastMsg = "Thou stepp'st ashore."
@@ -432,6 +471,7 @@ const BritanniaGame = () => {
                     // deck as the keel goes in, so the payment reads with sound off.
                     S.coins = { ox: nx - dx, oy: ny - dy, dx, dy, t: 0 }
                     S.ship = true; S.x = nx; S.y = ny; S.cd = shipCd(seaRough(nx, ny, S.tick, S.seed, terrainAt), SHIP_CD)
+                    resetWake(S.trail, nx, ny) // #4491: aboard, the company goes below — the hull is the sprite
                     // #1829 hazard: the first leg strains too — her keel is in the
                     // water the moment she's boarded. Cannot finish her (a boarded
                     // hull is at least a plank; ashore she repairs every tick), so
@@ -466,6 +506,7 @@ const BritanniaGame = () => {
                 }
             } else {
                 S.x = nx; S.y = ny; S.cd = WALK_CD
+                pushWake(S.trail, nx, ny) // #4491: the wake records the step; the company retraces it
                 const oi = openBy.get(nx + ',' + ny)
                 if (oi !== undefined && !S.entered.has(oi)) {
                     // POLISH: crossing the threshold reads — the gap in the
@@ -803,10 +844,27 @@ const BritanniaGame = () => {
                 }
                 ctx.restore()
             } else {
+                // #4491: the fellowship walks with the Avatar — drawn back-to-front
+                // so the file reads with depth: mates above him first, then the
+                // pilgrim, then any companion bunched at his feet. Relative-to-him
+                // placement (wrap-aware), so a seam never flings a mate off-map.
+                const WD = d => ((d + MAPW / 2) % MAPW + MAPW) % MAPW - MAPW / 2
+                const mates = S.warp ? [] : Array.from({ length: PARTY }, (_, w) => {
+                    const m = memberState(S.trail, S.x, S.y, S.cd > 0, S.anim, w)
+                    return { w, mx: px + WD(m.x - S.x) * TILE, my: py + WD(m.y - S.y) * TILE, m }
+                })
+                const drawMate = (q) => {
+                    ctx.save()
+                    ctx.translate(q.mx, q.my)
+                    drawCompanion(ctx, q.m.face, q.m.frame, q.m.frame ? Math.sin(t / 5 + q.w) * 1.2 : 0, q.w)
+                    ctx.restore()
+                }
+                for (const q of mates) if (q.my < py) drawMate(q)
                 ctx.save()
                 ctx.translate(px, py)
                 drawAvatar(ctx, S.face, walkFrame(S.anim, S.cd > 0), S.cd > 0 ? Math.sin(t / 5) * 1.2 : 0)
                 ctx.restore()
+                for (const q of mates) if (q.my >= py) drawMate(q)
             }
             // #2351: the toll's stage, seen before the step. Aboat waits off
             // the first sea tile in the pilgrim's face — at the waterline when
@@ -1301,6 +1359,7 @@ const BritanniaGame = () => {
             // replays this exact Britannia. No pin -> the classic seed-0 world.
             const pin = seedFromQuery()
             S = fresh(pin != null ? pin >>> 0 : 0)
+            seedWake(S) // #4491: the fellowship starts with the pilgrim — the original never walked alone
             // the goal is also the first thing the new pilgrim is told (#1352)
             S.toast = 300; S.toastMsg = 'GOAL: find and ride all eight moongates'
             setMode('play')
@@ -1391,7 +1450,7 @@ const BritanniaGame = () => {
             exposeGame({
                 id: 'britannia',
                 buttons: ['up', 'down', 'left', 'right', 'a'],
-                reset: (seed = 0) => { if (S) { S = fresh(seed >>> 0); setMode('play'); } return exports_state() },
+                reset: (seed = 0) => { if (S) { S = fresh(seed >>> 0); seedWake(S); setMode('play'); } return exports_state() },
                 tick: (pad) => { if (S) step(pad); return exports_state() },
                 state: exports_state,
                 canvas: () => canvas,
@@ -1436,6 +1495,13 @@ const BritanniaGame = () => {
                     opens: openTriples(wallOpens),
                     wallKnocks: S.walled.size,
                     rockKnocks: S.rockKnocks.size, // #4487: distinct mountains the pilgrim has bumped
+                    // #4491: the company — each mate's tile + face, null when the hull
+                    // or the warp holds them out of sight; wakeLen for panel parity
+                    mates: S.ship || S.warp ? null : Array.from({ length: PARTY }, (_, w) => {
+                        const m = memberState(S.trail, S.x, S.y, S.cd > 0, S.anim, w)
+                        return [m.x, m.y, m.face]
+                    }),
+                    wakeLen: S.trail.length,
                     gatesEntered: S.entered.size,
                     warping: !!S.warp, warpFlash: S.warp ? warpFlash(S.tick - S.warp.t0) : 0, warpDest: S.warp ? S.warp.dest : -1,
                     moon: moonPhase(S.tick),
@@ -1453,10 +1519,10 @@ const BritanniaGame = () => {
                 step: n => { for (let i = 0; i < n; i++) step({}) },
                 press: (k) => { held.add(k) },
                 release: (k) => { held.delete(k) },
-                teleport: i => { const g = gates[i]; if (g) { S.x = g.x; S.y = g.y; S.visited.add(i); if (S.visited.size >= gates.length) S.done = true } },
+                teleport: i => { const g = gates[i]; if (g) { S.x = g.x; S.y = g.y; seedWake(S); S.visited.add(i); if (S.visited.size >= gates.length) S.done = true } },
                 setTime: t => { S.tick = t },
                 setGold: g => { S.gold = Math.max(0, g | 0) }, // #2345: drive the refusal
-                goTo: (x, y) => { S.x = ((x % MAPW) + MAPW) % MAPW; S.y = ((y % MAPW) + MAPW) % MAPW; S.cd = 0 }, // #4487: seat the pilgrim beside a peak for the foot-refusal drive
+                goTo: (x, y) => { S.x = ((x % MAPW) + MAPW) % MAPW; S.y = ((y % MAPW) + MAPW) % MAPW; S.cd = 0; seedWake(S) }, // #4487: seat the pilgrim beside a peak for the foot-refusal drive
             }
             mountDbg({
                 title: 'BRITANNIA',

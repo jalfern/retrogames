@@ -10,7 +10,7 @@
 import { readFileSync } from 'fs'
 import { launchChrome } from './lib/chromeboot.mjs'
 import { Report } from './lib/harness.mjs'
-import { zipRead, makeWorld, isSea } from '../src/games/Britannia/britmap.js'
+import { zipRead, makeWorld, isSea, isRock } from '../src/games/Britannia/britmap.js'
 import { seaRough } from '../src/games/Britannia/swell.js'
 import { wear, HULL_MAX } from '../src/games/Britannia/hull.js'
 import { routeDest, moonName, DAY_TICKS } from '../src/games/Britannia/moons.js'
@@ -612,6 +612,92 @@ await page.screenshot({ path: '/tmp/forge/britannia-shrine.png' })
         rock.before.x === 128 && rock.before.y === 88 && rock.b1.x === 128 && rock.b1.y === 88, JSON.stringify(rock))
     r.check('#4487 the bump is counted once, and a re-press into the same peak adds none',
         rock.b1.knock === 1 && rock.b2.knock === 1, JSON.stringify(rock))
+}
+
+// #4491 the company — the fellowship walks, sails and warps with the Avatar.
+// Real keys only for the walking; every claim is read from the live state.
+{
+    // gate menus freeze the arrows (a door to selection, not movement) — the
+    // pilgrim lives beside one at spawn and after every teleport. Walk, but
+    // strike Z whenever the menu steals the keys.
+    const dismiss = async () => { const s = await st(); if (s.gate >= 0) { await page.keyboard.press('KeyZ'); await sleep(80); return st() } return s }
+    await page.evaluate(() => { window.__game.reset(0) })
+    await sleep(250)
+    const sp = await dismiss()
+    const formation = sp.mates && sp.mates.length === 3 &&
+        new Set(sp.mates.map(m => m[0] + ',' + m[1])).size === 3 &&
+        sp.mates.every(m => Math.abs(m[0] - sp.x) <= 3 && Math.abs(m[1] - sp.y) <= 3 && (m[0] !== sp.x || m[1] !== sp.y))
+    r.check('#4491 the company is formed at the pilgrim\'s back at spawn (three distinct tiles within three, none under him)', formation, JSON.stringify({ x: sp.x, y: sp.y, mates: sp.mates }))
+    // walk six steps with real keys, steering whichever way is open, and read
+    // the file string out along the exact tiles the leader just stood on
+    const hist = [[sp.x, sp.y]]
+    const DIRS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']
+    let dirPoll = 0
+    for (let moved = 0; moved < 6; moved++) {
+        let stepped = false
+        for (let d = 0; d < 4 && !stepped; d++) {
+            const key = DIRS[(dirPoll + d) % 4]
+            const b = await dismiss()
+            await pressFor(key, (s) => s.x !== b.x || s.y !== b.y, 900)
+            const a = await st()
+            if (a.x !== b.x || a.y !== b.y) {
+                stepped = true
+                dirPoll = (DIRS.indexOf(key) + 1) % 4 // next move tries fresh from the last that worked
+                hist.push([a.x, a.y])
+            }
+        }
+        if (!stepped) break
+    }
+    const ws = await dismiss()
+    const deepEnough = hist.length >= 4
+    const slotOK = deepEnough && ws.mates && ws.mates.every((m, i) => {
+        const want = hist[hist.length - 2 - i]
+        return want && m[0] === want[0] && m[1] === want[1]
+    })
+    r.check(`#4491 after ${hist.length - 1} real steps the file sits exactly (i+1) tiles back in the leader's wake`,
+        slotOK, JSON.stringify({ hist, mates: ws.mates }))
+    const safeTiles = ws.mates && ws.mates.every(m => !isSea(world.get(m[0], m[1])) && !isRock(world.get(m[0], m[1])))
+    r.check('#4491 no companion ever stands on sea or stone — the wake only carries ground the pilgrim proved',
+        safeTiles, JSON.stringify(ws.mates))
+    // sail: the fellowship goes below decks — mates vanish aboard, reform on
+    // sand. Route follows the drive's own law: gate V west, fifteen land tiles,
+    // open sea past x~219 (a menu whirls beside the gate — Z holds the keys).
+    await page.evaluate(() => window.__britanniaTest.teleport(5))
+    let board = await st()
+    {
+        const t0 = Date.now()
+        while (!board.ship && Date.now() - t0 < 12000) {
+            await dismiss()
+            await page.keyboard.down('ArrowLeft'); await sleep(150); await page.keyboard.up('ArrowLeft')
+            await sleep(120)
+            board = await st()
+        }
+    }
+    r.check('#4491 aboard, the company rides out of sight (mates null while the hull is the sprite)',
+        board.ship && board.mates === null, JSON.stringify({ ship: board.ship, x: board.x, y: board.y, mates: board.mates }))
+    {
+        const t0 = Date.now()
+        while (board.ship && Date.now() - t0 < 12000) {
+            await page.keyboard.down('ArrowRight'); await sleep(150); await page.keyboard.up('ArrowRight')
+            await sleep(130)
+            board = await st()
+        }
+    }
+    const ashore = board
+    const reform = !ashore.ship && ashore.mates && ashore.mates.length === 3 &&
+        new Set(ashore.mates.map(m => m[0] + ',' + m[1])).size === 3 &&
+        ashore.mates.every(m => Math.abs(m[0] - ashore.x) <= 3 && Math.abs(m[1] - ashore.y) <= 3 && !isSea(world.get(m[0], m[1])))
+    r.check('#4491 stepping ashore, the whole fellowship reforms on solid ground about the pilgrim',
+        reform, JSON.stringify({ x: ashore.x, y: ashore.y, mates: ashore.mates }))
+    // warp: the moonlight carries the party — a gate-seated teleport reforms the file at the far side
+    await page.evaluate(() => window.__britanniaTest.teleport(3))
+    await sleep(80)
+    const far = await st()
+    const farOK = far.mates && far.mates.length === 3 &&
+        new Set(far.mates.map(m => m[0] + ',' + m[1])).size === 3 &&
+        far.mates.every(m => Math.abs(m[0] - far.x) <= 3 && Math.abs(m[1] - far.y) <= 3)
+    r.check('#4491 the moon-gate seats the whole fellowship at the far side (no companion left behind at the old gate)',
+        farOK, JSON.stringify({ x: far.x, y: far.y, mates: far.mates }))
 }
 
 // restart path stays clean
