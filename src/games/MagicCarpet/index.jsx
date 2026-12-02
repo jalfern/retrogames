@@ -896,7 +896,11 @@ const MagicCarpetGame = () => {
             ctx.textAlign = 'right'
             ctx.fillText(String(gs.score).padStart(6, '0'), W - 2, y0 + 11)
             ctx.textAlign = 'left'
-            if (toast > 0) {
+            // #2568: attract owns ONE caption line (attract.js narrates the
+            // live demo) — the play-mode toast must not double-speak on the
+            // title screen. Countdown still drains so a stale toast never
+            // flashes the first frame of play.
+            if (toast > 0 && screenRef.current !== 'attract') {
                 const a = toast > 120 ? 1 : toast / 120
                 ctx.globalAlpha = a
                 ctx.fillStyle = '#ffe9a0'
@@ -905,8 +909,8 @@ const MagicCarpetGame = () => {
                 ctx.fillText(toastMsg, W / 2, 24)
                 ctx.textAlign = 'left'
                 ctx.globalAlpha = 1
-                if (!pausedRef.current) toast--
             }
+            if (!pausedRef.current && toast > 0) toast--
             if (gs.wizSlow > 0) {
                 ctx.globalAlpha = 0.08
                 ctx.fillStyle = '#8040ff'
@@ -1083,13 +1087,16 @@ const MagicCarpetGame = () => {
             plaque(W - SEL.zw, 'next')
             ctx.textAlign = 'center'
             ctx.font = 'bold 8px monospace'
+            // The floating WATCH pill (HTML, bottom:24%) sits below this
+            // block — keep both lines ABOVE it so nothing is hidden behind
+            // the CTA. Plaques stay in the sim's thumb-sized zone.
             ctx.fillStyle = '#0e1a38'
-            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2 + 1, 141)
+            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2 + 1, 124)
             ctx.fillStyle = '#ffd860'
-            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2, 140)
+            ctx.fillText(`WORLD ${selCur + 1} OF ${LEVELS.length} — ${LEVELS[selCur].name}`, W / 2, 123)
             ctx.font = '5px monospace'
             ctx.fillStyle = 'rgba(232, 200, 96, 0.8)'
-            ctx.fillText('ARROWS OR TAP THE ARROWS PICK A WORLD · ANY KEY GOES', W / 2, 150)
+            ctx.fillText('ARROWS OR TAP THE ARROWS PICK A WORLD · ANY KEY GOES', W / 2, 134)
             ctx.textAlign = 'left'
         }
 
