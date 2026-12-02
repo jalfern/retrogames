@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, deckWordsAt, parkHeight } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, deckWordsAt, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -1617,11 +1617,13 @@ const GrindCityGame = () => {
                 // a carved word bends along the line instead of lying at one
                 // frozen angle. Rebuilt only when the seed changes (restart /
                 // replay swap); during a lease the arc is a constant.
-                // #3941 slice 68 — and each vertex is seated onto parkHeight
-                // (art.seatWordGeometry → park.wordSeatDy) so the plate HUGS
-                // the concrete: no hairline float off the kicker crest, no sunk
-                // edge at the pipe wall. Anchor (0,0) seats 0 — the centre pose
-                // every WORDS64–67 law pins is untouched; only the rim follows.
+                // #3941 slice 68 — and each vertex is seated (art.seatWordGeometry
+                // → park.wordSeatDy) so the plate HUGS the concrete: no hairline
+                // float off the kicker crest, no sunk edge at the pipe wall.
+                // Slice 69 re-targets the seat onto meshHeightAt — the 0.8 m
+                // triangulation buildPark draws — so what sits CLEAR is CLEAR of
+                // the surface the player actually sees; the anchor pays only the
+                // centre's own sag (bit-zero on plaza flats).
                 if (d.seed !== vst.seed) {
                     const gA = seatWordGeometry(arcWordGeometry(W.arc.map((a) => a - W.yaw)), W)
                     d.mesh.geometry.dispose()
@@ -2057,10 +2059,10 @@ const GrindCityGame = () => {
                         }
                         return o
                     })(),
-                    // #3941 slice 68 — seat residuals straight off the page
-                    // geometry: the largest |vertex − parkHeight − CLEAR| over
-                    // the plate's own vertices. Proves the cabinet actually
-                    // BAKED the hug (not just park's mirror math).
+                    // #3941 slice 68 (69: mesh target) — seat residuals straight
+                    // off the page geometry: the largest |vertex − meshHeightAt −
+                    // CLEAR| over the plate's own vertices. Proves the cabinet
+                    // baked the hug against the DRAWN surface.
                     resid: (() => {
                         const pos = d.mesh.geometry.getAttribute('position')
                         d.mesh.updateMatrixWorld()
@@ -2068,7 +2070,7 @@ const GrindCityGame = () => {
                         for (let i = 0; i < pos.count; i++) {
                             TMPV.set(pos.getX(i), pos.getY(i), pos.getZ(i))
                             d.mesh.localToWorld(TMPV)
-                            mx = Math.max(mx, Math.abs(TMPV.y - parkHeight(TMPV.x, TMPV.z) - 0.05))
+                            mx = Math.max(mx, Math.abs(TMPV.y - meshHeightAt(TMPV.x, TMPV.z) - 0.05))
                         }
                         return Math.round(mx * 10000) / 10000
                     })(),

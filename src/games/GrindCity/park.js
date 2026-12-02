@@ -489,27 +489,59 @@ export const deckWordsAt = (seed) => {
     return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j], arc: A[j] }))
 }
 
-// #3941 slice 68 — HUG THE CONCRETE: per-vertex seating for a word plate.
-// Slices 64–67 posed each plate as a RIGID plane: centre on parkHeight + CLEAR,
-// attitude from the coarse ±0.6 m chord normal (SEAT_E). A chord matches the
-// ground at its two sample points and nowhere else — measured (rule 8: measure
-// before you judge), the rigid RAIL plate sinks 1.4 cm at the pipe wall and the
-// LIP plate on the kicker's ss² crest floats +3.7 cm at its near edge: hairline
-// gaps a player reads as a leaning sign, not spray paint. The fix is the same
-// trick the roof chevron already uses (art.buildRoofLine samples parkHeight per
-// vertex): lift each baked plate vertex onto the surface it covers.
+// #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
+// per-vertex seating for a word plate. Slices 64–67 posed each plate as a
+// RIGID plane: centre on parkHeight + CLEAR, attitude from the coarse ±0.6 m
+// chord normal (SEAT_E). A chord matches the ground at its two sample points
+// and nowhere else — measured, the rigid RAIL plate sank 1.4 cm at the pipe
+// wall and the LIP plate floated +3.7 cm at the kicker's ss² crest. Slice 68
+// lifted each vertex onto parkHeight (the analytic surface physics rides);
+// slice 69 re-targeted the solve onto meshHeightAt — the 0.8 m triangulation
+// the renderer actually shows — because the analytic hug still left FLOOR
+// buried 4.5 mm inside a pipe facet and LIP floating 66 mm at the crest.
 // wordSeatDy(W, lx, lz) answers the LOCAL +y offset (along the plate's baked
 // normal) that puts the vertex covering local (lx, 0, lz) exactly CLEAR above
-// parkHeight at its world position. The pose is reconstructed here — the SAME
-// math index.jsx runs (chord normal at SEAT_E, then yaw about local +y, in the
-// same multiply order) — in plain JS, so grindcheck WORDS68 audits the exact
-// formula the cabinet bakes: anchor (0,0) seats 0 by construction (every
-// slice-64 law about the posed centre stands untouched), one refinement pass
+// meshHeightAt at its world position. The pose is reconstructed here — the
+// SAME math index.jsx runs (chord normal at SEAT_E, then yaw about local +y,
+// in the same multiply order) — in plain JS, so grindcheck WORDS69 audits the
+// exact formula the cabinet bakes: flats keep the byte-zero anchor (mesh ==
+// park there), slopes pay the centre's sag correction; one refinement pass
 // re-samples x/z at the lifted point (the tilt tilts the horizontal too).
 // Seed math like everything here: seats are pure functions of the station, so
 // a replayed seed hugs the same concrete it skate'd; the sim never sees them.
 export const SEAT_E = 0.6
 export const SEAT_CLEAR = 0.05
+// #3941 slice 69 — HUG THE DRAWN PARK: seats must clear the surface the
+// player SEES, not the analytic ideal physics rides. The ground mesh samples
+// parkHeight on this grid (art.buildPark imports these constants — one
+// triangulation, structurally) and flat-facets between nodes; measured on
+// 0.05 m before choosing, the analytic hug left FLOOR buried −4.5 mm under
+// the drawn pipe on every lease (hidden paint), RAIL −4.5 mm on two, LIP
+// −23 mm at the wall and +66 mm floating at the crest. meshHeightAt(x,z) is
+// the mesh's own piecewise-linear surface — same cells, same d–b diagonal,
+// same node heights — so seating against it lands 0.00 mm everywhere the
+// plates live. Where the plaza is flat the mesh equals parkHeight EXACTLY
+// (constant interpolation of a constant), so flats still seat nothing.
+// Beyond the drawn park there is no mesh; the ideal stands.
+export const MESH_RANGE = BOUND + 4
+export const MESH_STEP = 0.8
+export function meshHeightAt(x, z) {
+    if (Math.abs(x) > MESH_RANGE || Math.abs(z) > MESH_RANGE) return parkHeight(x, z)
+    const n = Math.ceil((MESH_RANGE * 2) / MESH_STEP)
+    const i = Math.min(Math.floor((x + MESH_RANGE) / MESH_STEP), n - 1)
+    const j = Math.min(Math.floor((z + MESH_RANGE) / MESH_STEP), n - 1)
+    const fx = (x + MESH_RANGE) / MESH_STEP - i
+    const fz = (z + MESH_RANGE) / MESH_STEP - j
+    const xa = -MESH_RANGE + i * MESH_STEP, za = -MESH_RANGE + j * MESH_STEP
+    const va = parkHeight(xa, za)
+    const vb = parkHeight(xa, za + MESH_STEP)
+    const vd = parkHeight(xa + MESH_STEP, za)
+    const ve = parkHeight(xa + MESH_STEP, za + MESH_STEP)
+    // buildPark's quads split a(d,b) and e(b,d) — shared diagonal d–b:
+    return fx + fz <= 1
+        ? va + (vd - va) * fx + (vb - va) * fz
+        : ve + (vb - ve) * (1 - fx) + (vd - ve) * (1 - fz)
+}
 export function wordSeatDy(W, lx, lz) {
     const nX = parkHeight(W.x + SEAT_E, W.z) - parkHeight(W.x - SEAT_E, W.z)
     const nZ = parkHeight(W.x, W.z + SEAT_E) - parkHeight(W.x, W.z - SEAT_E)
@@ -526,7 +558,11 @@ export function wordSeatDy(W, lx, lz) {
     const R11 = 1 - 2 * (x * x + z * z)
     const R12 = 2 * (y * z - w * x)
     const H0 = parkHeight(W.x, W.z) + SEAT_CLEAR
-    const solve = (px, pz) => (parkHeight(px, pz) + SEAT_CLEAR - H0 - R10 * lx - R12 * lz) / R11
+    // slice 69: the target is the DRAWN surface — the rigid centre pose (H0)
+    // stays the slice-64 parkHeight pose, but each vertex seats CLEAR above
+    // meshHeightAt, the triangulation the renderer actually shows. On flats
+    // this is word-for-word slice 68 (the two surfaces coincide there).
+    const solve = (px, pz) => (meshHeightAt(px, pz) + SEAT_CLEAR - H0 - R10 * lx - R12 * lz) / R11
     const X = W.x + (1 - 2 * (y * y + z * z)) * lx + 2 * (x * z + w * y) * lz
     const Z = W.z + 2 * (x * z - w * y) * lx + (1 - 2 * (x * x + y * y)) * lz
     // fixed-point lift: the lift rides the normal, so it nudges x/z too (tilt
