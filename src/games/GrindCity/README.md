@@ -3581,3 +3581,56 @@ THPS objectives sit where the trick happens; K now does too.
   still costs a stamps re-ground and a searched-pin re-run — THPS-style
   per-session objective moves stay open); the strip and chip still round
   distances to metres (#4464's subject).
+
+## The word moves house (#3941 slice 61): per-session objective spots
+
+THPS charges every new session a park whose objectives have SHIFTED — same
+five, new places, so each restart re-teaches where the word lives. Slice 61
+opens the per-session job with the tenant chosen by proof, not taste: **S is
+the one letter no driven line anchors** (slice 60's eleven-anchor law pins
+K/A/T/E into WP/WP_RAIL/WP_SPOT/WP_V3 through LIT), so S is the only spot
+that can move without bending a steering line — and an unbent line keeps
+every pin.
+
+- **`park.SESSIONS`** — three curated layouts, and the seed is the lease:
+  `lettersAt(seed)` indexes them by `seed % 3`. **THE TIP** parks S just off
+  the roll-over (5.4, −28.5, +1.1) — the word opens the instant you commit,
+  witness t29; **THE DRAIN** is slice 59's mid-descent home (t72), identity
+  frozen: layout 0 IS the exported `LETTERS` object; **THE FOOT** parks S at
+  the ramp's bottom (6.2, −21.8, +1.1) — earned all the way down, t102.
+  K ≡ GAP_LIP, T ≡ pipe floor and the A/E anchors ride in every layout; the
+  slice-59 earned-S law (off the pad, mid-descent, +1.1) holds per layout.
+- **A moved tenant, not a moved line — BY PROOF**: S banks +50 identity-free
+  and no decision reads a bank tick, so the ride cannot feel S moving. The
+  eight-seed drive (7/1/5/3/42/2/33594/19530 — all three layouts) is
+  byte-identical: witness **19530/t1035**, K/A/T/E stamped 261/332/868/1034,
+  S-K-A-T-E, win. The searched line re-runs on a moving park: **33594/t2894**
+  at a TIP seed AND a DRAIN seed. Only S's stamp moves — 29/72/102, ≥25
+  ticks apart, seed-invariant per layout.
+- **Cabinet** (`index.jsx`): the letter meshes re-pose from `lettersAt(seed)`
+  every render tick (painted == ridden, and it survives restart/ghost/replay
+  without touching any `makeGame` call site); a HUD chip under the strip
+  names the lease — `S @ THE TIP`; the ticker teaches it: THE WORD MOVES
+  HOUSE — S RIDES THE TIP, THE DRAIN OR THE FOOT · YOUR SEED PICKS. Seeds
+  come from `freshSeed()` per run, so a player restarts into a shifted word
+  without ever touching a URL; `?seed=` pins one for probes and replays
+  (share-codec: layout = f(seed), no new state in the save).
+- **Harness**: grindcheck ALL GREEN (+7 rows: table law incl. K≡lip per
+  layout + S posture + identity-freeze, earned-S per layout, the seed-as-
+  lease law, the eight-seed ride byte-freeze, the three-stamp spacing, the
+  searched pin on TIP+DRAIN, the cabinet wiring) and the s59 stamp row
+  re-grounded per layout (S: 29/72/102 by seed % 3). New mutants
+  `wordstay` (lettersAt frozen on layout 0) caught 2 red; `sdetached` (TIP's
+  spot slid 4 m east off the descent line — the word never banks, the ride
+  never wins) caught 3 red. `wordscramble` 4, `freespawn` 2, `klip` 2 all
+  still stand. Browser: live probe 6/6 (chip names TIP/FOOT/DRAIN for seeds
+  1/2/3, the TIP spot banks at (5.4,−28.5) on the live page, ticker line
+  seen, zero page errors); grindhold 6/6.
+- **Honest gaps left**: the moving word is currently ONE letter — K/A/T/E
+  are anchored into the driven lines, so rotating them means re-grounding
+  those tables per layout (the machinery now exists: SESSIONS + lettersAt;
+  the per-layout WP builders + re-grounded commit stamps are the next
+  slice's job); the session chip names the lease but never announces the
+  move at run start (no one-shot callout yet); the attract's random seed
+  shows all three spots but the attract overlay doesn't say which; K and
+  the GAP arrow still share the lip point (slice 60 gap, unchanged).

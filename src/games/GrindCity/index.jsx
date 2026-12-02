@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -219,6 +219,7 @@ const MESSAGES = [
     'THE GAP ARROW MARKS THE LIP · OVER THE HOLE IT FINDS YOUR LANDING',
     'GROUNDED IN THE PIT? THE ARROW READS YOUR FACE · FACING NORTH, THE WALL IS YOUR WAY OUT',
     'S-K-A-T-E READS THE DRAIN · COMMIT THE DROP-IN — K RIDES THE LIP, POP IT',
+    'THE WORD MOVES HOUSE — S RIDES THE TIP, THE DRAIN OR THE FOOT · YOUR SEED PICKS',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
@@ -329,6 +330,9 @@ const GrindCityGame = () => {
         score: { current: null }, time: { current: null }, combo: { current: null },
         msg: { current: null }, mult: { current: null }, flash: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
+        // #3941 slice 61 — the session chip: which drop-in moment this seed
+        // parked the word's first letter at (THE TIP / THE DRAIN / THE FOOT)
+        smove: { current: null },
         // #3941 slice 56 — the objective arrow: THPS's screen hardware, which
         // way to the next letter (and the gap once S-K-A-T-E is spelled)
         nx: { current: null },
@@ -1521,14 +1525,24 @@ const GrindCityGame = () => {
             // #3941 slice 56: the one the arrow is hunting breathes brighter —
             // the world mirror of the HUD chip, so eyes on the park still find
             // the objective without lifting to the strip.
-            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y, vst.heading)
+            // #3941 slice 61 — the word moves house: the meshes ride the
+            // session's OWN layout (park.SESSIONS by seed), so every restart
+            // re-spells S-K-A-T-E at new spots. Reposed per frame: it is a
+            // handful of assignments, it survives restart/ghost/replay without
+            // touching any of the twelve makeGame call sites, and the sim's
+            // bank loop reads the same lettersAt(seed) — painted == ridden.
+            const lay61 = lettersAt(vst.seed)
+            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y, vst.heading, lay61)
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
+                const L = lay61[i]
+                l.sp.position.set(L.x, L.y + 0.6, L.z)
+                l.glow.position.copy(l.sp.position)
                 const got = vst.letters['SKATE'[i]]
                 const target = got ? 0.001 : 1
                 const s0 = l.sp.scale.x + (target - l.sp.scale.x) * 0.2
                 l.sp.scale.setScalar(s0)
-                l.glow.intensity = got ? 0 : (nxT && nxT.kind === 'letter' && nxT.k === LETTERS[i].k)
+                l.glow.intensity = got ? 0 : (nxT && nxT.kind === 'letter' && nxT.k === lay61[i].k)
                     ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
             })
 
@@ -1812,6 +1826,9 @@ const GrindCityGame = () => {
             if (hud.letters.current) {
                 hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
             }
+            // #3941 slice 61 — the word moves house: name this session's spot
+            // for S so the player reads WHY the strip lights earlier or later.
+            if (hud.smove.current) hud.smove.current.textContent = 'S @ ' + sessionTagAt(st.seed)
             if (hud.gap.current) hud.gap.current.style.color = st.gapDone ? '#ffd35e' : 'rgba(255,255,255,.35)'
             if (hud.tgt.current) hud.tgt.current.style.color = st.goalsDone.score ? '#ffd35e' : (st.score >= SCORE_GOAL ? '#ffd35e' : 'rgba(255,255,255,.5)')
             if (hud.gem.current) {
@@ -2037,6 +2054,7 @@ const GrindCityGame = () => {
                             <div ref={hud.letters} className="font-bold tracking-[0.2em]">
                                 <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>
                             </div>
+                            <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" />
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
                             <div ref={hud.tgt} className="font-bold">◇ SCORE {SCORE_GOAL}</div>
                             <div ref={hud.gem} className="font-bold" />
