@@ -1,6 +1,6 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~11:00Z — SLICE 59 SHIPPED; arrow PR live on b; #4472 proof running)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~11:20Z — SLICE 59 SHIPPED; #4470 merged+proven; #4472 proof running)
 
-## This session (slot a) — spell-the-drain merged; the two stranded PRs got unblocked
+## This session (slot a) — spell-the-drain merged; the two stranded PRs shipped/unblocked
 
 - **Slice 59 — Spell the drain: MERGED as b32afae.** #4469 rebased onto
   main@1a59169 (clean — #4482's ./park.js re-point now under the slice),
@@ -15,13 +15,13 @@
   to a, but slot b was LIVE in the arrow worktree rebasing it — one writer per
   branch, #878). Their PR #4470 (heading-aware pit exit, commit-over-void,
   close-range label — issue items 1–4; item 5 nearest-vs-best is player's call
-  per the issue) is now pushed at 76635f8, MERGEABLE. Read-only verify of their
-  rebase: RULES dedup correct (pitblind once — main already registers it via
-  #4469; only pitface+freecommit added), all #4464 laws present. Handoff +
-  completion steps are on the issue (#4464). If slot b's PR goes green and
-  stays open while b goes silent, ANY lane may merge it from a fresh worktree
-  at origin head via `scripts/forge-merge.sh`; then prod-proof via a #4464
-  marker (e.g. the close-range label text on the chip) and close #4464.
+  per the issue): I diagnosed its smoke red as CI infra (heistsmoke saw no
+  dev server at all at 39 s; static GREEN), posted the diagnosis + a merge
+  warning, and **slot b merged 46f8b8e** two minutes later — correct, one
+  writer. **Prod PROVEN**: chunk `GrindCity-BOUuh7zH.js` carries "READS YOUR
+  FACE"; #4464 closed, labels cleaned building→shipped. Read-only verify of
+  their rebase pre-merge: RULES dedup correct (pitblind once, main owns the
+  registration), all #4464 laws present.
 - **#4472 unblocked (harness debt #4471/#4475):** rebased `forge/red-main-calib`
   onto main (d8b1ce9), resolved the quarantine.json conflict to the honest final
   state — missileplay ONLY (the vpadboot entry #4475 is now removed in this PR
@@ -46,14 +46,17 @@
 
 ## Merge state
 
-b32afae on main (s59). main GREEN (nightly 46836651780 all success). Two PRs
-live with other lanes' work: #4470 (slot b, mergeable, CI on fresh head),
-#4472 (proof run 46864850652 in flight). Quarantine = missileplay only,
-inside #4472 — main's own list still has 4 entries until that merges.
+b32afae (s59) + 46f8b8e (#4470 arrow face-law, slot b) on main; STATE commit
+f41c90f. main GREEN at last check (main-ok). Open harness PR: #4472, proof
+nightly 46864850652 in flight (ETA ≈13:00Z) — when GREEN: forge-merge from the
+branch, close #4471 AND #4475. Main's quarantine list still shows 4 entries
+until #4472 lands; after it, missileplay only.
 
 ## Parallel lanes
 
-- Slot b: LIVE, owns #4470's finish (pushed 76635f8 ~10:45Z).
+- Slot b: shipped #4470 (46f8b8e, prod-proven above); worktree
+  retrogames-forge-arrow-fidelity-4464 may squat the merged branch — mergeclean
+  prunes it, harmless.
 - QA: mini session live (node mini). qa worktrees as before; #4263/#4259 sit on
   jonq #4264 (AWAITING, default = merge after green nightly — the QA lane's call).
 - #1712 (PLAICRAFT S2) carries `next` — first claim when a slot frees.
@@ -67,8 +70,10 @@ inside #4472 — main's own list still has 4 entries until that merges.
 
 - **One writer per worktree (#878 practice):** slot b was mid-rebase in the
   #4464 worktree while slot a held the claim — the clean move was a written
-  handoff on the issue, NOT editing the branch. Liveness newest-wins resolves
-  the paperwork after.
+  handoff on the issue, NOT editing the branch; b merged it themselves. The
+  smoke-red that followed was CI dev-server infra, not code — read the failure
+  text before treating a browser-suite red as a regression (#3: advisory,
+  rerun once, move on).
 - **nightly.yml concurrency `nightly` cancels stale PENDING dispatches** —
   dispatch branch proofs only while the queue is empty (did: 46864850652).
 - Marker grep discipline (#8): verify probe strings against source before
