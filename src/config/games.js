@@ -1274,6 +1274,10 @@ export const GAMES = [
 
     {
         path: '/viper-pit',
+        // #4502: the attract copy (y≈0.92H), the select/bout bottom band and the
+        // shell footer (y≈0.91-0.95H) are two bottom-centre texts — the footer
+        // paints straight over them (Frogger #3436 / garden-guard #4258 precedent).
+        footer: 'none',
         pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'glass fighter: A punches, B kicks, GUARD sits beside them; specials are one direction + button after the motion · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-26',
