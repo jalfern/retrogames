@@ -81,10 +81,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // cold-boot rhythm so the ORIGIN/title/legend rows fit instead of being
   // clipped top and bottom by the centered overlay.
   const [surfaceH, setSurfaceH] = useState(0)
+  const [surfaceW, setSurfaceW] = useState(0)
   useEffect(() => {
     const el = surfaceRef.current
     if (!el) return undefined
-    const update = () => setSurfaceH(el.clientHeight)
+    const update = () => {
+      setSurfaceH(el.clientHeight)
+      setSurfaceW(el.clientWidth)
+    }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
@@ -119,6 +123,18 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const surfaceBasis = surfaceH > 0 ? surfaceH + (rail ? RAIL_H : 0) : 0
   const compact = surfaceBasis > 0 && surfaceBasis < 500
   const tiny = surfaceBasis > 0 && surfaceBasis < 400
+
+  // Screen 4:3 geometry (#4463). The guest is 4:3 by nature (320×200 DOS); a
+  // full-width bezel stranded 120px of black on every side at cabinet scale —
+  // void, not chassis. The bezel is now measured from the surface and sized to
+  // fill it edge-to-edge at the correct aspect, centered both axes, so the
+  // glass/boot card/error plate (all absolute inset:0 children) cover it whole.
+  // The deck around it becomes the cabinet shell (see the surface below).
+  const bezelMeasured = surfaceH > 0 && surfaceW > 0
+  const bezelAvailW = Math.max(0, surfaceW - 20) // 10px padding each side
+  const bezelAvailH = Math.max(0, surfaceH - 10) // 10px top pad
+  const bezelW = bezelMeasured ? Math.min(bezelAvailW, bezelAvailH * (4 / 3)) : 0
+  const bezelH = bezelMeasured ? bezelW * (3 / 4) : 0
 
   // '?' toggles the shared PauseOverlay (arcade convention, AGENTS step 2).
   useEffect(() => {
@@ -340,9 +356,36 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             rectangle (#4130, the KingsQuest #4113 pattern applied to the
             shared Ultima shell). The canvas is never restyled: it is the
             game, sized and drawn by js-dos. */}
-        <div ref={surfaceRef} style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
+        <div ref={surfaceRef} style={{
+          flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '10px 10px 0 10px', position: 'relative',
+          // Deck chassis (#4463): the zone around the framed machine is no
+          // longer bare black. Warm-graphite panel with a fine angled grain —
+          // the same woodgrain family as the marquee rail, cooler and darker,
+          // so the machine reads as mounted ON a shelf instead of floating.
+          background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.045) 0px, rgba(214,171,113,0.045) 1px, transparent 1px, transparent 10px), linear-gradient(180deg, #181209 0%, #0e0a06 55%, #070503 100%)',
+          boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.07), inset 0 -1px 0 rgba(0,0,0,0.85)',
+        }}>
+          {/* Deck screws: four tiny machined dots pin the machine to the deck —
+              the chassis's own fasteners, original detail (not copied art). */}
+          {[
+            { position: 'absolute', top: 8, left: 10 },
+            { position: 'absolute', top: 8, right: 10 },
+            { position: 'absolute', bottom: 8, left: 10 },
+            { position: 'absolute', bottom: 8, right: 10 },
+          ].map((pos, i) => (
+            <span key={i} aria-hidden="true" style={{
+              width: 9, height: 9, borderRadius: '50%',
+              background: 'radial-gradient(circle at 38% 32%, #585a52 0%, #2b2d28 42%, #0d0e0c 100%)',
+              boxShadow: 'inset 0 1px 1px rgba(238,220,186,0.22), 0 1px 2px rgba(0,0,0,0.85), 0 0 0 2px rgba(0,0,0,0.45)',
+              zIndex: 1,
+              ...pos,
+            }} />
+          ))}
           <div style={{
-            position: 'relative', flex: 1, borderRadius: 12, overflow: 'hidden',
+            position: 'relative', flex: '0 0 auto', borderRadius: 12, overflow: 'hidden',
+            width: bezelMeasured ? bezelW : '100%',
+            height: bezelMeasured ? bezelH : '100%',
             background: '#04060a',
             // #4384 — the frame was a flat 1px outline on black: a dark
             // rectangle the eye read as leftover border, not a machine. Now it
