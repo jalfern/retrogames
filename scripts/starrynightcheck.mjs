@@ -154,6 +154,40 @@ async function main() {
       ok('warm lit windows above the street', win > 50, `${win} warm px`)
       const moon = countIn(img, Math.round(W * 0.55), Math.round(H * 0.0), Math.round(W * 0.95), Math.round(H * 0.3), (r, g, b) => r > 220 && g > 200 && b > 150)
       ok('crescent moon glows in the sky', moon > 40, `${moon} moon px`)
+      // #4455: stars must radiate warm light, not dark-gap donuts. In the star
+      // band (sky above the hills, moon and swirl excluded), every bright core
+      // must wear a warm halo and must NOT be ringed by a dark gap: the old
+      // sprite drew a dark annulus at 3-8 px, the new flame-corona keeps the
+      // light continuous from core to bloom.
+      let cores = 0, darkRinged = 0, haloTot = 0
+      const warm = (r, g, b) => r > 110 && r > b + 12
+      const coreIs = (r, g, b) => r > 200 && g > 175 && b > 120
+      for (let y = Math.round(H * 0.08); y < Math.round(H * 0.4); y += 2) {
+        for (let x = Math.round(W * 0.28); x < Math.round(W * 0.86); x += 2) {
+          const nx = x / W, ny = y / H
+          if (nx > 0.74 && ny < 0.26) continue // moon
+          if (nx > 0.40 && nx < 0.68 && ny > 0.10 && ny < 0.52) continue // swirl
+          const p = px(img, x, y)
+          if (!coreIs(p[0], p[1], p[2])) continue
+          cores++
+          let halo = 0, darkGap = 0
+          for (let dy = -9; dy <= 9; dy += 3) {
+            for (let dx = -9; dx <= 9; dx += 3) {
+              const dd = Math.hypot(dx, dy)
+              if (dd < 3 || dd > 9) continue
+              const q = px(img, Math.max(0, Math.min(W - 1, x + dx)), Math.max(0, Math.min(H - 1, y + dy)))
+              const l = 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]
+              if (l < 30) darkGap++
+              else if (warm(q[0], q[1], q[2])) halo++
+            }
+          }
+          haloTot += halo
+          if (darkGap >= 3 && halo <= darkGap) darkRinged++
+        }
+      }
+      ok('stars radiate — cores haloed, no dark-gap donuts',
+        cores > 20 && darkRinged === 0 && haloTot > cores * 1.5,
+        `${cores} core px, ${haloTot} halo px, ${darkRinged} ringed`)
       const groundLum = meanLum(img, Math.round(W * 0.1), Math.round(H * 0.65), Math.round(W * 0.95), Math.round(H * 0.9))
       ok('ground fills the lower frame', groundLum > 6, `ground lum=${groundLum.toFixed(0)}`)
 
