@@ -3,7 +3,7 @@
 // The renderer and grindcheck import this SAME file — the ridden park IS the
 // drawn park (park.js is the single surface).
 
-import { parkHeight, gradAt, RAILS, LETTERS, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
@@ -1015,7 +1015,7 @@ export function step(s, input, dt = 1 / 60) {
         // gap sensing (the trench runs along +z)
         if (s.z > GAP.z0 && s.z < GAP.z1 && s.x > GAP.x0 && s.x < GAP.x1) {
             s.gapArmed = true
-            if (parkHeight(s.x, s.z) < GAP.floor) s.overHole = true
+            if (overVoid(s.x, s.z)) s.overHole = true
         }
         collectPretty(s)   // gems and the secret spot read in the air too
         tryLatch(s)

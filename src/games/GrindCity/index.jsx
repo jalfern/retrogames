@@ -217,6 +217,7 @@ const MESSAGES = [
     'RUN 01 · SCORE TARGET · S-K-A-T-E · THE GAP',
     'THE ARROW HUNTS YOUR NEXT LETTER · FOLLOW IT AND THE LINE WRITES ITSELF',
     'THE GAP ARROW MARKS THE LIP · OVER THE HOLE IT FINDS YOUR LANDING',
+    'GROUNDED IN THE PIT? THE ARROW SENDS YOU BACK TO THE LIP',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
@@ -1519,7 +1520,7 @@ const GrindCityGame = () => {
             // #3941 slice 56: the one the arrow is hunting breathes brighter —
             // the world mirror of the HUD chip, so eyes on the park still find
             // the objective without lifting to the strip.
-            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z)
+            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y)
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const got = vst.letters['SKATE'[i]]
