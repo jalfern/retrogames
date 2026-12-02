@@ -1,7 +1,7 @@
 // HOMEBODY — pure simulation (rules only; the shell is index.jsx, the look is art.js).
 //
 // An original people sim in the spirit of The Sims (Maxis, PC 2000) — its own IP,
-// names and art. One suburban lot, two residents with five needs, a clock that
+// names and art. One suburban lot, two residents with six needs, a clock that
 // never stops, a buy catalog, a job at the mailbox, a neighbour who wanders in,
 // and a lifetime wish (60 contentment) as the win; both residents collapsed at
 // once is the loss.
@@ -255,19 +255,21 @@ export const NEED_HINT = {
     fun: 'tap the TV',
     social: 'tap the PHONE',
     bladder: 'tap the TOILET',
+    hygiene: 'tap the SHOWER',   // #4499: the sixth motive's fix
 }
 
 // Per-need satisfaction signature: a distinct frequency, timbre and short note
 // sequence (crunch / snooze / giggle / chatter / splash) plus an optional noise
 // texture, so satisfying hunger never sounds like topping off energy. Consumed
 // by the shell's handleEvents; a pure data table so peoplecheck can prove the
-// five are actually distinct.
+// six are actually distinct.
 export const SFX = {
     hunger: { f: 660, type: 'square', seq: [1, 1.5, 1.25], noise: 0.07 },   // crunch
     energy: { f: 330, type: 'sine', seq: [1, 0.75, 0.5] },                   // snooze (falling)
     fun: { f: 523, type: 'triangle', seq: [1, 1.26, 1.5, 2] },               // giggle (arpeggio)
     social: { f: 700, type: 'triangle', seq: [1, 1.5, 1, 1.5] },            // chatter (alternating)
     bladder: { f: 600, type: 'sine', seq: [1, 0.66], noise: 0.06 },          // splash
+    hygiene: { f: 880, type: 'triangle', seq: [1, 1.2, 1.4, 1.2], noise: 0.12 },   // #4499: rinse-hiss (rise then ease, heaviest noise bed)
 }
 
 // ---------------------------------------------------------------- map --------
@@ -314,7 +316,7 @@ export const CATALOG = [
     { id: 'radio', name: 'Radio', price: 90, h: 1, solid: true, need: 'fun', amt: 0.35, dur: 4 },
     { id: 'book', name: 'Bookshelf', price: 120, h: 1, solid: true, need: 'fun', amt: 0.4, dur: 5 },
     { id: 'phone', name: 'Wall Phone', price: 110, h: 1, solid: true, need: 'social', amt: 0.55, dur: 4 },
-    { id: 'shower', name: 'Shower Cubby', price: 150, h: 1, solid: true, need: 'bladder', amt: 0.2, dur: 4 },
+    { id: 'shower', name: 'Shower Cubby', price: 150, h: 1, solid: true, need: 'hygiene', amt: 0.9, dur: 4 },   // #4499: pays HYGIENE, strong and slow — the bladder belongs to the toilet, as in the original
     { id: 'sofa', name: 'Puffed Sofa', price: 180, h: 1, solid: true, need: 'fun', amt: 0.3, dur: 4, social: true },
     { id: 'plant', name: 'Potted Fern', price: 40, h: 1, solid: false, decor: true },
     { id: 'rug', name: 'Round Rug', price: 60, h: 1, solid: false, decor: true },
@@ -327,7 +329,10 @@ export const CATALOG = [
     { id: 'alarm', name: 'Burglar Alarm', price: 90, h: 1, solid: false, decor: true },   // #2520: card 19 — the night gets an answer; a box by the phone that keeps the whole street honest
 ]
 export const DEF = Object.fromEntries(CATALOG.map((d) => [d.id, d]))
-export const NEEDS = ['hunger', 'energy', 'fun', 'social', 'bladder']
+// #4499: hygiene is the ORIGINAL's sixth motive — slow-burn, seen on the panel,
+// and it drags the mood average. PHYS stays the three the original can faint
+// you for: grubbiness is shame, not emergency.
+export const NEEDS = ['hunger', 'energy', 'fun', 'social', 'bladder', 'hygiene']
 export const PHYS = ['hunger', 'energy', 'bladder']
 export const DECOR = ['plant', 'rug', 'lamp', 'book', 'sofa', 'tv', 'radio', 'phone']
 
@@ -1081,8 +1086,9 @@ export function groundOf(s, r, c) {
     return groundAt(r, c)
 }
 
-// decay per sim hour, straight from the original's five motives
-export const DECAY = { hunger: 0.15, energy: 0.055, fun: 0.115, social: 0.1, bladder: 0.14 }
+// decay per sim hour, straight from the original's six motives — hygiene is
+// the slow burner it always was (#4499)
+export const DECAY = { hunger: 0.15, energy: 0.055, fun: 0.115, social: 0.1, bladder: 0.14, hygiene: 0.08 }
 export const NIGHT_ENERGY = 0.22    // energy drains faster after dark
 
 // ---------------------------------------------------------------- rng -------
@@ -1100,7 +1106,7 @@ const person = (name, r, c, hue, worksOn) => ({
     name, r, c, x: tileX(c) + TILE / 2, y: tileY(r) + TILE / 2,
     hue,
     worksOn,
-    needs: { hunger: 0.82, energy: 0.84, fun: 0.8, social: 0.75, bladder: 0.85 },
+    needs: { hunger: 0.82, energy: 0.84, fun: 0.8, social: 0.75, bladder: 0.85, hygiene: 0.9 },   // #4499: six motives — the sixth starts the cleanest and burns slowest
     queue: [], path: null, goal: null,
     owner: null,          // #2470: who placed the errand in flight — 'human' orders earn the queue, AI wander gets preempted
     use: null,             // { obj, def, t, dur }
@@ -1134,8 +1140,9 @@ export function newRun(seed) {
             { uid: 4, id: 'mail', r: 11, c: 6 },
             { uid: 5, id: 'radio', r: 3, c: 2 },
             { uid: 6, id: 'bin', r: BIN_HOME.r, c: BIN_HOME.c },   // #2303: the lot owns its bin — parked by the gate post
+            { uid: 7, id: 'shower', r: 4, c: 9 },   // #4499: the original's starter bath, in the east hall bay — (7,9)/(6,8) look homier but strand the col-10 pocket and the east-wing door landings (proven by scan, pinned in peoplecheck)
         ],
-        nextUid: 7,
+        nextUid: 8,
         people: [person('Otto', 3, 3, '#e2574c', 1), person('Mira', 3, 8, '#3f7fd1', 0)],
         active: 0,
         visitor: null,                  // { name, x, y, path, state, t }
@@ -3499,6 +3506,7 @@ function idleThought(s, p) {
     if (p.needs.fun < 0.3) return `${p.name} wishes there was more to do out here.`
     if (p.needs.social < 0.3) return `${p.name} waves at no one in particular.`
     if (p.needs.bladder < 0.25) return `${p.name} does a little dance. Not that kind.`
+    if (p.needs.hygiene < 0.25) return pick(s, [`${p.name} sniffs a sleeve and reconsiders the afternoon.`, `${p.name} leaves a handprint on the fridge door.`])   // #4499: the sixth motive reads grubby
     if (avg(p) > 0.85) return pick(s, [`${p.name} is feeling wonderful.`, `${p.name} twirls once for joy.`])
     return pick(s, [`${p.name} watches a cloud shaped like a hat.`, `${p.name} hums a tune nobody knows.`, `${p.name} wonders what's for dinner.`])
 }

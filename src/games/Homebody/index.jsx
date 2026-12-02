@@ -2,7 +2,7 @@
 //
 // An original people sim in the spirit of The Sims (Maxis, PC 2000) — its own
 // IP, names and art. Command two residents on a little suburban lot: tap an
-// object to order them (they pathfind and use it), juggle five needs against a
+// object to order them (they pathfind and use it), juggle six needs against a
 // clock you control — the speed dial (#2227) pauses, hurries and races it —
 // work at the mailbox for §, buy furniture to raise the
 // home's ambience, and bank 80 contentment to grant the lifetime wish.
@@ -76,8 +76,9 @@ import {
 
 const SIM_MS = FIXED_DT
 const MESSAGES = [
-    'Two residents, five needs, one little house. You are the voice in their heads.',
+    'Two residents, six needs, one little house. You are the voice in their heads.',
     'Tap a fridge, a bed, the TV — they walk over and use it. Feed them, rest them.',
+    'GRUBBINESS COUNTS — hygiene is the sixth need. The lot\'s own shower pays it; a grubby Sim drags the happy hours down.',
     'When a resident turns AMBER, the lot says what they need — tap the named object before the red alarm.',
     'The mailbox pays the bills on workdays. § buys furniture to raise the home.',
     'THE LOT GROWS TWICE — Spare Room kit one rises on the east lawn (point at a row to choose where); Pip\'s morning paper round fills the garden jar, and a full jar raises the cottage out back.',

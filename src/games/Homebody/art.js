@@ -1282,7 +1282,7 @@ export function drawMoonlitWait(ctx, s, sec = 0) {
 }
 
 // ------------------------------------------------------------------ HUD ----
-const NEED_ICON = { hunger: 'fork', energy: 'moon', fun: 'star', social: 'chat', bladder: 'drop' }
+const NEED_ICON = { hunger: 'fork', energy: 'moon', fun: 'star', social: 'chat', bladder: 'drop', hygiene: 'shower' }
 
 function needColor(v) {
     return v > 0.55 ? P.barGreen : v > 0.25 ? P.barAmber : P.barRed
@@ -1640,6 +1640,13 @@ function needIcon(ctx, x, y, kind, col) {
             break
         case 'drop':
             ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.quadraticCurveTo(x + 4.6, y + 1, x, y + 4.6); ctx.quadraticCurveTo(x - 4.6, y + 1, x, y - 5); ctx.fill()
+            break
+        case 'shower':   // #4499: hygiene — a shower head (bent neck + rose) with three falling drips
+            ctx.fillRect(x - 1, y - 5, 2, 2)                                   // neck
+            ctx.beginPath(); ctx.ellipse(x, y - 1.4, 4.2, 2, 0, 0, 7); ctx.fill()   // the rose
+            ctx.fillRect(x - 3.2, y + 1.6, 1.2, 2.4)                          // three drips
+            ctx.fillRect(x - 0.6, y + 2.4, 1.2, 2.4)
+            ctx.fillRect(x + 2, y + 1.6, 1.2, 2.4)
             break
         case 'case':   // #2470: the work order — a briefcase
             ctx.fillRect(x - 4.5, y - 1.5, 9, 6)

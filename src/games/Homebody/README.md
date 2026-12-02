@@ -1402,6 +1402,45 @@ the attract ripening beat, is **CLOSED by #2721** (the jar funds kit two, so the
 garden stands in demo time and ripens on screen; the autopilot pin re-sampled to
 `3998885235`).
 
+## Hygiene (#4499) — the sixth motive
+
+The original (*The Sims*, PC 2000) runs SIX motives; Homebody shipped five, and
+its shower paid *bladder* — a rule the original never had. This stage lands the
+missing motive faithfully:
+
+- **Hygiene is the sixth need** (`NEEDS`): slowest of the big burns
+  (`DECAY.hygiene = 0.08`/sim-hour, night-halved like every need, preserved in
+  sleep, DAY-1 grace applies). It rides `avg()` — a grubby Sim drags the mood
+  gem, the idle chatter (`sniffs a sleeve…`) and the content-hour `allHappy` bar
+  — and it rides `stateHash` (twins stay twins; a rinsed twin differs).
+- **Non-lethal**: `PHYS` stays the original's three. Zero hygiene forever faints
+  nobody (the red-cross tell still rings) — the original never drops a Sim for
+  being grubby.
+- **The lot ships its bath**: a starter shower at **(4,9)** (the card stays for a
+  second). The corner (7,9) looked homier — it is a scar: it strands the col‑10
+  pocket and the east-wing door landings (brute-force scan over every cell; the
+  no-strand flood law is now pinned, (6,8)/(7,9) fail it).
+- **The shower pays hygiene** (amt 0.9, dur 4) and never the bladder; the toilet
+  is the bladder fixter, as in the original.
+- Vocabulary minted: hint `tap the SHOWER`, a distinct rinse-hiss SFX (triangle
+  880 + the heaviest noise bed — all six signatures differ), a shower-head panel
+  glyph (`NEED_ICON.hygiene = 'shower'`), a marquee line teaching the law, and
+  the needs panel's sixth bar row (the layout derives from `NEEDS.length` —
+  residentRows/bondRows shift by itself).
+- Attract autopilot: hygiene rides the existing worst-need scan; with the bath on
+  the lot the demo fixes grubbiness on its own feet (pinned), and the five
+  win-seeds still win. Starter economy note: §150 stays in the till, which
+  re-phases the shopping cascade — #2752's surplus clause now rings on four seeds
+  and seed 20261023 wins before the refill (both re-grounded with evidence).
+
+Harness: peoplecheck 1114 green (+13 HYGIENE laws — the number table, day/night
+burn windows on pinned secondary needs, non-fatal at zero, shower-pays-not-
+bladder, the no-strand flood, bot washes itself, hash sensitivity, vocabulary
+pins). The five-needs boot pin re-grounded to six + starter shower; the
+stillness pin now retires an in-flight shower errand first (the law on the move
+is not footstep noise). Mutants proven: hygiene into `PHYS` and the shower
+re-pointed at bladder each turn the new laws red; restore.
+
 ## Honest gaps (filed to QA #…)
 
 - **CLOSED by #1806:** multiple rooms — one expansion ships: the Spare Room kit
