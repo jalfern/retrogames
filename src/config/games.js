@@ -1217,6 +1217,11 @@ export const GAMES = [
     },
     {
         path: '/garden-guard',
+        // #4495 art pass — the shared JALFERN.COM footer painted semi-transparent
+        // over the lawn's bottom band (JALFERN.COM + GARDEN GUARD over the LEVEL
+        // bar, wave bar and scarecrow pips, attract and play). The band is the
+        // game's own; the shell footer steps aside (Frogger #3436 precedent).
+        footer: 'none',
         pad: { layout: 'dpad', buttons: [{ label: '✿', code: 'Space' }, { label: '↻', code: 'KeyB' }], analog: false, supports: ['dpad', 'pointer', 'full'], reason: 'pick a card then a tile — arrows move the planter, ✿ plants/digs, ↻ cycles the hand; tap the lawn directly on touch; pointer offered #3129 — the tap verb is complete, so the pad chrome can leave the lawn entirely · full pad offered #4323 sweep' , },
         builtBy: 'forge',
         added: '2026-10-23',
