@@ -42,18 +42,31 @@ try {
 }
 
 // Fail early with an actionable message instead of a 30s Playwright timeout.
+// #4471-class CI startup race (nightly 46792752756): vite re-optimizes deps on
+// the first request traffic and briefly drops the port right after the nightly
+// workflow's warm curl passed — the first check of the chain (vpadboot) got
+// ECONNREFUSED seconds behind a live server. A single fixed probe reads a
+// live-but-restarting server as dead, so retry inside a short budget; on a
+// genuinely absent server the cost is seconds, and the give-up messages
+// (every string lanes grep for) are unchanged. DEV_SERVER_WAIT tunes the
+// budget for sandboxed harness replays.
 export async function requireDevServer(url = URL_DEFAULT) {
-    try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(2000) })
-        if (res.ok) return
-        console.error(`Dev server answered ${res.status} at ${url} — restart \`npm run dev\`.`)
-        process.exit(1)
-    } catch {
-        console.error(`No dev server at ${url}.`)
-        console.error('Start it in another terminal: `npm run dev`')
-        console.error('(Or point the check elsewhere: MARIO_URL=http://localhost:4173/retrogames/mario)')
-        process.exit(1)
+    const budgetMs = Number(process.env.DEV_SERVER_WAIT || 12000)
+    const t0 = Date.now()
+    let lastErr = `No dev server at ${url}.`
+    for (;;) {
+        try {
+            const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
+            if (res.ok) return
+            lastErr = `Dev server answered ${res.status} at ${url} — restart \`npm run dev\`.`
+        } catch { /* port down or mid-restart — loop until the budget runs out */ }
+        if (Date.now() - t0 >= budgetMs) break
+        await new Promise((r) => setTimeout(r, 2000))
     }
+    console.error(lastErr)
+    console.error('Start it in another terminal: `npm run dev`')
+    console.error('(Or point the check elsewhere: MARIO_URL=http://localhost:4173/retrogames/mario)')
+    process.exit(1)
 }
 
 export async function launch(opts = {}) {
