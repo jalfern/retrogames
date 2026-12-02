@@ -440,6 +440,8 @@
     "grindlinedrive": "node scripts/grindlinedrive.mjs",
     "grindshopdrive": "node scripts/grindshopdrive.mjs",
     "grindposedrive": "node scripts/grindposedrive.mjs",
+    "grindyawdrive": "node scripts/grindyawdrive.mjs",
+    "grindyawshot": "node scripts/grindyawshot.mjs",
     "grindposedriveab": "POSEAB=1 node scripts/grindposedrive.mjs",
     "tidaldrive": "node scripts/tidaldrive.mjs",
     "invadersdrive": "node scripts/invadersdrive.mjs",

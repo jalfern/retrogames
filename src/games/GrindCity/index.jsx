@@ -47,6 +47,8 @@ const freshSeed = () => (Date.now() ^ Math.round(performance.now() * 1024)) >>> 
 // scratch vectors for the deck-paint tilt (#3941 slice 64) — no per-frame allocs
 const UPV = new THREE.Vector3(0, 1, 0)
 const TMPV = new THREE.Vector3()
+const TMPQ = new THREE.Quaternion()
+const TXZ = new THREE.Vector3(0, 0, 1)
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -1623,7 +1625,14 @@ const GrindCityGame = () => {
                 const o = d.mesh.material.opacity + ((got ? 0 : 1) - d.mesh.material.opacity) * 0.12
                 d.mesh.material.opacity = o
                 d.mesh.visible = o > 0.02
-                if (d.mesh.visible) d.mesh.quaternion.setFromUnitVectors(UPV, TMPV.set(-nX, 2 * e, -nZ).normalize())
+                if (d.mesh.visible) {
+                    d.mesh.quaternion.setFromUnitVectors(UPV, TMPV.set(-nX, 2 * e, -nZ).normalize())
+                    // #3941 slice 65 — turn the word to its ride heading BEFORE
+                    // the tilt lands it on the surface: yaw about the plate's own
+                    // local +y (the baked normal), so the text faces the direction
+                    // its station is ridden, not the compass.
+                    d.mesh.quaternion.multiply(TMPQ.setFromAxisAngle(UPV, W.yaw))
+                }
             })
 
             // roof line (#3246 pass): UP marker bobs gently over the crest
@@ -2016,6 +2025,11 @@ const GrindCityGame = () => {
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
                     vis: d.mesh.visible, op: Math.round(d.mesh.material.opacity * 100) / 100,
+                    // #3941 slice 65 — the word's world text-top (the baked local
+                    // +z through the mesh quaternion); its horizontal bearing is the
+                    // yaw actually posed, so drive legs can prove the turn.
+                    yaw: Math.round(Math.atan2(TMPV.copy(TXZ).applyQuaternion(d.mesh.quaternion).x,
+                        TMPV.z) * 100) / 100,
                 })),
             }
             mountDbg({
