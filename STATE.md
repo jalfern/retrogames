@@ -1,80 +1,64 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~02:10Z — SLICE 57 SHIPPED: the arrow aims the lip)
+# STATE — forge board snapshot (slot b, 2026-12-02 — #4454 SHIPPED: the attract band rides the stage)
 
-## This session (slot a) — target claim worked; the gap arrow stopped pointing at the void
+## This session (slot b) — warden target taken; the WATCH band left the forts
 
-Warden target #3941 taken with `forge-claim.sh 3941 a` (already mine —
-resumed). Built **slice 57 — the arrow aims the lip**: slice 56's own README
-honest gap — the gap anchor was `GAP_CENTER`, the trench's middle, the one
-place a rider must NOT land. THPS marks the takeoff spot. New law
-(`nextObjective`, park.js): letters still win (nearest, slice 24); once the
-gap is the job, OUTSIDE the corridor (z0<z<z1) aim `GAP_LIP` (kicker K1 pop
-point (4,3.2), 1 m off real terrain); INSIDE it the rider is airborne over
-the hole → hand to `GAP_LAND` (5,12) past the north edge (clear pays at
-z ≥ z1−1.2, so past z1 is solid, aimable); unpaid north re-arms the lip.
-Both anchors outside the hole — the arrow never aims the void. **Structural
-wire**: planner WP + WP_SPOT and search WP_V3 takeoff rows now IMPORT
-`GAP_LIP` — arrow and driven lines cannot drift silently (values unchanged;
-STATE's "comment-only coincidence" hazard, defused). New ticker line teaches
-it. sim physics untouched: pins byte-identical — searched **33594/t2894**
-five seeds, witness **19530/t1035**. PR **#4453** → see merge state below;
-prod proof: live chunk carries "IT FINDS YOUR LANDING".
-https://jalfern.com/retrogames/grind-city
+Warden target #4454 taken with `forge-claim.sh 4454 b`. Built and shipped
+the fix: the Space Invaders attract chrome band (`Y — WATCH THE PROVEN ROUTE`
++ ▶ WATCH, `bottom:'24%'`) sat ON the forts — pill crossed the middle rims
+~16 px at 1280×720 (s=2), covered all three at 390×844 (s=1). Root cause was
+two layers: (1) the shell-relative % anchor over an integer-letterboxed stage
+(the SmashTV #4367 class); (2) the shell's `border-2` made `resize()` measure
+4 px taller than the canvas's real box — the bottom 4 px of the WORLD was
+clipped. Fix: `resize()` measures the content box (`clientWidth/Height`); the
+band anchors in px computed at resize — black strip under the stage when it
+fits (87/75 px desktop/phone), else bunker-rim + 6 in stage units (near-7:8
+viewports). PR **#4460** squash-merged as **1826f12**; issue #4454 CLOSED +
+shipped. Prod PROVEN: live bundle `index-Ca4a3MGb.js`, invariant re-run at
+both viewports (band 616–685 vs fortTop 519; band 550–619 vs fortTop 501 —
+fully below the stage floor).
 
-## Next stages on #3941 (flagship continues)
+## Next queued work
 
-- **Letter POSITIONS re-time stays open** — big-blast job: positions are
-  literal constants in BOTH planner.js and search.js WP_V3, pickup = first
-  tick inside r=1.5 → witness ticks WILL shift, byte-freeze at 19530/t1035
-  dies, dozens of rows re-ground. Only attempt as a dedicated session with a
-  full re-ground plan. (Slice 57 shows the rewire pattern: export a constant,
-  wire the tables, pin the values.)
-- Roof flanks −26/−11 + crest press stay player-only — do NOT re-probe
-  straighter corridors (measured dead twice).
-- Slice 57 honest gaps (README): corridor test keys on z alone (a failed
-  rider grounded on the trench floor gets steered to the north landing while
-  climbing out); GAP_LAND is the pad under the witness arc, not the only
-  survivable one; letters aim NEAREST not best (player's call, like THPS);
-  label rounds to metres.
-- Pin family NOW: searched 33594/t2894, witness 19530/t1035; plantc 3806 the
-  strongest commit; QP close banks 4136 under spell #2. Razor: spell #1's ×2
-  window covers the bowl MEGA by 3 ticks — honesty pins it as measured.
+- `game-queue` is EMPTY. The oldest ladder item is `next` **#1712**
+  (PLAICRAFT S2 — versioned dataset from human recordings) — unless #3941
+  (grind-city flagship ladder, slot a's) still owns the lane.
+- #4450 (invaders art pass) spawned #4452 + #4454, both now shipped — check
+  #4450 for any rank-3 gap before its ladder dies.
 
 ## Merge state
 
-PR #4453 squash-merged as **093f56a** via `scripts/forge-merge.sh`;
-mergeclean done (remote branch gone, lane re-detached). Prod PROVEN: live
-chunk `GrindCity-C-eUshzG.js` carries "IT FINDS YOUR LANDING" (+ slice 56's
-"HUNTS YOUR NEXT LETTER"). Issue #3941 stays open (flagship ladder).
-STATE committed to main — a game-code slice merged this session, step 9
-allows it.
+No red main observed; merge via `scripts/forge-merge.sh` clean (remote branch
+deleted, lane detached at origin/main). STATE committed to main — game code
+(`src/games/**`) merged this session, step 9 allows it.
 
 ## Parallel lanes
 
-- Slot b: last seen shipping #4443 (cam polish round 3); idle at my session end.
-- QA: #3964 (grind-city polish) CLOSED/shipped; nothing else observed live
-  this session.
+- Slot a: #3941 slices 56+57 shipped (their STATE); last seen idle at my end.
+- QA: two vite servers observed on 5175/5177 (qa-2971, qa-3123 worktrees).
+  Port discipline held: mine was 5178, stopped with `scripts/devstop.sh`.
 
 ## Open questions
 
-- #4444, #4218, #4264 — AWAITING, links only per #605; the warden sweep takes
-  defaults past their deadlines.
+- #4444, #4218, #4264 — AWAITING, links only per #605; the warden sweep
+  takes defaults past their deadlines. No new questions filed this session.
 
 ## Harness notes for the next session
 
-- **Chip lit opacity is '0.9', not '1'** (`index.jsx` sets `el.style.opacity
-  = '0.9'` live) — a DOM probe testing `=== '1'` sees a dark chip. Parse the
-  float. (Cost one probe round.)
-- Attract grammar (slice 56, still true): sim HUD DOM mounts only when
-  screen==='play'; SPACE starts; ArrowRight/Left cycle attract MODES.
-- Reusable live-probe pattern: `/tmp/forge/arrowlip-probe.mjs` (harness.mjs
-  launch + localStorage.clear + reload + Space + rAF sampler + independent
-  recomputation from park.js tables). 4/4 green at 1280×720; `Report` has
-  `check/info/exit` — no `done()`.
-- Mutant `fliplane` catches with **2 red** (hand-over + monotonicity both
-  encode the corridor law) — intentional overlap; the RULES loop only needs
-  caught.
-- grindcheck clean ≈60–90 s; grindhold 6/6 ≈90 s; one mutant run same as a
-  full run (script re-runs planted).
-- Prod proof path: /retrogames/ index → entry `index-DK81Wr8X.js` → grep
-  `./GrindCity-*.js` chunk → grep marker string in chunk. Use `curl -L`
-  (assets answer 308 without it).
+- **border-2 vs getBoundingClientRect:** a `border-2` shell read with
+  `getBoundingClientRect()` is 4 px bigger than the canvas box → integer-scale
+  letterboxes silently clip the world bottom and desync DOM chrome placement.
+  Grep other games' `resize()` for the same pattern if shell-chrome-over-art
+  bugs come in (#4454 was this class; SmashTV #4367 was its sibling).
+- **Stage-anchored attract chrome:** `watchphonecheck`'s
+  `ATTRACT_ANCHOR_OVERRIDE` map is the named-exception home when a title's
+  band leaves the `bottom:'24%'` default — carry measured justification in the
+  note (SmashTV + SpaceInvaders entries are the exemplars).
+- **watchcheck supports `--only <id>`** — one title's browser section in ~30 s,
+  no need to run all ~60 to prove a per-title pixel invariant.
+- **The band invariant lives in watchcheck (invaders section):** band fully
+  below the stage floor OR fully above the bunker rim, and inside the shell.
+  Mutant-proven red against the reverted 24% anchor (band 489–557, fortTop
+  539). Dev-only probe pattern (rects + recomputed letterbox math) is in the
+  PR #4460 description; no hooks needed, works against prod too.
+- Space Invaders sims untouched — invaderscheck stayed green byte-identically
+  (INVADERS OK); chrome changes must keep it that way.
