@@ -9,13 +9,23 @@
 // `camClearance` is a provable number a Node check can assert every tick.
 //
 // The law (what grindcamcheck proves):
-//   L1 NEVAR UNDER — after the rig runs, camera.y ≥ parkHeight(x,z) + MARGIN
-//      on EVERY tick, in every mode (chase/action/replay/orbit/attract), after
-//      shake, in every feature (bowl, halfpipe, trench, secret, deck, roof).
+//   L1 NEVAR UNDER — after the rig runs, camera.y ≥ parkHeight(x,z) +
+//      CAM_FLOOR_MARGIN on EVERY tick, in every mode (chase/action/replay/
+//      orbit/attract), after shake, in every feature (bowl, halfpipe, trench,
+//      secret, deck, roof). Placement keeps the wider CAM_MARGIN so the bail
+//      shake has a budget (#4369 item 4): vertical jitter survives landing
+//      instead of dying at the clamp, and only the keep-off strip below
+//      CAM_MARGIN is the body's hard floor.
 //   L2 SLIDE + RISE — when the ideal pose sits in geometry, the camera places
 //      just before the block along the skater→ideal line (slide closer) and at
-//      least MARGIN above the highest ground on that line (rise) — the skater
+//      least MARGIN above the highest ground it crosses (rise) — the skater
 //      stays framed above the lip line, looking down into the transition.
+//   L2b DEPTH-KEYED FRAMING (#4369 item 2) — while pinned, the eased lift's
+//      ceiling rises with the pit the skater is IN: cap = LIFT_MAX plus
+//      LIFT_DEPTH_K per metre of rim above the skater body, hard-capped at
+//      LIFT_DEPTH_MAX. In the 5 m east bowl that lifts the shot off lip-height
+//      toward THPS' crane framing; on flat ground (depth 0) it is exactly the
+//      old 0.5 m fix, not a crane.
 //   L3 NO SNAPS — the lift eases (never appears in one tick from clear);
 //      eases back out at the same rate. Smoothed candidates enter, so a hard
 //      camCut lands on an already-resolved pose, never below ground.
@@ -25,6 +35,14 @@
 //      segment is a keep-off cylinder of CAM_RAIL_R around its axis: the slide
 //      walk treats a rail like ground (stop before entry), and clamp() pushes
 //      the body vertically over the nearest axis — same idiom as L1.
+//   L5 EASED PIN (#4369 item 3) — the slide distance does not snap: the pin
+//      travels the skater→ideal line at PIN_RATE m/s both ways, so a free-cam
+//      sweep past a rim reads as a smooth pull-in/let-out, not radial jitter
+//      at the seam. A pose change bigger than CAM_PIN_SNAP (a camCut, a mode
+//      switch) resets the pin instantly — the Tony Hawk cut grammar survives;
+//      everything between cuts is eased. When pinned, the lens also opens by
+//      FOV_PIN degrees × the pinch (1 − pin/d, #4369 item 6): THPS widens at
+//      the pin so the skater keeps their size in frame at close quarters.
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
@@ -33,16 +51,24 @@
 import { parkHeight, RAILS } from './park.js'
 import { G } from './sim.js'
 
-export const CAM_MARGIN = 0.9     // m of clear air the camera body keeps above any surface
-export const CAM_MIN_D = 1.7      // never closer to the skater than this (the rig's own volume)
-export const CAM_RAIL_R = 0.45    // L4: m of clearance the body keeps from any rail axis (bar 0.055 + near 0.1 + shake 0.25 + slack)
-const LIFT_K = 1.6                // blocked-share → extra look-down lift
-const LIFT_MAX = 0.5             // that lift's ceiling (m) — more than this is a crane shot, not a fix
-export const LIFT_RATE = 3.0      // L3: metres per second the lift may gain or give (grindcamcheck re-derives the no-snap bound from it)
-const SAMPLES = 12                // ground samples along the skater→camera line
+export const CAM_MARGIN = 0.9      // m of clear air placement keeps above any surface
+export const SHAKE_KEEP = 0.25     // #4369 L1: full vertical bail-shake budget (camShake ≤1 × 0.5 axis × ±0.5)
+export const CAM_FLOOR_MARGIN = CAM_MARGIN - SHAKE_KEEP  // the hard floor enforced after shake
+export const CAM_MIN_D = 1.7       // never closer to the skater than this (the rig's own volume)
+export const CAM_RAIL_R = 0.45     // L4: m of clearance the body keeps from any rail axis (bar 0.055 + near 0.1 + shake 0.25 + slack)
+const LIFT_K = 1.6                 // blocked-share → extra look-down lift
+export const LIFT_MAX = 0.5        // the flat-ground lift ceiling (m) — more than this is a crane shot, not a fix
+export const LIFT_DEPTH_K = 0.28   // L2b: extra ceiling per metre of rim above the skater body
+export const LIFT_DEPTH_MAX = 1.5  // L2b: hard cap of the depth-keyed framing (deep bowl ≈ 4 m of rim)
+export const LIFT_RATE = 3.0       // L3: metres per second the lift may gain or give (grindcamcheck re-derives the no-snap bound from it)
+export const PIN_RATE = 4.5        // L5: metres per second the pin may travel along the line
+export const CAM_PIN_SNAP = 2.0    // L5: a bigger pose jump is a CUT — reset the pin, don't chase it
+export const FOV_PIN = 12          // #4369 item 6: degrees of lens the pin buys at full pinch
+const SAMPLES = 12                 // ground samples along the skater→camera line
 
-/** Signed clearance of a camera position: ≥0 ⇔ the body is out of the park. */
-export const camClearance = (x, y, z) => y - parkHeight(x, z) - CAM_MARGIN
+/** Signed clearance of a camera position: ≥0 ⇔ the body is out of the park's
+ *  keep-off floor (L1). Placement aims a further SHAKE_KEEP higher. */
+export const camClearance = (x, y, z) => y - parkHeight(x, z) - CAM_FLOOR_MARGIN
 
 /** L4: distance from a point to the nearest rail AXIS (3D, segment-clamped),
  *  plus that axis point's height — the vertical push-out is always upward. */
@@ -59,6 +85,11 @@ export function railProximity(x, y, z) {
     }
     return best
 }
+
+/** L5/FOV: how hard the rig is pinning its line (0 = free, 1 = at CAM_MIN_D).
+ *  The lens widens by FOV_PIN × this — single-sourced so the render and the
+ *  proof read the same number. */
+export const camPinch = (ev) => (ev && ev.d > CAM_MIN_D ? Math.min(1, Math.max(0, 1 - ev.s / ev.d)) : 0)
 
 /**
  * The ideal camera pose for one frame (before the solid-body pass). `st` is a
@@ -103,15 +134,18 @@ export function camPose(st, o) {
 
 export function makeCamRig() {
     let lift = 0
+    let pin = null   // L5: this rig's current slide distance along the line
+    let lastD = 0
 
     return {
         // Mutate `pos` (this frame's smoothed camera candidate, world space) so it
-        // obeys L1–L3 against the skater at `sk`. Returns evidence of the pass.
+        // obeys L1–L5 against the skater at `sk`. Returns evidence of the pass:
+        // { blocked, s (the pin actually placed at), d, lift, depth }.
         // No frame-rate assumption: dt is this tick's world dt (seconds).
         place(pos, sk, dt) {
             const dx = pos.x - sk.x, dy = pos.y - sk.y, dz = pos.z - sk.z
             const d = Math.hypot(dx, dy, dz)
-            let s = d, blocked = false
+            let s = d, blocked = false, depth = 0
             if (d > CAM_MIN_D) {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
@@ -139,9 +173,21 @@ export function makeCamRig() {
                         }
                         s = a
                     }
-                    pos.x = sk.x + ux * s
-                    pos.y = sk.y + uy * s
-                    pos.z = sk.z + uz * s
+                }
+                // L5: the pin eases toward wherever the line wants it (the walk
+                // result while pinned, the full pose when free) instead of
+                // snapping — the rim-seam jitter killer. A pose jump bigger than
+                // CAM_PIN_SNAP is a cut: reset, don't chase.
+                const target = blocked ? s : d
+                if (pin === null || Math.abs(d - lastD) > CAM_PIN_SNAP) pin = target
+                else {
+                    const step = PIN_RATE * dt
+                    pin += Math.max(-step, Math.min(step, target - pin))
+                }
+                if (pin < d) {
+                    pos.x = sk.x + ux * pin
+                    pos.y = sk.y + uy * pin
+                    pos.z = sk.z + uz * pin
                 }
                 // Rise: at least MARGIN clear of the highest ground ANYWHERE on
                 // the full skater→ideal line — inside a bowl that rim sits in
@@ -156,32 +202,42 @@ export function makeCamRig() {
                     if (h > floor) floor = h
                 }
                 pos.y = Math.max(pos.y, floor + CAM_MARGIN)
+                // L2b: how deep a pit is the skater in? (rim height above the
+                // body — the same floor the rise cleared, measured at the skater)
+                depth = Math.max(0, floor - sk.y)
+                lastD = d
+            } else {
+                pin = null; lastD = d
             }
-            // L2's "and rises" headroom: while blocked, float a touch higher so
-            // the lip line leaves the skater room in frame. L3: eased both ways.
-            const liftT = blocked ? Math.min(LIFT_MAX, LIFT_K * (1 - s / d)) : 0
+            // L2's "and rises" headroom: while pinned, float higher so the lip
+            // line leaves the skater room in frame — and in a pit, room scales
+            // with the pit (L2b). L3: eased both ways.
+            const cap = blocked ? Math.min(LIFT_MAX + LIFT_DEPTH_K * depth, LIFT_DEPTH_MAX) : LIFT_MAX
+            const liftT = blocked ? Math.min(cap, LIFT_K * (1 - s / d)) : 0
             const dl = liftT - lift
             const maxStep = LIFT_RATE * dt
             lift += Math.max(-maxStep, Math.min(maxStep, dl))
             if (lift > 0.001) pos.y += lift
-            // L1 — the law, after everything (this is the line grindcamcheck
-            // kills to prove it can fail; the walkback above alone leaves the
-            // post-lerp/shake path unguarded).
+            // L1 — placement's own floor, after everything but before the
+            // caller's shake (post-shake the keep-off floor is CAM_FLOOR_MARGIN,
+            // clamp() is the last word).
             const g = parkHeight(pos.x, pos.z) + CAM_MARGIN
             if (pos.y < g) pos.y = g
-            return { blocked, s, d, lift }
+            s = Math.min(pin === null ? d : pin, d)
+            return { blocked, s, d, lift, depth }
         },
         // Post-shake guard: the bail shake jitters the camera; the body's
-        // clearance outranks the effect. (Shake ≤0.25 m usually stays inside
-        // the margin, but the law is the law.)
+        // keep-off floor outranks the effect — but only the strip below
+        // CAM_MARGIN: SHAKE_KEEP of vertical jitter survives the landing
+        // (#4369 item 4), so a bail shot still shakes.
         clamp(pos) {
-            const g = parkHeight(pos.x, pos.z) + CAM_MARGIN
+            const g = parkHeight(pos.x, pos.z) + CAM_FLOOR_MARGIN
             if (pos.y < g) pos.y = g
             // L4: and over any rail axis it still touches — push up, never
             // sideways (a lateral pop would read as a camera hitch).
             const h = railProximity(pos.x, pos.y, pos.z)
             if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R
         },
-        debug() { return { lift } },
+        debug() { return { lift, pin } },
     }
 }
