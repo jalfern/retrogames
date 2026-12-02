@@ -295,10 +295,24 @@ export const LETTERS = [
 // (identity-free banks, +50×5) never moved. All stations sit on GROUNDED
 // crossings of both driven lines — the bank loop rides the grounded path,
 // and neither line touches down over the trench.
+// ── READ YOUR LEASE (#3941 slice 63) ───────────────────────────────────────
+// THPS reads you the objectives BEFORE the session — this table says out loud
+// where slice 62 quietly moved the word. Each lease carries a five-station
+// ROSTER beside its letters, and the names are NOT free: stationName() below
+// derives every name from PHYSICS CONSTANTS (the exit row identity, GAP_LIP,
+// the landing-deck band around GAP_LAND, the pipe floor and pipe-exit lip,
+// the drop-in-face z bands), and grindcheck WORDS63 pins spots[j] ===
+// stationName(station[j]) on every lease — painted name == steered spot.
 export const SESSIONS = [
-    { tag: 'THE DRAIN', s: LETTERS },
     {
-        tag: 'THE TIP', s: [
+        tag: 'THE DRAIN',
+        spots: ['DRAIN', 'LIP', 'LAND', 'FLOOR', 'DOOR'],
+        s: LETTERS,
+    },
+    {
+        tag: 'THE TIP',
+        spots: ['TIP', 'LAND', 'FLOOR', 'RAIL', 'DOOR'],
+        s: [
             { k: 'S', x: 5.4, z: -28.5, y: parkHeight(5.4, -28.5) + 1.1 },   // t29 — just off the roll-over
             { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
             { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR (same pose as home T)
@@ -307,7 +321,9 @@ export const SESSIONS = [
         ],
     },
     {
-        tag: 'THE FOOT', s: [
+        tag: 'THE FOOT',
+        spots: ['FOOT', 'LAND', 'FLOOR', 'RAIL', 'DOOR'],
+        s: [
             { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },   // t102 — earned all the way down
             { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
             { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR, deepest letter (same pose as home T)
@@ -318,6 +334,47 @@ export const SESSIONS = [
 ]
 export const lettersAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].s
 export const sessionTagAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].tag
+
+// #3941 slice 63 — READ YOUR LEASE. A station's NAME is a physical fact, not
+// a label choice: each rule below keys off a constant the sim itself steers by
+// (or the measured band a driven line crosses), so a roster that lies about a
+// station is structurally impossible while the letters stay honest — and
+// grindcheck WORDS63 asserts spots[j] === stationName(station[j]) per lease.
+//   DOOR  — the exit row itself (object identity with LETTERS[4], the door E
+//           holds in every lease);
+//   LIP   — GAP_LIP, slice 57's takeoff constant, the pop point;
+//   FLOOR / RAIL — the pipe floor plate (-35,-3.8, the deepest commit the
+//           line reaches) and the pipe-exit lip (-27,-2.7, the rail that aims
+//           the diagonal to the door) — the two measured descent crossings;
+//   LAND  — the north landing deck: the z-band that holds GAP_LAND (z 12, the
+//           paid-landing constant) and the home A row (z 13) — the same deck
+//           crossing, 1 m of paint apart;
+//   TIP / DRAIN / FOOT — the drop-in face split where the word has been
+//           measured to light: past the roll-over (t29, z < −27), mid-descent
+//           (t72, −27 ≤ z < −23), the foot earned all the way down (t102,
+//           z ≥ −23). The bands ARE the three leases' S stations.
+export const LAND_Z0 = 11
+export const LAND_Z1 = 13.5
+export const FACE_TIP_Z = -27
+export const FACE_FOOT_Z = -23
+export const PIPE_FLOOR = { x: -35, z: -3.8 }
+export const PIPE_RAIL = { x: -27, z: -2.7 }
+export const stationName = (L) => {
+    if (L.x === LETTERS[4].x && L.z === LETTERS[4].z) return 'DOOR'
+    if (Math.abs(L.x - GAP_LIP.x) < 0.05 && Math.abs(L.z - GAP_LIP.z) < 0.05) return 'LIP'
+    if (Math.abs(L.x - PIPE_FLOOR.x) < 0.05 && Math.abs(L.z - PIPE_FLOOR.z) < 0.05) return 'FLOOR'
+    if (Math.abs(L.x - PIPE_RAIL.x) < 0.05 && Math.abs(L.z - PIPE_RAIL.z) < 0.05) return 'RAIL'
+    if (L.x >= 4 && L.z >= LAND_Z0 && L.z <= LAND_Z1) return 'LAND'
+    return L.z < FACE_TIP_Z ? 'TIP' : L.z < FACE_FOOT_Z ? 'DRAIN' : 'FOOT'
+}
+
+// The drop-in card's text, pure and seed-derived like the layout itself:
+// a replayed seed reads the same card it skate'd on. Line = the whole word,
+// key by station, in ride order — 43 chars worst case, phone-width safe.
+export const leaseCallAt = (seed) => {
+    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+    return { tag: g.tag, line: g.s.map((L, j) => `${L.k} ${g.spots[j]}`).join(' · ') }
+}
 
 // The gap of the day: fly the trench along +z without touching it.
 export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
