@@ -696,3 +696,48 @@ peak, press into it: position unchanged, one knock counted, a re-press adds none
 Mutants `--mutate-rock-free` (peaks walkable) and `--mutate-rock-hill` (hills barred)
 each die and restore. Still honest: rock is paint-and-bar only — mines and mountain
 passes (the original's dungeon-in-the-hills) remain stage 4 (#1128).
+
+## The company walks with the Avatar (#4491, never-dry polish)
+
+In the original (Ultima IV, Origin 1985) the map never shows one lone walker:
+the Avatar leads a fellowship of four — three companions trail in single file
+through his exact wake, bunched at his feet when he stands, hidden while the
+ship carries him below decks, and warped through the moon-gate together with
+him. Ours drew a solitary pilgrim; this stage closes that silhouette gap.
+
+- `company.js` (pure, deterministic): the **wake** is the last ≤48 tiles the
+  leader stood on, one entry per distinct step (a refusal leaves no ghost
+  step). Companion `who` stands exactly `(who+1)` tiles back along it; until
+  the trail runs deep the party bunches in the `REST` diamond at the leader's
+  feet. Faces point along the trail toward the leader, wrap-normalized — a
+  mate at x=0 has the leader at x=255 one tile *west*, not 255 east.
+- `seedWake` (index.jsx): spawn, game start, reset, stepping ashore, the
+  moon-gate swap and both DEV warps reform the file behind the leader by
+  chaining through `footFree` land (the same refusals the foot asks: sea,
+  rock, sanctum, cottage, wall). Thin ground simply bunches the file short —
+  an isle never stretches a companion into the sea.
+- `avatar.js`: three original companions drawn in the Avatar's own sprite
+  family — the warrior (steel-blue cloak, iron helm with visor slit), the
+  ranger (moss cloak, deep hood, face in shadow), the bard (amber cloak, cap
+  with a cocked feather). Multi-frame stride on the leader's cadence with a
+  per-member phase, so four pairs of boots never lockstep. Pure canvas ops.
+- `index.jsx`: the wake pushes on every footstep; the company renders
+  back-to-front around the Avatar (depth-safe), rides out of sight aboard and
+  in the warp swirl (`mates: null`), and the hull/swirl is the only sprite
+  there. No rule touches the pilgrimage: the moon-chain win path is untouched.
+
+Harness (`npm run britanniacheck`, +24 gates): fellowship-of-four law, three
+distinct companion palettes/headgear, rest-diamond law, exact wake-slot law,
+**never a tile the pilgrim has not proved safe**, strung-out file, seam
+facing, ghostless refusals, determinism, cap, and wiring pins (record, seed,
+collapse, hide, paint, parity). Mutants `--mutate-party-lone` (the Avatar
+alone again — 4 red) and `--mutate-wake-heels` (the file collapses onto his
+heels — 8 red) each die and restore. `britannidrive` (71/71) lives it with
+real keys: the file forms at spawn, sits exactly `(i+1)` tiles back after a
+six-step walk, no mate ever on sea or stone, boarding hides the company at
+(218,211) west of gate V, ashore reforms inland, and the far gate seats the
+whole party.
+
+**Still honest: the company is a faithful echo, not NPC data — the original's
+party is made at the character screen and talks in town; names, faces, stats
+and speech remain stage 2 (#1128). The companions obey nothing but the wake.**
