@@ -271,7 +271,8 @@ check('G switches the commanded resident', g1.screen === 'play')
 await page.evaluate(() => window.__homebodyTest.park())
 const bd0 = await st()
 check('bond meters ride the live state', bd0.rel && typeof bd0.rel.house === 'number' && typeof bd0.rel.fern === 'number', JSON.stringify(bd0.rel))
-const [pr0, pg0, pb0] = await pxAt(557, 246) // fern pip 1, before anyone is family
+const bondPx = async (key, fb) => { const ys = (await st()).bondYs || {}; return [557, ys[key] != null ? ys[key] + 4 : fb] }   // #4503: pip-1 of a bond row at its LIVE y (x = PANEL_X+12+14+3 never moved); fb = the 5-need-era seat
+const [pr0, pg0, pb0] = await pxAt(...(await bondPx('fern', 246))) // fern pip 1, before anyone is family
 await tap(8 + 5 * 32 + 16, 40 + 3 * 32 + 16) // commanded resident walks to (3,5)
 await page.keyboard.press('KeyG')
 await tap(8 + 6 * 32 + 16, 40 + 3 * 32 + 16) // the other walks next door to (3,6)
@@ -282,7 +283,7 @@ const bd2 = await st()
 check('residents side by side grow the heart at 1x', bd2.rel.house > bd1.rel.house + 0.03, `house ${bd1.rel.house.toFixed(2)} -> ${bd2.rel.house.toFixed(2)}`)
 await page.evaluate(() => window.__homebodyTest.bond('fern', 100))
 await wait(150)
-const [pr1, pg1, pb1] = await pxAt(557, 246)
+const [pr1, pg1, pb1] = await pxAt(...(await bondPx('fern', 246)))
 check('a FAMILY leaf paints its pips green', pg1 > pr1 && pg1 > pb1 && pg1 > 120 && !(pg0 > pr0 && pg0 > pb0 && pg0 > 120), `off rgb(${pr0},${pg0},${pb0}) on rgb(${pr1},${pg1},${pb1})`)
 
 // #2070 spats & make-ups on the live page: foul the pair — the heart must
@@ -448,7 +449,7 @@ const tan = await page.evaluate(([x, y]) => {
 check('#2143 the basket is painted at her side', tan >= 8, `tan px ${tan}`)
 await page.evaluate(() => window.__homebodyTest.bond('ivy', 60))
 await wait(250)
-const [vr, vg, vb] = await pxAt(557, 260)   // flower row, first pip — FAMILY now
+const [vr, vg, vb] = await pxAt(...(await bondPx('ivy', 260)))   // flower row, first pip — FAMILY now
 check('#2143 the panel runs a third BONDS row and paints Ivy pips plum', vr > vg + 24 && vb > vg + 24 && vr > 110, `rgb(${vr},${vg},${vb})`)
 
 // #2222 catalog shelves: [ ] flip, tap a shelf name, digits pick within the shelf
@@ -676,7 +677,8 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
 // its collapse beat (probe.collapse goes live for the fade).
 {
     const LOTX = 8, LOTY = 40, TL = 32
-    const panelX = 528, qx0 = panelX + 26, qy0 = LOTY + 94, cw = 19, gap = 3
+    const panelX = 528, qx0 = panelX + 26, cw = 19, gap = 3
+    let qy0 = LOTY + 104   // #4503: fallback = residentRows' live floor for six needs; the real value is read from probe state below
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }   // the Ivy attract leg left us on the marquee
     const ss = await st()
     const fr = ss.items.find((it) => it.id === 'fridge')
@@ -694,6 +696,7 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     // The chip's x depends on whether a NOW cell leads (errand in flight): head
     // slot qx0, or shifted right one cell after the NOW tell. Hover the shifted
     // slot first, fall back to the head slot.
+    { const rq = ((await st()).queueRows || [])[0]; if (rq != null) qy0 = rq }   // #4503: hover the LIVE chip row — hygiene's sixth bar moved it 10px south of the old constant
     const chipCxShifted = qx0 + (cw + gap) + cw / 2
     const chipCxHead = qx0 + cw / 2
     const chipCy = qy0 + 7
@@ -893,6 +896,11 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
 // a warm skin-family census in the band in front of the counter rises only
 // while the crowd stands — no truck colour is in that family.
 {
+    // #4503: #2674's rescue for this leg — the late drive runs thin-tanked and
+    // hygiene shifted the timings; a done sim freezes world-seconds, so the
+    // drive-off/flee clock below would stall mid-slide forever. Restart first.
+    let pre5 = await st()
+    for (let i = 0; i < 40 && pre5.done; i++) { await page.keyboard.press('KeyR'); await wait(250); pre5 = await st() }
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }
     const s0 = await st()
     check('#2508 item 5 no crowd at the curb before the jingle',
