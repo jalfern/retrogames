@@ -189,6 +189,16 @@ for (const [path, method] of TOUCHED) {
         await page.waitForTimeout(1200)
         await page.touchscreen.tap(422, 195)
         await page.waitForSelector('[data-vc="dpad"]', { timeout: 15000 }).catch(() => null)
+        // #4471 — same CI-shape class as the MYST arm race (nightly
+        // 46712767031 read children=1 where the cross stood seconds later):
+        // the selector resolves when the pad CONTAINER mounts; the four arms
+        // land a commit later on a saturated box. Wait for the cross to fill
+        // in — a pad that stays bare still reports its arm count below and
+        // fails as designed, and a persistent 5th phantom child still trips
+        // the ===4 pin #1221 was written for.
+        await page.waitForFunction(
+            () => (document.querySelector('[data-vc="dpad"]')?.children.length ?? 0) >= 4,
+            null, { timeout: 8000 }).catch(() => null)
         const g = await page.evaluate(() => {
             const dpad = document.querySelector('[data-vc="dpad"]')
             const zone = document.querySelector('[data-vc="actzone"]')
