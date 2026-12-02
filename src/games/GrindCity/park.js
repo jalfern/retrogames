@@ -241,7 +241,7 @@ export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
 // grounded board reads h to the centimetre.
 export const overVoid = (x, z) => parkHeight(x, z) < GAP.floor
 export const AIM_AIR = 0.25
-export const nextObjective = (letters, gapDone, x, z, y = null) => {
+export const nextObjective = (letters, gapDone, x, z, y = null, hdg = null) => {
     let best = null
     for (const l of LETTERS) {
         if (letters[l.k]) continue
@@ -261,10 +261,34 @@ export const nextObjective = (letters, gapDone, x, z, y = null) => {
         // rider beside the hole on solid ground keeps it too: ground reaches
         // the landing pad from there. A y the caller omits reads as grounded
         // — the conservative aim is the takeoff spot.
+        // Slice 59 (#4464) — the arrow reads the FACE. THPS steers you the
+        // way you are pointed, and the trench has two outs: the north wall
+        // rises +2.2 m off the pit floor as a ride-up bank (landing speed
+        // carries you up: land() keeps max(0.94·speed, airVXZ), and the flat
+        // pit floor gm < 0.18 takes pushes), while the south rim +3.2 m and
+        // GAP_LIP +4.2 m are the HARDER side. So a pit-stalled rider facing
+        // north aims GAP_LAND — the honest near exit, still outside the hole —
+        // and facing south (or unreported heading) keeps slice 58's lip. The
+        // same face test governs airborne-over-void, which kills slice 58's
+        // named flicker: a southbound hop out of the pit reads LIP at apex
+        // AND touchdown (no ground/air flip-flop); northbound reads LAND
+        // throughout. And a rider AIRBORNE over SOLID ground inside the z
+        // corridor (x outside the trench) is not committed — THPS commits
+        // only when the gap is under the board — so the lip wins there;
+        // grounded beside the hole keeps slice 58's unconditional LAND.
         const sunk = overVoid(x, z)
         const grounded = !Number.isFinite(y) || y <= parkHeight(x, z) + AIM_AIR
-        const flying = z > GAP.z0 && z < GAP.z1 && !(grounded && sunk)
-        const a = flying ? GAP_LAND : GAP_LIP
+        const face = Number.isFinite(hdg) ? Math.sin(hdg) : null
+        // 1e-9 so a due-south heading (sin(π) = 1.2e-16) reads south, not
+        // north; anything with a real +z component reads north.
+        const pitNorth = face !== null && face > 1e-9
+        const airNorth = face === null || face > 1e-9
+        const committed = z > GAP.z0 && z < GAP.z1 && (grounded || sunk)
+        const a = grounded && sunk
+            ? (pitNorth ? GAP_LAND : GAP_LIP)
+            : committed
+                ? (airNorth ? GAP_LAND : GAP_LIP)
+                : GAP_LIP
         return { kind: 'gap', k: 'GAP', x: a.x, z: a.z, y: a.y, d: Math.hypot(x - a.x, z - a.z) }
     }
     return null

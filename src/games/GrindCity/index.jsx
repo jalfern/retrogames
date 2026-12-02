@@ -217,7 +217,7 @@ const MESSAGES = [
     'RUN 01 · SCORE TARGET · S-K-A-T-E · THE GAP',
     'THE ARROW HUNTS YOUR NEXT LETTER · FOLLOW IT AND THE LINE WRITES ITSELF',
     'THE GAP ARROW MARKS THE LIP · OVER THE HOLE IT FINDS YOUR LANDING',
-    'GROUNDED IN THE PIT? THE ARROW SENDS YOU BACK TO THE LIP',
+    'GROUNDED IN THE PIT? THE ARROW READS YOUR FACE · FACING NORTH, THE WALL IS YOUR WAY OUT',
     'S-K-A-T-E READS THE DRAIN · COMMIT THE DROP-IN AND THE WORD STARTS',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
@@ -1521,7 +1521,7 @@ const GrindCityGame = () => {
             // #3941 slice 56: the one the arrow is hunting breathes brighter —
             // the world mirror of the HUD chip, so eyes on the park still find
             // the objective without lifting to the strip.
-            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y)
+            const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y, vst.heading)
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const got = vst.letters['SKATE'[i]]
@@ -1833,8 +1833,11 @@ const GrindCityGame = () => {
                     const dy = -(nxScratch[0].y - nxScratch[1].y)
                     el.querySelector('[data-q="next-arrow-glyph"]').style.transform =
                         `rotate(${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1)}deg)`
+                    // #4464: THPS arrows don't price — under 3 m the rounded
+                    // metres hide more than they tell (0.8 and 3.2 both read
+                    // “4” one round-off away), so close in, the name is enough.
                     el.querySelector('[data-q="next-arrow-label"]').textContent =
-                        `NEXT ${nxT.k} \u00b7 ${Math.round(nxT.d)} m`
+                        nxT.d < 3 ? `NEXT ${nxT.k}` : `NEXT ${nxT.k} \u00b7 ${Math.round(nxT.d)} m`
                     el.style.color = nxT.kind === 'gap' ? '#7dffb0' : '#ffd35e'
                     el.style.opacity = '0.9'
                 } else el.style.opacity = '0'
