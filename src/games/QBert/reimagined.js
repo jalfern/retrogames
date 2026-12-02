@@ -68,7 +68,9 @@ const px = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x)
 // classic skin stay exactly as they were). Reused to build CLASSIC_PAINTER.
 export const CLASSIC_PAINTER = {
     paintPlate: () => {},
-    paintBg: (ctx, w, h, _tick) => CLASSIC_BG(ctx, w, h),
+    // Classic forwards the tick so art.js can animate the starfield (#4461:
+    // the backdrop used to be a frozen plane behind an otherwise-alive frame).
+    paintBg: (ctx, w, h, tick) => CLASSIC_BG(ctx, w, h, tick),
     cubeSprite: ({ mode, color, checker }) => CLASSIC_CUBE(cubeTopCol(mode, color, checker), cubeDarkCol(mode, color, checker)),
     bertSprite: (frame, facing) => CLASSIC_BERT(frame, facing),
     ballSprite: (frame) => CLASSIC_BALL(frame),
