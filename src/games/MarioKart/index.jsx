@@ -405,7 +405,7 @@ export default function MarioKart() {
             // paints gold dash panels, so the BEST row would lose its gold
             // against a live track
             ctx.fillStyle = 'rgba(0,0,0,0.45)'
-            ctx.fillRect(0, 30, W, 128)
+            ctx.fillRect(0, 30, W, 126)
             ctx.textAlign = 'center'
             ctx.fillStyle = '#e02020'
             ctx.font = 'bold 26px monospace'
@@ -429,8 +429,8 @@ export default function MarioKart() {
                     ctx.fillText(i === 0 ? `BEST  ${fmtTime(st.top[i])}` : ` #${i + 1}  ${fmtTime(st.top[i])}`, W / 2, 115 + i * 8)
                 }
             }
-            // the pill DOM (bottom 18%) clears the band's bottom edge — keep
-            // these lines INSIDE the band, above the pill
+            // the pill DOM (pinned bottom 24%, watchphonecheck contract) owns
+            // the strip below — dock these lines INSIDE the band, above it
             ctx.font = 'bold 8px monospace'
             ctx.fillStyle = '#88a8d8'
             ctx.fillText(WATCH_ATTRACT_HINT, W / 2, 141)
@@ -671,7 +671,7 @@ export default function MarioKart() {
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '18%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />
                 </div>
             )}
