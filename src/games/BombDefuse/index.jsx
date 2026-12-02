@@ -1520,8 +1520,8 @@ export default function BombDefuseGame() {
                     g.restore()
                 }
                 const lift = Math.min(1, Math.max(0, (cam.z - 1) / 1.1))
-                g.fillStyle = `rgba(8,10,6,${(0.66 - 0.24 * lift).toFixed(3)})`; g.fillRect(0, 0, W, H)
-                g.fillStyle = 'rgba(6,8,4,0.78)'; g.fillRect(110, 96, 420, 84)
+                g.fillStyle = `rgba(8,10,6,${(0.34 - 0.14 * lift).toFixed(3)})`; g.fillRect(0, 0, W, H)
+                g.fillStyle = 'rgba(6,8,4,0.62)'; g.fillRect(110, 96, 420, 84)
                 g.strokeStyle = C.amber; g.strokeRect(110, 96, 420, 84)
                 g.textAlign = 'center'
                 g.font = '24px "Press Start 2P", monospace'
