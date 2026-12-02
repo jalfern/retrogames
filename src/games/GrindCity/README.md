@@ -3935,3 +3935,52 @@ every pin.
   a hairline). Rows stay straight quads between arc stations (slice 67 gap).
   K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (needs a NEW
   driven line, priced on #3941); still no preview flight.
+
+## Slice 69 — HUG THE DRAWN PARK (seats answer to the mesh, not the ideal)
+
+Slice 68 seated every plate vertex onto `parkHeight` — the analytic surface the
+physics rides. Measured first (rule 8), that was the wrong surface: the player
+never sees `parkHeight`, they see `buildPark`'s triangulation — parkHeight
+sampled on a 0.8 m grid, flat-faceted between nodes. Judged against the drawn
+ground at 0.05 m, the analytic hug still
+
+- **buried** paint: FLOOR sat −4.5 mm *under* the drawn pipe floor on every
+  lease (the facet covering it clipped the plate), RAIL −4.5 mm on TIP and
+  FOOT leases, LIP −23 mm at the pipe wall;
+- **floated** paint: LIP +66 mm above the crest where the mesh chord cuts
+  under the ss² kicker — a shadow-gap the eye reads as a hovering sticker.
+
+- **The fix is a mirror, not a surgery**: `park.meshHeightAt(x,z)` reconstructs
+  buildPark's own surface — same grid, same quad split, same shared diagonal
+  d–b, same node heights (`parkHeight` at nodes) — and `wordSeatDy`'s solve
+  targets `meshHeightAt + SEAT_CLEAR` instead of `parkHeight + SEAT_CLEAR`.
+  Piecewise-linear target, so the two-pass fixed point lands 0.00 mm at every
+  vertex AND between them (measured at 0.05 m over all 15 words — fine-griding
+  the mesh was the other ladder option; the measurement killed it).
+  `park.MESH_STEP`/`MESH_RANGE` are now the single source for the grid —
+  `art.buildPark` imports them, so a seat and the renderer cannot drift.
+- **Why every earlier law still stands**: the cabinet's rigid pose is byte-
+  untouched — position on `parkHeight + 0.05`, chord tilt, yaw (WORDS64/65/66/67
+  see the same numbers). The anchor `wordSeatDy(W,0,0)` no longer seats 0 on
+  slopes: it settles on the centre's drawn-sag correction `((mesh−park)(centre))/R11`
+  within the 1 mm convergence bound (FLOOR/LIP bit-exact; mid-facet centres
+  pay the last fraction), and stays EXACTLY 0 bit-for-bit on the plaza flats
+  LAND/DOOR, where mesh and analytic coincide. Honesty survives: flats seat
+  nothing, slopes pay (LIP ≥0.03 m, FLOOR ≥0.015 m, RAIL ≥0.012 m unchanged).
+  sim.js never mentions the mesh — both pins byte-identical.
+- **Harness**: grindcheck ALL GREEN (WORDS69 laws re-anchored: hug ≤3 mm vs
+  `meshHeightAt` over all 15 words × 130 points, with the slice-68 mirror
+  inline proving the old target left LIP ≥66 mm float and FLOOR/RAIL ≥4 mm
+  burial; anchor = sag-correction ±1 mm, ≤20 mm, bit-zero on flats, plus
+  mesh-purity on sim.js; honesty + seed-invariance unchanged). Mutants:
+  `seatoff`/`seatlift`/`seatchord` still caught 2→3/3/1 red, NEW `meshrevert`
+  (solve back onto parkHeight) caught at 2 red. `grindarcdrive` 9/9 — the
+  page resid law now measures against `meshHeightAt` (TIP/LAND/FLOOR/DOOR
+  0.0000, RAIL 0.0001), zero page errors; /tmp/forge/grindmesh-{floor,rail}.png
+  show the paint lying IN the drawn facets.
+- **Honest gaps left**: the mesh still chords every feature at 0.8 m — the
+  seats follow it faithfully now, so where the park itself faceted the paint
+  does too (the stair comment above applies park-wide); rows stay straight
+  quads between arc stations (slice 67 gap); K↔GAP-arrow lip share and
+  TIP/FOOT station shares unchanged (needs a NEW driven line, priced on
+  #3941); still no preview flight.
