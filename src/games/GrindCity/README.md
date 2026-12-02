@@ -2504,6 +2504,10 @@ skater dead-centre at the bowl floor keeps the camera lip-height, not crane
 shots. And orbit (#3325) keeps its full sweep — near terrain its radius is
 pulled in rather than blocked, so free-cam stays free.
 
+> **#4343/#4369 update:** rails went solid (L4 below); the lift ceiling went
+> depth-keyed — deep bowls frame past 0.5 m now (round 3 below); and the
+> pull-in eases at PIN_RATE, so a rim sweep reads as a move, not a jitter.
+
 
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
@@ -2692,6 +2696,55 @@ replay, 6846 poses) all clear, and the sweep is non-vacuous — closest ideal
 pose before the pass sits 0.41 m inside the keep-off. Kill-lines: set
 `CAM_RAIL_R = 0` or drop the rail term from `clear()`/`clamp()` → both L4
 rows red.
+
+## Cam polish round 3 (#4343 items 2–7, shipped on #4369): depth framing, eased pin, live shake, replay proof
+
+Five feel fixes plus the permanent mutant roster, all inside `camrig.js`
+(+ one lens line in `index.jsx`):
+
+- **Depth-keyed framing (item 2, L2b).** `LIFT_MAX` 0.5 m kept the shot at
+  lip-height for a skater deep in a bowl. The lift's ceiling now scales with
+  the pit: `cap = min(LIFT_MAX + LIFT_DEPTH_K × depth, LIFT_DEPTH_MAX)` where
+  depth is the highest ground on the blocked line minus the skater body. On
+  flat ground depth ≈ 0 and the cap is exactly the old fix; in the bowl the
+  witness lift reaches **0.83 m**, tilting the shot down the transition the way
+  THPS frames deep bowls. Laws: lift exceeds the flat cap somewhere while never
+  exceeding its derived cap anywhere (`depthflat`, `liftcrane` mutants).
+- **Eased pin (item 3, L5).** The slide distance snapped between `d` and the
+  walk result every tick the sight line crossed a rim — orbit sweeps near a lip
+  read as radial jitter. The pin now travels the skater→ideal line at
+  `PIN_RATE` 4.5 m/s both ways; a pose jump beyond `CAM_PIN_SNAP` (2 m — a
+  camCut, a mode switch) resets it instantly, so the Tony Hawk cut grammar is
+  untouched. Laws: Δpin bounded outside cut windows, growth obligations prove
+  the pin reaches its target (`pinoff`, `pinfrozen` mutants).
+- **Shake budget (item 4).** The post-shake clamp lifted at the full
+  `CAM_MARGIN` (0.9 m), so bails near a floor lost ALL vertical jitter. The
+  law gained a floor/ideal split: placement keeps 0.9 m, the clamp enforces
+  `CAM_FLOOR_MARGIN` = 0.9 − `SHAKE_KEEP` (0.25 = the max vertical shake
+  camShake 1 × 0.5 axis × ±0.5). Bail shots shake at the floor; the body still
+  outranks the shake's keep-off strip. `camClearance` reads the floor
+  (grindcamcheck follows automatically).
+- **Replay proof (item 5).** The replay cam's offsets (back 3.4 / side 0.9 /
+  high 1.15) now ride the FULL witness line through the pipe and bowl in
+  replay mode — 1800 poses, zero under, rails clear, deepest skater ground
+  −2.80 m, 73 ticks below −2.5 — plus a source pin that the shared `?line=`
+  ride feeds the same sim path whose cams are proven.
+- **Lens at the pin (item 6).** `camPinch(ev) = 1 − s/d` is exported;
+  `index.jsx` widens the lens `FOV_PIN` (12°) × pinch, so a pinned shot in the
+  bowl opens toward ~78° (chase) instead of compressing. Single-sourced: the
+  proof reads the same helper as the render.
+- **Permanent mutants (item 7).** `grindcamcheck --mutate` (bare) runs a
+  10-rule roster in fresh children — clampgut, railzero, railclear, railpush,
+  riseflat, liftsnap, depthflat, liftcrane, pinoff, pinfrozen — all caught.
+  The rail rows now measure INDEPENDENTLY (`RAIL_KEEP_MIN` = bar+near+shake,
+  own segment maths) so a mutated constant can no longer trivially green its
+  own row — the old rows read `CAM_RAIL_R` from the rig, which is why
+  railzero survived the manual era. A companion row proves placement (not the
+  clamp) does the rail work: the clamp push-out fires ≤ 2 times across 2282
+  rail-riding poses. The final clamp inside `place()` is deliberately NOT in
+  the roster: measured, rise+lift already stand the margin over every node-path
+  column; that clamp is insurance for browser lerp/shake, covered from the
+  last-word side by `clampgut`.
 
 ## Teach the plant (#3941 slice 46): the attract plants for real
 

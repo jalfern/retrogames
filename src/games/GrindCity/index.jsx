@@ -38,7 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS } from './park.js'
-import { makeCamRig, camClearance, camPose } from './camrig.js'
+import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -1626,18 +1626,21 @@ const GrindCityGame = () => {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
             }
+            let pinch = 0
             if (CAM_SOLID) {
                 skTmp.set(vst.x, vst.y + 0.9, vst.z)
-                camRig.place(camPos, skTmp, DT)   // slide + rise, eased, never under
+                pinch = camPinch(camRig.place(camPos, skTmp, DT))   // eased slide + rise, never under
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
                 camera.position.x += (Math.random() - 0.5) * sim.camShake * 0.5
                 camera.position.y += (Math.random() - 0.5) * sim.camShake * 0.5
             }
-            if (CAM_SOLID) camRig.clamp(camera.position)   // the body outranks the shake
+            if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
             camera.lookAt(camLook)
-            const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10)
+            // #4369 item 6: the pin buys lens — at the pin THPS widens so the
+            // skater keeps their size in frame while the geometry crowds in.
+            const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10 + (CAM_SOLID ? FOV_PIN * pinch : 0))
             if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix() }
             if (hud.cut.current) hud.cut.current.style.opacity = orbit ? 0 : (camCut > 0.01 ? (camCut * 0.26).toFixed(3) : 0)
             renderer.render(scene, camera)
@@ -1858,7 +1861,7 @@ const GrindCityGame = () => {
                 start: () => startGame('run'),
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
-                camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID }),
+                camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
                 snapshot: () => packRun(sim, inputLog),
