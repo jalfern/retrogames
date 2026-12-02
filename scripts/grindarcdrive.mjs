@@ -66,12 +66,14 @@ r.check('the plates are bent RIBBONS in page geometry: every row midpoint sits o
     })(),
     drift.join(' '))
 
-// #3941 slice 68 — page geometry of the hug: seatWordGeometry must actually
-// have baked park.wordSeatDy into the plates. The hook measures each plate's
-// own vertices against parkHeight + CLEAR in the live scene; the rigid chord
-// used to leave up to 37 mm here (LIP) — now every vertex must sit ≤ 3 mm.
+// #3941 slice 68→69 — page geometry of the hug: seatWordGeometry must
+// actually have baked park.wordSeatDy into the plates. The hook measures each
+// plate's own vertices against the DRAWN mesh (meshHeightAt + CLEAR) in the
+// live scene — the surface the player sees, not the analytic ideal. Slice 68's
+// analytic target left up to 66 mm of float at LIP and buried FLOOR 4 mm
+// inside a facet; every vertex must now sit ≤ 3 mm above the triangulation.
 const resids = p7.map((d) => `${d.word}:${d.resid}`)
-r.check('#3941 slice 68 the hug is page geometry: every vertex of every armed plate sits within 3 mm of parkHeight + CLEAR on the live page (all five resids ≤ 0.003) — the seat park promises is the seat art bakes',
+r.check('#3941 slice 69 the hug is page geometry: every vertex of every armed plate sits within 3 mm of the DRAWN mesh (meshHeightAt + CLEAR) on the live page (all five resids ≤ 0.003) — the seat park promises is the seat art bakes, against the surface the player actually sees',
     p7.every((d) => typeof d.resid === 'number' && d.resid >= 0 && d.resid <= 0.003),
     resids.join(' '))
 

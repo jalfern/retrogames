@@ -3,11 +3,14 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, BOUND, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP } from './park.js'
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
-const RANGE = BOUND + 4          // a little beyond the walls
-const STEP = 0.8
+// slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
+// — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
+// against the surface the renderer shows, not a re-derived guess.
+const RANGE = MESH_RANGE         // a little beyond the walls
+const STEP = MESH_STEP
 
 // hash noise for tint variation (visual only)
 function n2(x, z) {
@@ -452,15 +455,17 @@ export function arcWordGeometry(devs) {
     return geo
 }
 
-// #3941 slice 68 — HUG THE CONCRETE: lift every baked vertex of a word plate
-// onto parkHeight (park.wordSeatDy — the same chord-pose math index.jsx runs,
-// the single source grindcheck WORDS68 audits). Runs at seed change only, in
-// the mesh's baked local frame: local +y is the centre normal, so adding dy
-// slides each row/corner along it until it CLEARs the ground beneath it. The
-// anchor (lx,lz)=(0,0) seats 0, so the plate centre, yaw and coarse tilt are
-// exactly the slice-64 pose — every earlier law stands; this only closes the
-// hairline float/sink the rigid chord left at the pipe wall and kicker crest.
-// MeshBasicMaterial ignores normals, so the normal attribute stays flat.
+// #3941 slice 68→69 — HUG THE DRAWN PARK: lift every baked vertex of a word
+// plate onto the mesh the renderer shows (park.wordSeatDy seats onto
+// meshHeightAt + CLEAR — the same triangulation art.buildPark builds, and the
+// single source grindcheck WORDS69 audits). Runs at seed change only, in the
+// mesh's baked local frame: local +y is the centre normal, so adding dy
+// slides each row/corner along it until it CLEARs the DRAWN ground beneath
+// it. On plaza flats the anchor (lx,lz)=(0,0) still seats 0 bit-exact — the
+// plate centre, yaw and coarse tilt are exactly the slice-64 pose; on slopes
+// the centre pays only its own sag correction (≤ mm), so every WORDS64–67
+// law about the rigid pose stands. MeshBasicMaterial ignores normals, so the
+// normal attribute stays flat.
 export function seatWordGeometry(geo, W) {
     const p = geo.getAttribute('position')
     for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + wordSeatDy(W, p.getX(i), p.getZ(i)))
