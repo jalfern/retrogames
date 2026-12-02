@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -37,13 +37,16 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, deckWordsAt, parkHeight } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
 const DT = FIXED_DT / 1000
 const freshSeed = () => (Date.now() ^ Math.round(performance.now() * 1024)) >>> 0
+// scratch vectors for the deck-paint tilt (#3941 slice 64) — no per-frame allocs
+const UPV = new THREE.Vector3(0, 1, 0)
+const TMPV = new THREE.Vector3()
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -385,6 +388,10 @@ const GrindCityGame = () => {
         buildSky(scene)
         buildPark(scene)
         const letterObjs = buildLetters(scene)
+        // #3941 slice 64 — TEACH BY RIDING: the lease's station words ride
+        // the deck as paint (art.buildDeckWords); the view loop poses them
+        // from deckWordsAt(seed) and wipes each one as its letter banks.
+        const deckWords = buildDeckWords(scene)
         // #3941 slice 56 — screen-space projection scratch for the objective arrow
         const nxScratch = [new THREE.Vector3(), new THREE.Vector3()]
         const gemObjs = buildGems(scene)
@@ -841,6 +848,17 @@ const GrindCityGame = () => {
             // #3941 slice 63 — READ YOUR LEASE: a new run is a new lease —
             // announce where the word lives before the first trick.
             leaseCallT = 3.2
+            // #3941 slice 64 — the lease ARMS with a sound: a rising two-note
+            // says the card was read, so a new lease is heard as well as read
+            // even when eyes are already down the ramp. Triangle at conversation
+            // volume — it must not fight the run-mode start blip below.
+            audioController.playTone(392, 0.07, 'triangle', 0.05)
+            audioController.playTone(587, 0.1, 'triangle', 0.05, 0.08)
+            // #3941 slice 64 — and the park repaints the fresh lease: opacity
+            // snaps to full so the words are crisp with the card, not creeping
+            // in behind it (attract may have ridden some of them away). Banked
+            // letters still wipe their word as before — the fade-out stays.
+            deckWords.forEach((d) => { d.mesh.material.opacity = 1; d.mesh.visible = true })
             // #3941 slice 11: dropping in retires the flow card — the coach
             // chips teach the rest by standing at the park.
             if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }
@@ -1578,6 +1596,36 @@ const GrindCityGame = () => {
                     ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
             })
 
+            // #3941 slice 64 — TEACH BY RIDING: the lease's five words ride
+            // the deck at their stations (park.deckWordsAt — its positions ARE
+            // the letter rows, byte-identical, so the paint sits on exactly
+            // what the card taught and the bank loop pays). The plate is tilted
+            // onto the heightfield — normal from central differences of
+            // parkHeight around the station — so a word on the drop-in face is
+            // spray paint, not a leaning sign. Paint teaches until ridden: the
+            // opacity eases toward the letter being banked (the same
+            // vst.letters signal the gold cards read), so the park wipes each
+            // word as you learn it and a spelled lease leaves clean concrete.
+            // View-side only: sim.js never sees the paint, both pins byte-identical.
+            const wds64 = deckWordsAt(vst.seed)
+            wds64.forEach((W, j) => {
+                const d = deckWords[j]
+                const e = 0.6
+                const nX = parkHeight(W.x + e, W.z) - parkHeight(W.x - e, W.z)
+                const nZ = parkHeight(W.x, W.z + e) - parkHeight(W.x, W.z - e)
+                d.mesh.position.set(W.x, parkHeight(W.x, W.z) + 0.05, W.z)
+                if (d.word !== W.word) {
+                    d.mesh.material.map = wordPaintTexture(W.word)
+                    d.mesh.material.needsUpdate = true
+                    d.word = W.word
+                }
+                const got = vst.letters['SKATE'[j]]
+                const o = d.mesh.material.opacity + ((got ? 0 : 1) - d.mesh.material.opacity) * 0.12
+                d.mesh.material.opacity = o
+                d.mesh.visible = o > 0.02
+                if (d.mesh.visible) d.mesh.quaternion.setFromUnitVectors(UPV, TMPV.set(-nX, 2 * e, -nZ).normalize())
+            })
+
             // roof line (#3246 pass): UP marker bobs gently over the crest
             if (roofLine?.marker) roofLine.marker.position.y = roofLine.marker.userData.baseY + Math.sin(clock * 2.2) * 0.16
 
@@ -1962,6 +2010,13 @@ const GrindCityGame = () => {
                 // #4327 — live pop-arm toggle for grindposedrive's A/B leg; call
                 // with no argument to read which arm the pixel recorder is on.
                 windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
+                // #3941 slice 64 — deck-paint view for drive legs: the word
+                // painted on the spot it teaches, plus its teach-until-ridden fade.
+                deckPaint: () => deckWords.map((d, j) => ({
+                    k: 'SKATE'[j], word: d.word,
+                    x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
+                    vis: d.mesh.visible, op: Math.round(d.mesh.material.opacity * 100) / 100,
+                })),
             }
             mountDbg({
                 title: 'GRIND CITY',

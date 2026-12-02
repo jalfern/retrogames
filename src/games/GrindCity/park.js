@@ -376,6 +376,22 @@ export const leaseCallAt = (seed) => {
     return { tag: g.tag, line: g.s.map((L, j) => `${L.k} ${g.spots[j]}`).join(' · ') }
 }
 
+// #3941 slice 64 — TEACH BY RIDING. THPS marks its objectives IN the park,
+// not just on the objective screen — so the lease's five words are painted
+// on the deck AT the physics spot of their station. The table is the card's
+// own seed math one notch further: positions are the SESSIONS letters objects
+// (byte-identical to lettersAt — same rows, same numbers, so painted ==
+// steered BY CONSTRUCTION), and each word is the roster name, which WORDS63
+// already pins to stationName(that spot) — painted == named. Pure seed math
+// like leaseCallAt: a replayed seed skate'd the same paint it read on.
+// The words of all three leases draw from eight cans: DRAIN LIP LAND FLOOR
+// DOOR TIP RAIL FOOT — grindcheck WORDS64 shelves them.
+export const PAINT_CANS = ['DRAIN', 'LIP', 'LAND', 'FLOOR', 'DOOR', 'TIP', 'RAIL', 'FOOT']
+export const deckWordsAt = (seed) => {
+    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+    return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j] }))
+}
+
 // The gap of the day: fly the trench along +z without touching it.
 export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 

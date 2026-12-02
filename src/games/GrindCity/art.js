@@ -358,6 +358,54 @@ export function buildLetters(scene) {
     })
 }
 
+// ── lease words painted on the deck (#3941 slice 64) ───────────────────────
+// THPS objective marks are PAINT in the park — stencilled on the surface,
+// not floating signage. One canvas per word (eight cans, cached at module
+// scope), drawn onto a plane baked flat into XZ so the mesh's local +y IS
+// the surface normal; index.jsx tilts it onto the heightfield and fades it
+// as the bank loop banks its letter. No depthWrite: the depth-writing letter
+// cards, drawn before it, win any overlap — the spinning gold outranks paint.
+const PAINT_TEX = new Map()
+export function wordPaintTexture(word) {
+    if (PAINT_TEX.has(word)) return PAINT_TEX.get(word)
+    const cv = document.createElement('canvas')
+    cv.width = 256; cv.height = 96
+    const g = cv.getContext('2d')
+    g.fillStyle = 'rgba(24,22,19,0.5)'
+    g.fillRect(8, 12, 240, 72)
+    g.strokeStyle = 'rgba(242,169,60,0.75)'; g.lineWidth = 5
+    g.strokeRect(8, 12, 240, 72)
+    g.font = 'bold 52px sans-serif'
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.lineWidth = 8; g.strokeStyle = 'rgba(58,36,8,0.9)'
+    g.strokeText(word, 128, 48)
+    g.fillStyle = '#ffd35e'
+    g.fillText(word, 128, 48)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    PAINT_TEX.set(word, tex)
+    return tex
+}
+
+export function buildDeckWords(scene) {
+    return [0, 1, 2, 3, 4].map(() => {
+        const geo = new THREE.PlaneGeometry(2.4, 0.9)
+        // baked flat (local +y = surface normal), then spun half a turn in-plane
+        // so the top of the word faces north (+z): the drain flows drop-in →
+        // landing, so a rider skating it (camera behind, looking north) reads
+        // every word upright the way you read road text approaching it.
+        geo.rotateX(-Math.PI / 2)
+        geo.rotateY(Math.PI)
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+            transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false,
+        }))
+        mesh.renderOrder = 2
+        mesh.visible = false
+        scene.add(mesh)
+        return { mesh, word: null }
+    })
+}
+
 // ── gems (#3246): score-mode objects, spinning octahedra ──────────────────
 // Emissive-only, no per-gem lights — fourteen point lights would flatten the
 // frame budget on software-rendered CI Chrome. #3233 adds a 4-point-star
