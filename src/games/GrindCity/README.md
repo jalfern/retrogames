@@ -3800,3 +3800,46 @@ every pin.
   heightfield difference, so paint at a hard crease can float. K/GAP-lip share
   and TIP/FOOT share unchanged (the next lift — breaking the K↔GAP-arrow lip
   share needs a NEW driven line, priced on #3941); still no preview flight.
+
+## Slice 66 — PER-PASS YAW (the table IS the saddle)
+
+- **The finding**: slice 65's headings are station VECTORS, and the ride
+  says otherwise where the line carves. The pipe runs ALONG z and the floor
+  letter T sits ON the U-turn — the witness banks it grounded at t868, y −2.8,
+  11.2 m/s, already driving EAST (x advances over ±40 ticks around the bank).
+  Slice 65's A→T vector faced FLOOR west (−111.8°); WP's own i4→i5 leg says
+  −101.9°; the live saddle says +75.6°. The deep commit is ridden OUT of the
+  deep — the word must face the way the corner is actually taken.
+- **The turn**: `SADDLE_YAWS[layout][j]` freezes the sim's own `heading`
+  (cos,sin frame — converted π/2 − h into the paint's (sin,cos) frame) at the
+  WORDS62 bank tick of the witness, seed-invariant per layout (measured
+  identical on 19530/3/33594, 7/1, 5/2). `deckWordsAt` now reads the table
+  instead of recomputing the order vector — FLOOR turns east (+1.32) on every
+  lease, RAIL/DOOR settle at their measured +1.28/+1.56, and the five
+  north-flowing words shrink to their true lean (TIP −0.03, DRAIN −0.07,
+  LAND +0.01/+0.05 — all well inside slice 64's |yaw| < 0.25 band). Pure
+  seed math still: the table is a property of the lease, not the roll, so a
+  replayed seed reads the same turn; sim.js never mentions yaw or SADDLE_YAWS,
+  so witness 19530/t1035 and searched 33594/t2894 stand byte-identical.
+- **Harness**: grindcheck ALL GREEN (+5 WORDS66 laws: the word rows carry
+  the table EXACTLY over seeds 0..23 — the cabinet's input line; the frozen
+  table === the LIVE saddle heading at each bank tick ±0.01 rad, fifteen
+  audited numbers across three leases; the U-turn is real — east crossing at
+  the floor plate plus the >0.4 rad gap between slice 65's vector and the
+  ride; seed-invariance at 1e-9; view-side check on sim.js). WORDS65's three
+  laws re-anchored: identity now pins deckWordsAt == SADDLE_YAWS, the
+  side-on law re-signed (FLOOR/RAIL/DOOR all east, sin > 0.9), the WP law
+  keeps the legs but names them approach legs — the turn is what the saddle
+  sees. Mutants `yawfixed`/`yawflip` re-anchored to `yaw: Y[j]` (2 red
+  each), NEW `yaworder` (replace the table read with slice 65's vector math)
+  and `yawdrift` (+0.3 rad on every entry) caught — the first mutant pair
+  that grades the measurement against physics, not just geometry.
+  `npm run grindyawdrive` 7/7: page quaternions == table ±0.15 rad on seeds
+  7/0, the east-turned FLOOR sits ON the pipe-floor spot and wipes when
+  ridden, zero page errors.
+- **Honest gaps left**: FLOOR/RAIL headings are the bank-tick instant — the
+  rider carves through ±15° across the plate's length, and the word is one
+  frozen angle; per-word curvature is out of scope. The tilt still rides the
+  coarse ±0.6 m heightfield difference (paint at a hard crease can float).
+  K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (breaking
+  them needs a NEW driven line, priced on #3941); still no preview flight.
