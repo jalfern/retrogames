@@ -529,10 +529,28 @@ const FloorBossGame = () => {
 
         // ---------- painter ----------
         const paintFloor = () => {
-            ctx.fillStyle = '#0d1722'; ctx.fillRect(GX, GY, COLS * TILE, ROWS * TILE)
+            // overhead-light falloff: brightest at the shift's centre, darkening
+            // to the perimeter — a flat fill reads as a page, the gradient reads
+            // as a lit warehouse floor (ART.md §3: texture, not flat fills).
+            const fw = COLS * TILE, fh = ROWS * TILE
+            const light = ctx.createRadialGradient(GX + fw / 2, GY + fh * 0.38, TILE * 2, GX + fw / 2, GY + fh * 0.46, Math.max(fw, fh) * 0.74)
+            light.addColorStop(0, '#161f2a')
+            light.addColorStop(0.55, '#101b26')
+            light.addColorStop(1, '#090f17')
+            ctx.fillStyle = light; ctx.fillRect(GX, GY, fw, fh)
+            // 2x2-tile panel seams: a coarser masonry grid under the fine 1-tile
+            // grid, so the floor reads as plated steel instead of an empty page.
+            ctx.strokeStyle = 'rgba(118,158,188,0.13)'; ctx.lineWidth = 1.5
+            for (let x = 0; x <= COLS; x += 2) { ctx.beginPath(); ctx.moveTo(GX + x * TILE, GY); ctx.lineTo(GX + x * TILE, GY + fh); ctx.stroke() }
+            for (let y = 0; y <= ROWS; y += 2) { ctx.beginPath(); ctx.moveTo(GX, GY + y * TILE); ctx.lineTo(GX + fw, GY + y * TILE); ctx.stroke() }
             ctx.strokeStyle = 'rgba(76,120,150,0.14)'; ctx.lineWidth = 1
-            for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(GX + x * TILE + 0.5, GY); ctx.lineTo(GX + x * TILE + 0.5, GY + ROWS * TILE); ctx.stroke() }
-            for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(GX, GY + y * TILE + 0.5); ctx.lineTo(GX + COLS * TILE, GY + y * TILE + 0.5); ctx.stroke() }
+            for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(GX + x * TILE + 0.5, GY); ctx.lineTo(GX + x * TILE + 0.5, GY + fh); ctx.stroke() }
+            for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(GX, GY + y * TILE + 0.5); ctx.lineTo(GX + fw, GY + y * TILE + 0.5); ctx.stroke() }
+            // edge vignette: the lighting falls away to the walls
+            const vign = ctx.createRadialGradient(GX + fw / 2, GY + fh / 2, Math.min(fw, fh) * 0.42, GX + fw / 2, GY + fh / 2, Math.max(fw, fh) * 0.78)
+            vign.addColorStop(0, 'rgba(0,0,0,0)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.42)')
+            ctx.fillStyle = vign; ctx.fillRect(GX, GY, fw, fh)
         }
 
         const paintWalls = () => {
