@@ -2040,6 +2040,18 @@ const GrindCityGame = () => {
                     // headings the rows are bent to, so drive legs can prove
                     // the curve, not just the base turn.
                     arc: A67[j].arc.map((a) => Math.round(a * 10000) / 10000),
+                    // #3941 slice 67 — local-frame row midpoints of the fan
+                    // ribbon (5 rows, x/z): the page geometry itself, so drive
+                    // legs can prove the plate BENDS, not just the table.
+                    rows: (() => {
+                        const pos = d.mesh.geometry.getAttribute('position'), o = []
+                        for (let k = 0; k < 5; k++) {
+                            let sx = 0, sz = 0
+                            for (let c = 0; c < 4; c++) { const i = k * 4 + c; sx += pos.getX(i); sz += pos.getZ(i) }
+                            o.push([Math.round(sx / 4 * 1000) / 1000, Math.round(sz / 4 * 1000) / 1000])
+                        }
+                        return o
+                    })(),
                     // #3941 slice 65 — the word's world text-top (the baked local
                     // +z through the mesh quaternion); its horizontal bearing is the
                     // yaw actually posed, so drive legs can prove the turn.

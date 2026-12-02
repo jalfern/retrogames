@@ -7846,10 +7846,11 @@ const WORDS62 = {
         return { ys, won: !!s.won, score: s.score, tEnd: t }
     }
     const live67 = [19530, 7, 5].map(ride67)
-    ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (19530/t1035 pin stands, score 19530 won, order intact) every one of the 75 flow-station headings in SADDLE_ARCS equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run',
+    const wd67 = [19530, 7, 5].map((sd) => PN67.deckWordsAt(sd))
+    ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (19530/t1035 pin stands, score 19530 won, order intact) every one of the 75 flow-station headings the CABINET reads (deckWordsAt\'s arc rows) equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run',
         live67.every((d, li) => d.won && d.score === 19530 && d.tEnd === 1035
-            && d.ys.length === 5 && d.ys.every((row, j) => row.length === 5
-                && row.every((v, k) => Math.abs(wrap67(v - SADDLE_ARCS[li][j][k])) < 0.01))))
+            && d.ys.length === 5 && wd67[li].every((W, j) => W.arc.length === 5
+                && W.arc.every((a, k) => Math.abs(wrap67(d.ys[j][k] - a)) < 0.01))))
     ok('#3941 slice 67 the bends are seed-invariant like the pins: same-layout siblings (3, 33594 vs 19530; 1 vs 7; 2 vs 5) cross every plane at the same headings to 1e-9 — a replayed seed bends over the same carve it skate\'d',
         [3, 33594].every((sd) => ride67(sd).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[0].ys[j][k]) < 1e-9)))
         && ride67(1).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[1].ys[j][k]) < 1e-9))

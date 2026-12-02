@@ -3843,3 +3843,54 @@ every pin.
   coarse ±0.6 m heightfield difference (paint at a hard crease can float).
   K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (breaking
   them needs a NEW driven line, priced on #3941); still no preview flight.
+## Slice 67 — BEND IT LIKE THE LINE (per-word arc curvature)
+
+- **The finding**: the bank fires at radius contact ~1.0–1.5 m BEFORE plate
+  centre, and the line keeps carving across the plate. Measured off the
+  witness, the saddle heading turns 13.5° while the rider crosses THE LAND
+  (the landing carve rolls on after the paid bank) and ~9° across THE RAIL,
+  while the drop-in faces, LIP and FLOOR cross dead straight — the pipe
+  U-turn spends its other 30° over 14 m of pipe, not under the word. So
+  WORDS66's one frozen angle per word is the APPROACH heading, and the
+  crossing heading at plate centre can differ by 0.43 rad (LAND: −0.42 vs
+  +0.01). The paint now shows the bend: `SADDLE_ARCS[layout][j][k]` is the
+  paint-frame heading (π/2 − h) at flow station `ARC_D[k]` (±0.36…0 m along
+  the plate's text-up axis), sampled at the tick the rider crosses that
+  plane (bank ±40 window; a plane past the ride-end freeze takes the final
+  approach heading — THE DOOR stops the line at itself, flow −1.045 m at the
+  freeze, so its flat row is observation, not invention). Seed-invariant per
+  layout to full precision (19530/3/33594, 7/1, 5/2), so it stays pure seed
+  math; sim.js never mentions SADDLE_ARCS or the ribbon, so witness
+  19530/t1035 and searched 33594/t2894 stand byte-identical.
+- **Rendering**: `art.arcWordGeometry(devs)` tiles the plate as a five-row
+  ribbon — joints share corners exactly (boundary direction = the mean of
+  the adjacent rows), rows walk a ribbon along the fan, and the baked uv
+  (u = 0 at local +x, v = 1 at text-up) drapes the same word canvas over
+  the curve. Flat devs reproduce the old plane EXACTLY, and the mesh still
+  poses at SADDLE_YAWS with the slice-64 tilt, so every WORDS64/65/66 law
+  and the deckPaint bearing stand untouched; the cabinet re-poses geometry
+  only when the seed changes (restart/replay), never mid-lease.
+- **Harness**: grindcheck ALL GREEN (+6 WORDS67 laws: table identity over
+  seeds 0..23 + shape/ARC_D pin; the live-crossing audit — all 75
+  flow-station headings the CABINET reads on the three witnesses within
+  ±0.01 rad, pins re-driven and standing; seed-invariance of every crossing
+  to 1e-9; bend honesty — LAND monotone ≥0.15 rad every lease, RAIL ≥0.10
+  on TIP/FOOT, deviations capped at 0.6 rad; straight-where-straight —
+  faces and FLOOR spread ≤0.02, plus the door-freeze proof flow ≤ −0.9 m;
+  view-side purity). Mutants NEW `arcflat` (flatten the rows to the frozen
+  yaw) and `arcreverse` (bend the wrong way) caught at 2 red each — wiring
+  AND physics — and the slice-66 pair still red-proofs the yaw table the fan
+  hangs off. `npm run grindarcdrive` 8/8: all 25 arc values in the page ==
+  the table, row midpoints match a mirrored ribbon within 2 cm with LAND
+  drifting −0.129 m and RAIL +0.133 m (the flats 0.000), teach-until-ridden
+  survives the bend, slam-death + restart re-arm the fan, zero page errors;
+  /tmp/forge/grindarc-{land,rail}.png show the plates from the deck.
+- **Honest gaps left**: rows are straight quads between stations — a 5-row
+  ribbon is piecewise linear, not a curve through every tick (neighbour
+  steps ≤0.08 rad read as paint, not facets). DOOR is flat by freeze, not
+  by crossing — a line that rides THROUGH the door would need the sim to run
+  on past the win. The plate's tilt still rides the coarse ±0.6 m
+  heightfield difference (pre-existing — the RAIL plate at the pipe-exit
+  crease can float like a small sign; a finer normal is a cheap follow-up).
+  K↔GAP-arrow lip share and TIP/FOOT station shares unchanged (needs a NEW
+  driven line, priced on #3941); still no preview flight.
