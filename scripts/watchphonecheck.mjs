@@ -135,11 +135,23 @@ for (const { path, dir } of entries) {
     const ab = src.slice(Math.max(0, ai - 400), ai + 200)
     ok(/(screen|phase|uiMode) === 'attract'|attractUi/.test(ab), `${short}: attract button scoped to the attract screen`)
     const anchorOverride = ATTRACT_ANCHOR_OVERRIDE[dir]
-    ok(anchorOverride ? anchorOverride.re.test(ab) : ab.includes("bottom: '24%'"),
-        anchorOverride
-            ? `${short}: attract button sits in the canvas safe strip — ${anchorOverride.note}`
+    // #4489 — a title may ride the WATCH pill inside its copy-stack flow
+    // (marker `watch-in-flow`) instead of floating a % anchor: a flow sibling
+    // cannot cross the neighbouring copy at any viewport, and the overlay's
+    // own pb- lift (>= pb-24 = 6rem) is its clearance from the bottom edge.
+    const inFlow = /watch-in-flow/.test(ab)
+    ok(anchorOverride ? anchorOverride.re.test(ab)
+        : inFlow ? /pb-(?:2[4-9]|[3-9][0-9])\b/.test(src)
+        : ab.includes("bottom: '24%'"),
+    anchorOverride
+        ? `${short}: attract button sits in the canvas safe strip — ${anchorOverride.note}`
+        : inFlow
+            ? `${short}: attract button rides the copy stack — flow pb clears the bottom edge (#4489)`
             : `${short}: attract button sits in the clear band above the pad zone`)
-    ok(ab.includes('z-[70]'), `${short}: attract button stacks above the attract overlay`)
+    // A flow child stacks above its overlay background by paint order; the
+    // z-[70] wrapper law only guards the % float (nothing later in the DOM
+    // covers the attract copy stack).
+    ok(inFlow || ab.includes('z-[70]'), `${short}: attract button stacks above the attract overlay`)
     if (src.includes('net.active') || src.includes('netUi')) {
         ok(/!net\.active|!netUi/.test(ab), `${short}: net play excludes the attract WATCH (no guide online)`)
     }

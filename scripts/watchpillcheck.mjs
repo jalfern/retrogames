@@ -309,7 +309,10 @@ rep.check(`LunarLander ALT/HORIZ keep ≥4px off the pill everywhere (worst ${ll
 const mk = read('../src/games/MarioKart/index.jsx')
 rep.check('pin: Kart adaptive backing + right-edge place text unchanged',
     mk.includes('LAND_W_MAX = 512') && mk.includes('PORT_W = 256') && mk.includes('PORT_H_MAX = 576') &&
-    mk.includes("ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, 22)"))
+    // #4493 docked the HUD clear of the chrome strap — the place text moved
+    // from y22 onto the docked band under the playfield. Re-grounded by #4492
+    // (found on this PR's CI merge ref; #4493 shipped before it was re-run).
+    mk.includes("ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, PLAY_H + 19)"))
 let mkWorst = Infinity
 for (const vp of VPS) {
     let W, H

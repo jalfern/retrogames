@@ -1785,6 +1785,10 @@ const HomebodyGame = () => {
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/45 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
                     <h1 className="text-5xl font-black mb-2 tracking-wide" style={{ color: '#ffd24a', textShadow: '3px 3px 0 #2c5aa0, 0 8px 22px #000' }}>HOMEBODY</h1>
                     <p className="font-mono text-[11px] text-sky-100/70 mb-4 tracking-widest">A LITTLE SUBURBAN LIFE SIM</p>
+                    {/* #4489 watch-in-flow — the pill rides the copy stack: a
+                        24%-of-bottom float over a variable-height stack crossed
+                        the subtitle and the marquee (ART.md #6). */}
+                    {screen === 'attract' && <AttractWatchButton className="mb-4" />}
                     <AttractMessage className="mb-4 text-amber-50/85" messages={MESSAGES} onIndex={(i) => { marqueeIx.current = i }} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
                     <p className="font-mono text-[11px] font-bold tracking-widest text-amber-100/60 mt-3">{WATCH_ATTRACT_HINT}</p>
@@ -1805,12 +1809,9 @@ const HomebodyGame = () => {
 
             {/* #1637 batch 17 — the attract brain tends the street; any input takes over. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
-            )}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #4489: the button moved INTO the attract copy stack above — the
+                old percentage float sat on the subtitle + marquee. */}
             {screen === 'play' && !paused && (
                 <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
