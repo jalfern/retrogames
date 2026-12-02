@@ -59,7 +59,7 @@ if (MUTI > -1 && !MUT) {
         'arrownext', 'fliplane', 'pitblind',
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
-        'wordstay', 'sdetached']
+        'wordstay', 'sdetached', 'lettershift']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7262,6 +7262,25 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /nxT\.d < 3 \? `NEXT \$\{nxT\.k\}` : `NEXT \$\{nxT\.k\} \\u00b7 \$\{Math\.round\(nxT\.d\)\} m`/.test(cab59))
 }
 
+// The full per-session words (#3941 slice 62): every SESSIONS lease stamps
+// its whole S-K-A-T-E word at its own GROUNDED crossings of the frozen lines —
+// DRAIN 72/261/332/868/1034 (home, byte-frozen since slice 59/60),
+// TIP 29/331/868/911/1034 (tip, the LANDING deck, pipe floor, pipe-exit rail),
+// FOOT 102/331/868/911/1034 (foot, landing, floor, rail — the same descent,
+// opened at the other end of the ramp). Every letter but E moves ≥25 ticks
+// from its home tick in both leases (min pair T 43). What may NOT move is the
+// descent order landing→floor→rail→door: letters bank only on the GROUNDED
+// path, and the thinking line (v3) flies the run-out flats on its diagonal to
+// the door — a station parked there never lights, the word never closes, the
+// pin dies at timeout (measured: flats@(-17,-2.2) banks on v0, on nothing
+// else). E holds the door at t1034 in every lease, so the win tick and the
+// score freeze stand.
+const WORDS62 = {
+    0: { S: 72, K: 261, A: 332, T: 868, E: 1034 },
+    1: { S: 29, K: 331, A: 868, T: 911, E: 1034 },
+    2: { S: 102, K: 331, A: 868, T: 911, E: 1034 },
+}
+
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
 // The positions are physical facts (every driven line already rides
 // drop-in → gap lane → north landing → pipe floor → exit run-out); the KEYS
@@ -7305,14 +7324,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 59 the drain spells the word: the witness line banks S-K-A-T-E in WORD order on five seeds — slot 1 lights, then 2, 3, 4, 5 — and the word closes on the exit run-out (E) as the board blasts east; the strip never lights scrambled',
         drains.every((d) => d.order === WORD && d.won),
         drains.map((d) => `${d.order}@${d.t}${d.won ? '' : '!NOWIN'}`).join(' '))
-    // slice 61 moved S's PER-SESSION spot (park.SESSIONS by seed % 3), so the
-    // stamp row expects S at its layout's tick: TIP 29, DRAIN 72 (slice 59's
-    // home), FOOT 102 — the other four letters were never touched, and their
-    // stamps + the pins stay byte-identical on every layout.
-    const S61 = { 0: 72, 1: 29, 2: 102 }
-    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 and the drain stamps its ticks {S:72/29/102 per slice-61 session,K:261,A:332,T:868,E:1034} — the same ride, the word reads along it (K:215→261 since slice 60 moved the letter from the lane onto the lip — a moved PICKUP, not a moved line: both pins stand)',
+    // slice 61 moved S's PER-SESSION spot (park.SESSIONS by seed % 3); slice 62
+    // rotated the ANCHORED letters onto it — every lease now stamps its own
+    // whole word (WORDS62). The pins still stand byte-identical: each rotated
+    // letter sits on a GROUNDED crossing of the same frozen line, the bank is
+    // score-only, and no decision reads a bank tick.
+    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:261,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way)',
         drains.every((d) => d.score === 19530 && d.t === 1035
-            && d.ticks.S === S61[d.sd % 3] && d.ticks.K === 261 && d.ticks.A === 332 && d.ticks.T === 868 && d.ticks.E === 1034))
+            && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)))
     const drainV3 = bankDrive(7, true)
     ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 33594/t2894 — search.js counts letters without naming them, so the relabel moved nothing but the labels',
         drainV3.order === WORD && drainV3.score === 33594 && drainV3.t === 2894 && drainV3.won,
@@ -7418,20 +7437,24 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { ticks, lead: tAir - ticks.K, won: !!s.won }
     }
-    const pops60 = [7, 1, 5, 3, 42].map(drivePop)
-    ok('#3941 slice 60 K banks at the pop, not at the approach: on five seeds the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air, and K never lights after; the word still closes S-K-A-T-E with the win',
-        pops60.every((d) => d.won && d.ticks.K <= pops60[0].ticks.K && Math.abs(d.ticks.K - 261) <= 12
-            && d.lead >= 1 && d.lead <= 12 && d.ticks.S < d.ticks.K && d.ticks.K < d.ticks.A),
-        pops60.map((d) => `K@${d.ticks.K} lead${d.lead}`).join(' '))
+    const pops60 = [7, 1, 5, 3, 42].map((sd) => ({ sd, layout: sd % 3, ...drivePop(sd) }))
+    ok('#3941 slice 60 K banks at a COMMITTED moment, never mid-lane: at THE DRAIN the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air; slice 62 keeps the commitment law for the rotated leases — TIP and FOOT both bank K after the pop at GAP_LAND (the landing deck, never mid-lane), and NO lease lights K before t249 (the lip-face window — the old lane-K at t215 stays structurally impossible); the word still closes S-K-A-T-E with the win',
+        pops60.every((d) => d.won && d.ticks.K >= 249 && d.ticks.S < d.ticks.K && d.ticks.K < d.ticks.A
+            && (d.layout === 0
+                ? (Math.abs(d.ticks.K - 261) <= 12 && d.lead >= 1 && d.lead <= 12)
+                : d.ticks.K === WORDS62[d.layout].K && d.lead < 0)),
+        pops60.map((d) => `${d.sd}:${d.ticks.K}@L${d.layout} lead${d.lead}`).join(' '))
 }
 
-// ── #3941 slice 61 — THE WORD MOVES HOUSE: per-session objective spots ─────
-// THPS charges every new session a park whose objectives have shifted. The
-// first tenant is chosen by proof, not taste: S is the only letter NO driven
-// line anchors (slice 60's eleven-anchor law pins K/A/T/E into the WP tables
-// through LIT), so it is the only spot that can rotate without bending a
-// steering line — and an unbent line keeps every pin. SESSIONS = three honest
-// moments on the drop-in face; the seed picks. (park.js carries the design.)
+// ── #3941 slice 61 + 62 — THE WORD MOVES HOUSE: per-session objective words ─
+// THPS charges every new session a park whose objectives have shifted. Slice 61
+// proved the machinery on the one UNANCHORED tenant (S — no driven line anchors
+// it, so it rotates without bending a steering line, and an unbent line keeps
+// every pin). Slice 62 rotates the WHOLE WORD: every lease carries its own
+// S-K-A-T-E at grounded crossings of the same frozen line (WORDS62), K keeps
+// slice 60's commitment law in every flavor, and E holds the door in all three
+// so the pins never moved. SESSIONS = three honest moments; the seed picks.
+// (park.js carries the design.)
 {
     const DIR61 = new URL('../src/games/GrindCity/', import.meta.url).href
     const parkRaw61 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
@@ -7440,9 +7463,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             'export const lettersAt = (seed) => SESSIONS[0].s')
         : MUT === 'sdetached'
             ? parkRaw61.replace('x: 5.4, z: -28.5', 'x: 9.5, z: -28.5')
-            : parkRaw61
+            : MUT === 'lettershift'
+                ? parkRaw61.replaceAll("{ k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y }", "{ k: 'K', x: GAP_LAND.x + 6, z: GAP_LAND.z, y: GAP_LAND.y }")
+                : parkRaw61
     const PN61 = pSrc61 === parkRaw61
-        ? { SESSIONS, lettersAt, sessionTagAt, LETTERS, GAP_LIP, parkHeight }
+        ? { SESSIONS, lettersAt, sessionTagAt, LETTERS, GAP_LIP, GAP_LAND, parkHeight }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc61).toString('base64'))
     const simRaw61 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const S61M = pSrc61 === parkRaw61
@@ -7452,18 +7477,26 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             .replace(/from '\.\/levels\.js'/g, `from '${DIR61}levels.js'`)).toString('base64'))
 
     // The law of the table: three sessions, the same five keys in the same
-    // word order, K still bolted to the lip in EVERY layout, and S — the free
-    // tenant — on the drop-in face at slice 59's honest posture every time:
-    // above plaza height, east of the lane centre, beyond the spawn's reach,
-    // floating +1.1. HOME (index 0) IS the exported LETTERS object itself —
-    // the byte-freeze that lets every pre-61 pin and law stand untouched.
-    ok('#3941 slice 61 the table law: three SESSIONS spell S-K-A-T-E in one key order, K rides GAP_LIP in every layout, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout at distinct spots — and layout 0 IS the exported LETTERS, identity-frozen',
+    // word order, distinct spots, and K anchored at a COMMITTED moment by
+    // CONSTANT in every lease — home K ≡ GAP_LIP (slice 60, identity-preserved),
+    // TIP K ≡ GAP_LAND (the landing deck, slice 57's constant), FOOT on the
+    // pipe-floor plate (the deepest commit on the line, the home T's pose).
+    // S keeps slice 59's honest posture on the drop-in face in every layout;
+    // E is the SAME object as the home exit row in every lease — the door.
+    // HOME (index 0) IS the exported LETTERS object itself — the byte-freeze
+    // that lets every pre-61 pin and law stand untouched.
+    ok('#3941 slice 61+62 the table law: three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT (DRAIN ≡ GAP_LIP — slice 60 kept whole; TIP and FOOT ≡ GAP_LAND — the landing deck, the pop\'s payoff; FOOT then reads deepest, its A on the pipe-floor plate at (-35,-3.8)), E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
         PN61.SESSIONS.length === 3
         && PN61.SESSIONS.every((g) => g.s.map((l) => l.k).join('') === 'SKATE'
             && new Set(g.s.map((l) => `${l.x},${l.z}`)).size === 5
-            && g.s[1].x === PN61.GAP_LIP.x && g.s[1].z === PN61.GAP_LIP.z && g.s[1].y === PN61.GAP_LIP.y
             && g.s[0].z < -20 && g.s[0].x > 4 && g.s[0].y > 1
-            && Math.abs(g.s[0].y - (PN61.parkHeight(g.s[0].x, g.s[0].z) + 1.1)) < 0.01))
+            && Math.abs(g.s[0].y - (PN61.parkHeight(g.s[0].x, g.s[0].z) + 1.1)) < 0.01
+            && g.s[4] === PN61.LETTERS[4])
+        && PN61.SESSIONS[0].s === PN61.LETTERS
+        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[0].s[1][c] === PN61.GAP_LIP[c])
+        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[1].s[1][c] === PN61.GAP_LAND[c])
+        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[2].s[1][c] === PN61.GAP_LAND[c])
+        && PN61.SESSIONS[2].s[2].x === -35 && PN61.SESSIONS[2].s[2].z === -3.8)
     const fresh61 = S61M.makeGame(1, 'run')
     ok('#3941 slice 61 S is still earned in every layout: no session parks it inside the pickup radius of the spawn — the word always starts on the ramp, never on the pad',
         PN61.SESSIONS.every((g) => Math.hypot(g.s[0].x - fresh61.x, g.s[0].z - fresh61.z) > 1.5))
@@ -7474,11 +7507,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && PN61.SESSIONS.map((g) => g.tag).join('|') === 'THE DRAIN|THE TIP|THE FOOT'
         && PN61.sessionTagAt(7) === 'THE TIP' && PN61.sessionTagAt(2) === 'THE FOOT' && PN61.sessionTagAt(3) === 'THE DRAIN')
 
-    // The proof that it is a moved TENANT, not a moved LINE: on all three
-    // layouts the witness ride is byte-identical — same score, same ticks,
-    // same word — only S's stamp moves. (S banks +50 identity-free and no
-    // decision reads the bank tick, so the ride cannot feel it; this row
-    // measures that sentence instead of asserting it.)
+    // The drive that measures it: rides the seed's OWN layout (lettersAt) and
+    // records every bank tick — the laws below read it against WORDS62.
     const drive61 = (seed, searcher = false) => {
         const s = S61M.makeGame(seed, 'run'); s.phase = 'play'
         const b = searcher ? makeSearchBot() : makeBot(0)
@@ -7492,9 +7522,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         return { order: order.join(''), ticks, t, won: !!s.won, score: s.score }
     }
     const rides61 = [7, 1, 5, 3, 42, 2, 33594, 19530].map((sd) => ({ sd, ...drive61(sd) }))
-    ok('#3941 slice 61 a moved tenant, an unbent line: on eight seeds spanning all three sessions the witness ride is byte-identical — 19530/t1035, S-K-A-T-E, win — with K/A/T/E stamped 261/332/868/1034 everywhere; only S\'s tick moves, so every pre-61 pin and law survives the move',
+    // Slice 62's proof at full scale: the WHOLE word moves house, and the
+    // LINE never bends. On eight seeds spanning all three sessions the witness
+    // ride is byte-identical — score 19530, win t1035, word S-K-A-T-E — while
+    // every stamp but E's lives at its lease's own tick: letters are score-only
+    // fixtures the sim never decides on, and each rotated station is a point
+    // the frozen line physically crosses, grounded (the bank loop rides the
+    // grounded path — a mid-air station could never light, WORDS62 never parks
+    // one there).
+    ok('#3941 slice 61 a moved tenant, an unbent line: on eight seeds spanning all three sessions the witness ride is byte-identical — 19530/t1035, S-K-A-T-E, win — with every letter stamped at its lease\'s WORDS62 tick, so every pre-61 pin and law survives while the word itself moves',
         rides61.every((d) => d.score === 19530 && d.t === 1035 && d.won && d.order === 'SKATE'
-            && d.ticks.K === 261 && d.ticks.A === 332 && d.ticks.T === 868 && d.ticks.E === 1034),
+            && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)),
         rides61.map((d) => `${d.sd}:${d.score}/t${d.t}`).join(' '))
     const stamps61 = Object.fromEntries(rides61.map((d) => [d.sd % 3, d.ticks.S]))
     ok('#3941 slice 61 the three commits are three moments: S banks at t29 at THE TIP (just off the roll-over), t72 at THE DRAIN (slice 59\'s home), t102 at THE FOOT — seed-invariantly per layout, each pair ≥ 25 ticks apart, and the word opens with S on every layout',
@@ -7502,17 +7540,26 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && rides61.every((d) => d.ticks.S === stamps61[d.sd % 3] && d.order[0] === 'S')
         && stamps61[1] + 25 <= stamps61[0] && stamps61[0] + 25 <= stamps61[2],
         `TIP${stamps61[1]} DRAIN${stamps61[0]} FOOT${stamps61[2]}`)
-    const v3tip = drive61(7, true), v3home = drive61(33594, true)
-    ok('#3941 slice 61 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7) and a DRAIN seed (33594) both spell S-K-A-T-E and stand at 33594/t2894 — the searched proof survives the tenants moving',
+    ok('#3941 slice 62 THE WHOLE WORD SHIFTS: every lease stamps its own word — DRAIN 72/261/332/868/1034 (home, frozen), TIP 29/331/868/911/1034 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 102/331/868/911/1034 (the same descent, opened at the FOOT of the ramp) — seed-invariantly per layout; every letter sits at distinct moments pairwise ≥ 25 ticks apart (min pair S 30) and every letter but E moves ≥ 25 from its home tick in BOTH leases; the two drain leases share the trench descent and differ at the OPENING — instant-commit vs earned-all-the-way-down, 73 ticks apart — because letters bank only grounded and v3 flies the run-out flats: land→floor→rail→door is the descent every line shares, the ramp foot/tip is the free moment — while E holds the door at t1034 everywhere',
+        rides61.every((d) => Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v))
+        && [['S', 29, 72, 102], ['K', 261, 331], ['A', 332, 868], ['T', 868, 911]]
+            .every(([, ...ts]) => ts.every((a, i) => ts.slice(i + 1).every((b) => Math.abs(a - b) >= 25)))
+        && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25 && Math.abs(WORDS62[2][k] - WORDS62[0][k]) >= 25)
+        && new Set(Object.values(WORDS62).map((w) => JSON.stringify(w))).size === 3
+        && new Set(rides61.map((d) => JSON.stringify(Object.entries(d.ticks).sort()))).size === 3,
+        rides61.map((d) => `${d.sd}@L${d.sd % 3}:${['S', 'K', 'A', 'T', 'E'].map((k) => d.ticks[k]).join('/')}`).join(' '))
+    const v3tip = drive61(7, true), v3foot = drive61(5, true), v3home = drive61(33594, true)
+    ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 33594/t2894 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed)',
         v3tip.order === 'SKATE' && v3tip.score === 33594 && v3tip.t === 2894 && v3tip.won
+        && v3foot.order === 'SKATE' && v3foot.score === 33594 && v3foot.t === 2894 && v3foot.won
         && v3home.order === 'SKATE' && v3home.score === 33594 && v3home.t === 2894 && v3home.won,
-        `7:${v3tip.score}/t${v3tip.t} 33594:${v3home.score}/t${v3home.t}`)
+        `7:${v3tip.score}/t${v3tip.t} 5:${v3foot.score}/t${v3foot.t} 33594:${v3home.score}/t${v3home.t}`)
     const cab61 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s S-spot',
+    ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s lease (slice 62: the chip says WORD — the whole word moved, not just S)',
         cab61.includes('THE WORD MOVES HOUSE')
         && cab61.includes('lettersAt(vst.seed)')
         && cab61.includes('data-q="session-spot"')
-        && cab61.includes('sessionTagAt(st.seed)'))
+        && cab61.includes("'WORD @ ' + sessionTagAt(st.seed)"))
 }
 
 if (MUT) {

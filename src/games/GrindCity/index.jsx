@@ -1828,7 +1828,7 @@ const GrindCityGame = () => {
             }
             // #3941 slice 61 — the word moves house: name this session's spot
             // for S so the player reads WHY the strip lights earlier or later.
-            if (hud.smove.current) hud.smove.current.textContent = 'S @ ' + sessionTagAt(st.seed)
+            if (hud.smove.current) hud.smove.current.textContent = 'WORD @ ' + sessionTagAt(st.seed)
             if (hud.gap.current) hud.gap.current.style.color = st.gapDone ? '#ffd35e' : 'rgba(255,255,255,.35)'
             if (hud.tgt.current) hud.tgt.current.style.color = st.goalsDone.score ? '#ffd35e' : (st.score >= SCORE_GOAL ? '#ffd35e' : 'rgba(255,255,255,.5)')
             if (hud.gem.current) {

@@ -231,10 +231,10 @@ export const LETTERS = [
 // ── The word moves house (#3941 slice 61) ──────────────────────────────────
 // THPS charges a new session a park that has SHIFTED: the objectives are the
 // same five, but they sit in new places, so every restart re-teaches where the
-// word lives. This is the first tenant of that machinery — and the tenant is
-// chosen by proof, not taste: S is the ONE letter no driven line anchors
-// (grindcheck's eleven-anchor law pins K, A, T and E into WP/WP_RAIL/WP_SPOT/
-// WP_V3 through LIT), so S is the only spot that can move without bending a
+// word lives. Slice 61 opened the machinery with the one UNANCHORED tenant: S
+// is the letter no driven line anchors (grindcheck's eleven-anchor law pins
+// K, A, T and E into WP/WP_RAIL/WP_SPOT/WP_V3 through LIT), so back then S
+// was the only spot that could move without bending a
 // line — and a ride that does not bend keeps every pin: witness 19530/t1035
 // and searched 33594/t2894 stand byte-identical on ALL layouts (S banks early
 // or late, +50 identity-free, and the bank tick never feeds a decision).
@@ -246,21 +246,73 @@ export const LETTERS = [
 //   THE FOOT  — the ramp's foot, earned all the way down (t102).
 // A session picks its layout from its own seed (seed % 3) — pure, replayable,
 // share-codec-clean: a line replayed from seed re-reads the same spots the run
-// was skated on, no extra state in the save. The other four letters stay where
-// their laws bolt them; moving anchored letters is the next tenant's job, and
-// one SESSIONS row at a time is exactly what that costs now.
+// was skated on, no extra state in the save.
+//
+// ── Slice 62: the WHOLE word shifts (#3941) ──────────────────────────────
+// Slice 61 moved the only UNANCHORED tenant; slice 62 rotates the anchored
+// letters the same honest way. The trick is that letters never had to pull the
+// LINE toward them — they sit where the frozen witness line physically passes
+// (measured ticks on 19530/t1035): every station here is a point the driven
+// drain crosses, so physics, both pins (witness 19530/t1035, searched
+// 33594/t2894) and the win tick ride byte-identical on all three layouts.
+// What rotates is what the park ASKS you to hit, and where the word lives.
+// Two laws survive the rotation by design:
+//   · THE WORD READS ALONG THE DRAIN — every lease spells S-K-A-T-E in ride
+//     order (slice 59's promise, kept per-layout);
+//   · K MARKS A COMMITTED MOMENT — the lip at home, the LANDING at TIP and
+//     FOOT (K rides GAP_LAND structurally in both drain leases). Never
+//     mid-lane: that was slice 60's finding, and it holds in every lease —
+//     only the flavor of commitment changes.
+// every letter moves ≥ 25 ticks from its home tick in both leases (min pair
+// S 30), every letter is at a new spot everywhere except E (which holds the
+// door) — the WHOLE word shifts.
+// Stations (the bank loop rides the GROUNDED path, so every station sits where
+// a board is actually on the deck on EVERY driven line — witness v0, thinking
+// v3, SPOT loop v5 — never mid-air):
+//   THE DRAIN — home: face t72 · lip t261 · north landing t332 · pipe floor
+//               t868 · exit t1034. Layout 0 IS the exported LETTERS object —
+//               every pre-61 anchor law, stamp law and pin stands untouched.
+//   THE TIP   — the word opens the instant you commit and then flows the
+//               whole circuit: tip t29 (S, slice 61) · THE LANDING t331 —
+//               K rides GAP_LAND (structural, the slice-57 constant; the
+//               pop's payoff spot) · THE FLOOR t868 — A on the pipe floor,
+//               the deep commit · THE RAIL t911 — the pipe-exit lip that
+//               aims the diagonal · exit.
+//   THE FOOT  — the same descent, opened at the other end of the ramp: foot
+//               t102 — S earned all the way down the face, 73 ticks behind the
+//               TIP's instant commit · landing · floor · rail · exit. TIP and
+//               FOOT therefore share the trench run and differ at the OPENING;
+//               the descent is what the lines fix, the ramp is the free ground.
+// Why nothing else moves down there: the far COPING fails because the SPOT
+// loop exits from the pipe and never rides the far rim; the run-out FLATS fail
+// because v3 flies them on its diagonal to the door — a station parked there
+// never lights on that line, the word never closes, and the searched pin dies
+// at timeout (both measured the hard way). Landing → floor → rail → door is
+// the grounded descent every line shares. The win is order-free (slice 24),
+// the drain spell is not.
+// E holds the door in every lease — the closing letter stays on the exit
+// blast, so the win fires at the same tick everywhere and the score freeze
+// (identity-free banks, +50×5) never moved. All stations sit on GROUNDED
+// crossings of both driven lines — the bank loop rides the grounded path,
+// and neither line touches down over the trench.
 export const SESSIONS = [
     { tag: 'THE DRAIN', s: LETTERS },
     {
         tag: 'THE TIP', s: [
-            { k: 'S', x: 5.4, z: -28.5, y: parkHeight(5.4, -28.5) + 1.1 },
-            ...LETTERS.slice(1),
+            { k: 'S', x: 5.4, z: -28.5, y: parkHeight(5.4, -28.5) + 1.1 },   // t29 — just off the roll-over
+            { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
+            { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR (same pose as home T)
+            { k: 'T', x: -27, z: -2.7, y: parkHeight(-27, -2.7) + 1.1 },        // t911 — THE RAIL — pipe-exit lip
+            LETTERS[4],                                                          // THE exit — E holds the door
         ],
     },
     {
         tag: 'THE FOOT', s: [
-            { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },
-            ...LETTERS.slice(1),
+            { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },   // t102 — earned all the way down
+            { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
+            { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR, deepest letter (same pose as home T)
+            { k: 'T', x: -27, z: -2.7, y: parkHeight(-27, -2.7) + 1.1 },        // t911 — THE RAIL — the pipe's exit trick
+            LETTERS[4],                                                          // THE exit — E holds the door
         ],
     },
 ]
