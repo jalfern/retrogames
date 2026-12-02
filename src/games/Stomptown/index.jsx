@@ -273,15 +273,24 @@ const StomptownGame = () => {
                 ctx.restore()
             }
             ctx.globalAlpha = 1
-            // score popups
+            // score popups — stack so two readable lines never collide
             popups = popups.filter((p) => p.ttl > 0)
             ctx.textAlign = 'center'
             ctx.font = '700 15px ui-monospace, monospace'
-            for (const p of popups) {
+            const placed = []
+            for (const p of [...popups].sort((a, b) => a.y - b.y)) {
                 p.y -= 0.8; p.ttl--
+                const sx = p.x - g.camX
+                let y = p.y
+                for (const q of placed) {
+                    if (Math.abs(q.sx - sx) < 92 && Math.abs(q.y - y) < 24) y = Math.max(y, q.y + 24)
+                }
+                placed.push({ sx, y })
                 ctx.globalAlpha = Math.min(1, p.ttl / 20)
+                ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.shadowBlur = 0
+                ctx.fillText(p.msg, sx, y + 2)
                 ctx.fillStyle = '#ffd166'; ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 8
-                ctx.fillText(p.msg, p.x - g.camX, p.y)
+                ctx.fillText(p.msg, sx, y)
                 ctx.shadowBlur = 0
             }
             ctx.globalAlpha = 1
