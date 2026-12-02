@@ -86,12 +86,13 @@ const ALL = { S: true, K: true, A: true, T: true, E: true }
 const N = Math.PI / 2, S = -Math.PI / 2
 
 // letters win first (slice 56), close range drops the price (new): park the
-// rider 2.4 m off T — inside the bare-name band (<3 m) but outside the
+// rider 2.4 m off K — inside the bare-name band (<3 m) but outside the
 // pickup radius (LETTER_R 1.5), so the letter is still HUNTED when read.
-await leg({ x: 4, z: -6.4, y: 0, speed: 0, heading: S, letters: { S: true, K: true, A: true }, gapDone: false }, 200,
-    'a letter 2.4 m away names itself WITHOUT a metre price', 'T')
-await leg({ x: 20, z: -14, y: 0, speed: 0, heading: N, letters: { S: true, K: true, A: true }, gapDone: false }, 250,
-    'a letter across the plaza prices the range', 'T')
+// (anchors re-grounded to the drain table, #4469: the close plate is K now.)
+await leg({ x: 4, z: -6.4, y: 0, speed: 0, heading: S, letters: { ...ALL, K: false }, gapDone: false }, 200,
+    'a letter 2.4 m away names itself WITHOUT a metre price', 'K')
+await leg({ x: 20, z: -14, y: 0, speed: 0, heading: N, letters: { ...ALL, K: false }, gapDone: false }, 250,
+    'a letter across the plaza prices the range', 'K')
 
 // the face law on the pit floor (new): the same post, two facings
 await leg({ x: 5, z: 7, y: -2.2, speed: 0, heading: N, letters: ALL, gapDone: false }, 250,
