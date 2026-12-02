@@ -624,9 +624,26 @@ const LemGame = () => {
                             else for (let ox = 0; ox < N; ox++) ctx.fillRect(px + (lean > 0 ? ox : N - 1 - ox), py + topCol(ox), 1, 1)   // lip rides the slope
                         }
                     } else if (t === DIRT) {
+                        // #4485 LOOK: grain, not wallpaper. The old stamp set two
+                        // specks at the SAME cells of every tile, so a big face
+                        // (SPIRE's flank) lined the dots into a grid the eye reads
+                        // as flat fill. Two independent hashes now scatter three
+                        // pebbles per tile — column, row, size and shade all vary —
+                        // inside the tile's existing three browns: same era, same
+                        // palette, and still a pure function of (x, y) so replays
+                        // and lite captures paint identically.
                         ctx.fillStyle = '#7a4a22'; ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = speck(x, y) > 0.5 ? '#8d5a2c' : '#68391a'
-                        ctx.fillRect(px + 1, py + 2, 2, 2); ctx.fillRect(px + 5, py + 5, 2, 1)
+                        const q = (v, n) => ((v % n) + n) % n
+                        const r = x * 7349 + y * 8453
+                        const s = x * 15731 + y * 9151
+                        ctx.fillStyle = q(r, 2) ? '#8d5a2c' : '#68391a'
+                        ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
+                        ctx.fillStyle = q(s, 2) ? '#68391a' : '#8d5a2c'
+                        ctx.fillRect(px + 1 + q(s, 6), py + 1 + q(s >> 3, 6), 2, 1)
+                        if (q(r ^ s, 3) === 0) {
+                            ctx.fillStyle = '#9c6a34'
+                            ctx.fillRect(px + q(s >> 2, TS), py + q(r >> 2, TS), 1, 1)
+                        }
                         if (y > 0 && gs.grid[(y - 1) * W + x] === 0) {
                             ctx.fillStyle = '#59b25d'; ctx.fillRect(px, py, TS, 2)
                             ctx.fillStyle = '#6fce72'
