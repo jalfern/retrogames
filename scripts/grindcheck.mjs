@@ -6,7 +6,7 @@
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
-import { botPad, makeBot, WP, WP_SPOT } from '../src/games/GrindCity/planner.js'
+import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
@@ -57,7 +57,7 @@ if (MUTI > -1 && !MUT) {
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
         'arrownext', 'fliplane', 'pitblind',
-        'wordscramble', 'freespawn',
+        'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -424,7 +424,7 @@ function drive(seed) {
 // rollouts never touch the live board, the line is deterministic, air is only
 // committed when the search PROVES it, and the searched line wins — banked
 // deeper than the witness (a Flip the script never throws).
-import { makeSearchBot, searchPad, rollout, cloneSim, burnOwe, SCRUB_K } from '../src/games/GrindCity/search.js'
+import { makeSearchBot, searchPad, rollout, cloneSim, burnOwe, SCRUB_K, WP_V3 } from '../src/games/GrindCity/search.js'
 import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/GrindCity/search.js'
 {
     // Purity: searchPad may not touch the live state — a leaky clone is
@@ -7274,7 +7274,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const DIR59 = new URL('../src/games/GrindCity/', import.meta.url).href
     const parkRaw59 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc59 = MUT === 'wordscramble'
-        ? parkRaw59.replace("{ k: 'K', x: 4", "{ k: 'T', x: 4").replace("{ k: 'T', x: -35", "{ k: 'K', x: -35")
+        ? parkRaw59.replace("{ k: 'K', x: GAP_LIP.x", "{ k: 'T', x: GAP_LIP.x").replace("{ k: 'T', x: -35", "{ k: 'K', x: -35")
         : MUT === 'freespawn'
             ? parkRaw59.replace("{ k: 'S', x: 5.8, z: -25", "{ k: 'S', x: 6, z: -30.5")
             : parkRaw59
@@ -7304,9 +7304,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 59 the drain spells the word: the witness line banks S-K-A-T-E in WORD order on five seeds — slot 1 lights, then 2, 3, 4, 5 — and the word closes on the exit run-out (E) as the board blasts east; the strip never lights scrambled',
         drains.every((d) => d.order === WORD && d.won),
         drains.map((d) => `${d.order}@${d.t}${d.won ? '' : '!NOWIN'}`).join(' '))
-    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 and the drain stamps its ticks {S:72,K:215,A:332,T:868,E:1034} — the same ride, the word now reads along it',
+    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 and the drain stamps its ticks {S:72,K:261,A:332,T:868,E:1034} — the same ride, the word reads along it (K:215→261 since slice 60 moved the letter from the lane onto the lip — a moved PICKUP, not a moved line: both pins stand)',
         drains.every((d) => d.score === 19530 && d.t === 1035
-            && d.ticks.S === 72 && d.ticks.K === 215 && d.ticks.A === 332 && d.ticks.T === 868 && d.ticks.E === 1034))
+            && d.ticks.S === 72 && d.ticks.K === 261 && d.ticks.A === 332 && d.ticks.T === 868 && d.ticks.E === 1034))
     const drainV3 = bankDrive(7, true)
     ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 33594/t2894 — search.js counts letters without naming them, so the relabel moved nothing but the labels',
         drainV3.order === WORD && drainV3.score === 33594 && drainV3.t === 2894 && drainV3.won,
@@ -7325,6 +7325,98 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const cab59 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 59 the cabinet teaches the drain on its own ticker line',
         cab59.includes('S-K-A-T-E READS THE DRAIN'))
+}
+
+// ── #3941 slice 60 — K RIDES THE LIP: time pickups to their tricks ────────
+// S banks on the drop-in commit, A on the north landing, T on the pipe
+// floor, E on the exit blast — but K banked at t215, mid-lane, while the
+// rider was still ROLLING AT the takeoff. Slice 60 bolts it onto the lip
+// itself: K ≡ GAP_LIP, the exported pop point — structural, not by comment.
+// The strip now lights as you commit to the gap, and S-K-A reads drop-in,
+// pop, land: the word's middle letter IS the gap trick. The A/T/E
+// waypoints were literal coordinates in planner.js and search.js (aim
+// offsets ahead of the letters, since pickup r=1.5 leads them); deriving
+// every letter anchor from LETTERS turns re-timing a letter into a
+// one-table edit the driven lines follow — the \"POSITIONS re-time\" the
+// STATE flag left as a big-blast is cheap to attempt from here. Values
+// byte-identical, so the pins stand: witness 19530/t1035, searched
+// 33594/t2894, both re-proved above at the new stamp K:261.
+{
+    const DIR60 = new URL('../src/games/GrindCity/', import.meta.url).href
+    const parkRaw60 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc60 = MUT === 'klip'
+        ? parkRaw60.replace("{ k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y }", "{ k: 'K', x: 4, z: -4, y: 1.1 }")
+        : parkRaw60
+    const PN60 = pSrc60 === parkRaw60
+        ? { LETTERS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc60).toString('base64'))
+    const simRaw60 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const S60 = pSrc60 === parkRaw60
+        ? { makeGame, step, stateOf }
+        : await import('data:text/javascript;base64,' + Buffer.from(simRaw60
+            .replace(/from '\.\/park\.js'/g, `from 'data:text/javascript;base64,${Buffer.from(pSrc60).toString('base64')}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${DIR60}levels.js'`)).toString('base64'))
+
+    const kRow60 = PN60.LETTERS.find((l) => l.k === 'K')
+    const lipOf60 = pSrc60 === parkRaw60
+        ? GAP_LIP
+        : { x: 4, z: 3.2, y: PN60.GAP_LIP ? PN60.GAP_LIP.y : 1.68 }
+    ok('#3941 slice 60 K rides the pop: the table bolts K to GAP_LIP — the same exported constant as the takeoff, so lip = launch = the word\'s middle letter cannot drift apart — and the five letters stay at five distinct spots spelling S-K-A-T-E',
+        kRow60.x === lipOf60.x && kRow60.z === lipOf60.z && kRow60.y === lipOf60.y
+        && /k: 'K', x: GAP_LIP\.x, z: GAP_LIP\.z, y: GAP_LIP\.y/.test(pSrc60)
+        && new Set(PN60.LETTERS.map((l) => `${l.x},${l.z}`)).size === 5)
+
+    // Anchor law: the autopilot aims AT or a short arm BEFORE a letter (the
+    // r=1.5 pickup leads), never somewhere else. Every letter anchor in the
+    // four driven tables must sit on its LETTERS row, offset ≤ 0.5 m; the
+    // lip rows (which now also ARE letter K) must land exactly on it. And
+    // the two autopilot sources must derive anchors from LETTERS — the old
+    // literal coordinates may not reappear.
+    const litLive = (k) => LETTERS.find((l) => l.k === k)
+    const ANCH60 = [
+        ['WP[2]=K', WP[2], 0, 'K'], ['WP[3]=A', WP[3], 0.5, 'A'],
+        ['WP_RAIL[8]=E', WP_RAIL[8], 0, 'E'],
+        ['WP_SPOT[2]=K', WP_SPOT[2], 0, 'K'], ['WP_SPOT[3]=A', WP_SPOT[3], 0.5, 'A'],
+        ['WP_SPOT[8]=T', WP_SPOT[8], 0, 'T'], ['WP_SPOT[10]=E', WP_SPOT[10], 0.5, 'E'],
+        ['WP_V3[2]=K', WP_V3[2], 0, 'K'], ['WP_V3[3]=A', WP_V3[3], 0.5, 'A'],
+        ['WP_V3[13]=T', WP_V3[13], 0, 'T'], ['WP_V3[21]=E', WP_V3[21], 0, 'E'],
+    ]
+    const bad60 = ANCH60.filter(([name, w, off, k]) => {
+        const l = litLive(k)
+        return Math.abs(Math.hypot(w.x - l.x, w.z - l.z) - off) > 0.01
+    })
+    const srcPlanner60 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const srcSearch60 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
+    ok('#3941 slice 60 the anchors follow the table: eleven letter waypoints across WP/WP_RAIL/WP_SPOT/WP_V3 sit on their LETTERS rows at their measured offsets (0 = on the letter, 0.5 = the steering arm leading the r=1.5 pickup), both autopilot files derive through LIT(LETTERS), and no A/T/E literal coordinate from the pre-60 tables survives anywhere in them',
+        bad60.length === 0
+        && ['A', 'T', 'E'].every((k) => srcPlanner60.includes(`LIT('${k}')`) && srcSearch60.includes(`LIT('${k}')`))
+        && !/z: 12\.5/.test(srcPlanner60 + srcSearch60)
+        && !/x: -35/.test(srcPlanner60 + srcSearch60)
+        && !/x: -12(\.5)?, z: -1/.test(srcPlanner60 + srcSearch60),
+        bad60.map(([n]) => n).join(' '))
+
+    // The pop law, seen on the ride: K banks when the rider commits to the
+    // lip — inside the approach window of the takeoff, never while still
+    // mid-lane (old lane-K banked 56 ticks before the pop). Measured 10
+    // ticks ahead at ~8.5 m/s, seed-invariant — one parabola, one window.
+    const drivePop = (seed) => {
+        const s = S60.makeGame(seed, 'run'); s.phase = 'play'
+        const b = makeBot(0)
+        const ticks = {}
+        let t = 0, tAir = -1
+        while (t < 7200 && !s.done) {
+            S60.step(s, botPad(S60.stateOf(s), b))
+            if (tAir < 0 && s.air) tAir = t
+            for (const l of PN60.LETTERS) if (s.letters[l.k] && !(l.k in ticks)) ticks[l.k] = t
+            t++
+        }
+        return { ticks, lead: tAir - ticks.K, won: !!s.won }
+    }
+    const pops60 = [7, 1, 5, 3, 42].map(drivePop)
+    ok('#3941 slice 60 K banks at the pop, not at the approach: on five seeds the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air, and K never lights after; the word still closes S-K-A-T-E with the win',
+        pops60.every((d) => d.won && d.ticks.K <= pops60[0].ticks.K && Math.abs(d.ticks.K - 261) <= 12
+            && d.lead >= 1 && d.lead <= 12 && d.ticks.S < d.ticks.K && d.ticks.K < d.ticks.A),
+        pops60.map((d) => `K@${d.ticks.K} lead${d.lead}`).join(' '))
 }
 
 if (MUT) {
