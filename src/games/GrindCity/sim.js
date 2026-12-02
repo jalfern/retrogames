@@ -391,7 +391,7 @@ function addTrick(s, name, pts) {
     // double. Crossing the cap says READY once; the spell itself waits for a
     // liftoff (lift()), and refills during the spell are honest progress.
     if (s.charge < SPECIAL_MAX) {
-        s.charge = Math.min(SPECIAL_MAX, s.charge + (name === 'Revert' ? 2 : 1))
+        s.charge = Math.min(SPECIAL_MAX, s.charge + (name === 'Revert' || name === 'Mega Air' ? 2 : 1))
         if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')
     }
     // #3941 slice 7 — SWITCH ×2 counts paid trick commits made in stance.
