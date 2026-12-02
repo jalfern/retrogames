@@ -172,9 +172,9 @@ for (const [path, method] of TOUCHED) {
 
 // #1221: iPhone landscape is the collision viewport — the canvas letterboxes
 // side-only, so shell chrome and the watermark sit over the playfield and the
-// pad. Pin the fixes in a real 844x390 phone: one clean d-pad cross (4 arm
-// children, no phantom stick base/dot), one labelled action button, and no
-// JALFERN.COM mark anywhere on screen during play.
+// pad. Pin the fixes in a real 844x390 phone: one clean moulded-cross d-pad
+// (one cross visual, no phantom stick base/dot), one labelled action button,
+// and no JALFERN.COM mark anywhere on screen during play.
 {
     const errors = []
     const page = await browser.newPage({
@@ -195,13 +195,18 @@ for (const [path, method] of TOUCHED) {
             const mark = [...document.querySelectorAll('h1')].find((h) => h.textContent.includes('JALFERN.COM'))
             return {
                 dpads: document.querySelectorAll('[data-vc="dpad"]').length,
+                // #4323: the d-pad is ONE moulded-cross visual (padCross.jsx),
+                // not four pill arms — assert the single cross visual, not an
+                // arm count, and no phantom stick base/dot (a stray w-3 h-3).
                 arms: dpad ? dpad.children.length : -1,
+                cross: dpad ? !!dpad.querySelector('[data-vc="dpadcross"]') : false,
+                strayDot: dpad ? [...dpad.querySelectorAll('div')].some((d) => /w-3 h-3/.test(d.className)) : false,
                 labels: zone ? [...zone.children].map((b) => b.textContent.trim()) : [],
                 mark: !!mark,
             }
         })
         r.check('#1221 britannia renders exactly one d-pad', g.dpads === 1, `dpads=${g.dpads}`)
-        r.check('#1221 d-pad is one clean cross (4 arms, no phantom stick)', g.arms === 4, `children=${g.arms} (a 5th child is the stray stick base/dot)`)
+        r.check('#1221 d-pad is one clean cross (moulded, no phantom stick)', g.arms === 1 && g.cross && !g.strayDot, `children=${g.arms} cross=${g.cross} strayDot=${g.strayDot}`)
         r.check("#1221 action pad shows one labelled button: GATE", JSON.stringify(g.labels) === JSON.stringify(['GATE']), `drawn ${JSON.stringify(g.labels)}`)
         r.check('#1221 no JALFERN.COM watermark over the playfield (footer: none)', g.mark === false, 'footer mark still on screen')
         r.check('#1221 britannia landscape boots with zero page errors', errors.length === 0, errors.join(' | ').slice(0, 300))

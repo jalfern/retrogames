@@ -1382,9 +1382,10 @@ clearAllSlots()
         '#1221 Britannia no longer force-passes a secondAction prop')
     ok(/hudInsets/.test(bc) && /data-nav="arcade"/.test(bc),
         '#1221 Britannia insets its canvas HUD past the shell chrome (landscape collision)')
-    // One clean cross: the legacy d-pad branch must draw exactly the four arms —
-    // a stray centre dot read as "a second stick" in Jon's screenshot. Prove the
-    // guard bites by running it over a mutant copy that restores the dot.
+    // One clean cross: the legacy d-pad branch draws the moulded cross (#4323:
+    // one cross visual, not four pill arms) — a stray centre dot read as "a
+    // second stick" in Jon's screenshot. Prove the guard bites by running it
+    // over a mutant copy that restores the dot.
     const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
     const sliceOf = (src) => {
         // #3108: the FULL pad draws its own compact d-pad via dPadRef higher in
@@ -1396,6 +1397,8 @@ clearAllSlots()
         return a === -1 || b === -1 || b < a ? null : src.slice(a, b)
     }
     const cross = sliceOf(vc)
+    ok(cross !== null && /<CrossVisual/.test(cross),
+        '#1221 d-pad branch draws the moulded cross (padCross.jsx), not four pills')
     ok(cross !== null && !/w-3 h-3 .*rounded-full/.test(cross),
         '#1221 d-pad branch has no stray centre dot (the phantom stick base)')
     const mutant = (cross || '').replace('onTouchStart={dTS}', 'onTouchStart={dTS} data-x><div class="w-3 h-3 bg-neutral-600/40 rounded-full')
