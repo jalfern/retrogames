@@ -451,9 +451,13 @@ export default function RType() {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = Math.min(r.width / W, r.height / H)
-            canvas.style.width = `${Math.floor(W * sc)}px`
-            canvas.style.height = `${Math.floor(H * sc)}px`
+            // RETRO integer scale (docs/ART.md: the original machine's pixels,
+            // 5 s recognition): a fractional fit (3.214x at 1280x720) resamples
+            // every edge unevenly and the whole cabinet shimmers. Floor to whole
+            // pixels — the flex wrapper letterboxes evenly around it.
+            const sc = Math.max(1, Math.floor(Math.min(r.width / W, r.height / H)))
+            canvas.style.width = `${W * sc}px`
+            canvas.style.height = `${H * sc}px`
         }
         window.addEventListener('resize', resize)
         resize()
