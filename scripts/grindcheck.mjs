@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -7066,14 +7066,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         ? { nextObjective, GAP_LIP, GAP_LAND }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc57).toString('base64'))
     const fiveAll57 = Object.fromEntries(LETTERS.map(l => [l.k, true]))
-    const gapAt = (x, z) => PN57.nextObjective(fiveAll57, false, x, z)
+    // slice 58 note: the corridor hand-over now rides on flight evidence —
+    // the airborne rows below pass x, z AND y; the grounded ground leg needs
+    // nothing (outside the corridor the lip wins whatever the height is)
+    const gapAt = (x, z, y = null) => PN57.nextObjective(fiveAll57, false, x, z, y)
     ok('#3941 slice 57 the lip is actionable, not decorative: GAP_LIP sits ON kicker K1 (inside its rising face 1 < z < 4.5 and its full-height lane 0.5 < x < 7.5), south of the trench front edge, and floats 1 m off the real terrain there — the sim reads terrain through parkHeight, so the law re-computes it independently',
         PN57.GAP_LIP.z > 1 && PN57.GAP_LIP.z < 4.5 && PN57.GAP_LIP.z < GAP.z0
         && PN57.GAP_LIP.x > 0.5 && PN57.GAP_LIP.x < 7.5
         && Math.abs(PN57.GAP_LIP.y - (parkHeight(PN57.GAP_LIP.x, PN57.GAP_LIP.z) + 1.0)) < 1e-9)
     ok('#3941 slice 57 the airborne hand-over: inside the trench corridor (z0 < z < z1 — the rider is over the hole) the arrow aims GAP_LAND, past the north edge well beyond the clear line z ≥ z1−1.2, on solid ground (independent terrain check), distance the hypot to the landing',
         [[5, 7], [4, 5], [10, 9]].every(([x, z]) => {
-            const r = gapAt(x, z)
+            const r = gapAt(x, z, parkHeight(x, z) + 3)
             return r && r.kind === 'gap' && r.x === PN57.GAP_LAND.x && r.z === PN57.GAP_LAND.z
                 && PN57.GAP_LAND.z > GAP.z1 && parkHeight(PN57.GAP_LAND.x, PN57.GAP_LAND.z) > GAP.floor
                 && Math.abs(r.d - Math.hypot(x - PN57.GAP_LAND.x, z - PN57.GAP_LAND.z)) < 1e-9
@@ -7090,7 +7093,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 57 approach monotonicity: rolling the launch lane south of the lip, the chip distance strictly shrinks (the arrow prices the spot you steer for); crossing into the corridor, it hands to the landing and still strictly shrinks to it',
         (() => {
             const south = [0, 1.5, 3.0].map(z => gapAt(4, z))
-            const air = [4.5, 7, 9].map(z => gapAt(4, z))
+            const air = [4.5, 7, 9].map(z => gapAt(4, z, parkHeight(4, z) + 3))
             return south.every(r => r.z === PN57.GAP_LIP.z)
                 && air.every(r => r.z === PN57.GAP_LAND.z)
                 && south[0].d > south[1].d && south[1].d > south[2].d
@@ -7104,6 +7107,67 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && WP[2].x === 4 && WP[2].z === 3.2 && WP_SPOT[2].x === 4 && WP_SPOT[2].z === 3.2)
     ok('#3941 slice 57 the cabinet teaches the new law on the ticker (the attract advertises what the chip now does)',
         readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8').includes('IT FINDS YOUR LANDING'))
+}
+
+// ── #3941 slice 58 — the pit re-arms the lip (#3941 flagship) ────────────
+// Slice 57's honest gap, named in its own README: the corridor test keyed on
+// z alone, so a rider GROUNDED on the trench floor (dropped in, failed short)
+// was steered at the north landing while climbing out. The landing across the
+// void is the job of a rider who is FLYING; grounded on the pit floor the
+// arrow re-arms the takeoff lip — the same law the post-gap north already
+// obeys (a failed try is paid by the second run-up, not the first landing).
+// Airborne in the corridor keeps slice 57's hand-over; grounded BESIDE the
+// hole on solid ground keeps it too (the pad is reachable on wheels). The
+// park gains a named hole predicate (overVoid — exactly the test sim.js
+// scores a clear on, now imported by sim.js: arrow and scoring share one
+// predicate) and a contact margin AIM_AIR. Physics byte-identical: pins stand.
+// Mutant `pitblind`: the sunk override loses its bite (grounded && sunk →
+// grounded && !sunk) — pit posts aim the landing again, laws 1 and 3 red.
+{
+    const parkRaw58 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc58 = MUT === 'pitblind' ? parkRaw58.replace('grounded && sunk', 'grounded && !sunk') : parkRaw58
+    const PN58 = pSrc58 === parkRaw58
+        ? { nextObjective, GAP_LIP, GAP_LAND, overVoid, AIM_AIR }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc58).toString('base64'))
+    const fiveAll58 = Object.fromEntries(LETTERS.map(l => [l.k, true]))
+    const gap58 = (x, z, y) => PN58.nextObjective(fiveAll58, false, x, z, y)
+    const H = (x, z) => parkHeight(x, z)
+    const pit = [[4, 6], [5, 7], [0, 8], [8, 7]]   // full-depth floor posts
+    ok('#3941 slice 58 the pit re-arms the lip: GROUNDED on the trench floor (four full-depth posts, y at the surface to the centimetre) the chip aims GAP_LIP, not the landing across the void — and prices the shorter honest task: the takeoff spot sits nearer than the landing from every pit post',
+        pit.every(([x, z]) => PN58.overVoid(x, z) && H(x, z) < GAP.floor)
+        && pit.every(([x, z]) => {
+            const r = gap58(x, z, H(x, z))
+            return r && r.kind === 'gap' && r.x === PN58.GAP_LIP.x && r.z === PN58.GAP_LIP.z
+                && r.d < Math.hypot(x - PN58.GAP_LAND.x, z - PN58.GAP_LAND.z)
+        }))
+    ok('#3941 slice 58 slice 57\'s hand-over survives, tightened by evidence: FLYING (y above the contact margin) over corridor posts the arrow still aims GAP_LAND — over the void or beside it — and grounded posts BESIDE the hole (solid ground, the pad reachable on wheels) keep it; only grounded-inside-the-void re-arms',
+        [[5, 7], [4, 5], [10, 9]].every(([x, z]) => {
+            const r = gap58(x, z, H(x, z) + 3)
+            return r && r.z === PN58.GAP_LAND.z && PN58.overVoid(x, z)
+        })
+        && [[14, 7], [-4, 7]].every(([x, z]) => {
+            const r = gap58(x, z, H(x, z))
+            return r && r.z === PN58.GAP_LAND.z && !PN58.overVoid(x, z) && H(x, z) >= GAP.floor
+        }))
+    ok('#3941 slice 58 missing height reads grounded — the conservative aim: the same pit posts with no y (or an explicit null) aim the lip, and the contact test is exact at the margin (y = h + AIM_AIR is still contact, one centimetre higher is flight)',
+        pit.every(([x, z]) => gap58(x, z, null).z === PN58.GAP_LIP.z
+            && gap58(x, z).z === PN58.GAP_LIP.z
+            && gap58(x, z, H(x, z) + PN58.AIM_AIR).z === PN58.GAP_LIP.z
+            && gap58(x, z, H(x, z) + PN58.AIM_AIR + 0.01).z === PN58.GAP_LAND.z))
+    ok('#3941 slice 58 the arrow never aims the void under ANY evidence — grounded, flying or absent, across pit, corridor, flanks and north posts, every anchor sits at or beyond a trench edge on solid ground',
+        [[4, 6], [5, 7], [0, 8], [5, 5.5], [10, 9], [5, 13], [20, 20], [-30, 7], [14, 7]].every(([x, z]) =>
+            [null, H(x, z), H(x, z) + 3].every(y => {
+                const r = gap58(x, z, y)
+                return r && (r.z <= GAP.z0 || r.z >= GAP.z1) && H(r.x, r.z) >= GAP.floor
+            })))
+    ok('#3941 slice 58 the hole predicate is structural, not comment-coincidence: park.js names overVoid with the sim\'s own floor test, sim.js imports it, and the paid-clear overHole line runs through it — one predicate for arrow and scoring',
+        /export const overVoid = \(x, z\) => parkHeight\(x, z\) < GAP\.floor/.test(parkRaw58)
+        && /import \{[^}]*overVoid[^}]*\} from '\.\/park\.js'/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && /if \(overVoid\(s\.x, s\.z\)\) s\.overHole = true/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')))
+    const cab58 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 58 the cabinet hands the arrow its height (the fifth leg of the state it already owns) and teaches the pit law on its own ticker line',
+        /nextObjective\(vst\.letters,\s*vst\.gapDone,\s*vst\.x,\s*vst\.z,\s*vst\.y\)/.test(cab58)
+        && cab58.includes('THE ARROW SENDS YOU BACK TO THE LIP'))
 }
 
 if (MUT) {

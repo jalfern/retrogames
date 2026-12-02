@@ -221,7 +221,14 @@ export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 // Both anchors are OUTSIDE the hole: the arrow never aims into it.
 export const GAP_LIP = { x: 4, z: 3.2, y: parkHeight(4, 3.2) + 1.0 }
 export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
-export const nextObjective = (letters, gapDone, x, z) => {
+// Slice 58 — the park's own hole predicate: the sim sets its paid-clear
+// overHole flag on EXACTLY this test (sim.js), so the arrow and the scoring
+// agree structurally on where the void is. A board more than AIM_AIR metres
+// above the surface is flying; the sim lands the instant y touches h, so a
+// grounded board reads h to the centimetre.
+export const overVoid = (x, z) => parkHeight(x, z) < GAP.floor
+export const AIM_AIR = 0.25
+export const nextObjective = (letters, gapDone, x, z, y = null) => {
     let best = null
     for (const l of LETTERS) {
         if (letters[l.k]) continue
@@ -230,11 +237,20 @@ export const nextObjective = (letters, gapDone, x, z) => {
     }
     if (best) return best
     if (!gapDone) {
-        // In the trench corridor the rider is airborne over the hole (the
-        // walls rise from -1 m floors — no honest ground line runs through
-        // it): hand the arrow to the landing. Outside it, aim the lip; a
-        // failed try re-arms to the same lip for the second run-up.
-        const flying = z > GAP.z0 && z < GAP.z1
+        // Slice 57: over the hole the arrow steers the landing; anywhere else
+        // it marks the takeoff lip. Slice 58 makes "over" honest — slice 57's
+        // corridor keyed on z alone, so a rider GROUNDED on the trench floor
+        // (dropped in, failed short) was still steered at the north landing
+        // while climbing out. Grounded in the pit re-arms the lip: the same
+        // law the post-gap north already obeys — a failed try is paid by the
+        // second run-up, not by the first landing. Airborne in the corridor
+        // (the honest case slice 57 meant) keeps the landing hand-over, and a
+        // rider beside the hole on solid ground keeps it too: ground reaches
+        // the landing pad from there. A y the caller omits reads as grounded
+        // — the conservative aim is the takeoff spot.
+        const sunk = overVoid(x, z)
+        const grounded = !Number.isFinite(y) || y <= parkHeight(x, z) + AIM_AIR
+        const flying = z > GAP.z0 && z < GAP.z1 && !(grounded && sunk)
         const a = flying ? GAP_LAND : GAP_LIP
         return { kind: 'gap', k: 'GAP', x: a.x, z: a.z, y: a.y, d: Math.hypot(x - a.x, z - a.z) }
     }
