@@ -475,7 +475,7 @@ const ArkanoidGame = () => {
             <div ref={stageRef} className="relative w-full max-w-[640px] aspect-[256/224] shadow-[0_0_40px_rgba(122,31,79,0.35)]" />
             <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
                 <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
-                <span>ROUND <span ref={setHud('round')} className="text-[#e9f7ff]">ROUND 1</span></span>
+                <span><span ref={setHud('round')} className="text-[#e9f7ff]">ROUND 1</span></span>
                 <span>LIVES <span ref={setHud('lives')} className="text-[#5dc8ff]">3</span></span>
             </div>
             {/* #1637 WATCH — the prover clears the wall; any key takes over. */}

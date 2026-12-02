@@ -626,6 +626,11 @@ export const GAMES = [
     },
     {
         path: '/arkanoid',
+        // #4447 art pass — the shell footer painted semi-transparent over the
+        // HUD strip (SCORE/ROUND/LIVES) in attract and play at 1280x720 — the
+        // same chrome-over-game overlap as Frogger #3436 / Galaga #4445. The
+        // strip reads on its own; the shell footer steps aside.
+        footer: 'none',
         tapStart: true,
         pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
