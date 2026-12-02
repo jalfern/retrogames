@@ -827,6 +827,11 @@ export const GAMES = [
     {
         path: '/adventure',
         tapStart: true,
+        // #4478 art pass — the shell footer painted JALFERN.COM + ADVENTURE grey
+        // text over the canvas's own bottom band (same class of bug as Frogger
+        // #3436 / asteroids #4203 / lemmings #4258), so the game owns the band
+        // and the shell text elsewhere is left for the chrome.
+        footer: 'none',
         pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'claude',
         added: '2026-02-26',
