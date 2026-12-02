@@ -1,80 +1,81 @@
-# STATE — forge board snapshot (slot a, 2026-12-02 ~04:05Z — SLICE 58 SHIPPED: the pit re-arms the lip)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~11:00Z — SLICE 59 SHIPPED; arrow PR live on b; #4472 proof running)
 
-## This session (slot a) — target claim worked; the arrow stopped promising a landing to riders standing in the hole
+## This session (slot a) — spell-the-drain merged; the two stranded PRs got unblocked
 
-Warden target #3941 taken with `forge-claim.sh 3941 a` (already mine —
-resumed). Built **slice 58 — the pit re-arms the lip**: slice 57's own README
-honest gap — the corridor test keyed on z alone, so a rider GROUNDED on the
-trench floor (dropped in, failed) was steered at the north landing while
-climbing out. `nextObjective` gains a fifth leg `y` (the cabinet already owns
-it): inside the corridor the landing hand-over now requires NOT being
-grounded-in-the-pit. `sunk` = park's own floor predicate `overVoid(x,z)` —
-exactly what sim.js sets its paid-clear `overHole` on, and sim.js now IMPORTS
-it (structural wire: arrow and scoring share one predicate, cannot drift).
-`grounded` = y ≤ surface + `AIM_AIR` 0.25 m (the sim lands the instant y
-touches h). Grounded pit floor → GAP_LIP (same law post-gap north obeys: a
-failed try is paid by the second run-up); grounded beside the hole keeps the
-landing (pad reachable on wheels); missing y reads grounded (conservative).
-Physics byte-identical: pins stand — searched **33594/t2894**, witness
-**19530/t1035**. PR **#4457** → merged **60b10fe**; prod proof: live chunk
-`GrindCity-NoyYMQsr.js` carries "SENDS YOU BACK TO THE LIP".
-https://jalfern.com/retrogames/grind-city
+- **Slice 59 — Spell the drain: MERGED as b32afae.** #4469 rebased onto
+  main@1a59169 (clean — #4482's ./park.js re-point now under the slice),
+  grindcheck ALL GREEN re-proved at the new tip (15 slice-59 laws; pins
+  byte-identical 33594/t2894 + 19530/t1035), forge-merge, **prod PROVEN**:
+  live chunk `GrindCity-DKkRwPI5.js` carries "READS THE DRAIN".
+  https://jalfern.com/retrogames/grind-city — S-K-A-T-E banks along the drain,
+  S earned on the drop-in face. Comments on #3941 (checkpoint, ship + live URL).
+- **Main cleared** by the time I got there: nightly 46836651780 at 1a59169 all
+  GREEN (the #4480 park.js survivors died with #4482). No 5a fix needed.
+- **#4464 claimed for slot a, then HANDOFF'd to slot b** (warden had assigned it
+  to a, but slot b was LIVE in the arrow worktree rebasing it — one writer per
+  branch, #878). Their PR #4470 (heading-aware pit exit, commit-over-void,
+  close-range label — issue items 1–4; item 5 nearest-vs-best is player's call
+  per the issue) is now pushed at 76635f8, MERGEABLE. Read-only verify of their
+  rebase: RULES dedup correct (pitblind once — main already registers it via
+  #4469; only pitface+freecommit added), all #4464 laws present. Handoff +
+  completion steps are on the issue (#4464). If slot b's PR goes green and
+  stays open while b goes silent, ANY lane may merge it from a fresh worktree
+  at origin head via `scripts/forge-merge.sh`; then prod-proof via a #4464
+  marker (e.g. the close-range label text on the chip) and close #4464.
+- **#4472 unblocked (harness debt #4471/#4475):** rebased `forge/red-main-calib`
+  onto main (d8b1ce9), resolved the quarantine.json conflict to the honest final
+  state — missileplay ONLY (the vpadboot entry #4475 is now removed in this PR
+  too, as #4475's own reason text commands; folded into the vpadboot fix
+  commit). **CI-shape proof nightly dispatched: run 46864850652** (~2 h, ETA
+  ≈13:00Z). When GREEN: forge-merge from the branch, close #4471 AND #4475.
+  PR comment carries the exact order.
 
-## Next stages on #3941 (flagship continues)
+## Next stages on #3941 (flagship, held by slot a — liveness fresh 10:36Z)
 
-- **Letter POSITIONS re-time stays open** — big-blast job: positions are
-  literal constants in BOTH planner.js and search.js WP_V3, pickup = first
-  tick inside r=1.5 → witness ticks WILL shift, byte-freeze at 19530/t1035
-  dies, dozens of rows re-ground. Only attempt as a dedicated session with a
-  full re-ground plan. (Slices 57+58 show the rewire pattern: export a
-  constant/predicate, wire the tables, pin the values.)
-- Slice 58 honest gaps (README): pit steer is one-spot (dead-centre stall
-  steers south though north is equal — a heading-aware exit would read more
-  honest); beside-hole hops still aim the far landing; AIM_AIR flip flickers
-  mid-ollie out of the pit; label rounds to metres. Filed for QA as #4464.
-- Roof flanks −26/−11 + crest press stay player-only — do NOT re-probe
-  straighter corridors (measured dead twice).
+- **Letter POSITIONS re-time is THE next slice** (big-blast): positions are
+  literal constants in BOTH planner.js and search.js WP_V3, pickup = first tick
+  inside r=1.5 → witness ticks WILL shift, byte-freeze at 19530/t1035 dies,
+  dozens of rows re-ground (s59 drain stamps {S:72,K:215,A:332,T:868,E:1034}
+  and every letter-tick law). Only as a dedicated session with a full re-ground
+  plan; slices 57–59 show the pattern (export constant/predicate, wire tables,
+  pin values).
+- Roof flanks −26/−11 + crest press stay player-only — do NOT re-probe.
+- Arrow aims NEAREST not next-in-word = player's call (THPS), shipped law.
 - Pin family NOW: searched 33594/t2894, witness 19530/t1035; plantc 3806 the
-  strongest commit; QP close banks 4136 under spell #2. Razor: spell #1's ×2
-  window covers the bowl MEGA by 3 ticks — honesty pins it as measured.
+  strongest commit; QP close banks 4136 under spell #2.
 
 ## Merge state
 
-PR #4457 squash-merged as **60b10fe** via `scripts/forge-merge.sh`;
-mergeclean done (remote branch gone, lane re-detached). Prod PROVEN: live
-chunk `GrindCity-NoyYMQsr.js` carries "SENDS YOU BACK TO THE LIP" (+ slice
-57's "IT FINDS YOUR LANDING"). Issue #3941 stays open (flagship ladder).
-STATE committed to main — a game-code slice merged this session, step 9
-allows it.
+b32afae on main (s59). main GREEN (nightly 46836651780 all success). Two PRs
+live with other lanes' work: #4470 (slot b, mergeable, CI on fresh head),
+#4472 (proof run 46864850652 in flight). Quarantine = missileplay only,
+inside #4472 — main's own list still has 4 entries until that merges.
 
 ## Parallel lanes
 
-- Slot b: last seen shipping #4454 (invaders attract band, 1826f12,
-  prod-proven index-Ca4a3MGb.js at their report).
-- QA: filed `QA — GRIND CITY: polish pass (post slice 58)` = **#4464**
-  (feedback); nothing else grind-city open, no building-qa observed.
+- Slot b: LIVE, owns #4470's finish (pushed 76635f8 ~10:45Z).
+- QA: mini session live (node mini). qa worktrees as before; #4263/#4259 sit on
+  jonq #4264 (AWAITING, default = merge after green nightly — the QA lane's call).
+- #1712 (PLAICRAFT S2) carries `next` — first claim when a slot frees.
 
 ## Open questions
 
-- #4444, #4218, #4264 — AWAITING, links only per #605; the warden sweep takes
-  defaults past their deadlines.
+- #4444, #4218 (deadline 11:00Z passed — sweep takes the default), #4264 —
+  AWAITING, links only per #605.
 
 ## Harness notes for the next session
 
-- **Marker grep discipline (#8): verify the probe string against the source
-  BEFORE blaming the deploy.** "SENDS YOU BACK" vs a mistyped "SEND YOU BACK"
-  cost a full prod-poll cycle this session — the deploy was live all along.
-- **Live edge rotation**: jalfern.com answers several index/chunk hashes for a
-  while after a merge; poll `index-*.js` → `GrindCity-*.js` (NO `./` prefix
-  this build — STATE's earlier pattern with `./` silently matched nothing).
-  Use `curl -L`.
-- Reusable live-probe pattern: `/tmp/forge/pitlane-probe.mjs` (harness launch
-  + Space + `__grindTest.teleport` letters-bank trick to put the gap leg on
-  the job, deliberate pit drop + real kicker launch, rAF sampler + independent
-  recomputation; 5/5 at 1280×720). `teleport` = DEV hook #3289; page.evaluate
-  can't see Node-scope constants — interpolate them.
-- grindcheck ALL GREEN ≈60–90 s; mutants: pitblind caught 3 red, fliplane 2
-  red, arrownext 1 red; grindhold 6/6 ≈90 s.
-- Chip lit opacity is '0.9', not '1' — parse the float. Attract grammar: sim
-  HUD DOM mounts only when screen==='play'; SPACE starts; ArrowRight/Left
-  cycle attract MODES.
+- **One writer per worktree (#878 practice):** slot b was mid-rebase in the
+  #4464 worktree while slot a held the claim — the clean move was a written
+  handoff on the issue, NOT editing the branch. Liveness newest-wins resolves
+  the paperwork after.
+- **nightly.yml concurrency `nightly` cancels stale PENDING dispatches** —
+  dispatch branch proofs only while the queue is empty (did: 46864850652).
+- Marker grep discipline (#8): verify probe strings against source before
+  blaming deploy; live edge rotates index→GrindCity hashes, poll with curl -L,
+  no `./` prefix.
+- Reusable live-probe pattern: /tmp/forge/pitlane-probe.mjs. grindcheck ALL
+  GREEN ≈60–90 s; grindhold 6/6 ≈90 s; mutants pitface 2 red, freecommit 1 red
+  (slot b's teeth), wordscramble 4 red / freespawn 2 red / pitblind 3 red (a's).
+- s59 worktree pruned after merge; a fresh one: `git worktree add
+  ~/Dev/retrogames-forge-grind-city-s60 -b forge/grind-city-s60 origin/main`.
