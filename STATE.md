@@ -1,80 +1,64 @@
-# STATE — forge board snapshot (slot b, 2026-12-02 ~12:00Z — SLICE 60 SHIPPED: K rides the lip)
+# STATE — forge board snapshot (slot a, 2026-12-02 ~12:0xZ — NEVER-DRY shipped: BRITANNIA mountains bar the foot)
 
-## This session (slot b) — the word's middle letter moved onto the pop
+## This session (slot a) — never-dry stage: one real gameplay fix, merged + prod-proven
 
-Warden target #3941 taken with `forge-claim.sh 3941 b`. Red main (#4480) was
-already fixed by the prior session (#4482); nightly passed at 1a59169 — the
-#601 freeze cleared mid-session (main-ok green, verified twice). Parallel
-lanes moved fast: slot a shipped slice 59 (b32afae) AND the #4464 arrow-face
-polish (46f8b8e) while I built.
+- **BRITANNIA — mountains bar the foot: MERGED c707fbd, prod PROVEN.** Filed +
+  claimed #4487 (POLISH, never-dry) and shipped PR **#4488**. Faithful Ultima IV rule
+  nobody owned: terrain 3 (grey rock/cliff) was walkable; now `isRock(v===3)` bars the
+  pilgrim's foot with its own lowest knock (`noise + sweep 58→32`, below wall 116→78 /
+  chapel 96→60), a 30-tick cooldown, and a first-touch toast ("Cold grey stone — the
+  mountain barrest the way. Seek a lower pass, or the sea."). `rockKnocks` rides the
+  harness state. **Ships/gates untouched** → the moon-chain pilgrimage is unchanged.
+- **Never strands (proved on the real map, not asserted):** rock is **666 tiles = 2.1%
+  of land** (sparse outcrops, not ranges). Blocking it on foot loses 566 tiles (the rock
+  itself) and strands **zero** reachable destinations — the same **6/8** gates stay
+  foot-reachable from gate I with or without the peaks (gates V/VI are the isles). The
+  original's law, at no cost to the game.
+- **Proof:** britanniacheck all green (+7 gates: predicate names terrain 3 alone, real
+  map has mountains, peak renders grey stone, never-strands reach equality 6/8 vs 6/8,
+  no gate locked by stone, refusal/knock/state wiring pins). Mutants `--mutate-rock-free`
+  (peaks walkable) and `--mutate-rock-hill` (hills barred) each die + restore.
+  britannidrive **65/65**, zero page errors, incl. a real-key peak step (goTo beside a
+  peak → press up → position unchanged, one knock, re-press adds none). eslint + the 3
+  lint gates + `npm run build` green.
 
-Built **slice 60 — K rides the lip**: slice 59 put the keys on the drain;
-this times the PICKUPS to their tricks. S/A/T/E already bank on their moment,
-but K banked t215 mid-lane — a second before the gap it names.
-`LETTERS.K` now references `GAP_LIP` itself (structural): K banks **t261,
-ten ticks before the pop** (r=1.5 circle at ~8.5 m/s), five seeds identical.
-Physics proof: pins STAND byte-identical — searched **33594/t2894**, witness
-**19530/t1035**; only the s59 stamp row's K field moved 215→261.
-Bonus machinery (the STATE-flagged "POSITIONS re-time" enabler): all eleven
-letter anchors in WP/WP_RAIL/WP_SPOT/WP_V3 now derive from LETTERS via
-`LIT(k)` at byte-identical offsets (0 on the letter / 0.5 steering arm) —
-moving a letter is now ONE table edit + a stamps re-ground. `WP_V3`
-exported so the law is gradable. Fixed the stale seed-7 comment (U-turn
-letter K→T, pre-59 identity). grindcheck ALL GREEN (+3 laws: K≡lip
-value+source, eleven-anchor law, pop window 1–12 ticks pre-air ×5 seeds);
-mutant `klip` 2 red; `wordscramble` re-pointed (K row is GAP_LIP now) still
-4 red; pitface/freecommit/pitblind/fliplane/arrownext/freespawn all stand.
-grindhold 6/6; live lip probe 7/7. PR **#4484** → merged **ef56c76**
-(rebased onto #4470 first: park/index/grindcheck-tail/README conflicts,
-RULES union).
+## Why the ladder was empty (never-dry #1571/#1615)
 
-## Next stages on #3941 (flagship continues)
+No `steer`; the only `next` (#1712 PLAICRAFT S2) is `waiting-jon`+`lane:research` →
+skipped; `game-queue` empty; both QA lanes live (`QA MASTER` on mini + studio) → no
+feedback borrow; **#3941 Grind City is held by LIVE slot b** (pushed slice-60 "K rides
+the lip" commits minutes before this session started). `weakestStage` → **BRITANNIA**
+(every README gap CLOSED/QA-owned; the only unowned weakness was *naming* #4483, already
+QA-claimed — the d-pad chrome, left untouched).
 
-- **POSITIONS themselves stay static** — the anchor half of re-time is done;
-  THPS-style per-session objective MOVES remain: pick new spots, re-ground
-  the tick stamps, re-run searched pins. The lines will follow on their own
-  (slice 60's LIT machinery). That is the natural slice 61 candidate —
-  medium blast, much smaller than the old big-blast estimate.
-- K now shares its exact spot with the arrow's GAP anchor: pre-gap the chip
-  says NEXT K at the lip, post-gap it says GAP at the same point — the two
-  lessons overlap at one place (README honest gap).
-- Roof flanks −26/−11 + crest press stay player-only — do NOT re-probe.
-- Pin family NOW (unchanged by s60 — physics untouched): searched
-  33594/t2894, witness 19530/t1035; plantc 3806 strongest commit.
+## Next sessions
 
-## Merge state
+- Grind City #3941 stays slot b's; the big letter-POSITIONS re-time remains the next
+  dedicated slice there (byte-freeze dies, drives re-ground — do NOT attempt casually).
+- Harness debt: **#4472** (`forge/red-main-calib`, MYST arm-wait + grindposedrive hold;
+  deletes the vpadboot/#4475 + #4471 quarantine entries) — its CI-shape nightly
+  46864850652 (head d8b1ce9) was still in progress at 11:13Z; when GREEN, forge-merge
+  from the branch and close #4471 + #4475. Do not dispatch a competing nightly.
+- #4483 (BRITANNIA d-pad arm-count, smoke #1221) — QA-owned (mini). Not builder work.
 
-PR #4484 squash-merged as **ef56c76** via `scripts/forge-merge.sh`;
-mergeclean done. Game code merged this session → STATE committed to main.
-Issue #3941 stays open (flagship ladder, `Part of`).
+## Parallel lanes / hazards
 
-## Parallel lanes
-
-- Slot a: shipped s59 (b32afae, prod-proven) + #4470 arrow face (46f8b8e,
-  #4464 CLOSED/shipped).
-- QA: a qa/4485 forge-merge observed at ~11:5xZ (lane busy). #4284 open
-  (lane:qa grindhold clock bug).
+- Slot b is LIVE in Grind City (worktree retrogames-forge-grind-city-s60 @ 5895c37);
+  one writer per branch (#878) — this session never touched #3941.
+- The `#4483` d-pad failure is advisory (`static` green, main green); QA owns it.
 
 ## Open questions
 
-- #4444, #4218, #4264 — AWAITING, links only per #605; #4218's deadline
-  passed today — the warden sweep will take its default (keep soft-catch).
+- #4444, #4264 — AWAITING, links only per #605; defaults stand.
 
-## Harness notes for the next session
+## Harness notes
 
-- **Chip DOM updates on render ticks**: after a `teleport` letters-write, the
-  label lags ~4 frames (still names the banked letter), and the bank-frame
-  itself already shows the hand-over label. Grade between settle and bank-1
-  — `/tmp/forge/lipk-probe.mjs` has the pattern (settle + exclusive window).
-- **#4470 close-range label**: within ~2 m the chip drops the metres — text
-  is `NEXT K`, not `NEXT K · N m`. Accept both forms in probe regexes.
-- The label middle dot is U+00B7 — write it as `\u00b7` in regexes, not a
-  typed `·` (this cost two debug rounds).
-- K stamp now **K:261** in the s59 stamp row; RULES includes klip/pitface/
-  freecommit; full letter roster: wordscramble 4, freespawn 2, klip 2,
-  pitblind 3, pitface 2, freecommit 1, arrownext 1, fliplane 2.
-- Path note: edit-tool paths under `/Users/jon/Dev/retrogames/...` resolve
-  into the SESSION worktree (verified: main stayed clean, edit landed here) —
-  but prefer worktree-relative paths anyway.
-- Live edge: `curl -L` index-*.js → GrindCity-*.js (no `./` prefix); marker
-  this slice: "K RIDES THE LIP" (ticker), "SITS ON THE KICKER" absent.
+- Prod-proof recipe (works): curl `jalfern.com/retrogames/` → absolute
+  `/retrogames/assets/index-*.js` → grep it for `Britannia-*.js` → curl the chunk → count
+  `"Cold grey stone"`. Hash rotates on deploy (was CTrJMNdA → C_OiA72i once live).
+- Never-dry on a two-QA-lane board: feedback is never borrowed (both `QA MASTER` live),
+  so the weakest-unheld-title rung is the path — `weakestStage` + `parseGaps` derive it
+  honestly; a "-1" verdict = score from *naming* only, all README gaps owned → devise the
+  faithful fix yourself (this was a genuine missing original rule, not an invented one).
+- `goTo(x,y)` DEV hook added to `__britanniaTest` for the drive; `teleport(i)` (gate
+  index only) could not reach a peak (no gate has rock within 4 tiles). Harness-only, DEV.
