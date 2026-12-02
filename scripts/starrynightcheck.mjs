@@ -154,6 +154,44 @@ async function main() {
       ok('warm lit windows above the street', win > 50, `${win} warm px`)
       const moon = countIn(img, Math.round(W * 0.55), Math.round(H * 0.0), Math.round(W * 0.95), Math.round(H * 0.3), (r, g, b) => r > 220 && g > 200 && b > 150)
       ok('crescent moon glows in the sky', moon > 40, `${moon} moon px`)
+      // #4455: stars must radiate warm light, not dark-gap donuts. Around
+      // every bright pixel in the star band (moon/swirl excluded), warm glow
+      // pixels at 3-9px. The old sprite left its 3-9px annulus mostly dark
+      // blue (measured 875 warm halo px); the flame corona + sky inner bloom
+      // fills it (measured 1365). Averaged over 3 frames to ride out twinkle.
+      const warm = (r, g, b) => r > 110 && r > b + 12
+      const coreIs = (r, g, b) => r > 200 && g > 175 && b > 120
+      const haloOf = (im) => {
+        let cores = 0, halo = 0
+        for (let y = Math.round(H * 0.08); y < Math.round(H * 0.4); y += 2) {
+          for (let x = Math.round(W * 0.28); x < Math.round(W * 0.86); x += 2) {
+            const nx = x / W, ny = y / H
+            if (nx > 0.74 && ny < 0.26) continue // moon
+            if (nx > 0.40 && nx < 0.68 && ny > 0.10 && ny < 0.52) continue // swirl
+            const p = px(im, x, y)
+            if (!coreIs(p[0], p[1], p[2])) continue
+            cores++
+            for (let dy = -9; dy <= 9; dy += 2) {
+              for (let dx = -9; dx <= 9; dx += 2) {
+                const dd = Math.hypot(dx, dy)
+                if (dd < 3 || dd > 9) continue
+                const q = px(im, Math.max(0, Math.min(W - 1, x + dx)), Math.max(0, Math.min(H - 1, y + dy)))
+                if (warm(q[0], q[1], q[2])) halo++
+              }
+            }
+          }
+        }
+        return { cores, halo }
+      }
+      let hSum = 0, cSum = 0
+      for (const im of [img, decodePng(await page.screenshot()), decodePng(await page.screenshot())]) {
+        const { cores, halo } = haloOf(im)
+        hSum += halo; cSum += cores
+        await page.waitForTimeout(220)
+      }
+      hSum /= 3; cSum /= 3
+      ok('stars radiate — warm corona around every core',
+        cSum >= 10 && hSum > 1100, `${cSum.toFixed(0)} core px, ${hSum.toFixed(0)} avg halo px/frame`)
       const groundLum = meanLum(img, Math.round(W * 0.1), Math.round(H * 0.65), Math.round(W * 0.95), Math.round(H * 0.9))
       ok('ground fills the lower frame', groundLum > 6, `ground lum=${groundLum.toFixed(0)}`)
 

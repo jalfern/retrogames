@@ -307,16 +307,18 @@
       float core = smoothstep(20.0, 6.0, dSw);
       col += vec3(0.46, 0.38, 0.20) * core * 0.62;
 
-      // one smooth crescent per star — a loose brush stroke circling it
+      // sparse comma strokes drifting past each star — broken, never a ring
       for (int i = 0; i < 12; i++) {
         if (i >= uStarCount) break;
         vec2 d = local - uStars[i];
         float rr = length(d);
         float a = atan(d.y, d.x);
         float crescent = sin(a - float(i) * 2.3 + uTime * 0.35);
-        float arcMask = smoothstep(0.0, 0.8, crescent);
-        arcMask *= smoothstep(5.0, 6.2, rr) * smoothstep(9.0, 7.0, rr);
-        col += vec3(0.62, 0.48, 0.22) * arcMask * 0.36;
+        float arcMask = smoothstep(0.55, 0.95, crescent);
+        arcMask *= smoothstep(4.2, 5.0, rr) * smoothstep(7.4, 6.0, rr);
+        col += vec3(0.72, 0.56, 0.26) * arcMask * 0.5;
+        // warm inner bloom so the sky reads light around each star
+        col += vec3(0.5, 0.38, 0.14) * smoothstep(4.8, 1.2, rr) * 0.45;
       }
 
       // quiet grain
@@ -435,34 +437,54 @@
     const [c, ctx] = makeCanvas(256, 256)
     const cx = 128, cy = 128
     ctx.lineCap = 'round'
-    // soft warm halo
+    // soft warm halo — broad bloom so the star radiates instead of ringing
     const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 126)
-    g.addColorStop(0, 'rgba(255,246,208,0.85)')
-    g.addColorStop(0.35, 'rgba(255,233,150,0.32)')
-    g.addColorStop(1, 'rgba(255,233,150,0)')
+    g.addColorStop(0, 'rgba(255,248,214,0.98)')
+    g.addColorStop(0.28, 'rgba(255,236,160,0.78)')
+    g.addColorStop(0.62, 'rgba(252,214,120,0.52)')
+    g.addColorStop(1, 'rgba(252,214,120,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 256, 256)
-    // concentric ring arcs of longer brush strokes — the glow
-    const rings = [
-      { r: 24, n: 4, w: 14, col: '#fff3c4', a: 0.92 },
-      { r: 52, n: 5, w: 9, col: '#ffe9a0', a: 0.55 },
-    ]
-    for (const ring of rings) {
-      for (let i = 0; i < ring.n; i++) {
-        const a0 = (i / ring.n) * Math.PI * 2 + Math.random() * 0.4
-        ctx.strokeStyle = ring.col
-        ctx.globalAlpha = ring.a * (0.78 + Math.random() * 0.22)
-        ctx.lineWidth = ring.w * (0.8 + Math.random() * 0.4)
+    // radial flame strokes — tapered brush flares leaving the core, the
+    // painted-corona language; broken arcs only hint at circling wind
+    const N = 11
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.35
+      const len = 44 + Math.random() * 58
+      const r0 = 12 + Math.random() * 8
+      ctx.strokeStyle = i % 2 ? '#fff3c4' : '#ffe9a0'
+      ctx.globalAlpha = 0.32 + Math.random() * 0.3
+      ctx.lineCap = 'round'
+      const steps = 9
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps, t1 = (s + 1) / steps
+        const ra = a + 0.16 * t0 * t0           // gentle curl outward
+        const rb = a + 0.16 * t1 * t1
+        const rA = r0 + (r0 + len) * t0 * 0.55
+        const rB = r0 + (r0 + len) * t1 * 0.55
+        ctx.lineWidth = (13 - 9 * t0) * (0.8 + Math.random() * 0.25)
         ctx.beginPath()
-        ctx.arc(cx, cy, ring.r + (Math.random() - 0.5) * 14, a0, a0 + 1.1 + Math.random() * 0.9)
+        ctx.moveTo(cx + Math.cos(ra) * rA, cy + Math.sin(ra) * rA)
+        ctx.lineTo(cx + Math.cos(rb) * rB, cy + Math.sin(rb) * rB)
         ctx.stroke()
       }
     }
+    // two broken comma arcs — wind hint, never a closed ring
+    for (let i = 0; i < 2; i++) {
+      const a0 = Math.random() * Math.PI * 2
+      ctx.strokeStyle = '#ffe9a0'
+      ctx.globalAlpha = 0.4
+      ctx.lineWidth = 7
+      ctx.beginPath()
+      ctx.arc(cx, cy, 74 + Math.random() * 12, a0, a0 + 0.5 + Math.random() * 0.5)
+      ctx.stroke()
+    }
     ctx.globalAlpha = 1
-    // bright core
-    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 22)
-    core.addColorStop(0, 'rgba(255,252,230,1)')
-    core.addColorStop(1, 'rgba(255,244,205,0)')
+    // bright core — hot center, gold shoulder
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 26)
+    core.addColorStop(0, 'rgba(255,253,238,1)')
+    core.addColorStop(0.5, 'rgba(255,244,205,0.85)')
+    core.addColorStop(1, 'rgba(255,238,170,0)')
     ctx.fillStyle = core
     ctx.fillRect(0, 0, 256, 256)
     return c
@@ -470,10 +492,11 @@
 
   function moonTexture() {
     const [glow, gctx] = makeCanvas(256, 256)
-    const g = gctx.createRadialGradient(128, 128, 20, 128, 128, 126)
-    g.addColorStop(0, 'rgba(255,244,205,0.95)')
-    g.addColorStop(0.35, 'rgba(255,240,190,0.35)')
-    g.addColorStop(1, 'rgba(255,240,190,0)')
+    const g = gctx.createRadialGradient(128, 128, 40, 128, 128, 126)
+    g.addColorStop(0, 'rgba(255,246,214,0.75)')
+    g.addColorStop(0.35, 'rgba(255,240,190,0.42)')
+    g.addColorStop(0.7, 'rgba(250,232,176,0.16)')
+    g.addColorStop(1, 'rgba(250,232,176,0)')
     gctx.fillStyle = g
     gctx.fillRect(0, 0, 256, 256)
     const [body, bctx] = makeCanvas(256, 256)
@@ -481,6 +504,13 @@
     bctx.beginPath(); bctx.arc(128, 128, 58, 0, Math.PI * 2); bctx.fill()
     bctx.globalCompositeOperation = 'destination-out'
     bctx.beginPath(); bctx.arc(154, 106, 52, 0, Math.PI * 2); bctx.fill()
+    // soft lit limb — fade the crescent edge so it sits in its glow, not a socket
+    const soft = bctx.createRadialGradient(128, 128, 44, 128, 128, 60)
+    soft.addColorStop(0, 'rgba(0,0,0,1)')
+    soft.addColorStop(1, 'rgba(0,0,0,0)')
+    bctx.globalCompositeOperation = 'destination-in'
+    bctx.fillStyle = soft
+    bctx.fillRect(0, 0, 256, 256)
     const [c, ctx] = makeCanvas(256, 256)
     ctx.drawImage(glow, 0, 0)
     ctx.drawImage(body, 0, 0)
