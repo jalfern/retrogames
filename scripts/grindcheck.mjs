@@ -1553,7 +1553,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // sentence); spotloop: loop 5 loses its promise (chip never speaks SPOT).
     if (MUT === 'spotpop') plMut15 = plRaw15.replace('bot.v === 5 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
     if (MUT === 'spotloop') coMut15 = coRaw15.replace("4: ['grind'], 5: ['spot'] }", "4: ['grind'] }")
-    const url15 = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('base64')
+    const url15 = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64')
     const C15 = coMut15 === coRaw15 ? COACH : await import(url15(coMut15))
     const PE = plMut15 === plRaw15 ? { botPad, makeBot } : await import(url15(plMut15))
     const seeds15 = [3, 5, 7, 11, 42]
@@ -4435,7 +4435,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         ? planRaw29.replace('st.speed < 5 && !st.air && !st.grinding', 'st.speed < 0 && !st.air && !st.grinding')
         : planRaw29
     const P29 = planMut29 === planRaw29 ? { makeBot, botPad } : await import(
-        'data:text/javascript;base64,' + Buffer.from(planMut29).toString('base64'))
+        'data:text/javascript;base64,' + Buffer.from(planMut29.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
     const IN29 = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, ...o })
     const FLAT29 = { x: -24, z: -12 }   // the pipe's dead-flat floor aimed south down
     // the pipe axis into the open south-west deck — 30+ m of gm = 0, a metre clear
@@ -4699,7 +4699,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         : await import(
             'data:text/javascript;base64,' + Buffer.from(srchMut31
                 .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
 
     const flat31 = (sd, over = {}) => {
         const s = S31.makeGame(sd, 'run'); s.phase = 'play'
@@ -4833,7 +4834,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         : await import(
             'data:text/javascript;base64,' + Buffer.from(srchMut32
                 .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
 
     ok('#3941 slice 32 the mirror is real — drive() presses push exactly where planner presses (|slope| < 0.18, speed < 5, grounded) with the pump gate (lastSlope > 0.18) intact beside it: disjoint gates, one crouch one verb, in the SAME tick-priority order (pump then push)',
         srchRaw32.includes(PUSH_LINE)
@@ -4931,7 +4933,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         : await import(
             'data:text/javascript;base64,' + Buffer.from(srchMut33
                 .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
 
     ok('#3941 slice 33 the brake is halved in exactly one place — CARVE 0.05 exported from sim (the searcher reads the SAME constant), the drag line still multiplies |turn|·min(v,8)·CARVE, and TURN rides out for the mirror',
         (simRaw33.match(/export const CARVE = 0\.05/g) || []).length === 1
@@ -5987,7 +5990,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         ? { makeSearchBot, searchPad, rollout, cloneSim }
         : await import('data:text/javascript;base64,' + Buffer.from(srchMut40
             .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-            .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+            .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
 
     ok('#3941 slice 40 schedule steer is authority, not an OR — one steerMerge helper, called at all three word sites (rollout proof + live sched overlay + commit word[0]), so proof and execution merge identically; the planner keeps reciting, untouched (no authority machinery in planner.js). Slice 48 note: this row reads the MUTATED source (holdsteal/proofblind delete a site) — the authority machinery is load-bearing whether or not this line\'s budget currently rides a rung',
         (srchMut40.match(/steerMerge\(/g) || []).length === 3
@@ -6946,7 +6950,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         : await import(
             'data:text/javascript;base64,' + Buffer.from(wp53
                 .replace(/from '\.\/sim\.js'/g, `from '${new URL('../src/games/GrindCity/sim.js', import.meta.url).href}'`)
-                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)).toString('base64'))
+                .replace(/from '\.\/planner\.js'/g, `from '${new URL('../src/games/GrindCity/planner.js', import.meta.url).href}'`)
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
     const roofRun53 = (sd) => {
         const s = makeGame(sd, 'run'); s.phase = 'play'
         const b = S53.makeSearchBot()
