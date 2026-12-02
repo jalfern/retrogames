@@ -2047,8 +2047,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /c === 'KeyR' && pendingRun/.test(cab70) &&
         /data-q="resume-line"/.test(cab70) &&
         /if \(sim\.phase !== 'over'\) return\s+clearPending\(\)/.test(cab70) &&
-        /snapshot: \(\) => packRun\(sim, inputLog\)/.test(cab70) &&
-        /restore: \(p\) => \{ resumeInto\(p\); return stateOf\(sim\) \}/.test(cab70))
+        // #4510: the contract pack grew a view sidecar — the pin follows the
+        // honest shape: sim+log still ride `r`, the coach/demo records ride `v`,
+        // and restore must unwrap legacy bare packs (`p && p.r ? p.r : p`).
+        /snapshot: \(\) => \(\{\s*\n\s*r: packRun\(sim, inputLog\),\s*\n\s*v: \{/.test(cab70) &&
+        /restore: \(p\) => \{\s*\n\s*resumeInto\(p && p\.r \? p\.r : p\)/.test(cab70))
 
     // #3476 cabinet law: a paused screen is not a line in motion (pagehide
     // while paused must not stamp a mid-pause-exit instant), and resuming

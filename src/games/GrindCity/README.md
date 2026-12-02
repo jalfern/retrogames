@@ -3706,3 +3706,18 @@ every pin.
   stations themselves is the next honest step); K and the GAP arrow still share
   the lip point (slice 60 gap, unchanged); TIP/FOOT still share K/A/T (opening
   only, physics-fixed as measured in slice 62).
+- **#4510 — the contract JSON is now honest across resets.** The cabinet's
+  coach marks (`coachFlags`, the demo tally, the race card, the squash tell)
+  live OUTSIDE the sim, and two leaks let run-to-run view state ride the
+  determinism payload: `reset()` forged the run but kept the cabinet's memory
+  (`started`, seen beats, the previous race), and `restore()` rewound the sim
+  while tricks landed outside it between snapshot and restore (script pads pop
+  a real ollie, `markBeat` persists it). Fix: total forgetting now includes
+  the coach store — `reset()` scrubs flags/HINTS_KEY/demo/race/squash/attract
+  style exactly like it wipes `STORE_KEY` (#3381 doctrine) — and the snapshot
+  pack grew a view sidecar, `{ r: packRun(sim, log), v: { coachFlags, demo…,
+  lastRace, visSquash, attractV } }`, which `restore()` lands last (after
+  `resumeInto`, so the rewind wins). Bare packs still restore (legacy shape).
+  contractcheck grind-city 15/15 (was 13/15); the per-100-tick hash samples
+  are byte-identical before and after — sim, pins and the replay wire untouched;
+  `__grindTest.snapshot/restore` keep the bare packRun shape for the QA legs.
