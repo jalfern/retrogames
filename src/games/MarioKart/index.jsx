@@ -351,21 +351,21 @@ export default function MarioKart() {
 
         const drawHud = () => {
             const P = g.karts[0]
-            // on the start line the gantry's course banner runs straight
-            // across this corner — a solid bar keeps the lap clock readable
-            // over the world (SNES SMK's HUD bars work the same way)
-            ctx.fillStyle = 'rgba(0,0,16,0.85)'
-            ctx.fillRect(0, 0, 98, 32)
-            ctx.fillStyle = '#000'
-            ctx.font = 'bold 12px monospace'
-            ctx.fillStyle = '#f8f8f8'
-            ctx.fillText(`LAP ${Math.min(P.lap + 1, 5)}/5`, 6, 14)
-            ctx.fillText(fmtTime(Math.max(0, g.tick - P.lapStart)), 6, 28)
-            const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
-            ctx.fillStyle = P.place === 1 ? '#f8d800' : '#f8f8f8'
-            ctx.font = 'bold 20px monospace'
-            const ps = `${P.place}${suff}`
-            ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, 22)
+            // chrome clearance (#4490): the ARCADE/FEEDBACK (left) and
+            // PAUSE/WATCH (right) strap owns the top band — the lap panel
+            // docks below it instead of hiding behind the pills, and the
+            // position keeps out of the right-side chrome entirely (the
+            // WATCH pill owns the top-right in race). In attract the title
+            // band carries the info, so the panel stays withdrawn.
+            const inOverlay = st.screen !== 'attract'
+            if (inOverlay) {
+                ctx.fillStyle = 'rgba(0,0,16,0.85)'
+                ctx.fillRect(0, 32, 98, 32)
+                ctx.font = 'bold 12px monospace'
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(`LAP ${Math.min(P.lap + 1, 5)}/5`, 6, 46)
+                ctx.fillText(fmtTime(Math.max(0, g.tick - P.lapStart)), 6, 60)
+            }
             ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
             ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
@@ -376,6 +376,15 @@ export default function MarioKart() {
             }
             ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 11px monospace'
             ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, 52, PLAY_H + 18)
+            // position — the bottom strip's right side, beside the speed (SNES
+            // SMK's corner readout, docked below the fixed chrome band)
+            if (inOverlay) {
+                const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
+                ctx.fillStyle = P.place === 1 ? '#f8d800' : '#f8f8f8'
+                ctx.font = 'bold 16px monospace'
+                const ps = `${P.place}${suff}`
+                ctx.fillText(ps, W - 10 - ctx.measureText(ps).width, PLAY_H + 19)
+            }
             const barW = Math.round(P.v / (CFG.top + CFG.boostOver) * 84)
             ctx.fillStyle = '#282838'; ctx.fillRect(150, PLAY_H + 10, 84, 8)
             ctx.fillStyle = P.boostT > 0 ? '#f8d800' : P.offroad ? '#f85800' : '#20c020'
@@ -396,7 +405,7 @@ export default function MarioKart() {
             // paints gold dash panels, so the BEST row would lose its gold
             // against a live track
             ctx.fillStyle = 'rgba(0,0,0,0.45)'
-            ctx.fillRect(0, 30, W, 120)
+            ctx.fillRect(0, 30, W, 128)
             ctx.textAlign = 'center'
             ctx.fillStyle = '#e02020'
             ctx.font = 'bold 26px monospace'
@@ -417,17 +426,19 @@ export default function MarioKart() {
                 ctx.font = 'bold 8px monospace'
                 for (let i = 0; i < st.top.length; i++) {
                     ctx.fillStyle = i === 0 ? '#f8d800' : '#88a8d8'
-                    ctx.fillText(i === 0 ? `BEST  ${fmtTime(st.top[i])}` : ` #${i + 1}  ${fmtTime(st.top[i])}`, W / 2, 122 + i * 9)
+                    ctx.fillText(i === 0 ? `BEST  ${fmtTime(st.top[i])}` : ` #${i + 1}  ${fmtTime(st.top[i])}`, W / 2, 115 + i * 8)
                 }
             }
+            // the pill DOM (bottom 18%) clears the band's bottom edge — keep
+            // these lines INSIDE the band, above the pill
+            ctx.font = 'bold 8px monospace'
+            ctx.fillStyle = '#88a8d8'
+            ctx.fillText(WATCH_ATTRACT_HINT, W / 2, 141)
             if ((g.tick >> 5) % 2) {
                 ctx.font = 'bold 11px monospace'
                 ctx.fillStyle = '#f8f8f8'
-                ctx.fillText('PRESS ANY KEY / TAP', W / 2, 161)
+                ctx.fillText('PRESS ANY KEY / TAP', W / 2, 153)
             }
-            ctx.font = 'bold 8px monospace'
-            ctx.fillStyle = '#88a8d8'
-            ctx.fillText(WATCH_ATTRACT_HINT, W / 2, 174)
             ctx.textAlign = 'left'
         }
 
@@ -660,7 +671,7 @@ export default function MarioKart() {
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '18%' }}>
                     <AttractWatchButton />
                 </div>
             )}
