@@ -353,6 +353,14 @@ const scEntry = scCfg.slice(scCfg.indexOf("path: '/simcity-min'"), scCfg.indexOf
 rep.check("pin: /simcity-min keeps footer:'none' — the tool strip owns the bottom band (#3882)",
     /path: '\/simcity-min',[\s\S]{0,200}footer: 'none'/.test(scCfg), scEntry.slice(0, 80))
 
+// ---- Pick Rush #4506 — the attract marquee owns the bottom band ----------------
+// QA art pass: the shell footer painted JALFERN.COM + PICK RUSH grey text straight
+// over the game's own attract marquee (CONVEYOR LIVE…) and the WATCH prompt — same
+// class as #3436 / adventure #4479 / garden-guard #4495. The registry opts the
+// footer out; this pin keeps it out.
+rep.check("pin: /pick-rush keeps footer:'none' — the marquee owns the bottom band (#4506)",
+    /path: '\/pick-rush',[\s\S]{0,500}footer: 'none'/.test(scCfg))
+
 // ---- BeeZee #4408 — HUD row docks below the WATCH pill column ----------------------
 // #3916 dropped the row (SUN bar, nectar pips, pollen, ml-auto score) to 6.5rem —
 // clear of the old pill band, but #4048 lifted the docked pill to 4.75rem (y76-120)
