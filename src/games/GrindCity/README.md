@@ -3340,8 +3340,7 @@ witness **19530/t1035** (grindcheck ALL GREEN, unchanged rows).
 - **Honest gaps left**: the arrow aims at the nearest objective, not at the
   *best* one — chasing the closest letter can cost the chain (that's the
   player's call, exactly like THPS's own arrow); the label rounds distance to
-  whole metres; the gap anchor is the trench middle, not the exact in-run
-  best line into it.
+  whole metres; ~~the gap anchor is the trench middle~~ — taken by slice 57.
 - **Harness**: grindcheck ALL GREEN (+7 rows: nearest-law at five rider posts
   against an independent recomputation from the untouched LETTERS table, the
   never-points-at-banked rotation, the gap hand-over with GAP_CENTER's own
@@ -3349,3 +3348,41 @@ witness **19530/t1035** (grindcheck ALL GREEN, unchanged rows).
   the screen-space projection law `project(camera)` on BOTH ends and the
   `vst.phase === 'play'` gate — and the ticker line). New mutant `arrownext`
   (nearest-test flipped to farthest) — caught, exactly 1 red.
+
+## The arrow aims the lip (#3941 slice 57): never point at the void
+
+Slice 56's own honest gap: the GAP anchor was `GAP_CENTER` — the trench's
+middle, the one place a rider must NOT land. THPS marks the takeoff spot;
+this slice moves the arrow onto what the player can actually hit. Still pure
+presentation: no physics value moves, so the pin family stands byte-identical
+— searched **33594/t2894** five seeds, witness **19530/t1035**.
+
+- **The anchors** (`park.js`): `GAP_LIP` = the kicker K1 pop point (4, 3.2),
+  1 m off the real terrain there; `GAP_LAND` = (5, 12), past the trench's
+  north edge — a clear pays when the landing grounds at z ≥ `GAP.z1` − 1.2,
+  so past z1 is solid, aimable ground. **Both sit outside the hole**: the
+  arrow never aims the void.
+- **The hand-over** (`nextObjective`): letters still win (nearest, slice 24);
+  once the gap is the job, OUTSIDE the corridor (z0 < z < z1) the chip aims
+  the lip — and inside it the rider is airborne over the hole (no honest
+  ground line runs through it), so the arrow steers the landing instead.
+  North of an unpaid try it re-arms to the lip: second run-up, same spot.
+- **Structural wire, not comment coincidence**: `planner.js` (WP + WP_SPOT)
+  and `search.js` (WP_V3) takeoff rows now *import* `GAP_LIP` — the arrow
+  and the driven lines cannot drift apart without the law going red. Values
+  unchanged: WP[2] still sits at (4, 3.2), the pins never felt it.
+- **Honest gaps left**: the corridor test keys on z alone — a rider grounded
+  on the trench floor (dropped in, failed) is steered to the north landing
+  while climbing out; the landing is the pad under the witness line's arc,
+  not the only survivable one; the letter legs are untouched (nearest, not
+  best — slice 56's still-open gap).
+- **Harness**: grindcheck ALL GREEN (+6 rows: lip-on-the-kicker terrain check
+  recomputed from `parkHeight`, the airborne hand-over with landing-past-z1
+  arithmetic and an independent solidity check, re-arm + never-the-void over
+  six posts, approach monotonicity (chip distance strictly shrinks to the
+  spot you steer for, both legs), the structural planner/search import + row
+  wire with WP values pinned, and the new ticker line). New mutant `fliplane`
+  (corridor test goes dead — the landing hand-over never fires) — caught,
+  2 red (hand-over and monotonicity both guard it). Browser: grindhold green,
+  one-off probe 273/273 lit chip frames agreeing with an independent
+  recomputation, glyph bearings varying, zero page errors.

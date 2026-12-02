@@ -2,10 +2,12 @@
 // grindcheck grades: seed + this rule-set ⇒ every goal inside 2:00.
 // Rule-based over the sim's JSON state; emits one pad per tick.
 
+import { GAP_LIP } from './park.js'
+
 export const WP = [
     { x: 5, z: -16, r: 3.0 },      // bottom of the drop-in (speed!)
     { x: 4, z: -4.5, r: 2.0 },     // letter T, the gap lane
-    { x: 4, z: 3.2, r: 1.5 },      // kicker lip — launch
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },  // kicker lip — launch (#3941 slice 57: one exported point)
     { x: 5, z: 12.5, r: 2.6 },     // letter E, past the trench
     { x: -25, z: 4, r: 3.5 },      // halfpipe mouth
     { x: -44, z: 0, r: 2.4 },      // far coping — air time
@@ -63,7 +65,7 @@ export const WP_RAIL = WP.slice(0, 7).concat([
 export const WP_SPOT = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed!)
     { x: 4, z: -4.5, r: 2.0 },      // letter T
-    { x: 4, z: 3.2, r: 1.5 },       // kicker lip — launch (the gap, ~8 m/s)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch (the gap, ~8 m/s)
     { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
     { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
     { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza

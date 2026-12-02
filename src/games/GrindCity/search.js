@@ -19,6 +19,7 @@
 
 import { step, unpackIn, CARVE, TURN, PLANT_SLOPE, PLANT_SPEED } from './sim.js'
 import { WP } from './planner.js'
+import { GAP_LIP } from './park.js'
 
 const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts ride 60 Hz)
 
@@ -119,7 +120,7 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
     { x: 4, z: -4.5, r: 2.0 },      // letter T, the gap lane (the classic's leg)
-    { x: 4, z: 3.2, r: 1.5 },       // kicker lip — launch the trench on drop-in speed
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the trench on drop-in speed
     { x: 5, z: 12.5, r: 2.6 },      // letter E, past the trench
     { x: 14.5, z: 11.0, r: 2.6 },   // slice 47 — east past the trench corner, the bowl run
     { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
