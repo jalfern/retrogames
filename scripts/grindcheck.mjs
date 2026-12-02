@@ -57,7 +57,8 @@ if (MUTI > -1 && !MUT) {
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
         'arrownext', 'fliplane', 'pitblind',
-        'wordscramble', 'freespawn']
+        'wordscramble', 'freespawn',
+        'pitface', 'freecommit']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
