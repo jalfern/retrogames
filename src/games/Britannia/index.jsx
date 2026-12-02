@@ -18,7 +18,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { containMap } from '../../utils/fitCanvas'
-import { zipRead, makeWorld, findStars, isSea, MAPW } from './britmap.js'
+import { zipRead, makeWorld, findStars, isSea, isRock, MAPW } from './britmap.js'
 import { WX, WX_NAME, WX_WIND_NAME, windNow, driftOf, weatherAt, flashAt, flashOnset, isFrozen, reliefBias } from './weather.js'
 import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } from './ambient.js'
 import { faceFor, walkFrame, drawAvatar } from './avatar.js'
@@ -115,6 +115,7 @@ const BritanniaGame = () => {
             bumped: new Set(), // shrines whose stone the pilgrim has touched
             knocked: new Set(), // #2494: towns whose barred cottage door he has tried
             walled: new Set(), // towns whose stone the pilgrim has felt (wall knock)
+            rockKnocks: new Set(), // #4487: distinct mountain tiles he has tried to climb
             entered: new Set(), // towns whose gate he has walked through
             wind: windNow(0, seed >>> 0), // #1853: the day's first pressure reading
             splat: -99, // #1829: last tick the sea spoke a drop
@@ -445,6 +446,23 @@ const BritanniaGame = () => {
                     audioController.playTone(1180, 0.05, 'square', 0.08) // #2345: the fare chinks over the creak
                     audioController.playTone(1560, 0.07, 'square', 0.07)
                     S.toast = 90; S.toastMsg = `Aye, a ship! ${FARE} gold to the captain — the sea is thine.`
+                }
+            } else if (isRock(v)) {
+                // #4487: the mountains bar the foot — as in the original (Ultima IV,
+                // Origin 1985) Britannia is crossed by passes and coasts, never over
+                // the grey peaks. Its own knock: the deepest, hardest stone (lower and
+                // longer than the wall's 116→78 and the chapel's 96→60 — this is the
+                // mountain itself), a longer cooldown, and the first grey mile teaches
+                // the way round. Ships and gates stay untouched, so the pilgrimage
+                // remains winnable by the moon-chain exactly as before.
+                S.cd = 30
+                audioController.playNoise(0.14, 0.12)
+                audioController.playSweep(58, 32, 0.20, 'triangle', 0.16)
+                const rk = nx + ',' + ny
+                if (!S.rockKnocks.has(rk)) {
+                    const first = S.rockKnocks.size === 0
+                    S.rockKnocks.add(rk)
+                    if (first) { S.toast = 150; S.toastMsg = 'Cold grey stone — the mountain barrest the way. Seek a lower pass, or the sea.' }
                 }
             } else {
                 S.x = nx; S.y = ny; S.cd = WALK_CD
@@ -1417,6 +1435,7 @@ const BritanniaGame = () => {
                     walls: wallTriples(walls),
                     opens: openTriples(wallOpens),
                     wallKnocks: S.walled.size,
+                    rockKnocks: S.rockKnocks.size, // #4487: distinct mountains the pilgrim has bumped
                     gatesEntered: S.entered.size,
                     warping: !!S.warp, warpFlash: S.warp ? warpFlash(S.tick - S.warp.t0) : 0, warpDest: S.warp ? S.warp.dest : -1,
                     moon: moonPhase(S.tick),
@@ -1437,6 +1456,7 @@ const BritanniaGame = () => {
                 teleport: i => { const g = gates[i]; if (g) { S.x = g.x; S.y = g.y; S.visited.add(i); if (S.visited.size >= gates.length) S.done = true } },
                 setTime: t => { S.tick = t },
                 setGold: g => { S.gold = Math.max(0, g | 0) }, // #2345: drive the refusal
+                goTo: (x, y) => { S.x = ((x % MAPW) + MAPW) % MAPW; S.y = ((y % MAPW) + MAPW) % MAPW; S.cd = 0 }, // #4487: seat the pilgrim beside a peak for the foot-refusal drive
             }
             mountDbg({
                 title: 'BRITANNIA',

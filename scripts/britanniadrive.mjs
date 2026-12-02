@@ -590,6 +590,30 @@ await page.screenshot({ path: '/tmp/forge/britannia-shrine.png' })
         /tithe 20 gold/.test(dawn.later.toast), JSON.stringify(dawn.later))
 }
 
+// #4487 mountain law lives in a real drive: seat the pilgrim beside a peak on the
+// reachable mainland ((128,88), rock at (128,87)), press UP — the foot must refuse
+// (position unchanged) and the mountain must be knocked once. A second press into
+// the same peak adds no new rock (distinct-tile counting).
+{
+    const rock = await page.evaluate(() => {
+        window.__game.reset(0)
+        window.__britanniaTest.goTo(128, 88)
+        window.__game.step({}, 0)
+        const before = { x: window.__britanniaTest.state().x, y: window.__britanniaTest.state().y, knock: window.__britanniaTest.state().rockKnocks }
+        window.__game.step({ up: true }, 1)
+        const after = window.__britanniaTest.state()
+        const b1 = { x: after.x, y: after.y, knock: after.rockKnocks }
+        window.__game.step({ up: true }, 40) // cd drains, press again into the same peak
+        const b2 = window.__britanniaTest.state()
+        window.__game.release()
+        return { before, b1, b2: { x: b2.x, y: b2.y, knock: b2.rockKnocks } }
+    })
+    r.check('#4487 the peak bars the foot: stepping into rock does not move the pilgrim',
+        rock.before.x === 128 && rock.before.y === 88 && rock.b1.x === 128 && rock.b1.y === 88, JSON.stringify(rock))
+    r.check('#4487 the bump is counted once, and a re-press into the same peak adds none',
+        rock.b1.knock === 1 && rock.b2.knock === 1, JSON.stringify(rock))
+}
+
 // restart path stays clean
 await page.evaluate(() => window.__game.reset(7))
 await sleep(250)

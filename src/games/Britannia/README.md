@@ -658,3 +658,41 @@ toast-once pin re-targeted to the new call). Mutants
 `--mutate-toast-same`, `--mutate-lamp-dark`, `--mutate-roof-flat` each
 die and restore. Still honest: interiors and NPC talk remain stage 2
 (#1128); the halo is cosmetic — lamps obey nothing but the hash.
+
+## Mountains bar the foot (#4487, never-dry polish)
+
+In the original (Ultima IV, Origin 1985) Britannia is crossed by passes and coasts —
+the grey mountain tiles stop the Avatar cold. Until now our mountains were just another
+walkable tile: `britmap.js` named terrain 3 as rock, but `index.jsx` only refused sea,
+sanctum, timber and wall, so the pilgrim strolled over every peak. This stage closes
+that fidelity gap with the original's own rule, not an invented one.
+
+- `britmap.js`: `isRock(v) === (v === 3)` — the mountain/cliff predicate. Sea boards
+  (a ship), hills/heath/plains/grass walk; only terrain 3 bars the foot. The same value
+  the rain-shadow relief calls ROCK and the town/chapel FLAT laws refuse — named, not
+  guessed.
+- `index.jsx`: the foot asks `isRock(v)` before stepping (after sea-boarding, before the
+  plain walk). The mountain gets its own knock — the deepest, hardest stone (`playNoise
+  + playSweep 58→32`, lower and longer than the wall's 116→78 and the chapel's 96→60),
+  a 30-tick cooldown, and the first grey mile teaches the way round: "Cold grey stone —
+  the mountain barrest the way. Seek a lower pass, or the sea." `rockKnocks` (distinct
+  peaks bumped) rides the harness state.
+- Ships and gates are untouched, so the pilgrimage stays winnable by the moon-chain
+  exactly as before.
+
+**Never strands (proved on the real map before ship):** rock is only **666 tiles — 2.1%
+of land** (sparse outcrops, not ranges). Blocking it on foot loses 566 tiles (the rock
+itself) and strands **zero** reachable destinations: the same **6/8** gates stay
+foot-reachable from gate I whether or not the peaks bar the way (gates V/VI are the
+isles — the ship's business both ways), and every gate keeps a foot exit or its own
+warp. The original's law, at no cost to the game.
+
+Harness (`npm run britanniacheck`, +7 gates): the predicate names terrain 3 alone
+(hills/sea/plains walk); real Britannia has mountains to bar; the peak renders grey
+stone (seen before it is felt); the never-strands reach equality (6/8 with rock vs 6/8
+without); no gate locked by stone; and wiring pins for the refusal, the lowest knock,
+and `rockKnocks`. `britannidrive` lives it with real keys — seat the pilgrim beside a
+peak, press into it: position unchanged, one knock counted, a re-press adds none.
+Mutants `--mutate-rock-free` (peaks walkable) and `--mutate-rock-hill` (hills barred)
+each die and restore. Still honest: rock is paint-and-bar only — mines and mountain
+passes (the original's dungeon-in-the-hills) remain stage 4 (#1128).
