@@ -4,13 +4,14 @@
 // each word at its ride heading. This drive reads the posed plates through
 // __grindTest.deckPaint and checks three things the laws can't:
 //   1) the yaw IN THE PAGE equals the table (both leases: seed 7 TIP,
-//      seed 0 DRAIN) — the multiply lands where atan2 aimed it;
+//      seed 0 DRAIN) — the multiply lands where the table aimed it;
 //   2) fresh leases repaint crisp (op ≈ 1 at arm time, every word visible);
 //   3) the teach-until-ridden wipe still fires THROUGH the turn: riding the
 //      face banks S, and a board dropped on the pipe floor banks T — the
 //      rotated FLOOR word still sits on the spot the physics pays, and it
+//      reads the U-turn heading (slice 66: the deep commit is ridden EAST)
 //      fades exactly then. Zero page errors throughout; one PNG of the
-//      west-turned FLOOR from the pipe for the human eye.
+//      east-turned FLOOR from the pipe for the human eye.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 import { deckWordsAt, parkHeight } from '../src/games/GrindCity/park.js'
 
@@ -38,9 +39,9 @@ let p7 = await paint()
 r.check('seed 7 arms crisp: all five words visible at full opacity',
     p7.length === 5 && p7.every((d) => d.vis && d.op > 0.95),
     p7.map((d) => `${d.word}@${d.op}`).join(' '))
-r.check('seed 7 (THE TIP) yaw in the page == the table: TIP/LAND read north (small), FLOOR turned WEST, RAIL and DOOR turned EAST',
+r.check('seed 7 (THE TIP) yaw in the page == the table: TIP/LAND read north (small), FLOOR RAIL and DOOR all turned EAST (slice 66: the floor plate rides east on the pipe U-turn)',
     p7.every((d, j) => Math.abs(d.yaw - W7[j].yaw) < TOL)
-    && Math.sin(p7[2].yaw) < -0.85 && Math.sin(p7[3].yaw) > 0.85 && Math.sin(p7[4].yaw) > 0.85
+    && Math.sin(p7[2].yaw) > 0.85 && Math.sin(p7[3].yaw) > 0.85 && Math.sin(p7[4].yaw) > 0.85
     && Math.abs(p7[0].yaw) < 0.25 && Math.abs(p7[1].yaw) < 0.25,
     p7.map((d) => `${d.word}:${d.yaw}`).join(' '))
 
@@ -59,8 +60,8 @@ await page.waitForFunction(() => {
     const f = window.__grindTest.deckPaint().find((d) => d.word === 'FLOOR')
     return !!f && f.op < 0.5
 }, { timeout: 6000 })
-    .then(() => r.check('the west-turned FLOOR sits ON the pipe-floor spot the bank loop pays, and wipes when ridden', true))
-    .catch(() => r.check('the west-turned FLOOR sits ON the pipe-floor spot the bank loop pays, and wipes when ridden', false))
+    .then(() => r.check('the east-turned (U-turn) FLOOR sits ON the pipe-floor spot the bank loop pays, and wipes when ridden', true))
+    .catch(() => r.check('the east-turned (U-turn) FLOOR sits ON the pipe-floor spot the bank loop pays, and wipes when ridden', false))
 const st7 = await state()
 r.check('the run is live and scoring after the turns', st7.phase === 'play' && Object.keys(st7.letters).length >= 2,
     `letters=${Object.keys(st7.letters).length}`)
@@ -74,9 +75,9 @@ await page.keyboard.press('Space')
 await page.waitForTimeout(600)
 const W0 = deckWordsAt(0)
 const p0 = await paint()
-r.check('seed 0 (THE DRAIN) poses from its own table: DRAIN/LIP/LAND north, FLOOR west, DOOR east',
+r.check('seed 0 (THE DRAIN) poses from its own table: DRAIN/LIP/LAND north, FLOOR east (the U-turn), DOOR east',
     p0.every((d, j) => d.word === W0[j].word && Math.abs(d.yaw - W0[j].yaw) < TOL)
-    && Math.sin(p0[3].yaw) < -0.85 && Math.sin(p0[4].yaw) > 0.85,
+    && Math.sin(p0[3].yaw) > 0.85 && Math.sin(p0[4].yaw) > 0.85,
     p0.map((d) => `${d.word}:${d.yaw}`).join(' '))
 
 r.check('zero page errors across both seeds', pageErrors === 0, `${pageErrors}`)

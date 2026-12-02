@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -60,7 +60,7 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip']
+        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7684,36 +7684,104 @@ const WORDS62 = {
 {
     const parkRaw65 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc65 = MUT === 'yawfixed'
-        ? parkRaw65.replace('yaw: Math.atan2(dx, dz)', 'yaw: 0')
+        ? parkRaw65.replace('yaw: Y[j]', 'yaw: 0')
         : MUT === 'yawflip'
-            ? parkRaw65.replace('yaw: Math.atan2(dx, dz)', 'yaw: Math.atan2(dz, dx)')
+            ? parkRaw65.replace('yaw: Y[j]', 'yaw: -Y[j]')
             : parkRaw65
     const PN65 = pSrc65 === parkRaw65
-        ? { deckWordsAt }
+        ? { deckWordsAt, SADDLE_YAWS }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc65).toString('base64'))
-    const rideHeading = (seed) => {
-        const S = lettersAt(seed)
-        return S.map((L, j) => {
-            const P = j === 0 ? DROPIN_CREST : S[j - 1]
-            return Math.atan2(L.x - P.x, L.z - P.z)
-        })
-    }
-    ok('#3941 slice 65 yaw IS the ride line: over seeds 0..23 each deck word\'s yaw === atan2 of the vector from the PREVIOUS station to this one (j = 0 from the drop-in crest) — the lease\'s own ride order, pure seed math; a replayed seed reads the same turn it skate\'d',
+    ok('#3941 slice 65+66 yaw IS the ride: over seeds 0..23 each deck word\'s yaw === the frozen SADDLE_YAWS row for its lease, exact — the headings the slice measured off the live witness (slice 66 replaced the station-vector approximation with the ridden value; slice 65\'s ride-order identity retired with it)',
         Array.from({ length: 24 }, (_, seed) => {
             const W = PN65.deckWordsAt(seed)
-            const H = rideHeading(seed)
-            return W.length === 5 && W.every((w, j) => Math.abs(w.yaw - H[j]) < 1e-9)
+            const Y = PN65.SADDLE_YAWS[seed % 3]
+            return W.length === 5 && W.every((w, j) => Math.abs(w.yaw - Y[j]) < 1e-9)
         }).every(Boolean))
-    ok('#3941 slice 65 no word sits side-on any more: FLOOR (ridden west into the far coping) turns west (yaw < −0.9, sin < −0.85); RAIL and DOOR (ridden east out of the pipe) turn east (yaw > 0.9, sin > 0.85); the five north-flowing stations DRAIN TIP FOOT LIP LAND keep slice 64\'s road-text look (|yaw| < 0.25)',
+    ok('#3941 slice 65 (re-anchored by 66) no word sits side-on any more: FLOOR, RAIL and DOOR all turn EAST — the witness banks all three grounded while driving east (the pipe runs along z and the floor letter sits ON the U-turn, so the deep commit is ridden OUT: slice 65\'s westward FLOOR was station-vector guesswork, sin > 0.95 east for all three); the five north-flowing stations DRAIN TIP FOOT LIP LAND keep slice 64\'s road-text look (|yaw| < 0.25)',
         Array.from({ length: 24 }, (_, seed) => PN65.deckWordsAt(seed)).every((W) => W.every((w) =>
-            (w.word === 'FLOOR' && w.yaw < -0.9 && Math.sin(w.yaw) < -0.85)
-            || ((w.word === 'RAIL' || w.word === 'DOOR') && w.yaw > 0.9 && Math.sin(w.yaw) > 0.85)
+            ((w.word === 'FLOOR' || w.word === 'RAIL' || w.word === 'DOOR') && w.yaw > 0.9 && Math.sin(w.yaw) > 0.9)
             || ((w.word === 'DRAIN' || w.word === 'TIP' || w.word === 'FOOT' || w.word === 'LIP' || w.word === 'LAND') && Math.abs(w.yaw) < 0.25))))
     const simRaw65 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#3941 slice 65 the WP legs back the turns and the sim stays clean: WP i4→i5 drives WEST into the floor, i5→i6 and i6→i7 drive EAST past rail and door — signs matching the paint\'s sines; DROPIN_CREST sits on the deckedge roll-over line (z −29.5, face lane x 5–6); and sim.js never mentions yaw, so both pins stay byte-identical',
+    ok('#3941 slice 65 WP still drives the pipe and the sim stays clean: WP i4→i5 drives WEST into the far coping, i5→i6 and i6→i7 drive EAST out (the eastbound legs are what the saddle meets at the U-turn floor too — WP\'s approach leg cannot see the turn, which is why slice 66 measures the ride; see WORDS66); DROPIN_CREST sits on the deckedge roll-over line (z −29.5, face lane x 5–6); and sim.js never mentions yaw, so both pins stay byte-identical',
         WP[5].x - WP[4].x < 0 && WP[6].x - WP[5].x > 0 && WP[7].x - WP[6].x > 0
         && DROPIN_CREST.z === -29.5 && DROPIN_CREST.x >= 5 && DROPIN_CREST.x <= 6
         && !simRaw65.includes('yaw'))
+}
+
+// ── #3941 slice 66 — PER-PASS YAW: the table IS the saddle ─────────────────
+// Slice 65 faced words by station VECTORS — geometry between two named spots.
+// The driven line carves, and the witness ride says what the vectors can't:
+// letter T at (−35,−3.8) banks at t868 grounded, y −2.8, 11.2 m/s, already
+// driving east-northeast — the pipe runs along z and the floor plate sits ON
+// the U-turn, so the deepest commit is ridden OUT of the deep, not into it.
+// SADDLE_YAWS freezes the sim's own heading (cos,sin frame → paint frame by
+// π/2 − h) at each WORDS62 bank tick, seed-invariant per layout. The laws
+// below re-drive the park and re-audit the constants: table === live saddle
+// at every bank (±0.01 rad), the FLOOR refinement is real (the order vector
+// was >0.4 rad off the ride), and the table is seed-invariant like the pins
+// it inherits — physics audits the paint every run, so the numbers can't rot.
+{
+    const parkRaw66 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc66 = MUT === 'yaworder'
+        ? parkRaw66.replace('yaw: Y[j]',
+            'yaw: Math.atan2(L.x - (j === 0 ? DROPIN_CREST.x : g.s[j - 1].x), L.z - (j === 0 ? DROPIN_CREST.z : g.s[j - 1].z))')
+            : MUT === 'yawdrift'
+                ? parkRaw66.replace('yaw: Y[j]', 'yaw: Y[j] + 0.3')
+                : parkRaw66
+    const PN66 = pSrc66 === parkRaw66
+        ? { deckWordsAt, SADDLE_YAWS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc66).toString('base64'))
+    const wrap66 = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+    ok('#3941 slice 66 the word rows carry the table (load-bearing): over seeds 0..23 deckWordsAt\'s yaw is SADDLE_YAWS[seed%3][j] EXACTLY — the same frozen number on the same lease, no recomputation, no drift — this is the line the cabinet poses from',
+        Array.from({ length: 24 }, (_, seed) => {
+            const W = PN66.deckWordsAt(seed)
+            const Y = PN66.SADDLE_YAWS[seed % 3]
+            return W.length === 5 && W.every((w, j) => Math.abs(w.yaw - Y[j]) < 1e-9)
+        }).every(Boolean))
+    // drive a lease and record the RAW sim heading at each bank tick, plus
+    // the crossing sample (±40 ticks around the deep commit — is the rider
+    // moving east or west through the plate?)
+    const ride66 = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const b = makeBot(0)
+        const heads = [], cross = { x0: null, x1: null }
+        const W62 = WORDS62[seed % 3]
+        let t = 0
+        while (t < 7200 && !s.done) {
+            step(s, botPad(stateOf(s), b))
+            for (const l of lettersAt(seed)) {
+                if (s.letters[l.k] && !heads.some((h) => h.k === l.k)) heads.push({ k: l.k, t, h: s.heading })
+            }
+            const tk = W62[seed % 3 === 0 ? 'T' : 'A']   // the floor bank: DRAIN letters it T, TIP/FOOT letter it A
+            if (t === tk - 40) cross.x0 = s.x
+            if (t === tk + 40) cross.x1 = s.x
+            t++
+        }
+        return { heads: heads.sort((a, b2) => a.t - b2.t).map((o) => wrap66(Math.PI / 2 - o.h)), cross, score: s.score, t, won: !!s.won, order: heads.sort((a, b2) => a.t - b2.t).map((o) => o.k).join('') }
+    }
+    const live66 = [19530, 7, 5].map((sd) => ({ sd, ...ride66(sd) }))
+    ok('#3941 slice 66 the table IS the saddle: on one seed per lease the witness ride banks S-K-A-T-E at the WORDS62 ticks (pin 19530/t1035 stands) and every frozen SADDLE_YAWS entry equals the LIVE sim heading π/2 − h at that letter\'s bank tick within 0.01 rad — five words on three leases, fifteen audited numbers; the paint turns exactly the way the rider was facing when the letter paid',
+        live66.every((d) => d.won && d.score === 19530 && d.t === 1035 && d.order === 'SKATE'
+            && d.heads.length === 5
+            && d.heads.every((h, j) => Math.abs(wrap66(h - SADDLE_YAWS[d.sd % 3][j])) < 0.01)))
+    ok('#3941 slice 66 the U-turn is real, and so is the refinement: around the FLOOR bank the witness travels EAST (x advances > 2 m over ±40 ticks — the floor plate sits on the pipe\'s U-turn and the deep commit is ridden out), the station-vector heading slice 65 used was > 0.4 rad off the live saddle at the floor on every lease, and the frozen table is within 0.01 of the ride — the word now reads the way the corner is actually taken',
+        live66.every((d) => d.cross.x1 - d.cross.x0 > 2
+            && (() => {
+                const g = SESSIONS[d.sd % 3]
+                const P = d.sd % 3 === 0 ? g.s[2] : g.s[1]      // previous station to the floor word
+                const F = d.sd % 3 === 0 ? g.s[3] : g.s[2]       // the floor station itself
+                const orderYaw = Math.atan2(F.x - P.x, F.z - P.z)
+                return Math.abs(wrap66(orderYaw - SADDLE_YAWS[d.sd % 3][d.sd % 3 === 0 ? 3 : 2])) > 0.4
+            })()))
+    ok('#3941 slice 66 the headings are seed-invariant like the pins: same-layout seeds (19530/3/33594, 7/1, 5/2) bank at the same ticks with the same saddle headings (every entry within 1e-9) — the frozen table is a property of the lease, not of the roll; a replayed seed reads the turn it skate\'d',
+        ride66(3).heads.every((h, j) => Math.abs(h - live66[0].heads[j]) < 1e-9)
+        && ride66(33594).heads.every((h, j) => Math.abs(h - live66[0].heads[j]) < 1e-9)
+        && ride66(1).heads.every((h, j) => Math.abs(h - live66[1].heads[j]) < 1e-9)
+        && ride66(2).heads.every((h, j) => Math.abs(h - live66[2].heads[j]) < 1e-9))
+    const simRaw66 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 66 the table is view-side seed math: the cabinet reads it through deckWordsAt, sim.js never mentions yaw or the saddle table, and the refinement left every pin standing (witness 19530/t1035 re-driven above) — the whole change is how the park LOOKS at the moment you bank, never what the physics pays',
+        PN66.SADDLE_YAWS.length === 3 && PN66.SADDLE_YAWS.every((r) => r.length === 5)
+        && !simRaw66.includes('yaw') && !simRaw66.includes('SADDLE'))
 }
 
 if (MUT) {
