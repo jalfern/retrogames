@@ -189,16 +189,14 @@ for (const [path, method] of TOUCHED) {
         await page.waitForTimeout(1200)
         await page.touchscreen.tap(422, 195)
         await page.waitForSelector('[data-vc="dpad"]', { timeout: 15000 }).catch(() => null)
-        // #4471 — same CI-shape class as the MYST arm race (nightly
-        // 46712767031 read children=1 where the cross stood seconds later):
-        // the selector resolves when the pad CONTAINER mounts; the four arms
-        // land a commit later on a saturated box. Wait for the cross to fill
-        // in — a pad that stays bare still reports its arm count below and
-        // fails as designed, and a persistent 5th phantom child still trips
-        // the ===4 pin #1221 was written for.
-        await page.waitForFunction(
-            () => (document.querySelector('[data-vc="dpad"]')?.children.length ?? 0) >= 4,
-            null, { timeout: 8000 }).catch(() => null)
+        // #4471 — nightly 46712767031 read children=1 on this pin, and local
+        // replay says it is NO flake: #4325 (#4323 stage 1) replaced the four
+        // pill arms with ONE moulded <CrossVisual> (data-vc="dpadcross").
+        // The pin counted the dead DOM shape. Re-anchor to the mould law:
+        // the cross is complete when the moulded visual lands (wait for the
+        // hook), and cleanliness = exactly one child — a stray stick base or
+        // centre dot (the #1221 phantom) still shows up as a second child.
+        await page.waitForSelector('[data-vc="dpad"] [data-vc="dpadcross"]', { timeout: 15000 }).catch(() => null)
         const g = await page.evaluate(() => {
             const dpad = document.querySelector('[data-vc="dpad"]')
             const zone = document.querySelector('[data-vc="actzone"]')
@@ -206,12 +204,14 @@ for (const [path, method] of TOUCHED) {
             return {
                 dpads: document.querySelectorAll('[data-vc="dpad"]').length,
                 arms: dpad ? dpad.children.length : -1,
+                cross: dpad ? dpad.querySelectorAll('[data-vc="dpadcross"]').length : -1,
                 labels: zone ? [...zone.children].map((b) => b.textContent.trim()) : [],
                 mark: !!mark,
             }
         })
         r.check('#1221 britannia renders exactly one d-pad', g.dpads === 1, `dpads=${g.dpads}`)
-        r.check('#1221 d-pad is one clean cross (4 arms, no phantom stick)', g.arms === 4, `children=${g.arms} (a 5th child is the stray stick base/dot)`)
+        r.check('#1221 d-pad is one clean cross (moulded visual, no phantom stick)',
+            g.arms === 1 && g.cross === 1, `children=${g.arms}, cross=${g.cross} (a 2nd child is the stray stick base/dot; the mould is one child, #4323)`)
         r.check("#1221 action pad shows one labelled button: GATE", JSON.stringify(g.labels) === JSON.stringify(['GATE']), `drawn ${JSON.stringify(g.labels)}`)
         r.check('#1221 no JALFERN.COM watermark over the playfield (footer: none)', g.mark === false, 'footer mark still on screen')
         r.check('#1221 britannia landscape boots with zero page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
