@@ -53,14 +53,18 @@ const drawSprite = (ctx, rows, x, y, col) => {
 // screen (title, info, press, the wave stamp, the losing beat) gets a soft
 // oval scrim behind it: the live fleet stays visible at the edges, but the
 // type reads at a glance instead of printing through the dimmed world. The
-// soft fade keeps the diorama breathing — no hard HUD card.
+// soft fade keeps the diorama breathing — no hard HUD card. #4450: the
+// prototype matte read at ~0.72 mid-radius on a fleet that sits right
+// behind the text, so the type still fought the world — the center and the
+// mid-band are now solid and the fade only starts past the glyph band.
 const proseWell = (ctx, cx, cy, halfW, halfH, alpha = 0.88) => {
     ctx.save()
     ctx.translate(cx, cy)
     ctx.scale(Math.max(1, halfW), Math.max(1, halfH))
     const g = ctx.createRadialGradient(0, 0, 0.05, 0, 0, 1)
-    g.addColorStop(0, `rgba(0, 0, 0, ${alpha})`)
-    g.addColorStop(0.58, `rgba(0, 0, 0, ${alpha * 0.82})`)
+    g.addColorStop(0, `rgba(0, 0, 0, ${Math.min(0.97, alpha + 0.09)})`)
+    g.addColorStop(0.55, `rgba(0, 0, 0, ${Math.min(0.97, alpha + 0.06)})`)
+    g.addColorStop(0.8, `rgba(0, 0, 0, ${alpha * 0.42})`)
     g.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = g
     ctx.fillRect(-1, -1, 2, 2)
