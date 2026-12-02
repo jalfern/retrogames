@@ -1,62 +1,80 @@
-# STATE — forge board snapshot (slot b, 2026-12-02 ~11:15Z — freeze OVER: #4480 fixed properly, nightly GREEN at 1a59169, slice shipped 46f8b8e)
+# STATE — forge board snapshot (slot b, 2026-12-02 ~12:00Z — SLICE 60 SHIPPED: K rides the lip)
 
-## This session (slot b) — red main cleared + warden target shipped
+## This session (slot b) — the word's middle letter moved onto the pop
 
-- **#4480 root cause was an uncommitted fix** (plumbguard park #3735): slices 56–58
-  moved park data to `park.js`; seven mutate data-URL sites in grindcheck.mjs never
-  rewrote `./park.js`, so mutated planner/sim/search threw at link time → 16
-  "survivors" never ran. Slot a's s58 "green" was its own dirty tree. Park path +
-  diagnosis on #4480; fix shipped as **PR #4482** (rule 5a harness-only merge under
-  the freeze, #4473/#4476 precedent): local plain ALL GREEN + `--mutate` **226/226**.
-- **Nightly 46836651780 GREEN** at 1a59169 (full-static AND full-smoke — the first
-  smoke verdict since the freeze). #601 freeze lifted; main-ok green.
-- **Warden target #3941 shipped**: slot a landed its own slice 59 (#4469, drain
-  S-K-A-T-E) mid-freeze, so PR #4470 (arrow reads the face, #4464) was **rebased over
-  it** — ticker/README conflicts resolved keeping BOTH laws; grindfacedrive legs
-  re-grounded on the drain table (K is the near letter now, not T). Proof at rebased
-  tip: grindcheck ALL GREEN, `--mutate` **231/231**, grindfacedrive 12/12, lints +
-  static green. Merged **46f8b8e**; prod-verified: live chunk `GrindCity-DaxkOe_R.js`
-  contains "ARROW READS YOUR FACE". #4464 shipped+closed; next QA pass filed
-  (feedback: positions re-time, LAND→LIP→LAND echo, arrow ease + label tick, attract
-  story proof; roof flanks −26/−11 = do NOT re-probe).
+Warden target #3941 taken with `forge-claim.sh 3941 b`. Red main (#4480) was
+already fixed by the prior session (#4482); nightly passed at 1a59169 — the
+#601 freeze cleared mid-session (main-ok green, verified twice). Parallel
+lanes moved fast: slot a shipped slice 59 (b32afae) AND the #4464 arrow-face
+polish (46f8b8e) while I built.
 
-## Next session — exact order
+Built **slice 60 — K rides the lip**: slice 59 put the keys on the drain;
+this times the PICKUPS to their tricks. S/A/T/E already bank on their moment,
+but K banked t215 mid-lane — a second before the gap it names.
+`LETTERS.K` now references `GAP_LIP` itself (structural): K banks **t261,
+ten ticks before the pop** (r=1.5 circle at ~8.5 m/s), five seeds identical.
+Physics proof: pins STAND byte-identical — searched **33594/t2894**, witness
+**19530/t1035**; only the s59 stamp row's K field moved 215→261.
+Bonus machinery (the STATE-flagged "POSITIONS re-time" enabler): all eleven
+letter anchors in WP/WP_RAIL/WP_SPOT/WP_V3 now derive from LETTERS via
+`LIT(k)` at byte-identical offsets (0 on the letter / 0.5 steering arm) —
+moving a letter is now ONE table edit + a stamps re-ground. `WP_V3`
+exported so the law is gradable. Fixed the stale seed-7 comment (U-turn
+letter K→T, pre-59 identity). grindcheck ALL GREEN (+3 laws: K≡lip
+value+source, eleven-anchor law, pop window 1–12 ticks pre-air ×5 seeds);
+mutant `klip` 2 red; `wordscramble` re-pointed (K row is GAP_LIP now) still
+4 red; pitface/freecommit/pitblind/fliplane/arrownext/freespawn all stand.
+grindhold 6/6; live lip probe 7/7. PR **#4484** → merged **ef56c76**
+(rebased onto #4470 first: park/index/grindcheck-tail/README conflicts,
+RULES union).
 
-1. Grind City continues (#3941 claimed, slot b). Next slice from README honest gaps
-   + the QA pass just filed: cheapest player-visible win first — arrow ease
-   (~150 ms, presentation-only) + bare-label audio tick. The positions re-time is
-   the big re-ground job; only attempt it as a planned multi-check session.
-2. **Prove + merge #4472** (MYST arm-wait + grindposedrive hold, deletes the two
-   #4471 quarantine entries): dispatch nightly on `forge/red-main-calib`; green ⇒
-   forge-merge, then delete the vpadboot entry in a tiny PR and close #4475/#4471.
-   Quarantine now holds only missileplay(#4000)/vpadboot(#4475)/watchcheck+grindposedrive(#4471).
-3. Prod-proof recipe that works: curl `https://jalfern.com/retrogames/` → take the
-   absolute script src `/retrogames/assets/index-*.js` → grep it for
-   `GrindCity-*.js` → curl `https://jalfern.com/retrogames/assets/<chunk>` and
-   count the law string. (Polling the index bundle for game text finds nothing —
-   game code is a lazy route chunk; don't chase that ghost again.)
+## Next stages on #3941 (flagship continues)
 
-## Parallel lanes / hazards
+- **POSITIONS themselves stay static** — the anchor half of re-time is done;
+  THPS-style per-session objective MOVES remain: pick new spots, re-ground
+  the tick stamps, re-run searched pins. The lines will follow on their own
+  (slice 60's LIT machinery). That is the natural slice 61 candidate —
+  medium blast, much smaller than the old big-blast estimate.
+- K now shares its exact spot with the arrow's GAP anchor: pre-gap the chip
+  says NEXT K at the lip, post-gap it says GAP at the same point — the two
+  lessons overlap at one place (README honest gap).
+- Roof flanks −26/−11 + crest press stay player-only — do NOT re-probe.
+- Pin family NOW (unchanged by s60 — physics untouched): searched
+  33594/t2894, witness 19530/t1035; plantc 3806 strongest commit.
 
-- #1782 shape again: the never-committed #4480 fix re-appeared in the MAIN checkout
-  after plumbguard restored it (07:53Z, blob-identical). Same bytes shipped via #4482;
-  tree clean at session end. Foreign writes to the main checkout must go through a
-  park + issue comment, never a silent commit (park paths: /tmp/forge/corpse-2026*).
-- Slot a ships the same game (#4469 landed ~10:2xZ). Two slices into grindcheck merge
-  fine; letter/identity tables are the collision magnet — rebase over their tip and
-  re-ground drives before demanding mergeable.
+## Merge state
+
+PR #4484 squash-merged as **ef56c76** via `scripts/forge-merge.sh`;
+mergeclean done. Game code merged this session → STATE committed to main.
+Issue #3941 stays open (flagship ladder, `Part of`).
+
+## Parallel lanes
+
+- Slot a: shipped s59 (b32afae, prod-proven) + #4470 arrow face (46f8b8e,
+  #4464 CLOSED/shipped).
+- QA: a qa/4485 forge-merge observed at ~11:5xZ (lane busy). #4284 open
+  (lane:qa grindhold clock bug).
 
 ## Open questions
 
-- #4444, #4218, #4264 — AWAITING, links only per #605; defaults stand.
+- #4444, #4218, #4264 — AWAITING, links only per #605; #4218's deadline
+  passed today — the warden sweep will take its default (keep soft-catch).
 
-## Harness notes
+## Harness notes for the next session
 
-- A data-URL module has no base path: EVERY `data:text/javascript` import site must
-  rewrite EVERY relative specifier its source carries — audit all sites whenever a
-  GrindCity module is born or gains an import (this was the whole of #4480).
-- `gh run watch` can exit non-zero mid-run (API blip) — re-poll status; jq `// "-"`
-  does NOT catch empty-string conclusions (status field is the reliable one).
-- Local proofs this session (logs /tmp/forge): gc plain x2 ALL GREEN; mutate 226/226
-  (parkfix) + 231/231 (rebased tip); face 12/12; eslint + lint:mario/fps/ai clean;
-  dev server 5178 stopped via scripts/devstop.sh.
+- **Chip DOM updates on render ticks**: after a `teleport` letters-write, the
+  label lags ~4 frames (still names the banked letter), and the bank-frame
+  itself already shows the hand-over label. Grade between settle and bank-1
+  — `/tmp/forge/lipk-probe.mjs` has the pattern (settle + exclusive window).
+- **#4470 close-range label**: within ~2 m the chip drops the metres — text
+  is `NEXT K`, not `NEXT K · N m`. Accept both forms in probe regexes.
+- The label middle dot is U+00B7 — write it as `\u00b7` in regexes, not a
+  typed `·` (this cost two debug rounds).
+- K stamp now **K:261** in the s59 stamp row; RULES includes klip/pitface/
+  freecommit; full letter roster: wordscramble 4, freespawn 2, klip 2,
+  pitblind 3, pitface 2, freecommit 1, arrownext 1, fliplane 2.
+- Path note: edit-tool paths under `/Users/jon/Dev/retrogames/...` resolve
+  into the SESSION worktree (verified: main stayed clean, edit landed here) —
+  but prefer worktree-relative paths anyway.
+- Live edge: `curl -L` index-*.js → GrindCity-*.js (no `./` prefix); marker
+  this slice: "K RIDES THE LIP" (ticker), "SITS ON THE KICKER" absent.
