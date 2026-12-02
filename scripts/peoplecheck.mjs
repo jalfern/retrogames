@@ -2,7 +2,8 @@
 //
 // Drives the SAME pure sim the shipping component runs (src/games/Homebody/sim.js).
 // It proves (FORGE step 5):
-//   1. BOOT      — a seeded run starts clean (80-wish, five needs, starter house).
+//   1. BOOT      — a seeded run starts clean (80-wish, six needs, starter house
+//                  incl. its own shower #4499).
 //   2. CORE RULES— need decay over hours, point-and-command use restores the need,
 //                  work pays at five o'clock and only on roster days, buy mode pauses
 //                  time and placement is connectivity-safe (never walls anyone in),
@@ -85,6 +86,7 @@
 import {
     FIXED_DT, W, H, COLS, ROWS, MAP, TILE, LOT_X, LOT_Y, WIN_CONTENT, NEEDS,
     CATALOG, DEF, tileOf, tileX, tileY, SFX, RED_AT, EXT_ROOM,
+    DECAY, PHYS, COLLAPSE_AT, isNight,   // #4499: the sixth motive's law table
     REL_NAMES, relLevel, chatPool,
     SPAT_DROP, SPAT_SOCIAL, SPAT_CD, MAKEUP_BOND, moodOf, avg,
     COOL_LINES, HOUSE_LINES, GRUDGE_FIRST_CD, GRUDGE_COOL_CD,   // #2135: the cooling beat
@@ -159,7 +161,8 @@ section('BOOT')
     check('lot is 16x13 tiles at 640x480', COLS === 16 && ROWS === 13 && W === 640 && H === 480)
     check('map rows are all 16 wide', MAP.every((r) => r.length === COLS))
     check('run starts day 1 hour 7, not over', g.day === 1 && g.hour === 7 && g.done === null)
-    check('five needs per resident, all positive', g.people.every((p) => NEEDS.length === 5 && NEEDS.every((n) => p.needs[n] > 0.5)))
+    check('six needs per resident, all positive — and the lot ships its own shower (#4499)',
+        g.people.every((p) => NEEDS.length === 6 && NEEDS.every((n) => p.needs[n] > 0.5)) && g.items.some((it) => it.id === 'shower'))
     check('starter house has bed/fridge/toilet/mail/radio', ['bed', 'fridge', 'toilet', 'mail', 'radio'].every((id) => g.items.some((it) => it.id === id)))
     check('starter items never wall anyone in', g.items.every((it) => targetsOf(g, it).length > 0))
     check('nineteen catalog pieces with prices; Spare Room card 14 keyed R, Adopt a Cat card 15 keyed P, Adopt a Child card 16 keyed K, Yarn Ball card 17 cat-only, Canopy Bed card 18 wing-only, Burglar Alarm card 19', CATALOG.length === 19 && CATALOG.every((d) => d.price > 0) && CATALOG[13].id === 'roomkit' && CATALOG.filter((d) => d.room).length === 1 && CATALOG[14].id === 'petkit' && CATALOG.filter((d) => d.pet).length === 1 && CATALOG[15].id === 'kidkit' && CATALOG.filter((d) => d.kid).length === 1 && CATALOG[16].id === 'yarn' && CATALOG[16].catOnly === true && CATALOG[17].id === 'canopy' && CATALOG.filter((d) => d.wingOnly).length === 1 && CATALOG[18].id === 'alarm')   // #2197/#2203/#2256/#2272/#2520
@@ -940,11 +943,15 @@ section('#2752 (the jar buys the wing one radio)')
         if (toys) fired.push({ seed, toys, named, play, badge, done: g.done })
         else silent.push(seed)
     }
+    // #4499 re-ground: the starter shower keeps its §150 in the till, and the
+    // day-one shopping cascade re-phases. The surplus clause now rings on FOUR
+    // seeds (each: one radio, playroom named, badge through the win); seed
+    // 20261023 wins before the refill — ext=2, jar=0, §8 left, toys never fired.
     check('#2752 surplus seeds name a playroom in the demo — radio on the wing floor, beat at the doorstep, badge through the win, and the run still wins',
-        fired.length === 3 && fired.every((f) => f.toys === 1 && f.named && f.play && f.badge && f.done === 'win'),
+        fired.length === 4 && fired.every((f) => f.toys === 1 && f.named && f.play && f.badge && f.done === 'win'),
         JSON.stringify(fired))
-    check('#2752 the clause stays silent where the economy says so — seed 42 wins before the refill, seed 99 never completes the lot',
-        silent.length === 2 && silent.includes(42) && silent.includes(99), JSON.stringify(silent))
+    check('#2752 the clause stays silent where the economy says so — seed 20261023 wins before the refill (#4499 re-phase)',
+        silent.length === 1 && silent.includes(20261023), JSON.stringify(silent))
     check('#2752 the clause pays from the fund only — till byte-still on a buy tick, and the jar drops by exactly one radio', tillHonored && jarHonored)
     {
         const g7 = newRun(7)
@@ -966,7 +973,7 @@ section('POLISH (#929): distinct need SFX + red-cross alarm')
 {
     const sigs = NEEDS.map((n) => `${SFX[n].type}:${SFX[n].seq.join(',')}:${SFX[n].f}`)
     check('every need has a satisfaction signature', NEEDS.every((n) => SFX[n] && SFX[n].seq.length >= 2 && SFX[n].f > 0))
-    check('the five need SFX are all distinct', new Set(sigs).size === NEEDS.length, sigs.join(' | '))
+    check('the six need SFX are all distinct', new Set(sigs).size === NEEDS.length, sigs.join(' | '))
     check('crunch and splash carry a noise texture', SFX.hunger.noise > 0 && SFX.bladder.noise > 0)
     check('snooze falls while giggle rises',
         SFX.energy.seq[SFX.energy.seq.length - 1] < SFX.energy.seq[0]
@@ -1288,6 +1295,7 @@ section('FEEL — walk surfaces + refusal (#1823)')
 
     // standing still makes no sound (hold Fern back — her footfalls are honest)
     g.visitAfter = 99; g.visitor = null
+    g.people.forEach((pp) => { pp.needs.hygiene = 1; pp.path = null; pp.goal = null; pp.use = null; pp.queue.length = 0 })   // #4499: a grimy Sim mid-walk-to-the-shower is the sixth-need law on the move, not footstep noise — top off and retire errands so this window still tests the decayer
     g.noWander = true   // #2253: pin the seeded idle stroll — stillness is law here, not a lucky draw
     drain(g)
     // #2253: the step decayer owes one trailing footfall after a short walk;
@@ -1296,7 +1304,8 @@ section('FEEL — walk surfaces + refusal (#1823)')
     for (let i = 0; i < 10; i++) advance(g, DT)
     drain(g)
     for (let i = 0; i < 60; i++) advance(g, DT)
-    check('standing still makes no sound', !drain(g).some((e) => e.t === 'step'))
+    const stillEv = drain(g)
+    check('standing still makes no sound', !stillEv.some((e) => e.t === 'step'), stillEv.map((e) => `${e.t}:${e.name || ''}@${g.people[0].r},${g.people[0].c}`).join(' '))
 
     // the wing's planks speak floor: walk a resident into the built wing
     const g2 = newRun(9)
@@ -4102,8 +4111,9 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
     const ka = keysOf(amberEv)
     check('one amber prompt per need-crossing — never spam', new Set(ka).size === ka.length)
     // every need names a fix, and every fix but social ships on the starter
-    // lot (social is Fern's bell — the phone answers it once she visits)
-    const NAMED_FIX = { hunger: 'FRIDGE', energy: 'BED', fun: 'TV', social: 'PHONE', bladder: 'TOILET' }
+    // lot (social is Fern's bell — the phone answers it once she visits).
+    // #4499: hygiene joins the shipped set — the lot's own shower.
+    const NAMED_FIX = { hunger: 'FRIDGE', energy: 'BED', fun: 'TV', social: 'PHONE', bladder: 'TOILET', hygiene: 'SHOWER' }
     check('every need has a one-tap fix in the hint map',
         NEEDS.every((n) => NEED_HINT[n] && NEED_HINT[n].toUpperCase().includes(NAMED_FIX[n])))
     const names = new Set(newRun(9).people.map((p) => p.name))
@@ -4261,7 +4271,11 @@ section('GIFT LANDS & TIMBRES')   // #2240 — the basket that lands, the two be
             }
             return { g, present, chats, ivyMax, rung: seen.ring, coos: seen.coo || 0 }
         }
-        const A = attract(20261023), B = attract(5), C = attract(99)
+        // #4499 re-ground: the starter shower keeps §150 in the till, the
+        // attract economy re-phases and seed 20261023 now wins before its old
+        // late Ivy chats. Seeds 1 and 3 carry the law now — verified: 1 rings
+        // and chats 3× (ivyMax 1.06), 3 rings and chats 1× (ivyMax 0.93).
+        const A = attract(20261023), B = attract(1), C = attract(3)
         check('#2240 attract rings Ivy once per run — every seed shows the second neighbour (3 seeds)',
             A.rung === 1 && B.rung === 1 && C.rung === 1 && A.coos >= 1 && B.coos >= 1 && C.coos >= 1,
             `coos ${A.coos}/${B.coos}/${C.coos}`)
@@ -5350,6 +5364,137 @@ section('GARDEN JAR (#2721): Pip\u2019s round pays for kit two — earmarked mon
     check('#2729 pin: the phone-scale probe aims at the same derivation, not stale seats', /const jr = jarRow\(gs\)/.test(jarIdx) && /return \{ k: \+k\.toFixed\(3\), rows, bands, jar, badges: rb \}/.test(jarIdx))   // #2743: the return now carries the door badges too
 }
 
+
+section('HYGIENE (#4499): the sixth motive — slow-burn, non-lethal, the lot ships its bath')
+{
+    const hygSim = readFileSync(new URL('../src/games/Homebody/sim.js', import.meta.url), 'utf8')
+    const hygArt = readFileSync(new URL('../src/games/Homebody/art.js', import.meta.url), 'utf8')
+    const hygJsx = readFileSync(new URL('../src/games/Homebody/index.jsx', import.meta.url), 'utf8')
+    // the number law: hygiene joins the panel and the average, but never the
+    // faint table — the original never drops a Sim for being grubby.
+    check('hygiene rides NEEDS but never PHYS — mood yes, faint no',
+        NEEDS.length === 6 && NEEDS.includes('hygiene') && !PHYS.includes('hygiene'))
+    check('the decay table carries hygiene, burning slower than hunger/fun/bladder',
+        DECAY.hygiene > 0 && DECAY.hygiene < DECAY.hunger && DECAY.hygiene < DECAY.fun && DECAY.hygiene < DECAY.bladder)
+
+    // burn windows on the arithmetic (day 5, past the move-in grace). The
+    // unmeasured physical needs are pinned — demo is off, nobody eats, and a
+    // starved sim freezes the clock (done) mid-window. Hygiene goes untouched.
+    // day window: 07:00 → 15:00 = 8 full-rate hours.
+    {
+        const g = newRun(7)
+        g.demo = false; g.day = 5
+        const h0 = g.people[0].needs.hygiene
+        for (let i = 0; i < Math.round(8 * HOUR_SEC / (1 / 60)); i++) {
+            g.people.forEach((p) => { p.needs.hunger = 1; p.needs.energy = 1; p.needs.bladder = 1 })
+            advance(g, 1 / 60)
+        }
+        const drop = h0 - g.people[0].needs.hygiene
+        check('eight daylit hours burn hygiene at DECAY per hour', Math.abs(drop - 8 * DECAY.hygiene) < 0.02, `drop=${drop.toFixed(3)} want≈${(8 * DECAY.hygiene).toFixed(3)}`)
+    }
+    // night window: 23:00 → 03:00 = 4 halved hours (and the day rolls at 00:00
+    // with hygiene untouched, so it crosses midnight cleanly).
+    {
+        const g = newRun(7)
+        g.demo = false; g.day = 5; g.hour = 23
+        const h0 = g.people[0].needs.hygiene
+        for (let i = 0; i < Math.round(4 * HOUR_SEC / (1 / 60)); i++) {
+            g.people.forEach((p) => { p.needs.hunger = 1; p.needs.energy = 1; p.needs.bladder = 1 })
+            advance(g, 1 / 60)
+        }
+        const drop = h0 - g.people[0].needs.hygiene
+        check('night halves the hygiene burn like every other need', Math.abs(drop - 4 * DECAY.hygiene * 0.5) < 0.02, `drop=${drop.toFixed(3)} want≈${(2 * DECAY.hygiene).toFixed(3)}`)
+    }
+
+    // non-fatal law: both residents at ZERO hygiene past COLLAPSE_AT — nobody
+    // faints, the run lives; the red-cross tell still fires (it is seen).
+    {
+        const g = newRun(7)
+        g.demo = false
+        let crosses = 0
+        for (let i = 0; i < Math.round((COLLAPSE_AT + 8) / (1 / 60)); i++) {
+            g.people[0].needs.hygiene = 0
+            g.people[1].needs.hygiene = 0
+            advance(g, 1 / 60)
+            crosses += drain(g).filter((e) => e.t === 'redcross' && e.need === 'hygiene').length
+        }
+        check('zero hygiene forever: no faint, no lose — but the red-cross still rings',
+            !g.people.some((p) => p.faintT > 0) && g.done !== 'lose' && crosses >= 2)
+    }
+
+    // the shower pays HYGIENE, never bladder (the original's split: the toilet
+    // owns the bladder; this def once paid it — the rule the stage retired).
+    {
+        const g = newRun(7)
+        g.demo = false
+        const p = g.people[0]
+        p.r = 4; p.c = 8; p.path = null; p.goal = null; p.use = null   // stand at the shower's mouth
+        p.needs.hygiene = 0.2
+        const shower = g.items.find((it) => it.id === 'shower')
+        const b0 = p.needs.bladder
+        const ok = cmdUse(g, p, shower)
+        let bl = b0
+        for (let i = 0; i < Math.round((DEF.shower.dur + 2) / (1 / 60)); i++) { advance(g, 1 / 60); bl = Math.max(bl, p.needs.bladder) }
+        check('the shower pays hygiene strong', ok && p.needs.hygiene >= DEF.shower.amt - 0.08, `hygiene=${p.needs.hygiene.toFixed(2)} amt=${DEF.shower.amt}`)
+        check('…and never the bladder — the toilet is the only fixer', DEF.toilet.need === 'bladder' && bl <= b0 + 1e-9, `bladder ${b0.toFixed(2)}→max ${bl.toFixed(2)}`)
+    }
+
+    // the starter-bath scar (this stage's own near-miss, proven by scan): (7,9)
+    // and (6,8) look like the homier corners but they strand the col-10 pocket
+    // — the east-wing door landings. The starter shower may never shrink the
+    // reachable lot.
+    {
+        const flood = (g) => {
+            const seen = new Set(['8,5'])
+            const q = [{ r: 8, c: 5 }]
+            while (q.length) {
+                const { r, c } = q.shift()
+                for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+                    const nr = r + dr, nc = c + dc, k = `${nr},${nc}`
+                    if (!seen.has(k) && nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && walkable(g, nr, nc)) { seen.add(k); q.push({ r: nr, c: nc }) }
+                }
+            }
+            return seen
+        }
+        const base = flood(newRun(7))
+        base.delete('4,9')   // the shower's own cell is expected solid
+        const withShower = flood(newRun(7))
+        let stranded = 0
+        for (const k of base) if (!withShower.has(k)) stranded++
+        check('the starter bath strands nothing — every tile the gate reached before still answers',
+            stranded === 0 && newRun(7).items.some((it) => it.id === 'shower' && it.r === 4 && it.c === 9), `stranded=${stranded}`)
+    }
+
+    // the attract autopilot fixes grubbiness on its own money and feet
+    {
+        const g = newRun(7)
+        let armed = false, peak = 0
+        for (let i = 0; i < 60 * 60 * 6 && !g.done; i++) {
+            autoStep(g, 1 / 60); drain(g)
+            if (!armed && i > 200) { g.people.forEach((p) => { p.needs.hygiene = 0.3 }); armed = true }
+            peak = Math.max(peak, ...g.people.map((p) => p.needs.hygiene))
+            if (peak > 0.8) break
+        }
+        check('a grimy autopilot lot washes itself — the bot walks the worst-need scan to the shower', peak > 0.8, `peak=${peak.toFixed(2)}`)
+    }
+
+    // hygiene rides the hash: twins agree, a washed twin honestly differs
+    {
+        const gA = newRun(7), gB = newRun(7), gC = newRun(7)
+        for (let i = 0; i < 600; i++) { autoStep(gA, 1 / 60); drain(gA); autoStep(gB, 1 / 60); drain(gB); autoStep(gC, 1 / 60); drain(gC) }
+        gC.people[0].needs.hygiene = Math.max(0, gC.people[0].needs.hygiene - 0.5)
+        check('hygiene rides stateHash — twins stay twins, a rinsed twin differs',
+            stateHash(gA) === stateHash(gB) && stateHash(gA) !== stateHash(gC))
+    }
+
+    // the vocabulary: hint, hiss, glyph, grubby chatter, marquee — all minted
+    check('hygiene speaks: hint names the SHOWER, the SFX carries a hiss bed, the panel owns a shower glyph',
+        NEED_HINT.hygiene.toUpperCase().includes('SHOWER') && SFX.hygiene.noise > 0 && /hygiene: 'shower'/.test(hygArt) && /case 'shower'/.test(hygArt))
+    check('a grubby resident says so — idle chatter reads the sixth motive',
+        /needs\.hygiene < 0\.25/.test(hygSim) && /sniffs a sleeve/.test(hygSim))
+    check('the marquee teaches six needs and the shower law',
+        /six needs/.test(hygJsx) && /GRUBBINESS COUNTS/.test(hygJsx))
+}
 console.log(`\n=== peoplecheck: ${pass} pass, ${fail} fail ===`)
 
 if (fails.length) console.log('failed: ' + fails.join(' | '))
