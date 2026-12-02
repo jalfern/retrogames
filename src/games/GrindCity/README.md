@@ -3386,3 +3386,45 @@ presentation: no physics value moves, so the pin family stands byte-identical
   2 red (hand-over and monotonicity both guard it). Browser: grindhold green,
   one-off probe 273/273 lit chip frames agreeing with an independent
   recomputation, glyph bearings varying, zero page errors.
+
+## The pit re-arms the lip (#3941 slice 58): ground decides which anchor
+
+Slice 57's own honest gap: the corridor test keyed on z alone — a rider
+grounded on the trench floor (dropped in, failed short) was steered at the
+north landing while climbing out. The landing across the void is the job of a
+rider who is FLYING. This slice makes "over the hole" honest with the two
+world facts the cabinet already owns: height and terrain.
+
+- **The law** (`park.js`, `nextObjective`, fifth leg `y`): inside the
+  corridor, the landing hand-over now requires NOT being grounded-in-the-pit.
+  `sunk` = the park's own floor predicate `overVoid(x, z)` — exactly the test
+  `sim.js` sets its paid-clear `overHole` on (sim.js now IMPORTS it: arrow
+  and scoring share one predicate, so they cannot drift). `grounded` = y at or
+  under the surface plus `AIM_AIR` 0.25 m — the sim lands the instant y
+  touches h, so a riding board reads h to the centimetre; a real ollie apex
+  clears the margin comfortably. Grounded on the pit floor the chip re-arms
+  `GAP_LIP`: the same law the post-gap north already obeys — a failed try is
+  paid by the second run-up, not by the first landing. Grounded BESIDE the
+  hole on solid ground keeps the landing aim (the pad is reachable on
+  wheels); a missing y reads grounded (conservative aim: the takeoff spot).
+- **Physics byte-identical**: nextObjective is presentation; the sim.js edit
+  is the identical predicate under a name. Pins stand — searched 33594/t2894,
+  witness 19530/t1035.
+- **Honest gaps left**: a rider stalled dead-centre in the pit is steered
+  south to the lip although the north wall is an equal-metre escape (one law,
+  one spot — the line says redo the takeoff); the corridor-flying test still
+  passes for hops beside the hole (landing aim on solid ground, reachable);
+  contact margin 0.25 m means the chip flips to the landing mid-ollie out of
+  the pit and back on touchdown — honest, but it flickers if you hop down
+  there; letter POSITIONS re-time stays the big open job (slice 57 notes).
+- **Harness**: grindcheck ALL GREEN (+6 rows: pit posts grounded aim the lip
+  AND price the nearer honest task, the evidence-tightened hand-over (flying
+  over void or beside, grounded beside keeps it), conservative missing-y with
+  the margin exact at the boundary, never-the-void under ANY evidence over
+  nine posts × three heights, the structural overVoid wire into sim.js, and
+  the cabinet's fifth leg + ticker line). New mutant `pitblind` (the sunk
+  override loses its bite) — caught, 3 red. `fliplane` still caught, 2 red.
+- **Browser**: grindhold 6/6 green; live pit probe 5/5 — 118/118 lit chip
+  frames agree with an independent recomputation from the park tables, 46/46
+  grounded-on-pit-floor frames name the lip distance, 25/25 corridor-flying
+  frames name the landing (a real kicker launch), zero page errors.
