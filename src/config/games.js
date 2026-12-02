@@ -405,6 +405,12 @@ export const GAMES = [
     {
         path: '/galaga',
         pad: { layout: 'stick', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#3118 rollout — chrome audit clean (top-right chip + pointer-events-none banner); full = d-pad+stick left, ✕ FIRE right for the one-verb shooter' },
+        // #4445: the attract copy and the shell's shared bottom footer both land
+        // on the playfield's bottom band — the fighter flies exactly where
+        // "JALFERN.COM — GALAGA" paints (canvas 560×720 centered at 1280×720,
+        // fighter y≈268/288 → footer band y≈652–686, fighter screen-y≈670).
+        // The game owns its bottom band (Frogger #3436 precedent).
+        footer: 'none',
         builtBy: 'forge',
         added: '2026-10-10',
         component: GalagaGame,
