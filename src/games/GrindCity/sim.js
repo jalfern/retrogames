@@ -3,7 +3,7 @@
 // The renderer and grindcheck import this SAME file — the ridden park IS the
 // drawn park (park.js is the single surface).
 
-import { parkHeight, gradAt, RAILS, LETTERS, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
@@ -1218,8 +1218,10 @@ export function step(s, input, dt = 1 / 60) {
         }
     }
 
-    // letters
-    for (const l of LETTERS) {
+    // letters — #3941 slice 61: the session's OWN layout banks (#3941 slice
+    // 61, park.SESSIONS): same keys, same +50, same r=1.5 — only S's spot
+    // moves with the seed, so every ride downstream is byte-identical.
+    for (const l of lettersAt(s.seed)) {
         if (!s.letters[l.k] && Math.hypot(s.x - l.x, s.z - l.z) < LETTER_R && Math.abs(s.y - l.y) < 2.2) {
             s.letters[l.k] = true
             s.score += 50

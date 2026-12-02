@@ -228,6 +228,45 @@ export const LETTERS = [
     { k: 'E', x: -12, z: -1, y: 1.1 },                           // exit run-out — closes at speed
 ]
 
+// ── The word moves house (#3941 slice 61) ──────────────────────────────────
+// THPS charges a new session a park that has SHIFTED: the objectives are the
+// same five, but they sit in new places, so every restart re-teaches where the
+// word lives. This is the first tenant of that machinery — and the tenant is
+// chosen by proof, not taste: S is the ONE letter no driven line anchors
+// (grindcheck's eleven-anchor law pins K, A, T and E into WP/WP_RAIL/WP_SPOT/
+// WP_V3 through LIT), so S is the only spot that can move without bending a
+// line — and a ride that does not bend keeps every pin: witness 19530/t1035
+// and searched 33594/t2894 stand byte-identical on ALL layouts (S banks early
+// or late, +50 identity-free, and the bank tick never feeds a decision).
+// The layouts: three honest moments on the drop-in face, each measured on the
+// witness line, five seeds invariant —
+//   THE TIP   — just off the roll-over, the word opens the INSTANT you commit
+//               (t29: 13 m down the face, past the spawn's reach by any law);
+//   THE DRAIN — slice 59's mid-descent home (t72);
+//   THE FOOT  — the ramp's foot, earned all the way down (t102).
+// A session picks its layout from its own seed (seed % 3) — pure, replayable,
+// share-codec-clean: a line replayed from seed re-reads the same spots the run
+// was skated on, no extra state in the save. The other four letters stay where
+// their laws bolt them; moving anchored letters is the next tenant's job, and
+// one SESSIONS row at a time is exactly what that costs now.
+export const SESSIONS = [
+    { tag: 'THE DRAIN', s: LETTERS },
+    {
+        tag: 'THE TIP', s: [
+            { k: 'S', x: 5.4, z: -28.5, y: parkHeight(5.4, -28.5) + 1.1 },
+            ...LETTERS.slice(1),
+        ],
+    },
+    {
+        tag: 'THE FOOT', s: [
+            { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },
+            ...LETTERS.slice(1),
+        ],
+    },
+]
+export const lettersAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].s
+export const sessionTagAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].tag
+
 // The gap of the day: fly the trench along +z without touching it.
 export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 
@@ -255,9 +294,9 @@ export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 // grounded board reads h to the centimetre.
 export const overVoid = (x, z) => parkHeight(x, z) < GAP.floor
 export const AIM_AIR = 0.25
-export const nextObjective = (letters, gapDone, x, z, y = null, hdg = null) => {
+export const nextObjective = (letters, gapDone, x, z, y = null, hdg = null, spots = LETTERS) => {
     let best = null
-    for (const l of LETTERS) {
+    for (const l of spots) {
         if (letters[l.k]) continue
         const d = Math.hypot(x - l.x, z - l.z)
         if (!best || d < best.d) best = { kind: 'letter', k: l.k, x: l.x, z: l.z, y: l.y, d }
