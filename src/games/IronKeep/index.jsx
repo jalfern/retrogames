@@ -20,6 +20,7 @@ import { GAMES } from '../../config/games'
 import { buildArt, toCanvas, drawText, textWidth, rng, hex } from './art'
 import { LEVELS, WALL_TEX } from './levels'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
+import { cycleAttract } from '../../utils/attractLines'
 
 const RW = 320            // internal render width (Wolf3D)
 const RH = 200            // internal render height
@@ -30,6 +31,16 @@ const FOG = 13            // tiles to full dark
 const EYE = 0.5           // eye height in tiles
 const R = 0.28            // player collision radius
 const FIXED_DT = 1000 / 60
+
+// Attract rotation (ART.md bar 6: one informational message at a time). The
+// hall-skip rule rides the rotation instead of a permanent sixth row.
+const ATTRACT_MSGS = [
+    'ARROWS/WASD MOVE \u00b7 MOUSE LOOK',
+    'SPACE FIRE \u00b7 SHIFT RUN \u00b7 E OPEN',
+    '1 2 3 ARMS \u00b7 ? PAUSE',
+    '1 2 3 AT THE TITLE SKIPS TO THAT HALL',
+]
+const ATTRACT_HOLD = 150 // 150 frames @ 60fps = 2.5 s per line
 
 const CSS = {
     bone: '#ddd0ad', gold: '#d8a72c', goldL: '#f6d97a', red: '#e0554a', redD: '#6d1a1e',
@@ -1150,16 +1161,15 @@ const IronKeepGame = () => {
                 // A live backdrop over the attract overlay: keep the dim light enough
                 // that the moving dungeon reads through the title. Text contrast comes
                 // from the title shadow, not from a blacking-out.
-                ctx.fillStyle = 'rgba(4,4,8,0.34)'
+                ctx.fillStyle = 'rgba(4,4,8,0.40)'
                 ctx.fillRect(0, 0, RW, RH)
+                drawText(ctx, 'IRONKEEP', RW / 2, 26, { scale: 6, align: 'center', color: CSS.gold, shadow: '#000000', shadowOff: 3 })
+                drawText(ctx, 'A FIRST-PERSON DESCENT', RW / 2, 66, { scale: 1, align: 'center', color: CSS.dim })
+                // One informational line at a time, cycling (ART.md bar 6).
+                const msg = cycleAttract(Math.floor(clock * 60), ATTRACT_MSGS, ATTRACT_HOLD)
+                drawText(ctx, msg, RW / 2, 88, { scale: 1, align: 'center', color: CSS.bone })
                 const t = Math.sin(clock * 2.2) > -0.55
-                drawText(ctx, 'IRONKEEP', RW / 2, 34, { scale: 6, align: 'center', color: CSS.gold, shadow: '#000000', shadowOff: 3 })
-                drawText(ctx, 'A FIRST-PERSON DESCENT', RW / 2, 74, { scale: 1, align: 'center', color: CSS.dim })
-                drawText(ctx, 'THREE HALLS · ONE CROSSBOW', RW / 2, 86, { scale: 1, align: 'center', color: CSS.ironL })
-                if (t) drawText(ctx, 'PRESS ANY KEY TO BEGIN', RW / 2, 116, { scale: 2, align: 'center', color: CSS.white })
-                drawText(ctx, 'ARROWS/WASD MOVE · MOUSE LOOK · SPACE FIRE', RW / 2, 146, { scale: 1, align: 'center', color: CSS.dim })
-                drawText(ctx, 'SHIFT RUN · E OPEN · 1 2 3 ARMS · ? PAUSE', RW / 2, 158, { scale: 1, align: 'center', color: CSS.dim })
-                drawText(ctx, '1 2 3 AT THE TITLE SKIPS TO THAT HALL', RW / 2, 176, { scale: 1, align: 'center', color: '#4a4e60' })
+                if (t) drawText(ctx, 'PRESS ANY KEY TO BEGIN', RW / 2, 112, { scale: 2, align: 'center', color: CSS.white, shadow: '#000000', shadowOff: 2 })
             } else if (mode === 'dying') {
                 const a = Math.min(0.85, dieT * 0.7)
                 ctx.fillStyle = `rgba(90,0,0,${a})`
