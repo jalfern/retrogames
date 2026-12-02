@@ -403,13 +403,37 @@ export const PAINT_CANS = ['DRAIN', 'LIP', 'LAND', 'FLOOR', 'DOOR', 'TIP', 'RAIL
 // virtual first waypoint. Pure seed math like the rest: replay reads the paint
 // it skate'd; the sim never sees yaw, both pins byte-identical.
 export const DROPIN_CREST = { x: 5.5, z: -29.5 }
+// #3941 slice 66 — PER-PASS YAW. Slice 65's headings are station VECTORS —
+// straight lines between two named spots. The driven line carves, so the
+// saddle knew what the table didn't: at THE FLOOR the rider banks grounded at
+// y −2.8 doing 11.2 m/s already driving EAST — the pipe runs along z and the
+// floor letter sits ON the U-turn, so the deep commit is ridden out, not in
+// (slice 65's A→T vector says −111.8°, WP's own i4→i5 leg −101.9°, the live
+// witness +75.6°). The refinement is the ride itself: SADDLE_YAWS[j][layout]
+// holds the sim's `heading` (cos,sin frame, converted π/2 − h into the
+// paint's (sin,cos) frame) frozen at the WORDS62 bank tick of the witness —
+// the exact moment the letter banks at that station. Seed-invariant per
+// layout (measured identical on 19530/3/33594, 7/1, 5/2), so it stays pure
+// seed math: a replayed seed reads the same turn it skate'd. The station
+// vectors it replaces (DROPIN_CREST above) stand as a law-confirmed
+// approximation for the north-flowing words (all agree within ~0.15 rad;
+// FLOOR was the lie). grindcheck WORDS66 re-drives every lease and pins the
+// table to the live saddle at each bank (±0.01 rad) — the constants cannot
+// rot; physics re-audits them every run. sim.js never mentions yaw, so the
+// witness 19530/t1035 and searched 33594/t2894 pins stay byte-identical.
+export const SADDLE_YAWS = [
+    // THE DRAIN — S@t72 · K@t261 · A@t332 · T@t868 · E@t1034
+    [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
+    // THE TIP — S@t29 · K@t331 · A@t868 · T@t911 · E@t1034
+    [-0.0304, 0.0502, 1.3201, 1.2809, 1.5551],
+    // THE FOOT — S@t102 · K@t331 · A@t868 · T@t911 · E@t1034
+    [-0.0673, 0.0502, 1.3201, 1.2809, 1.5551],
+]
 export const deckWordsAt = (seed) => {
-    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
-    return g.s.map((L, j) => {
-        const P = j === 0 ? DROPIN_CREST : g.s[j - 1]
-        const dx = L.x - P.x, dz = L.z - P.z
-        return { k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Math.atan2(dx, dz) }
-    })
+    const li = (seed >>> 0) % SESSIONS.length
+    const g = SESSIONS[li]
+    const Y = SADDLE_YAWS[li]
+    return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j] }))
 }
 
 // The gap of the day: fly the trench along +z without touching it.
