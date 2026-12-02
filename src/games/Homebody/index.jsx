@@ -66,7 +66,7 @@ import {
     drawRoomBadges, roomBadges,   // #2736: rooms with a personality — the study book / playroom star at the door · #2743: the probe asks the same derivation
     pauseLedger,   // #2713 tail 4: the rooms' tallies read on the pause sheet
     pairStride, strollTrail, drawStrollTrail,   // #2618: the stroll stride, the route tell, the walk sell
-    drawGroundGift, bondRows, jarRow,   // #2240: the set-down basket + the BONDS rows as data · #2729: the jar row too
+    drawGroundGift, bondRows, jarRow, residentRows,   // #2240: the set-down basket + the BONDS rows as data · #2729: the jar row too · #4503: the resident stack's live floor
     queueHit,   // #2470: the queue chips' tap route (shares the painter's geometry)
     QCELL,   // #2474 item 3: the chip pitch — the drag threshold derives from it
     queueGlyphFor,   // #2474: the chip glyph from an event id — one source for paint and timbre
@@ -1567,6 +1567,7 @@ const HomebodyGame = () => {
                     queues: gs.people.map((p) => p.queue.map((o) => (o.kind === 'use' ? o.it.id : o.kind))),   // #2470: the pending lists, head first
                     collapse: gs.people.map((_, pi) => (collapseCache.has(pi) ? COLLAPSE_FRAMES : 0)),   // #2474 item 4: which rows are ghosting (QA-visible, view-only)
                     hoverName: hoverReveal ? hoverReveal.name : null,   // #2474 item 2: the name the pointer is reading (QA-visible)
+                    queueRows: residentRows(gs).map((r) => r.queueY),   // #4503: the live y of each resident's chip row (null when no row) — the drive hovers these instead of a constant that went stale when hygiene added the sixth bar
                 }) : { screen: screenRef.current, seed },
                 // #1637 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
@@ -1689,8 +1690,9 @@ const HomebodyGame = () => {
                         gold: count(r.x + 23, r.y - 1, r.x + 31, r.y + 7, hueOf('#ffd24a', 70)),
                     }))
                     let bands = 0, prevBand = false
-                    const yTop = LOT_Y + 26 + gs.people.length * 74 + 12 - 2
-                    const yBot = yTop + 3 * 14 + 12   // #2588: four base bond rows now (house/fern/ivy/neigh)
+                    const ys = bondRows(gs).map((r) => r.y)
+                    const yTop = Math.min(...ys) - 2
+                    const yBot = Math.max(...ys) + 10   // #4503: bands scan the LIVE row block (the 74-per-resident constant was the 5-need era's)
                     for (let yy = Math.floor(yTop * k); yy < Math.ceil(yBot * k); yy++) {
                         let ink = false
                         for (let xx = Math.floor((PANEL_X + 62) * k); xx < Math.ceil((PANEL_X + 108) * k); xx++) {

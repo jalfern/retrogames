@@ -1333,6 +1333,17 @@ function pIndex(s, p) {
     return -1
 }
 
+// #4503: bondsTop(s) — where the BONDS block starts, derived from residentRows
+// (ONE source, the #2240/#2470 doctrine). It used to be `LOT_Y + 26 + n * 74`,
+// but 74 was the 5-need era's per-resident block; hygiene's sixth bar made it
+// 84 (+18 more whenever a queue row rides), so the hardcoded block rode up into
+// the residents' bars — the heading landed on the FERN row. Read the live floor
+// of the resident stack and the block can never outrun the panel again.
+export function bondsTop(s) {
+    const rows = residentRows(s)
+    return (rows.length ? rows[rows.length - 1].nextY : LOT_Y + 26) + 2
+}
+
 // #2474: queueGlyphFor(id) — the chip glyph as a function of the event id, so
 // the painter and the shell's per-glyph timbre (QUEUE_TIMBRE) read ONE source.
 export function queueGlyphFor(id) {
@@ -1680,7 +1691,7 @@ function needIcon(ctx, x, y, kind, col) {
 // phone-scale legibility probe read the same numbers; drift between the two is
 // how legibility gates start lying). `pulse` = FAMILY gold blink on pip 4.
 export function bondRows(s) {
-    const by = LOT_Y + 26 + s.people.length * 74 + 2
+    const by = bondsTop(s)
     const rows = [
         { key: 'house', glyph: 'heart', col: s.grudge ? '#8c3b34' : '#e2574c', lv: relLevel(s.rel.house), label: 'HOUSE', x: PANEL_X + 12, y: by + 12, pulse: relLevel(s.rel.house) === 3 },
         // #2599 item 4: `warm` marks the rows the cross-warmth law touches —
@@ -1713,7 +1724,7 @@ export function bondRows(s) {
 // hears of it — the jar itself already rides stateHash.
 export function jarRow(s) {
     if (!s.kid || s.wings.some((w) => w.id === 'garden')) return null
-    const by = LOT_Y + 26 + s.people.length * 74 + 2
+    const by = bondsTop(s)
     return {
         key: 'jar', glyph: 'jar', col: '#e8a13a',
         lv: s.jar >= JAR_CAP ? 4 : Math.floor((s.jar / JAR_CAP) * 4),

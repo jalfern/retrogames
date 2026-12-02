@@ -129,7 +129,7 @@ import {
     ROUTE, JAR_CAP,   // #2721: the kit-two economy window — Pip's round and the earmarked garden jar
     wingToyOn, surplusToyOk, buyWingToy,   // #2752: the jar's surplus clause — the fund's next round names a room
 } from '../src/games/Homebody/sim.js'
-import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row
+import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow, residentRows } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row · #4503: and the resident stack they must sit under
 import { promiseTell, earReact, gardenLamp, EAR_REACT, PROMISE_TIGHTEN, EAR_HUES, PAIR_HUES, LOST_RING_T } from '../src/games/Homebody/art.js'   // #2688: the go-say tells and the garden lamp are pure derivations too
 import { ripenessOf, hamperLoad, sleepingCells, wingLodged, moonlitWait, HAMPER_CAP, pauseLedger } from '../src/games/Homebody/art.js'   // #2705: the purpose view — ripeness ramp, harvest hamper, lodged panes, moonlit wait, all pure derivations (+ #2713 the pause-sheet ledger)
 import { roomBadges } from '../src/games/Homebody/art.js'   // #2736: the door badge is a pure derivation too
@@ -5494,6 +5494,26 @@ section('HYGIENE (#4499): the sixth motive — slow-burn, non-lethal, the lot sh
         /needs\.hygiene < 0\.25/.test(hygSim) && /sniffs a sleeve/.test(hygSim))
     check('the marquee teaches six needs and the shower law',
         /six needs/.test(hygJsx) && /GRUBBINESS COUNTS/.test(hygJsx))
+}
+
+section('BONDS FLOOR (#4503): the block rides the live resident stack')
+{
+    // hygiene's sixth bar grew each resident block from 74 to 84px, but the BONDS
+    // block still started at `LOT_Y + 26 + n * 74` — the heading printed onto the
+    // FERN row. The law: the block's top derives from the NEEDS count (independent
+    // arithmetic here; art.js derives it from residentRows — they must agree), and
+    // the stale 74-per-resident constant stays dead.
+    const bfArt = readFileSync(new URL('../src/games/Homebody/art.js', import.meta.url), 'utf8')
+    const s0 = newRun(5)
+    const expectBy = LOT_Y + 26 + s0.people.length * (16 + NEEDS.length * 10 + 8) + 2
+    check('#4503 BONDS rows follow the panel height — six bars push them south',
+        bondRows(s0)[0].y === expectBy + 12, `top=${bondRows(s0)[0].y} expect=${expectBy + 12}`)
+    const s1 = newRun(5)
+    s1.people[0].queue.push({ kind: 'walk', r: 6, c: 6 })
+    const rr1 = residentRows(s1)
+    check('#4503 a queued errand moves the whole BONDS block below the chip row',
+        bondRows(s1)[0].y === rr1[rr1.length - 1].nextY + 14, `top=${bondRows(s1)[0].y} floor=${rr1[rr1.length - 1].nextY}`)
+    check('#4503 the stale 74-per-resident formula stays dead', !/people\.length \* 74/.test(bfArt))
 }
 console.log(`\n=== peoplecheck: ${pass} pass, ${fail} fail ===`)
 

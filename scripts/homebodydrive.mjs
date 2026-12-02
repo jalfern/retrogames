@@ -676,7 +676,8 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
 // its collapse beat (probe.collapse goes live for the fade).
 {
     const LOTX = 8, LOTY = 40, TL = 32
-    const panelX = 528, qx0 = panelX + 26, qy0 = LOTY + 94, cw = 19, gap = 3
+    const panelX = 528, qx0 = panelX + 26, cw = 19, gap = 3
+    let qy0 = LOTY + 104   // #4503: fallback = residentRows' live floor for six needs; the real value is read from probe state below
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }   // the Ivy attract leg left us on the marquee
     const ss = await st()
     const fr = ss.items.find((it) => it.id === 'fridge')
@@ -694,6 +695,7 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     // The chip's x depends on whether a NOW cell leads (errand in flight): head
     // slot qx0, or shifted right one cell after the NOW tell. Hover the shifted
     // slot first, fall back to the head slot.
+    { const rq = ((await st()).queueRows || [])[0]; if (rq != null) qy0 = rq }   // #4503: hover the LIVE chip row — hygiene's sixth bar moved it 10px south of the old constant
     const chipCxShifted = qx0 + (cw + gap) + cw / 2
     const chipCxHead = qx0 + cw / 2
     const chipCy = qy0 + 7
@@ -893,6 +895,11 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
 // a warm skin-family census in the band in front of the counter rises only
 // while the crowd stands — no truck colour is in that family.
 {
+    // #4503: #2674's rescue for this leg — the late drive runs thin-tanked and
+    // hygiene shifted the timings; a done sim freezes world-seconds, so the
+    // drive-off/flee clock below would stall mid-slide forever. Restart first.
+    let pre5 = await st()
+    for (let i = 0; i < 40 && pre5.done; i++) { await page.keyboard.press('KeyR'); await wait(250); pre5 = await st() }
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }
     const s0 = await st()
     check('#2508 item 5 no crowd at the curb before the jingle',
