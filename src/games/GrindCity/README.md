@@ -3479,7 +3479,9 @@ letter A. THPS's letters read along the line you ride; ours read scrambled.
   skips the pipe entirely still must go back for T, which THPS also charges
   for a letter tucked in the bowl; the letters stay static fixtures (THPS
   sometimes moves objectives between sessions — that would be a POSITIONS
-  re-time, still open).
+  re-time, still open, but the ANCHOR half of that job closed with slice 60:
+  the driven lines now follow the letter table wherever it points).
+
 ## The arrow reads the face (#4464 polish): heading, commitment, price
 
 Slice 58's own honest gaps, filed back as #4464 after slice 58 shipped. THPS's
@@ -3527,3 +3529,55 @@ is actually under the board. Three laws, all surface-only arithmetic in
   mutants `pitface` (heading test inverts) — caught, 2 red — and `freecommit`
   (committed loses its surface evidence) — caught, 1 red. `pitblind` and
   `fliplane` still caught.
+
+## K rides the lip (#3941 slice 60): pickups timed to their tricks
+
+Slice 59 put the KEYS on the drain; slice 60 times the PICKUPS to their
+tricks. Four of the five letters already landed on their moment — S banks
+mid-drop-in (the commit), A on the north landing, T on the pipe floor, E on
+the exit blast — but K banked at t215, mid-lane, while the rider was still
+ROLLING AT the takeoff, a whole second before the trick the letter names.
+THPS objectives sit where the trick happens; K now does too.
+
+- **K rides the kicker lip**: `LETTERS.K` references the exported `GAP_LIP`
+  — the same constant the arrow aims and the lines launch from — so
+  lip = takeoff = the word's middle letter is structural, not a coordinate
+  coincidence. K banks at t261, ten ticks before the pop (the r=1.5 pickup
+  circle at ~8.5 m/s), on five seeds identical; S-K-A now reads drop-in,
+  pop, land. A failed try that drops into the trench passes under the lip
+  letter (K.y sits 1.1 m above the pit-floor board — Δy > the 2.2 m
+  vertical gate) and re-aims at it like everything else at the lip.
+- **Physics untouched, BY PROOF, not assertion**: banks pay identity-free
+  and the search counts letters without naming them, so a moved pickup
+  cannot move the ride — and the pins say so: witness **19530/t1035**,
+  searched **33594/t2894**, byte-identical; only the drain stamp's K field
+  moved, 215 → 261, re-grounded in the s59 stamp row.
+- **The anchors now follow the table** (this is the re-time machinery the
+  STATE flag asked for): every letter anchor in `WP`, `WP_RAIL`, `WP_SPOT`
+  and `WP_V3` is derived from `LETTERS` via `LIT(k)` at its measured
+  offset — 0 m (on the letter: WP_RAIL's E, WP_SPOT's T, WP_V3's T/E) or
+  0.5 m (the steering arm leading the r=1.5 pickup: the A-arms, WP_SPOT's
+  E-arm). Values byte-identical to the literals they replace. Re-timing a
+  letter is now: edit the one table, re-ground the tick stamps — the
+  autopilot literals that used to force a hunt through three files are
+  gone, and grindcheck pins both halves (offsets ≤ the measured arm, and
+  the old literals absent from both sources).
+- **Comment hygiene the relabel left**: search.js's seed-7 trace still
+  named the U-turn letter K — pre-slice-59 identity — now corrected to T
+  (the number 118 is identity-free and stands).
+- **Harness**: grindcheck ALL GREEN (+3 rows: K ≡ lip value+source law with
+  distinct spots, the eleven-anchor law, the five-seed pop window). New
+  mutant `klip` (K back on the lane) caught 2 red; `wordscramble`
+  re-pointed at the new K row, still caught 4 red; `freespawn` 2,
+  `pitblind` 3, `arrownext` 1, `fliplane` 2. Browser: grindhold 6/6;
+  live lip probe 7/7 — attract spells S-K-A with the bank inside 1.5 m of
+  the lip and the pop two frames after the bank; a live run's chip says
+  NEXT K 8→2 m up the lane, hands to NEXT A on the bank, zero page errors.
+- **Honest gaps left**: K shares its exact point with the arrow's GAP
+  anchor, so before the word is spelled the chip points at the lip saying
+  K, and after the gap it points at the same spot saying GAP — consistent,
+  but the two lessons overlap at one place; the letters remain static
+  fixtures (positions themselves are now cheap to move, but each re-time
+  still costs a stamps re-ground and a searched-pin re-run — THPS-style
+  per-session objective moves stay open); the strip and chip still round
+  distances to metres (#4464's subject).

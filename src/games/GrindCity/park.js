@@ -192,9 +192,16 @@ export function railClosest(rail, x, z) {
     return { t, d: Math.hypot(x - px, z - pz) }
 }
 
-// ── Letters S-K-A-T-E — spell the drain (#3941 slice 59) ────────────────
+// The kicker lip and the north landing — the arrow's gap anchors (full law
+// at "The objective line" below). Declared BEFORE the letters because slice
+// 60 bolts K to the lip: the objective table references these points, so
+// the pop letter is the takeoff point STRUCTURALLY, not by comment.
+export const GAP_LIP = { x: 4, z: 3.2, y: parkHeight(4, 3.2) + 1.0 }
+export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
+
+// ── Letters S-K-A-T-E — spell the drain (#3941 slices 59 + 60) ───────────
 // The keys are free; the positions are physical facts. The park's drain
-// flows drop-in → gap lane → north landing → pipe-floor plate → exit
+// flows drop-in → the pop → north landing → pipe-floor plate → exit
 // run-out, and every driven line (WP, WP_RAIL, WP_SPOT, WP_V3) rides that
 // order, so the keys now read S-K-A-T-E left-to-right as you skate it —
 // the strip lights slot 1,2,3,4,5 in a clean run, and the word closes on
@@ -206,9 +213,16 @@ export function railClosest(rail, x, z) {
 // free on the spawn pad, the word's first letter before the run began. It
 // now floats 1.1 m above the drop-in face, 6.4 m from the pad — beyond
 // LETTER_R — so the word only starts when you commit to the ramp.
+// Slice 60 times the middle letter to its trick: K left the run-up lane
+// (t215 — banked while still rolling INTO the takeoff) for the lip itself.
+// K rides GAP_LIP — the pop point — so the strip lights the instant you
+// commit to the gap, and S-K-A reads drop-in, pop, land: the word's
+// middle letter IS the gap trick. A failed try that drops into the trench
+// still crosses the lip and banks K; the second run-up re-aims at it like
+// everything else at the lip (slice 58's law, one spot for both).
 export const LETTERS = [
     { k: 'S', x: 5.8, z: -25, y: parkHeight(5.8, -25) + 1.1 },  // mid drop-in — the commit
-    { k: 'K', x: 4, z: -4, y: 1.1 },                             // gap lane, before the lip
+    { k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y },        // the pop — K rides the lip (#3941 slice 60)
     { k: 'A', x: 5, z: 13, y: 1.1 },                             // north landing, past the trench
     { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                  // pipe-floor plate — the deep commit
     { k: 'E', x: -12, z: -1, y: 1.1 },                           // exit run-out — closes at speed
@@ -228,12 +242,12 @@ export const GAP = { x0: -3.5, x1: 13.5, z0: 4, z1: 10.5, floor: -1.0 }
 // Slice 57 — the arrow marks what you must HIT, never the void between.
 // GAP_LIP is the kicker's pop point, the same spot all three driven lines
 // name as their takeoff waypoint: WP, WP_SPOT and WP_V3 now wire onto this
-// constant, so what used to be a comment-only coincidence is structural.
+// constant, so what used to be a comment-only coincidence is structural —
+// and since slice 60 the letters table rides it too (K sits on the lip).
 // GAP_LAND sits past the trench's north edge — the sim pays a clear when the
 // landing grounds at z ≥ GAP.z1 − 1.2, so past z1 is solid ground, aimable.
 // Both anchors are OUTSIDE the hole: the arrow never aims into it.
-export const GAP_LIP = { x: 4, z: 3.2, y: parkHeight(4, 3.2) + 1.0 }
-export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
+// (Both constants are declared above LETTERS, where slice 60 needs them.)
 // Slice 58 — the park's own hole predicate: the sim sets its paid-clear
 // overHole flag on EXACTLY this test (sim.js), so the arrow and the scoring
 // agree structurally on where the void is. A board more than AIM_AIR metres

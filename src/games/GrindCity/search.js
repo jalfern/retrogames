@@ -19,7 +19,12 @@
 
 import { step, unpackIn, CARVE, TURN, PLANT_SLOPE, PLANT_SPEED } from './sim.js'
 import { WP } from './planner.js'
-import { GAP_LIP } from './park.js'
+import { GAP_LIP, LETTERS } from './park.js'
+
+// #3941 slice 60 — letter anchors derive from the park's LETTERS table (see
+// planner.js for the law); the searched line homes on the same fixtures the
+// cabinet draws. Exported with WP_V3 so grindcheck can grade the anchor law.
+const LIT = (k) => LETTERS.find((l) => l.k === k)
 
 const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts ride 60 Hz)
 
@@ -117,11 +122,11 @@ const DT = 1 / 60   // the sim's fixed timestep (step's default — rollouts rid
 // park's deepest line at ≈5.8 pts/tick in an attract whose story is hidden
 // holes. planner.js byte-identical; witness frozen at 19530/t1035; the searched
 // line moves for the bowl, not for a press.
-const WP_V3 = [
+export const WP_V3 = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed — the gap's fuel)
-    { x: 4, z: -4.5, r: 2.0 },      // letter K, the gap lane (the classic's leg)
-    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the trench on drop-in speed
-    { x: 5, z: 12.5, r: 2.6 },      // letter A, past the trench
+    { x: 4, z: -4.5, r: 2.0 },      // gap-lane aim (slice 60: K rides the lip ahead, not the lane)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the trench on drop-in speed (slice 60: K sits here)
+    { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
     { x: 14.5, z: 11.0, r: 2.6 },   // slice 47 — east past the trench corner, the bowl run
     { x: 23.0, z: 8.0, r: 2.2 },    // the bowl's NW rim — pour down into the hoard
     { x: 26.7, z: 7.0, r: 1.6 },    // slice 48 — the hoard's upper arc: a floor line north pays FOUR gems
@@ -134,7 +139,7 @@ const WP_V3 = [
     { x: 16.0, z: 4.0, r: 3.0 },    // run west across the plaza (the pushed leg)
     { x: -4.0, z: 3.0, r: 3.5 },    // mid plaza
     { x: -25, z: 4, r: 3.5 },       // pipe mouth (the classic's entry)
-    { x: -35, z: -3.8, r: 1.2 },    // letter T at the U-turn apex on the floor
+    { x: LIT('T').x, z: LIT('T').z, r: 1.2 },    // letter T at the U-turn apex on the floor (slice 60: derived)
     { x: -44, z: 0, r: 2.4 },       // far coping — pop (slice-46's grab fix pays it), the U-turn reverses east
     { x: -25, z: -2, r: 3.0 },      // exit the pipe EAST over the rim — ~8 m/s back out
     { x: -17, z: 7.0, r: 1.6 },     // carve left in the flat corridor (trench lip z=4,
@@ -145,7 +150,7 @@ const WP_V3 = [
                                      // bank the (-16,18) gem — the roof line's prize, not its doorstep
     { x: -21.0, z: 18.0, r: 1.2 },  // slice 53 — run the line WEST along the coping to the second gem
     { x: -14.5, z: 11.5, r: 2.2 },  // roll over the north crest: the face pays ~8 m/s, northbound
-    { x: -12, z: -1, r: 1.9 },      // letter E — the closing letter, the win fires here
+    { x: LIT('E').x, z: LIT('E').z, r: 1.9 },      // letter E — the closing letter, the win fires here (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },      // cruise tail
 ]
 
@@ -423,9 +428,10 @@ export function rollout(s0, bot0, words, hz) {
         if (c.air) vyDown = Math.max(vyDown, -c.vy)
         if (wasAir && !c.air && !c.grind) { landed = true; landHdg = c.heading }
         wasAir = c.air
-        // U-turn letters (K) arrive ~120 ticks after a coping landing — the
-        // view must be open that long or the search cannot see the law that
-        // keeps the letter line (seed-7 trace: K banked at post 118). Slice 31
+        // U-turn letters (T since the slice 59 relabel) arrive ~120 ticks
+        // after a coping landing — the view must be open that long or the
+        // search cannot see the law that keeps the letter line (seed-7
+        // trace: T banked at post 118). Slice 31
         // opened the view further: the aftermath of a landing — the second
         // launch, the chain it banks, the letters it feeds or starves — keeps
         // unfolding past 150; 240 post-landing ticks is where the loose-bleed

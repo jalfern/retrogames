@@ -2,13 +2,22 @@
 // grindcheck grades: seed + this rule-set ⇒ every goal inside 2:00.
 // Rule-based over the sim's JSON state; emits one pad per tick.
 
-import { GAP_LIP } from './park.js'
+import { GAP_LIP, LETTERS } from './park.js'
+
+// #3941 slice 60 — the autopilot's letter anchors follow the park's letter
+// table. The waypoints aim AT or a short steering offset BEFORE a letter
+// (the pickup radius is 1.5 m, so the offset is where the line starts
+// homing); deriving them from LETTERS means re-timing a letter is a
+// one-table edit the driven lines follow automatically — the drift between
+// park fixtures and autopilot literals is structurally gone. Values are
+// byte-identical to the old literals: pins stand.
+const LIT = (k) => LETTERS.find((l) => l.k === k)
 
 export const WP = [
     { x: 5, z: -16, r: 3.0 },      // bottom of the drop-in (speed!)
-    { x: 4, z: -4.5, r: 2.0 },     // letter K, the gap lane (#3941 slice 59 relabel)
-    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },  // kicker lip — launch (#3941 slice 57: one exported point)
-    { x: 5, z: 12.5, r: 2.6 },     // letter A, past the trench
+    { x: 4, z: -4.5, r: 2.0 },     // gap-lane aim (#3941 slice 60: K rides the lip ahead, not the lane)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },  // kicker lip — launch (#3941 slice 57: one exported point; slice 60: K sits here)
+    { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
     { x: -25, z: 4, r: 3.5 },      // halfpipe mouth
     { x: -44, z: 0, r: 2.4 },      // far coping — air time
     { x: -25, z: -2, r: 3.0 },     // exit the pipe east
@@ -43,7 +52,7 @@ export function makeBot(v = 0) {
 // as they are: the witness/searched pins and the finding itself stay untouched.
 export const WP_RAIL = WP.slice(0, 7).concat([
     { x: -12.8, z: -4.2, r: 1.0 },   // pop zone — aims the fall at mid-rail
-    { x: -12, z: -1, r: 1.9 },       // letter E — the post-grind letter
+    { x: LIT('E').x, z: LIT('E').z, r: 1.9 },  // letter E — the post-grind letter (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
 
@@ -67,21 +76,21 @@ export const WP_RAIL = WP.slice(0, 7).concat([
 // v0–v4 never read this table: the pins and every law hold.
 export const WP_SPOT = [
     { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed!)
-    { x: 4, z: -4.5, r: 2.0 },      // letter K
-    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch (the gap, ~8 m/s)
-    { x: 5, z: 12.5, r: 2.6 },      // letter A, past the trench
+    { x: 4, z: -4.5, r: 2.0 },      // gap-lane aim (slice 60: K rides the lip ahead)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the gap (~8 m/s; slice 60: K sits here)
+    { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
     { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
     { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza
     { x: 20.5, z: 2.6, r: 1.3 },    // pop zone — ollie SW onto the rail's line
     { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
-    { x: -35, z: -3.8, r: 1.2 },    // letter T — the pipe floor, off the U-turn
+    { x: LIT('T').x, z: LIT('T').z, r: 1.2 },  // letter T — the pipe floor, off the U-turn (slice 60: derived)
     { x: -25, z: -2, r: 3.0 },      // exit east — letter E lies on the run-out
     // #3941 slice 33 — the exit waypoint moves ONTO the letter: with the
     // released carve the eastbound run-out holds its line farther south and
     // the old (-25,-2)→cruise aim sweeps past E's arm. Re-tuned for the
     // momentum the line now keeps, so the closing letter rides the run-out
     // again — the same route intent, re-grounded on the new physics.
-    { x: -12.5, z: -1, r: 1.4 },   // letter E — aim through the closing letter
+    { x: LIT('E').x - 0.5, z: LIT('E').z, r: 1.4 },  // letter E's arm — aim through the closing letter (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at E first)
 ]
 
