@@ -656,6 +656,39 @@ const PickRushGame = () => {
             ctx.fillStyle = '#0d131b'; ctx.fillRect(421, BELT_Y - 20, 4, 5)
         }
 
+        // #4624 — lower-wall racking. The far wall's riveted-panel language stops
+        // at the belt, so the whole mid-wall and the channels between the bins
+        // read as one flat navy void next to the detailed top half. Continue the
+        // panels below the belt and set the bins into a frame of I-beam uprights
+        // on the gap centres, so the lower half is the same riveted industrial
+        // structure the top is (docs/ART.md rule 3 — texture, not flat fills —
+        // and one consistent stroke language across the frame). Painted between
+        // paintFloor and paintBelt so a column runs unbroken down to the floor;
+        // the bins (drawn later) sit in front, leaving the uprights visible above
+        // them and in the channels. Painter-only: sim, bins, HUD and every state
+        // hash are untouched. Original detail, within the RETRO bar.
+        const paintRacks = () => {
+            // riveted-panel seams continued down the lower wall (echo of 542)
+            ctx.strokeStyle = 'rgba(70,88,110,0.15)'; ctx.lineWidth = 1
+            for (let x = 21; x < VIEW_W; x += 42) { ctx.beginPath(); ctx.moveTo(x, BELT_Y + 14); ctx.lineTo(x, FLOOR_Y); ctx.stroke() }
+            for (const hy of [132, 176]) { ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(VIEW_W, hy); ctx.stroke() }
+            // faint rivets scatter the mid-wall, echoing the far wall's rivets
+            ctx.fillStyle = 'rgba(160,180,205,0.10)'
+            for (const p of bgSet('rivets-lower', 40, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34)])) ctx.fillRect(p[0], p[1], 1.5, 1.5)
+            // I-beam uprights on the bin-gap centres, plus two posts framing the rack
+            for (const cx of [33, 105, 177, 249, 321, 393]) {
+                const top = BELT_Y + 8
+                ctx.fillStyle = '#22303e'; ctx.fillRect(cx - 4, top, 8, FLOOR_Y - top)
+                ctx.fillStyle = '#2c3a4a'; ctx.fillRect(cx - 3, top, 6, FLOOR_Y - top)
+                ctx.fillStyle = 'rgba(150,180,205,0.16)'; ctx.fillRect(cx - 3, top, 1, FLOOR_Y - top) // lit web edge
+                ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(cx + 2, top, 1, FLOOR_Y - top)         // shadow edge
+                ctx.fillStyle = '#31404f'; ctx.fillRect(cx - 5, top, 10, 3)          // cap plate under the belt
+                ctx.fillStyle = '#161d26'; ctx.fillRect(cx - 5, FLOOR_Y - 2, 10, 2)  // base foot on the floor
+                ctx.fillStyle = 'rgba(160,180,205,0.20)'                             // flange rivets down the web
+                for (let y = top + 9; y < FLOOR_Y - 6; y += 14) { ctx.fillRect(cx - 2, y, 1.5, 1.5); ctx.fillRect(cx + 1, y, 1.5, 1.5) }
+            }
+        }
+
         // #2684 grab-read telegraphs — pure reads from visuals.js; the painter
         // only decides what they look like. The catch ring mirrors the jaw law
         // on the belt; the fragile glint teaches the slam risk before the grab.
@@ -1140,6 +1173,7 @@ const PickRushGame = () => {
             ctx.save(); ctx.translate(sx, sy)
             paintBack(tick)
             paintFloor()
+            paintRacks()
             paintBelt(tick)
             if (boost > 0) {
                 ctx.globalAlpha = (boost / 52) * 0.4
