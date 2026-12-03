@@ -659,7 +659,11 @@ const MetroidGame = () => {
             </div>
 
             {screen === 'attract' && !rotHint && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                /* #4680 art pass: the attract demo centers the hero mid-screen
+                    (the camera tracks the body) — the old centered copy landed the
+                    walking hunter on top of the message line. The stack now rides
+                    the upper third, above where the demo action can ever reach. */
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-start text-center px-6 pointer-events-none" style={{ paddingTop: '11vh' }}>
                     <h1 className="text-5xl font-black text-emerald-300 mb-6" style={{ textShadow: '0 4px 0 #0a3a2a, 0 10px 24px #000' }}>METROID-LITE</h1>
                     <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
