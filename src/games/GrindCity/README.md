@@ -64,7 +64,13 @@ presentation wires and byte-stable pins at RUN_V 11, cabinet earn-on-extend +
 live closer), the #3941 grab-pricing laws (rung ladder — INDY 60 = the legacy
 floor + unknown-name fallback, the landing event AND the toast carry the rung
 price on all four rungs, the priced SPOT seal ×5 seeds, the lip family keeps its
-own 70, economy-not-physics: RUN_V 11 + the searched line byte-stable). The
+own 70, economy-not-physics: RUN_V 11 + the searched line byte-stable), the
+#3941 preview-flight laws (stops == the lease table byte-equal + seed-math
+determinism, past-viewpoint grammar — every crane sits TOUR_BACK down the ride
+line looking back at the trick — with never-grounded clearance on all three
+leases, the DOOR pose holds while stop 1 shifts per lease, a 5–8 s clock
+budget, and wiring+purity with both pins byte-identical; mutants
+camsfront/cranedive/tourskip). The
 mutant roster: `RULES` in `scripts/grindcheck.mjs` is the single source of
 truth (184 rules, bare `--mutate` nightly); the founding names below drifted
 long ago and are kept for history only — letters, gap, replay, bed, gems,
@@ -4082,3 +4088,60 @@ ground at 0.05 m, the analytic hug still
   behind this juice; K↔GAP-arrow lip share and TIP/FOOT station shares still
   need a NEW driven line; rows remain straight quads between the fifteen
   stations.
+
+### Slice 72 — PREVIEW FLIGHT (the THPS park tour)
+
+- **The ladder's parked top lift** (candidate 1 since slice 71 re-priced it):
+  the attract now **opens by flying the park** before you touch anything.
+  `park.tourPathAt(seed)` is the tour as pure seed math — five stops AT the
+  lease's own stations (lettersAt coords byte-equal: tour == steered ==
+  painted by construction), each with a crane viewpoint standing
+  `TOUR_BACK = 6.5` m **past** the station along its approach vector (the
+  slice-65 rule; `DROPIN_CREST` opens it), hovering `TOUR_UP = 3.4` m and
+  floored at `parkHeight + TOUR_CLEAR = 1.2` m so the body can never sit in
+  the concrete it films. Past, not behind: the deck paint is runway-marking
+  grammar (word tops face the traffic they direct, slice 64's bake), so the
+  face that READS looks back down the line — the camera frames it from ahead.
+  The cabinet dwells `TOUR_DWELL = 0.7` s per stop and eases `TOUR_FLY = 0.9` s
+  between (smoothstep — the path is the easing; the view-loop card clock,
+  lease-card lineage), on a new `camMode 'tour'` (FOV 82, the crane-wide),
+  hard-cut in and out per the transition grammar. The camrig stays sovereign:
+  `place()` runs with the **station** as subject so the slide/rise protects
+  the framing the shot is about, and the clamp still outranks everything.
+- **The skip law** (Tony Hawk law #1 of previews): every key that reaches the
+  attract KILLS the tour and keeps its exact usual job — arrows still cycle,
+  Space still drops straight in; a pointer tap starts the run through the
+  tour. The flight never swallows or delays an input, and never re-appears
+  in play; every return to the plaza (`toAttract`) re-arms it on the NEW
+  lease, which is the feature: the preview re-teaches where the word lives,
+  exactly like the lease shift it advertises.
+- **The chip names the beat**: centre-top amber chip `S · TIP`, popping on
+  arrival (KICK_T grammar) and dimming mid-flight, so the dwell reads as the
+  beat; gone the instant the tour drops.
+- **Harness**: grindcheck ALL GREEN (+6 TOURS72 laws: stop == lease table +
+  determinism across seeds 0..23 and seed+3k; the past-viewpoint +
+  never-grounded geometry re-derived from the returned table on all three
+  leases; the door law (stop 5's STATION pose identical everywhere — its
+  crane view legitimately swings with the feed leg, FLOOR-routed vs
+  RAIL-routed) while stop 1 shifts station AND view per lease; the 5–8 s
+  clock budget; cabinet wiring + skip-law position + sim purity; the hook).
+  Mutants `camsfront` (viewpoint flipped behind — the upside-down-word bug,
+  see lesson) 1 red, `cranedive` (crane at station height) 1 red, `tourskip`
+  (skip-law line removed) 1 red. `grindarcdrive` 17/17 (+3 legs): the crane
+  flies S→K→A in order with stop names EXACTLY equal to `tourPathAt(the seed
+  it armed)`, camera within 1.6 m of the table viewpoint at settled dwells,
+  clearance never < 0.4 m; skip arm 1 (ArrowLeft mid-flight: tour dead, chip
+  dark, still on the attract); skip arm 2 + tap-through (Space drops in, tour
+  off in play); re-arm after a finished run at stop 1 of the new lease — zero
+  page errors.
+- **Harness lesson (cost one bad screenshot)**: a composed shot is a TEST.
+  The first build framed every stop from the APPROACH side and the drive was
+  green — the screenshot showed the FLOOR word UPSIDE DOWN (law-true,
+  player-wrong). Paint orientation is only provable in the picture: shoot the
+  dwell and READ it. Flip: `camsfront` now kills the inverted side by law.
+- **Honest gaps left**: the tour aims at the station point, so the attract
+  title card sits over the frame centre during stops (letter + chip still
+  sell it — re-targeting the look point a touch off-centre is polish); the
+  tour only runs on the attract (mid-run replays keep the chase cam);
+  K↔GAP-arrow lip share and TIP/FOOT station shares still need a NEW driven
+  line; rows remain straight quads between the fifteen stations.
