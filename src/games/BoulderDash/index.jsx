@@ -885,12 +885,16 @@ const DashGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <h1 className="text-5xl font-black text-amber-300 mb-6" style={{ textShadow: '0 4px 0 #7a3b12, 0 10px 24px #000' }}>BOULDER DASH</h1>
-                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
-                    <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
-                    {/* #1654: the discoverable WATCH line, before the first Y press. */}
-                    <div className="mt-4 text-amber-100/60 font-mono text-xs tracking-widest">{WATCH_ATTRACT_HINT}</div>
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
+                    <h1 className="text-4xl sm:text-5xl font-black text-amber-300" style={{ textShadow: '0 4px 0 #7a3b12, 0 10px 24px #000' }}>BOULDER DASH</h1>
+                    <AttractMessage className="mt-2 text-amber-100/80" messages={MESSAGES} />
+                    <p className="mt-2 text-base font-mono font-bold animate-pulse text-white">{PRESS}</p>
+                    {/* #1654 + #1656: the discoverable WATCH line rides the
+                        copy stack — flow pb clears the bottom edge (#4561). */}
+                    <span className="block mt-2 text-amber-100/60 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                    {/* #4564 watch-in-flow — the pill rides the copy stack, a
+                        flow sibling that cannot cross the copy at any viewport. */}
+                    {screen === 'attract' && <AttractWatchButton className="mt-2" />}
                 </div>
             )}
 
@@ -913,12 +917,6 @@ const DashGame = () => {
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'BOULDER DASH')} onResume={handleResume} />}
             {/* #1637 WATCH — the proven digger clears the cave. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
-            )}
             {/* #2875 — the in-play pill covered the start chamber (bottom-left
                 sat right on the spawn cells) for the whole run. It now HIDES
                 while a human drives: seating is the attract pill, the PAUSE
