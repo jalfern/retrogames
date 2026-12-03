@@ -318,6 +318,14 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     // when the card LANDED, and it must fit inside the stop's own dwell.
     const legRatio = []
     let curDev = 0
+    // #3941 slice 85 / #4631 — the lean, sampled through the real camera: the
+    // lateral deviation off the fly chord must be BACK-loaded (the swing wide
+    // happens early, the tuck lands the beat). Calibrated 2026-12-03 on the
+    // M1 rig against a laggered-camera mirror: symmetric sin(πe) ratios
+    // front-half:back-half ≈ 1.17 (pure lerp lag), leaned ≈ 2.04, stable from
+    // 10 to 60 fps — so 1.5 per leg / 1.8 mean separates signal from lag.
+    const leanRatios = []
+    let curFly = []
     const settleObs = []
     let stopSamples = null, stopBounds = 0, stopDwell = 0
     const t0 = Date.now()
@@ -325,13 +333,19 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     while (!done && Date.now() - t0 < 150000) {
         const s = await tour()
         if (!s.on) { done = true; break }
-        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0; legRatio.length = 0; curDev = 0; settleObs.length = 0; stopSamples = null }   // plaza cycled: watch the newest flight
+        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0; legRatio.length = 0; curDev = 0; leanRatios.length = 0; curFly = []; settleObs.length = 0; stopSamples = null }   // plaza cycled: watch the newest flight
         const TB = tourPathAt(s.seed)
         const BN = tourBoundsOf(TB)
         if (s.i !== prevI) {
             if (prevI >= 0) {
                 if (s.i !== prevI + 1) mono = false
                 legRatio.push(curDev / (TOUR_ARC * tourArcScaleAt(TB, prevI)))   // the leg that just completed
+                if (curFly.length >= 6) {
+                    const h = curFly.length >> 1
+                    const mn = (a) => a.reduce((t, v) => t + v, 0) / a.length
+                    leanRatios.push(mn(curFly.slice(h)) / Math.max(1e-6, mn(curFly.slice(0, h))))
+                }
+                curFly = []
                 if (stopSamples && stopSamples.length) {
                     const ref = stopSamples[stopSamples.length - 1]
                     let settle = 0
@@ -379,6 +393,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             const dev82 = Math.abs((c.x - A82.x) * (wz / wd) - (c.z - A82.z) * (wx / wd))
             curDev = Math.max(curDev, dev82)
             maxDev = Math.max(maxDev, dev82)
+            curFly.push(dev82)
         }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
@@ -389,6 +404,9 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 82 the drive SEES the arc (#4611), slice-83 leg-scaled (#4616): mid-fly (dwell 0) the real camera bows off the chord between the two breathed poses — the witness is now PER LEG: measured deviation over the leg\'s OWN designed bow (TOUR_ARC × tourArcScaleAt — corners plan full, straight air the floor) reaches at least LEGARC on every completed leg (the settle lag eats the rest) — the preview CRANES to the corner it is flying into, not a constant',
         legRatio.length >= 2 && legRatio.every((q) => q >= LEGARC),
         `ratios=[${legRatio.map((q) => q.toFixed(2)).join(' ')}] maxDev=${maxDev.toFixed(2)} of TOUR_ARC=${TOUR_ARC}`)
+    r.check('#3941 slice 85 the drive SEES the lean (#4631): per completed fly leg, the camera\'s lateral deviation off the chord is BACK-loaded — mean deviation over the leg\'s last half ≥ 1.5× the first half, and the leg-mean ≥ 1.8 — a symmetric sin(πe) bell lands at ≈1.17 through the same lagged lens (pure settle lag, measured at 10–60 fps), so this margin can only be paid by a crane that crests late and tucks INTO the beat',
+        leanRatios.length >= 2 && leanRatios.every((q) => q >= 1.5) && leanRatios.reduce((t, q) => t + q, 0) / leanRatios.length >= 1.8,
+        `lean=[${leanRatios.map((q) => q.toFixed(2)).join(' ')}] (symmetric ≈1.17, leaned mirror 2.04)`)
     const longSettles = settleObs.filter((q) => q.chord >= 20)
     r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2, #4620-calibrated): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift; and the probe is LIVE through the SETTLED size (every observed card stands ≥ SETTLEREF px on the lens that ships and its near edge projects inside the frame) — a dead cardPx/near channel reads red here, not quietly green. (Slice 84\'s real-time tick #4620 landed even the cut-in card settled — drift measured 0.00 since — so the drift tolerance stands as feed-forward insurance for a lease that breaks, not rent this build charges.)',
         settleObs.length >= 2 && settleObs.every((q) => q.settle <= q.dwell - 0.15) && longSettles.length >= 1 && settleObs.every((q) => q.refCard >= SETTLEREF && q.refNear > 0.40 && q.refNear < 0.88),
@@ -612,6 +630,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     // recap table, so a straighter ridden line plans a shallower bow).
     const legRatioF = []
     let curDevF = 0, prevFI = -1
+    // #3941 slice 85 / #4631 — the recap's own clock, read live off the hook:
+    // each stop's dwellSec must equal the node re-derivation recapPathAt on
+    // the observed ride order (not the tour-order inheritance).
+    const dwellSecSeen = {}
     const t0 = Date.now()
     while (Date.now() - t0 < 30000) {
         const s = await state(); const f = await fly()
@@ -629,6 +651,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             }
             if (f.i > iMax) iMax = f.i
             if (f.dwell === 1) sawDwell = true
+            if (f.dwell === 1 && dwellSecSeen[f.i] === undefined) dwellSecSeen[f.i] = f.dwellSec
             if (f.dwell === 0) {
                 sawFly = true
                 if (f.i + 1 < f.n && f.ridden.length >= 2) {
@@ -665,6 +688,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 83 the recap flight CURVES too (#4616 item 3): mid-flight (dwell 0) on a finished run with three banked letters, the real camera bows off the chord between the two BREATHED RECAP poses — per-leg deviation over the recap table\'s OWN designed bow (tourArcScaleAt rides the ride-order chain, so a straighter ridden line plans a shallower bow) reaches at least LEGARC on every completed leg — the arc witness slice 82 built for the attract now flies the line the player actually rode',
         legRatioF.length >= 2 && legRatioF.every((q) => q >= LEGARC),
         `ratios=[${legRatioF.map((q) => q.toFixed(2)).join(' ')}]`)
+    const T75 = tourPathAt(7), inh75 = ['K', 'S', 'E'].map((k) => T75.find((t) => t.k === k).dwell)
+    r.check('#3941 slice 85 the recap clock is RE-MEASURED live (#4631): every banked stop\'s dwellSec on the hook equals the node re-derivation park.recapPathAt(7, KSE)[i].dwell (±half a report-step), all three stops observed, AND every observed dwell differs from what tour-order inheritance would have stamped (>0.005 s at every stop) — the flight holds its own ride chords, in the page, on the clock the crane actually runs',
+        [0, 1, 2].every((i) => dwellSecSeen[i] !== undefined && Math.abs(RTf[i].dwell - dwellSecSeen[i]) <= 0.005 + 1e-9 && Math.abs(dwellSecSeen[i] - inh75[i]) > 0.005),
+        `seen=[${[0, 1, 2].map((i) => dwellSecSeen[i]).join(' ')}] re-derived=[${RTf.map((s) => s.dwell.toFixed(3)).join(' ')}] inherit=[${inh75.map((q) => q.toFixed(3)).join(' ')}]`)
     // leg 23 — skip law: Space mid-flight lands it instantly onto the card
     await page.keyboard.press('Space')   // over → attract
     await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', null, { timeout: 5000 })
