@@ -3,7 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -392,7 +392,7 @@ export function wordPaintTexture(word) {
 
 export function buildDeckWords(scene) {
     return [0, 1, 2, 3, 4].map(() => {
-        // #3941 slice 67 — the plate is a 5-row ribbon (arcWordGeometry) so a
+        // #3941 slice 67 — the plate is a row ribbon (arcWordGeometry) so a
         // carving word can fan its rows; flat devs reproduce the old plane
         // exactly (same corners, same uv map). index.jsx re-poses the geometry
         // when the seed changes; everything else about the decal is slice 64:
@@ -400,7 +400,11 @@ export function buildDeckWords(scene) {
         // once index.jsx yaws the mesh, and index.jsx tilts it onto the
         // heightfield. No depthWrite: the depth-writing letter cards, drawn
         // before it, win any overlap — the spinning gold outranks paint.
-        const geo = arcWordGeometry([0, 0, 0, 0, 0])
+        // #3941 slice 70 — the ribbon runs RIBBON_ROWS rows, not five: the
+        // five MEASURED flow headings are resampled onto the finer v-grid, so
+        // the same carved line bends through 15 short quads instead of five
+        // long ones (see resampleDevs). Flat devs stay a flat plane.
+        const geo = arcWordGeometry(resampleDevs([0, 0, 0, 0, 0]))
         const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
             transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false,
         }))
@@ -419,6 +423,39 @@ export function buildDeckWords(scene) {
 // yaws), so the five quads tile with no slits however hard the word bends.
 // Baked-frame uv (u=0 at local +x, v=1 at local +z) matches the old plane, so
 // the same word canvas drapes over the arc unchanged.
+//
+// #3941 slice 70 — SMOOTH THE RIBBON. Measured first (before choosing): the
+// five measured headings step up to 0.0783 rad between adjacent stations, and
+// a jointed boundary inherits ~0.059 rad (3.37°) kinks every row — a sag of
+// up to 9.1 mm, ≈1.5 device px at the 7 m chase distance on a DPR-2 phone
+// (2.1 px at 5 m, where riders actually watch the word they're about to
+// bank). That reads as a faceted outline on the high-contrast paint stroke.
+// Fix = MORE STATIONS: resampleDevs re-times the same MEASURED headings
+// (ARC_D stations, park.js — the table itself is untouched) onto
+// RIBBON_ROWS = 15 row centres, piecewise-linear in v, clamped beyond the
+// outer stations exactly like the old plate corners. 15 was chosen because
+// its 0.06 m row pitch puts rows 1/4/7/10/13 exactly on the five measured
+// stations (±0.36, ±0.18, 0), so the finer ribbon passes through EVERY
+// measured heading exactly, and between them the boundary kinks fall to
+// ~1.1° with ≤2 mm sag — sub-pixel at every distance the words are seen.
+// Quadratic joints (Catmull-Rom) were the other candidate; the measurement
+// says linear subdivision already lands under the perceptual floor, and it
+// keeps the station-exact law below honest (no overshoot either way).
+export const RIBBON_ROWS = 15
+export function resampleDevs(devs) {
+    const HH = 0.45
+    const STEP = (2 * HH) / RIBBON_ROWS
+    const q = (ARC_D[ARC_D.length - 1] - ARC_D[0]) / (ARC_D.length - 1)
+    const out = []
+    for (let k = 0; k < RIBBON_ROWS; k++) {
+        const v = -HH + (k + 0.5) * STEP
+        const t = Math.min(Math.max((v - ARC_D[0]) / q, 0), ARC_D.length - 1)
+        const i = Math.min(Math.floor(t), ARC_D.length - 2)
+        out.push(devs[i] + (devs[i + 1] - devs[i]) * (t - i))
+    }
+    return out
+}
+
 export function arcWordGeometry(devs) {
     const HW = 1.2, HH = 0.45, STEP = (2 * HH) / devs.length
     const dJ = [devs[0]]
