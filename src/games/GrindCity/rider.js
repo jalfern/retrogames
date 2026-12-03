@@ -171,7 +171,10 @@ export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null
         const pHand = pSh.clone().add(new THREE.Vector3(side * HAND_LEN, 0, HAND_Z).applyQuaternion(armWorld))
         // grip point: deck-local edge → the deck's own attitude (the flip is
         // the whole point) → model space
-        const edgeZ = (spec.far ? -side : side) * DECK_EDGE_Z
+        // #4643: near rail = the arm's own side. The corrected yaw maps model
+        // +x onto rig −z, so the side that reads “near” in rig space flipped
+        // with it — the spec flips too and the reach stays body-relative.
+        const edgeZ = (spec.far ? side : -side) * DECK_EDGE_Z
         const pGrab = new THREE.Vector3(spec.x, GRAB_Y, edgeZ).applyQuaternion(deckQ)
         pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0)).divideScalar(RIDER_SCALE).applyQuaternion(invYaw)
         const v = pGrab.clone().sub(pSh)
