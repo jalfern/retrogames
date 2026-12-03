@@ -630,8 +630,8 @@ const GrindCityGame = () => {
         // stop dwelling so its word reads, eased between. Any input that reaches
         // the attract drops the tour (skip law — the key keeps its usual job,
         // Space still drops you in), and leaving the attract ends it.
-        let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourT = 0; tourI = 0; tourKickT = 0; tourDwell = 1; tourLive = true }
+        let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = 0; tourDwell = 1; tourLive = true }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
@@ -2194,6 +2194,7 @@ const GrindCityGame = () => {
                 // presentation timer here — legs measure on it, not wall time).
                 tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
                     dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
+                    seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null }),
                 deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
