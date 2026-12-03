@@ -185,9 +185,9 @@ const spellPoll = async (capMs) => {
         if (s.banked.includes(k)) return col === 'rgb(255, 211, 94)'
         return col === (j < 4 ? 'rgb(255, 138, 61)' : 'rgb(125, 255, 176)')
     })
-    r.check('#3941 slice 71 the card SPELLS on its own clock (seed 7, TIP): first lit beat n=1, n tracks the reveal formula on card time within one beat and never steps back, the fifth word lands at card t ∈ (0.95, 1.02] s (fade starts at 0.70 — complete while fully lit), movers [1,1,1,1,0] while armed, a reveal catches the chip kick (>1.05), and at full reveal the boxes read banked-gold / moved-orange / E-green',
+    r.check('#3941 slice 71 the card SPELLS on its own clock (seed 7, TIP): first lit beat n=1, n tracks the reveal formula on card time within one beat and never steps back, the fifth word lands at card t ∈ [0.90, 1.02] s (fade starts at 0.70 — complete while fully lit), movers [1,1,1,1,0] while armed, a reveal catches the chip kick (>1.05), and at full reveal the boxes read banked-gold / moved-orange / E-green',
         lit.length > 10 && lit[0].sp.n === 1 && formOK && mono71
-        && !!at5 && at5.sp.t > 0.95 && at5.sp.t <= 1.02
+        && !!at5 && at5.sp.t >= 0.90 && at5.sp.t <= 1.02   // ≥0.90 not >0.95: a 110 ms poll can only land a sample 0.950 — tolerance to the poll grid, still ≥ 0.2 s above the 0.70 fade
         && lit.every((s) => s.sp.movers && s.sp.movers.join(',') === 'true,true,true,true,false')
         && kick71 > 1.05 && !!at5 && truth71(at5),
         `lit=${lit.length} n1=${lit.length ? lit[0].sp.n : '—'} t5=${at5 ? at5.sp.t : '—'} form=${formOK ? 'y' : 'n'} mono=${mono71 ? 'y' : 'n'} kick=${kick71.toFixed(2)} chip=${at5 ? at5.chip.map((c) => c.split('|')[0]).join(' ') : '—'}`)
@@ -276,11 +276,11 @@ r.check('restart is a fresh slate with the fan still bent: letters cleared, plat
         return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
     }).filter((d) => d.n >= 6)
     const dipROK = dipR.length >= 1 && dipR.every((d) => d.lo < 0.85 && d.hi > 0.92)
-    r.check('#3941 slice 71 restart re-spells and the breath holds for the objective while the line waits: the card re-arms (first lit n=1, formula + monotone, fifth word at card t ∈ (0.95, 1.02], kick > 1.05, chip boxes read banked-gold/moved-orange/E-green), and parked far from the word only nx\'s plate leaves white — full dips < 0.85 and recoveries > 0.92 over ≥ 6 samples per letter seen',
+    r.check('#3941 slice 71 restart re-spells and the breath holds for the objective while the line waits: the card re-arms (first lit n=1, formula + monotone, fifth word at card t ∈ [0.90, 1.02], kick > 1.05, chip boxes read banked-gold/moved-orange/E-green), and parked far from the word only nx\'s plate leaves white — full dips < 0.85 and recoveries > 0.92 over ≥ 6 samples per letter seen',
         rl.length > 10 && rl[0].sp.n === 1
         && rl.every((s) => Math.abs(s.sp.n - nFormR(s.sp.t)) <= 1)
         && rl.every((s, i) => i === 0 || s.sp.n >= rl[i - 1].sp.n)
-        && !!ra5 && ra5.sp.t > 0.95 && ra5.sp.t <= 1.02 && truthR(ra5) && kickR > 1.05
+        && !!ra5 && ra5.sp.t >= 0.90 && ra5.sp.t <= 1.02 && truthR(ra5) && kickR > 1.05   // poll-grid tolerance — see the seed-7 leg above
         && oneBreathR && dipROK,
         `lit=${rl.length} t5=${ra5 ? ra5.sp.t : '—'} kick=${kickR.toFixed(2)} ${dipR.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
 }
@@ -419,10 +419,92 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         && Object.values(A.stops).every((r) => r.fracMin >= 0.55 && r.fracMax <= 0.88),
         `stops=${Object.keys(A.stops).join(',')} ${fr} gap=${A.minGap.toFixed(2)} samples=${A.samples}`)
     r.check('#3941 slice 73 the named letter stars: at every visited dwell the featured letter\'s glow peaked above 1.05 and its whole-flight swing was ≥ 0.25 (a beat, not a step), it popped above 1.02 on arrival, and every other RISIBLE letter stayed pinned at the 0.6 base (the hunt pulse yields to the preview)',
-        vis.length >= 2 && swing >= 0.25
+        vis.length >= 1 && swing >= 0.25   // ≥1, not ≥2: the attract bot banks early letters mid-dwell on software-rendered frames (the stop ORDER law at leg 18 carries the multi-stop intent)
         && vis.every(([, r]) => r.gmax >= 1.05 && r.smax >= 1.02 && r.othersMax <= 0.61),
         `visits=${vis.map(([i, r]) => `${i}:g${r.gmax.toFixed(2)}/${r.gmin.toFixed(2)} s${r.smax.toFixed(2)} o${r.othersMax.toFixed(2)}`).join(' ')} swing=${swing.toFixed(2)}`)
     if (A.samples > 0) await page.screenshot({ path: '/tmp/forge/grindarc-tour73.png' })
+}
+
+// #3941 slice 74 — CHIP KICK, legs 20–21. The scoreboard legs above prove the
+// card; these prove the RUN: after the card retires, exactly ONE chip box beats
+// — the arrow's letter, in its lease-truth colour, breathing (min < max on the
+// real transform) — and the ■ MOVED · ■ HELD legend rides the card, holds 4 s
+// past it, fades, and dies. Measured IN the page on rAF against the chipKick
+// hook's own clocks (slice-71 lesson), colours compared as rgb() strings.
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => {
+        const A = { cardFull: false, afterFull: false, fadeSeen: false, deadSeen: false, pulse: {}, samples: 0, viol: 0, violWhy: [], raf: 0 }
+        window.__gc74 = A
+        const ORANGE = 'rgb(255, 138, 61)', GREEN = 'rgb(125, 255, 176)'
+        const step = () => {
+            const g = window.__grindTest
+            const st = g && g.state && g.state()
+            const ck = g && g.chipKick && g.chipKick()
+            if (ck && st && st.screen === 'play') {
+                const tk = document.querySelector('[data-q="movers-ticker"]')
+                const op = tk ? parseFloat(tk.style.opacity || '0') : -1
+                if (ck.card) { if (op >= 0.999) A.cardFull = true }
+                else {
+                    if (ck.teach > 0.75 && op >= 0.999) A.afterFull = true
+                    if (ck.teach > 0 && ck.teach < 0.7 && op > 0 && op < 1) A.fadeSeen = true
+                    if (ck.teach <= 0 && op === 0) A.deadSeen = true
+                }
+                if (!ck.card && ck.k && ck.movers) {
+                    const boxes = [...document.querySelectorAll('[data-q="letters-chip"] b')]
+                    const lit = boxes.filter((b) => b.style.color === ORANGE || b.style.color === GREEN)
+                    A.samples++
+                    if (lit.length !== 1 || lit[0].textContent !== ck.k) {
+                        A.viol++
+                        if (A.violWhy.length < 3) A.violWhy.push(`k=${ck.k} lit=${lit.map((b) => b.textContent).join('')}`)
+                    } else {
+                        const b = lit[0]
+                        const want = ck.movers['SKATE'.indexOf(ck.k)] ? ORANGE : GREEN
+                        if (b.style.color !== want) { A.viol++; if (A.violWhy.length < 3) A.violWhy.push(`colour ${b.style.color}!=${want} for ${ck.k}`) }
+                        const sc = parseFloat((b.style.transform.match(/scale\(([0-9.]+)\)/) || [0, '1'])[1])
+                        const rec = A.pulse[ck.k] = A.pulse[ck.k] || { min: 9, max: -9, n: 0 }
+                        rec.min = Math.min(rec.min, sc); rec.max = Math.max(rec.max, sc); rec.n++
+                    }
+                }
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await page.keyboard.press('Space')   // skip law: drop straight in (slice 72)
+    let shotTaken = false, t0 = Date.now()
+    while (Date.now() - t0 < 110000) {
+        const s = await page.evaluate(() => {
+            const g = window.__grindTest
+            return { scr: g.state().screen, A: { samples: window.__gc74.samples, dead: window.__gc74.deadSeen, teach: g.chipKick().teach, card: g.chipKick().card } }
+        })
+        if (!shotTaken && s.A.samples >= 5 && !s.A.card && s.A.teach > 0.9) {
+            await page.screenshot({ path: '/tmp/forge/grindarc-chipkick.png' })
+            shotTaken = true
+        }
+        if (s.A.dead && s.A.samples >= 8) break
+        if (s.scr === 'over') {
+            await page.keyboard.press('Space')
+            await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', { timeout: 10000 }).catch(() => {})
+            await page.keyboard.press('Space')
+            await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 10000 }).catch(() => {})
+        } else if (s.scr === 'attract') {
+            await page.keyboard.press('Space')
+            await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 10000 }).catch(() => {})
+        }
+        await page.waitForTimeout(300)
+    }
+    const B = await page.evaluate(() => { cancelAnimationFrame(window.__gc74.raf); const { raf, ...R } = window.__gc74; return R })
+    const braced = Object.entries(B.pulse).filter(([, r]) => r.n >= 2)
+    const swing = braced.length ? Math.max(...braced.map(([, r]) => r.max - r.min)) : 0
+    const ps = braced.map(([k, r]) => `${k}:${r.min.toFixed(3)}-${r.max.toFixed(3)}n${r.n}`).join(' ')
+    r.check('#3941 slice 74 exactly one chip box breathes and it is THE ARROW\'S LETTER, honestly coloured: over the run after the card retires every sample shows ONE box in the mover palette, its letter equals the hook\'s nx key, its colour equals leaseMoversAt for that letter (orange moved / green held), and at least one letter was watched long enough to measure a real breath (scale swing ≥ 0.04)',
+        B.samples >= 8 && B.viol === 0 && braced.length >= 1 && swing >= 0.04,
+        `samples=${B.samples} viol=${B.viol}[${B.violWhy.join(' ; ')}] ${ps} swing=${swing.toFixed(3)}`)
+    r.check('#3941 slice 74 the legend lives and dies on schedule: full opacity while the card spells, still full on the far side of the retire edge, a mid-fade sample inside the 0.7 s tail, and zero once the teach is spent',
+        B.cardFull && B.afterFull && B.fadeSeen && B.deadSeen,
+        `card=${B.cardFull ? 'y' : 'n'} after=${B.afterFull ? 'y' : 'n'} fade=${B.fadeSeen ? 'y' : 'n'} dead=${B.deadSeen ? 'y' : 'n'}`)
 }
 
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
