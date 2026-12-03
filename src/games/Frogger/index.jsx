@@ -343,22 +343,88 @@ const FroggerGame = () => {
             ctx.fillRect(x + 2 * s, y - 5 * s, s + 1, s + 1)
         }
 
-        const drawCar = (x, w, h, color) => {
+        // #4642 art pass: the original's cars carry a shaded-body language.
+        // Rects only, same 1:1 cell scale, direction read off the lane so a
+        // right-heading truck and a left-heading car never read as one box.
+        const shadeHex = (hex, f) => {
+            const n = parseInt(hex.slice(1), 16)
+            const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * f)))
+            const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * f)))
+            const b = Math.max(0, Math.min(255, Math.round((n & 255) * f)))
+            return `rgb(${r},${g},${b})`
+        }
+
+        const drawCar = (x, w, h, color, dir = 1) => {
+            const frontRight = dir >= 0
+            const isTruck = w > CELL * 1.5
+            // lower body: full width, highlight on top, shadow below
             ctx.fillStyle = color
-            ctx.fillRect(x, h - 15, w, 13)
-            ctx.fillStyle = '#111118'
-            if (w > CELL * 1.5) {
-                ctx.fillRect(x + 3, h - 13, 7, 8)
-                ctx.fillStyle = color
-                ctx.fillRect(x + 12, h - 17, w - 14, 15)
-                ctx.fillStyle = '#111118'
-                ctx.fillRect(x + w - 10, h - 14, 7, 8)
+            ctx.fillRect(x, h - 13, w, 11)
+            ctx.fillStyle = shadeHex(color, 1.32)
+            ctx.fillRect(x, h - 13, w, 2)
+            ctx.fillStyle = shadeHex(color, 0.62)
+            ctx.fillRect(x, h - 4, w, 2)
+            if (isTruck) {
+                // trailer at the rear with panel seams + a roof sheen; the cab
+                // sits at the front with a windshield, bumpers and a headlight.
+                const cabW = 13
+                const cabX = frontRight ? x + w - cabW : x
+                const trailerX = frontRight ? x + 2 : cabX + cabW + 2
+                const trailerW = w - cabW - 4
+                ctx.fillStyle = shadeHex(color, 0.82)
+                ctx.fillRect(trailerX, h - 14, trailerW, 12)
+                ctx.fillStyle = shadeHex(color, 0.58)
+                const seams = Math.floor(trailerW / 9)
+                for (let i = 1; i <= seams; i++) ctx.fillRect(trailerX + i * 9 - 1, h - 14, 2, 12)
+                ctx.fillStyle = shadeHex(color, 1.18)
+                ctx.fillRect(trailerX, h - 16, trailerW, 2)
+                ctx.fillStyle = shadeHex(color, 0.95)
+                ctx.fillRect(cabX, h - 17, cabW, 15)
+                ctx.fillStyle = shadeHex(color, 1.3)
+                ctx.fillRect(cabX, h - 17, cabW, 2)
+                const winX = frontRight ? cabX + cabW - 7 : cabX + 3
+                ctx.fillStyle = '#101018'
+                ctx.fillRect(winX, h - 16, 5, 5)
+                ctx.fillStyle = 'rgba(255,255,255,0.55)'
+                ctx.fillRect(winX, h - 16, 5, 1)
+                ctx.fillStyle = '#c9c9d4'
+                ctx.fillRect(frontRight ? cabX + cabW - 2 : cabX, h - 9, 2, 3)
+                ctx.fillRect(frontRight ? x : x + w - 2, h - 9, 2, 3)
+                ctx.fillStyle = '#ffe14d'
+                const hlX = frontRight ? cabX + cabW - 3 : cabX + 2
+                ctx.fillRect(hlX, h - 7, 3, 3)
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(trailerX + 1, h - 2, 5, 3)
+                ctx.fillRect(cabX + cabW / 2 - 3, h - 2, 5, 3)
+                ctx.fillStyle = '#c9c9d4'
+                ctx.fillRect(trailerX + 2, h - 1, 1, 1)
+                ctx.fillRect(cabX + cabW / 2 - 2, h - 1, 1, 1)
             } else {
-                ctx.fillRect(x + w / 2 - 4, h - 13, 8, 8)
+                // car: a cabin shifted slightly toward the front, windshield
+                // sheen, bumpers, headlight, hubbed wheels
+                const cabX = frontRight ? x + w * 0.3 : x + w * 0.2
+                const cabW = w * 0.52
+                ctx.fillStyle = shadeHex(color, 0.88)
+                ctx.fillRect(cabX, h - 18, cabW, 6)
+                ctx.fillStyle = shadeHex(color, 1.22)
+                ctx.fillRect(cabX, h - 18, cabW, 1)
+                ctx.fillStyle = '#101018'
+                ctx.fillRect(cabX + 2, h - 17, cabW - 4, 4)
+                ctx.fillStyle = 'rgba(255,255,255,0.5)'
+                ctx.fillRect(cabX + 2, h - 17, cabW - 4, 1)
+                ctx.fillStyle = '#c9c9d4'
+                ctx.fillRect(frontRight ? x + w - 2 : x, h - 9, 2, 3)
+                ctx.fillRect(frontRight ? x : x + w - 2, h - 9, 2, 3)
+                ctx.fillStyle = '#ffe14d'
+                const hlX = frontRight ? x + w - 3 : x + 1
+                ctx.fillRect(hlX, h - 7, 3, 3)
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(x + 2, h - 2, 5, 3)
+                ctx.fillRect(x + w - 7, h - 2, 5, 3)
+                ctx.fillStyle = '#c9c9d4'
+                ctx.fillRect(x + 3, h - 1, 1, 1)
+                ctx.fillRect(x + w - 6, h - 1, 1, 1)
             }
-            ctx.fillStyle = '#000000'
-            ctx.fillRect(x + 3, h - 2, 5, 3)
-            ctx.fillRect(x + w - 8, h - 2, 5, 3)
         }
 
         const drawLog = (x, w, h) => {
@@ -471,7 +537,7 @@ const FroggerGame = () => {
                 const y = rowMid(Number(r))
                 spansOf(lane).forEach(s => {
                     if (s.x > W || s.x + s.w < 0) return
-                    drawCar(s.x, s.w, y + CELL / 2, carColors[r] || '#cccccc')
+                    drawCar(s.x, s.w, y + CELL / 2, carColors[r] || '#cccccc', lane.dir)
                 })
             })
 
