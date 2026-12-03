@@ -559,8 +559,10 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               </div>
             )}
 
-            {/* Control bar: d-pad · primary verbs · ENTER/SPACE/KEYS · sheet · text field.
-                Wraps on narrow phones; the canvas keeps flex:1 either way. */}
+            {/* Control bar: verbs (d-pad + primary verbs) · basics (ESC/ENTER/SPACE/KEYS)
+                · text field. Wraps on narrow phones at group boundaries — the verb wall
+                and the basics row never split internally, so a phone can't strand a lone
+                X Z against basics (#4687). Desktop is unchanged: one row + the form line. */}
             {/* #4683 — the wood language continues down: this band is the
                 cabinet's control panel, not a web footer. Flat #0d0b08 made the bottom
                 third read as generic dark-mode web under a wood cabinet (the kingsquest
@@ -579,32 +581,40 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.07)',
               }}
             >
-              <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
-                <span />
-                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
-                <span />
-                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.left, 220)}>←</button>
-                <span />
-                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.right, 220)}>→</button>
-                <span />
-                <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.down, 220)}>↓</button>
-                <span />
+              {/* #4687 — the verb wall is one flex group so it can't be split across rows.
+                  flexShrink stays 1 (not 0) so the group can give as much width on a narrow
+                  phone as it has and wrap its own keys instead of overflowing the pad. */}
+              <div data-dos="verbs" style={{ display: 'flex', flexShrink: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
+                  <span />
+                  <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
+                  <span />
+                  <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.left, 220)}>←</button>
+                  <span />
+                  <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.right, 220)}>→</button>
+                  <span />
+                  <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.down, 220)}>↓</button>
+                  <span />
+                </div>
+
+                {keys.map((ch) => (
+                  <button key={ch} data-doskey={ch} className="dosbtn" style={cmd} onClick={() => tapLetter(ch)}>{ch}</button>
+                ))}
               </div>
 
-              {keys.map((ch) => (
-                <button key={ch} data-doskey={ch} className="dosbtn" style={cmd} onClick={() => tapLetter(ch)}>{ch}</button>
-              ))}
-
-              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
-              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>ENTER</button>
-              <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>SPACE</button>
-              <button
-                data-dos="sheet-toggle"
-                className="dosbtn"
-                aria-expanded={sheetOpen}
-                onClick={() => setSheetOpen((s) => !s)}
-                style={{ ...btn, color: sheetOpen ? '#fde68a' : '#cfc0a4', borderColor: sheetOpen ? '#a16207' : '#3d352a' }}
-              >KEYS</button>
+              {/* The basics (ESC/ENTER/SPACE/KEYS) are one flex group — never split. */}
+              <div data-dos="basics" style={{ display: 'flex', flexShrink: 0, alignItems: 'center', gap: 6 }}>
+                <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
+                <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>ENTER</button>
+                <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>SPACE</button>
+                <button
+                  data-dos="sheet-toggle"
+                  className="dosbtn"
+                  aria-expanded={sheetOpen}
+                  onClick={() => setSheetOpen((s) => !s)}
+                  style={{ ...btn, color: sheetOpen ? '#fde68a' : '#cfc0a4', borderColor: sheetOpen ? '#a16207' : '#3d352a' }}
+                >KEYS</button>
+              </div>
 
               {/* #4155 — the prompt row must never clip its placeholder mid-word.
                   minWidth covers ▶ + the full `type name / command…` placeholder

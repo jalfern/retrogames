@@ -250,6 +250,16 @@ for (const n of [1, 2, 3, 4, 5]) {
     `need≈${Math.round(phNeed)}px minWidth=${formMin}px`)
   r.check('dosshell: prompt input degrades to ellipsis, not a hard clip (#4155)',
     !!promptInput && /textOverflow:\s*'ellipsis'/.test(promptInput[1]), 'textOverflow ellipsis present')
+  // #4687 — the verb wall (d-pad + verb buttons) and the basics (ESC/ENTER/SPACE/KEYS)
+  // must be two intact flex groups inside the pad, so the pad flex-wraps at the group
+  // boundary — never stranding a lone X Z against basics on a narrow phone. Mutants:
+  // unwrap either group → the law goes red, even if the phone layout still looks fine.
+  const verbsRe = /\{?data-dos="verbs"[\s\S]{0,400}?data-dos="dpad"[\s\S]*?keys\.map/
+  const basicsRe = /\{?data-dos="basics"[\s\S]{0,900}?data-dos="sheet-toggle"/
+  const verbsGrouped = verbsRe.test(shellSrc)
+  const basicsGrouped = basicsRe.test(shellSrc)
+  r.check('dosshell: verb wall and basics are intact flex groups (#4687)',
+    verbsGrouped && basicsGrouped, `verbs=${verbsGrouped} basics=${basicsGrouped}`)
 }
 
 const until = (page, fn, secs, arg) =>
