@@ -89,6 +89,7 @@ const IceGame = () => {
         const k1 = pad(), k2 = pad()
         const evLog = []
         const parts = []
+        const lastX = [null, null] // rule 2 (#4660): x last frame, to detect a stride
         let starSeed = []
         for (let i = 0; i < 40; i++) starSeed.push([Math.random() * VIEW_W, Math.random() * VIEW_H * 0.55, Math.random() * 6])
 
@@ -260,8 +261,16 @@ const IceGame = () => {
                 ctx.stroke()
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + (b.dir > 0 ? 6 : -9), py - 2, 3, 2)
             }
-            // climbers
+            // climbers — retro anim (#4660, ART.md rule 2): the two heroes were
+            // the only things on screen that moved without animating. Pose phase
+            // rides gs.tick ONLY — a deterministic 2-frame cycle goldens can pin.
+            // Stride = parka bobs a pixel, planted boot forward, trailing boot
+            // lifts; hoist = legs scissor while a sleeved arm reaches the fist;
+            // jump tucks the knees, fall flails. Dark leather boots under the
+            // parka hem, era palette throughout.
             const COL = ['#ff4a4a', '#4ab0ff']
+            const ANIM = Math.floor(gs.tick / 6) % 2
+            const BOOTS = '#2f2a44'
             for (const c of gs.climbers) {
                 const px = c.x * CELL, py = c.y * CELL
                 const blink = c.invuln > 0 && gs.tick % 8 < 3
@@ -272,19 +281,45 @@ const IceGame = () => {
                     ctx.fillStyle = COL[c.id]; ctx.fillRect(-6, -12, 12, 12)
                     ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -16, 8, 5)
                     ctx.restore()
+                    lastX[c.id] = c.x
                     continue
                 }
-                ctx.fillStyle = COL[c.id]; ctx.fillRect(-6, -14, 12, 14)
-                ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -20, 8, 7)
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(c.id ? 0 : -4, -18, 4, 2)
+                const lp = lastX[c.id]
+                const striding = c.grounded && lp != null && Math.abs(c.x - lp.x) > 0.0005
+                const hoisting = c.climbing
+                const rising = !c.grounded && !hoisting && c.vy < -0.02
+                const flailing = !c.grounded && !hoisting && c.vy >= 0.02
+                const bob = striding && ANIM ? -1 : 0
+                ctx.fillStyle = COL[c.id]; ctx.fillRect(-6, -14 + bob, 12, 14)
+                ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -20 + bob, 8, 7)
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(c.id ? 0 : -4, -18 + bob, 4, 2)
                 ctx.fillStyle = COL[c.id === 0 ? 1 : 0]
-                ctx.fillRect(-7, -4, 3, 4); ctx.fillRect(4, -4, 3, 4)      // mittens
+                ctx.fillRect(-7, -4 + bob, 3, 4); ctx.fillRect(4, -4 + bob, 3, 4)      // mittens
+                ctx.fillStyle = BOOTS
+                if (striding) {
+                    const fwd = c.x > lp ? 1 : -1
+                    ctx.fillRect(fwd > 0 ? 1 : -6, -2, 5, 2)                      // planted
+                    ctx.fillRect(fwd > 0 ? -6 : 1, ANIM ? -4 : -2, 5, ANIM ? 4 : 2) // lifting
+                } else if (hoisting) {
+                    ctx.fillRect(-5, ANIM ? -5 : -2, 4, 3); ctx.fillRect(1, ANIM ? -2 : -5, 4, 3) // scissor
+                    ctx.fillStyle = COL[c.id]
+                    ctx.fillRect(ANIM ? 3 : -7, -19, 4, 7)                          // reaching sleeve
+                    ctx.fillStyle = '#ffe9c9'
+                    ctx.fillRect(ANIM ? 3 : -7, -22, 4, 3)                          // fist
+                } else if (rising) {
+                    ctx.fillRect(-5, -4, 4, 3); ctx.fillRect(1, -4, 4, 3)          // knees tucked
+                } else if (flailing) {
+                    ctx.fillRect(-5, -2, 4, 2); ctx.fillRect(2, -4, 4, 2)          // legs flail
+                } else if (c.grounded) {
+                    ctx.fillRect(-5, -2, 4, 2); ctx.fillRect(1, -2, 4, 2)          // at ease
+                }
                 if (c.climbing && c.punchT > 0 && (c.punchT % 4) > 1) {     // the fist
                     ctx.fillStyle = '#ffe9c9'
-                    ctx.fillRect(-2 + (Math.random() > 0.5 ? 3 : -3), -26, 4, 5)
+                    ctx.fillRect(-2 + (Math.floor(gs.tick / 4) % 2 ? 3 : -3), -26, 4, 5)
                     burst(px, py - 28, 1, '#eaf6ff')
                 }
                 ctx.restore()
+                lastX[c.id] = c.x
             }
             ctx.restore()
             for (let i = parts.length - 1; i >= 0; i--) {
