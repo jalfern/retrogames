@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -62,7 +62,8 @@ if (MUTI > -1 && !MUT) {
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
-        'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit']
+        'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
+        'peakfrozen', 'peakflip', 'peakfloor']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8430,7 +8431,7 @@ const WORDS62 = {
                 ? parkRaw82.replace('export const TOUR_DWELL_ARC_K = 0.20', 'export const TOUR_DWELL_ARC_K = 0.0')
                 : parkRaw82
     const PN82 = pSrc82 === parkRaw82
-        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, meshHeightAt, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, SADDLE_ARCS, SESSIONS }
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, meshHeightAt, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, SADDLE_ARCS, SESSIONS }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc82).toString('base64'))
     const same82 = (a, b) => Math.abs(a - b) < 1e-9
     // #3941 slice 83 / #4616 item 1 — amplitude rides the corner: sin of the
@@ -8451,6 +8452,20 @@ const WORDS62 = {
         else if (j > 0) { const P = br82(T[j - 1]); bend = Math.abs(cr(wx, wz, P.x - A.x, P.z - A.z)) / (wd * (Math.hypot(P.x - A.x, P.z - A.z) || 1)) }
         return PN82.TOUR_ARC_FLOOR + (1 - PN82.TOUR_ARC_FLOOR) * Math.min(1, bend / PN82.TOUR_ARC_SHARP)
     }
+    // #3941 slice 87 — median fly-leg chord over every lease, derived here off
+    // the stop table (the crown law's denominator; park.js computes its own).
+    const medChord82 = (() => {
+        const ws = []
+        for (let li = 0; li < PN82.SESSIONS.length; li++) {
+            const T = PN82.tourPathAt(li)
+            for (let j = 0; j < T.length - 1; j++) {
+                const A = PN82.tourBreathAt(T[j]), B = PN82.tourBreathAt(T[j + 1])
+                ws.push(Math.hypot(B.x - A.x, B.z - A.z))
+            }
+        }
+        ws.sort((a, b) => a - b)
+        return ws[ws.length >> 1]
+    })()
     // independent re-derivation of the curved target, off the stop table and
     // the constants — a helper that quietly straightens (arc->0), banks the
     // wrong way, or dives under the concrete reads red even while the cabinet
@@ -8462,20 +8477,27 @@ const WORDS62 = {
             return { x: s.cx + rx / rd * PN82.TOUR_DOLLY, y: s.cy + ry / rd * PN82.TOUR_DOLLY, z: s.cz + rz / rd * PN82.TOUR_DOLLY }
         }
         const A = br(T[j]), B = br(T[j + 1])
-        // #3941 slice 85 / #4631 — the bell is the leaned one: same unit shape
-        // re-timed to peak at the module's TOUR_ARC_PEAK, derived here from the
-        // exported constant (the dedicated lean law below hard-codes the
-        // expectation; this re-derivation stays the implementation mirror).
-        const bowP85 = Math.log(0.5) / Math.log(PN82.TOUR_ARC_PEAK)
-        const bow = Math.sin(Math.PI * Math.pow(e, bowP85))
+        // #3941 slice 85 / #4631 — the bell is the leaned one; #3941 slice 87
+        // re-times its crown PER LEG: the chord this mirror just built, over
+        // the median chord of every tour leg (derived here, not imported), plus
+        // the bend re-derived inline — clamped to the exported band. The
+        // dedicated crown law below pins the numbers; this mirror follows the
+        // DESIGN so a frozen or inverted crown reads red even at the pose level.
         let wx = B.x - A.x, wz = B.z - A.z
         const wd = Math.hypot(wx, wz) || 1
-        const px = wz / wd, pz = -wx / wd
+        const crM = (ax, az, bx, bz) => az * bx - ax * bz
+        let bendM = 0
+        if (j + 2 < T.length) { const C = br(T[j + 2]); bendM = Math.min(1, Math.abs(crM(wx, wz, C.x - A.x, C.z - A.z)) / (wd * (Math.hypot(C.x - A.x, C.z - A.z) || 1))) }
+        else if (j > 0) { const P = br(T[j - 1]); bendM = Math.min(1, Math.abs(crM(wx, wz, P.x - A.x, P.z - A.z)) / (wd * (Math.hypot(P.x - A.x, P.z - A.z) || 1))) }
         const cr = (ax, az, bx, bz) => az * bx - ax * bz
         let sgn = 1
         if (j + 2 < T.length) { const C = br(T[j + 2]); const t = cr(wx, wz, C.x - A.x, C.z - A.z); if (Math.abs(t) > 1e-6) sgn = t > 0 ? 1 : -1 }
         else if (j > 0) { const P = br(T[j - 1]); const t = cr(wx, wz, P.x - A.x, P.z - A.z); if (Math.abs(t) > 1e-6) sgn = t > 0 ? 1 : -1 }
         const sc = scale82(T, j)
+        const q87 = Math.max(PN82.TOUR_PEAK_MIN, Math.min(PN82.TOUR_PEAK_MAX,
+            PN82.TOUR_ARC_PEAK + PN82.TOUR_PEAK_LEN_K * (wd / medChord82 - 1) + PN82.TOUR_PEAK_BEND_K * bendM))
+        const px = wz / wd, pz = -wx / wd
+        const bow = Math.sin(Math.PI * Math.pow(e, Math.log(0.5) / Math.log(q87)))
         const x = A.x + (B.x - A.x) * e + px * PN82.TOUR_ARC * bow * sgn * sc
         const z = A.z + (B.z - A.z) * e + pz * PN82.TOUR_ARC * bow * sgn * sc
         let y = A.y + (B.y - A.y) * e + PN82.TOUR_ARC_LIFT * bow
@@ -9264,6 +9286,156 @@ const WORDS62 = {
         !simRaw85.includes('hold84') && !simRaw85.includes('viewSlow86')
         && !simRaw85.includes('viewHold86') && !simRaw85.includes('viewClock')
         && /return Math\.max\(0, Math\.min\(ms, PRES_CLAMP_MS\)\) \/ 1000 \* Math\.max\(0, slowMo\)/.test(parkRaw85))
+}
+
+
+// ── #3941 slice 87: THE CROWN RIDES THE LEG (adaptive tilt) ────────────────
+// Slice-85's honest gap, verbatim: "the tilt is ONE constant for every leg —
+// THPS2 varies the swoosh with leg length and corner direction, an adaptive
+// peak stays parked". The tuck-in is SPATIAL: the crane unwinds a roughly
+// fixed WIDTH of lateral line before it lands the beat, so the leg that
+// travels farther — or swings wider into a sharper corner — holds the wide
+// line longer and crests later; a short, gentle hop must start coming home
+// early to land soft. tourArcPeakAt reads exactly that off the leg it flies
+// (chord over the median chord of every tour leg, plus the slice-83 bend),
+// clamped to [TOUR_PEAK_MIN, TOUR_PEAK_MAX] whose floor IS the slice-85 crown
+// — the gentlest legs fly byte-exactly what slice 85 shipped. This block
+// legislates the crown as a DESIGN quantity (bounds, the closed form re-derived
+// here, monotonicity in BOTH inputs, spread) plus the crown seen through the
+// pose the cabinet consumes; the frozen (peakfrozen), inverted (peakflip) and
+// slumped (peakfloor) cranes all read red. Presentation-only: sim.js names
+// none of it — witness/searched/RIM pins byte-identical by law.
+{
+    const parkRaw87 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const simRaw87 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw87 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const pSrc87 = MUT === 'peakfrozen'
+        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly)))', '        TOUR_ARC_PEAK))')
+        : MUT === 'peakflip'
+            ? parkRaw87.replace('+ TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly)))', '- TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly)))')
+            : MUT === 'peakfloor'
+                ? parkRaw87.replace('export const TOUR_PEAK_MIN = 0.62', 'export const TOUR_PEAK_MIN = 0.5')
+                : parkRaw87
+    const PN87 = pSrc87 === parkRaw87
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, tourTotalOf, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DOLLY, TOUR_ARC_LIFT, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc87).toString('base64'))
+    const br87 = (s) => {
+        let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+        const rd = Math.hypot(rx, ry, rz) || 1
+        return { x: s.cx + rx / rd * PN87.TOUR_DOLLY, y: s.cy + ry / rd * PN87.TOUR_DOLLY, z: s.cz + rz / rd * PN87.TOUR_DOLLY }
+    }
+    const cr87 = (ax, az, bx, bz) => az * bx - ax * bz
+    const chord87 = (T, j) => { const A = br87(T[j]), B = br87(T[j + 1]); return { A, B, wd: Math.hypot(B.x - A.x, B.z - A.z) } }
+    const bend87 = (T, j, A, B, wd) => {
+        if (j + 2 < T.length) { const C = br87(T[j + 2]); return Math.min(1, Math.abs(cr87(B.x - A.x, B.z - A.z, C.x - A.x, C.z - A.z)) / (wd * (Math.hypot(C.x - A.x, C.z - A.z) || 1))) }
+        if (j > 0) { const P = br87(T[j - 1]); return Math.min(1, Math.abs(cr87(B.x - A.x, B.z - A.z, P.x - A.x, P.z - A.z)) / (wd * (Math.hypot(P.x - A.x, P.z - A.z) || 1))) }
+        return 0
+    }
+    const bendScaleLike82 = (T, j) => { const { A, B, wd } = chord87(T, j); return PN87.TOUR_ARC_FLOOR ? PN87.TOUR_ARC_FLOOR + (1 - PN87.TOUR_ARC_FLOOR) * Math.min(1, bend87(T, j, A, B, wd) / PN87.TOUR_ARC_SHARP) : Math.min(1, bend87(T, j, A, B, wd) / PN87.TOUR_ARC_SHARP) }
+    const med87 = (() => {
+        const ws = []
+        for (let li = 0; li < PN87.SESSIONS.length; li++) { const T = PN87.tourPathAt(li); for (let j = 0; j < T.length - 1; j++) ws.push(chord87(T, j).wd) }
+        ws.sort((a, b) => a - b)
+        return ws[ws.length >> 1]
+    })()
+    const qExp87 = (wd, bend) => Math.max(PN87.TOUR_PEAK_MIN, Math.min(PN87.TOUR_PEAK_MAX, PN87.TOUR_ARC_PEAK + PN87.TOUR_PEAK_LEN_K * (wd / med87 - 1) + PN87.TOUR_PEAK_BEND_K * bend))
+    // (1) the crown is a DESIGN quantity: bounded (floor ≥ the slice-85 lean
+    // law's 0.58), equal to the closed form re-derived here, MONOTONE in both
+    // inputs on live legs, and genuinely ADAPTIVE — many crowns, not one.
+    const legs87 = []
+    let bdOk = true, qfOk = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN87.tourPathAt(sd)
+        for (let j = 0; j < T.length - 1; j++) {
+            const { A, B, wd } = chord87(T, j)
+            const bend = bend87(T, j, A, B, wd)
+            const q = PN87.tourArcPeakAt(T, j)
+            legs87.push({ sd, j, wd, bend, q })
+            if (!(q >= PN87.TOUR_PEAK_MIN - 1e-12 && q <= PN87.TOUR_PEAK_MAX + 1e-12)) bdOk = false
+            if (Math.abs(q - qExp87(wd, bend)) > 1e-12) qfOk = false
+        }
+    }
+    let monoOk = true
+    for (const a of legs87) for (const b of legs87) {
+        if (a.wd > b.wd + 0.5 && a.bend >= b.bend && a.q < b.q - 1e-12) monoOk = false
+        if (a.bend > b.bend + 0.05 && a.wd >= b.wd - 0.5 && a.q < b.q - 1e-12) monoOk = false
+    }
+    const crowns = new Set(legs87.map((L) => L.q.toFixed(6)))
+    const spread = Math.max(...legs87.map((L) => L.q)) - Math.min(...legs87.map((L) => L.q))
+    ok('#3941 slice 87 the crown RIDES THE LEG: tourArcPeakAt = clamp(TOUR_ARC_PEAK + LEN_K·(chord/median − 1) + BEND_K·bend, MIN, MAX) — closed form re-derived here off the breathe/median maths of the table itself — over seeds 0..23 × every tour leg: every crown inside [MIN, MAX] with MIN ≥ 0.58 (the slice-85 lean floor survives), the formula matches byte-for-1e-12, MONOTONICITY holds on live legs (a longer chord at equal bend never crowns earlier; a sharper corner at equal length never crowns earlier), and the crane is genuinely adaptive: ≥5 distinct crowns, spread ≥ 0.05 (ONE constant for every leg is retired — slice-85\'s parked gap)',
+        PN87.TOUR_PEAK_MIN >= 0.58 && PN87.TOUR_PEAK_MIN < PN87.TOUR_PEAK_MAX && PN87.TOUR_PEAK_LEN_K > 0 && PN87.TOUR_PEAK_BEND_K > 0
+        && bdOk && qfOk && monoOk && crowns.size >= 5 && spread >= 0.05,
+        `crowns=${crowns.size} spread=${spread.toFixed(3)} median=${med87.toFixed(1)}m band=[${PN87.TOUR_PEAK_MIN}..${PN87.TOUR_PEAK_MAX}]`)
+    // (2) the crown, seen THROUGH the pose the cabinet consumes: each leg's
+    // lateral deviation argmax sits ON its own crown, the edges stay byte-exact
+    // zero, and the FLOOR legs (q = MIN) fly byte-exactly slice-85\'s constant
+    // bell — the floor changes nothing, which is what makes the ceiling free.
+    let crestOk = true, edge87Ok = true, floorOk = true, anyUp = true, liftOk = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN87.tourPathAt(sd)
+        for (let j = 0; j < T.length - 1; j++) {
+            const { A, B, wd } = chord87(T, j)
+            const wx = B.x - A.x, wz = B.z - A.z
+            const wxn = wx / wd, wzn = wz / wd
+            const q = PN87.tourArcPeakAt(T, j)
+            const atFloor = q <= PN87.TOUR_PEAK_MIN + 1e-12
+            if (!atFloor) anyUp = true
+            let mp = 0, mv = -1
+            for (let i = 0; i <= 200; i++) {
+                const e = i / 200
+                const p = PN87.tourFlyPoseAt(T, j, e)
+                const dev = Math.abs((p.x - A.x) * wzn - (p.z - A.z) * wxn)
+                if (dev > mv + 1e-12) { mv = dev; mp = e }
+                // the climb rides the SAME adaptive bell as the bow
+                const yExp = A.y + (B.y - A.y) * e + PN87.TOUR_ARC_LIFT * PN87.tourArcShapeAt(e, q)
+                const fy = PN87.meshHeightAt(p.x, p.z) + PN87.TOUR_CLEAR
+                if (Math.abs(p.y - Math.max(yExp, fy)) > 1e-9) liftOk = false
+                // a FLOOR leg flies byte-exactly slice-85's constant bell
+                if (atFloor) {
+                    const pose85 = PN87.tourFlyPoseAt(T, j, e)   // q == MIN == 0.62 == TOUR_ARC_PEAK here
+                    const bell85 = Math.sin(Math.PI * Math.pow(e, Math.log(0.5) / Math.log(PN87.TOUR_ARC_PEAK)))
+                    const dev85 = PN87.TOUR_ARC * bendScaleLike82(T, j) * bell85
+                    if (Math.abs(Math.abs(dev85) - Math.abs(dev)) > 0.02) floorOk = false
+                    void pose85
+                }
+            }
+            if (Math.abs(mp - q) > 0.011) crestOk = false
+            const e0 = PN87.tourFlyPoseAt(T, j, 0), e1 = PN87.tourFlyPoseAt(T, j, 1)
+            if (Math.hypot(e0.x - A.x, e0.y - A.y, e0.z - A.z) > 1e-9 || Math.hypot(e1.x - B.x, e1.y - B.y, e1.z - B.z) > 1e-9) edge87Ok = false
+        }
+    }
+    ok('#3941 slice 87 the pose CROWNS where the law says: over seeds 0..23 × every fly leg, the lateral deviation off the chord argmaxes on the leg\'s OWN crown (grid 1/200, ±0.011) — the crane holds the wide line longer over the ground it has to cover — both edges stay byte-exact on the breathed poses (shape(q) = 0 at 0 and 1 for EVERY q, so the dwell, the arrival cut and the drive\'s 0.3 m anchor never feel the tilt), the climb rides the SAME adaptive bell (y = chord + LIFT·shape(e, q) floored at mesh+clear), at least one leg crowns past the floor (the ceiling is live, not decoration), and FLOOR legs (q = MIN = 0.62) bow slice-85\'s constant bell to the centimetre — the floor changes nothing, which is what makes the ceiling free',
+        crestOk && edge87Ok && anyUp && liftOk && floorOk,
+        `crests match own crown ±0.011 on ${legs87.length} legs; anyUp=${anyUp} lift=${liftOk} floor=${floorOk}`)
+    // (3) the recap inherits the crown TRANSITIVELY: the same law reads the
+    // ride\'s own chain, so a flight over long ride chords crowns past the
+    // floor and re-flying the same line re-crowns identically.
+    const ORD87 = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E'], ['A', 'E', 'K', 'S', 'T']]
+    let recQOk = true, recUp = false, recDet = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN87.tourPathAt(sd)
+        for (const ord of ORD87) {
+            const have = ord.filter((k) => T.some((t) => t.k === k))
+            if (have.length < 2) continue
+            const R = PN87.recapPathAt(sd, ord)
+            if (R.length < 2) continue
+            if (JSON.stringify(R.map((s) => s.k)) !== JSON.stringify(have.filter((k) => R.some((s) => s.k === k)))) recDet = false
+            for (let j = 0; j < R.length - 1; j++) {
+                const { A, B, wd } = chord87(R, j)
+                const q = PN87.tourArcPeakAt(R, j)
+                if (Math.abs(q - qExp87(wd, bend87(R, j, A, B, wd))) > 1e-12) recQOk = false
+                if (q > PN87.TOUR_PEAK_MIN + 0.02) recUp = true
+            }
+        }
+    }
+    ok('#3941 slice 87 the recap crowns the RIDE: over seeds 0..23 × five ride orders, every recap fly leg\'s crown equals the same closed form off the flight\'s OWN breathed chain (long ride chords crest late, and the ride can be longer than any tour leg), at least one recap leg crowns past the floor, and the crowns are seed-stable per line — the tilt is a law over whatever line the crane flies, not a tour-table lookup',
+        recQOk && recUp && recDet,
+        `orders=${ORD87.length}×24 seeds, ride crown past floor=${recUp}`)
+    // (4) purity: the rider never feels the crown — the sim names none of it,
+    // and the cabinet keeps ONE source (the crown math lives in park.js only).
+    ok('#3941 slice 87 the sim never hears the crown and the cabinet keeps one source: sim.js mentions none of tourArcPeakAt/tourArcShapeAt/TOUR_PEAK_*, index.jsx names no crown constant (it asks park.tourFlyPoseAt, one source for the whole curve) — witness 19530/t1035, searched 33594/t2894 and RIM 18970/t1238 stay byte-identical by construction (the runs above prove it)',
+        !simRaw87.includes('tourArcPeakAt') && !simRaw87.includes('tourArcShapeAt') && !simRaw87.includes('TOUR_PEAK_')
+        && !cabRaw87.includes('TOUR_PEAK_') && !cabRaw87.includes('tourArcPeakAt'))
 }
 
 

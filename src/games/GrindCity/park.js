@@ -588,8 +588,8 @@ export const TOUR_ARC_SHARP = 0.5    // sin of the corner where the bow goes ful
 // never feel it), monotone up-then-down, never above 1. Both previews consume
 // it through tourFlyPoseAt; the slice-83 sharpness scale multiplies on top.
 export const TOUR_ARC_PEAK = 0.62
-const ARC_SHAPE_P = Math.log(0.5) / Math.log(TOUR_ARC_PEAK)
-export const tourArcShape = (e) => Math.sin(Math.PI * Math.pow(e, ARC_SHAPE_P))
+export const tourArcShapeAt = (e, q) => Math.sin(Math.PI * Math.pow(e, Math.log(0.5) / Math.log(q)))
+export const tourArcShape = (e) => tourArcShapeAt(e, TOUR_ARC_PEAK)
 export const TOUR_DWELL_MAX = 1.0    // s, the per-stop ceiling (slice-72 clock band)
 export const TOUR_DWELL_ARC_K = 0.20 // s of extra hold per radian of paint arc
 // #3941 slice 83 — SETTLING DWELL (#4616 item 2): the PAINT arc is not why
@@ -797,9 +797,51 @@ export const tourArcBendAt = (stops, j, dolly = TOUR_DOLLY) => {
 }
 export const tourArcScaleAt = (stops, j, dolly = TOUR_DOLLY) =>
     TOUR_ARC_FLOOR + (1 - TOUR_ARC_FLOOR) * Math.min(1, tourArcBendAt(stops, j, dolly) / TOUR_ARC_SHARP)
+// #3941 slice 87 — ADAPTIVE CROWN: the slice-85 bell crowned every leg at the
+// SAME e = TOUR_ARC_PEAK, and its own honest gap named what stayed parked:
+// "the tilt is ONE constant for every leg — THPS2 varies the swoosh with leg
+// length and corner direction". The tuck-in is a SPATIAL manoeuvre: the crane
+// unwinds a roughly fixed width of lateral line before it lands the beat, so
+// the leg that travels farther (or swings wider into a sharper corner) holds
+// the wide line LONGER and crests later; a short, gentle hop must start coming
+// home early to land soft. tourArcPeakAt reads exactly that off the leg it
+// flies — chord of the breathed poses over the median chord of every tour leg
+// (measured: 8.1–49.5 m, median 25.1 across the three leases) plus the
+// slice-83 bend the sign already reads — clamped to [TOUR_PEAK_MIN,
+// TOUR_PEAK_MAX]. The floor IS the slice-85 crown, so the gentlest legs fly
+// byte-exactly what slice 85 shipped and the lean law's ≥0.58 floor holds
+// untouched; the ceiling 0.72 keeps the tuck real (the drive's back-loading
+// mirror, lag k 0.45 @ 60 fps: const 1.86 mean → adaptive 2.51, and NO leg
+// below the const baseline at 10/30/60 fps). The direction the bank leans is
+// still tourArcSignAt's own; this law only answers WHEN, per leg.
+export const TOUR_PEAK_LEN_K = 0.10   // crown shift per unit of leg-length ratio
+export const TOUR_PEAK_BEND_K = 0.08  // crown shift per unit of corner sharpness (0..1)
+export const TOUR_PEAK_MIN = 0.62     // = the slice-85 crown: the floor changes nothing
+export const TOUR_PEAK_MAX = 0.72
+// median fly-leg chord over every lease, computed once at load (seed li lands
+// on lease li — the same modulo the tour itself uses).
+const tourChordMedian = (() => {
+    const ws = []
+    for (let li = 0; li < SESSIONS.length; li++) {
+        const T = tourPathAt(li)
+        for (let j = 0; j < T.length - 1; j++) {
+            const A = tourBreathAt(T[j]), B = tourBreathAt(T[j + 1])
+            ws.push(Math.hypot(B.x - A.x, B.z - A.z))
+        }
+    }
+    ws.sort((a, b) => a - b)
+    return ws[ws.length >> 1]
+})()
+export const TOUR_LEN_REF = tourChordMedian
+export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
+    const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
+    const wd = Math.hypot(B.x - A.x, B.z - A.z)
+    return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly)))
+}
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
-    const bow = tourArcShape(e)   // #3941 slice 85 / #4631 — the leaned bell (peak at TOUR_ARC_PEAK)
+    const bow = tourArcShapeAt(e, tourArcPeakAt(stops, j, dolly))   // #3941 slice 87 — the crown rides the leg
     let wx = B.x - A.x, wz = B.z - A.z
     const wd = Math.hypot(wx, wz) || 1
     const px = wz / wd, pz = -wx / wd                    // horizontal perpendicular of the crane chord

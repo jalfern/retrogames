@@ -4732,3 +4732,64 @@ while `specialT` burns) — no drive yet rides a REAL SPECIAL run into replay to
 watch a card timer halve mid-tape (the tape shares the single derived `pdt84`,
 same code, different trigger); `stepLife`'s city life rides `clock`, which now
 stands still during a hold — a paused plaza is a silent plaza, by design.
+### Slice 87 — THE CROWN RIDES THE LEG (#3941 #4640)
+
+Slice-85's honest gap, taken verbatim: "the tilt is ONE constant for every
+leg — THPS2 varies the swoosh with leg length and corner direction, an
+adaptive peak stays parked". This slice parks no more.
+
+**The design.** The tuck-in — the crane unwinding its lateral swing before it
+lands the composed frame — is a SPATIAL manoeuvre: it eats a roughly fixed
+WIDTH of line, not a fixed fraction of time. So the leg that travels farther
+must hold the wide line longer to have the same room to settle, and the leg
+that banks into a sharper corner swings wider and needs the same. One crown
+for every leg therefore lands the beat late on long flights and early on
+short ones. `park.tourArcPeakAt(stops, j)` reads both axes off the leg it
+flies — the chord of the two breathed poses over the median chord of every
+tour leg (measured: 8.1–49.5 m, median 25.1 across the three leases), plus
+the slice-83 bend `tourArcBendAt` already computes — and re-times the unit
+bell to that crown: `q = clamp(TOUR_ARC_PEAK + 0.10·(chord/25.1 − 1) +
+0.08·bend, 0.62, 0.72)`, consumed as `tourArcShapeAt(e, q)`
+(`sin(π·e^p)`, `p = ln 0.5/ln q`, unit height, zero at BOTH edges for every
+q). `tourFlyPoseAt` asks per leg; the recap inherits transitively, so a ride
+that flies 45 m chords crests late whether the attract planned it or not.
+
+**Why the floor is 0.62:** the band's floor IS the slice-85 crown, so the
+gentlest legs fly byte-exactly what slice 85 shipped (law: floor legs bow the
+constant bell to the centimetre), the lean law's `≥ 0.58` floor survives
+untouched, and every adaptation is a late-leaning EXTRA, never a regression.
+Calibration against the lagged-camera mirror (k 0.45 per frame, 10/30/60 fps): the constant crown back-loads the drive's lateral
+deviation at mean **1.86** @60 fps; the adaptive crown lands at **2.51** and
+NO leg measures below the constant baseline at any sampled frame rate — the
+player sees a crane that leans harder exactly where the camera has ground to
+cover. Ceiling 0.72 keeps the tuck real (a crown at the door leaves no unwind).
+
+**Harness:** `grindcheck` +4 SLICE87 laws — the crown as a design quantity
+(closed form re-derived here off the table's own breathe/median maths, bounds
+with `MIN ≥ 0.58`, monotone in BOTH inputs on live legs, ≥5 distinct crowns
+with spread ≥0.05); the crown through the pose (deviation argmaxes on the
+leg's own crown ±0.011 on all 96 legs, edges byte-exact zero, the climb rides
+the same adaptive bell, floor legs = slice-85's bell, ceiling legs live); the
+recap crowns the RIDE (same law over five ride orders × 24 seeds, ride crowns
+past the floor); and purity (`sim.js` deaf, `index.jsx` names no crown
+constant — one source). Mutants: `peakfrozen` (crown frozen to the constant)
+and `peakflip` (sharper corners crest EARLIER) and `peakfloor` (band slumps
+to 0.5) all caught. The slice-82/83 pose mirror re-grounded to the adaptive
+crown (derived independently from the exported constants + its own median),
+not weakened. `grindarcdrive` +1 leg: the LIVE camera's deviation argmax
+rides each leg's crown read through the cabinet's smoothstep clock —
+`q̂ = smoothstep⁻¹(q)` (a design 0.72 crests at clock 0.65; the ease
+compresses, the camrig only lags). The leg earned its keep before shipping:
+the first draft compared against the raw design crown and read
+`0.72 → 1.00`, which is how we found that the drive's leg-clock must start
+after the stop's dwell (`BN[i]` marks the ARRIVAL, not the fly).
+Pins byte-standing: witness 19530/t1035, searched 33594/t2894,
+RIM 18970/t1238 — the sim never hears the crown.
+
+Honest gaps left: the crown law reads chord and bend, not the word the leg
+carries — THPS2 also slows the sweep over a busy corner (a dwell-coupled
+crown, `dwellSec` feeding `q`, stays parked); `TOUR_PEAK_LEN_K/BEND_K` are
+hand-calibrated constants, not learned from the lease geometry; the drive's
+back-load thresholds keep slice-85's values (the adaptive crane pays MORE
+than they cost — raising `leg-mean ≥ 1.8` is the next tightening now that the
+crest leg pins the WHEN live).
