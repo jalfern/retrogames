@@ -630,6 +630,20 @@ const GrindCityGame = () => {
         // (park.leaseMoversAt, cached per seed), the legend's life past the card,
         // and the trench-as-next flag the GAP line breathes on.
         let moversRun = null, moversRunSeed = null, moversTeachT = 0, nxGap74 = false
+        // #3941 slice 76 — CHIP TICK: the breath's own voice. `breath76` is the
+        // token the chip is breathing for (K/S/A/T/E, 'GAP', or null when the
+        // breath is off-screen); when a live token hands to ANOTHER live token
+        // mid-run the tick sounds — a moving breath is heard, not just seen.
+        // null→token is not a handoff (the card just named it, and the arm beat
+        // already said the lease), token→null is not one either (nothing left to
+        // name; the gap bank has its own chime). `tickN76` counts the run's
+        // ticks (one per letter bank, max five) and `tickTok76` names where the
+        // breath landed. View-loop state — sim.js never sees it, both pins hold.
+        let breath76 = null, tickN76 = 0, tickTok76 = null
+        // The climb: G5 A5 B5 D6 E6 — one note per handoff, ride order, so the
+        // scoreboard rises as the line fills and its top note is the E→GAP
+        // call ("trench ahead"). Five letters, five handoffs, no sixth note.
+        const TICK76 = [784, 880, 988, 1175, 1319]
         // #3941 slice 72 — PREVIEW FLIGHT state (view-loop only, card-time —
         // the lease-card lineage: the sim never sees it, both pins byte-stable).
         // The attract opens with the THPS park tour: the crane visits all five
@@ -901,6 +915,10 @@ const GrindCityGame = () => {
             // volume — it must not fight the run-mode start blip below.
             audioController.playTone(392, 0.07, 'triangle', 0.05)
             audioController.playTone(587, 0.1, 'triangle', 0.05, 0.08)
+            // #3941 slice 76 — CHIP TICK: the climb restarts with the line —
+            // fresh lease, silent breath, zero ticks (a new run never inherits
+            // the last line's scoreboard voice).
+            breath76 = null; tickN76 = 0; tickTok76 = null
             // #3941 slice 64 — and the park repaints the fresh lease: opacity
             // snaps to full so the words are crisp with the card, not creeping
             // in behind it (attract may have ridden some of them away). Banked
@@ -1743,6 +1761,27 @@ const GrindCityGame = () => {
             // steered == painted == pulsed).
             nxGap74 = !!nxT && nxT.kind === 'gap' && vst.phase === 'play'
             if (vst.phase === 'play' && moversRunSeed !== vst.seed) { moversRunSeed = vst.seed; moversRun = leaseMoversAt(vst.seed) }
+            // #3941 slice 76 — CHIP TICK: name this frame's breath token with
+            // the SAME gates the boxes breathe on (play screen, card retired;
+            // the letter the arrow names, else the trench while it still pays),
+            // then speak the handoff: a live token moving to another live token
+            // is the breath crossing the line to the next objective — one soft
+            // sine tick, climbing the five-note table by tick count (the index
+            // clamps, so even a resumed state can't walk off the table). The
+            // bank's own 1046 ping still leads; this is the scoreboard
+            // answering "here next" under it. Both null-gates hold: the card's
+            // first light and the all-banked silence stay mute.
+            const cur76 = screenRef.current === 'play' && leaseCallT <= 0
+                ? (nxK71 !== null ? nxK71 : (nxGap74 && !st.gapDone ? 'GAP' : null))
+                : null
+            if (cur76 !== breath76) {
+                if (cur76 !== null && breath76 !== null) {
+                    tickN76 += 1
+                    tickTok76 = cur76
+                    audioController.playTone(TICK76[Math.min(tickN76 - 1, TICK76.length - 1)], 0.07, 'sine', 0.055)
+                }
+                breath76 = cur76
+            }
             wds64.forEach((W, j) => {
                 const d = deckWords[j]
                 // #3941 slice 67 — the plate's five v-rows fan by the measured
@@ -2317,6 +2356,11 @@ const GrindCityGame = () => {
                     gap: screenRef.current === 'play' && leaseCallT <= 0 && nxGap74,
                     teach: Math.round(moversTeachT * 1000) / 1000,
                     card: leaseCallT > 0,
+                    // #3941 slice 76 — CHIP TICK view: how many handoff ticks
+                    // this line has spent and where the breath last landed
+                    // (letter key / 'GAP' / null), so legs count the voice
+                    // against REAL banks instead of trusting the wiring.
+                    ticks: tickN76, tickTok: tickTok76,
                     movers: moversRun ? moversRun.map(Boolean) : null }),
                 // #3941 slice 72 — PREVIEW FLIGHT view for drive legs: is the
                 // crane flying, which stop it's at, the stop names (k:word), and
