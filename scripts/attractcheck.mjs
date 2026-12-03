@@ -208,7 +208,12 @@ const REACT_TITLES = [
         jsx: 'src/games/Tetris/index.jsx',
         mf: 'src/games/Tetris/attract.js',
         import: '../src/games/Tetris/attract.js',
-        slot: '<AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />',
+        // #4584 — the slot reads the FULL attract cycle (six rules facts,
+        // then the WATCH door, then the B/setup door) via ATTRACT_TEXTS,
+        // not the bare MESSAGES export. `copy` tells the shared checks and
+        // mutants which slot expression the slot pins.
+        copy: 'ATTRACT_TEXTS',
+        slot: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />',
         dimFrom: 'absolute inset-0 bg-black/40',
         blinkFrom: `animate-pulse text-cyan-300">{PRESS}</p>`,
         wrap: `    'SCORE 40 / 100 / 300 / 1200 × LEVEL',\n`,
@@ -393,7 +398,7 @@ const MUTANTS = [
 
 const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV/.test(m.file)).map((m) => m.file)
 
-async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom }) {
+async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, copy = 'MESSAGES' }) {
     const { MESSAGES, PRESS } = await import(spec)
     console.log(`attract (rule 6) — ${label}`)
     if (!Array.isArray(MESSAGES) || typeof PRESS !== 'string') {
@@ -417,7 +422,7 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
         `${(block.match(/<AttractMessage/g) || []).length}`)
     ok((block.match(/<p\b/g) || []).length === 1, `${label}: only the press prompt is a raw paragraph (no stacked rules)`,
         `${(block.match(/<p\b/g) || []).length}`)
-    ok(block.includes('{MESSAGES}'), `${label}: the attract reads copy from the shared module`)
+    ok(block.includes(`{${copy}}`) && block.includes(`messages={${copy}}`), `${label}: the attract reads copy from the shared module (${copy})`)
     ok(block.includes('{PRESS}'), `${label}: the press prompt comes from the shared module`)
     ok(block.includes('animate-pulse'), `${label}: the press prompt blinks`)
     // When a label pins its veil (dimFrom), audit the pin itself — a generic
@@ -432,8 +437,8 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
 
     if (process.argv.includes('--mutate')) {
         const mutants = [
-            ['the slot pins one message (never cycles)', jsxPath, 'messages={MESSAGES}', 'messages={[MESSAGES[0]]}'],
-            ['a second rules slot stacks over the demo', jsxPath, slot, `${slot}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
+            ['the slot pins one message (never cycles)', jsxPath, `messages={${copy}}`, `messages={[${copy}[0]]}`],
+            ['a second rules slot stacks over the demo', jsxPath, slot, `${slot}\n                    <AttractMessage className="text-white/70" messages={${copy}} />`],
             ['the demo stops dimming', jsxPath, dimFrom || 'bg-black/55',
                 (dimFrom || 'bg-black/55').replace(/\/\d+$/, '/0')],
             ['the press prompt stops blinking', jsxPath, blinkFrom || 'animate-pulse',
