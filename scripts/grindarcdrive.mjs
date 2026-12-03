@@ -731,18 +731,21 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
     await page.evaluate(() => {
-        const A = { stops: {}, raf: 0, blipAt1: null, last: null }
+        const A = { stops: {}, raf: 0, blipAt1: null, last: null, flyDmin: 9, flyDmax: -9 }
         window.__gc77 = A
         const step = () => {
             const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
-            if (t && t.on && t.dwell === 1 && t.near && t.frame) {
-                if (t.i === 0 && A.blipAt1 === null) A.blipAt1 = t.blips
-                A.last = [t.i, t.blips]
-                const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9 })
-                rec.dmin = Math.min(rec.dmin, t.dolly); rec.dmax = Math.max(rec.dmax, t.dolly)
-                const nf = t.near[t.i], lf = t.frame[t.i]
-                rec.nmin = Math.min(rec.nmin, nf); rec.nmax = Math.max(rec.nmax, nf)
-                rec.gmin = Math.min(rec.gmin, nf - lf)
+            if (t && t.on && t.near && t.frame) {
+                if (t.dwell === 0) { A.flyDmin = Math.min(A.flyDmin, t.dolly); A.flyDmax = Math.max(A.flyDmax, t.dolly) }
+                if (t.dwell === 1) {
+                    if (t.i === 0 && A.blipAt1 === null) A.blipAt1 = t.blips
+                    A.last = [t.i, t.blips]
+                    const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9 })
+                    rec.dmin = Math.min(rec.dmin, t.dolly); rec.dmax = Math.max(rec.dmax, t.dolly)
+                    const nf = t.near[t.i], lf = t.frame[t.i]
+                    rec.nmin = Math.min(rec.nmin, nf); rec.nmax = Math.max(rec.nmax, nf)
+                    rec.gmin = Math.min(rec.gmin, nf - lf)
+                }
             }
             A.raf = requestAnimationFrame(step)
         }
@@ -750,12 +753,11 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     })
     await page.waitForFunction(() => Object.keys(window.__gc77.stops).length >= 4, { timeout: 90000 }).catch(() => {})
     const B = await page.evaluate(() => { const { raf, ...R } = window.__gc77; return R })
-    const vs77 = Object.entries(B.stops).filter(([, r]) => r.dmax >= 0.9)   // dwells caught at full breath
-    r.check('#3941 slice 77 the real camera buys bottom margin (#4555 item 1): every visited dwell reaches dolly ≥ 0.9 (some ≥ 0.9 from a start ≤ 0.5 — the crane eases OUT, it doesn\'t snap), and at full breath the plate near edge holds ≤ 0.87 of viewport height on the lens that ships, sitting ≥ 0.02 BELOW the letter card it frames (measured max near ' + vs77.map(([, r]) => r.nmax.toFixed(2)).join(' ') + ')',
-        Object.keys(B.stops).length >= 4 && vs77.length >= 3
-        && vs77.every(([, r]) => r.nmax <= 0.87 && r.gmin >= 0.02)
-        && vs77.some(([, r]) => r.dmin <= 0.5),
-        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}`).join(' '))
+    const vs77 = Object.entries(B.stops).filter(([, r]) => r.dmax >= 0.9)   // dwells sampled on the breathed-wide hold
+    r.check('#3941 slice 77 the real camera buys bottom margin (#4555 item 1): the fly leg sweeps dolly 0→1 (the brake), every visited dwell HOLDS the breathed pose (dolly === 1), and on the lens that ships the plate near edge never passes 0.87 of viewport height across the whole dwell — arrival included (the beat cut lands the composed frame) — sitting ≥ 0.02 BELOW the letter card it frames (measured max near ' + vs77.map(([, r]) => r.nmax.toFixed(2)).join(' ') + ')',
+        Object.keys(B.stops).length >= 4 && vs77.length >= 3 && B.flyDmin <= 0.3 && B.flyDmax >= 0.8
+        && vs77.every(([, r]) => r.nmax <= 0.87 && r.gmin >= 0.02 && r.dmin >= 0.9),
+        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}`).join(' ') + ` fly=${B.flyDmin.toFixed(2)}-${B.flyDmax.toFixed(2)}`)
     // the composed dwell shot (slice-72 lesson: a screenshot IS the test):
     // park the shutter on the in-page edge at full breath, end of a beat.
     await page.evaluate(() => new Promise((res) => {

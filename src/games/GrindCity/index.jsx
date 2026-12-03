@@ -1948,7 +1948,7 @@ const GrindCityGame = () => {
             const tTab = flying ? flightStops : tourStops
             const tTot = flying ? flightTotal : TOUR_TOTAL
             const tN = tTab && tTab.length ? tTab.length : 1
-            let tHit72 = false
+            let tHit72 = false, tArr72 = false
             if (tour) {
                 if (flying) flightT += DT; else tourT += DT
                 const tNow = flying ? flightT : tourT
@@ -1960,35 +1960,44 @@ const GrindCityGame = () => {
                     const i72 = Math.min(tN - 1, Math.floor(tNow / segT72))
                     const p72 = tNow - i72 * segT72
                     const a72 = tTab[i72]
-                    // #3941 slice 77 — DWELL DOLLY: retreat along the unit
-                    // station→view axis (subject-relative: the look point is
-                    // unchanged, so the frame simply breathes OUT and the plate's
-                    // near edge lifts off the bottom line — THPS2 eases back on
-                    // the beat instead of freezing on it). Eased smoothstep over
-                    // the dwell; the fly leg departs from the dollied pose and
-                    // arrives at the next stop's nominal, so the crane rocks in
-                    // and out per station. The camrig stays sovereign — its
-                    // collide/clamp runs after and outranks the extra metre.
+                    // #3941 slice 77 — DWELL BREATH (#4555 item 1): the beat the
+                    // eye reads is the DWELL, and the drive caught the plate near
+                    // edge at 0.98–1.28 of frame height right after arrivals —
+                    // the camLook settle lag smears the composed shot for a beat
+                    // AFTER arrival, when a late dolly can't help. So the retreat
+                    // lives in the fly leg: the crane swoops in and BRAKES onto
+                    // the dollied pose (subject-relative: retreat along the unit
+                    // station→view axis), the dwell HOLDS it wide (near edge
+                    // 0.78–0.81 measured), and the arrival edge cuts pos+look to
+                    // the composed frame — Tony Hawk beat grammar: each stop is
+                    // its own shot. The camrig stays sovereign after the snap.
                     let dAx = a72.cx - a72.x, dAy = a72.cy - a72.y, dAz = a72.cz - a72.z
                     const dAd = Math.hypot(dAx, dAy, dAz) || 1
                     dAx /= dAd; dAy /= dAd; dAz /= dAd
                     if (p72 < TOUR_DWELL || i72 === tN - 1) {
-                        const q72 = Math.min(p72 / TOUR_DWELL, 1)
-                        const dq72 = q72 * q72 * (3 - 2 * q72)
-                        if (flying) flightDolly = dq72; else tourDolly = dq72
-                        tP72.set(a72.cx + dAx * TOUR_DOLLY * dq72, a72.cy + dAy * TOUR_DOLLY * dq72, a72.cz + dAz * TOUR_DOLLY * dq72)
+                        if (flying) flightDolly = 1; else tourDolly = 1
+                        tP72.set(a72.cx + dAx * TOUR_DOLLY, a72.cy + dAy * TOUR_DOLLY, a72.cz + dAz * TOUR_DOLLY)
                         tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)
                         if (flying) flightDwell = 1; else tourDwell = 1
                     } else {
                         const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
                         const e72 = u72 * u72 * (3 - 2 * u72)
                         const b72 = tTab[i72 + 1]
-                        if (flying) flightDolly = 1 - e72; else tourDolly = 1 - e72
-                        tP72.set(a72.cx + dAx * TOUR_DOLLY * (1 - e72) + (b72.cx - a72.cx) * e72, a72.cy + dAy * TOUR_DOLLY * (1 - e72) + (b72.cy - a72.cy) * e72, a72.cz + dAz * TOUR_DOLLY * (1 - e72) + (b72.cz - a72.cz) * e72)
+                        if (flying) flightDolly = e72; else tourDolly = e72
+                        let dBx = b72.cx - b72.x, dBy = b72.cy - b72.y, dBz = b72.cz - b72.z
+                        const dBd = Math.hypot(dBx, dBy, dBz) || 1
+                        dBx /= dBd; dBy /= dBd; dBz /= dBd
+                        // eased travel between the two BREATHED poses (A holds its
+                        // retreat at e=0, B is braked-into dollied at e=1 — the
+                        // pose is continuous across both segment edges)
+                        const axP = a72.cx + dAx * TOUR_DOLLY, ayP = a72.cy + dAy * TOUR_DOLLY, azP = a72.cz + dAz * TOUR_DOLLY
+                        const bxP = b72.cx + dBx * TOUR_DOLLY, byP = b72.cy + dBy * TOUR_DOLLY, bzP = b72.cz + dBz * TOUR_DOLLY
+                        tP72.set(axP + (bxP - axP) * e72, ayP + (byP - ayP) * e72, azP + (bzP - azP) * e72)
                         tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + TOUR_LOOK_LIFT + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
                         if (flying) flightDwell = 0; else tourDwell = 0
                     }
                     if (i72 !== (flying ? flightI : tourI)) {
+                        tArr72 = true   // beat edge: cut pos+look to the composed shot
                         if (flying) {
                             flightI = i72; flightKickT = KICK_T; flightBlips += 1
                             // hand-off tick (#3941 slice 75, candidate-2 grammar):
@@ -2036,6 +2045,14 @@ const GrindCityGame = () => {
                 const k72 = camCut > 0.5 ? 1 : 0.22
                 camPos.lerp(tP72, k72)
                 camLook.lerp(tL72, camCut > 0.5 ? 1 : 0.32)
+                // #3941 slice 77 — beat cut (#4555 item 1): the arrival edge
+                // lands the lens on the composed shot. The fly's smoothstep has
+                // already brought the body home; only the LOOK lags (0.32/frame
+                // is ~5° of smear per frame headless), and that smear is what
+                // dragged the plate edge toward the bottom line for a beat after
+                // arrival. Cutting pos+look on the stop-index edge makes each
+                // dwell its own composed frame — THPS beat grammar, no smear.
+                if (tArr72) { camPos.copy(tP72); camLook.copy(tL72) }
             } else {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)

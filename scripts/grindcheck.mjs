@@ -8309,9 +8309,12 @@ const WORDS62 = {
 // edge (HALF_PLATE m along the line toward the crane, seated on the drawn mesh)
 // measured 0.85–0.89 of screen height — under 0.11 of bottom margin, and at
 // dwells it reads as clipping, not swoop. THPS2 eases BACK on the beat: the
-// cabinet now retreats TOUR_DOLLY m along the subject→view axis across each
-// dwell (and the recap flight breathes the same), while the preview borrows the
-// recap's arrival voice (stops 2..5; stop 1 birth-silent per the slice-76 law).
+// fly leg now brakes onto the dollied pose (retreat TOUR_DOLLY m along the
+// subject→view axis), the dwell HOLDS it wide, the arrival edge cuts pos+look
+// to the composed shot (the drive caught the look-settle smear dragging the
+// edge to 0.98–1.28 for a beat after arrivals), and the recap flight breathes
+// the same — while the preview borrows the recap's arrival voice (stops 2..5;
+// stop 1 birth-silent per the slice-76 law).
 // Node legislates the margin from the pure table — near-edge projection at both
 // pose endpoints + gain — plus the wiring scan; grindarcdrive legs measure the
 // REAL camera (near fracs, dolly rise, blip counter) and the portrait viewport.
@@ -8374,11 +8377,11 @@ const WORDS62 = {
         ? cabRaw77.replace('tourI = i72; tourKickT = KICK_T; tourBlips += 1', 'tourI = i72; tourKickT = KICK_T')
         : cabRaw77
     const simRaw77 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#3941 slice 77 the cabinet breathes and sounds the beats, and the sim never hears: the dwell pose retreats along the unit station→view axis by TOUR_DOLLY eased smoothstep over the dwell, the fly leg departs dollied-out and lands nominal ((1 − e72) on the same axis, continuous across the dwell/fly edge), armTour resets both dolly and the blip counter per plaza arm, the tour names each ARRIVAL with the recap\'s rising triangle (rung only on the stop-index edge — stop 1 birth-silent) counted in tourBlips, the hook reports dolly/blips/near beside the slice-72/73 fields — and sim.js never mentions TOUR_DOLLY, tourDolly or tourBlips, so both pins stay byte-identical',
+    ok('#3941 slice 77 the cabinet breathes and sounds the beats, and the sim never hears: the dwell HOLDS the breathed pose (station→view axis at TOUR_DOLLY, subject-relative), the fly leg eases between the two breathed poses (continuous across both segment edges), the arrival edge cuts pos AND look to the composed shot (the beat is its own frame — the settle smear was what dragged the plate edge down after arrival), armTour resets dolly and the blip counter per plaza arm, the tour names each ARRIVAL with the recap\'s rising triangle (rung only on the stop-index edge — stop 1 birth-silent) counted in tourBlips, the hook reports dolly/blips/near/cardPx beside the slice-72/73 fields — and sim.js never mentions TOUR_DOLLY, tourDolly or tourBlips, so both pins stay byte-identical',
         cab77.includes('dAx /= dAd; dAy /= dAd; dAz /= dAd')
-        && cab77.includes('a72.cx + dAx * TOUR_DOLLY * dq72')
-        && cab77.includes('dAx * TOUR_DOLLY * (1 - e72)')
-        && cab77.includes('const dq72 = q72 * q72 * (3 - 2 * q72)')
+        && cab77.includes('a72.cx + dAx * TOUR_DOLLY, a72.cy + dAy * TOUR_DOLLY, a72.cz + dAz * TOUR_DOLLY')
+        && cab77.includes('axP + (bxP - axP) * e72')
+        && cab77.includes('if (tArr72) { camPos.copy(tP72); camLook.copy(tL72) }')
         && cab77.includes('tourDwell = 1; tourDolly = 0; tourBlips = 0; tourLive = true')
         && cab77.includes('tourI = i72; tourKickT = KICK_T; tourBlips += 1')
         && cab77.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
