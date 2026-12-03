@@ -388,10 +388,23 @@ const GrindCityGame = () => {
         const canvas = canvasRef.current
         const stage = stageRef.current
         // preserveDrawingBuffer: the harness senses pixels through frame()/
-        // drawImage — without the flag a WebGL canvas reads back black.
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-        renderer.shadowMap.enabled = true
+        // drawImage — without the flag a WebGL canvas reads back black. But
+        // the flag costs real frames on every device (the driver keeps a
+        // readback-friendly buffer alive all session), and every pixel leg in
+        // the studio drives the DEV server anyway — openGame exits without its
+        // DEV hook. So production ships WITHOUT it (#4644), `?glbuf=1` re-arms
+        // it anywhere, and the DEV-only glbuf/glmaa/glshadow=0 knobs price
+        // each feature for grindperf's A/B legs.
+        const GLQ = new URLSearchParams(window.location.search)
+        const LITE = GLQ.has('lite')          // #4644 — the phone profile the checks name
+        const PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        const BUF = import.meta.env.DEV ? GLQ.get('glbuf') !== '0' : GLQ.get('glbuf') === '1'
+        const AA = !(LITE || GLQ.get('glmaa') === '0')
+        const SHA = GLQ.get('glshadow') !== '0'
+        const DPR_CAP = LITE ? 1 : PHONE ? 1.5 : 2
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: AA, preserveDrawingBuffer: BUF, powerPreference: 'high-performance' })
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP))
+        renderer.shadowMap.enabled = SHA
         renderer.shadowMap.type = THREE.BasicShadowMap
         const scene = new THREE.Scene()
         scene.fog = new THREE.Fog(0xdfe8ef, 60, 200)
@@ -431,7 +444,7 @@ const GrindCityGame = () => {
         // rival gets the cyan-glass treatment on the GLB materials too.
         attachRider(rig)
         attachRider(ghostRig, { ghost: true })
-        const fx = buildParticles(scene)
+        const fx = buildParticles(scene, LITE ? 0.5 : 1)
         // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
         // skyline towers, lamps and signs against the walls, walkers on circuits
         // and traffic on a ring road. Backdrop only: no physics, no scoring.
@@ -442,7 +455,7 @@ const GrindCityGame = () => {
         sun.position.set(-40, 55, 40)
         sun.castShadow = true
         sun.shadow.bias = -0.002
-        sun.shadow.mapSize.set(1024, 1024)
+        sun.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024)
         sun.shadow.camera.left = -60; sun.shadow.camera.right = 60
         sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
         scene.add(sun)
@@ -1171,6 +1184,54 @@ const GrindCityGame = () => {
         let raf = 0
         let acc = 0
         let last = performance.now()
+        // #4644 — DEV-only long-frame telemetry: WHERE the time goes. Per rAF
+        // frame we attribute milliseconds to sim physics, the thinking bot's
+        // forward-sim search, the ghost sim, the coach, ambience/particles and
+        // the GL render, count catch-up clamp hits (a rAF gap over the loop's
+        // own PRES_CLAMP_MS means the world silently LOSES time — the exact
+        // mechanism of "play slows badly"), and keep the heaviest frames so
+        // grindperf can name the offender, not just the symptom.
+        const PERF = import.meta.env.DEV ? {
+            frames: 0, clamps: 0, ticks: 0, long33: 0, long50: 0,
+            gapMs: 0, accMs: 0, simMs: 0, searchMs: 0, searches: 0, maxSearchMs: 0,
+            ghostMs: 0, coachMs: 0, ambMs: 0, renderMs: 0, presMs: 0, viewMs: 0,
+            worstTickMs: 0, saveMs: 0, saves: 0,   // worst single sim tick; the 2 s save pack
+            worstGapMs: 0, worst: [],   // [gapMs, ticks, sim, search, ghost, coach, amb, render, clamped]
+            reset () {
+                this.frames = this.clamps = this.ticks = this.long33 = this.long50 = 0
+                this.gapMs = this.accMs = this.simMs = this.searchMs = this.searches = this.maxSearchMs = 0
+                this.ghostMs = this.coachMs = this.ambMs = this.renderMs = this.presMs = this.viewMs = 0
+                this.worstTickMs = this.saveMs = this.saves = 0
+                this.worstGapMs = 0; this.worst.length = 0
+            },
+        } : null
+        let fSim84 = 0, fSearch84 = 0, fGhost84 = 0, fCoach84 = 0, fAmb84 = 0, fRender84 = 0, fView84 = 0
+        // #4644 — ADAPTIVE RESOLUTION. The report is time-shaped, not
+        // device-shaped: play OCCASIONALLY collapses (mobile thermal dips, a
+        // crowded background app, a browser update landing mid-session). The
+        // fixed step absorbs a single hitch; it cannot absorb a GPU that runs
+        // the scene past vsync for a long stretch — the accumulator then
+        // drains dry and the clamp starts swallowing world time. So when a
+        // device that DEMONSTRABLY does 60 Hz (≥80% of its first 60 frames
+        // at ≤20 ms) then misses vsync (gap > 32 ms, double budget) for 40
+        // frames straight, trade pixels for time: dpr 1.25 → dpr 1 → shadow
+        // map 512. One-way within a visit (no oscillation), and the watchdog
+        // never arms on slow-box browsers — their floor is the harness, not
+        // the game, and pixel legs need a canvas that stays put.
+        let qDpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
+        let qStep = 0, qMiss = 0, armN = 0, armFast = 0, qArmed = false
+        const Q_ARM = import.meta.env.DEV && GLQ.get('qarm') === '1'   // grindperf forces the arm (harness floor is 10 Hz)
+        const qualityStepDown = () => {
+            qStep++
+            if (qStep === 1) qDpr = Math.min(qDpr, 1.25)
+            else if (qStep === 2) qDpr = Math.min(qDpr, 1)
+            renderer.setPixelRatio(qDpr)
+            resize()
+            if (qStep === 3 && SHA) {
+                sun.shadow.mapSize.set(512, 512)
+                if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+            }
+        }
         let clock = 0
         let prevGemBits = 0   // gem-sparkle burst edge detector (#3233)
         let prevRoofGrind = false   // roof-grind callout edge detector (#3233 tail)
@@ -1353,10 +1414,18 @@ const GrindCityGame = () => {
                     bankedPad = unpackIn(bestLog[attractIdx++])
                 }
             }
+            const ti84 = PERF ? performance.now() : 0
             const input = inputOverride || (attractMode
                 ? (bankedPad || (bot.thinks ? searchPad(sim, bot) : botPad(stateOf(sim), bot)))
                 : pad())
             lastInputByBot = attractMode && !bankedPad && !inputOverride
+            if (PERF && lastInputByBot && bot.thinks) {
+                // the thinking bot's tick — a fired search shows up here as a
+                // multi-ms spike (1 base + N candidates × hundreds of sim steps)
+                const ds84 = performance.now() - ti84
+                fSearch84 += ds84
+                if (ds84 > 2) { PERF.searches++; if (ds84 > PERF.maxSearchMs) PERF.maxSearchMs = ds84 }
+            }
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
             step(sim, input)
             // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents
@@ -1406,16 +1475,22 @@ const GrindCityGame = () => {
             // checkEnd so the race card carries the full end-tick facts. The
             // run clock and every end law stay the player's alone.
             if (ghostSim && !attractMode && screenRef.current === 'play') {
+                const tg84 = PERF ? performance.now() : 0
                 if (!ghostSim.done && ghostIdx < ghostLog.length) {
                     step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
                     if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
                 }
                 if (playerAllTick === null && Object.keys(sim.letters).length === 5) playerAllTick = sim.tick
+                if (PERF) fGhost84 += performance.now() - tg84
             }
             checkEnd()
             // #3470 waiting line — every 2 s of live skating leaves a fresh
             // copy in the store, so closing the tab loses at most one lap.
-            if (screenRef.current === 'play' && ++saveCd >= 120) { saveCd = 0; savePending() }
+            if (screenRef.current === 'play' && ++saveCd >= 120) {
+                saveCd = 0
+                if (PERF) { const ts84 = performance.now(); savePending(); PERF.saveMs += performance.now() - ts84; PERF.saves++ }
+                else savePending()
+            }
             // bed scheduling rides the same fixed step — paused screens and the
             // over screen never reach simTick with a live board, so it stops itself
             if (++bedT % STEP === 0 && (screenRef.current === 'play' || screenRef.current === 'attract')) {
@@ -1429,6 +1504,19 @@ const GrindCityGame = () => {
 
         const frame = (now) => {
             raf = requestAnimationFrame(frame)
+            const tf84 = PERF ? now : 0
+            const gap84 = now - last   // UNCLAMPED — the truth the clamp hides (#4644)
+            if (PERF && gap84 > PRES_CLAMP_MS) PERF.clamps++
+            if (gap84 > 0 && gap84 < 2000) {     // multi-second gaps are tab suspensions, not play
+                if (!qArmed && armN < 90) {
+                    armN++
+                    if (gap84 <= 20) armFast++
+                    if (armN >= 60 && armFast >= armN * 0.8) qArmed = true
+                }
+                if (Q_ARM) qArmed = true
+                qMiss = gap84 > 32 ? qMiss + 1 : 0
+                if (qArmed && qStep < 3 && qMiss >= 40) { qualityStepDown(); qMiss = 0 }
+            }
             // SPECIAL slow-mo (#3941 slice 4): while the spell burns, the world
             // advances at half real speed — the replay's own half-speed grammar.
             // Sim ticks and the input log keep their exact order and content, so
@@ -1451,6 +1539,7 @@ const GrindCityGame = () => {
             const hold84 = pausedRef.current || contractHoldsLoop()
             viewSlow86 = slow84; viewHold86 = hold84
             acc += hold84 ? 0 : raw84 * slow84
+            if (PERF && !hold84) PERF.accMs += raw84 * slow84
             last = now
             // #3941 slice 84 (#4617): presentation rides REAL time — the same
             // clamped delta, halved with the trick during special slow-mo, so
@@ -1458,7 +1547,11 @@ const GrindCityGame = () => {
             const pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84)
             let ticks84 = 0
             while (acc >= FIXED_DT) {
-                if (!pausedRef.current && !contractHoldsLoop()) (replayMode ? stepReplay() : simTick())
+                if (!pausedRef.current && !contractHoldsLoop()) {
+                    const tt84 = PERF ? performance.now() : 0
+                    ;(replayMode ? stepReplay() : simTick())
+                    if (PERF) { const dt84 = performance.now() - tt84; fSim84 += dt84; if (dt84 > PERF.worstTickMs) PERF.worstTickMs = dt84 }
+                }
                 acc -= FIXED_DT
                 clock += DT
                 ticks84++
@@ -1556,16 +1649,20 @@ const GrindCityGame = () => {
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }
+            const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
             // #3941 slice 11 (#3964 finding 7): the city lives on the world
             // clock — pause freezes it exactly like the park.
             stepLife(life, clock)
+            if (PERF) fAmb84 += performance.now() - ta84
             // #3941 slice 11 (#3964 finding 4): the coach chip — one beat at a
             // time, live play only (never attract, never replay). Doing the beat
             // retires it; an un-followed beat steps aside after the mercy timer.
             if (screenRef.current === 'play' && !attractMode) {
                 airT = st.air ? airT + worldDt84 : 0
+                const tc84 = PERF ? performance.now() : 0
                 const want = pickHint(st.air ? { ...st, airT } : st, { ...coachFlags, ...coachBurn })
+                if (PERF) fCoach84 += performance.now() - tc84
                 // Latch through the moment: an approach flickers (speed dips, air
                 // interrupts the corridor) — once a beat is up it stays until the
                 // rider does it, the mercy timer runs out, or a priority beat
@@ -2133,7 +2230,9 @@ const GrindCityGame = () => {
             // #4555 polish — clean shot: while the crane flies, the lower-half
             // attract text steps out of the way of the letters it previews.
             if (hud.tourHide.current) hud.tourHide.current.style.opacity = tour ? '0' : '1'
+            const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
+            if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
 
             // HUD (imperative — no React state churn at 60 Hz)
             if (hud.score.current) hud.score.current.textContent = st.score
@@ -2396,6 +2495,32 @@ const GrindCityGame = () => {
                     hud.styleChip.current.style.opacity = 1
                 }
             }
+            if (PERF) {
+                const total84 = performance.now() - tf84
+                PERF.frames++
+                PERF.ticks += ticks84
+                PERF.gapMs += gap84
+                PERF.simMs += fSim84
+                PERF.searchMs += fSearch84
+                PERF.ghostMs += fGhost84
+                PERF.coachMs += fCoach84
+                PERF.ambMs += fAmb84
+                PERF.renderMs += fRender84
+                PERF.presMs += Math.max(0, total84 - fSim84 - fRender84)
+                PERF.viewMs += Math.max(0, fView84)
+                if (gap84 > 33) PERF.long33++
+                if (gap84 > 50) PERF.long50++
+                if (gap84 > PERF.worstGapMs) PERF.worstGapMs = gap84
+                // the heaviest frames, with attribution — the offender names itself
+                if (gap84 > 45 && PERF.worst.length < 600) PERF.worst.push([
+                    Math.round(gap84 * 10) / 10, ticks84,
+                    Math.round(fSim84 * 10) / 10, Math.round(fSearch84 * 10) / 10,
+                    Math.round(fGhost84 * 10) / 10, Math.round(fCoach84 * 10) / 10,
+                    Math.round(fAmb84 * 10) / 10, Math.round(fRender84 * 10) / 10,
+                    gap84 > PRES_CLAMP_MS ? 1 : 0,
+                ])
+                fSim84 = fSearch84 = fGhost84 = fCoach84 = fAmb84 = fRender84 = 0
+            }
         }
         raf = requestAnimationFrame(frame)
 
@@ -2413,6 +2538,16 @@ const GrindCityGame = () => {
         // ── DEV hooks + contract ────────────────────────────────────────────
         if (import.meta.env.DEV) {
             window.__grindTest = {
+                // #4644 — long-frame telemetry view + reset for grindperf.
+                perf: () => PERF,
+                perfReset: () => PERF.reset(),
+                quality: () => {
+                    const gl = renderer.getContext()
+                    return { steps: qStep, armed: qArmed, dpr: renderer.getPixelRatio(),
+                        samples: gl.getParameter(gl.SAMPLES), shadowPx: sun.shadow.mapSize.x,
+                        buf: BUF, aa: AA, lite: LITE, shadow: SHA,
+                        cw: renderer.domElement.width, ch: renderer.domElement.height }
+                },
                 state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },

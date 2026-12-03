@@ -4848,3 +4848,74 @@ next tightening, gated on two clean drive runs agreeing — the #4621 item-4
 sampling flake lineage still blips the live legs once every few runs);
 dwell-coupling rides the ARRIVAL stop's dwell only — whether the departure
 stop's word also deserves a vote stays parked.
+
+## #4644 — the clock: why play ever slows, and what keeps it honest
+
+Jon: *"something in the game loop occasionally REALLY slows down the game play"* —
+it comes and goes. The loop can make the world slow exactly two ways, and the
+session instrumented both instead of arguing (heistclock's method):
+
+1. **A swallowed frame.** `frame()` clamps its delta at `PRES_CLAMP_MS` (250 ms).
+   A rAF gap past that silently deletes the difference from world time — the
+   mechanism behind "REALLY slows". So the clamp counter is now a hard law:
+   zero hits, every long session, every room (attract / play / phone).
+2. **The machine can't pay.** Below the harness's vsync floor the accumulator
+   drains dry and frames start arriving faster than the world can tick. The
+   loop's own absorption (catch-up) covers single hitches; a sustained GPU dip
+   (thermal, background app, a browser update landing mid-session) is what
+   walks a phone into slow motion.
+
+What the instrument (DEV `__grindTest.perf()`, a per-frame ledger attributing
+ms to sim physics / the #3394 search / ghost / coach / ambience / render / view
+prep / HUD, plus ticks, clamp hits, the accumulator's honest input `accMs`)
+RULED OUT with numbers on this Studio (M3 Ultra, headless Chrome, CPU throttle
+8×): the sim (worst tick 1.4 ms @1×), the thinking bot's searches (max ~13 ms,
+trigger-gated, not per-frame), the 2 s save pack (mean 0.2 ms), coach/ambience/
+HUD (≈0). JS is not the culprit; the residual per-frame cost is GL submit plus
+whatever the device's compositor owes.
+
+What ships because of it:
+
+- **`?lite=1`, the phone profile the issue names** (GrindCity never had one):
+  dpr 1, MSAA off, 512 shadow map, half particle pools (`buildParticles(scene, k)`
+  scales honest capacity — emit/step read `pool.length`).
+- **Coarse-pointer default**: phones render at dpr ≤ 1.5 instead of 2 (a 3×
+  handset pays 44 % of the pixels it used to; desktop unchanged at 2).
+- **`preserveDrawingBuffer` is DEV/`?glbuf=1` only.** Production no longer pays
+  the readback-friendly buffer on every frame; every pixel leg in the studio
+  already drives the DEV server (openGame exits without its DEV hook), so
+  sensing keeps its pixels and players keep their frames.
+- **Adaptive resolution** (`#4644`): a device that DEMONSTRABLY does 60 Hz
+  (≥80 % of its first 60 frames ≤ 20 ms) that then misses vsync (gap > 32 ms)
+  for 40 frames straight trades pixels for time — dpr 1.25 → dpr 1 → shadow
+  map 512, one-way within a visit (no oscillation). Slow-box browsers never
+  arm (their floor is the harness, and pixel legs need a canvas that stays
+  put); DEV `?qarm=1` forces the arm so the ladder is testable here.
+- **`npm run grindperf`** — the check the issue demanded ("a long play session
+  … shows no frame over budget for the sim and no catch-up cap hits. Leave a
+  check behind that fails if a slow path comes back"). Five legs: ATTRACT
+  (thinking bot, search budget 50 ms), PLAY (novice input, worst sim tick ≤
+  16 ms), PHONE (390×844@dsf2, cpu 8×, dpr cap law), LITE (the profile ships
+  what its name promises: canvas at device pixels, zero samples, shadow ≤ 512),
+  RESCUE (`?qarm=1` + throttle 8 → `quality().steps ≥ 1`). Its laws are
+  pacing-robust on purpose: the honest law is ticks·FIXED_DT ≥
+  `accMs` − 2 ticks (`accMs` excludes holds and scales with intended SPECIAL
+  slow-mo — shaping is not loss), the coarse law allows one accumulator carry
+  per frame against real time (headless Chrome here runs a 10 Hz virtual
+  display — raw fps laws would measure the harness, not the game).
+
+Manual mutants (both die): `const LITE = false` reds all four LITE laws
+(profile flag, canvas pixels, MSAA, shadow map); neutering the watchdog —
+`qMiss >= 40` → `qMiss >= 9999` — reds RESCUE with "watchdog never stepped
+down". The check caught its own real bug before shipping: the first watchdog
+used `gap84 < 400` as the tab-suspension guard, which threw away the 500–800 ms
+frames a genuinely struggling device produces, so the ladder never armed under
+the heaviest throttle; RESCUE went red (steps 0), the guard widened to 2000 ms,
+green.
+
+Honest gaps left: the GPU's own raster cost is invisible to this harness (the
+10 Hz virtual display floors every measurement near 10 fps — the laws
+therefore bind the JS/clock budget, and GL waste is cut by construction, not
+by pixel-perfect proof); `pres/view` ≈ 1.5 ms/frame @1× is measured but not
+yet lawed; the lite dpr floor (1.0) still renders above 640×426 CI shots if a
+phone-sized viewport is asked for full quality.
