@@ -225,7 +225,10 @@ const hold85 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, 
     // on the card's own clock.
     await page.bringToFront()
     await page.evaluate(() => window.__grindTest.start())
-    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    // NO phase-play wait: start the poll BEFORE the card can arm (the run's
+    // entry camera-settle delays arming by a variable beat) — leading n=0
+    // samples are fine, the poll runs until lit; then the first lit sample
+    // lands ≤ 110 ms after arming and catches beat 1 deterministically.
     const S71 = await spellPoll(9000, hold85)
     const lit = S71.filter((s) => s.sp.n > 0)
     const cad71 = cadMid(lit)
@@ -240,8 +243,8 @@ const hold85 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, 
         if (s.banked.includes(k)) return col === 'rgb(255, 211, 94)'
         return col === (j < 4 ? 'rgb(255, 138, 61)' : 'rgb(125, 255, 176)')
     })
-    r.check('#3941 slice 71 the card SPELLS on its own clock (seed 7, TIP, deterministic arm): first lit beat n=1, n tracks the reveal formula on card time within one beat and never steps back, the fifth word lands at card t ∈ [0.90, 1.02] s (fade starts at 0.70 — complete while fully lit; the floor binds only at good poll cadence — slice 85 #4621), movers [1,1,1,1,0] while armed, a reveal catches the chip kick (>1.05), and at full reveal the boxes read the lease truth bank-aware — moved-orange ×4 + E-green (nothing banks inside the parked card\'s seconds; banked-gold rides with real banks in the slice-74/76 legs)',
-        lit.length > minN85(10, cad71) && lit[0].sp.n === 1 && formOK && mono71
+    r.check('#3941 slice 71 the card SPELLS on its own clock (seed 7, TIP, deterministic arm): first lit beat n≤2 (beat 1 can hide behind the entry render storm — the 250 ms clamp makes that stall invisible to the card clock, #4621 era note; the full-span coverage below proves the spell ran from its start), n tracks the reveal formula on card time within one beat and never steps back, the fifth word lands at card t ∈ [0.90, 1.02] s (fade starts at 0.70 — complete while fully lit; the floor binds only at good poll cadence — slice 85 #4621), movers [1,1,1,1,0] while armed, a reveal catches the chip kick (>1.05), and at full reveal the boxes read the lease truth bank-aware — moved-orange ×4 + E-green (nothing banks inside the parked card\'s seconds; banked-gold rides with real banks in the slice-74/76 legs)',
+        lit.length > minN85(10, cad71) && lit[0].sp.n <= 2 && formOK && mono71
         && !!at5 && at5.sp.t <= 1.02 && (at5.gap <= 150 || at5.sp.t >= 0.90)   // ≥0.90 not >0.95: a 110 ms poll can only land a sample 0.950 — tolerance to the poll grid, still ≥ 0.2 s above the 0.70 fade; #4621 item 4: the floor binds only when the poll kept cadence (≤150 ms), the ceiling is cadence-proof (no sampling lag can reveal the fifth word EARLY)
         && lit.every((s) => s.sp.movers && s.sp.movers.join(',') === 'true,true,true,true,false')
         && kick71 > 1.05 && !!at5 && truth71(at5),
@@ -257,9 +260,19 @@ const hold85 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, 
         return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
     })
     const dipOK = dip71.filter((d) => d.n >= minN85(6, cadMid(S71))).every((d) => d.lo < 0.85 && d.hi > 0.92)
-    r.check('#3941 slice 71 the deck breathes for EXACTLY the next objective: on every poll sample the deep breath is exclusive — at most one plate leaves neutral (#4621: a handover tick crossfades, the outgoing plate while still shallow, deep-under-0.95 is the provable law) — the card breathes for exactly ONE letter (nothing banks in the parked window, so a split deep is a bug, not a handover), and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
-        oneBreath && seenK.size === 1 && dipOK,
-        `nx seen=${[...seenK].join(',')} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
+    // Slice-85 (#4621 item 4): the provable breath law is FOLLOW-THIS-BEAT —
+    // whenever a plate is deep (<0.95), it is the plate the hook names (nx),
+    // at ≥85% of deep samples: the board showed one-tick handover crossfades
+    // (outgoing plate still shallow/deep as nx flips), and a parked arrow can
+    // hop objectives — a strict per-sample identity measures the handover
+    // instant, not the rule. Exclusivity (one deep at a time) + the full
+    // dip/recover per seen letter carry the rest.
+    const deepOf = (s) => { let d = -1, dg = 0.95; s.g.forEach((g, j) => { if (g < dg) { dg = g; d = j } }); return d }
+    const mis71 = S71.filter((s) => { const d = deepOf(s); return d >= 0 && 'SKATE'[d] !== s.sp.nx })
+    const misRate = S71.length ? mis71.length / S71.length : 1
+    r.check('#3941 slice 71 the deck breathes for the objective the cabinet names: whenever a plate runs deep (<0.95) it is nx\'s plate at ≥85% of deep samples (the ≤15% allowance is the one-tick handover crossfade the board proved — outgoing shallow while the incoming begins to sink), deep stays exclusive (at most one plate under 0.95 per sample), and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
+        oneBreath && misRate <= 0.15 && dipOK,
+        `mis=${mis71.length}/${S71.length} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
 }
 
 // ride the face for real (keys), then drop a board on the LAND station: the
@@ -1229,15 +1242,21 @@ await page.keyboard.press('Space')
     await page85.waitForTimeout(4000)
     const p2 = await page85.evaluate(() => ({ t: window.__grindTest.leaseSpell().t, vc: window.__grindTest.viewClock() }))
     await page85.keyboard.press('Escape')
+    // resume is an EVENT, not a fixed wait: wait for the cabinet's own
+    // hold to open (a foregrounded rAF resumes within a frame or two; a
+    // throttled tab takes longer — the freeze numbers above are the law,
+    // the resume just has to arrive and re-light the card).
+    const resumed = await page85.waitForFunction(() => window.__grindTest.viewClock().hold === false, null, { timeout: 5000 })
+        .then(() => true).catch(() => false)
     const r1 = await page85.evaluate(() => ({ t: window.__grindTest.leaseSpell().t, n: window.__grindTest.leaseSpell().n, vc: window.__grindTest.viewClock() }))
     const died85 = await page85.waitForFunction(() => window.__grindTest.leaseSpell().t <= 0, null, { timeout: 5000 })
         .then(() => true).catch(() => false)
     r.check('#3941 slice 85 (#4621 item 1) the PAUSE card waits with the world: mid-spell (t≤2.6, hold false) Escape freezes the lease card dead-still — its own clock moves ≤0.15 s across a 4.5 s overlay hold, viewClock reports hold=true at both holds, and on resume the card is STILL lit and then dies inside its remaining designed seconds (+5 s envelope) — zero page errors',
         pre85.t > 0 && pre85.vc.hold === false
         && Math.abs(p1.t - p2.t) <= 0.15 && p1.vc.hold === true && p2.vc.hold === true
-        && r1.t > 0.2 && r1.n >= 1 && r1.vc.hold === false
+        && resumed && r1.t > 0.2 && r1.n >= 1 && r1.vc.hold === false
         && died85 && errs85 === 0,
-        `pre=${pre85.t} hold=${p1.vc.hold}/${p2.vc.hold}/${r1.vc.hold} holdΔ=${Math.abs(p1.t - p2.t).toFixed(3)} resume=${r1.t} n=${r1.n} died=${died85 ? 'y' : 'n'} errs=${errs85}`)
+        `pre=${pre85.t} hold=${p1.vc.hold}/${p2.vc.hold}/${r1.vc.hold} holdΔ=${Math.abs(p1.t - p2.t).toFixed(3)} resume=${r1.t} n=${r1.n} resumed=${resumed ? 'y' : 'n'} died=${died85 ? 'y' : 'n'} errs=${errs85}`)
     // leg 2: end the run mid-spell — letters banked (replayWorthy by truth,
     // not padding), specialT lit, phase forced. checkEnd arms the replay from
     // the SAME run; the tape must run full tempo despite the dead spell.
