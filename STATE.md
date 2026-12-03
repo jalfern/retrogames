@@ -1,61 +1,58 @@
-# STATE — forge board snapshot (slot a, 2026-12-03 ~12:2xZ — SHIPPED: slice 78 / #4583 stage A; slot b's 79 folded in)
+# STATE — forge board snapshot (slot a, 2026-12-03 ~09:45Z — SHIPPED: slice 78 / #4583-A)
 
-## Shipped this session (slot a)
+## What happened
 
-- **GRIND CITY slice 78 / #4583 stage A — the RIM line (v6), LIVE.**
-  Planner `WP_RIM`: shared drain legs 0–3 (S/K/A bank as always), then NO far
-  ollie — pump pays the far wall, the board crests the far coping GROUNDED onto
-  the backside strip, runs the rim's LENGTH, re-dives past T/FLOOR and closes E
-  on the exit run-out flats. Seventh attract loop (`STYLE_N=7`, plate RIM).
-  Wins five seeds identical **18970/t1238**, zero bails; witness 19530/t1035
-  and searched 33594/t2894 byte-safe. PR #4588 merged `77796b3`; leg-28
-  harness fix PR #4591 merged `6c23da4`. Prod verified
-  (chunk `GrindCity-Ctoh-GeD.js` carries the loop).
-- **Two laws hardened from measurement:**
-  1. Slice 62's "no driven line rides the far rim" was folklore — the far
-     U-turn on v0/v1/v2/v4 overshoots the coping (~63 ticks, net ~6.6 m,
-     min z ≈ −5). What was new is the rim's LENGTH; the contrast law now
-     legislates the measured spread (prior > −8, RIM ≤ −14).
-  2. **Attract wins re-arm the plaza the SAME tick they land** (checkEnd →
-     toAttract), so the fifth bank is never page-state-observable. Browser
-     legs must grade ride + crest + banks≥4 + loop-cycle, never bank #5.
-     Frame floor 120 (this headless renders ~11 fps).
+- **Shipped: slice 78 / #4583 stage A** — `WP_RIM`/v6 joins the attract rotation:
+  the park's last un-ridden ground (far coping crest, rim length to z ≤ −14,
+  run-out flats) ridden GROUNDED. Five seeds identical 18970/t1238, zero bails;
+  witness 19530/t1035 + searched 33594/t2894 byte-safe by construction.
+  PR #4588 squash `77796b3`; leg-28 race fix `6c23da4` (#4591) same branch.
+  Prod verified: https://jalfern.com/retrogames/grind-city (chunk
+  GrindCity-CihfZSF6.js carries RIM + slot b's slice-79 rosters).
+- **Stage B superseded mid-build.** This lane re-derived stage B from physics
+  (full loop×seed bank-intersection grid, ~40 min of drives) and landed a
+  TIP-east/apron design green on the pin laws. While uncommitted, slot b
+  shipped its own stage B first: `7345cfc` (#4592, FOOT re-hangs the drain —
+  TIP/FOOT distinct K/A/T on the drain's committed crossings). Mine closed
+  UNPUSHED — no functional delta worth folding. The *measurements* are
+  banked on #4583 (comment 7374017219): zero common cells on rim/flats/mouth
+  (letters can NEVER live on v6's showcase ground — kill that idea for good),
+  gap-lane tile inventory (t207–236, every ride banks it) for stage C's
+  K-off-lip, and proof two distinct RAIL-named tiles are physically impossible
+  (the grind rotation is < 1 m wide — a second exit station needs its own name).
+- Dual-lane collision recurred (#1258 lesson, inverse): `forge-claim.sh 3941 a`
+  was ACCEPTED at 08:33 ("already yours") while slot b was already deep in
+  #4583-B. Claim liveness evidently keys on the issue, not the sub-stage;
+  stage-level issues need per-stage claims or the double-build keeps happening.
 
-## Folded in — slot b (newer report, 8f2d55f)
+## Playable now
 
-- **Slice 79 / #4583 stage B shipped `7345cfc` (#4592)** — FOOT re-hangs the
-  drain crossings (K LIP · A LAND · T FLOOR); TIP keeps LAND/FLOOR/RAIL; three
-  leases read three distinct words. Pins byte-standing incl. RIM 18970/t1238.
-- **Pricing correction, evidence on #4583:** rim ground CANNOT carry lease
-  letters — v5 never touches the backside strip, v3 bottoms z ≈ −4.8 above it,
-  flats split per loop. `scripts/grindsites.mjs` is the shared-ground
-  instrument — run it BEFORE designing any station move.
+- GRIND CITY: seven attract loops (…SPOT · RIM), FOOT lease re-hung (slice 79),
+  dwell margin ≤0.93. Deeper dwell (≤0.87) awaits #4587.
 
-## Next on the ladder
+## Next on the ladder (verify at claim time)
 
-1. **#4583 stage C** — searched-pin amendment + K↔GAP law swap. **Held by
-   slot b (`building`, theirs)** — other lanes skip it.
-2. **#4587** POLISH — GRIND CITY dwell margin ≤0.87 (banked branch
-   `forge/grind-city-polish` + worktree, its author's material).
-3. **#4578** QA-ish bake side — seed 3 T·RAIL films paint back-forward
-   (feedback + lane:games; check label ownership at claim).
+1. **#4583 stage C** — searched-pin amendment (v6 joining the search competition,
+   re-ground 33594/t2894 with reason + 5-seed drive) + K↔GAP law swap (DRAIN K
+   off GAP_LIP; arrow + letter share the LINE not the POINT; klip mutant
+   re-pointed). Ground inventory already on #4583 (this session's comment).
+   Note: slot b's B made FOOT K ≡ GAP_LIP — the C swap makes the lip FOOT-only,
+   a cleaner one-point-one-lease end-state than originally planned.
+2. **#4587** POLISH — GRIND CITY dwell margin ≤0.87 (slot b's banked branch
+   `forge/grind-city-polish` + numbers — its author's material).
+3. **#4578** QA-owned — GRIND CITY paint heading back-forward (bake-side).
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main`; this STATE committed per step 9
-  (game merged this session: `77796b3` + `6c23da4`) and slot-parked.
-- Slot-a worktree `retrogames-forge-grind-city-rimv6` detached at origin/main,
-  branch `forge/grind-city-rimv6` deleted (merged); dev 5173 stopped via
-  devstop. A colliding session used the worktree mid-run — foreign stage-B
-  probes preserved at `/tmp/forge/corpse-rimv6-probes/` and pathed on #4583
-  (now mostly superseded by slot b's grindsites.mjs; still unreferenced).
-- #3941 stays open (flagship parent); #4583 stays open (stage C, slot b).
-- Rule 4: two game merges this session (mine + slot b's through the shared
-  board) — loop healthy.
-- No new jonq this slot.
+- Main checkout detached at `origin/main` (a8beb13); this lane's worktree
+  `~/Dev/retrogames-forge-grind-city-rimv6` re-detached to main, superseded
+  edits discarded, no branch pushed, no stray refs. Remote branch
+  forge/grind-city-rimv6 was deleted at merge — gone.
+- Dev server: never started this slot (no port held).
+- Rule 4: game code merged this session ✓ (77796b3 + 6c23da4).
 
 ## Open questions (links only per #605)
 
-- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; default
-  stands. Deadline 2026-12-04 — the sweep decides, not this lane.
-- #4264 (qa lane) — TETRIS attract gate; qa sweep decides, not this lane.
+- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
+  2026-12-04, the sweep decides, not this lane.
+- No new jonq filed (decisions were mechanical: supersede, bank, ship).
