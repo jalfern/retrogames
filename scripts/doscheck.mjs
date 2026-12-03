@@ -453,6 +453,21 @@ for (const game of games) {
     const mark = await page.evaluate(() => /JALFERN/.test(document.body.innerText))
     r.check('kingsquest: JALFERN.COM footer mark stays off the command-bar band (#4558)',
       !mark, mark ? 'footer visible over the bottom band' : 'no mark on route')
+    // #4674 art law (ART.md #3 "texture, not flat fills"): the chrome our code
+    // owns wears period material — a CRT scanline veil on the frame band and the
+    // command bar. Flat black creeping back = the 1984 machine reads as generic
+    // dark-mode web again. The AGI canvas is deliberately NOT textured: js-dos
+    // draws it and the pixel/OCR sensors read it, so it stays bare.
+    const texture = await page.evaluate(() => {
+      const strips = [...document.querySelectorAll('[data-kq-chrome]')]
+      return {
+        n: strips.length,
+        veiled: strips.filter(el =>
+          getComputedStyle(el).backgroundImage.includes('repeating-linear-gradient')).length,
+      }
+    })
+    r.check('kingsquest: chrome carries the CRT scanline veil (#4674)',
+      texture.n >= 2 && texture.veiled === texture.n, JSON.stringify(texture))
   }
   if (hooked) {
     const wiringSeen = await until(page, () => window.__kqTest.keysDebug().captured, bootTimeout)

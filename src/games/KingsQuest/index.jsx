@@ -150,8 +150,15 @@ function DosGame({ bundleUrl, label }) {
     return () => { if (window.__kqTest === api) delete window.__kqTest }
   }, [loading, error, paused, label])
 
+  // #4674 art pass (ART.md #3 "texture, not flat fills"): our chrome gets period
+  // material — a CRT scanline veil over a warm graphite gradient, the language of
+  // the 1984 machine this title ran on. Canvas is never touched: js-dos draws it
+  // and the sensors read it. doscheck's texture law marks the two always-present
+  // chrome strips with data-kq-chrome and fails if the veil ever goes flat again.
+  const CRT_VEIL = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.028) 0 1px, rgba(0,0,0,0.12) 1px 2px, rgba(0,0,0,0) 2px 4px)'
+
   const btn = {
-    flexShrink: 0, background: '#111', border: '1px solid #444',
+    flexShrink: 0, background: 'linear-gradient(180deg, #171717, #0e0e0e)', border: '1px solid #444',
     borderRadius: 6, color: '#aaa', fontFamily: 'monospace', fontSize: 13,
     padding: '4px 10px', cursor: 'pointer', minWidth: 38, textAlign: 'center',
   }
@@ -172,7 +179,10 @@ function DosGame({ bundleUrl, label }) {
         {/* Emulator surface — framed like a console machine, not a floating
             rectangle. The canvas itself is never restyled: it is the game,
             sized and drawn by js-dos. */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px' }}>
+        <div data-kq-chrome="frame" style={{
+          flex: 1, minHeight: 0, display: 'flex', padding: '10px 10px 0 10px',
+          background: `${CRT_VEIL}, linear-gradient(180deg, #13110d 0%, #0a0908 55%, #060605 100%)`,
+        }}>
           <div style={{
             position: 'relative', flex: 1, borderRadius: 10, overflow: 'hidden',
             background: '#050505', border: '1px solid #262626',
@@ -184,7 +194,7 @@ function DosGame({ bundleUrl, label }) {
             {/* A boot that can take a minute is not a broken page: while the
                 emulator loads, say so. No fake percentage — only that we wait. */}
             {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(130% 100% at 50% 38%, #0b0d0c 0%, #030303 72%)' }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(130% 100% at 50% 38%, #0b0d0c 0%, #030303 72%)` }}>
                 <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a8f7a', textTransform: 'uppercase', marginBottom: 16 }}>AGI INTERACTIVE · 1984</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.14em', lineHeight: 1.18, textAlign: 'center', color: '#f5b301', animation: 'kq-title-glow 2.6s ease-in-out infinite' }}>KING'S<br />QUEST</h1>
                 <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -200,7 +210,7 @@ function DosGame({ bundleUrl, label }) {
 
             {/* Error plate — the shell stays alive and says what happened. */}
             {error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 11, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, background: 'radial-gradient(130% 100% at 50% 38%, #0d0505 0%, #050202 72%)' }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 11, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, background: `${CRT_VEIL}, radial-gradient(130% 100% at 50% 38%, #0d0505 0%, #050202 72%)` }}>
                 <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#f87171' }}>SIGNAL LOST</div>
                 <div style={{ fontFamily: 'monospace', fontSize: 14, color: '#fca5a5', textAlign: 'center', maxWidth: 460, lineHeight: 1.5 }}>Failed to load game: {error}</div>
                 <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#6b7280' }}>Reload the page to retry.</div>
@@ -211,9 +221,11 @@ function DosGame({ bundleUrl, label }) {
 
         {/* Bottom bar — manual controls only until the brain lands (AI-PLAN §7 stage 6) */}
         {!error && (
-          <div style={{
+          <div data-kq-chrome="bar" style={{
             flexShrink: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8,
-            padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', background: '#0a0a0a', borderTop: '1px solid #222',
+            padding: '5px 10px calc(5px + env(safe-area-inset-bottom))',
+            background: `${CRT_VEIL}, linear-gradient(180deg, #100e0b 0%, #080807 100%)`,
+            borderTop: '1px solid #26231d',
           }}>
             {/* The lab switch, visible even with no brain mounted: it states what
                 the title *could* sense, and SWITCH ARM lets a paired A/B run be
@@ -256,7 +268,7 @@ function DosGame({ bundleUrl, label }) {
                 }}
               />
               <button type="submit" className="kqsend" style={{
-                flexShrink: 0, background: '#1a3a1a', border: '1px solid #2a6a2a', borderRadius: 6,
+                flexShrink: 0, background: 'linear-gradient(180deg, #204c20, #163316)', border: '1px solid #2a6a2a', borderRadius: 6,
                 color: '#4ade80', fontFamily: 'monospace', fontSize: 13,
                 padding: '5px 14px', cursor: 'pointer',
               }}>
