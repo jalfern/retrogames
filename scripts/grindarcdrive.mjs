@@ -599,6 +599,125 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         !everOn, `everOn=${everOn}`)
 }
 
+// #3941 slice 76 — CHIP TICK, legs 25–27. Node (grindcheck CHIP76) legislates
+// the table, the gates and the reset; here the voice must ride a REAL line:
+// 25) first light is mute — through the lease card AND its retire edge the
+//     climb sleeps (the card names all five words itself);
+// 26) the bank the breath STANDS ON hands the breath over and pays EXACTLY
+//     one tick, the tok naming the hook's new live target — banks driven in
+//     ARROW order by REAL proximity, unpaid nearest-hops silent;
+// 27) the ledger closes at ticks == banks (replay, recap flight and the over
+//     card add nothing silent), and the next drop-in starts at zero again.
+// The board is HELD on the far corner during the card (headless card-time is
+// frame-time: ~190 frames ≈ 15 real s — long enough to ride a whole line; the
+// hold keeps banks, bails and the voice itself honest to the leg's script).
+    const S76 = lettersAt(7)
+    const park76 = (k) => { const st = S76.find((s) => s.k === k); return { x: st.x, z: st.z, y: st.y - 1.0 } }
+    const ck = () => page.evaluate(() => window.__grindTest.chipKick())
+    // (Card-time is FRAME-time: leaseCallT decrements DT once per rAF, and
+    // headless software rendering runs 10–15 fps — the 3.2 s card rides ~190
+    // frames ≈ 15–20 real seconds. All waits here budget frames, not wall
+    // seconds — the slice-75 flight legs use the same 30 s envelopes. And the
+    // board may NOT ride the ramp while the card lasts (15 world-seconds is a
+    // whole line's worth of travel): the leg HOLDS it on the far corner, the
+    // point of the park that sits furthest from every station, refreshed at
+    // ~4 Hz so no bank and no bail can happen before the breath even lights.)
+    const corner76 = (() => {
+        let best = { x: 0, z: 0 }, bestD = -1
+        for (let x = -34; x <= 34; x += 2) for (let z = -30; z <= 30; z += 2) {
+            const d = Math.min(...S76.map((s) => Math.hypot(x - s.x, z - s.z)))
+            if (d > bestD) { bestD = d; best = { x, z } }
+        }
+        return { ...best, y: parkHeight(best.x, best.z), clear: +bestD.toFixed(1) }
+    })()
+    const hold76 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 0 }), corner76)
+    await page.goto(`${BASE}?seed=7`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    // in-page rAF sampler (slice-74 pattern): the rAF loop IS the pump for
+    // the waits below — pure Node-side polling starves the sim clock under
+    // headless throttling. The trace carries every chipKick frame on the play
+    // screen: the tick voice becomes a readable log the legs READ.
+    await page.evaluate(() => {
+        const A = { trace: [], raf: 0 }
+        window.__gc76 = A
+        const step = () => {
+            const g = window.__grindTest
+            const st = g && g.state && g.state()
+            const c = g && g.chipKick && g.chipKick()
+            if (c && st && st.screen === 'play') A.trace.push([c.card ? 1 : 0, c.ticks, c.tickTok, st.phase, Object.keys(st.letters || {}).join('')])
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    let cardGone76 = false
+    const tc76 = Date.now()
+    while (!cardGone76 && Date.now() - tc76 < 30000) {
+        await hold76()
+        cardGone76 = await page.evaluate(() => !window.__grindTest.chipKick().card)
+        await page.waitForTimeout(250)
+    }
+    // leg 25 — first light mute: every traced frame from the card's first to
+    // its retire plus ~1 s of lit breath shows the climb asleep (the card
+    // names all five words itself; the first light after it names none).
+    const ts76 = Date.now()
+    while (Date.now() - ts76 < 1000) { await hold76(); await page.waitForTimeout(250) }
+    let v25 = []
+    {
+        const bad = await page.evaluate(() => {
+            const T = window.__gc76.trace
+            const ret = T.findIndex((t) => t[0] === 0)
+            if (ret < 1) return ['no-retire-frame']
+            const win = T.slice(0, ret + 1)
+            const b = []
+            win.forEach((t, i2) => { if (t[1] !== 0 || t[2] !== null) b.push(`#${i2}:${JSON.stringify(t)}`) })
+            if (win.length < 30) b.push(`short-window:${win.length}`)
+            return b
+        })
+        v25 = bad
+        r.check('#3941 slice 76 first light is mute: through the lease card AND its retire edge (+1 s of breath after) the climb sleeps — zero ticks and no tok on every traced frame (the card already names all five)',
+            v25.length === 0 && cardGone76, v25.slice(0, 3).join(' ; '))
+    }
+    // leg 26 — bank in ARROW order: teleport onto the station the breath is
+    // lit for, the bank pays, and the handoff sounds EXACTLY one tick naming
+    // where the breath lands. (The arrow's order IS the ride order — this is
+    // the line the scoreboard is pointing down.)
+    let viol = [], seen = []
+    for (let i = 0; i < 3 && viol.length === 0; i++) {
+        const c0 = await ck()
+        const k0 = c0.k
+        if (!k0) { viol.push(`no-arrow-target:${JSON.stringify(c0.k)}/${c0.gap}`); break }
+        await page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 4 }), park76(k0))
+        await page.waitForFunction((kk) => Object.keys(window.__grindTest.state().letters || {}).includes(kk), k0, { timeout: 8000 })
+        await page.waitForFunction((n) => window.__gc76.trace.some((t) => t[1] >= n), c0.ticks + 1, { timeout: 8000 }).catch(() => {})
+        const c = await ck()
+        seen.push(`${k0}->${c.tickTok}(+${c.ticks - c0.ticks})`)
+        if (c.ticks !== c0.ticks + 1 || c.tickTok !== c.k) viol.push(`${k0}:got ${c.tickTok} +${c.ticks - c0.ticks} want ${c.k}`)
+    }
+    r.check('#3941 slice 76 the bank the breath stands on pays exactly ONE tick naming the new landing: three arrow-order banks by REAL proximity each advance ticks by one and tickTok equals the hook\'s live k — and unpaid nearest-hops (drift toward the next station) add nothing',
+        viol.length === 0 && seen.length === 3, seen.join(' '))
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.02 }))
+    let overSeen = false
+    const t76b = Date.now()
+    while (Date.now() - t76b < 40000 && !overSeen) {
+        if (await page.evaluate(() => window.__grindTest.flight().on)) await page.keyboard.press('Space')   // skip law straight to the card
+        if (await page.evaluate(() => window.__grindTest.state().screen === 'over')) overSeen = true
+        else await page.waitForTimeout(250)
+    }
+    const cEnd = await ck()
+    r.check('#3941 slice 76 the ledger closes honest: over card up after three banks, ticks === 3 — replay, recap flight and the card add nothing silent',
+        overSeen && cEnd.ticks === 3, `over=${overSeen} ticks=${cEnd.ticks} tok=${cEnd.tickTok}`)
+    // leg 27 — the next line inherits silence
+    await page.keyboard.press('Space')   // over → attract
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', null, { timeout: 5000 })
+    await page.keyboard.press('Space')   // drop in
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    const cNew = await ck()
+    r.check('#3941 slice 76 a new line inherits silence: after the 3-tick line the next drop-in starts at ticks === 0, tok null — the climb is per-run, not per-session',
+        cNew.ticks === 0 && cNew.tickTok === null, `ticks=${cNew.ticks} tok=${cNew.tickTok}`)
+    await page.evaluate(() => { cancelAnimationFrame(window.__gc76.raf); window.__gc76 = null })
+
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
 
 // showcase plates for the human eye: reload seed 7 so every word is crisp

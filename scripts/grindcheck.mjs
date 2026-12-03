@@ -8341,6 +8341,47 @@ const WORDS62 = {
 }
 
 
+// ── #3941 slice 76 — CHIP TICK: the handoff is heard ──────────────────────
+// The breath (slice 74) gets a voice: when the chip's live token HANDS to
+// another live objective mid-run, one soft sine tick rings, climbing a
+// five-note pentatonic table (top note = the E→◇ GAP call). Quiet laws: the
+// card's first light and the all-banked silence stay mute, and the tick rides
+// under the bank's 1046 ping. Node legislates the table, the gates, the
+// per-run reset and sim purity; grindarcdrive leg 25 measures ticks==banks
+// on a real ride with REAL proximity banks.
+{
+    const cabRaw76 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab76 = MUT === 'firstlight'
+        ? cabRaw76.replace('cur76 !== null && breath76 !== null', 'cur76 !== null')
+        : MUT === 'silence'
+            ? cabRaw76.replace("audioController.playTone(TICK76[Math.min(tickN76 - 1, TICK76.length - 1)], 0.07, 'sine', 0.055)", 'void 0')
+            : MUT === 'loudmouth'
+                ? cabRaw76.replace("0.07, 'sine', 0.055)", "0.07, 'sine', 0.3)")
+                : MUT === 'stalerun'
+                    ? cabRaw76.replace('breath76 = null; tickN76 = 0; tickTok76 = null', 'breath76 = null')
+                    : MUT === 'unpaid'
+                        ? cabRaw76.replace("breath76 === 'GAP' ? !!st.gapDone : !!st.letters[breath76]", 'true')
+                        : cabRaw76
+    const simRaw76 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const T76 = [784, 880, 988, 1175, 1319]
+    const tone76 = cab76.match(/playTone\(TICK76\[Math\.min\(tickN76 - 1, TICK76\.length - 1\)\], 0\.07, 'sine', ([0-9.]+)\)/)
+    const arm76 = cab76.indexOf('leaseCallT = 3.2')
+    ok('#3941 slice 76 the handoff speaks once and quietly: the tick fires only on a LIVE→LIVE token change after the card retires on the play screen (null→token mute — the card just named it; token→null mute — nothing left to name), AND only when the token it left has JUST BANKED (letter in st.letters / gap paid) — a nearest-hop between two unbanked letters never chatters a bank that wasn\'t; the token is the breath\'s own gate (the letter the arrow names, else the unbanked trench), a soft 0.07 s sine UNDER the bank\'s 0.13 ping, and the table is a five-note pentatonic climb G5 A5 B5 D6 E6 — strictly rising, index clamped inside it (max 5 ticks per line — one per letter bank, top note the E→◇ GAP call); sim.js never mentions breath76, tickN76 or TICK76, so both pins stay byte-identical',
+        cab76.includes('cur76 !== null && breath76 !== null && paidPrev76')
+        && cab76.includes("breath76 === 'GAP' ? !!st.gapDone : !!st.letters[breath76]")
+        && cab76.includes("nxK71 !== null ? nxK71 : (nxGap74 && !st.gapDone ? 'GAP' : null)")
+        && !!tone76 && parseFloat(tone76[1]) > 0 && parseFloat(tone76[1]) < 0.13
+        && cab76.includes('const TICK76 = [784, 880, 988, 1175, 1319]')
+        && T76.length === 5 && T76.every((f, i) => i === 0 || f > T76[i - 1])
+        && cab76.includes('AC.playTone(1046, 0.14, \'sine\', 0.13 * vs)')
+        && !simRaw76.includes('breath76') && !simRaw76.includes('tickN76') && !simRaw76.includes('TICK76'))
+    ok('#3941 slice 76 the climb restarts with the line and the driver can count it: the tick state resets IN THE SAME START BLOCK the lease arms in (breath null, ticks zero, tok null within 750 chars of leaseCallT = 3.2 — the card is 3.2 s, the reset is plumbing beside it), the edge is one-tick-per-move (a token change advances the counter exactly once), and the chipKick hook reports ticks + tickTok beside k/gap/teach/card so legs count the voice against REAL banks instead of trusting the wiring',
+        arm76 >= 0 && cab76.slice(arm76, arm76 + 750).includes('breath76 = null; tickN76 = 0; tickTok76 = null')
+        && cab76.includes('if (cur76 !== breath76) {')
+        && cab76.includes('tickN76 += 1')
+        && cab76.includes('ticks: tickN76, tickTok: tickTok76,'))
+}
+
 // ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ─────────────────────
 // The attract tour is free; this is the same crane spent on the run you ALREADY
 // rode. Two pure files carry the law: recap.js folds the sim's `letter:k`

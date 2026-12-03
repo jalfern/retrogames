@@ -4212,6 +4212,38 @@ ground at 0.05 m, the analytic hug still
   `K:LAND S:TIP E:DOOR`, dwell+fly both seen, camera walks 24.8 m between
   stop poses, chip names the dwelling letter, Space lands it instantly, and a
   one-letter run flies nothing. Sim never hears it — both pins byte-identical.
+- **#3941 slice 76 — CHIP TICK** (slice 74's carried candidate 2): the breath
+  gets a voice. When the objective the chip breathes for (K/S/A/T/E/'GAP')
+  hands to another LIVE objective mid-run, one soft sine tick rings — a
+  five-note pentatonic climb (G5 A5 B5 D6 E6), one note per handoff, top note
+  reserved for the E→◇ GAP call ("trench ahead"). Quiet laws: the card's
+  first light and the all-banked silence stay mute (the card names all five
+  words itself; the gap bank ends the breath without naming anything), the
+  tick fires only when the token it LEFT has JUST BANKED — a nearest-hop
+  between two unbanked letters must never chatter (the arrow flips between
+  stations all ride, and a bank-less handoff is a lie) — the 0.055 volume
+  sits under the bank's own 1046 ping, and the five-tick counter is per-run
+  (a fresh line starts silent). `chipKick` gains `ticks`/`tickTok`;
+  grindcheck CHIP76 +2 laws (quiet law + table + paid-prev gate; per-run
+  reset + hook visibility), mutants `firstlight`/`silence`/`loudmouth`/
+  `stalerun`/`unpaid` caught 1/1/1/1/1; grindarcdrive legs 25–27 (29/29,
+  zero page errors): first light traces silent through the whole card and a
+  lit second, three arrow-order banks by REAL proximity ring exactly +1 each
+  (`K->E E->T T->A`), the ledger closes at ticks == banks with replay/recap
+  flight/card silent, and the next drop-in starts at zero. Sim never hears
+  it — both pins byte-identical.
+- **Harness lesson (low fps: world time ≠ wall time, and card time is
+  FRAME time):** GrindCity's presentation timers decrement `DT` once per rAF
+  frame, so the 3.2 s lease card at CI's software-rendered 10–15 fps rides
+  ~190 frames ≈ 15–20 real seconds — long enough for the drop-in to ride the
+  whole line by itself (auto-banks, auto-bails) and poison any leg that
+  waits on the card blindly. Legs must budget FRAMES not wall seconds (the
+  30 s envelopes of the slice-72/75 pattern) and HOLD the board on the far
+  corner — the leg computes the park point furthest from every station —
+  until the card retires. And the honest drive order is the ARROW's own
+  (bank the letter the breath stands on → the handoff rings), not a fixed
+  K,S,E: that is what makes ticks == banks provable and unpaid hops provably
+  silent.
 - **Honest gaps left**: the flight only runs at the END of a line (mid-run
   replays keep the chase cam); low-third framing lets a big painted plate's near edge
   kiss the bottom of the frame at dwells (the card and word still read; a
