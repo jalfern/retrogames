@@ -561,20 +561,52 @@ export const tourPathAt = (seed) => {
 // the path itself; the sim never sees any of it.
 export const TOUR_LOOK_LIFT = 3.0
 export const TOUR_LETTER_FLOAT = 0.6
-export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
-    let fx = s.x - s.cx, fy = s.y + TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+// #3941 slice 77 — DWELL DOLLY (#4555 item 1): the slice-73 hold froze the
+// crane at the nominal pose, and measured over 72 seeds × 15 stops the plate's
+// NEAR edge — half the word ribbon (HALF_PLATE m) along the line toward the
+// crane, seated on the drawn mesh — projects at 0.851–0.889 of screen height:
+// under 0.11 of bottom margin for shake, cam-rig slide and phone chrome, and
+// at dwells it reads as the plate CLIPPING the frame, not a swoop. THPS2's
+// flyover never holds still on a beat — it eases BACK while you read the
+// trick, so the station expands into frame. The fix is the issue's own
+// prescription: retreat TOUR_DOLLY m along the subject→view axis across the
+// dwell (the cabinet eases it smoothstep; this function answers the endpoints
+// so grindcheck legislates framing without a browser). Measured at full dolly:
+// near edge 0.781–0.810 (≥ 0.19 margin), letter 0.668, word 0.708 — still
+// low-third, still under the title column. Pure seed math; the sim never
+// sees any of it.
+export const TOUR_DOLLY = 1.4
+export const HALF_PLATE = 0.45   // m the word ribbon half-lengths along the line (art.HH)
+export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).map((s) => {
+    // pose: retreat along the unit station→viewpoint axis by `dolly`
+    let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+    const rd = Math.hypot(rx, ry, rz) || 1
+    const cx = s.cx + (rx / rd) * dolly, cy = s.cy + (ry / rd) * dolly, cz = s.cz + (rz / rd) * dolly
+    let fx = s.x - cx, fy = s.y + TOUR_LOOK_LIFT - cy, fz = s.z - cz
     const fd = Math.hypot(fx, fy, fz) || 1
     fx /= fd; fy /= fd; fz /= fd
     let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
     const ud = Math.hypot(ux, uy, uz) || 1
     ux /= ud; uy /= ud; uz /= ud
-    const frac = (py) => {
-        const vx = s.x - s.cx, vy = py - s.cy, vz = s.z - s.cz
+    const tan = Math.tan((fovDeg * Math.PI) / 360)
+    const frac = (px, py, pz) => {
+        const vx = px - cx, vy = py - cy, vz = pz - cz
         const fwd = vx * fx + vy * fy + vz * fz
         const upv = vx * ux + vy * uy + vz * uz
-        return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
+        return (1 - upv / (tan * fwd)) / 2
     }
-    return { k: s.k, word: s.word, letter: frac(s.y + TOUR_LETTER_FLOAT), wordF: frac(s.y) }
+    // near edge: the plate's crane-facing end — HALF_PLATE m toward the
+    // viewpoint (horizontal, the line the ribbon lies along) at the DRAWN
+    // mesh height, i.e. what actually sits nearest the bottom frame line.
+    let hx = s.cx - s.x, hz = s.cz - s.z
+    const hd = Math.hypot(hx, hz) || 1
+    const nx2 = s.x + (hx / hd) * HALF_PLATE, nz2 = s.z + (hz / hd) * HALF_PLATE
+    return {
+        k: s.k, word: s.word,
+        letter: frac(s.x, s.y + TOUR_LETTER_FLOAT, s.z),
+        wordF: frac(s.x, s.y, s.z),
+        near: frac(nx2, meshHeightAt(nx2, nz2), nz2),
+    }
 })
 
 // ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ──────────────────────

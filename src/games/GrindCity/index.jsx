@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -652,8 +652,10 @@ const GrindCityGame = () => {
         // the attract drops the tour (skip law — the key keeps its usual job,
         // Space still drops you in), and leaving the attract ends it.
         let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0
+        let tourDolly = 0   // #3941 slice 77 — eased dolly fraction on the current DWELL (0 … 1)
+        let tourBlips = 0   // #3941 slice 77 — arrival tones rung this arm (stops 2..5; stop 1 birth-silent)
         let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true }
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourDolly = 0; tourBlips = 0; tourLive = true }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 75 — RECAP FLIGHT (live player only): after a finished
         // run, the crane flies park.recapPathAt(seed, recap.ridden) — the stops
@@ -661,6 +663,8 @@ const GrindCityGame = () => {
         // and the over card. Same dwell/fly/kick grammar as the attract tour;
         // any key or tap lands it early (skip law), finishing shows the card.
         let flightStops = null, flightT = 0, flightTotal = 0, flightI = 0, flightKickT = 0, flightDwell = 1, flightLive = false, pendingFlight = null
+        let flightDolly = 0   // #3941 slice 77 — the recap flight breathes with the SAME dolly
+        let flightBlips = 0   // #3941 slice 75 voice, counted (slice-77 hook honesty)
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
         let nxK71 = null
@@ -1190,7 +1194,7 @@ const GrindCityGame = () => {
             // per finished run.
             if (pendingFlight && pendingFlight.length >= 2) {
                 flightStops = pendingFlight; pendingFlight = null
-                flightT = 0; flightI = 0; flightKickT = KICK_T; flightDwell = 1
+                flightT = 0; flightI = 0; flightKickT = KICK_T; flightDwell = 1; flightDolly = 0; flightBlips = 0
                 flightTotal = flightStops.length * TOUR_DWELL + (flightStops.length - 1) * TOUR_FLY
                 flightLive = true
                 screenRef.current = 'flight'
@@ -1956,26 +1960,52 @@ const GrindCityGame = () => {
                     const i72 = Math.min(tN - 1, Math.floor(tNow / segT72))
                     const p72 = tNow - i72 * segT72
                     const a72 = tTab[i72]
+                    // #3941 slice 77 — DWELL DOLLY: retreat along the unit
+                    // station→view axis (subject-relative: the look point is
+                    // unchanged, so the frame simply breathes OUT and the plate's
+                    // near edge lifts off the bottom line — THPS2 eases back on
+                    // the beat instead of freezing on it). Eased smoothstep over
+                    // the dwell; the fly leg departs from the dollied pose and
+                    // arrives at the next stop's nominal, so the crane rocks in
+                    // and out per station. The camrig stays sovereign — its
+                    // collide/clamp runs after and outranks the extra metre.
+                    let dAx = a72.cx - a72.x, dAy = a72.cy - a72.y, dAz = a72.cz - a72.z
+                    const dAd = Math.hypot(dAx, dAy, dAz) || 1
+                    dAx /= dAd; dAy /= dAd; dAz /= dAd
                     if (p72 < TOUR_DWELL || i72 === tN - 1) {
-                        tP72.set(a72.cx, a72.cy, a72.cz)
+                        const q72 = Math.min(p72 / TOUR_DWELL, 1)
+                        const dq72 = q72 * q72 * (3 - 2 * q72)
+                        if (flying) flightDolly = dq72; else tourDolly = dq72
+                        tP72.set(a72.cx + dAx * TOUR_DOLLY * dq72, a72.cy + dAy * TOUR_DOLLY * dq72, a72.cz + dAz * TOUR_DOLLY * dq72)
                         tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)
                         if (flying) flightDwell = 1; else tourDwell = 1
                     } else {
                         const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
                         const e72 = u72 * u72 * (3 - 2 * u72)
                         const b72 = tTab[i72 + 1]
-                        tP72.set(a72.cx + (b72.cx - a72.cx) * e72, a72.cy + (b72.cy - a72.cy) * e72, a72.cz + (b72.cz - a72.cz) * e72)
+                        if (flying) flightDolly = 1 - e72; else tourDolly = 1 - e72
+                        tP72.set(a72.cx + dAx * TOUR_DOLLY * (1 - e72) + (b72.cx - a72.cx) * e72, a72.cy + dAy * TOUR_DOLLY * (1 - e72) + (b72.cy - a72.cy) * e72, a72.cz + dAz * TOUR_DOLLY * (1 - e72) + (b72.cz - a72.cz) * e72)
                         tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + TOUR_LOOK_LIFT + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
                         if (flying) flightDwell = 0; else tourDwell = 0
                     }
                     if (i72 !== (flying ? flightI : tourI)) {
                         if (flying) {
-                            flightI = i72; flightKickT = KICK_T
+                            flightI = i72; flightKickT = KICK_T; flightBlips += 1
                             // hand-off tick (#3941 slice 75, candidate-2 grammar):
                             // each arrival gets a soft rising triangle — the flight
                             // SOUNDS its stops, phone-safe at chip volume.
                             AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)
-                        } else { tourI = i72; tourKickT = KICK_T }
+                        } else {
+                            tourI = i72; tourKickT = KICK_T; tourBlips += 1
+                            // #3941 slice 77 (#4555 item 5) — the preview gets the
+                            // recap's voice: the tour SOUNDS each arrival with the
+                            // same rising triangle. Stop 1 stays birth-silent (the
+                            // slice-76 first-light law: the first beat never rings);
+                            // on a cold load the AudioContext is still locked, so
+                            // autoplay is safe — the blips exist for every return
+                            // to the plaza, which is where the tour re-arms.
+                            AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)
+                        }
                     }
                     tHit72 = true
                 }
@@ -2373,6 +2403,13 @@ const GrindCityGame = () => {
                 // presentation timer here — legs measure on it, not wall time).
                 tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
                     dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
+                    // #3941 slice 77 — eased dolly fraction of the current beat,
+                    // arrival tones rung this arm (0 at stop 1 — birth-silent),
+                    // and each stop's plate NEAR edge projected through the REAL
+                    // camera (0 top … 1 bottom), so legs prove the plate clears
+                    // the bottom frame line on the lens that ships.
+                    dolly: Math.round(tourDolly * 100) / 100, blips: tourBlips,
+                    near: tourStops ? tourStops.map((s) => { const hx = s.cx - s.x, hz = s.cz - s.z; const hd = Math.hypot(hx, hz) || 1; const nxp = s.x + hx / hd * HALF_PLATE, nzp = s.z + hz / hd * HALF_PLATE; return Math.round((1 - new THREE.Vector3(nxp, meshHeightAt(nxp, nzp), nzp).project(camera).y) / 2 * 100) / 100 }) : null,
                     seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,
                     // #3941 slice 73 — TOUR READ view: the featured letter key,
@@ -2390,6 +2427,7 @@ const GrindCityGame = () => {
                 // card clock (t is flight-seconds). `pending` proves the arm.
                 flight: () => ({ on: flightLive, t: Math.round(flightT * 1000) / 1000, i: flightI,
                     dwell: flightDwell, kick: Math.round(flightKickT * 1000) / 1000,
+                    dolly: Math.round(flightDolly * 100) / 100, blips: flightBlips,
                     n: flightStops ? flightStops.length : 0,
                     stops: flightStops ? flightStops.map((s) => `${s.k}:${s.word}`) : null,
                     ridden: recap.ridden.slice(),
