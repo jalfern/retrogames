@@ -430,9 +430,14 @@ void runAuto
         // #4159 sea fidelity: whitecaps must be noise-patched crests, not the
         // full-width stripe bug (bare threshold mixing one flat white).
         r.check('whitecaps break into patches — crest gated by value noise above a crest-level band (#4159)',
-            src.includes('vnoise(vW.xz * 0.006') && src.includes('smoothstep(3.4, 4.6, vH) * (1.0 - vShore) * clumps'))
+            src.includes('vnoise(vW.xz * 0.09') && src.includes('smoothstep(4.0, 4.9, vH) * (1.0 - vShore) * clumps'))
         r.check('foam carries a blue-white tint, not flat white (#4159)',
-            src.includes('vec3(0.93, 0.97, 0.99)') && !src.includes('mix(col, vec3(0.96)'))
+            src.includes('vec3(0.90, 0.95, 0.98)') && !src.includes('mix(col, vec3(0.96)'))
+        // #4159 root cause: the shore attribute reads 1 at the coast and 0 in
+        // open deep water. The old sign flipped it — deep water read 1.0, so
+        // the foam lace fired full-width and crests never fired at all.
+        r.check('shore attribute is 0 in deep water, 1 at the coast (#4159)',
+            src.includes('clamp((t + 8) / 11.2, 0, 1)') && !src.includes('clamp((3.2 - t) / 9, 0, 1)'))
     }
 
 // --------------------------------------------------- juice (#3138) ----
