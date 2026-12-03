@@ -270,6 +270,23 @@ console.log('walls')
         ok(t.recess !== t.bevel, `walls: ${name} course is two-toned (recess != bevel)`)
     }
     ok(w.mortarTones(M.red).recess !== w.mortarTones(M.blue).recess, 'walls: the mortar tone differs between materials')
+    // #4628 — the masonry itself wears the world: every bond fills the 14px
+    // face exactly, breaks sit inside the tile and align with their courses,
+    // and no two worlds on the walking order lay the same bond (Death's Keep
+    // must not read as purple Fire World).
+    for (const [key, b] of Object.entries(w.BONDS)) {
+        ok(b.courses.reduce((a, v) => a + v, 0) + 2 * (b.courses.length - 1) === 14, `bond ${key}: courses + lines fill the 14px face`)
+        ok(b.breaks.length === b.courses.length, `bond ${key}: breaks align with courses`)
+        b.breaks.forEach((row, ci) => row.forEach((x) =>
+            ok(x > 0 && x < 16, `bond ${key}: joint x=${x} stays inside the tile`)))
+    }
+    const LEVELS_M = (await import('../src/games/Gauntlet/levels.js')).LEVELS
+    const WORLD_ORDER = LEVELS_M.map((l) => l.material) // the walking order, from the level defs
+    ok(JSON.stringify(w.bondFor('red')) !== JSON.stringify(w.bondFor('obsidian')), 'bonds: Death Keep is not painted Fire brick')
+    for (let i = 0; i + 1 < WORLD_ORDER.length; i++) {
+        ok(w.bondFor(WORLD_ORDER[i]) !== w.bondFor(WORLD_ORDER[i + 1]),
+            `bonds: world ${i + 1} (${WORLD_ORDER[i]}) and ${i + 2} (${WORLD_ORDER[i + 1]}) lay different masonry`)
+    }
     // #4293 — the floor wears the world's material and takes the torch, but
     // stays darker than its walls at every light level (raised brick is the
     // brightest thing in the frame; corridors read as ground, not void).
@@ -1131,6 +1148,7 @@ if (process.argv.includes('--mutate')) {
         ['Death drain never tints the view', 'src/games/Gauntlet/juice.js', 'if (!draining) return 0', 'return 0'],
         ['walls never fall off with the torch', 'src/games/Gauntlet/walls.js', 'return Math.max(0, Math.min(1, 1 - d / reach))', 'return 1'],
         ['the wall course is one tone', 'src/games/Gauntlet/walls.js', 'return { recess: mat.mortar, bevel: mat.lite }', 'return { recess: mat.mortar, bevel: mat.mortar }'],
+        ['every world lays the same bond (#4628)', 'src/games/Gauntlet/walls.js', "const WORLD_BOND = { red: 'brick', green: 'cobble', blue: 'plate', purple: 'slab', iron: 'plate', teal: 'cobble', arcane: 'slab', sand: 'brick', gold: 'plate', obsidian: 'slab' }", "const WORLD_BOND = { red: 'brick', green: 'brick', blue: 'brick', purple: 'brick', iron: 'brick', teal: 'brick', arcane: 'brick', sand: 'brick', gold: 'brick', obsidian: 'brick' }"],
         ['the floor ignores the material (#4293)', 'src/games/Gauntlet/walls.js', 'return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }', "return { a: '#1a1723', b: '#171420', seam: mat.mortar }"],
         ['the floor outranks its wall (#4293)', 'src/games/Gauntlet/walls.js', 'a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42)', 'a: mat.base, b: mat.lite'],
         ['the floor never takes the torch (#4293)', 'src/games/Gauntlet/index.jsx', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, 0, FLOOR_AMBIENT)'],

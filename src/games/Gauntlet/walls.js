@@ -46,6 +46,26 @@ export function mortarTones(mat) {
     return { recess: mat.mortar, bevel: mat.lite }
 }
 
+// #4628 — the masonry itself wears the world: courses and joint breaks differ
+// per material, so Fire's running brick, Water's laid plates, the swamps'
+// cobble and Death's Keep monoliths are structurally distinct, not one bond
+// re-tinted. A 16px face with a 2px cap gives 14px of stone: a bond's course
+// heights plus a 2px two-toned line between courses must fill exactly 14.
+// The DECISIONS live here (gauntletcheck proves them); the pixels are index.jsx's.
+export const BONDS = {
+    brick: { courses: [6, 6], breaks: [[8], [4, 12]] },           // running bond (classic)
+    cobble: { courses: [6, 6], breaks: [[4, 8, 12], [4, 8, 12]] }, // small squat blocks
+    plate: { courses: [4, 3, 3], breaks: [[8], [4], [12]] },       // thin laid plates
+    slab: { courses: [14], breaks: [[]] },                           // one great block
+}
+const WORLD_BOND = { red: 'brick', green: 'cobble', blue: 'plate', purple: 'slab', iron: 'plate', teal: 'cobble', arcane: 'slab', sand: 'brick', gold: 'plate', obsidian: 'slab' }
+
+// the bond for a world material; adjacent worlds (the walking order) never
+// share one, so every stair down changes how the stone is laid.
+export function bondFor(name) {
+    return BONDS[WORLD_BOND[name] || 'brick']
+}
+
 // an rgb triple as a CSS colour
 export const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 
