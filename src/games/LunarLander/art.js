@@ -11,7 +11,7 @@ export function makeStars(seed) {
     const rnd = mulberry32((seed ^ 0x5EED) >>> 0)
     const stars = []
     for (let i = 0; i < 70; i++) {
-        stars.push({ x: rnd() * WORLD_W, y: 120 + rnd() * 430, b: 0.35 + rnd() * 0.65, tw: rnd() * 6.28 })
+        stars.push({ x: rnd() * WORLD_W, y: 120 + rnd() * 430, b: 0.45 + rnd() * 0.55, tw: rnd() * 6.28 })
     }
     return stars
 }
@@ -50,10 +50,10 @@ export function drawTerrain(ctx, terrain, cam, camX, camY, latchPad = null, tick
     const pts = terrain.pts
     ctx.save()
     ctx.lineJoin = 'round'
-    ctx.shadowColor = 'rgba(160,220,255,0.55)'
-    ctx.shadowBlur = 6
-    ctx.strokeStyle = '#dfe9ff'
-    ctx.lineWidth = 1.6
+    ctx.shadowColor = 'rgba(160,220,255,0.6)'
+    ctx.shadowBlur = 8
+    ctx.strokeStyle = '#e8f2ff'
+    ctx.lineWidth = 2.3
     ctx.beginPath()
     let started = false
     for (let i = 0; i < pts.length; i++) {
@@ -111,6 +111,9 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.moveTo(-5, -2); ctx.lineTo(-9.5, -10); ctx.moveTo(-9.5, -10); ctx.lineTo(-12, -10)
     ctx.moveTo(5, -2); ctx.lineTo(9.5, -10); ctx.moveTo(9.5, -10); ctx.lineTo(12, -10)
     ctx.stroke()
+    // soft gold bloom behind the craft so it reads at half-zoom (#QA art pass)
+    ctx.shadowColor = 'rgba(255,215,107,0.75)'
+    ctx.shadowBlur = 5
     // body: gold trapezoid
     const grd = ctx.createLinearGradient(-7, 0, 7, 0)
     grd.addColorStop(0, '#8a6b1e'); grd.addColorStop(0.5, '#e8b64a'); grd.addColorStop(1, '#8a6b1e')
@@ -123,6 +126,7 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     // cabin window
     ctx.fillStyle = '#7de3ff'
     ctx.beginPath(); ctx.moveTo(-3, 1.5); ctx.lineTo(-1.8, 4); ctx.lineTo(1.8, 4); ctx.lineTo(3, 1.5); ctx.closePath(); ctx.fill()
+    ctx.shadowBlur = 0
     // nozzle
     ctx.strokeStyle = '#9aa3b5'
     ctx.beginPath(); ctx.moveTo(-2.4, -3); ctx.lineTo(-3.4, -6.5); ctx.moveTo(2.4, -3); ctx.lineTo(3.4, -6.5); ctx.stroke()
