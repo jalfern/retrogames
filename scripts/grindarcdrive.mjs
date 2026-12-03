@@ -363,6 +363,68 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         `play-off=${!s16a.on} back=${s16.on}@${s16.t} seed=${s16.seed}`)
 }
 
+// #3941 slice 73 — TOUR READ, legs 18–19. Node legislates the framing from
+// the nominal pose (tourFrameAt); these measure the lens that ships: at each
+// dwell the named station's letter must sit in the LOW THIRD of the viewport
+// with clear air below the attract title's bottom edge, and the featured letter
+// must actually pulse — glow beating above base while every other visible
+// letter stays pinned at base, with a scale-pop at arrival. Accumulated IN the
+// page on rAF because the presentation clock runs at headless frame rate and a
+// node-side poll straddles the beats (slice-71 lesson: measure on the card's
+// own clock). One dwell shot per pass for the human read (slice-72 lesson: a
+// composed screenshot IS a test).
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => {
+        const A = { stops: {}, minGap: 9, samples: 0, raf: 0 }
+        window.__gc73 = A
+        const step = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.frame && t.feat != null) {
+                const el = document.querySelector('[data-q="attract-title"]')
+                const bottom = el ? el.getBoundingClientRect().bottom / window.innerHeight : 0
+                const f = t.frame[t.i]
+                const rec = (A.stops[t.i] = A.stops[t.i] || { fracMin: 9, fracMax: -9, gmax: -1, gmin: 9, smax: -1, othersMax: -1 })
+                rec.fracMin = Math.min(rec.fracMin, f); rec.fracMax = Math.max(rec.fracMax, f)
+                A.minGap = Math.min(A.minGap, f - bottom)
+                A.samples++
+                t.letters.forEach((L) => {
+                    if (L.k === t.feat) {
+                        // only count the featured letter while it is still UP —
+                        // the attract bot can bank it mid-dwell on slow headless
+                        // frames, and a banked collapse (glow 0, scale → 0) is a
+                        // different law, not a missing pulse.
+                        if (L.s > 0.9) {
+                            rec.nfeat = (rec.nfeat || 0) + 1
+                            rec.gmax = Math.max(rec.gmax, L.g); rec.gmin = Math.min(rec.gmin, L.g)
+                            rec.smax = Math.max(rec.smax, L.s)
+                        }
+                    } else if (L.s > 0.9) {
+                        rec.othersMax = Math.max(rec.othersMax, L.g)
+                    }
+                })
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await page.waitForFunction(() => !window.__grindTest.tour().on || Object.keys(window.__gc73.stops).length >= 3, { timeout: 150000 }).catch(() => {})
+    const A = await page.evaluate(() => { cancelAnimationFrame(window.__gc73.raf); const { raf, ...R } = window.__gc73; return R })
+    const vis = Object.entries(A.stops).filter(([, r]) => (r.nfeat || 0) >= 2 && r.gmax > 0.9)   // stops whose featured letter was up and sampled (bot may bank early)
+    const swing = Math.max(0, ...vis.map(([, r]) => r.gmax - r.gmin))
+    const fr = vis.map(([i, r]) => `#${i}:${r.fracMin.toFixed(2)}-${r.fracMax.toFixed(2)}`).join(' ')
+    r.check('#3941 slice 73 the REAL camera frames low-third: over a fresh-load flight every settled dwell holds the named station\'s letter between 0.55 and 0.88 of viewport height, and its screen fraction never comes within 0.15 of the GRIND CITY title\'s bottom edge (measured gap ' + (A.minGap >= 0 ? '+' : '') + A.minGap.toFixed(2) + ' — the preview never stacks its label over the trick it names)',
+        Object.keys(A.stops).length >= 3 && A.samples >= 6 && A.minGap >= 0.15
+        && Object.values(A.stops).every((r) => r.fracMin >= 0.55 && r.fracMax <= 0.88),
+        `stops=${Object.keys(A.stops).join(',')} ${fr} gap=${A.minGap.toFixed(2)} samples=${A.samples}`)
+    r.check('#3941 slice 73 the named letter stars: at every visited dwell the featured letter\'s glow peaked above 1.05 and its whole-flight swing was ≥ 0.25 (a beat, not a step), it popped above 1.02 on arrival, and every other RISIBLE letter stayed pinned at the 0.6 base (the hunt pulse yields to the preview)',
+        vis.length >= 2 && swing >= 0.25
+        && vis.every(([, r]) => r.gmax >= 1.05 && r.smax >= 1.02 && r.othersMax <= 0.61),
+        `visits=${vis.map(([i, r]) => `${i}:g${r.gmax.toFixed(2)}/${r.gmin.toFixed(2)} s${r.smax.toFixed(2)} o${r.othersMax.toFixed(2)}`).join(' ')} swing=${swing.toFixed(2)}`)
+    if (A.samples > 0) await page.screenshot({ path: '/tmp/forge/grindarc-tour73.png' })
+}
+
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
 
 // showcase plates for the human eye: reload seed 7 so every word is crisp

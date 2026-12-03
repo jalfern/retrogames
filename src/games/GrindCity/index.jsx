@@ -632,7 +632,7 @@ const GrindCityGame = () => {
         // Space still drops you in), and leaving the attract ends it.
         let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0
         let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = 0; tourDwell = 1; tourLive = true }
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
@@ -2497,7 +2497,7 @@ const GrindCityGame = () => {
                             flashes on commits while the searcher thinks. Bottom-left:
                             the top-left corner belongs to the ARCADE/FEEDBACK chrome. */}
                         <div ref={hud.styleChip} data-q="attract-style" className="absolute left-3 bottom-3 rounded border border-white/25 px-2 py-0.5 text-[10px] font-black italic tracking-[0.2em] text-white/45 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
+                        <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
                         <div className="mt-1 text-sm tracking-[0.5em] text-white/80">ONE PARK · LONG LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>

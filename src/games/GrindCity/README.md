@@ -4139,9 +4139,30 @@ ground at 0.05 m, the analytic hug still
   green — the screenshot showed the FLOOR word UPSIDE DOWN (law-true,
   player-wrong). Paint orientation is only provable in the picture: shoot the
   dwell and READ it. Flip: `camsfront` now kills the inverted side by law.
-- **Honest gaps left**: the tour aims at the station point, so the attract
-  title card sits over the frame centre during stops (letter + chip still
-  sell it — re-targeting the look point a touch off-centre is polish); the
-  tour only runs on the attract (mid-run replays keep the chase cam);
-  K↔GAP-arrow lip share and TIP/FOOT station shares still need a NEW driven
-  line; rows remain straight quads between the fifteen stations.
+- **#3941 slice 73 — TOUR READ** (ladder item 1): the flyover no longer draws
+  over what it shows. Look points ride station+`TOUR_LOOK_LIFT` (3.0 m — a
+  crane's hair under the 3.4 hover, so the lens tilts a touch DOWN over the
+  deck): every station's floating letter projects to 0.707 of screen height
+  and the painted word to 0.757 — uniform on all 15 stops (the crane's
+  relative pose is translation-invariant when TOUR_UP dominates the floor).
+  `park.tourFrameAt(seed, fov)` projects both subjects at the nominal pose
+  (three.js lookAt basis rebuilt in pure JS) so grindcheck legislates framing
+  without a browser; the drive legs measure the REAL camera and the actual
+  viewport: gap between the letter and the `[data-q="attract-title"]` bottom
+  edge ≥ 0.15 screen (measured +0.27). Featured letter: while the crane
+  DWELLS on a stop, its gold letter beats clock×6 (glow 1.15±0.55 — the
+  slice-56/71 heartbeat grammar one notch up) with a KICK_T scale-pop on
+  arrival, and the in-run hunt pulse yields (`tourFeatK === null` gate) —
+  exactly one letter beats, and it is the one on screen. sim.js never sees
+  frame/feat/pulse; both pins byte-identical. Mutants `lookdrop` (lift back
+  to 0.9 → framing red ×2) and `pulseoff` (beat flattened → scan red).
+  Drive lesson banked: an in-page rAF accumulator beats node-side polling for
+  beat/pulse proofs (headless frames straddle KICK_T windows), and gate letter
+  evidence on the letter still being UP — the attract bot banks letters
+  mid-dwell on slow frames, and a banked collapse is not a missing pulse.
+- **Honest gaps left**: the tour only runs on the attract (mid-run replays
+  keep the chase cam); low-third framing lets a big painted plate's near edge
+  kiss the bottom of the frame at dwells (the card and word still read; a
+  subject-relative dolly-out would buy margin); K↔GAP-arrow lip share and
+  TIP/FOOT station shares still need a NEW driven line; rows remain straight
+  quads between the fifteen stations.
