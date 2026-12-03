@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -657,6 +657,7 @@ const GrindCityGame = () => {
         // Space still drops you in), and leaving the attract ends it.
         let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0, tourBlips = 0
         let tourDolly = 0   // #3941 slice 81 / #4587 — eased dolly fraction on the current beat (0 … 1)
+        let tourBnd = null, tourTot = 0   // #3941 slice 82 / #4611 — per-seed stop arrivals + total (arc stops dwell longer)
         // #4555 polish — the flight is silent-of-pace; THPS load-ins ride a
         // rising sting. Each dwell arrival gets one soft triangle a fourth
         // higher (C·2^(n/6), bank-arpeggio grammar, quieter at 0.035), so the
@@ -664,7 +665,7 @@ const GrindCityGame = () => {
         // (AudioController guards ctx), so the autoplay law stands.
         const tourBlip = (n) => { audioController.playTone(523 * Math.pow(2, n / 6), 0.07, 'triangle', 0.035); tourBlips = n + 1 }
         let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourDolly = 0; tourLive = true; tourBlip(0) }
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourBnd = tourBoundsOf(tourStops); tourTot = tourTotalOf(tourStops); tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourDolly = 0; tourLive = true; tourBlip(0) }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 75 — RECAP FLIGHT (live player only): after a finished
         // run, the crane flies park.recapPathAt(seed, recap.ridden) — the stops
@@ -672,6 +673,7 @@ const GrindCityGame = () => {
         // and the over card. Same dwell/fly/kick grammar as the attract tour;
         // any key or tap lands it early (skip law), finishing shows the card.
         let flightStops = null, flightT = 0, flightTotal = 0, flightI = 0, flightKickT = 0, flightDwell = 1, flightLive = false, pendingFlight = null
+        let flightBnd = null   // #3941 slice 82 / #4611 — the flight's own stop arrivals (inherited per-letter dwell)
         let flightDolly = 0   // #3941 slice 81 / #4587 — the recap flight breathes with the SAME dolly
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
@@ -1203,7 +1205,8 @@ const GrindCityGame = () => {
             if (pendingFlight && pendingFlight.length >= 2) {
                 flightStops = pendingFlight; pendingFlight = null
                 flightT = 0; flightI = 0; flightKickT = KICK_T; flightDwell = 1; flightDolly = 0
-                flightTotal = flightStops.length * TOUR_DWELL + (flightStops.length - 1) * TOUR_FLY
+                flightBnd = tourBoundsOf(flightStops)
+                flightTotal = tourTotalOf(flightStops)
                 flightLive = true
                 screenRef.current = 'flight'
                 setScreen('flight')
@@ -1954,7 +1957,8 @@ const GrindCityGame = () => {
             const flying = flightLive && screenRef.current === 'flight' && !!flightStops
             const tour = (attractMode && tourLive && !!tourStops) || flying
             const tTab = flying ? flightStops : tourStops
-            const tTot = flying ? flightTotal : TOUR_TOTAL
+            const tTot = flying ? flightTotal : tourTot   // #3941 slice 82: per-seed total — arc stops dwell longer
+            const tBnd = flying ? flightBnd : tourBnd
             const tN = tTab && tTab.length ? tTab.length : 1
             let tHit72 = false, tArr72 = false
             if (tour) {
@@ -1964,9 +1968,13 @@ const GrindCityGame = () => {
                     if (flying) { flightLive = false; finishOver() }
                     else tourLive = false
                 } else {
-                    const segT72 = TOUR_DWELL + TOUR_FLY
-                    const i72 = Math.min(tN - 1, Math.floor(tNow / segT72))
-                    const p72 = tNow - i72 * segT72
+                    // #3941 slice 82 / #4611 — SEED DWELL: stops arrive on the
+                    // table's own clock (per-stop dwell), not a metronome; the
+                    // arc stops where the word lands late hold longer.
+                    let i72 = 0
+                    while (i72 < tN - 1 && tNow >= tBnd[i72 + 1]) i72++
+                    const p72 = tNow - tBnd[i72]
+                    const d72 = tTab[i72].dwell
                     const a72 = tTab[i72]
                     // #3941 slice 81 / #4587 — DWELL BREATH (#4555 item 1): the
                     // fly leg brakes onto the BREATHED pose — retreat TOUR_DOLLY m
@@ -1981,26 +1989,26 @@ const GrindCityGame = () => {
                     let dAx = a72.cx - a72.x, dAy = a72.cy - a72.y, dAz = a72.cz - a72.z
                     const dAd = Math.hypot(dAx, dAy, dAz) || 1
                     dAx /= dAd; dAy /= dAd; dAz /= dAd
-                    if (p72 < TOUR_DWELL || i72 === tN - 1) {
+                    if (p72 < d72 || i72 === tN - 1) {
                         if (flying) flightDolly = 1; else tourDolly = 1
                         tP72.set(a72.cx + dAx * TOUR_DOLLY, a72.cy + dAy * TOUR_DOLLY, a72.cz + dAz * TOUR_DOLLY)
                         tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)
                         if (flying) flightDwell = 1; else tourDwell = 1
                     } else {
-                        const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
+                        const u72 = (p72 - d72) / TOUR_FLY
                         const e72 = u72 * u72 * (3 - 2 * u72)
-                        const b72 = tTab[i72 + 1]
                         if (flying) flightDolly = e72; else tourDolly = e72
-                        let dBx = b72.cx - b72.x, dBy = b72.cy - b72.y, dBz = b72.cz - b72.z
-                        const dBd = Math.hypot(dBx, dBy, dBz) || 1
-                        dBx /= dBd; dBy /= dBd; dBz /= dBd
-                        // eased travel between the two BREATHED poses (A holds its
-                        // retreat at e=0, B is braked-into dollied at e=1 — the
-                        // pose is continuous across both segment edges)
-                        const axP = a72.cx + dAx * TOUR_DOLLY, ayP = a72.cy + dAy * TOUR_DOLLY, azP = a72.cz + dAz * TOUR_DOLLY
-                        const bxP = b72.cx + dBx * TOUR_DOLLY, byP = b72.cy + dBy * TOUR_DOLLY, bzP = b72.cz + dBz * TOUR_DOLLY
-                        tP72.set(axP + (bxP - axP) * e72, ayP + (byP - ayP) * e72, azP + (bzP - azP) * e72)
-                        tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + TOUR_LOOK_LIFT + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
+                        // #3941 slice 82 / #4611 — CURVE THE CRANE: eased travel
+                        // between the two BREATHED poses, bowed TOUR_ARC m toward
+                        // the next corner (sin πe — zero at BOTH edges, so the
+                        // pose stays continuous across segment boundaries and the
+                        // dwell branch above is untouched) and lifted
+                        // TOUR_ARC_LIFT m over the concrete it flies. park's
+                        // tourFlyPoseAt is the single source the node laws
+                        // re-derive; the look target keeps slice-81's grammar.
+                        const fly72 = tourFlyPoseAt(tTab, i72, e72, TOUR_DOLLY)
+                        tP72.set(fly72.x, fly72.y, fly72.z)
+                        tL72.set(fly72.lx, fly72.ly, fly72.lz)
                         if (flying) flightDwell = 0; else tourDwell = 0
                     }
                     if (i72 !== (flying ? flightI : tourI)) {
@@ -2427,6 +2435,11 @@ const GrindCityGame = () => {
                 tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
                     dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
                     blip: tourBlips,
+                    // #3941 slice 82 / #4611 — the seed's own clock: the current
+                    // stop's dwell seconds and the tour's total (arc stops dwell
+                    // longer, so legs bind to the table, never to a metronome).
+                    dwellSec: tourStops ? Math.round(tourStops[tourI].dwell * 100) / 100 : 0,
+                    totSec: Math.round(tourTot * 100) / 100,
                     // #3941 slice 81 / #4587 — the eased dolly fraction of the
                     // current beat, each stop's plate NEAR edge (HALF_PLATE along
                     // the line toward the crane, seated on the drawn mesh) through
@@ -2466,6 +2479,10 @@ const GrindCityGame = () => {
                 // card clock (t is flight-seconds). `pending` proves the arm.
                 flight: () => ({ on: flightLive, t: Math.round(flightT * 1000) / 1000, i: flightI,
                     dwell: flightDwell, kick: Math.round(flightKickT * 1000) / 1000,
+                    // #3941 slice 82 / #4611 — the flight inherits per-letter
+                    // dwell; report its clock too.
+                    dwellSec: flightStops ? Math.round(flightStops[flightI].dwell * 100) / 100 : 0,
+                    totSec: Math.round(flightTotal * 100) / 100,
                     // #3941 slice 81 / #4587 — the recap flight breathes the
                     // same dolly as the preview (report it, so legs can see it).
                     dolly: Math.round(flightDolly * 100) / 100,

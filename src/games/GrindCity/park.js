@@ -558,6 +558,16 @@ export const TOUR_CLEAR = 1.2   // m of clear air the crane keeps off the ground
 export const TOUR_DWELL = 0.7   // s a stop holds so the word reads
 export const TOUR_FLY = 0.9     // s of eased travel between stops
 export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
+// #3941 slice 82 — CURVE THE CRANE + SEED DWELL (#4611). Banked verbatim
+// from slice 81's honest gap: "the fly leg is a linear glide between composed
+// frames; the original THPS2 preview curves its crane path between beats…
+// longer dwells on arc stops where the word lands late". Presentation-only:
+// sim.js never imports any of it — both pins byte-identical BY CONSTRUCTION.
+export const TOUR_ARC = 2.8           // m of lateral bow at mid-leg (peak at e = 0.5)
+export const TOUR_ARC_LIFT = 1.0     // m of mid-leg climb — the crane crests between beats
+export const TOUR_DWELL_MAX = 1.0    // s, the per-stop ceiling (slice-72 clock band)
+export const TOUR_DWELL_ARC_K = 0.20 // s of extra hold per radian of paint arc
+export const TOUR_TOTAL_MAX = 8.0    // s, hard ceiling on a seed's whole tour (band top)
 // #4555 polish pass — DWELL MARGIN: the preview films a 2.4 × 0.9 m plate
 // (art.arcWordGeometry's half-extents, mirrored here as PLATE_HW/HH so the
 // law and the builder share one size). Measured with the REAL camera before
@@ -579,10 +589,31 @@ export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
 export const PLATE_HW = 1.2
 export const PLATE_HH = 0.45
 export const TOUR_EDGE_TARGET = 0.87
+// #3941 slice 82 — SEED DWELL (#4611): each stop holds for
+// TOUR_DWELL + a bonus proportional to the paint ARC at that station
+// (|SADDLE_ARCS[li][j]| radians — the sharpness the word is drawn on).
+// The arc stops are where the word lands late: the plate yaws hardest there,
+// the settle takes longer, and slice 81 banked "longer dwells on arc stops
+// where the word lands late" verbatim. Bonus capped so every stop stays in
+// the slice-72 clock band (0.5–1.0 s); a per-seed limiter keeps the whole
+// tour ≤ TOUR_TOTAL_MAX (8 s) even if a lease arrives all-arcs.
+const tourDwellBonuses = (li) => {
+    let bonus = SESSIONS[li].s.map((_, j) => {
+        const R = SADDLE_ARCS[li][j]
+        const arc = R ? Math.max(...R.map(Math.abs)) : 0
+        return Math.min(arc * TOUR_DWELL_ARC_K, TOUR_DWELL_MAX - TOUR_DWELL)
+    })
+    const head = TOUR_TOTAL_MAX - TOUR_TOTAL
+    const sum = bonus.reduce((t, b) => t + b, 0)
+    if (head <= 0) return bonus.map(() => 0)
+    if (sum > head) { const f = head / sum; bonus = bonus.map((b) => b * f) }
+    return bonus
+}
 const tourPathRawAt = (seed) => {
     const li = (seed >>> 0) % SESSIONS.length
     const g = SESSIONS[li]
     const Y = SADDLE_YAWS[li]
+    const DW = tourDwellBonuses(li)
     let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
     return g.s.map((L, j) => {
         let dx = L.x - px, dz = L.z - pz
@@ -601,10 +632,10 @@ const tourPathRawAt = (seed) => {
         dx = -Math.sin(Y[j]); dz = -Math.cos(Y[j])
         const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK
         const cy = Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
-        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, dx, dz, cx, cy, cz }
+        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, dx, dz, cx, cy, cz, dwell: TOUR_DWELL + DW[j] }
     })
 }
-export const tourPathAt = (seed) => tourPathRawAt(seed).map((s) => ({ k: s.k, word: s.word, x: s.x, y: s.y, z: s.z, cx: s.cx, cy: s.cy, cz: s.cz }))
+export const tourPathAt = (seed) => tourPathRawAt(seed).map((s) => ({ k: s.k, word: s.word, x: s.x, y: s.y, z: s.z, cx: s.cx, cy: s.cy, cz: s.cz, dwell: s.dwell }))
 
 // ── #3941 slice 73 — TOUR READ: frame low-third, keep the label off the trick
 // THPS2's flyover never draws over what it shows you: the objective sits clean
@@ -668,6 +699,71 @@ export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).ma
     }
 })
 
+// ── #3941 slice 82 — CURVE THE CRANE (#4611): the fly leg BANKS ───────────
+// THPS2's flyover never travels in a straight line: the crane curves through
+// the park between beats, banking toward the corner it is flying into. The
+// fly-leg TARGET is the eased lerp between the two BREATHED poses (#4587)
+// plus a lateral bow TOUR_ARC·sin(πe) perpendicular to the CRANE chord,
+// banked toward the next pose in the chain (fallback: the one just left,
+// then +), plus a mid-leg climb TOUR_ARC_LIFT·sin(πe), floored at drawn-mesh
+// + TOUR_CLEAR so the curved path can never dive into the concrete it films.
+// The corner is measured on the CHAIN OF BREATHED POSES — the line the crane
+// actually flies. (Station ground points would lie: every viewpoint retreats
+// ~9 m along its OWN word axis, so the crane chain turns where the deck
+// chain does not.) sin(πe) = 0 at BOTH ends: segment edges still land exactly
+// on the breathed poses — slice-81's breath and the drive's 0.3 m dwell
+// anchor untouched. Pure seed math for the tour; for the recap flight the
+// same helper consumes whichever stop chain the ride produced.
+export const tourBreathAt = (s, dolly = TOUR_DOLLY) => {
+    let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+    const rd = Math.hypot(rx, ry, rz) || 1
+    return { x: s.cx + rx / rd * dolly, y: s.cy + ry / rd * dolly, z: s.cz + rz / rd * dolly }
+}
+export const tourArcSignAt = (stops, j, dolly = TOUR_DOLLY) => {
+    const cr = (ax, az, bx, bz) => az * bx - ax * bz   // y of the cross product
+    const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
+    const wx = B.x - A.x, wz = B.z - A.z
+    const side = (Q) => cr(wx, wz, Q.x - A.x, Q.z - A.z)
+    if (j + 2 < stops.length) {
+        const t = side(tourBreathAt(stops[j + 2], dolly))
+        if (Math.abs(t) > 1e-6) return t > 0 ? 1 : -1   // bank toward the next corner
+    }
+    if (j > 0) {
+        const t = side(tourBreathAt(stops[j - 1], dolly))
+        if (Math.abs(t) > 1e-6) return t > 0 ? 1 : -1    // straight leg: bow toward where it came from
+    }
+    return 1
+}
+export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
+    const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
+    const bow = Math.sin(Math.PI * e)
+    let wx = B.x - A.x, wz = B.z - A.z
+    const wd = Math.hypot(wx, wz) || 1
+    const px = wz / wd, pz = -wx / wd                    // horizontal perpendicular of the crane chord
+    const sgn = tourArcSignAt(stops, j, dolly)
+    const x = A.x + (B.x - A.x) * e + px * TOUR_ARC * bow * sgn
+    const z = A.z + (B.z - A.z) * e + pz * TOUR_ARC * bow * sgn
+    let y = A.y + (B.y - A.y) * e + TOUR_ARC_LIFT * bow
+    const fy = meshHeightAt(x, z) + TOUR_CLEAR
+    if (y < fy) y = fy                                   // the crane flies OVER the park, always
+    const a = stops[j], b = stops[j + 1]
+    return {
+        x, y, z,
+        lx: a.x + (b.x - a.x) * e,
+        ly: a.y + (b.y - a.y) * e + TOUR_LOOK_LIFT,
+        lz: a.z + (b.z - a.z) * e,
+    }
+}
+// Per-stop dwell rides the stop table (tourPathAt stamps it; recapPathAt
+// inherits it), so one clock helper serves both previews: bounds[j] is the
+// second the crane LANDS on stop j, total the second it hands the lens back.
+export const tourBoundsOf = (stops) => {
+    const b = [0]
+    for (let j = 1; j < stops.length; j++) b[j] = b[j - 1] + stops[j - 1].dwell + TOUR_FLY
+    return b
+}
+export const tourTotalOf = (stops) => (stops.length ? tourBoundsOf(stops)[stops.length - 1] + stops[stops.length - 1].dwell : 0)
+
 // ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ──────────────────────
 // The attract tour (slice 72) is FREE: every visitor flies all five stations
 // before touching the board. This is the same crane grammar spent on the run
@@ -704,7 +800,7 @@ export const recapPathAt = (seed, order) => {
         seen[k] = true
         // #4578 — inherit the station's own tour view (word axis, traffic side);
         // the chord stance filmed downrange words back-forward at the arcs.
-        out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx: st.cx, cy: st.cy, cz: st.cz })
+        out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx: st.cx, cy: st.cy, cz: st.cz, dwell: st.dwell })
     }
     return out
 }
