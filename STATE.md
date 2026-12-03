@@ -73,5 +73,8 @@
 
 ## Open questions (links only per #605)
 
+- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
+  2026-12-04T00:14Z, the sweep decides, not this lane (folded from slot a's
+  parked report per the handoff rule).
 - No new jonq filed (all decisions mechanical: quality tiers and the ladder
   are harness-proven, calibration is lane-owned per rule 5a).
