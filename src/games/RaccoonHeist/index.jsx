@@ -814,7 +814,7 @@ function Hud({ hud, level, onSwap }) {
     const ss = String(secs % 60).padStart(2, '0')
     return (
         <>
-            <div className="absolute top-2 left-2 sm:top-4 sm:left-5 font-mono pointer-events-none">
+            <div className="absolute font-mono pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                 <p className="text-[8px] sm:text-[10px] tracking-[0.3em] text-cyan-200/55">{level.sub}</p>
                 <p className="text-[11px] sm:text-base font-black tracking-[0.16em] text-[#ffb45c]">{hud.objective}</p>
                 <p className="text-[9px] sm:text-[11px] tracking-[0.2em] text-cyan-100/60 mt-1">
@@ -823,7 +823,7 @@ function Hud({ hud, level, onSwap }) {
             </div>
 
             {/* heat: the whole tension of the game in one horizontal bar */}
-            <div className="absolute top-2 left-1/2 -translate-x-1/2 w-[42vw] max-w-[300px] pointer-events-none">
+            <div className="absolute left-1/2 -translate-x-1/2 w-[42vw] max-w-[300px] pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                 <div className="flex justify-between font-mono text-[8px] sm:text-[10px] tracking-[0.25em] mb-1">
                     <span className="text-cyan-200/50">HEAT</span>
                     <span className={hud.alarm ? 'text-red-400 animate-pulse' : 'text-cyan-200/50'}>{hud.alarm ? 'POLICE' : hud.masked ? 'THUNDER' : 'QUIET'}</span>
@@ -847,7 +847,7 @@ function Hud({ hud, level, onSwap }) {
             )}
 
             {/* crew chips: tap one to become that raccoon */}
-            <div className="absolute top-2 right-2 sm:top-4 sm:right-5 space-y-1 pointer-events-auto">
+            <div className="absolute space-y-1 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                 {hud.crew.map((c) => (
                     <button
                         key={c.name}
