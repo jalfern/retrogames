@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -641,6 +641,12 @@ const GrindCityGame = () => {
         let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
         const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
+        // #3941 slice 75 — RECAP FLIGHT (live player only): after a finished
+        // run, the crane flies park.recapPathAt(seed, recap.ridden) — the stops
+        // the player ACTUALLY banked, in ride order — between the tape/replay
+        // and the over card. Same dwell/fly/kick grammar as the attract tour;
+        // any key or tap lands it early (skip law), finishing shows the card.
+        let flightStops = null, flightT = 0, flightTotal = 0, flightI = 0, flightKickT = 0, flightDwell = 1, flightLive = false, pendingFlight = null
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
         let nxK71 = null
@@ -883,6 +889,9 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
+            // #3941 slice 75: the ride record dies with the run — no stale
+            // flight can leak into a new line's ending.
+            pendingFlight = null; flightLive = false; flightStops = null
             // #3941 slice 63 — READ YOUR LEASE: a new run is a new lease —
             // announce where the word lives before the first trick.
             leaseCallT = 3.2
@@ -1092,6 +1101,13 @@ const GrindCityGame = () => {
                 else if (c === 'KeyS') shareLine()
                 else if (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'KeyA' || c === 'KeyD') keysRef.current[c] = true
                 return
+            } else if (screenRef.current === 'flight') {
+                // #3941 slice 75 skip law: any key lands the recap flight and
+                // shows the card — the flight never swallows a key's usual job
+                // and never delays the score you already earned.
+                flightLive = false
+                finishOver()
+                return
             } else if (screenRef.current === 'over') {
                 if (c === 'Space') toAttract()
                 else if (c === 'KeyS') shareLine()
@@ -1104,6 +1120,7 @@ const GrindCityGame = () => {
             if (pausedRef.current) return
             if (screenRef.current === 'attract') startGame(modeRef.current)
             else if (screenRef.current === 'replay') finishOver()
+            else if (screenRef.current === 'flight') { flightLive = false; finishOver() }   // slice 75 skip law, tap edition
             else if (screenRef.current === 'over') toAttract()
         }
         window.addEventListener('keydown', onKeyDown)
@@ -1144,6 +1161,26 @@ const GrindCityGame = () => {
         const CAM_SOLID = !import.meta.env.DEV || new URLSearchParams(window.location.search).get('camrig') !== '0'
 
         const finishOver = () => {
+            // A flight in progress owns the screen — redundant finishOver
+            // calls (the replay can fire it twice in one catch-up frame) are
+            // no-ops; the flight's own landing (or the skip law) ends it.
+            if (flightLive) return
+            // #3941 slice 75 — the recap flight is earned before the card: two
+            // or more banked letters make a line worth re-flying. pendingFlight
+            // is consumed here, so a skipped flight (or its landing) falls
+            // straight through to the card — the promotion happens exactly once
+            // per finished run.
+            if (pendingFlight && pendingFlight.length >= 2) {
+                flightStops = pendingFlight; pendingFlight = null
+                flightT = 0; flightI = 0; flightKickT = KICK_T; flightDwell = 1
+                flightTotal = flightStops.length * TOUR_DWELL + (flightStops.length - 1) * TOUR_FLY
+                flightLive = true
+                screenRef.current = 'flight'
+                setScreen('flight')
+                camCut = 1
+                AC.playTone(330, 0.06, 'triangle', 0.05)   // tape rolls — soft tick
+                return
+            }
             const res = pendingResult
             clearReplay()
             screenRef.current = 'over'
@@ -1172,7 +1209,7 @@ const GrindCityGame = () => {
             if (sim.phase !== 'over') return
             clearPending()   // #3470: a finished line is a record, not a waiting one
             if (attractMode) { toAttract(); return }
-            if (screenRef.current === 'over' || replayMode) return
+            if (screenRef.current === 'over' || screenRef.current === 'flight' || replayMode) return
             pendingResult = { score: sim.score, won: sim.won, goals: { ...sim.goalsDone }, best: sim.stats.bestChain, allTime: false, recap: recapSummary(recap), saveCnt: sim.saveCnt, ...((j) => ({ gems: j.gems, gemTotal: j.gemTotal, gemsAll: j.gemsAll, secret: j.secret, chal: j.chal, stage: j.stage, stageClear: j.stageClear, spotDone: j.spotDone, spotPts: j.spotPts }))(stateOf(sim)) }
             // #3941 slice 16 — gems you grabbed are yours for good: banked once,
             // at the tick the run ends. checkEnd is the sim's single finisher and
@@ -1225,6 +1262,17 @@ const GrindCityGame = () => {
                     }
                 }
             }
+            // #3941 slice 75 — arm the recap flight from the ride record: the
+            // letters this run banked, in bank order. recap.ridden IS that
+            // order (sim truth, folded live); after a reload-resume the pre-
+            // save banks never re-fire, so the sim's own key insertion order
+            // (JS preserves string-key insertion, and pack/restore keep it)
+            // tops up any bank the fold missed. The ≥2 worthiness gate lives in
+            // finishOver, so a replay-less run and a finished replay both pass
+            // through it exactly once.
+            const ord = recap.ridden.filter((k) => sim.letters[k])
+            for (const k of Object.keys(sim.letters)) if (!ord.includes(k)) ord.push(k)
+            pendingFlight = recapPathAt(sim.seed, ord)
             if (replayWorthy(inputLog.length, lettersGot)) startReplay()
             else finishOver()
         }
@@ -1843,33 +1891,53 @@ const GrindCityGame = () => {
             // after the path — the preview body may touch nothing, and its
             // subject is the STATION, so place() collides against the stop's
             // look point, not the distant skater.
-            const tour = attractMode && tourLive && !!tourStops
+            // #3941 slice 75: the SAME crane serves the recap flight — the
+            // table swaps to flightStops (ride order), the clock to flightT,
+            // the total to the flight's own n-stop length. Landing the last
+            // stop finishes the run for good (the card); see finishOver.
+            const flying = flightLive && screenRef.current === 'flight' && !!flightStops
+            const tour = (attractMode && tourLive && !!tourStops) || flying
+            const tTab = flying ? flightStops : tourStops
+            const tTot = flying ? flightTotal : TOUR_TOTAL
+            const tN = tTab && tTab.length ? tTab.length : 1
             let tHit72 = false
             if (tour) {
-                tourT += DT
-                if (tourT >= TOUR_TOTAL) tourLive = false
-                else {
+                if (flying) flightT += DT; else tourT += DT
+                const tNow = flying ? flightT : tourT
+                if (tNow >= tTot) {
+                    if (flying) { flightLive = false; finishOver() }
+                    else tourLive = false
+                } else {
                     const segT72 = TOUR_DWELL + TOUR_FLY
-                    const i72 = Math.min(4, Math.floor(tourT / segT72))
-                    const p72 = tourT - i72 * segT72
-                    const a72 = tourStops[i72]
-                    if (p72 < TOUR_DWELL || i72 === 4) {
+                    const i72 = Math.min(tN - 1, Math.floor(tNow / segT72))
+                    const p72 = tNow - i72 * segT72
+                    const a72 = tTab[i72]
+                    if (p72 < TOUR_DWELL || i72 === tN - 1) {
                         tP72.set(a72.cx, a72.cy, a72.cz)
                         tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)
-                        tourDwell = 1
+                        if (flying) flightDwell = 1; else tourDwell = 1
                     } else {
                         const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
                         const e72 = u72 * u72 * (3 - 2 * u72)
-                        const b72 = tourStops[i72 + 1]
+                        const b72 = tTab[i72 + 1]
                         tP72.set(a72.cx + (b72.cx - a72.cx) * e72, a72.cy + (b72.cy - a72.cy) * e72, a72.cz + (b72.cz - a72.cz) * e72)
                         tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + TOUR_LOOK_LIFT + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
-                        tourDwell = 0
+                        if (flying) flightDwell = 0; else tourDwell = 0
                     }
-                    if (i72 !== tourI) { tourI = i72; tourKickT = KICK_T }
+                    if (i72 !== (flying ? flightI : tourI)) {
+                        if (flying) {
+                            flightI = i72; flightKickT = KICK_T
+                            // hand-off tick (#3941 slice 75, candidate-2 grammar):
+                            // each arrival gets a soft rising triangle — the flight
+                            // SOUNDS its stops, phone-safe at chip volume.
+                            AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)
+                        } else { tourI = i72; tourKickT = KICK_T }
+                    }
                     tHit72 = true
                 }
             }
             tourKickT = Math.max(0, tourKickT - DT * 3.5)
+            flightKickT = Math.max(0, flightKickT - DT * 3.5)
             const grabAir = actor.air && actor.airTrick && actor.airTrick.grab
             revertCam = Math.max(0, revertCam - DT)
             // big airs earn the fisheye too (#3941): when amplitude pays, sell the air in the wide lens
@@ -1924,11 +1992,11 @@ const GrindCityGame = () => {
             // the DWELL reads as the beat. Gone the moment the tour drops.
             if (hud.tourChip.current) {
                 const el72 = hud.tourChip.current
-                if (tour && tHit72 && tourStops) {
-                    const s72 = tourStops[tourI]
+                if (tour && tHit72 && tTab) {
+                    const s72 = tTab[flying ? flightI : tourI]
                     el72.textContent = `${s72.k} \u00b7 ${s72.word}`
-                    el72.style.opacity = Math.min(1, 0.5 + 0.42 * tourDwell + 0.3 * (tourKickT / KICK_T)).toFixed(3)
-                    el72.style.transform = `translate(-50%,0) scale(${(1 + 0.16 * (tourKickT / KICK_T)).toFixed(3)})`
+                    el72.style.opacity = Math.min(1, 0.5 + 0.42 * (flying ? flightDwell : tourDwell) + 0.3 * ((flying ? flightKickT : tourKickT) / KICK_T)).toFixed(3)
+                    el72.style.transform = `translate(-50%,0) scale(${(1 + 0.16 * ((flying ? flightKickT : tourKickT) / KICK_T)).toFixed(3)})`
                 } else el72.style.opacity = '0'
             }
             renderer.render(scene, camera)
@@ -2267,6 +2335,16 @@ const GrindCityGame = () => {
                     feat: tourFeatK,
                     frame: tourStops ? tourStops.map((s) => Math.round((1 - new THREE.Vector3(s.x, s.y + TOUR_LETTER_FLOAT, s.z).project(camera).y) / 2 * 100) / 100) : null,
                     letters: letterObjs.map((l, i) => ({ k: 'SKATE'[i], g: Math.round(l.glow.intensity * 100) / 100, s: Math.round(l.sp.scale.x * 1000) / 1000 })) }),
+                // #3941 slice 75 — RECAP FLIGHT view for drive legs: is the
+                // crane flying the run's line, which stop it's on, the stop
+                // names (k:word), the run's ride record, and the flight's own
+                // card clock (t is flight-seconds). `pending` proves the arm.
+                flight: () => ({ on: flightLive, t: Math.round(flightT * 1000) / 1000, i: flightI,
+                    dwell: flightDwell, kick: Math.round(flightKickT * 1000) / 1000,
+                    n: flightStops ? flightStops.length : 0,
+                    stops: flightStops ? flightStops.map((s) => `${s.k}:${s.word}`) : null,
+                    ridden: recap.ridden.slice(),
+                    pending: !!pendingFlight && pendingFlight.length >= 2 }),
                 deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
@@ -2525,6 +2603,14 @@ const GrindCityGame = () => {
                         <div ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                     </>
                 )}
+                {/* #3941 slice 72 — tour chip: the preview flight names
+                    each station as the crane arrives — the lease read
+                    aloud, one stop at a time, centre-top, amber.
+                    #3941 slice 75: hoisted out of the attract gate — the
+                    SAME chip now also names recap-flight stops after your
+                    run; visibility is the imperative opacity (dark unless
+                    a crane is dwelling), so mount-alter changes nothing. */}
+                <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                 {screen === 'replay' && (
                     <div className="absolute inset-0 flex flex-col justify-between p-4">
                         <div className="flex items-center gap-2">
@@ -2540,12 +2626,20 @@ const GrindCityGame = () => {
                         <div className="pr-36 text-center text-sm font-bold tracking-[0.4em] text-white/85 animate-pulse drop-shadow-[0_2px_0_rgba(0,0,0,.9)] sm:pr-0"><span className="sm:hidden">TAP — SKIP</span><span className="hidden sm:inline">SPACE / TAP — SKIP · F — SPEED · C — ORBIT · S — SHARE</span></div>
                     </div>
                 )}
+                {/* #3941 slice 75 — RECAP FLIGHT caption: the crane is re-flying
+                    the stops this run banked, in ride order. Same tape grammar
+                    as the replay banner, gold like the letters it visits. */}
+                {screen === 'flight' && (
+                    <div className="absolute inset-0 flex flex-col justify-between p-4">
+                        <div className="flex items-center gap-2">
+                            <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-[#ffd35e] shadow-[0_0_12px_rgba(255,211,94,.9)]" />
+                            <span className="text-2xl font-black italic tracking-[0.3em] text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]">THE LINE YOU RODE</span>
+                        </div>
+                        <div className="pr-36 text-center text-sm font-bold tracking-[0.4em] text-white/85 animate-pulse drop-shadow-[0_2px_0_rgba(0,0,0,.9)] sm:pr-0"><span className="sm:hidden">TAP — SKIP</span><span className="hidden sm:inline">ANY KEY / TAP — SKIP TO SCORE</span></div>
+                    </div>
+                )}
                 {screen === 'attract' && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        {/* #3941 slice 72 — tour chip: the preview flight names
-                            each station as the crane arrives — the lease read
-                            aloud, one stop at a time, centre-top, amber */}
-                        <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3401 rider chip — names the attract style, pulses +
                             flashes on commits while the searcher thinks. */}
                         {/* #3401 rider chip — names the attract style, pulses +

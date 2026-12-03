@@ -21,7 +21,7 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const r = new Report('grindarcdrive')
@@ -505,6 +505,98 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 74 the legend lives and dies on schedule: full opacity while the card spells, still full on the far side of the retire edge, a mid-fade sample inside the 0.7 s tail, and zero once the teach is spent',
         B.cardFull && B.afterFull && B.fadeSeen && B.deadSeen,
         `card=${B.cardFull ? 'y' : 'n'} after=${B.afterFull ? 'y' : 'n'} fade=${B.fadeSeen ? 'y' : 'n'} dead=${B.deadSeen ? 'y' : 'n'}`)
+}
+
+// #3941 slice 75 — RECAP FLIGHT, legs 22–24. Node (grindcheck RECAPS75)
+// legislates the table; here the crane must actually fly in the page after a
+// finished run: stops = the letters the player banked, IN RIDE ORDER (the run
+// banks K, S, E — the flight must visit K, S, E, never lease order), the chip
+// naming each stop on arrival, the camera measurably relocating between stop
+// poses, any key landing the flight onto the card (skip law), and a run with
+// only one banked letter flying NOTHING (worthiness gate). Banks are fired by
+// REAL proximity (the teleport parks the board on the station; the sim's own
+// letter check pays) — never injected, so the ride record is proven truthful.
+{
+    const S75 = lettersAt(7)
+    const spots75 = SESSIONS[7 % SESSIONS.length].spots
+    const wordOf = {}
+    S75.forEach((st, i) => { wordOf[st.k] = spots75[i] })
+    const park75 = (k) => { const st = S75.find((s) => s.k === k); return { x: st.x, z: st.z, y: st.y - 1.0 } }
+    const fly = () => page.evaluate(() => window.__grindTest.flight())
+    await page.goto(`${BASE}?seed=7`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    for (const k of ['K', 'S', 'E']) {
+        await page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 4 }), park75(k))
+        await page.waitForFunction((kk) => Object.keys(window.__grindTest.state().letters || {}).includes(kk), k, { timeout: 5000 })
+    }
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.02 }))
+    let sawFlight = false, sawDwell = false, sawFly = false, iMax = -1, chipOk = false
+    let camA = null, camB = null, stopsStr = '', riddenStr = ''
+    const t0 = Date.now()
+    while (Date.now() - t0 < 30000) {
+        const s = await state(); const f = await fly()
+        if (f.on) {
+            sawFlight = true
+            if (f.stops) stopsStr = f.stops.join(' ')
+            riddenStr = f.ridden.join('')
+            if (f.i > iMax) iMax = f.i
+            if (f.dwell === 1) sawDwell = true
+            if (f.dwell === 0) sawFly = true
+            if (f.dwell === 1) {
+                const chip = await page.evaluate(() => { const el = document.querySelector('[data-q="tour-chip"]'); return { t: el ? el.textContent : '', o: el ? Number(el.style.opacity || 0) : 0 } })
+                const kNow = f.stops[f.i].split(':')[0]
+                if (chip.o > 0.6 && chip.t.includes(kNow) && chip.t.includes(wordOf[kNow])) chipOk = true
+            }
+            if (f.i === 0 && f.dwell === 1 && !camA) camA = await page.evaluate(() => window.__grindTest.camPos())
+            if (f.i === 2 && f.dwell === 1) camB = await page.evaluate(() => window.__grindTest.camPos())
+        }
+        if (s.screen === 'over') break
+        await page.waitForTimeout(90)
+    }
+    r.check('#3941 slice 75 ride order beats lease order: banks K→S→E fly as K,S,E — stops K:… S:… E:…, ridden KSE, dwell AND fly phases seen, index walked 0→2',
+        sawFlight && stopsStr === `K:${wordOf.K} S:${wordOf.S} E:${wordOf.E}` && riddenStr === 'KSE' && sawDwell && sawFly && iMax === 2,
+        `flight=${sawFlight} stops=[${stopsStr}] ridden=${riddenStr} dwell=${sawDwell ? 'y' : 'n'} fly=${sawFly ? 'y' : 'n'} iMax=${iMax}`)
+    r.check('#3941 slice 75 the crane moved and named: camera relocated >3 m between stop-K and stop-E dwell poses, chip showed the dwelling letter+word above 0.6 opacity',
+        !!camA && !!camB && Math.hypot(camB.x - camA.x, camB.z - camA.z) > 3 && chipOk,
+        `move=${camA && camB ? Math.hypot(camB.x - camA.x, camB.z - camA.z).toFixed(1) : 'n/a'}m chip=${chipOk ? 'y' : 'n'}`)
+    // leg 23 — skip law: Space mid-flight lands it instantly onto the card
+    await page.keyboard.press('Space')   // over → attract
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', null, { timeout: 5000 })
+    await page.keyboard.press('Space')   // drop in
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    for (const k of ['S', 'T']) {
+        await page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 4 }), park75(k))
+        await page.waitForFunction((kk) => Object.keys(window.__grindTest.state().letters || {}).includes(kk), k, { timeout: 5000 })
+    }
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.02 }))
+    await page.waitForFunction(() => window.__grindTest.flight().on || window.__grindTest.state().screen === 'replay', null, { timeout: 10000 })
+    if (await page.evaluate(() => window.__grindTest.state().screen === 'replay')) {
+        await page.waitForFunction(() => window.__grindTest.flight().on, null, { timeout: 30000 })
+    }
+    await page.waitForFunction(() => window.__grindTest.flight().i >= 1, null, { timeout: 10000 })
+    await page.keyboard.press('Space')
+    const skip = await page.evaluate(() => ({ screen: window.__grindTest.state().screen, on: window.__grindTest.flight().on }))
+    r.check('#3941 slice 75 skip law: Space during the flight lands it instantly — flight off, over card up, no swallowed input',
+        skip.screen === 'over' && !skip.on, `screen=${skip.screen} on=${skip.on}`)
+    // leg 24 — worthiness: one banked letter earns no flight, straight to card
+    await page.keyboard.press('Space')   // over → attract
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', null, { timeout: 5000 })
+    await page.keyboard.press('Space')   // drop in
+    await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+    await page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 4 }), park75('A'))
+    await page.waitForFunction(() => Object.keys(window.__grindTest.state().letters || {}).includes('A'), null, { timeout: 5000 })
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.02 }))
+    let everOn = false
+    const t1 = Date.now()
+    while (Date.now() - t1 < 15000) {
+        if (await page.evaluate(() => window.__grindTest.flight().on)) everOn = true
+        if (await page.evaluate(() => window.__grindTest.state().screen === 'over')) break
+        await page.waitForTimeout(60)
+    }
+    r.check('#3941 slice 75 worthiness: one banked letter flies nothing — the run lands on the over card and the flight stayed off',
+        !everOn, `everOn=${everOn}`)
 }
 
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
