@@ -25,15 +25,17 @@ import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, recapPathAt, lett
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 // #3941 slice 83 / #4616 calibration — the share of each leg's DESIGNED bow
-// the real camera must show, and the drift the settle probe must be able to
-// see. Measured 2026-12-03 on the M1 rig: attract leg ratios 0.99/0.99
-// (maxDev 2.77 of 2.80), recap leg ratios 0.99/0.99, settles i0 (cut-in,
-// fov breath) 0.13 s of 0.71, i1 (chord 28 m) 0.00 of 0.77 — the arrival cut
-// lands the card ALREADY settled on fly arrivals, so the honest law is
-// inside-the-dwell + a live drift the probe must catch (dead channel = red).
-// LEGARC keeps margin over software-rendered CI, where frame-lag eats more.
+// the real camera must show, and the settled-card size that proves the live
+// probe isn't a dead channel. Measured 2026-12-03 on the M1 rig: attract leg
+// ratios 0.99/0.99 (maxDev 2.77 of 2.80), recap leg ratios 0.99/0.99,
+// settles pre-#4620 i0 0.13 s of 0.71 (fov breath), i1 0.00. Slice 84's
+// real-time tick (#4620) lands the card SETTLED even at the cut-in — drift
+// re-measured 0.00/0.71 on the combined base — so the settle law keeps its
+// generous drift tolerance as feed-forward insurance, and proves the probe
+// alive through the settled card size instead of a drift floor. LEGARC keeps
+// margin over software-rendered CI, where frame-lag eats more.
 const LEGARC = Number(process.env.LEGARC || '0.55')
-const SETTLEREAL = Number(process.env.SETTLEREAL || '0.05')
+const SETTLEREF = Number(process.env.SETTLEREF || '40')   // px — findability floor, same bar as the portrait leg
 const r = new Report('grindarcdrive')
 await requireDevServer(BASE)
 const browser = await launch()
@@ -336,7 +338,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
                     for (const q of stopSamples) {
                         if (Math.abs(q.card - ref.card) > 3 || (q.near != null && ref.near != null && Math.abs(q.near - ref.near) > 0.02)) settle = Math.max(settle, q.t - stopBounds)
                     }
-                    settleObs.push({ i: prevI, chord: prevI > 0 ? Math.hypot(tourBreathAt(TB[prevI]).x - tourBreathAt(TB[prevI - 1]).x, tourBreathAt(TB[prevI]).z - tourBreathAt(TB[prevI - 1]).z) : 0, dwell: stopDwell, settle })
+                    settleObs.push({ i: prevI, chord: prevI > 0 ? Math.hypot(tourBreathAt(TB[prevI]).x - tourBreathAt(TB[prevI - 1]).x, tourBreathAt(TB[prevI]).z - tourBreathAt(TB[prevI - 1]).z) : 0, dwell: stopDwell, settle, refCard: ref.card, refNear: ref.near == null ? -1 : ref.near })
                 }
                 stopSamples = []
                 stopBounds = BN[s.i]
@@ -388,9 +390,9 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         legRatio.length >= 2 && legRatio.every((q) => q >= LEGARC),
         `ratios=[${legRatio.map((q) => q.toFixed(2)).join(' ')}] maxDev=${maxDev.toFixed(2)} of TOUR_ARC=${TOUR_ARC}`)
     const longSettles = settleObs.filter((q) => q.chord >= 20)
-    r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size (the camrig/fov breath after the arrival cut) falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift (the fly easing + cut deliver the card SETTLED, which is what the chord bonus buys insurance for, not rent); and the probe is LIVE — at least one stop shows SETTLEREAL of measurable drift, so a dead cardPx channel reads red here, not quietly green',
-        settleObs.length >= 2 && settleObs.every((q) => q.settle <= q.dwell - 0.15) && longSettles.length >= 1 && Math.max(...settleObs.map((q) => q.settle)) >= SETTLEREAL,
-        `settles=[${settleObs.map((q) => `i${q.i} chord${q.chord.toFixed(0)}m ${q.settle.toFixed(2)}/${q.dwell.toFixed(2)}s`).join(', ')}]`)
+    r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2, #4620-calibrated): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift; and the probe is LIVE through the SETTLED size (every observed card stands ≥ SETTLEREF px on the lens that ships and its near edge projects inside the frame) — a dead cardPx/near channel reads red here, not quietly green. (Slice 84\'s real-time tick #4620 landed even the cut-in card settled — drift measured 0.00 since — so the drift tolerance stands as feed-forward insurance for a lease that breaks, not rent this build charges.)',
+        settleObs.length >= 2 && settleObs.every((q) => q.settle <= q.dwell - 0.15) && longSettles.length >= 1 && settleObs.every((q) => q.refCard >= SETTLEREF && q.refNear > 0.40 && q.refNear < 0.88),
+        `settles=[${settleObs.map((q) => `i${q.i} chord${q.chord.toFixed(0)}m ${q.settle.toFixed(2)}/${q.dwell.toFixed(2)}s card${q.refCard}px near${q.refNear.toFixed(2)}`).join(', ')}]`)
 }
 {
     await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })

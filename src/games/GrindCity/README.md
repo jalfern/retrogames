@@ -4554,9 +4554,13 @@ byte-identical by law (witness 19530/t1035, searched 33594/t2894, RIM
   errors: the arc witness is per-leg RATIO now (measured / this leg's
   design — attract legs 0.99/0.99, maxDev 2.77 of 2.80), the recap flight
   gets its own deviation leg on the ride-order table (0.99/0.99), and a
-  settle leg proves every card lands ≥ 0.15 s inside its dwell while a live
-  0.13 s cut-in drift proves the probe isn't dead. LEGARC 0.55 /
-  SETTLEREAL 0.05 keep margin over software-rendered CI.
+  settle leg proves every card lands ≥ 0.15 s inside its dwell. Slice 84's
+  real-time tick (#4620, merged between this slice's first green drive and
+  its rebase) landed even the cut-in card SETTLED — drift re-measured 0.00 —
+  so probe liveness now rides the settled card size (≥ 40 px on the shipping
+  lens, near ∈ (0.40, 0.88)) and the drift tolerance stands as feed-forward
+  insurance for a lease that breaks. LEGARC 0.55 keeps margin over
+  software-rendered CI.
 
 Honest gaps left: the bow shape is symmetric `sin(πe)` — THPS2's crane peak
 leans toward the exit leg, not mid-leg; the recap flight inherits dwell
