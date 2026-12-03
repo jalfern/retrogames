@@ -1527,6 +1527,12 @@ const PitfallGame = () => {
                 ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, SCREEN_WIDTH, SCREEN_HEIGHT)) {
                     ctx.font = `${l.size}px monospace`
+                    // Dark outline behind each line -- the faces sit on mid-value
+                    // bands (sky/canopy/olive strip) where bare glyphs blur.
+                    ctx.fillStyle = 'rgba(0,0,0,0.85)'
+                    for (const [ox, oy] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 2]]) {
+                        ctx.fillText(l.text, l.x + ox, l.y + oy)
+                    }
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
                 }
