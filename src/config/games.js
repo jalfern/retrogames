@@ -604,6 +604,11 @@ export const GAMES = [
     },
     {
         path: '/joust',
+        // #4572 art pass — the shell footer painted JALFERN.COM + JOUST straight
+        // over the lava pit (canvas x≈104–152, dead center) in attract and play
+        // at 1280×720, over the game's own bottom band — the footer opts out
+        // (Frogger #3436 precedent).
+        footer: 'none',
         pad: { layout: 'stick', buttons: [], analog: false, supports: ['stick', 'full'], reason: '#3118 rollout — chrome audit clean (top-right chip + pointer-events-none banner); full = d-pad+stick left, ✕ flaps (Space) right' },
         builtBy: 'forge',
         added: '2026-10-14',
