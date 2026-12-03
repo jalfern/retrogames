@@ -983,3 +983,19 @@ export const GEMS = [
     // far corners of the plaza
     gem(-40, -16), gem(18, -14), gem(-16, 9), gem(30, 14),
 ]
+
+// ── #3941 slice 84 (#4617): THE CARD LANDS ON TIME ─────────────────────────
+// Every presentation timer in the cabinet used to decrement one fixed DT per
+// rAF frame, so the 3.2 s lease card rode ~6.4 real seconds at 30 fps and the
+// 15–20 the slice-72 harness measured on CI's software renderer. Juice that
+// lands late reads as lag — on a phone it is the difference between a card you
+// read and a card you waited through. This is the tick those timers ride:
+// REAL seconds, clamped at the loop's own catch-up ceiling (PRES_CLAMP_MS —
+// one long stall never eats a whole card), scaled by the special-trick slow-mo
+// so a punch decays over the seconds the player actually lives inside the
+// trick. The sim never calls this: cards, chips, camera kicks and the preview
+// flight are presentation, and the sim's own clocks stay on their ticks.
+export const PRES_CLAMP_MS = 250
+export function presentationDelta(ms, slowMo) {
+    return Math.max(0, Math.min(ms, PRES_CLAMP_MS)) / 1000 * Math.max(0, slowMo)
+}

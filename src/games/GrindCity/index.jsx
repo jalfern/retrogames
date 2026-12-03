@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -1431,13 +1431,25 @@ const GrindCityGame = () => {
             // Sim ticks and the input log keep their exact order and content, so
             // replays, waiting lines, shared codes and pins stay byte-identical;
             // the player just lives inside the trick twice as long.
-            acc += Math.min(now - last, 250) * (sim.specialT > 0 ? 0.5 : 1)
+            const raw84 = Math.min(now - last, 250)
+            const slow84 = sim.specialT > 0 ? 0.5 : 1
+            acc += raw84 * slow84
             last = now
+            // #3941 slice 84 (#4617): presentation rides REAL time — the same
+            // clamped delta, halved with the trick during special slow-mo, so
+            // every card lands at its designed seconds at any frame rate.
+            const pdt84 = presentationDelta(raw84, slow84)
+            let ticks84 = 0
             while (acc >= FIXED_DT) {
                 if (!pausedRef.current && !contractHoldsLoop()) (replayMode ? stepReplay() : simTick())
                 acc -= FIXED_DT
                 clock += DT
+                ticks84++
             }
+            // sim-bound presentation clocks (coach windows, sparks, the chase
+            // ease) ride the world's own tempo — slice 13's one-DT-per-tick,
+            // counted instead of spilling across the tick loop from here.
+            const worldDt84 = ticks84 * DT
             const st = stateOf(sim)
             const rst = replayMode && replaySim ? stateOf(replaySim) : null
             const vst = rst || st                 // what the eye follows this frame
@@ -1527,7 +1539,7 @@ const GrindCityGame = () => {
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }
-            stepParticles(fx.sparks, DT); stepParticles(fx.spray, DT); stepParticles(fx.burst, DT); stepParticles(fx.dust, DT)
+            stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
             // #3941 slice 11 (#3964 finding 7): the city lives on the world
             // clock — pause freezes it exactly like the park.
             stepLife(life, clock)
@@ -1535,7 +1547,7 @@ const GrindCityGame = () => {
             // time, live play only (never attract, never replay). Doing the beat
             // retires it; an un-followed beat steps aside after the mercy timer.
             if (screenRef.current === 'play' && !attractMode) {
-                airT = st.air ? airT + DT : 0
+                airT = st.air ? airT + worldDt84 : 0
                 const want = pickHint(st.air ? { ...st, airT } : st, { ...coachFlags, ...coachBurn })
                 // Latch through the moment: an approach flickers (speed dips, air
                 // interrupts the corridor) — once a beat is up it stays until the
@@ -1544,7 +1556,7 @@ const GrindCityGame = () => {
                 const shown = want || coachId
                 if (shown !== coachId) { coachId = shown; coachT = 0 }
                 if (coachId) {
-                    coachT += DT
+                    coachT += worldDt84
                     if (coachT > HINT_TTL) { coachBurn[coachId] = 1; coachId = null }
                 }
                 // #4080 item 4 — land-bound like slice 13's grab is air-bound:
@@ -1664,7 +1676,7 @@ const GrindCityGame = () => {
                 AC.playTone(1320, 0.09, 'square', 0.05, 0.07)
             }
             if (loopSealT > 0) {
-                loopSealT -= DT
+                loopSealT -= pdt84
                 const sealEl = hud.coach.current
                 if (sealEl) { sealEl.textContent = 'ALL SEVEN IN ONE LINE — YOUR TURN'; sealEl.style.opacity = 1 }
             }
@@ -1682,7 +1694,7 @@ const GrindCityGame = () => {
             // letters light orange, held letters green (park.leaseMoversAt —
             // seed math; DRAIN spells all-green because home held, slice 62).
             if (leaseCallT > 0) {
-                leaseCallT -= DT
+                leaseCallT -= pdt84
                 const cw = hud.lease.current
                 if (cw) {
                     if (leaseCallT > 0 && screenRef.current === 'play' && sim) {
@@ -1704,14 +1716,14 @@ const GrindCityGame = () => {
             // #3941 slice 74 — MOVERS TEACH: the legend holds through the card's
             // spell (teach WHILE the colours are on screen), then decays once the
             // card is gone — 0.7 s fade out of the last of its 4 s.
-            if (leaseCallT <= 0 && moversTeachT > 0) moversTeachT = Math.max(0, moversTeachT - DT)
+            if (leaseCallT <= 0 && moversTeachT > 0) moversTeachT = Math.max(0, moversTeachT - pdt84)
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
-            if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
+            if (visSquash > 0) visSquash = Math.max(0, visSquash - pdt84)
             // #4359: the push-kick channel — same gate as the push sfx above,
             // every tick: ramps ~100 ms in, eases out ~250 ms after release.
             visPush = (screenRef.current === 'play' && pad().b && !st.air && !st.grinding && !st.manual
                 && Math.abs(st.slope) < 0.18 && st.speed < PUSH_CAP)
-                ? Math.min(1, visPush + DT * 11) : Math.max(0, visPush - DT * 4)
+                ? Math.min(1, visPush + pdt84 * 11) : Math.max(0, visPush - pdt84 * 4)
 
             // letters: spin + hide collected (the replay watches them pop again)
             // #3941 slice 56: the one the arrow is hunting breathes brighter —
@@ -1868,7 +1880,7 @@ const GrindCityGame = () => {
                 prevRoofGrind = isRoofGrind
                 if (hud.callout.current) {
                     if (roofCalloutT > 0) {
-                        roofCalloutT -= DT
+                        roofCalloutT -= pdt84
                         hud.callout.current.textContent = 'ROOF GRIND!'
                         hud.callout.current.style.opacity = Math.min(1, roofCalloutT * 2.6).toFixed(3)
                         hud.callout.current.style.transform = `translate(-50%,0) scale(${1 + Math.max(0, roofCalloutT - 0.78) * 0.7})`
@@ -1932,8 +1944,8 @@ const GrindCityGame = () => {
             if (orbit) {
                 const l = keysRef.current.ArrowLeft || keysRef.current.KeyA
                 const r = keysRef.current.ArrowRight || keysRef.current.KeyD
-                if (l && !r) orbitA -= 2.4 * DT
-                else if (r && !l) orbitA += 2.4 * DT
+                if (l && !r) orbitA -= 2.4 * pdt84
+                else if (r && !l) orbitA += 2.4 * pdt84
                 camCut = 0
             }
 
@@ -1962,7 +1974,7 @@ const GrindCityGame = () => {
             const tN = tTab && tTab.length ? tTab.length : 1
             let tHit72 = false, tArr72 = false
             if (tour) {
-                if (flying) flightT += DT; else tourT += DT
+                if (flying) flightT += pdt84; else tourT += pdt84
                 const tNow = flying ? flightT : tourT
                 if (tNow >= tTot) {
                     if (flying) { flightLive = false; finishOver() }
@@ -2024,15 +2036,15 @@ const GrindCityGame = () => {
                     tHit72 = true
                 }
             }
-            tourKickT = Math.max(0, tourKickT - DT * 3.5)
-            flightKickT = Math.max(0, flightKickT - DT * 3.5)
+            tourKickT = Math.max(0, tourKickT - pdt84 * 3.5)
+            flightKickT = Math.max(0, flightKickT - pdt84 * 3.5)
             const grabAir = actor.air && actor.airTrick && actor.airTrick.grab
-            revertCam = Math.max(0, revertCam - DT)
+            revertCam = Math.max(0, revertCam - pdt84)
             // big airs earn the fisheye too (#3941): when amplitude pays, sell the air in the wide lens
             const wantAction = screenRef.current === 'play' && (vst.grinding || vst.manual || grabAir || vst.stall || !!vst.railGrab || vst.airBig || revertCam > 0)
             const wantMode = tour ? 'tour' : replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
-            camCut = Math.max(0, camCut - DT * 5)
+            camCut = Math.max(0, camCut - pdt84 * 5)
             // #4316 — the camera is a solid body. camPose() is the sole pose
             // source (camrig.js: mode offsets, the air pullback + landing tilt,
             // the tumble settle); place() collides the smoothed candidate with
@@ -2075,7 +2087,7 @@ const GrindCityGame = () => {
                 // what it's filming instead of hunching over the distant board.
                 if (tour && tHit72) skTmp.copy(tL72)
                 else skTmp.set(vst.x, vst.y + 0.9, vst.z)
-                pinch = camPinch(camRig.place(camPos, skTmp, DT))   // eased slide + rise, never under
+                pinch = camPinch(camRig.place(camPos, skTmp, worldDt84))   // eased slide + rise, never under
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
@@ -2130,7 +2142,7 @@ const GrindCityGame = () => {
                     prevManualName = null
                     hud.manual.current.style.opacity = 0
                 }
-                if (manualPunch > 0) manualPunch -= DT
+                if (manualPunch > 0) manualPunch -= pdt84
                 hud.manual.current.style.transform =
                     `translate(-50%,0) scale(${(1 + Math.max(0, manualPunch) * 0.7).toFixed(3)})`
             }
@@ -2268,7 +2280,7 @@ const GrindCityGame = () => {
                 // scale 1.00–1.14) in its lease truth colour — the chip keeps
                 // speaking the card's language all run, and exactly one box ever
                 // beats, the one the arrow names. Banked gold still wins.
-                if (kickT > 0) kickT = Math.max(0, kickT - DT)
+                if (kickT > 0) kickT = Math.max(0, kickT - pdt84)
                 const run74 = screenRef.current === 'play' && leaseCallT <= 0 && nxK71 !== null && moversRun
                 hud.letters.current.querySelectorAll('b').forEach(b => {
                     const i71 = 'SKATE'.indexOf(b.textContent)
@@ -2342,7 +2354,7 @@ const GrindCityGame = () => {
             if (hud.share.current) {
                 hud.share.current.textContent = shareFlashT > 0 ? shareText : ''
                 hud.share.current.style.opacity = shareFlashT > 0 ? String(Math.min(1, shareFlashT)) : '0'
-                if (shareFlashT > 0) shareFlashT -= DT
+                if (shareFlashT > 0) shareFlashT -= pdt84
             }
             // #3401 style tell — the attract corner names its rider, and the
             // searcher flashes every commit (the thinking loop was invisible
@@ -2350,7 +2362,7 @@ const GrindCityGame = () => {
             // rides — a banked best line or a shared line is the player's own.
             if (hud.styleChip.current) {
                 if (bot.nCommit > stylePrevCommit) { stylePrevCommit = bot.nCommit; styleFlashT = 0.6 }
-                if (styleFlashT > 0) styleFlashT -= DT
+                if (styleFlashT > 0) styleFlashT -= pdt84
                 const ridesBot = attractMode && lastInputByBot
                 if (!ridesBot) {
                     hud.styleChip.current.style.opacity = 0
