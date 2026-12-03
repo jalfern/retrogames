@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8338,6 +8338,104 @@ const WORDS62 = {
         && cab74.includes('chipKick: () => ({')
         && cab74.includes('gap: screenRef.current === \'play\' && leaseCallT <= 0 && nxGap74')
         && cab74.includes('movers: moversRun ? moversRun.map(Boolean) : null'))
+}
+
+
+// ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ─────────────────────
+// The attract tour is free; this is the same crane spent on the run you ALREADY
+// rode. Two pure files carry the law: recap.js folds the sim's `letter:k`
+// events into a ride record (ridden — bank order, deduped, once per letter),
+// and park.recapPathAt(seed, order) filters the tour table to the ridden
+// stations and re-stands each crane on the RIDDEN approach (previous ridden
+// stop, DROPIN_CREST for the first). Node legislates the fold, the subset, the
+// approach and the door; grindarcdrive legs 22–24 fly it in the page. Mutants:
+// flyfold (fold drops letter tracking), flyorder (flight ignores ride order),
+// flyview (crane stands on the lease's previous station, not the ridden one).
+{
+    const recapRaw75 = readFileSync(new URL('../src/games/GrindCity/recap.js', import.meta.url), 'utf8')
+    const recap75src = MUT === 'flyfold'
+        ? recapRaw75.replace("if (LETTER_KEYS.includes(k) && k.length === 1 && !r.ridden.includes(k)) r.ridden.push(k)", "")
+        : recapRaw75
+    const RC75 = recap75src === recapRaw75
+        ? { newRecap, foldRecap, recapSummary }
+        : await import('data:text/javascript;base64,' + Buffer.from(recap75src).toString('base64'))
+    const same75 = (a, b) => Math.abs(a - b) < 1e-9
+    let fold75 = false, foldCopy75 = false
+    {
+        const r = RC75.newRecap()
+        RC75.foldRecap(r, ['letter:S', 'trick:KERRYT:50', 'letter:Q', 'bank:100', 'letter:T', 'letter:S', 'letter:', 'letter:SK', 'letter:E', 'junk'])
+        fold75 = JSON.stringify(r.ridden) === JSON.stringify(['S', 'T', 'E'])
+            && r.lines.length === 1 && r.banked === 100 && r.curN === 0
+        const s75 = RC75.recapSummary(r)
+        foldCopy75 = JSON.stringify(s75.ridden) === JSON.stringify(['S', 'T', 'E'])
+        if (s75.ridden.length) s75.ridden.push('X')
+        foldCopy75 = foldCopy75 && r.ridden.length === 3
+    }
+    ok('#3941 slice 75 the ride record is the stream, honestly folded: letter:k events build recap.ridden in BANK ORDER, one entry per letter (a repeat and the unknown Q and the junk letter:/letter:SK forms never land), the trick/bank math is untouched by the tracking, and recapSummary.ridden is a COPY — the card cannot be scribbled on through the summary',
+        fold75 && foldCopy75)
+    const parkRaw75 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc75 = MUT === 'flyorder'
+        ? parkRaw75.replace('for (const k of (Array.isArray(order) ? order : [])) {', 'for (const k of [\'S\',\'K\',\'A\',\'T\',\'E\']) {')
+        : MUT === 'flyview'
+            ? parkRaw75.replace('const out = []\n    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z', 'const out = []\n    let px = lettersAt(seed)[0].x, pz = lettersAt(seed)[0].z')
+            : parkRaw75
+    const PN75 = pSrc75 === parkRaw75
+        ? { recapPathAt, tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc75).toString('base64'))
+    let subset75 = true, order75 = true, det75 = true
+    const ORDERS75 = [['S', 'K', 'A', 'T', 'E'], ['T', 'S', 'E'], ['E', 'A'], ['K', 'K', 'S'], ['Z'], [], ['E', 'T', 'S', 'A', 'K', 'Q']]
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN75.tourPathAt(sd)
+        for (const ord of ORDERS75) {
+            const F = PN75.recapPathAt(sd, ord)
+            const keys = F.map((s) => s.k)
+            const want = []
+            for (const k of ord) if ('SKATE'.includes(k) && !want.includes(k)) want.push(k)
+            if (JSON.stringify(keys) !== JSON.stringify(want)) order75 = false
+            for (const s of F) {
+                const t = T.find((x) => x.k === s.k)
+                if (!t || !same75(s.x, t.x) || !same75(s.y, t.y) || !same75(s.z, t.z) || s.word !== t.word) subset75 = false
+            }
+            if (JSON.stringify(PN75.recapPathAt(sd + 3, ord)) !== JSON.stringify(F)) det75 = false
+        }
+    }
+    ok('#3941 slice 75 the flight is a SUBSET of the tour and speaks the lease: over seeds 0..23 and seven probe orders, every stop is tourPathAt\'s own row for the same k (station coords byte-equal, word = the roster name — flight == steered == painted), the k-sequence is EXACTLY the order with unknown letters dropped and repeats collapsed (Z flies nowhere; junk orders fly empty), and the whole table is deterministic across calls and seed+3 — a replayed run re-flies the same line',
+        subset75 && order75 && det75)
+    let approach75 = true, floor75 = true
+    for (let sd = 0; sd < 3; sd++) {
+        for (const ord of [['S', 'K', 'A', 'T', 'E'], ['T', 'S', 'E'], ['E', 'A'], ['A', 'E', 'K']]) {
+            const F = PN75.recapPathAt(sd, ord)
+            let px = PN75.DROPIN_CREST.x, pz = PN75.DROPIN_CREST.z
+            for (const s of F) {
+                let dx = s.x - px, dz = s.z - pz
+                const d = Math.hypot(dx, dz); dx /= d; dz /= d
+                px = s.x; pz = s.z
+                if (!same75(Math.hypot(s.cx - s.x, s.cz - s.z), PN75.TOUR_BACK)) approach75 = false
+                if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN75.TOUR_BACK * 0.99) approach75 = false
+                if (!same75(s.cx, s.x + dx * PN75.TOUR_BACK) || !same75(s.cz, s.z + dz * PN75.TOUR_BACK)) approach75 = false
+                if (s.cy < s.y + PN75.TOUR_UP - 1e-9 || s.cy < PN75.parkHeight(s.cx, s.cz) + PN75.TOUR_CLEAR - 1e-9) floor75 = false
+            }
+        }
+    }
+    ok('#3941 slice 75 the crane stands on the RIDDEN line: for four different ride orders on every lease layout, stop 1\'s viewpoint sits TOUR_BACK m PAST the station measured from DROPIN_CREST (where every run starts) and every later viewpoint from the PREVIOUS RIDDEN stop — never the lease\'s previous station (K→S→E stands differently than S→K→E: the flight revisits each trick from the side the line came in on) — and the body still hovers TOUR_UP over the station with TOUR_CLEAR of air over the ground',
+        approach75 && floor75)
+    ok('#3941 slice 75 the flight clock is honest at every length: n stops mean n·TOUR_DWELL + (n−1)·TOUR_FLY seconds between 1.2 and 8 — a two-letter nod (2.3 s) and a five-letter tour (7.1 s) both sit inside what a player will watch before wanting the score',
+        PN75.TOUR_DWELL >= 0.5 && PN75.TOUR_FLY >= 0.6
+        && [2, 3, 5].every((n) => { const t = n * PN75.TOUR_DWELL + (n - 1) * PN75.TOUR_FLY; return t >= 1.2 && t <= 8 }))
+    const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 75 the cabinet flies it once and the sim never hears: checkEnd arms pendingFlight from recap.ridden topped up by the sim\'s own bank-order keys (reload-resume honesty), finishOver promotes at ≥2 stops and is a no-op while a flight owns the screen (the replay can double-call it in one catch-up frame — the birth-death trap), the camera block re-runs the tour grammar on flightT with the flight\'s own n-stop total and lands via flightLive=false, the skip law answers ANY key/tap by landing onto the card, the stop clock sounds a soft triangle per arrival, the hook reports stops/ridden/pending — the chip mounts EXACTLY once (hoisted, its visibility stays the imperative opacity), recap.js imports nothing and sim.js mentions none of it — both pins byte-identical',
+        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord)')
+        && cabRaw75.includes("const ord = recap.ridden.filter((k) => sim.letters[k])")
+        && cabRaw75.includes('if (flightLive) return')
+        && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
+        && cabRaw75.includes("if (flying) { flightLive = false; finishOver() }")
+        && cabRaw75.includes("if (screenRef.current === 'flight') { flightLive = false; finishOver() }")
+        && cabRaw75.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
+        && cabRaw75.includes("flight: () => ({ on: flightLive")
+        && (cabRaw75.match(/data-q="tour-chip"/g) || []).length === 1
+        && !( /^\s*import[\s{*]/m).test(recapRaw75)
+        && !simRaw75.includes('recapPathAt') && !simRaw75.includes('recap.ridden') && !simRaw75.includes('flightStops'))
 }
 
 
