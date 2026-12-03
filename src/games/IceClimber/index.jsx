@@ -90,6 +90,14 @@ const IceGame = () => {
         const evLog = []
         const parts = []
         const lastX = [null, null] // rule 2 (#4660): x last frame, to detect a stride
+        // #4664 bore walls wear their history. A punched cell is EMPTY now but
+        // was ICE in the mountain as authored — buildLevel is deterministic, so
+        // the renderer can tell a wall the climbers chewed from a face that was
+        // always open, without the sim carrying a scrap of render state. Cache
+        // keyed by level: every path that rebuilds gs (advance, setup, reset)
+        // lands on one of the three authored mountains.
+        let auth = { lvl: -1, g: null }
+        const authored = (lvl) => { if (auth.lvl !== lvl) auth = { lvl, g: buildLevel(lvl).grid }; return auth.g }
         let starSeed = []
         for (let i = 0; i < 40; i++) starSeed.push([Math.random() * VIEW_W, Math.random() * VIEW_H * 0.55, Math.random() * 6])
 
@@ -196,8 +204,34 @@ const IceGame = () => {
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const t = gs.grid[y * W + x]
-                    if (t === EMPTY) continue
                     const px = x * CELL, py = y * CELL
+                    if (t === EMPTY) {
+                        // #4664 fresh-cut marks: cells this run punched get a
+                        // brighter scored face + chip facets on every ice side,
+                        // so the shaft reads as chewed ice, not open sky. Same
+                        // hash family as the crystal flecks — deterministic, and
+                        // natural massif faces (authored EMPTY) wear no marks.
+                        const au = authored(gs.level)
+                        if (au[y * W + x] === ICE) {
+                            const cs = ((x * 73 + y * 41) % 97) / 97
+                            const L = x > 0 && gs.grid[y * W + x - 1] === ICE
+                            const R = x + 1 < W && gs.grid[y * W + x + 1] === ICE
+                            const U = y > 0 && gs.grid[(y - 1) * W + x] === ICE
+                            const D = y + 1 < H && gs.grid[(y + 1) * W + x] === ICE
+                            ctx.fillStyle = 'rgba(158,200,250,0.5)'
+                            if (L) ctx.fillRect(px, py, 2, CELL)
+                            if (R) ctx.fillRect(px + CELL - 2, py, 2, CELL)
+                            if (U) ctx.fillRect(px + 2, py, CELL - 4, 2)
+                            if (D) ctx.fillRect(px + 2, py + CELL - 2, CELL - 4, 2)
+                            const n1 = 3 + Math.floor(cs * 6), n2 = 8 + Math.floor(cs * 7)
+                            ctx.fillStyle = 'rgba(214,236,255,0.8)'
+                            if (L) { ctx.fillRect(px + 2, py + n1, 2, 1); ctx.fillRect(px + 2, py + n2, 1, 2) }
+                            if (R) { ctx.fillRect(px + CELL - 4, py + n2, 2, 1); ctx.fillRect(px + CELL - 3, py + n1, 1, 2) }
+                            if (U) { ctx.fillRect(px + n1, py + 2, 1, 2); ctx.fillRect(px + n2, py + 2, 2, 1) }
+                            if (D) { ctx.fillRect(px + n2, py + CELL - 4, 2, 1); ctx.fillRect(px + n1, py + CELL - 3, 1, 2) }
+                        }
+                        continue
+                    }
                     if (t === ICE) {
                         // Crest light, deeper toward the base — the massif is a
                         // mountain, not a sheet. Piecewise-lerp the tint by

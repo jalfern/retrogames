@@ -99,6 +99,52 @@ await wait(300)
         climbed && s.climbers[0].climbing !== undefined, `bore ${a.boreRows.length}->${s.boreRows.length} y ${a.climbers[0].y}->${s.climbers[0].y.toFixed(1)}`)
 }
 
+// ---- #4664 the bore wears its history: fresh-cut marks on chewed walls ----
+// Pixels, not physics: every bored cell's ice sides must show a scored face +
+// chip facets — a blue-dominant tone brighter than the night sky (sky bottoms
+// out near rgb(38,58,117); the marks blend well past the gate). The climber's
+// own rows are excluded (its arms paint there); the 700 ms wait lets the
+// 24-tick dig particles settle.
+{
+    await page.evaluate(() => { window.__iceTest.setup(0, { x: 8.5, y: 32 }, { x: 2.5, y: 32 }) })
+    await wait(100)
+    await page.keyboard.down('ArrowUp')
+    for (let i = 0; i < 200; i++) {
+        if ((await probe()).boreRows.length >= 8) break
+        await wait(60)
+    }
+    await page.keyboard.up('ArrowUp')
+    await wait(700)
+    const m = await page.evaluate(() => {
+        const q = window.__iceTest.probe()
+        const g = document.querySelector('canvas[data-ice-stage]').getContext('2d')
+        // The climbing body hangs ~[y-1.5 .. y+0.5] cells and its arms paint
+        // inside those rows; every other drilled row shows bare wall. The bore
+        // is punched ~2 cells AHEAD of the body, so "below feet" would sample
+        // almost nothing mid-climb — exclude the body rows, sample the rest.
+        const body = Math.floor(q.climbers[0].y)
+        let below = 0, marked = 0, pale = 0
+        for (const y of q.boreRows) {
+            if (y === body || y === body - 1) continue
+            const d = g.getImageData(8 * 16, y * 16, 16, 16).data
+            let p = 0
+            for (let i = 0; i < d.length; i += 4) {
+                const cxi = (i / 4) % 16
+                if (cxi === 0 || cxi === 1 || cxi === 14 || cxi === 15) {
+                    const cr = d[i], cg = d[i + 1], cb = d[i + 2]
+                    if (cr > 70 && cg > 100 && cb > 150 && cb > cr + 40) p++
+                }
+            }
+            below++; pale += p
+            if (p >= 4) marked++
+        }
+        return { below, marked, pale }
+    })
+    r.check('bored walls show fresh-cut marks — scored faces + facets, not bare sky (#4664)',
+        m.below >= 3 && m.marked === m.below && m.pale >= 24,
+        `marked ${m.marked}/${m.below} rows, pale px ${m.pale}`)
+}
+
 // ---- paint follows physics: the red parka is AT its reported pixel ----
 {
     await page.evaluate(() => { window.__iceTest.setup(0, { x: 5.0, y: 32 }, { x: 12.0, y: 32 }) })
