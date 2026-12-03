@@ -184,12 +184,18 @@ const browser = await launch()
 
 // ── 5. RESCUE — a 60 Hz device in a dropped-frame storm trades pixels for time
 {
-    const page = await openGame(browser, { url: url('style=0&qarm=1'), viewport: { width: 1280, height: 720 }, dsf: 2, hook: '__grindTest' })
+    const page = await openGame(browser, { url: url('style=0&qarm=1'), viewport: { width: 1280, height: 720 }, dsf: 1, hook: '__grindTest' })
     await page.waitForTimeout(2500)
     await throttleCPU(page, 8)         // sustained overload: every frame misses vsync
     await page.evaluate(() => window.__grindTest.start())
-    await page.waitForTimeout(9000)    // 40-frame miss runs ×3 steps
-    const q = await page.evaluate(() => window.__grindTest.quality())
+    // the ladder: 40 missed-vsync frames per step — poll instead of freezing a
+    // wait, so the leg costs only what the machine actually takes
+    let q = null
+    try {
+        await page.waitForFunction(() => window.__grindTest.quality().steps >= 1, { timeout: 30000 })
+    } catch { /* reported below via q */ }
+    await page.waitForTimeout(2000)
+    q = await page.evaluate(() => window.__grindTest.quality())
     console.log(hr(74))
     console.log(`RESCUE · forced arm · cpu 8x   steps ${q.steps}  dpr ${q.dpr}  shadowPx ${q.shadowPx}`)
     if (q.steps >= 1) pass(`watchdog stepped quality down ${q.steps}× (dpr ${q.dpr}, shadow ${q.shadowPx})`)

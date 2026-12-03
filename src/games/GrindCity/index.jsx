@@ -1507,7 +1507,7 @@ const GrindCityGame = () => {
             const tf84 = PERF ? now : 0
             const gap84 = now - last   // UNCLAMPED — the truth the clamp hides (#4644)
             if (PERF && gap84 > PRES_CLAMP_MS) PERF.clamps++
-            if (gap84 > 0 && gap84 < 400) {       // tab-restore monsters arm nothing
+            if (gap84 > 0 && gap84 < 2000) {     // multi-second gaps are tab suspensions, not play
                 if (!qArmed && armN < 90) {
                     armN++
                     if (gap84 <= 20) armFast++
