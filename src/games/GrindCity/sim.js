@@ -776,12 +776,24 @@ function tryLatch(s) {
         const travel = Math.sign(along) || 1
         if (Math.abs(along) < 1.6) continue
         const ang = Math.acos(Math.min(1, Math.abs(fx * rx + fz * rz))) * 180 / Math.PI
+        // #3941 slice 91 — WHICH SIDE THE RAIL CAME FROM: the sign of the
+        // skater→rail offset projected onto the rider's local +z (rig frame:
+        // +x = velocity, +z = (−sin h, cos h); poseSkater's g.rotation.y =
+        // −heading makes that exact, pinned by the slice-90 compose law).
+        // `side` stores the RAIL's side as the rider sees it: lat > 0 means the
+        // skater sits at +z of the line, so the rail is at −z ⇒ side = −1.
+        // deckTilt = side·LEAN then drops the deck edge toward the rail
+        // (rotation.x > 0 sinks the +z edge — pinned numerically by slice-91
+        // laws). Presentation only — physics, RNG and scores never read it.
+        const ox = s.x - p.x, oz = s.z - p.z
+        const lat = -ox * Math.sin(s.heading) + oz * Math.cos(s.heading)
         s.grind = {
             ri, t: c.t, travel,
             vt: Math.max(2.2, Math.abs(along) * 0.92),
             bal: 0, drift: (rnd(s) - 0.5) * 0.5,
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,
+            side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
         }
         s.air = false; s.vy = 0
         s.y = p.y
@@ -1030,8 +1042,13 @@ export function step(s, input, dt = 1 / 60) {
     if (aEdge && input.down && s.grindCd <= 0) {
         const lip = lipNear(s)
         if (lip) {
-            s.stall = { ri: lip.ri, rt: lip.rt, t: 0, bal: 0, drift: (rnd(s) - 0.5) * 0.9, trickle: 0 }
             const lp = railAt(RAILS[lip.ri], lip.rt)
+            // #3941 slice 91 — the coping's side in the rider frame, same sign
+            // law as the grind latch (computed before the position snaps onto
+            // the lip, so the arrival geometry is what it reads).
+            const ox = s.x - lp.x, oz = s.z - lp.z
+            const lat = -ox * Math.sin(s.heading) + oz * Math.cos(s.heading)
+            s.stall = { ri: lip.ri, rt: lip.rt, t: 0, bal: 0, drift: (rnd(s) - 0.5) * 0.9, trickle: 0, side: lat > 0 ? -1 : 1 }
             s.x = lp.x; s.z = lp.z; s.y = lp.y   // lock onto the coping immediately
             s.speed = 0; s.vy = 0
             s.chainClean = 0
@@ -1280,6 +1297,13 @@ export function stateOf(s) {
         manualPts: s.manual ? pay(s, manualSpinPts(manualHalfTurns(s.manual.rot || 0)) + Math.round(s.manual.t * 70)) : 0,
         grindBal: s.grind ? Math.round(s.grind.bal * 1000) / 1000 : 0,
         railGrab: s.grind && s.grind.grab ? s.grind.grab : null,
+        // #3941 slice 91: the rail's side on the wire (0 off-rail, ±1 grinding;
+        // 0 for pre-slice-91 resumed sims — the same default the pose reads).
+        // Presentation-channel additive like railGrab. (hashState hashes
+        // stateOf's JSON, so grind-era sample hashes shift with the key — no
+        // pin compares hashes across versions; determinism laws re-hash both
+        // sides in-version. RUN_V and the replay wire stay frozen.)
+        grindSide: s.grind ? (s.grind.side || 0) : 0,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.

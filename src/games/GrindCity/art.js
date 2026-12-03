@@ -810,6 +810,11 @@ function poseKeyOf(s) {
     return BASE_KEY
 }
 
+// #3941 slice 91 — rail-side lean magnitudes on the deck's roll channel
+// (rotation.x; side·LEAN drops the deck edge toward the rail). Exported so
+// grindcheck pins them instead of re-typifying the literals.
+export const GRIND_LEAN = 0.1, STALL_LEAN = 0.12
+
 /** Pose the rig for the sim state (call every rendered frame). */
 export function poseSkater(rig, s, t, sq = 0, push = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
@@ -869,13 +874,21 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
     }
     if (s.grind) {
         deckRoll = Math.sin(t * 40) * 0.05 + 0.1
+        // #3941 slice 91 — THE GRIND TILTS TO THE RAIL: the deck leans onto
+        // the side the rail came from (side = the rail's side in the rider's
+        // frame, recorded at the latch). rotation.x > 0 sinks the local +z
+        // edge, so side·LEAN drops the edge toward the rail — mirror-symmetric
+        // for a mirrored approach (grindcheck pins both). 0 = pre-slice-91
+        // resumed state or ghost lines: byte-exact old pose, no lean.
+        deckTilt = (s.grind.side || 0) * GRIND_LEAN
         armOut = 1.15
         if (s.grind.grab) hands = hands | 1   // rail grab (#3289): reach down to the deck
     }
     if (s.stall) {
         // tail locked in the coping: nose up, deep crouch, arms tucked, and
         // the body lean reads the balance meter so risk is visible (#3289)
-        deckTilt = -0.55
+        // slice 91: the board also leans onto the coping's side (same law).
+        deckTilt = -0.55 + (s.stall.side || 0) * STALL_LEAN
         armOut = 0.5
         deckRoll = 0.12
         g.rotation.z = (s.stall.bal || 0) * 0.22
