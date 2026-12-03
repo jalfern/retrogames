@@ -5011,5 +5011,78 @@ Honest gaps (filed to the polish pass, not fixed here):
   and only the lead/kick assignment flips.
 - The grind rail side is presentation-baked (deckRoll always +0.1), so a hand
   grabbed mid-grind hovers the same screen rail whichever side the sim rolled.
+  **Closed by slice 91:** ~~the grind rail side is presentation-baked~~ — the
+  latch records which side the rail came from and the deck leans onto it (see
+  "The grind tilts to the rail" below); the grabbed hand rides the now-tilted
+  deck, but its reach direction stays the authored stance (residual below).
 - Board nose/tail remain symmetric geometry; the nose axis the law proves is a
   convention (+x), which is fine for facing but won't survive a kicktail look.
+
+## #3941 slice 91 — THE GRIND TILTS TO THE RAIL (which side it came from)
+
+Slice-90's honest gap, verbatim: "The grind rail side is
+presentation-baked (deckRoll always +0.1), so a hand grabbed mid-grind
+hovers the same screen rail whichever side the sim rolled." The skater
+faced travel (slice 90), but the board leaned to one imaginary rail —
+a boardslide into the mirror of the same rail looked identical, and the
+side the coping actually passed was invisible on the deck.
+
+**The design.** Side is arrival geometry, so the arrival moment records
+it: `tryLatch` stores `side` on the grind — the sign of the
+skater→rail offset projected on the rider's local +z, negated so
+`side` names the RAIL's side as the rider sees it (local +z =
+(−sin h, cos h), the exact rig axis slice 90 pinned: `g.rotation.y =
+−heading` puts local +x on velocity). The rail at the rider's +z ⇒
+side = +1; cross the line and it flips; ride the same rail backwards
+and it flips again — it is the rider's frame, not the world's. The
+stall takes the same sign at its coping lip, computed before the
+position snaps onto the lip. `poseSkater` consumes it: the grind sets
+`deckTilt = side · GRIND_LEAN` (0.1) and the stall adds
+`side · STALL_LEAN` (0.12) to its shipped −0.55. `rotation.x > 0`
+sinks the deck's local +z edge — pinned numerically against the real
+three.js chain; the channel named `deckRoll` (`rotation.z`) is nose
+attitude, rotation.x is the roll — so side·LEAN drops the deck's edge
+toward the rail being ground. The magnitude reuses the old constant,
+0.1 — the value the baked tilt already carried — and the shipped
+attitudes stay beside it: the rattle (`sin(t·40)·0.05`) and the +0.1
+nose pitch ride on, mirror-invariant like they should be.
+
+**Observer-only.** Physics, RNG, scores and the replay wire never read
+side: mirrored latch pairs yield grind objects byte-identical in every
+field except `side` (pinned), and the witness, searched and RIM lines
+stay byte-identical (the existing pins prove it). `grindSide` rides
+`stateOf` additive, presentation-channel like `railGrab`. Old shape —
+a pre-slice-91 saved run or ghost line — carries no side: the wire
+reads 0 and the pose reads 0 as *no lean*, so old lines draw exactly
+the old pose. That graceful default is why RUN_V stands: the schema
+check enforces the top-level keys only, and `side` nests on `grind`
+like `grab`/`grabT` before it.
+
+**Harness:** grindcheck +7 SLICE91 laws — the latch reads the side it
+arrived from (one real rail, both sides × both directions: flips
+across the line, flips across travel, never 0, the wire matches), the
+geometry sign pinned (the +u approach projects >0 and the side reads
+−1 against the rail's raw geometry — not a coin flip), the observer
+strip (mirrored grinds byte-equal except side), old-line silence
+(side-less grind ⇒ grindSide 0), the deck LEANS to the rail
+(magnitude + sign on the roll channel, pitch invariant, old shape at
+roll 0), the mirrored grind READS mirrored (every non-roll channel —
+g, pitch, flip, torso, head, brim, arms, legs — byte-equal across the
+side pair and the old shape, while the rig-visible sig flips), the
+stall leans onto its coping too, and one-source purity. Mutants:
+`raildead` (side baked to +1) dies 3 red, `railflip` (inverted sign)
+1 red, `railflat` (pose eats the lean) 2 red. One existing law
+re-ground: slice 26's tryLatch window widened 3200→3900 because the
+latch grew the side block (slice-43 precedent) — same probe, same
+margins.
+
+Honest gaps left:
+- The rail-grab arm's reach direction is the authored stance toward
+  the deck (which now tilts to the rail), not solved against the
+  rail's actual world point — #4359's aim solve rides flips, not the
+  grind side.
+- The lean arrives with the wind-channel ease (POSE_WIND) — no settle
+  dip as the trucks catch; a real 50-50 sinks a touch on arrival.
+- The stall leans its deck to the coping but not its body —
+  g.rotation.z still reads only the balance meter; a shoulder-drop
+  pass would pair the deck's roll with the body's.
