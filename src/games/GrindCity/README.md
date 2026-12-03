@@ -4245,8 +4245,71 @@ ground at 0.05 m, the analytic hug still
   K,S,E: that is what makes ticks == banks provable and unpaid hops provably
   silent.
 - **Honest gaps left**: the flight only runs at the END of a line (mid-run
-  replays keep the chase cam); low-third framing lets a big painted plate's near edge
-  kiss the bottom of the frame at dwells (the card and word still read; a
-  subject-relative dolly-out would buy margin); K↔GAP-arrow lip share and
+  replays keep the chase cam); K↔GAP-arrow lip share and
   TIP/FOOT station shares still need a NEW driven line; rows remain straight
   quads between the fifteen stations.
+
+### Slice 77 — TOUR MARGIN & VOICE (#4555 QA pass)
+
+- **#4555 items 1 + 5 — the flyover breathes and speaks.** QA caught the
+  plate's near edge kissing the bottom frame line at tour dwells. Measured
+  honestly it was worse than a kiss: the nominal pose put the plate's
+  crane-facing end (0.45 m along the line, seated on the DRAWN mesh — the
+  station row's y is the CARD height, the deck sits ~1.1 m lower, which is
+  why slice-73's word fraction 0.757 was always a phantom plane) at
+  0.85–0.89 static and 0.98–1.28 LIVE — the camLook settle lag (0.32/frame)
+  smears the composed shot for a whole beat AFTER arrival, and cam-rig pinch
+  widens the lens (fov 85–90 measured on dwells), pushing the frame floor
+  out again. The fix is THPS beat grammar, three moves: **brake** — the fly
+  leg eases onto the BREATHED pose, `TOUR_DOLLY = 2.6` m out the subject→view
+  axis (subject-relative, look point untouched); **hold** — the dwell keeps
+  that wide pose (near edge 0.75–0.77 pure, 0.76–0.84 live, ≥ 0.15 real
+  margin incl. shake and pinch); **cut** — the stop-index edge snaps pos+look
+  to the composed frame (each dwell is its own shot, no settle smear). The
+  recap flight (slice 75) breathes the same, and the attract tour finally
+  gets the recap's voice: a soft rising triangle `330+i·60` at 0.05 on every
+  arrival — stop 1 stays birth-silent (the slice-76 first-light law), and a
+  cold-load AudioContext is locked, so autoplay is safe by AudioController's
+  own gate; the blips ring for every plaza re-arm, which is where the tour
+  lives. `park.tourFrameAt` gains the dolly axis + a NEAR-edge subject
+  (`HALF_PLATE = 0.45`, seated on `meshHeightAt`) so framing is legislated
+  without a browser; hook gains `dolly/blips/near/cardPx/fov` (`cardPx` =
+  the dwelling card's projected height in real pixels — findability is
+  pixels, not fractions). Sim never sees any of it — both pins byte-identical.
+- **Harness**: grindcheck ALL GREEN +3 MARGIN77 laws (near-edge bands + margin
+  gain ≥ 0.05 every stop + independent re-derivation from the stop table and
+  the drawn mesh; determinism + dolly=0 answers slice-73's nominal; cabinet
+  breath/cut/voice wiring + sim purity). Mutants `dollydead` (TOUR_DOLLY→0)
+  and `blipdeaf` (tour branch voice removed) caught 1/1; slice-72's own
+  mutants still die. grindarcdrive 33/33 (+4 legs, zero page errors): the
+  fly sweeps dolly 0→1, dwells hold dolly 1 with near ≤ 0.87 whole-dwell
+  (arrival included), blips == stop-index after stop 1 (first=0, last=[3,3]),
+  Space on the EARLIEST observable armed frame (t=0, inside the opening
+  hard-cut) still drops in — QA item 3, nothing swallowed — and a 375×667
+  portrait leg answers QA items 2+6: the card stands ≥ 50 px tall on a phone
+  (68 px landscape), keeps ≥ 0.25 below the title column, near never passed
+  0.84. Slice-72's leg-15 tolerance RE-ANCHORED: dwell camera now measured
+  against the BREATHED pose (nominal + TOUR_DOLLY out the axis) at 0.3 m —
+  strictly tighter than the old 1.6 m around nominal.
+- **QA verdicts (#4555)**: item 1 FIXED (above, the headline); item 2 VERDICT
+  findable (50–68 px card + slice-73 featured pulse + gold-on-grey contrast,
+  portrait shot read clean); item 3 VERDICT safe (leg proves t=0 Space drops
+  in); item 4 already shipped — the mid-run hunt pulse is slice 74 CHIP KICK
+  (leg 20 owns it); item 5 FIXED (arrival voice, above); item 6 VERDICT clear
+  (portrait gap ≥ 0.25, title column never crowds a dwelling letter).
+- **New honest gap found by eye (the shot-is-the-test law, again)**: at
+  seed 3's T dwell the RAIL plate faces AWAY from its tour pose — upside
+  down in frame — while the same plate reads correctly from upstream (witness
+  grindarc-tour.png). Paint headings are the lease's RIDE ORDER (the
+  slices-65/66 bake), and the tour camera stands past the station ALONG that
+  order, so on stations where flow and ride order disagree the preview films
+  the back of the word. Pre-dates this slice (only the distance changed);
+  the fix is the bake-side re-ground job, filed as its own feedback issue.
+- **Harness lesson (the pose you legislate must be the pose that ships)**:
+  the first dwell-dolly build eased the retreat ACROSS the dwell — green in
+  the pure table, red on the drive: the worst near edge lives at ARRIVAL
+  (settle lag, dolly still ~0), not at the dwell's end. Fix moved the
+  retreat into the fly leg (brake) and cut the lens on the beat edge. And
+  station y is the CARD height, not the deck: any framing law about PAINT
+  must seat its subjects on `meshHeightAt`, or it legislates a phantom
+  plane ~1.1 m above the concrete.
