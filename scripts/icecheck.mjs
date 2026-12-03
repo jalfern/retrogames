@@ -329,6 +329,42 @@ section('motion (rule 2)')
     ok(/const striding = c\.grounded && lp != null && Math\.abs\(c\.x - lp\.x\) > 0\.0005/.test(loop), 'stride detects motion against the last frame (walk pose is live)')
     ok(/hoisting/.test(loop) && /rising/.test(loop) && /flailing/.test(loop), 'hoist, tuck and flail poses exist — climb, jump and fall all animate')
 }
+
+// --------------------------------------------------------- bore marks #4664 ----
+// The shaft must read as chewed ice, not open sky: paint consults the authored
+// mountain (deterministic) to find cells this run PUNCHED, and paints a scored
+// face + chip facets on their ice sides. Natural faces (authored EMPTY) wear
+// nothing. Source pins — the pixel proof lives in iceplay.
+section('bore marks (#4664)')
+{
+    const jsx = readFileSync(new URL('../src/games/IceClimber/index.jsx', import.meta.url), 'utf8')
+    ok(/const authored = \(lvl\)/.test(jsx), 'paint can read the authored mountain (punched vs always-open)')
+    ok(/const au = authored\(gs\.level\)/.test(jsx), 'paint consults the authored grid for the live level')
+    ok(/if \(au\[y \* W \+ x\] === ICE\) \{/.test(jsx), 'marks answer only cells that were authored ICE (punched), never natural faces')
+    ok(/rgba\(158,200,250,0\.5\)/.test(jsx) && /rgba\(214,236,255,0\.8\)/.test(jsx), 'the scored face and the chip facets both paint, in ice tones')
+    const marksBlock = jsx.slice(jsx.indexOf('if (au[y * W + x] === ICE) {'), jsx.indexOf('ctx.fillStyle = `rgb(${_r},${_g},${_bl})`'))
+    ok(!/Math\.random/.test(marksBlock), 'the marks block is deterministic — same hash family as the flecks')
+}
+if (MUT) {
+    const jsxPath = new URL('../src/games/IceClimber/index.jsx', import.meta.url).pathname
+    const jsxOrig = readFileSync(jsxPath, 'utf8')
+    const markMutants = [
+        ['the bore marks vanish (shaft is bare sky again)', jsxPath, jsxOrig,
+            'if (au[y * W + x] === ICE) {', 'if (false && au[y * W + x] === ICE) {'],
+        ['marks smear onto natural faces (history-blind)', jsxPath, jsxOrig,
+            'if (au[y * W + x] === ICE) {', 'if (true) {'],
+    ]
+    for (const [name, path, orig, from, to] of markMutants) {
+        if (!orig.includes(from)) { ok(false, `marks mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `marks mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
+}
 if (MUT) {
     const jsxPath = new URL('../src/games/IceClimber/index.jsx', import.meta.url).pathname
     const jsxOrig = readFileSync(jsxPath, 'utf8')
