@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -631,7 +631,8 @@ const GrindCityGame = () => {
         // the attract drops the tour (skip law — the key keeps its usual job,
         // Space still drops you in), and leaving the attract ends it.
         let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = 0; tourDwell = 1; tourLive = true }
+        let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
@@ -1631,17 +1632,29 @@ const GrindCityGame = () => {
             // bank loop reads the same lettersAt(seed) — painted == ridden.
             const lay61 = lettersAt(vst.seed)
             const nxT = nextObjective(vst.letters, vst.gapDone, vst.x, vst.z, vst.y, vst.heading, lay61)
+            // #3941 slice 73 — TOUR READ: while the crane DWELLS on a stop, that
+            // station's gold letter stars in the park — the world mirror of the
+            // amber chip naming it: clock×6 heartbeat on the glow (slice-56/71
+            // grammar, one notch faster so it reads as featured, not hunted) and
+            // a KICK_T pop on arrival. While the preview features a station the
+            // in-run hunt pulse is held back — exactly one letter ever beats, and
+            // it is the one on screen. View-side only: seats stay lettersAt(seed)
+            // (the paint == ridden law is untouched) and the sim never sees it.
+            tourFeatK = attractMode && tourLive && !!tourStops && tourDwell > 0 ? tourStops[tourI].k : null
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const L = lay61[i]
-                l.sp.position.set(L.x, L.y + 0.6, L.z)
+                l.sp.position.set(L.x, L.y + TOUR_LETTER_FLOAT, L.z)
                 l.glow.position.copy(l.sp.position)
                 const got = vst.letters['SKATE'[i]]
+                const feat73 = tourFeatK !== null && lay61[i].k === tourFeatK
                 const target = got ? 0.001 : 1
                 const s0 = l.sp.scale.x + (target - l.sp.scale.x) * 0.2
-                l.sp.scale.setScalar(s0)
-                l.glow.intensity = got ? 0 : (nxT && nxT.kind === 'letter' && nxT.k === lay61[i].k)
-                    ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
+                l.sp.scale.setScalar(feat73 && !got ? s0 * (1 + 0.24 * (tourKickT / KICK_T)) : s0)
+                l.glow.intensity = got ? 0 : feat73
+                    ? 1.15 + 0.55 * Math.sin(clock * 6)
+                    : (nxT && nxT.kind === 'letter' && nxT.k === lay61[i].k && tourFeatK === null)
+                        ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
             })
 
             // #3941 slice 64 — TEACH BY RIDING: the lease's five words ride
@@ -1825,14 +1838,14 @@ const GrindCityGame = () => {
                     const a72 = tourStops[i72]
                     if (p72 < TOUR_DWELL || i72 === 4) {
                         tP72.set(a72.cx, a72.cy, a72.cz)
-                        tL72.set(a72.x, a72.y + 0.9, a72.z)
+                        tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)
                         tourDwell = 1
                     } else {
                         const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
                         const e72 = u72 * u72 * (3 - 2 * u72)
                         const b72 = tourStops[i72 + 1]
                         tP72.set(a72.cx + (b72.cx - a72.cx) * e72, a72.cy + (b72.cy - a72.cy) * e72, a72.cz + (b72.cz - a72.cz) * e72)
-                        tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + 0.9 + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
+                        tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + TOUR_LOOK_LIFT + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
                         tourDwell = 0
                     }
                     if (i72 !== tourI) { tourI = i72; tourKickT = KICK_T }
@@ -2195,7 +2208,16 @@ const GrindCityGame = () => {
                 tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
                     dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
                     seed: tourSeed,
-                    stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null }),
+                    stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,
+                    // #3941 slice 73 — TOUR READ view: the featured letter key,
+                    // each stop's LETTER CARD projected through the REAL camera
+                    // to a screen fraction (0 top … 1 bottom — legs prove the
+                    // low-third framing on the lens that ships, not the nominal
+                    // table grindcheck already legislates), and each floating
+                    // letter's live glow + scale so legs can prove the pulse.
+                    feat: tourFeatK,
+                    frame: tourStops ? tourStops.map((s) => Math.round((1 - new THREE.Vector3(s.x, s.y + TOUR_LETTER_FLOAT, s.z).project(camera).y) / 2 * 100) / 100) : null,
+                    letters: letterObjs.map((l, i) => ({ k: 'SKATE'[i], g: Math.round(l.glow.intensity * 100) / 100, s: Math.round(l.sp.scale.x * 1000) / 1000 })) }),
                 deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
@@ -2475,7 +2497,7 @@ const GrindCityGame = () => {
                             flashes on commits while the searcher thinks. Bottom-left:
                             the top-left corner belongs to the ARCADE/FEEDBACK chrome. */}
                         <div ref={hud.styleChip} data-q="attract-style" className="absolute left-3 bottom-3 rounded border border-white/25 px-2 py-0.5 text-[10px] font-black italic tracking-[0.2em] text-white/45 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
+                        <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
                         <div className="mt-1 text-sm tracking-[0.5em] text-white/80">ONE PARK · LONG LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>

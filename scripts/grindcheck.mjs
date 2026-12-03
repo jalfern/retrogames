@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8233,6 +8233,74 @@ const WORDS62 = {
     }
     ok('#3941 slice 72 the driver can see the flight: the tour hook reports on / card-clock t / stop index / dwell / the stop names / the seed it is flying — legs bind expectations to the seed the tour actually armed, not to the URL',
         cabRaw72.includes('seed: tourSeed,') && cabRaw72.includes('stops: tourStops ? tourStops.map'))
+}
+
+// ── #3941 slice 73 — TOUR READ: frame low-third, pulse the named letter ────
+// THPS2's flyover never draws over what it shows you: the objective rides the
+// lower frame while text sits off-axis, and the featured marker winks when the
+// camera arrives. Node legislates the framing from pure seed math — tourFrame-
+// At projects each stop's letter card and painted word at the nominal crane
+// pose and answers screen fractions (0 top … 1 bottom) — plus the pulse wiring
+// scan; grindarcdrive legs 18–19 see it through the REAL camera and measure
+// the title-vs-station gap in the actual viewport.
+{
+    const parkRaw73 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc73 = MUT === 'lookdrop'
+        ? parkRaw73.replace('export const TOUR_LOOK_LIFT = 3.0', 'export const TOUR_LOOK_LIFT = 0.9')
+        : parkRaw73
+    const PN73 = pSrc73 === parkRaw73
+        ? { tourPathAt, tourFrameAt, lettersAt, SESSIONS, TOUR_UP, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc73).toString('base64'))
+    // independent re-derivation: project a subject at the nominal pose from the
+    // stop table + constants, so a table/formula drift reads red even if the
+    // helper keeps answering quietly.
+    const proj73 = (s, py, lift, fovDeg) => {
+        let fx = s.x - s.cx, fy = s.y + lift - s.cy, fz = s.z - s.cz
+        const fd = Math.hypot(fx, fy, fz) || 1
+        fx /= fd; fy /= fd; fz /= fd
+        let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
+        const ud = Math.hypot(ux, uy, uz) || 1
+        ux /= ud; uy /= ud; uz /= ud
+        const vx = s.x - s.cx, vy = py - s.cy, vz = s.z - s.cz
+        const fwd = vx * fx + vy * fy + vz * fz
+        const upv = vx * ux + vy * uy + vz * uz
+        return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
+    }
+    const same73 = (a, b) => Math.abs(a - b) < 1e-9
+    ok('#3941 slice 73 named stations ride LOW-THIRD: over seeds 0..23 every stop\'s floating letter projects between 0.60 and 0.85 of screen height (below centre — clear of the attract title column — inside the low third, clear of the pad zone), the painted word sits below the card it names and no lower than 0.90, and the helper\'s fractions match a projection re-derived here from the stop table — the tour never draws its label on top of its trick',
+        Array.from({ length: 24 }, (_, sd) => {
+            const F = PN73.tourFrameAt(sd), T = PN73.tourPathAt(sd)
+            return F.length === 5 && F.every((f, j) => {
+                const Lf = f.letter, Wf = f.wordF
+                return Lf >= 0.60 && Lf <= 0.85 && Wf > Lf && Wf <= 0.90
+                    && same73(Lf, proj73(T[j], T[j].y + PN73.TOUR_LETTER_FLOAT, PN73.TOUR_LOOK_LIFT, 82))
+                    && same73(Wf, proj73(T[j], T[j].y, PN73.TOUR_LOOK_LIFT, 82))
+            })
+        }).every(Boolean))
+    ok('#3941 slice 73 the frame flies THE LEASE and the lift is a crane, not a floorlamp: tourFrameAt reports the same five stations as tourPathAt (k = S-K-A-T-E, word = the roster name, byte-deterministic across calls and across seed+3 — tour == steered == painted still holds for the framing), and the look point stays within one metre under the crane\'s hover (lift ∈ (TOUR_UP−1.5, TOUR_UP)) so the lens tilts a touch down over the deck instead of at the sky',
+        Array.from({ length: 24 }, (_, sd) => {
+            const F = PN73.tourFrameAt(sd), T = PN73.tourPathAt(sd), g = PN73.SESSIONS[sd % 3]
+            return F.every((f, j) => f.k === 'SKATE'[j] && f.word === g.spots[j])
+                && JSON.stringify(PN73.tourFrameAt(sd)) === JSON.stringify(F)
+                && JSON.stringify(PN73.tourFrameAt(sd + 3)) === JSON.stringify(F)
+        }).every(Boolean)
+        && PN73.TOUR_LOOK_LIFT > PN73.TOUR_UP - 1.5 && PN73.TOUR_LOOK_LIFT < PN73.TOUR_UP,
+        `lift=${PN73.TOUR_LOOK_LIFT}`)
+    const cabRaw73 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab73 = MUT === 'pulseoff'
+        ? cabRaw73.replace('1.15 + 0.55 * Math.sin(clock * 6)', '0.6')
+        : cabRaw73
+    const simRaw73 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 73 the cabinet frames low and stars the letter, and the sim never hears: both look points (dwell AND flight interpolation) ride station+TOUR_LOOK_LIFT, the dwell\'s letter beats clock×6 with a KICK_T scale-pop and the in-run hunt pulse yields while the tour features a station, the letters ride TOUR_LETTER_FLOAT, the hook reports feat/frame/letters for the driver — and sim.js never mentions tourFrameAt, TOUR_LOOK_LIFT or tourFeatK, so both pins stay byte-identical',
+        cab73.includes('tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)')
+        && cab73.includes('TOUR_LOOK_LIFT + (b72.y - a72.y) * e72')
+        && cab73.includes('tourFeatK = attractMode && tourLive')
+        && cab73.includes('1.15 + 0.55 * Math.sin(clock * 6)')
+        && cab73.includes('0.24 * (tourKickT / KICK_T)')
+        && cab73.includes('tourFeatK === null')
+        && cab73.includes('L.y + TOUR_LETTER_FLOAT')
+        && cab73.includes('feat: tourFeatK,') && cab73.includes('frame: tourStops ?') && cab73.includes('letters: letterObjs.map')
+        && !simRaw73.includes('tourFrameAt') && !simRaw73.includes('TOUR_LOOK_LIFT') && !simRaw73.includes('tourFeatK'))
 }
 
 if (MUT) {
