@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_DWELL_MAX, TOUR_TOTAL_MAX } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8312,7 +8312,7 @@ const WORDS62 = {
     const simRaw73 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('#3941 slice 73 the cabinet frames low and stars the letter, and the sim never hears: both look points (dwell AND flight interpolation) ride station+TOUR_LOOK_LIFT, the dwell\'s letter beats clock×6 with a KICK_T scale-pop and the in-run hunt pulse yields while the tour features a station, the letters ride TOUR_LETTER_FLOAT, the hook reports feat/frame/letters for the driver — and sim.js never mentions tourFrameAt, TOUR_LOOK_LIFT or tourFeatK, so both pins stay byte-identical',
         cab73.includes('tL72.set(a72.x, a72.y + TOUR_LOOK_LIFT, a72.z)')
-        && cab73.includes('TOUR_LOOK_LIFT + (b72.y - a72.y) * e72')
+        && cab73.includes('tL72.set(fly72.lx, fly72.ly, fly72.lz)') && parkRaw73.includes('ly: a.y + (b.y - a.y) * e + TOUR_LOOK_LIFT')
         && cab73.includes('tourFeatK = attractMode && tourLive')
         && cab73.includes('1.15 + 0.55 * Math.sin(clock * 6)')
         && cab73.includes('0.24 * (tourKickT / KICK_T)')
@@ -8395,10 +8395,11 @@ const WORDS62 = {
         ? cabRaw77.replace('tourI = i72; tourKickT = KICK_T; tourBlip(i72)', 'tourI = i72; tourKickT = KICK_T')
         : cabRaw77
     const simRaw77 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#3941 slice 81 the cabinet breathes, and the sim never hears: the dwell HOLDS the breathed pose (station→view axis at TOUR_DOLLY, subject-relative), the fly leg eases between the two breathed poses (continuous across both segment edges), the arrival edge cuts pos AND look to the composed shot (the beat is its own frame — the settle smear was what dragged the plate edge down after arrival), armTour resets the dolly per plaza arm and the recap flight resets it per arm and breathes through the same code path (its hook reports it), the preview keeps the #4566 voice ladder — tourBlip(0) names stop 1 at the arm and tourBlip(i72) rings every arrival, counted in tourBlips — the hook reports dolly/near/cardPx/fov beside the slice-72/73 fields — and sim.js never mentions TOUR_DOLLY, tourDolly or flightDolly, so both pins stay byte-identical',
+    ok('#3941 slice 81 the cabinet breathes, and the sim never hears: the dwell HOLDS the breathed pose (station→view axis at TOUR_DOLLY, subject-relative), the fly leg eases between the two breathed poses through park.tourFlyPoseAt (slice-82 amendment: the helper IS the eased travel — bowed at mid-leg, zero deviation at both edges, so the pose is still continuous across both segment edges), the arrival edge cuts pos AND look to the composed shot (the beat is its own frame — the settle smear was what dragged the plate edge down after arrival), armTour resets the dolly per plaza arm and the recap flight resets it per arm and breathes through the same code path (its hook reports it), the preview keeps the #4566 voice ladder — tourBlip(0) names stop 1 at the arm and tourBlip(i72) rings every arrival, counted in tourBlips — the hook reports dolly/near/cardPx/fov beside the slice-72/73 fields — and sim.js never mentions TOUR_DOLLY, tourDolly or flightDolly, so both pins stay byte-identical',
         cab77.includes('dAx /= dAd; dAy /= dAd; dAz /= dAd')
         && cab77.includes('a72.cx + dAx * TOUR_DOLLY, a72.cy + dAy * TOUR_DOLLY, a72.cz + dAz * TOUR_DOLLY')
-        && cab77.includes('axP + (bxP - axP) * e72')
+        && cab77.includes('const fly72 = tourFlyPoseAt(tTab, i72, e72, TOUR_DOLLY)')
+        && cab77.includes('tP72.set(fly72.x, fly72.y, fly72.z)')
         && cab77.includes('if (tArr72) { camPos.copy(tP72); camLook.copy(tL72) }')
         && cab77.includes('tourDwell = 1; tourDolly = 0; tourLive = true; tourBlip(0)')
         && cab77.includes('flightDwell = 1; flightDolly = 0')
@@ -8408,6 +8409,129 @@ const WORDS62 = {
         && cab77.includes('near: tourStops ?')
         && cab77.includes('cardPx:')
         && !simRaw77.includes('TOUR_DOLLY') && !simRaw77.includes('tourDolly') && !simRaw77.includes('flightDolly'))
+}
+
+// ── #3941 slice 82 — CURVE THE CRANE + SEED DWELL (#4611) ─────────────────
+// The slice-81 honest gap, verbatim: "the fly leg is a linear glide between
+// composed frames; the original THPS2 preview curves its crane path between
+// beats… longer dwells on arc stops where the word lands late". Node
+// legislates the arc (edges byte-equal to the breathed poses, zero-deviation
+// at e=0/1, banked toward the next corner of the CRANE chain, mesh floor),
+// the per-seed dwell (band, ordering, limiter, recap inheritance) and the
+// cabinet wiring; grindarcdrive measures the REAL camera leaving the chord.
+// Presentation-only: sim.js names none of it — pins byte-identical by law.
+{
+    const parkRaw82 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc82 = MUT === 'arcdead'
+        ? parkRaw82.replace('export const TOUR_ARC = 2.8', 'export const TOUR_ARC = 0.0')
+        : MUT === 'arcbank'
+            ? parkRaw82.replace('return t > 0 ? 1 : -1   // bank toward the next corner', 'return t > 0 ? -1 : 1   // bank toward the next corner')
+            : MUT === 'dwelleven'
+                ? parkRaw82.replace('export const TOUR_DWELL_ARC_K = 0.20', 'export const TOUR_DWELL_ARC_K = 0.0')
+                : parkRaw82
+    const PN82 = pSrc82 === parkRaw82
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourBoundsOf, tourTotalOf, meshHeightAt, TOUR_ARC, TOUR_ARC_LIFT, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_TOTAL_MAX, SADDLE_ARCS, SESSIONS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc82).toString('base64'))
+    const same82 = (a, b) => Math.abs(a - b) < 1e-9
+    // independent re-derivation of the curved target, off the stop table and
+    // the constants — a helper that quietly straightens (arc->0), banks the
+    // wrong way, or dives under the concrete reads red even while the cabinet
+    // keeps calling it every frame.
+    const rePose82 = (T, j, e) => {
+        const br = (s) => {
+            let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+            const rd = Math.hypot(rx, ry, rz) || 1
+            return { x: s.cx + rx / rd * PN82.TOUR_DOLLY, y: s.cy + ry / rd * PN82.TOUR_DOLLY, z: s.cz + rz / rd * PN82.TOUR_DOLLY }
+        }
+        const A = br(T[j]), B = br(T[j + 1])
+        const bow = Math.sin(Math.PI * e)
+        let wx = B.x - A.x, wz = B.z - A.z
+        const wd = Math.hypot(wx, wz) || 1
+        const px = wz / wd, pz = -wx / wd
+        const cr = (ax, az, bx, bz) => az * bx - ax * bz
+        let sgn = 1
+        if (j + 2 < T.length) { const C = br(T[j + 2]); const t = cr(wx, wz, C.x - A.x, C.z - A.z); if (Math.abs(t) > 1e-6) sgn = t > 0 ? 1 : -1 }
+        else if (j > 0) { const P = br(T[j - 1]); const t = cr(wx, wz, P.x - A.x, P.z - A.z); if (Math.abs(t) > 1e-6) sgn = t > 0 ? 1 : -1 }
+        const x = A.x + (B.x - A.x) * e + px * PN82.TOUR_ARC * bow * sgn
+        const z = A.z + (B.z - A.z) * e + pz * PN82.TOUR_ARC * bow * sgn
+        let y = A.y + (B.y - A.y) * e + PN82.TOUR_ARC_LIFT * bow
+        const fy = PN82.meshHeightAt(x, z) + PN82.TOUR_CLEAR
+        if (y < fy) y = fy
+        return { x, y, z, lx: T[j].x + (T[j + 1].x - T[j].x) * e, ly: T[j].y + (T[j + 1].y - T[j].y) * e + PN82.TOUR_LOOK_LIFT, lz: T[j].z + (T[j + 1].z - T[j].z) * e, sgn }
+    }
+    let edgeOk = true, bowOk = true, clearOk = true, bankOk = true, poseOk = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN82.tourPathAt(sd)
+        for (let j = 0; j < T.length - 1; j++) {
+            const A = PN82.tourBreathAt(T[j]), B = PN82.tourBreathAt(T[j + 1])
+            const p0 = PN82.tourFlyPoseAt(T, j, 0), p1 = PN82.tourFlyPoseAt(T, j, 1)
+            if (!same82(p0.x, A.x) || !same82(p0.y, A.y) || !same82(p0.z, A.z)) edgeOk = false
+            if (!same82(p1.x, B.x) || !same82(p1.y, B.y) || !same82(p1.z, B.z)) edgeOk = false
+            if (j + 1 < T.length - 1) {
+                const q0 = PN82.tourFlyPoseAt(T, j + 1, 0)
+                if (!same82(p1.x, q0.x) || !same82(p1.y, q0.y) || !same82(p1.z, q0.z)) edgeOk = false
+            }
+            let wx = B.x - A.x, wz = B.z - A.z
+            const wd = Math.hypot(wx, wz) || 1
+            const ref = j + 2 < T.length ? PN82.tourBreathAt(T[j + 2]) : PN82.tourBreathAt(T[j - 1])
+            const refT = wz * (ref.x - A.x) - wx * (ref.z - A.z)
+            const sgnExp = Math.abs(refT) > 1e-6 ? Math.sign(refT) : 1
+            let peak = 0
+            for (let e = 0.02; e < 0.99; e += 0.02) {
+                const p = PN82.tourFlyPoseAt(T, j, e)
+                const r = rePose82(T, j, e)
+                if (!same82(p.x, r.x) || !same82(p.y, r.y) || !same82(p.z, r.z) || !same82(p.lx, r.lx) || !same82(p.ly, r.ly) || !same82(p.lz, r.lz)) poseOk = false
+                const dev = (p.x - A.x) * (wz / wd) - (p.z - A.z) * (wx / wd)
+                peak = Math.max(peak, Math.abs(dev))
+                if (Math.abs(dev) > 1e-9 && Math.sign(dev) !== sgnExp) bankOk = false
+                if (p.y < PN82.meshHeightAt(p.x, p.z) + PN82.TOUR_CLEAR - 1e-9) clearOk = false
+            }
+            if (Math.abs(peak - PN82.TOUR_ARC) > 0.01) bowOk = false
+        }
+    }
+    ok('#3941 slice 82 the crane CURVES (#4611): over seeds 0..23 × every fly leg the eased target bows exactly TOUR_ARC m off the chord at mid-leg (peak |deviation| = TOUR_ARC), the deviation lands on the side of the NEXT corner of the CRANE chain (bank into the turn; straight legs bow toward where they came from), and the pose matches an independent re-derivation off the stop table at every step — while sin(πe) keeps the deviation ZERO at both edges, so segment ends sit BYTE-EXACT on the slice-81 breathed poses (the dwell, the arrival cut and the drive\'s 0.3 m anchor never felt the curve)',
+        PN82.TOUR_ARC > 1.5 && PN82.TOUR_ARC < 4.5 && PN82.TOUR_ARC_LIFT > 0.5
+        && edgeOk && bowOk && bankOk && poseOk,
+        `arc=${PN82.TOUR_ARC} lift=${PN82.TOUR_ARC_LIFT}`)
+    ok('#3941 slice 82 the crane flies OVER the park: at every mid-leg step on every seed the curved target keeps TOUR_CLEAR m of clear air over the DRAWN mesh (the mesh floor inside tourFlyPoseAt is a law, not a courtesy — and the arcs measured sit 3 m+ clear, the bow never needs it)',
+        clearOk)
+    // per-seed dwell: band, arc-ordering, limiter, recap inheritance, determinism
+    let band82 = true, order82 = true, tot82 = true, rec82 = true, det82 = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN82.tourPathAt(sd), li = sd % PN82.SESSIONS.length
+        const arcs = PN82.SESSIONS[li].s.map((_, j) => { const R = PN82.SADDLE_ARCS[li][j]; return R ? Math.max(...R.map(Math.abs)) : 0 })
+        if (!T.every((s) => s.dwell >= PN82.TOUR_DWELL - 1e-9 && s.dwell <= PN82.TOUR_DWELL_MAX + 1e-9)) band82 = false
+        // monotone: more arc ⇒ holds AT LEAST as long. Two stops can land
+        // EQUAL (both bonuses hit the 0.3 s cap, both scaled by the same
+        // limiter factor — TIP's two rim stops are exactly that), so the
+        // strict claim is sharpest-vs-flattest, which no cap can flatten.
+        for (let j = 0; j < T.length; j++) {
+            for (let k = 0; k < T.length; k++) {
+                if (arcs[j] > arcs[k] + 1e-6 && !(T[j].dwell >= T[k].dwell - 1e-12)) order82 = false
+            }
+        }
+        const hi = arcs.indexOf(Math.max(...arcs)), lo = arcs.indexOf(Math.min(...arcs))
+        if (!(T[hi].dwell > T[lo].dwell)) order82 = false
+        if (!(PN82.tourTotalOf(T) >= PN82.TOUR_TOTAL && PN82.tourTotalOf(T) <= PN82.TOUR_TOTAL_MAX + 1e-9)) tot82 = false
+        // recap inherits the letter\'s dwell, in ride order, and a 2-stop flight has its own honest total
+        const ord = ['E', 'A', 'K'].filter((k) => T.some((s) => s.k === k))
+        const R = PN82.recapPathAt(sd, ord)
+        rec82 = rec82 && R.length === 3 && R.every((s, q) => s.dwell === T.find((t) => t.k === ord[q]).dwell)
+            && PN82.tourTotalOf(R) === R.reduce((t, s) => t + s.dwell, 0) + (R.length - 1) * PN82.TOUR_FLY
+        det82 = det82 && JSON.stringify(PN82.tourPathAt(sd + 3)) === JSON.stringify(T)
+    }
+    ok('#3941 slice 82 the dwell is SEEDED, not metronomic: every stop holds TOUR_DWELL..TOUR_DWELL_MAX seconds, a stop with MORE paint arc (|SADDLE_ARCS| — the sharpness the word is drawn on, what makes it land late) always dwells AT LEAST as long as a flatter stop on the same lease and the sharpest holds STRICTLY longer than the flattest (two capped bonuses may tie — TIP\'s rim pair — nothing else may), the seed\'s whole tour stays inside the slice-72 band (TOUR_TOTAL..8 s, the limiter live at the all-arc lease), recap flights inherit their letters\' dwell in ride order (a 3-letter line computes its own total), and dwell is deterministic seed math — a replayed seed breathes the same clock',
+        PN82.TOUR_DWELL_MAX <= 1.0 && tot82 && band82 && order82 && rec82 && det82)
+    const cabRaw82 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 82 the cabinet flies the curve and the sim never hears: the clock scans the table\'s own bounds (tourBoundsOf/tourTotalOf at arm, both previews), the fly branch asks park.tourFlyPoseAt for the target (one source, no second copy of the arc math in the cabinet), the smoothstep easing survived the rewrite, the hooks report the seed clock (dwellSec/totSec) so legs bind to the table — and sim.js mentions none of the slice-82 vocabulary, so both pins stay byte-identical',
+        cabRaw82.includes('tourBnd = tourBoundsOf(tourStops)') && cabRaw82.includes('tourTot = tourTotalOf(tourStops)')
+        && cabRaw82.includes('flightBnd = tourBoundsOf(flightStops)') && cabRaw82.includes('flightTotal = tourTotalOf(flightStops)')
+        && cabRaw82.includes('while (i72 < tN - 1 && tNow >= tBnd[i72 + 1]) i72++')
+        && cabRaw82.includes('const d72 = tTab[i72].dwell') && cabRaw82.includes('if (p72 < d72 || i72 === tN - 1)')
+        && cabRaw82.includes('u72 * u72 * (3 - 2 * u72)') && cabRaw82.includes('tourFlyPoseAt')
+        && cabRaw82.includes('dwellSec: tourStops ?') && cabRaw82.includes('dwellSec: flightStops ?')
+        && !simRaw82.includes('tourFlyPoseAt') && !simRaw82.includes('tourBnd') && !simRaw82.includes('TOUR_ARC') && !simRaw82.includes('dwellSec') && !simRaw82.includes('tourTot'))
 }
 
 // ── #4555 polish — DWELL MARGIN, BLIPS, CLEAN SHOT: the tour reads clean ───

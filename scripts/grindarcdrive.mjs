@@ -21,7 +21,7 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt, TOUR_DOLLY, TOUR_EDGE_TARGET } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt, TOUR_DOLLY, TOUR_EDGE_TARGET, tourBoundsOf, tourBreathAt, TOUR_ARC } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const r = new Report('grindarcdrive')
@@ -297,12 +297,13 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
     let curSeed = null, prevI = -1, mono = true, formOK = true, nearOK = true
     let minClear = 99, names = [], shot = false
+    let maxDev = 0   // #3941 slice 82 / #4611 — furthest the REAL camera bows off a fly-leg chord
     const t0 = Date.now()
     let done = false
     while (!done && Date.now() - t0 < 150000) {
         const s = await tour()
         if (!s.on) { done = true; break }
-        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = [] }   // plaza cycled: watch the newest flight
+        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0 }   // plaza cycled: watch the newest flight
         if (s.i !== prevI) {
             if (prevI >= 0 && s.i !== prevI + 1) mono = false
             prevI = s.i
@@ -311,10 +312,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         }
         const c = await page.evaluate(() => window.__grindTest.camPos())
         minClear = Math.min(minClear, c.clear)
-        const segT = 0.7 + 0.9
-        const localP = s.t - s.i * segT
+        const TB = tourPathAt(s.seed)
+        const localP = s.t - tourBoundsOf(TB)[s.i]   // #4611: the seed's own bounds, not a metronome
         if (s.dwell === 1 && localP > 0.42) {
-            const stop = tourPathAt(s.seed)[s.i]
+            const stop = TB[s.i]
             // slice 77 / #4587 re-anchor: the settled dwell stands on the
             // BREATHED pose (nominal + TOUR_DOLLY out the station→view axis).
             // Measure there and the tolerance tightens 1.6 → 0.3 m — a stricter
@@ -324,12 +325,24 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             const bxp = stop.cx + ux / ud * TOUR_DOLLY, byp = stop.cy + uy / ud * TOUR_DOLLY, bzp = stop.cz + uz / ud * TOUR_DOLLY
             if (Math.hypot(c.x - bxp, c.y - byp, c.z - bzp) > 0.3) nearOK = false
         }
+        // #3941 slice 82 / #4611 — the CURVE, through the real lens: mid-fly
+        // (dwell 0) measure the horizontal distance from the chord between the
+        // two BREATHED poses. The target bows TOUR_ARC; the settle lag eats
+        // some of it, so the bound is a share of the design, not the design.
+        if (s.dwell === 0 && s.i + 1 < TB.length) {
+            const A82 = tourBreathAt(TB[s.i]), B82 = tourBreathAt(TB[s.i + 1])
+            let wx = B82.x - A82.x, wz = B82.z - A82.z
+            const wd = Math.hypot(wx, wz) || 1
+            maxDev = Math.max(maxDev, Math.abs((c.x - A82.x) * (wz / wd) - (c.z - A82.z) * (wx / wd)))
+        }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
     }
     r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-81 re-anchor: nominal + TOUR_DOLLY out the station→view axis — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
         names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
         `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
+    r.check('#3941 slice 82 the drive SEES the arc (#4611): mid-fly (dwell 0) the real camera bows off the chord between the two breathed poses — max lateral deviation at least 1.0 m of the designed 2.8 (the settle lag eats the rest) — the preview CRANES where slice 81 glided, and the camera still reads exactly on the breathed pose at every dwell (nearOK above)',
+        maxDev >= 1.0, `maxDev=${maxDev.toFixed(2)} of TOUR_ARC=${TOUR_ARC}`)
 }
 {
     await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })

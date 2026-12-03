@@ -4468,3 +4468,51 @@ Honest gap left: the fly leg is a linear glide between composed frames; the
 original THPS2 preview curves its crane path between beats (banked for the
 next polish pass, with dwell-time per seed — longer dwells on arc stops where
 the word lands late).
+### Slice 82 — CURVE THE CRANE + SEEDED DWELL (#4611)
+
+THPS2's preview never glides on a metronome: the crane curves through the
+park between beats, and the arc stops hold the shot longer. Both banked
+gaps from slice 81 ship here.
+
+- **The arc** (`park.tourFlyPoseAt`): the fly-leg target is the eased lerp
+  between the BREATHED poses plus a `TOUR_ARC`·sin(πe) lateral bow along the
+  chord perpendicular plus a `TOUR_ARC_LIFT`·sin(πe) climb, floored at
+  drawn-mesh + `TOUR_CLEAR`. The bow banks toward the NEXT corner of the
+  CRANE chain — the chain of breathed poses, not the station plan: every
+  viewpoint retreats ~9 m along its own word axis, so the crane chain turns
+  where the deck chain does not (caught at design time: deriving the bank
+  from stations put the camera on the outside of corners it visibly turns
+  through). sin(πe) = 0 at BOTH edges: segment ends sit byte-exact on the
+  slice-81 breathed poses — the dwell, the arrival cut and the drive's 0.3 m
+  anchor never felt the curve. Measured worst mid-leg ground clearance 3.65 m
+  (the floor never engages; it is law, not luck).
+- **Seeded dwell**: `tourPathAt` stamps every stop
+  `TOUR_DWELL + min(|SADDLE_ARCS|·TOUR_DWELL_ARC_K, 0.3)` — the sharper the
+  word is painted, the later it lands, the longer it holds. A per-seed
+  limiter keeps the whole tour inside the slice-72 band: the all-arc TIP
+  lease lands at exactly 8.00 s, DRAIN measures 7.80 s. Recap flights
+  inherit the dwell of their letters in ride order. `tourBoundsOf/tourTotalOf`
+  drive both previews — index replaced its `segT72` floor-division with a
+  bounds scan (the metronome is gone; the drive's leg-15 clock followed).
+- **Hook**: tour/flight report `dwellSec` + `totSec`; legs bind clock
+  expectations to the table, never to constants.
+- **Harness**: grindcheck ALL GREEN +4 laws — curved target (edge byte-
+  continuity, peak deviation = TOUR_ARC, bank-toward-next-corner, mesh
+  floor) via an independent re-derivation off the stop table; seeded dwell
+  (band, arc-monotone with strict sharpest-vs-flattest, limiter, recap
+  inheritance, determinism); cabinet wiring + sim purity. Slice-81's cab
+  law amended (fly travel now goes through the helper — one source),
+  slice-73's look law amended (the flight look rides the helper's `ly`).
+  Mutants `arcdead` (TOUR_ARC→0), `arcbank` (corner sign flip), `dwelleven`
+  (bonus K→0) each caught 1/1. grindarcdrive 39/39, zero page errors: a new
+  leg catches the REAL camera mid-fly and measures its lateral deviation off
+  the breathed chord (≥ 1.0 m of the designed 2.8 after settle lag).
+- **Pins**: witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 —
+  byte-standing (presentation-only; sim.js names none of it).
+
+Honest gaps left: the bow has a fixed amplitude — `TOUR_ARC` does not
+modulate with corner sharpness (a 10° bend bows like a 70° one; THPS2 eases
+the arc with the turn), and dwell keys off the PAINT arc, not measured
+settle — a card that lands late for another reason (long approach, deep
+stop) still dwells nominal. Both are measurable with the hooks this slice
+added (`near`/`cardPx`/`dwellSec`).
