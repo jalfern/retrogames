@@ -397,7 +397,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 cam.position.set(CAM_BASE[0], CAM_BASE[1], CAM_BASE[2])
             }
             renderer.render(scene, cam)
-            if (wristRef.current) {
+            if (wristRef.current && phaseRef.current !== 'attract') {
                 wd.set(0, -1, 0).applyQuaternion(meshes.hand.quaternion)
                 wu.set(0, 0, -1).applyQuaternion(meshes.hand.quaternion)
                 const hp = meshes.hand.position
@@ -407,7 +407,9 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 const pw = Math.max(120, Math.round(W() * 0.28))
                 const ph = Math.round(pw * 0.75)
                 const px = W() - pw - 8
-                const py = H() - ph - 8
+                // Keep the canvas PIP exactly where the JSX border is: docked below the shell chrome band.
+                const satPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0
+                const py = H() - 116 - satPx - ph
                 renderer.setViewport(px, py, pw, ph)
                 renderer.setScissor(px, py, pw, ph)
                 renderer.setScissorTest(true)
@@ -495,11 +497,16 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
             <div ref={mountRef} className="absolute inset-0">
                 <canvas ref={canvasRef} className="h-full w-full" />
             </div>
-            <div className="pointer-events-none absolute left-3 top-2 max-lg:top-[4.75rem] select-none font-mono text-[11px] leading-4 text-emerald-300/90">
-                <div>ROBOT LAB</div>
-                <div>PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE UP</div>
-                {phase !== 'attract' && <div className="text-slate-500">EPISODES {runs.saved} SAVED · {runs.won} WON</div>}
-            </div>
+            {/* #4639 art pass: the title strip docks below the shell chrome band
+                (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right — measured y12-100).
+                In attract the center overlay owns the moment — no duplicate text. */}
+            {phase !== 'attract' && (
+                <div className="pointer-events-none absolute left-3 select-none font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', maxWidth: 'calc(100% - max(120px, 28%) - 2rem)' }}>
+                    <div>ROBOT LAB</div>
+                    <div>PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE UP</div>
+                    <div className="text-slate-500">EPISODES {runs.saved} SAVED · {runs.won} WON</div>
+                </div>
+            )}
             {phase !== 'attract' && (
                 <div className="pointer-events-none absolute bottom-2 left-3 select-none font-mono text-[9px] leading-[13px] text-slate-400">
                     <div className="text-slate-500">ASSEMBLY · {MANIFEST_REV} · SIMREADY LINK-LIST, NOTHING MIRRORED</div>
@@ -512,7 +519,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase !== 'attract' && tq && (
-                <div className="pointer-events-none absolute left-3 top-10 select-none font-mono text-[9px] leading-[13px] text-slate-400">
+                <div className="pointer-events-none absolute left-3 select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(12.25rem + var(--sat, 0px))' }}>
                     <div className="text-slate-500">JOINT TORQUE · τ/τmax · C=WRIST-CAM</div>
                     {JOINT_ROWS.map(([k, lbl]) => {
                         const v = tq.t[k]
@@ -542,7 +549,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase !== 'attract' && wristOn && (
-                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: 8, top: 8, width: 'max(120px, 28%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
+                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: 8, top: 'calc(7.25rem + var(--sat, 0px))', width: 'max(120px, 28%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
                     <span className="absolute left-1 top-0.5">WRIST-CAM</span>
                     <span className="absolute left-1/2 top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
                     <span className="absolute left-1/2 top-1/2 h-px w-2 -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
