@@ -917,6 +917,12 @@ export const GAMES = [
         path: '/kingsquest',
         // #4331: no registry pad — the component's custom control bar + text
         // field own the bottom band (keyboard-first game).
+        // #4558 art pass: the same bar owns the bottom band ON DESKTOP, where
+        // App.jsx pins the JALFERN.COM watermark — it painted inside the bezel
+        // and sliced the label through the bar (text over the HUD, ART.md #6).
+        // Opt the footer off like Paperboy (#1221) / Bards' Tale / MYST;
+        // doscheck owns the law so it cannot rot back.
+        footer: 'none',
         builtBy: 'claude',
         added: '2026-03-14',
         component: KingsQuestGame,

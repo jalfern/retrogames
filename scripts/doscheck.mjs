@@ -421,6 +421,15 @@ for (const game of games) {
     // months — that regression gets a check, not a comment.
     const label = await page.evaluate(() => (document.body.innerText.match(/SENSING:[^\n]*/) || ['(none)'])[0])
     r.check('kingsquest: badge refuses to claim a sensor it lacks', /NOT IMPLEMENTED/.test(label), label)
+    // #4558 art law: King's Quest owns its bottom band on every viewport — the
+    // always-on command bar (custom controls, #4331) — so the fixed
+    // JALFERN.COM watermark + label must be opted off (`footer: 'none'`, the
+    // Paperboy idiom #1221). Before this, the watermark painted inside the
+    // bezel and the label was sliced by the bar: text over the HUD, ART.md
+    // bar 6. If the mark ever paints on this route again, this fails.
+    const mark = await page.evaluate(() => /JALFERN/.test(document.body.innerText))
+    r.check('kingsquest: JALFERN.COM footer mark stays off the command-bar band (#4558)',
+      !mark, mark ? 'footer visible over the bottom band' : 'no mark on route')
   }
   if (hooked) {
     const wiringSeen = await until(page, () => window.__kqTest.keysDebug().captured, bootTimeout)
