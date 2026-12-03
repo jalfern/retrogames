@@ -137,7 +137,12 @@ void main(){
         const shore = new Float32Array(n)
         for (let i = 0; i < n; i++) {
             const t = world.terrainHeight(pos.getX(i), pos.getZ(i))
-            shore[i] = clamp((3.2 - t) / 9, 0, 1) // 1 = shoal/land
+            // 0 = open deep water (terrain ≈ -8, damp ≈ 1), 1 = the coast
+            // shelf (terrain ≈ 3.2 → damp → 0.25, matching the sim's 0.3).
+            // The old formula had the sign flipped: deep water read 1.0,
+            // which pinned vShore=1 across the whole open sea and made the
+            // lace/foam bands fire full-width and crests impossible.
+            shore[i] = clamp((t + 8) / 11.2, 0, 1) // 0 = deep, 1 = coast/land
         }
         seaGeo.setAttribute('aShore', new THREE.BufferAttribute(shore, 1))
     }
@@ -184,14 +189,15 @@ void main(){
     float spec = pow(max(dot(r, v), 0.0), 90.0);
     float glint = clamp(0.7 + 0.5 * sin(vW.x * 0.7 + uTime * 3.0) + 0.6 * vnoise(vW.xz * 0.22 - vec2(uTime * 0.5)), 0.0, 1.4);
     col += vec3(1.0,0.95,0.8) * spec * glint;
-    // whitecaps (#4159): the bare height threshold painted EVERY crest of the
-    // long Gerstner rows full-width — broad flat stripes. Crests now pass a
-    // raised band and break into drifting patches under seeded value noise,
-    // and the foam carries a blue-white tint with fine-scale grain.
-    float clumps = clamp(vnoise(vW.xz * 0.006 + vec2(uTime * 0.004, uTime * 0.0026)) * 1.8 - 0.95, 0.0, 1.0);
-    float crest = smoothstep(3.4, 4.6, vH) * (1.0 - vShore) * clumps;
+    // whitecaps (#4159): a bare crest threshold painted every row full-width —
+    // comb-stripes that read as geometry, not weather. Crests now pass a raised
+    // band AND break into drifting patches: fine-scale value noise carved
+    // through the band, so each crest is a run of blobs, never a straight line.
+    // Foam stays blue-white (not flat white) with fine-scale grain.
+    float clumps = clamp(vnoise(vW.xz * 0.09 + vec2(uTime * 0.02, uTime * 0.013)) * 2.6 - 1.3, 0.0, 1.0);
+    float crest = smoothstep(4.0, 4.9, vH) * (1.0 - vShore) * clumps;
     float lace = vShore * smoothstep(0.4, 0.16, abs(sin(vW.x * 0.06 + vW.z * 0.05 - uTime * 0.9)));
-    vec3 foam = vec3(0.93, 0.97, 0.99) * (0.8 + 0.2 * vnoise(vW.xz * 0.4));
+    vec3 foam = vec3(0.90, 0.95, 0.98) * (0.64 + 0.36 * vnoise(vW.xz * 0.55));
     col = mix(col, foam, clamp(crest + lace, 0.0, 1.0));
     gl_FragColor = vec4(col, 1.0);
 }`,
@@ -211,7 +217,11 @@ void main(){
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i)
             const z = pos.getZ(i) - 40
-            const h = Math.max(world.terrainHeight(x, z), -1.8)
+            // Deep ocean sits at its real floor depth (-8), well under the
+            // sea's wave troughs (≈ -5.7 in open water) — clamping the floor
+            // shallower than that (the old -1.8) leaves sand poking out of
+            // wave troughs as scattered beige bars.
+            const h = Math.max(world.terrainHeight(x, z), -8)
             pos.setY(i, h)
             pos.setZ(i, z)
             if (h < 0.6) c.setHex(0xe9d9a6)
