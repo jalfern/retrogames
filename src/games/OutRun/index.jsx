@@ -157,6 +157,37 @@ const OutRunGame = () => {
         // ---------------------------------------------------- projection render ----
         const poly = (x1, y1, x2, y2, x3, y3, x4, y4, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill() }
         const RUMBLE_LEN = 3
+        // grass verge with seeded turf speckles — the plain poly is flat two-tone
+        const grassPoly = (xNearE, xFarE, yNear, yFar, col, idx, side) => {
+            const xA = side === 'l' ? -10 : xNearE
+            const xB = side === 'l' ? xNearE : W + 10
+            const xA2 = side === 'l' ? -10 : xFarE
+            const xB2 = side === 'l' ? xFarE : W + 10
+            ctx.fillStyle = col
+            ctx.beginPath(); ctx.moveTo(xA, yNear); ctx.lineTo(xB, yNear); ctx.lineTo(xB2, yFar); ctx.lineTo(xA2, yFar); ctx.closePath(); ctx.fill()
+            ctx.save(); ctx.clip()
+            let seed = ((idx >>> 0) * 2654435761 + (side === 'l' ? 40503 : 0) + 1013904223) >>> 0
+            const grand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+            const spanY = yNear - yFar
+            // per-strip luminance jitter so the two-tone banding isn't mechanical
+            const jitter = grand()
+            ctx.fillStyle = jitter < 0.5 ? `rgba(255,255,220,${0.03 + jitter * 0.09})` : `rgba(0,0,0,${0.03 + jitter * 0.09})`
+            ctx.fillRect(-10, yFar, W + 20, spanY + 1)
+            const count = Math.max(2, Math.min(12, Math.round(spanY / 3)))
+            const sizeHint = spanY > 12 ? Math.min(4, 2 + Math.floor(spanY / 8)) : 1
+            const xLo = side === 'l' ? -8 : Math.min(xNearE, xFarE) + 2
+            const xHi = side === 'l' ? Math.max(xNearE, xFarE) - 2 : W + 8
+            if (xHi - xLo > 4 && spanY > 1) {
+                for (let k = 0; k < count; k++) {
+                    const y = yFar + grand() * spanY
+                    const x = xLo + grand() * (xHi - xLo)
+                    const w = sizeHint + Math.floor(grand() * 2)
+                    ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,220,0.20)'
+                    ctx.fillRect(Math.round(x), Math.round(y), w, 1)
+                }
+            }
+            ctx.restore()
+        }
 
         const drawScene = () => {
             const st = gs.stage
@@ -206,8 +237,8 @@ const OutRunGame = () => {
                 const alt = Math.floor(idx / RUMBLE_LEN) % 2
                 const r1 = p1.w * 0.16, r2 = p2.w * 0.16
                 // grass only outside the road+rumble — never under the tarmac
-                poly(-10, p1.y, p1.x - p1.w - r1, p1.y, p2.x - p2.w - r2, p2.y, -10, p2.y, th.grass[alt])
-                poly(p1.x + p1.w + r1, p1.y, W + 10, p1.y, W + 10, p2.y, p2.x + p2.w + r2, p2.y, th.grass[alt])
+                grassPoly(p1.x - p1.w - r1, p2.x - p2.w - r2, p1.y, p2.y, th.grass[alt], idx, 'l')
+                grassPoly(p1.x + p1.w + r1, p2.x + p2.w + r2, p1.y, p2.y, th.grass[alt], idx, 'r')
                 const rc = th.rumble[alt]
                 poly(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, rc)
                 poly(p1.x + p1.w + r1, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x + p2.w + r2, p2.y, rc)
@@ -227,6 +258,11 @@ const OutRunGame = () => {
                 }
                 maxY = p2.y
             }
+
+            // warm haze where the road meets the horizon — blends the harsh sky/grass seam
+            const hg = ctx.createLinearGradient(0, HORIZON - 2, 0, HORIZON + 18)
+            hg.addColorStop(0, 'rgba(255,214,150,0.30)'); hg.addColorStop(1, 'rgba(255,214,150,0)')
+            ctx.fillStyle = hg; ctx.fillRect(-10, HORIZON - 2, W + 20, 20)
 
             // roadside props + goal, painter far -> near so near props overlap far ones
             for (let n = DRAW; n >= 1; n--) {

@@ -139,10 +139,34 @@ export function makeBackdrop(theme) {
     const g = x.createLinearGradient(0, 0, 0, H)
     g.addColorStop(0, theme.sky[0]); g.addColorStop(0.62, theme.sky[1]); g.addColorStop(1, theme.sky[2])
     x.fillStyle = g; x.fillRect(0, 0, W * 2, H)
+
+    // seeded grain — tiny speckles over the whole sky so it isn't one flat fill
+    let seed = (theme.band.length * 2654435761 + 1013904223) >>> 0
+    const grand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+    for (let i = 0; i < 260; i++) {
+        const rx = grand(), ry = grand(), rw = 1 + Math.floor(grand() * 2)
+        x.fillStyle = `rgba(255,255,255,${0.05 + (i % 3 === 0 ? 0.04 : 0)})`
+        x.fillRect(Math.floor(rx * W * 2), Math.floor(ry * H), rw, 1)
+    }
+
+    // warm haze band hugging the horizon, just above the distant-band silhouette
+    const haze = x.createLinearGradient(0, H - 40, 0, H - 12)
+    haze.addColorStop(0, 'rgba(255,214,150,0)'); haze.addColorStop(1, 'rgba(255,214,150,0.30)')
+    x.fillStyle = haze; x.fillRect(0, H - 40, W * 2, 28)
+
     if (theme.sun) {
-        x.fillStyle = 'rgba(255,240,190,0.95)'; x.beginPath(); x.arc(W * 0.7, H * 0.66, 22, 0, Math.PI * 2); x.fill()
-        x.fillStyle = 'rgba(255,220,150,0.35)'; x.beginPath(); x.arc(W * 0.7, H * 0.66, 34, 0, Math.PI * 2); x.fill()
-        x.fillStyle = 'rgba(255,240,190,0.95)'; x.beginPath(); x.arc(W * 1.2, H * 0.66, 22, 0, Math.PI * 2); x.fill()
+        const sun = (ox) => {
+            const cx = ox + W * 0.7, cy = H * 0.66
+            x.fillStyle = 'rgba(255,214,150,0.18)'; x.beginPath(); x.arc(cx, cy, 46, 0, Math.PI * 2); x.fill()
+            x.fillStyle = 'rgba(255,206,130,0.35)'; x.beginPath(); x.arc(cx, cy, 34, 0, Math.PI * 2); x.fill()
+            x.strokeStyle = 'rgba(255,230,180,0.14)'; x.lineWidth = 2
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2 + 0.4
+                x.beginPath(); x.moveTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); x.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); x.stroke()
+            }
+            x.fillStyle = 'rgba(255,240,190,0.95)'; x.beginPath(); x.arc(cx, cy, 22, 0, Math.PI * 2); x.fill()
+        }
+        sun(0); sun(W)
     }
     // distant band silhouette across both halves so it tiles seamlessly when wrapped
     const band = (ox) => {
