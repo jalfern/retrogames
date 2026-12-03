@@ -4616,7 +4616,7 @@ it. This slice cuts the disease, not the symptom.
 
 Honest gaps left: pause semantics unchanged (presentation timers still decay
 while the pause overlay is up, as they always have — a frozen card behind the
-overlay waits a designed-real 3.2 s); the low-fps lesson now applies to the
+overlay waits a designed-real 3.2 s; CLOSED by slice 86 #4621); the low-fps lesson now applies to the
 VERIFY/smoke suites' fixed wall budgets only as slack, never as calibration.
 
 ### Slice 85 — THE CRANE LEANS, THE RECAP HOLDS ITS OWN TRUTH (#3941 #4631)
@@ -4674,4 +4674,61 @@ swoosh with leg length and corner direction, an adaptive peak stays parked;
 slice 83's third item stands (the settle bonus is geometric prediction — the
 drive PROVES the dwell covers the measured settle, but the dwell doesn't feed
 back from the live camera); pause semantics and the replay slow-mo scale are
-the QA lane's (#4621).
+the QA lane's (#4621 — shipped as slice 86, just below).
+
+### Slice 86 — THE CLOCK WAITS WITH THE WORLD (#3941 #4621)
+
+Slice 84 stopped the clock lying about wall time; this pass stops it lying
+about time when the world isn't running, and about whose world is running —
+the two edges the real-seconds swap exposed (the QA polish pass on #4617).
+
+- **Pause holds the card** (`hold84 = pausedRef.current || contractHoldsLoop()`):
+  while held, `acc` stops refilling and `pdt84` is 0 — cards, chips, flashes,
+  kicks and both preview clocks wait WITH the sim, and `ticks84`/`worldDt84`
+  (particles, coach windows, chase ease) get no ticks to spend either. Pre-pass
+  a 5 s pause burned 2.65 s of the 3.2 s lease card and it died unseen; now
+  the card sits on its beat exactly where the player left it. Photographic
+  judgment: `scripts/lib/capture86.mjs before|after` at CPU-2× — before, dark
+  on resume (burn 2.65); after, frozen at t = 2.217 through a 4.5 s hold and
+  still spelling (n = 3) on resume.
+- **Replay slow-mo scale** — `slow84` reads the actor sim actually stepping
+  (`replayMode && replaySim ? replaySim.specialT : sim.specialT`). A replay
+  of a SPECIAL run halves its own card timers with the tape (slice 4's
+  grammar runs the world half-speed; only the LIVE sim's spell used to be
+  visible to the timers), and the converse bug dies too: ending a run mid-
+  spell no longer pins EVERY replay frame at half speed (the frozen live
+  specialT dragged the whole tape).
+- **World budgets** (#4621 item 3): the slice-76 card envelope keys off
+  `chipKick().card` within 9 real seconds (the 30 s frame-era budget is dead),
+  the restart spell poll budgets the card's own 9 s, and the slice-76 in-page
+  trace floor moved 30 → 20 card frames (3.2 REAL s at software-rendered
+  10 fps ≈ 32 frames; 20 still proves the span).
+- **Cadence-gated sampling** (#4621 item 4): every `spellPoll` sample carries
+  its own completion-to-completion interval (`.gap`); the strict fifth-word
+  floor (t ≥ 0.90) binds only when the previous poll landed ≤ 150 ms ago,
+  while the ceiling stays cadence-proof (no lag can reveal a word EARLY), and
+  the sample minima scale with median cadence (`minN85 = ceil(base × 110 /
+  medianGap)` when the grid goes coarse). Two lanes, one box, one truth: the
+  window measures the card or it doesn't speak.
+- **Plumbing:** `viewClock: () => ({ slow, hold })` DEV hook reports the
+  frame-derived clock so legs measure what the cabinet uses. The sim never
+  hears any of it and park.presentationDelta's clamp line is byte-standing —
+  witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 unchanged.
+- **Verification:** grindcheck +3 REAL85 laws (hold gates both clocks with the
+  ungated forms dead; slow84 actor-sourced with the sim-only form dead; sim
+  purity + helper byte-standing) — mutants `nohold` (unfreeze the held clock)
+  and `slowsrc` (read the live sim again) each caught 1/1, alongside slice
+  84's `fixeddt`/`noclamp`/`slowdeaf` which all still bite. grindarcdrive +2
+  legs: the pause verdict live (Escape mid-spell → t frozen ≤ 0.15 s across a
+  4.5 s hold, resume lit, then it dies inside its own seconds) and the
+  replay-scale regression (end a run with specialT frozen at 5.0 → viewClock
+  slow = 1, tape advances ≥ 45 inputs/s — the pinned build crawled ~30). The
+  slice-4 half-speed cabinet law and slice-84's derivation law were
+  re-grounded to the new shape, not weakened.
+
+Honest gaps left: the replay half-speed half is proven by the actor-sourcing
+law plus the full-tempo regression plus the live spell (viewClock slow = 0.5
+while `specialT` burns) — no drive yet rides a REAL SPECIAL run into replay to
+watch a card timer halve mid-tape (the tape shares the single derived `pdt84`,
+same code, different trigger); `stepLife`'s city life rides `clock`, which now
+stands still during a hold — a paused plaza is a silent plaza, by design.

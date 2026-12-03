@@ -2712,7 +2712,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('#3941 cabinet wiring: meter chip + warm tint + three voices + half-speed while the spell burns',
             /data-q="special-meter"/.test(cabS) && /data-q="special-tint"/.test(cabS) &&
             /e === 'special'/.test(cabS) && /e === 'special:end'/.test(cabS) && /e === 'special:ready'/.test(cabS) &&
-            /sim\.specialT > 0 \? 0\.5 : 1/.test(cabS))
+            /\(replayMode && replaySim \? replaySim\.specialT : sim\.specialT\) > 0 \? 0\.5 : 1/.test(cabS)) // slice 86 #4621: the half-speed now reads the ACTOR sim — law below
     }
 }
 
@@ -9077,10 +9077,10 @@ const WORDS62 = {
     const cab84 = MUT === 'fixeddt'
         ? cabRaw84.replace('leaseCallT -= pdt84', 'leaseCallT -= DT')
         : cabRaw84
-    ok('#3941 slice 84 every card, chip, kick and preview clock rides pdt84: the loop derives raw84/slow84 once (clamped by PRES_CLAMP_MS — the SAME constant the helper clamps, so the two ceilings cannot drift), pdt84 = presentationDelta(raw84, slow84), and the lease card, seal card, roof callout, movers teach, chip kick, share + style flashes, manual punch, vis squash/push, tour/flight kicks, revert cam, the cut and BOTH preview clocks (tourT/flightT) all decrement or advance by pdt84 — while the fixed-DT decrement form is dead in the cabinet (`-= DT` occurs nowhere)',
+    ok('#3941 slice 84 every card, chip, kick and preview clock rides pdt84: the loop derives raw84/slow84 once (clamped by PRES_CLAMP_MS — the SAME constant the helper clamps, so the two ceilings cannot drift), pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84) — re-grounded by slice 85 (#4621): slow84 rides the ACTOR sim and hold84 gates both derived clocks, laws below — and the lease card, seal card, roof callout, movers teach, chip kick, share + style flashes, manual punch, vis squash/push, tour/flight kicks, revert cam, the cut and BOTH preview clocks (tourT/flightT) all decrement or advance by pdt84 — while the fixed-DT decrement form is dead in the cabinet (`-= DT` occurs nowhere)',
         /const raw84 = Math\.min\(now - last, PRES_CLAMP_MS\)/.test(cab84)
-        && /const slow84 = sim\.specialT > 0 \? 0\.5 : 1/.test(cab84) && /acc \+= raw84 \* slow84/.test(cab84)
-        && /const pdt84 = presentationDelta\(raw84, slow84\)/.test(cab84)
+        && /const slow84 = \(replayMode && replaySim \? replaySim\.specialT : sim\.specialT\) > 0 \? 0\.5 : 1/.test(cab84) && /acc \+= hold84 \? 0 : raw84 \* slow84/.test(cab84)
+        && /const pdt84 = hold84 \? 0 : presentationDelta\(raw84, slow84\)/.test(cab84)
         && /leaseCallT -= pdt84/.test(cab84) && /loopSealT -= pdt84/.test(cab84)
         && /roofCalloutT -= pdt84/.test(cab84) && /moversTeachT = Math\.max\(0, moversTeachT - pdt84\)/.test(cab84)
         && /kickT = Math\.max\(0, kickT - pdt84\)/.test(cab84) && /shareFlashT -= pdt84/.test(cab84)
@@ -9225,6 +9225,45 @@ const WORDS62 = {
         && cabRaw85.includes('cam: [Math.round(camera.position.x * 1000) / 1000')
         && !cabRaw85.includes('Math.sin(Math.PI * e)')
         && !simRaw85.includes('tourArcShape') && !simRaw85.includes('TOUR_ARC_PEAK'))
+}
+
+// ── #3941 slice 86 (#4621): THE CLOCK WAITS WITH THE WORLD ─────────────────
+// Slice 84 made presentation REAL time; this pass hands it back to the world
+// where the world stops. (1) A hold — pause overlay or contract freeze — now
+// zeros pdt84 AND stops acc refilling: the lease card spends its 3.2 s on
+// screen instead of burning behind the menu, and ticks84/worldDt84/particles
+// sit still exactly like the park (pre-pass the sim clocks kept draining the
+// card while the player read the overlay). (2) The slow-mo scale reads the
+// actor sim actually stepping, so a replay of a SPECIAL run halves its own
+// card timers with the tape — and a run ending mid-spell no longer drags the
+// WHOLE replay at half speed (the frozen live specialT pinned slow84 at 0.5).
+// The sim never hears any of it — pins byte-identical by law.
+{
+    const cabRaw85 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab85 = MUT === 'nohold'
+        ? cabRaw85.replace('const hold84 = pausedRef.current || contractHoldsLoop()', 'const hold84 = false')
+        : MUT === 'slowsrc'
+            ? cabRaw85.replace('(replayMode && replaySim ? replaySim.specialT : sim.specialT) > 0 ? 0.5 : 1', 'sim.specialT > 0 ? 0.5 : 1')
+            : cabRaw85
+    ok('#3941 slice 86 (#4621 item 1) a hold freezes the presentation WITH the world: hold84 = pausedRef.current || contractHoldsLoop() gates BOTH derived clocks — acc stops refilling (`acc += hold84 ? 0 : raw84 * slow84`, so ticks84/worldDt84 and every particle system sit still) and pdt84 is zero (`const pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84)`) — while the raw ungated forms are dead (`acc += raw84 * slow84` and the unheld presentationDelta assignment occur nowhere): the pause card waits, it does not burn',
+        /const hold84 = pausedRef\.current \|\| contractHoldsLoop\(\)/.test(cab85)
+        && /acc \+= hold84 \? 0 : raw84 \* slow84/.test(cab85)
+        && /const pdt84 = hold84 \? 0 : presentationDelta\(raw84, slow84\)/.test(cab85)
+        && !/acc \+= raw84 \* slow84\b/.test(cab85)
+        && !/const pdt84 = presentationDelta\(raw84, slow84\)/.test(cab85),
+        `hold84=${/const hold84 = pausedRef\.current \|\| contractHoldsLoop\(\)/.test(cab85) ? 'wired' : 'LOST'}`)
+    ok('#3941 slice 86 (#4621 item 2) the slow-mo scale rides the ACTOR sim: slow84 = (replayMode && replaySim ? replaySim.specialT : sim.specialT) > 0 ? 0.5 : 1 — live play reads its own spell exactly as slice 4 designed, the tape reads ITS spell (a replay of a SPECIAL run halves the card timers with the world; a run that ends mid-spell no longer pins every replay frame at half speed) — and the sim-only derivation is dead. The viewClock hook reports the frame-derived {slow, hold} so drive legs measure the clock the cabinet uses instead of trusting the wiring',
+        /const slow84 = \(replayMode && replaySim \? replaySim\.specialT : sim\.specialT\) > 0 \? 0\.5 : 1/.test(cab85)
+        && !/const slow84 = sim\.specialT/.test(cab85)
+        && cab85.includes('viewClock: () => ({ slow: viewSlow86, hold: viewHold86 })')
+        && /viewSlow86 = slow84; viewHold86 = hold84/.test(cab85),
+        `slowsrc=${/replaySim\.specialT/.test(cab85) ? 'actor' : 'LIVE-only'}`)
+    const simRaw85 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const parkRaw85 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    ok('#3941 slice 85 the sim never hears the hold or the scale, and the helper is untouched: sim.js mentions none of hold84/viewSlow86/viewHold86/viewClock, and park.presentationDelta still returns its byte-exact clamp×slowMo line — the pass is cabinet-only plumbing, so the witness, searched and RIM lines stay byte-identical by construction (the runs above prove it)',
+        !simRaw85.includes('hold84') && !simRaw85.includes('viewSlow86')
+        && !simRaw85.includes('viewHold86') && !simRaw85.includes('viewClock')
+        && /return Math\.max\(0, Math\.min\(ms, PRES_CLAMP_MS\)\) \/ 1000 \* Math\.max\(0, slowMo\)/.test(parkRaw85))
 }
 
 

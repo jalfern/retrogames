@@ -732,6 +732,9 @@ const GrindCityGame = () => {
         // the cabinet now read one number, not two that can drift.
         let inputLog = []
         let replaySim = null, replayIdx = 0, replayAcc = 0, replayMode = false
+        // #3941 slice 86 (#4621) — per-frame view of the derived clock for
+        // drive legs (viewClock hook): the live slow-mo scale + the hold flag.
+        let viewSlow86 = 1, viewHold86 = false
         let pendingResult = null
         let replaySpeed = 1
         let replayNear = false   // #3374: replayed line was under the 2 s floor (letters saved it)
@@ -1432,13 +1435,27 @@ const GrindCityGame = () => {
             // replays, waiting lines, shared codes and pins stay byte-identical;
             // the player just lives inside the trick twice as long.
             const raw84 = Math.min(now - last, PRES_CLAMP_MS)
-            const slow84 = sim.specialT > 0 ? 0.5 : 1
-            acc += raw84 * slow84
+            // #3941 slice 86 (#4621 item 2): the slow-mo factor comes from the
+            // actor sim ACTUALLY stepping — a replay of a SPECIAL run halves the
+            // card timers with the tape, and a run that ends mid-spell no longer
+            // drags the whole replay at half speed (the frozen live specialT
+            // pinned slow84 at 0.5 for every frame of the tape).
+            const slow84 = (replayMode && replaySim ? replaySim.specialT : sim.specialT) > 0 ? 0.5 : 1
+            // #3941 slice 86 (#4621 item 1): while the game is HELD (pause
+            // overlay or a contract hold) the presentation waits WITH the world:
+            // acc stops refilling and pdt84 is 0 — a lease card spends its
+            // seconds on screen, never behind the overlay, and ticks84/
+            // worldDt84/particles freeze exactly like the park. (Pre-pass the
+            // sim clocks ran 3.2 s cards down to 0 while the player read the
+            // pause menu — the asymmetry slice 84 left standing.)
+            const hold84 = pausedRef.current || contractHoldsLoop()
+            viewSlow86 = slow84; viewHold86 = hold84
+            acc += hold84 ? 0 : raw84 * slow84
             last = now
             // #3941 slice 84 (#4617): presentation rides REAL time — the same
             // clamped delta, halved with the trick during special slow-mo, so
             // every card lands at its designed seconds at any frame rate.
-            const pdt84 = presentationDelta(raw84, slow84)
+            const pdt84 = hold84 ? 0 : presentationDelta(raw84, slow84)
             let ticks84 = 0
             while (acc >= FIXED_DT) {
                 if (!pausedRef.current && !contractHoldsLoop()) (replayMode ? stepReplay() : simTick())
@@ -2426,6 +2443,12 @@ const GrindCityGame = () => {
                 leaseSpell: () => ({ n: spellN, kick: Math.round(kickT * 1000) / 1000,
                     t: Math.round(leaseCallT * 1000) / 1000, nx: nxK71,
                     movers: spellMovers ? spellMovers.map(Boolean) : null }),
+                // #3941 slice 86 (#4621) — PRESENTATION-CLOCK view for drive
+                // legs: the slow-mo scale the cabinet derived THIS frame (from
+                // the actor sim, so a replay's spell scales its own timers) and
+                // whether a hold (pause overlay / contract) is freezing the
+                // presentation with the world.
+                viewClock: () => ({ slow: viewSlow86, hold: viewHold86 }),
                 // #3941 slice 74 — CHIP KICK view for drive legs: which line the
                 // chip is breathing for (letter key / gap), the legend's own
                 // clocks, and the run's movers truth — legs measure the real DOM
