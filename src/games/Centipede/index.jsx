@@ -984,18 +984,14 @@ const CentipedeGame = () => {
             const segShimmer = Math.floor(tickN / 6) % 2 === 0
             state.centipedes.forEach(c => {
                 const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : 'white'
-                ctx.fillStyle = segColor
-                // Circle
-                ctx.beginPath()
-                ctx.arc(c.x + 8, c.y + 8, 7, 0, Math.PI * 2)
-                ctx.fill()
-                // Eyes if head
-                if (c.head) { // heads earn their eyes now that cuts spawn heads
-                    ctx.fillStyle = 'black'
-                    ctx.fillRect(c.x + 4, c.y + 4, 2, 2)
-                    ctx.fillRect(c.x + 10, c.y + 4, 2, 2)
-                }
-                // Legs
+                // Shading ladder: a darker underside, the cap fill, a stepped
+                // top, a single lit corner — chunky pixel language, same as
+                // the mushroom caps, so the chain reads as one readable mass.
+                const dark = c.fast ? '#c21807' : '#b9b9c7'
+                const lite = c.fast ? '#ffd0c2' : '#ffffff'
+                const capX = c.x + 1
+                const capY = c.y + 2
+                // Legs (behind the body, behind the step)
                 ctx.strokeStyle = segColor
                 if (Math.floor(state.frame / 6) % 2 === 0) {
                     ctx.beginPath(); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x - 4, c.y + 12); ctx.stroke();
@@ -1003,6 +999,28 @@ const CentipedeGame = () => {
                 } else {
                     ctx.beginPath(); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x - 4, c.y + 4); ctx.stroke();
                     ctx.beginPath(); ctx.moveTo(c.x + 16, c.y + 8); ctx.lineTo(c.x + 20, c.y + 4); ctx.stroke();
+                }
+                // Capsule body — 14px stepped dome, like the caps
+                ctx.fillStyle = dark
+                ctx.fillRect(capX, capY + 9, 14, 3)
+                ctx.fillRect(capX, capY + 1, 14, 8)
+                ctx.fillRect(capX + 2, capY, 10, 2)
+                ctx.fillStyle = segColor
+                ctx.fillRect(capX, capY + 1, 14, 8)
+                ctx.fillRect(capX + 2, capY, 10, 2)
+                ctx.fillStyle = lite
+                ctx.fillRect(capX + 2, capY + 1, 3, 2)
+                // Head: eyes, jaw and a lit brow — the head reads apart from
+                // the body, not just by position
+                if (c.head) {
+                    ctx.fillStyle = 'black'
+                    ctx.fillRect(capX + 3, capY + 3, 2, 2)
+                    ctx.fillRect(capX + 9, capY + 3, 2, 2)
+                    ctx.fillStyle = '#202028'
+                    ctx.fillRect(capX + 5, capY + 8, 4, 2)
+                    ctx.fillStyle = lite
+                    ctx.fillRect(capX + 3, capY + 1, 2, 1)
+                    ctx.fillRect(capX + 9, capY + 1, 2, 1)
                 }
             })
 
