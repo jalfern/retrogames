@@ -4516,3 +4516,52 @@ the arc with the turn), and dwell keys off the PAINT arc, not measured
 settle — a card that lands late for another reason (long approach, deep
 stop) still dwells nominal. Both are measurable with the hooks this slice
 added (`near`/`cardPx`/`dwellSec`).
+
+### Slice 84 — THE CARD LANDS ON TIME (#3941 #4617)
+
+The oldest presentation debt on the shelf, re-listed since slice 71: every
+presentation timer decremented one fixed `DT` per rAF frame, so the 3.2 s
+lease card rode ~6.4 real seconds on a 30 fps phone and the 15–20 s the
+slice-72 drive measured on CI's software renderer. Juice that lands late
+reads as lag, and every drive leg since has had to budget FRAMES to dodge
+it. This slice cuts the disease, not the symptom.
+
+- **The tick** (`park.presentationDelta(ms, slowMo)`): real seconds, clamped
+  at the loop's own catch-up ceiling (`PRES_CLAMP_MS` 250 ms — one long stall
+  never eats a whole card) and scaled by the special-trick slow-mo, so a
+  punch decays over the seconds the player lives inside the trick. The loop
+  derives `raw84`/`slow84` once and `pdt84 = presentationDelta(...)`; the
+  SAME constant clamps `raw84`, so loop and helper ceilings cannot drift.
+- **What rides pdt84:** every card, chip, flash, kick and camera timer —
+  lease card, seal card, roof callout, movers teach, chip kick, share/style
+  flashes, manual punch, vis squash/push, tour/flight kicks, revert cam, the
+  arrival cut — and BOTH preview clocks (`tourT`, `flightT`). The attract
+  flight now crosses the park in its designed seconds at any frame rate.
+- **What rides world ticks instead:** the sim-bound presentation counters —
+  the coach air window `airT`, the mercy timer `coachT`, all four particle
+  systems and the chase-cam ease. Slice 13's rule was one DT per sim tick;
+  spilling it across the tick loop is a count (`ticks84 × DT`), so hint
+  windows still measure the sim's own seconds. The simTick demo lines
+  (`demoT`/`demoAirT`/`demoLit`) keep their byte-exact form untouched.
+- **Verification (grindcheck +4 REAL84 laws):** the helper unit (proportional,
+  clamped exactly at the ceiling, halved under slow-mo, never negative); the
+  cabinet sweep (every named timer rides `pdt84`, `-= DT` is dead in the
+  cabinet); the world-tempo counters (ticks84/worldDt84 wired, slice-13 lines
+  byte-standing); sim purity (sim.js names none of it) — pins byte-standing:
+  witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238. Mutants
+  `fixeddt` (re-fix the lease card to DT), `noclamp` (drop the ceiling),
+  `slowdeaf` (ignore the slow-mo scale) each caught 1/1. grindarcdrive adds
+  a tempo leg: with the CPU throttled 8× the tour clock advances ≈1.0 s per
+  real second and the lease card lives ≈3.2 real seconds end to end (a
+  frame-tied clock cannot pass this at any throttle).
+- **Harness lesson:** with two lanes driving browsers on one box, the strict
+  card-clock sampling legs (slice 71's spell window ±0.06 s, slice 73's glow
+  swing) flake on coarse evaluate round-trips — measured identical at base
+  while lane b's own suite ran. Advisory, recorded here so the next lane
+  doesn't chase it; the new tempo leg keeps its thresholds clamp-honest for
+  exactly this reason.
+
+Honest gaps left: pause semantics unchanged (presentation timers still decay
+while the pause overlay is up, as they always have — a frozen card behind the
+overlay waits a designed-real 3.2 s); the low-fps lesson now applies to the
+VERIFY/smoke suites' fixed wall budgets only as slack, never as calibration.
