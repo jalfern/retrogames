@@ -4365,3 +4365,22 @@ x ≤ −45.4, zero page errors (`/tmp/forge/grindarc-rim.png`).
 
 Verify: `npm run grindcheck` · `npm run grindcheck -- --mutate rimcrest` ·
 `--mutate rimbypass` · `npm run grindarcdrive` (leg 28, needs dev server).
+
+Slice 79 — FOOT re-hangs the drain (#4583 stage B): TIP and FOOT no longer
+share K/A/T. FOOT's word opens at the foot (S t102) and re-hangs the drain's
+own committed crossings — K LIP t261, A LAND t332, T FLOOR t868 — so the three
+leases now read three distinct words at distinct moments (FOOT sits ≥25 ticks
+from TIP at every letter: 73/70/536/43). Why the drain crossings and not v6's
+new rim ground: `node scripts/grindsites.mjs` measures the shared-ground map —
+v5 never touches the backside strip, v3 bottoms out at z ≈ −4.8 above it, the
+flats bands split per loop (v0 z −2.2, v5 z +1.4, v6 z −1.4), and the only
+ground every loop shares is the door's doorstep, inside E's 25-tick spacing.
+K-commitment (slice 60): DRAIN and FOOT light K in the lip-capture window, TIP
+after the pop at the landing. SADDLE rows for layout 2 are the drain's own
+measured rows at those ticks (zero re-drive — the ride already passes there);
+WORDS62 FOOT stamps 102/261/332/868/1034; WORDS71 mover pattern FOOT
+[S] (the word moved under letters holding posts — honest flags); WORDS63
+roster FOOT LIP LAND FLOOR DOOR; WORDS67/69 RAIL clauses TIP-only now.
+Witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 all byte-standing.
+Remaining on #4583: stage C — searched-pin amendment (v6 in the search
+competition) + K↔GAP_LIP point-share swap.

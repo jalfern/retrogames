@@ -280,17 +280,21 @@ export const LETTERS = [
 //               aims the diagonal · exit.
 //   THE FOOT  — the same descent, opened at the other end of the ramp: foot
 //               t102 — S earned all the way down the face, 73 ticks behind the
-//               TIP's instant commit · landing · floor · rail · exit. TIP and
-//               FOOT therefore share the trench run and differ at the OPENING;
-//               the descent is what the lines fix, the ramp is the free ground.
-// Why nothing else moves down there: the far COPING fails because the SPOT
-// loop exits from the pipe and never rides the far rim; the run-out FLATS fail
-// because v3 flies them on its diagonal to the door — a station parked there
-// never lights on that line, the word never closes, and the searched pin dies
-// at timeout (both measured the hard way). UPDATE #3941 slice 78 (#4583 A):
-// WP_RIM/v6 now RIDES both grounds grounded end to end (crest, coping length,
-// flats) — the fail was about the loops that existed then; the ground is open
-// for a re-site (stage B) but no station has moved, so every lease above stands. Landing → floor → rail → door is
+//               TIP's instant commit · lip · landing deck · floor · exit.
+//               UPDATE #3941 slice 79 (#4583 B): FOOT and TIP no longer share
+//               K/A/T. FOOT re-hangs the drain's OWN committed crossings —
+//               K LIP t261, A LAND t332, T FLOOR t868 — so each lease reads a
+//               distinct word at distinct moments (FOOT sits ≥25 ticks from
+//               TIP's stamps at EVERY letter). Why the drains' crossings and
+//               not v6's new rim ground: measured on every loop
+//               (scripts/grindsites.mjs) — the SPOT loop v5 never touches the
+//               backside strip at all, and the thinker v3 bottoms out at
+//               z ≈ −4.8 above it, while the flats bands split per loop (v0
+//               hugs z −2.2, v5 crawls z +1.4, v6 mid at −1.4) and the only
+//               ground every line shares is the door's own doorstep — inside
+//               E's 25-tick spacing. Rim letters would leave loops that cannot
+//               spell the word; the drain crossings are the ground every line
+//               CAN answer. Landing → floor → rail → door is
 // the grounded descent every line shares. The win is order-free (slice 24),
 // the drain spell is not.
 // E holds the door in every lease — the closing letter stays on the exit
@@ -325,12 +329,12 @@ export const SESSIONS = [
     },
     {
         tag: 'THE FOOT',
-        spots: ['FOOT', 'LAND', 'FLOOR', 'RAIL', 'DOOR'],
+        spots: ['FOOT', 'LIP', 'LAND', 'FLOOR', 'DOOR'],
         s: [
             { k: 'S', x: 6.2, z: -21.8, y: parkHeight(6.2, -21.8) + 1.1 },   // t102 — earned all the way down
-            { k: 'K', x: GAP_LAND.x, z: GAP_LAND.z, y: GAP_LAND.y },           // t331 — THE LANDING (structural: GAP_LAND)
-            { k: 'A', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR, deepest letter (same pose as home T)
-            { k: 'T', x: -27, z: -2.7, y: parkHeight(-27, -2.7) + 1.1 },        // t911 — THE RAIL — the pipe's exit trick
+            { k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y },              // t261 — THE LIP (structural: GAP_LIP — the pop commit, re-hung deeper)
+            { k: 'A', x: 5, z: 13, y: 1.1 },                                    // t332 — THE LAND, the north landing deck (home A's row)
+            { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                         // t868 — THE FLOOR — the deep commit (home T's row)
             LETTERS[4],                                                          // THE exit — E holds the door
         ],
     },
@@ -444,8 +448,9 @@ export const SADDLE_YAWS = [
     [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
     // THE TIP — S@t29 · K@t331 · A@t868 · T@t911 · E@t1034
     [-0.0304, 0.0502, 1.3201, 1.2809, 1.5551],
-    // THE FOOT — S@t102 · K@t331 · A@t868 · T@t911 · E@t1034
-    [-0.0673, 0.0502, 1.3201, 1.2809, 1.5551],
+    // THE FOOT — S@t102 · K@t261 · A@t332 · T@t868 · E@t1034 (the drain's own
+    // committed crossings, re-hung under a word that opens at the foot — #4583 B)
+    [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
 // driven line CARVES across the plate: off the witness, the saddle turns 13.5°
@@ -490,12 +495,14 @@ export const SADDLE_ARCS = [
         [1.3592, 1.4376, 1.4767, 1.5159, 1.5159],
         [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
     ],
-    // THE FOOT
+    // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
+    // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
+    // measured rows at the same ticks the line already pays them
     [
         [-0.0673, -0.0673, -0.0673, -0.0673, -0.0673],
-        [-0.0281, -0.0673, -0.1456, -0.1848, -0.2239],
+        [0.0894, 0.0894, 0.0894, 0.0894, 0.0894],
+        [-0.3023, -0.3806, -0.4198, -0.4981, -0.5373],
         [1.3201, 1.3201, 1.3201, 1.3201, 1.3201],
-        [1.3592, 1.4376, 1.4767, 1.5159, 1.5159],
         [1.5551, 1.5551, 1.5551, 1.5551, 1.5551],
     ],
 ]
