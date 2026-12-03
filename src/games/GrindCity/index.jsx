@@ -2584,6 +2584,30 @@ const GrindCityGame = () => {
                 // whether a hold (pause overlay / contract) is freezing the
                 // presentation with the world.
                 viewClock: () => ({ slow: viewSlow86, hold: viewHold86 }),
+                // #4643 — FACING view for grindriderface: the head/chest forward
+                // axes (model +Z through the live three.js chain) and the board's
+                // nose axis (deck +x), in world space, plus the stance grammar the
+                // hero last composed. Grounded ticks say whether the boy faces
+                // where he's going.
+                rigFacing: () => {
+                    const hero = rig.hero
+                    const out = { hero: !!hero, sw: !!sim.sw, phase: sim.phase,
+                        speed: Math.round((sim.speed || 0) * 1000) / 1000,
+                        heading: Math.round(sim.heading * 1000) / 1000 }
+                    if (hero) {
+                        const axis = (obj, vx, vy, vz) => {
+                            obj.getWorldQuaternion(TMPQ)
+                            TMPV.set(vx, vy, vz).applyQuaternion(TMPQ)
+                            const l = Math.hypot(TMPV.x, TMPV.z) || 1
+                            return { x: Math.round(TMPV.x / l * 1000) / 1000, z: Math.round(TMPV.z / l * 1000) / 1000 }
+                        }
+                        out.head = axis(hero.bones.head, 0, 0, 1)
+                        out.chest = axis(hero.bones.torso, 0, 0, 1)
+                        out.nose = axis(rig.deck, 1, 0, 0)
+                        out.diag = hero.diag || null
+                    }
+                    return out
+                },
                 // #3941 slice 74 — CHIP KICK view for drive legs: which line the
                 // chip is breathing for (letter key / gap), the legend's own
                 // clocks, and the run's movers truth — legs measure the real DOM

@@ -868,13 +868,16 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const base7 = () => ({ root: { p: [0, 0, 0], q: I4 }, 'leg-left': { p: [0, 0, 0], q: I4 }, 'leg-right': { p: [0, 0, 0], q: I4 }, torso: { q: I4 }, 'arm-left': { q: I4 }, 'arm-right': { q: I4 }, head: { q: I4 } })
     const Cc = (c = 0.3, lean = 0, rz0 = 0.35, rz1 = 0.35, rx0 = 0, rx1 = 0) => [0, 0, c, lean, rx0, rx1, rz0, rz1, 0, 0]
     const qt = (t) => POSEMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
-    ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over (world space, FACE folded)',
-        qt().root.p[1] < -0.01 && qt()['leg-left'].q[0] > 0.05 && qt()['leg-right'].q[0] > 0.05
-        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0.14), 0.7, 0, 0, undefined); return t.torso.q[0] < -0.12 && t.torso.q[1] > 0.05 && t.head.q[1] > 0.03 })()
+    // #4643 re-grounded: FACE=+1 lives in the pack's +Z-forward authoring, so
+    // the knee/torso pitches read negative/positive for the SAME on-screen fold
+    // (the yaw flipped with them — the facecalc witness pairs both configs).
+    ok('#4315 the bones read the channels — crouch drops the hips and folds the torso over the knees, twist turns head and shoulders into the look-over (+Z-forward author space, FACE folded)',
+        qt().root.p[1] < -0.01 && qt()['leg-left'].q[0] < -0.05 && qt()['leg-right'].q[0] < -0.05
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0.14), 0.7, 0, 0, undefined); return t.torso.q[0] > 0.12 && t.torso.q[1] > 0.05 && t.head.q[1] > 0.03 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0), 0, 0, 0, undefined); return Math.abs(t.torso.q[0]) < 1e-9 && Math.abs(t.root.p[1]) < 1e-9 })())
-    ok('#4315 a grab hand reaches the deck and switch mirrors the reach — the free arm never follows it out',
-        (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] < 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
-        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] > 0 })()
+    ok('#4315 a grab hand reaches the deck and switch mirrors the reach — the free arm never follows it out (#4643: arms abduct positive-left in +Z-forward author space)',
+        (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] > 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
+        && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
     // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
     const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
@@ -940,11 +943,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const wqR = eul3(WELDMOD.weldBoots([0, 0.1, 0]))    // roll D[1]: the deck lies sideways on a rail
     const wqT = eul3(WELDMOD.weldBoots([0.2, 0, 0]))     // tilt D[0]: nose down off a lip
     const wqB = eul3(WELDMOD.weldBoots([0.2, 0.1, 0]))
-    ok('#4359 weldBoots pins soles to the deck-top attitude — rig-space roll lands on model +x, tilt on model −z (RIDER_YAW conjugated), and a level deck welds to identity',
+    ok('#4359 weldBoots pins soles to the deck-top attitude — rig-space roll lands on model −x, tilt on model +z (RIDER_YAW conjugated, #4643 axis-flip re-grounded), and a level deck welds to identity',
         Math.abs(wq0.x) < 1e-9 && Math.abs(wq0.z) < 1e-9
-        && wqR.x > 0.07 && Math.abs(wqR.z) < 0.02 && Math.abs(wqR.y) < 0.02
-        && wqT.z < -0.15 && Math.abs(wqT.x) < 0.02
-        && wqB.x > 0.07 && wqB.z < -0.15 && Math.abs(wqB.y) < 0.03)
+        && wqR.x < -0.07 && Math.abs(wqR.z) < 0.02 && Math.abs(wqR.y) < 0.02
+        && wqT.z > 0.15 && Math.abs(wqT.x) < 0.02
+        && wqB.x < -0.07 && wqB.z > 0.15 && Math.abs(wqB.y) < 0.03)
     ok('#4359 the weld reads only the two attitude channels — the flip (deck.rotation.y) is not even an input, and heroPoseFn slerps the mounted shoes to the weld every frame',
         /tmpE2\.set\(D\[0\], 0, D\[1\]\)/.test(rdRaw)
         && /for \(const sh of rig\.heroShoes \|\| \[\]\) sh\.quaternion\.slerp\(tmpQ, a\)/.test(rdRaw))
@@ -961,22 +964,22 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const q0 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
     const q1 = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0.3, 0)
     const q0b = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0, 0)
-    ok('#4359 sq reads heavy on the bones — at the same wind crouch, a 0.3 squash drops the hips ≥ 12 mm further, bends both knees and folds the torso deeper; sq 0 reproduces the pre-#4359 pose exactly',
+    ok('#4359 sq reads heavy on the bones — at the same wind crouch, a 0.3 squash drops the hips ≥ 12 mm further, bends both knees and folds the torso deeper; sq 0 reproduces the pre-#4359 pose exactly (#4643: deeper knees drive q[0] down, deeper folds drive the torso q[0] up in +Z-forward space)',
         q1.root.p[1] <= q0.root.p[1] - 0.012
-        && q1['leg-left'].q[0] >= q0['leg-left'].q[0] + 0.02 && q1['leg-right'].q[0] >= q0['leg-right'].q[0] + 0.02
-        && q1.torso.q[0] <= q0.torso.q[0] - 0.02
+        && q1['leg-left'].q[0] <= q0['leg-left'].q[0] - 0.02 && q1['leg-right'].q[0] <= q0['leg-right'].q[0] - 0.02
+        && q1.torso.q[0] >= q0.torso.q[0] + 0.02
         && JSON.stringify(q0b) === JSON.stringify(q0))
-    // the push kick (item 4): trail leg swings toe-forward, sole near the
-    // ground, on the clock's forward half; the lead leg never moves; switch
-    // mirrors which leg kicks.
-    const kickT = Math.PI / 2 / RD.OFFS.kickCad          // full forward reach of the stroke
+    // the push kick (item 4): the trail leg presses back-and-down through the
+    // stroke, sole near the ground, on the clock; the lead leg never moves;
+    // switch mirrors which leg kicks.
+    const kickT = Math.PI / 2 / RD.OFFS.kickCad          // full stroke reach of the push
     const p0 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, kickT, 0, 0)
     const p1 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, kickT, 0, 1)
     const p2 = PUSHMOD.composeHeroTargets(base7(), Cc(), 0, 0, 1, kickT, 0, 1)
-    ok('#4359 the push kicks the trail leg — regular swings the RIGHT foot forward past level (q[0] < −0.3, opposing the crouch fold) with the sole reaching down, the lead leg never moves, and switch mirrors the kick',
-        p1['leg-right'].q[0] < -0.3 && p1['leg-right'].p[1] < p0['leg-right'].p[1] - 0.02
+    ok('#4359 the push kicks the trail leg — regular swings the RIGHT foot through the stroke past level (q[0] > +0.3: toe presses back and down, opposing the crouch fold in +Z-forward space) with the sole reaching down, the lead leg never moves, and switch mirrors the kick',
+        p1['leg-right'].q[0] > 0.3 && p1['leg-right'].p[1] < p0['leg-right'].p[1] - 0.02
         && Math.abs(p1['leg-left'].q[0] - p0['leg-left'].q[0]) < 1e-9 && Math.abs(p1['leg-left'].p[1] - p0['leg-left'].p[1]) < 1e-9
-        && p2['leg-left'].q[0] < -0.3 && p2['leg-left'].p[1] < p0['leg-left'].p[1] - 0.02
+        && p2['leg-left'].q[0] > 0.3 && p2['leg-left'].p[1] < p0['leg-left'].p[1] - 0.02
         && Math.abs(p2['leg-right'].q[0] - p0['leg-right'].q[0]) < 1e-9)
     // ── #4359 item 2 — the grab hand finds the deck edge (SSX solveGrabHand) ──
     const gNull = GRABMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined)
@@ -990,15 +993,15 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const gFree = JSON.stringify(gIndy['arm-right'].q)
     const gBase = JSON.stringify(gIndy['arm-left'].q)
     const gd0 = GRABMOD.grabArmTargets(gIndy, GC(), 1, 0, 0, 'Indy', 0.3)
-    ok('#4359 an Indy hand aims down onto the deck edge — the grip vector reads down the body and out along the board (dy ≈ −0.80, dz ≥ 0.5, reach 0.31 model units) and actually moves the bone target; the free arm is never dragged',
-        !!gd0 && Math.abs(gd0['arm-left'].dy + 0.802) < 0.06 && gd0['arm-left'].dz > 0.5
-        && Math.abs(gd0['arm-left'].dist - 0.311) < 0.02 && JSON.stringify(gIndy['arm-left'].q) !== gBase
+    ok('#4359 an Indy hand aims down onto the deck edge — the grip vector reads down the body and along the board to the tail (dy ≈ −0.85, dz ≤ −0.5, reach 0.285 model units; #4643 re-grounded: the tail axis rides model +z now) and actually moves the bone target; the free arm is never dragged',
+        !!gd0 && Math.abs(gd0['arm-left'].dy + 0.849) < 0.06 && gd0['arm-left'].dz < -0.5
+        && Math.abs(gd0['arm-left'].dist - 0.285) < 0.02 && JSON.stringify(gIndy['arm-left'].q) !== gBase
         && JSON.stringify(gIndy['arm-right'].q) === gFree)
     const gFlip = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
     const gfd = GRABMOD.grabArmTargets(gFlip, GC(), 1, 0, Math.PI, 'Indy', 0.3)
-    ok('#4359 the grip rides the flip — at deck.rotation.y = π the Indy point swings to the far side of the board (dz +0.59 → < 0) and the aim lands on a different quaternion (this is the fix: the hand tracks the rail through the flip)',
-        gd0['arm-left'].dz > 0.5 && gfd['arm-left'].dz < 0
-        && Math.abs(gFlip['arm-left'].q[0] - gIndy['arm-left'].q[0]) > 0.05)
+    ok('#4359 the grip rides the flip — at deck.rotation.y = π the Indy point swings to the far side of the board (dz −0.52 → > 0) and the aim lands on a different quaternion (this is the fix: the hand tracks the rail through the flip; #4643: the swing crosses the q[1]/q[2] plane now — the distance is measured as quaternion angle)',
+        gd0['arm-left'].dz < -0.5 && gfd['arm-left'].dz > 0
+        && 1 - Math.abs(gFlip['arm-left'].q.reduce((a, v, i) => a + v * gIndy['arm-left'].q[i], 0)) > 0.1)
     const gRoll = GRABMOD.composeHeroTargets(base7(), GC(0.5), 0, 1, 0, undefined)
     const grd = GRABMOD.grabArmTargets(gRoll, GC(0.5), 1, 0, 0, 'Indy', 0.3)
     ok('#4359 deck roll moves the grip height — laying the deck over 0.5 rad drags the aim vector steeper (|Δdy| > 0.05), the hand follows the edge down the rail side',
@@ -1017,13 +1020,50 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && JSON.stringify(gRamp['arm-left'].q) === gRSnap
         && grh['arm-left'].grip > 0.4 && grh['arm-left'].grip < 0.6
         && gro['arm-left'].grip === 1 && JSON.stringify(gFull['arm-left'].q) === JSON.stringify(gOver['arm-left'].q))
-    ok('#4359 switch puts the grip on the other hand and Melon reaches across the body — with lead=1 the Indy spec aims arm-right only, and the far-side spec lands 0.1+ model units further across than the near-side one',
-        (() => { const t = GRABMOD.composeHeroTargets(base7(), Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5), 0, 1, 1, undefined); const c = Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5); const d = GRABMOD.grabArmTargets(t, c, 1, 1, 0, 'Indy', 0.3); return !!d && !!d['arm-right'] && !d['arm-left'] && d['arm-right'].dz > 0.5 })()
-        && (() => { const c = Cc(0.3, 0.16, 0.35, 2.1, 0, 0.6); const tf = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const df = GRABMOD.grabArmTargets(tf, c, 2, 0, 0, 'Melon', 0.3); const tn = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const dn = GRABMOD.grabArmTargets(tn, c, 2, 0, 0, 'Indy', 0.3); return df['arm-right'].dz > 0.3 && Math.abs(df['arm-right'].dx - dn['arm-right'].dx) > 0.1 })())
+    ok('#4359 switch puts the grip on the other hand and Melon reaches across the body — with lead=1 the Indy spec aims arm-right only, and the far-side spec lands 0.1+ model units further across than the near-side one (#4643: the across-body axis is model +x — the rail side flipped with the yaw)',
+        (() => { const t = GRABMOD.composeHeroTargets(base7(), Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5), 0, 1, 1, undefined); const c = Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5); const d = GRABMOD.grabArmTargets(t, c, 1, 1, 0, 'Indy', 0.3); return !!d && !!d['arm-right'] && !d['arm-left'] && d['arm-right'].dx > 0.05 })()
+        && (() => { const c = Cc(0.3, 0.16, 0.35, 2.1, 0, 0.6); const tf = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const df = GRABMOD.grabArmTargets(tf, c, 2, 0, 0, 'Melon', 0.3); const tn = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const dn = GRABMOD.grabArmTargets(tn, c, 2, 0, 0, 'Indy', 0.3); return df['arm-right'].dx > 0.3 && Math.abs(df['arm-right'].dx - dn['arm-right'].dx) > 0.1 })())
     ok('#4359 heroPoseFn feeds the solve the raw flip exactly as poseSkater writes it — flipRot × π/180 from s.airTrick, grab and grip time from airTrick/grind, aim only while a hand reaches',
         /if \(grab && reach\) grabArmTargets\(targets, D, reach, lead, flipRad, grab, gripT\)/.test(rdRaw)
         && /at\.flipRot \|\| 0\) \* Math\.PI \/ 180/.test(rdRaw)
         && /s\.grind\.grab\) \? \(s\.grind\.grabT \|\| 0\)/.test(rdRaw))
+
+    // ── #4643 slice 89 — THE FACING LAW: the skater looks where he's going ──
+    // Jon: “cute boy character — but he's facing the wrong way.” The pack's
+    // authored forward is +Z (pinned from the assets below); the old
+    // RIDER_YAW = −π/2 hung the body backwards on the rig. Three legs, all
+    // numeric (Jon: models misjudge orientation from images — a picture-read
+    // is not evidence here):
+    //   1. asset: the boy's brim and the girl's ponytail pin the authored axis;
+    //   2. compose: RIDER_YAW carries model +Z onto rig +x, and rig +x is the
+    //      velocity direction by poseSkater's g.rotation.y = −heading;
+    //   3. mutant: rotating the authored axis by π flips the compose witness.
+    // The live-page legs ride grindriderface (head/chest/nose vs velocity over
+    // bot lines and a novice run).
+    const headBounds = (j) => {
+        const prim = j.meshes.find(m => m.name === 'head-mesh').primitives[0]
+        const a = j.accessors[prim.attributes.POSITION]
+        return { min: a.min, max: a.max }
+    }
+    const json89 = (p) => { const b = readFileSync(new URL(p, import.meta.url)); return JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString('utf8')) }
+    const boyJ89 = json89('../public/models/characters/skater-boy.glb')
+    const girlJ89 = json89('../public/models/characters/skater-girl.glb')
+    const boyHead = headBounds(boyJ89), girlHead = headBounds(girlJ89)
+    const boyHeadNode = boyJ89.nodes.find(n => n.name === 'head').translation
+    const girlHeadNode = girlJ89.nodes.find(n => n.name === 'head').translation
+    ok('#4643 the pack faces +Z — the boy\'s cap brim protrudes ahead of his own head width (max z +0.274 > |x| 0.227), the girl\'s ponytail trails behind it (min z −0.323 < −|x|), and both heads sit forward of the spine (head-bone z +0.026) — the authored forward axis is pinned from the GLBs, not from memory',
+        boyHead.max[2] > 0.25 && boyHead.max[2] > boyHead.max[0] + 0.02
+        && girlHead.min[2] < -0.30 && girlHead.min[2] < -girlHead.max[0] - 0.05
+        && boyHeadNode[2] > 0.02 && girlHeadNode[2] > 0.02)
+    ok('#4643 the compose puts the face on the ride line — RIDER_YAW rotates model +Z onto rig +x (sin = +1), poseSkater puts rig +x on the velocity heading (g.rotation.y = −heading ⇒ R·x̂ = (cos h, sin h) = v̂), and the crouch grammar folds the knees toward that same +Z (legCrouch × FACE < 0) — face, chest and travel share one direction',
+        Math.abs(Math.sin(RD.RIDER_YAW) - 1) < 1e-9 && RD.MODEL_FORWARD[2] === 1
+        && (() => { for (const h of [0, 0.7, 2.4, -1.9]) { const ry = -h
+            const nx = Math.cos(ry), nz = -Math.sin(ry)   // R_y(−h)·x̂ = (cos h, ·, sin h)
+            if (Math.abs(nx - Math.cos(h)) > 1e-9 || Math.abs(nz - Math.sin(h)) > 1e-9) return false } return true })()
+        && /g\.rotation\.y = -s\.heading/.test(art15)
+        && RD.OFFS.legCrouch * RD.FACE < 0 && RD.OFFS.torsoCrouch * RD.FACE > 0)
+    ok('#4643 the π-mutant is caught by the compose witness — rotating RIDER_YAW by π flips sin to −1 (the face points down the tail); the law below is what dies',
+        Math.abs(Math.sin(RD.RIDER_YAW + Math.PI) + 1) < 1e-9)
 
     // ── #4359 item 5 — the ghost rides its own body (skater girl) ──
     // Two GLBs, one skeleton: the girl is proved as a drop-in pose-wise, so

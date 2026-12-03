@@ -23,12 +23,20 @@ export function modelUrlFor(ghost) {
 // ~1.05 m over the deck (head + cap on the primitive rig).
 const RIDER_SCALE = 1.36
 const RIDER_Y = 0.02                      // soles sit on the grip tape
-const RIDER_YAW = -Math.PI / 2          // model faces -Z (cap brim runs); the rig's nose is +x
-// A -90° yaw makes model -Z the ride direction: rotations about the model x/z
-// axes flip relative to a +Z-facing authoring, y and the heights do not. One
-// constant keeps every authored offset coherent with the facing it was designed
-// against (the pure compose law works in author space, the constant folds it).
-const FACE = -1
+// #4643 — the pack authors its skaters FACING +Z, pinned from the GLBs
+// themselves (grindcheck's asset law): the boy's cap brim protrudes to
+// z +0.274 — beyond the head's own ±0.227 width — and the girl's ponytail
+// trails at z −0.323; both head bones sit at z +0.026, in front of the spine.
+// A +90° yaw makes model +Z the ride direction (the rig's nose is +x, and
+// poseSkater's g.rotation.y = −heading puts rig +x along velocity). The old
+// −π/2 yaw faced the boy backwards — Jon saw it (#4643). With the corrected
+// yaw the model x/z axes read UNflipped from a +Z-facing authoring, so FACE
+// folds the authored offsets coherent with the grammar's own space:
+// OFFS is authored “+Z forward, +x left” (composeHeroTargets header) and the
+// raw constants now live in that space.
+export const RIDER_YAW = Math.PI / 2
+export const MODEL_FORWARD = [0, 0, 1]      // the brim side, per the asset law
+export const FACE = 1
 
 // Per-state clip picks (pure — grindcheck pins every one).
 export function clipForState(s) {
@@ -94,10 +102,11 @@ const tmpE2 = new THREE.Euler()
 // deck.rotation.y outside the wind array, so a mid-flip board can never drag
 // the feet. Returned in MODEL space: the hero model hangs off rig.g with a
 // RIDER_YAW twist the deck doesn't carry, so rig-space attitude is conjugated
-// by the yaw (an axis mapping — roll about rig +z lands on model +x, tilt on
-// model −z). The shoe meshes slerp to this every frame in heroPoseFn, pinning
-// soles onto the grip tape through grinds, manuals and grabs — and through the
-// crouch, whose knee pitch the bake used to carry into the feet.
+// by the yaw (an axis mapping — since #4643's yaw +π/2, roll about rig +z
+// lands on model −x, tilt about rig +x on model +z). The shoe meshes slerp to
+// this every frame in heroPoseFn, pinning soles onto the grip tape through
+// grinds, manuals and grabs — and through the crouch, whose knee pitch the
+// bake used to carry into the feet.
 const Q_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), RIDER_YAW)
 export function weldBoots(D) {
     tmpE2.set(D[0], 0, D[1])
@@ -162,7 +171,10 @@ export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null
         const pHand = pSh.clone().add(new THREE.Vector3(side * HAND_LEN, 0, HAND_Z).applyQuaternion(armWorld))
         // grip point: deck-local edge → the deck's own attitude (the flip is
         // the whole point) → model space
-        const edgeZ = (spec.far ? -side : side) * DECK_EDGE_Z
+        // #4643: near rail = the arm's own side. The corrected yaw maps model
+        // +x onto rig −z, so the side that reads “near” in rig space flipped
+        // with it — the spec flips too and the reach stays body-relative.
+        const edgeZ = (spec.far ? side : -side) * DECK_EDGE_Z
         const pGrab = new THREE.Vector3(spec.x, GRAB_Y, edgeZ).applyQuaternion(deckQ)
         pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0)).divideScalar(RIDER_SCALE).applyQuaternion(invYaw)
         const v = pGrab.clone().sub(pSh)
@@ -370,10 +382,12 @@ export function buildGear(rig, hero) {
         dome.position.y = 0.05
         dome.castShadow = true
         helm.add(dome)
+        // #4643: gear z-offsets run +Z — the model's own forward. The old −z
+        // placements sat ahead only because the (wrong) yaw mirrored the body.
         const visor = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.11), lm.helm)
-        visor.position.set(0, 0.048, -0.085)
+        visor.position.set(0, 0.048, 0.085)
         helm.add(visor)
-        helm.position.set(0, 0.115, -0.004)
+        helm.position.set(0, 0.115, 0.004)
         helm.visible = false
         head.add(helm)
         rig.heroHelm = helm
@@ -389,21 +403,21 @@ export function buildGear(rig, hero) {
     for (let i = 0; i < hero.legBones.length; i++) {
         const lb = hero.legBones[i]
         const knee = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 0.05), lm.pad)
-        knee.position.set(0, -0.075, -0.052)
+        knee.position.set(0, -0.075, 0.052)          // #4643: kneecap side = model +Z
         knee.visible = false
         lb.add(knee)
         rig.knees.push(knee)
         const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.035, 0.15), lm.foot)
-        shoe.position.set(0, -0.16, -0.03)
+        shoe.position.set(0, -0.16, 0.03)             // #4643: toes point model +Z
         lb.add(shoe)
         rig.heroShoes.push(shoe)   // #4359: weldBoots pins these to the deck
         const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.045, 10), lm.sole)
-        sock.position.set(0, -0.125, -0.012)
+        sock.position.set(0, -0.125, 0.012)
         lb.add(sock)
     }
     for (const ab of hero.armBones) {
         const elbow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.05), lm.pad)
-        elbow.position.set(0, -0.055, -0.006)
+        elbow.position.set(0, -0.055, 0.006)          // #4643: model-space z, +Z forward
         elbow.visible = false
         ab.add(elbow)
         rig.elbows.push(elbow)
@@ -485,6 +499,9 @@ export function attachRider(rig, { ghost = false } = {}) {
             const gripT = (s.air && at && at.grab) ? (at.t || 0) : ((s.grind && s.grind.grab) ? (s.grind.grabT || 0) : 0)
             const flipRad = (s.air && at && at.flip) ? (at.flipRot || 0) * Math.PI / 180 : 0
             if (grab && reach) grabArmTargets(targets, D, reach, lead, flipRad, grab, gripT)
+            // #4643 — facing diagnostics for grindriderface: which grammar side
+            // this stance rides (lead arm index + the trail leg the push kicks).
+            hero.diag = { clip: clipName, lead, reach, kick: lead === 0 ? 'leg-right' : 'leg-left', push }
             const a = ghost ? 0.36 : 0.34
             for (const name of Object.keys(targets)) {
                 const b = bones[name]
