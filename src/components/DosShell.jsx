@@ -533,13 +533,19 @@ function DosShell({ bundleUrl, label, keys = [] }) {
 
         {!error && (
           <>
+            {/* #4683 — the KEYS sheet is part of the control panel, so it wears
+                the pad band's grain too — one material below the hinge, not two
+                (ART.md §3 texture rule). */}
             {/* Full A–Z + digits sheet: every command reachable from a phone. */}
             {sheetOpen && (
               <div
                 data-dos="sheet"
                 style={{
                   flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))',
-                  gap: 4, padding: '6px 8px', background: '#120f0a', borderTop: '1px solid #2b2418',
+                  gap: 4, padding: '6px 8px',
+                  background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.24) 0px, rgba(0,0,0,0.24) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.05) 0px, rgba(214,171,113,0.05) 1px, transparent 1px, transparent 9px), linear-gradient(180deg, #1a130b 0%, #100c06 60%, #0a0703 100%)',
+                  borderTop: '1px solid #2b2418',
+                  boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.06)',
                 }}
               >
                 {SHEET_KEYS.map((ch) => (
@@ -555,12 +561,22 @@ function DosShell({ bundleUrl, label, keys = [] }) {
 
             {/* Control bar: d-pad · primary verbs · ENTER/SPACE/KEYS · sheet · text field.
                 Wraps on narrow phones; the canvas keeps flex:1 either way. */}
+            {/* #4683 — the wood language continues down: this band is the
+                cabinet's control panel, not a web footer. Flat #0d0b08 made the bottom
+                third read as generic dark-mode web under a wood cabinet (the kingsquest
+                #4674 lesson, DosShell edition; ART.md §3). Now it wears the deck's own
+                grain family — angled grain + copper weave over a warm gradient, lifted
+                a half-shade above the deck so the hinge line still separates them —
+                with the rail's top sheen. All gradients, all original; doscheck pins
+                it (woodgrain law). */}
             <div
               data-dos="pad"
               style={{
                 flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6,
-                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8, background: '#0d0b08',
+                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8,
+                background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.24) 0px, rgba(0,0,0,0.24) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.05) 0px, rgba(214,171,113,0.05) 1px, transparent 1px, transparent 9px), linear-gradient(180deg, #1d150c 0%, #120d07 55%, #0b0804 100%)',
                 borderTop: '1px solid #2b2418',
+                boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.07)',
               }}
             >
               <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
