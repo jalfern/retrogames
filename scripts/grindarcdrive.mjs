@@ -21,9 +21,19 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt, TOUR_DOLLY, TOUR_EDGE_TARGET, tourBoundsOf, tourBreathAt, TOUR_ARC } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, recapPathAt, lettersAt, TOUR_DOLLY, TOUR_EDGE_TARGET, tourBoundsOf, tourBreathAt, tourFlyPoseAt, tourArcScaleAt, TOUR_ARC } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
+// #3941 slice 83 / #4616 calibration — the share of each leg's DESIGNED bow
+// the real camera must show, and the drift the settle probe must be able to
+// see. Measured 2026-12-03 on the M1 rig: attract leg ratios 0.99/0.99
+// (maxDev 2.77 of 2.80), recap leg ratios 0.99/0.99, settles i0 (cut-in,
+// fov breath) 0.13 s of 0.71, i1 (chord 28 m) 0.00 of 0.77 — the arrival cut
+// lands the card ALREADY settled on fly arrivals, so the honest law is
+// inside-the-dwell + a live drift the probe must catch (dead channel = red).
+// LEGARC keeps margin over software-rendered CI, where frame-lag eats more.
+const LEGARC = Number(process.env.LEGARC || '0.55')
+const SETTLEREAL = Number(process.env.SETTLEREAL || '0.05')
 const r = new Report('grindarcdrive')
 await requireDevServer(BASE)
 const browser = await launch()
@@ -298,22 +308,51 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     let curSeed = null, prevI = -1, mono = true, formOK = true, nearOK = true
     let minClear = 99, names = [], shot = false
     let maxDev = 0   // #3941 slice 82 / #4611 — furthest the REAL camera bows off a fly-leg chord
+    // #3941 slice 83 / #4616 — per-leg witness + settle probe. The bow is no
+    // longer a constant, so the honest law is the RATIO: measured deviation
+    // over the leg's OWN designed bow (corners plan full, straight air the
+    // floor). Settle: the card drifts after the arrival cut while the camrig
+    // breathes out — the LAST frame still drifting past the settled size is
+    // when the card LANDED, and it must fit inside the stop's own dwell.
+    const legRatio = []
+    let curDev = 0
+    const settleObs = []
+    let stopSamples = null, stopBounds = 0, stopDwell = 0
     const t0 = Date.now()
     let done = false
     while (!done && Date.now() - t0 < 150000) {
         const s = await tour()
         if (!s.on) { done = true; break }
-        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0 }   // plaza cycled: watch the newest flight
+        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = []; maxDev = 0; legRatio.length = 0; curDev = 0; settleObs.length = 0; stopSamples = null }   // plaza cycled: watch the newest flight
+        const TB = tourPathAt(s.seed)
+        const BN = tourBoundsOf(TB)
         if (s.i !== prevI) {
-            if (prevI >= 0 && s.i !== prevI + 1) mono = false
+            if (prevI >= 0) {
+                if (s.i !== prevI + 1) mono = false
+                legRatio.push(curDev / (TOUR_ARC * tourArcScaleAt(TB, prevI)))   // the leg that just completed
+                if (stopSamples && stopSamples.length) {
+                    const ref = stopSamples[stopSamples.length - 1]
+                    let settle = 0
+                    for (const q of stopSamples) {
+                        if (Math.abs(q.card - ref.card) > 3 || (q.near != null && ref.near != null && Math.abs(q.near - ref.near) > 0.02)) settle = Math.max(settle, q.t - stopBounds)
+                    }
+                    settleObs.push({ i: prevI, chord: prevI > 0 ? Math.hypot(tourBreathAt(TB[prevI]).x - tourBreathAt(TB[prevI - 1]).x, tourBreathAt(TB[prevI]).z - tourBreathAt(TB[prevI - 1]).z) : 0, dwell: stopDwell, settle })
+                }
+                stopSamples = []
+                stopBounds = BN[s.i]
+                stopDwell = TB[s.i].dwell
+            }
             prevI = s.i
+            curDev = 0
             names.push(s.stops[s.i])
+            stopSamples = []
+            stopBounds = BN[s.i]
+            stopDwell = TB[s.i].dwell
             if (s.stops.join(',') !== EXPECT72(s.seed)) formOK = false
         }
         const c = await page.evaluate(() => window.__grindTest.camPos())
         minClear = Math.min(minClear, c.clear)
-        const TB = tourPathAt(s.seed)
-        const localP = s.t - tourBoundsOf(TB)[s.i]   // #4611: the seed's own bounds, not a metronome
+        const localP = s.t - BN[s.i]   // #4611: the seed's own bounds, not a metronome
         if (s.dwell === 1 && localP > 0.42) {
             const stop = TB[s.i]
             // slice 77 / #4587 re-anchor: the settled dwell stands on the
@@ -325,15 +364,19 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             const bxp = stop.cx + ux / ud * TOUR_DOLLY, byp = stop.cy + uy / ud * TOUR_DOLLY, bzp = stop.cz + uz / ud * TOUR_DOLLY
             if (Math.hypot(c.x - bxp, c.y - byp, c.z - bzp) > 0.3) nearOK = false
         }
+        if (s.dwell === 1 && stopSamples) stopSamples.push({ t: s.t, card: s.cardPx || 0, near: s.near ? s.near[s.i] : null })
         // #3941 slice 82 / #4611 — the CURVE, through the real lens: mid-fly
         // (dwell 0) measure the horizontal distance from the chord between the
-        // two BREATHED poses. The target bows TOUR_ARC; the settle lag eats
-        // some of it, so the bound is a share of the design, not the design.
+        // two BREATHED poses. The target bows TOUR_ARC × the leg's sharpness
+        // scale (#4616); the settle lag eats some of it, so the bound is a
+        // share of the leg's OWN design, not of a constant.
         if (s.dwell === 0 && s.i + 1 < TB.length) {
             const A82 = tourBreathAt(TB[s.i]), B82 = tourBreathAt(TB[s.i + 1])
             let wx = B82.x - A82.x, wz = B82.z - A82.z
             const wd = Math.hypot(wx, wz) || 1
-            maxDev = Math.max(maxDev, Math.abs((c.x - A82.x) * (wz / wd) - (c.z - A82.z) * (wx / wd)))
+            const dev82 = Math.abs((c.x - A82.x) * (wz / wd) - (c.z - A82.z) * (wx / wd))
+            curDev = Math.max(curDev, dev82)
+            maxDev = Math.max(maxDev, dev82)
         }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
@@ -341,8 +384,13 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-81 re-anchor: nominal + TOUR_DOLLY out the station→view axis — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
         names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
         `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
-    r.check('#3941 slice 82 the drive SEES the arc (#4611): mid-fly (dwell 0) the real camera bows off the chord between the two breathed poses — max lateral deviation at least 1.0 m of the designed 2.8 (the settle lag eats the rest) — the preview CRANES where slice 81 glided, and the camera still reads exactly on the breathed pose at every dwell (nearOK above)',
-        maxDev >= 1.0, `maxDev=${maxDev.toFixed(2)} of TOUR_ARC=${TOUR_ARC}`)
+    r.check('#3941 slice 82 the drive SEES the arc (#4611), slice-83 leg-scaled (#4616): mid-fly (dwell 0) the real camera bows off the chord between the two breathed poses — the witness is now PER LEG: measured deviation over the leg\'s OWN designed bow (TOUR_ARC × tourArcScaleAt — corners plan full, straight air the floor) reaches at least LEGARC on every completed leg (the settle lag eats the rest) — the preview CRANES to the corner it is flying into, not a constant',
+        legRatio.length >= 2 && legRatio.every((q) => q >= LEGARC),
+        `ratios=[${legRatio.map((q) => q.toFixed(2)).join(' ')}] maxDev=${maxDev.toFixed(2)} of TOUR_ARC=${TOUR_ARC}`)
+    const longSettles = settleObs.filter((q) => q.chord >= 20)
+    r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size (the camrig/fov breath after the arrival cut) falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift (the fly easing + cut deliver the card SETTLED, which is what the chord bonus buys insurance for, not rent); and the probe is LIVE — at least one stop shows SETTLEREAL of measurable drift, so a dead cardPx channel reads red here, not quietly green',
+        settleObs.length >= 2 && settleObs.every((q) => q.settle <= q.dwell - 0.15) && longSettles.length >= 1 && Math.max(...settleObs.map((q) => q.settle)) >= SETTLEREAL,
+        `settles=[${settleObs.map((q) => `i${q.i} chord${q.chord.toFixed(0)}m ${q.settle.toFixed(2)}/${q.dwell.toFixed(2)}s`).join(', ')}]`)
 }
 {
     await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
@@ -554,6 +602,14 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.02 }))
     let sawFlight = false, sawDwell = false, sawFly = false, iMax = -1, chipOk = false
     let camA = null, camB = null, stopsStr = '', riddenStr = ''
+    // #3941 slice 83 / #4616 item 3 — the recap flight shares tourFlyPoseAt
+    // but slice 82 only witnessed the ARC on the attract. Same per-leg ratio
+    // here: poll the real camera mid-flight, measure its bow off the chord of
+    // the two BREATHED recap poses, and compare against THAT leg's design
+    // (the recap chain bends on its own ride order — tourArcScaleAt rides the
+    // recap table, so a straighter ridden line plans a shallower bow).
+    const legRatioF = []
+    let curDevF = 0, prevFI = -1
     const t0 = Date.now()
     while (Date.now() - t0 < 30000) {
         const s = await state(); const f = await fly()
@@ -561,9 +617,29 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             sawFlight = true
             if (f.stops) stopsStr = f.stops.join(' ')
             riddenStr = f.ridden.join('')
+            if (f.i !== prevFI) {
+                if (prevFI >= 0 && f.ridden.length >= 2) {
+                    const RTh = recapPathAt(7, f.ridden)
+                    if (RTh.length === f.n) legRatioF.push(curDevF / (TOUR_ARC * tourArcScaleAt(RTh, prevFI)))
+                }
+                curDevF = 0
+                prevFI = f.i
+            }
             if (f.i > iMax) iMax = f.i
             if (f.dwell === 1) sawDwell = true
-            if (f.dwell === 0) sawFly = true
+            if (f.dwell === 0) {
+                sawFly = true
+                if (f.i + 1 < f.n && f.ridden.length >= 2) {
+                    const RT = recapPathAt(7, f.ridden)
+                    if (RT.length === f.n && RT[f.i] && RT[f.i + 1]) {
+                        const cF = await page.evaluate(() => window.__grindTest.camPos())
+                        const A83 = tourBreathAt(RT[f.i]), B83 = tourBreathAt(RT[f.i + 1])
+                        let wx = B83.x - A83.x, wz = B83.z - A83.z
+                        const wd = Math.hypot(wx, wz) || 1
+                        curDevF = Math.max(curDevF, Math.abs((cF.x - A83.x) * (wz / wd) - (cF.z - A83.z) * (wx / wd)))
+                    }
+                }
+            }
             if (f.dwell === 1) {
                 const chip = await page.evaluate(() => { const el = document.querySelector('[data-q="tour-chip"]'); return { t: el ? el.textContent : '', o: el ? Number(el.style.opacity || 0) : 0 } })
                 const kNow = f.stops[f.i].split(':')[0]
@@ -581,6 +657,12 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 75 the crane moved and named: camera relocated >3 m between stop-K and stop-E dwell poses, chip showed the dwelling letter+word above 0.6 opacity',
         !!camA && !!camB && Math.hypot(camB.x - camA.x, camB.z - camA.z) > 3 && chipOk,
         `move=${camA && camB ? Math.hypot(camB.x - camA.x, camB.z - camA.z).toFixed(1) : 'n/a'}m chip=${chipOk ? 'y' : 'n'}`)
+    // flush the flight's last leg (it ends with the flight, not an edge)
+    const RTf = recapPathAt(7, ['K', 'S', 'E'])
+    if (prevFI >= 0 && curDevF > 0 && prevFI + 1 < RTf.length) legRatioF.push(curDevF / (TOUR_ARC * tourArcScaleAt(RTf, prevFI)))
+    r.check('#3941 slice 83 the recap flight CURVES too (#4616 item 3): mid-flight (dwell 0) on a finished run with three banked letters, the real camera bows off the chord between the two BREATHED RECAP poses — per-leg deviation over the recap table\'s OWN designed bow (tourArcScaleAt rides the ride-order chain, so a straighter ridden line plans a shallower bow) reaches at least LEGARC on every completed leg — the arc witness slice 82 built for the attract now flies the line the player actually rode',
+        legRatioF.length >= 2 && legRatioF.every((q) => q >= LEGARC),
+        `ratios=[${legRatioF.map((q) => q.toFixed(2)).join(' ')}]`)
     // leg 23 — skip law: Space mid-flight lands it instantly onto the card
     await page.keyboard.press('Space')   // over → attract
     await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', null, { timeout: 5000 })
