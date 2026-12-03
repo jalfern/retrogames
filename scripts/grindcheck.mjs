@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8102,6 +8102,61 @@ const WORDS62 = {
         cab70.includes('arcWordGeometry(resampleDevs(W.arc.map') && cab70.includes('edge: (() =>')
         && artRaw70.includes('arcWordGeometry(resampleDevs([0, 0, 0, 0, 0]))')
         && !simRaw70.includes('resampleDevs') && !simRaw70.includes('RIBBON_ROWS') && !simRaw70.includes('ARC_D'))
+}
+
+// ── #3941 slice 71 — SPELL THE LEASE: the chip rides the card ──────────────
+// THPS spells its objectives onto the HUD the moment a run starts. Slice 63
+// raised the card; slice 71 makes it land IN TIME: the roster reveals one word
+// per SPELL_BEAT in ride order, each reveal kicks that letter on the SKATE
+// chip, and the letters colour the lease truth — MOVED-orange (#ff8a3d) where
+// park.leaseMoversAt says the letter left its home row, HELD-green (#7dffb0)
+// where it stayed. The pattern is a table fact: DRAIN spells five greens (the
+// identity lease held home, slice 61), TIP and FOOT spell S-K-A-T orange under
+// E's green (slice 62's whole-word shift; E holds the door). And on the deck,
+// the plate at the NEXT objective breathes amber on the slice-56 heartbeat
+// (clock×5) — colour channel only, opacity keeps its teach-until-ridden law.
+// Node pins the table, the ramp margin and the wiring+purity; grindarcdrive
+// leg 11 sees the ramp, the colours and the breath live.
+{
+    const parkRaw71 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc71 = MUT === 'moverlie'
+        ? parkRaw71.replace('return g.s.map((L, j) => L.x !== LETTERS[j].x || L.z !== LETTERS[j].z)', 'return g.s.map(() => false)')
+        : parkRaw71
+    const PN71 = pSrc71 === parkRaw71
+        ? { SESSIONS, LETTERS, leaseMoversAt }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc71).toString('base64'))
+    ok('#3941 slice 71 the mover truth IS the table truth: DRAIN (the identity lease) has zero movers; TIP and FOOT move exactly [S,K,A,T] and never E (slice 62\'s shift, E holds the door); and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
+        PN71.leaseMoversAt(0).every((m) => !m)
+        && PN71.leaseMoversAt(1).join(',') === 'true,true,true,true,false'
+        && PN71.leaseMoversAt(2).join(',') === 'true,true,true,true,false'
+        && Array.from({ length: 24 }, (_, seed) => PN71.leaseMoversAt(seed).join(',')
+            === PN71.SESSIONS[seed % 3].s.map((L, j) => String(L.x !== PN71.LETTERS[j].x || L.z !== PN71.LETTERS[j].z)).join(',')).every(Boolean),
+        [0, 1, 2].map((li) => PN71.leaseMoversAt(li).map((m) => (m ? '1' : '0')).join('')).join(' '))
+    const cabRaw71 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab71 = MUT === 'spellhold'
+        ? cabRaw71.replace('SPELL_BEAT = 0.55', 'SPELL_BEAT = 0')
+        : MUT === 'paintstill'
+            ? cabRaw71.replace('d.mesh.material.color.setRGB(1, 1 - 0.30 * pulse71, 1 - 0.58 * pulse71)', 'd.mesh.material.color.setRGB(1, 1, 1)')
+            : cabRaw71
+    const simRaw71 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const beat71 = Number((cab71.match(/SPELL_BEAT = ([0-9.]+)/) || [])[1])
+    ok('#3941 slice 71 the spell ramps INSIDE the card: the roster reveals one word per SPELL_BEAT (0.4–0.7 s) at n = min(5, floor(elapsed/beat)+1) and the fifth word lands at 4·SPELL_BEAT s — still ≥ 0.25 s before the fade begins (card 3.2 s minus its 0.7 s tail), so the whole lease reads complete while it is fully lit',
+        beat71 >= 0.4 && beat71 <= 0.7 && 3.2 - 0.7 - 4 * beat71 >= 0.25
+        && cab71.includes('Math.min(5, Math.floor((3.2 - leaseCallT) / SPELL_BEAT) + 1)'),
+        `beat=${beat71}s full@${(4 * beat71).toFixed(2)}s fade@2.50s`)
+    ok('#3941 slice 71 the cabinet ties chip to card and the deck breathes for ONE word: the card line is sliced to spellN tokens in ride order, every reveal kicks the chip (kickT = KICK_T, scale on inline-block data-q boxes), letters light MOVED #ff8a3d / HELD #7dffb0 from park.leaseMoversAt(sim.seed), the paint pulse is gated by the live objective (nxK71) into the colour channel only — and sim.js never mentions movers, spells, the beat or the pulse, so both pins stay byte-identical',
+        cab71.includes("c63.line.split(' · ').slice(0, spellN)")
+        && cab71.includes('spellN = n71') && cab71.includes('kickT = KICK_T')
+        && cab71.includes("'#ff8a3d'") && cab71.includes("'#7dffb0'")
+        && cab71.includes('leaseMoversAt(sim.seed)')
+        && cab71.includes('data-q="letters-chip"')
+        && cab71.includes("const pulse71 = d.mesh.visible && nxK71 === 'SKATE'[j] && !got")
+        && cab71.includes('setRGB(1, 1 - 0.30 * pulse71, 1 - 0.58 * pulse71)')
+        && !simRaw71.includes('leaseMoversAt') && !simRaw71.includes('spellN')
+        && !simRaw71.includes('pulse71') && !simRaw71.includes('SPELL_BEAT'))
+    ok('#3941 slice 71 the driver can see it: the deckPaint hook exposes the breath channel g (rounded material green) and a leaseSpell hook reports the live reveal (n, kick, movers) — the legs measure what the player sees instead of trusting the wiring',
+        cab71.includes('g: Math.round(d.mesh.material.color.g * 100) / 100')
+        && cab71.includes('leaseSpell: () => ({ n: spellN'))
 }
 
 if (MUT) {

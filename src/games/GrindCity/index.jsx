@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, deckWordsAt, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -611,6 +611,18 @@ const GrindCityGame = () => {
         // #3941 slice 63 — READ YOUR LEASE: timer for the one-shot drop-in
         // lease card (seconds; presentation-only, same lineage as the seal card)
         let leaseCallT = 0
+        // #3941 slice 71 — SPELL THE LEASE: while the card is up its roster
+        // reveals word by word (spellN tokens shown, riding order), each new
+        // token kicks its letter on the SKATE chip (kickT, decaying), and
+        // spellMovers says which letters actually moved this lease (park.
+        // leaseMoversAt — seed math). SPELL_BEAT 0.55 s spells the whole word
+        // at elapsed 4·0.55 = 2.2 s, still 0.3 s before the fade (card 3.2 s,
+        // opacity 1 down to 0.7) — the line is complete while it is fully lit.
+        const SPELL_BEAT = 0.55, KICK_T = 0.28
+        let spellN = 0, kickT = 0, spellMovers = null
+        // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
+        // so the drive hook can name which plate should dip at sample time.
+        let nxK71 = null
         const demoMark = (id) => {
             // the riding bot did the beat at its own gate — pending proof. The
             // chip keeps its demoFloor seconds, then retires (frame law).
@@ -1550,18 +1562,29 @@ const GrindCityGame = () => {
             // — then steps aside and lets the chip keep naming it (slice 61).
             // View-loop timer only, seal-card lineage: the sim never sees it,
             // so both pins stay byte-identical.
+            // #3941 slice 71 — SPELL THE LEASE: the roster now reveals word by
+            // word (one SPELL_BEAT apart, ride order) and every reveal kicks the
+            // matching letter on the SKATE chip (transform pulse in the chip
+            // block below). The chip's five boxes and the card's five words tie
+            // together at run start, and the colour tells the truth: moved
+            // letters light orange, held letters green (park.leaseMoversAt —
+            // seed math; DRAIN spells all-green because home held, slice 62).
             if (leaseCallT > 0) {
                 leaseCallT -= DT
                 const cw = hud.lease.current
                 if (cw) {
                     if (leaseCallT > 0 && screenRef.current === 'play' && sim) {
                         const c63 = leaseCallAt(sim.seed)
+                        const n71 = Math.min(5, Math.floor((3.2 - leaseCallT) / SPELL_BEAT) + 1)
+                        if (n71 > spellN) { kickT = KICK_T; spellN = n71 }
+                        spellMovers = leaseMoversAt(sim.seed)
                         if (hud.leaseTag.current) hud.leaseTag.current.textContent = c63.tag
-                        if (hud.leaseLine.current) hud.leaseLine.current.textContent = c63.line
+                        if (hud.leaseLine.current) hud.leaseLine.current.textContent = c63.line.split(' · ').slice(0, spellN).join(' · ')
                         cw.style.opacity = Math.min(1, leaseCallT / 0.7).toFixed(3)
                     } else {
                         cw.style.opacity = '0'
                         leaseCallT = 0
+                        spellN = 0; kickT = 0; spellMovers = null
                     }
                 }
             }
@@ -1610,6 +1633,15 @@ const GrindCityGame = () => {
             // word as you learn it and a spelled lease leaves clean concrete.
             // View-side only: sim.js never sees the paint, both pins byte-identical.
             const wds64 = deckWordsAt(vst.seed)
+            // #3941 slice 71 — the next objective's WORD BREATHES on the deck:
+            // slice 56 made the floating LETTER the arrow hunts pulse its glow;
+            // this is the same clock×5 heartbeat on the PAINT — the plate at the
+            // next letter's station tints amber on the beat, every other plate
+            // stays neutral white, and once the word is spelled (gap ask, or all
+            // banked) nothing breathes. Colour channel only: opacity keeps its
+            // slice-64 teach-until-ridden meaning, and sim.js never sees the
+            // tint — both pins byte-identical.
+            nxK71 = nxT && nxT.kind === 'letter' ? nxT.k : null
             wds64.forEach((W, j) => {
                 const d = deckWords[j]
                 // #3941 slice 67 — the plate's five v-rows fan by the measured
@@ -1654,6 +1686,12 @@ const GrindCityGame = () => {
                     // its station is ridden, not the compass.
                     d.mesh.quaternion.multiply(TMPQ.setFromAxisAngle(UPV, W.yaw))
                 }
+                // #3941 slice 71 — breathe the NEXT objective's plate (amber on
+                // the letter-glow heartbeat, neutral white elsewhere; hidden or
+                // banked plates are always white — see nxK71 above the loop).
+                const pulse71 = d.mesh.visible && nxK71 === 'SKATE'[j] && !got
+                    ? 0.5 + 0.5 * Math.sin(clock * 5) : 0
+                d.mesh.material.color.setRGB(1, 1 - 0.30 * pulse71, 1 - 0.58 * pulse71)
             })
 
             // roof line (#3246 pass): UP marker bobs gently over the crest
@@ -1934,7 +1972,25 @@ const GrindCityGame = () => {
                 }
             }
             if (hud.letters.current) {
-                hud.letters.current.querySelectorAll('b').forEach(b => { b.style.color = st.letters[b.textContent] ? '#ffd35e' : 'rgba(255,255,255,.22)' })
+                // #3941 slice 71 — SPELL THE LEASE (chip half): while the card
+                // is up, revealed letters light MOVED-orange (#ff8a3d) or
+                // HELD-green (#7dffb0) per park.leaseMoversAt — the chip box for
+                // letter j and the card's j-th word share a beat and a truth;
+                // the freshly revealed letter kicks (scale, kickT decay). Banked
+                // gold always wins; after the card the old two-tone rule stands.
+                if (kickT > 0) kickT = Math.max(0, kickT - DT)
+                hud.letters.current.querySelectorAll('b').forEach(b => {
+                    const i71 = 'SKATE'.indexOf(b.textContent)
+                    const got71 = st.letters[b.textContent]
+                    let col = got71 ? '#ffd35e' : 'rgba(255,255,255,.22)'
+                    let sc = 1
+                    if (!got71 && spellMovers && i71 >= 0 && spellN > i71) {
+                        col = spellMovers[i71] ? '#ff8a3d' : '#7dffb0'
+                        if (spellN === i71 + 1 && kickT > 0) sc = 1 + 0.6 * (kickT / KICK_T)
+                    }
+                    b.style.color = col
+                    b.style.transform = `scale(${sc.toFixed(3)})`
+                })
             }
             // #3941 slice 61 — the word moves house: name this session's spot
             // for S so the player reads WHY the strip lights earlier or later.
@@ -2042,10 +2098,23 @@ const GrindCityGame = () => {
                 windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
                 // #3941 slice 64 — deck-paint view for drive legs: the word
                 // painted on the spot it teaches, plus its teach-until-ridden fade.
+                // #3941 slice 71 — SPELL THE LEASE view for drive legs: the
+                // live reveal (n, kick, movers), the card's OWN countdown t (the
+                // reveal is card-time, like every presentation timer here — the
+                // legs must measure it on that clock, not wall time), and the
+                // letter the deck is currently breathing for.
+                leaseSpell: () => ({ n: spellN, kick: Math.round(kickT * 1000) / 1000,
+                    t: Math.round(leaseCallT * 1000) / 1000, nx: nxK71,
+                    movers: spellMovers ? spellMovers.map(Boolean) : null }),
                 deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
                     vis: d.mesh.visible, op: Math.round(d.mesh.material.opacity * 100) / 100,
+                    // #3941 slice 71 — the breath channel: green component of
+                    // the plate tint (1.00 neutral white; the next objective's
+                    // plate dips toward ~0.70 on the clock×5 heartbeat), so a
+                    // drive leg can prove the paint breathes for ONE word.
+                    g: Math.round(d.mesh.material.color.g * 100) / 100,
                     // #3941 slice 67 — the plate's fan: the five flow-station
                     // headings the rows are bent to, so drive legs can prove
                     // the curve, not just the base turn.
@@ -2257,8 +2326,11 @@ const GrindCityGame = () => {
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
-                            <div ref={hud.letters} className="font-bold tracking-[0.2em]">
-                                <b className="text-lg">S</b>{' '}<b className="text-lg">K</b>{' '}<b className="text-lg">A</b>{' '}<b className="text-lg">T</b>{' '}<b className="text-lg">E</b>
+                            {/* #3941 slice 71 — the spell target: inline-block so
+                                the reveal kick (transform scale) applies; the view
+                                loop lights these boxes as the card spells. */}
+                            <div ref={hud.letters} data-q="letters-chip" className="font-bold tracking-[0.2em]">
+                                <b className="inline-block text-lg">S</b>{' '}<b className="inline-block text-lg">K</b>{' '}<b className="inline-block text-lg">A</b>{' '}<b className="inline-block text-lg">T</b>{' '}<b className="inline-block text-lg">E</b>
                             </div>
                             <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" />
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
