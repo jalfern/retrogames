@@ -63,7 +63,7 @@ if (MUTI > -1 && !MUT) {
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
         'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
-        'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip',
+        'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip', 'depbelief', 'depstale',
         'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -9730,7 +9730,7 @@ const WORDS62 = {
     for (const a of legs89) for (const b of legs89) {
         if (a.wd >= b.wd - 0.5 && a.wd <= b.wd + 0.5 && Math.abs(a.bend - b.bend) <= 0.01 && Math.abs(a.dw - b.dw) <= 0.06 && a.dp > b.dp + 0.06 && a.q < b.q - 1e-12) monoP89Ok = false
     }
-    ok('#3941 slice 89 the crown HEARS THE PRIOR WORD (#4661): tourArcPeakAt adds + TOUR_PEAK_DEP_K·(departure dwell/median − 1) on the same [MIN, MAX] band — a HALF of the arrival axis (0 < DEP_K < DWELL_K: the prior word delays the take-off, the arrival word is what the beat waits for) on the SAME median (TOUR_DWELL_REF, inside the (TOUR_DWELL, TOUR_DWELL_MAX] clock band) — over seeds 0..23 × every fly leg the crown equals the closed form re-derived here byte-for-1e-12, every UNCLAMPED leg whose prior word sits >0.06 s off the median moves off the slice-88 form with the SAME sign — a busy departure crests later — the axis pays ≥0.005 somewhere, and at equal chord, bend and arrival word a busier prior word never crowns earlier',
+    ok('#3941 slice 89 the crown HEARS THE PRIOR WORD (#4661): tourArcPeakAt adds + TOUR_PEAK_DEP_K·(departure dwell/median − 1) on the same [MIN, MAX] band — a prior-word gain bounded below the arrival axis (0 < DEP_K < DWELL_K: the prior word delays the take-off, the arrival word is what the beat waits for; #3941 slice 92 amended — the discount is now LEARNED as the lease word-share, was half by doctrine) on the SAME median (TOUR_DWELL_REF, inside the (TOUR_DWELL, TOUR_DWELL_MAX] clock band) — over seeds 0..23 × every fly leg the crown equals the closed form re-derived here byte-for-1e-12, every UNCLAMPED leg whose prior word sits >0.06 s off the median moves off the slice-88 form with the SAME sign — a busy departure crests later — the axis pays ≥0.005 somewhere, and at equal chord, bend and arrival word a busier prior word never crowns earlier',
         PN89.TOUR_PEAK_DEP_K > 0 && PN89.TOUR_PEAK_DEP_K < PN89.TOUR_PEAK_DWELL_K
         && medianShared89 && medDw89 > PN89.TOUR_DWELL && medDw89 <= PN89.TOUR_DWELL_MAX
         && signP89Ok && paysP89Ok && monoP89Ok,
@@ -9966,6 +9966,108 @@ const WORDS62 = {
     // names neither — presentation stays one source per channel.
     ok('#3941 slice 91 one source per channel: index.jsx names no GRIND_LEAN/side-lean (the cabinet just poses), and the sim never reads .side for physics (the strip-law above proved the sim objects match byte-for-byte except the recorded field)',
         !cabRaw91.includes('GRIND_LEAN') && !simSrc91.includes('.side *') && !simSrc91.includes('.side*'), 'cabinet clean; sim writes-only')
+}
+
+// ── #3941 slice 92 — THE DEPARTING WORD LEARNS ITS WEIGHT ──────────────
+// DEP_K stops mirroring DWELL_K/2 and starts measuring the park: the prior
+// word's gain is the arrival gain discounted by the leases' own word-share
+// median-dwell/(median-dwell+TOUR_FLY). Laws: the K equals the derived ratio
+// recomputed HERE off the lease table (not a restatement of the source); the
+// belief constant is dead in source; floors stay asleep; the discount is live
+// on real crowns; and the doctrine (prior < arrival) is emergent for ANY park,
+// with a cap-hold park learning past what belief ever allowed.
+{
+    const parkRaw92 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc92 = MUT === 'depbelief'
+        ? parkRaw92.replace('TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K * (TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY))', 'TOUR_PEAK_DEP_K = 0.05')
+        : MUT === 'depstale'
+            ? parkRaw92.replace('TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K * (TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY))', 'TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K * (TOUR_DWELL / (TOUR_DWELL + TOUR_FLY))')
+            : parkRaw92
+    const PN92 = pSrc92 === parkRaw92
+        ? { tourPathAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, SESSIONS, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_DEP_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc92).toString('base64'))
+    // independent re-derivation: median stop dwell over every lease (the same
+    // median the dwell axis divides by — recomputed here, not imported as K).
+    const ds92 = []
+    for (let li = 0; li < PN92.SESSIONS.length; li++) for (const s of PN92.tourPathAt(li)) ds92.push(s.dwell)
+    ds92.sort((a, b) => a - b)
+    const med92 = ds92[ds92.length >> 1]
+    const share92 = med92 / (med92 + PN92.TOUR_FLY)
+    // (1) DERIVED EQUALITY: K = DWELL_K × word-share, byte-for-1e-12, with the
+    // median re-measured here — belief (0.05) and base-dwell staleness read red.
+    ok('#3941 slice 92 the prior-word gain is LEARNED: TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K × median-dwell/(median-dwell + TOUR_FLY), the median recomputed here over every lease stop (15 stops) — the departure axis is the arrival axis discounted by the leases\' measured word-share of the shot, byte-for-1e-12, zero new constants',
+        Math.abs(PN92.TOUR_PEAK_DEP_K - PN92.TOUR_PEAK_DWELL_K * share92) < 1e-12,
+        `K=${PN92.TOUR_PEAK_DEP_K} derived=${(PN92.TOUR_PEAK_DWELL_K * share92).toFixed(9)} medDwell=${med92.toFixed(3)} fly=${PN92.TOUR_FLY} share=${share92.toFixed(4)}`)
+    // (2) NON-BELIEF: the ratio is the geometry, not the doctrine — the exact
+    // half is forbidden, and the doctrine bounds hold as an emergent property.
+    ok('#3941 slice 92 the half-mirror is retired: DEP_K ≠ DWELL_K/2 EXACTLY (the belief value was 0.05; geometry says the word-share), yet doctrine survives — 0 < share < 1 ⇒ 0 < DEP_K < DWELL_K for ANY park, and the share sits in a sane band (0.3, 0.7)',
+        PN92.TOUR_PEAK_DEP_K !== PN92.TOUR_PEAK_DWELL_K / 2
+        && PN92.TOUR_PEAK_DEP_K > 0 && PN92.TOUR_PEAK_DEP_K < PN92.TOUR_PEAK_DWELL_K
+        && share92 > 0.3 && share92 < 0.7,
+        `K=${PN92.TOUR_PEAK_DEP_K.toFixed(6)} half=${(PN92.TOUR_PEAK_DWELL_K / 2).toFixed(6)} share=${share92.toFixed(4)}`)
+    // (3) SOURCE PURITY (disk, not mutant): the learned line exists exactly once;
+    // no numeric belief literal for DEP_K anywhere in park.js.
+    ok('#3941 slice 92 no belief in the source: park.js defines TOUR_PEAK_DEP_K exactly once, as the DWELL_K × dwell/(dwell+fly) ratio off TOUR_DWELL_REF, and carries NO numeric DEP_K literal — the hand-set half cannot silently return',
+        (parkRaw92.match(/export const TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K \* \(TOUR_DWELL_REF \/ \(TOUR_DWELL_REF \+ TOUR_FLY\)\)/g) || []).length === 1
+        && !/TOUR_PEAK_DEP_K\s*=\s*0\.\d/.test(parkRaw92), 'one learned definition; no numeric literal')
+    // (4) the clamp set is byte-invariant at the floors: recompute every leg's
+    // pre-clamp sum with the learned K and with belief's 0.05 — the set of legs
+    // pinned at MIN (slice-85's byte-exact bells the drive anchors to) must be
+    // IDENTICAL under both, and each pinned leg must read MIN through the module.
+    const cr92 = (ax, az, bx, bz) => az * bx - ax * bz
+    const sumK92 = (T, j, K) => {
+        const A = PN92.tourBreathAt(T[j], PN92.TOUR_DOLLY), B = PN92.tourBreathAt(T[j + 1], PN92.TOUR_DOLLY)
+        const wd = Math.hypot(B.x - A.x, B.z - A.z)
+        const bend = PN92.tourArcBendAt(T, j, PN92.TOUR_DOLLY)
+        return PN92.TOUR_ARC_PEAK + PN92.TOUR_PEAK_LEN_K * (wd / PN92.TOUR_LEN_REF - 1) + PN92.TOUR_PEAK_BEND_K * bend + PN92.TOUR_PEAK_DWELL_K * (T[j + 1].dwell / PN92.TOUR_DWELL_REF - 1) + K * (T[j].dwell / PN92.TOUR_DWELL_REF - 1)
+    }
+    let pinned92 = 0, setSame92 = true, moduleAgrees92 = true
+    for (let li = 0; li < PN92.SESSIONS.length; li++) {
+        const T = PN92.tourPathAt(li)
+        for (let j = 0; j < T.length - 1; j++) {
+            const atFloorL = sumK92(T, j, PN92.TOUR_PEAK_DEP_K) <= PN92.TOUR_PEAK_MIN
+            const atFloorB = sumK92(T, j, 0.05) <= PN92.TOUR_PEAK_MIN
+            if (atFloorL !== atFloorB) setSame92 = false
+            if (atFloorL) {
+                pinned92++
+                if (PN92.tourArcPeakAt(T, j) !== PN92.TOUR_PEAK_MIN) moduleAgrees92 = false
+            }
+        }
+    }
+    ok('#3941 slice 92 sleeping legs keep sleeping at the learned K: recomputing every lease leg\'s pre-clamp crown sum under the learned K and under belief\'s 0.05, the set pinned at MIN is IDENTICAL (a ≤4e-4 vote-change near the median cannot wake or sedate a bell), every pinned leg reads exactly MIN through the module, ≥24 bells stand — slice-85\'s byte-exact floors the drive anchors to are untouched',
+        setSame92 && moduleAgrees92 && pinned92 >= 24, `pinned=${pinned92} setSame=${setSame92} moduleAgrees=${moduleAgrees92}`)
+    // (5) the discount is LIVE on real crowns: where the prior word sits off the
+    // median, the learned crown differs from the belief-form crown, with the
+    // sign the geometry dictates (above-median departure pushed LESS than 0.05
+    // would, below-median pulled back less) — and the delta stays a whisper
+    // (≤0.001): the learning refines, it does not repaint.
+    let maxDelta92 = 0, signOk92 = true, paid92 = false
+    for (let li = 0; li < PN92.SESSIONS.length; li++) {
+        const T = PN92.tourPathAt(li)
+        for (let j = 0; j < T.length - 1; j++) {
+            const depDelta = T[j].dwell / PN92.TOUR_DWELL_REF - 1
+            const learned = PN92.TOUR_PEAK_DEP_K * depDelta, belief = 0.05 * depDelta
+            const d = learned - belief
+            if (Math.abs(d) > 1e-9) {
+                paid92 = true
+                if (Math.sign(d) !== -Math.sign(depDelta)) signOk92 = false
+                if (Math.abs(d) > maxDelta92) maxDelta92 = Math.abs(d)
+            }
+        }
+    }
+    ok('#3941 slice 92 the discount pays on real legs: over every lease leg the learned prior-word term differs from the belief form (0.05) — with sign −(departure − median): a busy departure is pushed LESS than belief pushed it, a quiet one pulled back LESS — and pays somewhere, while the whole shift stays ≤ 0.001 of the leg (a refinement, not a repaint — the slice-85 floor bells and the drive margins stand)',
+        paid92 && signOk92 && maxDelta92 > 0 && maxDelta92 <= 1e-3, `maxDelta=${maxDelta92.toExponential(2)} (belief 0.05 vs learned ${PN92.TOUR_PEAK_DEP_K.toFixed(6)})`)
+    // (6) the doctrine is emergent and the learning RESPONDS: f(d) = DWELL_K ×
+    // d/(d+fly) is strictly increasing on the clock band, and a park painted at
+    // TOUR_DWELL_MAX learns a prior STRONGER than the old belief — geometry can
+    // now out-vote the doctrine it used to encode, which no mirror constant ever
+    // could. Pure math on the module's own clock constants.
+    const f92 = (d) => PN92.TOUR_PEAK_DWELL_K * (d / (d + PN92.TOUR_FLY))
+    ok('#3941 slice 92 the weight LEARNS, it is not set: f(d) = DWELL_K·d/(d+TOUR_FLY) is strictly increasing across the clock band (f(base) < f(median) < f(cap)), f(median) = DEP_K, and a cap-hold park learns f(TOUR_DWELL_MAX) ≥ 0.05 — a park of longer holds earns a prior as strong as belief allowed, a quick-stop park learns a weaker one, with no code change',
+        f92(PN92.TOUR_DWELL) < f92(med92) && f92(med92) < f92(PN92.TOUR_DWELL_MAX)
+        && Math.abs(f92(med92) - PN92.TOUR_PEAK_DEP_K) < 1e-12
+        && f92(PN92.TOUR_DWELL_MAX) >= 0.05,
+        `f=${f92(PN92.TOUR_DWELL).toFixed(5)}/${med92.toFixed(3)}:${f92(med92).toFixed(5)}/${PN92.TOUR_DWELL_MAX}:${f92(PN92.TOUR_DWELL_MAX).toFixed(5)}`)
 }
 
 if (MUT) {
