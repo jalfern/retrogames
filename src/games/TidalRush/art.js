@@ -381,16 +381,47 @@ export function makeSki(colorHex) {
 }
 
 // ---- spray + wake: one pooled additive Points buffer ---------------------------
+// #4569 art pass — the sprite was ONE soft radial disk, so near-camera spray
+// balloons into translucent soap bubbles (the balloon look at 40-90 px). It is
+// now a granular droplet cluster: a tighter main puff + six seeded lobes, so
+// even a screen-filling particle reads as water shrapnel. The lobe table is
+// exported pure data (fixed mulberry32 seed, zero Math.random) so tidalcheck
+// can prove the cluster off-DOM, and the bake is identical in every session.
+export const SPRAY_LOBES = (() => {
+    let s = 0x5eed1a17
+    const rnd = () => {
+        s = (s + 0x6d2b79f5) | 0
+        let t = s
+        t = Math.imul(t ^ (t >>> 15), t | 1)
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const out = []
+    for (let i = 0; i < 6; i++) {
+        const a = rnd() * Math.PI * 2
+        const d = 12 + rnd() * 14
+        out.push({ x: 32 + Math.cos(a) * d, y: 32 + Math.sin(a) * d, r: Math.min(4 + rnd() * 7, 31 - d), a: 0.5 + rnd() * 0.35 })
+    }
+    return out
+})()
+
 const spraySprite = () => {
     const c = document.createElement('canvas')
     c.width = c.height = 64
     const g = c.getContext('2d')
-    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32)
-    grad.addColorStop(0.0, 'rgba(255,255,255,1)')
-    grad.addColorStop(0.45, 'rgba(255,255,255,0.42)')
-    grad.addColorStop(1.0, 'rgba(255,255,255,0)')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 64, 64)
+    const puff = (x, y, r, a0) => {
+        const grad = g.createRadialGradient(x, y, r * 0.08, x, y, r)
+        grad.addColorStop(0.0, `rgba(255,255,255,${a0})`)
+        grad.addColorStop(0.45, `rgba(255,255,255,${a0 * 0.38})`)
+        grad.addColorStop(0.75, `rgba(255,255,255,${a0 * 0.08})`)
+        grad.addColorStop(1.0, 'rgba(255,255,255,0)')
+        g.fillStyle = grad
+        g.beginPath()
+        g.arc(x, y, r, 0, Math.PI * 2)
+        g.fill()
+    }
+    puff(32, 32, 26, 0.95)
+    for (const l of SPRAY_LOBES) puff(l.x, l.y, l.r, l.a)
     return new THREE.CanvasTexture(c)
 }
 
@@ -399,7 +430,7 @@ export function makeSpray(n = 700) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     const mat = new THREE.PointsMaterial({
-        map: spraySprite(), color: 0xf2fbff, size: 0.42, transparent: true, opacity: 0.9,
+        map: spraySprite(), color: 0xf2fbff, size: 0.30, transparent: true, opacity: 0.9,
         depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
     })
     const pts = new THREE.Points(geo, mat)
