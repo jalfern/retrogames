@@ -71,8 +71,11 @@ const GalagaGame = () => {
         const keys = { l: false, r: false, u: false, d: false, f: false, fEdge: false }
         const evLog = []
         const parts = []
+        // Sky: two parallax star layers (distant 1px slow-drift, near 2px fast) — original,
+        // era palette: dim indigo far, bright ice near, each with its own twinkle phase.
         const stars = []
-        for (let i = 0; i < 50; i++) stars.push([Math.random() * W, Math.random() * H, 0.2 + Math.random() * 0.9])
+        for (let i = 0; i < 34; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false })
+        for (let i = 0; i < 22; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.22 + Math.random() * 0.30, size: 2, phase: Math.random() * Math.PI * 2, near: true })
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -250,13 +253,29 @@ const GalagaGame = () => {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             if (shake > 0) shake *= 0.85; if (shake < 0.4) shake = 0
-            ctx.fillStyle = '#04040c'
-            ctx.fillRect(0, 0, W, H)
+            // Sky: deep vertical gradient on the void, three faint nebula wisps drifting
+            // slowly (violet/indigo — never warm, so the bee palette and the galactplay
+            // pixel probes stay untouched), then the two star layers twinkling.
             const tk = gs.tick
-            for (const [x, y0, sp] of stars) {
-                const y = (y0 + tk * sp * 0.35) % H
-                ctx.fillStyle = sp > 0.75 ? '#8fa3ff' : '#39406b'
-                ctx.fillRect(x, y, 1.4, 1.4)
+            const sky = ctx.createLinearGradient(0, 0, 0, H)
+            sky.addColorStop(0, '#0d0828'); sky.addColorStop(0.6, '#070420'); sky.addColorStop(1, '#040309')
+            ctx.fillStyle = sky
+            ctx.fillRect(0, 0, W, H)
+            for (let i = 0; i < 3; i++) {
+                const R = 42 + i * 18
+                const nx = ((W * 0.35 * i + tk * 0.45 * (0.4 + i * 0.35)) % (W + 2 * R)) - R
+                const ny = [64, 158, 232][i] + Math.sin(tk * 0.045 + i * 2.1) * 7
+                const col = i === 1 ? '96,88,208' : '128,84,196'
+                const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, R)
+                grad.addColorStop(0, `rgba(${col},0.17)`); grad.addColorStop(1, `rgba(${col},0)`)
+                ctx.fillStyle = grad
+                ctx.fillRect(nx - R, ny - R, 2 * R, 2 * R)
+            }
+            for (const s of stars) {
+                const y = (s.y + tk * s.sp) % H
+                const tw = 0.55 + 0.45 * Math.sin(tk * 0.12 + s.phase)
+                ctx.fillStyle = s.near ? `rgba(205,214,255,${tw})` : `rgba(148,156,236,${tw * 0.85})`
+                ctx.fillRect(s.x, y, s.size, s.size)
             }
             ctx.save(); ctx.translate(sx, sy)
             // tractor beams first (behind the fleet)
