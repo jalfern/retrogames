@@ -193,9 +193,11 @@ export function railClosest(rail, x, z) {
 }
 
 // The kicker lip and the north landing — the arrow's gap anchors (full law
-// at "The objective line" below). Declared BEFORE the letters because slice
-// 60 bolts K to the lip: the objective table references these points, so
-// the pop letter is the takeoff point STRUCTURALLY, not by comment.
+// at "The objective line" below). Declared BEFORE the letters because since
+// slice 60 the pop letter hangs on this row: the objective table references
+// these points, so the K↔gap relation is structural, not by comment — and
+// since slice 80 (#4583 C) it is a LINE share: K rides the anchor's row,
+// the arrow keeps the point.
 export const GAP_LIP = { x: 4, z: 3.2, y: parkHeight(4, 3.2) + 1.0 }
 export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
 
@@ -215,14 +217,21 @@ export const GAP_LAND = { x: 5, z: 12.0, y: parkHeight(5, 12.0) + 1.0 }
 // LETTER_R — so the word only starts when you commit to the ramp.
 // Slice 60 times the middle letter to its trick: K left the run-up lane
 // (t215 — banked while still rolling INTO the takeoff) for the lip itself.
-// K rides GAP_LIP — the pop point — so the strip lights the instant you
-// commit to the gap, and S-K-A reads drop-in, pop, land: the word's
-// middle letter IS the gap trick. A failed try that drops into the trench
-// still crosses the lip and banks K; the second run-up re-aims at it like
-// everything else at the lip (slice 58's law, one spot for both).
+// K rode GAP_LIP — the pop point — so the strip lit the instant you committed
+// to the gap, and S-K-A read drop-in, pop, land. A failed try that drops into
+// the trench still crosses the lip and banks K; the second run-up re-aims at it
+// like everything else at the lip (slice 58's law, one spot for both).
+// Slice 80 (#4583 C) swapped the POINT for the LINE: THPS never double-paints
+// a spot — the objective arrow owns its anchor. K now rides the lip's ROW
+// (z ≡ GAP_LIP.z) half a metre down it from the anchor, so the arrow marks the
+// pop commit at (4, 3.2) while the letter sits beside it on the same line
+// every driven loop pops along (grindsites phase 0: v0–v6 all cross z 3.2 near
+// x 4). Measured: the strip still lights at commitment — t262, nine ticks
+// ahead of the pop, seed-invariant — and every pin stands (witness 19530/t1035,
+// searched 33594/t2894 five seeds, RIM 18970/t1238).
 export const LETTERS = [
     { k: 'S', x: 5.8, z: -25, y: parkHeight(5.8, -25) + 1.1 },  // mid drop-in — the commit
-    { k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y },        // the pop — K rides the lip (#3941 slice 60)
+    { k: 'K', x: GAP_LIP.x + 0.5, z: GAP_LIP.z, y: parkHeight(GAP_LIP.x + 0.5, GAP_LIP.z) + 1.0 },  // the pop — K rides the lip LINE beside the anchor (#4583 slice 80)
     { k: 'A', x: 5, z: 13, y: 1.1 },                             // north landing, past the trench
     { k: 'T', x: -35, z: -3.8, y: -2.8 + 1.1 },                  // pipe-floor plate — the deep commit
     { k: 'E', x: -12, z: -1, y: 1.1 },                           // exit run-out — closes at speed
@@ -259,17 +268,22 @@ export const LETTERS = [
 // Two laws survive the rotation by design:
 //   · THE WORD READS ALONG THE DRAIN — every lease spells S-K-A-T-E in ride
 //     order (slice 59's promise, kept per-layout);
-//   · K MARKS A COMMITTED MOMENT — the lip at home, the LANDING at TIP and
-//     FOOT (K rides GAP_LAND structurally in both drain leases). Never
+//   · K MARKS A COMMITTED MOMENT — the lip ROW at home (slice 80 slid it 0.5 m
+//     down the takeoff line off the anchor point, so the arrow keeps the point
+//     to itself), the POINT at FOOT (K rides GAP_LIP structurally, #4583 B) and
+//     the LANDING at TIP (K rides GAP_LAND structurally). Never
 //     mid-lane: that was slice 60's finding, and it holds in every lease —
 //     only the flavor of commitment changes.
-// every letter moves ≥ 25 ticks from its home tick in both leases (min pair
-// S 30), every letter is at a new spot everywhere except E (which holds the
-// door) — the WHOLE word shifts.
+// TIP's word moves ≥ 25 ticks from its home tick at every letter (min pair
+// S 30), and FOOT sits ≥ 25 ticks from TIP's stamps at every letter — three
+// leases, three words, three cadences; every letter is at a new spot everywhere
+// except E (which holds the door) — the WHOLE word shifts.
 // Stations (the bank loop rides the GROUNDED path, so every station sits where
 // a board is actually on the deck on EVERY driven line — witness v0, thinking
 // v3, SPOT loop v5 — never mid-air):
-//   THE DRAIN — home: face t72 · lip t261 · north landing t332 · pipe floor
+//   THE DRAIN — home: face t72 · lip t262 (slice 80: K sits 0.5 m down the
+//               lip row, one tick later than the anchor crossed at t261) ·
+//               north landing t332 · pipe floor
 //               t868 · exit t1034. Layout 0 IS the exported LETTERS object —
 //               every pre-61 anchor law, stamp law and pin stands untouched.
 //   THE TIP   — the word opens the instant you commit and then flows the
@@ -349,7 +363,10 @@ export const sessionTagAt = (seed) => SESSIONS[(seed >>> 0) % SESSIONS.length].t
 // grindcheck WORDS63 asserts spots[j] === stationName(station[j]) per lease.
 //   DOOR  — the exit row itself (object identity with LETTERS[4], the door E
 //           holds in every lease);
-//   LIP   — GAP_LIP, slice 57's takeoff constant, the pop point;
+//   LIP   — the kicker's pop ROW: GAP_LIP's z-line (slice 57's takeoff
+//           constant), within half a metre of the anchor column — home K rides
+//           the line 0.5 m down it (#4583 slice 80), FOOT sits on the anchor
+//           itself (#4583 B);
 //   FLOOR / RAIL — the pipe floor plate (-35,-3.8, the deepest commit the
 //           line reaches) and the pipe-exit lip (-27,-2.7, the rail that aims
 //           the diagonal to the door) — the two measured descent crossings;
@@ -368,7 +385,7 @@ export const PIPE_FLOOR = { x: -35, z: -3.8 }
 export const PIPE_RAIL = { x: -27, z: -2.7 }
 export const stationName = (L) => {
     if (L.x === LETTERS[4].x && L.z === LETTERS[4].z) return 'DOOR'
-    if (Math.abs(L.x - GAP_LIP.x) < 0.05 && Math.abs(L.z - GAP_LIP.z) < 0.05) return 'LIP'
+    if (Math.abs(L.z - GAP_LIP.z) < 0.05 && Math.abs(L.x - GAP_LIP.x) <= 0.55) return 'LIP'
     if (Math.abs(L.x - PIPE_FLOOR.x) < 0.05 && Math.abs(L.z - PIPE_FLOOR.z) < 0.05) return 'FLOOR'
     if (Math.abs(L.x - PIPE_RAIL.x) < 0.05 && Math.abs(L.z - PIPE_RAIL.z) < 0.05) return 'RAIL'
     if (L.x >= 4 && L.z >= LAND_Z0 && L.z <= LAND_Z1) return 'LAND'
@@ -388,8 +405,10 @@ export const leaseCallAt = (seed) => {
 // must tell the truth about the lease: moved = the letter sits at a different
 // spot than its home row this seed; held = same spot as home. The flags are
 // table facts, not style: lease 0 IS the exported LETTERS rows (identity by
-// slice 61), so DRAIN has ZERO movers; TIP and FOOT re-sit S-K-A-T and slice
-// 62's law keeps E on the door, so both read exactly [S,K,A,T] moved. The
+// slice 61), so DRAIN has ZERO movers; TIP re-sits S-K-A-T (slice 62) and
+// reads [S,K,A,T] moved; FOOT re-hangs the drain and reads [S,K] — its A/T/E
+// sit on home rows, and slice 80's line-swap moved home K off the anchor point
+// FOOT still rides, so K lights moved too. The
 // chip can never claim a move that the table denies, and hide one the table
 // made — grindcheck WORDS71 pins the pattern per lease and the equality to
 // the coordinates. Pure seed math like leaseCallAt; the sim never sees it.
@@ -444,7 +463,8 @@ export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 // rot; physics re-audits them every run. sim.js never mentions yaw, so the
 // witness 19530/t1035 and searched 33594/t2894 pins stay byte-identical.
 export const SADDLE_YAWS = [
-    // THE DRAIN — S@t72 · K@t261 · A@t332 · T@t868 · E@t1034
+    // THE DRAIN — S@t72 · K@t262 (slice 80: paint slid down the lip row, the
+    // saddle heading at the bank is unchanged −0.0281) · A@t332 · T@t868 · E@t1034
     [-0.0673, -0.0281, 0.0111, 1.3201, 1.5551],
     // THE TIP — S@t29 · K@t331 · A@t868 · T@t911 · E@t1034
     [-0.0304, 0.0502, 1.3201, 1.2809, 1.5551],
