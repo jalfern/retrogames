@@ -8359,13 +8359,16 @@ const WORDS62 = {
                 ? cabRaw76.replace("0.07, 'sine', 0.055)", "0.07, 'sine', 0.3)")
                 : MUT === 'stalerun'
                     ? cabRaw76.replace('breath76 = null; tickN76 = 0; tickTok76 = null', 'breath76 = null')
-                    : cabRaw76
+                    : MUT === 'unpaid'
+                        ? cabRaw76.replace("breath76 === 'GAP' ? !!st.gapDone : !!st.letters[breath76]", 'true')
+                        : cabRaw76
     const simRaw76 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const T76 = [784, 880, 988, 1175, 1319]
     const tone76 = cab76.match(/playTone\(TICK76\[Math\.min\(tickN76 - 1, TICK76\.length - 1\)\], 0\.07, 'sine', ([0-9.]+)\)/)
     const arm76 = cab76.indexOf('leaseCallT = 3.2')
-    ok('#3941 slice 76 the handoff speaks once and quietly: the tick fires only on a LIVE→LIVE token change after the card retires on the play screen (null→token mute — the card just named it; token→null mute — nothing left to name), the token is the breath\'s own gate (the letter the arrow names, else the unbanked trench), a soft 0.07 s sine UNDER the bank\'s 0.13 ping, and the table is a five-note pentatonic climb G5 A5 B5 D6 E6 — strictly rising, index clamped inside it (max 5 ticks per line — one per letter bank, top note the E→◇ GAP call); sim.js never mentions breath76, tickN76 or TICK76, so both pins stay byte-identical',
-        cab76.includes('cur76 !== null && breath76 !== null')
+    ok('#3941 slice 76 the handoff speaks once and quietly: the tick fires only on a LIVE→LIVE token change after the card retires on the play screen (null→token mute — the card just named it; token→null mute — nothing left to name), AND only when the token it left has JUST BANKED (letter in st.letters / gap paid) — a nearest-hop between two unbanked letters never chatters a bank that wasn\'t; the token is the breath\'s own gate (the letter the arrow names, else the unbanked trench), a soft 0.07 s sine UNDER the bank\'s 0.13 ping, and the table is a five-note pentatonic climb G5 A5 B5 D6 E6 — strictly rising, index clamped inside it (max 5 ticks per line — one per letter bank, top note the E→◇ GAP call); sim.js never mentions breath76, tickN76 or TICK76, so both pins stay byte-identical',
+        cab76.includes('cur76 !== null && breath76 !== null && paidPrev76')
+        && cab76.includes("breath76 === 'GAP' ? !!st.gapDone : !!st.letters[breath76]")
         && cab76.includes("nxK71 !== null ? nxK71 : (nxGap74 && !st.gapDone ? 'GAP' : null)")
         && !!tone76 && parseFloat(tone76[1]) > 0 && parseFloat(tone76[1]) < 0.13
         && cab76.includes('const TICK76 = [784, 880, 988, 1175, 1319]')

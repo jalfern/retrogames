@@ -1764,18 +1764,23 @@ const GrindCityGame = () => {
             // #3941 slice 76 — CHIP TICK: name this frame's breath token with
             // the SAME gates the boxes breathe on (play screen, card retired;
             // the letter the arrow names, else the trench while it still pays),
-            // then speak the handoff: a live token moving to another live token
-            // is the breath crossing the line to the next objective — one soft
-            // sine tick, climbing the five-note table by tick count (the index
-            // clamps, so even a resumed state can't walk off the table). The
-            // bank's own 1046 ping still leads; this is the scoreboard
-            // answering "here next" under it. Both null-gates hold: the card's
-            // first light and the all-banked silence stay mute.
+            // then speak the handoff: the tick fires when a LIVE token moves to
+            // another LIVE objective AND the token it left has just BANKED —
+            // the bank is what hands the breath over. (Without the paid gate
+            // the nearest-objective rule could hop the token between two
+            // unbanked letters mid-corner and chatter a bank that never
+            // happened.) One soft sine tick, climbing the five-note table by
+            // tick count (the index clamps, so even a resumed state can't walk
+            // off the table). The bank's own 1046 ping still leads; this is
+            // the scoreboard answering "here next" under it. Both null-gates
+            // hold: the card's first light and the all-banked silence stay
+            // mute (the gap bank terminates the breath without a name).
             const cur76 = screenRef.current === 'play' && leaseCallT <= 0
                 ? (nxK71 !== null ? nxK71 : (nxGap74 && !st.gapDone ? 'GAP' : null))
                 : null
             if (cur76 !== breath76) {
-                if (cur76 !== null && breath76 !== null) {
+                const paidPrev76 = breath76 !== null && (breath76 === 'GAP' ? !!st.gapDone : !!st.letters[breath76])
+                if (cur76 !== null && breath76 !== null && paidPrev76) {
                     tickN76 += 1
                     tickTok76 = cur76
                     audioController.playTone(TICK76[Math.min(tickN76 - 1, TICK76.length - 1)], 0.07, 'sine', 0.055)
