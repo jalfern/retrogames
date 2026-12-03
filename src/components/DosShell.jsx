@@ -66,7 +66,6 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     exposeFeedbackState(() => ({ tick, score: 0, done: false }))
     const dos = mountDos(rootRef.current, bundleUrl, {
       before: () => installDosKeys(),
-      onReady: () => setLoading(false),
       onError: (e) => setError(e.message),
     })
     return () => {
@@ -76,6 +75,42 @@ function DosShell({ bundleUrl, label, keys = [] }) {
       unexposeFeedbackState()
     }
   }, [bundleUrl])
+
+  // Boot-card lifecycle (#4669): keep the greeting card up until the guest
+  // actually draws — not until the emulator mounts. ci-ready fires the
+  // moment the wasm parses (≈5-10 s), while the guest is still 40-90 s from
+  // drawable, so onReady used to flip `loading` off and leave a black void
+  // with no title, caret, shimmer or verb legend for most of the wait. The
+  // card now owns the wait: poll the raw buffer for lit pixels and die on the
+  // guest's first real frame. A 120 s cap keeps the failure honest — a black
+  // canvas past two minutes falls back to the raw glass instead of greeting
+  // forever.
+  useEffect(() => {
+    if (!loading) return undefined
+    const t0 = Date.now()
+    const iv = setInterval(() => {
+      try {
+        const buf = sampleBuffer(rootRef.current)
+        if (buf) {
+          let lit = 0
+          for (let i = 0; i < buf.data.length; i += 4) {
+            const l = (buf.data[i] * 299 + buf.data[i + 1] * 587 + buf.data[i + 2] * 114) / 1000
+            if (l > 24) lit++
+          }
+          if (lit / (buf.data.length / 4) >= 0.02) {
+            clearInterval(iv)
+            setLoading(false)
+            return
+          }
+        }
+      } catch { /* canvas not ready yet */ }
+      if (Date.now() - t0 > 120000) {
+        clearInterval(iv)
+        setLoading(false)
+      }
+    }, 350)
+    return () => clearInterval(iv)
+  }, [loading])
 
   // Compact boot card: short surfaces (phones, small windows) shrink the
   // cold-boot rhythm so the ORIGIN/title/legend rows fit instead of being
