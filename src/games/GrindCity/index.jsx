@@ -1968,7 +1968,7 @@ const GrindCityGame = () => {
                     // lives in the fly leg: the crane swoops in and BRAKES onto
                     // the dollied pose (subject-relative: retreat along the unit
                     // station→view axis), the dwell HOLDS it wide (near edge
-                    // 0.78–0.81 measured), and the arrival edge cuts pos+look to
+                    // 0.75–0.77 measured), and the arrival edge cuts pos+look to
                     // the composed frame — Tony Hawk beat grammar: each stop is
                     // its own shot. The camrig stays sovereign after the snap.
                     let dAx = a72.cx - a72.x, dAy = a72.cy - a72.y, dAz = a72.cz - a72.z
@@ -2431,6 +2431,7 @@ const GrindCityGame = () => {
                     // projected HEIGHT in real viewport pixels (its 1.5 m plane,
                     // ±0.75 m about the float centre) — the phone-friendliness
                     // measure: findability is pixels, not fractions.
+                    fov: Math.round(camera.fov * 10) / 10,
                     cardPx: (() => { const s = tourStops && tourStops[tourI]; if (!s) return 0; const f = (py) => (1 - new THREE.Vector3(s.x, py, s.z).project(camera).y) / 2; return Math.round(Math.abs(f(s.y + TOUR_LETTER_FLOAT - 0.75) - f(s.y + TOUR_LETTER_FLOAT + 0.75)) * window.innerHeight) })(),
                     seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,

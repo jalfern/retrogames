@@ -21,7 +21,7 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt, TOUR_DOLLY } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const r = new Report('grindarcdrive')
@@ -315,12 +315,19 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         const localP = s.t - s.i * segT
         if (s.dwell === 1 && localP > 0.42) {
             const stop = tourPathAt(s.seed)[s.i]
-            if (Math.hypot(c.x - stop.cx, c.y - stop.cy, c.z - stop.cz) > 1.6) nearOK = false
+            // slice 77 re-anchor: the settled dwell stands on the BREATHED pose
+            // (nominal + TOUR_DOLLY out the station→view axis). Measure there and
+            // the tolerance tightens 1.6 → 0.3 m — a stricter law than before,
+            // with the designed breath subtracted.
+            let ux = stop.cx - stop.x, uy = stop.cy - stop.y, uz = stop.cz - stop.z
+            const ud = Math.hypot(ux, uy, uz) || 1
+            const bxp = stop.cx + ux / ud * TOUR_DOLLY, byp = stop.cy + uy / ud * TOUR_DOLLY, bzp = stop.cz + uz / ud * TOUR_DOLLY
+            if (Math.hypot(c.x - bxp, c.y - byp, c.z - bzp) > 0.3) nearOK = false
         }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
     }
-    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 1.6 m of the table viewpoint, and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
+    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-77 re-anchor: nominal + TOUR_DOLLY out the station→view axis — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
         names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
         `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
 }
@@ -740,8 +747,9 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
                 if (t.dwell === 1) {
                     if (t.i === 0 && A.blipAt1 === null) A.blipAt1 = t.blips
                     A.last = [t.i, t.blips]
-                    const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9 })
+                    const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9, fmax: 0 })
                     rec.dmin = Math.min(rec.dmin, t.dolly); rec.dmax = Math.max(rec.dmax, t.dolly)
+                    rec.fmax = Math.max(rec.fmax, t.fov || 0)
                     const nf = t.near[t.i], lf = t.frame[t.i]
                     rec.nmin = Math.min(rec.nmin, nf); rec.nmax = Math.max(rec.nmax, nf)
                     rec.gmin = Math.min(rec.gmin, nf - lf)
@@ -757,7 +765,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 77 the real camera buys bottom margin (#4555 item 1): the fly leg sweeps dolly 0→1 (the brake), every visited dwell HOLDS the breathed pose (dolly === 1), and on the lens that ships the plate near edge never passes 0.87 of viewport height across the whole dwell — arrival included (the beat cut lands the composed frame) — sitting ≥ 0.02 BELOW the letter card it frames (measured max near ' + vs77.map(([, r]) => r.nmax.toFixed(2)).join(' ') + ')',
         Object.keys(B.stops).length >= 4 && vs77.length >= 3 && B.flyDmin <= 0.3 && B.flyDmax >= 0.8
         && vs77.every(([, r]) => r.nmax <= 0.87 && r.gmin >= 0.02 && r.dmin >= 0.9),
-        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}`).join(' ') + ` fly=${B.flyDmin.toFixed(2)}-${B.flyDmax.toFixed(2)}`)
+        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}f${r.fmax.toFixed(1)}`).join(' ') + ` fly=${B.flyDmin.toFixed(2)}-${B.flyDmax.toFixed(2)}`)
     // the composed dwell shot (slice-72 lesson: a screenshot IS the test):
     // park the shutter on the in-page edge at full breath, end of a beat.
     await page.evaluate(() => new Promise((res) => {

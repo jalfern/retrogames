@@ -8321,7 +8321,7 @@ const WORDS62 = {
 {
     const parkRaw77 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc77 = MUT === 'dollydead'
-        ? parkRaw77.replace('export const TOUR_DOLLY = 1.4', 'export const TOUR_DOLLY = 0.0')
+        ? parkRaw77.replace('export const TOUR_DOLLY = 2.6', 'export const TOUR_DOLLY = 0.0')
         : parkRaw77
     const PN77 = pSrc77 === parkRaw77
         ? { tourPathAt, tourFrameAt, meshHeightAt, HALF_PLATE, TOUR_DOLLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT }
@@ -8349,7 +8349,7 @@ const WORDS62 = {
         return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
     }
     ok('#3941 slice 77 the dwell buys REAL margin (#4555 item 1): over seeds 0..23 × all five stops the near edge sits 0.80–0.93 of screen height at the nominal pose (the measured graze), retreats to ≤ 0.85 at TOUR_DOLLY (≥ 0.15 of clean bottom frame for shake, rig slide and phone chrome) and gains ≥ 0.05 at EVERY stop — while the dollied letter stays low-third (0.62–0.72) under the title column and above its word (word ≤ 0.76) — and every near frac matches an independent re-derivation from the stop table + the drawn mesh — the preview plate never clips the bottom frame line',
-        PN77.TOUR_DOLLY > 0.8 && PN77.TOUR_DOLLY < 2.5 && PN77.HALF_PLATE > 0.3 && PN77.HALF_PLATE < 0.6
+        PN77.TOUR_DOLLY > 1.8 && PN77.TOUR_DOLLY < 3.2 && PN77.HALF_PLATE > 0.3 && PN77.HALF_PLATE < 0.6
         && Array.from({ length: 24 }, (_, sd) => {
             const A = PN77.tourFrameAt(sd), B = PN77.tourFrameAt(sd, 82, PN77.TOUR_DOLLY), T = PN77.tourPathAt(sd)
             return A.length === 5 && A.every((f, j) => {

@@ -572,10 +572,10 @@ export const TOUR_LETTER_FLOAT = 0.6
 // prescription: retreat TOUR_DOLLY m along the subject→view axis across the
 // dwell (the cabinet eases it smoothstep; this function answers the endpoints
 // so grindcheck legislates framing without a browser). Measured at full dolly:
-// near edge 0.781–0.810 (≥ 0.19 margin), letter 0.668, word 0.708 — still
+// near edge 0.747–0.765 (≥ 0.23 margin), letter 0.645, word 0.679 — still
 // low-third, still under the title column. Pure seed math; the sim never
 // sees any of it.
-export const TOUR_DOLLY = 1.4
+export const TOUR_DOLLY = 2.6
 export const HALF_PLATE = 0.45   // m the word ribbon half-lengths along the line (art.HH)
 export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).map((s) => {
     // pose: retreat along the unit station→viewpoint axis by `dolly`
