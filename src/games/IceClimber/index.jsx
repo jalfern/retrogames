@@ -659,9 +659,14 @@ const IceGame = () => {
                     PLANNING THE CLIMB…
                 </div>
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #4665 — the pill rides the bottom-right gutter instead of the
+                lower-center massif band: the demo route never leaves the left
+                floor, the shaft band and the shelf, so the only empty floor
+                is well right of the massif (measured pill-over-climber at
+                390×667). */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute z-[70] right-3 bottom-3 pointer-events-none">
                     <AttractWatchButton />
                 </div>
             )}
