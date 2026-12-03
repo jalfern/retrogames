@@ -3862,8 +3862,8 @@ every pin.
   layout to full precision (19530/3/33594, 7/1, 5/2), so it stays pure seed
   math; sim.js never mentions SADDLE_ARCS or the ribbon, so witness
   19530/t1035 and searched 33594/t2894 stand byte-identical.
-- **Rendering**: `art.arcWordGeometry(devs)` tiles the plate as a five-row
-  ribbon — joints share corners exactly (boundary direction = the mean of
+- **Rendering**: `art.arcWordGeometry(devs)` tiles the plate as a row ribbon
+  — joints share corners exactly (boundary direction = the mean of
   the adjacent rows), rows walk a ribbon along the fan, and the baked uv
   (u = 0 at local +x, v = 1 at text-up) drapes the same word canvas over
   the curve. Flat devs reproduce the old plane EXACTLY, and the mesh still
@@ -3984,3 +3984,51 @@ ground at 0.05 m, the analytic hug still
   quads between arc stations (slice 67 gap); K↔GAP-arrow lip share and
   TIP/FOOT station shares unchanged (needs a NEW driven line, priced on
   #3941); still no preview flight.
+
+### Slice 70 — SMOOTH THE RIBBON (measure first: are those facets on the phone?)
+
+- **Measured before choosing** (the ladder's own condition): the five
+  MEASURED headings (SADDLE_ARCS at ARC_D stations, ±0.36…0 m along
+  text-up) step up to 0.0783 rad between adjacent stations, and the plate's
+  DRAWN boundary is a polyline jointed at every row — so the edge the player
+  sees turned up to **5.25° at a joint with 9.1 mm sag** off its
+  neighbour-chords. On a DPR-2 phone (844 CSS px, chase fov 72°) that is
+  ≈2.1 device px of dog-leg at 5 m, 1.5 px at 7 m — enough to read as
+  faceted on the high-contrast paint outline. (Measures: boundary polyline
+  of the real arcWordGeometry, worst over all 15 words × both sides.)
+- **The fix is stations, not splines**: `art.resampleDevs(devs)` re-times
+  the SAME measured headings — piecewise-linear in v, clamped beyond the
+  outer stations exactly like the old plate corners — onto
+  `art.RIBBON_ROWS = 15` row centres. 15 was picked because its 0.06 m row
+  pitch puts row centres 1/4/7/10/13 EXACTLY on the five measured stations
+  (±1e-9 m), so the finer ribbon passes through EVERY measurement exactly
+  and adds no invented curvature between them (no new minima/maxima). The
+  drawn edge then kinks ≤1.63° with ≤1.19 mm sag — **0.28 px at 5 m,
+  sub-pixel at every distance the words are read**. Quadratic joints
+  (Catmull-Rom) were the other candidate the ladder priced; the measurement
+  says linear subdivision is already under the perceptual floor, and a
+  spline would overshoot the station-exactness the law below pins.
+- **What did NOT move**: `park.js` — the table stays five measured stations
+  of witness-crossed headings (WORDS67 stands byte-for-byte); the rigid
+  centre pose, the hug (slice 69), the wipe, both pins — resampling is pure
+  view-side art at seed-change, `sim.js` never mentions `resampleDevs`,
+  `RIBBON_ROWS` or `ARC_D`. Flat devs resample to pure zeros, so straight
+  words remain the exact old plane. 15 rows × 5 plates is 150 triangles —
+  still less than one lamppost.
+- **Harness**: grindcheck ALL GREEN (+3 WORDS70 laws: drawn-edge smoothness
+  ≤0.032 rad / ≤2.0 mm with the SHIPPED 5-row mirror inline measuring
+  5.24° — the law can see the difference it was written for; station
+  exactness ±1e-9 + monotone + flat-stays-flat; wiring and sim purity).
+  Mutants: `ribhold` (hold instead of interpolate) 2 red, `ribflat` 1 red,
+  `ribrows` (7 rows, misses the stations) 2 red. `grindarcdrive` 10/10 —
+  new page leg reads each plate's 16-point right boundary off the live
+  geometry (kink 1.70°, sag 1.26 mm, old-mirror 5.21°), the row-midpoint
+  mirror now runs on the resampled devs, zero page errors;
+  /tmp/forge/grindarc-{land,rail}.png show the carved words with smooth
+  edges.
+- **Honest gaps left**: rows are still straight quads between the fifteen
+  stations (slice 67's gap, now ~4× finer and sub-pixel — quadratic joints
+  stay parked until a finer measurement asks); the park MESH still chords
+  features at 0.8 m (slice 69 comment stands park-wide); K↔GAP-arrow lip
+  share and TIP/FOOT station shares unchanged (need a NEW driven line);
+  still no preview flight.
