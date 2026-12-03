@@ -10022,7 +10022,7 @@ const WORDS62 = {
         return PN92.TOUR_ARC_PEAK + PN92.TOUR_PEAK_LEN_K * (wd / PN92.TOUR_LEN_REF - 1) + PN92.TOUR_PEAK_BEND_K * bend + PN92.TOUR_PEAK_DWELL_K * (T[j + 1].dwell / PN92.TOUR_DWELL_REF - 1) + K * (T[j].dwell / PN92.TOUR_DWELL_REF - 1)
     }
     let pinned92 = 0, setSame92 = true, moduleAgrees92 = true
-    for (let li = 0; li < PN92.SESSIONS.length; li++) {
+    for (let li = 0; li < 24; li++) {
         const T = PN92.tourPathAt(li)
         for (let j = 0; j < T.length - 1; j++) {
             const atFloorL = sumK92(T, j, PN92.TOUR_PEAK_DEP_K) <= PN92.TOUR_PEAK_MIN
