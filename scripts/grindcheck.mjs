@@ -7283,7 +7283,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 const WORDS62 = {
     0: { S: 72, K: 261, A: 332, T: 868, E: 1034 },
     1: { S: 29, K: 331, A: 868, T: 911, E: 1034 },
-    2: { S: 102, K: 331, A: 868, T: 911, E: 1034 },
+    2: { S: 102, K: 261, A: 332, T: 868, E: 1034 },
 }
 
 // ── #3941 slice 59 — SPELL THE DRAIN: the keys read the park's flow ──────
@@ -7445,11 +7445,11 @@ const WORDS62 = {
         return { ticks, lead: tAir - ticks.K, won: !!s.won }
     }
     const pops60 = [7, 1, 5, 3, 42].map((sd) => ({ sd, layout: sd % 3, ...drivePop(sd) }))
-    ok('#3941 slice 60 K banks at a COMMITTED moment, never mid-lane: at THE DRAIN the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air; slice 62 keeps the commitment law for the rotated leases — TIP and FOOT both bank K after the pop at GAP_LAND (the landing deck, never mid-lane), and NO lease lights K before t249 (the lip-face window — the old lane-K at t215 stays structurally impossible); the word still closes S-K-A-T-E with the win',
+    ok('#3941 slice 60 K banks at a COMMITTED moment, never mid-lane: at THE DRAIN the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air; FOOT keeps that same lip commitment under its foot-open word (#4583 B re-hang), while TIP banks K after the pop at GAP_LAND (the landing deck, never mid-lane), and NO lease lights K before t249 (the lip-face window — the old lane-K at t215 stays structurally impossible); the word still closes S-K-A-T-E with the win',
         pops60.every((d) => d.won && d.ticks.K >= 249 && d.ticks.S < d.ticks.K && d.ticks.K < d.ticks.A
-            && (d.layout === 0
-                ? (Math.abs(d.ticks.K - 261) <= 12 && d.lead >= 1 && d.lead <= 12)
-                : d.ticks.K === WORDS62[d.layout].K && d.lead < 0)),
+            && (d.layout === 1
+                ? d.ticks.K === WORDS62[1].K && d.lead < 0
+                : (Math.abs(d.ticks.K - 261) <= 12 && d.lead >= 1 && d.lead <= 12))),
         pops60.map((d) => `${d.sd}:${d.ticks.K}@L${d.layout} lead${d.lead}`).join(' '))
 }
 
@@ -7492,7 +7492,7 @@ const WORDS62 = {
     // E is the SAME object as the home exit row in every lease — the door.
     // HOME (index 0) IS the exported LETTERS object itself — the byte-freeze
     // that lets every pre-61 pin and law stand untouched.
-    ok('#3941 slice 61+62 the table law: three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT (DRAIN ≡ GAP_LIP — slice 60 kept whole; TIP and FOOT ≡ GAP_LAND — the landing deck, the pop\'s payoff; FOOT then reads deepest, its A on the pipe-floor plate at (-35,-3.8)), E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
+    ok('#3941 slice 61+62 the table law: three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT (DRAIN ≡ GAP_LIP — slice 60 kept whole; TIP and FOOT ≡ GAP_LAND — the landing deck, the pop\'s payoff; now FOOT ≡ GAP_LIP re-hung under its foot-open word and T takes the pipe-floor plate at (-35,-3.8) — #4583 B made TIP and FOOT distinct at every letter), E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
         PN61.SESSIONS.length === 3
         && PN61.SESSIONS.every((g) => g.s.map((l) => l.k).join('') === 'SKATE'
             && new Set(g.s.map((l) => `${l.x},${l.z}`)).size === 5
@@ -7502,8 +7502,9 @@ const WORDS62 = {
         && PN61.SESSIONS[0].s === PN61.LETTERS
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[0].s[1][c] === PN61.GAP_LIP[c])
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[1].s[1][c] === PN61.GAP_LAND[c])
-        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[2].s[1][c] === PN61.GAP_LAND[c])
-        && PN61.SESSIONS[2].s[2].x === -35 && PN61.SESSIONS[2].s[2].z === -3.8)
+        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[2].s[1][c] === PN61.GAP_LIP[c])
+        && PN61.SESSIONS[2].s[2].x === 5 && PN61.SESSIONS[2].s[2].z === 13
+        && PN61.SESSIONS[2].s[3].x === -35 && PN61.SESSIONS[2].s[3].z === -3.8)
     const fresh61 = S61M.makeGame(1, 'run')
     ok('#3941 slice 61 S is still earned in every layout: no session parks it inside the pickup radius of the spawn — the word always starts on the ramp, never on the pad',
         PN61.SESSIONS.every((g) => Math.hypot(g.s[0].x - fresh61.x, g.s[0].z - fresh61.z) > 1.5))
@@ -7547,11 +7548,11 @@ const WORDS62 = {
         && rides61.every((d) => d.ticks.S === stamps61[d.sd % 3] && d.order[0] === 'S')
         && stamps61[1] + 25 <= stamps61[0] && stamps61[0] + 25 <= stamps61[2],
         `TIP${stamps61[1]} DRAIN${stamps61[0]} FOOT${stamps61[2]}`)
-    ok('#3941 slice 62 THE WHOLE WORD SHIFTS: every lease stamps its own word — DRAIN 72/261/332/868/1034 (home, frozen), TIP 29/331/868/911/1034 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 102/331/868/911/1034 (the same descent, opened at the FOOT of the ramp) — seed-invariantly per layout; every letter sits at distinct moments pairwise ≥ 25 ticks apart (min pair S 30) and every letter but E moves ≥ 25 from its home tick in BOTH leases; the two drain leases share the trench descent and differ at the OPENING — instant-commit vs earned-all-the-way-down, 73 ticks apart — because letters bank only grounded and v3 flies the run-out flats: land→floor→rail→door is the descent every line shares, the ramp foot/tip is the free moment — while E holds the door at t1034 everywhere',
+    ok('#3941 slice 62+79 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 72/261/332/868/1034 (home, frozen), TIP 29/331/868/911/1034 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 102/261/332/868/1034 (the foot-open word re-hanging the drain\'s own commitments — #4583 B: FOOT and TIP are now distinct at every letter) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter, and FOOT sits ≥ 25 from TIP at every letter (73/70/536/43 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1034 everywhere',
         rides61.every((d) => Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v))
-        && [['S', 29, 72, 102], ['K', 261, 331], ['A', 332, 868], ['T', 868, 911]]
-            .every(([, ...ts]) => ts.every((a, i) => ts.slice(i + 1).every((b) => Math.abs(a - b) >= 25)))
-        && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25 && Math.abs(WORDS62[2][k] - WORDS62[0][k]) >= 25)
+        && [WORDS62[0], WORDS62[1], WORDS62[2]].every((w) => ['S', 'K', 'A', 'T', 'E'].every((a, i) => ['S', 'K', 'A', 'T', 'E'].slice(i + 1).every((b) => Math.abs(w[a] - w[b]) >= 25)))
+        && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25)
+        && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[2][k] - WORDS62[1][k]) >= 25)
         && new Set(Object.values(WORDS62).map((w) => JSON.stringify(w))).size === 3
         && new Set(rides61.map((d) => JSON.stringify(Object.entries(d.ticks).sort()))).size === 3,
         rides61.map((d) => `${d.sd}@L${d.sd % 3}:${['S', 'K', 'A', 'T', 'E'].map((k) => d.ticks[k]).join('/')}`).join(' '))
@@ -7598,9 +7599,9 @@ const WORDS62 = {
         && PN63.stationName(PN63.GAP_LAND) === 'LAND'
         && PN63.stationName({ x: 5, z: 13, y: 1.1 }) === 'LAND',
         PN63.SESSIONS.map((g) => g.s.map((L, j) => `${g.spots[j]}@${PN63.stationName(L)}`).join(' ')).join(' | '))
-    ok('#3941 slice 63 three rosters, one word: DRAIN reads S DRAIN · K LIP · A LAND · T FLOOR · E DOOR (home — K on the pop, slice 60 whole); TIP and FOOT re-sit the descent — S opens at the roll-over or is earned at the FOOT, K moves onto the LANDING (K marks a committed moment in every lease, slice 60\'s law wearing new boots), A sits FLOOR, T sits RAIL, and E holds the DOOR everywhere',
+    ok('#3941 slice 63 three rosters, one word: DRAIN reads S DRAIN · K LIP · A LAND · T FLOOR · E DOOR (home — K on the pop, slice 60 whole); TIP re-sits the descent (K moves onto the LANDING — K marks a committed moment in every lease, slice 60\'s law wearing new boots — A sits FLOOR, T sits RAIL); FOOT opens at the FOOT and re-hangs the drain\'s commitments (K LIP, A LAND, T FLOOR — #4583 B made TIP and FOOT distinct at every letter); E holds the DOOR everywhere',
         PN63.SESSIONS.map((g) => g.spots.join(' ')).join(' | ')
-        === 'DRAIN LIP LAND FLOOR DOOR | TIP LAND FLOOR RAIL DOOR | FOOT LAND FLOOR RAIL DOOR')
+        === 'DRAIN LIP LAND FLOOR DOOR | TIP LAND FLOOR RAIL DOOR | FOOT LIP LAND FLOOR DOOR')
     ok('#3941 slice 63 the card reads the lease: over seeds 0..23 leaseCallAt tags the SAME lease the word stands on (tag === sessionTagAt === SESSIONS[seed%3].tag) and prints its roster in ride order — five tokens, letter j of SKATE with station j of the pinned table, one phone-safe line ≤ 64 chars; pure seed math, replay reads the card it skate\'d on',
         Array.from({ length: 24 }, (_, seed) => {
             const c = PN63.leaseCallAt(seed)
@@ -7754,7 +7755,7 @@ const WORDS62 = {
             for (const l of lettersAt(seed)) {
                 if (s.letters[l.k] && !heads.some((h) => h.k === l.k)) heads.push({ k: l.k, t, h: s.heading })
             }
-            const tk = W62[seed % 3 === 0 ? 'T' : 'A']   // the floor bank: DRAIN letters it T, TIP/FOOT letter it A
+            const tk = W62[seed % 3 === 1 ? 'A' : 'T']   // the floor bank: DRAIN letters it T (home), TIP lettered it A (slice 62), FOOT re-hangs home's T posture (#4583 B)
             if (t === tk - 40) cross.x0 = s.x
             if (t === tk + 40) cross.x1 = s.x
             t++
@@ -7770,10 +7771,11 @@ const WORDS62 = {
         live66.every((d) => d.cross.x1 - d.cross.x0 > 2
             && (() => {
                 const g = SESSIONS[d.sd % 3]
-                const P = d.sd % 3 === 0 ? g.s[2] : g.s[1]      // previous station to the floor word
-                const F = d.sd % 3 === 0 ? g.s[3] : g.s[2]       // the floor station itself
+                const li = d.sd % 3
+                const P = li === 1 ? g.s[1] : g.s[2]      // previous station to the floor word
+                const F = li === 1 ? g.s[2] : g.s[3]       // the floor station itself
                 const orderYaw = Math.atan2(F.x - P.x, F.z - P.z)
-                return Math.abs(wrap66(orderYaw - SADDLE_YAWS[d.sd % 3][d.sd % 3 === 0 ? 3 : 2])) > 0.4
+                return Math.abs(wrap66(orderYaw - SADDLE_YAWS[li][li === 1 ? 2 : 3])) > 0.4
             })()))
     ok('#3941 slice 66 the headings are seed-invariant like the pins: same-layout seeds (19530/3/33594, 7/1, 5/2) bank at the same ticks with the same saddle headings (every entry within 1e-9) — the frozen table is a property of the lease, not of the roll; a replayed seed reads the turn it skate\'d',
         ride66(3).heads.every((h, j) => Math.abs(h - live66[0].heads[j]) < 1e-9)
@@ -7857,14 +7859,14 @@ const WORDS62 = {
         [3, 33594].every((sd) => ride67(sd).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[0].ys[j][k]) < 1e-9)))
         && ride67(1).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[1].ys[j][k]) < 1e-9))
         && ride67(2).ys.every((row, j) => row.every((v, k) => Math.abs(v - live67[2].ys[j][k]) < 1e-9)))
-    ok('#3941 slice 67 the fan is honest: it bends where the line bends and lies flat where it doesn\'t — LAND sweeps at least 0.15 rad monotone on every lease (the landing carve), RAIL sweeps at least 0.10 rad monotone on TIP and FOOT, and every row\'s deviation from the posed yaw stays inside 0.6 rad (the plate follows the line, it never spins off it)',
+    ok('#3941 slice 67 the fan is honest: it bends where the line bends and lies flat where it doesn\'t — LAND sweeps at least 0.15 rad monotone on every lease (the landing carve), RAIL sweeps at least 0.10 rad monotone on TIP (FOOT\'s word has no rail since slice 79 — its crossings are the straight drain ones), and every row\'s deviation from the posed yaw stays inside 0.6 rad (the plate follows the line, it never spins off it)',
         [0, 1, 2].every((li) => {
             const jL = SESSIONS[li].spots.indexOf('LAND')
             const row = SADDLE_ARCS[li][jL]
             const sweep = wrap67(row[4] - row[0])
             return sweep <= -0.15 && row.every((v, k) => k === 0 || wrap67(v - row[k - 1]) <= 1e-9)
         })
-        && [1, 2].every((li) => {
+        && [1].every((li) => {
             const row = SADDLE_ARCS[li][SESSIONS[li].spots.indexOf('RAIL')]
             return wrap67(row[4] - row[0]) >= 0.10 && row.every((v, k) => k === 0 || wrap67(v - row[k - 1]) >= -1e-9)
         })
@@ -7981,7 +7983,7 @@ const WORDS62 = {
         AUD68.every((rows) => rows.every((a) => a.resid <= 0.003))
         && W68(0, 'LIP').floatOld >= 0.06
         && [0, 1, 2].every((li) => W68(li, 'FLOOR').buryOld >= 0.004)
-        && [1, 2].every((li) => W68(li, 'RAIL').buryOld >= 0.004)
+        && [1].every((li) => W68(li, 'RAIL').buryOld >= 0.004)
         && readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8').includes('MESH_STEP')
         && readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8').includes('MESH_RANGE')
         && MESH_STEP === 0.8 && MESH_RANGE === 52)
@@ -7998,7 +8000,7 @@ const WORDS62 = {
         [0, 1, 2].every((li) => W68(li, 'LAND').work <= 0.001 && W68(li, 'DOOR').work <= 0.001)
         && W68(0, 'LIP').work >= 0.03
         && [0, 1, 2].every((li) => W68(li, 'FLOOR').work >= 0.015)
-        && [1, 2].every((li) => W68(li, 'RAIL').work >= 0.012))
+        && [1].every((li) => W68(li, 'RAIL').work >= 0.012))
     ok('#3941 slice 69 seats are seed math like the arcs: same-layout siblings (19530/33594, 7/1, 5/2) seat every vertex of every word to 1e-12, and wordSeatDy is deterministic (same call twice, same number) — a replayed seed hugs the same concrete it skate\'d',
         PN68.deckWordsAt(33594).every((W, j) => {
             const A = audit68(33594)[j], B = AUD68[0][j]
@@ -8127,10 +8129,10 @@ const WORDS62 = {
     const PN71 = pSrc71 === parkRaw71
         ? { SESSIONS, LETTERS, leaseMoversAt }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc71).toString('base64'))
-    ok('#3941 slice 71 the mover truth IS the table truth: DRAIN (the identity lease) has zero movers; TIP and FOOT move exactly [S,K,A,T] and never E (slice 62\'s shift, E holds the door); and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
+    ok('#3941 slice 71 the mover truth IS the table truth: DRAIN (the identity lease) has zero movers; TIP moves exactly [S,K,A,T] and never E (slice 62\'s shift); FOOT moves S only — its K/A/T re-hang the home crossings their rows already sit on (#4583 B), the chip reads [S] moved because the WORD moved even while three letters hold their posts; E holds the door everywhere; and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
         PN71.leaseMoversAt(0).every((m) => !m)
         && PN71.leaseMoversAt(1).join(',') === 'true,true,true,true,false'
-        && PN71.leaseMoversAt(2).join(',') === 'true,true,true,true,false'
+        && PN71.leaseMoversAt(2).join(',') === 'true,false,false,false,false'
         && Array.from({ length: 24 }, (_, seed) => PN71.leaseMoversAt(seed).join(',')
             === PN71.SESSIONS[seed % 3].s.map((L, j) => String(L.x !== PN71.LETTERS[j].x || L.z !== PN71.LETTERS[j].z)).join(',')).every(Boolean),
         [0, 1, 2].map((li) => PN71.leaseMoversAt(li).map((m) => (m ? '1' : '0')).join('')).join(' '))
