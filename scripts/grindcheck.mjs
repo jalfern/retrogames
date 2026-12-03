@@ -63,7 +63,8 @@ if (MUTI > -1 && !MUT) {
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
         'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
-        'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip']
+        'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip',
+        'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -4269,7 +4270,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // slice-43 note: window widened 2900→3200 — the latch grew a comment line
     // when slice 41's name-priced grab landed here; the flip pay line ran past
     // the old cut. Same probe, same window-of-record, honest plumbing.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 3200)
+    // slice-91 note: 3200→3900 — the latch grew the side block (the rail's
+    // side is recorded at its beginning, where slice 26's margins live); the
+    // margins now end ~3824 into the function. Same probe, honest plumbing.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 3900)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -9814,6 +9818,154 @@ const WORDS62 = {
     // (5) purity: the prior word lives in park.js only.
     ok('#3941 slice 89 the rider never hears the prior word: sim.js and index.jsx name no TOUR_PEAK_DEP — park.js is the one source of the fourth axis (the witness, searched and RIM lines stay byte-identical by construction — the runs above prove it)',
         !simRaw89.includes('TOUR_PEAK_DEP') && !cabRaw89.includes('TOUR_PEAK_DEP'), 'one source: park.js')
+}
+
+// ── #3941 slice 91: THE GRIND TILTS TO THE RAIL (rail-side at the latch) ──
+// Slice-90's honest gap, verbatim: "The grind rail side is presentation-baked
+// (deckRoll always +0.1), so a hand grabbed mid-grind hovers the same screen
+// rail whichever side the sim rolled." The fix has two ends: tryLatch records
+// the rail's side in the rider's frame — the sign of the skater→rail offset
+// projected on the local +z, negated (local +z = (−sin h, cos h), the exact
+// rig axis slice 90 pinned; rail on +z ⇒ side = +1) — and poseSkater leans the
+// deck's roll channel by side·LEAN (rotation.x > 0 sinks the +z edge, so the
+// edge drops toward the rail). Stall takes the same sign toward its coping.
+// Physics, RNG and scores never read side: the witness, searched and RIM pins
+// above stay byte-identical. raildead (side baked to +1), railflip (the sign
+// inverted) and railflat (the pose eats the lean) all read red.
+{
+    const simRaw91 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const artRaw91 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw91 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const BASE91 = new URL('../src/games/GrindCity/', import.meta.url).href
+    ok('#3941 slice 91 the source carries exactly two side writes and two leans (one law, two verbs)',
+        (simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length === 2
+        && (artRaw91.match(/\.side \|\| 0/g) || []).length === 2
+        && /export const GRIND_LEAN = ([0-9.]+), STALL_LEAN = ([0-9.]+)/.test(artRaw91),
+        `writes=${(simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length} leans=${(artRaw91.match(/\.side \|\| 0/g) || []).length}`)
+
+    const simSrc91 = MUT === 'raildead'
+        ? simRaw91.replaceAll('side: lat > 0 ? -1 : 1', 'side: 1')
+        : MUT === 'railflip'
+            ? simRaw91.replaceAll('side: lat > 0 ? -1 : 1', 'side: lat > 0 ? 1 : -1')
+            : simRaw91
+    const SM91 = simSrc91 === simRaw91
+        ? { makeGame, step, stateOf }
+        : await import('data:text/javascript;base64,' + Buffer.from(
+            simSrc91.replace(/from '\.\/(park|levels)\.js'/g, `from '${BASE91}$1.js'`)
+        ).toString('base64'))
+
+    // A straight, non-coping rail with room on both sides.
+    const r91 = RAILS.find((r) => r.kind !== 'coping' && Math.hypot(r.bx - r.ax, r.bz - r.az) > 4)
+    const L91 = Math.hypot(r91.bx - r91.ax, r91.bz - r91.az)
+    const ux91 = -(r91.bz - r91.az) / L91, uz91 = (r91.bx - r91.ax) / L91   // rail dir rotated +90° = local +z at travel-along-rail
+    const mid91 = (t) => ({ x: r91.ax + (r91.bx - r91.ax) * t, y: r91.ay + (r91.by - r91.ay) * t, z: r91.az + (r91.bz - r91.az) * t })
+    const latch91 = (off, alongDir) => {
+        const sim = SM91.makeGame(777, 'free')
+        sim.phase = 'play'
+        const p = mid91(0.5)
+        const h = Math.atan2((r91.bz - r91.az) / L91 * alongDir, (r91.bx - r91.ax) / L91 * alongDir)
+        sim.x = p.x + ux91 * off; sim.z = p.z + uz91 * off; sim.y = p.y
+        sim.heading = h; sim.speed = 6; sim.vy = 0; sim.lastSlope = 0
+        sim.air = true; sim.grindCd = 0
+        SM91.step(sim, { a: false, b: false, left: false, right: false, up: false, down: false }, dt)
+        return { sim, grind: sim.grind }
+    }
+    // (1) the side law, four ways around one rail: the rider-frame sign flips
+    // with the arrival side AND with the travel direction (it is the rider's
+    // frame, not the world's), never lands 0, and rides the wire.
+    const A1 = latch91(0.35, 1), A2 = latch91(-0.35, 1), A3 = latch91(0.35, -1), A4 = latch91(-0.35, -1)
+    const sideOf = (a) => (a.grind ? a.grind.side : null)
+    ok('#3941 slice 91 the latch READS THE SIDE it arrived from: on one real rail, approaching the same midpoint at equal distance from opposite sides (and each reversed) gives grinding=true with side ∈ {−1,+1}, side flips across the line, flips again across travel (the rail\'s side in the RIDER\'s frame — local +z = (−sin h, cos h) pinned by slice 90), and stateOf carries grindSide = side while grinding, 0 before it',
+        A1.grind && A2.grind && A3.grind && A4.grind
+        && sideOf(A1) === -sideOf(A2) && sideOf(A1) === -sideOf(A3) && sideOf(A2) === -sideOf(A4)
+        && [sideOf(A1), sideOf(A2), sideOf(A3), sideOf(A4)].every((s) => s === 1 || s === -1)
+        && SM91.stateOf(A1.sim).grindSide === sideOf(A1) && SM91.stateOf(A2.sim).grindSide === sideOf(A2),
+        `sides=${[sideOf(A1), sideOf(A2), sideOf(A3), sideOf(A4)].join('/')}`)
+    // geometry sign, closed: rail along +z at heading +z: skater at −x of the
+    // line (world) ⇒ rail on the rider's +x side… derive once, no magic.
+    {
+        const geo = latch91(0.35, 1)
+        const dxe = Math.cos(geo.sim.heading), dze = Math.sin(geo.sim.heading)   // rider forward
+        const latE = -(geo.sim.x - mid91(geo.grind.t).x) * Math.sin(geo.sim.heading) + (geo.sim.z - mid91(geo.grind.t).z) * Math.cos(geo.sim.heading)
+        ok('#3941 slice 91 the side sign is the offset sign, not a coin flip: for the +u approach the projected lateral offset is >0 and side = −1 (the rail sits at the rider\'s −z — dropping the −z edge is rotation.x < 0 = side·LEAN), pinned against the raw geometry of the rail the sim latched',
+            latE > 0 && geo.grind.side === -1 && Math.abs(dxe * dxe + dze * dze - 1) < 1e-9,
+            `lat=${latE.toFixed(3)} side=${geo.grind.side}`)
+    }
+    // (2) the pair mirrors: same seed, same distance, opposite sides — every
+    // grind field except side is byte-identical (side is an observer, not a
+    // participant: RNG untouched, vt/travel/name/t identical).
+    {
+        const strip = (g) => { const o = { ...g }; delete o.side; return JSON.stringify(o) }
+        ok('#3941 slice 91 side changes nothing but itself: the two mirrored latches produce grind objects byte-identical in EVERY other field (t, travel, vt, bal, drift, name, trickle) — side is an observer of the arrival, the physics and RNG never read it',
+            A1.grind && A2.grind && strip(A1.grind) === strip(A2.grind) && sideOf(A1) !== sideOf(A2),
+            `A1=${sideOf(A1)} A2=${sideOf(A2)}`)
+    }
+    // (3) old-shape tolerance: a pre-slice-91 grind (resumed pack, ghost line)
+    // carries no side — the wire must read 0, not crash, not guess.
+    {
+        const sim = SM91.makeGame(777, 'free')
+        sim.phase = 'play'
+        sim.grind = { ri: RAILS.indexOf(r91), t: 0.5, travel: 1, vt: 3, bal: 0, drift: 0, name: '50-50', trickle: 0 }
+        ok('#3941 slice 91 old lines keep their old silence: a grind without a side (a pre-slice-91 resumed sim or ghost) rides grindSide = 0 on the wire — the same default the pose reads as no lean, so old ghosts are byte-exact',
+            SM91.stateOf(sim).grindSide === 0 && !('side' in sim.grind))
+    }
+
+    // ── the pose end: the deck leans onto the side ──
+    const artSrc91 = MUT === 'railflat' ? artRaw91.replace('(s.grind.side || 0) * GRIND_LEAN', '0') : artRaw91
+    const artData91 = artSrc91.replace("import * as THREE from 'three'",
+        'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience)\.js'/g, `from '${BASE91}$1.js'`)
+    const AM91 = artSrc91 === artRaw91 ? await import('../src/games/GrindCity/art.js') : await import('data:text/javascript;base64,' + Buffer.from(artData91).toString('base64'))
+    const fakeRig91 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const grindState91 = (side) => ({ x: 0, y: 2, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: false,
+        grind: { ri: 1, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 0, name: '50-50', trickle: 0, ...(side === null ? {} : { side }) } })
+    const pose91 = (st) => { const r = fakeRig91(); AM91.poseSkater(r, st, 0.5); return r }
+    // (4) lean magnitude + sign: side·GRIND_LEAN lands on the ROLL channel
+    // (rotation.x), the pitch channel unchanged.
+    const pP91 = pose91(grindState91(1)), pN91 = pose91(grindState91(-1)), pO91 = pose91(grindState91(null))
+    ok('#3941 slice 91 the deck LEANS TO THE RAIL: a grind pose with side = +1 rolls deck.rotation.x = +GRIND_LEAN (0 < LEAN ≤ 0.3 — visible, subtle), side = −1 rolls exactly −GRIND_LEAN, and the nose-attitude pitch (rotation.z = sin·0.05 + 0.1, mirror-invariant) rides unchanged on both — a pre-91 grind (no side) sits at roll 0, byte-exact old pose',
+        AM91.GRIND_LEAN > 0 && AM91.GRIND_LEAN <= 0.3
+        && Math.abs(pP91.deck.rotation.x - AM91.GRIND_LEAN) < 1e-12
+        && Math.abs(pN91.deck.rotation.x + AM91.GRIND_LEAN) < 1e-12
+        && Math.abs(pP91.deck.rotation.z - pN91.deck.rotation.z) < 1e-12
+        && Math.abs(pP91.deck.rotation.z - (Math.sin(0.5 * 40) * 0.05 + 0.1)) < 1e-12
+        && pO91.deck.rotation.x === 0,
+        `LEAN=${AM91.GRIND_LEAN} x=${pP91.deck.rotation.x.toFixed(3)}/${pN91.deck.rotation.x.toFixed(3)}`)
+    // (5) the WHOLE silhouette mirrors: every non-roll channel byte-equal, the
+    // rig-visible sig (which carries deck.rotation whole) differs — the baked
+    // one-side grind is retired.
+    const sigNoX91 = (r) => JSON.stringify([r.g.rotation, r.deck.rotation.z, r.deck.rotation.y, r.torso.rotation, r.head.rotation.y,
+        r.brim.position, r.arms.map((a) => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
+        r.legs.map((l) => [l.scale.y, l.position.y])])
+    const sigFull91 = (r) => JSON.stringify(r.deck.rotation) + sigNoX91(r)
+    ok('#3941 slice 91 the mirrored grind READS mirrored: every channel except the roll is byte-equal across the side pair AND the old-shape rig (g, pitch, flip, torso, head, brim, arms, legs), while the full rig-visible signature differs — the side-honest lean is the only thing that moved',
+        sigNoX91(pP91) === sigNoX91(pN91) && sigNoX91(pP91) === sigNoX91(pO91)
+        && sigFull91(pP91) !== sigFull91(pN91) && sigFull91(pO91) !== sigFull91(pP91),
+        'all non-roll channels byte-equal; sig flips with side')
+    // (6) stall: same law toward the coping, on top of the shipped attitude.
+    const stallState91 = (side) => ({ x: 0, y: 2, z: 0, heading: 0, speed: 0, vy: 0, phase: 'play', manual: null, air: false, airTrick: null, grind: null, sw: false,
+        stall: { ri: 0, rt: 0.5, t: 0, bal: 0, drift: 0, trickle: 0, ...(side === null ? {} : { side }) } })
+    const sP91 = pose91(stallState91(1)), sN91 = pose91(stallState91(-1)), sO91 = pose91(stallState91(null))
+    ok('#3941 slice 91 the stall leans onto its coping too: deck.rotation.x = −0.55 + side·STALL_LEAN (0 < STALL_LEAN ≤ 0.3) — the shipped tail-in attitude holds (nose-up pitch 0.12, balance lean off), a pre-91 stall sits at exactly −0.55, and the coping-side deviation from −0.55 mirrors',
+        AM91.STALL_LEAN > 0 && AM91.STALL_LEAN <= 0.3
+        && Math.abs(sP91.deck.rotation.x - (-0.55 + AM91.STALL_LEAN)) < 1e-12
+        && Math.abs(sN91.deck.rotation.x - (-0.55 - AM91.STALL_LEAN)) < 1e-12
+        && sO91.deck.rotation.x === -0.55 && Math.abs(sP91.deck.rotation.z - 0.12) < 1e-12,
+        `STALL_LEAN=${AM91.STALL_LEAN} x=${sP91.deck.rotation.x.toFixed(3)}/${sN91.deck.rotation.x.toFixed(3)}/${sO91.deck.rotation.x.toFixed(3)}`)
+    // (7) purity: the lean lives in art.js, the wire in sim.js; the cabinet
+    // names neither — presentation stays one source per channel.
+    ok('#3941 slice 91 one source per channel: index.jsx names no GRIND_LEAN/side-lean (the cabinet just poses), and the sim never reads .side for physics (the strip-law above proved the sim objects match byte-for-byte except the recorded field)',
+        !cabRaw91.includes('GRIND_LEAN') && !simSrc91.includes('.side *') && !simSrc91.includes('.side*'), 'cabinet clean; sim writes-only')
 }
 
 if (MUT) {
