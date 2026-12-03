@@ -851,30 +851,38 @@ const SuperMarioGame = () => {
         }
 
         const drawHUD = () => {
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'
-            ctx.fillText('MARIO', 16, 14)
-            ctx.fillText(String(score).padStart(6, '0'), 16, 26)
+            // Pill-clear HUD band: the shell paints ARCADE/FEEDBACK/PAUSE/PADS
+            // chrome over the blue sky, and white text on the bright sky fought a
+            // decor cloud at y=24. A dark strip across the top of the canvas gives
+            // the HUD its own readable lane (zelda #4526 precedent); decor stays
+            // below it. Layout: MARIO+score left, spun coin + counter centre-left,
+            // WORLD+level centre, lives centre-right (its own slot, clear of both),
+            // TIME right.
+            ctx.fillStyle = '#000'
+            ctx.fillRect(0, 0, VIEW_W, 32)
+
+            ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = C.white
+            ctx.fillText('MARIO', 12, 14)
+            ctx.fillText(String(score).padStart(6, '0'), 12, 27)
+
             // coin — the HUD icon shares the world coin's 4-frame spin, so the
             // counter reads as the same object the player collects
             const cf = Math.floor(tick / 6) % 4
             const cw = [6, 3, 1, 3][cf]
-            const cx = 96 + ((6 - cw) >> 1)
-            ctx.fillStyle = C.coin; ctx.fillRect(cx, 18, cw, 8)
-            if (cw > 2) { ctx.fillStyle = C.coinDark; ctx.fillRect(cx, 20, cw - 1, 4) }
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.fillText('x' + String(coins).padStart(2, '0'), 106, 26)
+            const cx = 82 + ((6 - cw) >> 1)
+            ctx.fillStyle = C.coin; ctx.fillRect(cx, 19, cw, 8)
+            if (cw > 2) { ctx.fillStyle = C.coinDark; ctx.fillRect(cx, 21, cw - 1, 4) }
+            ctx.fillStyle = C.white
+            ctx.fillText('x' + String(coins).padStart(2, '0'), 92, 27)
+
             ctx.textAlign = 'center'
-            ctx.fillText('WORLD', 160, 14)
-            ctx.fillText(level.id, 160, 26)
-            ctx.textAlign = 'right'
-            ctx.fillText('TIME', 240, 14)
-            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 240, 26)
+            ctx.fillText('WORLD', 150, 14)
+            ctx.fillText(level.id, 150, 27)
+
             // lives — a mini Mario head in the same pixel language as drawMario
             // (hat + brim, skin face, eye, sideburn, moustache), so the counter
-            // reads as Mario rather than an abstract red blob against the sky.
-            ctx.textAlign = 'left'
-            const hx = 148, hy = 17
+            // reads as Mario rather than an abstract red blob next to the sky.
+            const hx = 178, hy = 19
             ctx.fillStyle = C.marioRed
             ctx.fillRect(hx + 1, hy, 6, 2)          // crown
             ctx.fillRect(hx, hy + 2, 8, 1)          // brim
@@ -885,8 +893,12 @@ const SuperMarioGame = () => {
             ctx.fillRect(hx + 5, hy + 3, 1, 2)      // eye
             ctx.fillStyle = C.marioShoe
             ctx.fillRect(hx + 1, hy + 6, 6, 1)      // moustache
-            ctx.fillStyle = level.bg === 'under' ? C.white : C.white
-            ctx.fillText('x' + lives, 160, 26)
+            ctx.fillStyle = C.white; ctx.textAlign = 'left'
+            ctx.fillText('x' + lives, hx + 10, 27)
+
+            ctx.textAlign = 'right'
+            ctx.fillText('TIME', 244, 14)
+            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 244, 27)
         }
 
         const centerText = (lines) => {
@@ -917,7 +929,7 @@ const SuperMarioGame = () => {
 
             // decor (behind tiles)
             if (level.decor) {
-                for (const c of level.decor.clouds) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawCloud(sx, 24) }
+                for (const c of level.decor.clouds) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawCloud(sx, 44) }
                 for (const c of level.decor.bushes) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawBush(sx, 12 * TILE) }
             }
             if (level.flagCol) { const sx = level.flagCol * TILE - cam; if (sx > -20 && sx < VIEW_W + 40) drawFlag() }
