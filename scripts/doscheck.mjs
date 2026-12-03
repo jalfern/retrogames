@@ -491,6 +491,25 @@ for (const game of games) {
     r.check(`${game}: bezel metalwork is copper-graphite, never steel blue (#4679)`,
       hardware.n >= 1 && hardware.warm === hardware.n, JSON.stringify(hardware))
   }
+  // #4683 art law (ART.md §3 "texture, not flat fills"): the DosShell cabinet's
+  // woodgrain language continues below the hinge — the control bar and the KEYS
+  // sheet are cabinet panels (the marquee rail and deck already wear the grain
+  // family). Flat black creeping back onto them = the control panel reads as
+  // generic dark-mode web under a wood cabinet (the kingsquest #4674 lesson,
+  // DosShell edition). Computed styles only; keys and canvas are untouched.
+  // Scoped to the ultimas (DosShell routes); zork's own shell owns its chrome.
+  if (game.startsWith('ultima')) {
+    const grain = await page.evaluate(() => {
+      const strips = [...document.querySelectorAll('[data-dos="pad"], [data-dos="sheet"]')]
+      return {
+        n: strips.length,
+        grained: strips.filter(el =>
+          getComputedStyle(el).backgroundImage.includes('repeating-linear-gradient')).length,
+      }
+    })
+    r.check(`${game}: control bands wear the cabinet woodgrain (#4683)`,
+      grain.n >= 1 && grain.grained === grain.n, JSON.stringify(grain))
+  }
   if (hooked) {
     const wiringSeen = await until(page, () => window.__kqTest.keysDebug().captured, bootTimeout)
     const wiring = await page.evaluate(() => window.__kqTest.keysDebug())
