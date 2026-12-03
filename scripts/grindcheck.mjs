@@ -8303,6 +8303,44 @@ const WORDS62 = {
         && !simRaw73.includes('tourFrameAt') && !simRaw73.includes('TOUR_LOOK_LIFT') && !simRaw73.includes('tourFeatK'))
 }
 
+// ── #3941 slice 74 — CHIP KICK: the chip breathes the next objective ───────
+// THPS's scoreboard never sits dead: the next earnable objective pulses in the
+// list and exactly ONE line beats. Node legislates the wiring, the tempo and the
+// legend's timing from source + seed math; grindarcdrive legs 20–21 read the
+// real DOM and measure the breath.
+{
+    const cabRaw74 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab74 = MUT === 'pulseall'
+        ? cabRaw74.replace("run74 && b.textContent === nxK71", "run74 && i71 >= 0")
+        : MUT === 'colourlie'
+            ? cabRaw74.replace("moversRun[i71] ? '#ff8a3d' : '#7dffb0'", "moversRun[i71] ? '#7dffb0' : '#ff8a3d'")
+            : MUT === 'tickerdead'
+                ? cabRaw74.replace('moversTeachT = 4  ', 'moversTeachT = 0  ')
+                : cabRaw74
+    const simRaw74 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 74 exactly one chip line breathes and it speaks THE LEASE: the run branch fires only for the arrow\'s letter after the card retires (leaseCallT <= 0 && nxK71, banked gold still wins), beats clock×5 — the slice-56 world tempo — at scale 1.00–1.14, takes its colour from moversRun, the run-cached park.leaseMoversAt(seed), and the ◇ GAP line breathes green only when the trench is next and unbanked; the tempo completes at least three full breaths inside the legend\'s 4 s ride, and sim.js never mentions moversRun, moversTeachT or nxGap74, so both pins stay byte-identical',
+        cab74.includes('leaseCallT <= 0 && nxK71 !== null && moversRun')
+        && cab74.includes('b.textContent === nxK71')
+        && cab74.includes('1 + 0.07 + 0.07 * Math.sin(clock * 5)')
+        && cab74.includes('moversRun = leaseMoversAt(vst.seed)')
+        && cab74.includes("moversRun[i71] ? '#ff8a3d' : '#7dffb0'")
+        && cab74.includes('!st.gapDone && leaseCallT <= 0 && nxGap74')
+        && cab74.includes("(0.72 + 0.28 * Math.sin(clock * 5))")
+        && 4 / ((2 * Math.PI) / 5) >= 3
+        && !simRaw74.includes('moversRun') && !simRaw74.includes('moversTeachT') && !simRaw74.includes('nxGap74'))
+    ok('#3941 slice 74 the legend teaches the card\'s language while it is on screen and then gets out of the way: ■ MOVED rides #ff8a3d and ■ HELD rides #7dffb0 (the SAME two hexes slice 71\'s letters light), the ticker arms for 4 s on the card-retire edge (ride ∈ [2.5, 8] s past the card), holds full while the card spells, and fades over 0.7 s (∈ [0.4, 1.2]); the driver can see it all: the chipKick hook reports k / gap / teach / card / movers',
+        cab74.includes('data-q="movers-ticker"')
+        && /■ MOVED<\/span>.*■ HELD/.test(cab74.replace(/\n/g, ''))
+        && cab74.includes('moversTeachT = 4')
+        && cab74.includes('leaseCallT <= 0 && moversTeachT > 0')
+        && cab74.includes('Math.min(1, moversTeachT / 0.7)')
+        && 4 >= 2.5 && 4 <= 8 && 0.7 >= 0.4 && 0.7 <= 1.2
+        && cab74.includes('chipKick: () => ({')
+        && cab74.includes('gap: screenRef.current === \'play\' && leaseCallT <= 0 && nxGap74')
+        && cab74.includes('movers: moversRun ? moversRun.map(Boolean) : null'))
+}
+
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
