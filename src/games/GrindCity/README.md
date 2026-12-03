@@ -4517,6 +4517,59 @@ settle — a card that lands late for another reason (long approach, deep
 stop) still dwells nominal. Both are measurable with the hooks this slice
 added (`near`/`cardPx`/`dwellSec`).
 
+### Slice 83 — EASE THE ARC, SEE THE SETTLE (#4616)
+
+Both slice-82 honest gaps ship here: the crane now bows to the corner it is
+flying into, and the dwell folds an approach-settle bonus on top of the
+paint arc. Presentation-only again: `sim.js` names none of it — pins
+byte-identical by law (witness 19530/t1035, searched 33594/t2894, RIM
+18970/t1238 all standing).
+
+- **Sharpness-scaled bow** (`park.tourArcBendAt/tourArcScaleAt`): the same
+  cross product the bank sign comes from, over the chord and sight lengths,
+  is sin of the corner — `scale = FLOOR + (1−FLOOR)·min(1, sin/SHARP)`
+  with `TOUR_ARC_FLOOR = 0.35`, `TOUR_ARC_SHARP = 0.5`. The three leases'
+  corners are bimodal (sin 0.83–1.0 at the arcs, ≤ 0.18 on run-ins), so
+  measured mid-leg peaks span **0.99–2.80 m** where slice 82 stamped 2.8 m
+  on every leg — straight legs still BREATHE (the floor is the slice-82 gap
+  word for word), real corners reach the full TOUR_ARC. `sin(πe)` and the
+  mesh floor untouched: segment ends stay byte-exact on the breathed poses.
+- **Settling dwell**: the approach chord between the two BREATHED poses the
+  crane just flew folds into the dwell bonus —
+  `settle = min(chord · TOUR_SET_K, TOUR_SET_MAX)` (0.002 s/m, 0.12 s cap),
+  added to the paint bonus BEFORE the band cap and the seed limiter, so the
+  clock band (0.7–1.0 s) holds and the all-arc lease still lands the limiter
+  at exactly 8.00 s. Stop 0 arrives by cut — no approach, no bonus. The
+  issue's other axis, deep retreat, is law'd out not guessed: every
+  viewpoint sits rd = 7.3 m out on all three leases, so depth adds no
+  settle variance in this build.
+- **Harness**: grindcheck ALL GREEN — the slice-82 peak law re-points at the
+  leg's OWN `TOUR_ARC × scale` (the issue's "re-point ARC82 at the table
+  instead of the constant"), the dwell law now asserts every stop EQUALS the
+  re-derived combined budget and orders on it; a new slice-83 block pins the
+  SHIPPED constants (a flattened scale or dead settle bonus reads red even
+  where slice-82 stays green). Mutants `arcbland` (FLOOR→1) and `settledead`
+  (SET_K→0) each caught; `dwelleven` re-teethed there after the order-law
+  rewrite (PN82 had gone self-consistent). grindarcdrive 41/41, zero page
+  errors: the arc witness is per-leg RATIO now (measured / this leg's
+  design — attract legs 0.99/0.99, maxDev 2.77 of 2.80), the recap flight
+  gets its own deviation leg on the ride-order table (0.99/0.99), and a
+  settle leg proves every card lands ≥ 0.15 s inside its dwell. Slice 84's
+  real-time tick (#4620, merged between this slice's first green drive and
+  its rebase) landed even the cut-in card SETTLED — drift re-measured 0.00 —
+  so probe liveness now rides the settled card size (≥ 40 px on the shipping
+  lens, near ∈ (0.40, 0.88)) and the drift tolerance stands as feed-forward
+  insurance for a lease that breaks. LEGARC 0.55 keeps margin over
+  software-rendered CI.
+
+Honest gaps left: the bow shape is symmetric `sin(πe)` — THPS2's crane peak
+leans toward the exit leg, not mid-leg; the recap flight inherits dwell
+bonuses computed on the TOUR order (its own ride-order chords are not
+re-measured — a line that rides long legs first can under-hold slightly);
+and the settle bonus is geometric prediction — the drive PROVES the dwell
+covers the measured settle, but the dwell itself doesn't feed back from the
+live camera.
+
 ### Slice 84 — THE CARD LANDS ON TIME (#3941 #4617)
 
 The oldest presentation debt on the shelf, re-listed since slice 71: every

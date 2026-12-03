@@ -565,8 +565,32 @@ export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
 // sim.js never imports any of it — both pins byte-identical BY CONSTRUCTION.
 export const TOUR_ARC = 2.8           // m of lateral bow at mid-leg (peak at e = 0.5)
 export const TOUR_ARC_LIFT = 1.0     // m of mid-leg climb — the crane crests between beats
+// #3941 slice 83 — SHARPNESS-SCALED BOW (#4616 item 1): slice 82 bowed every
+// fly leg a fixed TOUR_ARC, so a 1° bend arced like a 75° one. THPS2 eases
+// the arc with the turn. The bend the sign already reads — |cross(w, C−A)| over
+// |w|·|C−A| = sin of the corner the crane banks toward (same fallback chain:
+// next corner, else where it came from, else straight) — becomes the amplitude
+// law: scale = FLOOR + (1−FLOOR)·min(1, sin/SHARP). Measured on the three
+// leases, corners are bimodal (sin ≈ 0.83–1.0 at the arcs, ≤ 0.18 on the
+// run-ins), so SHARP = 0.5 puts every real arc at full bow and every straight
+// leg at the floor — and the floor keeps straight legs BREATHING (0.98 m of
+// bow, the slice-82 gap word for word: THPS2 never glides on a rail).
+export const TOUR_ARC_FLOOR = 0.35   // fraction of TOUR_ARC a straight leg still bows
+export const TOUR_ARC_SHARP = 0.5    // sin of the corner where the bow goes full
 export const TOUR_DWELL_MAX = 1.0    // s, the per-stop ceiling (slice-72 clock band)
 export const TOUR_DWELL_ARC_K = 0.20 // s of extra hold per radian of paint arc
+// #3941 slice 83 — SETTLING DWELL (#4616 item 2): the PAINT arc is not why
+// every card lands late. A stop flown off a long chord arrives with more lag —
+// the eased target sweeps ~50 m of park in 0.9 s on the run-in legs and the
+// lerp eats the last meters — so the card READS late even on a straight word.
+// Fold a measured-approach bonus in: chord (m) between the two BREATHED poses
+// the crane just flew, × SET_K, capped so it stays a nudge, not a second
+// dwell. (The issue's other axis — deep retreat — is law'd out here rather
+// than guessed at: the stance puts every viewpoint rd = 7.3 m out, uniform
+// across all three leases, so depth adds no settle variance this build.)
+// Stop 0 arrives by CUT (camCut, instant) — no approach, no bonus.
+export const TOUR_SET_K = 0.002      // s of extra hold per meter of fly-leg chord
+export const TOUR_SET_MAX = 0.12     // s, ceiling on the settle bonus alone
 export const TOUR_TOTAL_MAX = 8.0    // s, hard ceiling on a seed's whole tour (band top)
 // #4555 polish pass — DWELL MARGIN: the preview films a 2.4 × 0.9 m plate
 // (art.arcWordGeometry's half-extents, mirrored here as PLATE_HW/HH so the
@@ -597,11 +621,17 @@ export const TOUR_EDGE_TARGET = 0.87
 // where the word lands late" verbatim. Bonus capped so every stop stays in
 // the slice-72 clock band (0.5–1.0 s); a per-seed limiter keeps the whole
 // tour ≤ TOUR_TOTAL_MAX (8 s) even if a lease arrives all-arcs.
-const tourDwellBonuses = (li) => {
+// #3941 slice 83 — settling dwell (#4616 item 2): the paint arc and the
+// measured approach chord fold into ONE per-stop bonus, capped into the
+// slice-72 band, then slice-82's seed limiter keeps the whole tour ≤ 8 s.
+const tourDwellBonuses = (li, rows) => {
     let bonus = SESSIONS[li].s.map((_, j) => {
         const R = SADDLE_ARCS[li][j]
         const arc = R ? Math.max(...R.map(Math.abs)) : 0
-        return Math.min(arc * TOUR_DWELL_ARC_K, TOUR_DWELL_MAX - TOUR_DWELL)
+        const p = tourBreathAt(rows[j])
+        const chord = j > 0 ? Math.hypot(p.x - tourBreathAt(rows[j - 1]).x, p.z - tourBreathAt(rows[j - 1]).z) : 0   // stop 0 arrives by cut
+        const settle = Math.min(chord * TOUR_SET_K, TOUR_SET_MAX)
+        return Math.min(arc * TOUR_DWELL_ARC_K + settle, TOUR_DWELL_MAX - TOUR_DWELL)
     })
     const head = TOUR_TOTAL_MAX - TOUR_TOTAL
     const sum = bonus.reduce((t, b) => t + b, 0)
@@ -613,9 +643,8 @@ const tourPathRawAt = (seed) => {
     const li = (seed >>> 0) % SESSIONS.length
     const g = SESSIONS[li]
     const Y = SADDLE_YAWS[li]
-    const DW = tourDwellBonuses(li)
     let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
-    return g.s.map((L, j) => {
+    const rows = g.s.map((L, j) => {
         let dx = L.x - px, dz = L.z - pz
         const d = Math.hypot(dx, dz) || 1
         dx /= d; dz /= d
@@ -632,8 +661,10 @@ const tourPathRawAt = (seed) => {
         dx = -Math.sin(Y[j]); dz = -Math.cos(Y[j])
         const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK
         const cy = Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
-        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, dx, dz, cx, cy, cz, dwell: TOUR_DWELL + DW[j] }
+        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, dx, dz, cx, cy, cz }
     })
+    const DW = tourDwellBonuses(li, rows)   // #3941 slice 83 — needs the BREATHED chord
+    return rows.map((s, j) => ({ ...s, dwell: TOUR_DWELL + DW[j] }))
 }
 export const tourPathAt = (seed) => tourPathRawAt(seed).map((s) => ({ k: s.k, word: s.word, x: s.x, y: s.y, z: s.z, cx: s.cx, cy: s.cy, cz: s.cz, dwell: s.dwell }))
 
@@ -734,6 +765,24 @@ export const tourArcSignAt = (stops, j, dolly = TOUR_DOLLY) => {
     }
     return 1
 }
+// #3941 slice 83 / #4616 item 1 — the corner's SHARPNESS, same read as the
+// sign: |cross(w, Q−A)| / (|w|·|Q−A|) = sin of the angle between the chord
+// being flown and the line to the corner the crane banks toward (next pose,
+// fallback the one left, else straight = 0). tourArcScaleAt turns that into
+// the amplitude law; the sign stays tourArcSignAt's own so the slice-82
+// bank law and its arcbank mutant keep their exact teeth.
+export const tourArcBendAt = (stops, j, dolly = TOUR_DOLLY) => {
+    const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
+    const wx = B.x - A.x, wz = B.z - A.z
+    const wd = Math.hypot(wx, wz) || 1
+    const cr = (ax, az, bx, bz) => az * bx - ax * bz
+    const bendAt = (Q) => Math.min(1, Math.abs(cr(wx, wz, Q.x - A.x, Q.z - A.z)) / (wd * (Math.hypot(Q.x - A.x, Q.z - A.z) || 1)))
+    if (j + 2 < stops.length) { const b = bendAt(tourBreathAt(stops[j + 2], dolly)); if (b > 1e-6) return b }
+    if (j > 0) { const b = bendAt(tourBreathAt(stops[j - 1], dolly)); if (b > 1e-6) return b }
+    return 0
+}
+export const tourArcScaleAt = (stops, j, dolly = TOUR_DOLLY) =>
+    TOUR_ARC_FLOOR + (1 - TOUR_ARC_FLOOR) * Math.min(1, tourArcBendAt(stops, j, dolly) / TOUR_ARC_SHARP)
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const bow = Math.sin(Math.PI * e)
@@ -741,8 +790,9 @@ export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const wd = Math.hypot(wx, wz) || 1
     const px = wz / wd, pz = -wx / wd                    // horizontal perpendicular of the crane chord
     const sgn = tourArcSignAt(stops, j, dolly)
-    const x = A.x + (B.x - A.x) * e + px * TOUR_ARC * bow * sgn
-    const z = A.z + (B.z - A.z) * e + pz * TOUR_ARC * bow * sgn
+    const amp = TOUR_ARC * tourArcScaleAt(stops, j, dolly)   // #3941 slice 83 — ease the arc with the turn
+    const x = A.x + (B.x - A.x) * e + px * amp * bow * sgn
+    const z = A.z + (B.z - A.z) * e + pz * amp * bow * sgn
     let y = A.y + (B.y - A.y) * e + TOUR_ARC_LIFT * bow
     const fy = meshHeightAt(x, z) + TOUR_CLEAR
     if (y < fy) y = fy                                   // the crane flies OVER the park, always
