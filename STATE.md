@@ -1,60 +1,56 @@
-# STATE — forge board snapshot (slot a, 2026-12-03 ~00:2xZ — slice 69 SHIPPED)
+# STATE — forge board snapshot (slot a, 2026-12-03 ~01:2xZ — slice 70 SHIPPED)
 
 ## Shipped this session (slot a)
 
-- **#3941 slice 69 HUG THE DRAWN PARK — PR #4538 merged as `a78584b`.**
+- **#3941 slice 70 SMOOTH THE RIBBON — PR #4541 merged as `bf7feba`.**
   LIVE at https://jalfern.com/retrogames/grind-city (prod bundle
-  `GrindCity-BpGYSIu6.js`; internal names minify away, so attribution is the
-  merge-chain: #4538 is the only GrindCity change since slice 68's
-  `kUCvo_Re`). The paint now answers to the surface the player SEES:
-  `park.meshHeightAt(x,z)` reconstructs buildPark's own 0.8 m triangulation —
-  same grid, same d–b diagonal, constants shared through `MESH_STEP`/
-  `MESH_RANGE` which `art.buildPark` imports (seat and renderer can't drift)
-  — and `wordSeatDy`'s solve seats `meshHeightAt + CLEAR` instead of
-  `parkHeight + CLEAR`. **Measured first at 0.05 m:** the slice-68 analytic
-  hug buried FLOOR −4.5 mm UNDER the drawn pipe on every lease, RAIL −4.5 mm
-  on two, LIP −23 mm at the wall, and floated LIP +66 mm at the kicker crest
-  — the ladder's fine-grid option died to that measurement; mesh seating lands
-  0.00 mm at every vertex AND between them. Rigid centre pose byte-untouched
-  (position on parkHeight+0.05, chord tilt, yaw); anchor pays only the
-  centre's drawn-sag correction (±1 mm convergence, ≤20 mm, bit-exact 0 on
-  plaza flats by construction). Seats stay seed math (1e-12 siblings); sim.js
-  never mentions seats/mesh — witness 19530/t1035 + searched 33594/t2894
-  byte-identical. Harness: grindcheck ALL GREEN — WORDS69 laws re-anchored
-  (hug ≤3 mm vs mesh over 15 words × 130 points with the slice-68 mirror
-  inline proving the old target's float/burial; anchor=corridor law; mesh
-  purity on sim.js; honesty + seed-math stand). Mutants `seatoff`/`seatlift`/
-  `seatchord` 3/3/1 red, NEW `meshrevert` caught 2 red. grindarcdrive 9/9
-  (page resid law now vs `meshHeightAt`: TIP/LAND/FLOOR/DOOR 0.0000, RAIL
-  0.0001), zero page errors; shots /tmp/forge/grindmesh-{floor,rail}.png.
-  eslint + 3 scoped gates + build green; merged on the first forge-merge pass.
+  `GrindCity-zEmgHy3n.js`; slice 69's was `BpGYSIu6` — attribution is the
+  merge-chain). The ladder asked whether the 0.08 rad row steps read as
+  facets on phones; measured first (rule 8): YES, marginally — the plate's
+  drawn boundary turned up to 5.25° at row joints with 9.1 mm sag
+  ≈ 2 device px of dog-leg at 5 m on a DPR-2 phone (worst over 15 words ×
+  both sides). Fix = MORE STATIONS: `art.resampleDevs` re-times the SAME
+  five measured ARC_D headings (piecewise-linear in v, clamped beyond the
+  outer stations exactly like the old corners) onto `RIBBON_ROWS = 15` row
+  centres. 15 chosen because its 0.06 m pitch lands rows 1/4/7/10/13
+  EXACTLY on the measured stations — the finer ribbon passes through every
+  measurement (±1e-9 m / ±1e-9 rad) and invents nothing between them (no
+  new extrema). Edge now 1.63°/1.19 mm = 0.28 px — sub-pixel everywhere.
+  Quadratic joints stay parked (measurement says unnecessary; splines would
+  overshoot station-exactness). park.js table byte-untouched (WORDS67
+  stands); rigid pose + slice-69 hug + wipe + both pins byte-identical;
+  sim.js never mentions resampleDevs/RIBBON_ROWS/ARC_D. Harness:
+  grindcheck ALL GREEN +3 WORDS70 laws (smoothness ≤0.032 rad/≤2 mm with
+  the shipped 5-row mirror inline at 5.24°; station-exact + monotone +
+  flat-stays-flat; wiring + sim purity). Mutants `ribhold` 2 / `ribflat` 1
+  / `ribrows` 2 all red. grindarcdrive 10/10 — new leg reads each live
+  plate's 16-point right boundary off page geometry (kink 1.70°, sag
+  1.26 mm), zero page errors; shots /tmp/forge/grindarc-{land,rail}.png.
+  eslint + 3 scoped gates + build green; merged on the first forge-merge
+  pass.
 
 ## Next on the ladder (#3941 stays open — multi-stage flagship)
 
-Slice 70 candidates live on #3941 (ship comment has the list):
+Slice 71 candidates live on #3941 (ship comment has the list):
 
-1. Ribbon smoothness: whether the 0.08 rad row steps read as facets on
-   phones (measure first; more stations or quadratic joints follow).
-2. K↔GAP-arrow lip share + TIP/FOOT station shares — both need a NEW
+1. K↔GAP-arrow lip share + TIP/FOOT station shares — both need a NEW
    driven line; the big lift the ladder should price before starting.
-3. Preview flight of the stations (THPS camera tour) — parked until the
-   cheap juice is done.
-4. Park-wide the mesh still chords features at 0.8 m; the paint now follows
-   it faithfully, so any future mesh refinement should re-seat by itself
-   (wordSeatDy reads the shared constants) — fine-grid stays parked until a
-   ribbon/step measurement asks for it.
+2. Preview flight of the stations (THPS camera tour) — rows-as-quads fell
+   off the perceptual list this slice, so the tour is now the next visible
+   thing; still parked only behind (1).
+3. Cheap juice: run-start callout tying the K/A/T/E chip to the lease shift
+   (slice 62 gap); pulse the station paint when its letter is next.
 
 ## Lanes / housekeeping
 
 - Main checkout detached at `origin/main` (worktrees-only). Slot-a worktree
-  `~/Dev/retrogames-forge-grind-city-hugmesh` left detached at origin/main
-  post-merge; dev server on 5173 stopped via `scripts/devstop.sh`.
+  `~/Dev/retrogames-forge-grind-city-ribbonsmooth` left detached at
+  origin/main post-merge; dev server on 5173 stopped via `scripts/devstop.sh`.
 - Rule 4 posture: game code shipped this session — loop not stalled.
 - No new jonq this slot (slice was measurement-decided, no taste calls).
-- Harness gotcha (cost one fake-green run): grindcheck's mutant flag is
-  `--mutate <name>` (argv:30); an unknown flag like `--mutant=x` parses as
-  NO mutant and prints ALL GREEN. Unknown-name rejection would be a ~5-line
-  guard if a future lane gets bitten twice.
+- grindarcdrive is now 10/10 (was 9/9) — the 10th leg is slice 70's page
+  boundary law; STATE/README in prior slices quoting 9/9 refer to the old
+  leg count.
 
 ## Open questions (links only per #605)
 
