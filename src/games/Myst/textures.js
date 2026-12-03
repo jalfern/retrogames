@@ -61,7 +61,7 @@ export function texNoise(size, oct, seed, palette, opts = {}) {
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
 export const PAL = {
-  rock: (v) => mix([38, 34, 40], [150, 140, 128], v),
+  rock: (v) => mix([92, 74, 60], [168, 160, 142], v),
   stoneD: (v) => mix([30, 33, 40], [104, 108, 116], v),
   wood: (v) => mix([44, 26, 14], [138, 92, 50], v),
   plank: (v) => mix([70, 44, 24], [164, 118, 68], v),
