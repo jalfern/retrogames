@@ -313,6 +313,45 @@ section('attract (rule 6)')
     ok(/<AttractMessage\b[^>]*messages=\{MESSAGES\}/.test(block), 'rules ride the cycling <AttractMessage>')
     ok(/bg-black\/[45]\d/.test(block), 'the attract dims the demo')
 }
+
+// ------------------------------------------------------------- motion rule 2 ----
+// ART.md rule 2 (#4660): everything that moves animates — and the two climbers
+// ARE this game's subject. Their paint block must carry a deterministic pose
+// phase (goldens can pin the frames) and live poses for stride, hoist, tuck
+// and flail. Static sprite = the audit goes red.
+section('motion (rule 2)')
+{
+    const jsx = readFileSync(new URL('../src/games/IceClimber/index.jsx', import.meta.url), 'utf8')
+    const loop = jsx.slice(jsx.indexOf('const ANIM ='), jsx.indexOf('for (let i = parts.length'))
+    ok(/for \(const c of gs\.climbers\)/.test(loop), 'the climber paint loop exists')
+    ok(/const ANIM = Math\.floor\(gs\.tick \/ 6\) % 2/.test(loop), 'sprite pose rides a deterministic tick-driven 2-frame phase')
+    ok(!/Math\.random/.test(loop), 'the sprite loop is deterministic — frame goldens can pin it')
+    ok(/const striding = c\.grounded && lp != null && Math\.abs\(c\.x - lp\.x\) > 0\.0005/.test(loop), 'stride detects motion against the last frame (walk pose is live)')
+    ok(/hoisting/.test(loop) && /rising/.test(loop) && /flailing/.test(loop), 'hoist, tuck and flail poses exist — climb, jump and fall all animate')
+}
+if (MUT) {
+    const jsxPath = new URL('../src/games/IceClimber/index.jsx', import.meta.url).pathname
+    const jsxOrig = readFileSync(jsxPath, 'utf8')
+    const motionMutants = [
+        ['the sprite phase freezes to one frame', jsxPath, jsxOrig,
+            'const ANIM = Math.floor(gs.tick / 6) % 2', 'const ANIM = 0'],
+        ['the fist jitters with Math.random again', jsxPath, jsxOrig,
+            'ctx.fillRect(-2 + (Math.floor(gs.tick / 4) % 2 ? 3 : -3), -26, 4, 5)',
+            'ctx.fillRect(-2 + (Math.random() > 0.5 ? 3 : -3), -26, 4, 5)'],
+        ['the stride pose is dead (walk looks like stand)', jsxPath, jsxOrig,
+            'const striding = c.grounded && lp != null', 'const striding = false && c.grounded && lp != null'],
+    ]
+    for (const [name, path, orig, from, to] of motionMutants) {
+        if (!orig.includes(from)) { ok(false, `motion mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `motion mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
+}
 if (MUT) {
     const jsxPath = new URL('../src/games/IceClimber/index.jsx', import.meta.url).pathname
     const copyPath = new URL('../src/games/IceClimber/attract.js', import.meta.url).pathname
