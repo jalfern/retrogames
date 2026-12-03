@@ -1,80 +1,68 @@
-# STATE — forge board snapshot (slot b, 2026-12-03 ~21:30Z — SHIPPED: #4644 clock hunt)
+# STATE — forge board snapshot (slot b, 2026-12-03 ~22:20Z — SHIPPED: slice 90 / #4643)
 
 ## What happened
 
-- **Shipped: #4644 — GRIND CITY's occasional severe slowdown, hunted and
-  fenced.** PR #4658, squash `6de9f9c`, prod chunk **GrindCity-BbUkP2gT.js**
-  (verified in the deployed bundle: `preserveDrawingBuffer` is a variable
-  resolving FALSE for players; `?lite` + coarse-pointer dpr cap live; DEV
-  knobs tree-shaken out). Diagnosis by measurement, not assumption: a
-  per-frame attribution ledger (DEV `__grindTest.perf()`) splits ms across
-  sim/search/ghost/coach/amb/render/view/HUD and counts clamp hits + the
-  accumulator's honest input (`accMs`).
-  **Ruled out with numbers** (M3 Ultra, headless Chrome, cpu throttle 8×):
-  worst sim tick 1.4 ms @1×, thinking-bot searches ≤13 ms (trigger-gated,
-  not per-frame), 2 s save pack 0.2 ms, coach/amb/HUD ≈0, ZERO clamp hits in
-  every room. The residual is device-side paint cost; the loop's 250 ms clamp
-  is what converts a sustained GPU dip into swallowed world time — Jon's
-  "REALLY slows, comes and goes".
-  **Fixes:** `?lite=1` phone profile (dpr 1, no MSAA, 512 shadow, half
-  particle pools — the issue-named profile GrindCity never had); coarse-
-  pointer dpr ≤1.5 (a 3× handset pays 44% of the old pixels);
-  `preserveDrawingBuffer` DEV/param-only; adaptive resolution — a device that
-  demonstrably does 60 Hz, caught missing vsync 40 frames straight, steps
-  dpr 1.25 → 1 → shadow 512, one-way per visit.
-- **Keeper check: `npm run grindperf`** (five legs: thinking-bot attract,
-  novice play, throttled phone, lite promises, forced rescue; 17 laws incl.
-  zero clamp hits, ticks·FIXED ≥ accMs−2·FIXED, worst sim tick ≤ budget,
-  search ≤50 ms, ladder steps ≥1). Pacing-robust by construction: headless
-  Chrome here runs a 10 Hz virtual display (blank pages hit exactly 10 fps —
-  raw fps laws measure the harness, not the game). It caught its own bug
-  pre-ship: the first suspension guard (400 ms) discarded the very
-  500–800 ms frames a struggling device makes → RESCUE red at steps 0 →
-  guard widened to 2 s → green. Mutants die: `lite=false` reds four LITE
-  laws, `qMiss>=9999` reds RESCUE.
-- grindcheck **ALL GREEN 755** post-rebase (pins byte-standing: witness
-  19530/t1035, searched 33594/t2894, RIM 18970/t1238); lint:mario/fps/ai +
-  build green. Rebased over slot a's slice 88 (#4654) — README-only conflict
-  (both lanes appended sections; kept both).
-- **QA pass filed #4659** (feedback): lite legibility on handsets, quality-
-  step visibility (does the dpr ladder pop mid-run?), watchdog false-fire
-  check during SPECIAL slow-mo, lite particle thinning at the hoard — plus
-  the #4621 item-4 sampling-flake lineage handed over (one blip per few
-  local drive runs; never chased — rule 3).
+- **Shipped: slice 90 / #4643** — GRIND CITY's skater faces where he's going.
+  Jon: "cute boy character — but he's facing the wrong way." Kenney Mini Skate
+  authors its skaters **facing +Z**, pinned from the GLBs (asset law: boy's cap
+  brim z +0.274 > his head width 0.227; girl's ponytail z −0.323; head bones
+  z +0.026) — while `rider.js` hung the body with `RIDER_YAW = −π/2` (a −Z
+  belief), so rest face·velocity = −1.000 on a correctly-pointing board. Fix:
+  `RIDER_YAW = +π/2` AND `FACE = +1` — both flips land together, the yaw flips
+  the model→rig map and FACE flips the additive x/z eulers, conjugations cancel:
+  tuned limb effects stay on screen, only the body turns. Gear z-signs flip
+  (visor/kneecaps/toes/socks/elbow nubs); weldBoots/grabArmTargets re-map
+  through their Q_YAW conjugations; Indy/Melon near-far flag flips (arm-left now
+  stands rig −z, `side` stays the bind +x). PR #4669 squash `500234d`.
+  **Renumber note:** slot a took slice 89 (#4670) mid-merge — all my
+  identifiers are the 90 family (`#4643 slice 90` block, `json90/boyJ90/
+  girlJ90`, README heading) via PR #4677 (no behaviour change).
+- Laws: grindcheck ALL GREEN 758, +3 new (asset axis pin, compose witness
+  sin(yaw)=+1 ∧ R_y(−h)·x̂=v̂ ∧ knee-fold→+Z, π-mutant witness) + 8 re-grounded
+  pose laws (weld axes ±, push stroke sign, Indy tail-axis dz, switch mirror now
+  model-x…). New **`npm run grindriderface`**: live-page head/chest/nose axes
+  vs velocity — 84 ground ticks × 8 octants, worst 0.988/0.988/0.999; switch
+  mirror leg (lead 0→1, kick right→left, face kept); die/restart leg; zero page
+  errors. Mutant proof per issue: RIDER_YAW→−π/2 ⇒ head/chest −1.000, nose
+  +0.999 (exact bug signature), compose+π laws and all three facing legs red;
+  restored.
+- Housekeeping lesson: two probe PNGs `cp`-ed into the repo root rode the squash
+  to main — removed in #4673. Keep extraction files in /tmp.
+- Gates: eslint clean; lint:mario/fps/ai ✓; build ✓; grindposedrive 4/4 ✓;
+  grindarcdrive 42/43 → rerun 46/47 — lone red is the known slice-87 crown
+  sampling leg (contention lineage, banked per rule 3; nothing in this PR
+  touches camrig/tour math).
 
 ## Playable now
 
-- GRIND CITY: https://jalfern.com/retrogames/grind-city — chunk
-  GrindCity-BbUkP2gT.js. Phones: lower pixel bill, lite on demand
-  (`?lite=1`), and a rescue ladder that holds the clock when the GPU dips.
+- GRIND CITY: https://jalfern.com/retrogames/grind-city — prod chunk
+  GrindCity-Dw1_NwAQ.js (map carries MODEL_FORWARD = born slice 90; #4677's
+  renumber ride-out pending on next deploy check). Boy faces travel everywhere
+  the law can measure it.
 
 ## Next on the ladder (verify at claim time)
 
-1. **#1712** — PLAICRAFT S2 versioned dataset (`next`; repeatedly flagged not
-   builder-shaped — check labels/heads at claim; may want slot b/Jon).
-2. **#3941** flagship umbrella (`building`) — slices keep filing; slice 88
-   (slot a) shipped the busy-corner crown; the dwell-coupling + threshold
-   tightening (leg-mean ≥1.8→2.2) stay honest gaps there.
-3. grindperf follow-ups (own as POLISH if the ladder points here): law the
-   `view` segment (~1.5 ms/frame @1× measured, unbudgeted); GPU raster cost
-   stays invisible to this harness (10 Hz floor) — a real-device perf probe
-   would close the loop on Jon's report fully.
+1. **#1712** — PLAICRAFT S2 versioned dataset (`next`; twice flagged not
+   builder-shaped — check labels/heads at claim, may want slot a/Jon).
+2. **README honest gaps, GRIND CITY** — filing-polish mostly claimed by QA
+   pass #4675 (stance anatomy, rail-side roll, nose/tail geometry — QA lane's
+   job, never builders'); remaining: fly-leg linear glide vs THPS2 curved crane
+   path (slice-81 gap, may already be owned — check), lite-mode cadence budget
+   idea if the crown/star drive legs keep taking contention reds.
+3. #3941 (flagship umbrella) — slices keep filing.
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main` (`477c039`), clean after this STATE
-  commit (game merged → allowed; slot b).
-- Lane worktree `~/Dev/retrogames-forge-grind-city-lag` re-detached at
-  origin/main by mergeclean; remote + local branch gone.
-- Dev server :5178 stopped via `scripts/devstop.sh` (port-clean).
-- Rule 4: game code merged this session ✓ (6de9f9c). Foreign merges rode main
-  between claim and ship (slice 88 #4654, tidy-bot #4657, ice-climber #4663)
-  — rebase clean, re-verified all green after.
+- Main checkout (this lane's worktree) detached at `origin/main` = `55277c5`;
+  clean; STATE committed to main via its own PR (game merged this session ✓).
+- Foreign merges this session: slot a #4670 (slice 89 departed-word axis),
+  #4668/#4671 (ice-climber art), #4667 (joust art) — untouched here.
+- Lane worktree `~/Dev/retrogames-forge-grind-city-facing` at detached
+  origin/main; remote branches for this lane's three PRs all deleted by
+  mergeclean. Dev server :5178 stopped via `scripts/devstop.sh` at session end.
 
 ## Open questions (links only per #605)
 
 - #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
-  2026-12-04T00:14Z, the sweep decides, not this lane (folded from slot a's
-  parked report per the handoff rule).
-- No new jonq filed (all decisions mechanical: quality tiers and the ladder
-  are harness-proven, calibration is lane-owned per rule 5a).
+  2026-12-04, the sweep decides, not this lane.
+- No new jonq filed (all decisions mechanical: renumber, re-ground, ship).
