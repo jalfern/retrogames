@@ -5086,3 +5086,75 @@ Honest gaps left:
 - The stall leans its deck to the coping but not its body —
   g.rotation.z still reads only the balance meter; a shoulder-drop
   pass would pair the deck's roll with the body's.
+
+## #3941 slice 92 — THE DEPARTING WORD LEARNS ITS WEIGHT
+
+Slice-89's honest gap, taken verbatim: "DEP_K mirrors DWELL_K/2 rather than
+being learned from the lease geometry". It learns now. The doctrine behind the
+prior-word axis was sound — a word just held at the departure stop delays the
+take-off, so its leg crests later — but its *strength* was a belief: half the
+arrival axis, because "the arrival is what the beat waits for". A prior word
+can only push the shot by how much of the shot it actually occupies. The tour
+clock holds each stop its `dwell`, then flies a fixed `TOUR_FLY` of eased
+travel, so a word's share of a median leg's screen time is
+
+`dwell / (dwell + TOUR_FLY)`
+
+measured off the SAME lease median the arrival axis already divides by
+(`TOUR_DWELL_REF` = 0.827 s over 15 stops; `TOUR_FLY` = 0.9 s). The departure
+axis is therefore the arrival axis DISCOUNTED by that share:
+
+`TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K × TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)`
+`= 0.10 × 0.4789 = 0.047889`
+
+Zero new constants — the whole value is computed at load from data the axis
+already reads. The "half" doctrine becomes *emergent*: a word's share is always
+< 1, so `DEP_K < DWELL_K` for any park by construction, and belief's 0.05 was
+right to within 4% — geometry signs it rather than replaces it. The learning
+RESPONDS: `f(d) = DWELL_K·d/(d+TOUR_FLY)` is strictly increasing across the
+clock band, so a park repainted with longer holds learns a stronger prior
+(f(cap) = 0.0526 > belief's 0.05 — geometry can now out-vote the doctrine it
+used to encode), and a quick-stop park learns a weaker one, with no code
+change.
+
+Everything else stands. Same per-leg term
+`+ DEP_K·(departure dwell/median − 1)`, same `[MIN, MAX]` band, same median,
+same sign law, RUN_V untouched, park.js is still the one source. The shift off
+belief pays on every off-median departure leg with sign −(dwell − median) but
+stays ≤ 4.41e-4 — a refinement, not a repaint — and the floor bells are
+byte-invariant: recomputing every leg's pre-clamp sum at learned K and at
+belief's 0.05 pins the IDENTICAL set of 24 legs at MIN (the vote-change is
+smaller than the distance any sleeping leg sits from the clamp edge), so the
+drive's anchors and slice-85's constant bells never felt it. The witness,
+searched and RIM lines stay byte-identical by construction (the crane is
+presentation; the sim never hears it).
+
+**Harness:** grindcheck +6 SLICE92 laws — derived equality (K equals
+DWELL_K × share with the median re-measured HERE off the lease table,
+byte-for-1e-12); the half-mirror retired (K ≠ DWELL_K/2 *exactly*, with the
+emergent doctrine bounds 0 < K < DWELL_K and a sane share band); no-belief
+source purity (exactly one learned definition on disk, no numeric DEP_K
+literal anywhere — the hand-set half cannot silently return); clamp-set
+byte-invariance across the whole 24-seed domain (learned-vs-belief floors
+identical, each pinned leg reads MIN through the module); the live discount
+with sign + whisper bound (≤0.001); and responsive learning across the clock
+band. The slice-89 law wording was amended in place (doctrine → learned
+discount), its assertions were already bounds and survived untouched. Mutants:
+`depbelief` (K re-baked to 0.05) dies 4 red, `depstale` (learned from
+TOUR_DWELL's base instead of the median) dies 3 red; `depdead`/`depflip`
+re-verified 3/3. All green: 778 laws. Live: grindposedrive 4/4, grindhold 6/6,
+zero page errors; grindarcdrive 46/47 — the lone red is the known slice-87
+crown-sampling leg (#4621 item 4 family, banked per rule 3: my delta on q̂ is
+≤7e-4, two orders under that lens's ~0.05 run-to-run lag noise).
+
+Honest gaps left:
+- The share is one park-wide number: each leg still votes the prior word with
+  the SAME learned gain; whether the discount deserves to ride the leg's own
+  dwell-share (saturating per leg: `DWELL_K·(d/(d+fly) − ref-share)`) stays
+  parked — a bigger behavioural change than this calibration slice.
+- DEP_K still assumes dwell *is* attention: nothing yet models that a word
+  already re-taught on the card (slice 71's MOVED/HELD) needs less hold time
+  on the second look.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing — the contention era is exactly why that gate
+  exists.
