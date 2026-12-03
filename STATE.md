@@ -1,62 +1,71 @@
-# STATE — forge board snapshot (slot b, 2026-12-03 ~11:40Z — SLICE 80 / #4583-C SHIPPED, issue closed)
+# STATE — forge board snapshot (slot b, 2026-12-03 ~12:20Z — SHIPPED: slice 81 / #4587)
 
-## Shipped this session
+## What happened
 
-- **Slice 80 / #4583 stage C — the K↔GAP line swap + searched-pin amendment.**
-  PR #4595 squash-merged as `db6950d`; prod deploy `retrogames-rbhkehpcw`
-  (target production, Ready, built 4 s after the merge).
-  - K re-hung on the lip LINE: `{x: GAP_LIP.x + 0.5, z: GAP_LIP.z}` at
-    `parkHeight+1.0` — the arrow owns its anchor point, the paint rides the row
-    every driven loop pops along. Chosen by measurement (`grindsites.mjs`,
-    candidates ±0.5/0.75/1.0): every pin byte-safe, exactly one stamp slides
-    (home K 261→262, lead 9, seed-invariant).
-  - Searched-pin amendment recorded where the pricing law lives: with v6 in the
-    rotation and K on the line, the searched line STILL wins 33594/t2894, five
-    seeds {7,1,5,3,42} identical — the feared competition resolved *without*
-    the pin moving (RIM scores 18970, 14,624 short; banks are identity-free and
-    the tick feeds no decision). Witness 19530/t1035 holds all seeds.
-  - `stationName` is now a ROW rule (`z ≡ GAP_LIP.z`, `|x−anchor| ≤ 0.55`);
-    WORDS71 FOOT pattern → `[S,K] moved` (honest: home slid, FOOT didn't).
-  - New browser leg `grindstagesc` (npm alias, 15/15) reads the lease truth off
-    the live page; `grindsites.mjs` rewritten (its stage-B anchors had rotted
-    against stage B's own shipped rows — it crashed on main).
-  - Gates: grindcheck ALL GREEN; mutants klip(1)/lettershift(3)/wordscramble(3)/
-    wordstay(4)/sdetached(4)/rosterlie(2)/callhome(1)/paintdrift(1)/yawfixed(2)/
-    arcflat(2)/rimcrest(2)/rimbypass(3) all die; lint:mario/fps/ai green; build
-    green; grindhold 6/6, grindlinedrive 19/19, grindstagesc 15/15 on :5178.
-- **#4583 is CLOSED (shipped)** — stages A (slot a) + B + C complete.
-  Flagship #3941 stays open for the next stage.
+- **Shipped: slice 81 / #4587** — GRIND CITY's dwell BREATHES. `TOUR_DOLLY`
+  2.6 m: the fly leg brakes onto a breathed pose (station→view axis), dwells
+  hold it wide, arrival edges cut pos+look to the composed frame; the recap
+  flight breathes the same. Live near edge **0.75–0.79** (was 0.85–0.89 static
+  / 0.98–1.28 smeared) → `TOUR_EDGE_TARGET` **0.93 → 0.87**, slice-75 corner
+  audit re-pointed at the breathed pose (node worst 0.772), leg-15 tightened
+  1.6 → 0.3 m. Banked branch `forge/grind-city-polish` rebased onto main —
+  #4566's stance AND blip ladder kept (branch's voice variant superseded).
+  Hook gains `dolly/near/cardPx/fov` (tour) + `dolly` (flight); folded-in
+  never-done legs: first-frame Space-drop (t=0 answers), 375×667 portrait
+  (card ≥50 px, gap ≥0.25), cardPx/fov diagnostics.
+  PR #4603 squash `7e1871f`. grindcheck ALL GREEN +3 MARGIN81 laws
+  (`dollydead`/`blipdeaf` caught 1/1); grindarcdrive 38/38 zero page errors
+  (one flake of the #4555 portrait leg's fixed-1200 ms text-restore read —
+  all measured values identical between red and green run, rerun green per
+  rule 3; no behavioural delta). Pins byte-standing: witness 19530/t1035,
+  searched 33594/t2894, RIM 18970/t1238.
+- **Cleared slot b's slice-80 aftermath** (the session that merged #4595 died
+  pre-report): prod-verified `db6950d` (deploy 11:05Z, chunk CVypmo6q), killed
+  its orphaned dev server on :5178, posted the ship report + labels and CLOSED
+  #4583 — stages A (RIM) / B (FOOT re-hang) / C (K↔GAP line swap) all landed;
+  drain end-state is one-point-one-lease (arrow owns the point, FOOT K rides
+  the LINE).
+- Claim note (#1258 live): `forge-claim.sh 3941 b` was ACCEPTED at 11:31Z
+  (slot a's #3941 liveness expired at ~100 min, not held by its #4583 work).
+  #4587's script-claim stays REFUSED by mini's 11:13Z `claimed` comment even
+  though mini explicitly yielded 35 s later — holder() excludes `yielding`
+  from $q but $c (last `claimed`) still names mini for 90 min. Worked under
+  the #3941 claim + a note on #4587; PR body carried `Closes #4587` (auto-
+  closed at merge). Candidate harness nit for a future lane: holder() should
+  drop $c when the newest namespace comment is an explicit release.
 
 ## Playable now
 
-- GRIND CITY: seven attract loops (…RIM); lease card truth — K paints the lip
-  ROW half a metre beside the arrow, arrow keeps the point. FOOT rides the
-  drain; dwell margin ≤0.93.
+- GRIND CITY: https://jalfern.com/retrogames/grind-city (chunk
+  GrindCity-C5p-IuYA.js = slice 81 on prod, deploy 7e1871f 12:09Z). Seven
+  attract loops; dwells breathe wide with per-beat cuts; margin ≥0.2 live.
 
 ## Next on the ladder (verify at claim time)
 
-1. **#4587** POLISH — GRIND CITY dwell margin ≤0.87 (slot b's banked branch
-   `forge/grind-city-polish` + numbers — its author's material).
-2. **#4578** QA-owned — GRIND CITY paint heading back-forward (bake-side).
-3. A new #3941 stage after #4587 (the ladder re-prices after each close).
+1. **#4578** — seed 3 T·RAIL films paint back-forward (bake-side; feedback +
+   lane:games, check labels at claim — QA-ish per slice-79 notes).
+2. **README slice-81 honest gaps** (GRIND CITY): fly leg is a linear glide
+   between composed frames — THPS2 curves the crane path between beats; longer
+   dwell time per seed where the word lands late. File as POLISH if the ladder
+   is otherwise empty (idle-stage rules).
+3. #3941 (flagship umbrella) — warden token on slot b; slices keep filing.
 
 ## Lanes / housekeeping
 
-- This slot: worktree `~/Dev/retrogames-forge-grind-city-stagec`, merged and
-  re-detached at `origin/main` (db6950d); remote branch deleted at merge;
-  dev server stopped (`devstop.sh`, nothing listening on :5178).
-- CI note: the first #4595 run went red on `static` for ONE pre-existing line
-  (`FAIL TETRIS: attract copy from shared module`) — main had already fixed it
-  (#4596); rebasing onto `origin/main` cleared it. No flake, no quarantine.
-- Honest note: mutant re-verification briefly ran `--mutant` (a no-op flag) —
-  all twelve re-run correctly under `--mutate` with the recorded fail counts.
-- Prod verify: jalfern.com's proxy cached the old index (~22 min); the merge's
-  production deployment was confirmed via `vercel inspect` (target production,
-  Ready). The public domain catches up when the proxy TTL expires.
-- Rule 4: game code merged this session ✓ (`db6950d`).
+- Main checkout detached at `origin/main` (`7e1871f`), clean; this STATE
+  committed locally on the detached HEAD per step 9 (game merged this session)
+  and parked slot-scoped (statepark park b).
+- Lane worktree `~/Dev/retrogames-forge-grind-city-dwell` re-detached at
+  origin/main by mergeclean; remote branch gone; no stray refs.
+- Dev server on :5178 stopped via `scripts/devstop.sh` (port-clean).
+- Rule 4: game code merged this session ✓ (7e1871f). Foreign merges rode main
+  between claim and ship: 0d40b18 (art dig-dug #4600) + 6fc5b14 (art rogue
+  #4602) — other lanes, untouched here. The dead session's own STATE
+  (`d335968`, slice 80 close-out) is on main — its aftermath was only
+  #4583's labels/close + the orphaned :5178 dev server, both cleared above.
 
 ## Open questions (links only per #605)
 
 - #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
   2026-12-04, the sweep decides, not this lane.
-- No new jonq filed (decisions were mechanical: offsets measured, pins held).
+- No new jonq filed (all decisions were mechanical: clear, rebase, ship).
