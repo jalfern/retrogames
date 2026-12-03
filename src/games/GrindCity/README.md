@@ -4160,6 +4160,26 @@ ground at 0.05 m, the analytic hug still
   beat/pulse proofs (headless frames straddle KICK_T windows), and gate letter
   evidence on the letter still being UP — the attract bot banks letters
   mid-dwell on slow frames, and a banked collapse is not a missing pulse.
+- **#3941 slice 74 — CHIP KICK** (cheap-juice rung): the scoreboard breathes
+  with the run, not just the card. After the lease card retires, the chip box
+  for the NEXT letter beats clock×5 (the slice-56 world tempo, scale 1.00–1.14)
+  in its lease truth colour — MOVED #ff8a3d / HELD #7dffb0 from a run-cached
+  `park.leaseMoversAt(seed)` (`moversRun`, refreshed on seed change), and the
+  ◇ GAP line beats green instead when the trench is the last job — exactly one
+  objective line ever pulses, and it is the one the arrow names (drive leg 20
+  measures the DOM: one box in the mover palette, text == hook `k`, colour ==
+  movers[k], breath swing ≥ 0.04; measured 240 samples, swing 0.140). Legend
+  line `■ MOVED · ■ HELD` (data-q `movers-ticker`, the same two hexes) rides
+  full through the card's spell, holds 4 s past the retire edge, fades 0.7 s,
+  dies — teach WHILE the colours are on screen, then get out of the way.
+  `chipKick` hook (k/gap/teach/card/movers) for the legs; sim.js never hears
+  any of it, both pins byte-identical. Mutants `pulseall` (pulse every unbanked
+  box), `colourlie` (swap the mover colours), `tickerdead` (never arm) all 1/1.
+  Harness calibration (advisory legs, poll-grid honesty): the two slice-71 t5
+  windows were (0.95, 1.02] with a 110 ms poll — samples land exactly ON 0.950
+  on software-rendered frames, so the bound is now [0.90, 1.02] (still ≥ 0.2 s
+  above the 0.70 fade); slice-73's `vis.length >= 2` raced the attract bot
+  banking letters mid-dwell and is ≥ 1 (stop ORDER stays legislated at leg 18).
 - **Honest gaps left**: the tour only runs on the attract (mid-run replays
   keep the chase cam); low-third framing lets a big painted plate's near edge
   kiss the bottom of the frame at dwells (the card and word still read; a
