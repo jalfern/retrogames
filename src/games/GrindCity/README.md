@@ -4919,3 +4919,44 @@ therefore bind the JS/clock budget, and GL waste is cut by construction, not
 by pixel-perfect proof); `pres/view` ≈ 1.5 ms/frame @1× is measured but not
 yet lawed; the lite dpr floor (1.0) still renders above 640×426 CI shots if a
 phone-sized viewport is asked for full quality.
+
+## #4643 slice 89 — the skater faces where he's going
+
+Jon: "cute boy character — but he's facing the wrong way." The Kenney Mini
+Skate pack authors its skaters **facing +Z** — pinned from the GLBs, not from
+memory (asset law): the boy's cap brim protrudes to z +0.274, past his own
+head width (|x| ≤ 0.227); the girl's ponytail trails at z −0.323; both head
+bones sit at z +0.026, in front of the spine. `RIDER_YAW` was −π/2 (a
+−Z-facing assumption), so the body rode backwards on a correctly-pointing
+board. The fix rotates the whole hang: `RIDER_YAW = +π/2` (model +Z → rig +x
+= velocity by poseSkater's `g.rotation.y = −heading`) and `FACE = +1` (the
+grammar lives in the pack's +Z-forward author space, matching its own
+header). Both flips land together, so every tuned LIMB effect on screen is
+preserved (the yaw flips the model→rig map; FACE flips the additive x/z
+eulers; the two conjugations cancel) — only the body turns to face travel.
+Gear z-signs flip with it (helmet visor, kneecaps, toes, socks, elbow nubs:
+they were authored against the old mapping); `weldBoots`/`grabArmTargets`
+re-map automatically through their Q_YAW conjugations; the INDY/MELON near/far
+rail flag flips because `arm-left` now stands on rig −z while `side` remains
+the bind-space measurement (+x).
+
+Laws: grindcheck carries the asset axis pin, the compose witness
+(sin(RIDER_YAW)=+1, R_y(−h)·x̂ = v̂, knee-fold toward +Z) and the π-mutant
+witness; 8 older pose laws re-grounded to the +Z-forward space (the pair
+`facedrive` numbers prove both configs fold the same ON SCREEN — a −π/2 rerun
+is byte-mirror in limb channels, face-flipped in world space).
+`npm run grindriderface` drives the LIVE page: head/chest/nose axes read from
+the real three.js chain over ≥25 grounded ticks with the heading swept ≥4
+octants must satisfy head·v̂ > 0.9, chest·v̂ > 0.9, nose·v̂ > 0.99; switch
+stance mirrors lead-arm/kick-leg and keeps the face law. The π-mutant
+(RIDER_YAW back to −π/2) drives head/chest to −1.000 while the nose stays
++0.999 — the exact shipped bug — and dies on all three facing legs.
+
+Honest gaps (filed to the polish pass, not fixed here):
+- `sw` is the grammar mirror, not an anatomical stance: real "regular" is
+  left-foot-forward with hips open; here both stances stand square on the deck
+  and only the lead/kick assignment flips.
+- The grind rail side is presentation-baked (deckRoll always +0.1), so a hand
+  grabbed mid-grind hovers the same screen rail whichever side the sim rolled.
+- Board nose/tail remain symmetric geometry; the nose axis the law proves is a
+  convention (+x), which is fine for facing but won't survive a kicktail look.
