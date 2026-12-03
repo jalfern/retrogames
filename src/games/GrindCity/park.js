@@ -577,6 +577,43 @@ export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
     return { k: s.k, word: s.word, letter: frac(s.y + TOUR_LETTER_FLOAT), wordF: frac(s.y) }
 })
 
+// ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ──────────────────────
+// The attract tour (slice 72) is FREE: every visitor flies all five stations
+// before touching the board. This is the same crane grammar spent on the run
+// the player ALREADY rode: stops = the letters they actually banked, in the
+// order they banked them (the run's ride record, recap.js). One honest change
+// to the crane rule: the approach vector stands on the line the player rode,
+// not the lease's nominal order — the viewpoint sits TOUR_BACK past the stop
+// along the vector from the PREVIOUS RIDDEN stop (the first stop measures from
+// DROPIN_CREST, where every run starts), so the camera revisits each trick
+// from the side the line came in on. Stations, words, heights and the clear-
+// air floor are the tour's own table (subset BY CONSTRUCTION: a stop here is
+// tourPathAt's row for the same k, station untouched). Order entries the park
+// doesn't carry are dropped, repeats ignored — the sim already fires each
+// letter once, this is just belt-and-braces. Empty/one-stop tables can't fly
+// (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
+// ride math: the sim never sees any of it — both pins byte-identical.
+export const recapPathAt = (seed, order) => {
+    const byK = {}
+    for (const s of tourPathAt(seed)) byK[s.k] = s
+    const seen = {}
+    const out = []
+    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
+    for (const k of (Array.isArray(order) ? order : [])) {
+        const st = byK[k]
+        if (!st || seen[k]) continue
+        seen[k] = true
+        let dx = st.x - px, dz = st.z - pz
+        const d = Math.hypot(dx, dz) || 1
+        dx /= d; dz /= d
+        px = st.x; pz = st.z
+        const cx = st.x + dx * TOUR_BACK, cz = st.z + dz * TOUR_BACK
+        const cy = Math.max(st.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
+        out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx, cy, cz })
+    }
+    return out
+}
+
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
 // per-vertex seating for a word plate. Slices 64–67 posed each plate as a
 // RIGID plane: centre on parkHeight + CLEAR, attitude from the coarse ±0.6 m

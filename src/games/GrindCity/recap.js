@@ -17,8 +17,16 @@
 export const RECAP_MAX_LINES = 24       // the card lists the latest rungs…
 export const RECAP_MAX_TRICKS = 16      // …and each line shows its last moves
 
+// #3941 slice 75 — the RIDE RECORD. `letter:k` fires the tick a station is
+// actually banked (once per letter, the sim's own first-bank gate), so the
+// drained stream IS the ride order — no clock, no position, no trust. The
+// recap flight (park.recapPathAt) flies exactly these stops, in this order.
+// ≤5 entries by construction (five letters, dedup kept here anyway so a junk
+// stream can't grow it). Still zero deps, still invisible to the sim.
+export const LETTER_KEYS = 'SKATE'
+
 export function newRecap() {
-    return { cur: [], curN: 0, lines: [], bestAir: null, banked: 0, bankTricks: 0 }
+    return { cur: [], curN: 0, lines: [], bestAir: null, banked: 0, bankTricks: 0, ridden: [] }
 }
 
 // One tick of the player's run: the drained events, plus the air observation
@@ -52,6 +60,9 @@ export function foldRecap(r, events, air) {
                 const a = { tier: String(air.tier ?? 'AIR'), rise: air.rise, pts: Number.isFinite(air.pts) ? air.pts : 0 }
                 if (!r.bestAir || a.rise > r.bestAir.rise || (a.rise === r.bestAir.rise && a.pts > r.bestAir.pts)) r.bestAir = a
             }
+        } else if (e.startsWith('letter:')) {
+            const k = e.slice(7)
+            if (LETTER_KEYS.includes(k) && k.length === 1 && !r.ridden.includes(k)) r.ridden.push(k)
         }
     }
     return r
@@ -65,7 +76,7 @@ export function recapSummary(r) {
     for (const l of r.lines) {
         if (!best || l.pts > best.pts || (l.pts === best.pts && l.n > best.n)) best = l
     }
-    return { lines: r.lines.length, banked: r.banked, bankTricks: r.bankTricks, bestLine: best, bestAir: r.bestAir }
+    return { lines: r.lines.length, banked: r.banked, bankTricks: r.bankTricks, bestLine: best, bestAir: r.bestAir, ridden: r.ridden.slice() }
 }
 
 // Merge consecutive repeats for display: two KERRYTs in a row become one chip.
