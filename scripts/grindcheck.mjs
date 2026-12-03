@@ -1028,7 +1028,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /at\.flipRot \|\| 0\) \* Math\.PI \/ 180/.test(rdRaw)
         && /s\.grind\.grab\) \? \(s\.grind\.grabT \|\| 0\)/.test(rdRaw))
 
-    // ── #4643 slice 89 — THE FACING LAW: the skater looks where he's going ──
+    // ── #4643 slice 90 — THE FACING LAW: the skater looks where he's going ──
     // Jon: “cute boy character — but he's facing the wrong way.” The pack's
     // authored forward is +Z (pinned from the assets below); the old
     // RIDER_YAW = −π/2 hung the body backwards on the rig. Three legs, all
@@ -1046,11 +1046,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         return { min: a.min, max: a.max }
     }
     const json89 = (p) => { const b = readFileSync(new URL(p, import.meta.url)); return JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString('utf8')) }
-    const boyJ89 = json89('../public/models/characters/skater-boy.glb')
-    const girlJ89 = json89('../public/models/characters/skater-girl.glb')
-    const boyHead = headBounds(boyJ89), girlHead = headBounds(girlJ89)
-    const boyHeadNode = boyJ89.nodes.find(n => n.name === 'head').translation
-    const girlHeadNode = girlJ89.nodes.find(n => n.name === 'head').translation
+    const boyJ90 = json89('../public/models/characters/skater-boy.glb')
+    const girlJ90 = json89('../public/models/characters/skater-girl.glb')
+    const boyHead = headBounds(boyJ90), girlHead = headBounds(girlJ90)
+    const boyHeadNode = boyJ90.nodes.find(n => n.name === 'head').translation
+    const girlHeadNode = girlJ90.nodes.find(n => n.name === 'head').translation
     ok('#4643 the pack faces +Z — the boy\'s cap brim protrudes ahead of his own head width (max z +0.274 > |x| 0.227), the girl\'s ponytail trails behind it (min z −0.323 < −|x|), and both heads sit forward of the spine (head-bone z +0.026) — the authored forward axis is pinned from the GLBs, not from memory',
         boyHead.max[2] > 0.25 && boyHead.max[2] > boyHead.max[0] + 0.02
         && girlHead.min[2] < -0.30 && girlHead.min[2] < -girlHead.max[0] - 0.05
