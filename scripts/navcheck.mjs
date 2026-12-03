@@ -68,8 +68,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import GameChrome from ${JSON.stringify(join(root, 'src', 'components', 'GameChrome.jsx'))}
 export const render = (path) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><GameChrome /></MemoryRouter>)
+export const renderTheme = (path, theme) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><GameChrome theme={theme} /></MemoryRouter>)
 `, '.navcheck-B.mjs')
-const { render } = await import(B)
+const { render, renderTheme } = await import(B)
 
 const GAME_ROUTES = ['/', '/mario', '/mario-classic', '/pong', '/tetris', '/raccoon-heist']
 for (const path of GAME_ROUTES) {
@@ -80,6 +81,43 @@ for (const path of GAME_ROUTES) {
 for (const path of ['/games', '/games-classic', '/games-v2', '/forge']) {
     const html = render(path)
     ok(!html.includes('data-nav='), `${path}: no chrome buttons (not a game)`)
+}
+
+// --- layer B2: desktop side chevrons (#4688) ---------------------------
+// At cabinet-scale widths the centred machine used to leave flat black bands
+// and the fixed pills floated on void. The rails must exist ONLY at desktop
+// width, must carry texture + screws (ART.md §3, no flat fills), must never
+// eat input, and the dark pills must speak the cabinet language (copper
+// keyline + ivory ink) instead of generic white-on-black glass.
+// renderToStaticMarkup runs useState initializers, so a window stub with
+// matchMedia is enough to render at a chosen width; effects never run.
+const renderWide = (width, path = '/mario', theme = 'dark') => {
+    globalThis.window = {
+        innerWidth: width,
+        matchMedia: (q) => ({
+            matches: Number(q.match(/min-width:\s*(\d+)px/)?.[1] || 0) <= width,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        }),
+    }
+    const html = renderTheme(path, theme)
+    delete globalThis.window
+    return html
+}
+{
+    const html = renderWide(1440)
+    ok((html.match(/data-chrome="side-rail"/g) || []).length === 2, 'desktop (1440): two side rails (left + right)')
+    ok(html.includes('z-[45]') && html.includes('pointer-events-none'), 'rails sit below the pills and never eat input')
+    ok((html.match(/repeating-linear-gradient/g) || []).length >= 4, 'rail woodgrain: two angled grain layers per rail (texture, not flat fill)')
+    ok((html.match(/data-chrome="rail-screw"/g) || []).length === 4, 'two machined screws per rail')
+    ok(html.includes('border-[#4c3a22]') && html.includes('text-[#e8d5ae]'), 'dark pills wear the cabinet copper keyline + ivory ink')
+    const light = renderWide(1440, '/mario', 'light')
+    ok((light.match(/data-chrome="side-rail"/g) || []).length === 2 && light.includes('#c9b48d'), 'light theme gets the blond-wood chevron with a warm keyline')
+    ok(light.includes('text-black border-black/25'), 'light pills keep their ink (nothing to brighten)')
+    for (const w of [420, 760, 1100]) {
+        ok(!renderWide(w).includes('data-chrome="side-rail"'), `${w}px: no rails (phone/tablet frame stays edge-free)`)
+    }
+    ok(!renderWide(1440, '/games').includes('data-chrome="side-rail"'), 'showcase keeps the full-bleed grid (rails are game-route only)')
 }
 
 // --- layer C: the synthetic '?' speaks both pause dialects -------------

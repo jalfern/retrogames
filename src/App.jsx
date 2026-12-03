@@ -110,7 +110,7 @@ function GameRoute({ game }) {
   return (
     <PadContext.Provider value={pad}>
       <GamepadBridge secondAction={padButton(pad)?.code} extraButtons={extraButtons} />
-      <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} />
+      <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} theme={game.theme} />
       <Suspense fallback={<LoadingCard />}>
         <Component />
       </Suspense>
