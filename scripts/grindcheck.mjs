@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -60,7 +60,8 @@ if (MUTI > -1 && !MUT) {
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
-        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse']
+        'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
+        'camsfront', 'cranedive', 'tourskip']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8157,6 +8158,81 @@ const WORDS62 = {
     ok('#3941 slice 71 the driver can see it: the deckPaint hook exposes the breath channel g (rounded material green) and a leaseSpell hook reports the live reveal (n, kick, movers) — the legs measure what the player sees instead of trusting the wiring',
         cab71.includes('g: Math.round(d.mesh.material.color.g * 100) / 100')
         && cab71.includes('leaseSpell: () => ({ n: spellN'))
+}
+
+// ── #3941 slice 72 — PREVIEW FLIGHT: the park tour before the board ────────
+// THPS2 flies you over the park before it hands you the board. tourPathAt
+// is that flight as pure seed math: five stops AT the lease's own stations
+// (lettersAt coords — tour == steered == painted), each crane viewpoint
+// standing TOUR_BACK behind the station along its approach vector (the
+// slice-65 rule; DROPIN_CREST opens it), lifted TOUR_UP and floored at
+// parkHeight+TOUR_CLEAR. Behind is what makes the WORD read from the air:
+// the plate's text-up IS the ride heading, so back along that line is the
+// face of the word. Node pins the table, the geometry laws, the door, the
+// clock and the wiring+purity; grindarcdrive legs 14–16 see it fly.
+{
+    const parkRaw72 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc72 = MUT === 'camsfront'
+        ? parkRaw72.replace('const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK', 'const cx = L.x - dx * TOUR_BACK, cz = L.z - dz * TOUR_BACK')
+        : MUT === 'cranedive'
+            ? parkRaw72.replace('Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)', 'L.y')
+            : parkRaw72
+    const PN72 = pSrc72 === parkRaw72
+        ? { tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc72).toString('base64'))
+    const same72 = (a, b) => Math.abs(a - b) < 1e-9
+    const stops72 = (sd) => PN72.tourPathAt(sd)
+    ok('#3941 slice 72 the tour flies THE LEASE, not a postcard: over seeds 0..23 every stop sits exactly on lettersAt(seed) (coords byte-equal, k = S-K-A-T-E, word = the roster name), the path is deterministic across calls and across seed+3k — pure seed math, a replayed seed flies the same park it skate\'d',
+        Array.from({ length: 24 }, (_, sd) => {
+            const T = stops72(sd), S = PN72.lettersAt(sd), g = PN72.SESSIONS[sd % 3]
+            return T.length === 5 && T.every((s, j) => s.k === 'SKATE'[j] && s.word === g.spots[j]
+                && same72(s.x, S[j].x) && same72(s.y, S[j].y) && same72(s.z, S[j].z))
+                && JSON.stringify(stops72(sd)) === JSON.stringify(T)
+                && JSON.stringify(stops72(sd + 3)) === JSON.stringify(T)
+        }).every(Boolean))
+    let dist72 = true, read72 = true, high72 = true
+    for (let sd = 0; sd < 3; sd++) {
+        const T = stops72(sd)
+        let px = PN72.DROPIN_CREST.x, pz = PN72.DROPIN_CREST.z
+        for (const s of T) {
+            let dx = s.x - px, dz = s.z - pz
+            const d = Math.hypot(dx, dz); dx /= d; dz /= d
+            px = s.x; pz = s.z
+            if (!same72(Math.hypot(s.cx - s.x, s.cz - s.z), PN72.TOUR_BACK)) dist72 = false
+            if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN72.TOUR_BACK * 0.99) read72 = false
+            if (s.cy < s.y + PN72.TOUR_UP - 1e-9 || s.cy < PN72.parkHeight(s.cx, s.cz) + PN72.TOUR_CLEAR - 1e-9) high72 = false
+        }
+    }
+    ok('#3941 slice 72 the crane stands where the word READS: on all three leases every viewpoint sits TOUR_BACK m PAST its station down the ride line (the runway-marking grammar the slice-64 bake paints for — the word\'s face looks back at the traffic it directs, so the tour frames it from ahead, looking back at the trick), and the body hovers TOUR_UP above the station AND keeps TOUR_CLEAR of clear air over the ground it films (the adaptive floor lifts views over rims automatically) — never inside the concrete',
+        dist72 && read72 && high72)
+    const E72 = [0, 1, 2].map((sd) => JSON.stringify((({ x, y, z, k, word }) => ({ x, y, z, k, word }))(stops72(sd)[4])))
+    const S72 = [0, 1, 2].map((sd) => JSON.stringify(stops72(sd)[0]))
+    ok('#3941 slice 72 the door holds and the opening moves: stop 5 is E / THE DOOR at one identical STATION pose on every lease (slice 62\'s law — the tour always ends at the exit blast; its crane view may shift with the feed leg, FLOOR-routed vs RAIL-routed, but the door itself never moves), while stop 1 differs in station AND viewpoint across the three leases — the preview re-teaches where the word lives, exactly like the lease itself',
+        new Set(E72).size === 1 && new Set(S72).size === 3)
+    ok('#3941 slice 72 the clock reads five words: 0.5–1.0 s dwell per stop, 0.6–1.2 s eased travel, TOUR_TOTAL = 5·DWELL+4·FLY inside 5–8 s — the whole park reads before anyone thinks about tapping',
+        PN72.TOUR_DWELL >= 0.5 && PN72.TOUR_DWELL <= 1.0 && PN72.TOUR_FLY >= 0.6 && PN72.TOUR_FLY <= 1.2
+        && same72(PN72.TOUR_TOTAL, 5 * PN72.TOUR_DWELL + 4 * PN72.TOUR_FLY)
+        && PN72.TOUR_TOTAL >= 5 && PN72.TOUR_TOTAL <= 8,
+        `total=${PN72.TOUR_TOTAL}s`)
+    const cabRaw72 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab72 = MUT === 'tourskip'
+        ? cabRaw72.replace('                dropTour()\n                if (c === \'ArrowLeft\'', '                if (c === \'ArrowLeft\'')
+        : cabRaw72
+    const simRaw72 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 72 the cabinet flies it and the sim never hears: the tour arms on mount and at every toAttract (fresh seed each plaza visit), any attract key drops it while keeping its job (skip law — the dropTour sits at the TOP of the attract key branch, before cycleMode/startGame), dropping out cuts the lens (camCut), the flight eases with smoothstep on the view-loop clock with the STATION as the camrig subject, the chip names each stop, the hook reports the card\'s own clock — and sim.js never mentions any of it, so both pins stay byte-identical',
+        cab72.includes('armTour(sim.seed)') && (cab72.match(/armTour\(sim\.seed\)/g) || []).length >= 2
+        && cab72.includes('dropTour()') && cabMatchSkip(cab72)
+        && cab72.includes("const wantMode = tour ? 'tour' : replayMode")
+        && cab72.includes('camCut = 1 }') && cab72.includes('u72 * u72 * (3 - 2 * u72)')
+        && cab72.includes('if (tour && tHit72) skTmp.copy(tL72)')
+        && cab72.includes('data-q="tour-chip"') && cab72.includes('tour: () => ({ on: tourLive')
+        && !simRaw72.includes('tourPathAt') && !simRaw72.includes('tourStops') && !simRaw72.includes('TOUR_'))
+    function cabMatchSkip(src) {
+        const i = src.indexOf("if (screenRef.current === 'attract') {")
+        return i > -1 && src.slice(i, i + 400).includes('dropTour()')
+    }
+    ok('#3941 slice 72 the driver can see the flight: the tour hook reports on / card-clock t / stop index / dwell / the stop names / the seed it is flying — legs bind expectations to the seed the tour actually armed, not to the URL',
+        cabRaw72.includes('seed: tourSeed,') && cabRaw72.includes('stops: tourStops ? tourStops.map'))
 }
 
 if (MUT) {

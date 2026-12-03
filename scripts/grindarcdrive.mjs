@@ -21,7 +21,7 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const r = new Report('grindarcdrive')
@@ -283,6 +283,84 @@ r.check('restart is a fresh slate with the fan still bent: letters cleared, plat
         && !!ra5 && ra5.sp.t > 0.95 && ra5.sp.t <= 1.02 && truthR(ra5) && kickR > 1.05
         && oneBreathR && dipROK,
         `lit=${rl.length} t5=${ra5 ? ra5.sp.t : '—'} kick=${kickR.toFixed(2)} ${dipR.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
+}
+
+// #3941 slice 72 — PREVIEW FLIGHT, legs 14–16. The attract opens with the
+// crane tour of the lease (park.tourPathAt): five stations, letter order,
+// dwell so the word reads. The card clock is the tour's own (like the
+// slice-71 spell) — legs measure ON it, never on wall time.
+const tour = () => page.evaluate(() => window.__grindTest.tour())
+const chipTour = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-q="tour-chip"]')).opacity)
+const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    let curSeed = null, prevI = -1, mono = true, formOK = true, nearOK = true
+    let minClear = 99, names = [], shot = false
+    const t0 = Date.now()
+    let done = false
+    while (!done && Date.now() - t0 < 150000) {
+        const s = await tour()
+        if (!s.on) { done = true; break }
+        if (s.seed !== curSeed) { curSeed = s.seed; prevI = -1; names = [] }   // plaza cycled: watch the newest flight
+        if (s.i !== prevI) {
+            if (prevI >= 0 && s.i !== prevI + 1) mono = false
+            prevI = s.i
+            names.push(s.stops[s.i])
+            if (s.stops.join(',') !== EXPECT72(s.seed)) formOK = false
+        }
+        const c = await page.evaluate(() => window.__grindTest.camPos())
+        minClear = Math.min(minClear, c.clear)
+        const segT = 0.7 + 0.9
+        const localP = s.t - s.i * segT
+        if (s.dwell === 1 && localP > 0.42) {
+            const stop = tourPathAt(s.seed)[s.i]
+            if (Math.hypot(c.x - stop.cx, c.y - stop.cy, c.z - stop.cz) > 1.6) nearOK = false
+        }
+        if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
+        if (names.length >= 3) break
+    }
+    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 1.6 m of the table viewpoint, and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
+        names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
+        `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
+}
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.waitForFunction(() => window.__grindTest.tour().on && window.__grindTest.tour().i >= 1, { timeout: 90000 })
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(() => !window.__grindTest.tour().on, { timeout: 5000 })
+    // the chip fades on the NEXT view-loop frame — headless runs the card at
+    // single-digit fps (slice-71 lesson), so wait on the presentation clock,
+    // don't assume the paint already happened.
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-q="tour-chip"]')).opacity === '0', { timeout: 8000 }).catch(() => {})
+    const s15 = await tour()
+    const st15 = await state()
+    const chip15 = await chipTour()
+    r.check('#3941 slice 72 skip law, arm 1: a lobby key mid-flight kills the tour AND keeps its own job — still on the attract (mode key, no drop-in), tour off, the tour chip dark',
+        !s15.on && st15.screen === 'attract' && chip15 === '0',
+        `on=${s15.on} screen=${st15.screen} chip=${chip15}`)
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 10000 })
+    const s15b = await tour()
+    r.check('#3941 slice 72 skip law, arm 2: the next tap drops straight in — Space after a skipped tour starts the run with the tour still off (no swallowed, no delayed input)',
+        !s15b.on)
+}
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.waitForFunction(() => window.__grindTest.tour().on, { timeout: 15000 })
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 10000 })
+    const s16a = await tour()
+    await page.evaluate(() => window.__grindTest.teleport({ timeLeft: 0.05 }))
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'over', { timeout: 30000 })
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'attract', { timeout: 10000 })
+    const s16 = await tour()
+    r.check('#3941 slice 72 tap-through and re-arm: Space on a live tour drops in immediately (tour off in play); returning to the plaza after a finished run re-flies the tour at stop 1 of the NEW lease the plaza armed',
+        !s16a.on && s16.on && s16.i === 0 && s16.t < 0.6 && s16.stops.join(',') === EXPECT72(s16.seed),
+        `play-off=${!s16a.on} back=${s16.on}@${s16.t} seed=${s16.seed}`)
 }
 
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)

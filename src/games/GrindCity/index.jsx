@@ -2412,10 +2412,6 @@ const GrindCityGame = () => {
                         <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        {/* #3941 slice 72 — tour chip: the preview flight names
-                            each station as the crane arrives — the lease read
-                            aloud, one stop at a time, centre-top, amber */}
-                        <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
@@ -2469,6 +2465,10 @@ const GrindCityGame = () => {
                 )}
                 {screen === 'attract' && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        {/* #3941 slice 72 — tour chip: the preview flight names
+                            each station as the crane arrives — the lease read
+                            aloud, one stop at a time, centre-top, amber */}
+                        <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3401 rider chip — names the attract style, pulses +
                             flashes on commits while the searcher thinks. */}
                         {/* #3401 rider chip — names the attract style, pulses +
