@@ -13,6 +13,7 @@
 //
 // Prereqs: `npm install`, a running `npm run dev`.
 
+import { readFileSync } from 'node:fs'
 import { opt, requireDevServer, launch, openMario, openGame, Report, URL_DEFAULT } from './lib/harness.mjs'
 
 const args = process.argv.slice(2)
@@ -118,6 +119,51 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     r.check('gamepad present while playing (touch)', playing >= 1, `found=${playing}`)
     await phone.screenshot({ path: 'scripts/.shots/mariocheck-pad.png' }).catch(() => {})
     await phone.close()
+}
+
+// 9. Chrome-clear law (#4646): the scoreboard's first column must start on
+//    canvas past whatever the DOM chrome pills (ARCADE / FEEDBACK column) cover,
+//    and the TIME column must end clear of the right pills — projected at the
+//    page's own scale, so a viewport/scale change that buries the HUD fails
+//    here instead of shipping. Static floor guards the constants themselves.
+{
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    const hud = await page.evaluate(() => {
+        const g = window.__marioTest.hudGeom()
+        const b = document.querySelector('canvas').getBoundingClientRect()
+        const s = Math.min(b.width / g.viewW, b.height / g.viewH)
+        const ox = (b.width - g.viewW * s) / 2, oy = (b.height - g.viewH * s) / 2
+        const names = ['ARCADE', 'FEEDBACK', 'PAUSE', 'PADS', 'WATCH']
+        const band = { top: b.top + oy, bottom: b.top + oy + 31 * s }
+        const over = [...document.querySelectorAll('a,button')]
+            .filter(e => names.includes(e.textContent.trim()) && e.getBoundingClientRect().width > 0)
+            .map(e => e.getBoundingClientRect())
+            .filter(r => r.bottom > band.top && r.top < band.bottom)
+        const mid = b.left + b.width / 2
+        const leftR = over.filter(r => r.left < mid).map(r => r.right)
+        const rightL = over.filter(r => r.left >= mid).map(r => r.left)
+        return {
+            hudLeftPx: b.left + ox + g.hudLeft * s,
+            chromeRightPx: leftR.length ? Math.max(...leftR) : 0,
+            hudRightPx: b.left + ox + g.hudRight * s,
+            pillLeftPx: rightL.length ? Math.min(...rightL) : 1e9,
+            scale: +s.toFixed(2),
+        }
+    })
+    r.check('scoreboard clears the chrome pill column (#4646)',
+        hud.hudLeftPx - hud.chromeRightPx >= 4,
+        `hudLeft=${Math.round(hud.hudLeftPx)} chromeRight=${Math.round(hud.chromeRightPx)} scale=${hud.scale}`)
+    r.check('TIME column clears the right pills (#4646)',
+        hud.pillLeftPx - hud.hudRightPx >= 4,
+        `hudRight=${Math.round(hud.hudRightPx)} pillLeft=${hud.pillLeftPx >= 1e9 ? 'none' : Math.round(hud.pillLeftPx)} scale=${hud.scale}`)
+}
+{
+    const src = readFileSync(new URL('../src/games/SuperMario/index.jsx', import.meta.url), 'utf8')
+    const m = src.match(/const HUD_LEFT = (\d+), HUD_RIGHT = (\d+)/)
+    r.check('HUD gutter constants (#4646): HUD_LEFT >= 52, HUD_RIGHT <= 210',
+        !!m && +m[1] >= 52 && +m[2] <= 210, m ? `HUD_LEFT=${m[1]} HUD_RIGHT=${m[2]}` : 'constants not found')
 }
 
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})

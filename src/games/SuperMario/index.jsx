@@ -2050,35 +2050,40 @@ const SuperMarioGame = () => {
             ctx.fillStyle = C.coinDark; ctx.fillRect(x + (6 - w) / 2, y + 2, Math.max(1, w - 1), 4)
         }
 
+        // Scoreboard columns live in [HUD_LEFT, HUD_RIGHT]. The left gutter is
+        // the width the DOM chrome pills (ARCADE / FEEDBACK column) reach over
+        // the canvas top-left at laptop scale (~3.4x on 1280x720: ~48 local px);
+        // HUD_RIGHT keeps TIME off the DOM WATCH pill zone (#4646 — mariocheck
+        // measures the pills live and pins both edges).
+        const HUD_LEFT = 56, HUD_RIGHT = 206
         const drawHUD = () => {
             // Dark scoreboard strip (NES look) so text/icons stay legible over
-            // parallax clouds and tiles. Kept off the DOM WATCH pill's top-right
-            // zone: TIME column ends at x=206.
+            // parallax clouds and tiles.
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, VIEW_W, 31)
             const white = C.white
             ctx.font = 'bold 10px monospace'
-            // MARIO + score (left)
+            // MARIO + score (left, clear of the chrome pills)
             ctx.fillStyle = white; ctx.textAlign = 'left'
-            ctx.fillText('MARIO', 8, 13)
-            ctx.fillText(String(score).padStart(6, '0'), 8, 25)
+            ctx.fillText('MARIO', HUD_LEFT, 13)
+            ctx.fillText(String(score).padStart(6, '0'), HUD_LEFT, 25)
             // coin icon + count
-            ctx.fillStyle = C.coin; ctx.fillRect(58, 17, 6, 8)
+            ctx.fillStyle = C.coin; ctx.fillRect(HUD_LEFT + 40, 17, 6, 8)
             ctx.fillStyle = white
-            ctx.fillText('x' + String(coins).padStart(2, '0'), 68, 25)
-            // WORLD + level (center)
+            ctx.fillText('x' + String(coins).padStart(2, '0'), HUD_LEFT + 48, 25)
+            // WORLD + level (center of the free span)
             ctx.textAlign = 'center'
-            ctx.fillText('WORLD', 122, 13)
-            ctx.fillText(level.id, 122, 25)
+            ctx.fillText('WORLD', 140, 13)
+            ctx.fillText(level.id, 140, 25)
             // lives: mini red-hat head + count (center-right)
-            ctx.fillStyle = C.marioRed; ctx.fillRect(146, 17, 6, 5)
-            ctx.fillStyle = C.marioSkin; ctx.fillRect(147, 22, 4, 3)
+            ctx.fillStyle = C.marioRed; ctx.fillRect(158, 17, 6, 5)
+            ctx.fillStyle = C.marioSkin; ctx.fillRect(159, 22, 4, 3)
             ctx.fillStyle = white; ctx.textAlign = 'left'
-            ctx.fillText('x' + lives, 156, 25)
+            ctx.fillText('x' + lives, 166, 25)
             // TIME (right; kept clear of the DOM WATCH pill)
             ctx.textAlign = 'right'
-            ctx.fillText('TIME', 206, 13)
-            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 206, 25)
+            ctx.fillText('TIME', HUD_RIGHT, 13)
+            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), HUD_RIGHT, 25)
         }
 
         const centerText = (lines, y0 = VIEW_H / 2 - (lines.length - 1) * 8) => {
@@ -2381,6 +2386,9 @@ const SuperMarioGame = () => {
         if (import.meta.env.DEV) {
             window.__marioTest = {
                 getState: () => ({ state, power: mario && mario.power, score, coins, lives, level: level.id, col: Math.round((mario ? mario.x : 0) / TILE), x: mario ? Math.round(mario.x) : 0, y: mario ? Math.round(mario.y) : 0, h: mario ? mario.h : 0, w: mario ? mario.w : 0, big: mario ? !!mario.big : false, mode, menuSel }),
+                // #4646: scoreboard gutter, world size + the canvas box, so the
+                // chrome-clear law can project HUD columns to screen px.
+                hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
                 start: () => { if (state === 'attract' || state === 'gameover' || state === 'win') resetGame() },
                 openMenu: () => { state = 'menu'; menuSel = 0 },
                 choose: (i) => chooseOption(i),
