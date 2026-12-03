@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8164,12 +8164,13 @@ const WORDS62 = {
 // THPS2 flies you over the park before it hands you the board. tourPathAt
 // is that flight as pure seed math: five stops AT the lease's own stations
 // (lettersAt coords — tour == steered == painted), each crane viewpoint
-// standing TOUR_BACK behind the station along its approach vector (the
-// slice-65 rule; DROPIN_CREST opens it), lifted TOUR_UP and floored at
-// parkHeight+TOUR_CLEAR. Behind is what makes the WORD read from the air:
-// the plate's text-up IS the ride heading, so back along that line is the
-// face of the word. Node pins the table, the geometry laws, the door, the
-// clock and the wiring+purity; grindarcdrive legs 14–16 see it fly.
+// standing TOUR_BACK back from the station ALONG THE WORD'S OWN
+// BAKED HEADING (#4555 — the chord was the old rule and it lied at the
+// arcs, and it stood on the plate's blind side; the traffic side is where
+// the text-top projects higher, the way the rider reads it rolling in),
+// lifted TOUR_UP and floored at parkHeight+TOUR_CLEAR. Node pins the table,
+// the geometry laws, the door, the clock and the wiring+purity;
+// grindarcdrive legs 14–16 see it fly.
 {
     const parkRaw72 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc72 = MUT === 'camsfront'
@@ -8178,7 +8179,7 @@ const WORDS62 = {
             ? parkRaw72.replace('Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)', 'L.y')
             : parkRaw72
     const PN72 = pSrc72 === parkRaw72
-        ? { tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL }
+        ? { tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, SADDLE_YAWS, PLATE_HW, PLATE_HH, TOUR_LOOK_LIFT, meshHeightAt, SEAT_CLEAR }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc72).toString('base64'))
     const same72 = (a, b) => Math.abs(a - b) < 1e-9
     const stops72 = (sd) => PN72.tourPathAt(sd)
@@ -8192,18 +8193,27 @@ const WORDS62 = {
         }).every(Boolean))
     let dist72 = true, read72 = true, high72 = true
     for (let sd = 0; sd < 3; sd++) {
-        const T = stops72(sd)
-        let px = PN72.DROPIN_CREST.x, pz = PN72.DROPIN_CREST.z
-        for (const s of T) {
-            let dx = s.x - px, dz = s.z - pz
-            const d = Math.hypot(dx, dz); dx /= d; dz /= d
-            px = s.x; pz = s.z
-            if (!same72(Math.hypot(s.cx - s.x, s.cz - s.z), PN72.TOUR_BACK)) dist72 = false
-            if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN72.TOUR_BACK * 0.99) read72 = false
+        const T = stops72(sd), Y = PN72.SADDLE_YAWS[sd]
+        const tan72 = Math.tan((82 * Math.PI) / 360)
+        for (let j = 0; j < 5; j++) {
+            const s = T[j]
+            // #4555 — the stance is on the word's OWN axis, traffic side: the
+            // baked text-top runs along +SADDLE_YAWS, so readable = camera at
+            // −heading × TOUR_BACK, and the top tip must project higher.
+            const hx = Math.sin(Y[j]), hz = Math.cos(Y[j])
+            if (!same72(s.cx - s.x, -hx * PN72.TOUR_BACK) || !same72(s.cz - s.z, -hz * PN72.TOUR_BACK)) dist72 = false
+            let fx = s.x - s.cx, fy = s.y + PN72.TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+            const fd = Math.hypot(fx, fy, fz); fx /= fd; fy /= fd; fz /= fd
+            let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
+            const ud = Math.hypot(ux, uy, uz); ux /= ud; uy /= ud; uz /= ud
+            const fr72 = (px, py, pz) => { const vx = px - s.cx, vy = py - s.cy, vz = pz - s.cz; return (1 - (vx * ux + vy * uy + vz * uz) / (tan72 * (vx * fx + vy * fy + vz * fz))) / 2 }
+            const topF = fr72(s.x + hx * PN72.PLATE_HH, s.y, s.z + hz * PN72.PLATE_HH)
+            const footF = fr72(s.x - hx * PN72.PLATE_HH, s.y, s.z - hz * PN72.PLATE_HH)
+            if (!(footF - topF > 0.01)) read72 = false
             if (s.cy < s.y + PN72.TOUR_UP - 1e-9 || s.cy < PN72.parkHeight(s.cx, s.cz) + PN72.TOUR_CLEAR - 1e-9) high72 = false
         }
     }
-    ok('#3941 slice 72 the crane stands where the word READS: on all three leases every viewpoint sits TOUR_BACK m PAST its station down the ride line (the runway-marking grammar the slice-64 bake paints for — the word\'s face looks back at the traffic it directs, so the tour frames it from ahead, looking back at the trick), and the body hovers TOUR_UP above the station AND keeps TOUR_CLEAR of clear air over the ground it films (the adaptive floor lifts views over rims automatically) — never inside the concrete',
+    ok('#4555/#3941 slice 72 the crane stands on the word\'s OWN axis, traffic side: on all three leases every viewpoint sits TOUR_BACK m back from its station along −SADDLE_YAWS[j] (the plate\'s baked heading, not the prev→this chord — the chord lies at the arcs, up to 75° off, and put the camera on the blind side), the text-top tip projects higher than the foot tip at every stop (the way the rider reads it rolling in — an upside-down FLOOR was the eye-witness this law now kills), and the body hovers TOUR_UP above the station AND keeps TOUR_CLEAR of clear air over the ground it films (the adaptive floor lifts views over rims automatically) — never inside the concrete',
         dist72 && read72 && high72)
     const E72 = [0, 1, 2].map((sd) => JSON.stringify((({ x, y, z, k, word }) => ({ x, y, z, k, word }))(stops72(sd)[4])))
     const S72 = [0, 1, 2].map((sd) => JSON.stringify(stops72(sd)[0]))
@@ -8301,6 +8311,82 @@ const WORDS62 = {
         && cab73.includes('L.y + TOUR_LETTER_FLOAT')
         && cab73.includes('feat: tourFeatK,') && cab73.includes('frame: tourStops ?') && cab73.includes('letters: letterObjs.map')
         && !simRaw73.includes('tourFrameAt') && !simRaw73.includes('TOUR_LOOK_LIFT') && !simRaw73.includes('tourFeatK'))
+}
+
+// ── #4555 polish — DWELL MARGIN, BLIPS, CLEAN SHOT: the tour reads clean ───
+// The polish pass measured the REAL camera at dwells: before the fix the
+// plate's near corner kissed or buried the bottom frame line (up to 1.46 of
+// screen height at the rim stops) and the arc stops flew their words
+// backwards. Both fixes are presentation-only and measured: the traffic-side
+// stance on the word's own axis (law'd in the slice-72 block above) and the
+// crisp settle (index k72/k-look raised so the beat lands ON the pose). A
+// subject-relative dolly was built and measured — it became dead code once
+// the stance fix landed (every corner cleared the target at f = 1), so it
+// was cut (rule 6); this block keeps the margin AUDIT so a future lease that
+// breaks the line goes red here first. Plus the rising arrival sting and the
+// lower-half text that steps out during the flight.
+{
+    const parkRaw75 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc75 = MUT === 'readblind'
+        ? parkRaw75.replace('dx = -Math.sin(Y[j]); dz = -Math.cos(Y[j])', 'dx = Math.sin(Y[j]); dz = Math.cos(Y[j])')
+        : parkRaw75
+    const PN75 = pSrc75 === parkRaw75
+        ? { tourPathAt, lettersAt, SESSIONS, SADDLE_YAWS, parkHeight, meshHeightAt, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_LOOK_LIFT, PLATE_HW, PLATE_HH, SEAT_CLEAR, TOUR_EDGE_TARGET }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc75).toString('base64'))
+    // independent margin audit: seat the four plate corners (builder's own
+    // half-extents), project the worst through the LIVE dwell basis, and hold
+    // every stop clear of TOUR_EDGE_TARGET — agreement with the browser leg
+    // (real camera, all 8 seeds) is a real proof, not a tautology.
+    let marginOk = true, tight75 = -9, upright75 = true
+    const tan75 = Math.tan((82 * Math.PI) / 360)
+    for (let sd = 0; sd < 24; sd++) {
+        const T75 = PN75.tourPathAt(sd)
+        const Y = PN75.SADDLE_YAWS[sd % PN75.SESSIONS.length]
+        for (let j = 0; j < 5; j++) {
+            const s = T75[j]
+            const c = Math.cos(Y[j]), si = Math.sin(Y[j])
+            let fx = s.x - s.cx, fy = s.y + PN75.TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+            const fd = Math.hypot(fx, fy, fz); fx /= fd; fy /= fd; fz /= fd
+            let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
+            const ud = Math.hypot(ux, uy, uz); ux /= ud; uy /= ud; uz /= ud
+            let e75 = -9
+            for (const [lx, lz] of [[-PN75.PLATE_HW, -PN75.PLATE_HH], [PN75.PLATE_HW, -PN75.PLATE_HH], [-PN75.PLATE_HW, PN75.PLATE_HH], [PN75.PLATE_HW, PN75.PLATE_HH]]) {
+                const wx = s.x + lx * c + lz * si, wz = s.z - lx * si + lz * c
+                const wy = PN75.meshHeightAt(wx, wz) + PN75.SEAT_CLEAR
+                const vx = wx - s.cx, vy = wy - s.cy, vz = wz - s.cz
+                e75 = Math.max(e75, (1 - (vx * ux + vy * uy + vz * uz) / (tan75 * (vx * fx + vy * fy + vz * fz))) / 2)
+            }
+            // orientation through the SAME live basis: the baked text-top runs
+            // along +heading, so foot-edge frac must exceed top-edge frac —
+            // a camera flipped to the blind side reads the paint upside-down
+            // (the readblind mutant; margins alone are stance-symmetric and
+            // would let it through).
+            const fr75 = (lx75, lz75) => {
+                const wx = s.x + lx75 * c + lz75 * si, wz = s.z - lx75 * si + lz75 * c
+                const wy = PN75.meshHeightAt(wx, wz) + PN75.SEAT_CLEAR
+                const vx = wx - s.cx, vy = wy - s.cy, vz = wz - s.cz
+                return (1 - (vx * ux + vy * uy + vz * uz) / (tan75 * (vx * fx + vy * fy + vz * fz))) / 2
+            }
+            if (!(fr75(0, -PN75.PLATE_HH) - fr75(0, PN75.PLATE_HH) > 0.01)) upright75 = false
+            tight75 = Math.max(tight75, e75)
+            if (e75 > PN75.TOUR_EDGE_TARGET + 1e-6) marginOk = false
+        }
+    }
+    ok('#4555 the dwell keeps its margin and reads upright: over seeds 0..23 every stop\'s seated plate corners (the builder\'s own 2.4x0.9 m extents), projected through the LIVE dwell basis, stay at or above 0.93 of viewport height (TARGET 0.93 keeps 7 % of frame clear of the cut; measured worst on this rig ' + tight75.toFixed(3) + ' — pre-pass the blind-side stance ran 0.89-1.46 and buried the paint at every arc stop) — the near edge NEVER breaks the frame line — and the plate reads UPRIGHT through that same basis (foot-edge frac exceeds text-top frac at every stop, so a crane flipped to the blind side is a FAIL here, not just a wrong-angle look)',
+        marginOk && upright75)
+    const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#4555 the flight sounds the beat and clears the stage: each dwell arrival plays one soft rising triangle (C·2^(n/6), 0.035 — quieter than the bank arpeggio, five stops climbing like the letters) armed at the same KICK_T pop that names the stop, the settle is crisp (crane k ≥ 0.4, look k ≥ 0.45 — the beat lands ON the pose, not mid-lerp), and the lower-half attract text (coach card + ticker) fades to 0 while the crane flies and returns to 1 the moment the board is yours',
+        cabRaw75.includes('tourBlip(0)') && cabRaw75.includes('tourBlip(i72)')
+        && cabRaw75.includes('523 * Math.pow(2, n / 6)') && cabRaw75.includes("'triangle', 0.035")
+        && /const k72 = camCut > 0.5 \? 1 : 0.45/.test(cabRaw75) && /camLook\.lerp\(tL72, camCut > 0\.5 \? 1 : 0\.5\)/.test(cabRaw75)
+        && cabRaw75.includes('hud.tourHide.current.style.opacity = tour ? ')
+        && !simRaw75.includes('tourBlip') && !simRaw75.includes('TOUR_EDGE') && !simRaw75.includes('tourDollyAt'))
+    ok('#4555 the driver can see it: the tour hook reports the blip ladder (blip) and the dwelled plate\'s live corners projected through the REAL camera (edges), so legs prove what is DRAWN, not the table',
+        cabRaw75.includes('blip: tourBlips,') && cabRaw75.includes('edges: (() => {'))
+    const artRaw75 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    ok('#4555 the plate is one size everywhere: park.PLATE_HW/PLATE_HH (the dolly solve) equal art.arcWordGeometry\'s baked half-extents 1.2/0.45, byte-pinned from the builder source — the margin is computed on the plate that actually gets drawn',
+        artRaw75.includes('const HW = 1.2, HH = 0.45') && PN75.PLATE_HW === 1.2 && PN75.PLATE_HH === 0.45)
 }
 
 // ── #3941 slice 74 — CHIP KICK: the chip breathes the next objective ───────

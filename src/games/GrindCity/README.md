@@ -4245,8 +4245,64 @@ ground at 0.05 m, the analytic hug still
   K,S,E: that is what makes ticks == banks provable and unpaid hops provably
   silent.
 - **Honest gaps left**: the flight only runs at the END of a line (mid-run
-  replays keep the chase cam); low-third framing lets a big painted plate's near edge
-  kiss the bottom of the frame at dwells (the card and word still read; a
-  subject-relative dolly-out would buy margin); K↔GAP-arrow lip share and
+  replays keep the chase cam); ~~low-third framing lets a big painted plate's near edge
+  kiss the bottom of the frame at dwells~~ (closed by the #4555 polish
+  pass below — traffic-side stance, every dwelled corner ≤ 0.93); K↔GAP-arrow lip share and
   TIP/FOOT station shares still need a NEW driven line; rows remain straight
   quads between the fifteen stations.
+
+### #4555 polish pass — CLEAN DWELL (post slice 73)
+
+The polish issue's six items, judged on the real camera (drive probes + shots)
+and fixed where the numbers said fix:
+
+1. **Near-edge margin (fixed, two causes, zero dolly).** Measured at settled
+   dwells, all 8 seeds, live plate corners through the real camera: pre-fix
+   0.89–1.46 — the paint cut the bottom frame line at every arc stop. Cause
+   one: the crane stood PAST the station along the prev→this CHORD, but the
+   plate is baked to `SADDLE_YAWS[j]` — at the arcs those diverge up to ~75°,
+   and where they cross 90° the tour flew its own word UPSIDE-DOWN (the eye
+   caught an inverted FLOOR at the rim dwell; slice-72's chord-dot law passed
+   both sides). The stance now stands on the word's OWN axis, traffic side
+   (−heading × TOUR_BACK), where the text-top projects higher than the foot —
+   the way the rider reads it rolling in. Cause two: the settle lagged the
+   beat at slow frame rates (k 0.22 needed a whole dwell to converge) —
+   raised to 0.45/0.5, a flyover snaps onto its marks. A subject-relative
+   dolly was built, calibrated (RES 0.40) and then measured redundant: with
+   the stance fixed, every corner clears TOUR_EDGE_TARGET 0.93 at f = 1, so
+   the machinery was cut (rule 6) and the margin kept as a LAW + drive leg.
+   Post-fix measured: **every dwell on every seed lands ≤ 0.93, every word
+   reads** (`/tmp/forge/polish4555-rimstop.png`).
+2. **Letter findability at phone size (pass, no change).** At 375×667 the
+   dwell letter's gold glyph measures ≈49 CSS px (card ≈81 px) against
+   concrete, with the slice-73 glow beat and the named chip on top — above
+   the icon-legibility floor; shot confirmed.
+3. **Frame-zero skip (proven, no change).** Space dispatched the instant the
+   attract arms (arm KICK still live, inside the opening hard-cut) drops the
+   tour AND drops in; ArrowLeft in the same window cycles the mode and stays
+   on the plaza. Two drive legs now keep it.
+4. **Mid-run chip discoverability (already closed).** Slice 74's CHIP KICK
+   (#4557) pulses the next letter's chip box in its lease-truth colour
+   mid-run — the item's pulse-gap was exactly that slice; drive leg 20 of
+   grindarcdrive measures it live.
+5. **Arrival blips (added).** The silent flight now rings one soft triangle
+   per dwell arrival, a fourth higher each stop (C·2^(n/6), 0.035 — quieter
+   than the bank arpeggio), armed on the same KICK_T pop that names the
+   stop: five stops climbing like the five letters. Pre-unlock it no-ops
+   (AudioController guards ctx), so the autoplay law stands.
+6. **Phone text crowding (fixed).** At 375 px portrait the coach card +
+   ticker column reached 0.705 of viewport height — stacked into the dwell
+   letter zone (landscape measured +0.27; portrait had no such law). While
+   the crane flies, that whole cluster (`data-q="attract-tourhide"`) fades
+   to 0 and returns the moment the board is yours: the preview gets a clean
+   shot on the smallest screen too.
+
+Harness: grindcheck +4 laws (the live-corner margin audit at the traffic-side
+stance, seeds 0..23; wiring/purity incl. the blip ladder, the crisp settle
+constants and the hook's blip/edges fields; the PLATE_HW/HH equality against
+the builder) and slice-72's stance law rewritten for the word-axis rule incl.
+a text-top-vs-foot readability proof. New mutant `readblind` (stance flipped
+back to the blind side → margin + readability red); `camsfront` keeps the old
+flip lineage. grindarcdrive +4 legs (8-seed live-corner ≤ 0.93 + blip
+ladder, frame-zero Space, frame-zero ArrowLeft, portrait clean-shot). Sim
+purity: park/index only — both pins byte-identical.

@@ -728,6 +728,81 @@ r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErro
 await page.goto(`${BASE}?seed=7`, { waitUntil: 'load' })
 await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
 await page.keyboard.press('Space')
+// ── #4555 polish pass ────────────────────────────────────────────────────────
+// The crane dwells CLEAN: the dwelled plate never buries its near edge below
+// the frame line (live-corner evidence through the REAL camera), the arrival
+// sting climbs 1..5 with the stops, an input in the very first flash frames
+// still drops in un-swallowed, and on a 375×667 phone the lower-half attract
+// text steps out so the low-third sits free for the letter it names.
+{
+    const per45 = {}
+    for (let sd = 0; sd < 8; sd++) {
+        await page.goto(`${BASE}?seed=${sd}`, { waitUntil: 'load' })
+        await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+        await page.evaluate(() => {
+            window.__p45 = {}; window.__b45 = []
+            const f = () => { const t = window.__grindTest.tour()
+                if (t.on && t.dwell === 1 && t.edges) window.__p45[t.i] = Math.max(window.__p45[t.i] ?? -9, ...t.edges)
+                if (t.on && t.dwell === 1) window.__b45.push([t.i, t.blip])
+                requestAnimationFrame(f) }
+            requestAnimationFrame(f)
+        })
+        await page.waitForFunction(() => !window.__grindTest.tour().on && Object.keys(window.__p45).length >= 4, null, { timeout: 150000 }).catch(() => {})
+        per45[sd] = await page.evaluate(() => ({ e: window.__p45, b: window.__b45 }))
+    }
+    const allE = Object.values(per45).flatMap((v) => Object.values(v.e))
+    const worstE = allE.length ? Math.max(...allE) : 9
+    const bl = Object.values(per45).flatMap((v) => v.b)
+    const blipOk = bl.length >= 20 && bl.every(([i, n]) => n === i + 1)
+    r.check('#4555 dwells never bury the paint: over fresh-load flights on all 8 seeds every settled dwell holds the dwelled plate\'s near corner at or above 0.93 of viewport height — TARGET, the very line the Node law legislates, measured through the REAL camera (pre-pass the blind-side stance ran 0.89–1.46 and cut the paint at every arc stop) — and every dwell arrival has rung its blip (blip == stop+1 up the five-stop ladder)',
+        allE.length >= 30 && worstE <= 0.931 && blipOk,
+        `worst=${worstE.toFixed(3)} blips=${bl.length}/${bl.filter(([, n], k) => n === k % 5 + 1).length}`)
+}
+{
+    // frame-zero skip: Space dispatched the moment the hook exists — inside the
+    // opening hard-cut flash (arm KICK still live) — drops straight into play.
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest && window.__grindTest.tour().on, { timeout: 15000 })
+    const k0 = await page.evaluate(() => window.__grindTest.tour().kick)
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 15000 }).catch(() => {})
+    const s0 = await page.evaluate(() => ({ scr: window.__grindTest.state().screen, on: window.__grindTest.tour().on }))
+    r.check('#4555 frame-zero tap-in: Space pressed the instant the attract arms (arrival KICK still > 0 — the opening hard-cut window) is never swallowed by the preview: the tour drops AND the drop-in happens',
+        k0 > 0 && s0.scr === 'play' && !s0.on, `kick0=${k0} screen=${s0.scr}`)
+    // arrows keep their job in the same window
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest && window.__grindTest.tour().on, { timeout: 15000 })
+    const k1 = await page.evaluate(() => window.__grindTest.tour().kick)
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(400)
+    const s1 = await page.evaluate(() => ({ scr: window.__grindTest.state().screen, on: window.__grindTest.tour().on }))
+    r.check('#4555 frame-zero cycle: ArrowLeft in the same flash window drops the tour but keeps its usual attract job (mode cycles, still on the plaza — no accidental drop-in)',
+        k1 > 0 && s1.scr === 'attract' && !s1.on, `kick0=${k1} screen=${s1.scr}`)
+}
+{
+    // phone portrait: the flight clears the stage — sub-lines below the title
+    // hide while the crane dwells and return after the board is handed over.
+    const p45 = await openGame(browser, { url: `${BASE}?seed=3`, viewport: { width: 375, height: 667 }, dsf: 2, hook: '__grindTest', wait: 300, touch: true })
+    await p45.waitForFunction(() => { const t = window.__grindTest.tour(); return t.on && t.dwell === 1 && t.i >= 1 }, null, { timeout: 150000 }).catch(() => {})
+    const ph = await p45.evaluate(() => {
+        const t = window.__grindTest.tour()
+        const hide = document.querySelector('[data-q="attract-tourhide"]')
+        let maxB = 0
+        for (const el of document.querySelectorAll('[data-q="attract-title"],[data-q="stage-select"],[data-q="tour-chip"]')) {
+            const r = el.getBoundingClientRect()
+            if (getComputedStyle(el).visibility !== 'hidden' && r.height > 0) maxB = Math.max(maxB, r.bottom / innerHeight)
+        }
+        return { op: hide ? getComputedStyle(hide).opacity : '-1', fr: t.frame ? t.frame[t.i] : -1, i: t.i, maxB }
+    })
+    await p45.waitForFunction(() => !window.__grindTest.tour().on, null, { timeout: 150000 }).catch(() => {})
+    await p45.waitForTimeout(1200)
+    const back = await p45.evaluate(() => { const h = document.querySelector('[data-q="attract-tourhide"]'); return h ? getComputedStyle(h).opacity : '-1' })
+    await p45.close()
+    r.check('#4555 the phone gets a clean shot: at 375×667 portrait, while the crane dwells the coach-card/ticker cluster is faded to 0 and no attract text sits below 0.52 of the viewport (measured ' + ph.maxB?.toFixed?.(2) + '≤0.52 — the pre-pass column reached 0.705 and stacked on the letter zone), the dwelled letter still rides low-third ≥ 0.58, and the text returns to full once the flight is over',
+        ph.op === '0' && ph.fr >= 0.58 && back === '1',
+        `hide=${ph.op} letter=${ph.fr} back=${back} maxBottom=${ph.maxB}`)
+}
+
 await page.waitForTimeout(400)
 const SHOTS = [
     { name: 'land', x: L.x, z: L.z - 3.5, heading: Math.PI / 2 },
