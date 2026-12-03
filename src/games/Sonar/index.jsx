@@ -722,10 +722,15 @@ const SonarGame = () => {
             </div>
 
             {screen === 'attract' && (
+                // #... art pass: the stack sat over an undimmed cave — every
+                // cell competed with the copy. A radial scrim keeps the demo
+                // visible at the edges while the one line + PRESS + WATCH read
+                // clean in the middle. Cave stays the horizon.
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none pb-[140px]">
-                    <h1 className="text-5xl font-black text-cyan-300 mb-6" style={{ textShadow: '0 4px 0 #0a3a5a, 0 10px 24px #000' }}>SONAR ABYSS</h1>
-                    <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
-                    <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
+                    <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 92% 74% at 50% 44%, rgba(2,5,9,0.95) 0%, rgba(2,5,9,0.72) 48%, rgba(2,5,9,0.35) 72%, rgba(2,5,9,0.1) 100%)' }} />
+                    <h1 className="relative text-5xl font-black text-cyan-300 mb-4" style={{ textShadow: '0 4px 0 #0a3a5a, 0 10px 24px #000' }}>SONAR ABYSS</h1>
+                    <AttractMessage className="relative mb-4 text-cyan-100/85" messages={MESSAGES} />
+                    <p className="relative text-white font-mono font-bold animate-pulse">{PRESS}</p>
                     {/* #2601 item 5: the pin is invisible until it is announced —
                         and un-announced pins made ?seed= reports impossible to
                         leave. U pulls it; the dive after that is random. */}
