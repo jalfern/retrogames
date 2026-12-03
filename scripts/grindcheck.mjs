@@ -61,7 +61,7 @@ if (MUTI > -1 && !MUT) {
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
-        'camsfront', 'cranedive', 'tourskip']
+        'camsfront', 'cranedive', 'tourskip', 'sidepast', 'sideahead']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8173,12 +8173,12 @@ const WORDS62 = {
 {
     const parkRaw72 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc72 = MUT === 'camsfront'
-        ? parkRaw72.replace('const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK', 'const cx = L.x - dx * TOUR_BACK, cz = L.z - dz * TOUR_BACK')
+        ? parkRaw72.replace('const s = readSide(j, li, dx, dz)', 'const s = -readSide(j, li, dx, dz)')
         : MUT === 'cranedive'
             ? parkRaw72.replace('Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)', 'L.y')
             : parkRaw72
     const PN72 = pSrc72 === parkRaw72
-        ? { tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL }
+        ? { tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, SADDLE_YAWS, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc72).toString('base64'))
     const same72 = (a, b) => Math.abs(a - b) < 1e-9
     const stops72 = (sd) => PN72.tourPathAt(sd)
@@ -8190,7 +8190,7 @@ const WORDS62 = {
                 && JSON.stringify(stops72(sd)) === JSON.stringify(T)
                 && JSON.stringify(stops72(sd + 3)) === JSON.stringify(T)
         }).every(Boolean))
-    let dist72 = true, read72 = true, high72 = true
+    let dist72 = true, read72 = true, high72 = true, sides72 = new Set()
     for (let sd = 0; sd < 3; sd++) {
         const T = stops72(sd)
         let px = PN72.DROPIN_CREST.x, pz = PN72.DROPIN_CREST.z
@@ -8199,12 +8199,16 @@ const WORDS62 = {
             const d = Math.hypot(dx, dz); dx /= d; dz /= d
             px = s.x; pz = s.z
             if (!same72(Math.hypot(s.cx - s.x, s.cz - s.z), PN72.TOUR_BACK)) dist72 = false
-            if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN72.TOUR_BACK * 0.99) read72 = false
+            const j = 'SKATE'.indexOf(s.k)
+            const topX = Math.sin(PN72.SADDLE_YAWS[sd % 3][j]), topZ = Math.cos(PN72.SADDLE_YAWS[sd % 3][j])
+            const past = (s.cx - s.x) * dx + (s.cz - s.z) * dz
+            sides72.add(past > 0 ? 'past' : 'ahead')
+            if (topX * (s.x - s.cx) + topZ * (s.z - s.cz) <= 0) read72 = false
             if (s.cy < s.y + PN72.TOUR_UP - 1e-9 || s.cy < PN72.parkHeight(s.cx, s.cz) + PN72.TOUR_CLEAR - 1e-9) high72 = false
         }
     }
-    ok('#3941 slice 72 the crane stands where the word READS: on all three leases every viewpoint sits TOUR_BACK m PAST its station down the ride line (the runway-marking grammar the slice-64 bake paints for — the word\'s face looks back at the traffic it directs, so the tour frames it from ahead, looking back at the trick), and the body hovers TOUR_UP above the station AND keeps TOUR_CLEAR of clear air over the ground it films (the adaptive floor lifts views over rims automatically) — never inside the concrete',
-        dist72 && read72 && high72)
+    ok('#3941 slice 72+77 the crane stands where the word READS: on all three leases every viewpoint sits TOUR_BACK m from its station along the approach line and on the side the bake says the word is readable — dot(text-up, station−view) > 0 with text-up = (sin y, cos y) of the station\'s SADDLE_YAWS row (slice 77: the paint reads from ONE side; PAST survives exactly where the U-turn reverses flow, and PAST is flipped to AHEAD at the drop-in faces where flow ≈ approach — the sides are mixed, never uniform) — and the body hovers TOUR_UP above the station AND keeps TOUR_CLEAR of clear air over the ground it films (the adaptive floor lifts views over rims automatically) — never inside the concrete',
+        dist72 && read72 && high72 && sides72.size === 2, `sides=${[...sides72].join('+')}`)
     const E72 = [0, 1, 2].map((sd) => JSON.stringify((({ x, y, z, k, word }) => ({ x, y, z, k, word }))(stops72(sd)[4])))
     const S72 = [0, 1, 2].map((sd) => JSON.stringify(stops72(sd)[0]))
     ok('#3941 slice 72 the door holds and the opening moves: stop 5 is E / THE DOOR at one identical STATION pose on every lease (slice 62\'s law — the tour always ends at the exit blast; its crane view may shift with the feed leg, FLOOR-routed vs RAIL-routed, but the door itself never moves), while stop 1 differs in station AND viewpoint across the three leases — the preview re-teaches where the word lives, exactly like the lease itself',
@@ -8421,7 +8425,7 @@ const WORDS62 = {
             ? parkRaw75.replace('const out = []\n    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z', 'const out = []\n    let px = lettersAt(seed)[0].x, pz = lettersAt(seed)[0].z')
             : parkRaw75
     const PN75 = pSrc75 === parkRaw75
-        ? { recapPathAt, tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
+        ? { recapPathAt, tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, SADDLE_YAWS, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc75).toString('base64'))
     let subset75 = true, order75 = true, det75 = true
     const ORDERS75 = [['S', 'K', 'A', 'T', 'E'], ['T', 'S', 'E'], ['E', 'A'], ['K', 'K', 'S'], ['Z'], [], ['E', 'T', 'S', 'A', 'K', 'Q']]
@@ -8451,14 +8455,16 @@ const WORDS62 = {
                 let dx = s.x - px, dz = s.z - pz
                 const d = Math.hypot(dx, dz); dx /= d; dz /= d
                 px = s.x; pz = s.z
+                const sgn = ((s.cx - s.x) * dx + (s.cz - s.z) * dz) > 0 ? 1 : -1   // slice 77: read side, per stop
                 if (!same75(Math.hypot(s.cx - s.x, s.cz - s.z), PN75.TOUR_BACK)) approach75 = false
-                if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN75.TOUR_BACK * 0.99) approach75 = false
-                if (!same75(s.cx, s.x + dx * PN75.TOUR_BACK) || !same75(s.cz, s.z + dz * PN75.TOUR_BACK)) approach75 = false
+                if (!same75(s.cx, s.x + dx * PN75.TOUR_BACK * sgn) || !same75(s.cz, s.z + dz * PN75.TOUR_BACK * sgn)) approach75 = false
+                const j75 = 'SKATE'.indexOf(s.k)
+                if (Math.sin(PN75.SADDLE_YAWS[sd % 3][j75]) * (s.x - s.cx) + Math.cos(PN75.SADDLE_YAWS[sd % 3][j75]) * (s.z - s.cz) <= 0) approach75 = false   // slice 77: the word READS from here
                 if (s.cy < s.y + PN75.TOUR_UP - 1e-9 || s.cy < PN75.parkHeight(s.cx, s.cz) + PN75.TOUR_CLEAR - 1e-9) floor75 = false
             }
         }
     }
-    ok('#3941 slice 75 the crane stands on the RIDDEN line: for four different ride orders on every lease layout, stop 1\'s viewpoint sits TOUR_BACK m PAST the station measured from DROPIN_CREST (where every run starts) and every later viewpoint from the PREVIOUS RIDDEN stop — never the lease\'s previous station (K→S→E stands differently than S→K→E: the flight revisits each trick from the side the line came in on) — and the body still hovers TOUR_UP over the station with TOUR_CLEAR of air over the ground',
+    ok('#3941 slice 75+77 the crane stands on the RIDDEN line, on the READ side: for four different ride orders on every lease layout, stop 1\'s viewpoint sits TOUR_BACK m from the station measured along the DROPIN_CREST vector (where every run starts) and every later viewpoint along the PREVIOUS RIDDEN stop\'s vector — never the lease\'s previous station (K→S→E stands differently than S→K→E: the flight revisits each trick from the side the line came in on) — and slice 77\'s bake law picks the side: dot(text-up, station−view) > 0 at every stop, and the body still hovers TOUR_UP over the station with TOUR_CLEAR of air over the ground',
         approach75 && floor75)
     ok('#3941 slice 75 the flight clock is honest at every length: n stops mean n·TOUR_DWELL + (n−1)·TOUR_FLY seconds between 1.2 and 8 — a two-letter nod (2.3 s) and a five-letter tour (7.1 s) both sit inside what a player will watch before wanting the score',
         PN75.TOUR_DWELL >= 0.5 && PN75.TOUR_FLY >= 0.6
@@ -8480,9 +8486,68 @@ const WORDS62 = {
 }
 
 
+// ── #3941 slice 77 — READ IT THE WAY YOU RIDE IT (dwell-side fix) ──────────
+// The shipped dwell shots (grindarc-tour73.png) showed S/K/A words UPSIDE
+// DOWN at the drop-in stops on all three leases: slice 72's uniform PAST law
+// pinned a side the bake doesn't read from. A painted word reads from ONE
+// side — the side its text-up points away from — and the bake points text-up
+// at the flow heading. Where flow ≈ approach (the faces) PAST reads backwards;
+// where the U-turn reverses flow (floor/door) PAST survives. tourPathAt and
+// recapPathAt now choose the side per stop (readSide), judged by SADDLE_YAWS
+// against the approach/ridden vector. grindcheck legislates readability at
+// every stop of every lease; grindarcdrive re-shoots the dwells and a HUMAN
+// read is the final witness (rule of slice 72's own lesson: the picture is
+// the test). The sim never hears any of it — both pins byte-identical.
+{
+    const parkRaw77 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc77 = MUT === 'sidepast'
+        ? parkRaw77.replace('const readSide = (j, li, dx, dz) => (Math.sin(SADDLE_YAWS[li][j]) * dx + Math.cos(SADDLE_YAWS[li][j]) * dz) < 0 ? 1 : -1',
+            'const readSide = () => 1')
+        : MUT === 'sideahead'
+            ? parkRaw77.replace('const readSide = (j, li, dx, dz) => (Math.sin(SADDLE_YAWS[li][j]) * dx + Math.cos(SADDLE_YAWS[li][j]) * dz) < 0 ? 1 : -1',
+                'const readSide = () => -1')
+            : parkRaw77
+    const PN77 = pSrc77 === parkRaw77
+        ? { tourPathAt, recapPathAt, SADDLE_YAWS, SESSIONS, DROPIN_CREST, TOUR_BACK }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc77).toString('base64'))
+    const readable77 = (sd, s) => {
+        const j = 'SKATE'.indexOf(s.k)
+        const y = PN77.SADDLE_YAWS[sd % 3][j]
+        return Math.sin(y) * (s.x - s.cx) + Math.cos(y) * (s.z - s.cz) > 0
+    }
+    let all77 = true, aheadMix = false, pastMix = false
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN77.tourPathAt(sd)
+        let hasA = false, hasP = false
+        for (const s of T) {
+            if (!readable77(sd, s)) all77 = false
+            const d = Math.hypot(s.cx - s.x, s.cz - s.z)
+            const bx = (s.cx - s.x) / d, bz = (s.cz - s.z) / d
+            let px = PN77.DROPIN_CREST.x, pz = PN77.DROPIN_CREST.z, dx = 0, dz = 0
+            // approach unit, recomputed honest from the lease path:
+            T.forEach((t) => { const dd = Math.hypot(t.x - px, t.z - pz) || 1; const ux = (t.x - px) / dd, uz = (t.z - pz) / dd; if (t === s) { dx = ux; dz = uz } px = t.x; pz = t.z })
+            if (bx * dx + bz * dz < 0) hasA = true; else hasP = true
+        }
+        aheadMix = aheadMix || hasA; pastMix = pastMix || hasP
+    }
+    ok('#3941 slice 77 every dwell shows the word RIGHT WAY ROUND: over all 24 seeds x 5 tour stops the bake reads from the viewpoint — dot((sin y, cos y), station−view) > 0 with y the station\'s SADDLE_YAWS heading (the exact convention the cabinet bakes: text-up = quaternion(+z) of the posed plate) — and the side is MIXED, past AND ahead both occur (a uniform fix cannot pass: that is the bug this law kills), while the old uniform-past literal stays dead in park.js',
+        all77 && aheadMix && pastMix && !parkRaw77.includes('L.x + dx * TOUR_BACK,') && !parkRaw77.includes('st.x + dx * TOUR_BACK,'))
+    let rec77 = true
+    for (let sd = 0; sd < 24; sd++) {
+        for (const ord of [['S', 'K', 'A', 'T', 'E'], ['K', 'S', 'E'], ['E', 'T', 'A', 'K'], ['T', 'S']]) {
+            for (const s of PN77.recapPathAt(sd, ord)) if (!readable77(sd, s)) rec77 = false
+        }
+    }
+    const simRaw77 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 77 the recap reads too, and the sim never hears the camera: all 24 seeds x 4 ride orders every flight stop is readable from its ridden-approach viewpoint (the law above the table), park.js carries readSide in both tour and recap, and sim.js never mentions readSide or SADDLE_YAWS — both pins (19530/t1035, 33594/t2894) stay byte-identical',
+        rec77 && parkRaw77.includes('readSide(j, li, dx, dz)') && parkRaw77.includes("readSide('SKATE'.indexOf(k), li, dx, dz)")
+        && !simRaw77.includes('readSide') && !simRaw77.includes('SADDLE_YAWS'))
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
 }
 console.log(fails === 0 ? 'ALL GREEN' : `${fails} FAILURES`)
 process.exit(fails === 0 ? 0 : 1)
+

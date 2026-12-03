@@ -509,34 +509,55 @@ export const deckWordsAt = (seed) => {
 // objective gets a beat, in ride order, framed the way the line reads it.
 // The tour's five stops ARE the lease table (lettersAt coords — tour ==
 // steered == painted by construction), each with a crane viewpoint standing
-// TOUR_BACK metres PAST the station along its approach vector — the slice-65
-// rule: the vector from the previous station, and the DROPIN_CREST roll-over
-// for j = 0 — looking back at the trick. Past, not behind, is runway-marking
-// grammar: paint puts a word's TOP toward the traffic it directs (slice 64's
-// bake), so the face that reads is the side the line approaches FROM — the
-// tour cam sits out on the line ahead and frames the word the way it reads.
+// TOUR_BACK metres from the station along its approach vector — the slice-65
+// rule; the vector from the previous station, and the DROPIN_CREST roll-over
+// for j = 0. Slice 72 read that as "always PAST" (runway-marking grammar) —
+// slice 77 measured the dwell shots and found the bake says otherwise per
+// station: a word reads only from the side its text-up points away from, so
+// the viewpoint stands on the READ side, chosen per stop by the bake (see
+// readSide below — PAST survives exactly where the U-turn reverses flow).
 // (Measured, not assumed: the first build stood behind and ground the words
-// upside down — shot grindarc-tour.png is the witness this law now keeps.)
+// upside down — shot grindarc-tour.png is the witness; the fix's own
+// acceptance shot grindarc-tour73.png then shipped S/K/A inverted — the law
+// pinned the side, nobody re-read the picture. Both traps stand corrected.)
 // The crane hovers TOUR_UP above the station, floored at parkHeight(view) +
 // TOUR_CLEAR so the body can never sit inside the concrete it is filming
 // (grindcheck TOURS72 re-derives every number from the returned table).
 // Pure seed math like everything above: a replayed seed flies the same tour;
 // the sim never sees any of it — both pins byte-identical BY CONSTRUCTION.
-export const TOUR_BACK = 6.5    // m the viewpoint stands past the station along the approach
+export const TOUR_BACK = 6.5    // m the viewpoint stands from the station along the approach line
 export const TOUR_UP = 3.4      // m above the station the crane hovers
 export const TOUR_CLEAR = 1.2   // m of clear air the crane keeps off the ground
 export const TOUR_DWELL = 0.7   // s a stop holds so the word reads
 export const TOUR_FLY = 0.9     // s of eased travel between stops
 export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
+
+// #3941 slice 77 — READ IT THE WAY YOU RIDE IT. Slice 72 stood every crane
+// PAST its station on one uniform law ("the word's face looks back at the
+// traffic"), and the acceptance shot shipped an upside-down DRAIN: the law was
+// lawable but wrong, because a painted word reads from ONE side only, and that
+// side is the bake, not the line. The bake (index.jsx) points each plate's
+// text-up at the station's flow heading — (sin y, cos y) with y = SADDLE_YAWS
+// — so a word reads for a viewer on the side the text-up points AWAY from
+// (dot(text-up, station−viewer) > 0). At the pipe stations the U-turn reverses
+// flow vs approach, so "past" happens to be that side (the FLOOR shot read);
+// at the drop-in stations flow ≈ approach, so past reads BACKWARDS — measured
+// in the shipped dwell shots (S/K/A flipped on all three leases, tour73.png is
+// the witness). The fix is the rider's own seat: stand on the side the reader
+// stands, per stop, chosen by the bake against the approach vector.
+const readSide = (j, li, dx, dz) => (Math.sin(SADDLE_YAWS[li][j]) * dx + Math.cos(SADDLE_YAWS[li][j]) * dz) < 0 ? 1 : -1
+
 export const tourPathAt = (seed) => {
-    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+    const li = (seed >>> 0) % SESSIONS.length
+    const g = SESSIONS[li]
     let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
     return g.s.map((L, j) => {
         let dx = L.x - px, dz = L.z - pz
         const d = Math.hypot(dx, dz) || 1
         dx /= d; dz /= d
         px = L.x; pz = L.z
-        const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK
+        const s = readSide(j, li, dx, dz)
+        const cx = L.x + dx * TOUR_BACK * s, cz = L.z + dz * TOUR_BACK * s
         const cy = Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
         return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, cx, cy, cz }
     })
@@ -594,6 +615,7 @@ export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
 // (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
 // ride math: the sim never sees any of it — both pins byte-identical.
 export const recapPathAt = (seed, order) => {
+    const li = (seed >>> 0) % SESSIONS.length
     const byK = {}
     for (const s of tourPathAt(seed)) byK[s.k] = s
     const seen = {}
@@ -607,7 +629,8 @@ export const recapPathAt = (seed, order) => {
         const d = Math.hypot(dx, dz) || 1
         dx /= d; dz /= d
         px = st.x; pz = st.z
-        const cx = st.x + dx * TOUR_BACK, cz = st.z + dz * TOUR_BACK
+        const s = readSide('SKATE'.indexOf(k), li, dx, dz)   // slice 77: the ridden approach, judged by the bake
+        const cx = st.x + dx * TOUR_BACK * s, cz = st.z + dz * TOUR_BACK * s
         const cy = Math.max(st.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
         out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx, cy, cz })
     }

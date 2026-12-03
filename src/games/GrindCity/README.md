@@ -4250,3 +4250,63 @@ ground at 0.05 m, the analytic hug still
   subject-relative dolly-out would buy margin); K↔GAP-arrow lip share and
   TIP/FOOT station shares still need a NEW driven line; rows remain straight
   quads between the fifteen stations.
+
+### Slice 77 — READ IT THE WAY YOU RIDE IT (the dwell-side fix; pricing the big lift)
+
+- **The shipped bug this fixes**: the tour/recap dwells showed the word
+  UPSIDE DOWN at the drop-in stations (S/K/A) on every lease — visible in
+  production since slice 72, and IN the slice-73 acceptance shot
+  (`/tmp/forge/grindarc-tour73.png`: an inverted DRAIN under a green light).
+  Slice 72's law pinned "the crane stands PAST the station" as uniform law
+  — but a painted word reads from ONE side only: the side its text-up points
+  AWAY from. The bake (WORDS65/66) points text-up at the station's FLOW
+  heading, so readability is per-station arithmetic, not a uniform rule: at
+  the pipe/door stops the U-turn reverses flow vs approach and PAST happens
+  to be the read side (FLOOR read all along); at the drop-in faces flow ≈
+  approach and PAST reads backwards. The lesson slice 72 wrote — the picture
+  is the test — was applied to the FIRST fix and then skipped at the second:
+  laws can enshrine a bug; re-shoot after every framing change.
+- **The fix** (`park.js`, view-side only): `readSide(j, li, dx, dz)` judges
+  the station's `SADDLE_YAWS` heading against the approach vector —
+  `sin(y)·dx + cos(y)·dz < 0 ? past : ahead` — and `tourPathAt` /
+  `recapPathAt` stand the crane `TOUR_BACK` m on THAT side per stop (recap
+  on the RIDDEN approach, tour on the lease approach). Stations, words,
+  hover, clear-air floor, clock, chip, skip law: untouched. The convention
+  is the cabinet's own bake (`text-up = quaternion(+z)`, the same vector the
+  deckPaint hook reports), so painted == framed by construction.
+- **Harness**: grindcheck ALL GREEN (TOURS72 re-ground: distance + hover +
+  readability `dot(text-up, station−view) > 0` + sides MIXED past/ahead — a
+  uniform rule cannot pass, which is exactly the bug class; RECAPS75 same
+  law on the ridden approach; new FRAMES77 block: readability over ALL 24
+  seeds × both flights + the dead uniform literal stays dead + sim purity).
+  Mutants: `camsfront` 1 red (flips every side), `sidepast` 2 red (uniform
+  past — the enshrined bug), `sideahead` 2 red (uniform ahead), `cranedive`
+  1, `tourskip` 1. grindarcdrive 29/29 zero page errors — the crane tracks
+  the new table within 1.6 m at dwells and never dips under 0.4 m of air.
+- **The human witness** (the law this slice exists to enforce): fresh dwells
+  shot and READ — `/tmp/forge/slice77-dwell-S.png` FOOT upright at stop 1,
+  `-T.png` RAIL upright at stop 4, `-E.png` DOOR upright; the pipe stops
+  that already read (`grindarc-tour2.png` FLOOR) still read. Sim never hears
+  it: pins 19530/t1035 + 33594/t2894 byte-identical (grindcheck rows green).
+- **PRICED — candidate 1 (K↔GAP lip share + TIP/FOOT station shares)**, per
+  the ladder's standing "price before starting": the shares are physics-fixed
+  (slice 62: far COPING fails — SPOT exits the pipe and never rides the far
+  rim; run-out FLATS fail — v3 flies them; a T re-parked off the shared line
+  banked on v0 only, so the searched word never closes). Breaking them needs
+  a NEW driven line (v6 RIM): planner WP_RIM + its gates (~40 lines, slice
+  24/15 the template), three SESSIONS layouts re-sited (TIP and FOOT each get
+  distinct K/A/T on the rim: 12 stations re-measured + WORDS62 stamps
+  re-grounded per layout), leaseMoversAt + rosters/stationName rows follow,
+  WORDS71 palette + CHIP76 tick tables re-ground, and the searched pin MUST
+  re-run (v6 enters the attract rotation, so the searched line's competitors
+  change — unlike every previous slice this is not pin-free: witness v0 is
+  safe, searched 33594/t2894 needs a fresh re-ground with amendment).
+  Estimated one focused session (~4 h) — bigger than a normal slice, smaller
+  than it feared; the tour/tick/pulse laws need NO change (they bind to the
+  lease table, which moves as a whole). Verdict: schedule it as its own
+  multi-part issue rather than a ladder slot.
+- **Honest gaps left**: no preview flight mid-run (chase cam keeps the line);
+  low-third dolly margin unmeasured (the flip fixed the ugly, the dolly is
+  now a taste call — measure px on phones before spending); the K↔GAP and
+  TIP/FOOT shares stand pending the v6 line (priced above); rows remain
+  straight quads between the fifteen stations (sub-pixel since slice 70).
