@@ -38,8 +38,6 @@ const DigDugGame = () => {
     const [watching, setWatching] = useState(false) // #1637 WATCH: the prover digs the round
     const watchingRef = useRef(false)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
-    const hudRef = useRef({})
-    const setHud = (k) => (el) => { hudRef.current[k] = el }
     const board = () => { try { return JSON.parse(localStorage.getItem('digdug.board') || '[]') } catch { return [] } }
 
     useEffect(() => {
@@ -395,10 +393,6 @@ const DigDugGame = () => {
                 walkNote++
                 if (walkNote % 8 === 0) audioController.playTone(196 * Math.pow(2, [0, 2, 4, 7, 9, 7, 4, 2][Math.floor(walkNote / 8) % 8] / 12), 0.07, 'square', 0.035)
             } else walkNote = 0
-            const h = hudRef.current
-            if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
-            if (h.lives) h.lives.textContent = String(gs.lives)
-            if (h.round) h.round.textContent = String(gs.round + 1)
         }
 
         // ---------------------------------------------------------------- input ----
@@ -535,11 +529,6 @@ const DigDugGame = () => {
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#050510] select-none">
             <div ref={stageRef} className="relative w-full max-w-[640px] aspect-[288/224] shadow-[0_0_40px_rgba(63,174,76,0.30)]" />
-            <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
-                <span>SCORE <span ref={setHud('score')} className="text-[#ffd23f]">000000</span></span>
-                <span>ROUND <span ref={setHud('round')} className="text-[#e9f7ff]">1</span></span>
-                <span>LIVES <span ref={setHud('lives')} className="text-[#5dff8f]">3</span></span>
-            </div>
             {/* #1637 WATCH — the prover digs the round; any key takes over. */}
             {screen === 'play' && watching && (
                 <WatchToast className="absolute z-50" />
