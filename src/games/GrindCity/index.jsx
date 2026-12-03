@@ -364,6 +364,10 @@ const GrindCityGame = () => {
         // #3941 slice 72 — the tour chip: which station the preview crane is
         // over right now (letter · word), centre-top while the flight runs
         tourChip: { current: null },
+        // #4555 polish — the lower-half attract text cluster (coach card +
+        // message ticker): the crane's clean shot. Faded while the preview
+        // flies, back when the board is yours.
+        tourHide: { current: null },
         // #3941 slice 6 — the rival chip: the chase line's live score, right column
         rival: { current: null },
         speed: { current: null },
@@ -651,9 +655,15 @@ const GrindCityGame = () => {
         // stop dwelling so its word reads, eased between. Any input that reaches
         // the attract drops the tour (skip law — the key keeps its usual job,
         // Space still drops you in), and leaving the attract ends it.
-        let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0
+        let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1, tourSeed = 0, tourBlips = 0
+        // #4555 polish — the flight is silent-of-pace; THPS load-ins ride a
+        // rising sting. Each dwell arrival gets one soft triangle a fourth
+        // higher (C·2^(n/6), bank-arpeggio grammar, quieter at 0.035), so the
+        // five stops climb like the five letters; pre-unlock it no-ops itself
+        // (AudioController guards ctx), so the autoplay law stands.
+        const tourBlip = (n) => { audioController.playTone(523 * Math.pow(2, n / 6), 0.07, 'triangle', 0.035); tourBlips = n + 1 }
         let tourFeatK = null   // #3941 slice 73 — the letter key the crane is dwelling on (world mirror of the chip)
-        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true }
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourSeed = seed; tourT = 0; tourI = 0; tourKickT = KICK_T; tourDwell = 1; tourLive = true; tourBlip(0) }
         const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 75 — RECAP FLIGHT (live player only): after a finished
         // run, the crane flies park.recapPathAt(seed, recap.ridden) — the stops
@@ -1975,7 +1985,7 @@ const GrindCityGame = () => {
                             // each arrival gets a soft rising triangle — the flight
                             // SOUNDS its stops, phone-safe at chip volume.
                             AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)
-                        } else { tourI = i72; tourKickT = KICK_T }
+                        } else { tourI = i72; tourKickT = KICK_T; tourBlip(i72) }
                     }
                     tHit72 = true
                 }
@@ -2003,9 +2013,14 @@ const GrindCityGame = () => {
             } else if (tour && tHit72) {
                 // #3941 slice 72: the crane — the eased path is the move; the
                 // only smoothing left is settling the cut-in snap.
-                const k72 = camCut > 0.5 ? 1 : 0.22
+                // #4555 polish — the dwell is the beat: settle faster (0.22 →
+                // 0.45 / 0.32 → 0.5) so the beat lands ON the pose, not half
+                // way to it. On a 10 fps software renderer the old k needed a
+                // whole dwell to converge and the plate hung low — the very
+                // bottom-frame clip this pass is fixing; the cut-in still eases.
+                const k72 = camCut > 0.5 ? 1 : 0.45
                 camPos.lerp(tP72, k72)
-                camLook.lerp(tL72, camCut > 0.5 ? 1 : 0.32)
+                camLook.lerp(tL72, camCut > 0.5 ? 1 : 0.5)
             } else {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
@@ -2043,6 +2058,9 @@ const GrindCityGame = () => {
                     el72.style.transform = `translate(-50%,0) scale(${(1 + 0.16 * ((flying ? flightKickT : tourKickT) / KICK_T)).toFixed(3)})`
                 } else el72.style.opacity = '0'
             }
+            // #4555 polish — clean shot: while the crane flies, the lower-half
+            // attract text steps out of the way of the letters it previews.
+            if (hud.tourHide.current) hud.tourHide.current.style.opacity = tour ? '0' : '1'
             renderer.render(scene, camera)
 
             // HUD (imperative — no React state churn at 60 Hz)
@@ -2373,6 +2391,7 @@ const GrindCityGame = () => {
                 // presentation timer here — legs measure on it, not wall time).
                 tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
                     dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
+                    blip: tourBlips,
                     seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,
                     // #3941 slice 73 — TOUR READ view: the featured letter key,
@@ -2383,6 +2402,16 @@ const GrindCityGame = () => {
                     // letter's live glow + scale so legs can prove the pulse.
                     feat: tourFeatK,
                     frame: tourStops ? tourStops.map((s) => Math.round((1 - new THREE.Vector3(s.x, s.y + TOUR_LETTER_FLOAT, s.z).project(camera).y) / 2 * 100) / 100) : null,
+                    // #4555 polish — the DWELLED plate's live corners projected
+                    // through the REAL camera (max = how close the paint's near
+                    // edge sits to the bottom frame line at this stop; the leg
+                    // holds it at or above the law's TARGET = what is DRAWN).
+                    edges: (() => {
+                        if (!tourLive || !tourStops || !deckWords[tourI]) return null
+                        const p = deckWords[tourI].mesh.geometry.getAttribute('position'), mw = deckWords[tourI].mesh.matrixWorld, o = []
+                        for (let i75 = 0; i75 < p.count; i75++) o.push(Math.round((1 - new THREE.Vector3().fromBufferAttribute(p, i75).applyMatrix4(mw).project(camera).y) / 2 * 100) / 100)
+                        return o
+                    })(),
                     letters: letterObjs.map((l, i) => ({ k: 'SKATE'[i], g: Math.round(l.glow.intensity * 100) / 100, s: Math.round(l.sp.scale.x * 1000) / 1000 })) }),
                 // #3941 slice 75 — RECAP FLIGHT view for drive legs: is the
                 // crane flying the run's line, which stop it's on, the stop
@@ -2746,6 +2775,7 @@ const GrindCityGame = () => {
                             slice 13 made it live: the demo chip names each beat
                             at the moment the bot rides it, and this tally keeps
                             score of what you've watched. */}
+                        <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
                         {coachCard && (
                             <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
@@ -2764,6 +2794,7 @@ const GrindCityGame = () => {
                             </div>
                         )}
                         <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
+                        </div>
                     </div>
                 )}
                 {screen === 'over' && result && (

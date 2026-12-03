@@ -443,7 +443,8 @@ export function buildDeckWords(scene) {
 // keeps the station-exact law below honest (no overshoot either way).
 export const RIBBON_ROWS = 15
 export function resampleDevs(devs) {
-    const HH = 0.45
+    const HH = 0.45   // == park.PLATE_HH (this file's geometry is sliced into
+                      // grindcheck snippets — keep these literals self-contained)
     const STEP = (2 * HH) / RIBBON_ROWS
     const q = (ARC_D[ARC_D.length - 1] - ARC_D[0]) / (ARC_D.length - 1)
     const out = []
@@ -457,6 +458,9 @@ export function resampleDevs(devs) {
 }
 
 export function arcWordGeometry(devs) {
+    // half-extents == park.PLATE_HW / PLATE_HH (mirrored, not imported: this
+    // file's geometry is sliced into grindcheck snippets — keep self-contained;
+    // TOURS75 legislates the equality)
     const HW = 1.2, HH = 0.45, STEP = (2 * HH) / devs.length
     const dJ = [devs[0]]
     for (let i = 1; i < devs.length; i++) dJ.push((devs[i - 1] + devs[i]) / 2)

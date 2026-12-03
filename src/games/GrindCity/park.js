@@ -528,19 +528,49 @@ export const TOUR_CLEAR = 1.2   // m of clear air the crane keeps off the ground
 export const TOUR_DWELL = 0.7   // s a stop holds so the word reads
 export const TOUR_FLY = 0.9     // s of eased travel between stops
 export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
-export const tourPathAt = (seed) => {
-    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+// #4555 polish pass — DWELL MARGIN: the preview films a 2.4 × 0.9 m plate
+// (art.arcWordGeometry's half-extents, mirrored here as PLATE_HW/HH so the
+// law and the builder share one size). Measured with the REAL camera before
+// the fix, the plate's near corner kissed or buried the bottom frame line at
+// dwells (0.89–1.46 across the eight seeds). Root cause: the crane stood on
+// the word's BLIND side, looking back along the prev→this CHORD while the
+// plate is baked to SADDLE_YAWS — at the arcs (up to ~75° apart) that view
+// frames the back of the paint, and the near edge hangs below the frame line.
+// The fix is the stance itself (see tourPathRawAt: traffic side, the word's
+// own axis) plus the crisp settle in index (k 0.22 → 0.45, the beat lands ON
+// the pose). Measured after: every dwelled corner on all 8 seeds sits at
+// ≤ 0.93 of viewport height (TOUR_EDGE_TARGET) — no dolly needed, so none
+// ships. PLATE_HW/HH + TOUR_EDGE_TARGET stay exported for grindcheck/
+// grindarcdrive, which project the live corners and legislate the margin.
+export const PLATE_HW = 1.2
+export const PLATE_HH = 0.45
+export const TOUR_EDGE_TARGET = 0.93
+const tourPathRawAt = (seed) => {
+    const li = (seed >>> 0) % SESSIONS.length
+    const g = SESSIONS[li]
+    const Y = SADDLE_YAWS[li]
     let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
     return g.s.map((L, j) => {
         let dx = L.x - px, dz = L.z - pz
         const d = Math.hypot(dx, dz) || 1
         dx /= d; dz /= d
         px = L.x; pz = L.z
+        // #4555 polish — the chord lies at the arcs, AND the crane stood on
+        // the word's blind side: the bake puts the text-top along the station's
+        // refined heading (SADDLE_YAWS × local +z, slice 64/67), so the side
+        // that READS is where the top projects HIGHER — the approach side, the
+        // way the skater reads it rolling in (the slice-72 witness proved the
+        // LETTER CARDS read; the PAINT plate flew its own word backwards, the
+        // upside-down FLOOR the eye caught at the rim dwell). Stand on the
+        // word's own axis, traffic side: the view looks back down the line the
+        // word directs — runway grammar done right.
+        dx = -Math.sin(Y[j]); dz = -Math.cos(Y[j])
         const cx = L.x + dx * TOUR_BACK, cz = L.z + dz * TOUR_BACK
         const cy = Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
-        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, cx, cy, cz }
+        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, dx, dz, cx, cy, cz }
     })
 }
+export const tourPathAt = (seed) => tourPathRawAt(seed).map((s) => ({ k: s.k, word: s.word, x: s.x, y: s.y, z: s.z, cx: s.cx, cy: s.cy, cz: s.cz }))
 
 // ── #3941 slice 73 — TOUR READ: frame low-third, keep the label off the trick
 // THPS2's flyover never draws over what it shows you: the objective sits clean
