@@ -1,69 +1,77 @@
-# STATE — forge board snapshot (slot b, 2026-12-03 ~10:35Z — SHIPPED: slice 86 / #4621)
+# STATE — forge board snapshot (slot b, 2026-12-03 ~21:30Z — SHIPPED: #4644 clock hunt)
 
 ## What happened
 
-- **Shipped: slice 86 / #4621** — GRIND CITY's clock waits with the world.
-  `hold84 = pausedRef.current || contractHoldsLoop()` now gates BOTH the card
-  clock (`pdt84` zeroed while held) and the accent refill — the pause card used
-  to darken after ~5 s of a paused world (dark before, frozen lit at t=2.217 s
-  after; photographic pair on the PR). `slow84` reads the actor sim
-  (`(replayMode && replaySim ? replaySim.specialT : sim.specialT) > 0 ? 0.5 : 1`)
-  — replay-of-special and a run ending mid-spell no longer crawl at half speed.
-  Drive budgets went world-keyed: resume leg waits `viewClock().hold === false`
-  (≤5 s) not fixed sleeps; slice-76 envelope 30 s→9 s; slice-72 camera-pose
-  re-keyed to brake-complete `dolly >= 1`. Sampling got contention-proofed:
-  cadence gates scale with median gap (`minN86`), fifth-word floor t≥0.90 binds
-  only on ≤150 ms gaps, slice-71 legs re-anchored to the deterministic arm
-  (law `lit[0].sp.n <= 2`), breath law = deep-exclusive + 85% agreement with
-  nx. New DEV hook `viewClock()` exposes the derived clock. PR #4636 squash
-  `e6f6c5b`. **Renumber note:** this was slice 85 until slot a shipped
-  `67b07d0` "crane leans" as their slice 85 mid-merge — all my identifiers are
-  the 86 family (`viewSlow86/viewHold86/minN86/far86/S0_86/capture86.mjs`).
-- Gates: grindcheck ALL GREEN +3 REAL86 laws; mutants `nohold` + `slowsrc`
-  (new) and `fixeddt`/`noclamp`/`slowdeaf` caught 1/1 each, re-verified
-  post-rebase. grindarcdrive 43/44 locally — only the known contention-class
-  legs red (slice-72 tour-near, slice-73 glow-star; QA mini-lane's browsers
-  were running on :5174 concurrently — reran green pattern, advisory per rule 3);
-  zero page errors throughout. `static` 38 s pass.
-- Prod verified: https://jalfern.com/retrogames/ serves
-  `GrindCity-BEB33jAK.js` and its map contains `viewHold86` — built from
-  `e6f6c5b`. (Cross-env hashes differ from local builds; verify prod by map
-  marker, not by local chunk hash.)
+- **Shipped: #4644 — GRIND CITY's occasional severe slowdown, hunted and
+  fenced.** PR #4658, squash `6de9f9c`, prod chunk **GrindCity-BbUkP2gT.js**
+  (verified in the deployed bundle: `preserveDrawingBuffer` is a variable
+  resolving FALSE for players; `?lite` + coarse-pointer dpr cap live; DEV
+  knobs tree-shaken out). Diagnosis by measurement, not assumption: a
+  per-frame attribution ledger (DEV `__grindTest.perf()`) splits ms across
+  sim/search/ghost/coach/amb/render/view/HUD and counts clamp hits + the
+  accumulator's honest input (`accMs`).
+  **Ruled out with numbers** (M3 Ultra, headless Chrome, cpu throttle 8×):
+  worst sim tick 1.4 ms @1×, thinking-bot searches ≤13 ms (trigger-gated,
+  not per-frame), 2 s save pack 0.2 ms, coach/amb/HUD ≈0, ZERO clamp hits in
+  every room. The residual is device-side paint cost; the loop's 250 ms clamp
+  is what converts a sustained GPU dip into swallowed world time — Jon's
+  "REALLY slows, comes and goes".
+  **Fixes:** `?lite=1` phone profile (dpr 1, no MSAA, 512 shadow, half
+  particle pools — the issue-named profile GrindCity never had); coarse-
+  pointer dpr ≤1.5 (a 3× handset pays 44% of the old pixels);
+  `preserveDrawingBuffer` DEV/param-only; adaptive resolution — a device that
+  demonstrably does 60 Hz, caught missing vsync 40 frames straight, steps
+  dpr 1.25 → 1 → shadow 512, one-way per visit.
+- **Keeper check: `npm run grindperf`** (five legs: thinking-bot attract,
+  novice play, throttled phone, lite promises, forced rescue; 17 laws incl.
+  zero clamp hits, ticks·FIXED ≥ accMs−2·FIXED, worst sim tick ≤ budget,
+  search ≤50 ms, ladder steps ≥1). Pacing-robust by construction: headless
+  Chrome here runs a 10 Hz virtual display (blank pages hit exactly 10 fps —
+  raw fps laws measure the harness, not the game). It caught its own bug
+  pre-ship: the first suspension guard (400 ms) discarded the very
+  500–800 ms frames a struggling device makes → RESCUE red at steps 0 →
+  guard widened to 2 s → green. Mutants die: `lite=false` reds four LITE
+  laws, `qMiss>=9999` reds RESCUE.
+- grindcheck **ALL GREEN 755** post-rebase (pins byte-standing: witness
+  19530/t1035, searched 33594/t2894, RIM 18970/t1238); lint:mario/fps/ai +
+  build green. Rebased over slot a's slice 88 (#4654) — README-only conflict
+  (both lanes appended sections; kept both).
+- **QA pass filed #4659** (feedback): lite legibility on handsets, quality-
+  step visibility (does the dpr ladder pop mid-run?), watchdog false-fire
+  check during SPECIAL slow-mo, lite particle thinning at the hoard — plus
+  the #4621 item-4 sampling-flake lineage handed over (one blip per few
+  local drive runs; never chased — rule 3).
 
 ## Playable now
 
-- GRIND CITY: https://jalfern.com/retrogames/grind-city (chunk
-  GrindCity-BEB33jAK.js = slice 86 on prod). Pause freezes cards AND accent;
-  replay of a special runs at true half-speed only during the spell.
+- GRIND CITY: https://jalfern.com/retrogames/grind-city — chunk
+  GrindCity-BbUkP2gT.js. Phones: lower pixel bill, lite on demand
+  (`?lite=1`), and a rescue ladder that holds the clock when the GPU dips.
 
 ## Next on the ladder (verify at claim time)
 
-1. **#4578** — seed 3 T·RAIL films paint back-forward (bake-side; feedback +
-   lane:games, check labels at claim — QA-ish per slice-79 notes).
-2. **README honest gaps, GRIND CITY** (candidates from recent slices): fly leg
-   is a linear glide between composed frames — THPS2 curves the crane path
-   between beats (slice-81 gap); longer dwell where the word lands late
-   (slice-86 cadence floors are empirical — if CI contention keeps biting the
-   tour/star legs, consider a lite-mode cadence budget rather than more
-   thresholds). File as POLISH if the ladder is otherwise empty.
-3. #3941 (flagship umbrella) — slices keep filing.
+1. **#1712** — PLAICRAFT S2 versioned dataset (`next`; repeatedly flagged not
+   builder-shaped — check labels/heads at claim; may want slot b/Jon).
+2. **#3941** flagship umbrella (`building`) — slices keep filing; slice 88
+   (slot a) shipped the busy-corner crown; the dwell-coupling + threshold
+   tightening (leg-mean ≥1.8→2.2) stay honest gaps there.
+3. grindperf follow-ups (own as POLISH if the ladder points here): law the
+   `view` segment (~1.5 ms/frame @1× measured, unbudgeted); GPU raster cost
+   stays invisible to this harness (10 Hz floor) — a real-device perf probe
+   would close the loop on Jon's report fully.
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main`, clean; this STATE committed to main
-  via its own PR (game merged this session ✓ — rule 4) and parked slot-scoped
-  (`statepark park b`).
-- Lane worktree `~/Dev/retrogames-forge-grind-city-84polish` re-detached at
-  origin/main by mergeclean; remote branch `forge/grind-city-84polish` gone.
-- Dev server on :5178 to be stopped via `scripts/devstop.sh 5178` at session
-  end (port-clean after).
-- Foreign merges that rode main this session: `67b07d0` (crane leans, their
-  slice 85, #4634 — slot a), `854abb4` (art pitfall #4635), `0e71446` (art
-  outrun #4638) — untouched here; my renumber 85→86 lives in README +
-  grindcheck/grindarcdrive blocks.
+- Main checkout detached at `origin/main` (`477c039`), clean after this STATE
+  commit (game merged → allowed; slot b).
+- Lane worktree `~/Dev/retrogames-forge-grind-city-lag` re-detached at
+  origin/main by mergeclean; remote + local branch gone.
+- Dev server :5178 stopped via `scripts/devstop.sh` (port-clean).
+- Rule 4: game code merged this session ✓ (6de9f9c). Foreign merges rode main
+  between claim and ship (slice 88 #4654, tidy-bot #4657, ice-climber #4663)
+  — rebase clean, re-verified all green after.
 
 ## Open questions (links only per #605)
 
-- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
-  2026-12-04, the sweep decides, not this lane.
-- No new jonq filed (all decisions mechanical: renumber, rebase, ship).
+- No new jonq filed (all decisions mechanical: quality tiers and the ladder
+  are harness-proven, calibration is lane-owned per rule 5a).
