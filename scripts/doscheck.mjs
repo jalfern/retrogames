@@ -385,6 +385,29 @@ for (const game of games) {
       r.check('ultima1: live CRT glass over the screen — clicks through, under overlays (#4419)',
         glass.found && glass.pe === 'none' && glass.z >= 0 && glass.z < 10 && glass.layers >= 3,
         JSON.stringify(glass))
+      // #4573 — glass-depth law: the CRT wash must tint, not mute. The game's
+      // own palette has to dominate the glass (ART.md §1), so the two dimming
+      // layers are capped: scanline alpha ≤ 0.20, edge vignette ≤ 0.30.
+      // Read from the live computed styles, not the source — a pass that
+      // re-mudifies the glass (or a CSS-in-JS regression) breaks this law.
+      // Mutant: scanlines back to 0.30 → red.
+      const glassDepth = await page.evaluate(() => {
+        const g = document.querySelector('[data-dos="glass"]')
+        if (!g) return { found: false }
+        let scan = -1, vig = -1
+        for (const c of g.children) {
+          const bg = getComputedStyle(c).backgroundImage || ''
+          const a = [...bg.matchAll(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/g)].map((m) => parseFloat(m[1]))
+          if (!a.length) continue
+          const top = Math.max(...a)
+          if (bg.includes('repeating-linear-gradient')) scan = scan < 0 ? top : Math.max(scan, top)
+          else if (bg.includes('radial-gradient')) vig = vig < 0 ? top : Math.max(vig, top)
+        }
+        return { found: true, scan, vig }
+      })
+      r.check('ultima1: glass is depth not mud — scanline ≤0.20, vignette ≤0.30 (#4573)',
+        glassDepth.found && glassDepth.scan >= 0 && glassDepth.scan <= 0.20 && glassDepth.vig >= 0 && glassDepth.vig <= 0.30,
+        JSON.stringify(glassDepth))
       // #4439 — the dock measured, not asserted from the model: at this
       // cabinet viewport (820x640 ≥ 700x560) the rail must actually be on
       // screen, the glass must start below the whole fixed chrome stack

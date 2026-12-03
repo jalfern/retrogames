@@ -409,18 +409,26 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 scanlines + curved-glass vignette + phosphor wash — but copper,
                 this cabinet's phosphor (#4130 palette). Motion-safe: the roll
                 and breath are the only animation here; reduced-motion players
-                keep the static glass. */}
+                keep the static glass.
+                #4573 — the glass is depth, not mud: at 0.30 scanlines + 0.34
+                edge vignette the game's own Apple II palette (cyan seas, green
+                fields, violet walls) read as sepia mush, failing ART.md §1
+                ("recognizable at a glance" — of the GAME, not the glass).
+                Scanlines 0.30→0.16, vignette edge 0.34→0.26: the lines and the
+                curve stay legible as glass, but the game's colors dominate.
+                The copper breath is untouched (already 2.2%). doscheck now
+                caps these alphas so no future pass can re-mud the glass. */}
             <div data-dos="glass" style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none' }}>
               <div
                 className="motion-safe:animate-[dos-crt-roll_4s_linear_infinite]"
                 style={{
                   position: 'absolute', inset: 0,
-                  background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 1px, transparent 1px, transparent 3px)',
+                  background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px)',
                 }}
               />
               <div style={{
                 position: 'absolute', inset: 0,
-                background: 'radial-gradient(ellipse at 50% 46%, rgba(214,171,113,0.030) 0%, transparent 55%, rgba(0,0,0,0.34) 100%)',
+                background: 'radial-gradient(ellipse at 50% 46%, rgba(214,171,113,0.030) 0%, transparent 55%, rgba(0,0,0,0.26) 100%)',
               }} />
               <div
                 className="motion-safe:animate-[dos-crt-breathe_3.5s_ease-in-out_infinite]"
