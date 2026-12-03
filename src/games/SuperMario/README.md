@@ -396,3 +396,15 @@ Quick orientation: `src/games/SuperMario/index.jsx` is the live build, and
 `src/games/SuperMarioClassic/index.jsx` is the vendored pristine v1 (route `/mario-classic`,
 `hidden: true`, reached only from the menu; its `?` returns to `/mario?menu=1`).
 Verify Mario work with `npm run verify` (see *Self-verifying* above).
+
+## HUD chrome gutter (#4646)
+
+The scoreboard strip draws its columns inside `[HUD_LEFT=56, HUD_RIGHT=206]`
+(view px). `HUD_LEFT` is the gutter the DOM chrome pills (ARCADE / FEEDBACK
+column) reach over the canvas top-left at laptop scale (~48 local px at 3.4x);
+`HUD_RIGHT` keeps TIME off the WATCH pill (the pre-existing zone). `mariocheck`
+projects both edges against the live pill rects and pins the constants.
+**Honest gap:** in phone portrait the pills cover deeper than 56 local px (the
+canvas is narrower there), so the left column can still sit under FEEDBACK —
+a phone-side chrome stack (canvas docked below the pills, Beezee #4409 family)
+is the real fix; candidate, not taken this pass.
