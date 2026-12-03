@@ -25,7 +25,7 @@ import {
     tapAct, pendingFire, pendingAlive,
     VIEW_W, VIEW_H, TABLE, COUNTER, DW, FR, LEVELS, RACK_CAP,
 } from './sim.js'
-import { PAINTERS, SKIN_IDS, skinFromLocation, rememberSkin } from './art.js'
+import { PAINTERS, SKIN_IDS, skinFromLocation, rememberSkin, HUD_LEFT, HUD_RIGHT } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -722,6 +722,8 @@ const TidyBotGame = () => {
                 watchSfx: watchSfxLog,
                 hash: () => gs.hash,
                 canvas: () => canvas,
+                // #4651 chrome-clear law: project the HUD gutters to screen px
+                hudGeom: () => ({ hudLeft: HUD_LEFT, hudRight: HUD_RIGHT, viewW: VIEW_W, viewH: VIEW_H }),
                 sim: () => gs,
                 skin: () => skin, // #3078
                 setSkin: (v) => setSkinStyle(v),
@@ -831,7 +833,8 @@ const TidyBotGame = () => {
                 </button>
             )}
             {screen === 'attract' && (
-                <div className="absolute bottom-8 inset-x-0 flex flex-col items-center gap-2 pointer-events-none">
+                // #4651: raised clear of the fixed JALFERN.COM footer band (bottom 2rem)
+                <div className="absolute bottom-[4.5rem] inset-x-0 flex flex-col items-center gap-2 pointer-events-none">
                     <AttractMessage messages={TIDY_ATTRACT} ms={2600} className="text-amber-200/80" />
                     <span className="font-mono font-bold tracking-wider text-amber-200/70">{WATCH_ATTRACT_HINT}</span>
                 </div>
