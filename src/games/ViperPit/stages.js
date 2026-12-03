@@ -12,10 +12,10 @@ export const STAGES = [
         props: 'dumpster',
         trash: ['#4a463e', '#3a3630', '#565045'],
         neonSigns: [
-            { x: -7.2, y: 7.6, c: 0xff3030, w: 3.2, h: 0.5, label: 'OPEN' },
-            { x: 6.4, y: 8.6, c: 0x30d0ff, w: 2.4, h: 0.44, label: 'BAR' },
+            { x: -7.2, y: 4.35, c: 0xff3030, w: 3.2, h: 0.5, label: 'OPEN' },
+            { x: 6.4, y: 4.55, c: 0x30d0ff, w: 2.4, h: 0.44, label: 'BAR' },
         ],
-        crowd: '#0d0f16', crowdLit: 0x5a6a8a,
+        crowd: '#1e2536', crowdLit: 0x6a7a9c,
         lampColor: 0xffe6b0, lamps: [-5.5, 5.5],
         midground: [
             { t: 'crate', x: -8.6, z: -3.4 },
@@ -34,10 +34,10 @@ export const STAGES = [
         props: 'girders',
         trash: ['#4c3426', '#5c3c28', '#3a2a1e'],
         neonSigns: [
-            { x: 0, y: 9.2, c: 0xff7a20, w: 4.2, h: 0.55, label: 'MELT' },
-            { x: -8, y: 7.2, c: 0xffb03c, w: 1.6, h: 0.4, label: '' },
+            { x: 0, y: 4.55, c: 0xff7a20, w: 4.2, h: 0.55, label: 'MELT' },
+            { x: -8, y: 4.35, c: 0xffb03c, w: 1.6, h: 0.4, label: '' },
         ],
-        crowd: '#150c08', crowdLit: 0x9a5a30,
+        crowd: '#2d1c0e', crowdLit: 0xa85c30,
         lampColor: 0xff9040, lamps: [-6.5, 0, 6.5],
         midground: [
             { t: 'tank', x: -9.0, z: -3.8 },
@@ -56,10 +56,10 @@ export const STAGES = [
         props: 'tiles',
         trash: ['#3c3c48', '#484856', '#30303c'],
         neonSigns: [
-            { x: -6.8, y: 7.8, c: 0xffd23e, w: 2.8, h: 0.46, label: 'EXIT' },
-            { x: 5.6, y: 8.4, c: 0xb04aff, w: 2.6, h: 0.46, label: 'LINE 9' },
+            { x: -6.8, y: 4.35, c: 0xffd23e, w: 2.8, h: 0.46, label: 'EXIT' },
+            { x: 5.6, y: 4.55, c: 0xb04aff, w: 2.6, h: 0.46, label: 'LINE 9' },
         ],
-        crowd: '#0b0c14', crowdLit: 0x6878b0,
+        crowd: '#1b1e2e', crowdLit: 0x7080b8,
         lampColor: 0xcfe0ff, lamps: [-4.5, 4.5],
         midground: [
             { t: 'booth', x: -9.2, z: -3.7 },

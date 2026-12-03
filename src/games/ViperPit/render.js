@@ -526,9 +526,9 @@ export function buildStage(scene, stage) {
     for (const s of stage.neonSigns) {
         if (!s.label) continue
         const tex = signTex(s.label, `#${s.c.toString(16).padStart(6, '0')}`)
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }))
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false }))
         m.position.set(s.x, s.y, -8.7); grp.add(m)
-        const glow = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: s.c, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }))
+        const glow = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: s.c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
         glow.scale.set(s.w * 1.5, s.h * 2.2, 0.01); glow.position.set(s.x, s.y, -8.8); grp.add(glow)
     }
 
@@ -591,7 +591,7 @@ export function buildStage(scene, stage) {
         crowd.push({ mesh: m, phase: r() * 6.28, speed: 1.4 + r() * 1.6, lit: r() < 0.25 })
         grp.add(m)
         if (r() < 0.3) {
-            const ph = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: stage.crowdLit, transparent: true, opacity: 0.9 }))
+            const ph = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: stage.crowdLit, transparent: true, opacity: 0.95, fog: false }))
             ph.scale.set(0.08, 0.12, 0.02)
             ph.position.set(px + 0.28, 1.5, m.position.z + 0.25)
             crowd[crowd.length - 1].phone = ph
@@ -603,11 +603,17 @@ export function buildStage(scene, stage) {
         const pts = new THREE.PointLight(stage.lampColor, 26, 16, 1.8)
         pts.position.set(lx, 5.4, 1.5)
         grp.add(pts)
-        const cord = limb(CYL, 0.03, 2.4, std(0x101014), lx, 6.8, 1.5); grp.add(cord)
+        const cord = limb(CYL, 0.03, 2.4, std(0x101014), lx, 6.4, 1.5); grp.add(cord)
         const shade = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.5, 12, 1, true), std(0x1a1c22, { metal: 0.5 }))
-        shade.position.set(lx, 5.7, 1.5); grp.add(shade)
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5.4, 16, 1, true), new THREE.MeshBasicMaterial({ color: stage.lampColor, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
-        cone.position.set(lx, 2.7, 1.5); lamps.push({ pts, cone, phase: r() * 6.28 }); grp.add(cone)
+        shade.position.set(lx, 4.95, 1.5); grp.add(shade)
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.4, 16, 1, true), new THREE.MeshBasicMaterial({ color: stage.lampColor, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
+        cone.position.set(lx, 2.55, 1.5); grp.add(cone)
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: stage.lampColor, fog: false }))
+        bulb.position.set(lx, 4.62, 1.5); grp.add(bulb)
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: stage.lampColor, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }))
+        halo.scale.set(0.75, 0.75, 1)
+        halo.position.set(lx, 4.62, 1.5); grp.add(halo)
+        lamps.push({ pts, cone, phase: r() * 6.28, bulb, halo })
     }
 
     // midground layer (#1106): furniture at a depth between the fighters and
