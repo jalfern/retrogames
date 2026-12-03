@@ -42,6 +42,14 @@ const makeBg = () => {
 }
 
 export const SKIN_IDS = ['classic', 'reimagined']
+
+// #4651: HUD gutters. The fixed DOM chrome pills (ARCADE/FEEDBACK column on
+// the left, PAUSE/PADS on the right) hang over the canvas top band; at laptop
+// scale the left column reaches ~26 world px and ~35 at CI-lite scale, the
+// right pills start as low as ~298. Both painters draw SCORE at HUD_LEFT and
+// end the TIDY tag at HUD_RIGHT; tidycheck measures the pills live and pins
+// both edges (mirrors SuperMario #4646).
+export const HUD_LEFT = 44, HUD_RIGHT = 290
 export const skinFromLocation = () => {
     try {
         const q = new URLSearchParams(window.location.search).get('style')
@@ -346,9 +354,9 @@ const makeClassic = () => {
             ctx.fillStyle = 'rgba(16,10,8,0.78)'; ctx.fillRect(0, 0, VIEW_W, 26)
             ctx.fillStyle = 'rgba(255,220,160,0.12)'; ctx.fillRect(0, 25, VIEW_W, 1)
             ctx.font = 'bold 8px monospace'
-            ctx.fillStyle = '#c8a06a'; ctx.fillText('SCORE', 6, 8)
+            ctx.fillStyle = '#c8a06a'; ctx.fillText('SCORE', HUD_LEFT, 8)
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px monospace'
-            ctx.fillText(String(gs2.score).padStart(5, '0'), 6, 19)
+            ctx.fillText(String(gs2.score).padStart(5, '0'), HUD_LEFT, 19)
             // level + clock
             ctx.textAlign = 'center'
             ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 7px monospace'
@@ -371,34 +379,38 @@ const makeClassic = () => {
                 ctx.fillText(`${c.done ? '✔' : '·'} ${c.label}`, VIEW_W - 70, cy)
                 cy += 8
             }
-            // tidy meter, in the HUD strip's right corner
+            // tidy meter, in the HUD strip's right corner (ends at HUD_RIGHT,
+            // clear of the PAUSE/PADS pills — #4651)
             const roll = gs2.tidies + gs2.jams + gs2.wrongs + gs2.spills + gs2.breaks
             const pct = roll ? gs2.tidies / roll : 1
-            ctx.fillStyle = 'rgba(16,10,8,0.66)'; ctx.fillRect(VIEW_W - 50, 4, 46, 10)
+            ctx.fillStyle = 'rgba(16,10,8,0.66)'; ctx.fillRect(HUD_RIGHT - 46, 4, 46, 10)
             ctx.fillStyle = '#c8a06a'; ctx.font = 'bold 5px monospace'
-            ctx.fillText('TIDY', VIEW_W - 48, 9)
-            ctx.fillStyle = '#3a2c22'; ctx.fillRect(VIEW_W - 48, 10, 40, 2.5)
+            ctx.fillText('TIDY', HUD_RIGHT - 44, 9)
+            ctx.fillStyle = '#3a2c22'; ctx.fillRect(HUD_RIGHT - 44, 10, 40, 2.5)
             ctx.fillStyle = pct > 0.75 ? '#5dff8f' : pct > 0.45 ? '#ffd23f' : '#ff5a4f'
-            ctx.fillRect(VIEW_W - 48, 10, 40 * pct, 2.5)
+            ctx.fillRect(HUD_RIGHT - 44, 10, 40 * pct, 2.5)
         },
         paintAttract: (ctx, tick, best) => {
             ctx.fillStyle = 'rgba(12,8,5,0.62)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             ctx.textAlign = 'center'
             const bob = Math.sin(tick * 0.05) * 2
-            ctx.fillStyle = 'rgba(20,14,9,0.88)'; ctx.fillRect(VIEW_W / 2 - 110, 46 + bob, 220, 46)
-            ctx.strokeStyle = '#c8a06a'; ctx.lineWidth = 2; ctx.strokeRect(VIEW_W / 2 - 110, 46 + bob, 220, 46)
+            // #4651: the card sits below the WASHER/FRIDGE label tags (y 84/96)
+            // so the scene reads behind the title; BEST rides above the card,
+            // the press-prompt between card and the DOM WATCH pill (~y 170).
+            ctx.fillStyle = 'rgba(20,14,9,0.88)'; ctx.fillRect(VIEW_W / 2 - 110, 106 + bob, 220, 46)
+            ctx.strokeStyle = '#c8a06a'; ctx.lineWidth = 2; ctx.strokeRect(VIEW_W / 2 - 110, 106 + bob, 220, 46)
             ctx.font = 'bold 22px monospace'
-            ctx.fillStyle = '#5fc8de'; ctx.fillText('TIDY', VIEW_W / 2 - 36, 76 + bob)
-            ctx.fillStyle = '#ffd23f'; ctx.fillText('BOT', VIEW_W / 2 + 30, 76 + bob)
+            ctx.fillStyle = '#5fc8de'; ctx.fillText('TIDY', VIEW_W / 2 - 36, 134 + bob)
+            ctx.fillStyle = '#ffd23f'; ctx.fillText('BOT', VIEW_W / 2 + 30, 134 + bob)
             ctx.font = 'bold 7px monospace'; ctx.fillStyle = '#c8a06a'
-            ctx.fillText('HOUSEHOLD CHORE SERVICE — 24/7', VIEW_W / 2, 88 + bob)
+            ctx.fillText('HOUSEHOLD CHORE SERVICE — 24/7', VIEW_W / 2, 146 + bob)
             if (tick % 60 < 40) {
                 ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#ffffff'
-                ctx.fillText('PRESS ANY KEY / TAP TO CLOCK IN', VIEW_W / 2, 118)
+                ctx.fillText('PRESS ANY KEY / TAP TO CLOCK IN', VIEW_W / 2, 162)
             }
             if (best) {
                 ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 8px monospace'
-                ctx.fillText(`BEST ROUND: ${best}`, VIEW_W / 2, 136)
+                ctx.fillText(`BEST ROUND: ${best}`, VIEW_W / 2, 98)
             }
             ctx.textAlign = 'left'
         },
@@ -753,7 +765,7 @@ const makeReimagined = () => {
             // washi strip across the top; marker-ink labels on cream tags
             ctx.fillStyle = 'rgba(63,111,134,0.92)'; ctx.fillRect(0, 0, VIEW_W, 26)
             ctx.fillStyle = 'rgba(159,208,232,0.5)'; ctx.fillRect(0, 24, VIEW_W, 2)
-            ctx.save(); ctx.translate(20, 11); ctx.rotate(-0.02)
+            ctx.save(); ctx.translate(HUD_LEFT + 14, 11); ctx.rotate(-0.02)
             ctx.fillStyle = 'rgba(70,44,18,0.3)'; ctx.fillRect(-14 + 1, -8 + 1.5, 28, 16)
             ctx.fillStyle = PAPER.cream; ctx.fillRect(-14, -8, 28, 16)
             ctx.fillStyle = PAPER.noteInk; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'
@@ -786,16 +798,16 @@ const makeReimagined = () => {
                 ctx.fillText(`${c.done ? '✔' : '·'} ${c.label}`, VIEW_W - 70, cy)
                 cy += 8
             }
-            // tidy meter on its own tag
+            // tidy meter on its own tag (ends at HUD_RIGHT — #4651)
             const roll = gs2.tidies + gs2.jams + gs2.wrongs + gs2.spills + gs2.breaks
             const pct = roll ? gs2.tidies / roll : 1
-            ctx.fillStyle = 'rgba(70,44,18,0.3)'; ctx.fillRect(VIEW_W - 50 + 1, 4 + 1.5, 46, 10)
-            ctx.fillStyle = PAPER.cream; ctx.fillRect(VIEW_W - 50, 4, 46, 10)
+            ctx.fillStyle = 'rgba(70,44,18,0.3)'; ctx.fillRect(HUD_RIGHT - 46 + 1, 4 + 1.5, 46, 10)
+            ctx.fillStyle = PAPER.cream; ctx.fillRect(HUD_RIGHT - 46, 4, 46, 10)
             ctx.fillStyle = PAPER.noteInk; ctx.font = 'bold 5px monospace'
-            ctx.fillText('TIDY', VIEW_W - 48, 9)
-            ctx.fillStyle = '#cdbc8e'; ctx.fillRect(VIEW_W - 48, 10, 40, 2.5)
+            ctx.fillText('TIDY', HUD_RIGHT - 44, 9)
+            ctx.fillStyle = '#cdbc8e'; ctx.fillRect(HUD_RIGHT - 44, 10, 40, 2.5)
             ctx.fillStyle = pct > 0.75 ? PAPER.green : pct > 0.45 ? PAPER.amber : PAPER.red
-            ctx.fillRect(VIEW_W - 48, 10, 40 * pct, 2.5)
+            ctx.fillRect(HUD_RIGHT - 44, 10, 40 * pct, 2.5)
             ctx.textAlign = 'left'
         },
         paintAttract: (ctx, tick, best) => {
@@ -803,7 +815,7 @@ const makeReimagined = () => {
             ctx.fillStyle = 'rgba(255,248,232,0.30)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
             ctx.textAlign = 'center'
             const bob = Math.sin(tick * 0.05) * 2
-            const bx = VIEW_W / 2 - 110, by = 46 + bob
+            const bx = VIEW_W / 2 - 110, by = 106 + bob // #4651: below the machine labels; BEST rides above the card, the washi CTA between card and WATCH pill
             // #3086: the title sign is a cut card like every other surface —
             // rounded corners, a horizontal fold crease across the middle, and
             // folded-back corner flaps with their shadows.
@@ -823,25 +835,25 @@ const makeReimagined = () => {
             tape(ctx, bx + 6, by + 2, 16, 4, -0.35)
             tape(ctx, bx + 214, by + 3, 16, 4, 0.3)
             ctx.font = 'bold 22px monospace'
-            ctx.fillStyle = PAPER.ink; ctx.fillText('TIDY', VIEW_W / 2 - 36, 76 + bob)
-            ctx.fillStyle = PAPER.tomato; ctx.fillText('BOT', VIEW_W / 2 + 30, 76 + bob)
+            ctx.fillStyle = PAPER.ink; ctx.fillText('TIDY', VIEW_W / 2 - 36, 134 + bob)
+            ctx.fillStyle = PAPER.tomato; ctx.fillText('BOT', VIEW_W / 2 + 30, 134 + bob)
             ctx.font = 'bold 7px monospace'; ctx.fillStyle = PAPER.noteInk
-            ctx.fillText('A PAPERCRAFT HOUSE — SAME CHORES', VIEW_W / 2, 88 + bob)
+            ctx.fillText('A PAPERCRAFT HOUSE — SAME CHORES', VIEW_W / 2, 146 + bob)
             if (tick % 60 < 40) {
                 // #3086: the call-to-action strip is washi with torn short edges
                 ctx.fillStyle = 'rgba(255,227,110,0.95)'
-                const px0 = VIEW_W / 2 - 78, pw = 156, pt = 111, ph = 12
+                const px0 = VIEW_W / 2 - 78, pw = 156, pt = 154, ph = 12
                 ctx.beginPath(); ctx.moveTo(px0, pt); ctx.lineTo(px0 + pw, pt)
                 for (let i = 0; i < 4; i++) ctx.lineTo(px0 + pw - (i % 2 ? 2 : 0), pt + (ph * (i + 1)) / 4)
                 ctx.lineTo(px0, pt + ph)
                 for (let i = 0; i < 4; i++) ctx.lineTo(px0 + (i % 2 ? 1.8 : 0), pt + ph - (ph * i) / 4)
                 ctx.closePath(); ctx.fill()
                 ctx.font = 'bold 9px monospace'; ctx.fillStyle = PAPER.noteInk
-                ctx.fillText('PRESS ANY KEY / TAP TO CLOCK IN', VIEW_W / 2, 119)
+                ctx.fillText('PRESS ANY KEY / TAP TO CLOCK IN', VIEW_W / 2, 162)
             }
             if (best) {
                 ctx.fillStyle = PAPER.green; ctx.font = 'bold 8px monospace'
-                ctx.fillText(`BEST ROUND: ${best}`, VIEW_W / 2, 136)
+                ctx.fillText(`BEST ROUND: ${best}`, VIEW_W / 2, 98)
             }
             ctx.textAlign = 'left'
         },

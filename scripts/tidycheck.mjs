@@ -1068,8 +1068,8 @@ if (!NODE_ONLY) {
         // ±1 on curved strokes with surface history (observed as page-age
         // flakiness), so signatures are downsampled+quantized and frozen only
         // at fresh-load contexts; the drive itself proves spatial truth.
-        const GOLDEN_CLASSIC = '29eeeb9d' // pinned-frame perceptual signature, classic look (#4522 art pass re-freeze: deliberate room-depth uplift — per-tile grain + specks, plank seams, skirting trim + floorline shadow, counter/stove/plant ground shadows, table shadow + woven stripes, soft appliance shadow + whole-room vignette — same pattern as #3086)
-        const GOLDEN_PAPER = '17152d53' // pinned-frame perceptual signature, papercraft skin (#3086 polish re-freeze: wavy gingham, card attract sign, bot flute dots + antenna tape, brass dials)
+        const GOLDEN_CLASSIC = 'e28b95cc' // pinned-frame perceptual signature, classic look (#4651 chrome-clear re-freeze: SCORE column moved into the HUD_LEFT=44 gutter, TIDY tag ends at HUD_RIGHT=290, attract card dropped to y108 below the WASHER/FRIDGE label tags — was 29eeeb9d at the #4522 depth uplift)
+        const GOLDEN_PAPER = '2eb97ac2' // pinned-frame perceptual signature, papercraft skin (#4651 chrome-clear re-freeze: same gutters — SCORE tag at HUD_LEFT, TIDY tag ends at HUD_RIGHT, attract card + washi CTA dropped below the machine labels — was 17152d53 at the #3086 polish)
         // Perceptual signature, not raw bytes: Chromium's GPU canvas drifts by
         // ±1 on curved strokes depending on surface history, so raw hashing is
         // fragile (and getImageData adds color-space round-trips on top). The
@@ -1161,6 +1161,50 @@ if (!NODE_ONLY) {
         ok(stT2.skin === 'reimagined' && hT2 !== hT1 && hT2 !== GOLDEN_CLASSIC, 'and toggling back repaints papercraft live')
         ok(paperErrs.length === 0, `zero page errors driving the skins${paperErrs.length ? ` (${paperErrs[0]})` : ''}`)
         await paper.close()
+
+        // #4651 chrome-clear law (mirrors mariocheck §9 / SuperMario #4646):
+        // SCORE must start on canvas past whatever the DOM chrome pills
+        // (ARCADE/FEEDBACK column) cover, and the TIDY tag must end clear of
+        // the right pills (PAUSE/PADS) — projected at the page's own scale, so
+        // a viewport/scale change that buries the HUD fails here, not shipping.
+        {
+            const cpage = await openGame(browser, { url: `${BASE}/tidy-bot`, hook: '__tidybotTest', viewport: { width: 800, height: 600 } })
+            await cpage.keyboard.press('Space')
+            await cpage.waitForTimeout(700)
+            const hud = await cpage.evaluate(() => {
+                const g = window.__tidybotTest.hudGeom()
+                const b = document.querySelector('canvas').getBoundingClientRect()
+                const s = Math.min(b.width / g.viewW, b.height / g.viewH)
+                const ox = (b.width - g.viewW * s) / 2, oy = (b.height - g.viewH * s) / 2
+                const names = ['ARCADE', 'FEEDBACK', 'PAUSE', 'PADS', 'WATCH']
+                const band = { top: b.top + oy, bottom: b.top + oy + 26 * s }
+                const over = [...document.querySelectorAll('a,button')]
+                    .filter(e => names.includes(e.textContent.trim()) && e.getBoundingClientRect().width > 0)
+                    .map(e => e.getBoundingClientRect())
+                    .filter(r => r.bottom > band.top && r.top < band.bottom)
+                const mid = b.left + b.width / 2
+                const leftR = over.filter(r => r.left < mid).map(r => r.right)
+                const rightL = over.filter(r => r.left >= mid).map(r => r.left)
+                return {
+                    hudLeftPx: b.left + ox + g.hudLeft * s,
+                    chromeRightPx: leftR.length ? Math.max(...leftR) : 0,
+                    hudRightPx: b.left + ox + g.hudRight * s,
+                    pillLeftPx: rightL.length ? Math.min(...rightL) : 1e9,
+                    scale: +s.toFixed(2),
+                }
+            })
+            ok(hud.hudLeftPx - hud.chromeRightPx >= 4,
+                `SCORE clears the chrome pill column (#4651) hudLeft=${Math.round(hud.hudLeftPx)} chromeRight=${Math.round(hud.chromeRightPx)} scale=${hud.scale}`)
+            ok(hud.pillLeftPx - hud.hudRightPx >= 4,
+                `TIDY tag clears the right pills (#4651) hudRight=${Math.round(hud.hudRightPx)} pillLeft=${hud.pillLeftPx >= 1e9 ? 'none' : Math.round(hud.pillLeftPx)} scale=${hud.scale}`)
+            await cpage.close()
+        }
+        {
+            const src = readFileSync(new URL('../src/games/TidyBot/art.js', import.meta.url), 'utf8')
+            const m = src.match(/const HUD_LEFT = (\d+), HUD_RIGHT = (\d+)/)
+            ok(!!m && +m[1] >= 40 && +m[2] <= 294,
+                `HUD gutter constants (#4651): HUD_LEFT >= 40, HUD_RIGHT <= 294 — ${m ? `HUD_LEFT=${m[1]} HUD_RIGHT=${m[2]}` : 'constants not found'}`)
+        }
 
         ok(errors.length === 0, `zero page errors through the whole drive${errors.length ? ` (${errors[0]})` : ''}`)
     } finally {
