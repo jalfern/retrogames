@@ -81,18 +81,38 @@ const bgSet = (zone, layer, count, seed) => {
 const paintBack = (ctx, c, P, tick, zone) => {
     const horizon = (f, base) => base - c.y * f * 0.45
     if (zone === 0) {
-        // far: a low moon + a dim distant skyline
+        // far: a low moon + a distant skyline with a horizon glow behind it
         const mx = VIEW_W * 0.84 - c.x * 0.05, my = 44 - c.y * 0.03
-        const mg = ctx.createRadialGradient(mx - 4, my - 4, 2, mx, my, 16)
-        mg.addColorStop(0, 'rgba(240,248,255,0.95)')
-        mg.addColorStop(0.62, 'rgba(200,225,250,0.55)')
-        mg.addColorStop(1, 'rgba(140,180,220,0.08)')
-        ctx.fillStyle = mg; circle(ctx, mx, my, 15); ctx.fill()
-        ctx.strokeStyle = P.glow + '0.30)'; ctx.lineWidth = 1
-        circle(ctx, mx, my, 15); ctx.stroke()
-        ctx.fillStyle = 'rgba(140,180,220,0.22)'
+        // wide atmospheric halo so the moon reads as the sky's one star-light
+        const halo = ctx.createRadialGradient(mx, my, 10, mx, my, 46)
+        halo.addColorStop(0, 'rgba(190,215,250,0.30)')
+        halo.addColorStop(0.55, 'rgba(150,185,235,0.10)')
+        halo.addColorStop(1, 'rgba(140,180,220,0)')
+        ctx.fillStyle = halo; circle(ctx, mx, my, 46); ctx.fill()
+        // cold rim-light: light from upper-left, shade from lower-right
+        const mg = ctx.createRadialGradient(mx - 6, my - 6, 2, mx, my, 19)
+        mg.addColorStop(0, 'rgba(244,250,255,1.0)')
+        mg.addColorStop(0.55, 'rgba(205,226,250,0.85)')
+        mg.addColorStop(0.85, 'rgba(150,178,214,0.55)')
+        mg.addColorStop(1, 'rgba(110,140,180,0.25)')
+        ctx.fillStyle = mg; circle(ctx, mx, my, 17); ctx.fill()
+        // craters, shaded in, not printed on
+        ctx.fillStyle = 'rgba(120,150,190,0.35)'
         circle(ctx, mx - 5, my - 4, 4.5); ctx.fill()
-        ctx.fillStyle = 'rgba(120,160,205,0.30)'
+        ctx.fillStyle = 'rgba(120,150,190,0.28)'
+        circle(ctx, mx + 6, my + 3, 3); ctx.fill()
+        ctx.fillStyle = 'rgba(120,150,190,0.22)'
+        circle(ctx, mx - 1, my + 6, 2); ctx.fill()
+        // one thin rim, cold white, against the dark sky
+        ctx.strokeStyle = 'rgba(225,240,255,0.45)'; ctx.lineWidth = 1
+        circle(ctx, mx, my, 17); ctx.stroke()
+        // faint land-glow along the skyline's base — atmospheric tone
+        const skylineGlow = ctx.createLinearGradient(0, horizon(0.14, VIEW_H * 0.8) - 70, 0, horizon(0.14, VIEW_H * 0.8))
+        skylineGlow.addColorStop(0, 'rgba(120,160,205,0)')
+        skylineGlow.addColorStop(1, 'rgba(120,160,205,0.20)')
+        ctx.fillStyle = skylineGlow
+        ctx.fillRect(0, horizon(0.14, VIEW_H * 0.8) - 70, VIEW_W, 70)
+        ctx.fillStyle = 'rgba(140,175,215,0.44)'
         for (const b of bgSet(zone, 'far', 26, 11)) {
             const sx = b.x - c.x * 0.14; if (sx < -60 || sx > VIEW_W + 60) continue
             const h = 30 + b.h * 90
@@ -104,28 +124,41 @@ const paintBack = (ctx, c, P, tick, zone) => {
             const w = 26 + b.w * 44, h = 60 + b.h * 150
             const top = horizon(0.3, VIEW_H * 0.86) - h
             ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, w, h)
-            ctx.fillStyle = P.window; ctx.globalAlpha = 0.55
+            // lit-window grid + a top sheen — lifts the mid layer off the void
+            ctx.fillStyle = P.window; ctx.globalAlpha = 0.82
             for (let wy = top + 8; wy < top + h - 6; wy += 12)
                 for (let wx = sx + 5; wx < sx + w - 5; wx += 11)
                     if (((wx * 7 + wy * 13) | 0) % 5 < 2) ctx.fillRect(wx, wy, 4, 5)
             ctx.globalAlpha = 1
             ctx.fillStyle = P.glow + '0.5)'
             ctx.fillRect(sx, top, 2, h)
+            ctx.fillStyle = 'rgba(180,235,255,0.18)'
+            ctx.fillRect(sx + 2, top, w - 2, 3)
         }
-        // near: dark edges + sky traffic streaming past
+        // near: dark edges + sky traffic streaming past. The top rim light +
+        // right-edge seam give each silhouette structure instead of a hole.
         for (const b of bgSet(zone, 'near', 8, 37)) {
             const sx = b.x - c.x * 0.55; if (sx < -90 || sx > VIEW_W + 90) continue
             const h = 90 + b.h * 160
-            ctx.fillStyle = P.sky0; ctx.globalAlpha = 0.9
-            ctx.fillRect(sx, horizon(0.55, VIEW_H * 0.9) - h, 60 + b.w * 80, h)
+            const y = horizon(0.55, VIEW_H * 0.9) - h
+            const w = 60 + b.w * 80
+            ctx.fillStyle = P.sky0; ctx.globalAlpha = 0.88
+            ctx.fillRect(sx, y, w, h)
             ctx.globalAlpha = 1
+            ctx.strokeStyle = 'rgba(150,185,235,0.28)'; ctx.lineWidth = 1.5
+            ctx.beginPath(); ctx.moveTo(sx, y + 0.5); ctx.lineTo(sx + w, y + 0.5); ctx.stroke()
+            ctx.strokeStyle = 'rgba(120,160,215,0.13)'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(sx + w - 0.5, y + 2); ctx.lineTo(sx + w - 0.5, y + h); ctx.stroke()
         }
         for (let i = 0; i < 5; i++) {
             const vx = ((tick * (0.9 + i * 0.23) + i * 340) % (VIEW_W + 160)) - 80
             const vy = 26 + ((i * 53) % 90) - c.y * 0.5
-            ctx.strokeStyle = i % 2 ? 'rgba(141,255,214,0.7)' : 'rgba(255,140,90,0.6)'
-            ctx.lineWidth = 1.5
-            ctx.beginPath(); ctx.moveTo(vx - 10, vy); ctx.lineTo(vx + 4, vy); ctx.stroke()
+            ctx.strokeStyle = i % 2 ? 'rgba(141,255,214,0.85)' : 'rgba(255,170,110,0.75)'
+            ctx.lineWidth = 2
+            ctx.beginPath(); ctx.moveTo(vx - 14, vy); ctx.lineTo(vx + 6, vy); ctx.stroke()
+            ctx.strokeStyle = i % 2 ? 'rgba(141,255,214,0.30)' : 'rgba(255,170,110,0.25)'
+            ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(vx - 22, vy); ctx.lineTo(vx - 14, vy); ctx.stroke()
         }
     } else if (zone === 1) {
         // far: molten horizon band + smoke pillars
@@ -181,7 +214,7 @@ const paintBack = (ctx, c, P, tick, zone) => {
             const sx = b.x - c.x * 0.06; if (sx < -10 || sx > VIEW_W + 10) continue
             const sy = b.v * VIEW_H * 0.7 - c.y * 0.04
             const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
-            ctx.fillStyle = `rgba(210,225,255,${(0.3 + 0.6 * b.v) * tw})`
+            ctx.fillStyle = `rgba(210,225,255,${(0.45 + 0.6 * b.v) * tw})`
             ctx.fillRect(sx, sy, 1.4, 1.4)
         }
         const py = horizon(0.14, VIEW_H * 1.02)
@@ -189,16 +222,24 @@ const paintBack = (ctx, c, P, tick, zone) => {
         pg.addColorStop(0, '#28407c'); pg.addColorStop(0.7, '#18254e'); pg.addColorStop(1, '#0a1028')
         ctx.fillStyle = pg
         circle(ctx, VIEW_W * 0.3 - c.x * 0.05, py - 120, 130); ctx.fill()
-        ctx.strokeStyle = 'rgba(140,180,255,0.35)'; ctx.lineWidth = 2
+        ctx.strokeStyle = 'rgba(140,180,255,0.5)'; ctx.lineWidth = 2
         ctx.beginPath(); ctx.arc(VIEW_W * 0.3 - c.x * 0.05, py - 120, 132, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
+        // faint light-spill breathing past the rim, on the light side
+        const spill = ctx.createRadialGradient(VIEW_W * 0.3 - c.x * 0.05, py - 120, 120, VIEW_W * 0.3 - c.x * 0.05, py - 120, 150)
+        spill.addColorStop(0, 'rgba(120,155,230,0.28)')
+        spill.addColorStop(1, 'rgba(120,155,230,0)')
+        ctx.fillStyle = spill
+        circle(ctx, VIEW_W * 0.3 - c.x * 0.05, py - 120, 150); ctx.fill()
         for (const b of bgSet(zone, 'mid', 7, 23)) {
             const sx = b.x - c.x * 0.3; if (sx < -120 || sx > VIEW_W + 120) continue
             const h = 60 + b.h * 140
             const top = horizon(0.3, VIEW_H * 0.9) - h
             ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, 8 + b.w * 10, h)
-            ctx.fillStyle = P.window; ctx.globalAlpha = 0.5
+            ctx.fillStyle = P.window; ctx.globalAlpha = 0.78
             for (let wy = top + 6; wy < top + h - 4; wy += 14) ctx.fillRect(sx + 1, wy, 3, 4)
             ctx.globalAlpha = 1
+            ctx.fillStyle = 'rgba(190,215,255,0.35)'
+            ctx.fillRect(sx, top, 2, h)
             ctx.fillStyle = P.panel1; ctx.fillRect(sx - 26, top + 10 + b.v * 30, 26, 10)
         }
         for (let i = 0; i < 6; i++) {
