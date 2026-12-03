@@ -32,8 +32,80 @@ const lsSafe = () => { try { return window.localStorage } catch { return EMPTY_S
 const isGameRoute = (pathname) =>
     pathname === '/' || GAMES.some((g) => g.path === pathname)
 
+// #4688: the dark pills wear the cabinet's own language — ivory ink on a coal
+// panel with a copper keyline (the DosShell marquee/nameplate family, #4439/
+// #4379) — so on every title the corner chrome reads as fastened controls,
+// not generic glass floating on black.
 const btn = (theme) =>
-    `z-[60] font-mono text-[10px] tracking-[0.2em] select-none px-2.5 py-1.5 rounded-md border backdrop-blur-sm transition-opacity duration-300 opacity-50 hover:opacity-100 active:opacity-100 ${theme === 'dark' ? 'text-white border-white/25 bg-black/40' : 'text-black border-black/25 bg-white/50'}`
+    `z-[60] font-mono text-[10px] tracking-[0.2em] select-none px-2.5 py-1.5 rounded-md border backdrop-blur-sm transition-opacity duration-300 opacity-50 hover:opacity-100 active:opacity-100 ${theme === 'dark' ? 'text-[#e8d5ae] border-[#4c3a22] bg-[#120d07]/70' : 'text-black border-black/25 bg-white/50'}`
+
+// #4688 — desktop side chevrons. At cabinet scale the centred machine leaves
+// flat black bands at the edges and the fixed pills (ARCADE/FEEDBACK left,
+// PAUSE/PADS/mute right) stranded on them. These boards give the voids the
+// arcade's own material: the coal woodgrain of the #4463 deck (angled grain +
+// copper sheen — texture, not flat fill, ART.md §3), brighter toward the
+// screen like glow spilling onto the cabinet's cheeks, a copper keyline on the
+// inner edge and machined screws (#4463 recipe) pinning each board. Phones and
+// small windows keep the edge-free frame. Light titles get the blond-wood
+// sibling. pointer-events-none: the boards never eat input; the pills ride on
+// top at z-[60]. All gradients, all original.
+const RAIL_MQ = '(min-width: 1200px)'
+const RAIL_W = 124
+
+const SideRails = ({ theme = 'dark' }) => {
+    const [wide, setWide] = useState(() =>
+        typeof window !== 'undefined' && !!window.matchMedia?.(RAIL_MQ)?.matches)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia(RAIL_MQ)
+        const on = (e) => setWide(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
+    if (!wide) return null
+    const dark = theme === 'dark'
+    const rails = [false, true].map((right) => (
+        <div
+            key={right ? 'r' : 'l'}
+            data-chrome="side-rail"
+            aria-hidden="true"
+            className="fixed z-[45] pointer-events-none"
+            style={{
+                top: 0,
+                bottom: 0,
+                width: RAIL_W,
+                ...(right ? { right: 0 } : { left: 0 }),
+                [right ? 'borderLeft' : 'borderRight']: `1px solid ${dark ? '#4c3a22' : '#c9b48d'}`,
+                background: [
+                    'repeating-linear-gradient(92deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 7px)',
+                    `repeating-linear-gradient(${right ? 92 : 88}deg, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 0px, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 1px, transparent 1px, transparent 9px)`,
+                    // dark: coal board brightening toward the screen; light: blond wood.
+                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? '#0c0805 0%, #171008 55%, #241a0e 100%' : '#efe6d2 0%, #e9dec7 55%, #e2d5ba 100%'})`,
+                ].join(', '),
+                boxShadow: dark
+                    ? 'inset 0 1px 0 rgba(238,220,186,0.08), inset 0 -1px 0 rgba(0,0,0,0.85)'
+                    : 'inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -1px 0 rgba(120,90,50,0.18)',
+            }}
+        >
+            {[{ top: '6.5rem' }, { bottom: '1.25rem' }].map((pos, i) => (
+                <span key={i} style={{
+                    position: 'absolute',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 9,
+                    height: 9,
+                    borderRadius: '50%',
+                    background: dark
+                        ? 'radial-gradient(circle at 38% 32%, #585a52 0%, #2b2d28 42%, #0d0e0c 100%)'
+                        : 'radial-gradient(circle at 38% 32%, #d9c9a4 0%, #a8916a 45%, #6b5a3e 100%)',
+                    boxShadow: 'inset 0 1px 1px rgba(238,220,186,0.22), 0 1px 2px rgba(0,0,0,0.55), 0 0 0 2px rgba(0,0,0,0.28)',
+                    ...pos,
+                }} data-chrome="rail-screw" />
+            ))}
+        </div>
+    ))
+    return <>{rails}</>
+}
 
 const FeedbackButton = ({ theme }) => {
     const ringRef = useRef(null)
@@ -256,7 +328,7 @@ const FeedbackButton = ({ theme }) => {
             {toast && (
                 <div
                     data-feedback="toast"
-                    className={`z-[75] fixed px-3 py-1.5 rounded-md border backdrop-blur-sm font-mono text-[10px] tracking-[0.2em] ${dark ? 'text-white border-white/25 bg-black/70' : 'text-black border-black/25 bg-white/80'}`}
+                    className={`z-[75] fixed px-3 py-1.5 rounded-md border backdrop-blur-sm font-mono text-[10px] tracking-[0.2em] ${dark ? 'text-[#e8d5ae] border-[#4c3a22] bg-[#120d07]/85' : 'text-black border-black/25 bg-white/80'}`}
                     style={{ top: 'calc(2.75rem + var(--sat, 0px))', left: 'calc(7rem + var(--sal, 0px))' }}
                 >
                     {toast}
@@ -352,6 +424,7 @@ const GameChrome = ({ theme = 'light' }) => {
 
     return (
         <>
+            <SideRails theme={theme} />
             <button
                 data-nav="arcade"
                 aria-label="Arcade"
