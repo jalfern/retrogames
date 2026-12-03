@@ -4384,3 +4384,41 @@ roster FOOT LIP LAND FLOOR DOOR; WORDS67/69 RAIL clauses TIP-only now.
 Witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 all byte-standing.
 Remaining on #4583: stage C — searched-pin amendment (v6 in the search
 competition) + K↔GAP_LIP point-share swap.
+
+### Slice 80 — THE K↔GAP LINE SWAP + searched-pin amendment (#4583 stage C)
+
+- **Park** (`park.js`): home K comes OFF the arrow's point. `LETTERS.K` now
+  rides the lip's ROW — `z ≡ GAP_LIP.z`, `x = GAP_LIP.x + 0.5`, floating 1.0 m
+  off its own terrain column — so the objective arrow keeps the takeoff point
+  (4, 3.2) to itself while the paint sits beside it on the line every driven
+  loop pops along (grindsites phase 0: v0–v6 all cross z 3.2 near x 4). FOOT
+  keeps the anchor itself (#4583 B) — its mover flag now honestly reads K moved,
+  WORDS71 FOOT [S,K]; `stationName` LIP becomes the row rule (z-row within
+  0.55 m of the anchor column). K↔GAP: arrow + letter share the LINE, the
+  point is the arrow's.
+- **Measured, not assumed** (rule 8, before any edit): grindsites.mjs (rewritten
+  — its stage-B anchors had rotted against stage B's own shipped rows) swept
+  offsets ±0.5/0.75/1.0. x +0.5 keeps every pin byte-safe and moves exactly one
+  stamp: home K 261 → **262** (radius contact 0.5 m down the row lands one tick
+  later, lead 9 ahead of the pop, seed-invariant). Saddle −0.0281 and the flat
+  0.0894 arc row unchanged; WORDS62[0] K 262; WORDS62[2] (FOOT) stays 261.
+- **Searched-pin amendment**: the pricing feared 33594/t2894 would move when v6
+  joined the competition. Measured at five seeds {7,1,5,3,42}: searched **stands
+  at 33594/t2894**, witness at **19530/t1035**, RIM 18970/t1238 — RIM is 14,624
+  short of the searched line, and the K swap moved a stamp, not a score (banks
+  pay +50 identity-free and feed no decision; sim.js untouched). New laws keep
+  the reasoning beside the numbers so a future pin move names itself as terrain
+  or bug.
+- **Harness**: grindcheck ALL GREEN; `klip` re-pointed — it now bolts K back
+  onto the anchor point and the never-the-point clause catches it (1 red);
+  `lettershift` still caught (3 red). ANCH law: fourteen waypoints — the three
+  takeoff rows + WP_RIM stand 0.5 from K's paint on K's row; the pre-60 literal
+  ban stands (WP[2]/WP_SPOT[2]/WP_V3[2] keep the `GAP_LIP` constant — the point).
+- **Player-visible**: on a DRAIN seed the painted K now sits just east of the
+  teal GAP marker on the coping lip instead of hidden under it; the FOOT lease's
+  chip lights S·K moved; the card reads the same (names derive).
+- **Honest gaps left**: FOOT still parks its K on the anchor point (that was
+  slice 79's structural re-hang — the law now permits point-riding only there,
+  and says so); the arrow chip and the letter can still visually stack on
+  FOOT seeds within the r1.5 pickup, 0.5 m apart at pop speed reads close on a
+  phone.

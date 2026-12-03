@@ -7269,19 +7269,21 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
 // The full per-session words (#3941 slice 62): every SESSIONS lease stamps
 // its whole S-K-A-T-E word at its own GROUNDED crossings of the frozen lines —
-// DRAIN 72/261/332/868/1034 (home, byte-frozen since slice 59/60),
+// DRAIN 72/262/332/868/1034 (home; slice 80 #4583 C slid K 0.5 m down the lip
+// row off the arrow's anchor point — one tick later, every pin byte-safe),
 // TIP 29/331/868/911/1034 (tip, the LANDING deck, pipe floor, pipe-exit rail),
-// FOOT 102/331/868/911/1034 (foot, landing, floor, rail — the same descent,
-// opened at the other end of the ramp). Every letter but E moves ≥25 ticks
-// from its home tick in both leases (min pair T 43). What may NOT move is the
-// descent order landing→floor→rail→door: letters bank only on the GROUNDED
+// FOOT 102/261/332/868/1034 (slice 79 #4583 B: FOOT re-hangs the drain's own
+// committed crossings, so TIP and FOOT read distinct words). TIP moves ≥25
+// ticks from its home tick at every letter (min pair S 30), and FOOT sits ≥25
+// from TIP at every letter (73/70/536/43). What may NOT move is the
+// descent order landing→floor→door: letters bank only on the GROUNDED
 // path, and the thinking line (v3) flies the run-out flats on its diagonal to
 // the door — a station parked there never lights, the word never closes, the
 // pin dies at timeout (measured: flats@(-17,-2.2) banks on v0, on nothing
 // else). E holds the door at t1034 in every lease, so the win tick and the
 // score freeze stand.
 const WORDS62 = {
-    0: { S: 72, K: 261, A: 332, T: 868, E: 1034 },
+    0: { S: 72, K: 262, A: 332, T: 868, E: 1034 },
     1: { S: 29, K: 331, A: 868, T: 911, E: 1034 },
     2: { S: 102, K: 261, A: 332, T: 868, E: 1034 },
 }
@@ -7334,7 +7336,7 @@ const WORDS62 = {
     // whole word (WORDS62). The pins still stand byte-identical: each rotated
     // letter sits on a GROUNDED crossing of the same frozen line, the bank is
     // score-only, and no decision reads a bank tick.
-    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:261,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way)',
+    ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 19530/t1035 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:262,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way; slice 80 slid the home stamp to 262 when K left the anchor point for the lip line — still physics-invisible, every pin byte-safe)',
         drains.every((d) => d.score === 19530 && d.t === 1035
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)))
     const drainV3 = bankDrive(7, true)
@@ -7371,15 +7373,15 @@ const WORDS62 = {
 // one-table edit the driven lines follow — the \"POSITIONS re-time\" the
 // STATE flag left as a big-blast is cheap to attempt from here. Values
 // byte-identical, so the pins stand: witness 19530/t1035, searched
-// 33594/t2894, both re-proved above at the new stamp K:261.
+// 33594/t2894, both re-proved above at the new stamp K:262 (slice 80's line-swap).
 {
     const DIR60 = new URL('../src/games/GrindCity/', import.meta.url).href
     const parkRaw60 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc60 = MUT === 'klip'
-        ? parkRaw60.replace("{ k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y }", "{ k: 'K', x: 4, z: -4, y: 1.1 }")
+        ? parkRaw60.replace("{ k: 'K', x: GAP_LIP.x + 0.5, z: GAP_LIP.z, y: parkHeight(GAP_LIP.x + 0.5, GAP_LIP.z) + 1.0 }", "{ k: 'K', x: GAP_LIP.x, z: GAP_LIP.z, y: GAP_LIP.y }")
         : parkRaw60
     const PN60 = pSrc60 === parkRaw60
-        ? { LETTERS }
+        ? { LETTERS, GAP_LIP, parkHeight }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc60).toString('base64'))
     const simRaw60 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const S60 = pSrc60 === parkRaw60
@@ -7389,12 +7391,10 @@ const WORDS62 = {
             .replace(/from '\.\/levels\.js'/g, `from '${DIR60}levels.js'`)).toString('base64'))
 
     const kRow60 = PN60.LETTERS.find((l) => l.k === 'K')
-    const lipOf60 = pSrc60 === parkRaw60
-        ? GAP_LIP
-        : { x: 4, z: 3.2, y: PN60.GAP_LIP ? PN60.GAP_LIP.y : 1.68 }
-    ok('#3941 slice 60 K rides the pop: the table bolts K to GAP_LIP — the same exported constant as the takeoff, so lip = launch = the word\'s middle letter cannot drift apart — and the five letters stay at five distinct spots spelling S-K-A-T-E',
-        kRow60.x === lipOf60.x && kRow60.z === lipOf60.z && kRow60.y === lipOf60.y
-        && /k: 'K', x: GAP_LIP\.x, z: GAP_LIP\.z, y: GAP_LIP\.y/.test(pSrc60)
+    ok('#3941 slice 80 (#4583 C) THE SWAP — arrow and letter share the LINE, not the POINT: the table bolts K to GAP_LIP\'s ROW (z ≡ the takeoff row, structural through the constant) and never to the anchor point — x sits 0.5 m down the row so the objective arrow keeps (4, 3.2) to itself while the paint rides the line every driven loop pops along, the letter floats 1.0 m off real terrain at its own column exactly like the anchor does, and the five letters stay at five distinct spots spelling S-K-A-T-E (klip bolts K back onto the point — the never-the-point clause catches it)',
+        kRow60.z === PN60.GAP_LIP.z && Math.abs(kRow60.x - PN60.GAP_LIP.x) >= 0.4
+        && Math.abs(kRow60.y - (PN60.parkHeight(kRow60.x, kRow60.z) + 1.0)) < 1e-9
+        && /k: 'K', x: GAP_LIP\.x \+ 0\.5, z: GAP_LIP\.z, y: parkHeight\(GAP_LIP\.x \+ 0\.5, GAP_LIP\.z\) \+ 1\.0/.test(pSrc60)
         && new Set(PN60.LETTERS.map((l) => `${l.x},${l.z}`)).size === 5)
 
     // Anchor law: the autopilot aims AT or a short arm BEFORE a letter (the
@@ -7405,12 +7405,13 @@ const WORDS62 = {
     // literal coordinates may not reappear.
     const litLive = (k) => LETTERS.find((l) => l.k === k)
     const ANCH60 = [
-        ['WP[2]=K', WP[2], 0, 'K'], ['WP[3]=A', WP[3], 0.5, 'A'],
+        ['WP[2]=K', WP[2], 0.5, 'K'], ['WP[3]=A', WP[3], 0.5, 'A'],
         ['WP_RAIL[8]=E', WP_RAIL[8], 0, 'E'],
-        ['WP_SPOT[2]=K', WP_SPOT[2], 0, 'K'], ['WP_SPOT[3]=A', WP_SPOT[3], 0.5, 'A'],
+        ['WP_SPOT[2]=K', WP_SPOT[2], 0.5, 'K'], ['WP_SPOT[3]=A', WP_SPOT[3], 0.5, 'A'],
         ['WP_SPOT[8]=T', WP_SPOT[8], 0, 'T'], ['WP_SPOT[10]=E', WP_SPOT[10], 0.5, 'E'],
-        ['WP_V3[2]=K', WP_V3[2], 0, 'K'], ['WP_V3[3]=A', WP_V3[3], 0.5, 'A'],
+        ['WP_V3[2]=K', WP_V3[2], 0.5, 'K'], ['WP_V3[3]=A', WP_V3[3], 0.5, 'A'],
         ['WP_V3[13]=T', WP_V3[13], 0, 'T'], ['WP_V3[21]=E', WP_V3[21], 0, 'E'],
+        ['WP_RIM[2]=K', WP_RIM[2], 0.5, 'K'],
         ['WP_RIM[9]=T', WP_RIM[9], 0.5, 'T'], ['WP_RIM[11]=E', WP_RIM[11], 0, 'E'],
     ]
     const bad60 = ANCH60.filter(([name, w, off, k]) => {
@@ -7419,7 +7420,7 @@ const WORDS62 = {
     })
     const srcPlanner60 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     const srcSearch60 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
-    ok('#3941 slice 60 the anchors follow the table: thirteen letter waypoints across WP/WP_RAIL/WP_SPOT/WP_V3/WP_RIM sit on their LETTERS rows at their measured offsets (0 = on the letter, 0.5 = the steering arm leading the r=1.5 pickup), both autopilot files derive through LIT(LETTERS), and no A/T/E literal coordinate from the pre-60 tables survives anywhere in them',
+    ok('#3941 slice 60, re-pointed by slice 80 — the anchors follow the table: fourteen letter waypoints across WP/WP_RAIL/WP_SPOT/WP_V3/WP_RIM sit on their LETTERS rows at their measured offsets (0 = on the letter, 0.5 = the steering arm leading the r=1.5 pickup; since #4583 C the three takeoff rows + WP_RIM stand 0.5 from K too — they keep the arrow\'s point and share only K\'s LINE), both autopilot files derive through LIT(LETTERS), and no A/T/E literal coordinate from the pre-60 tables survives anywhere in them',
         bad60.length === 0
         && ['A', 'T', 'E'].every((k) => srcPlanner60.includes(`LIT('${k}')`) && srcSearch60.includes(`LIT('${k}')`))
         && !/z: 12\.5/.test(srcPlanner60 + srcSearch60)
@@ -7429,8 +7430,10 @@ const WORDS62 = {
 
     // The pop law, seen on the ride: K banks when the rider commits to the
     // lip — inside the approach window of the takeoff, never while still
-    // mid-lane (old lane-K banked 56 ticks before the pop). Measured 10
-    // ticks ahead at ~8.5 m/s, seed-invariant — one parabola, one window.
+    // mid-lane (old lane-K banked 56 ticks before the pop). Measured 9 at
+    // home (slice 80: paint sits 0.5 m down the row, radius contact one tick
+    // later), 10 at FOOT (it rides the anchor point itself), seed-invariant —
+    // one parabola, one window.
     const drivePop = (seed) => {
         const s = S60.makeGame(seed, 'run'); s.phase = 'play'
         const b = makeBot(0)
@@ -7445,7 +7448,7 @@ const WORDS62 = {
         return { ticks, lead: tAir - ticks.K, won: !!s.won }
     }
     const pops60 = [7, 1, 5, 3, 42].map((sd) => ({ sd, layout: sd % 3, ...drivePop(sd) }))
-    ok('#3941 slice 60 K banks at a COMMITTED moment, never mid-lane: at THE DRAIN the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 10 — the r=1.5 capture window at takeoff speed), always before the air; FOOT keeps that same lip commitment under its foot-open word (#4583 B re-hang), while TIP banks K after the pop at GAP_LAND (the landing deck, never mid-lane), and NO lease lights K before t249 (the lip-face window — the old lane-K at t215 stays structurally impossible); the word still closes S-K-A-T-E with the win',
+    ok('#3941 slice 60 K banks at a COMMITTED moment, never mid-lane, re-grounded by slice 80: at THE DRAIN the strip lights K 1–12 ticks BEFORE the board leaves the lip (measured 9 — K rides 0.5 m down the lip row, radius contact one tick later than the anchor crossing), always before the air; FOOT keeps the anchor-point commitment under its foot-open word (#4583 B re-hang — measured 10), while TIP banks K after the pop at GAP_LAND (the landing deck, never mid-lane), and NO lease lights K before t249 (the lip-face window — the old lane-K at t215 stays structurally impossible); the word still closes S-K-A-T-E with the win',
         pops60.every((d) => d.won && d.ticks.K >= 249 && d.ticks.S < d.ticks.K && d.ticks.K < d.ticks.A
             && (d.layout === 1
                 ? d.ticks.K === WORDS62[1].K && d.lead < 0
@@ -7492,7 +7495,7 @@ const WORDS62 = {
     // E is the SAME object as the home exit row in every lease — the door.
     // HOME (index 0) IS the exported LETTERS object itself — the byte-freeze
     // that lets every pre-61 pin and law stand untouched.
-    ok('#3941 slice 61+62 the table law: three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT (DRAIN ≡ GAP_LIP — slice 60 kept whole; TIP and FOOT ≡ GAP_LAND — the landing deck, the pop\'s payoff; now FOOT ≡ GAP_LIP re-hung under its foot-open word and T takes the pipe-floor plate at (-35,-3.8) — #4583 B made TIP and FOOT distinct at every letter), E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
+    ok('#3941 slice 61+62 the table law (K re-hung by slice 80): three SESSIONS spell S-K-A-T-E in one key order at five distinct spots each, S sits on the drop-in face (z < −20, x > 4, >1.5 m off the pad, floating +1.1) in every layout, K rides a committed moment by CONSTANT — DRAIN shares GAP_LIP\'s ROW (z ≡ the takeoff row, x +0.5 down it: never the anchor point, #4583 C), TIP ≡ GAP_LAND (the landing deck, the pop\'s payoff), FOOT ≡ GAP_LIP re-hung under its foot-open word (#4583 B) with T on the pipe-floor plate at (-35,-3.8) — E is the home exit row BY OBJECT in every lease, and layout 0 IS the exported LETTERS, identity-frozen',
         PN61.SESSIONS.length === 3
         && PN61.SESSIONS.every((g) => g.s.map((l) => l.k).join('') === 'SKATE'
             && new Set(g.s.map((l) => `${l.x},${l.z}`)).size === 5
@@ -7500,7 +7503,9 @@ const WORDS62 = {
             && Math.abs(g.s[0].y - (PN61.parkHeight(g.s[0].x, g.s[0].z) + 1.1)) < 0.01
             && g.s[4] === PN61.LETTERS[4])
         && PN61.SESSIONS[0].s === PN61.LETTERS
-        && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[0].s[1][c] === PN61.GAP_LIP[c])
+        && PN61.SESSIONS[0].s[1].z === PN61.GAP_LIP.z
+        && PN61.SESSIONS[0].s[1].x === PN61.GAP_LIP.x + 0.5
+        && Math.abs(PN61.SESSIONS[0].s[1].y - (PN61.parkHeight(PN61.GAP_LIP.x + 0.5, PN61.GAP_LIP.z) + 1.0)) < 1e-9
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[1].s[1][c] === PN61.GAP_LAND[c])
         && ['x', 'y', 'z'].every((c) => PN61.SESSIONS[2].s[1][c] === PN61.GAP_LIP[c])
         && PN61.SESSIONS[2].s[2].x === 5 && PN61.SESSIONS[2].s[2].z === 13
@@ -7548,7 +7553,7 @@ const WORDS62 = {
         && rides61.every((d) => d.ticks.S === stamps61[d.sd % 3] && d.order[0] === 'S')
         && stamps61[1] + 25 <= stamps61[0] && stamps61[0] + 25 <= stamps61[2],
         `TIP${stamps61[1]} DRAIN${stamps61[0]} FOOT${stamps61[2]}`)
-    ok('#3941 slice 62+79 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 72/261/332/868/1034 (home, frozen), TIP 29/331/868/911/1034 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 102/261/332/868/1034 (the foot-open word re-hanging the drain\'s own commitments — #4583 B: FOOT and TIP are now distinct at every letter) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter, and FOOT sits ≥ 25 from TIP at every letter (73/70/536/43 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1034 everywhere',
+    ok('#3941 slice 62+79+80 EVERY WORD SHIFTS, THREE WAYS: every lease stamps its own word — DRAIN 72/262/332/868/1034 (home; slice 80 put K half a metre down the lip row, stamp 261→262), TIP 29/331/868/911/1034 (tip · GAP_LAND landing deck · pipe floor · pipe-exit rail), FOOT 102/261/332/868/1034 (the foot-open word re-hanging the drain\'s own commitments — #4583 B: FOOT and TIP are now distinct at every letter) — seed-invariantly per layout; every letter inside a lease sits at moments pairwise ≥ 25 ticks apart, TIP\'s word moves ≥ 25 from home at every letter, and FOOT sits ≥ 25 from TIP at every letter (73/70/536/43 — the two drain leases read the trench differently end to end, not just at the opening); v6 reads all three too (slice 78 law), while E holds the door at t1034 everywhere',
         rides61.every((d) => Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v))
         && [WORDS62[0], WORDS62[1], WORDS62[2]].every((w) => ['S', 'K', 'A', 'T', 'E'].every((a, i) => ['S', 'K', 'A', 'T', 'E'].slice(i + 1).every((b) => Math.abs(w[a] - w[b]) >= 25)))
         && ['S', 'K', 'A', 'T'].every((k) => Math.abs(WORDS62[1][k] - WORDS62[0][k]) >= 25)
@@ -8129,10 +8134,10 @@ const WORDS62 = {
     const PN71 = pSrc71 === parkRaw71
         ? { SESSIONS, LETTERS, leaseMoversAt }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc71).toString('base64'))
-    ok('#3941 slice 71 the mover truth IS the table truth: DRAIN (the identity lease) has zero movers; TIP moves exactly [S,K,A,T] and never E (slice 62\'s shift); FOOT moves S only — its K/A/T re-hang the home crossings their rows already sit on (#4583 B), the chip reads [S] moved because the WORD moved even while three letters hold their posts; E holds the door everywhere; and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
+    ok('#3941 slice 71 the mover truth IS the table truth, re-grounded by slice 80: DRAIN (the identity lease) has zero movers; TIP moves exactly [S,K,A,T] and never E (slice 62\'s shift); FOOT moves [S,K] — its A/T re-hang the home crossings their rows already sit on (#4583 B), and its K now reads moved because it keeps the anchor POINT while home slid 0.5 m down the lip LINE (#4583 C): the chip tells the true story, two letters new, three holding posts; E holds the door everywhere; and over seeds 0..23 leaseMoversAt agrees with the SESSIONS-vs-LETTERS coordinates it derives from — pure seed math, a replay spells the same story',
         PN71.leaseMoversAt(0).every((m) => !m)
         && PN71.leaseMoversAt(1).join(',') === 'true,true,true,true,false'
-        && PN71.leaseMoversAt(2).join(',') === 'true,false,false,false,false'
+        && PN71.leaseMoversAt(2).join(',') === 'true,true,false,false,false'
         && Array.from({ length: 24 }, (_, seed) => PN71.leaseMoversAt(seed).join(',')
             === PN71.SESSIONS[seed % 3].s.map((L, j) => String(L.x !== PN71.LETTERS[j].x || L.z !== PN71.LETTERS[j].z)).join(',')).every(Boolean),
         [0, 1, 2].map((li) => PN71.leaseMoversAt(li).map((m) => (m ? '1' : '0')).join('')).join(' '))
@@ -8632,6 +8637,47 @@ const WORDS62 = {
     ok('#3941 slice 78 the seventh loop rides the rotation: STYLE_N is seven with RIM last in the name plate, and the loop selector still answers every style 0–6 through makeAttractBot (the rotation itself stays the variety-law regex)',
         /const STYLE_N = 7/.test(cab78) && /'SPOT', 'RIM'\]/.test(cab78)
         && /bot = makeAttractBot\(attractV\)/.test(cab78))
+}
+
+// ── #3941 slice 80 / #4583 stage C — the searched-pin amendment ────────────
+// The pricing (#3941 slice 77) priced this stage as "the one slice since 64
+// that is not pin-free by construction": v6 entered the attract rotation, and
+// stage C re-sits K off the GAP_LIP point. Both moves were re-measured here at
+// five seeds apiece and the verdict is recorded where the pins live: EVERY pin
+// stands. Why, in one line each —
+//   · the RIM line pays 18970/t1238, 14,624 below the searched line and 1,656
+//     ticks later: the best-attract pin never faced a challenger, and the
+//     rotation only grew the showcase (seven loops, all honest);
+//   · K's re-sit moved exactly one stamp (home K 261→262 — radius contact 0.5 m
+//     down the row lands one tick later), and letter banks pay +50 identity-free
+//     with the tick feeding NO decision: the searcher's rollouts count letters
+//     seen, not letters named or timed, so candidates and commit bars are
+//     byte-identical;
+//   · sim.js was not touched at all — physics pays the same park.
+// If a future change moves one of these numbers, it is either terrain (it should
+// move) or it is a bug (and this block is the witness it must be re-grounded against).
+{
+    const seeds80 = [7, 1, 5, 3, 42]
+    const drive80 = (seed, searcher) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const b = searcher ? makeSearchBot() : makeBot(0)
+        let t = 0, bail = 0
+        while (t < 7200 && !s.done) {
+            t++
+            step(s, searcher ? searchPad(s, b) : botPad(stateOf(s), b))
+            for (const e of s.events) if (e === 'bail') bail++
+            s.events.length = 0
+        }
+        return { won: !!s.won, bail, t, score: s.score }
+    }
+    const srch80 = seeds80.map((sd) => ({ sd, ...drive80(sd, true) }))
+    ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 33594 at tick 2894 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence)',
+        srch80.every((r) => r.won && !r.bail && r.score === 33594 && r.t === 2894),
+        srch80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
+    const wit80 = seeds80.map((sd) => ({ sd, ...drive80(sd, false) }))
+    ok('#3941 slice 80 the witness stands at all five seeds too — 19530/t1035 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot)',
+        wit80.every((r) => r.won && !r.bail && r.score === 19530 && r.t === 1035),
+        wit80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
 }
 
 
