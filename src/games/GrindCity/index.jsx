@@ -37,7 +37,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, parkHeight, meshHeightAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, parkHeight, meshHeightAt } from './park.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -358,6 +358,9 @@ const GrindCityGame = () => {
         spotChip: { current: null },
         // #3941 slice 7 — the stage chip: which ladder rung this run rides
         stageChip: { current: null },
+        // #3941 slice 72 — the tour chip: which station the preview crane is
+        // over right now (letter · word), centre-top while the flight runs
+        tourChip: { current: null },
         // #3941 slice 6 — the rival chip: the chase line's live score, right column
         rival: { current: null },
         speed: { current: null },
@@ -620,6 +623,16 @@ const GrindCityGame = () => {
         // opacity 1 down to 0.7) — the line is complete while it is fully lit.
         const SPELL_BEAT = 0.55, KICK_T = 0.28
         let spellN = 0, kickT = 0, spellMovers = null
+        // #3941 slice 72 — PREVIEW FLIGHT state (view-loop only, card-time —
+        // the lease-card lineage: the sim never sees it, both pins byte-stable).
+        // The attract opens with the THPS park tour: the crane visits all five
+        // stations of the seed's lease in letter order (park.tourPathAt), each
+        // stop dwelling so its word reads, eased between. Any input that reaches
+        // the attract drops the tour (skip law — the key keeps its usual job,
+        // Space still drops you in), and leaving the attract ends it.
+        let tourStops = null, tourT = 0, tourI = 0, tourLive = false, tourKickT = 0, tourDwell = 1
+        const armTour = (seed) => { tourStops = tourPathAt(seed); tourT = 0; tourI = 0; tourKickT = 0; tourDwell = 1; tourLive = true }
+        const dropTour = () => { if (tourLive) { tourLive = false; camCut = 1 } }
         // #3941 slice 71 — the letter the deck paint is breathing for, hoisted
         // so the drive hook can name which plate should dip at sample time.
         let nxK71 = null
@@ -638,6 +651,7 @@ const GrindCityGame = () => {
 
         let sim = makeGame(sharedLine ? sharedLine.seed : (storedBank ? storedBank.seed : freshSeed()), 'run')
         sim.phase = 'play'          // attract: the autopilot rides behind the title
+        armTour(sim.seed)           // #3941 slice 72: the visit opens with the park tour
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
         // rider that searches the real sim at every trick decision (?style=n
         // shifts the rotation origin — the QA drive leg rides v3 at once).
@@ -734,7 +748,7 @@ const GrindCityGame = () => {
         // music bed (#3167): ticks with the sim clock, so pause stops it and
         // the replay (which never runs simTick) stays silent. Attract is softer.
         let bedT = 0
-        const CAM_FOV = { chase: 72, action: 96, replay: 92 }
+        const CAM_FOV = { chase: 72, action: 96, replay: 92, tour: 82 }
 
         const pad = () => ({
             left: !!(keysRef.current.ArrowLeft || keysRef.current.KeyA),
@@ -790,6 +804,7 @@ const GrindCityGame = () => {
             modeRef.current = s.mode; setMode(s.mode)
             inputLog = r.log.slice()
             bot = makeBot()
+            dropTour()   // #3941 slice 72: resume outranks the preview too
             attractMode = false
             screenRef.current = 'play'
             setScreen('play')
@@ -853,6 +868,7 @@ const GrindCityGame = () => {
             runRig = rigOf(shop)
             applyRig(sim, runRig)
             bot = makeBot()
+            dropTour()   // #3941 slice 72 skip law: your own line starts where the tour stood
             attractMode = false
             screenRef.current = 'play'
             setScreen('play')
@@ -898,6 +914,7 @@ const GrindCityGame = () => {
             attractIdx = 0
             sim = makeGame(bestLog.length ? bestSeed : freshSeed(), 'run')
             sim.phase = 'play'
+            armTour(sim.seed)   // #3941 slice 72: every return to the plaza re-flies the park
             attractV = (attractV + 1) % STYLE_N   // each idle loop rides a different style
             bot = makeAttractBot(attractV)
             loopSeen = {}; loopSealT = 0   // slice 25: every loop gets a fresh seal card
@@ -1051,6 +1068,11 @@ const GrindCityGame = () => {
             }
             if (pausedRef.current) return
             if (screenRef.current === 'attract') {
+                // #3941 slice 72 skip law: any key that reaches the plaza ends
+                // the preview flight — and keeps its exact usual job (arrows
+                // still cycle, Space still drops in). The tour never swallows
+                // or delays an input.
+                dropTour()
                 if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
                 if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage(c === 'ArrowUp' ? 1 : -1); return }   // #3941 slice 7: pick the rung
                 if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
@@ -1110,6 +1132,7 @@ const GrindCityGame = () => {
         // on ONE build (grindcamstrip.mjs), the same isolation trick as ?windx.
         const camRig = makeCamRig()
         const skTmp = new THREE.Vector3()
+        const tP72 = new THREE.Vector3(), tL72 = new THREE.Vector3()   // slice 72 tour targets
         const CAM_SOLID = !import.meta.env.DEV || new URLSearchParams(window.location.search).get('camrig') !== '0'
 
         const finishOver = () => {
@@ -1780,11 +1803,48 @@ const GrindCityGame = () => {
             // ── cameras: chase · fisheye action cam · replay cam (#3225) ────
             // Smoothing lives INSIDE a cam mode; crossing modes is a hard cut
             // (snap + white flash + FOV punch), the Tony Hawk transition grammar.
+            // #3941 slice 72 — PREVIEW FLIGHT: while the plaza idles, the crane
+            // flies park.tourPathAt(sim.seed) — the lease's five stations in
+            // letter order, dwelling so each word reads (card-time, like every
+            // presentation timer here), smoothstep between stops (the path IS
+            // the easing; k below only settles the cut-in). Any input drops it
+            // (skip law at the key/pointer handlers); finishing hands the lens
+            // back to the chase cam with the usual hard cut. The rig still runs
+            // after the path — the preview body may touch nothing, and its
+            // subject is the STATION, so place() collides against the stop's
+            // look point, not the distant skater.
+            const tour = attractMode && tourLive && !!tourStops
+            let tHit72 = false
+            if (tour) {
+                tourT += DT
+                if (tourT >= TOUR_TOTAL) tourLive = false
+                else {
+                    const segT72 = TOUR_DWELL + TOUR_FLY
+                    const i72 = Math.min(4, Math.floor(tourT / segT72))
+                    const p72 = tourT - i72 * segT72
+                    const a72 = tourStops[i72]
+                    if (p72 < TOUR_DWELL || i72 === 4) {
+                        tP72.set(a72.cx, a72.cy, a72.cz)
+                        tL72.set(a72.x, a72.y + 0.9, a72.z)
+                        tourDwell = 1
+                    } else {
+                        const u72 = (p72 - TOUR_DWELL) / TOUR_FLY
+                        const e72 = u72 * u72 * (3 - 2 * u72)
+                        const b72 = tourStops[i72 + 1]
+                        tP72.set(a72.cx + (b72.cx - a72.cx) * e72, a72.cy + (b72.cy - a72.cy) * e72, a72.cz + (b72.cz - a72.cz) * e72)
+                        tL72.set(a72.x + (b72.x - a72.x) * e72, a72.y + 0.9 + (b72.y - a72.y) * e72, a72.z + (b72.z - a72.z) * e72)
+                        tourDwell = 0
+                    }
+                    if (i72 !== tourI) { tourI = i72; tourKickT = KICK_T }
+                    tHit72 = true
+                }
+            }
+            tourKickT = Math.max(0, tourKickT - DT * 3.5)
             const grabAir = actor.air && actor.airTrick && actor.airTrick.grab
             revertCam = Math.max(0, revertCam - DT)
             // big airs earn the fisheye too (#3941): when amplitude pays, sell the air in the wide lens
             const wantAction = screenRef.current === 'play' && (vst.grinding || vst.manual || grabAir || vst.stall || !!vst.railGrab || vst.airBig || revertCam > 0)
-            const wantMode = replayMode ? 'replay' : wantAction ? 'action' : 'chase'
+            const wantMode = tour ? 'tour' : replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
             camCut = Math.max(0, camCut - DT * 5)
             // #4316 — the camera is a solid body. camPose() is the sole pose
@@ -1798,13 +1858,23 @@ const GrindCityGame = () => {
                 // #3325 free cam: full orbit around the skater, no cut, no flash
                 camPos.lerp(new THREE.Vector3(vst.x + Math.sin(orbitA) * 4.8, vst.y + 2.0, vst.z + Math.cos(orbitA) * 4.8), 0.3)
                 camLook.lerp(new THREE.Vector3(vst.x, vst.y + 0.9, vst.z), 0.45)
+            } else if (tour && tHit72) {
+                // #3941 slice 72: the crane — the eased path is the move; the
+                // only smoothing left is settling the cut-in snap.
+                const k72 = camCut > 0.5 ? 1 : 0.22
+                camPos.lerp(tP72, k72)
+                camLook.lerp(tL72, camCut > 0.5 ? 1 : 0.32)
             } else {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
             }
             let pinch = 0
             if (CAM_SOLID) {
-                skTmp.set(vst.x, vst.y + 0.9, vst.z)
+                // Slice 72: during the preview the SUBJECT is the station the
+                // lens is on — collide along station→cam so the crane frames
+                // what it's filming instead of hunching over the distant board.
+                if (tour && tHit72) skTmp.copy(tL72)
+                else skTmp.set(vst.x, vst.y + 0.9, vst.z)
                 pinch = camPinch(camRig.place(camPos, skTmp, DT))   // eased slide + rise, never under
             }
             camera.position.copy(camPos)
@@ -1819,6 +1889,18 @@ const GrindCityGame = () => {
             const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10 + (CAM_SOLID ? FOV_PIN * pinch : 0))
             if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix() }
             if (hud.cut.current) hud.cut.current.style.opacity = orbit ? 0 : (camCut > 0.01 ? (camCut * 0.26).toFixed(3) : 0)
+            // #3941 slice 72 — the tour chip names the station the crane is on;
+            // it pops on arrival (KICK_T, chip grammar) and dims mid-flight so
+            // the DWELL reads as the beat. Gone the moment the tour drops.
+            if (hud.tourChip.current) {
+                const el72 = hud.tourChip.current
+                if (tour && tHit72 && tourStops) {
+                    const s72 = tourStops[tourI]
+                    el72.textContent = `${s72.k} \u00b7 ${s72.word}`
+                    el72.style.opacity = Math.min(1, 0.5 + 0.42 * tourDwell + 0.3 * (tourKickT / KICK_T)).toFixed(3)
+                    el72.style.transform = `translate(-50%,0) scale(${(1 + 0.16 * (tourKickT / KICK_T)).toFixed(3)})`
+                } else el72.style.opacity = '0'
+            }
             renderer.render(scene, camera)
 
             // HUD (imperative — no React state churn at 60 Hz)
@@ -2106,6 +2188,13 @@ const GrindCityGame = () => {
                 leaseSpell: () => ({ n: spellN, kick: Math.round(kickT * 1000) / 1000,
                     t: Math.round(leaseCallT * 1000) / 1000, nx: nxK71,
                     movers: spellMovers ? spellMovers.map(Boolean) : null }),
+                // #3941 slice 72 — PREVIEW FLIGHT view for drive legs: is the
+                // crane flying, which stop it's at, the stop names (k:word), and
+                // the tour's OWN card clock (t is tour-seconds, like every
+                // presentation timer here — legs measure on it, not wall time).
+                tour: () => ({ on: tourLive, t: Math.round(tourT * 1000) / 1000, i: tourI,
+                    dwell: tourDwell, kick: Math.round(tourKickT * 1000) / 1000,
+                    stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null }),
                 deckPaint: () => { const A67 = deckWordsAt(sim.seed); return deckWords.map((d, j) => ({
                     k: 'SKATE'[j], word: d.word,
                     x: Math.round(d.mesh.position.x * 10) / 10, z: Math.round(d.mesh.position.z * 10) / 10,
@@ -2322,6 +2411,10 @@ const GrindCityGame = () => {
                         <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 72 — tour chip: the preview flight names
+                            each station as the crane arrives — the lease read
+                            aloud, one stop at a time, centre-top, amber */}
+                        <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />

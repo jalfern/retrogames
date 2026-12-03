@@ -504,6 +504,42 @@ export const deckWordsAt = (seed) => {
     return g.s.map((L, j) => ({ k: L.k, x: L.x, z: L.z, word: g.spots[j], yaw: Y[j], arc: A[j] }))
 }
 
+// ── #3941 slice 72 — PREVIEW FLIGHT (THPS camera tour) ─────────────────────
+// THPS2 flies you over the park before it hands you the board: every
+// objective gets a beat, in ride order, framed the way the line reads it.
+// The tour's five stops ARE the lease table (lettersAt coords — tour ==
+// steered == painted by construction), each with a crane viewpoint standing
+// TOUR_BACK metres behind the station along ITS OWN approach vector — the
+// slice-65 rule: the vector from the previous station, and the DROPIN_CREST
+// roll-over for j = 0. Standing behind the travel direction is what makes
+// the word read from the air: the plate's text-up axis is the ride heading,
+// so a lens placed back along that line looks AT the face of the word.
+// The crane hovers TOUR_UP above the station, floored at parkHeight(view) +
+// TOUR_CLEAR so the body can never sit inside the concrete it is filming
+// (THE FLOOR's viewpoint crosses the pipe rim — the adaptive floor lifts it
+// over; grindcheck TOURS72 re-derives every number from the returned table).
+// Pure seed math like everything above: a replayed seed flies the same tour;
+// the sim never sees any of it — both pins byte-identical BY CONSTRUCTION.
+export const TOUR_BACK = 6.5    // m the viewpoint stands back along the approach
+export const TOUR_UP = 3.4      // m above the station the crane hovers
+export const TOUR_CLEAR = 1.2   // m of clear air the crane keeps off the ground
+export const TOUR_DWELL = 0.7   // s a stop holds so the word reads
+export const TOUR_FLY = 0.9     // s of eased travel between stops
+export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
+export const tourPathAt = (seed) => {
+    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
+    return g.s.map((L, j) => {
+        let dx = L.x - px, dz = L.z - pz
+        const d = Math.hypot(dx, dz) || 1
+        dx /= d; dz /= d
+        px = L.x; pz = L.z
+        const cx = L.x - dx * TOUR_BACK, cz = L.z - dz * TOUR_BACK
+        const cy = Math.max(L.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
+        return { k: L.k, word: g.spots[j], x: L.x, y: L.y, z: L.z, cx, cy, cz }
+    })
+}
+
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
 // per-vertex seating for a word plate. Slices 64–67 posed each plate as a
 // RIGID plane: centre on parkHeight + CLEAR, attitude from the coarse ±0.6 m
