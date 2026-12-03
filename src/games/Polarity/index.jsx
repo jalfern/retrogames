@@ -187,9 +187,19 @@ const PolarityGame = () => {
             void f
         }
         const drawPlayer = (x, y, pol, f) => {
+            // #4650 art pass: the DARK hull (#2a123f) vanished against the night sky —
+            // a bright polarity-colored outline makes the own-ship silhouette read at any
+            // polarity (enemy-chevrons have the same scale), and a flickering engine
+            // flame animates the one ship that never stopped moving (ART.md rule 2).
+            // Same hull geometry as before: the sim hitbox is untouched.
+            const edge = pol === 'L' ? '#54c8ff' : '#e466ff'
+            ctx.fillStyle = edge
+            ctx.fillRect(x - 1, y + 6, 2, 3 + (f % 6 < 3 ? 2 : 0)) // engine flame, flickers with the frame clock
+            ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x, y + 3); ctx.lineTo(x - 7, y + 6); ctx.closePath()
             ctx.fillStyle = pol === 'L' ? '#f2faff' : '#2a123f'
-            ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x, y + 3); ctx.lineTo(x - 7, y + 6); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = pol === 'L' ? '#54c8ff' : '#e466ff'
+            ctx.fill()
+            ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke()
+            ctx.fillStyle = edge
             ctx.fillRect(x - 1, y - 6, 2, 8)
             ctx.fillStyle = pol === 'L' ? '#cfeaff' : '#8d3fd4'
             ctx.fillRect(x - 8, y + 1, 3, 5); ctx.fillRect(x + 5, y + 1, 3, 5)
