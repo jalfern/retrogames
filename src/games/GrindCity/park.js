@@ -848,17 +848,18 @@ export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of arrival-dwell 
 // flight starts slower, so the wide crown crests later still. The fourth axis
 // reads the DEPARTURE stop's dwell over the SAME median (TOUR_DWELL_REF):
 // `+ TOUR_PEAK_DEP_K·(stops[j].dwell / TOUR_DWELL_REF − 1)`, inside the SAME
-// [MIN, MAX] band. DEP_K is HALF of DWELL_K on purpose — the prior word is the
-// weaker signal: the arrival's hold is what the beat is waiting for; the
-// departure only delays the take-off (mirror, lag k 0.45, this session's Node
+// [MIN, MAX] band. Slice 89 set DEP_K as HALF of DWELL_K on doctrine — the prior
+// word is the weaker signal: the arrival's hold is what the beat is waiting for;
+// the departure only delays the take-off (mirror, lag k 0.45, this session's Node
 // mirror of the cabinet clock: back-load mean 2.884 → 2.894 @60 fps,
 // 3.432 → 3.445 @30, 3.969 → 3.982 @10, and every floor leg byte-standing).
 // A leg whose FOUR axes all sit at the floor still flies slice-85's constant
 // bell byte-exact: no slice-88 floor leg leaves the floor at K = 0.05 (the
-// SLICE89 floor law pins all 24 of them). recapPathAt re-measures dwell on the
+// SLICE89 floor law pins all 24 of them; the SLICE92 re-derive below keeps
+// every one of them pinned — a smaller K can only pull toward the floor, and
+// the floor legs' summed deltas are ≤ 0). recapPathAt re-measures dwell on the
 // ride's own chain (slice 85), so the departure word rides the recap transitively
 // too — the crane hears both ends of the leg the player actually rode.
-export const TOUR_PEAK_DEP_K = 0.05  // crown shift per unit of departure-dwell ratio
 // median fly-leg chord over every lease, computed once at load (seed li lands
 // on lease li — the same modulo the tour itself uses).
 const tourChordMedian = (() => {
@@ -883,6 +884,24 @@ const tourDwellMedian = (() => {
     return ds[ds.length >> 1]
 })()
 export const TOUR_DWELL_REF = tourDwellMedian
+// #3941 slice 92 — THE DEPARTING WORD LEARNS ITS WEIGHT: slice-89's honest gap,
+// verbatim: "DEP_K mirrors DWELL_K/2 rather than being learned from the lease
+// geometry". It learns now. A prior word can only push the crown by how much of
+// the shot it actually occupies: the clock holds each stop its `dwell`, then
+// flies TOUR_FLY, so the word's share of a median leg's screen time is
+// dwell / (dwell + TOUR_FLY) — measured off the SAME lease median the dwell axis
+// divides by. The departure axis is therefore the arrival axis DISCOUNTED by the
+// leases' own word-share: `TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K ×
+// TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)` = 0.10 × 0.4789 = 0.047889.
+// Zero new constants — the doctrine slice 89 assumed ("the prior word is half
+// as strong") is now emergent: a word's share of its leg is always < 1, so
+// DEP_K < DWELL_K for ANY park by construction, and the belief value 0.05 was
+// right to within 4% — geometry signs it. A park repainted with longer holds
+// (bigger median dwell) learns a STRONGER prior with no code change; one that
+// sprints between quick stops learns a weaker one. Everything else stands: same
+// per-leg term, same [MIN, MAX] band, floors byte-exact (all-floor legs sit at
+// the median sum and never see the term), sign unchanged, RUN_V untouched.
+export const TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K * (TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY))  // crown shift per unit of departure-dwell ratio — LEARNED word-share of the shot
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
