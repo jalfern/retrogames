@@ -3,6 +3,7 @@ import { audioController } from '../../utils/AudioController'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
+import { fitStage } from '../../utils/fitCanvas'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -88,6 +89,19 @@ const AdventureGame = () => {
         // =============================================
         const resize = () => {
             if (containerRef.current && canvas) {
+                // #4586 — the shell fits the viewport, not just the width cap.
+                // Same fix as Asteroids/Defender/Pacman: `w-full max-w-[600px]
+                // aspect-[3/4]` grew to 600×800 on short landscape windows and the
+                // flex-centered spill clipped the SCORE/attract row off-screen.
+                // fitStage caps the width by height too (the p-4 shell leaves -32px).
+                const parent = containerRef.current.parentElement
+                if (parent) {
+                    const sw = fitStage(parent.clientWidth - 32, parent.clientHeight - 32)
+                    if (sw > 0) {
+                        containerRef.current.style.width = `${sw}px`
+                        containerRef.current.style.height = `${sw * 4 / 3}px`
+                    }
+                }
                 const { width, height } = containerRef.current.getBoundingClientRect()
                 const dpr = window.devicePixelRatio || 1
                 canvas.width = width * dpr
@@ -635,10 +649,9 @@ const AdventureGame = () => {
                     ctx.font = `${l.size}px monospace`
                     ctx.fillText(l.text, l.x, l.y)
                 }
-                // #1654 — the discoverability line, in attract before the first Y.
-                ctx.fillStyle = '#9fe39f'
-                ctx.font = '6px monospace'
-                ctx.fillText(WATCH_ATTRACT_HINT, GW / 2, GH - 5)
+                // #4586 — the WATCH discoverability line moved to the DOM
+                // pill stack (bottom edge of the container), where it no
+                // longer clips the canvas or overlaps the SELECT GAME block.
             }
 
             // #1845 — the honest decline, dot-matrix green like the attract hint.
@@ -818,7 +831,7 @@ const AdventureGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4">
-            <div ref={containerRef} className="relative w-full max-w-[600px] aspect-[3/4] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+            <div ref={containerRef} className="relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
                 <canvas ref={canvasRef} className="block w-full h-full" />
                 {/* #1637 WATCH — route.js walks the quest; any input takes over. */}
                 {uiMode === 'play' && watching && <WatchToast className="absolute z-50" />}
@@ -827,9 +840,13 @@ const AdventureGame = () => {
                         <WatchButton on={watching} />
                     </div>
                 )}
-                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+                {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                    #4586 — the hint rides the DOM stack (bottom edge), so the canvas
+                    SELECT GAME block and the pill are two stacked, non-overlapping
+                    layers: hint+pill below, variant number and cycle hint above. */}
                 {uiMode === 'attract' && !paused && (
-                    <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
+                    <div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '4.5%' }}>
+                        <span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
                         <AttractWatchButton />
                     </div>
                 )}
