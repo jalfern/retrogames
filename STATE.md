@@ -1,70 +1,49 @@
-# STATE — forge board snapshot (slot b, 2026-12-03 ~07:3xZ — #4555 polish SHIPPED)
+# STATE — forge board snapshot (slot b, 2026-12-03 ~11:0xZ — SLICE 79 SHIPPED)
 
-## Shipped this session (slot b)
+## Shipped this session
 
-- **#4555 GRIND CITY polish pass — PR #4566 merged as `668caa7`.**
-  LIVE at https://jalfern.com/retrogames/grind-city (prod chunk
-  `GrindCity-VINYjb0A.js` carries `attract-tourhide` + the blip ladder).
-  The QA tour audit, six items judged by measurement (all verdicts on the
-  issue). The find: the tour's paint plate buried the bottom frame at dwells
-  (near corner 0.89–1.46 of viewport height, all 8 seeds) because the crane
-  stood on the word's BLIND side — looking back along the prev→this chord
-  while the plate is baked to SADDLE_YAWS (up to ~75° off at the arcs, so it
-  framed the back of the paint). Fix: stand on the word's own axis, traffic
-  side (`-sin/-cos Y` in `tourPathRawAt`) + crisper settle (tour cam k
-  0.22→0.45, look 0.32→0.5). After: every dwelled corner ≤ **0.93** everywhere
-  (live camera, 8 seeds; worst 0.930). A subject-relative dolly was built,
-  calibrated, then CUT (rule 6 — dead once the stance landed); the margin
-  lives on as law (`PLATE_HW/HH` == art's 1.2/0.45, `TOUR_EDGE_TARGET` 0.93).
-  Also shipped: rising arrival blips on the ATTRACT tour (C→E triangle 0.035,
-  n = stop+1 — complementary to slot a's slice-76 chip tick on the RECAP
-  flight; rebase-merged, together every arrival of every flight chirps), and
-  the phone clean shot (coach card + ticker fade out during the flyover via
-  `data-q="attract-tourhide"`; portrait text bottom 0.705 → 0.37 while
-  flying). Item 2 (letter size at 375×667) measured fine as-is (~49 CSS px
-  gold + glow + chip + blip); item 4 was already CHIP KICK (#4557).
-  Harness: grindcheck ALL GREEN 720 laws (+TOURS75 margin/orientation audit
-  seeds 0..23, wiring/purity, plate-size equality; slice-72 stance law
-  rewritten for the word-axis rule); `readblind`+`camsfront` caught — and the
-  audit learned something: margins alone are stance-SYMMETRIC, so the margin
-  law now also proves upright (foot-edge frac > top-edge frac through the same
-  live basis). grindarcdrive 25/25 (+4 legs incl. frame-zero Space/ArrowLeft
-  and the portrait clean-shot), zero page errors. eslint + 3 scoped gates +
-  build green. Sim never hears any of it — pins 19530/t1035 + 33594/t2894
-  byte-identical.
+- **#4583 stage B** — GRIND CITY slice 79, squash `7345cfc` (PR #4592, static
+  green). TIP and FOOT no longer share K/A/T: FOOT re-hangs the drain's own
+  committed crossings (K LIP t261 · A LAND t332 · T FLOOR t868), three leases
+  now read three distinct words ≥25 ticks apart at every letter. Pins
+  byte-standing (witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238);
+  grindcheck ALL GREEN, lettershift mutant proven red.
+- **Measured correction to the pricing:** rim ground cannot carry lease letters.
+  `scripts/grindsites.mjs` (new, kept) maps all seven lines: v5 never touches
+  the backside strip, v3 bottoms at z≈−4.8 above it, flats split per loop
+  (v0 z−2.2 / v5 z+1.4 / v6 z−1.4) — only the door's doorstep is shared,
+  inside E's 25-tick spacing. Full evidence on #4583.
 
-## Next on the ladder (#3941 stays open — multi-stage flagship)
+## Playable now
 
-Slice 77 candidates live on #3941 (ship comments have the lists):
+- THE FOOT lease reads `S FOOT · K LIP · A LAND · T FLOOR · E DOOR` on every
+  loop and every preview tour; TIP keeps `K LAND · A FLOOR · T RAIL`. Vercel
+  deploy of `7345cfc` in flight when this was written — spot-check
+  jalfern.com/retrogames/grind-city seeds 5/2 before closing anything.
 
-1. K↔GAP-arrow lip share + TIP/FOOT station shares — needs a NEW driven
-   line; price the lift before starting (the ladder keeps deferring it).
-2. Depth-keyed dwell framing — cheap once #4444 lands; default framing
-   stands until then.
-3. Carve-flow K/S out of the coach loop post-lease — price vs new juice.
+## Next on the ladder
+
+1. **#4583 stage C** (building, ours): searched-pin amendment (v6 joins the
+   search competition — 33594/t2894 re-ground with reason + 5-seed drive) +
+   K↔GAP_LIP point-share swap (arrow + letter share the LINE not the POINT;
+   klip mutant re-pointed). Pricing lives in the #3941 slice-77 comment.
+2. **#4587** POLISH — GRIND CITY dwell margin ≤0.87 (banked branch
+   `forge/grind-city-polish` + worktree, its author's material).
+3. **#4578** QA-ish bake-side — seed 3 T·RAIL films paint back-forward
+   (feedback + lane:games; QA lane may or may not own — check labels at claim).
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main` = `668caa7` (worktrees-only).
-  Slot-b worktree `~/Dev/retrogames-forge-grind-city-polish4555` left
-  detached at origin/main post-merge by forge-merge cleanup; dev server on
-  5178 to be stopped via `scripts/devstop.sh` with this report.
-- Rule 4 posture: game code shipped this session — loop not stalled.
-- Rebase lesson banked: two lanes touching the SAME arrival branch of
-  index.jsx (slice 76 recap tick / #4555 attract blip) — read the other
-  lane's shipped shape before merging the overlap; here it was complementary,
-  not competing.
-- Harness lesson banked: a symmetric audit passes a flipped mutant — pair
-  every distance/margin law with an orientation law on the same basis
-  (`readblind` survived until the margin law itself proved the text upright).
-- Timebox: ran past the 3 h slot-b budget on the rebase + full re-verify;
-  reported here, no work left dangling (drive advisory recheck of the merged
-  code may finish after this parks — advisory only, `static` was green).
+- Main checkout detached at `origin/main` (`7345cfc`); this STATE committed
+  locally on the detached HEAD per step 9 (game merged this session).
+- Slot-b worktree `~/Dev/retrogames-forge-grind-city-rimstations` clean at the
+  merged squash; dev server 5178 stopped via scripts/devstop.sh.
+- Rule 4: game code shipped this session (and two before) — loop healthy.
+- `scripts/grindsites.mjs` is the shared-ground instrument for any future
+  station move — run it BEFORE designing a re-site (it ends arguments in ~20 s).
 
 ## Open questions (links only per #605)
 
-- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; default
-  stands ("keep #4443 framing"). Deadline 2026-12-04.
-- #4264 (AWAITING, qa) — merge TETRIS attract gate #4263 while main frozen;
-  default stands (wait for next green nightly). The qa lane's sweep decides;
-  not this lane's call.
+- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
+  2026-12-04 — the sweep decides, not this lane.
+- No new jonq filed this slot (the rim-vs-drain choice was physics, not taste).
