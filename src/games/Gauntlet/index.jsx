@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { LEVELS, W, H, HEROES, HERO_ORDER } from './levels.js'
-import { makeGame, step, stateHash, CFG, doorAt, visualChar } from './sim.js'
+import { makeGame, step, stateHash, CFG, doorAt, visualChar, loadLevel } from './sim.js'
 import { plan, decide, partnerPad, applyCall } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import WatchButton, { WatchToast } from '../../components/WatchButton'
@@ -31,7 +31,7 @@ import { selfHero, otherHero } from './seat.js'
 import { lowHpPulse, swordTrail, isDraining, deathTint } from './juice.js'
 import { warpGlow, nearArch, trapWarn, stunStars, teleColor, teleSpin, revealFade, debrisVel, DEBRIS_N, FX_TONES } from './fx.js'
 import { walkFrame, hitFlashAlpha, deathProgress } from './hero.js'
-import { torch, litColor, mortarTones, css, floorTones, FLOOR_AMBIENT } from './walls.js'
+import { torch, litColor, mortarTones, css, floorTones, FLOOR_AMBIENT, bondFor } from './walls.js'
 import { cardRect, heroAt, CARD_LAYOUT } from './select.js'
 import { attractFrame, DIM, INFO_MSGS, NET_MSGS } from './attract.js'
 import { p2From } from './p2input.js'
@@ -708,6 +708,7 @@ const GauntletGame = () => {
             // the torch: the hero's light — bright around him, falling to the
             // dim ambient at the screen's edge. Every wall colour is lit by it.
             const { recess, bevel } = mortarTones(mat)
+            const bond = bondFor(gs.levelData.material) // #4628: this world's own masonry
             for (let r = r0; r <= r1; r++) {
                 for (let c = c0; c <= c1; c++) {
                     if (cell(c, r) !== '#') continue
@@ -725,17 +726,23 @@ const GauntletGame = () => {
                     ctx.fillRect(x, y, PX, 2)
                     ctx.fillStyle = body
                     ctx.fillRect(x, y + 2, PX, PX - 2)
-                    // the course line is two-toned: a dark recess with a light
-                    // bevel shelf catching the torch just below it
-                    ctx.fillStyle = rec
-                    ctx.fillRect(x, y + 8, PX, 1)
-                    ctx.fillStyle = bev
-                    ctx.fillRect(x, y + 9, PX, 1)
-                    // vertical joints: the upper course breaks at the mid, the
-                    // lower course half a brick over — running bond
-                    ctx.fillStyle = rec
-                    ctx.fillRect(x + 8, y + 2, 1, 6)
-                    ctx.fillRect(x + 4, y + 10, 1, 6); ctx.fillRect(x + 12, y + 10, 1, 6)
+                    // #4628: the world's bond — courses ride two-toned lines (dark
+                    // recess + light bevel shelf catching the torch) and the vertical
+                    // joints stagger per course, so each world is laid differently.
+                    let oy = y + 2
+                    for (let ci = 0; ci < bond.courses.length; ci++) {
+                        if (ci > 0) {
+                            ctx.fillStyle = rec
+                            ctx.fillRect(x, oy, PX, 1)
+                            ctx.fillStyle = bev
+                            ctx.fillRect(x, oy + 1, PX, 1)
+                            oy += 2
+                        }
+                        const br = bond.breaks[ci]
+                        ctx.fillStyle = rec
+                        for (let bi = 0; bi < br.length; bi++) ctx.fillRect(x + br[bi], oy, 1, bond.courses[ci])
+                        oy += bond.courses[ci]
+                    }
                     if (wb === 'B') {
                         ctx.fillStyle = 'rgba(0,0,0,0.6)'
                         ctx.fillRect(x + 3, y + 4, 1, 5); ctx.fillRect(x + 4, y + 9, 1, 4)
@@ -1468,6 +1475,8 @@ const GauntletGame = () => {
                 decide: (s) => decide(s || gs),
                 restart: () => { gs = makeGame(0, 'warrior', { topDown: true }) },
                 startHero: (hk) => startPlay(hk),
+                // #4628 QA: jump the live game to a world for art-pass shots
+                setLevel: (i) => loadLevel(gs, i),
                 events: () => evLog,
                 voiceGuest: () => (netVoiceIn ? netVoiceIn.voiceState(1) : null), // #1257 host view of the guest mic
                 probe: () => ({
