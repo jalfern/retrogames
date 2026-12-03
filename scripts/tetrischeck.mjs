@@ -654,7 +654,7 @@ const ATTRACT = {
     SIM: 'src/games/Tetris/sim.js',
     CHILD: 'scripts/tetrischeck.mjs',
     MSG: `    'DAS 16/6 · SOFT DROP EVERY 2 FRAMES',\n`,
-    STACK: '<AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />',
+    STACK: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />',
 }
 {
     const jsx = readFileSync(ATTRACT.JX, 'utf8')
@@ -665,8 +665,9 @@ const ATTRACT = {
     r.check('no harness leak in an attract line', !MESSAGES.some((m) => /scripts?\/|\.mjs|audit|autopilot/i.test(m)))
     r.check('the press prompt is short and clear', PRESS.length <= 24 && /ANY KEY/i.test(PRESS), PRESS)
     r.check('exactly one cycling message slot on the attract', block.length > 0 && (block.match(/<AttractMessage/g) || []).length === 1, `${(block.match(/<AttractMessage/g) || []).length}`)
-    r.check('only the press prompt is a raw paragraph (no stacked rules)', (block.match(/<p\b/g) || []).length === 1, `${(block.match(/<p\b/g) || []).length}`)
-    r.check('the attract reads copy from the shared module', block.includes('{MESSAGES}'))
+    r.check('only the press prompt is a raw paragraph or span (no stacked hints)', (block.match(/<p\b/g) || []).length === 1 && (block.match(/<span\b/g) || []).length === 0, `p${(block.match(/<p\b/g) || []).length}/span${(block.match(/<span\b/g) || []).length}`)
+    r.check('the slot cycles the full copy list', block.includes('messages={ATTRACT_TEXTS}'))
+    r.check('the attract reads copy from the shared module', block.includes('{ATTRACT_TEXTS}') && jsx.includes('...MESSAGES, WATCH_ATTRACT_HINT, MODE_HINT]'), jsx.includes('...MESSAGES, WATCH_ATTRACT_HINT, MODE_HINT]') ? 'full cycle' : 'copy list lost')
     r.check('the press prompt comes from the shared module', block.includes('{PRESS}'))
     r.check('the press prompt blinks', block.includes('animate-pulse'))
     const dim = block.match(/bg-black\/(\d+)/)
@@ -675,7 +676,7 @@ const ATTRACT = {
 
 if (process.argv.includes('--mutate')) {
     const MUTANTS = [
-        ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={MESSAGES}', 'messages={[MESSAGES[0]]}'],
+        ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={ATTRACT_TEXTS}', 'messages={[ATTRACT_TEXTS[0]]}'],
         ['a second rules slot stacks over the demo', ATTRACT.JX, ATTRACT.STACK, `${ATTRACT.STACK}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
         ['the demo stops dimming', ATTRACT.JX, 'bg-black/40', 'bg-black/0'],
         ['the press prompt stops blinking', ATTRACT.JX, 'animate-pulse', 'opacity-100'],

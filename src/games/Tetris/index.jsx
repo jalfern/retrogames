@@ -10,6 +10,11 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
 import { MESSAGES, PRESS, MODE_HINT } from './attract.js'
+
+// #4584 — the single attract cycle: six rules facts, then the WATCH door, then
+// the B/setup door; one line on screen at a time, colours as before.
+const ATTRACT_TEXTS = [...MESSAGES, WATCH_ATTRACT_HINT, MODE_HINT]
+const ATTRACT_COLORS = [...MESSAGES.map(() => 'text-cyan-100/80'), 'text-emerald-300/90', 'text-amber-300/90']
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -35,6 +40,12 @@ const TetrisGame = () => {
     const [finalInfo, setFinalInfo] = useState(null)
     const [watching, setWatching] = useState(false) // #1637 WATCH: tetrischeck's planner stacks the well
     const watchingRef = useRef(false)
+    // #4584 art pass: one message at a time (ART.md rule 6, and attract.js's own
+    // stated contract). The old block showed the rules line, the WATCH hint and
+    // the B-hint stacked under PRESS — four lines at once, and the spans slipped
+    // past the no-stacked-rules law, which only counted paragraphs. Now the two
+    // hints join the cycle: one slot, cycling copy, each line in its own colour.
+    const [atIdx, setAtIdx] = useState(0)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
@@ -627,11 +638,9 @@ const TetrisGame = () => {
 
             {screen === 'attract' && (
                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <div className="w-[min(220px,30vw)]">
-                        <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
+                    <div className="w-[min(340px,70vw)]">
+                        <AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />
                         <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
-                        <span className="block mt-3 font-mono text-[10px] sm:text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</span>
-                        <span className="block mt-1 font-mono text-[10px] sm:text-[11px] tracking-widest text-amber-300/90">{MODE_HINT}</span>
                     </div>
                 </div>
             )}
