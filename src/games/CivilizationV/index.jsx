@@ -50,6 +50,7 @@ const CivilizationVGame = () => {
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [helpOpen, setHelpOpen] = useState(false)
+    const helpOpenRef = useRef(false)
     const [panel, setPanel] = useState(null)
     const [panelOpen, setPanelOpen] = useState(false)
     const panelOpenRef = useRef(false)
@@ -83,6 +84,8 @@ const CivilizationVGame = () => {
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
     const actRef = useRef({})
+
+    useEffect(() => { helpOpenRef.current = helpOpen }, [helpOpen])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -491,11 +494,11 @@ const CivilizationVGame = () => {
                 const cap0 = gs.cities.find((c) => c.civ === 0 && c.alive)
                 hintBuilt = hintBuilt || !!((cap0 && cap0.queue && cap0.queue.length) || (cap0 && cap0.buildP > 0))
                 hintEnded = hintEnded || gs.turn > startTurnRef
-                const htx = !hintFound ? 'PRESS E TO FOUND YOUR CAPITAL' : !hintBuilt ? 'PICK A BUILD: 1 WARRIOR · 3 SETTLER' : !hintEnded ? 'SPACE ENDS THE TURN' : ''
+                const htx = helpOpenRef.current ? '' : !hintFound ? 'PRESS E TO FOUND YOUR CAPITAL' : !hintBuilt ? 'PICK A BUILD: 1 WARRIOR · 3 SETTLER' : !hintEnded ? 'SPACE ENDS THE TURN' : ''
                 h.hint.textContent = htx
                 h.hint.style.display = htx ? '' : 'none'
             }
-            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
+            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 && !helpOpenRef.current && hintFound ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
         }
 
