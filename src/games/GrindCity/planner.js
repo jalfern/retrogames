@@ -94,6 +94,36 @@ export const WP_SPOT = [
     { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at E first)
 ]
 
+// #3941 slice 78 / #4583 stage A — the RIM route rides the one ground no
+// driven line ever touches (slice 62's measurement): the far COPING crest and
+// the exit run-out FLATS, both GROUNDED. Shape: legs 0–3 mirror WP (the drain
+// banks S/K/A on the shared crossings — K on the lip-approach ticks, A/K on
+// the gap landing); then the pipe dive is held deep with NO far-coping ollie
+// (the v0 seq gate refuses v6 — the showcase is the climb itself): the pump
+// law (B on slope > 0.18, the same line every loop rides) pays the 2.8 m wall
+// the ollie used to borrow air for, and the board rolls OVER the coping onto
+// the backside strip (x ≤ −45 — park-flat, open at both pipe ends), rides the
+// rim's length south, swings east across the open end, re-dives to the floor
+// (banking T/FLOOR on the cross) and crests the near wall onto the run-out
+// flats — E banks there like on every lease, so the word closes on the park's
+// slowest ground with the win following the drain. If the crest comes up
+// short the bot is stuck on nothing: waypoint 6 stays unreached, the board
+// rolls back to the floor and the held pump lifts the next send higher —
+// real bowl physics, self-correcting, bail-free (slide-back is not a bail).
+// v0–v5 never read this table: the pins and every prior law hold by
+// construction — this slice moves no letter, no waypoint, no constant.
+export const WP_RIM = WP.slice(0, 4).concat([
+    { x: -25, z: 4, r: 3.0 },        // halfpipe mouth — the classic dive
+    { x: -44.0, z: -4.0, r: 2.0 },   // far wall, deep — pump the climb, no ollie
+    { x: -45.7, z: -9.0, r: 1.0 },   // THE CREST — over the far coping, grounded
+    { x: -45.5, z: -16.5, r: 1.6 },  // the rim run — coping's length, backside plaza
+    { x: -41.0, z: -13.0, r: 2.2 },  // swing NE off the pipe's far end
+    { x: LIT('T').x, z: LIT('T').z + 0.5, r: 1.7 }, // floor cross — the T arm, banks T / the FLOOR letter (slice 60: derived)
+    { x: -25, z: -2, r: 3.0 },       // crest the near wall — exit to the run-out flats
+    { x: LIT('E').x, z: LIT('E').z, r: 1.6 },  // letter E on the flats — the closer
+    { x: -2, z: 12, r: 5.0 },        // cruise tail
+])
+
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
 /** pad for one tick given the sim's JSON state */
@@ -147,7 +177,7 @@ function botInner(st, bot) {
         if (bot.seq === 1) pad.a = true
         if (bot.seq >= 14 && bot.seq < 28) pad.a = true
         if (bot.seq >= 34) { bot.seq = -1; bot.cool = 40 }
-    } else if (((bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)) && st.speed > 4 && !st.air) {
+    } else if (((bot.v !== 6 && bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)) && st.speed > 4 && !st.air) {
         bot.seq = 0
     }
 
@@ -237,8 +267,9 @@ function botInner(st, bot) {
         return pad
     }
 
-    // U-turn at the far wall
-    if (st.x <= -43.5 && Math.cos(st.heading) < -0.05) {
+    // U-turn at the far wall (v6 owns its own crest — the generic turn would
+    // steal the steering off the climb; WP_RIM's own legs drive the crest)
+    if (bot.v !== 6 && st.x <= -43.5 && Math.cos(st.heading) < -0.05) {
         pad.right = true
         if (st.slope > 0.18 && !st.air) pad.b = true
         if (bot.m > 2) bot.m = 0
@@ -246,9 +277,9 @@ function botInner(st, bot) {
     }
     if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
 
-    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT)
-    if (bot.i < (bot.v === 5 ? WP_SPOT : WP).length) {
-        const w = (bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : WP)[bot.i]
+    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
+    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : WP).length) {
+        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))

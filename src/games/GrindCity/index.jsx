@@ -693,8 +693,8 @@ const GrindCityGame = () => {
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
         // rider that searches the real sim at every trick decision (?style=n
         // shifts the rotation origin — the QA drive leg rides v3 at once).
-        const STYLE_N = 6
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT']
+        const STYLE_N = 7
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0

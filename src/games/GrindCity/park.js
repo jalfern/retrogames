@@ -287,7 +287,10 @@ export const LETTERS = [
 // loop exits from the pipe and never rides the far rim; the run-out FLATS fail
 // because v3 flies them on its diagonal to the door — a station parked there
 // never lights on that line, the word never closes, and the searched pin dies
-// at timeout (both measured the hard way). Landing → floor → rail → door is
+// at timeout (both measured the hard way). UPDATE #3941 slice 78 (#4583 A):
+// WP_RIM/v6 now RIDES both grounds grounded end to end (crest, coping length,
+// flats) — the fail was about the loops that existed then; the ground is open
+// for a re-site (stage B) but no station has moved, so every lease above stands. Landing → floor → rail → door is
 // the grounded descent every line shares. The win is order-free (slice 24),
 // the drain spell is not.
 // E holds the door in every lease — the closing letter stays on the exit
