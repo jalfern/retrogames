@@ -9,7 +9,7 @@ the park and every trick name are ours.
 
 | file | role |
 |---|---|
-| `park.js` | **the surface** — one analytic height field `parkHeight(x,z)` + normals, plus `RAILS`, `LETTERS`, `GAP`, `spawn()`, and the seed-derived lease tables (`leaseCallAt`, `leaseMoversAt`, `deckWordsAt`, `tourPathAt`). The renderer builds its meshes from the same math the physics rides, so the board can never sink into or float over visible geometry. |
+| `park.js` | **the surface** — one analytic height field `parkHeight(x,z)` + normals, plus `RAILS`, `LETTERS`, `GAP`, `spawn()`, and the seed-derived lease tables (`leaseCallAt`, `leaseMoversAt`, `deckWordsAt`, `tourPathAt`, `recapPathAt`). The renderer builds its meshes from the same math the physics rides, so the board can never sink into or float over visible geometry. |
 | `sim.js` | **pure rules** — `step(state, input)` advances one fixed tick; no DOM, no three.js, no randomness (a seeded run replays identically). Ground-following riding, ollie/grab/kickflip, manuals, rail auto-latch, rail grabs, coping stalls, combo scoring, bails, the S-K-A-T-E goals, run clock. |
 | `planner.js` | **the bot** — rule-based autopilot that follows waypoint bearings, times ollies off ramps and rails, and collects the letters. It drives attract mode *and* proves the park is winnable (`grindcheck` refuses to merge if the bot can't score a win). |
 | `search.js` | **the thinking bot (#3394)** — attract style v3. Route knowledge stays scripted (its `drive()` mirrors the planner's steering/pump/push/balance — slice 32 closed the mirror's last hole), but at every trick decision it rolls candidate press-schedules through the *real* `sim.step` and commits the best: PROVEN AIR means a gap pop only commits when the rollout actually clears the trench and a rail pop only when it latches. Rollouts run on a full clone (`cloneSim`) so the live board is never touched; planning is pure, so attract stays deterministic. Since slice 40 the schedule carries STEER bits with authority (`steerMerge` — the word's direction replaces waypoint steer for that tick, identically in proof and execution) and the manual decision holds ladder candidates: the thinker rides Manual360/540/720 when the rollout proves it. |
@@ -478,7 +478,16 @@ tricks sounding identical to a chain of one.
 - **recap.js is a pure fold, zero imports** — the sim never mentions it, so the
   save schema, RUN_V and both bot pins are frozen by construction (the slice 8
   precedent). Zero deps also means grindcheck can mutate it via a data-URL
-  re-import for pure mutants (`recapfold`, `recaptape`).
+  re-import for pure mutants (`recapfold`, `recaptape`, `flyfold`).
+- **The ride record (#3941 slice 75)** — `recap.ridden`: the sim's `letter:k`
+  events ARE the bank order (the first-bank gate fires each letter exactly
+  once), so folding them gives a truthful ride sequence with no clock, no
+  position, no trust. `park.recapPathAt(seed, ridden)` turns it into the
+  recap flight — the slice-72 crane filtered to the stops you actually banked,
+  each viewpoint re-stood on the approach from the PREVIOUS RIDDEN stop
+  (DROPIN_CREST for the first). The cabinet tops the fold up after a
+  reload-resume from `Object.keys(sim.letters)` (JS preserves string-key
+  insertion, and pack/restore carry it) so banks the fold missed still fly.
 - **Honesty law (the `lastAir` sibling)**: only BANKED points are the run's.
   An unbaked chain is not a line — the bail ate it, and the card says NO LINES
   BANKED. Biggest air names a feat (tier + rise), never unbanked points. The
@@ -4180,8 +4189,31 @@ ground at 0.05 m, the analytic hug still
   on software-rendered frames, so the bound is now [0.90, 1.02] (still ≥ 0.2 s
   above the 0.70 fade); slice-73's `vis.length >= 2` raced the attract bot
   banking letters mid-dwell and is ≥ 1 (stop ORDER stays legislated at leg 18).
-- **Honest gaps left**: the tour only runs on the attract (mid-run replays
-  keep the chase cam); low-third framing lets a big painted plate's near edge
+- **#3941 slice 75 — RECAP FLIGHT** (ladder item 3): the preview flight,
+  earned. After a finished line (and its tape, if it earned a replay), the
+  crane re-flies the stops the player ACTUALLY banked, in RIDE order — banks
+  K→S→E fly K,S,E, never lease order. Sources: `recap.ridden` (fold of the
+  sim's own `letter:k` events) topped up from `Object.keys(sim.letters)` for
+  reload-resume honesty, fed to `park.recapPathAt(seed, order)` — a subset of
+  `tourPathAt` by construction, but every crane viewpoint re-stands on the
+  RIDDEN approach (previous ridden stop; DROPIN_CREST for stop 1), so each
+  trick is revisited from the side the line came in on. Two banked letters
+  minimum — a flight is a LINE; one grab goes straight to the card. Same
+  dwell/fly/kick/chip grammar (the tour chip hoisted to mount once), a soft
+  rising triangle per arrival (candidate-2's tick grammar, at chip volume),
+  any key/tap lands the flight onto the score (skip law). The replay can call
+  `finishOver` twice in one catch-up frame — while a flight owns the screen
+  `finishOver` is a no-op (the birth-death trap, live-proven before the fix:
+  stops armed, clock frozen, card under a dead crane). `flight` hook
+  (on/t/i/dwell/n/stops/ridden/pending) for the legs; grindcheck RECAPS75 +5
+  laws (fold honesty, subset+order, ridden-approach crane, honest clock at
+  n=2/3/5, wiring+purity); mutants `flyfold`/`flyorder`/`flyview` caught
+  1/1/1; grindarcdrive legs 22–24 (25/25, zero page errors): K→S→E flies
+  `K:LAND S:TIP E:DOOR`, dwell+fly both seen, camera walks 24.8 m between
+  stop poses, chip names the dwelling letter, Space lands it instantly, and a
+  one-letter run flies nothing. Sim never hears it — both pins byte-identical.
+- **Honest gaps left**: the flight only runs at the END of a line (mid-run
+  replays keep the chase cam); low-third framing lets a big painted plate's near edge
   kiss the bottom of the frame at dwells (the card and word still read; a
   subject-relative dolly-out would buy margin); K↔GAP-arrow lip share and
   TIP/FOOT station shares still need a NEW driven line; rows remain straight
