@@ -401,6 +401,14 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     // tourArcPeakAt says per leg (tolerance absorbs the camrig lag).
     const crestObs = []
     let curFlyE = []
+    // The cabinet flies the leg on slice-72's smoothstep clock, so the DESIGN
+    // crown q lands at q̂ = smoothstep⁻¹(q) in leg-time (3x²−2x³ = q). The
+    // camera can only lag that rightward; the law measures against q̂.
+    const invSS = (y) => {
+        let lo = 0, hi = 1
+        for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m * m * (3 - 2 * m) < y) lo = m; else hi = m }
+        return (lo + hi) / 2
+    }
     const settleObs = []
     let stopSamples = null, stopBounds = 0, stopDwell = 0
     const t0 = Date.now()
@@ -423,7 +431,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
                 if (curFly.length >= 6 && curFlyE.length === curFly.length) {
                     let mi = 0
                     for (let q = 1; q < curFly.length; q++) if (curFly[q] > curFly[mi]) mi = q
-                    crestObs.push({ e: curFlyE[mi], q: tourArcPeakAt(TB, prevI) })
+                    crestObs.push({ e: curFlyE[mi], q: tourArcPeakAt(TB, prevI), qh: invSS(tourArcPeakAt(TB, prevI)) })
                 }
                 curFly = []
                 curFlyE = []
@@ -478,7 +486,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             curDev = Math.max(curDev, dev82)
             maxDev = Math.max(maxDev, dev82)
             curFly.push(dev82)
-            curFlyE.push(Math.max(0, Math.min(1, (s.t - BN[s.i]) / TOUR_FLY)))
+            curFlyE.push(Math.max(0, Math.min(1, (s.t - BN[s.i] - TB[s.i].dwell) / TOUR_FLY)))   // BN[i] is the ARRIVAL; the fly starts after the dwell
         }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
@@ -492,10 +500,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
     r.check('#3941 slice 85 the drive SEES the lean (#4631): per completed fly leg, the camera\'s lateral deviation off the chord is BACK-loaded — mean deviation over the leg\'s last half ≥ 1.5× the first half, and the leg-mean ≥ 1.8 — a symmetric sin(πe) bell lands at ≈1.17 through the same lagged lens (pure settle lag, measured at 10–60 fps), so this margin can only be paid by a crane that crests late and tucks INTO the beat',
         leanRatios.length >= 2 && leanRatios.every((q) => q >= 1.5) && leanRatios.reduce((t, q) => t + q, 0) / leanRatios.length >= 1.8,
         `lean=[${leanRatios.map((q) => q.toFixed(2)).join(' ')}] (symmetric ≈1.17, leaned mirror 2.04)`)
-    r.check('#3941 slice 87 the drive SEES the CROWN: per completed fly leg, the live camera\'s lateral deviation argmaxes at the leg\'s OWN designed crown q = tourArcPeakAt — the crest can lag the law (the camrig chases; it can only lean the crest LATER) by at most 0.20 of the leg and never more than 0.08 early, the slice-85 lean floor (e ≥ 0.56) holds live, and where the law crowns PAST the floor (q > MIN + 0.02) the camera follows past it — the adaptive tilt is visible in the page, not just in Node',
-        crestObs.length >= 2 && crestObs.every((o) => o.e >= o.q - 0.08 && o.e <= o.q + 0.20 && o.e >= 0.56)
-        && crestObs.some((o) => o.q > TOUR_PEAK_MIN + 0.02 && o.e > TOUR_PEAK_MIN + 0.02),
-        `crowns=[${crestObs.map((o) => `${o.q.toFixed(2)}->${o.e.toFixed(2)}`).join(' ')}]`)
+    r.check('#3941 slice 87 the drive SEES the CROWN: per completed fly leg, the live camera\'s lateral deviation argmaxes at the leg\'s OWN designed crown read through the cabinet\'s smoothstep clock — q̂ = smoothstep⁻¹(tourArcPeakAt), the ease compresses a design 0.72 to a clock 0.65 — the crest can lag q̂ (the camrig chases, so late is allowed) by at most 0.20 of the leg and never more than 0.08 early, and where the law crowns PAST the floor (q > MIN + 0.02) the camera lands past mid-leg (ê > 0.62) — the adaptive tilt is visible in the page, not just in Node',
+        crestObs.length >= 2 && crestObs.every((o) => o.e >= o.qh - 0.08 && o.e <= o.qh + 0.20)
+        && crestObs.some((o) => o.q > TOUR_PEAK_MIN + 0.02 && o.e > 0.62),
+        `crowns=[${crestObs.map((o) => `${o.q.toFixed(2)}/${o.qh.toFixed(2)}->${o.e.toFixed(2)}`).join(' ')}]`)
     const longSettles = settleObs.filter((q) => q.chord >= 20)
     r.check('#3941 slice 83 the card lands INSIDE its dwell (#4616 item 2, #4620-calibrated): tracking the live cardPx/near through each settled stop, the last frame still drifting past the settled size falls at least 0.15 s before the beat hands over — measured settle, not the paint table — so the clock never promises a beat the rig eats; the long-approach stop (chord ≥ 20 m) is observed and lands near-zero-drift; and the probe is LIVE through the SETTLED size (every observed card stands ≥ SETTLEREF px on the lens that ships and its near edge projects inside the frame) — a dead cardPx/near channel reads red here, not quietly green. (Slice 84\'s real-time tick #4620 landed even the cut-in card settled — drift measured 0.00 since — so the drift tolerance stands as feed-forward insurance for a lease that breaks, not rent this build charges.)',
         settleObs.length >= 2 && settleObs.every((q) => q.settle <= q.dwell - 0.15) && longSettles.length >= 1 && settleObs.every((q) => q.refCard >= SETTLEREF && q.refNear > 0.40 && q.refNear < 0.88),

@@ -4776,7 +4776,14 @@ constant — one source). Mutants: `peakfrozen` (crown frozen to the constant)
 and `peakflip` (sharper corners crest EARLIER) and `peakfloor` (band slumps
 to 0.5) all caught. The slice-82/83 pose mirror re-grounded to the adaptive
 crown (derived independently from the exported constants + its own median),
-not weakened. Pins byte-standing: witness 19530/t1035, searched 33594/t2894,
+not weakened. `grindarcdrive` +1 leg: the LIVE camera's deviation argmax
+rides each leg's crown read through the cabinet's smoothstep clock —
+`q̂ = smoothstep⁻¹(q)` (a design 0.72 crests at clock 0.65; the ease
+compresses, the camrig only lags). The leg earned its keep before shipping:
+the first draft compared against the raw design crown and read
+`0.72 → 1.00`, which is how we found that the drive's leg-clock must start
+after the stop's dwell (`BN[i]` marks the ARRIVAL, not the fly).
+Pins byte-standing: witness 19530/t1035, searched 33594/t2894,
 RIM 18970/t1238 — the sim never hears the crown.
 
 Honest gaps left: the crown law reads chord and bend, not the word the leg
