@@ -1,53 +1,56 @@
-# STATE — forge board snapshot (slot a, 2026-12-03 ~07:0xZ — slice 75 SHIPPED)
+# STATE — forge board snapshot (slot a, 2026-12-03 ~07:0xZ — slice 76 SHIPPED)
 
 ## Shipped this session (slot a)
 
-- **#3941 slice 75 RECAP FLIGHT — PR #4563 merged as `71d04c3`.**
+- **#3941 slice 76 CHIP TICK — PR #4568 merged as `205ded6`.**
   LIVE at https://jalfern.com/retrogames/grind-city (prod chunk
-  `GrindCity-BI5Y7j2s.js` carries `THE LINE YOU RODE`). After a finished
-  line (and its replay, if earned), the crane re-flies the stops the player
-  ACTUALLY banked, in RIDE order — banks K→S→E fly K,S,E, never lease order.
-  `recap.ridden` folds the sim's own `letter:k` events (bank truth, once per
-  letter); reload-resume tops it up from `Object.keys(sim.letters)` (JS keeps
-  insertion order through pack/restore); `park.recapPathAt(seed, order)` is a
-  subset of `tourPathAt` by construction with every crane re-stood on the
-  approach from the PREVIOUS RIDDEN stop (DROPIN_CREST for stop 1). ≥2 banks
-  worth; any key/tap lands the card (skip law); soft rising triangle per
-  arrival; tour chip hoisted to mount ONCE (visibility = imperative opacity).
-  Harness: grindcheck ALL GREEN +5 RECAPS75 laws; mutants
-  `flyfold`/`flyorder`/`flyview` caught 1/1/1; grindarcdrive 25/25 (+3 legs:
-  ride-order flight, camera 24.8 m walk + chip names dwell, skip-to-card,
-  one-letter run flies nothing — banks by REAL proximity, never injected),
-  zero page errors; dwell shot read by eye
-  (/tmp/forge/grindarc-recapflight.png). eslint + 3 scoped gates + build
+  `GrindCity-D8yRVLAj.js` carries the tick table 784/880/988/1175/1319).
+  When the chip's breath (slice 74) hands to another LIVE objective mid-run,
+  one soft sine tick rings — a pentatonic climb G5 A5 B5 D6 E6, one note per
+  handoff, top note = the E→◇ GAP call. Quiet laws: card first-light and
+  all-banked silence stay mute; **paid-prev gate** — the tick fires only when
+  the token it LEFT has just banked (a bank-less nearest-hop never chatters;
+  found by design review while writing the legs, before it shipped); 0.055
+  under the bank's 1046 ping; five ticks max, counter per-run.
+  Harness: grindcheck ALL GREEN +2 CHIP76 laws; mutants
+  `firstlight`/`silence`/`loudmouth`/`stalerun`/`unpaid` caught 1/1/1/1/1
+  (each breaks exactly one law); grindarcdrive 29/29 (+3 legs: first light
+  traces silent, arrow-order banks K→E→T→A ring exactly +1 with tok == live
+  k, ledger closes at ticks==banks, replay/recap-flight/card silent, next
+  drop-in inherits zero), zero page errors; dwell shot read by eye
+  (/tmp/forge/grindarc-chiptick76.png). eslint + 3 scoped gates + build
   green. sim never hears it — pins 19530/t1035 + 33594/t2894 byte-identical.
-- **Harness lesson banked in the README:** the replay can call `finishOver`
-  twice in one catch-up frame — a screen-promoting finisher must be a no-op
-  while the new screen owns the lane, or the flight is born dead (stops armed,
-  clock frozen, card under a dead crane; live-caused by legs 22–24 before the
-  fix). Also: a shared React ref object mounting twice = the second unmount
-  nulls it; the hoisted chip is single-mount by law now.
+- **Harness lesson banked in the README (low-fps timing):** GrindCity's
+  presentation timers decrement `DT` once per rAF frame — at CI's 10–15 fps
+  the 3.2 s lease card rides ~190 frames ≈ 15–20 real s, long enough for the
+  drop-in to auto-ride (and auto-bail) a whole line. Drive legs must budget
+  FRAMES (30 s envelopes, slice-72/75 pattern) and HOLD the board on the far
+  corner (computed furthest point from every station) until the card retires;
+  and the provable bank order is the ARROW's own, not fixed K,S.E — early
+  leg flakiness was this, not the game.
 
 ## Next on the ladder (#3941 stays open — multi-stage flagship)
 
-Slice 76 candidates live on #3941 (ship comment has the list):
+Slice 77 candidates live on #3941 (ship comment has the list):
 
-1. Mid-run CHIP TICK — soft synth tick when the chip-kick pulse hands to the
-   next letter (slice 74's candidate 2, carried; the flight sounds its stops,
-   the scoreboard breath still arrives silent).
-2. K↔GAP-arrow lip share + TIP/FOOT station shares — needs a NEW driven
+1. K↔GAP-arrow lip share + TIP/FOOT station shares — needs a NEW driven
    line; price the lift before starting (the ladder keeps deferring it).
-3. Depth-keyed dwell framing — cheap once #4444 lands; default framing stands
-   until then.
+2. Depth-keyed dwell framing — cheap once #4444 lands; default framing
+   stands until then.
+3. Carve-flow K/S out of the coach loop post-lease — price vs new juice.
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main` = `71d04c3` (worktrees-only).
-  Slot-a worktree `~/Dev/retrogames-forge-grind-city-recap` left detached at
-  origin/main post-merge; dev server on 5173 stopped via `scripts/devstop.sh`.
+- Main checkout detached at `origin/main` = `205ded6` (worktrees-only).
+  Slot-a worktree `~/Dev/retrogames-forge-grind-city-chiptick` left detached
+  at origin/main post-merge; dev server on 5173 stopped via
+  `scripts/devstop.sh`.
 - Rule 4 posture: game code shipped this session — loop not stalled.
 - No new jonq this slot (no taste/priority question earned one; slice
   ordering is technical and measurement-decided).
+- prod-verify note: `exposeGame` hooks are DEV-only — a prod marker must be
+  content that survives minification (the tick table numbers worked;
+  `tickTok` never appears in prod, by design).
 
 ## Open questions (links only per #605)
 
