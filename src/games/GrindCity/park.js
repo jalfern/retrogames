@@ -614,14 +614,23 @@ export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
 // The attract tour (slice 72) is FREE: every visitor flies all five stations
 // before touching the board. This is the same crane grammar spent on the run
 // the player ALREADY rode: stops = the letters they actually banked, in the
-// order they banked them (the run's ride record, recap.js). One honest change
-// to the crane rule: the approach vector stands on the line the player rode,
-// not the lease's nominal order — the viewpoint sits TOUR_BACK past the stop
-// along the vector from the PREVIOUS RIDDEN stop (the first stop measures from
-// DROPIN_CREST, where every run starts), so the camera revisits each trick
-// from the side the line came in on. Stations, words, heights and the clear-
-// air floor are the tour's own table (subset BY CONSTRUCTION: a stop here is
-// tourPathAt's row for the same k, station untouched). Order entries the park
+// order they banked them (the run's ride record, recap.js). The ride ORDER
+// picks which stops and their sequence; the crane STANDS where the tour stands
+// — on each word's own axis, traffic side (#4578). The old recap rule put the
+// viewpoint TOUR_BACK past the stop along the vector from the PREVIOUS RIDDEN
+// stop (the first from DROPIN_CREST): ride grammar in theory, but the chord
+// lies at the arcs (slice 66/67 — up to ~75° off the driven heading) and the
+// chord stands the crane downrange of the word it films. The bake runs text-
+// top along SADDLE_YAWS (slice 64/66), and on THE TIP/THE FOOT the A→T chord
+// nearly EQUALS the RAIL heading — so the chord stance filmed the T·RAIL dwell
+// back-forward, upside-down paint on the recap (the #4578 eye-witness). The
+// fix is the tour's own stance, inherited per stop: SADDLE_YAWS IS the line's
+// heading at the bank tick, so −heading × TOUR_BACK revisits each trick exactly
+// as the rider read it — the honest version of "the side the line came in on".
+// Stations, words, heights, viewpoints and the clear-air floor are the tour's
+// table (subset BY CONSTRUCTION: a stop here is tourPathAt's row for the same
+// k — so the #4555 TOUR_EDGE_TARGET margin and the upright audit hold for the
+// recap dwells transitively). Order entries the park
 // doesn't carry are dropped, repeats ignored — the sim already fires each
 // letter once, this is just belt-and-braces. Empty/one-stop tables can't fly
 // (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
@@ -631,18 +640,13 @@ export const recapPathAt = (seed, order) => {
     for (const s of tourPathAt(seed)) byK[s.k] = s
     const seen = {}
     const out = []
-    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z
     for (const k of (Array.isArray(order) ? order : [])) {
         const st = byK[k]
         if (!st || seen[k]) continue
         seen[k] = true
-        let dx = st.x - px, dz = st.z - pz
-        const d = Math.hypot(dx, dz) || 1
-        dx /= d; dz /= d
-        px = st.x; pz = st.z
-        const cx = st.x + dx * TOUR_BACK, cz = st.z + dz * TOUR_BACK
-        const cy = Math.max(st.y + TOUR_UP, parkHeight(cx, cz) + TOUR_CLEAR)
-        out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx, cy, cz })
+        // #4578 — inherit the station's own tour view (word axis, traffic side);
+        // the chord stance filmed downrange words back-forward at the arcs.
+        out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx: st.cx, cy: st.cy, cz: st.cz })
     }
     return out
 }

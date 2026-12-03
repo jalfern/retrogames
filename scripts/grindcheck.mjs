@@ -61,7 +61,7 @@ if (MUTI > -1 && !MUT) {
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
-        'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest']
+        'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8474,11 +8474,13 @@ const WORDS62 = {
 // rode. Two pure files carry the law: recap.js folds the sim's `letter:k`
 // events into a ride record (ridden — bank order, deduped, once per letter),
 // and park.recapPathAt(seed, order) filters the tour table to the ridden
-// stations and re-stands each crane on the RIDDEN approach (previous ridden
-// stop, DROPIN_CREST for the first). Node legislates the fold, the subset, the
-// approach and the door; grindarcdrive legs 22–24 fly it in the page. Mutants:
-// flyfold (fold drops letter tracking), flyorder (flight ignores ride order),
-// flyview (crane stands on the lease's previous station, not the ridden one).
+// stations, each crane INHERITING its station's word-axis tour view (#4578 —
+// the old chord stance stood downrange and filmed the arcs' paint back-forward;
+// the T·RAIL recap dwell was the upside-down eye-witness). Node legislates the
+// fold, the subset, the stance and the door; grindarcdrive legs 22–24 fly it
+// in the page. Mutants: flyfold (fold drops letter tracking), flyorder (flight
+// ignores ride order), recapblind (crane point-flipped across its station onto
+// the word's blind side — the #4578 defect itself).
 {
     const recapRaw75 = readFileSync(new URL('../src/games/GrindCity/recap.js', import.meta.url), 'utf8')
     const recap75src = MUT === 'flyfold'
@@ -8504,11 +8506,11 @@ const WORDS62 = {
     const parkRaw75 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc75 = MUT === 'flyorder'
         ? parkRaw75.replace('for (const k of (Array.isArray(order) ? order : [])) {', 'for (const k of [\'S\',\'K\',\'A\',\'T\',\'E\']) {')
-        : MUT === 'flyview'
-            ? parkRaw75.replace('const out = []\n    let px = DROPIN_CREST.x, pz = DROPIN_CREST.z', 'const out = []\n    let px = lettersAt(seed)[0].x, pz = lettersAt(seed)[0].z')
+        : MUT === 'recapblind'
+            ? parkRaw75.replace('cx: st.cx, cy: st.cy, cz: st.cz', 'cx: st.x + (st.x - st.cx), cy: st.cy, cz: st.z + (st.z - st.cz)')
             : parkRaw75
     const PN75 = pSrc75 === parkRaw75
-        ? { recapPathAt, tourPathAt, lettersAt, SESSIONS, parkHeight, DROPIN_CREST, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
+        ? { recapPathAt, tourPathAt, lettersAt, SESSIONS, SADDLE_YAWS, parkHeight, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc75).toString('base64'))
     let subset75 = true, order75 = true, det75 = true
     const ORDERS75 = [['S', 'K', 'A', 'T', 'E'], ['T', 'S', 'E'], ['E', 'A'], ['K', 'K', 'S'], ['Z'], [], ['E', 'T', 'S', 'A', 'K', 'Q']]
@@ -8529,24 +8531,25 @@ const WORDS62 = {
     }
     ok('#3941 slice 75 the flight is a SUBSET of the tour and speaks the lease: over seeds 0..23 and seven probe orders, every stop is tourPathAt\'s own row for the same k (station coords byte-equal, word = the roster name — flight == steered == painted), the k-sequence is EXACTLY the order with unknown letters dropped and repeats collapsed (Z flies nowhere; junk orders fly empty), and the whole table is deterministic across calls and seed+3 — a replayed run re-flies the same line',
         subset75 && order75 && det75)
-    let approach75 = true, floor75 = true
-    for (let sd = 0; sd < 3; sd++) {
+    let stance75 = true, floor75 = true
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN75.tourPathAt(sd)
+        const Y = PN75.SADDLE_YAWS[sd % PN75.SESSIONS.length]
+        const yawOf = {}
+        'SKATE'.split('').forEach((kk, j) => { yawOf[kk] = Y[j] })
         for (const ord of [['S', 'K', 'A', 'T', 'E'], ['T', 'S', 'E'], ['E', 'A'], ['A', 'E', 'K']]) {
             const F = PN75.recapPathAt(sd, ord)
-            let px = PN75.DROPIN_CREST.x, pz = PN75.DROPIN_CREST.z
             for (const s of F) {
-                let dx = s.x - px, dz = s.z - pz
-                const d = Math.hypot(dx, dz); dx /= d; dz /= d
-                px = s.x; pz = s.z
-                if (!same75(Math.hypot(s.cx - s.x, s.cz - s.z), PN75.TOUR_BACK)) approach75 = false
-                if (((s.cx - s.x) * dx + (s.cz - s.z) * dz) <= PN75.TOUR_BACK * 0.99) approach75 = false
-                if (!same75(s.cx, s.x + dx * PN75.TOUR_BACK) || !same75(s.cz, s.z + dz * PN75.TOUR_BACK)) approach75 = false
+                const t = T.find((x) => x.k === s.k)
+                if (!t || !same75(s.cx, t.cx) || !same75(s.cy, t.cy) || !same75(s.cz, t.cz)) stance75 = false
+                const h = yawOf[s.k]
+                if (!same75(s.cx - s.x, -Math.sin(h) * PN75.TOUR_BACK) || !same75(s.cz - s.z, -Math.cos(h) * PN75.TOUR_BACK)) stance75 = false
                 if (s.cy < s.y + PN75.TOUR_UP - 1e-9 || s.cy < PN75.parkHeight(s.cx, s.cz) + PN75.TOUR_CLEAR - 1e-9) floor75 = false
             }
         }
     }
-    ok('#3941 slice 75 the crane stands on the RIDDEN line: for four different ride orders on every lease layout, stop 1\'s viewpoint sits TOUR_BACK m PAST the station measured from DROPIN_CREST (where every run starts) and every later viewpoint from the PREVIOUS RIDDEN stop — never the lease\'s previous station (K→S→E stands differently than S→K→E: the flight revisits each trick from the side the line came in on) — and the body still hovers TOUR_UP over the station with TOUR_CLEAR of air over the ground',
-        approach75 && floor75)
+    ok('#3941 slice 75/#4578 the crane stands where the tour stands — the word\'s OWN axis, traffic side: over seeds 0..23 and four ride orders every recap viewpoint is byte-equal to its station\'s tourPathAt row AND sits TOUR_BACK back from the station along −SADDLE_YAWS (the plate\'s baked heading, not the prev-ridden chord — the chord lies at the arcs up to ~75° off, and standing DOWNRANGE of the word films its back: the #4578 witness was the upside-down RAIL at the TIP T·RAIL recap dwell, where chord A→T nearly equals the RAIL heading), so the recap dwells inherit the #4555 margin + upright audit transitively (the ride-order grammar lives on as WHICH stops and their sequence) — and the body still hovers TOUR_UP over the station with TOUR_CLEAR of air over the ground',
+        stance75 && floor75)
     ok('#3941 slice 75 the flight clock is honest at every length: n stops mean n·TOUR_DWELL + (n−1)·TOUR_FLY seconds between 1.2 and 8 — a two-letter nod (2.3 s) and a five-letter tour (7.1 s) both sit inside what a player will watch before wanting the score',
         PN75.TOUR_DWELL >= 0.5 && PN75.TOUR_FLY >= 0.6
         && [2, 3, 5].every((n) => { const t = n * PN75.TOUR_DWELL + (n - 1) * PN75.TOUR_FLY; return t >= 1.2 && t <= 8 }))
