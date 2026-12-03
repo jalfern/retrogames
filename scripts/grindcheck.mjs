@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8384,6 +8384,7 @@ const WORDS62 = {
         && cab77.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
         && cab77.includes('dolly: Math.round(tourDolly * 100) / 100, blips: tourBlips,')
         && cab77.includes('near: tourStops ?')
+        && cab77.includes('cardPx:')
         && !simRaw77.includes('TOUR_DOLLY') && !simRaw77.includes('tourDolly') && !simRaw77.includes('tourBlips'))
 }
 

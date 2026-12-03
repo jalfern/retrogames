@@ -718,6 +718,110 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         cNew.ticks === 0 && cNew.tickTok === null, `ticks=${cNew.ticks} tok=${cNew.tickTok}`)
     await page.evaluate(() => { cancelAnimationFrame(window.__gc76.raf); window.__gc76 = null })
 
+// #3941 slice 77 — TOUR MARGIN + VOICE (#4555 items 1,2,3,5), legs 28–31.
+// 28) the REAL camera breathes: the dolly rises 0→1 across each dwell and the
+//     plate NEAR edge settles at ≤ 0.87 of frame height, always below its card;
+// 29) the preview has the recap's voice: stop 1 is birth-silent and every
+//     arrival after it rings exactly once (blips == stop index, no chatter);
+// 30) the very first input is never swallowed (#4555 item 3): Space on the
+//     earliest driver-observable armed frame lands on play with the tour dead;
+// 31) phone portrait 375×667 (#4555 items 2+6): the dwelling card stays
+//     ≥ 40 px tall, ≥ 0.15 of screen clear of the title column, near ≤ 0.90.
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => {
+        const A = { stops: {}, raf: 0, blipAt1: null, last: null }
+        window.__gc77 = A
+        const step = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.near && t.frame) {
+                if (t.i === 0 && A.blipAt1 === null) A.blipAt1 = t.blips
+                A.last = [t.i, t.blips]
+                const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9 })
+                rec.dmin = Math.min(rec.dmin, t.dolly); rec.dmax = Math.max(rec.dmax, t.dolly)
+                const nf = t.near[t.i], lf = t.frame[t.i]
+                rec.nmin = Math.min(rec.nmin, nf); rec.nmax = Math.max(rec.nmax, nf)
+                rec.gmin = Math.min(rec.gmin, nf - lf)
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await page.waitForFunction(() => Object.keys(window.__gc77.stops).length >= 4, { timeout: 90000 }).catch(() => {})
+    const B = await page.evaluate(() => { const { raf, ...R } = window.__gc77; return R })
+    const vs77 = Object.entries(B.stops).filter(([, r]) => r.dmax >= 0.9)   // dwells caught at full breath
+    r.check('#3941 slice 77 the real camera buys bottom margin (#4555 item 1): every visited dwell reaches dolly ≥ 0.9 (some ≥ 0.9 from a start ≤ 0.5 — the crane eases OUT, it doesn\'t snap), and at full breath the plate near edge holds ≤ 0.87 of viewport height on the lens that ships, sitting ≥ 0.02 BELOW the letter card it frames (measured max near ' + vs77.map(([, r]) => r.nmax.toFixed(2)).join(' ') + ')',
+        Object.keys(B.stops).length >= 4 && vs77.length >= 3
+        && vs77.every(([, r]) => r.nmax <= 0.87 && r.gmin >= 0.02)
+        && vs77.some(([, r]) => r.dmin <= 0.5),
+        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}`).join(' '))
+    // the composed dwell shot (slice-72 lesson: a screenshot IS the test):
+    // park the shutter on the in-page edge at full breath, end of a beat.
+    await page.evaluate(() => new Promise((res) => {
+        const tick = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.dolly >= 0.92) res(true); else requestAnimationFrame(tick)
+        }
+        tick()
+    }).catch(() => false))
+    await page.screenshot({ path: '/tmp/forge/grindarc-tour77-dwell.png' })
+    // leg 29 — the voice: birth-silent, one blip per arrival, no chatter.
+    r.check('#3941 slice 77 the preview sounds its stops (#4555 item 5): stop 1 is birth-silent (blips === 0 during the opening dwell), and after at least three arrivals the counter equals the stop index exactly — one rising triangle per hand-off, none double-tapped',
+        B.blipAt1 === 0 && Array.isArray(B.last) && B.last[1] === B.last[0] && B.last[0] >= 3,
+        `first=${B.blipAt1} last=${JSON.stringify(B.last)}`)
+}
+// leg 30 — the opening flash swallows nothing: Space the instant the driver can
+// observe the armed tour (first rAF after mount, inside the cut-in beat).
+{
+    await page.goto(`${BASE}?seed=5`, { waitUntil: 'load' })
+    const t30 = await page.evaluate(() => new Promise((res) => {
+        const tick = () => {
+            const g = window.__grindTest
+            if (g && g.tour && g.tour().on) res(g.tour().t); else requestAnimationFrame(tick)
+        }
+        tick()
+    }))
+    await page.keyboard.press('Space')
+    const ok30 = await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 }).then(() => true).catch(() => false)
+    const s30 = await page.evaluate(() => ({ on: window.__grindTest.tour().on, scr: window.__grindTest.state().screen }))
+    r.check('#3941 slice 77 the first frame answers (#4555 item 3): Space on the earliest driver-observable armed frame (card-clock t ≤ 0.35, inside the opening hard-cut beat) still drops in — screen play, tour dead, nothing swallowed at the very start of the attract',
+        ok30 && !s30.on && t30 <= 0.35, `t=${t30} scr=${s30.scr} on=${s30.on}`)
+}
+// leg 31 — phone portrait: the tour reads at 375×667 (its own page; the
+// showcase shots below keep the driver\'s viewport).
+{
+    const p2 = await browser.newPage()
+    p2.on('pageerror', () => { pageErrors++ })
+    await p2.setViewportSize({ width: 375, height: 667 })
+    await p2.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await p2.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await p2.evaluate(() => {
+        const A = { minGap: 9, minPx: 99999, maxNear: -9, samples: 0, raf: 0 }
+        window.__gp77 = A
+        const step = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.near && t.frame && t.cardPx > 0) {
+                const el = document.querySelector('[data-q="attract-title"]')
+                const bottom = el ? el.getBoundingClientRect().bottom / window.innerHeight : 0
+                A.minGap = Math.min(A.minGap, t.frame[t.i] - bottom)
+                A.minPx = Math.min(A.minPx, t.cardPx)
+                A.maxNear = Math.max(A.maxNear, t.near[t.i])
+                A.samples++
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await p2.waitForFunction(() => !window.__grindTest.tour().on || window.__gp77.samples >= 150, { timeout: 90000 }).catch(() => {})
+    const P = await p2.evaluate(() => { cancelAnimationFrame(window.__gp77.raf); const { raf, ...R } = window.__gp77; return R })
+    await p2.screenshot({ path: '/tmp/forge/grindarc-tour77-portrait.png' })
+    await p2.close()
+    r.check('#3941 slice 77 the tour reads on a phone (#4555 items 2+6): at 375×667 every settled dwell holds the dwelling letter card ≥ 40 px tall (findable against the concrete), keeps ≥ 0.15 of screen height clear below the attract title column, and the plate near edge never drops under 0.90 of the frame (measured card ≥ minPx px, gap ≥ +minGap, near ≤ maxNear)',
+        P.samples >= 40 && P.minPx >= 40 && P.minGap >= 0.15 && P.maxNear <= 0.90,
+        `card≥${P.minPx}px gap≥${P.minGap.toFixed(2)} near≤${P.maxNear.toFixed(2)} samples=${P.samples}`)
+}
+
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
 
 // showcase plates for the human eye: reload seed 7 so every word is crisp

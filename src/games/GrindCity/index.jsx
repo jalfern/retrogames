@@ -2410,6 +2410,11 @@ const GrindCityGame = () => {
                     // the bottom frame line on the lens that ships.
                     dolly: Math.round(tourDolly * 100) / 100, blips: tourBlips,
                     near: tourStops ? tourStops.map((s) => { const hx = s.cx - s.x, hz = s.cz - s.z; const hd = Math.hypot(hx, hz) || 1; const nxp = s.x + hx / hd * HALF_PLATE, nzp = s.z + hz / hd * HALF_PLATE; return Math.round((1 - new THREE.Vector3(nxp, meshHeightAt(nxp, nzp), nzp).project(camera).y) / 2 * 100) / 100 }) : null,
+                    // #3941 slice 77 (#4555 item 2): the DWELLING letter card's
+                    // projected HEIGHT in real viewport pixels (its 1.5 m plane,
+                    // ±0.75 m about the float centre) — the phone-friendliness
+                    // measure: findability is pixels, not fractions.
+                    cardPx: (() => { const s = tourStops && tourStops[tourI]; if (!s) return 0; const f = (py) => (1 - new THREE.Vector3(s.x, py, s.z).project(camera).y) / 2; return Math.round(Math.abs(f(s.y + TOUR_LETTER_FLOAT - 0.75) - f(s.y + TOUR_LETTER_FLOAT + 0.75)) * window.innerHeight) })(),
                     seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,
                     // #3941 slice 73 — TOUR READ view: the featured letter key,
