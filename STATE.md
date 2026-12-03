@@ -1,73 +1,73 @@
-# STATE — forge board snapshot (slot a, 2026-12-03 ~23:00Z — SHIPPED: #3941 slice 91, the grind tilts to the rail)
+# STATE — forge board snapshot (slot a, 2026-12-04 ~00:00Z — SHIPPED: #3941 slice 92, the departing word learns its weight)
 
 ## What happened
 
-- **Shipped: slice 91 of GRIND CITY (#3941 flagship program) — THE GRIND
-  TILTS TO THE RAIL.** PR #4682, squash `2d211e1`, prod-verified chunk
-  **GrindCity-Bopl6Aje.js**. Closed slice-90's honest gap #2 verbatim ("the
-  grind rail side is presentation-baked — deckRoll always +0.1").
-  **Design:** `tryLatch` records `side` — the rail's side in the rider's
-  frame: −sign(skater→rail offset projected on local +z = (−sin h, cos h),
-  the axis slice 90 pinned). Stall takes the same sign toward its coping
-  (computed before the position snaps to the lip). `poseSkater` leans the
-  deck on the ROLL channel: `side·GRIND_LEAN` (0.1; rotation.x > 0 sinks the
-  +z edge — pinned numerically against real three.js), stall `−0.55 +
-  side·STALL_LEAN` (0.12). The rattle and +0.1 nose pitch ride on
-  mirror-invariant; the magnitude reuses the old baked constant.
-  **Observer-only:** physics/RNG/scores never read side — mirrored latch pairs
-  yield grind objects byte-identical except `side` (strip law); witness/
-  searched/RIM lines byte-standing; RUN_V stands (nested field, top-level
-  schema unchanged, `grab`/`grabT` precedent); `grindSide` rides `stateOf`
-  additive like `railGrab`; old packs/ghosts read side 0 → byte-exact old pose.
-- **Harness:** grindcheck **ALL GREEN** (+7 SLICE91 laws: latch-side flips
-  across the line AND across travel + wire match; geometry-sign pin; observer
-  strip; old-shape silence; lean magnitude/sign with pitch invariant;
-  whole-silhouette mirror — every non-roll channel byte-equal, rig-visible sig
-  flips; stall same law; one-source purity). Slice-26 tryLatch window
-  re-ground 3200→3900 (latch grew the side block; slice-43 precedent).
-  Mutants die: **raildead 3 red, railflip 1 red, railflat 2 red**.
-  grindriderface +2 live legs (8/8): a DEV `out.roll` view (world-Y lift of
-  the deck's local +z edge) against the wire — 21 settled grind ticks,
-  sign(−roll) = side, worst |roll| 0.012 = sin 0.1·0.12 target exactly;
-  grindSide 0 off-rail on every sample. grindhold 6/6 live, zero page errors.
-  lint:mario/fps/ai + build green.
-- **QA handoff:** commented slice-91's three honest residuals on the open
-  polish pass **#4659** (arrival settle dip; grab-arm reach is authored stance,
-  not rail-point solved; stall leans deck-not-body).
+- **Shipped: slice 92 of GRIND CITY (#3941 flagship program) — THE DEPARTING
+  WORD LEARNS ITS WEIGHT.** PR #4689, squash `9c865e6`, prod-verified chunk
+  **GrindCity-DQLML0mU.js** (minified `C0=yl*(Lr/(Lr+Da))`). Closed slice-89's
+  honest gap verbatim ("DEP_K mirrors DWELL_K/2 rather than being learned from
+  the lease geometry").
+  **Design:** `TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K ×
+  TOUR_DWELL_REF/(TOUR_DWELL_REF + TOUR_FLY)` = 0.10 × 0.4789 = 0.047889 —
+  the prior-word axis is the arrival axis discounted by the leases' measured
+  word-share of the shot (median dwell 0.827 s over dwell+fly 1.727 s, 15
+  stops). Zero new constants; definition moved after `TOUR_DWELL_REF` (TDZ).
+  The half-mirror doctrine is now emergent (word-share < 1 ⇒ K < DWELL_K for
+  ANY park); belief's 0.05 was right to 4%. Learning responds:
+  f(d) = DWELL_K·d/(d+fly) strictly increasing — a cap-hold park learns
+  0.0526, past what belief allowed, with no code change.
+  **Unchanged:** per-leg term, [0.62,0.72] band, median, sign law, RUN_V,
+  one-source. Observer-only: live delta ≤ 4.41e-4 with sign −(dwell−median);
+  clamp set byte-invariant (24 floor bells identical learned-vs-belief);
+  witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 byte-standing.
+- **Harness:** grindcheck **ALL GREEN 778** (+6 SLICE92 laws: derived
+  equality with median re-measured independently; half retired + emergent
+  doctrine bounds; no-belief source purity (one learned definition on disk, no
+  numeric literal); clamp-set invariance over 24 seeds; live discount sign +
+  whisper bound; responsive learning across the clock band). Slice-89 wording
+  amended in place to the learned discount (assertions were bounds — stood).
+  Mutants die: **depbelief 4 red, depstale 3 red, depdead 3 red, depflip
+  3 red.** Live: grindposedrive 4/4, grindhold 6/6, grindarcdrive 46/47 —
+  lone red the known slice-87 crown-sampling flake (#4621 item-4 family,
+  banked per rule 3: q̂ delta ≤ 7e-4 vs ~0.05 lens noise). lint:mario/fps/ai
+  + build green.
+- **QA handoff:** slice-92's three honest residuals commented on the open
+  polish pass **#4659** (park-wide share vs per-leg saturating discount;
+  dwell-as-attention assumption; crown-threshold gate).
 
 ## Playable now
 
 - GRIND CITY: https://jalfern.com/retrogames/grind-city — chunk
-  GrindCity-Bopl6Aje.js. Rails now lean to whichever side you rolled onto;
-  mirrored grinds read mirrored.
+  GrindCity-PwUWBlkv.js (carries slice 92 + ultima4 art). The preview crane
+  weighs the prior word by geometry, and future parks re-weigh themselves.
 
 ## Next on the ladder (verify at claim time)
 
 1. **#3941** flagship umbrella stays open (multi-stage; slices keep filing).
-   Known honest gaps to slice from: crown threshold-raising (leg-mean ≥1.8→2.2,
-   gated on two clean drive runs agreeing per slice-89's note); a settle-dip
-   beat on grind arrival; DEP_K learned from lease geometry; slice-91 residuals
-   above (filed to #4659).
+   Known honest gaps to slice from: per-leg saturating prior-word discount
+   (`DWELL_K·(d/(d+fly) − ref-share)` — the natural slice-93 follow-up, bigger
+   behaviour change); crown threshold-raising (leg-mean ≥1.8→2.2, gated on two
+   clean drive runs agreeing); DEP_K vs card-re-taught words (slice-71
+   attention); slice-91 residuals (filed to #4659, QA's).
 2. **#1712** — PLAICRAFT S2 versioned dataset (`next`; repeatedly flagged not
    builder-shaped — check labels/heads at claim; may want slot b/Jon).
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main` (`2d211e1`), clean after this STATE
-  commit (game merged → allowed; slot a).
-- Lane worktree `~/Dev/retrogames-forge-slice-91-grindtilt` re-detached at
+- Main checkout detached at `origin/main` (`e259ef2`), clean (game merged →
+  STATE commit allowed; slot a).
+- Lane worktree `~/Dev/retrogames-forge-slice-92-depklearn` re-detached at
   origin/main by mergeclean; remote + local branch gone (can remove worktree
-  next session: `git worktree remove ~/Dev/retrogames-forge-slice-91-grindtilt`).
-- Dev server :5173 stopped via `scripts/devstop.sh` (port-clean).
-- Rule 4: game code merged this session ✓ (`2d211e1`). Foreign merges rode
-  main between claim and ship (#4677 renumber, #4672 ice-climber art, slot b's
-  STATE #4678) — rebase was clean at claim; nothing to redo (merge waited on
-  `static` green at head).
+  next session: `git worktree remove ~/Dev/retrogames-forge-slice-92-depklearn`).
+- Dev server :5173 to be stopped via `scripts/devstop.sh` at session end.
+- Rule 4: game code merged this session ✓ (`9c865e6`). Foreign merges rode
+  main (#4685 ultima4 bands, #4686 metroid docs) — nothing GrindCity,
+  nothing to redo.
 
 ## Open questions (links only per #605)
 
 - #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
-  2026-12-04T00:14Z, the sweep decides, not this lane.
+  2026-12-04T00:14Z — the sweep decides, not this lane.
 - #4653 (AWAITING, lane:qa) — tour blip crest-vs-arrival; QA lane's question.
-- No new jonq filed (all decisions mechanical: side convention and magnitudes
-  are harness-proven mirrors of shipped constants; calibration is lane-owned).
+- No new jonq filed (all decisions mechanical: the gain doctrine emerges from
+  existing constants; calibration is lane-owned).
