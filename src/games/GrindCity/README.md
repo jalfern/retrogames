@@ -4793,3 +4793,58 @@ hand-calibrated constants, not learned from the lease geometry; the drive's
 back-load thresholds keep slice-85's values (the adaptive crane pays MORE
 than they cost — raising `leg-mean ≥ 1.8` is the next tightening now that the
 crest leg pins the WHEN live).
+### Slice 88 — THE BUSY CORNER HOLDS (#3941 #4647)
+
+Slice-87's honest gap, taken verbatim: "the crown law reads chord and bend,
+not the word the leg carries — THPS2 also slows the sweep over a busy corner
+(a dwell-coupled crown, `dwellSec` feeding `q`, stays parked)". This slice
+parks no more.
+
+**The design.** The dwell IS the word's busyness: slice-83 stamps each stop's
+hold from the paint arc the plate is drawn on plus the settling chord. A long
+dwell means the frame has room to settle INSIDE the hold, so the crane may
+hold its wide line later into the leg before tucking into the beat; a short
+dwell demands the crown early so the frame is home and still before the cut.
+`tourArcPeakAt` gains a third axis — `+ TOUR_PEAK_DWELL_K·(arrival dwell /
+TOUR_DWELL_REF − 1)`, the median stop dwell over every lease (0.827 s,
+derived at load like slice 87's 25.1 m median chord) — inside the SAME
+`[0.62, 0.72]` band. A leg may now sit higher or lower than slice 87 put it,
+never outside the adaptive band; a leg whose three axes all sit at the floor
+still flies slice-85's constant bell byte-exact. `recapPathAt` re-measures
+dwell on the ride's own chain (slice 85), so a recap crowns on the RIDE's
+busy corners — the same two stations flown in a different order may crest
+differently, no tour-table lookup.
+
+**Calibration** (lagged-camera mirror, k 0.45, 10/30/60 fps): the back-load
+mean rides 2.488 → 2.526 @60 fps (3.071 → 3.116 @10, 2.778 → 2.821 @30) and
+NO leg drops below the slice-87 minimum (1.86 / 2.08 / 2.34). K = 0.10
+matches the sibling LEN_K; bigger K only buys mirror hundredths while pushing
+more legs toward the ceiling clamp.
+
+**Harness:** `grindcheck` +3 SLICE88 laws — the word axis as a design
+quantity (K ∈ (0, LEN_K], median inside the clock band, dwell span ≥ 0.15 s,
+every unclamped leg sits off the slice-87 form with the SAME sign as
+(dwell − median), the axis pays ≥ 0.01, and a busier arrival at equal chord
+and bend never crowns earlier); the visible crest (for legs the axis shifts
+> 0.012, the pose's deviation argmax moves in the SAME direction as the
+crown delta — the adaptation is in the frame); the recap's ride-own-words
+(where the ride's dwell differs from the tour's, the crown differs by EXACTLY
+the dwell delta, byte-for-1e-12). Slice-87's laws amended: the closed-form
+re-derivation and the slice-82 pose mirror carry the third axis, and the
+two-axis monotonicity now guards equal dwell (a calmer word crowning earlier
+at the same length is slice 88's point, not a violation). New mutants
+`dwelldead` (term deleted) and `dwellflip` (sign reversed) die 3/2; the
+slice-87 trio re-grounded to the new source line, still 2/2/1. Pins
+byte-standing: witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238.
+`grindarcdrive` 47/47 (its crown leg reads q̂ through the exported law, so it
+follows the word axis for free).
+
+Honest gaps left: `TOUR_PEAK_LEN_K/BEND_K/DWELL_K` are mirror-calibrated
+constants, not learned from the lease geometry; the three axes are independent
+multipliers — THPS2's sweep arguably couples them (a long leg INTO a sharp
+busy corner may pay more than the sum), untested; the drive's back-load
+thresholds keep slice-85's values (raising `leg-mean ≥ 1.8` toward 2.2 is the
+next tightening, gated on two clean drive runs agreeing — the #4621 item-4
+sampling flake lineage still blips the live legs once every few runs);
+dwell-coupling rides the ARRIVAL stop's dwell only — whether the departure
+stop's word also deserves a vote stays parked.
