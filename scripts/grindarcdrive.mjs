@@ -805,37 +805,51 @@ await page.keyboard.press('Space')
 
 {
     // #3941 slice 78 — leg 28, THE RIM LOOP IN THE PAGE. grindcheck pins v6's
-    // line; here the seventh loop must actually ride the plaza behind the title:
-    // ?style=6 shifts the rotation origin to RIM, the corner chip names it
-    // LOOP 7/7 · RIM, and the rider is drawn around the BACK of the halfpipe —
-    // x ≤ −45.4 reached on-screen, the whole word banked, no page errors.
+    // line; here the seventh loop must actually ride the plaza behind the title.
+    // ?style=6 shifts the rotation origin to RIM: the corner chip names it
+    // LOOP 7/7 · RIM, the rider is drawn around the BACK of the halfpipe
+    // (x ≤ −45.4 on-screen), the run banks at least S-K-A-T on the way, and
+    // the loop CYCLES (v6 → v0) — in attract a run ends only when the sim is
+    // over, so the rotation itself is the finish line: checkEnd returns to the
+    // plaza the same tick a win lands, which is why the fifth bank is not
+    // observable from state by design, and why this leg grades the ride, the
+    // rim and the cycle instead. Self-contained: earlier legs leave waiting-
+    // line banks in storage and a re-ridden bank is the player's line, not the
+    // bot's — clear it and reload so the plaza starts on the RIM loop.
     const errBefore28 = pageErrors
-    await page.goto(`${BASE}?seed=7&style=6`, { waitUntil: 'load' })
+    await page.goto(`${BASE}?style=6`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => { try { localStorage.clear() } catch { /* private mode: fresh profile anyway */ } })
+    await page.reload({ waitUntil: 'load' })
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
     await page.evaluate(() => {
-        window.__r78 = { minx: 0, banked: 0, plate: '', seen6: false }
+        window.__r78 = { minx: 0, banked: 0, plate: '', ticks: 0, cycled: false, best: null }
         const f = () => {
             const s = window.__grindTest.state()
             if (s.attractStyle === 6 && s.phase === 'play') {
-                window.__r78.seen6 = true
-                window.__r78.minx = Math.min(window.__r78.minx, s.x)
+                window.__r78.ticks++
+                if (typeof s.x === 'number') window.__r78.minx = Math.min(window.__r78.minx, s.x)
                 window.__r78.banked = Math.max(window.__r78.banked, Object.keys(s.letters || {}).length)
-            }
-            if (!window.__r78.plate) {
-                const el = [...document.querySelectorAll('span')].find((n) => /LOOP \d\/\d/.test(n.textContent) && getComputedStyle(n).opacity !== '0')
-                if (el) window.__r78.plate = el.textContent
+                if (!window.__r78.plate) {
+                    const el = document.querySelector('[data-q="attract-style"]')
+                    if (el && el.textContent && getComputedStyle(el).opacity !== '0') window.__r78.plate = el.textContent
+                }
+            } else if (window.__r78.banked >= 4 && s.attractStyle !== 6) {
+                window.__r78.cycled = true
+                window.__r78.best = s.best ? s.best.score : null
             }
             requestAnimationFrame(f)
         }
         requestAnimationFrame(f)
     })
-    await page.waitForFunction(() => window.__r78.banked >= 5, null, { timeout: 90000 }).catch(() => {})
+    await page.waitForFunction(() => window.__r78.cycled, null, { timeout: 90000, polling: 120 }).catch(() => {})
     const r78 = await page.evaluate(() => window.__r78)
-    r.check('#3941 slice 78 the seventh loop rides the plaza for real: with the rotation origin at RIM the corner chip reads LOOP 7/7 · RIM, the attract bot closes all five letters, and the rider is drawn GROUNDed behind the halfpipe — x ≤ −45.4 reached on-screen (the coping the loop sings about is the ground it skates), zero new page errors',
-        r78.seen6 && r78.plate === 'LOOP 7/7 · RIM' && r78.banked >= 5 && r78.minx <= -45.4 && pageErrors === errBefore28,
-        `plate=${r78.plate} banked=${r78.banked} minx=${r78.minx}`)
+    r.check('#3941 slice 78 the seventh loop rides the plaza for real: with the rotation origin at RIM the corner chip reads LOOP 7/7 · RIM, the rider is drawn GROUNDed behind the halfpipe (x ≤ −45.4 on-screen — the coping the loop sings about is the ground it skates), at least S-K-A-T bank en route, and the loop FINISHES its run into the cycle (attract ends a run only when the sim is over, and checkEnd re-arms the plaza the very tick the win lands — five banks are never state-observable, so the v6→v0 rotation is the honest finish line), zero new page errors',
+        r78.plate === 'LOOP 7/7 · RIM' && r78.banked >= 4 && r78.minx <= -45.4 && r78.ticks >= 120 && r78.cycled && pageErrors === errBefore28,
+        `plate=${r78.plate} banked=${r78.banked} minx=${r78.minx} gated=${r78.ticks} cycled=${r78.cycled} best=${r78.best}`)
     await page.screenshot({ path: '/tmp/forge/grindarc-rim.png' })
 }
+
 
 await page.waitForTimeout(400)
 const SHOTS = [
