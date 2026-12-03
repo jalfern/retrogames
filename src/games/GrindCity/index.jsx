@@ -2606,6 +2606,14 @@ const GrindCityGame = () => {
                         out.nose = axis(rig.deck, 1, 0, 0)
                         out.diag = hero.diag || null
                     }
+                    // #3941 slice 91 — the ROLL view for the live side-lean leg:
+                    // the world-Y lift of the deck's local +z edge (edge offset is
+                    // rotation-only, no translation needed). sign(roll) = −side on
+                    // a settled grind: the edge above the rail rises. Outside the
+                    // hero guard — the box deck leans too.
+                    rig.deck.getWorldQuaternion(TMPQ)
+                    TMPV.set(0, 0, 0.12).applyQuaternion(TMPQ)
+                    out.roll = Math.round(TMPV.y * 1000) / 1000
                     return out
                 },
                 // #3941 slice 74 — CHIP KICK view for drive legs: which line the
