@@ -71,6 +71,10 @@ if (MUT) {
         stormcalm: { file: 'src/games/TidalRush/art.js', from: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38)', to: 'const ea = foam * tw * 0.70', note: '#3349 storm headroom removed — the wake clips to a white sheet on whitecaps again' },
         spraycalm: { file: 'src/games/TidalRush/art.js', from: '    return { r: 0.95 - 0.28 * s, g: 0.98 - 0.06 * s, b: 1.0, opacity: 0.9 * (1 - 0.38 * s) }', to: '    return { r: 0.95, g: 0.98, b: 1.0, opacity: 0.9 }', note: '#3368 storm spray headroom removed — the pool saturates over whitecap water again' },
         budgetflat: { file: 'src/games/TidalRush/art.js', from: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget', to: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38)', note: '#3368 pile-up budget ignored — converging pack rides full-bright again' },
+        // the soap bubbles return (#4569) — the droplet cluster empties, the
+        // sprite is one soft disk again, and the pool inflates to balloon size.
+        lobesgone: { file: 'src/games/TidalRush/art.js', from: 'for (let i = 0; i < 6; i++) {\n        const a = rnd() * Math.PI * 2', to: 'for (let i = 0; i < 0; i++) {\n        const a = rnd() * Math.PI * 2', note: '#4569 droplet lobes never bake — the sprite is a soft balloon again' },
+        balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // the shallows stop shimmering (#3218) — beach caustics gone.
         causticoff: { file: 'src/games/TidalRush/art.js', from: 'float shoreK = length(vWorld.xz) / 180.0;', to: 'float shoreK = 0.0;', note: 'beach caustics disabled' },
         // the flat 360 lands in silence again (#3218) — no whoosh-in.
@@ -1681,6 +1685,49 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const jsx3368 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     ok('#3368 the cabinet tints the shared pool from the live stormBlend',
         /sprayTint\(stormBlend\)/.test(jsx3368) && /spray\.mat\.color\.setRGB\(tint\.r/.test(jsx3368) && /spray\.mat\.opacity = tint\.opacity/.test(jsx3368))
+}
+
+// #4569 — droplet spray: one soft radial disk balloons into soap bubbles at
+// chase-cam distance. The sprite must be a granular cluster: ≥5 seeded lobes
+// hanging OFF-centre inside the 64px sprite, baked from a fixed seed (zero
+// Math.random — reproducible shots), and the pool size must stay small enough
+// that the nearest particle never covers the shot.
+{
+    const artJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/art.js'), 'utf8')
+    const { SPRAY_LOBES } = await import('../src/games/TidalRush/art.js')
+    ok('#4569 spray is a granular cluster: ≥5 lobes, off-centre, inside the sprite',
+        SPRAY_LOBES.length >= 5 && SPRAY_LOBES.every((l) => {
+            const d = Math.hypot(l.x - 32, l.y - 32)
+            return d > 10 && d + l.r <= 32 && l.r >= 3 && l.a > 0.3
+        }))
+    // determinism the honest way: replay the documented mulberry32 seed and the
+    // table must match byte-for-byte — reseed the bake and this trips.
+    ok('#4569 the droplet bake rides the fixed seed (replayed here, reproducible)',
+        (() => {
+            const bake = () => {
+                let s = 0x5eed1a17
+                const rnd = () => {
+                    s = (s + 0x6d2b79f5) | 0
+                    let t = s
+                    t = Math.imul(t ^ (t >>> 15), t | 1)
+                    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+                }
+                const out = []
+                for (let i = 0; i < 6; i++) {
+                    const a = rnd() * Math.PI * 2
+                    const d = 12 + rnd() * 14
+                    out.push({ x: 32 + Math.cos(a) * d, y: 32 + Math.sin(a) * d, r: Math.min(4 + rnd() * 7, 31 - d), a: 0.5 + rnd() * 0.35 })
+                }
+                return out
+            }
+            const region = artJs.match(/export const SPRAY_LOBES[\s\S]*?\n\}\)\(\)/)
+            return !!region && !/Math\.random/.test(region[0]) &&
+                JSON.stringify(bake()) === JSON.stringify(SPRAY_LOBES)
+        })())
+    const sizeM = artJs.match(/size:\s*([\d.]+),\s*transparent:\s*true,\s*opacity:\s*0\.9/)
+    ok('#4569 pool size caps the orb (size ≤ 0.34 — the balloon shrink)',
+        sizeM !== null && parseFloat(sizeM[1]) <= 0.34)
 }
 
 // 6d. the two moments (#3351): launch POP and touchdown ABSORB — cosmetic
