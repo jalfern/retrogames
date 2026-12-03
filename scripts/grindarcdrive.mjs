@@ -981,6 +981,51 @@ await page.keyboard.press('Space')
 }
 
 
+// ── #3941 slice 84 (#4617): THE CARD LANDS ON TIME, measured under load ───
+// The node laws prove the tick is real seconds; this leg watches the real
+// renderer. With the CPU throttled 8× (the same software-rendered misery CI
+// knows), the preview clock must still advance in near-real seconds and the
+// 3.2 s lease card must live ~3.2 real seconds end to end — the frame-tied
+// build rode that card 15–20 s (the slice-72 lesson) and crawled the tour at
+// ~0.1× real tempo. Slope floor 0.7 leaves the 250 ms clamp honest at deep
+// stalls but is unreachable by any frame-tied clock at this throttle.
+{
+    const page84 = await openGame(browser, { url: `${BASE}?seed=7`, hook: '__grindTest', wait: 400 })
+    let errs84 = 0
+    page84.on('pageerror', () => { errs84++ })
+    const cdp84 = await page84.context().newCDPSession(page84)
+    await page84.waitForFunction(() => window.__grindTest.tour().on && window.__grindTest.tour().t > 0.4, null, { timeout: 60000 })
+    await cdp84.send('Emulation.setCPUThrottlingRate', { rate: 8 })
+    await page84.waitForTimeout(500)
+    const a84 = await page84.evaluate(() => window.__grindTest.tour().t)
+    const wa84 = Date.now()
+    await page84.waitForTimeout(1200)
+    const b84 = await page84.evaluate(() => window.__grindTest.tour().t)
+    const wb84 = Date.now()
+    const slope84 = (b84 - a84) / ((wb84 - wa84) / 1000)
+    // run out the lease card: born at the first play-mode sample above zero
+    // (throttled round-trips can miss the 3.2 arming sample entirely), dead
+    // at zero. Deep-stall clamping can shorten the measured span below 3.2;
+    // nothing can stretch it toward the frame-tied 15–20 s this law hunts.
+    let born84 = 0, dead84 = 0
+    const t84 = Date.now()
+    while (Date.now() - t84 < 14000) {
+        const s84 = await page84.evaluate(() => ({ scr: window.__grindTest.state().screen, t: window.__grindTest.leaseSpell().t }))
+        if (!born84) {
+            if (s84.scr === 'play' && s84.t > 0) born84 = Date.now()
+            else await page84.keyboard.press('Space')
+        } else if (s84.t <= 0) { dead84 = Date.now(); break }
+        await page84.waitForTimeout(40)
+    }
+    await cdp84.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    const live84 = born84 && dead84 ? (dead84 - born84) / 1000 : 0
+    r.check('#3941 slice 84 (#4617) presentation lands at designed tempo UNDER LOAD: with the CPU throttled 8× the preview clock still advances ≥0.7 s per real second (a frame-tied clock at this throttle crawls ~0.1×), and the 3.2 s lease card lives 2.4–4.4 real seconds from first play sample to zero (the frame-tied build rode it 15–20 s — slice-72\'s own measurement; clamped deep stalls and throttled sampling may shorten the observed span, never stretch it) — zero page errors',
+        slope84 >= 0.7 && slope84 <= 1.15 && live84 >= 2.4 && live84 <= 4.4 && errs84 === 0,
+        `slope=${slope84.toFixed(2)} card=${live84.toFixed(2)}s errs=${errs84}`)
+    await page84.close()
+}
+
+
 await page.waitForTimeout(400)
 const SHOTS = [
     { name: 'land', x: L.x, z: L.z - 3.5, heading: Math.PI / 2 },

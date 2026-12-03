@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_DWELL_MAX, TOUR_TOTAL_MAX } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_DWELL_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -8899,6 +8899,69 @@ const WORDS62 = {
     ok('#3941 slice 80 the witness stands at all five seeds too — 19530/t1035 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot)',
         wit80.every((r) => r.won && !r.bail && r.score === 19530 && r.t === 1035),
         wit80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
+}
+
+
+// ── #3941 slice 84 (#4617): THE CARD LANDS ON TIME ─────────────────────────
+// Every presentation timer rode one fixed DT per rAF frame, so the 3.2 s
+// lease card ran 15–20 real seconds on CI's software renderer and twice its
+// designed duration on a 30 fps phone. The fix is park.presentationDelta:
+// real seconds, clamped at the loop's own catch-up ceiling, halved with the
+// special-trick slow-mo. Sim-bound counters (coach windows, sparks, the
+// chase ease) ride a counted world dt — slice 13's one-DT-per-tick tempo,
+// generalized. The sim never hears any of it — pins byte-identical by law.
+{
+    const parkRaw84 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc84 = MUT === 'noclamp'
+        ? parkRaw84.replace('Math.min(ms, PRES_CLAMP_MS)', 'ms')
+        : MUT === 'slowdeaf'
+            ? parkRaw84.replace('* Math.max(0, slowMo)', '* 1')
+            : parkRaw84
+    const PN84 = pSrc84 === parkRaw84
+        ? { presentationDelta, PRES_CLAMP_MS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc84).toString('base64'))
+    ok('#3941 slice 84 the tick is REAL time and honest (#4617): presentationDelta passes a normal frame through as its real seconds (16.7 → 0.0167), clamps a stall at the loop\'s own ceiling (every input ≥ PRES_CLAMP_MS lands on exactly the ceiling — one long stall never eats a whole card), halves with the special-trick slow-mo so a punch decays over the seconds the player lives inside the trick, and never runs backwards (negative delta, zero slowMo → 0)',
+        PN84.PRES_CLAMP_MS === 250
+        && Math.abs(PN84.presentationDelta(16.7, 1) - 0.0167) < 1e-9
+        && PN84.presentationDelta(10000, 1) === PN84.PRES_CLAMP_MS / 1000
+        && PN84.presentationDelta(PN84.PRES_CLAMP_MS, 1) === PN84.PRES_CLAMP_MS / 1000
+        && Math.abs(PN84.presentationDelta(100, 0.5) - 0.05) < 1e-9
+        && PN84.presentationDelta(-5, 1) === 0
+        && PN84.presentationDelta(100, 0) === 0,
+        `clamp=${PN84.PRES_CLAMP_MS} f=${PN84.presentationDelta(16.7, 1)} clamped=${PN84.presentationDelta(10000, 1)} slow=${PN84.presentationDelta(100, 0.5)}`)
+    const cabRaw84 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab84 = MUT === 'fixeddt'
+        ? cabRaw84.replace('leaseCallT -= pdt84', 'leaseCallT -= DT')
+        : cabRaw84
+    ok('#3941 slice 84 every card, chip, kick and preview clock rides pdt84: the loop derives raw84/slow84 once (clamped by PRES_CLAMP_MS — the SAME constant the helper clamps, so the two ceilings cannot drift), pdt84 = presentationDelta(raw84, slow84), and the lease card, seal card, roof callout, movers teach, chip kick, share + style flashes, manual punch, vis squash/push, tour/flight kicks, revert cam, the cut and BOTH preview clocks (tourT/flightT) all decrement or advance by pdt84 — while the fixed-DT decrement form is dead in the cabinet (`-= DT` occurs nowhere)',
+        /const raw84 = Math\.min\(now - last, PRES_CLAMP_MS\)/.test(cab84)
+        && /const slow84 = sim\.specialT > 0 \? 0\.5 : 1/.test(cab84) && /acc \+= raw84 \* slow84/.test(cab84)
+        && /const pdt84 = presentationDelta\(raw84, slow84\)/.test(cab84)
+        && /leaseCallT -= pdt84/.test(cab84) && /loopSealT -= pdt84/.test(cab84)
+        && /roofCalloutT -= pdt84/.test(cab84) && /moversTeachT = Math\.max\(0, moversTeachT - pdt84\)/.test(cab84)
+        && /kickT = Math\.max\(0, kickT - pdt84\)/.test(cab84) && /shareFlashT -= pdt84/.test(cab84)
+        && /styleFlashT -= pdt84/.test(cab84) && /manualPunch -= pdt84/.test(cab84)
+        && /visSquash = Math\.max\(0, visSquash - pdt84\)/.test(cab84)
+        && /visPush \+ pdt84 \* 11/.test(cab84) && /visPush - pdt84 \* 4/.test(cab84)
+        && /tourKickT = Math\.max\(0, tourKickT - pdt84 \* 3\.5\)/.test(cab84)
+        && /flightKickT = Math\.max\(0, flightKickT - pdt84 \* 3\.5\)/.test(cab84)
+        && /revertCam = Math\.max\(0, revertCam - pdt84\)/.test(cab84)
+        && /camCut = Math\.max\(0, camCut - pdt84 \* 5\)/.test(cab84)
+        && /if \(flying\) flightT \+= pdt84; else tourT \+= pdt84/.test(cab84)
+        && !/-= DT\b/.test(cab84))
+    ok('#3941 slice 84 the sim-bound clocks keep slice 13\'s world tempo, counted not spilled: the loop counts its own ticks (ticks84) and derives worldDt84 = ticks84 × DT; the coach air window (airT), the mercy timer (coachT), all four particle systems and the chase-cam ease advance by worldDt84 — so a hint window measures the sim\'s own seconds at any frame rate — while the simTick demo lines keep their byte-exact one-DT-per-tick form and the world clock still carries the ticks',
+        /let ticks84 = 0/.test(cabRaw84) && /ticks84\+\+/.test(cabRaw84)
+        && /const worldDt84 = ticks84 \* DT/.test(cabRaw84)
+        && /airT = st\.air \? airT \+ worldDt84 : 0/.test(cabRaw84)
+        && /coachT \+= worldDt84/.test(cabRaw84)
+        && /stepParticles\(fx\.sparks, worldDt84\)/.test(cabRaw84)
+        && /camRig\.place\(camPos, skTmp, worldDt84\)/.test(cabRaw84)
+        && /demoAirT = sim\.air \? demoAirT \+ DT : 0/.test(cabRaw84) && /demoT \+= DT/.test(cabRaw84)
+        && /clock \+= DT/.test(cabRaw84))
+    const simRaw84 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 84 the sim never hears the clock: sim.js mentions none of presentationDelta/pdt84/worldDt84/ticks84 — the swap is cabinet-only physics-deaf, so the witness, searched and RIM lines stand byte-identical by construction (the runs above prove it)',
+        !simRaw84.includes('presentationDelta') && !simRaw84.includes('pdt84')
+        && !simRaw84.includes('worldDt84') && !simRaw84.includes('ticks84'))
 }
 
 
