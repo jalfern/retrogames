@@ -4306,3 +4306,62 @@ back to the blind side → margin + readability red); `camsfront` keeps the old
 flip lineage. grindarcdrive +4 legs (8-seed live-corner ≤ 0.93 + blip
 ladder, frame-zero Space, frame-zero ArrowLeft, portrait clean-shot). Sim
 purity: park/index only — both pins byte-identical.
+
+### Slice 78 — RUN THE UNRUNNED GROUND (v6 RIM line, #4583 stage A)
+
+The pricing comment on #3941 (slice-77 session) is this stage's spec; the
+lift itemized there was one NEW driven line. `WP_RIM`/v6 is it.
+
+Shape: legs 0–3 mirror `WP` (the drain — K banks on the lip-approach ticks,
+A/K on the gap landing, exactly as the classics). Then, instead of the far
+ollie, the dive holds deep: v6 is refused by the seq gate (`bot.v !== 6 &&
+bot.i === 5 …`) and by the generic far U-turn (`bot.v !== 6 && st.x <=
+-43.5 …`), so the pump law (the B-on-slope > 0.18 every loop already rides)
+pays the 2.8 m far wall. The board crests the far COPING grounded onto the
+backside strip (x ≤ −45 — park-flat, open at both pipe ends), runs the
+coping's length south, swings NE off the pipe's open end, re-dives to the
+floor — banking T / the FLOOR letter on the crossing — crests the near wall
+and closes the word at E on the exit run-out FLATS. If a send comes up
+short, waypoint 6 simply stays unreached: the board rolls back to the floor
+and the held pump lifts the next send higher — bowl physics, self-correcting,
+bail-free. New pin: five seeds identical **18970/t1238** (witness
+19530/t1035 byte-identical — WP_RIM is additive; v0–v5 never read it).
+
+One honest correction to the folklore: slice 62 wrote that no driven line
+rides the far rim. Measured here, the far U-turn on v0/v1/v2/v4 *overshoots*
+the coping (~63 ticks below x = −45, net ~6.6 m, min z ≈ −5). What was
+never driven is the rim's LENGTH — every prior line bottoms out north of
+z −8 and comes back. v6's difference is by the metre (net ≥ 8 m to
+z ≤ −14, at speed, grounded) and by its exit: it returns to the drain from
+OUTSIDE via the re-dive, not back through the mouth. The coverage laws
+legislate exactly that spread (prior lines > −8, RIM ≤ −14) so the claim
+can never quietly rot.
+
+Why no letter moves (stage B's job, #4583): park.js's slice-62 note gained an
+UPDATE line — the ground it called failed-for-siting now has a driven rider;
+re-siting TIP/FOOT's distinct K/A/T onto rim ground is stage B, the
+searched-pin amendment + K↔GAP law swap stage C. This slice is pin-free BY
+CONSTRUCTION: WP/WP_RAIL/WP_SPOT/search/sim untouched, witness byte-stable,
+and searched v3 unaffected — v6 joins the ATTRACT rotation, not v3's
+rollout competition (the searched pin 33594/t2894 moves only when v6 enters
+the search, which is exactly what stage C's amendment prices).
+
+Attract: `STYLE_N` 6→7, nameplate `'RIM'` last; the rotation stays the
+variety law's own regex. Teach set unchanged: v6 rides pump/ollie/grab/push
+— verbs loops 0/2/4/5 already teach — and `LOOP_EXTRA` gains no key 6, the
+same honesty that keeps FLIP (v1) out of the teaching set.
+
+Harness: grindcheck +5 laws (ride pin five seeds; coverage — grounded crest
+≥ 40 ticks, rim length to z ≤ −14 net ≥ 8 m, flats ≥ 60 ticks; contrast —
+no prior loop below z −8 on the backside; construction — `WP_RIM =
+WP.slice(0, 4)`, ollie + U-turn gates refuse v6 by name, selector extension,
+witness byte-stable; cabinet — STYLE_N 7 with RIM last). The slice-60 anchor
+law grows to thirteen (`WP_RIM[9]` = T arm at 0.5 derived through LIT,
+`WP_RIM[11]` = E on the letter). New mutants: `rimcrest` (shorten the crest
+→ ride pin + coverage red), `rimbypass` (selector steers v6 down WP → pin +
+coverage + contrast red). grindarcdrive leg 28: `?seed=7&style=6` — the chip
+reads LOOP 7/7 · RIM, five letters bank in-page, the rider is drawn to
+x ≤ −45.4, zero page errors (`/tmp/forge/grindarc-rim.png`).
+
+Verify: `npm run grindcheck` · `npm run grindcheck -- --mutate rimcrest` ·
+`--mutate rimbypass` · `npm run grindarcdrive` (leg 28, needs dev server).

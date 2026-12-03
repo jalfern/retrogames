@@ -118,7 +118,7 @@ export const WP_RIM = WP.slice(0, 4).concat([
     { x: -45.7, z: -9.0, r: 1.0 },   // THE CREST — over the far coping, grounded
     { x: -45.5, z: -16.5, r: 1.6 },  // the rim run — coping's length, backside plaza
     { x: -41.0, z: -13.0, r: 2.2 },  // swing NE off the pipe's far end
-    { x: -35, z: -2.8, r: 1.7 },     // floor cross — banks T / the FLOOR letter
+    { x: LIT('T').x, z: LIT('T').z + 0.5, r: 1.7 }, // floor cross — the T arm, banks T / the FLOOR letter (slice 60: derived)
     { x: -25, z: -2, r: 3.0 },       // crest the near wall — exit to the run-out flats
     { x: LIT('E').x, z: LIT('E').z, r: 1.6 },  // letter E on the flats — the closer
     { x: -2, z: 12, r: 5.0 },        // cruise tail

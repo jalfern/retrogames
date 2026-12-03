@@ -6,7 +6,7 @@
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
-import { botPad, makeBot, WP, WP_RAIL, WP_SPOT } from '../src/games/GrindCity/planner.js'
+import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
@@ -61,7 +61,7 @@ if (MUTI > -1 && !MUT) {
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
-        'camsfront', 'cranedive', 'tourskip']
+        'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1596,7 +1596,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
-        && /const w = \(bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; v0–v4 legs byte-stable inside
+        && /const w = \(bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM — v0–v5 legs byte-stable inside
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
@@ -1705,8 +1705,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: six named loops with SPOT last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
-        /const STYLE_N = 6/.test(cab15) && /'THINKING', 'RAIL', 'SPOT'/.test(cab15)
+    ok('cabinet wiring: seven named loops with RIM last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 7/.test(cab15) && /'THINKING', 'RAIL', 'SPOT', 'RIM'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
@@ -7411,6 +7411,7 @@ const WORDS62 = {
         ['WP_SPOT[8]=T', WP_SPOT[8], 0, 'T'], ['WP_SPOT[10]=E', WP_SPOT[10], 0.5, 'E'],
         ['WP_V3[2]=K', WP_V3[2], 0, 'K'], ['WP_V3[3]=A', WP_V3[3], 0.5, 'A'],
         ['WP_V3[13]=T', WP_V3[13], 0, 'T'], ['WP_V3[21]=E', WP_V3[21], 0, 'E'],
+        ['WP_RIM[9]=T', WP_RIM[9], 0.5, 'T'], ['WP_RIM[11]=E', WP_RIM[11], 0, 'E'],
     ]
     const bad60 = ANCH60.filter(([name, w, off, k]) => {
         const l = litLive(k)
@@ -7418,7 +7419,7 @@ const WORDS62 = {
     })
     const srcPlanner60 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     const srcSearch60 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
-    ok('#3941 slice 60 the anchors follow the table: eleven letter waypoints across WP/WP_RAIL/WP_SPOT/WP_V3 sit on their LETTERS rows at their measured offsets (0 = on the letter, 0.5 = the steering arm leading the r=1.5 pickup), both autopilot files derive through LIT(LETTERS), and no A/T/E literal coordinate from the pre-60 tables survives anywhere in them',
+    ok('#3941 slice 60 the anchors follow the table: thirteen letter waypoints across WP/WP_RAIL/WP_SPOT/WP_V3/WP_RIM sit on their LETTERS rows at their measured offsets (0 = on the letter, 0.5 = the steering arm leading the r=1.5 pickup), both autopilot files derive through LIT(LETTERS), and no A/T/E literal coordinate from the pre-60 tables survives anywhere in them',
         bad60.length === 0
         && ['A', 'T', 'E'].every((k) => srcPlanner60.includes(`LIT('${k}')`) && srcSearch60.includes(`LIT('${k}')`))
         && !/z: 12\.5/.test(srcPlanner60 + srcSearch60)
@@ -8563,6 +8564,69 @@ const WORDS62 = {
         && (cabRaw75.match(/data-q="tour-chip"/g) || []).length === 1
         && !( /^\s*import[\s{*]/m).test(recapRaw75)
         && !simRaw75.includes('recapPathAt') && !simRaw75.includes('recap.ridden') && !simRaw75.includes('flightStops'))
+}
+
+
+// ── #3941 slice 78 / #4583 stage A — THE RIM LINE (v6) ───────────────────
+// The far coping crest and the run-out flats were the ground no driven line
+// rode (slice 62's measurement). WP_RIM/v6 now rides both GROUNDED: legs 0–3
+// mirror WP (the drain banks S/K/A at the shared crossings), the pipe dive
+// holds deep with NO far ollie, the pump pays the far wall, the board crests
+// the coping onto the backside strip (x ≤ −45), runs the rim's length, re-dives
+// past T and crests onto the flats where E closes. Five seeds identical
+// 18970/t1238 — and prior loops only ever OVERSHOOT the coping on the far
+// U-turn (~63 ticks, net ~6.6 m), never travel its length, which this block
+// proves in the same breath (the coverage claim, measured not asserted).
+{
+    const seeds78 = [5, 7, 11, 23, 42]
+    const plRaw78 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const parkURL78 = new URL('../src/games/GrindCity/park.js', import.meta.url).href
+    const plMut78 = MUT === 'rimbypass'
+        ? plRaw78.split('bot.v === 6 ? WP_RIM').join('bot.v === 99 ? WP_RIM')
+        : MUT === 'rimcrest'
+            ? plRaw78.replace('{ x: -45.7, z: -9.0, r: 1.0 }', '{ x: -44.2, z: -9.0, r: 1.0 }')
+            : null
+    const PN78 = plMut78
+        ? await import('data:text/javascript;base64,' + Buffer.from(plMut78.replace("from './park.js'", `from '${parkURL78}'`)).toString('base64'))
+        : { botPad, makeBot }
+    const ride78 = (seed, v = 6) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = PN78.makeBot(v)
+        let t = 0, bail = false, crest = 0, rimRun = 0, flats = 0, minx = 0, minz = 0, dz = 0, zin = false, zEntry = 0
+        while (t < 7200 && !s.done) {
+            s.events.splice(0, s.events.length)
+            const input = PN78.botPad(stateOf(s), bot)
+            step(s, input)
+            const ev = s.events.splice(0, s.events.length)
+            const st = stateOf(s); t++
+            minx = Math.min(minx, st.x)
+            if (st.x <= -45 && !st.air) crest++
+            if (st.x <= -45 && !st.air && st.speed > 1.2) rimRun++
+            if (st.x <= -45) { if (!zin) { zin = true; zEntry = st.z } minz = Math.min(minz, st.z); dz = st.z - zEntry }
+            if (!st.air && st.x > -24 && st.x < -4 && st.z > -2.6 && st.z < 2.6 && st.speed > 2) flats++
+            for (const e of ev) if (typeof e === 'string' && e.startsWith('bail')) { bail = true; s.done = true }
+        }
+        return { won: !!s.won, bail, t, score: s.score, letters: Object.keys(s.letters).length, crest, rimRun, flats, minx: +minx.toFixed(2), minz: +minz.toFixed(1), dz: +dz.toFixed(1) }
+    }
+    const rides78 = seeds78.map((sd) => ride78(sd))
+    ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 18970/t1238: every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin)',
+        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 18970 && r.t === 1238),
+        JSON.stringify(rides78.map((r) => `${r.won ? 'W' : 'LOST'}:${r.score}/t${r.t}${r.bail ? '!bail' : ''}`).join(' ')))
+    ok('#3941 slice 78 loop coverage, measured not asserted: v6 rides the far coping GROUNDED (≥40 ticks at x ≤ −45, min x ≤ −45.4) AND the rim\u2019s LENGTH south of the far U-turn — net ≥8 m along the backside to z ≤ −14 at speed — then holds the run-out flats ≥60 ticks. Slice 62 called this ground unrideable; the coping was only ever overshot, never travelled',
+        rides78.every((r) => r.crest >= 40 && r.rimRun >= 40 && r.minx <= -45.4 && r.dz <= -8 && r.minz <= -14 && r.flats >= 60),
+        JSON.stringify(rides78.map((r) => `crest${r.crest}t/x${r.minx}/dz${r.dz}m/z${r.minz}/flat${r.flats}t`).join(' ')))
+    ok('#3941 slice 78 the contrast half, honest to the measurement: prior lines DO swing past the coping on the far U-turn (~63 ticks, net ~6.6 m, min z ≈ −5) — but none travels the rim\u2019s length: every prior loop bottoms out north of z = −8 below the rim and turns back into the pipe. RIM is new ground by the metre, not the metre-and-a-half (rimbypass: steering v6 down WP drops the length claim to the old swing)',
+        [0, 1, 2, 4, 5].every((v) => { const r = ride78(7, v); return r.minz > -8 && Math.abs(r.dz) < 8 })
+        && ride78(7, 6).minz <= -14)
+    ok('#3941 slice 78 construction keeps the pins: WP_RIM borrows the drain\u2019s legs byte-for-byte (slice(0,4)), the far ollie gate and the generic U-turn refuse v6 by name, and the witness line is byte-stable — v0 still wins 19530/t1035',
+        /export const WP_RIM = WP\.slice\(0, 4\)/.test(plRaw78)
+        && /bot\.v !== 6 && bot\.i === 5 && st\.x <= -41\.5/.test(plRaw78)
+        && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 && !!s.won })())
+    const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 78 the seventh loop rides the rotation: STYLE_N is seven with RIM last in the name plate, and the loop selector still answers every style 0–6 through makeAttractBot (the rotation itself stays the variety-law regex)',
+        /const STYLE_N = 7/.test(cab78) && /'SPOT', 'RIM'\]/.test(cab78)
+        && /bot = makeAttractBot\(attractV\)/.test(cab78))
 }
 
 
