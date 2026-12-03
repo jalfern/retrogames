@@ -305,17 +305,20 @@ function DosShell({ bundleUrl, label, keys = [] }) {
           transform: translateY(2px);
           box-shadow: inset 0 2px 0 rgba(238,220,186,0.12), inset 0 -1px 0 rgba(0,0,0,0.62);
         }
+        /* Accent-verb machining (#4349 follow-through): the Send is the
+           loudest copper on the bar — same #4379 keycap depth, ivory sheen,
+           copper glow — never a second frame next to the graphite pad. */
         .dossend {
-          box-shadow: inset 0 2px 0 rgba(217,233,190,0.32), inset 0 -2px 0 rgba(0,0,0,0.62), 0 2px 0 rgba(0,0,0,0.90), 0 4px 7px rgba(0,0,0,0.45);
+          box-shadow: inset 0 2px 0 rgba(238,220,186,0.32), inset 0 -2px 0 rgba(0,0,0,0.68), 0 2px 0 rgba(0,0,0,0.90), 0 4px 7px rgba(0,0,0,0.45);
           text-shadow: 0 1px 0 rgba(0,0,0,0.90);
           transition: box-shadow 120ms ease, border-color 120ms ease;
         }
         .dossend:hover {
-          background: linear-gradient(180deg, #38521f 0%, #203612 100%) !important;
-          border-color: #5d8a4d !important;
-          box-shadow: inset 0 2px 0 rgba(217,233,190,0.34), inset 0 -2px 0 rgba(0,0,0,0.52), 0 2px 0 rgba(0,0,0,0.90), 0 4px 8px rgba(0,0,0,0.45), 0 0 15px rgba(122,160,86,0.24);
+          background: linear-gradient(180deg, #42301b 0%, #271c0e 55%, #17100a 100%) !important;
+          border-color: #6b5c43 !important;
+          box-shadow: inset 0 2px 0 rgba(238,220,186,0.36), inset 0 -2px 0 rgba(0,0,0,0.54), 0 2px 0 rgba(0,0,0,0.90), 0 4px 8px rgba(0,0,0,0.45), 0 0 18px rgba(214,171,113,0.28);
         }
-        .dossend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(217,233,190,0.12), inset 0 -1px 0 rgba(0,0,0,0.58) }
+        .dossend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(238,220,186,0.12), inset 0 -1px 0 rgba(0,0,0,0.62) }
       `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
 
@@ -567,9 +570,9 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   }}
                 />
                 <button type="submit" className="dossend" style={{
-                  flexShrink: 0, background: 'linear-gradient(180deg, #2f4a1e 0%, #1d3010 55%, #13220a 100%)',
-                  border: '1px solid #4c6b3c', borderRadius: 6,
-                  color: '#9ed386', fontFamily: 'monospace', fontSize: 13,
+                  flexShrink: 0, background: 'linear-gradient(180deg, #3d2f1a 0%, #251a0e 55%, #17100a 100%)',
+                  border: '1px solid #4c4231', borderRadius: 6,
+                  color: '#f0c274', fontFamily: 'monospace', fontSize: 13,
                   padding: '5px 14px', cursor: 'pointer',
                 }}>
                   Send
