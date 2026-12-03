@@ -420,11 +420,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               ...pos,
             }} />
           ))}
-          <div style={{
+          <div data-dos="bezel" style={{
             position: 'relative', flex: '0 0 auto', borderRadius: 12, overflow: 'hidden',
             width: bezelMeasured ? bezelW : '100%',
             height: bezelMeasured ? bezelH : '100%',
-            background: '#04060a',
+            background: '#070503',
             // #4384 — the frame was a flat 1px outline on black: a dark
             // rectangle the eye read as leftover border, not a machine. Now it
             // is machined like the #4379 keycaps, at machine scale: a metal
@@ -432,8 +432,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             // lip on the bezel, chassis thickness + desk drop so it sits on a
             // surface, and the screen's copper bleeding softly onto the frame.
             // The canvas inside is untouched — every layer is bezel-side.
-            border: '1px solid #0b0e15',
-            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(158,180,214,0.12), inset 0 -1px 0 rgba(0,0,0,0.9), 0 0 0 1px #2a3242, 0 3px 0 rgba(0,0,0,0.85), 0 8px 22px rgba(0,0,0,0.55), 0 0 34px rgba(0,0,0,0.55), 0 0 46px rgba(214,171,113,0.05)',
+            border: '1px solid #120c08',
+            // #4679 art pass — the metalwork was cool steel (sheen 158,180,214,
+            // keyline #2a3242): a blue picture-frame hung on a copper cabinet,
+            // two languages in one frame (ART.md #3). The hardware now speaks
+            // the cabinet's own copper-graphite; the screen VOID stays cold
+            // blue-black — that is the declared box-art mood (#4130), only the
+            // metal changed.
+            boxShadow: 'inset 0 0 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(214,171,113,0.10), inset 0 -1px 0 rgba(0,0,0,0.9), 0 0 0 1px #3a2c19, 0 3px 0 rgba(0,0,0,0.85), 0 8px 22px rgba(0,0,0,0.55), 0 0 34px rgba(0,0,0,0.55), 0 0 46px rgba(214,171,113,0.05)',
           }}>
             {/* DOS canvas — takes all remaining space */}
             <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />

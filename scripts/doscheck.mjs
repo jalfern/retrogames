@@ -469,6 +469,28 @@ for (const game of games) {
     r.check('kingsquest: chrome carries the CRT scanline veil (#4674)',
       texture.n >= 2 && texture.veiled === texture.n, JSON.stringify(texture))
   }
+  // #4679 art law (ART.md #3 "one consistent stroke/palette language"): the
+  // bezel's metalwork on the copper DosShell cabinets must be warm. The steel
+  // blue keyline (#2a3242) + cold sheen (158,180,214) read as a blue frame
+  // hung on a copper cabinet; the screen void may stay cold blue-black (#4130
+  // box-art mood) but the metal speaks copper. A steel token back on the
+  // bezel = the frame and the cabinet drift into two languages again.
+  // Scoped to DosShell routes (zork + the ultimas); kingsquest owns its own
+  // amber chassis outside this component, mario has no bezel at all.
+  if (game === 'zork' || game.startsWith('ultima')) {
+    const hardware = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('[data-dos="bezel"]')]
+      const STEEL = /158,\s*180,\s*214|#2a3242|#0b0e15/i
+      const warm = el => {
+        const cs = getComputedStyle(el)
+        const paint = `${cs.boxShadow} ${cs.borderColor}`
+        return !STEEL.test(paint) && /rgba\(214,\s*171,\s*113|#3a2c19/i.test(cs.boxShadow)
+      }
+      return { n: els.length, warm: els.filter(warm).length }
+    })
+    r.check(`${game}: bezel metalwork is copper-graphite, never steel blue (#4679)`,
+      hardware.n >= 1 && hardware.warm === hardware.n, JSON.stringify(hardware))
+  }
   if (hooked) {
     const wiringSeen = await until(page, () => window.__kqTest.keysDebug().captured, bootTimeout)
     const wiring = await page.evaluate(() => window.__kqTest.keysDebug())
