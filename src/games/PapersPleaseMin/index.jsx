@@ -618,6 +618,26 @@ const PapersPleaseMinGame = () => {
 
         const drawPassport = (pp, x, y, zoom = false) => {
             box(x, y, 300, 148, COL.paper, '#6f6a52')
+            // #4615 AGED PAPER GRAIN — a printed passport is not a flat fill.
+            // Deterministic from the passport's own identity (never
+            // Math.random): a handful of worn-tone speckles and an inset
+            // printed rule line. The header strip, the issued-by box and the
+            // photo frame are painted AFTER the speckles, so they cover the
+            // rest — the texture lands in the left margin and the bottom rows.
+            // Pure paint: every inked field, box and photo is untouched.
+            const seedStr = `${pp.id}|${pp.name}|${pp.dob?.y ?? ''}|${pp.dob?.m ?? ''}|${pp.dob?.d ?? ''}`
+            let h = 2166136261
+            for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619) }
+            const next = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296 }
+            for (let i = 0; i < 28; i++) {
+                const sx = x + 4 + Math.floor(next() * 288)
+                const sy = y + 22 + Math.floor(next() * 118)
+                const sz = 1 + Math.floor(next() * 3)
+                ctx.fillStyle = `rgba(111,106,82,${0.22 + next() * 0.22})`
+                ctx.fillRect(sx, sy, sz, sz)
+            }
+            ctx.strokeStyle = 'rgba(111,106,82,0.45)'; ctx.lineWidth = 1
+            ctx.strokeRect(x + 3.5, y + 2.5, 300 - 7, 148 - 5)
             ctx.fillStyle = '#a33c3c'; ctx.fillRect(x, y, 300, 20)
             text('PASSPORT', x + 8, y + 15, 12, '#f2e8d8')
             text(`NAME ${pp.name}`, x + 10, y + 42)
