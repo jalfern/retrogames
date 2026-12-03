@@ -194,9 +194,16 @@ const SpyHunterGame = () => {
                 const wy = (i * 40 + scr * 1.15) % (H + 20) - 10
                 ctx.fillRect(ROAD_R + 14 + (i % 3) * 10, wy, 8, 2)
             }
-            // road + edges + lane dashes
+            // road: base asphalt + three lane-tone steps (the lane the
+            // dashes divide into), reading as separate asphalt plates
             ctx.fillStyle = '#6b6b74'
             ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H)
+            ctx.fillStyle = '#67676f'
+            ctx.fillRect(ROAD_L + 1, 0, 55, H)
+            ctx.fillStyle = '#71717c'
+            ctx.fillRect(ROAD_L + 58, 0, 55, H)
+            ctx.fillStyle = '#62626b'
+            ctx.fillRect(ROAD_L + 115, 0, 56, H)
             ctx.fillStyle = '#e8e8e8'
             ctx.fillRect(ROAD_L - 3, 0, 3, H); ctx.fillRect(ROAD_R, 0, 3, H)
             ctx.fillStyle = '#d8d8b0'
@@ -222,16 +229,38 @@ const SpyHunterGame = () => {
                     if (texHash(x + 97, y) < 0.3) ctx.fillRect(x, (y + scr) % H, 1, 1)
                 }
             }
+            // per-lane tire-wear bands: the two dark tracks a car leaves in
+            // every lane — dashed so they scroll with the world, not a static
+            // stripe
+            ctx.fillStyle = '#54545e'
+            for (const lc of [ROAD_L + 28, ROAD_L + 86, ROAD_L + 146]) {
+                for (let y = -24; y < H + 24; y += 24) {
+                    const ly = (y + scr) % (H + 24) - 12
+                    for (const off of [-12, 12]) {
+                        if (texHash(lc + off, Math.floor(y)) < 0.8)
+                            ctx.fillRect(lc + off - 1, ly, 2, 10)
+                    }
+                }
+            }
+            // horizontal seams: 1px darker slabs across each lane interior
+            ctx.fillStyle = '#50505a'
+            for (let y = -20; y < H + 20; y += 47) {
+                const ly = (y + scr) % (H + 20) - 10
+                for (const [lx, lw] of [[ROAD_L + 2, 54], [ROAD_L + 59, 54], [ROAD_L + 116, 55]]) {
+                    if (texHash(lx, Math.floor(y)) < 0.6) ctx.fillRect(lx, ly, lw, 1)
+                }
+            }
+            // deterministic motes: warm light/dark speckle on the asphalt
             ctx.fillStyle = '#7a7a84'
             for (let y = 0; y < H; y += 3) {
                 for (let x = ROAD_L + 1; x < ROAD_R - 1; x += 4) {
-                    if (texHash(x, y + 31) < 0.12) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                    if (texHash(x, y + 31) < 0.08) ctx.fillRect(x, (y + scr) % H, 1, 1)
                 }
             }
-            ctx.fillStyle = '#54545e'
+            ctx.fillStyle = '#565660'
             for (let y = 2; y < H; y += 3) {
                 for (let x = ROAD_L + 2; x < ROAD_R - 1; x += 4) {
-                    if (texHash(x + 13, y + 55) < 0.10) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                    if (texHash(x + 13, y + 55) < 0.07) ctx.fillRect(x, (y + scr) % H, 1, 1)
                 }
             }
             // river: deterministic ripple rows — 2px light dashes + 1px dark seam
