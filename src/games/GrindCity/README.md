@@ -4688,7 +4688,7 @@ the two edges the real-seconds swap exposed (the QA polish pass on #4617).
   (particles, coach windows, chase ease) get no ticks to spend either. Pre-pass
   a 5 s pause burned 2.65 s of the 3.2 s lease card and it died unseen; now
   the card sits on its beat exactly where the player left it. Photographic
-  judgment: `scripts/lib/capture85.mjs before|after` at CPU-2× — before, dark
+  judgment: `scripts/lib/capture86.mjs before|after` at CPU-2× — before, dark
   on resume (burn 2.65); after, frozen at t = 2.217 through a 4.5 s hold and
   still spelling (n = 3) on resume.
 - **Replay slow-mo scale** — `slow84` reads the actor sim actually stepping

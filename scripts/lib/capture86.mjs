@@ -8,7 +8,7 @@
 //   AFTER: hold84 waits the card with the world — t frozen across the hold,
 //   card still spelling on resume.
 // Three PNGs + a JSON verdict: pre-pause, overlay-up, resume.
-// Usage: node scripts/lib/capture85.mjs <tag>   (writes /tmp/forge/c85-<tag>-*.png)
+// Usage: node scripts/lib/capture86.mjs <tag>   (writes /tmp/forge/c85-<tag>-*.png)
 import { launch, openGame, throttleCPU, requireDevServer } from './harness.mjs'
 
 const tag = process.argv[2] || 'x'
