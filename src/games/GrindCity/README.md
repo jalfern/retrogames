@@ -4849,6 +4849,59 @@ sampling flake lineage still blips the live legs once every few runs);
 dwell-coupling rides the ARRIVAL stop's dwell only — whether the departure
 stop's word also deserves a vote stays parked.
 
+### Slice 89 — THE DEPARTING WORD VOTES TOO (#3941 #4661)
+
+Slice-88's honest gap, taken verbatim: "dwell-coupling rides the ARRIVAL
+stop's dwell only — whether the departure stop's word also deserves a vote
+stays parked". It stays parked no longer.
+
+**The design.** The ease-out of a long hold eats into the FRONT of the leg
+that follows it: a crane that has just lingered on a busy word starts its
+flight slower, so the wide crown crests later still. `tourArcPeakAt` gains a
+fourth axis — `+ TOUR_PEAK_DEP_K·(departure dwell / TOUR_DWELL_REF − 1)`, the
+DEPARTURE stop's dwell over the same median (0.827 s) — inside the SAME
+`[0.62, 0.72]` band. `TOUR_PEAK_DEP_K = 0.05` is HALF the arrival axis on
+purpose: the arrival's hold is what the beat waits for; the departure only
+delays the take-off, so the prior word gets a half-vote, not an equal one.
+`recapPathAt` re-measures dwell on the ride's own chain (slice 85), so the
+recap hears the word it just held at BOTH ends of the leg — transitive, no
+lookup. A leg whose FOUR axes all sit at the floor still flies slice-85's
+constant bell byte-exact: all 24 slice-88 floor legs stay clamped at 0.62
+(the SLICE89 floor law pins every one of them).
+
+**Calibration** (Node mirror of the cabinet clock — the drive's lagged-lens
+measurement re-derived in Node, lag k 0.45, 10/30/60 fps): back-load mean
+2.884 → 2.894 @60 fps (3.432 → 3.445 @30, 3.969 → 3.982 @10) — small,
+deliberately: K is half the arrival's and a quarter of the leg population
+reaches ceiling already. Bigger K (0.08) bought +0.026 mirror but pushed the
+prior word toward the arrival's authority; the prior word is the weaker
+signal by design.
+
+**Harness:** `grindcheck` +4 SLICE89 laws — the prior-word axis as a design
+quantity (0 < DEP_K < DWELL_K, shared median, sign-law on unclamped legs whose
+prior word sits >0.06 s off the median, monotone-busier at equal chord/bend/
+arrival, pays ≥0.005); sleeping-legs-stay-asleep (every slice-88 floor leg
+keeps q = MIN — the half-vote cannot wake the floor); visible-crest direction
+(shift >0.006 legs move their pose argmax WITH the axis); recap ride-prior-word
+EXACT delta (byte-for-1e-12 on unclamped legs). Slice-87's monotonicity now
+guards EQUAL WORDS (both ends); slice-88's sign law binds where the prior word
+is median-quiet, its monotonicity guards the prior word, and its recap delta
+now carries both ends. `peakfrozen` re-grounded to the four-axis line. Mutants
+`depdead`/`depflip` die 3/3; `dwelldead/dwellflip` 3/2 and the slice-87 trio
+2/2/1 re-verified unchanged. grindarcdrive: crown leg red under heavy
+lane contention — A/B under the SAME load with park.js at origin/main failed
+the identical leg class (plus the slice-73 glow-star sampling leg), so drive
+green is banked to a quiet box per rule 3; zero page errors every run.
+
+Honest gaps left: the prior-word axis is symmetric-in-time with the arrival
+axis (half weight) — whether the ease-out shape deserves its OWN curve (the
+departure vote could ride the first e of the leg rather than shift q globally)
+is untested; DEP_K mirrors DWELL_K/2 rather than being learned from the
+lease geometry; the drive's back-load thresholds keep slice-85's values — the
+threshold-raising item stays gated on two clean drive runs agreeing, and the
+contention era (#4644's adaptive-resolution legs aside, two browsers on one
+Studio) is exactly why that gate exists.
+
 ## #4644 — the clock: why play ever slows, and what keeps it honest
 
 Jon: *"something in the game loop occasionally REALLY slows down the game play"* —

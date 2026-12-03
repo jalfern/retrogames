@@ -840,6 +840,25 @@ export const TOUR_PEAK_MAX = 0.72
 // @30, 2.34 @10) — the busy corners hold later, the calm ones give nothing
 // back. 0.10 matches the sibling LEN_K; bigger K only buys hundredths.
 export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of arrival-dwell ratio
+// #3941 slice 89 — THE DEPARTING WORD VOTES TOO (#4661): slice-88's honest gap,
+// verbatim: "dwell-coupling rides the ARRIVAL stop's dwell only — whether the
+// departure stop's word also deserves a vote stays parked". It does. The ease-out
+// of a long hold eats into the front of the leg that follows it: when the crane
+// has just lingered on a busy word at the departure stop, its line into the
+// flight starts slower, so the wide crown crests later still. The fourth axis
+// reads the DEPARTURE stop's dwell over the SAME median (TOUR_DWELL_REF):
+// `+ TOUR_PEAK_DEP_K·(stops[j].dwell / TOUR_DWELL_REF − 1)`, inside the SAME
+// [MIN, MAX] band. DEP_K is HALF of DWELL_K on purpose — the prior word is the
+// weaker signal: the arrival's hold is what the beat is waiting for; the
+// departure only delays the take-off (mirror, lag k 0.45, this session's Node
+// mirror of the cabinet clock: back-load mean 2.884 → 2.894 @60 fps,
+// 3.432 → 3.445 @30, 3.969 → 3.982 @10, and every floor leg byte-standing).
+// A leg whose FOUR axes all sit at the floor still flies slice-85's constant
+// bell byte-exact: no slice-88 floor leg leaves the floor at K = 0.05 (the
+// SLICE89 floor law pins all 24 of them). recapPathAt re-measures dwell on the
+// ride's own chain (slice 85), so the departure word rides the recap transitively
+// too — the crane hears both ends of the leg the player actually rode.
+export const TOUR_PEAK_DEP_K = 0.05  // crown shift per unit of departure-dwell ratio
 // median fly-leg chord over every lease, computed once at load (seed li lands
 // on lease li — the same modulo the tour itself uses).
 const tourChordMedian = (() => {
@@ -868,7 +887,7 @@ export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1) + TOUR_PEAK_DEP_K * (stops[j].dwell / TOUR_DWELL_REF - 1)))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
