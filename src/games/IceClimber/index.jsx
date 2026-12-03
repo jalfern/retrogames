@@ -282,17 +282,33 @@ const IceGame = () => {
                 ctx.strokeStyle = '#54d15a'; ctx.lineWidth = 2
                 ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3, py - 11); ctx.moveTo(px, py - 5); ctx.lineTo(px + 3, py - 11); ctx.stroke()
             }
-            // condors
+            // condors — #4666: at patrol altitude the ink silhouette sat on the
+            // night gradient (#0a1030→#1d2e63) at ~5% contrast — the hazard read
+            // as a blob. A moonlit rim (pale star blue, the sky's own highlight
+            // family) underlays the body and wings: draw the rim shape, ink it
+            // over 1px lower/tighter, and the highlight survives only along the
+            // top/leading edges. Same 2-frame flap, same era resolution.
             for (const b of gs.birds) {
                 const px = b.x * CELL, py = b.y * CELL
                 const flap = Math.floor(gs.tick / 8) % 2
+                const wy = flap ? -6 : 4
+                ctx.strokeStyle = '#c3d3f2'; ctx.lineWidth = 5
+                ctx.beginPath()
+                ctx.moveTo(px - 6, py); ctx.lineTo(px - 13, py + wy)
+                ctx.moveTo(px + 6, py); ctx.lineTo(px + 13, py + wy)
+                ctx.stroke()
+                ctx.fillStyle = '#c3d3f2'
+                ctx.beginPath(); ctx.ellipse(px, py - 1, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#2a2330'
                 ctx.beginPath(); ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.strokeStyle = '#2a2330'; ctx.lineWidth = 3
                 ctx.beginPath()
-                ctx.moveTo(px - 6, py); ctx.lineTo(px - 13, py + (flap ? -6 : 4))
-                ctx.moveTo(px + 6, py); ctx.lineTo(px + 13, py + (flap ? -6 : 4))
+                ctx.moveTo(px - 6, py); ctx.lineTo(px - 13, py + wy)
+                ctx.moveTo(px + 6, py); ctx.lineTo(px + 13, py + wy)
                 ctx.stroke()
+                // pale belly band — the underside catches the glacier light
+                ctx.fillStyle = '#8a9cc9'
+                ctx.beginPath(); ctx.ellipse(px, py + 2.5, 5, 1.5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#ffcf3f'; ctx.fillRect(px + (b.dir > 0 ? 6 : -9), py - 2, 3, 2)
             }
             // climbers — retro anim (#4660, ART.md rule 2): the two heroes were
