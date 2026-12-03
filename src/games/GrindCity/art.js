@@ -950,7 +950,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
 }
 
 // ── particles: grind sparks + carving spray ───────────────────────────────
-export function buildParticles(scene) {
+export function buildParticles(scene, k = 1) {
     const mk = (n, color, size) => {
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
@@ -960,7 +960,11 @@ export function buildParticles(scene) {
         scene.add(pts)
         return { pts, pool: Array.from({ length: n }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), head: 0, geo }
     }
-    return { sparks: mk(220, 0xffc850, 0.14), spray: mk(160, 0xe8ecf0, 0.16), burst: mk(120, 0x8dffc0, 0.16), dust: mk(140, 0xbfb8ac, 0.18) }
+    // #4644 — `k` scales the pools for the lite/phone profile (emit() and
+    // stepParticles() already read `pool.length`, so a smaller pool is honest
+    // capacity, not a clipped ring): half the sparks on ?lite=1.
+    const N = (n) => Math.max(24, Math.round(n * k))
+    return { sparks: mk(N(220), 0xffc850, 0.14), spray: mk(N(160), 0xe8ecf0, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), 0xbfb8ac, 0.18) }
 }
 
 // #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a
