@@ -192,7 +192,7 @@ console.log('spawn invariant')
 // the layout the shell actually draws, so this audit cannot rot away from the pixels.
 console.log('attract (rule 6)')
 {
-    const { attractFrame, INFO_MSGS, HOLD, DIM, W, H, pressMsg, estWidth } =
+    const { attractFrame, INFO_MSGS, HOLD, DIM, W, H, DOCK, pressMsg, estWidth } =
         await import('../src/games/Pacman/attract.js')
     const pressTexts = [pressMsg(false), pressMsg(true)]
     const span = HOLD * INFO_MSGS.length + 5
@@ -204,8 +204,15 @@ console.log('attract (rule 6)')
         const info = lines.filter((l) => !pressTexts.includes(l.text))
         if (info.length > 1) stacked++
         info.forEach((l) => seen.add(l.text))
-        for (const l of lines) if (estWidth(l) > W || l.y + l.size > H) overMaze++
+        for (const l of lines) if (estWidth(l) > W || l.y + l.size > H + DOCK) overMaze++
     }
+    // #4580: at a normal viewport the card docks below the outer wall — it may
+    // never sit over the corridors, where ghosts roam (bar 6: attract shows the
+    // game off; ghost art stays unobstructed).
+    let overBoard = 0
+    for (let t = 0; t < span; t++) for (const touch of [false, true])
+        for (const l of attractFrame(t, touch)) if (l.y < H) overBoard++
+    ok(overBoard === 0, 'the attract card docks below the maze, never over the corridors (#4580)', `${overBoard} lines over the board`)
     ok(stacked === 0, 'attract shows one informational message at a time', `${stacked} stacked frames`)
     ok(overMaze === 0, 'no attract line overflows the maze', `${overMaze} lines outside`)
     ok(seen.size === INFO_MSGS.length, 'attract cycles every message', `${seen.size}/${INFO_MSGS.length}`)
