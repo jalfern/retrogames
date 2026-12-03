@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
 import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, validMoves, bfsDir, safeMove, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, watchHorizon, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble } from './move'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { fitStage } from '../../utils/fitCanvas'
@@ -741,15 +741,20 @@ const PacmanGame = () => {
                 attractTick++
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, 0, COLS * CELL_SIZE, ROWS * CELL_SIZE)
-                // Arcade-style attract panel behind the glyphs: the message
-                // sits on a dark slab, not mid-corridor over the ghost house.
+                // Arcade-style attract panel (#4580): docked below the outer wall
+                // on the black band — the ghosts roam the dimmed maze unobstructed.
+                // If the viewport leaves no band (near-square canvas), fall back to
+                // the maze-centre slab so the card is never clipped.
+                const dock = (viewHeight - mapHeight * scale) / (2 * scale)
+                const slabY = dock >= DOCK ? mapHeight + 4 : mapHeight / 2 - 38
+                const slabH = dock >= DOCK ? 40 : 54
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'
-                ctx.fillRect((mapWidth - 240) / 2, mapHeight / 2 - 38, 240, 54)
+                ctx.fillRect((mapWidth - 240) / 2, slabY, 240, slabH)
                 ctx.strokeStyle = 'rgba(255, 210, 63, 0.45)'
                 ctx.lineWidth = 1.5
-                ctx.strokeRect((mapWidth - 240) / 2, mapHeight / 2 - 38, 240, 54)
+                ctx.strokeRect((mapWidth - 240) / 2, slabY, 240, slabH)
                 ctx.textAlign = 'center'
-                for (const l of attractFrame(attractTick, TOUCH)) {
+                for (const l of attractFrame(attractTick, TOUCH, dock)) {
                     ctx.font = `${l.size}px monospace`
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
