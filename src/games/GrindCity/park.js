@@ -577,6 +577,19 @@ export const TOUR_ARC_LIFT = 1.0     // m of mid-leg climb — the crane crests 
 // bow, the slice-82 gap word for word: THPS2 never glides on a rail).
 export const TOUR_ARC_FLOOR = 0.35   // fraction of TOUR_ARC a straight leg still bows
 export const TOUR_ARC_SHARP = 0.5    // sin of the corner where the bow goes full
+// #3941 slice 85 — LEAN THE PEAK (#4631): slice 82 bowed every leg with the
+// symmetric sin(πe) — widest dead mid-leg, so the crane met the composed frame
+// still sliding sideways. THPS2's flyover crests LATE: it swings wide, then
+// tucks INTO the beat, arriving already settled. tourArcShape(e) is the same
+// unit-height bell re-timed to peak at e = TOUR_ARC_PEAK: sin(π·e^p) with
+// p = ln(0.5)/ln(peak) puts e^p through 0.5 exactly at the peak, keeps the
+// shape ZERO at BOTH edges (segment ends stay byte-exact on the slice-81
+// breathed poses — the dwell, the arrival cut and the drive's 0.3 m anchor
+// never feel it), monotone up-then-down, never above 1. Both previews consume
+// it through tourFlyPoseAt; the slice-83 sharpness scale multiplies on top.
+export const TOUR_ARC_PEAK = 0.62
+const ARC_SHAPE_P = Math.log(0.5) / Math.log(TOUR_ARC_PEAK)
+export const tourArcShape = (e) => Math.sin(Math.PI * Math.pow(e, ARC_SHAPE_P))
 export const TOUR_DWELL_MAX = 1.0    // s, the per-stop ceiling (slice-72 clock band)
 export const TOUR_DWELL_ARC_K = 0.20 // s of extra hold per radian of paint arc
 // #3941 slice 83 — SETTLING DWELL (#4616 item 2): the PAINT arc is not why
@@ -734,14 +747,15 @@ export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).ma
 // THPS2's flyover never travels in a straight line: the crane curves through
 // the park between beats, banking toward the corner it is flying into. The
 // fly-leg TARGET is the eased lerp between the two BREATHED poses (#4587)
-// plus a lateral bow TOUR_ARC·sin(πe) perpendicular to the CRANE chord,
-// banked toward the next pose in the chain (fallback: the one just left,
-// then +), plus a mid-leg climb TOUR_ARC_LIFT·sin(πe), floored at drawn-mesh
+// plus a lateral bow TOUR_ARC·shape(e) perpendicular to the CRANE chord
+// (shape = tourArcShape, the slice-85 leaned bell), banked toward the next
+// pose in the chain (fallback: the one just left,
+// then +), plus a mid-leg climb TOUR_ARC_LIFT·shape(e), floored at drawn-mesh
 // + TOUR_CLEAR so the curved path can never dive into the concrete it films.
 // The corner is measured on the CHAIN OF BREATHED POSES — the line the crane
 // actually flies. (Station ground points would lie: every viewpoint retreats
 // ~9 m along its OWN word axis, so the crane chain turns where the deck
-// chain does not.) sin(πe) = 0 at BOTH ends: segment edges still land exactly
+// chain does not.) shape(0)=shape(1)=0: segment edges still land exactly
 // on the breathed poses — slice-81's breath and the drive's 0.3 m dwell
 // anchor untouched. Pure seed math for the tour; for the recap flight the
 // same helper consumes whichever stop chain the ride produced.
@@ -785,7 +799,7 @@ export const tourArcScaleAt = (stops, j, dolly = TOUR_DOLLY) =>
     TOUR_ARC_FLOOR + (1 - TOUR_ARC_FLOOR) * Math.min(1, tourArcBendAt(stops, j, dolly) / TOUR_ARC_SHARP)
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
-    const bow = Math.sin(Math.PI * e)
+    const bow = tourArcShape(e)   // #3941 slice 85 / #4631 — the leaned bell (peak at TOUR_ARC_PEAK)
     let wx = B.x - A.x, wz = B.z - A.z
     const wd = Math.hypot(wx, wz) || 1
     const px = wz / wd, pz = -wx / wd                    // horizontal perpendicular of the crane chord
@@ -805,7 +819,8 @@ export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     }
 }
 // Per-stop dwell rides the stop table (tourPathAt stamps it; recapPathAt
-// inherits it), so one clock helper serves both previews: bounds[j] is the
+// re-measures its settle on the ride's own chords — slice 85), so one clock
+// helper serves both previews: bounds[j] is the
 // second the crane LANDS on stop j, total the second it hands the lens back.
 export const tourBoundsOf = (stops) => {
     const b = [0]
@@ -840,6 +855,7 @@ export const tourTotalOf = (stops) => (stops.length ? tourBoundsOf(stops)[stops.
 // (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
 // ride math: the sim never sees any of it — both pins byte-identical.
 export const recapPathAt = (seed, order) => {
+    const li = (seed >>> 0) % SESSIONS.length
     const byK = {}
     for (const s of tourPathAt(seed)) byK[s.k] = s
     const seen = {}
@@ -852,7 +868,30 @@ export const recapPathAt = (seed, order) => {
         // the chord stance filmed downrange words back-forward at the arcs.
         out.push({ k: st.k, word: st.word, x: st.x, y: st.y, z: st.z, cx: st.cx, cy: st.cy, cz: st.cz, dwell: st.dwell })
     }
-    return out
+    // #3941 slice 85 — MEASURE THE RIDE (#4631): the tour's dwell rides the
+    // TOUR-order chords, but the crane flies the RIDE order — a recap's first
+    // stop may be the tour's last (its inherited bonus describes an approach
+    // it never flies), and two letters banked back-to-back can fly a chord far
+    // longer than the tour put between them. Re-measure each stop's settle from
+    // the flight's OWN chord of breathed poses (stop 0 arrives by cut — no
+    // approach, no bonus, mirroring the tour), keep the station's paint-arc
+    // bonus (a property of the word, same source as the tour), cap into the
+    // slice-72 band, and keep the whole recap ≤ TOUR_TOTAL_MAX.
+    let prevB = null
+    const raw = out.map((st) => {
+        const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k)
+        const R = jL > -1 ? SADDLE_ARCS[li][jL] : null
+        const arc = R ? Math.max(...R.map(Math.abs)) : 0
+        const b = tourBreathAt(st)
+        const settle = prevB ? Math.min(Math.hypot(b.x - prevB.x, b.z - prevB.z) * TOUR_SET_K, TOUR_SET_MAX) : 0
+        prevB = b
+        return Math.min(arc * TOUR_DWELL_ARC_K + settle, TOUR_DWELL_MAX - TOUR_DWELL)
+    })
+    const nominal = out.length * TOUR_DWELL + Math.max(0, out.length - 1) * TOUR_FLY
+    const head = TOUR_TOTAL_MAX - nominal
+    const sum = raw.reduce((t, b) => t + b, 0)
+    const bon = head <= 0 ? raw.map(() => 0) : (sum > head ? raw.map((b) => b * (head / sum)) : raw)
+    return out.map((st, i) => ({ ...st, dwell: TOUR_DWELL + bon[i] }))
 }
 
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:

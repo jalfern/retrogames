@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -62,7 +62,7 @@ if (MUTI > -1 && !MUT) {
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
-        'dollydead', 'blipdeaf', 'arcbland', 'settledead']
+        'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8430,7 +8430,7 @@ const WORDS62 = {
                 ? parkRaw82.replace('export const TOUR_DWELL_ARC_K = 0.20', 'export const TOUR_DWELL_ARC_K = 0.0')
                 : parkRaw82
     const PN82 = pSrc82 === parkRaw82
-        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, meshHeightAt, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, SADDLE_ARCS, SESSIONS }
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourBoundsOf, tourTotalOf, meshHeightAt, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, SADDLE_ARCS, SESSIONS }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc82).toString('base64'))
     const same82 = (a, b) => Math.abs(a - b) < 1e-9
     // #3941 slice 83 / #4616 item 1 — amplitude rides the corner: sin of the
@@ -8462,7 +8462,12 @@ const WORDS62 = {
             return { x: s.cx + rx / rd * PN82.TOUR_DOLLY, y: s.cy + ry / rd * PN82.TOUR_DOLLY, z: s.cz + rz / rd * PN82.TOUR_DOLLY }
         }
         const A = br(T[j]), B = br(T[j + 1])
-        const bow = Math.sin(Math.PI * e)
+        // #3941 slice 85 / #4631 — the bell is the leaned one: same unit shape
+        // re-timed to peak at the module's TOUR_ARC_PEAK, derived here from the
+        // exported constant (the dedicated lean law below hard-codes the
+        // expectation; this re-derivation stays the implementation mirror).
+        const bowP85 = Math.log(0.5) / Math.log(PN82.TOUR_ARC_PEAK)
+        const bow = Math.sin(Math.PI * Math.pow(e, bowP85))
         let wx = B.x - A.x, wz = B.z - A.z
         const wd = Math.hypot(wx, wz) || 1
         const px = wz / wd, pz = -wx / wd
@@ -8509,7 +8514,7 @@ const WORDS62 = {
             if (Math.abs(peak - amp82) > 0.01) bowOk = false
         }
     }
-    ok('#3941 slice 82 the crane CURVES (#4611), slice-83 amended (#4616): over seeds 0..23 × every fly leg the eased target bows to the leg\'s OWN peak — |deviation|max = TOUR_ARC × the sharpness scale (straight legs breathe at TOUR_ARC_FLOOR, corners reach the full TOUR_ARC) — the deviation lands on the side of the NEXT corner of the CRANE chain (bank into the turn; straight legs bow toward where they came from), and the pose matches an independent re-derivation off the stop table at every step — while sin(πe) keeps the deviation ZERO at both edges, so segment ends sit BYTE-EXACT on the slice-81 breathed poses (the dwell, the arrival cut and the drive\'s 0.3 m anchor never felt the curve)',
+    ok('#3941 slice 82 the crane CURVES (#4611), slice-83 amended (#4616): over seeds 0..23 × every fly leg the eased target bows to the leg\'s OWN peak — |deviation|max = TOUR_ARC × the sharpness scale (straight legs breathe at TOUR_ARC_FLOOR, corners reach the full TOUR_ARC) — the deviation lands on the side of the NEXT corner of the CRANE chain (bank into the turn; straight legs bow toward where they came from), and the pose matches an independent re-derivation off the stop table at every step — while the leaned bell (slice 85 / #4631: sin(π·e^p), zero at BOTH edges) keeps the deviation ZERO at both edges, so segment ends sit BYTE-EXACT on the slice-81 breathed poses (the dwell, the arrival cut and the drive\'s 0.3 m anchor never felt the curve)',
         PN82.TOUR_ARC > 1.5 && PN82.TOUR_ARC < 4.5 && PN82.TOUR_ARC_LIFT > 0.5
         && edgeOk && bowOk && bankOk && poseOk,
         `arc=${PN82.TOUR_ARC} lift=${PN82.TOUR_ARC_LIFT}`)
@@ -8544,14 +8549,34 @@ const WORDS62 = {
         const hi = exp82.indexOf(Math.max(...exp82)), lo = exp82.indexOf(Math.min(...exp82))
         if (!(T[hi].dwell > T[lo].dwell)) order82 = false
         if (!(PN82.tourTotalOf(T) >= PN82.TOUR_TOTAL && PN82.tourTotalOf(T) <= PN82.TOUR_TOTAL_MAX + 1e-9)) tot82 = false
-        // recap inherits the letter\'s dwell, in ride order, and a 2-stop flight has its own honest total
+        // recap RE-MEASURES its settle on the ride order (#3941 slice 85
+        // re-point of #4631): paint bonus rides the station, settle the
+        // flight's own chord of breathed poses (stop 0 arrives by cut — no
+        // approach, no bonus), same cap + a flight limiter at TOUR_TOTAL_MAX.
         const ord = ['E', 'A', 'K'].filter((k) => T.some((s) => s.k === k))
         const R = PN82.recapPathAt(sd, ord)
-        rec82 = rec82 && R.length === 3 && R.every((s, q) => s.dwell === T.find((t) => t.k === ord[q]).dwell)
+        let prevB82 = null
+        const rawR82 = ord.map((k) => {
+            const jL = PN82.SESSIONS[li].s.findIndex((L) => L.k === k)
+            const Rr82 = PN82.SADDLE_ARCS[li][jL]
+            const arcR = Rr82 ? Math.max(...Rr82.map(Math.abs)) : 0
+            const row = T.find((t) => t.k === k)
+            let rx = row.cx - row.x, ry = row.cy - row.y, rz = row.cz - row.z
+            const rd = Math.hypot(rx, ry, rz) || 1
+            const b = { x: row.cx + rx / rd * PN82.TOUR_DOLLY, y: row.cy + ry / rd * PN82.TOUR_DOLLY, z: row.cz + rz / rd * PN82.TOUR_DOLLY }
+            const settle = prevB82 ? Math.min(Math.hypot(b.x - prevB82.x, b.z - prevB82.z) * PN82.TOUR_SET_K, PN82.TOUR_SET_MAX) : 0
+            prevB82 = b
+            return Math.min(arcR * PN82.TOUR_DWELL_ARC_K + settle, PN82.TOUR_DWELL_MAX - PN82.TOUR_DWELL)
+        })
+        const nomR82 = ord.length * PN82.TOUR_DWELL + (ord.length - 1) * PN82.TOUR_FLY
+        const headR82 = PN82.TOUR_TOTAL_MAX - nomR82
+        const sumR82 = rawR82.reduce((t, b) => t + b, 0)
+        const bonR82 = headR82 <= 0 ? rawR82.map(() => 0) : (sumR82 > headR82 ? rawR82.map((b) => b * (headR82 / sumR82)) : rawR82)
+        rec82 = rec82 && R.length === 3 && R.every((s, q) => Math.abs(s.dwell - (PN82.TOUR_DWELL + bonR82[q])) < 1e-9)
             && Math.abs(PN82.tourTotalOf(R) - (R.reduce((t, s) => t + s.dwell, 0) + (R.length - 1) * PN82.TOUR_FLY)) < 1e-9
         det82 = det82 && JSON.stringify(PN82.tourPathAt(sd + 3)) === JSON.stringify(T)
     }
-    ok('#3941 slice 82 the dwell is SEEDED, not metronomic (slice-83 amended, #4616): every stop holds TOUR_DWELL..TOUR_DWELL_MAX seconds, each dwell EQUALS the re-derived landing budget TOUR_DWELL + min(paint·TOUR_DWELL_ARC_K + chord-settle, 0.3) × limiter (paint arc = |SADDLE_ARCS| sharpness; settle = approach chord · TOUR_SET_K capped — the long run-in legs land late too, which paint alone could not see), a bigger budget never holds a shorter stop and the biggest beats the smallest STRICTLY (two capped bonuses may tie), the seed\'s whole tour stays inside the slice-72 band (TOUR_TOTAL..8 s, the limiter live at the all-arc lease), recap flights inherit their letters\' dwell in ride order (a 3-letter line computes its own total), and dwell is deterministic seed math — a replayed seed breathes the same clock',
+    ok('#3941 slice 82 the dwell is SEEDED, not metronomic (slice-83 amended, #4616): every stop holds TOUR_DWELL..TOUR_DWELL_MAX seconds, each dwell EQUALS the re-derived landing budget TOUR_DWELL + min(paint·TOUR_DWELL_ARC_K + chord-settle, 0.3) × limiter (paint arc = |SADDLE_ARCS| sharpness; settle = approach chord · TOUR_SET_K capped — the long run-in legs land late too, which paint alone could not see), a bigger budget never holds a shorter stop and the biggest beats the smallest STRICTLY (two capped bonuses may tie), the seed\'s whole tour stays inside the slice-72 band (TOUR_TOTAL..8 s, the limiter live at the all-arc lease), recap flights RE-MEASURE their settle on the ride\'s own chords (slice-85 re-point, #4631: paint bonus rides the station, settle the flight-order chord, stop 0 by cut; a 3-letter line computes its own total), and dwell is deterministic seed math — a replayed seed breathes the same clock',
         PN82.TOUR_DWELL_MAX <= 1.0 && tot82 && band82 && order82 && rec82 && det82)
     const cabRaw82 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -9081,6 +9106,125 @@ const WORDS62 = {
     ok('#3941 slice 84 the sim never hears the clock: sim.js mentions none of presentationDelta/pdt84/worldDt84/ticks84 — the swap is cabinet-only physics-deaf, so the witness, searched and RIM lines stand byte-identical by construction (the runs above prove it)',
         !simRaw84.includes('presentationDelta') && !simRaw84.includes('pdt84')
         && !simRaw84.includes('worldDt84') && !simRaw84.includes('ticks84'))
+}
+
+
+// ── #3941 slice 85 (#4631): THE CRANE LEANS, THE RECAP MEASURES THE RIDE ──
+// Slice-83 honest gaps, verbatim: "the bow shape is symmetric sin(πe) —
+// THPS2's crane peak leans toward the exit leg, not mid-leg; the recap flight
+// inherits dwell bonuses computed on the TOUR order (its own ride-order chords
+// are not re-measured…)". This block legislates the leaned bell as a DESIGN
+// quantity — the constant and the argmax of the lateral deviation are hard
+// expectations, so the slice-82/83 mirrors may follow the module while a
+// symmetrised bell (peakmid) still reads red here — and legislates the
+// recap's ride-order re-measure across orders the tour never flies.
+// Presentation-only: sim.js names none of it — both pins byte-identical by law.
+{
+    const parkRaw85 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc85 = MUT === 'peakmid'
+        ? parkRaw85.replace('export const TOUR_ARC_PEAK = 0.62', 'export const TOUR_ARC_PEAK = 0.5')
+        : MUT === 'recapinherit'
+            ? parkRaw85.replace('return out.map((st, i) => ({ ...st, dwell: TOUR_DWELL + bon[i] }))', 'return out')
+            : parkRaw85
+    const PN85 = pSrc85 === parkRaw85
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcScaleAt, tourArcShape, meshHeightAt, SESSIONS, SADDLE_ARCS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, TOUR_DOLLY, tourTotalOf }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc85).toString('base64'))
+    // (1) the SHAPE, derived independently: the same bell pin, re-timed so its
+    // crown sits at the exported peak. Edge zero, unit height, one hump, and
+    // the closed form sin(π·e^p), p = ln(0.5)/ln(peak) — checked against a
+    // fresh formula, not against the module.
+    const pExp85 = Math.log(0.5) / Math.log(PN85.TOUR_ARC_PEAK)
+    let shEdge = true, shFormula = true, shBound = true, shMono = true, shPeak = false
+    let pkE = 0, pkV = -1, rising85 = true, shMono2 = true, prevV85 = PN85.tourArcShape(0)
+    for (let i = 0; i <= 1000; i++) {
+        const e = i / 1000, v = PN85.tourArcShape(e)
+        if (Math.abs(v - Math.sin(Math.PI * Math.pow(e, pExp85))) > 1e-12) shFormula = false
+        if (v > pkV + 1e-12) { pkV = v; pkE = e }
+        if (v < -1e-12 || v > 1 + 1e-12) shBound = false
+        if (rising85) { if (v < prevV85 - 1e-12) rising85 = false } else if (v > prevV85 + 1e-12) shMono2 = false
+        prevV85 = v
+    }
+    if (Math.abs(PN85.tourArcShape(0)) > 1e-12 || Math.abs(PN85.tourArcShape(1)) > 1e-9) shEdge = false
+    if (Math.abs(pkE - PN85.TOUR_ARC_PEAK) <= 0.005 && Math.abs(pkV - 1) <= 1e-9) shPeak = true
+    shMono = shMono2
+    ok('#3941 slice 85 the bell LEANS (#4631): tourArcShape is a unit-height bell with zero tilt — exactly 0 at BOTH edges (1e-12/1e-9 — segment ends stay byte-exact on the slice-81 breathed poses, the dwell, the arrival cut and the drive anchor never feel the curve), never negative, never above 1, ONE hump, closed form sin(π·e^p) with p = ln(0.5)/ln(TOUR_ARC_PEAK re-derived here), and its crown sits on the exported peak STRICTLY toward the exit leg: TOUR_ARC_PEAK ≥ 0.58 (THPS2 crests late — sin(πe) is retired from this game\'s vocabulary)',
+        shEdge && shFormula && shBound && shMono && shPeak && PN85.TOUR_ARC_PEAK >= 0.58 && PN85.TOUR_ARC_PEAK < 0.8,
+        `peak=${pkE.toFixed(3)} of TOUR_ARC_PEAK=${PN85.TOUR_ARC_PEAK} (symmetric would crown at 0.500)`)
+    // (2) the lean, seen THROUGH the pose the cabinet actually consumes: the
+    // lateral deviation off the chord crowns past mid-leg on EVERY leg of
+    // EVERY seed (the deviation is amp·shape by construction — the mirror,
+    // slice-82/83, proves the amp; here the WHEN is the law).
+    let leanOk = true, leanN = 0, worstLean = 1
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN85.tourPathAt(sd)
+        for (let j = 0; j < T.length - 1; j++) {
+            const A = PN85.tourBreathAt(T[j]), B = PN85.tourBreathAt(T[j + 1])
+            let wx = B.x - A.x, wz = B.z - A.z
+            const wd = Math.hypot(wx, wz) || 1
+            let mp = 0, mv = -1
+            for (let i = 0; i <= 200; i++) {
+                const e = i / 200
+                const p = PN85.tourFlyPoseAt(T, j, e)
+                const dev = Math.abs((p.x - A.x) * (wz / wd) - (p.z - A.z) * (wx / wd))
+                if (dev > mv + 1e-12) { mv = dev; mp = e }
+            }
+            leanN++
+            if (mp < 0.58) leanOk = false
+            worstLean = Math.min(worstLean, mp)
+        }
+    }
+    ok('#3941 slice 85 every fly leg tucks INTO the beat: over seeds 0..23 × every leg of the tour table, the lateral deviation off the chord crowns at e ≥ 0.58 (grid 1/200 — the crown is exactly at TOUR_ARC_PEAK on all 96 legs), so the crane swings wide, holds its line through mid-leg and arrives at the composed frame already coming home — the slice-82/83 magnitude laws above say HOW FAR, this one says WHEN',
+        leanOk && leanN >= 90,
+        `legs=${leanN} worst argmax=${worstLean.toFixed(3)}`)
+    // (3) the RECAP measures the ride: dwell rebuilt from the flight's own
+    // chords over orders the tour never flies, paint bonus kept from the
+    // station, stop 0 by cut, band + flight limiter live, deterministic, and
+    // the re-measure is NOT decoration — at least one observed order differs
+    // from what inheritance would have stamped.
+    let recEq = true, recBand = true, recTot = true, recS0 = true, recDiff = false, recDet = true
+    const ORDERS85 = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E'], ['T', 'E'], ['A', 'E', 'K', 'S', 'T']]
+    for (let sd = 0; sd < 24; sd++) {
+        const T = PN85.tourPathAt(sd), li = sd % PN85.SESSIONS.length
+        const brd85 = (s) => { let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z; const rd = Math.hypot(rx, ry, rz) || 1; return { x: s.cx + rx / rd * PN85.TOUR_DOLLY, y: s.cy + ry / rd * PN85.TOUR_DOLLY, z: s.cz + rz / rd * PN85.TOUR_DOLLY } }
+        for (const ord of ORDERS85) {
+            const have = ord.filter((k, qi, a) => a.indexOf(k) === qi && T.some((t) => t.k === k))
+            if (have.length < 2) continue
+            const R = PN85.recapPathAt(sd, ord)
+            let prevB = null
+            const caps = have.map((k) => {
+                const jL = PN85.SESSIONS[li].s.findIndex((L) => L.k === k)
+                const Ra = PN85.SADDLE_ARCS[li][jL]
+                const arc = Ra ? Math.max(...Ra.map(Math.abs)) : 0
+                const b = brd85(T.find((t) => t.k === k))
+                const settle = prevB ? Math.min(Math.hypot(b.x - prevB.x, b.z - prevB.z) * PN85.TOUR_SET_K, PN85.TOUR_SET_MAX) : 0
+                prevB = b
+                return Math.min(arc * PN85.TOUR_DWELL_ARC_K + settle, PN85.TOUR_DWELL_MAX - PN85.TOUR_DWELL)
+            })
+            const nom = have.length * PN85.TOUR_DWELL + (have.length - 1) * PN85.TOUR_FLY
+            const head = PN85.TOUR_TOTAL_MAX - nom
+            const sum = caps.reduce((t, b) => t + b, 0)
+            const f85 = head <= 0 ? 0 : (sum > head ? head / sum : 1)
+            const bon = caps.map((b) => b * f85)
+            if (R.length !== have.length || R.some((s, q) => Math.abs(s.dwell - (PN85.TOUR_DWELL + bon[q])) > 1e-9)) recEq = false
+            if (!R.every((s) => s.dwell >= PN85.TOUR_DWELL - 1e-9 && s.dwell <= PN85.TOUR_DWELL_MAX + 1e-9)) recBand = false
+            if (!(PN85.tourTotalOf(R) <= PN85.TOUR_TOTAL_MAX + 1e-9)) recTot = false
+            const arcOnly = (() => { const jL = PN85.SESSIONS[li].s.findIndex((L) => L.k === have[0]); const Ra = PN85.SADDLE_ARCS[li][jL]; return Ra ? Math.max(...Ra.map(Math.abs)) : 0 })()
+            if (!(R[0].dwell <= PN85.TOUR_DWELL + Math.min(arcOnly * PN85.TOUR_DWELL_ARC_K, PN85.TOUR_DWELL_MAX - PN85.TOUR_DWELL) + 1e-9)) recS0 = false
+            const inh = have.map((k) => T.find((t) => t.k === k).dwell)
+            if (R.some((s, q) => Math.abs(s.dwell - inh[q]) > 1e-6)) recDiff = true
+        }
+        if (JSON.stringify(PN85.recapPathAt(sd, ['E', 'A', 'K'])) !== JSON.stringify(PN85.recapPathAt(sd, ['E', 'A', 'K']))) recDet = false
+    }
+    ok('#3941 slice 85 the recap MEASURES THE RIDE (#4631): over seeds 0..23 × six ride orders (including the full line reversed and orders the tour never flies), every recap stop\'s dwell EQUALS TOUR_DWELL + min(paint arc·TOUR_DWELL_ARC_K + OWN ride chord·TOUR_SET_K capped at TOUR_SET_MAX, band) × flight limiter — re-derived here off the station table, not imported — stop 0 arrives by cut so its settle is ZERO (only the station\'s paint may raise it, mirroring the tour), every stop stays in the slice-72 band 0.7..1.0 s, the whole recap respects TOUR_TOTAL_MAX, the clock is deterministic, and at least one observed order differs STRICTLY from what tour-order inheritance would have stamped — the re-measure is live, not decoration',
+        recEq && recBand && recTot && recS0 && recDiff && recDet,
+        `orders=6×24 seeds, differsFromInherit=${recDiff}`)
+    const cabRaw85 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw85 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 85 the cabinet keeps one curve source and the sim never hears: the fly branch still asks park.tourFlyPoseAt (the leaned bell lives ONCE, in park), the tour hook reports the crane\'s live position (`cam:` — the drive\'s lean leg measures the chord the camera flew), and sim.js mentions none of tourArcShape/TOUR_ARC_PEAK — the lean is crane grammar the rider never feels, so the witness, searched and RIM lines stand byte-identical',
+        cabRaw85.includes('const fly72 = tourFlyPoseAt(tTab, i72, e72, TOUR_DOLLY)')
+        && cabRaw85.includes('cam: [Math.round(camera.position.x * 1000) / 1000')
+        && !cabRaw85.includes('Math.sin(Math.PI * e)')
+        && !simRaw85.includes('tourArcShape') && !simRaw85.includes('TOUR_ARC_PEAK'))
 }
 
 

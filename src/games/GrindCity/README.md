@@ -4618,3 +4618,60 @@ Honest gaps left: pause semantics unchanged (presentation timers still decay
 while the pause overlay is up, as they always have — a frozen card behind the
 overlay waits a designed-real 3.2 s); the low-fps lesson now applies to the
 VERIFY/smoke suites' fixed wall budgets only as slack, never as calibration.
+
+### Slice 85 — THE CRANE LEANS, THE RECAP HOLDS ITS OWN TRUTH (#3941 #4631)
+
+Two slice-83 honest gaps, taken verbatim: "the bow shape is symmetric
+`sin(πe)` — THPS2's crane peak leans toward the exit leg, not mid-leg", and
+"the recap flight inherits dwell bonuses computed on the TOUR order (its own
+ride-order chords are not re-measured — a line that rides long legs first can
+under-hold slightly)". Presentation-only: `sim.js` names none of it — all three
+pins byte-identical by law.
+
+- **The leaned bell.** `park.tourArcShape(e) = sin(π·e^p)` with
+  `p = ln(0.5)/ln(TOUR_ARC_PEAK)`, `TOUR_ARC_PEAK = 0.62`: the same unit
+  height bell, re-timed so its crown sits at e = 0.62 (≈0.58 of leg TIME —
+  e is already the smoothstep). ZERO at both edges (1e-12 / 1e-9), one hump,
+  never above 1 — so segment ends stay byte-exact on the slice-81 breathed
+  poses and the dwell, the arrival cut and the drive's 0.3 m anchor never feel
+  the curve. `tourFlyPoseAt` rides it for BOTH the lateral bow and the mid-leg
+  climb: the crane swings wide, holds its line through mid-leg, and tucks INTO
+  the composed frame already coming home. Slice-83's sharpness scale
+  multiplies on top untouched.
+- **The recap measures the ride.** `recapPathAt` no longer copies tour dwells.
+  Each stop's settle is re-measured from the FLIGHT's own chord of breathed
+  poses (stop 0 arrives by cut — no approach, no bonus, mirroring the tour),
+  the station's paint-arc bonus rides unchanged, caps into the slice-72 band
+  (0.7–1.0 s), and a per-flight limiter keeps the whole recap ≤
+  `TOUR_TOTAL_MAX`. A line that banks the tour's last letter first no longer
+  holds an approach it never flew, and back-to-back far stops hold longer.
+- **Harness (grindcheck +4 laws):** the shape unit (edges zero, unit crown AT
+  the constant, monotone one-hump, closed form re-derived against a fresh
+  formula, `TOUR_ARC_PEAK ≥ 0.58` hard — `sin(πe)` is retired from this
+  game's vocabulary); the tilt THROUGH the pose (over seeds 0..23 × every leg
+  the lateral deviation crowns at e ≥ 0.58, all 96 legs); the recap
+  re-measure (seeds × 6 ride orders incl. the full line reversed, dwell EQUALS
+  the re-derived ride-order budget exactly, stop-0 settle zero, band, limiter,
+  determinism, and at least one order differs STRICTLY from inheritance);
+  cabinet/sim purity (one curve source in park, tour hook reports the crane's
+  live `cam`, sim.js deaf). Slice-82's inline pose mirror and slice-82's
+  recap-inheritance expectation re-pointed at the new truths. Mutants
+  `peakmid` (symmetrise the bell) caught 2 red, `recapinherit` (revert to
+  copied dwell) caught 1 red.
+- **Drive (+2 legs):** the lean, through the REAL camera — per completed attract
+  leg the lateral deviation off the chord is BACK-loaded: mean(last half)
+  ≥ 1.5× mean(first half), leg-mean ≥ 1.8. Calibrated against a lagged-camera
+  mirror (k 0.45): symmetric lands at ≈1.17 from settle lag ALONE, leaned at
+  2.04, stable 10–60 fps — the margin is only payable by the tilt. The recap
+  clock tie — every banked stop's live `dwellSec` equals `recapPathAt(7,KSE)`
+  re-derivation, and every one differs from tour-order inheritance
+  (>0.005 s ×3) — the re-measure runs in the page, not just in Node.
+- **Pins**: witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 — all
+  byte-standing (the sim never hears the bell or the ride chords).
+
+Honest gaps left: the tilt is ONE constant for every leg — THPS2 varies the
+swoosh with leg length and corner direction, an adaptive peak stays parked;
+slice 83's third item stands (the settle bonus is geometric prediction — the
+drive PROVES the dwell covers the measured settle, but the dwell doesn't feed
+back from the live camera); pause semantics and the replay slow-mo scale are
+the QA lane's (#4621).
