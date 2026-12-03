@@ -2463,6 +2463,10 @@ const GrindCityGame = () => {
                     dolly: Math.round(tourDolly * 100) / 100,
                     near: tourStops ? tourStops.map((s) => { const hx = s.cx - s.x, hz = s.cz - s.z; const hd = Math.hypot(hx, hz) || 1; const nxp = s.x + hx / hd * HALF_PLATE, nzp = s.z + hz / hd * HALF_PLATE; return Math.round((1 - new THREE.Vector3(nxp, meshHeightAt(nxp, nzp), nzp).project(camera).y) / 2 * 100) / 100 }) : null,
                     fov: Math.round(camera.fov * 10) / 10,
+                    // #3941 slice 85 / #4631 — the crane's live position (mm):
+                    // the lean leg measures the fly leg's lateral sweep against
+                    // the chord the camera itself flew.
+                    cam: [Math.round(camera.position.x * 1000) / 1000, Math.round(camera.position.y * 1000) / 1000, Math.round(camera.position.z * 1000) / 1000],
                     cardPx: (() => { const s = tourStops && tourStops[tourI]; if (!s) return 0; const f = (py) => (1 - new THREE.Vector3(s.x, py, s.z).project(camera).y) / 2; return Math.round(Math.abs(f(s.y + TOUR_LETTER_FLOAT - 0.75) - f(s.y + TOUR_LETTER_FLOAT + 0.75)) * window.innerHeight) })(),
                     seed: tourSeed,
                     stops: tourStops ? tourStops.map((s) => `${s.k}:${s.word}`) : null,
