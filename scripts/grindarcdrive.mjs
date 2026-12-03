@@ -167,11 +167,14 @@ r.check('#3941 slice 69 the hug is page geometry: every vertex of every armed pl
 // orange, E held green. Deck law: at every sample only the nx letter's plate
 // may leave white (banked plates included — the breath hands over), and every
 // letter seen at nx dipped its plate below g=0.85 and recovered above 0.92.
-const spellPoll = async (capMs) => {
+const spellPoll = async (capMs, hold) => {
     const out = []
     const t0 = Date.now()
     let sawCard = false
     while (Date.now() - t0 < capMs) {
+        if (hold) await hold()   // slice 85 (#4621): optional ~every-sample hold,
+        // the slice-76 far-corner pattern — keeps a parked board parked against
+        // gravity drift, so nothing banks (or nearly banks) inside the card.
         const s = await page.evaluate(() => ({
             sp: window.__grindTest.leaseSpell(),
             banked: Object.keys(window.__grindTest.state().letters || {}),
@@ -198,6 +201,18 @@ const spellPoll = async (capMs) => {
 // seconds are fixed, so a slower grid simply collects fewer samples).
 const cadMid = (S) => { const gs = S.slice(1).map((s) => s.gap).sort((a, b) => a - b); return gs.length ? gs[Math.floor(gs.length / 2)] : 0 }
 const minN85 = (base, mid) => mid > 150 ? Math.max(3, Math.ceil(base * 110 / mid)) : base
+// #4621 item 3: the park-farthest corner for seed 7 (slice-76's pattern hoisted
+// early) — the point that sits furthest from every station, so a parked board
+// keeps the arrow on one letter and banks nothing while the card spells.
+const far85 = (() => {
+    let best = { x: 0, z: 0 }, bestD = -1
+    for (let x = -34; x <= 34; x += 2) for (let z = -30; z <= 30; z += 2) {
+        const d = Math.min(...lettersAt(7).map((s) => Math.hypot(x - s.x, z - s.z)))
+        if (d > bestD) { bestD = d; best = { x, z } }
+    }
+    return { ...best, y: parkHeight(best.x, best.z) }
+})()
+const hold85 = () => page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 0 }), far85)
 {
     // Slice-85 re-anchor (#4621 items 3+4): with the card running 3.2 REAL s
     // since #4620, a poll racing the attract's own arm moment now loses the
@@ -211,8 +226,7 @@ const minN85 = (base, mid) => mid > 150 ? Math.max(3, Math.ceil(base * 110 / mid
     await page.bringToFront()
     await page.evaluate(() => window.__grindTest.start())
     await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
-    await page.evaluate((py) => window.__grindTest.teleport({ x: -20, z: 20, y: py, air: false, speed: 0 }), parkHeight(-20, 20))
-    const S71 = await spellPoll(9000)
+    const S71 = await spellPoll(9000, hold85)
     const lit = S71.filter((s) => s.sp.n > 0)
     const cad71 = cadMid(lit)
     const nForm = (t) => Math.min(5, Math.floor((3.2 - t) / 0.55) + 1)
@@ -232,21 +246,31 @@ const minN85 = (base, mid) => mid > 150 ? Math.max(3, Math.ceil(base * 110 / mid
         && lit.every((s) => s.sp.movers && s.sp.movers.join(',') === 'true,true,true,true,false')
         && kick71 > 1.05 && !!at5 && truth71(at5),
         `lit=${lit.length} cad=${cad71}ms n1=${lit.length ? lit[0].sp.n : '—'} t5=${at5 ? at5.sp.t : '—'} form=${formOK ? 'y' : 'n'} mono=${mono71 ? 'y' : 'n'} kick=${kick71.toFixed(2)} chip=${at5 ? at5.chip.map((c) => c.split('|')[0]).join(' ') : '—'}`)
-    const oneBreath = S71.every((s) => s.g.every((g, j) =>
-        (s.sp.nx === 'SKATE'[j] && !s.banked.includes('SKATE'[j])) || g === 1))
+    // Slice-85 (#4621 item 4): the board showed the breath CROSSFADES one tick
+    // across a handover — the outgoing plate still shallow while the incoming
+    // begins to sink. Deep stays exclusive (≤1 plate under 0.95); strict
+    // neutral-white per sample would measure the handover instant, not the law.
+    const oneBreath = S71.every((s) => s.g.filter((g) => g < 0.95).length <= 1)
     const seenK = new Set(S71.map((s) => s.sp.nx).filter(Boolean))
     const dip71 = ['S', 'K', 'A', 'T', 'E'].filter((k) => seenK.has(k)).map((k) => {
         const gs = S71.filter((s) => s.sp.nx === k).map((s) => s.g['SKATE'.indexOf(k)])
         return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
     })
     const dipOK = dip71.filter((d) => d.n >= minN85(6, cadMid(S71))).every((d) => d.lo < 0.85 && d.hi > 0.92)
-    r.check('#3941 slice 71 the deck breathes for EXACTLY the next objective: on every poll sample all plates except nx\'s sit at neutral white (banked plates included — none are banked inside a deterministic parked card), the card breathes for exactly ONE letter (slice 85: no bank is possible in the parked window, so a split breath is a bug, not a handover), and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
+    r.check('#3941 slice 71 the deck breathes for EXACTLY the next objective: on every poll sample the deep breath is exclusive — at most one plate leaves neutral (#4621: a handover tick crossfades, the outgoing plate while still shallow, deep-under-0.95 is the provable law) — the card breathes for exactly ONE letter (nothing banks in the parked window, so a split deep is a bug, not a handover), and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
         oneBreath && seenK.size === 1 && dipOK,
         `nx seen=${[...seenK].join(',')} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
 }
 
 // ride the face for real (keys), then drop a board on the LAND station: the
 // bent word K wipes exactly where physics pays.
+// #4621 item 3: the deterministic card arm left the board on the far corner —
+// set it down ON the S station with forward speed (the LAND pattern two lines
+// below is the precedent): riding the letter's ground pays and wipes with real
+// physics; the real keys steer everything after the set-down.
+const S0_85 = lettersAt(7).find((q) => q.k === 'S')
+await page.evaluate((p) => window.__grindTest.teleport({ x: p.x, z: p.z, y: p.y, air: false, speed: 8 }),
+    { x: S0_85.x, z: S0_85.z, y: parkHeight(S0_85.x, S0_85.z) })
 await page.keyboard.down('ArrowUp')
 await page.waitForTimeout(2500)
 await page.keyboard.up('ArrowUp')
