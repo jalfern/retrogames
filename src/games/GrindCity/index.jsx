@@ -338,6 +338,9 @@ const GrindCityGame = () => {
         // #3941 slice 61 — the session chip: which drop-in moment this seed
         // parked the word's first letter at (THE TIP / THE DRAIN / THE FOOT)
         smove: { current: null },
+        // #3941 slice 74 — CHIP KICK: the legend line teaching the chip's colour
+        // language (■ MOVED · ■ HELD), ridden from the card through +4 s
+        moversT: { current: null },
         // #3941 slice 63 — READ YOUR LEASE: the one-shot drop-in card (tag +
         // the lease's whole word, station by station)
         lease: { current: null },
@@ -623,6 +626,10 @@ const GrindCityGame = () => {
         // opacity 1 down to 0.7) — the line is complete while it is fully lit.
         const SPELL_BEAT = 0.55, KICK_T = 0.28
         let spellN = 0, kickT = 0, spellMovers = null
+        // #3941 slice 74 — CHIP KICK: the lease truth carried across the run
+        // (park.leaseMoversAt, cached per seed), the legend's life past the card,
+        // and the trench-as-next flag the GAP line breathes on.
+        let moversRun = null, moversRunSeed = null, moversTeachT = 0, nxGap74 = false
         // #3941 slice 72 — PREVIEW FLIGHT state (view-loop only, card-time —
         // the lease-card lineage: the sim never sees it, both pins byte-stable).
         // The attract opens with the THPS park tour: the crane visits all five
@@ -1609,9 +1616,14 @@ const GrindCityGame = () => {
                         cw.style.opacity = '0'
                         leaseCallT = 0
                         spellN = 0; kickT = 0; spellMovers = null
+                        moversTeachT = 4   // #3941 slice 74 — the legend rides 4 s past the card
                     }
                 }
             }
+            // #3941 slice 74 — MOVERS TEACH: the legend holds through the card's
+            // spell (teach WHILE the colours are on screen), then decays once the
+            // card is gone — 0.7 s fade out of the last of its 4 s.
+            if (leaseCallT <= 0 && moversTeachT > 0) moversTeachT = Math.max(0, moversTeachT - DT)
             // squash eases back to cruise over ~300 ms of full depth (#3941 slice 8)
             if (visSquash > 0) visSquash = Math.max(0, visSquash - DT)
             // #4359: the push-kick channel — same gate as the push sfx above,
@@ -1678,6 +1690,11 @@ const GrindCityGame = () => {
             // slice-64 teach-until-ridden meaning, and sim.js never sees the
             // tint — both pins byte-identical.
             nxK71 = nxT && nxT.kind === 'letter' ? nxT.k : null
+            // #3941 slice 74 — CHIP KICK: the trench flag for the GAP line, and
+            // the run's movers truth cached per seed (pure park math — parked ==
+            // steered == painted == pulsed).
+            nxGap74 = !!nxT && nxT.kind === 'gap' && vst.phase === 'play'
+            if (vst.phase === 'play' && moversRunSeed !== vst.seed) { moversRunSeed = vst.seed; moversRun = leaseMoversAt(vst.seed) }
             wds64.forEach((W, j) => {
                 const d = deckWords[j]
                 // #3941 slice 67 — the plate's five v-rows fan by the measured
@@ -2073,7 +2090,13 @@ const GrindCityGame = () => {
                 // letter j and the card's j-th word share a beat and a truth;
                 // the freshly revealed letter kicks (scale, kickT decay). Banked
                 // gold always wins; after the card the old two-tone rule stands.
+                // #3941 slice 74 — CHIP KICK: once the card has retired, the box
+                // for the NEXT letter breathes clock×5 (the slice-56 world tempo,
+                // scale 1.00–1.14) in its lease truth colour — the chip keeps
+                // speaking the card's language all run, and exactly one box ever
+                // beats, the one the arrow names. Banked gold still wins.
                 if (kickT > 0) kickT = Math.max(0, kickT - DT)
+                const run74 = screenRef.current === 'play' && leaseCallT <= 0 && nxK71 !== null && moversRun
                 hud.letters.current.querySelectorAll('b').forEach(b => {
                     const i71 = 'SKATE'.indexOf(b.textContent)
                     const got71 = st.letters[b.textContent]
@@ -2082,6 +2105,9 @@ const GrindCityGame = () => {
                     if (!got71 && spellMovers && i71 >= 0 && spellN > i71) {
                         col = spellMovers[i71] ? '#ff8a3d' : '#7dffb0'
                         if (spellN === i71 + 1 && kickT > 0) sc = 1 + 0.6 * (kickT / KICK_T)
+                    } else if (run74 && b.textContent === nxK71) {
+                        col = moversRun[i71] ? '#ff8a3d' : '#7dffb0'
+                        sc = 1 + 0.07 + 0.07 * Math.sin(clock * 5)
                     }
                     b.style.color = col
                     b.style.transform = `scale(${sc.toFixed(3)})`
@@ -2090,7 +2116,21 @@ const GrindCityGame = () => {
             // #3941 slice 61 — the word moves house: name this session's spot
             // for S so the player reads WHY the strip lights earlier or later.
             if (hud.smove.current) hud.smove.current.textContent = 'WORD @ ' + sessionTagAt(st.seed)
-            if (hud.gap.current) hud.gap.current.style.color = st.gapDone ? '#ffd35e' : 'rgba(255,255,255,.35)'
+            // #3941 slice 74 — MOVERS TEACH legend: rides at full while the card
+            // spells (the colours to decode are on screen), then fades over the
+            // last 0.7 s of its 4 s ride past the card.
+            if (hud.moversT.current) {
+                const op74 = leaseCallT > 0 ? 1 : moversTeachT > 0 ? Math.min(1, moversTeachT / 0.7) : 0
+                hud.moversT.current.style.opacity = op74.toFixed(3)
+            }
+            // #3941 slice 74 — CHIP KICK gap half: when the trench is the last
+            // job, the GAP line breathes green instead of a letter box — exactly
+            // one objective line beats, and it is the one the arrow names.
+            if (hud.gap.current) {
+                const gapLive74 = !st.gapDone && leaseCallT <= 0 && nxGap74
+                hud.gap.current.style.color = st.gapDone ? '#ffd35e' : gapLive74 ? '#7dffb0' : 'rgba(255,255,255,.35)'
+                hud.gap.current.style.opacity = gapLive74 ? (0.72 + 0.28 * Math.sin(clock * 5)).toFixed(3) : '1'
+            }
             if (hud.tgt.current) hud.tgt.current.style.color = st.goalsDone.score ? '#ffd35e' : (st.score >= SCORE_GOAL ? '#ffd35e' : 'rgba(255,255,255,.5)')
             if (hud.gem.current) {
                 hud.gem.current.textContent = `\u25C6 GEMS ${st.gems}/${st.gemTotal}`
@@ -2201,6 +2241,15 @@ const GrindCityGame = () => {
                 leaseSpell: () => ({ n: spellN, kick: Math.round(kickT * 1000) / 1000,
                     t: Math.round(leaseCallT * 1000) / 1000, nx: nxK71,
                     movers: spellMovers ? spellMovers.map(Boolean) : null }),
+                // #3941 slice 74 — CHIP KICK view for drive legs: which line the
+                // chip is breathing for (letter key / gap), the legend's own
+                // clocks, and the run's movers truth — legs measure the real DOM
+                // against this instead of trusting the wiring.
+                chipKick: () => ({ k: screenRef.current === 'play' && leaseCallT <= 0 ? nxK71 : null,
+                    gap: screenRef.current === 'play' && leaseCallT <= 0 && nxGap74,
+                    teach: Math.round(moversTeachT * 1000) / 1000,
+                    card: leaseCallT > 0,
+                    movers: moversRun ? moversRun.map(Boolean) : null }),
                 // #3941 slice 72 — PREVIEW FLIGHT view for drive legs: is the
                 // crane flying, which stop it's at, the stop names (k:word), and
                 // the tour's OWN card clock (t is tour-seconds, like every
@@ -2445,6 +2494,12 @@ const GrindCityGame = () => {
                                 <b className="inline-block text-lg">S</b>{' '}<b className="inline-block text-lg">K</b>{' '}<b className="inline-block text-lg">A</b>{' '}<b className="inline-block text-lg">T</b>{' '}<b className="inline-block text-lg">E</b>
                             </div>
                             <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" />
+                            {/* #3941 slice 74 — MOVERS TEACH: the chip's colour
+                                language in one line, riding from the lease card
+                                through +4 s, then out of the way. */}
+                            <div ref={hud.moversT} data-q="movers-ticker" className="text-[9px] font-black tracking-[0.12em]" style={{ opacity: 0 }}>
+                                <span className="text-[#ff8a3d]">■ MOVED</span><span className="text-white/50"> · </span><span className="text-[#7dffb0]">■ HELD</span>
+                            </div>
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
                             <div ref={hud.tgt} className="font-bold">◇ SCORE {SCORE_GOAL}</div>
                             <div ref={hud.gem} className="font-bold" />
