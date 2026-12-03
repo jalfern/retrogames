@@ -1,56 +1,55 @@
-# STATE — forge board snapshot (slot a, 2026-12-03 ~01:2xZ — slice 70 SHIPPED)
+# STATE — forge board snapshot (slot a, 2026-12-03 ~02:5xZ — slice 71 SHIPPED)
 
 ## Shipped this session (slot a)
 
-- **#3941 slice 70 SMOOTH THE RIBBON — PR #4541 merged as `bf7feba`.**
+- **#3941 slice 71 SPELL THE LEASE — PR #4545 merged as `2c59481`.**
   LIVE at https://jalfern.com/retrogames/grind-city (prod bundle
-  `GrindCity-zEmgHy3n.js`; slice 69's was `BpGYSIu6` — attribution is the
-  merge-chain). The ladder asked whether the 0.08 rad row steps read as
-  facets on phones; measured first (rule 8): YES, marginally — the plate's
-  drawn boundary turned up to 5.25° at row joints with 9.1 mm sag
-  ≈ 2 device px of dog-leg at 5 m on a DPR-2 phone (worst over 15 words ×
-  both sides). Fix = MORE STATIONS: `art.resampleDevs` re-times the SAME
-  five measured ARC_D headings (piecewise-linear in v, clamped beyond the
-  outer stations exactly like the old corners) onto `RIBBON_ROWS = 15` row
-  centres. 15 chosen because its 0.06 m pitch lands rows 1/4/7/10/13
-  EXACTLY on the measured stations — the finer ribbon passes through every
-  measurement (±1e-9 m / ±1e-9 rad) and invents nothing between them (no
-  new extrema). Edge now 1.63°/1.19 mm = 0.28 px — sub-pixel everywhere.
-  Quadratic joints stay parked (measurement says unnecessary; splines would
-  overshoot station-exactness). park.js table byte-untouched (WORDS67
-  stands); rigid pose + slice-69 hug + wipe + both pins byte-identical;
-  sim.js never mentions resampleDevs/RIBBON_ROWS/ARC_D. Harness:
-  grindcheck ALL GREEN +3 WORDS70 laws (smoothness ≤0.032 rad/≤2 mm with
-  the shipped 5-row mirror inline at 5.24°; station-exact + monotone +
-  flat-stays-flat; wiring + sim purity). Mutants `ribhold` 2 / `ribflat` 1
-  / `ribrows` 2 all red. grindarcdrive 10/10 — new leg reads each live
-  plate's 16-point right boundary off page geometry (kink 1.70°, sag
-  1.26 mm), zero page errors; shots /tmp/forge/grindarc-{land,rail}.png.
-  eslint + 3 scoped gates + build green; merged on the first forge-merge
-  pass.
+  `GrindCity-DCcst7YF.js`; slice 70's was `zEmgHy3n` — attribution is the
+  merge-chain; both `#ff8a3d`/`#7dffb0` fingerprints present in the chunk).
+  The cheap juice the ladder named (slice 62's chip gap): the drop-in card
+  reveals its roster WORD BY WORD (0.55 s of card time, ride order) and every
+  reveal KICKS the matching SKATE-chip letter (scale pulse, inline-block
+  data-q boxes). Letters colour the lease truth — moved-orange / held-green —
+  from new `park.leaseMoversAt(seed)`: pure seed math, [S,K,A,T] moved on
+  TIP/FOOT, ZERO movers on DRAIN (identity lease; E holds the door
+  everywhere). Full reveal lands at card t = 1.0 s, 0.3 s before the fade;
+  banked gold still wins. The deck plate at the NEXT objective now BREATHES
+  amber on the slice-56 clock×5 heartbeat — exactly one plate ever leaves
+  neutral white, breath hands over when a letter banks, nothing breathes once
+  spelled; colour channel only (opacity keeps its wipe law), sim.js never
+  sees movers/spell/pulse — witness 19530/t1035 + searched 33594/t2894
+  byte-identical. Harness: grindcheck ALL GREEN +4 WORDS71 laws (mover table
+  truth + 24-seed coordinate equality; ramp margin on CARD time; wiring + sim
+  purity; hook law) — mutants `moverlie`/`spellhold`/`paintstill` caught
+  1/1/1 red. grindarcdrive 13/13 (+3 legs: live spell ramp/palette/kick 1.56;
+  one-word breath with handover; restart re-spell with parked full-range
+  breaths), zero page errors; shots /tmp/forge/grindarc-{land,rail}.png.
+  eslint + 3 scoped gates + build green; merged on the first forge-merge pass.
 
 ## Next on the ladder (#3941 stays open — multi-stage flagship)
 
-Slice 71 candidates live on #3941 (ship comment has the list):
+Slice 72 candidates live on #3941 (ship comment has the list):
 
-1. K↔GAP-arrow lip share + TIP/FOOT station shares — both need a NEW
+1. Preview flight of the stations (THPS camera tour) — the cheap juice is
+   done, so the tour is now the top visible lift; needs a tour cam path over
+   all five stations, attract wiring, and a skip-on-input law.
+2. K↔GAP-arrow lip share + TIP/FOOT station shares — still need a NEW
    driven line; the big lift the ladder should price before starting.
-2. Preview flight of the stations (THPS camera tour) — rows-as-quads fell
-   off the perceptual list this slice, so the tour is now the next visible
-   thing; still parked only behind (1).
-3. Cheap juice: run-start callout tying the K/A/T/E chip to the lease shift
-   (slice 62 gap); pulse the station paint when its letter is next.
+3. Cheap juice backlog: pulse the chip's next-letter box MID-RUN (the kick
+   exists only at drop-in), and a ticker line teaching the MOVED/HELD colour
+   language the chip now speaks.
 
 ## Lanes / housekeeping
 
 - Main checkout detached at `origin/main` (worktrees-only). Slot-a worktree
-  `~/Dev/retrogames-forge-grind-city-ribbonsmooth` left detached at
-  origin/main post-merge; dev server on 5173 stopped via `scripts/devstop.sh`.
+  `~/Dev/retrogames-forge-grind-city-callout` left detached at origin/main
+  post-merge; dev server on 5173 stopped via `scripts/devstop.sh`.
 - Rule 4 posture: game code shipped this session — loop not stalled.
-- No new jonq this slot (slice was measurement-decided, no taste calls).
-- grindarcdrive is now 10/10 (was 9/9) — the 10th leg is slice 70's page
-  boundary law; STATE/README in prior slices quoting 9/9 refer to the old
-  leg count.
+- No new jonq this slot (slice was measurement/table-decided, no taste calls).
+- Harness lesson banked in the README (cost two red drive runs): presentation
+  timers tick per rAF frame — headless runs the lease card at ~0.2× wall time
+  while the sim catches up; drive legs must measure presentation ramps on the
+  CARD'S OWN clock (hook `leaseSpell().t`) and palette bank-aware.
 
 ## Open questions (links only per #605)
 
