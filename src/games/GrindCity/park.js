@@ -569,12 +569,16 @@ export const TOUR_TOTAL = 5 * TOUR_DWELL + 4 * TOUR_FLY
 // The fix is the stance itself (see tourPathRawAt: traffic side, the word's
 // own axis) plus the crisp settle in index (k 0.22 → 0.45, the beat lands ON
 // the pose). Measured after: every dwelled corner on all 8 seeds sits at
-// ≤ 0.93 of viewport height (TOUR_EDGE_TARGET) — no dolly needed, so none
-// ships. PLATE_HW/HH + TOUR_EDGE_TARGET stay exported for grindcheck/
-// grindarcdrive, which project the live corners and legislate the margin.
+// ≤ 0.93 of viewport height — the graze survived, thinner. #4587 deepens it:
+// the dwell now BREATHES (TOUR_DOLLY retreat along the station→view axis,
+// index.jsx brakes the fly leg onto the breathed pose), measured 0.76–0.84
+// live, so TOUR_EDGE_TARGET tightens 0.93 → 0.87 — ≥ 0.13 of clean bottom
+// frame for shake, cam-rig slide and phone chrome. PLATE_HW/HH +
+// TOUR_EDGE_TARGET stay exported for grindcheck/grindarcdrive, which project
+// the live corners at the BREATHED dwell pose and legislate the margin.
 export const PLATE_HW = 1.2
 export const PLATE_HH = 0.45
-export const TOUR_EDGE_TARGET = 0.93
+export const TOUR_EDGE_TARGET = 0.87
 const tourPathRawAt = (seed) => {
     const li = (seed >>> 0) % SESSIONS.length
     const g = SESSIONS[li]
@@ -621,20 +625,47 @@ export const tourPathAt = (seed) => tourPathRawAt(seed).map((s) => ({ k: s.k, wo
 // the path itself; the sim never sees any of it.
 export const TOUR_LOOK_LIFT = 3.0
 export const TOUR_LETTER_FLOAT = 0.6
-export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
-    let fx = s.x - s.cx, fy = s.y + TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+// #3941 slice 81 / #4587 — DWELL DOLLY: the stance fix alone left the plate's
+// NEAR edge hanging 0.07 under the frame line at dwells (nominal corners
+// 0.85–0.89 measured over 24 seeds × 5 stops). THPS2's flyover never holds
+// still on a beat — it eases BACK while you read the trick, so the station
+// expands into frame. Retreat TOUR_DOLLY m along the unit station→view axis
+// across the dwell; tourFrameAt answers both endpoints so grindcheck
+// legislates framing without a browser. Measured at full dolly near edge
+// 0.747–0.765 (≥ 0.23 margin), letter 0.645, word 0.679 — still low-third,
+// still under the title column. Pure seed math; the sim never sees it.
+export const TOUR_DOLLY = 2.6
+export const HALF_PLATE = 0.45   // m the word ribbon half-lengths along the line (art.HH)
+export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).map((s) => {
+    // pose: retreat along the unit station→viewpoint axis by `dolly`
+    let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+    const rd = Math.hypot(rx, ry, rz) || 1
+    const cx = s.cx + (rx / rd) * dolly, cy = s.cy + (ry / rd) * dolly, cz = s.cz + (rz / rd) * dolly
+    let fx = s.x - cx, fy = s.y + TOUR_LOOK_LIFT - cy, fz = s.z - cz
     const fd = Math.hypot(fx, fy, fz) || 1
     fx /= fd; fy /= fd; fz /= fd
     let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
     const ud = Math.hypot(ux, uy, uz) || 1
     ux /= ud; uy /= ud; uz /= ud
-    const frac = (py) => {
-        const vx = s.x - s.cx, vy = py - s.cy, vz = s.z - s.cz
+    const tan = Math.tan((fovDeg * Math.PI) / 360)
+    const frac = (px, py, pz) => {
+        const vx = px - cx, vy = py - cy, vz = pz - cz
         const fwd = vx * fx + vy * fy + vz * fz
         const upv = vx * ux + vy * uy + vz * uz
-        return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
+        return (1 - upv / (tan * fwd)) / 2
     }
-    return { k: s.k, word: s.word, letter: frac(s.y + TOUR_LETTER_FLOAT), wordF: frac(s.y) }
+    // near edge: the plate's crane-facing end — HALF_PLATE m toward the
+    // viewpoint (horizontal, the line the ribbon lies along) at the DRAWN
+    // mesh height, i.e. what actually sits nearest the bottom frame line.
+    let hx = s.cx - s.x, hz = s.cz - s.z
+    const hd = Math.hypot(hx, hz) || 1
+    const nx2 = s.x + (hx / hd) * HALF_PLATE, nz2 = s.z + (hz / hd) * HALF_PLATE
+    return {
+        k: s.k, word: s.word,
+        letter: frac(s.x, s.y + TOUR_LETTER_FLOAT, s.z),
+        wordF: frac(s.x, s.y, s.z),
+        near: frac(nx2, meshHeightAt(nx2, nz2), nz2),
+    }
 })
 
 // ── #3941 slice 75 — RECAP FLIGHT: the preview, earned ──────────────────────
