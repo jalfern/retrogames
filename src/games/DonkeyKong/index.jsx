@@ -678,22 +678,27 @@ const DonkeyKongGame = () => {
                 ctx.rotate(b.rot)
             }
 
-            // Barrel body
-            ctx.fillStyle = '#c84c0c'
+            // #4593 — the hazard must outrank its stage: on the #d03030 girders
+            // the old #c84c0c body sat ~16 luminance levels from the steel, the
+            // weakest read on screen. Era fix (the 1981 barrel is light tan wood
+            // with dark hoops): tan body, dark outline + hoops + stave, all in
+            // the rotating frame so the roll still reads. Visual-only; gs and
+            // the dice stream are untouched.
+            ctx.fillStyle = '#d88838'
             ctx.beginPath()
             ctx.arc(0, 0, b.w / 2, 0, Math.PI * 2)
             ctx.fill()
 
-            // Barrel bands
-            ctx.strokeStyle = '#ffcc00'
+            // Outline + hoops + stave (dark brown against tan, era palette)
+            ctx.strokeStyle = '#7a3410'
             ctx.lineWidth = 1
             ctx.beginPath()
-            ctx.arc(0, 0, b.w / 2, 0, Math.PI * 2)
+            ctx.arc(0, 0, b.w / 2 - 0.5, 0, Math.PI * 2)
             ctx.stroke()
-            // Cross detail
             ctx.beginPath()
-            ctx.moveTo(-b.w / 3, 0); ctx.lineTo(b.w / 3, 0)
-            ctx.moveTo(0, -b.w / 3); ctx.lineTo(0, b.w / 3)
+            ctx.moveTo(-b.w / 2 + 1, -b.h / 4); ctx.lineTo(b.w / 2 - 1, -b.h / 4)
+            ctx.moveTo(-b.w / 2 + 1, b.h / 4); ctx.lineTo(b.w / 2 - 1, b.h / 4)
+            ctx.moveTo(0, -b.h / 2 + 1); ctx.lineTo(0, b.h / 2 - 1)
             ctx.stroke()
 
             if (ride) {
