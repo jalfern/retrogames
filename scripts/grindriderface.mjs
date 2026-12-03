@@ -1,5 +1,5 @@
 // grindriderface — #4643 THE FACING LAW, ON THE LIVE PAGE.
-// Jon saw the boy riding backwards; grindcheck slice 89 pins the authored axis
+// Jon saw the boy riding backwards; grindcheck slice 90 pins the authored axis
 // (the cap brim) and the compose witness node-side. This leg reads the REAL
 // three.js objects — the head/chest forward axes through the live bone chain
 // and the board's nose axis — and compares them with the sim's velocity

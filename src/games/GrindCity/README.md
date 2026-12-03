@@ -4973,7 +4973,7 @@ by pixel-perfect proof); `pres/view` ≈ 1.5 ms/frame @1× is measured but not
 yet lawed; the lite dpr floor (1.0) still renders above 640×426 CI shots if a
 phone-sized viewport is asked for full quality.
 
-## #4643 slice 89 — the skater faces where he's going
+## #4643 slice 90 — the skater faces where he's going
 
 Jon: "cute boy character — but he's facing the wrong way." The Kenney Mini
 Skate pack authors its skaters **facing +Z** — pinned from the GLBs, not from
