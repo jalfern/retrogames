@@ -764,6 +764,7 @@ export default function RogueGame() {
       {/* Message line */}
       <div style={{
         padding: '1px 6px', flexShrink: 0,
+        paddingRight: 'calc(124px + var(--sar, 0px))', // clear the fixed WATCH pill (112px min + 0.75rem inset)
         color: '#dddd88', fontSize: isMobile ? 11 : 13, lineHeight: '18px',
         overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
       }}>
