@@ -2,11 +2,11 @@
 // sky) is drawn in code, Williams-arcade palette, no assets.
 
 export const PAL = {
-    p1: { knight: '#38b8f8', plume: '#f8f8f8', mount: '#b858f8', wing: '#8828c8', beak: '#f8d800' },
-    p2: { knight: '#58f878', plume: '#f8f8f8', mount: '#28a858', wing: '#187838', beak: '#f8d800' },
-    bounder: { knight: '#f83800', plume: '#f8d800', mount: '#f8a800', wing: '#c06800', beak: '#f8f8f8' },
-    hunter: { knight: '#f8d800', plume: '#f83800', mount: '#a85800', wing: '#783800', beak: '#f8f8f8' },
-    shadow: { knight: '#181818', plume: '#a800cc', mount: '#282850', wing: '#141430', beak: '#a8a8a8' },
+    p1: { knight: '#38b8f8', knightHi: '#c8f0fc', plume: '#f8f8f8', mount: '#b858f8', mountHi: '#ecc8f8', mountDark: '#6830a8', wing: '#8828c8', wingHi: '#b868d8', beak: '#f8d800' },
+    p2: { knight: '#58f878', knightHi: '#c8fad8', plume: '#f8f8f8', mount: '#28a858', mountHi: '#8ce8ae', mountDark: '#145830', wing: '#187838', wingHi: '#3cc070', beak: '#f8d800' },
+    bounder: { knight: '#f83800', knightHi: '#fcc070', plume: '#f8d800', mount: '#f8a800', mountHi: '#fcd860', mountDark: '#804800', wing: '#c06800', wingHi: '#e88018', beak: '#f8f8f8' },
+    hunter: { knight: '#f8d800', knightHi: '#fcff8a', plume: '#f83800', mount: '#a85800', mountHi: '#d8a040', mountDark: '#542a00', wing: '#783800', wingHi: '#a06010', beak: '#f8f8f8' },
+    shadow: { knight: '#181818', knightHi: '#3c3c60', plume: '#a800cc', mount: '#282850', mountHi: '#4a4a80', mountDark: '#121230', wing: '#141430', wingHi: '#2a2a50', beak: '#a8a8a8' },
 }
 
 const SPR = new Map()
@@ -32,38 +32,52 @@ export function riderSprite(kind, frame) {
     return sprite(`rider-${kind}-${frame}`, 40, 44, (g, w, h) => {
         const cx = w / 2
         const cy = h / 2 + 8
-        // wings
-        const wy = frame === 0 ? -8 : frame === 2 ? 4 : -1
-        px(g, cx - 17, cy - 2 + wy * 0.6, 8, 3, p.wing)
-        px(g, cx + 9, cy - 2 + wy * 0.6, 8, 3, p.wing)
-        px(g, cx - 13, cy + wy * 0.9, 6, 3, p.wing)
-        px(g, cx + 7, cy + wy * 0.9, 6, 3, p.wing)
-        px(g, cx - 15, cy - 1 + wy * 0.75, 4, 3, p.wing)
-        px(g, cx + 11, cy - 1 + wy * 0.75, 4, 3, p.wing)
-        // mount body
+        // frames: 0 wings raised, 1 glide, 2 wings lowered (droop)
+        const wy = frame === 0 ? -4 : frame === 2 ? 3 : 0
+        const tipDy = frame === 2 ? 2 : frame === 0 ? -2 : 0
+
+        // wings — hi leading strip + base + tip feathers, all in one band
+        px(g, cx - 10, cy - 3 + wy, 7, 1, p.wingHi)
+        px(g, cx - 15, cy - 2 + wy, 12, 2, p.wing)
+        px(g, cx - 19, cy - 2 + wy + tipDy, 6, 2, p.wing)
+        px(g, cx + 3, cy - 3 + wy, 7, 1, p.wingHi)
+        px(g, cx + 3, cy - 2 + wy, 12, 2, p.wing)
+        px(g, cx + 13, cy - 2 + wy + tipDy, 6, 2, p.wing)
+
+        // mount body — hi shoulder cap + dark belly line
         px(g, cx - 9, cy - 3, 18, 6, p.mount)
-        px(g, cx - 7, cy - 4, 14, 1, p.mount)
-        px(g, cx - 9, cy + 3, 18, 1, p.wing)
+        px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
+        px(g, cx - 9, cy + 2, 18, 1, p.mountDark)
+
         // head + beak (faces travel dir; index.jsx mirrors)
-        px(g, cx + 8, cy - 4, 4, 4, p.mount)
-        px(g, cx + 12, cy - 3, 3, 2, p.beak)
-        px(g, cx + 9, cy - 3, 1, 1, '#000000')
-        // legs / feet
-        px(g, cx - 5, cy + 3, 2, 3, p.wing)
-        px(g, cx + 3, cy + 3, 2, 3, p.wing)
-        // knight torso
-        px(g, cx - 3, cy - 12, 6, 8, p.knight)
-        px(g, cx - 4, cy - 10, 2, 5, p.knight)
-        px(g, cx + 2, cy - 10, 2, 5, p.knight)
-        // helmet + visor + plume
-        px(g, cx - 2, cy - 16, 5, 4, '#c8c8d8')
-        px(g, cx + 1, cy - 15, 2, 2, '#101018')
-        px(g, cx - 2, cy - 18, 1, 3, p.plume)
-        px(g, cx - 3, cy - 19, 2, 2, p.plume)
-        // lance, held high: shaft + tip  (tip ~26 px above centre)
-        px(g, cx + 3, cy - 26, 1, 16, '#e0d8c0')
-        px(g, cx + 2, cy - 30, 3, 4, '#f8f8f8')
-        px(g, cx + 3, cy - 31, 1, 2, '#f8f8f8')
+        px(g, cx + 7, cy - 5, 5, 5, p.mount)
+        px(g, cx + 7, cy - 5, 5, 1, p.mountHi)
+        px(g, cx + 8, cy - 4, 2, 2, '#101018')
+        px(g, cx + 11, cy - 3, 4, 1, p.beak)
+        px(g, cx + 12, cy - 2, 3, 2, p.beak)
+
+        // legs + feet
+        px(g, cx - 5, cy + 3, 2, 4, p.wing)
+        px(g, cx - 5, cy + 5, 2, 2, p.mountDark)
+        px(g, cx + 3, cy + 3, 2, 4, p.wing)
+        px(g, cx + 3, cy + 5, 2, 2, p.mountDark)
+
+        // knight torso with shoulder highlight
+        px(g, cx - 4, cy - 13, 7, 10, p.knight)
+        px(g, cx - 4, cy - 13, 7, 2, p.knightHi)
+
+        // helmet + hi cap + visor; plume trailed back as a thin ribbon
+        px(g, cx - 1, cy - 18, 6, 5, '#c8c8d8')
+        px(g, cx - 1, cy - 18, 6, 1, '#e8e8f8')
+        px(g, cx + 3, cy - 16, 2, 2, '#101018')
+        px(g, cx - 3, cy - 20, 2, 1, p.plume)
+        px(g, cx - 4, cy - 19, 3, 1, p.plume)
+        px(g, cx - 5, cy - 18, 2, 1, p.plume)
+
+        // lance, held high in front of the knight: thin white spearhead + hi shaft
+        px(g, cx + 6, cy - 30, 2, 4, '#f8f8f8')
+        px(g, cx + 6, cy - 26, 2, 18, '#e0d8c0')
+        px(g, cx + 6, cy - 26, 1, 18, '#f8f4e0')
     })
 }
 
