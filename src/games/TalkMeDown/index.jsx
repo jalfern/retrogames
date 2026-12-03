@@ -951,10 +951,8 @@ export default function TalkMeDown() {
                 if (now - msgAtRef.current > 2600) { msgAtRef.current = now; msgIdxRef.current = (msgIdxRef.current + 1) % ATTRACT_MSGS.length }
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#7dffb0'
                 g.fillText(ATTRACT_MSGS[msgIdxRef.current], (ART.W - ATTRACT_MSGS[msgIdxRef.current].length * 9) / 2, 178)
-                if (!net.active && tick % 60 < 36) {
-                    g.fillStyle = '#fff'
-                    g.fillText('ANY KEY / TAP', 250, 260)
-                }
+                // The blinking start cue lives in the HTML copy stack below —
+                // one message layer, never canvas + HTML stacked on the same band.
             } else if (screenRef.current === 'select') {
                 const a = attractRef.current
                 // the seat-pick menu never invents an empty frame — the demo
@@ -1367,14 +1365,17 @@ export default function TalkMeDown() {
                 boot (#1656's own note): Space lands in a run from SELECT, so Y
                 banks a pending seat at attract/select and startPlay seats it —
                 one tap still starts the run AND watches the proven route. */}
+            {/* #4564 — ONE message layer at attract: the copy stack rides the
+                flow (pb-24 on the overlay, no % float) so the pill can never
+                cross the copy at any viewport; the overlay passes taps through,
+                the pill stays interactive on its own. The canvas blink is gone
+                (one layer). #1637 WATCH */}
             {screen === 'attract' && !netUi && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
-            )}
-            {screen === 'attract' && !netUi && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '19%' }}>
-                    <div className="font-mono text-xs tracking-widest text-emerald-200/70">{WATCH_ATTRACT_HINT}</div>
+                <div className="absolute inset-0 z-[70] flex flex-col items-center justify-end pb-24 pointer-events-none">
+                    <span className="font-mono text-sm font-bold tracking-widest text-white animate-pulse">ANY KEY / TAP</span>
+                    <span className="mt-1 font-mono text-xs tracking-widest text-emerald-200/70">{WATCH_ATTRACT_HINT}</span>
+                    {/* #4564 watch-in-flow */}
+                    {screen === 'attract' && !netUi && <AttractWatchButton className="mt-1.5" />}
                 </div>
             )}
             {/* #3950: the old viewport offset (bottom 12.5rem, left .75rem — the
