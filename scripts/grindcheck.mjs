@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -61,7 +61,8 @@ if (MUTI > -1 && !MUT) {
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
         'rosterlie', 'callhome', 'paintfixed', 'paintdrift', 'yawfixed', 'yawflip', 'yaworder', 'yawdrift', 'arcflat', 'arcreverse',
-        'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind']
+        'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
+        'dollydead', 'blipdeaf']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -8321,6 +8322,94 @@ const WORDS62 = {
         && !simRaw73.includes('tourFrameAt') && !simRaw73.includes('TOUR_LOOK_LIFT') && !simRaw73.includes('tourFeatK'))
 }
 
+// ── #3941 slice 81 / #4587 — TOUR MARGIN: the flyover breathes ───────────────
+// The stance fix (#4566) alone left the plate's NEAR edge hanging 0.07 under
+// the frame line at dwells (nominal corners 0.85–0.89). THPS2 eases BACK on
+// the beat: the fly leg now brakes onto the dollied pose (retreat TOUR_DOLLY
+// m along the subject→view axis), the dwell HOLDS it wide, and the arrival
+// edge cuts pos+look to the composed shot (the drive caught the look-settle
+// smear dragging the edge to 0.98–1.28 for a beat after arrivals). The recap
+// flight breathes the same. #4587 banks it: TOUR_EDGE_TARGET tightens
+// 0.93 -> 0.87 (above, slice-75 audit re-pointed at the breathed pose) and
+// the shipped #4566 voice ladder is KEPT — the preview already sounds every
+// stop (stop 1 at arm, one rising triangle per arrival); nothing re-points it.
+// Node legislates the margin from the pure table — near-edge projection at
+// both pose endpoints + gain — plus the wiring scan; grindarcdrive legs
+// measure the REAL camera (near fracs, dolly rise) and the portrait viewport.
+{
+    const parkRaw77 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const pSrc77 = MUT === 'dollydead'
+        ? parkRaw77.replace('export const TOUR_DOLLY = 2.6', 'export const TOUR_DOLLY = 0.0')
+        : parkRaw77
+    const PN77 = pSrc77 === parkRaw77
+        ? { tourPathAt, tourFrameAt, meshHeightAt, HALF_PLATE, TOUR_DOLLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc77).toString('base64'))
+    // independent near-edge re-derivation: retreat the pose by `dolly` along
+    // the unit station→view axis, project the crane-facing plate end seated on
+    // the DRAWN mesh — a helper that quietly lies about the near edge (wrong
+    // height, wrong axis, no seat) reads red even while letters/words hold.
+    const projNear77 = (s, dolly, fovDeg = 82) => {
+        let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+        const rd = Math.hypot(rx, ry, rz) || 1
+        const cx = s.cx + rx / rd * dolly, cy = s.cy + ry / rd * dolly, cz = s.cz + rz / rd * dolly
+        let fx = s.x - cx, fy = s.y + PN77.TOUR_LOOK_LIFT - cy, fz = s.z - cz
+        const fd = Math.hypot(fx, fy, fz) || 1
+        fx /= fd; fy /= fd; fz /= fd
+        let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
+        const ud = Math.hypot(ux, uy, uz) || 1
+        ux /= ud; uy /= ud; uz /= ud
+        const hx = s.cx - s.x, hz = s.cz - s.z
+        const hd = Math.hypot(hx, hz) || 1
+        const nx = s.x + hx / hd * PN77.HALF_PLATE, nz = s.z + hz / hd * PN77.HALF_PLATE
+        const vx = nx - cx, vy = PN77.meshHeightAt(nx, nz) - cy, vz = nz - cz
+        const fwd = vx * fx + vy * fy + vz * fz
+        const upv = vx * ux + vy * uy + vz * uz
+        return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
+    }
+    ok('#3941 slice 81 the dwell buys REAL margin (#4587): over seeds 0..23 × all five stops the near edge sits 0.80–0.93 of screen height at the nominal pose (the measured graze), retreats to ≤ 0.85 at TOUR_DOLLY (≥ 0.15 of clean bottom frame for shake, rig slide and phone chrome) and gains ≥ 0.05 at EVERY stop — while the dollied letter stays low-third (0.62–0.72) under the title column and above its word (word ≤ 0.76) — and every near frac matches an independent re-derivation from the stop table + the drawn mesh — the preview plate never clips the bottom frame line',
+        PN77.TOUR_DOLLY > 1.8 && PN77.TOUR_DOLLY < 3.2 && PN77.HALF_PLATE > 0.3 && PN77.HALF_PLATE < 0.6
+        && Array.from({ length: 24 }, (_, sd) => {
+            const A = PN77.tourFrameAt(sd), B = PN77.tourFrameAt(sd, 82, PN77.TOUR_DOLLY), T = PN77.tourPathAt(sd)
+            return A.length === 5 && A.every((f, j) => {
+                const g = A[j].near - B[j].near
+                return A[j].near >= 0.80 && A[j].near <= 0.93
+                    && B[j].near <= 0.85 && B[j].near > 0.60 && g >= 0.05
+                    && B[j].letter >= 0.62 && B[j].letter <= 0.72
+                    && B[j].wordF > B[j].letter && B[j].wordF <= 0.76
+                    && Math.abs(A[j].near - projNear77(T[j], 0)) < 1e-9
+                    && Math.abs(B[j].near - projNear77(T[j], PN77.TOUR_DOLLY)) < 1e-9
+            })
+        }).every(Boolean),
+        `dolly=${PN77.TOUR_DOLLY}`)
+    ok('#3941 slice 81 the breath is honest seed math: tourFrameAt stays k = S-K-A-T-E / roster words at any dolly depth, byte-deterministic across calls and seed+3 (a replayed seed breathes the same), and dolly=0 answers the slice-73 nominal (letter 0.707 ± ε, word 0.757 ± ε) — the new axis changes the pose, never the station law',
+        Array.from({ length: 24 }, (_, sd) => {
+            const F = PN77.tourFrameAt(sd), Fd = PN77.tourFrameAt(sd, 82, PN77.TOUR_DOLLY), T = PN77.tourPathAt(sd)
+            return F.every((f, j) => f.k === 'SKATE'[j] && f.k === T[j].k)
+                && Fd.every((f, j) => f.k === 'SKATE'[j] && f.word === F[j].word)
+                && JSON.stringify(PN77.tourFrameAt(sd)) === JSON.stringify(F)
+                && JSON.stringify(PN77.tourFrameAt(sd + 3)) === JSON.stringify(F)
+                && F.every((f) => Math.abs(f.letter - 0.707) < 0.01 && Math.abs(f.wordF - 0.757) < 0.01)
+        }).every(Boolean))
+    const cabRaw77 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cab77 = MUT === 'blipdeaf'
+        ? cabRaw77.replace('tourI = i72; tourKickT = KICK_T; tourBlip(i72)', 'tourI = i72; tourKickT = KICK_T')
+        : cabRaw77
+    const simRaw77 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#3941 slice 81 the cabinet breathes, and the sim never hears: the dwell HOLDS the breathed pose (station→view axis at TOUR_DOLLY, subject-relative), the fly leg eases between the two breathed poses (continuous across both segment edges), the arrival edge cuts pos AND look to the composed shot (the beat is its own frame — the settle smear was what dragged the plate edge down after arrival), armTour resets the dolly per plaza arm and the recap flight resets it per arm and breathes through the same code path (its hook reports it), the preview keeps the #4566 voice ladder — tourBlip(0) names stop 1 at the arm and tourBlip(i72) rings every arrival, counted in tourBlips — the hook reports dolly/near/cardPx/fov beside the slice-72/73 fields — and sim.js never mentions TOUR_DOLLY, tourDolly or flightDolly, so both pins stay byte-identical',
+        cab77.includes('dAx /= dAd; dAy /= dAd; dAz /= dAd')
+        && cab77.includes('a72.cx + dAx * TOUR_DOLLY, a72.cy + dAy * TOUR_DOLLY, a72.cz + dAz * TOUR_DOLLY')
+        && cab77.includes('axP + (bxP - axP) * e72')
+        && cab77.includes('if (tArr72) { camPos.copy(tP72); camLook.copy(tL72) }')
+        && cab77.includes('tourDwell = 1; tourDolly = 0; tourLive = true; tourBlip(0)')
+        && cab77.includes('flightDwell = 1; flightDolly = 0')
+        && cab77.includes('tourI = i72; tourKickT = KICK_T; tourBlip(i72)')
+        && cab77.includes('dolly: Math.round(tourDolly * 100) / 100,')
+        && cab77.includes('dolly: Math.round(flightDolly * 100) / 100,')
+        && cab77.includes('near: tourStops ?')
+        && cab77.includes('cardPx:')
+        && !simRaw77.includes('TOUR_DOLLY') && !simRaw77.includes('tourDolly') && !simRaw77.includes('flightDolly'))
+}
+
 // ── #4555 polish — DWELL MARGIN, BLIPS, CLEAN SHOT: the tour reads clean ───
 // The polish pass measured the REAL camera at dwells: before the fix the
 // plate's near corner kissed or buried the bottom frame line (up to 1.46 of
@@ -8339,12 +8428,15 @@ const WORDS62 = {
         ? parkRaw75.replace('dx = -Math.sin(Y[j]); dz = -Math.cos(Y[j])', 'dx = Math.sin(Y[j]); dz = Math.cos(Y[j])')
         : parkRaw75
     const PN75 = pSrc75 === parkRaw75
-        ? { tourPathAt, lettersAt, SESSIONS, SADDLE_YAWS, parkHeight, meshHeightAt, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_LOOK_LIFT, PLATE_HW, PLATE_HH, SEAT_CLEAR, TOUR_EDGE_TARGET }
+        ? { tourPathAt, lettersAt, SESSIONS, SADDLE_YAWS, parkHeight, meshHeightAt, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_LOOK_LIFT, PLATE_HW, PLATE_HH, SEAT_CLEAR, TOUR_EDGE_TARGET, TOUR_DOLLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc75).toString('base64'))
     // independent margin audit: seat the four plate corners (builder's own
-    // half-extents), project the worst through the LIVE dwell basis, and hold
-    // every stop clear of TOUR_EDGE_TARGET — agreement with the browser leg
-    // (real camera, all 8 seeds) is a real proof, not a tautology.
+    // half-extents), project the worst through the LIVE dwell basis at the
+    // BREATHED pose (#4587: the crane dwells on the dollied pose — retreat
+    // TOUR_DOLLY m out the station→view axis, the same rule park.tourFrameAt
+    // and index.jsx apply), and hold every stop clear of TOUR_EDGE_TARGET —
+    // agreement with the browser leg (real camera, all seeds) is a real
+    // proof, not a tautology.
     let marginOk = true, tight75 = -9, upright75 = true
     const tan75 = Math.tan((82 * Math.PI) / 360)
     for (let sd = 0; sd < 24; sd++) {
@@ -8353,7 +8445,12 @@ const WORDS62 = {
         for (let j = 0; j < 5; j++) {
             const s = T75[j]
             const c = Math.cos(Y[j]), si = Math.sin(Y[j])
-            let fx = s.x - s.cx, fy = s.y + PN75.TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+            // the BREATHED dwell pose: nominal camera retreated along the unit
+            // station→view axis by TOUR_DOLLY (what the dwell actually holds)
+            let rx75 = s.cx - s.x, ry75 = s.cy - s.y, rz75 = s.cz - s.z
+            const rd75 = Math.hypot(rx75, ry75, rz75) || 1
+            const bcx = s.cx + rx75 / rd75 * PN75.TOUR_DOLLY, bcy = s.cy + ry75 / rd75 * PN75.TOUR_DOLLY, bcz = s.cz + rz75 / rd75 * PN75.TOUR_DOLLY
+            let fx = s.x - bcx, fy = s.y + PN75.TOUR_LOOK_LIFT - bcy, fz = s.z - bcz
             const fd = Math.hypot(fx, fy, fz); fx /= fd; fy /= fd; fz /= fd
             let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
             const ud = Math.hypot(ux, uy, uz); ux /= ud; uy /= ud; uz /= ud
@@ -8361,7 +8458,7 @@ const WORDS62 = {
             for (const [lx, lz] of [[-PN75.PLATE_HW, -PN75.PLATE_HH], [PN75.PLATE_HW, -PN75.PLATE_HH], [-PN75.PLATE_HW, PN75.PLATE_HH], [PN75.PLATE_HW, PN75.PLATE_HH]]) {
                 const wx = s.x + lx * c + lz * si, wz = s.z - lx * si + lz * c
                 const wy = PN75.meshHeightAt(wx, wz) + PN75.SEAT_CLEAR
-                const vx = wx - s.cx, vy = wy - s.cy, vz = wz - s.cz
+                const vx = wx - bcx, vy = wy - bcy, vz = wz - bcz
                 e75 = Math.max(e75, (1 - (vx * ux + vy * uy + vz * uz) / (tan75 * (vx * fx + vy * fy + vz * fz))) / 2)
             }
             // orientation through the SAME live basis: the baked text-top runs
@@ -8372,7 +8469,7 @@ const WORDS62 = {
             const fr75 = (lx75, lz75) => {
                 const wx = s.x + lx75 * c + lz75 * si, wz = s.z - lx75 * si + lz75 * c
                 const wy = PN75.meshHeightAt(wx, wz) + PN75.SEAT_CLEAR
-                const vx = wx - s.cx, vy = wy - s.cy, vz = wz - s.cz
+                const vx = wx - bcx, vy = wy - bcy, vz = wz - bcz
                 return (1 - (vx * ux + vy * uy + vz * uz) / (tan75 * (vx * fx + vy * fy + vz * fz))) / 2
             }
             if (!(fr75(0, -PN75.PLATE_HH) - fr75(0, PN75.PLATE_HH) > 0.01)) upright75 = false
@@ -8380,7 +8477,7 @@ const WORDS62 = {
             if (e75 > PN75.TOUR_EDGE_TARGET + 1e-6) marginOk = false
         }
     }
-    ok('#4555 the dwell keeps its margin and reads upright: over seeds 0..23 every stop\'s seated plate corners (the builder\'s own 2.4x0.9 m extents), projected through the LIVE dwell basis, stay at or above 0.93 of viewport height (TARGET 0.93 keeps 7 % of frame clear of the cut; measured worst on this rig ' + tight75.toFixed(3) + ' — pre-pass the blind-side stance ran 0.89-1.46 and buried the paint at every arc stop) — the near edge NEVER breaks the frame line — and the plate reads UPRIGHT through that same basis (foot-edge frac exceeds text-top frac at every stop, so a crane flipped to the blind side is a FAIL here, not just a wrong-angle look)',
+    ok('#4555/#4587 the dwell keeps its margin and reads upright: over seeds 0..23 every stop\'s seated plate corners (the builder\'s own 2.4x0.9 m extents), projected through the LIVE dwell basis at the BREATHED pose (nominal + TOUR_DOLLY out the station→view axis — what the dwell holds since #4587), stay at or above ' + PN75.TOUR_EDGE_TARGET + ' of viewport height (TARGET tightened 0.93 -> 0.87: the breath buys the depth, so the law banks it — measured worst on this rig ' + tight75.toFixed(3) + '; pre-pass the blind-side stance ran 0.89-1.46 and buried the paint at every arc stop) — the near edge NEVER breaks the frame line — and the plate reads UPRIGHT through that same basis (foot-edge frac exceeds text-top frac at every stop, so a crane flipped to the blind side is a FAIL here, not just a wrong-angle look)',
         marginOk && upright75)
     const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')

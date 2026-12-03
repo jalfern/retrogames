@@ -21,7 +21,7 @@
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
-import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt } from '../src/games/GrindCity/park.js'
+import { deckWordsAt, parkHeight, SESSIONS, ARC_D, tourPathAt, lettersAt, TOUR_DOLLY, TOUR_EDGE_TARGET } from '../src/games/GrindCity/park.js'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 const r = new Report('grindarcdrive')
@@ -315,12 +315,19 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         const localP = s.t - s.i * segT
         if (s.dwell === 1 && localP > 0.42) {
             const stop = tourPathAt(s.seed)[s.i]
-            if (Math.hypot(c.x - stop.cx, c.y - stop.cy, c.z - stop.cz) > 1.6) nearOK = false
+            // slice 77 / #4587 re-anchor: the settled dwell stands on the
+            // BREATHED pose (nominal + TOUR_DOLLY out the station→view axis).
+            // Measure there and the tolerance tightens 1.6 → 0.3 m — a stricter
+            // law than before, with the designed breath subtracted.
+            let ux = stop.cx - stop.x, uy = stop.cy - stop.y, uz = stop.cz - stop.z
+            const ud = Math.hypot(ux, uy, uz) || 1
+            const bxp = stop.cx + ux / ud * TOUR_DOLLY, byp = stop.cy + uy / ud * TOUR_DOLLY, bzp = stop.cz + uz / ud * TOUR_DOLLY
+            if (Math.hypot(c.x - bxp, c.y - byp, c.z - bzp) > 0.3) nearOK = false
         }
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
     }
-    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 1.6 m of the table viewpoint, and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
+    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-81 re-anchor: nominal + TOUR_DOLLY out the station→view axis — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
         names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
         `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
 }
@@ -718,6 +725,116 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         cNew.ticks === 0 && cNew.tickTok === null, `ticks=${cNew.ticks} tok=${cNew.tickTok}`)
     await page.evaluate(() => { cancelAnimationFrame(window.__gc76.raf); window.__gc76 = null })
 
+// #3941 slice 81 / #4587 — TOUR MARGIN + VOICE (#4555 items 1,2,3,5), legs 28–31.
+// 28) the REAL camera breathes: the dolly rises 0→1 across each fly leg and
+//     the plate NEAR edge settles at ≤ 0.87 of frame height, always below its
+//     card (the new TOUR_EDGE_TARGET, measured on the lens that ships);
+// 29) the preview keeps its #4566 voice: stop 1 is named by the arm rung and
+//     every arrival after it rings exactly once (blip == stop index + 1, no
+//     chatter — the shipped ladder, counted);
+// 30) the very first input is never swallowed (#4555 item 3): Space on the
+//     earliest driver-observable armed frame lands on play with the tour dead;
+// 31) phone portrait 375×667 (#4555 items 2+6): the dwelling card stays
+//     ≥ 40 px tall, ≥ 0.15 of screen clear of the title column, near ≤ 0.90.
+{
+    await page.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await page.evaluate(() => {
+        const A = { stops: {}, raf: 0, blipAt1: null, last: null, flyDmin: 9, flyDmax: -9 }
+        window.__gc77 = A
+        const step = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.near && t.frame) {
+                if (t.dwell === 0) { A.flyDmin = Math.min(A.flyDmin, t.dolly); A.flyDmax = Math.max(A.flyDmax, t.dolly) }
+                if (t.dwell === 1) {
+                    if (t.i === 0 && A.blipAt1 === null) A.blipAt1 = t.blip
+                    A.last = [t.i, t.blip]
+                    const rec = (A.stops[t.i] = A.stops[t.i] || { dmin: 9, dmax: -9, nmin: 9, nmax: -9, gmin: 9, fmax: 0 })
+                    rec.dmin = Math.min(rec.dmin, t.dolly); rec.dmax = Math.max(rec.dmax, t.dolly)
+                    rec.fmax = Math.max(rec.fmax, t.fov || 0)
+                    const nf = t.near[t.i], lf = t.frame[t.i]
+                    rec.nmin = Math.min(rec.nmin, nf); rec.nmax = Math.max(rec.nmax, nf)
+                    rec.gmin = Math.min(rec.gmin, nf - lf)
+                }
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await page.waitForFunction(() => Object.keys(window.__gc77.stops).length >= 4, { timeout: 90000 }).catch(() => {})
+    const B = await page.evaluate(() => { const { raf, ...R } = window.__gc77; return R })
+    const vs77 = Object.entries(B.stops).filter(([, r]) => r.dmax >= 0.9)   // dwells sampled on the breathed-wide hold
+    r.check('#3941 slice 81 the real camera buys bottom margin (#4587): the fly leg sweeps dolly 0→1 (the brake), every visited dwell HOLDS the breathed pose (dolly === 1), and on the lens that ships the plate near edge never passes 0.87 of viewport height across the whole dwell — arrival included (the beat cut lands the composed frame) — sitting ≥ 0.02 BELOW the letter card it frames (measured max near ' + vs77.map(([, r]) => r.nmax.toFixed(2)).join(' ') + ')',
+        Object.keys(B.stops).length >= 4 && vs77.length >= 3 && B.flyDmin <= 0.3 && B.flyDmax >= 0.8
+        && vs77.every(([, r]) => r.nmax <= 0.87 && r.gmin >= 0.02 && r.dmin >= 0.9),
+        Object.entries(B.stops).map(([i, r]) => `#${i}d${r.dmin.toFixed(2)}-${r.dmax.toFixed(2)}n${r.nmax.toFixed(2)}g${r.gmin.toFixed(2)}f${r.fmax.toFixed(1)}`).join(' ') + ` fly=${B.flyDmin.toFixed(2)}-${B.flyDmax.toFixed(2)}`)
+    // the composed dwell shot (slice-72 lesson: a screenshot IS the test):
+    // park the shutter on the in-page edge at full breath, end of a beat.
+    await page.evaluate(() => new Promise((res) => {
+        const tick = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.dolly >= 0.92) res(true); else requestAnimationFrame(tick)
+        }
+        tick()
+    }).catch(() => false))
+    await page.screenshot({ path: '/tmp/forge/grindarc-tour77-dwell.png' })
+    // leg 29 — the voice: the ladder rings stop 1 at the arm and one rising
+    // triangle per arrival; the counter tracks the stop index exactly.
+    r.check('#3941 slice 81 the preview sounds its stops (#4555 item 5): the arm rung names stop 1 (blip === 1 during the opening dwell, per the shipped #4566 ladder) and after at least three arrivals the counter equals the stop index + 1 exactly — one rising triangle per hand-off, none double-tapped',
+        B.blipAt1 === 1 && Array.isArray(B.last) && B.last[1] === B.last[0] + 1 && B.last[0] >= 3,
+        `first=${B.blipAt1} last=${JSON.stringify(B.last)}`)
+}
+// leg 30 — the opening flash swallows nothing: Space the instant the driver can
+// observe the armed tour (first rAF after mount, inside the cut-in beat).
+{
+    await page.goto(`${BASE}?seed=5`, { waitUntil: 'load' })
+    const t30 = await page.evaluate(() => new Promise((res) => {
+        const tick = () => {
+            const g = window.__grindTest
+            if (g && g.tour && g.tour().on) res(g.tour().t); else requestAnimationFrame(tick)
+        }
+        tick()
+    }))
+    await page.keyboard.press('Space')
+    const ok30 = await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 }).then(() => true).catch(() => false)
+    const s30 = await page.evaluate(() => ({ on: window.__grindTest.tour().on, scr: window.__grindTest.state().screen }))
+    r.check('#3941 slice 81 the first frame answers (#4555 item 3): Space on the earliest driver-observable armed frame (card-clock t ≤ 0.35, inside the opening hard-cut beat) still drops in — screen play, tour dead, nothing swallowed at the very start of the attract',
+        ok30 && !s30.on && t30 <= 0.35, `t=${t30} scr=${s30.scr} on=${s30.on}`)
+}
+// leg 31 — phone portrait: the tour reads at 375×667 (its own page; the
+// showcase shots below keep the driver's viewport).
+{
+    const p2 = await browser.newPage()
+    p2.on('pageerror', () => { pageErrors++ })
+    await p2.setViewportSize({ width: 375, height: 667 })
+    await p2.goto(`${BASE}?seed=3`, { waitUntil: 'load' })
+    await p2.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
+    await p2.evaluate(() => {
+        const A = { minGap: 9, minPx: 99999, maxNear: -9, samples: 0, raf: 0 }
+        window.__gp77 = A
+        const step = () => {
+            const t = window.__grindTest && window.__grindTest.tour && window.__grindTest.tour()
+            if (t && t.on && t.dwell === 1 && t.near && t.frame && t.cardPx > 0) {
+                const el = document.querySelector('[data-q="attract-title"]')
+                const bottom = el ? el.getBoundingClientRect().bottom / window.innerHeight : 0
+                A.minGap = Math.min(A.minGap, t.frame[t.i] - bottom)
+                A.minPx = Math.min(A.minPx, t.cardPx)
+                A.maxNear = Math.max(A.maxNear, t.near[t.i])
+                A.samples++
+            }
+            A.raf = requestAnimationFrame(step)
+        }
+        A.raf = requestAnimationFrame(step)
+    })
+    await p2.waitForFunction(() => !window.__grindTest.tour().on || window.__gp77.samples >= 150, { timeout: 90000 }).catch(() => {})
+    const P = await p2.evaluate(() => { cancelAnimationFrame(window.__gp77.raf); const { raf, ...R } = window.__gp77; return R })
+    await p2.screenshot({ path: '/tmp/forge/grindarc-tour77-portrait.png' })
+    await p2.close()
+    r.check('#3941 slice 81 the tour reads on a phone (#4555 items 2+6): at 375×667 every settled dwell holds the dwelling letter card ≥ 40 px tall (findable against the concrete), keeps ≥ 0.15 of screen height clear below the attract title column, and the plate near edge never drops under 0.90 of the frame (measured card ≥ minPx px, gap ≥ +minGap, near ≤ maxNear)',
+        P.samples >= 40 && P.minPx >= 40 && P.minGap >= 0.15 && P.maxNear <= 0.90,
+        `card≥${P.minPx}px gap≥${P.minGap.toFixed(2)} near≤${P.maxNear.toFixed(2)} samples=${P.samples}`)
+}
+
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
 
 // showcase plates for the human eye: reload seed 7 so every word is crisp
@@ -754,8 +871,8 @@ await page.keyboard.press('Space')
     const worstE = allE.length ? Math.max(...allE) : 9
     const bl = Object.values(per45).flatMap((v) => v.b)
     const blipOk = bl.length >= 20 && bl.every(([i, n]) => n === i + 1)
-    r.check('#4555 dwells never bury the paint: over fresh-load flights on all 8 seeds every settled dwell holds the dwelled plate\'s near corner at or above 0.93 of viewport height — TARGET, the very line the Node law legislates, measured through the REAL camera (pre-pass the blind-side stance ran 0.89–1.46 and cut the paint at every arc stop) — and every dwell arrival has rung its blip (blip == stop+1 up the five-stop ladder)',
-        allE.length >= 30 && worstE <= 0.931 && blipOk,
+    r.check('#4555/#4587 dwells never bury the paint: over fresh-load flights on all 8 seeds every settled dwell holds the dwelled plate\'s near corner from passing 0.87 of viewport height — TOUR_EDGE_TARGET, the very line the Node law legislates (tightened 0.93 -> 0.87 since #4587: the dwell BREATHES out TOUR_DOLLY, and the breath buys the depth), measured through the REAL camera (pre-pass the blind-side stance ran 0.89–1.46 and cut the paint at every arc stop) — and every dwell arrival has rung its blip (blip == stop+1 up the five-stop ladder)',
+        allE.length >= 30 && worstE <= TOUR_EDGE_TARGET + 0.001 && blipOk,
         `worst=${worstE.toFixed(3)} blips=${bl.length}/${bl.filter(([, n], k) => n === k % 5 + 1).length}`)
 }
 {

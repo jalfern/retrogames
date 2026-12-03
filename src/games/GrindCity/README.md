@@ -4422,3 +4422,49 @@ competition) + K↔GAP_LIP point-share swap.
   and says so); the arrow chip and the letter can still visually stack on
   FOOT seeds within the r1.5 pickup, 0.5 m apart at pop speed reads close on a
   phone.
+
+### Slice 81 — BREATHE THE DWELL (dwell margin ≤0.87, #4587)
+
+The banked branch `forge/grind-city-polish` (closed PR #4579) held a verified
+deeper variant of the #4555 dwell fix; #4587 called for rebasing it onto main,
+keeping #4566's traffic-side stance and blip ladder and re-applying the dolly,
+the cut and the laws on top. That is exactly what landed.
+
+- **Brake / hold / cut.** `park.TOUR_DOLLY = 2.6` m: the fly leg eases onto a
+  BREATHED pose (retreat along the unit station→view axis — subject-relative,
+  stance-agnostic), the dwell HOLDS it wide, and the stop-index edge snaps
+  pos+look to the composed frame (the beat is its own shot; the look-settle lag
+  was dragging the plate edge toward the bottom line for a beat after arrivals).
+  The recap flight breathes through the same code path. Live measurement on the
+  lens that ships: near edge 0.75–0.79 per dwell stop (was 0.85–0.89 static,
+  0.98–1.28 smeared), all-seed worst corner 0.780 → `TOUR_EDGE_TARGET`
+  tightens **0.93 → 0.87** and the slice-75 corner audit re-points at the
+  breathed pose (node worst 0.772).
+- **Voice kept, not re-pointed.** The branch predated #4566: the preview
+  already sounds its stops with the ladder (`tourBlip(0)` names stop 1 at the
+  arm, `tourBlip(i72)` rings every arrival, `blip == stop index + 1` counted)
+  — the shipped mechanism wins, per #4587's "keep #4566's stance + blips".
+- **Hook**: tour gains `dolly/near/cardPx/fov`; flight gains `dolly`.
+  `near` projects HALF_PLATE m of ribbon seated on `meshHeightAt`; `cardPx` is
+  the dwelling card's projected height in REAL pixels — findability is pixels,
+  not fractions.
+- **The mesh lesson, banked**: the station row's y is the CARD height; the paint
+  deck sits ~1.1 m lower. Every framing law seats subjects on `meshHeightAt`,
+  never on the row — slice-73's 0.757 word frac was a phantom plane until this
+  slice said so out loud. And once a pose is DEFINED, tolerance follows:
+  leg-15 tightened 1.6 → 0.3 m around the breathed pose.
+- **Harness**: grindcheck ALL GREEN +3 MARGIN81 laws (near bands + gain ≥ 0.05
+  every stop + independent re-derivation off the table and the drawn mesh;
+  determinism + dolly=0 answers slice-73's nominal; cabinet breath/cut/wiring +
+  sim purity), the slice-75 audit re-targeted at 0.87, mutants `dollydead`
+  (TOUR_DOLLY→0) and `blipdeaf` (arrival rung removed) each caught 1/1.
+  grindarcdrive 38/38, zero page errors, incl. the folded-in first-frame
+  Space-drop leg (t=0 answers), the 375×667 portrait leg (card ≥ 50 px, title
+  gap ≥ 0.25, near ≤ 0.79) and the re-anchored leg 15.
+- **Pins**: witness 19530/t1035, searched 33594/t2894, RIM 18970/t1238 — all
+  byte-standing (presentation-only change; the sim never sees the dolly).
+
+Honest gap left: the fly leg is a linear glide between composed frames; the
+original THPS2 preview curves its crane path between beats (banked for the
+next polish pass, with dwell-time per seed — longer dwells on arc stops where
+the word lands late).
