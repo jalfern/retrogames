@@ -80,3 +80,12 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   between recorded ticks; a replay that advanced "on clear" desynced by two
   no-op ticks the autopilot pushed after its own carrot grab. Reproducing
   the solve means reproducing the planner's bookkeeping, not just the physics.
+
+- **CLOSED by #4665:** ~~the attract WATCH pill pinned at shell-relative
+  `bottom:'24%'` sat over the demo's lower-center exactly where the autopilot
+  climber walks — the showcase moment was half-covered at 390×667.~~ The pill
+  rides the bottom-right gutter now (`right-3 bottom-3`, corner gutter inside
+  the viewport — the demo route never leaves the left floor, the shaft band
+  and the shelf, so the empty floor is well right of the massif). `watchphonecheck`
+  carries the named override pin. No sim, no mechanics, no game-behaviour
+  change.
