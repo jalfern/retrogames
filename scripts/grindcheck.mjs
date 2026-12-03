@@ -7890,9 +7890,9 @@ const WORDS62 = {
     const art67 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const simRaw67 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('#3941 slice 67 the bend is view-side seed math: the cabinet fans the plate through arcWordGeometry(W.arc…) and re-poses only when the seed changes, the plate starts as the flat ribbon (buildDeckWords), the drive hook reads the table (deckPaint exposes arc), and sim.js never mentions SADDLE_ARCS or the ribbon — witness 19530/t1035 re-driven above byte-standing, so the whole change is how the paint BENDS at the moment you ride it, never what the physics pays',
-        cab67.includes('arcWordGeometry(W.arc.map') && cab67.includes('d.seed !== vst.seed')
+        cab67.includes('resampleDevs(W.arc.map') && cab67.includes('d.seed !== vst.seed')
         && cab67.includes('arc: A67[j].arc')
-        && art67.includes('export function arcWordGeometry') && art67.includes('arcWordGeometry([0, 0, 0, 0, 0])')
+        && art67.includes('export function arcWordGeometry') && art67.includes('arcWordGeometry(resampleDevs([0, 0, 0, 0, 0]))')
         && !simRaw67.includes('SADDLE_ARCS') && !simRaw67.includes('arcWordGeometry'))
 }
 
@@ -8007,6 +8007,101 @@ const WORDS62 = {
             return Math.abs(A.work - B.work) < 1e-12
         })
         && PN68.wordSeatDy(PN68.deckWordsAt(7)[0], 0.7, -0.3) === PN68.wordSeatDy(PN68.deckWordsAt(7)[0], 0.7, -0.3))
+}
+
+// ── #3941 slice 70 — SMOOTH THE RIBBON: measure first, then subdivide ──────
+// The ladder asked whether the 0.08 rad row steps read as facets on phones.
+// Measured before choosing (rule 8): the five MEASURED headings step up to
+// 0.0783 rad between stations, and the plate's DRAWN boundary — a polyline
+// jointed at every row — turned up to 5.25° at a joint with 9.1 mm sag off
+// its neighbour-chords. On a DPR-2 phone (844 CSS px, fov 72°) that is ≈2.1
+// device px of dog-leg at the 5 m distance a rider watches a word, 1.5 px at
+// 7 m — visible on the high-contrast paint outline. Fix chosen by the same
+// measurement: MORE STATIONS. resampleDevs re-times the same measured ARC_D
+// headings, piecewise-linear in v and clamped beyond the outer stations like
+// the old corners, onto RIBBON_ROWS = 15 row centres. 15's 0.06 m pitch puts
+// rows 1/4/7/10/13 EXACTLY on the five measured stations, so the finer
+// ribbon passes through every measured heading (±1e-9) and between them the
+// edge kinks ≤1.63° with ≤1.19 mm sag ≈ 0.28 px — sub-pixel at every
+// distance the words are seen. Quadratic joints stay parked: the linear
+// subdivision is already under the perceptual floor, and Catmull-Rom would
+// break the station-exactness law below with overshoot. The table (park.js)
+// is untouched — resampling is pure view-side art; sim.js never sees it.
+{
+    const artRaw70 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cab70 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw70 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const FN70 = artRaw70.match(/export const RIBBON_ROWS = \d+\nexport function resampleDevs\(devs\) \{[\s\S]*?\n\}/)
+    const mod70 = (body) => body
+        ? import('data:text/javascript;base64,' + Buffer.from(
+            `export const ARC_D = ${JSON.stringify(ARC_D)};\n${body}`).toString('base64'))
+        : Promise.reject(new Error('resampleDevs not found in art.js'))
+    const MUT70 = MUT === 'ribhold'
+        ? FN70 && FN70[0].replace('(t - i))', '0)')
+        : MUT === 'ribflat'
+            ? FN70 && FN70[0].replace('out.push(devs[i] + (devs[i + 1] - devs[i]) * (t - i))', 'out.push(0)')
+            : MUT === 'ribrows'
+                ? FN70 && FN70[0].replace('export const RIBBON_ROWS = 15', 'export const RIBBON_ROWS = 7')
+                : FN70 && FN70[0]
+    const RS70 = await mod70(MUT70)
+    const HW70 = 1.2, HH70 = 0.45
+    const wrap70 = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+    const edge70 = (devs) => {
+        const STEP = (2 * HH70) / devs.length
+        const dJ = [devs[0]]
+        for (let i = 1; i < devs.length; i++) dJ.push((devs[i - 1] + devs[i]) / 2)
+        dJ.push(devs[devs.length - 1])
+        const P = [[0, -HH70]]
+        for (let i = 0; i < devs.length; i++) P.push([P[i][0] + Math.sin(devs[i]) * STEP, P[i][1] + Math.cos(devs[i]) * STEP])
+        const pts = []
+        for (let i = 0; i <= devs.length; i++) pts.push([P[i][0] - Math.cos(dJ[i]) * HW70, P[i][1] + Math.sin(dJ[i]) * HW70])
+        return pts
+    }
+    const ks70 = (pts) => {
+        let kink = 0, sag = 0
+        for (let i = 1; i < pts.length - 1; i++) {
+            const v1 = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]
+            const v2 = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]
+            kink = Math.max(kink, Math.abs(Math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1])))
+            const dx = pts[i + 1][0] - pts[i - 1][0], dy = pts[i + 1][1] - pts[i - 1][1]
+            const L = Math.hypot(dx, dy)
+            if (L > 1e-9) sag = Math.max(sag, Math.abs((pts[i][0] - pts[i - 1][0]) * dy - (pts[i][1] - pts[i - 1][1]) * dx) / L)
+        }
+        return { kink, sag }
+    }
+    let kNew = 0, sNew = 0, kOld = 0
+    for (let li = 0; li < 3; li++) {
+        for (const W of deckWordsAt(li * 7)) {
+            const raw = W.arc.map((a) => wrap70(a - W.yaw))
+            const a = ks70(edge70(RS70.resampleDevs(raw)))
+            kNew = Math.max(kNew, a.kink); sNew = Math.max(sNew, a.sag)
+            kOld = Math.max(kOld, ks70(edge70(raw)).kink)
+        }
+    }
+    ok('#3941 slice 70 the DRAWN edge is smooth: over every word of every lease the resampled boundary turns ≤ 0.032 rad (1.8°) at any joint and sags ≤ 2.0 mm off its neighbour-chords — while the SHIPPED 5-row shape it replaced measures > 0.05 rad on the same mirror (the ≈2 px phone dog-leg the resample was bought to kill)',
+        !!FN70 && kNew <= 0.032 && sNew <= 0.002 && kOld > 0.05,
+        `new kink=${(kNew * 180 / Math.PI).toFixed(2)}° sag=${(sNew * 1000).toFixed(2)}mm old=${(kOld * 180 / Math.PI).toFixed(2)}°`)
+    let exact70 = RS70.RIBBON_ROWS === 15, mono70 = true
+    for (let li = 0; li < 3 && exact70 && mono70; li++) {
+        for (const W of deckWordsAt(li * 7)) {
+            const raw = W.arc.map((a) => wrap70(a - W.yaw))
+            const d9 = RS70.resampleDevs(raw)
+            if (d9.length !== RS70.RIBBON_ROWS) { exact70 = false; break }
+            const STEP = (2 * HH70) / RS70.RIBBON_ROWS
+            ARC_D.forEach((s, i) => {
+                const k = Math.round((s + HH70) / STEP - 0.5)
+                const vc = -HH70 + (k + 0.5) * STEP
+                if (k < 0 || k >= RS70.RIBBON_ROWS || Math.abs(vc - s) > 1e-9 || Math.abs(d9[k] - raw[i]) > 1e-9) exact70 = false
+            })
+            if (Math.min(...d9) < Math.min(...raw) - 1e-12 || Math.max(...d9) > Math.max(...raw) + 1e-12) mono70 = false
+        }
+    }
+    ok('#3941 slice 70 the resample is honest: RIBBON_ROWS = 15 puts a row centre exactly on every measured ARC_D station (±1e-9 m) and there the ribbon carries the MEASURED heading exactly (±1e-9 rad, all 15 words) — the finer ribbon never invents curvature between the measurements either (no new minima/maxima), and five flat devs resample to pure zeros, so a straight word stays the exact old plane',
+        exact70 && mono70 && RS70.resampleDevs([0, 0, 0, 0, 0]).every((v) => v === 0))
+    ok('#3941 slice 70 the smoothness is view-side art only: the cabinet poses through arcWordGeometry(resampleDevs(W.arc…)) and the drive hook exposes the 16-point boundary edge, buildDeckWords starts as the flat resampled ribbon, and sim.js never mentions resampleDevs, RIBBON_ROWS or ARC_D — the table in park.js keeps its five measured stations, physics pays nothing, both pins byte-identical',
+        cab70.includes('arcWordGeometry(resampleDevs(W.arc.map') && cab70.includes('edge: (() =>')
+        && artRaw70.includes('arcWordGeometry(resampleDevs([0, 0, 0, 0, 0]))')
+        && !simRaw70.includes('resampleDevs') && !simRaw70.includes('RIBBON_ROWS') && !simRaw70.includes('ARC_D'))
 }
 
 if (MUT) {

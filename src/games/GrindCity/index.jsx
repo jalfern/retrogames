@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, seatWordGeometry } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -1624,8 +1624,11 @@ const GrindCityGame = () => {
                 // triangulation buildPark draws — so what sits CLEAR is CLEAR of
                 // the surface the player actually sees; the anchor pays only the
                 // centre's own sag (bit-zero on plaza flats).
+                // Slice 70 resamples the five measured headings onto 15 row
+                // centres before the fan (art.resampleDevs): same carved line,
+                // quarter the boundary kink — no faceted outline on phones.
                 if (d.seed !== vst.seed) {
-                    const gA = seatWordGeometry(arcWordGeometry(W.arc.map((a) => a - W.yaw)), W)
+                    const gA = seatWordGeometry(arcWordGeometry(resampleDevs(W.arc.map((a) => a - W.yaw))), W)
                     d.mesh.geometry.dispose()
                     d.mesh.geometry = gA
                     d.seed = vst.seed
@@ -2048,15 +2051,27 @@ const GrindCityGame = () => {
                     // the curve, not just the base turn.
                     arc: A67[j].arc.map((a) => Math.round(a * 10000) / 10000),
                     // #3941 slice 67 — local-frame row midpoints of the fan
-                    // ribbon (5 rows, x/z): the page geometry itself, so drive
-                    // legs can prove the plate BENDS, not just the table.
+                    // ribbon (x/z): the page geometry itself, so drive legs can
+                    // prove the plate BENDS, not just the table. Slice 70: the
+                    // ribbon is resampledDevs-long, so read the live row count.
                     rows: (() => {
                         const pos = d.mesh.geometry.getAttribute('position'), o = []
-                        for (let k = 0; k < 5; k++) {
+                        for (let k = 0; k < pos.count / 4; k++) {
                             let sx = 0, sz = 0
                             for (let c = 0; c < 4; c++) { const i = k * 4 + c; sx += pos.getX(i); sz += pos.getZ(i) }
                             o.push([Math.round(sx / 4 * 1000) / 1000, Math.round(sz / 4 * 1000) / 1000])
                         }
+                        return o
+                    })(),
+                    // #3941 slice 70 — right-hand boundary polyline of the
+                    // plate (x>0 corners, bottom→top, 16 points for 15 rows):
+                    // the actual page geometry, so the smoothness laws measure
+                    // WHAT IS DRAWN, not a Node echo of the builder.
+                    edge: (() => {
+                        const pos = d.mesh.geometry.getAttribute('position'), o = []
+                        const n = pos.count / 4
+                        o.push([Math.round(pos.getX(1) * 1e4) / 1e4, Math.round(pos.getZ(1) * 1e4) / 1e4])
+                        for (let k = 0; k < n; k++) o.push([Math.round(pos.getX(k * 4 + 2) * 1e4) / 1e4, Math.round(pos.getZ(k * 4 + 2) * 1e4) / 1e4])
                         return o
                     })(),
                     // #3941 slice 68 (69: mesh target) — seat residuals straight
