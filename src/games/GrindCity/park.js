@@ -818,6 +818,28 @@ export const TOUR_PEAK_LEN_K = 0.10   // crown shift per unit of leg-length rati
 export const TOUR_PEAK_BEND_K = 0.08  // crown shift per unit of corner sharpness (0..1)
 export const TOUR_PEAK_MIN = 0.62     // = the slice-85 crown: the floor changes nothing
 export const TOUR_PEAK_MAX = 0.72
+// #3941 slice 88 — THE BUSY CORNER HOLDS (#4647): slice-87's honest gap,
+// verbatim: "the crown law reads chord and bend, not the word the leg carries
+// — THPS2 also slows the sweep over a busy corner (a dwell-coupled crown,
+// dwellSec feeding q, stays parked)". The word is the word: the arrival stop's
+// DWELL is exactly how busy that corner is (slice-83 stamps it from the paint
+// arc the plate is drawn on plus the settling chord). A long dwell means the
+// frame has room to settle INSIDE the hold, so the crane may hold its wide
+// line later into the leg; a short dwell demands the crown early so the frame
+// is home and still before the cut. The third axis reads the arrival stop's
+// dwell over the median stop dwell of every lease (derived below, like the
+// chord median): `+ TOUR_PEAK_DWELL_K·(dwell/median − 1)`, inside the SAME
+// [MIN, MAX] band — a leg may sit higher or lower than slice 87 put it, but
+// never outside the adaptive band, and a leg whose three axes all sit at the
+// floor still flies slice-85's constant bell byte-exact. recapPathAt
+// re-measures dwell on the ride's own chain (slice 85), so the recap crowns on
+// the RIDE's busy corners, not the tour's — transitively, with no lookup.
+// K mirror-calibrated (lag k 0.45 @ 10/30/60 fps, see SLICE88 laws): the
+// back-load mean rides 2.488 → 2.526 @60 fps (3.071 → 3.116 @10, 2.778 →
+// 2.821 @30) and NO leg drops below the slice-87 minimum (1.86 @60, 2.08
+// @30, 2.34 @10) — the busy corners hold later, the calm ones give nothing
+// back. 0.10 matches the sibling LEN_K; bigger K only buys hundredths.
+export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of arrival-dwell ratio
 // median fly-leg chord over every lease, computed once at load (seed li lands
 // on lease li — the same modulo the tour itself uses).
 const tourChordMedian = (() => {
@@ -833,11 +855,20 @@ const tourChordMedian = (() => {
     return ws[ws.length >> 1]
 })()
 export const TOUR_LEN_REF = tourChordMedian
+// median per-stop dwell over every lease, computed once at load (the dwell
+// axis's denominator, sibling of the chord median above; slice 88 / #4647).
+const tourDwellMedian = (() => {
+    const ds = []
+    for (let li = 0; li < SESSIONS.length; li++) for (const s of tourPathAt(li)) ds.push(s.dwell)
+    ds.sort((a, b) => a - b)
+    return ds[ds.length >> 1]
+})()
+export const TOUR_DWELL_REF = tourDwellMedian
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly)))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
