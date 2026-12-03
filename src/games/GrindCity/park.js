@@ -542,6 +542,41 @@ export const tourPathAt = (seed) => {
     })
 }
 
+// ── #3941 slice 73 — TOUR READ: frame low-third, keep the label off the trick
+// THPS2's flyover never draws over what it shows you: the objective sits clean
+// in the LOWER third of the frame while text rides off-axis. Slice 72 looked at
+// station+0.9, which parked each station dead-centre — behind the attract title
+// column (justify-centre: GRIND CITY, best line, mode buttons, stage line). So
+// the tour look point lifts to station+TOUR_LOOK_LIFT: the lens tilts up, and
+// the station slides down the frame. tourFrameAt projects each stop's SUBJECTS
+// — the floating gold letter (TOUR_LETTER_FLOAT above the station, the same
+// float buildLetters and the per-frame repose use) and the painted word (deck
+// level) — at the NOMINAL crane pose, rebuilding the exact basis three.js `look-
+// At` builds (forward = normalize(look−cam); up = normalize(ũ − f(ũ·f)) with
+// ũ = +y) and answering screen fractions, 0 = top edge, 1 = bottom. The park's
+// stations all sit high enough that the crane is TOUR_UP above the station it
+// films on every lease, so the relative pose is uniform: measured, letters land
+// at 0.707 and words at 0.757 — inside the low third, under the title column,
+// clear of the pad zone (VirtualControls hides on attract). Pure seed math like
+// the path itself; the sim never sees any of it.
+export const TOUR_LOOK_LIFT = 3.0
+export const TOUR_LETTER_FLOAT = 0.6
+export const tourFrameAt = (seed, fovDeg = 82) => tourPathAt(seed).map((s) => {
+    let fx = s.x - s.cx, fy = s.y + TOUR_LOOK_LIFT - s.cy, fz = s.z - s.cz
+    const fd = Math.hypot(fx, fy, fz) || 1
+    fx /= fd; fy /= fd; fz /= fd
+    let ux = -fx * fy, uy = 1 - fy * fy, uz = -fz * fy
+    const ud = Math.hypot(ux, uy, uz) || 1
+    ux /= ud; uy /= ud; uz /= ud
+    const frac = (py) => {
+        const vx = s.x - s.cx, vy = py - s.cy, vz = s.z - s.cz
+        const fwd = vx * fx + vy * fy + vz * fz
+        const upv = vx * ux + vy * uy + vz * uz
+        return (1 - upv / (Math.tan((fovDeg * Math.PI) / 360) * fwd)) / 2
+    }
+    return { k: s.k, word: s.word, letter: frac(s.y + TOUR_LETTER_FLOAT), wordF: frac(s.y) }
+})
+
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
 // per-vertex seating for a word plate. Slices 64–67 posed each plate as a
 // RIGID plane: centre on parkHeight + CLEAR, attitude from the coarse ±0.6 m
