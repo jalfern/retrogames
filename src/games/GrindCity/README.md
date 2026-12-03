@@ -4032,3 +4032,53 @@ ground at 0.05 m, the analytic hug still
   features at 0.8 m (slice 69 comment stands park-wide); K↔GAP-arrow lip
   share and TIP/FOOT station shares unchanged (need a NEW driven line);
   still no preview flight.
+
+### Slice 71 — SPELL THE LEASE (the chip rides the card; the paint hunts)
+
+- **The cheap juice the ladder named** (slice 62's standing gap — "the chip
+  says WORD @ <lease> but no callout ties the chip to the shift"): at drop-in
+  the lease card now **reveals its roster word by word** on a beat
+  (`SPELL_BEAT = 0.55` s of card time, ride order), and every reveal **kicks
+  the matching letter on the SKATE chip** (`KICK_T = 0.28` s scale pulse on
+  the inline-block `data-q="letters-chip"` boxes). The letters **colour the
+  lease truth**: MOVED-orange `#ff8a3d` where the letter left its home row,
+  HELD-green `#7dffb0` where it stayed — from `park.leaseMoversAt(seed)`,
+  pure seed math pinned by WORDS71 to `[S,K,A,T]` moved on TIP and FOOT
+  (slice 62's whole-word shift) and **zero movers on DRAIN** (the identity
+  lease — the spell runs all-green there because home held; the chip can
+  never claim a move the table denies or hide one it made). Full reveal lands
+  at card t = 1.0 s, 0.3 s before the fade — the lease is complete while it
+  is fully lit. Banked gold still wins over the palette (read = commit).
+- **The deck hunts with the eye**: the plate at the NEXT objective's station
+  now **breathes amber** on the same clock×5 heartbeat the floating letter
+  glows on (slice 56's tell, second channel) — `pulse71` gates on the live
+  `nextObjective`, so exactly one plate ever leaves neutral white, the breath
+  hands over when a letter banks (banked plates are dead-white — paint stops
+  teaching what physics paid), and nothing breathes once the word is spelled.
+  **Colour channel only** — opacity keeps its slice-64 teach-until-ridden
+  meaning untouched, and `sim.js` never sees movers, the spell, the beat or
+  the pulse, so both pins (19530/t1035, 33594/t2894) stay byte-identical.
+- **Harness**: grindcheck ALL GREEN (+4 WORDS71 laws: the mover table truth
+  incl. the 24-seed coordinate equality; the ramp margin on CARD time
+  (full@2.2 ≤ fade@2.5 − 0.25); wiring + sim purity; the drive hooks).
+  Mutants `moverlie` (movers all-false) 1 red, `spellhold` (beat 0 — the
+  card dumps the whole line, no spelling) 1 red, `paintstill` (tint fixed
+  white) 1 red. `grindarcdrive` 13/13 (+3 legs): the spell ramp, palette and
+  kick polled live (n=1→5, movers [1,1,1,1,0], banked-gold/moved-orange/
+  E-green, kick 1.56); the one-word breath with handover (K breathes g 0.70–1
+  while banked S sits white); restart re-spells with the breath held on a
+  parked rider (E/K full dips and recoveries, all other plates exactly 1) —
+  zero page errors.
+- **Harness lesson (cost two red drives)**: presentation timers tick per
+  rAF frame, house-wide — headless (and slow phones) run the card at ~0.2–0.5×
+  wall time while the sim catches up, and the SPOT loop can bank S before the
+  second word even lights. The legs therefore measure the ramp on the card's
+  OWN clock (`leaseSpell().t` — the same clock WORDS71 pins the formula to)
+  and the palette bank-aware; wall-time ramp assertions are a trap here.
+- **Honest gaps left**: on a low-fps box the spell plays slower than the
+  designer's 0.55 s beat (frame-tied timers — the same house-wide compromise
+  every presentation card in this game carries); the preview flight of the
+  stations (THPS camera tour) is now the top visible item the ladder parked
+  behind this juice; K↔GAP-arrow lip share and TIP/FOOT station shares still
+  need a NEW driven line; rows remain straight quads between the fifteen
+  stations.

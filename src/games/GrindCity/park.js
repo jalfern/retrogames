@@ -376,6 +376,21 @@ export const leaseCallAt = (seed) => {
     return { tag: g.tag, line: g.s.map((L, j) => `${L.k} ${g.spots[j]}`).join(' · ') }
 }
 
+// #3941 slice 71 — WHO MOVED? The drop-in spell (index.jsx) lights the SKATE
+// chip letter by letter as the card's roster reveals, and each letter's colour
+// must tell the truth about the lease: moved = the letter sits at a different
+// spot than its home row this seed; held = same spot as home. The flags are
+// table facts, not style: lease 0 IS the exported LETTERS rows (identity by
+// slice 61), so DRAIN has ZERO movers; TIP and FOOT re-sit S-K-A-T and slice
+// 62's law keeps E on the door, so both read exactly [S,K,A,T] moved. The
+// chip can never claim a move that the table denies, and hide one the table
+// made — grindcheck WORDS71 pins the pattern per lease and the equality to
+// the coordinates. Pure seed math like leaseCallAt; the sim never sees it.
+export const leaseMoversAt = (seed) => {
+    const g = SESSIONS[(seed >>> 0) % SESSIONS.length]
+    return g.s.map((L, j) => L.x !== LETTERS[j].x || L.z !== LETTERS[j].z)
+}
+
 // #3941 slice 64 — TEACH BY RIDING. THPS marks its objectives IN the park,
 // not just on the objective screen — so the lease's five words are painted
 // on the deck AT the physics spot of their station. The table is the card's

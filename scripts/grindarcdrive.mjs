@@ -12,7 +12,12 @@
 //   3) teach-until-ridden survives the bend: riding the face wipes S, and
 //      a board dropped on the LAND station wipes K where physics pays;
 //   4) an unfinished flip still kills, and the restart re-arms the same
-//      bent plates — zero page errors throughout.
+//      bent plates — zero page errors throughout;
+//   5) #3941 slice 71 (SPELL THE LEASE, live): the drop-in card ramps its
+//      roster word-by-word inside the card window, the SKATE chip kicks and
+//      colours MOVED/HELD per park.leaseMoversAt, and the deck paint breathes
+//      for exactly the NEXT objective's word (and hands the breath over when
+//      a letter banks).
 // Two PNGs for the human eye: the carved LAND from just off the deck, and
 // the eastward-bent RAIL on the pipe exit.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
@@ -136,6 +141,69 @@ r.check('#3941 slice 69 the hug is page geometry: every vertex of every armed pl
     p7.every((d) => typeof d.resid === 'number' && d.resid >= 0 && d.resid <= 0.003),
     resids.join(' '))
 
+// #3941 slice 71 — SPELL THE LEASE, live (seed 7 = THE TIP). Headless Chrome
+// draws this scene ~15 fps and presentation timers tick per frame (house style),
+// so the ramp is measured on the CARD'S OWN clock (hook t) — the same clock
+// the WORDS71 node law pins the reveal formula to. Prove per sample: n tracks
+// the formula within one beat, never steps back, first lit beat is n=1, the
+// fifth word lands at card t ≈ 1.0 s (elapsed 4·0.55 = 2.2 s, still 0.3 s
+// before the fade — the lease reads complete while fully lit), movers stay
+// [1,1,1,1,0] while armed, a kick is caught (scale > 1.05), and at full
+// reveal the chip boxes colour the truth BANK-aware: banked gold, moved
+// orange, E held green. Deck law: at every sample only the nx letter's plate
+// may leave white (banked plates included — the breath hands over), and every
+// letter seen at nx dipped its plate below g=0.85 and recovered above 0.92.
+const spellPoll = async (capMs) => {
+    const out = []
+    const t0 = Date.now()
+    let sawCard = false
+    while (Date.now() - t0 < capMs) {
+        const s = await page.evaluate(() => ({
+            sp: window.__grindTest.leaseSpell(),
+            banked: Object.keys(window.__grindTest.state().letters || {}),
+            chip: [...document.querySelectorAll('[data-q="letters-chip"] b')].map((b) => b.style.color + '|' + b.style.transform),
+            g: window.__grindTest.deckPaint().map((d) => d.g),
+        }))
+        out.push(s)
+        if (s.sp.n > 0) sawCard = true
+        else if (sawCard) break
+        await page.waitForTimeout(110)
+    }
+    return out
+}
+{
+    const S71 = await spellPoll(18000)
+    const lit = S71.filter((s) => s.sp.n > 0)
+    const nForm = (t) => Math.min(5, Math.floor((3.2 - t) / 0.55) + 1)
+    const formOK = lit.every((s) => Math.abs(s.sp.n - nForm(s.sp.t)) <= 1)
+    const mono71 = lit.every((s, i) => i === 0 || s.sp.n >= lit[i - 1].sp.n)
+    const at5 = lit.find((s) => s.sp.n === 5)
+    const kick71 = Math.max(...S71.flatMap((s) => s.chip.map((c) => Number((c.match(/scale\(([0-9.]+)\)/) || [0, 1])[1]))))
+    const truth71 = (s) => s.chip.every((c, j) => {
+        const k = 'SKATE'[j]
+        const col = c.split('|')[0]
+        if (s.banked.includes(k)) return col === 'rgb(255, 211, 94)'
+        return col === (j < 4 ? 'rgb(255, 138, 61)' : 'rgb(125, 255, 176)')
+    })
+    r.check('#3941 slice 71 the card SPELLS on its own clock (seed 7, TIP): first lit beat n=1, n tracks the reveal formula on card time within one beat and never steps back, the fifth word lands at card t ∈ (0.95, 1.02] s (fade starts at 0.70 — complete while fully lit), movers [1,1,1,1,0] while armed, a reveal catches the chip kick (>1.05), and at full reveal the boxes read banked-gold / moved-orange / E-green',
+        lit.length > 10 && lit[0].sp.n === 1 && formOK && mono71
+        && !!at5 && at5.sp.t > 0.95 && at5.sp.t <= 1.02
+        && lit.every((s) => s.sp.movers && s.sp.movers.join(',') === 'true,true,true,true,false')
+        && kick71 > 1.05 && !!at5 && truth71(at5),
+        `lit=${lit.length} n1=${lit.length ? lit[0].sp.n : '—'} t5=${at5 ? at5.sp.t : '—'} form=${formOK ? 'y' : 'n'} mono=${mono71 ? 'y' : 'n'} kick=${kick71.toFixed(2)} chip=${at5 ? at5.chip.map((c) => c.split('|')[0]).join(' ') : '—'}`)
+    const oneBreath = S71.every((s) => s.g.every((g, j) =>
+        (s.sp.nx === 'SKATE'[j] && !s.banked.includes('SKATE'[j])) || g === 1))
+    const seenK = new Set(S71.map((s) => s.sp.nx).filter(Boolean))
+    const dip71 = ['S', 'K', 'A', 'T', 'E'].filter((k) => seenK.has(k)).map((k) => {
+        const gs = S71.filter((s) => s.sp.nx === k).map((s) => s.g['SKATE'.indexOf(k)])
+        return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
+    })
+    const dipOK = dip71.filter((d) => d.n >= 6).every((d) => d.lo < 0.85 && d.hi > 0.92)
+    r.check('#3941 slice 71 the deck breathes for EXACTLY the next objective: on every poll sample all plates except nx\'s sit at neutral white (banked plates included — the breath handed over when S banked), seen includes K, and every letter seen at nx dipped below g=0.85 and recovered above g=0.92',
+        oneBreath && seenK.has('K') && dipOK,
+        `nx seen=${[...seenK].join(',')} ${dip71.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
+}
+
 // ride the face for real (keys), then drop a board on the LAND station: the
 // bent word K wipes exactly where physics pays.
 await page.keyboard.down('ArrowUp')
@@ -181,6 +249,41 @@ r.check('restart is a fresh slate with the fan still bent: letters cleared, plat
     Object.keys((await state()).letters || {}).length <= 1 && pR.every((d, j) => d.op > 0.9
         && d.arc && d.arc.every((a, k) => Math.abs(a - W7[j].arc[k]) < 1e-4)),
     pR.map((d) => `${d.word}@${d.op}`).join(' '))
+
+// #3941 slice 71 — restart re-SPELLS and the breath STANDS: start() re-arms
+// the card (n ramps 1→5 again, fifth word at card t ≈ 1.0, kick caught), and
+// with the rider parked far from every letter (teleport onto a far flat — no
+// bank possible) the breath holds steady for one letter the whole window:
+// only nx\'s plate leaves white, and it completes full dips (< 0.85) and full
+// recoveries (> 0.92) while all other plates sit at neutral.
+{
+    await page.evaluate((py) => window.__grindTest.teleport({ x: -20, z: 20, y: py, air: false }), parkHeight(-20, 20))
+    const R71 = await spellPoll(18000)
+    const rl = R71.filter((s) => s.sp.n > 0)
+    const ra5 = rl.find((s) => s.sp.n === 5)
+    const kickR = Math.max(...R71.flatMap((s) => s.chip.map((c) => Number((c.match(/scale\(([0-9.]+)\)/) || [0, 1])[1]))))
+    const nFormR = (t) => Math.min(5, Math.floor((3.2 - t) / 0.55) + 1)
+    const truthR = (s) => s.chip.every((c, j) => {
+        const col = c.split('|')[0]
+        if (s.banked.includes('SKATE'[j])) return col === 'rgb(255, 211, 94)'
+        return col === (j < 4 ? 'rgb(255, 138, 61)' : 'rgb(125, 255, 176)')
+    })
+    const oneBreathR = R71.every((s) => s.g.every((g, j) =>
+        (s.sp.nx === 'SKATE'[j] && !s.banked.includes('SKATE'[j])) || g === 1))
+    const seenR = [...new Set(R71.map((s) => s.sp.nx).filter(Boolean))]
+    const dipR = seenR.map((k) => {
+        const gs = R71.filter((s) => s.sp.nx === k).map((s) => s.g['SKATE'.indexOf(k)])
+        return { k, lo: Math.min(...gs), hi: Math.max(...gs), n: gs.length }
+    }).filter((d) => d.n >= 6)
+    const dipROK = dipR.length >= 1 && dipR.every((d) => d.lo < 0.85 && d.hi > 0.92)
+    r.check('#3941 slice 71 restart re-spells and the breath holds for the objective while the line waits: the card re-arms (first lit n=1, formula + monotone, fifth word at card t ∈ (0.95, 1.02], kick > 1.05, chip boxes read banked-gold/moved-orange/E-green), and parked far from the word only nx\'s plate leaves white — full dips < 0.85 and recoveries > 0.92 over ≥ 6 samples per letter seen',
+        rl.length > 10 && rl[0].sp.n === 1
+        && rl.every((s) => Math.abs(s.sp.n - nFormR(s.sp.t)) <= 1)
+        && rl.every((s, i) => i === 0 || s.sp.n >= rl[i - 1].sp.n)
+        && !!ra5 && ra5.sp.t > 0.95 && ra5.sp.t <= 1.02 && truthR(ra5) && kickR > 1.05
+        && oneBreathR && dipROK,
+        `lit=${rl.length} t5=${ra5 ? ra5.sp.t : '—'} kick=${kickR.toFixed(2)} ${dipR.map((d) => `${d.k}:${d.lo}-${d.hi}(${d.n})`).join(' ')}`)
+}
 
 r.check('zero page errors across the whole drive', pageErrors === 0, `${pageErrors}`)
 
