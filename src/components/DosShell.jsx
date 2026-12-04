@@ -278,6 +278,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // Larger glyph, heavier weight, slight copper lift; geometry and palette untouched.
   const arrow = { ...btn, color: '#d6ab71', fontSize: 18, fontWeight: 700, lineHeight: 1, letterSpacing: 0, padding: '2px 9px', minWidth: 42 }
   const cmd = { ...btn, color: '#f0c274', minWidth: 30, padding: '4px 7px' }
+  // #4793 — compact phones (a ~370px surface) wear the same keycap language but
+  // shouldn't cost more than the screen: tighter band gaps, padding and margin.
+  // #4687 structure untouched — d-pad stays a grid inside the verbs group.
+  const padGap = compact ? 4 : 6
+  const bandPad = compact ? '4px 8px calc(4px + env(safe-area-inset-bottom))' : '5px 10px calc(5px + env(safe-area-inset-bottom))'
+  const bandMarginBottom = compact ? 4 : 8
+  const verbsGap = compact ? 4 : 6
+  const dpadGap = compact ? 1 : 2
 
   // Boot-card identity (#4130). The five shells are one component, but each
   // title should greet you as itself: label carries the numeral, the map is
@@ -582,8 +590,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             <div
               data-dos="pad"
               style={{
-                flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6,
-                padding: '5px 10px calc(5px + env(safe-area-inset-bottom))', marginBottom: 8,
+                flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: padGap,
+                padding: bandPad, marginBottom: bandMarginBottom,
                 background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.24) 0px, rgba(0,0,0,0.24) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.05) 0px, rgba(214,171,113,0.05) 1px, transparent 1px, transparent 9px), linear-gradient(180deg, #1d150c 0%, #120d07 55%, #0b0804 100%)',
                 borderTop: '1px solid #2b2418',
                 boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.07)',
@@ -592,8 +600,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               {/* #4687 — the verb wall is one flex group so it can't be split across rows.
                   flexShrink stays 1 (not 0) so the group can give as much width on a narrow
                   phone as it has and wrap its own keys instead of overflowing the pad. */}
-              <div data-dos="verbs" style={{ display: 'flex', flexShrink: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 2 }}>
+              <div data-dos="verbs" style={{ display: 'flex', flexShrink: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', gap: verbsGap }}>
+                <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: dpadGap }}>
                   <span />
                   <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
                   <span />
@@ -611,7 +619,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               </div>
 
               {/* The basics (ESC/ENTER/SPACE/KEYS) are one flex group — never split. */}
-              <div data-dos="basics" style={{ display: 'flex', flexShrink: 0, alignItems: 'center', gap: 6 }}>
+              <div data-dos="basics" style={{ display: 'flex', flexShrink: 0, alignItems: 'center', gap: padGap }}>
                 <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.escape)}>ESC</button>
                 <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.enter)}>ENTER</button>
                 <button className="dosbtn" style={btn} onClick={() => tapKey(KEY.space)}>SPACE</button>
