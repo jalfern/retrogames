@@ -19,7 +19,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import {
     makeGame, step, autopilot, loadLevel, markChores, stateHash, routeDir, aimAt, rackSlot, flourishPick,
     tapAct, pendingFire, pendingAlive,
@@ -31,17 +31,22 @@ const SIM_MS = 1000 / 60
 
 const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2) }
 
+// #4762 art pass: lines shortened to ≤38 chars so the cycling copy owns ONE
+// line at 10px inside the attract column left of the canvas chore card
+// (world x246+; a wrapped line would push the block back into the footer band
+// and out of the y-band the tidycheck #4762 law pins). Full rules live in '?'.
 const TIDY_ATTRACT = [
-    'A HOUSE ROBOT ON THE NIGHT CHORES — NOTHING LEFT UNTIDY',
-    'A OPENS, PLACES, CLOSES — B TOSES, RETRIEVES, STARTS THE WASHER',
-    'A CLOSED WASHER REFUSES CARGO — OPEN THE RACK FIRST',
-    'CLOSE THE LOADED WASHER, THEN B TO START ITS CYCLE',
-    'APPLES IN THE WASHER? WRONG STOW — RESCUE IT AND RE-STOW',
-    'TOSS A PLATE ONTO THE TILES AND IT SHATTERS (−40)',
-    'GENTLE PLACES PAY TIDY POINTS — THROWN JAMS PAY LESS',
-    'PRESS T FOR PAPERCRAFT MODE — A CUT-PAPER LOOK AT THE HOUSE',
-    'TAP OR CLICK THE FLOOR — THE BOT GLIDES THERE AROUND THE DOORS',
-    'CARRY TWO AT ONCE — GRAB A SECOND, PLACE THEM ONE BY ONE',
+    'NIGHT CHORES: NOTHING LEFT UNTIDY',
+    'A OPENS & PLACES · B TOSES & STARTS',
+    'CLOSED WASHER? OPEN THE RACK FIRST',
+    'CLOSE IT LOADED, THEN B TO RUN',
+    'APPLE IN THE WASHER? RESCUE IT',
+    'A THROWN PLATE SHATTERS (−40)',
+    'GENTLE PLACES PAY MORE THAN JAMS',
+    'PRESS T FOR THE PAPERCRAFT LOOK',
+    'TAP THE FLOOR — THE BOT GLIDES THERE',
+    'CARRY TWO AT ONCE, PLACE ONE BY ONE',
+    'PRESS Y TO WATCH THE PROVEN ROUTE',
     'TAP AN ITEM ON AN OPEN RACK — B PULLS OUT THAT ONE',
     'EVERY LEVEL IS A MESSIER HOUSE — BEAT THE CLOCK FOR BONUS',
 ]
@@ -833,10 +838,19 @@ const TidyBotGame = () => {
                 </button>
             )}
             {screen === 'attract' && (
-                // #4651: raised clear of the fixed JALFERN.COM footer band (bottom 2rem)
-                <div className="absolute bottom-[4.5rem] inset-x-0 flex flex-col items-center gap-2 pointer-events-none">
-                    <AttractMessage messages={TIDY_ATTRACT} ms={2600} className="text-amber-200/80" />
-                    <span className="font-mono font-bold tracking-wider text-amber-200/70">{WATCH_ATTRACT_HINT}</span>
+                // #4651: raised clear of the fixed JALFERN.COM footer band (bottom 2rem).
+                // #4762 art pass: every band owns its row. Measured at 440×420: the WATCH
+                // pill (44px tall, anchored at bottom 24%) ends y319 and the footer band's
+                // text starts y~345 — two stacked copy rows (28px) did not fit between
+                // them, so the old block printed UNDER the pill and INTO the footer
+                // (ART.md bar 6, twice). One row fits every viewport: anchored 80px up,
+                // copy sits y328–340 (pill gap ≥8px at the measured height, footer gap
+                // pinned at 2px since both anchors are px-from-bottom). The WATCH-key hint
+                // folded into the cycle as its own line — the pill already says WATCH.
+                // The 96px right pad keeps the column left of the canvas chore card
+                // (world x246+): copy never prints over its list at any width.
+                <div className="absolute bottom-[5rem] inset-x-0 flex flex-col items-center gap-1 pointer-events-none" style={{ paddingRight: '96px' }}>
+                    <AttractMessage messages={TIDY_ATTRACT} ms={2600} className="text-amber-200/80" style={{ fontSize: '10px', lineHeight: '12px' }} />
                 </div>
             )}
             {screen === 'over' && end && (
@@ -848,7 +862,7 @@ const TidyBotGame = () => {
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pr-24 pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />
                 </div>
             )}
