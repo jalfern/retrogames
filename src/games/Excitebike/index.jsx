@@ -23,6 +23,7 @@ import { track, groundY, LAP, MUD, WATER, BOOST, nextSel, TRACK_COUNT, trackName
 import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor } from './custom.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
+import { RAIL_W, RAIL_MQ_W } from './rails.js' // #4822 the cabinet's side rails
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
@@ -69,6 +70,18 @@ const provenRun = () => { if (!proven) proven = plan({ track: 0 }); return prove
 const ExcitebikeGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
+    // #4822 THE CABINET HAS SIDES — GameChrome paints 124px woodgrain rails
+    // (z-45) over the stage at ≥1200px, on top of viewport-pinned content:
+    // at desktop the whole gauge pod vanished under the boards. Pad the edge
+    // pins between the rails; phones (<1200px, no rails) stay byte-identical.
+    const [rail, setRail] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.(`(min-width: ${RAIL_MQ_W}px)`)?.matches ? RAIL_W : 0))
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia(`(min-width: ${RAIL_MQ_W}px)`)
+        const on = (e) => setRail(e.matches ? RAIL_W : 0)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [gear, setGear] = useState('high')
@@ -1360,7 +1373,11 @@ const ExcitebikeGame = () => {
 
             {/* HUD: NES gauge pod */}
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute font-mono text-[10px] leading-tight" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
+                {/* #4822: the rails (z-45) sit ON TOP of this left-packed pod at
+                    ≥1200px — position, LAP, gear, TIME and SCORE vanished under
+                    the board at every desktop shot. The pad parks it between the
+                    rails (papers-please #4750 precedent); 0px below the MQ. */}
+                <div className="absolute font-mono text-[10px] leading-tight" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: `calc(0.75rem + var(--sal, 0px) + ${rail}px)` }}>
                     <div className="flex gap-1 items-center">
                         <span className="bg-red-700 text-white px-1 rounded-sm border border-white/40"><span ref={setHud('pos')}>1st</span></span>
                         <span className="bg-black/50 text-yellow-200 px-1 rounded-sm">LAP <span ref={setHud('lap')}>1/2</span></span>
@@ -1372,7 +1389,7 @@ const ExcitebikeGame = () => {
                     <div className="text-white/80 mt-0.5" style={{ textShadow: '1px 1px #000' }}>SCORE <span ref={setHud('score')}>000000</span></div>
                 </div>
                 {/* speed dial + heat pod (right) */}
-                <div className="absolute flex flex-col items-center gap-1" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute flex flex-col items-center gap-1" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${rail}px)` }}>
                     <svg width="60" height="46" viewBox="0 0 60 60" className="drop-shadow">
                         <circle cx="30" cy="30" r="26" fill="#0a0a12" stroke="#f8f8f8" strokeWidth="2" />
                         <text x="30" y="12" fill="#f8f8f8" fontSize="7" textAnchor="middle" fontFamily="monospace">MPH</text>
@@ -1387,8 +1404,8 @@ const ExcitebikeGame = () => {
                     </div>
                     <span ref={setHud('heatwarn')} className="text-red-400 text-[8px] font-bold transition-opacity animate-pulse" style={{ opacity: 0 }}>ENGINE HOT</span>
                 </div>
-                {/* course progress bar */}
-                <div className="absolute bottom-24 inset-x-8 h-1.5 bg-black/50 border border-white/30">
+                {/* course progress bar — #4822 its ends sat under the rails too */}
+                <div className="absolute bottom-24 h-1.5 bg-black/50 border border-white/30" style={{ left: `calc(2rem + var(--sal, 0px) + ${rail}px)`, right: `calc(2rem + var(--sar, 0px) + ${rail}px)` }}>
                     <span ref={setHud('progress')} className="absolute -top-1 w-1.5 h-3.5 bg-red-500 border border-white" style={{ left: '0%' }} />
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 10px #a40' }} />
@@ -1399,7 +1416,7 @@ const ExcitebikeGame = () => {
                 window clean of the attract block's bottom anchor; z keeps look) */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(13rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(13rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${rail}px)` }}>
                     <WatchButton on={watching} />
                 </div>
             )}

@@ -20,6 +20,7 @@ import { track, groundY, featureAt, LAP, MUD, WATER, BOOST, TRACK_COUNT, nextSel
 import { plan, decide } from '../src/games/Excitebike/planner.js'
 import { compileCustom, auditCustomData, encodeCustom, decodeCustom, fitsAt, stampAt, SPAN, EDGE, STAMP_KINDS, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, TOOLS, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapLabel, overBookLabel, lapCycle, badgeCompact, lapTipFor, LAP_TIP, BOB_TICKS, bikeBob, KIND_COLOR, toolLabelColor } from '../src/games/Excitebike/custom.js'
 import { demoSeats, demoSeatTrack, demoSeatLabel, demoSeatName } from '../src/games/Excitebike/attract.js'
+import { RAIL_W, RAIL_MQ_W, railPad } from '../src/games/Excitebike/rails.js'
 
 const MUT = process.argv.includes('--mutate')
 let pass = 0
@@ -1886,6 +1887,35 @@ section('BAY STAMP AND KIND PALETTE (#2665): bob law, splash cadence, colour-ide
     ok(/bayPaint\.cx = cx; bayPaint\.gy = gy; bayPaint\.on = kind !== 'ERASE'/.test(sx2), '#2665: the probe stopped taking the stamp paint-time receipt (cx/gy/on)')
     ok(/ctx\.fillStyle = toolLabelColor\(TOOLS\[i\]\)/.test(sx2) && !/rgba\(248,248,248,0\.5\)/.test(sx2),
         '#2665: grey chalk is back on the palette strip — labels wear their kind colour now (law once, from custom.js)')
+}
+
+{ // #4822 THE CABINET HAS SIDES — GameChrome paints 124px woodgrain rails
+    // (z-45) over the stage at ≥1200px, ON TOP of viewport-pinned content;
+    // every desktop screenshot of the play HUD came back with the gauge pods
+    // painted-but-invisible under the boards. The pods must carry the rail
+    // pad, and this law re-reads GameChrome each run — chrome moving its
+    // numbers goes RED here instead of silently eating the gauges again
+    // (#4750 pattern).
+    const chrome = readFileSync(new URL('../src/components/GameChrome.jsx', import.meta.url), 'utf8')
+    const cw = +(/const RAIL_W = (\d+)/.exec(chrome) || [])[1]
+    const cmq = +(/min-width: (\d+)/.exec(chrome) || [])[1]
+    ok(cw === RAIL_W && cmq === RAIL_MQ_W,
+        `#4822: GameChrome rails are ${cw}px at ≥${cmq}px but rails.js mirrors ${RAIL_W}px at ≥${RAIL_MQ_W}px — the pad clears the wrong void`)
+    ok(railPad(1199) === 0 && railPad(RAIL_MQ_W) === RAIL_W,
+        '#4822: railPad must be 0 below the media query (phones keep byte-identical pins) and exactly the rail width at it')
+    const sxr = readFileSync(new URL('../src/games/Excitebike/index.jsx', import.meta.url), 'utf8')
+    ok(/from '\.\/rails\.js'/.test(sxr), '#4822: index.jsx stopped importing the rail mirrors')
+    ok(/left: `calc\(0\.75rem \+ var\(--sal, 0px\) \+ \$\{rail\}px\)`/.test(sxr),
+        '#4822: the left gauge pod lost its rail pad — pos/LAP/gear/TIME/SCORE sit under the board again')
+    ok((sxr.match(/right: `calc\(0\.75rem \+ var\(--sar, 0px\) \+ \$\{rail\}px\)`/g) || []).length === 2,
+        '#4822: the speed dial pod and the WATCH button share the right pad law — one of them dropped it')
+    ok(/left: `calc\(2rem \+ var\(--sal, 0px\) \+ \$\{rail\}px\)`/.test(sxr) && /right: `calc\(2rem \+ var\(--sar, 0px\) \+ \$\{rail\}px\)`/.test(sxr),
+        '#4822: the course bar lost its end pads — the marker reads from under the rail again')
+    // geometry at the worst-case rail width: the pad must land the pod inside
+    // the visible machine, clear of BOTH rails, on a 1200px stage.
+    ok(12 + RAIL_W >= RAIL_W && 1200 - (12 + RAIL_W) >= RAIL_W,
+        '#4822: rail math broke — pods no longer land between the boards at the MQ width')
+    console.log(`  ..  rails ${cw}px at ≥${cmq}px — every edge pin carries the pad (${RAIL_W}px at ≥${RAIL_MQ_W}px)`)
 }
 
 console.log(`\nexcitecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
