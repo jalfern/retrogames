@@ -21,7 +21,7 @@ import { encode as qrEncode, joinUrl, toSvgPath } from '../utils/qrcode.js'
 // point (same Wi-Fi); when ICE can't pair within RTC_WAIT_MS the pad state
 // just keeps riding the relay, and the pill says RELAY.
 
-const LinkPads = ({ secondAction, pad, games = [], onSwitch = null, theme = 'dark' }) => {
+const LinkPads = ({ secondAction, pad, games = [], onSwitch = null, theme = 'dark', recede = false }) => {
     const [ui, setUi] = useState(linkRoom.getState)
     // #3395: at phone width (≤380px) the waiting card cannot clear the game's
     // top HUD band — it is 418px tall against a ~210px free zone — so the
@@ -105,11 +105,14 @@ const LinkPads = ({ secondAction, pad, games = [], onSwitch = null, theme = 'dar
             <button
                 onClick={open}
                 data-nav="linkpads"
+                data-recede={recede ? '1' : undefined}
                 aria-label="Link phones as controllers"
                 // #4688: at cabinet scale this pill sits on the side chevron (and on
                 // dark canvases below it) — speak the chrome family: ivory ink + copper
                 // keyline on dark titles, ink on glass on light ones.
-                className={`fixed z-[60] font-mono text-[10px] tracking-[0.25em] transition-colors px-2 py-1 border rounded ${theme === 'dark' ? 'text-[#e8d5ae]/70 hover:text-[#e8d5ae] border-[#4c3a22]' : 'text-black/50 hover:text-black border-black/25 bg-white/50'}`}
+                // #4715: it's part of the top-right stack (PAUSE/mute/PADS) that sits
+                // on canvas-HUD routes' own strip — ghost with the rest, hover restores.
+                className={`fixed z-[60] font-mono text-[10px] tracking-[0.25em] transition-[color,opacity] duration-300 px-2 py-1 border rounded ${recede ? 'opacity-[0.12] hover:opacity-100 focus-visible:opacity-100 ' : ''}${theme === 'dark' ? 'text-[#e8d5ae]/70 hover:text-[#e8d5ae] border-[#4c3a22]' : 'text-black/50 hover:text-black border-black/25 bg-white/50'}`}
                 style={{ top: 'calc(2.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
             >
                 PADS
