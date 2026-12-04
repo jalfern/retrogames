@@ -156,7 +156,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // it back or a desktop would flip itself into the compact card (and the
   // height feedback loop would oscillate the rail).
   const surfaceBasis = surfaceH > 0 ? surfaceH + (rail ? RAIL_H : 0) : 0
-  const compact = surfaceBasis > 0 && surfaceBasis < 500
+  // #4733 — narrow surfaces are the same case as short ones: an iPhone-class
+  // portrait window has a tall surface (~641px, well past 500) with a 370px-wide
+  // 4:3 card — desktop metrics would wrap the subheading and the legend ragged.
+  // The compact tuning exists for exactly this and must fire on width too.
+  const compact = surfaceBasis > 0 && (surfaceBasis < 500 || (surfaceW > 0 && surfaceW < 500))
   const tiny = surfaceBasis > 0 && surfaceBasis < 400
 
   // Screen 4:3 geometry (#4463). The guest is 4:3 by nature (320×200 DOS); a
@@ -490,7 +494,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             {loading && !error && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
                 <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#a89a7d', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
-                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(19px, 5vw, 32px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
+                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                 <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
                   <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
@@ -499,7 +503,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: 'linear-gradient(90deg, transparent 0%, #d6ab71 38%, #f3dca9 50%, #d6ab71 62%, transparent 100%)', boxShadow: '0 0 10px rgba(214,171,113,0.6), 0 0 26px rgba(214,171,113,0.3)', animation: 'dos-shimmer 1.3s linear infinite' }} />
                 </div>
                 {!tiny && (
-                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                 )}
                 {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                     ships eight bar verbs (~585px at these metrics), and a 560px
@@ -508,12 +512,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
                 {legend && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.1em', color: '#a89a7d', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#a89a7d', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {legend}
                   </div>
                 )}
                 {sheetItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.08em', color: '#8d8266', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#8d8266', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {sheetItems.map(({ ch, pair }, i) => (
                       <span key={ch} style={{ whiteSpace: 'nowrap' }}>
                         {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
