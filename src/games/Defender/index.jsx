@@ -36,6 +36,14 @@ const DefenderGame = () => {
 
         // GAME CONSTANTS
         const MINIMAP_HEIGHT = 50
+        // #4699 art pass: the cabinet's mountains were a MULTICOLOURED wireframe —
+        // that colour rhythm is Defender's signature, and our line ran flat white.
+        // Our own invented cycle in the era's RGBI flavour; red stays out of the
+        // mountains — hostile red is mutant-only (the colour-read law, #1907).
+        const TERRAIN_BANDS = ['#ffffff', '#ffd23f', '#5ee39f', '#5ea8ff']
+        const TERRAIN_BAND_PTS = 25 // 250 px world bands — 16 around the planet, cycling
+        // the 4 tones four times, so the colour is true across the wrap seam AND two
+        // or three tones share any screen — the cabinet's colour rhythm at a glance.
 
         // RUN STATE
         let viewWidth = 0
@@ -413,18 +421,22 @@ const DefenderGame = () => {
                 })
             }
 
-            // Terrain wireframe, twice for the seam.
-            ctx.strokeStyle = '#ffffff'
-            ctx.lineWidth = 1
+            // Terrain wireframe, twice for the seam — #4699: drawn in color bands
+            // (see TERRAIN_BANDS), deterministic by world index; no RNG touched.
+            ctx.lineWidth = 2
             atSeam((off) => {
-                ctx.beginPath()
-                for (let i = 0; i < sim.terrain.length; i++) {
-                    const x = i * 10 + off
-                    if (x < cameraX - 12 || x > camR + 12) continue
-                    if (i === 0) ctx.moveTo(x, sim.terrain[i])
-                    else ctx.lineTo(x, sim.terrain[i])
+                for (let s = 0; s < sim.terrain.length - 1; s += TERRAIN_BAND_PTS) {
+                    const e = Math.min(s + TERRAIN_BAND_PTS, sim.terrain.length - 1)
+                    if (s * 10 + off > camR + 12 || e * 10 + off < cameraX - 12) continue
+                    ctx.strokeStyle = TERRAIN_BANDS[Math.floor(s / TERRAIN_BAND_PTS) % TERRAIN_BANDS.length]
+                    ctx.beginPath()
+                    for (let i = s; i <= e; i++) {
+                        const x = i * 10 + off
+                        if (i === s) ctx.moveTo(x, sim.terrain[i])
+                        else ctx.lineTo(x, sim.terrain[i])
+                    }
+                    ctx.stroke()
                 }
-                ctx.stroke()
             })
 
             // Humans
