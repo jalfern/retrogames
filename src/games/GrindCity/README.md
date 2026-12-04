@@ -5665,3 +5665,87 @@ Honest gaps left:
   two clean drive runs agreeing (slice-96 note stands).
 - Whether LEN_K itself wants recalibration at the ½-tangent remains a taste
   call for the drive runs (slice-95 note stands).
+
+## HABIT FADES HONESTLY (#3941 slice 98, #3941)
+
+Slice-97's honest gap 2, verbatim: "The count carries no time-decay: a word
+banked once a month ago reads as familiar as one banked yesterday. Recency
+weighting wants a clock the store doesn't keep (and a forgetting curve is a
+constant farm); parked." The clock arrived — at the desk, where the store
+already lived. park.js is UNTOUCHED this slice: recapPathAt's third arg stays
+exactly the plain integer counts slice 97 defined; only now those counts mean
+what's LEFT of the bank, not its raw history.
+
+**Module.** `habit.js` — pure desk math, the dependency-light fourth cousin of
+recap.js: it owns NO store and keeps NO wall clock; the cabinet hands both in
+as plain values (`loadHabit(raw, now)`, `habitEff(store, now)`,
+`habitBank(store, words, now)`). Effective count = `round(n·2^(−max(0,age)/H))`
+over a store of `[count, lastSeenMs]` tuples; H = `HABIT_HALF_DAYS` = 14. The
+number is not geometry — it is a promise, and the laws pin what it BUYS: even
+banks halve EXACTLY at the half-life (32→16), five banks are gone at sixty
+days, the daily rider's folded settle (11) sits PAST the engine's own
+saturation horizon (slice-97 measured: past the tenth bank nothing moves more
+than 0.0082; settle-vs-33 measures 0.0054) — decay can only take what already
+stopped mattering. Odd banks round UP: half-remembered still reads as a whole
+look.
+
+**Folding, not ratcheting.** A bank keeps what survived and adds one:
+`[round(n·fade), now]`. A year of dailies settles at **11**, two years of
+weeklies at 2, two years of month-ends at 1 — a whisper, never zero debt:
+absence is the streak's enemy, not its ledger. At zero age the fold is exactly
+slice 97's `+1` (a byte-for-byte upgrade for players who ride clean).
+
+**Skew never punishes.** Age is clamped at zero: a stamp ahead of now (a
+timezone fix, a DST jump, a five-year clock flurry) reads full credit at any
+count. An invalid stamp (null, epoch-zero, NaN, words, negatives — `Number(null)`
+IS 0, and January 1970 is a wrong clock, not a memory) heals to the load-time
+now at full credit, and a bank after a backwards jump costs nothing (both looks
+count, the stamp heals). The fade may erode memory; it may never invent one
+(`eff ≤ n` by algebra, `adds=0` measured across −500…+365 d × counts 1…999).
+
+**Cabinet.** `grindcity.habit.v2` replaces `grindcity.habit.v1`, which survives
+EXACTLY as the migration key: v1's bare counts migrate stamped-now at FULL
+credit (sanitizer policy identical to slice 97 — −5/null/"seven" dropped, 2.7
+→ 2, "3" → 3, true → 1, cap 999), so THE UPGRADE ITSELF changes no flight:
+across the 24 full rides a migrated hb-5 store flies byte-identical to the v1
+bank it replaced (96 legs, zero diff). The retired key leaves the store twice
+by design — when the migrated one lands, and at total forgetting (reset wipes
+both generations; a fresh profile is byte-identical to slice 96/97, empty
+store ⇒ every law above re-passes UNAMENDED).
+
+**Measured — the vacation rides.** Sixty days off empties the faded store to
+`{}` and the recap flies BYTE-IDENTICAL to a stranger's first ride (all 96
+full-ride legs): the fade is real forgetting, not a footnote. The same store
+stamped fresh rides byte-identical to slice-97's hb-5 floor story. Thirty days
+in is the honest middle: 16 legs crown LATER than a fresh bank would (the
+vacation costs real margin, max gap 0.0346) while 48 still crown earlier than
+the stranger sees and ZERO crown later than fresh — familiarity half-gone is
+still an asset, never a liability.
+
+**Harness:** grindcheck ALL GREEN 825 (+7 SLICE98 laws: the raw-form fade
+(inclusive of negative ages — the skew grid), the never-punish grid + DST
+story, migration parity (desk map AND 96 live legs), folded banks with the
+measured settle ladder 11/2/1 and the saturation-gap ≤0.0082, JSON round-trip
++ stamp-once, purity at the seam (habit.js names no store/clock; the cab keeps
+the curve out — pitches may borrow base 2, the forgetting may not), and the
+vacation story). Amended: slice-75's arming pin (third arg is now
+`habitEff(habitStore, Date.now())`), slice-97's desk law (two generations, one
+folded bank call, one eff call, retire deleted at landing AND reset); plants
+re-ground: `habitdouble`/`habitpass` moved to the folded-call shapes.
+Mutants: 8 new — `decaydead` (factor dead), `decayflip` (absence INFLATES),
+`punishskew` (future stamps age backwards), `stampheal` (invalid stamps land
+on 1970), `migratekill` (v1 dropped at upgrade), `banknofold` (raw stacking
+returns), `stampfrozen` (banks never refresh recency), `habitv1write` (desk
+persists to the retired key) — all caught; wall 307.
+
+Honest gaps left:
+- The half-life is ONE global number. A per-park H (the DRAIN's steadiest
+  lines maybe deserve longer memory than a trick the player barely caught)
+  is honest tuning with no data behind it yet — parked until the drive runs
+  say otherwise.
+- `#4769` (does the attract show returning players their habits?) stands
+  AWAITING; the fade branch inherits its answer — a habit the attract speaks
+  would now also fade, which strengthens the "yes" case for the next slice.
+- The store writes once per ride (slice 97's cadence kept); a player who
+  closes the tab mid-recap loses only the in-progress bank — same honesty
+  budget as slice 97, unchanged.

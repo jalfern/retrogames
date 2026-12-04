@@ -38,6 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
+import { loadHabit, habitEff, habitBank } from './habit.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -479,14 +480,21 @@ const GrindCityGame = () => {
         // reader is total: junk, negatives and non-numbers sanitize to zero, and
         // the count caps at 999 (hygiene only — the crowning physics is
         // self-saturating long before that: each look hurries less than the last).
-        const HABIT_KEY = 'grindcity.habit.v1'
-        let habitCounts = {}
+        // #3941 slice 98 — v2 remembers WHEN: entries become [count, lastSeenMs]
+        // so familiarity fades honestly (habit.js keeps the curve — folded
+        // banks, a wrong clock that never punishes). v1's bare counts migrate
+        // WITH FULL CREDIT — stamped now — so the upgrade itself changes no
+        // flight, and the retired generation leaves the store the moment the
+        // new one lands.
+        const HABIT_KEY = 'grindcity.habit.v2'
+        const HABIT_KEY_OLD = 'grindcity.habit.v1'
+        let habitStore = {}
+        let habitRetire = false
         try {
             const rawH = window.localStorage.getItem(HABIT_KEY)
-            if (rawH) {
-                const h = JSON.parse(rawH)
-                if (h && typeof h === 'object') for (const [w, n] of Object.entries(h)) { const v = Math.trunc(Number(n)); if (typeof w === 'string' && w && Number.isFinite(v) && v > 0) habitCounts[w] = Math.min(v, 999) }
-            }
+            const rawH1 = rawH === null ? window.localStorage.getItem(HABIT_KEY_OLD) : null
+            const srcH = rawH !== null ? JSON.parse(rawH) : rawH1 !== null ? JSON.parse(rawH1) : null
+            if (srcH) { habitStore = loadHabit(srcH, Date.now()); habitRetire = rawH === null }
         } catch { /* no storage — every word reads fresh */ }
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
@@ -1388,13 +1396,17 @@ const GrindCityGame = () => {
             // through it exactly once.
             const ord = recap.ridden.filter((k) => sim.letters[k])
             for (const k of Object.keys(sim.letters)) if (!ord.includes(k)) ord.push(k)
-            pendingFlight = recapPathAt(sim.seed, ord, habitCounts)
+            pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))
             // #3941 slice 97: this ride COMPLETES a look at every word it flew —
             // bank them for the NEXT ride's familiarity. Past banks already sit
             // in the counts; this ride's banks land after arming, so a flight
-            // reads yesterday's habit, never its own.
-            for (const st of pendingFlight) habitCounts[st.word] = Math.min(999, (habitCounts[st.word] || 0) + 1)
-            try { window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitCounts)) } catch { /* no storage — the session remembers anyway */ }
+            // reads yesterday's habit, never its own. #3941 slice 98: the bank
+            // FOLDS faded history (spaced rehearsal — absence halves, a bank adds
+            // exactly one to what survived) and stamps the fresh look; the retired
+            // v1 generation leaves the store the moment the v2 one lands.
+            habitBank(habitStore, pendingFlight.map((st) => st.word), Date.now())
+            if (habitRetire) { try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to retire */ } habitRetire = false }
+            try { window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitStore)) } catch { /* no storage — the session remembers anyway */ }
             if (replayWorthy(inputLog.length, lettersGot)) startReplay()
             else finishOver()
         }
@@ -2854,8 +2866,12 @@ const GrindCityGame = () => {
                     // #3941 slice 97: total forgetting includes the habit bank —
                     // a harness session starts with every word fresh (slice-96's
                     // byte-identical crowns), the same law as STORE_KEY above.
-                    habitCounts = {}
+                    // #3941 slice 98: total forgetting covers BOTH generations —
+                    // the retired v1 key goes too, so a reset can never resurrect
+                    // last month's familiarity.
+                    habitStore = {}; habitRetire = false
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
+                    try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to forget */ }
                     coachId = null; coachT = 0; coachBurn = {}
                     demoSeen = {}; demoLit = {}; demoId = null; demoT = 0; demoDoneV = false
                     setDemoV({ seen: {}, done: false, sealed: 0 })

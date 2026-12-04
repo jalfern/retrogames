@@ -12,6 +12,7 @@ import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
+import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX } from '../src/games/GrindCity/habit.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -67,6 +68,7 @@ if (MUTI > -1 && !MUT) {
         'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall', 'breathdead', 'breathflip', 'breathdep',
         'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall',
         'habitdead', 'habitlate', 'lookmax', 'lookcross', 'lookdefault', 'parkstorage', 'habitdouble', 'habitpass',
+        'decaydead', 'decayflip', 'punishskew', 'stampheal', 'migratekill', 'banknofold', 'stampfrozen', 'habitv1write',
         'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -9040,7 +9042,7 @@ const WORDS62 = {
     const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('#3941 slice 75 the cabinet flies it once and the sim never hears (#3941 slice 97 amended — the arming call now hands recapPathAt the habit bank as plain data; the sim still never hears it): checkEnd arms pendingFlight from recap.ridden topped up by the sim\'s own bank-order keys (reload-resume honesty), finishOver promotes at ≥2 stops and is a no-op while a flight owns the screen (the replay can double-call it in one catch-up frame — the birth-death trap), the camera block re-runs the tour grammar on flightT with the flight\'s own n-stop total and lands via flightLive=false, the skip law answers ANY key/tap by landing onto the card, the stop clock sounds a soft triangle per arrival, the hook reports stops/ridden/pending — the chip mounts EXACTLY once (hoisted, its visibility stays the imperative opacity), recap.js imports nothing and sim.js mentions none of it — both pins byte-identical',
-        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord, habitCounts)')
+        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))')   // #3941 slice 98 re-ground — the third arg now hands over the FADED counts (habit.js folds the store against the clock); the flight still reads plain integer data, the sim still never hears it
         && cabRaw75.includes("const ord = recap.ridden.filter((k) => sim.letters[k])")
         && cabRaw75.includes('if (flightLive) return')
         && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
@@ -11088,7 +11090,10 @@ const WORDS62 = {
     const BANK_TERM = '+ Math.max(0, Math.trunc(Number(habit[st.word]) || 0))'
     const ARR_VOTE = 'tourLookShare(stops[j + 1].dwell, stops[j + 1].looks)'
     const DEP_VOTE = 'tourLookShare(stops[j].dwell, stops[j].looks)'
-    const BANK_LOOP = 'for (const st of pendingFlight) habitCounts[st.word] = Math.min(999, (habitCounts[st.word] || 0) + 1)'
+    // #3941 slice 98 re-ground — the bank became a folded call into habit.js
+    // (v2 store), so both cab plants move with it: the double-bank duplicates
+    // the folded call, the blind-cab retires the faded-count handover.
+    const BANK_LOOP = 'habitBank(habitStore, pendingFlight.map((st) => st.word), Date.now())'
     const pSrc97 = MUT === 'habitdead'
         ? parkRaw97.replace(BANK_TERM, '')
         : MUT === 'habitlate'
@@ -11108,7 +11113,7 @@ const WORDS62 = {
     const cabSrc97 = MUT === 'habitdouble'
         ? cabRaw97.replace(BANK_LOOP, BANK_LOOP + '\n            ' + BANK_LOOP)
         : MUT === 'habitpass'
-            ? cabRaw97.replace('recapPathAt(sim.seed, ord, habitCounts)', 'recapPathAt(sim.seed, ord)')
+            ? cabRaw97.replace('recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))', 'recapPathAt(sim.seed, ord)')   // #3941 slice 98 re-ground — the counts arrive faded, but forgetting the handover still blinds the crane
             : cabRaw97
     const br97 = (s) => {
         let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
@@ -11278,11 +11283,20 @@ const WORDS62 = {
     // shares), while park.js (pinned in slice 96's amended purity law) names no
     // storage. Deep-count robustness: 999 and junk sanitizers keep the physics
     // finite and the fresh words untouched.
+    // #3941 slice 98 amended — the bank is v2: two generations at the desk,
+    // the v1 literal is exactly the migration key, and the fading is delegated
+    // to habit.js (one folded bank call, one eff call at arming), so the old
+    // inline count-loop regexes move to the desk-API shape. The retire key
+    // leaves the store TWICE by design: when the migrated one lands, and at
+    // total forgetting.
     const keysN = (cabSrc97.match(/grindcity\.habit\.v1/g) || []).length
-    const banksN = (cabSrc97.match(/habitCounts\[st\.word\] = Math\.min/g) || []).length
-    const sets97 = (cabSrc97.match(/setItem\(HABIT_KEY/g) || []).length
-    const removes97 = (cabSrc97.match(/removeItem\(HABIT_KEY/g) || []).length
-    const passes = (cabSrc97.match(/recapPathAt\(sim\.seed, ord, habitCounts\)/g) || []).length
+    const keysV2 = (cabSrc97.match(/grindcity\.habit\.v2/g) || []).length
+    const banksN = (cabSrc97.match(/habitBank\(habitStore,/g) || []).length
+    const effsN = (cabSrc97.match(/habitEff\(habitStore, Date\.now\(\)\)/g) || []).length
+    const sets97 = (cabSrc97.match(/setItem\(HABIT_KEY,/g) || []).length
+    const removes97 = (cabSrc97.match(/removeItem\(HABIT_KEY\b/g) || []).length
+    const retires97 = (cabSrc97.match(/removeItem\(HABIT_KEY_OLD/g) || []).length
+    const passes = (cabSrc97.match(/recapPathAt\(sim\.seed, ord, habitEff\(habitStore, Date\.now\(\)\)\)/g) || []).length
     const W0 = PN97.tourPathAt(0)[0].word
     const Rb97 = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'])
     const baseOf97 = {}
@@ -11293,9 +11307,9 @@ const WORDS62 = {
         const R = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'], Object.assign(Object.create(null), { [W0]: v }))
         R.forEach((st) => { if (st.looks !== baseOf97[st.word] + (st.word === W0 ? want : 0)) deepOk97 = false })
     }
-    ok('#3941 slice 97 the desk owns the memory: grindcity.habit.v1 is defined EXACTLY once in index.jsx, banked by exactly ONE loop per ride (' + banksN + '), persisted by one setItem, wiped by reset (one removeItem — total forgetting covers the bank), and the arming call hands recapPathAt the counts as its third arg; the cab names no engine form (no tourLookShare/tourFamShare/tourWordShare, no fam:/looks: — it counts banks, park.js does the algebra), and the park\'s SOURCE (the same string the module is built from — a mutant cannot hide from a check that reads the other copy) names no storage: no localStorage/window/document anywhere in park.js; junk handed to park.js on a REAL word behaves as the sanitizer says: "seven"/−5/null/undefined add nothing, 2.7 banks truncate to 2, "3" reads as 3, true as 1 — every count lands as a sane integer, other words untouched',
-        keysN === 1 && banksN === 1 && sets97 === 1 && removes97 === 1 && passes === 1 && !/tourLookShare|tourFamShare|tourWordShare|fam: |looks: /.test(cabSrc97) && !/localStorage|window\.|document\./.test(pSrc97) && deepOk97,
-        `keys=${keysN} banks=${banksN} sets=${sets97} removes=${removes97} passes=${passes} parkStore=${/localStorage|window\.|document\./.test(pSrc97)} deep=${deepOk97}`)
+    ok('#3941 slice 97 the desk owns the memory (#3941 slice 98 amended — the store is v2 now: v1 survives EXACTLY as the migration key, and the fading is habit.js\'s job — the cab banks by one folded call and arms by one eff call; the retired generation is deleted at the migration landing AND at total forgetting): grindcity.habit.v1 is defined EXACTLY once in index.jsx and grindcity.habit.v2 exactly once, banked by exactly ONE folded call per ride (' + banksN + '), read back as eff by exactly one habitEff at arming (' + effsN + '), persisted by one setItem, wiped by reset (one removeItem of the live key — total forgetting covers the bank), and the arming call hands recapPathAt the faded counts as its third arg; the cab names no engine form (no tourLookShare/tourFamShare/tourWordShare, no fam:/looks: — it counts banks, park.js does the algebra), and the park\'s SOURCE (the same string the module is built from — a mutant cannot hide from a check that reads the other copy) names no storage: no localStorage/window/document anywhere in park.js; junk handed to park.js on a REAL word behaves as the sanitizer says: "seven"/−5/null/undefined add nothing, 2.7 banks truncate to 2, "3" reads as 3, true as 1 — every count lands as a sane integer, other words untouched',
+        keysN === 1 && keysV2 === 1 && banksN === 1 && effsN === 1 && sets97 === 1 && removes97 === 1 && retires97 === 2 && passes === 1 && !/tourLookShare|tourFamShare|tourWordShare|fam: |looks: /.test(cabSrc97) && !/localStorage|window\.|document\./.test(pSrc97) && deepOk97,
+        `keys=${keysN}/${keysV2} banks=${banksN} effs=${effsN} sets=${sets97} removes=${removes97}/${retires97} passes=${passes} parkStore=${/localStorage|window\.|document\./.test(pSrc97)} deep=${deepOk97}`)
     // (7) the gap's own words, riding: "a word the player REPEATEDLY banked
     // across sessions" — foreign counts are inert (a bank for a word the park
     // never films changes NOTHING, byte-for-byte: the count speaks only the
@@ -11332,6 +11346,202 @@ const WORDS62 = {
     ok('#3941 slice 97 the story rides: counts for words the park never films (NOPE 999, ZZZ 777) change NOTHING anywhere — every fresh-profile crown byte-identical, the bank speaks only its own words; the adaptive crown stays real at the shallowest habit (' + distinctH1.size + ' distinct crowns over the 96 full-ride legs at one bank per word, clamped spread ' + spreadH1.toFixed(4) + ' ≥0.05 — habit biases the beat, it does not flatten it); and the asymptote is the floor: at the deepest legal bank (999) EVERY leg of every full ride rides MIN (96/96 pinned — the whole show at the park\'s steadiest beat), the full asymptotic pull ' + pullAsym.toFixed(4) + ' stays under a tenth (the clamp band is 0.10 wide — physics owns the ceiling, no engine cap), and past the tenth bank nothing moves more than ' + resid97.toFixed(4) + ' — the 1/n² marginal decay has done nearly all its work by the tenth re-bank',
         foreign97 && adapt97 && allFloor999 && pins999 === 96 && pullAsym <= 0.10 && resid97 <= 0.01,
         `foreign=${foreign97} distinct@hb1=${distinctH1.size} spread=${spreadH1.toFixed(4)} floor999=${allFloor999} pullAsym=${pullAsym.toFixed(4)} resid=${resid97.toFixed(4)}`)
+}
+
+// ── #3941 slice 98 — HABIT FADES HONESTLY (TIME DECAY) ─────────────
+// Slice-97's honest gap 2, verbatim: "The count carries no time-decay: a word
+// banked once a month ago reads as familiar as one banked yesterday. Recency
+// weighting wants a clock the store doesn't keep (and a forgetting curve is a
+// constant farm); parked." The clock arrived: habit.js — pure desk math, the
+// store and the wall clock are HANDED to it, the module names neither — and
+// the store grew stamps (v2: [count, lastSeenMs]). Form: effective count =
+// round(n·2^(−max(0,age)/H)), H = HABIT_HALF_DAYS = 14. The number is not
+// geometry, it is a promise, so the laws pin what it BUYS: even banks halve
+// EXACTLY at the half-life, five banks are gone at sixty days, the daily
+// rider's folded settle (measured 11) sits PAST the engine's own saturation
+// horizon (slice 97: past the tenth bank nothing moves more than 0.0082) —
+// decay can only take what already stopped mattering. Banks FOLD (kept + 1):
+// spaced rehearsal, not a ratchet. A wrong clock never punishes: negative age
+// reads zero, invalid stamps heal to now (Number(null) IS 0 — 1970 is not a
+// memory). v1 migrates at FULL credit: the upgrade changes no flight, byte-
+// for-byte. park.js untouched — the crane's third arg stays exactly the plain
+// integer counts slice 97 defined, only now they mean what's LEFT.
+// Mutants: decaydead (factor dead — nothing fades), decayflip (absence
+// INFLATES familiarity), punishskew (future stamps age backwards), stampheal
+// (invalid stamps land on 1970 — the wrong clock punishes), migratekill (v1
+// counts dropped at the upgrade), banknofold (banks stack raw history),
+// stampfrozen (banks never refresh recency), habitv1write (the desk persists
+// to the retired key).
+{
+    const hbRaw98 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cabRaw98 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const hb98 = MUT === 'decaydead'
+        ? hbRaw98.replace('Math.pow(2, -ageOf(t, now) / HABIT_HALF_MS)', '1')
+        : MUT === 'decayflip'
+            ? hbRaw98.replace('-ageOf(t, now) / HABIT_HALF_MS', 'ageOf(t, now) / HABIT_HALF_MS')
+            : MUT === 'punishskew'
+                ? hbRaw98.replace('Math.max(0, now - t)', 'now - t')
+                : MUT === 'stampheal'
+                    ? hbRaw98.replace('Number.isFinite(x) && x > 0', 'Number.isFinite(x)')
+                    : MUT === 'migratekill'
+                        ? hbRaw98.replace('const n = Math.trunc(Number(v))', 'const n = 0')
+                        : MUT === 'banknofold'
+                            ? hbRaw98.replace('fade(e[0], e[1], now)', 'e[0]')
+                            : MUT === 'stampfrozen'
+                                ? hbRaw98.replace('store[w] = [Math.min(HABIT_MAX, kept + 1), now]', 'store[w] = [Math.min(HABIT_MAX, kept + 1), Array.isArray(e) ? e[1] : now]')
+                                : hbRaw98
+    const HB98 = hb98 === hbRaw98
+        ? { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX }
+        : await import('data:text/javascript;base64,' + Buffer.from(hb98).toString('base64'))
+    const D98 = 24 * 60 * 60 * 1000
+    const NOW98 = 1764000000000   // a fixed desk clock — the laws hand time IN, they never read it
+    const halfDays98 = HB98.HABIT_HALF_MS / D98
+    const effOf = (n, days) => (HB98.habitEff({ W: [n, NOW98 - days * D98] }, NOW98) || {}).W ?? 0
+    // (1) the fade IS the raw form: counts 1…999 × ages −500…+365 days land
+    // on round(n·2^(−max(0,age)/H)) to the last byte; never above the raw
+    // bank, non-increasing as stamps age, even banks halve EXACTLY at H (odd
+    // round UP — half-remembered still reads as a whole look), deep time
+    // empties the store.
+    let raw98 = true, adds98 = 0, mono98 = true, half98 = true, gone98 = true
+    for (const n of [1, 2, 5, 10, 32, 999]) {
+        let prev = -1
+        for (let d = -500; d <= 365; d++) {
+            const got = effOf(n, d)
+            const want = Math.max(0, Math.round(n * Math.pow(2, -Math.max(0, d) * D98 / HB98.HABIT_HALF_MS)))
+            if (got !== want) raw98 = false
+            if (got > n) adds98++
+            if (d >= 0) { if (prev >= 0 && got > prev) mono98 = false; prev = got }
+        }
+    }
+    for (const n of [2, 10, 32]) if (effOf(n, 14) !== n / 2) half98 = false
+    if (effOf(5, 60) !== 0 || effOf(999, 180) !== 0 || effOf(32, 30) !== 7 || effOf(1, 14) !== 1) gone98 = false
+    ok('#3941 slice 98 the fade is exactly the half-life: over counts 1…999 × ages −500…+365 d the effective count equals round(n·2^(−max(0,age)/H) to the last byte (H = ' + halfDays98 + ' days), NEVER above the raw bank (adds=' + adds98 + ' — decay can only take, never grant), non-increasing as the stamps age, even counts halve EXACTLY at the half-life (2→1, 10→5, 32→16 — odd banks round UP: half-remembered still reads as a whole look), and deep time empties it: five banks gone at 60 days, a 999-deep habit gone at 180, 32 reads 7 at a month — forgetting is a curve, not a cliff',
+        raw98 && adds98 === 0 && mono98 && half98 && gone98 && halfDays98 === 14,
+        `raw=${raw98} adds=${adds98} mono=${mono98} halves=${half98} gone=${gone98} H=${halfDays98}d`)
+    // (2) the wrong clock never punishes: stamps ahead of now (timezone fix,
+    // DST jump, five-year flurry) read ZERO age at any count; invalid stamps
+    // heal to the desk clock instead of becoming January 1970; the DST story
+    // end-to-end — bank ahead, roll back, bank again: both looks count and the
+    // stamp heals.
+    let future98 = true, heal98 = true, dstOk98 = true
+    for (const n of [1, 5, 999]) for (const d of [-0.001, -1, -500]) if (effOf(n, d) !== n) future98 = false
+    for (const junk of [null, 0, NaN, Infinity, 'abc', false, -7]) {
+        const L = HB98.loadHabit({ W: [5, junk] }, NOW98)
+        if (!Array.isArray(L.W) || L.W[1] !== NOW98 || HB98.habitEff(L, NOW98).W !== 5) heal98 = false
+    }
+    {
+        const S = {}
+        HB98.habitBank(S, ['W'], NOW98 + 3600e3)
+        HB98.habitBank(S, ['W'], NOW98)
+        if (S.W[0] !== 2 || S.W[1] !== NOW98) dstOk98 = false
+    }
+    ok('#3941 slice 98 a wrong clock never punishes: a stamp in the future — hours or FIVE YEARS ahead — reads zero age at any count (correcting a timezone costs a regular nothing), invalid stamps (null, epoch-zero, NaN, words, negatives — Number(null) IS 0 and 1970 is a wrong clock, not a memory) heal to the desk clock at load and read at FULL credit, and the DST story rides end-to-end: bank an hour ahead, roll the clock back a full hour, bank again — the jump costs zero, both looks count, the stamp heals to the corrected now',
+        future98 && heal98 && dstOk98, `future=${future98} heal=${heal98} dst=${dstOk98}`)
+    // (3) the upgrade rides invisible: v1's bare counts migrate at FULL credit
+    // under EXACTLY slice-97's sanitizer policy, the migrated eff EQUALS the
+    // raw counts slice 97 handed the crane, and the 24 full rides fly
+    // byte-identical to the v1 bank they replaced.
+    const mig98 = HB98.loadHabit({ LAND: 5, FLOOR: '3', GRAB: 2.7, NOPE: -5, ZZZ: null, YES: 'seven', T: true, BIG: 1e9 }, NOW98)
+    let migOk98 = JSON.stringify(mig98) === JSON.stringify({ LAND: [5, NOW98], FLOOR: [3, NOW98], GRAB: [2, NOW98], T: [1, NOW98], BIG: [999, NOW98] })
+        && JSON.stringify(HB98.habitEff(mig98, NOW98)) === JSON.stringify({ LAND: 5, FLOOR: 3, GRAB: 2, T: 1, BIG: 999 })
+    let migFlights98 = true, migLegs98 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = SESSIONS[(sd >>> 0) % SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = tourPathAt(sd).map((s) => s.word)
+        const eff = HB98.habitEff(HB98.loadHabit(Object.fromEntries(words.map((w) => [w, 5])), NOW98), NOW98)
+        const RV = recapPathAt(sd, ord, eff)
+        const R97 = recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 5])))
+        if (JSON.stringify(RV) !== JSON.stringify(R97)) migFlights98 = false
+        migLegs98 += RV.length - 1
+    }
+    ok('#3941 slice 98 the upgrade rides invisible: v1\'s bare counts migrate at FULL credit — stamped the load-time now, sanitized by EXACTLY slice-97\'s policy (−5/null/"seven" dropped, 2.7 truncates to 2, "3" reads as 3, true as 1, 10⁹ caps at 999) — the eff of a migrated store EQUALS the raw counts slice 97 handed the crane, and across ' + migLegs98 + ' legs the 24 full rides fly byte-identical to the v1 bank they replaced: the upgrade itself changes no flight',
+        migOk98 && migFlights98 && migLegs98 === 96, `mig=${migOk98} flights=${migFlights98} legs=${migLegs98}`)
+    // (4) rehearsal folds, never ratchets: zero age = slice 97 byte-for-byte
+    // (+1, +1); after a half-life a bank of ten lands SIX; a year of dailies
+    // settles at 11 (not 365), and the settle sits past the engine's own
+    // horizon — crowns at the settle vs triple it inside slice 97's measured
+    // 0.0082. Weeklies keep 2, month-ends a whisper (1).
+    let foldFresh98 = true
+    {
+        const S = {}
+        HB98.habitBank(S, ['W'], NOW98)
+        if (JSON.stringify(S) !== JSON.stringify({ W: [1, NOW98] })) foldFresh98 = false
+        HB98.habitBank(S, ['W'], NOW98)
+        if (S.W[0] !== 2) foldFresh98 = false
+    }
+    const foldHalf98 = (() => { const S = { W: [10, NOW98 - HB98.HABIT_HALF_MS] }; HB98.habitBank(S, ['W'], NOW98); return S.W[0] })()
+    const foldCap98 = (() => { const S = { W: [999, NOW98] }; HB98.habitBank(S, ['W'], NOW98); return S.W[0] })()
+    const settle98 = (step, n) => { const S = {}; for (let k = 0; k < n; k++) HB98.habitBank(S, ['W'], NOW98 + k * step * D98); return S.W[0] }
+    const daily98 = settle98(1, 365), weekly98 = settle98(7, 104), monthly98 = settle98(30, 24)
+    let gap98 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = SESSIONS[(sd >>> 0) % SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = tourPathAt(sd).map((s) => s.word)
+        const RA = recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, daily98])))
+        const RB = recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, daily98 + 9])))
+        for (let j = 0; j < RA.length - 1; j++) gap98 = Math.max(gap98, Math.abs(tourArcPeakAt(RA, j) - tourArcPeakAt(RB, j)))
+    }
+    ok('#3941 slice 98 rehearsal folds, it never ratchets: at zero age the bank is EXACTLY slice 97 (first look +1, second +1 — a clean daily store matches the old stack), but after a half-life a bank of ten lands SIX (the faded five plus the new look — absence is the streak\'s enemy, not its ledger), the cap holds (999 stays 999), a YEAR of daily banks settles at ' + daily98 + ' (not 365) and ' + daily98 + ' sits PAST the engine\'s horizon: crowns at the settle differ from triple the settle by ≤' + gap98.toFixed(4) + ', inside slice 97\'s measured past-tenth-bank residual 0.0082 — decay can only take what already stopped mattering; two years of weeklies keep 2, two years of month-ends keep a whisper (1)',
+        foldFresh98 && foldHalf98 === 6 && foldCap98 === 999 && daily98 === 11 && weekly98 === 2 && monthly98 === 1 && gap98 <= 0.0082,
+        `fresh=${foldFresh98} half=${foldHalf98} cap=${foldCap98} daily=${daily98} weekly=${weekly98} monthly=${monthly98} gap=${gap98.toFixed(4)}`)
+    // (5) the store survives JSON: tuples are storage-native (byte round-trip),
+    // load is idempotent over valid entries, a migration stamps ONCE and the
+    // stamp survives later loads (re-stamping every boot = free immortality),
+    // non-object junk loads as an empty store, never a crash.
+    const store98 = HB98.loadHabit({ LAND: 5, GRAB: [7, NOW98 - 3 * D98], W: [9, NOW98 - 40 * D98] }, NOW98)
+    const rtOk98 = JSON.stringify(HB98.loadHabit(JSON.parse(JSON.stringify(store98)), NOW98)) === JSON.stringify(store98)
+    const re98 = HB98.loadHabit(store98, NOW98 + 10 * D98)
+    // guarded: a mutant that drops migrations (migratekill) empties the map —
+    // this law must go RED, not crash (a crashed child skips the verdict and
+    // the parent would misread the escape as a survival)
+    const restampOk98 = !!re98.LAND && !!re98.GRAB && re98.LAND[1] === NOW98 && re98.GRAB[1] === NOW98 - 3 * D98
+    const junk98 = JSON.stringify(HB98.loadHabit(null, NOW98)) === '{}' && JSON.stringify(HB98.loadHabit('nope', NOW98)) === '{}' && JSON.stringify(HB98.loadHabit(42, NOW98)) === '{}'
+    ok('#3941 slice 98 the store survives the round-trip: [count, stamp] tuples are JSON-native — stringify/parse/load byte-identical, loadHabit idempotent over valid entries, a migration stamps ONCE and the stamp survives every later load (re-stamping at boot would be free immortality — the fade keeps its teeth), and non-object junk (null, strings, numbers) loads as an empty store, never a crash',
+        rtOk98 && restampOk98 && junk98, `roundtrip=${rtOk98} restamp=${restampOk98} junk=${junk98}`)
+    // (6) purity at the seam: habit.js names no store and no wall clock
+    // (source-scanned — the copy the page imports, so a mutant cannot hide in
+    // the other one), the cab wires it exactly once and keeps the curve out
+    // (no half-life named, no exponential operator — pitch math already
+    // borrows base 2 at the desk, so the discriminator is the SHAPE: the cab
+    // that fades would name HABIT_HALF or reach 2**).
+    const cab98 = MUT === 'habitv1write' ? cabRaw98.replace('setItem(HABIT_KEY,', 'setItem(HABIT_KEY_OLD,') : cabRaw98
+    const pureH98 = !/localStorage|window\.|document\.|Date\./.test(hb98)
+    const wired98 = (cab98.match(/from '\.\/habit\.js'/g) || []).length === 1
+        && (cab98.match(/loadHabit\(/g) || []).length === 1
+        && (cab98.match(/setItem\(HABIT_KEY,/g) || []).length === 1
+        && !/HABIT_HALF|half-life|2 \*\*/.test(cab98)
+    ok('#3941 slice 98 the clock at the desk, the curve at the module: habit.js names no store and no wall clock (no localStorage/window/document/Date anywhere in the source the page imports — the store and the now are HANDED to it), index.jsx imports it exactly once, calls loadHabit once, persists to the LIVE v2 key only, and keeps the curve out of the cab (no half-life named, no exponential operator — the desk reads the clock and folds through habit.js; semitone pitches may borrow base 2, the forgetting may not)',
+        pureH98 && wired98, `pure=${pureH98} wired=${wired98}`)
+    // (7) the story rides: sixty days off and the recap flies byte-identical
+    // to a stranger's first (the ladder empties the store); the SAME store
+    // stamped fresh rides byte-identical to slice 97's hb-5 floor story; at
+    // thirty days the fade is FELT — legs crown later than on a fresh bank —
+    // yet NEVER later than a stranger's fresh eye.
+    let vacFresh98 = true, vacReg98 = true, vacEmpty98 = true, legs98 = 0, laterVac = 0, earlyVac = 0, pastFresh98 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = SESSIONS[(sd >>> 0) % SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = tourPathAt(sd).map((s) => s.word)
+        const mk = (days) => HB98.habitEff(Object.fromEntries(words.map((w) => [w, [5, NOW98 - days * D98]])), NOW98)
+        const Rf = recapPathAt(sd, ord)
+        const R0 = recapPathAt(sd, ord, mk(0)), R30 = recapPathAt(sd, ord, mk(30)), R60 = recapPathAt(sd, ord, mk(60))
+        const R5 = recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 5])))
+        if (JSON.stringify(mk(60)) !== '{}') vacEmpty98 = false
+        if (JSON.stringify(R60) !== JSON.stringify(Rf)) vacFresh98 = false
+        if (JSON.stringify(R0) !== JSON.stringify(R5)) vacReg98 = false
+        for (let j = 0; j < Rf.length - 1; j++) {
+            legs98++
+            const qf = tourArcPeakAt(Rf, j), q0 = tourArcPeakAt(R0, j), q30 = tourArcPeakAt(R30, j)
+            if (q30 > q0 + 1e-12) laterVac++
+            if (q30 < qf - 1e-12) earlyVac++
+            if (q30 > qf + 1e-12) pastFresh98++
+        }
+    }
+    ok('#3941 slice 98 the vacation rides: sixty days off empties the faded store to {} and THE RECAP FLIES BYTE-IDENTICAL to a stranger\'s first ride across all ' + legs98 + ' legs (the fade is real forgetting, not a footnote) — yet the SAME store stamped FRESH rides byte-identical to slice 97\'s hb-5 floor story (yesterday\'s regular is still the park\'s steadiest show), and thirty days in is the honest middle: ' + laterVac + ' legs crown LATER than they would have on a fresh bank (the vacation cost real margin) while ' + earlyVac + ' still crown earlier than the stranger sees and ZERO crown later than fresh (familiarity half-gone is still an asset, never a liability)',
+        vacFresh98 && vacReg98 && vacEmpty98 && laterVac === 16 && earlyVac === 48 && pastFresh98 === 0,
+        `vac60=${vacFresh98} reg=${vacReg98} empty=${vacEmpty98} later=${laterVac} early=${earlyVac} past=${pastFresh98}`)
 }
 
 if (MUT) {
