@@ -601,6 +601,50 @@ console.log('ridge bands follow whole peaks — every colour edge sits at a vall
     ok(!/Math\.floor\(s \/ TERRAIN_BAND_PTS\)/.test(src), 'the fixed-index colour stroke is gone from the renderer (#4704)')
 }
 
+// ------------------------------------------- radar echoes the whole-peak bands (#4714) --
+console.log('radar scanner echoes the bands — one palette, two views, valley edges on the mini-map (#4714)')
+{
+    const src = readFileSync('src/games/Defender/index.jsx', 'utf8')
+    const N = WORLD_WIDTH / 10
+    // The gap closed: the scanner is no longer a single monochrome wire.
+    ok(!/#3f7f3f/i.test(src), 'the monochrome radar echo is gone — the scanner speaks in bands (#4714)')
+    // One palette, two views: RADAR_BANDS derives from TERRAIN_BANDS by a single
+    // dim factor, and stays dim enough that the dots remain the loudest thing.
+    const dim = Number((src.match(/RADAR_DIM\s*=\s*([\d.]+)/) || [])[1] || 0)
+    ok(dim >= 0.3 && dim <= 0.75, 'the echo dims by one constant factor — dots stay loudest on the scanner (#4714)', `${dim}`)
+    ok(/const RADAR_BANDS = TERRAIN_BANDS\.map\(/.test(src), 'the scanner palette derives from the main palette — no second palette (#4714)')
+    ok(/strokeStyle = RADAR_BANDS\[k % RADAR_BANDS\.length\]/.test(src), 'the scanner cycles k % 4 — same tone order as the main view (#4714)')
+    // Edges by construction: the radar strokes the SAME valley-snapped runs, and
+    // the run wrapping the planet seam continues at the radar's left edge.
+    ok(/const r = bandRuns\[k\]/.test(src), 'the scanner strokes the same valley-snapped runs the main view draws (#4714)')
+    ok(/if \(r\.e > nPts\)/.test(src), 'the seam run continues at the radar left edge — the wrap stays colour-true (#4714)')
+    // Measured over the audit worlds, replaying the renderer's run split: the
+    // scanner covers the planet exactly once, and every colour edge on the
+    // mini-map sits at a valley floor — the #4704 guarantee, echoed.
+    let cov = 0, edgeBad = 0, strokes = 0, seamOk = true
+    for (let k = 0; k < 40; k++) {
+        const t = makeTerrain(seedRng(900 + k * 13), WORLD_WIDTH, 420)
+        const vb = terrainBandBounds(t)
+        const m = vb.length
+        const seen = new Set()
+        for (let j = 0; j < m; j++) {
+            const s0 = vb[j]
+            let e = vb[(j + 1) % m]
+            if (e <= s0) e += N
+            for (let i = s0; i < e; i++) seen.add(i >= N ? i - N : i)
+            if (!(t[s0] >= t[(s0 - 1 + N) % N] && t[s0] >= t[(s0 + 1) % N])) edgeBad++
+        }
+        if (seen.size !== N) cov++
+        strokes += m
+        if (m % 4 !== 0) seamOk = false
+    }
+    ok(cov === 0, 'scanner runs cover the planet exactly once — no gaps, no doubled bands (#4714)', `${cov}`)
+    ok(edgeBad === 0, 'every radar colour edge sits at a valley floor, echoing the main view (#4714)', `${edgeBad}`)
+    ok(strokes === 40 * (N / TERRAIN_BAND_PTS),
+        `the scanner draws ${N / TERRAIN_BAND_PTS} band strokes on every audit world — the old echo drew exactly 1 (#4714)`, `${strokes}`)
+    ok(seamOk, 'the band count is a whole multiple of the palette — the echo lands colour-true on the seam (#4714)')
+}
+
 // ---------------------------------------------------- presentation #1907 ----
 console.log('presentation pass #1907: color tells, rescue staging, celebration, radar priority')
 {
@@ -1721,6 +1765,15 @@ if (process.argv.includes('--mutant')) {
         ['#4704 snap climbs summits (valley test inverted — a colour edge parks on every peak)', S,
             `return pts[(a - 1 + n) % n] < c && pts[(b + 1) % n] < c`,
             `return pts[(a - 1 + n) % n] > c && pts[(b + 1) % n] > c`],
+        ['#4714 echo flat (scanner back to one monochrome wire — the rhythm is invisible)', I,
+            `ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]`,
+            `ctx.strokeStyle = '#3f7f3f'`],
+        ['#4714 echo too bright (no dim — the scanner outshines the dots it carries)', I,
+            `const RADAR_DIM = 0.58`,
+            `const RADAR_DIM = 1`],
+        ['#4714 radar cuts nominal slices (edges ignore the valley snap — mountains straddle on the mini-map)', I,
+            `const r = bandRuns[k]`,
+            `const r = { s: k * 25, e: (k + 1) * 25 }`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
