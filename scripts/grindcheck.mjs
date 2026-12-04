@@ -11832,8 +11832,8 @@ const WORDS62 = {
             }
         }
     }
-    const curveOwn100 = (hbRaw100.match(/Math\.pow\(/g) || []).length === 1 && (hbRaw100.match(/2 \*\*/g) || []).length === 0
-    ok('#3941 slice 100 the crossing is permanent: raw held seconds ride EVERY age — a corrected clock heals, a decade-old stare still credits its full seconds (the desk folds COUNTS, never the stare map), so the park\'s glance/stare verdict at ms is byte-identical at age 0 and at ±decades (' + (permOk100 && permFlight100 ? 'grid+flights' : 'DRIFT') + '), and exactly one curve lives in the desk module (' + ((hbRaw100.match(/Math\.pow\(/g) || []).length) + ' exponential, scoped to counts — the arithmetic that made the fork: a ms-scale fade would sink a 2000 ms crossing below its own line within minutes while a 60 s cap floats ~69 days, two promises in one number) — ok=' + permOk100 + ' flights=' + permFlight100 + ' curve=' + curveOwn100,
+    const curveOwn100 = (hb100.match(/Math\.pow\(/g) || []).length === 1 && (hb100.match(/2 \*\*/g) || []).length === 0
+    ok('#3941 slice 100 the crossing is permanent: raw held seconds ride EVERY age — a corrected clock heals, a decade-old stare still credits its full seconds (the desk folds COUNTS, never the stare map), so the park\'s glance/stare verdict at ms is byte-identical at age 0 and at ±decades (' + (permOk100 && permFlight100 ? 'grid+flights' : 'DRIFT') + '), and exactly one curve lives in the desk module (' + ((hb100.match(/Math\.pow\(/g) || []).length) + ' exponential, scoped to counts — the arithmetic that made the fork: a ms-scale fade would sink a 2000 ms crossing below its own line within minutes while a 60 s cap floats ~69 days, two promises in one number) — ok=' + permOk100 + ' flights=' + permFlight100 + ' curve=' + curveOwn100,
         permOk100 && permFlight100 && curveOwn100, `perm=${permOk100} flights=${permFlight100} curve=${curveOwn100}`)
     // (2) storeLost honesty grid: absent/blank/non-string silence; anything
     // that PARSES is silence (the sanitizers keep whatever could mean
@@ -11849,23 +11849,23 @@ const WORDS62 = {
     // twice (consume + chosen forgetting), and the line exists exactly once,
     // gated by the flag on the over card. No extra storage reads: the
     // detector answers from raw strings ALREADY in hand.
-    const calls100 = (cabRaw100.match(/storeLost\(/g) || []).length
-    const declare100 = (cabRaw100.match(/let resetWarn/g) || []).length
-    const raise100 = (cabRaw100.match(/let resetWarn = storeLost\(rawH !== null \? rawH : rawH1\) \|\| storeLost\(rawD\)/g) || []).length
-    const consume100 = (cabRaw100.match(/if \(resetWarn && res\) \{ res\.amnesia = true; resetWarn = false \}/g) || []).length
-    const clears100 = (cabRaw100.match(/resetWarn = false/g) || []).length
-    const flash100 = (cabRaw100.match(/data-q="amnesia-flash"/g) || []).length
-    const gate100 = (cabRaw100.match(/\{result\.amnesia && <div data-q="amnesia-flash"/g) || []).length
-    const reads100 = (cabRaw100.match(/getItem\(HABIT_KEY\)/g) || []).length + (cabRaw100.match(/getItem\(HABIT_KEY_OLD\)/g) || []).length + (cabRaw100.match(/getItem\(DWELL_KEY\)/g) || []).length
+    const calls100 = (cab100.match(/storeLost\(/g) || []).length
+    const declare100 = (cab100.match(/let resetWarn/g) || []).length
+    const raise100 = (cab100.match(/let resetWarn = storeLost\(rawH !== null \? rawH : rawH1\) \|\| storeLost\(rawD\)/g) || []).length
+    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = true; resetWarn = false \}/g) || []).length
+    const clears100 = (cab100.match(/resetWarn = false/g) || []).length
+    const flash100 = (cab100.match(/data-q="amnesia-flash"/g) || []).length
+    const gate100 = (cab100.match(/\{result\.amnesia && <div data-q="amnesia-flash"/g) || []).length
+    const reads100 = (cab100.match(/getItem\(HABIT_KEY\)/g) || []).length + (cab100.match(/getItem\(HABIT_KEY_OLD\)/g) || []).length + (cab100.match(/getItem\(DWELL_KEY\)/g) || []).length
     ok('#3941 slice 100 the apology speaks exactly once per page: the boot question is put to the two habit keys and the stare key from the raw bytes ALREADY fetched (no extra storage reads: 3 getItem calls for 3 keys), the flag is raised once (' + raise100 + '), the first card consumes it behind a guard on the SAME line it attaches (' + consume100 + '), and the flag is cleared EXACTLY twice — once by the consumption, once by total forgetting (' + clears100 + ') — so a loss can never print twice and a line without a flag can never print at all (' + gate100 + ' gated flash)',
         calls100 === 2 && declare100 === 1 && raise100 === 1 && consume100 === 1 && clears100 === 2 && flash100 === 1 && gate100 === 1 && reads100 === 3,
         `calls=${calls100} declare=${declare100} raise=${raise100} consume=${consume100} clears=${clears100} flash=${flash100} gate=${gate100} reads=${reads100}`)
     // (4) chosen silence and the one-shot order: total forgetting clears the
     // flag BEFORE the stores go (the apology dies with the memory it named);
     // consumption attaches the line BEFORE the card renders.
-    const forgetFirst100 = cabRaw100.indexOf('resetWarn = false\n                    habitStore = {}') > -1 && cabRaw100.indexOf('resetWarn = false\n                    habitStore = {}') < cabRaw100.indexOf('removeItem(HABIT_KEY)')
-    const cardOrder100 = cabRaw100.indexOf('res.amnesia = true') > -1 && cabRaw100.indexOf('res.amnesia = true') < cabRaw100.indexOf('setResult(res)')
-    const bootWarn = (rawH, rawH1, rawD) => storeLost(rawH !== null ? rawH : rawH1) || storeLost(rawD)
+    const forgetFirst100 = cab100.indexOf('resetWarn = false\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = false\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)')
+    const cardOrder100 = cab100.indexOf('res.amnesia = true') > -1 && cab100.indexOf('res.amnesia = true') < cab100.indexOf('setResult(res)')
+    const bootWarn = (rawH, rawH1, rawD) => HB100.storeLost(rawH !== null ? rawH : rawH1) || HB100.storeLost(rawD)
     const story100 = bootWarn(null, null, null) === false
         && bootWarn('{oops', null, null) === true
         && bootWarn(null, 'KERRY:3', null) === true
@@ -11877,7 +11877,7 @@ const WORDS62 = {
     // (5) park.js stays out of the apology: this slice touched no engine file —
     // the line is desk + cab only, and the flights above re-pass untouched.
     const parkQuiet100 = !/amnesia|storeLost|resetWarn/i.test(parkRaw100)
-    const habitQuiet100 = !/localStorage|window\.|document\.|Date\./.test(hbRaw100)
+    const habitQuiet100 = !/localStorage|window\.|document\.|Date\./.test(hb100)
     ok('#3941 slice 100 the engine never hears the apology: park.js names neither amnesia nor the detector nor the flag (pure seed + ride math — the line is desk doctrine and cab copy, the physics is byte-untouched this slice), and the desk module still owns no store and no wall clock after the new export',
         parkQuiet100 && habitQuiet100, `park=${parkQuiet100} desk=${habitQuiet100}`)
 }
