@@ -38,7 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
-import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee } from './habit.js'
+import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -490,9 +490,10 @@ const GrindCityGame = () => {
         const HABIT_KEY_OLD = 'grindcity.habit.v1'
         let habitStore = {}
         let habitRetire = false
+        let rawH = null, rawH1 = null, rawD = null
         try {
-            const rawH = window.localStorage.getItem(HABIT_KEY)
-            const rawH1 = rawH === null ? window.localStorage.getItem(HABIT_KEY_OLD) : null
+            rawH = window.localStorage.getItem(HABIT_KEY)
+            rawH1 = rawH === null ? window.localStorage.getItem(HABIT_KEY_OLD) : null
             const srcH = rawH !== null ? JSON.parse(rawH) : rawH1 !== null ? JSON.parse(rawH1) : null
             if (srcH) { habitStore = loadHabit(srcH, Date.now()); habitRetire = rawH === null }
         } catch { /* no storage — every word reads fresh */ }
@@ -504,9 +505,16 @@ const GrindCityGame = () => {
         const DWELL_KEY = 'grindcity.dwells.v1'
         let dwellStore = {}
         try {
-            const rawD = window.localStorage.getItem(DWELL_KEY)
+            rawD = window.localStorage.getItem(DWELL_KEY)
             if (rawD !== null) dwellStore = loadDwell(JSON.parse(rawD), Date.now())
         } catch { /* no storage — every plate reads unwatched */ }
+        // #3941 slice 100 — AMNESIA OUT LOUD: bytes that once lived under a
+        // habit key and are too broken to answer = the park lost its memory,
+        // and the next card says so EXACTLY once this page. Fresh keys, blank
+        // bytes and readable stores (however empty) stay silent — nothing was
+        // lost that ever meant anything (storeLost carries the doctrine). A
+        // deliberate total-forgetting is a choice, not amnesia — it clears.
+        let resetWarn = storeLost(rawH !== null ? rawH : rawH1) || storeLost(rawD)
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -1327,6 +1335,10 @@ const GrindCityGame = () => {
                 return
             }
             const res = pendingResult
+            // #3941 slice 100 — the apology is per loss, not per card: the
+            // first card this page carries the line, every later card is the
+            // park behaving normally again on a fresh (if empty) memory.
+            if (resetWarn && res) { res.amnesia = true; resetWarn = false }
             clearReplay()
             screenRef.current = 'over'
             setResult(res)
@@ -2922,6 +2934,9 @@ const GrindCityGame = () => {
                     // last month's familiarity.
                     // #3941 slice 99: and the stare ledger goes with it — a
                     // harness session has watched nothing.
+                    // #3941 slice 100: chosen forgetting never apologizes —
+                    // a pending amnesia line dies with the stores it named.
+                    resetWarn = false
                     habitStore = {}; habitRetire = false
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
                     dwellStore = {}; flightSeen = null
@@ -3237,6 +3252,11 @@ const GrindCityGame = () => {
                             )
                         })()}
                         {result.best > 0 && <div className="mt-3 text-xs tracking-widest text-white/60">BEST LINE {result.best}</div>}
+                        {/* #3941 slice 100 — AMNESIA OUT LOUD: one line, one
+                            page, only when bytes that once lived under a habit
+                            key arrived too broken to answer. Fresh players and
+                            chosen forgetting never see it. */}
+                        {result.amnesia && <div data-q="amnesia-flash" className="mt-2 text-xs font-black tracking-[0.18em] text-[#ff9de2] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SAVED HABITS RESET — THE PARK LOST ITS MEMORY</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}
                         {/* #3941 slice 6 — race card: the rival's facts as of the
                             tick your run ended + the verdict law's one verdict. */}

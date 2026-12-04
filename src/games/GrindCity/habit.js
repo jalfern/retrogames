@@ -150,3 +150,30 @@ export const dwellSee = (store, seen, now) => {
     }
     return store
 }
+
+// ── #3941 slice 100 — AMNESIA OUT LOUD (the fork, settled) ─────────────────
+// Slice 99's handoff asked whether stares should fade like banks. Settled:
+// NO — and the arithmetic is the argument. The habit curve was built for
+// COUNTS (integers 1..999); re-aiming it at millisecond holds makes the two-
+// second promise time-dependent: a barely-crossed 2000 ms hold drops back
+// under the line within MINUTES (round(2000·r) < 2000 at any age at all,
+// once the product leaves the rounding window), while a capped 60 s hold sits
+// above it for ~69 days. The threshold would stop meaning "you read it" and
+// start meaning "you read it recently AND deeply" — two promises wearing one
+// number. A crossing is knowledge, not a habit: it is pinned permanent by
+// law (the desk hands the park the stored seconds at any age; the curve
+// above stays scoped to counts and appears exactly once in this module).
+// What IS new here is the apology. Today a store that cannot be read resets
+// silently; slice 98 made the forgetting honest and left the amnesia mute.
+// storeLost answers the boot question honestly, from the raw text ALREADY in
+// the cabinet's hand (no extra reads): an absent key is a fresh player —
+// silence. Blank bytes were never written — silence. Bytes that PARSE are
+// read by the sanitizers, and everything that could ever have meant credit
+// survives their policy (healed stamps, migrated generations), so nothing was
+// lost — silence, even if the survivors are zero (an entry that never meant
+// anything was never a habit). Only bytes too broken to answer — garbage that
+// once lived in the key — count as amnesia, and then the card says so once.
+export const storeLost = (raw) => {
+    if (typeof raw !== 'string' || raw.trim() === '') return false
+    try { JSON.parse(raw); return false } catch { return true }
+}
