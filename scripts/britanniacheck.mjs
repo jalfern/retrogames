@@ -559,6 +559,28 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     ok(/pad\.b \|\| pad\.start\) \{ S\.dismissed = S\.gate; S\.gate = -1 \}/.test(src) && /gi !== S\.dismissed/.test(src) && /if \(gi < 0\) S\.dismissed = -1/.test(src), 'index.jsx: a cancelled moongate stays cancelled until thee walk away (B no longer locks the pilgrim beside the gate)')
 }
 
+// fellowship grounding (#4732): every walker carries a contact shadow and the
+// hero wears a cream foot-ring, so the party sits IN the frame and "where am I"
+// answers at a glance. Classic CON-sheet mode must stay period-clean.
+{
+    const src = readFileSync('src/games/Britannia/index.jsx', 'utf8')
+    ok(/const footShadow = /.test(src), 'index.jsx: the fellowship has a foot-shadow routine')
+    ok(/rgba\(10,12,20,0\.16\)/.test(src) && /rgba\(10,12,20,0\.26\)/.test(src),
+        'the contact shadow is two-part (softener + core) — one flat disc would float as much as nothing')
+    ok(/if \(!classicOn\) footShadow\(\)/.test(src), 'index.jsx: companions are grounded under their feet')
+    ok(/if \(!classicOn\) \{\s*footShadow\(\)/.test(src), 'index.jsx: the hero is grounded too')
+    ok(/rgba\(232,224,200,0\.40\)/.test(src) && /ctx\.ellipse\(0, 12, 9\.5, 3\.4/.test(src),
+        'the hero carries the cream foot-ring — a marker in the HUD\'s own warm ink')
+    const grounded = src.match(/footShadow\(\)/g) || []
+    ok(grounded.length >= 2, `both the hero and the mates call it (${grounded.length} call sites)`)
+    {
+        const lines = src.split('\n')
+        const ungated = lines.flatMap((l, i) => (l.includes('footShadow()') &&
+            !l.includes('classicOn') && !lines.slice(Math.max(0, i - 2), i).some(p => p.includes('!classicOn')) ? [i + 1] : []))
+        ok(ungated.length === 0, `every grounding call sits behind the classic-mode gate (ungated at lines ${ungated.join(',') || 'none'})`)
+    }
+}
+
 // moongate warp (#1135): the signature action is now a short deterministic
 // journey, not an instant cut — the world whites out, the position swaps on the
 // single hidden peak frame, and the Avatar is held still the whole time.
