@@ -28,7 +28,7 @@ function RandomHome() {
     const g = GAMES[Math.floor(Math.random() * GAMES.length)]
     setGameComponent(() => g.component)
     setRandomGame(g)
-        setGameInfo(g.label, g.theme, g.footer)
+        setGameInfo(g.label, g.theme, g.footer, g.topHud)
   }, [setGameInfo])
 
   useTapStart(randomGame)
@@ -89,8 +89,8 @@ function GameRoute({ game }) {
   const Component = game.component
   const pad = game.pad || null
   useEffect(() => {
-    setGameInfo(game.label, game.theme, game.footer)
-  }, [game.label, game.theme, game.footer, setGameInfo])
+    setGameInfo(game.label, game.theme, game.footer, game.topHud)
+  }, [game.label, game.theme, game.footer, game.topHud, setGameInfo])
 
   // #3108: the route owns the controller-type store — one id per game, and
   // VirtualControls / PauseOverlay read + switch through it.
@@ -110,7 +110,7 @@ function GameRoute({ game }) {
   return (
     <PadContext.Provider value={pad}>
       <GamepadBridge secondAction={padButton(pad)?.code} extraButtons={extraButtons} />
-      <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} theme={game.theme} />
+      <LinkPads secondAction={padButton(pad)?.code} pad={pad} games={GAMES_LIST} onSwitch={onSwitch} theme={game.theme} recede={game.topHud} />
       <Suspense fallback={<LoadingCard />}>
         <Component />
       </Suspense>
@@ -119,13 +119,13 @@ function GameRoute({ game }) {
 }
 
 function Layout({ children }) {
-  const [info, setInfo] = useState({ label: '', theme: 'light', footer: undefined })
+  const [info, setInfo] = useState({ label: '', theme: 'light', footer: undefined, topHud: undefined })
 
   // Stabilize the setter to check for changes and prevent unnecessary updates
-  const setGameInfo = useCallback((l, t, f) => {
+  const setGameInfo = useCallback((l, t, f, h) => {
     setInfo(prev => {
-      if (prev.label === l && prev.theme === t && prev.footer === f) return prev
-      return { label: l, theme: t, footer: f }
+      if (prev.label === l && prev.theme === t && prev.footer === f && prev.topHud === h) return prev
+      return { label: l, theme: t, footer: f, topHud: h }
     })
   }, [])
 
@@ -176,17 +176,17 @@ function Layout({ children }) {
         )}
 
         {/* Mute Toggle (Positioned here to read Theme) */}
-        <MuteToggle theme={info.theme} />
+        <MuteToggle theme={info.theme} recede={info.topHud} />
 
         {/* In-game corner buttons (#437): ARCADE back to the showcase, PAUSE
             for thumbs with no '?' key — gated to game routes inside. */}
-        <GameChrome theme={info.theme} />
+        <GameChrome theme={info.theme} topHud={info.topHud} />
       </div>
     </GameLabelContext.Provider>
   )
 }
 
-function MuteToggle({ theme }) {
+function MuteToggle({ theme, recede = false }) {
   const [muted, setMuted] = useState(false)
 
   const textColor = theme === 'dark' ? 'text-white' : 'text-black'
@@ -205,8 +205,11 @@ function MuteToggle({ theme }) {
     <button
       onClick={toggleMute}
       data-nav="mute"
+      data-recede={recede ? '1' : undefined}
       aria-label="Mute"
-      className={`${textColor} opacity-20 hover:opacity-100 transition-opacity duration-300 z-[60] p-2`}
+      // #4715: on canvas-HUD routes (registry topHud) the meter/score strip runs
+      // under this corner too — ghost the icon like the pills; hover/press restores.
+      className={`${textColor} ${recede ? 'opacity-[0.08] focus-visible:opacity-100' : 'opacity-20'} hover:opacity-100 transition-opacity duration-300 z-[60] p-2`}
       // #745: top-right chrome cluster (beside PAUSE, the #437 convention), NOT
       // bottom-right — there it covered the A action button's right edge and a
       // tap on A muted the game instead of firing.

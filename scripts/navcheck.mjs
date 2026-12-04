@@ -67,8 +67,11 @@ const B = await bundle(`
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import GameChrome from ${JSON.stringify(join(root, 'src', 'components', 'GameChrome.jsx'))}
+import { GAMES } from ${JSON.stringify(join(root, 'src', 'config', 'games.js'))}
+export const registry = GAMES
 export const render = (path) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><GameChrome /></MemoryRouter>)
 export const renderTheme = (path, theme) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><GameChrome theme={theme} /></MemoryRouter>)
+export const renderTop = (path, theme, topHud) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><GameChrome theme={theme} topHud={topHud} /></MemoryRouter>)
 `, '.navcheck-B.mjs')
 const { render, renderTheme } = await import(B)
 
@@ -118,6 +121,43 @@ const renderWide = (width, path = '/mario', theme = 'dark') => {
         ok(!renderWide(w).includes('data-chrome="side-rail"'), `${w}px: no rails (phone/tablet frame stays edge-free)`)
     }
     ok(!renderWide(1440, '/games').includes('data-chrome="side-rail"'), 'showcase keeps the full-bleed grid (rails are game-route only)')
+}
+
+// --- layer B3: receded pills on canvas-HUD routes (#4715) --------------
+// Canvas-HUD titles paint their own top strip (score left, meter right, at
+// canvas y<24). At ~760px the fixed pills landed ON that strip: ARCADE over
+// Smash TV's HI score, the mute icon on the POWER meter's end cap. The fix
+// is a registry contract — a game that owns its canvas top band declares
+// `topHud: true`, and the whole pill stack (ARCADE, PAUSE, FEEDBACK, mute)
+// ghosts to 12%/8% idle on that route, still full on hover/focus/press.
+// These laws fail if the flag rots, if the ghost never applies, or if a
+// title that declares nothing ever loses its pills.
+{
+    const { registry, renderTop } = await import(B)
+    const smash = registry.find((g) => g.label === 'SMASH TV')
+    ok(!!smash && smash.topHud === true, 'registry: SMASH TV declares topHud (it owns its canvas top strip)')
+    ok(registry.filter((g) => g.topHud === true).length >= 1, 'topHud is a live registry flag (at least one title declares it)')
+    const receded = renderTop('/smash-tv', 'dark', true)
+    ok((receded.match(/data-nav="(arcade|pause)"/g) || []).length === 2, 'declared route: ARCADE + PAUSE render')
+    ok((receded.match(/data-recede="1"/g) || []).length === 2, 'declared route: both pills carry the recede marker')
+    ok(receded.includes('opacity-[0.12]') && !receded.includes('opacity-50'), 'declared route: pills ghost to 12% idle (the HUD strip reads clean)')
+    ok(receded.includes('hover:opacity-100') && receded.includes('active:opacity-100'), 'receded pills still answer hover and press (the escape hatch stays)')
+    const plain = renderTop('/pong', 'dark', false)
+    ok(!plain.includes('data-recede'), 'undeclared route: no recede marker anywhere')
+    ok(plain.includes('opacity-50'), 'undeclared route: pills keep their 50% idle presence')
+    // Wiring: every pill call site passes the flag — App threads registry →
+    // chrome, and no GameChrome pill renders with the old bare btn(theme).
+    const appSrc = readFileSync(join(root, 'src', 'App.jsx'), 'utf8')
+    ok(/setGameInfo\(game\.label, game\.theme, game\.footer, game\.topHud\)/.test(appSrc), 'App threads game.topHud through setGameInfo (direct routes)')
+    ok(/<GameChrome theme=\{info\.theme\} topHud=\{info\.topHud\}/.test(appSrc), 'Layout hands topHud to GameChrome')
+    ok(/<MuteToggle theme=\{info\.theme\} recede=\{info\.topHud\}/.test(appSrc), 'Layout hands it to MuteToggle too (mute sat on the POWER meter)')
+    ok(/<LinkPads[^>]*recede=\{game\.topHud\}/.test(appSrc), 'GameRoute hands recede to LinkPads too (PADS is part of the right stack)')
+    const padsSrc = readFileSync(join(root, 'src', 'components', 'LinkPads.jsx'), 'utf8')
+    ok(/recede = false/.test(padsSrc) && /data-recede=\{recede \? '1' : undefined\}/.test(padsSrc), 'the idle PADS pill reads the flag and stamps the marker')
+    const siCalls = appSrc.match(/setGameInfo\([^)]*\)/g) || []
+    ok(siCalls.length === 2 && siCalls.every((c) => c.includes('topHud')), `every setGameInfo call site passes topHud (${siCalls.length} sites)`)
+    const chromeSrc = readFileSync(join(root, 'src', 'components', 'GameChrome.jsx'), 'utf8')
+    ok(!/btn\(theme\)/.test(chromeSrc), 'no GameChrome pill renders with the bare btn(theme) — recede reaches every pill')
 }
 
 // --- layer C: the synthetic '?' speaks both pause dialects -------------
@@ -191,6 +231,26 @@ if (process.argv.includes('--browser')) {
     await page.tap('[data-nav="arcade"]')
     await page.waitForURL((u) => u.pathname === '/retrogames/games')
     ok((await txt()).includes('JALFERN'), 'ARCADE lands on the showcase')
+
+    // #4715 live: at the width where the pills collided with Smash TV's canvas
+    // HUD (ARCADE sat on the HI score, mute on the POWER meter's end cap),
+    // the declared route must render them ghosts — and an undeclared route at
+    // the same width must not lose its pills.
+    await page.setViewportSize({ width: 760, height: 660 })
+    await page.goto(`${base}/smash-tv`, { waitUntil: 'load' })
+    await page.waitForSelector('[data-nav="arcade"]')
+    const ghost = parseFloat(await page.$eval('[data-nav="arcade"]', (el) => getComputedStyle(el).opacity))
+    ok(ghost <= 0.2, `#4715 smash-tv @760: ARCADE ghosts over the HUD strip (opacity ${ghost})`)
+    const muteGhost = parseFloat(await page.$eval('[data-nav="mute"]', (el) => getComputedStyle(el).opacity))
+    ok(muteGhost <= 0.1, `#4715 smash-tv @760: mute ghosts off the POWER meter (opacity ${muteGhost})`)
+    const padsGhost = parseFloat(await page.$eval('[data-nav="linkpads"]', (el) => getComputedStyle(el).opacity))
+    ok(padsGhost <= 0.2, `#4715 smash-tv @760: the PADS pill ghosts with the stack (opacity ${padsGhost})`)
+    await page.goto(`${base}/pong`, { waitUntil: 'load' })
+    await page.waitForSelector('[data-nav="arcade"]')
+    const solid = parseFloat(await page.$eval('[data-nav="arcade"]', (el) => getComputedStyle(el).opacity))
+    ok(solid >= 0.4, `#4715 pong @760: undeclared route keeps its pills (opacity ${solid})`)
+    const padsSolid = parseFloat(await page.$eval('[data-nav="linkpads"]', (el) => getComputedStyle(el).opacity))
+    ok(padsSolid >= 0.9, `#4715 pong @760: PADS stays present where nothing is declared (opacity ${padsSolid})`)
 
     ok(errors.length === 0, `zero page errors (${errors.join(' | ') || 'clean'})`)
     await browser.close()

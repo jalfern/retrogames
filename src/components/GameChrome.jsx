@@ -36,8 +36,18 @@ const isGameRoute = (pathname) =>
 // panel with a copper keyline (the DosShell marquee/nameplate family, #4439/
 // #4379) — so on every title the corner chrome reads as fastened controls,
 // not generic glass floating on black.
-const btn = (theme) =>
-    `z-[60] font-mono text-[10px] tracking-[0.2em] select-none px-2.5 py-1.5 rounded-md border backdrop-blur-sm transition-opacity duration-300 opacity-50 hover:opacity-100 active:opacity-100 ${theme === 'dark' ? 'text-[#e8d5ae] border-[#4c3a22] bg-[#120d07]/70' : 'text-black border-black/25 bg-white/50'}`
+//
+// #4715 — canvas-HUD titles (registry `topHud: true`) paint their own score
+// strip inside the canvas top, exactly where these fixed pills sit: at ~760px
+// the ARCADE pill landed on Smash TV's HI score and the mute icon rode the
+// POWER meter. When a game declares the band its own, the pills recede to a
+// ghost (still edge-anchored, still full on hover/focus/press — the phone
+// escape hatch stays tappable by muscle memory, it just stops shouting over
+// the HUD). Same spirit as the footer opt-out: the game owns its band.
+const IDLE_OPACITY = 'opacity-50'
+const RECEDE_OPACITY = 'opacity-[0.12] focus-visible:opacity-100'
+const btn = (theme, recede = false) =>
+    `z-[60] font-mono text-[10px] tracking-[0.2em] select-none px-2.5 py-1.5 rounded-md border backdrop-blur-sm transition-opacity duration-300 ${recede ? RECEDE_OPACITY : IDLE_OPACITY} hover:opacity-100 active:opacity-100 ${theme === 'dark' ? 'text-[#e8d5ae] border-[#4c3a22] bg-[#120d07]/70' : 'text-black border-black/25 bg-white/50'}`
 
 // #4688 — desktop side chevrons. At cabinet scale the centred machine leaves
 // flat black bands at the edges and the fixed pills (ARCADE/FEEDBACK left,
@@ -107,7 +117,7 @@ const SideRails = ({ theme = 'dark' }) => {
     return <>{rails}</>
 }
 
-const FeedbackButton = ({ theme }) => {
+const FeedbackButton = ({ theme, recede = false }) => {
     const ringRef = useRef(null)
     const panelRef = useRef(null)
     const keyInputRef = useRef(null)
@@ -318,9 +328,10 @@ const FeedbackButton = ({ theme }) => {
         <>
             <button
                 data-feedback="open"
+                data-recede={recede ? '1' : undefined}
                 aria-label="Feedback"
                 onClick={toggle}
-                className={`${btn(theme)} fixed`}
+                className={`${btn(theme, recede)} fixed`}
                 style={{ top: 'calc(2.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}
             >
                 FEEDBACK
@@ -417,7 +428,7 @@ const FeedbackButton = ({ theme }) => {
     )
 }
 
-const GameChrome = ({ theme = 'light' }) => {
+const GameChrome = ({ theme = 'light', topHud = false }) => {
     const location = useLocation()
     const navigate = useNavigate()
     if (!isGameRoute(location.pathname)) return null
@@ -427,23 +438,25 @@ const GameChrome = ({ theme = 'light' }) => {
             <SideRails theme={theme} />
             <button
                 data-nav="arcade"
+                data-recede={topHud ? '1' : undefined}
                 aria-label="Arcade"
                 onClick={() => navigate('/games')}
-                className={`${btn(theme)} fixed`}
+                className={`${btn(theme, topHud)} fixed`}
                 style={{ top: 'calc(0.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}
             >
                 ARCADE
             </button>
             <button
                 data-nav="pause"
+                data-recede={topHud ? '1' : undefined}
                 aria-label="Pause"
                 onClick={dispatchPause}
-                className={`${btn(theme)} fixed`}
+                className={`${btn(theme, topHud)} fixed`}
                 style={{ top: 'calc(0.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
             >
                 PAUSE
             </button>
-            <FeedbackButton theme={theme} />
+            <FeedbackButton theme={theme} recede={topHud} />
             <RotateHint />
         </>
     )
