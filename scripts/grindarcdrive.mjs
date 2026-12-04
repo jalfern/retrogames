@@ -469,7 +469,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
             // law than before, with the designed breath subtracted.
             let ux = stop.cx - stop.x, uy = stop.cy - stop.y, uz = stop.cz - stop.z
             const ud = Math.hypot(ux, uy, uz) || 1
-            const bxp = stop.cx + ux / ud * TOUR_DOLLY, byp = stop.cy + uy / ud * TOUR_DOLLY, bzp = stop.cz + uz / ud * TOUR_DOLLY
+            // #4645 slice 97 — the settled depth carries the stop's breath ratio
+            const scD = s.i > 0 ? tourArcPeakAt(TB, s.i - 1) / TOUR_PEAK_MIN : 1
+            const dD = TOUR_DOLLY * scD
+            const bxp = stop.cx + ux / ud * dD, byp = stop.cy + uy / ud * dD, bzp = stop.cz + uz / ud * dD
             if (Math.hypot(c.x - bxp, c.y - byp, c.z - bzp) > 0.3) nearOK = false
         }
         if (s.dwell === 1 && stopSamples) stopSamples.push({ t: s.t, card: s.cardPx || 0, near: s.near ? s.near[s.i] : null })
@@ -479,7 +482,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         // scale (#4616); the settle lag eats some of it, so the bound is a
         // share of the leg's OWN design, not of a constant.
         if (s.dwell === 0 && s.i + 1 < TB.length) {
-            const A82 = tourBreathAt(TB[s.i]), B82 = tourBreathAt(TB[s.i + 1])
+            const sA96 = s.i > 0 ? tourArcPeakAt(TB, s.i - 1) / TOUR_PEAK_MIN : 1
+            const sB96 = tourArcPeakAt(TB, s.i) / TOUR_PEAK_MIN
+            const brD96 = (st, scX) => { let rx = st.cx - st.x, ry = st.cy - st.y, rz = st.cz - st.z; const rd = Math.hypot(rx, ry, rz) || 1; const dX = TOUR_DOLLY * scX; return { x: st.cx + rx / rd * dX, y: st.cy + ry / rd * dX, z: st.cz + rz / rd * dX } }
+            const A82 = brD96(TB[s.i], sA96), B82 = brD96(TB[s.i + 1], sB96)
             let wx = B82.x - A82.x, wz = B82.z - A82.z
             const wd = Math.hypot(wx, wz) || 1
             const dev82 = Math.abs((c.x - A82.x) * (wz / wd) - (c.z - A82.z) * (wx / wd))
@@ -491,7 +497,7 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
         if (!shot && s.i === 2 && s.dwell === 1) { shot = true; await page.screenshot({ path: '/tmp/forge/grindarc-tour.png' }) }
         if (names.length >= 3) break
     }
-    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-81 re-anchor: nominal + TOUR_DOLLY out the station→view axis — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
+    r.check('#3941 slice 72 the crane flies THE LEASE in the page: from a fresh load the tour is live, stops arrive in order S→K→A (monotone, no skips), the stop names equal park.tourPathAt(the seed it armed) EXACTLY, at each settled dwell the camera sits within 0.3 m of the BREATHED table viewpoint (slice-81 re-anchor: nominal + TOUR_DOLLY × the stop\'s breath ratio out the station→view axis — #4645 slice 97: late-crowned stops settle deeper, the anchor follows its own law — a tighter law than the old 1.6 m around nominal), and its ground clearance never dropped below 0.4 m (the camrig stays solid through the preview)',
         names.length >= 3 && mono && formOK && nearOK && minClear >= 0.4,
         `names=${names.join(' ')} clear=${minClear.toFixed(2)} mono=${mono} form=${formOK} near=${nearOK}`)
     r.check('#3941 slice 82 the drive SEES the arc (#4611), slice-83 leg-scaled (#4616): mid-fly (dwell 0) the real camera bows off the chord between the two breathed poses — the witness is now PER LEG: measured deviation over the leg\'s OWN designed bow (TOUR_ARC × tourArcScaleAt — corners plan full, straight air the floor) reaches at least LEGARC on every completed leg (the settle lag eats the rest) — the preview CRANES to the corner it is flying into, not a constant',
@@ -755,7 +761,10 @@ const EXPECT72 = (sd) => tourPathAt(sd).map((q) => `${q.k}:${q.word}`).join(',')
                     const RT = recapPathAt(7, f.ridden)
                     if (RT.length === f.n && RT[f.i] && RT[f.i + 1]) {
                         const cF = await page.evaluate(() => window.__grindTest.camPos())
-                        const A83 = tourBreathAt(RT[f.i]), B83 = tourBreathAt(RT[f.i + 1])
+                        // #4645 slice 97 — the flight chord sits at each stop's breath ratio
+                        const brF96 = (st, scX) => { let rx = st.cx - st.x, ry = st.cy - st.y, rz = st.cz - st.z; const rd = Math.hypot(rx, ry, rz) || 1; const dX = TOUR_DOLLY * scX; return { x: st.cx + rx / rd * dX, y: st.cy + ry / rd * dX, z: st.cz + rz / rd * dX } }
+                        const A83 = brF96(RT[f.i], f.i > 0 ? tourArcPeakAt(RT, f.i - 1) / TOUR_PEAK_MIN : 1)
+                        const B83 = brF96(RT[f.i + 1], tourArcPeakAt(RT, f.i) / TOUR_PEAK_MIN)
                         let wx = B83.x - A83.x, wz = B83.z - A83.z
                         const wd = Math.hypot(wx, wz) || 1
                         curDevF = Math.max(curDevF, Math.abs((cF.x - A83.x) * (wz / wd) - (cF.z - A83.z) * (wx / wd)))
