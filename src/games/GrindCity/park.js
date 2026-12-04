@@ -1104,7 +1104,28 @@ export const tourTotalOf = (stops) => (stops.length ? tourBoundsOf(stops)[stops.
 // letter once, this is just belt-and-braces. Empty/one-stop tables can't fly
 // (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
 // ride math: the sim never sees any of it — both pins byte-identical.
-export const recapPathAt = (seed, order, habit = {}) => {
+// #3941 slice 99 — THE STARE CREDIT: slice 97's bank counts a ride as a look;
+// a run whose recap the player skipped was a ride the crane filmed but the
+// player never re-saw. The cabinet measures what the player actually WATCHED —
+// screen-milliseconds each plate sat held while the crane was on it, folded
+// across sessions — and hands the map over here as plain data (watch = {}).
+// A word whose accumulated hold reaches TOUR_STARE_MS gets ONE extra look at
+// the vote: a crossed threshold, never a meter — past two held seconds the
+// word is known, and slice 97 already taught that extra looks hurry the beat
+// LESS each time, so metering the seconds would only reliticate knowledge the
+// share curve discounts anyway. Two seconds is a product promise, not
+// geometry: it is two fully-held stops (TOUR_DWELL + the settle a corner
+// earns ≈ 1 s each) — the time it takes to READ a plate, not just flash past
+// it. Additive by law, slice-98's doctrine: a stare can only ever hurry the
+// crown, never delay it, and a lost or corrupt watch map falls back to the
+// slice-98 weights — forgetting the watching never punishes the player. The
+// glance/stare split lands exactly where slice 97's first banked look lives:
+// a HELD word banked once read n=3 (card + crane + bank); stared, it reads
+// n=4 — same history, different eyes. Fresh profile: no dwell map, n unchanged
+// byte-for-byte. park.js still names no store and no wall clock — the seconds
+// arrive already counted, exactly like the counts did in slice 97.
+export const TOUR_STARE_MS = 2000
+export const recapPathAt = (seed, order, habit = {}, watch = {}) => {
     const li = (seed >>> 0) % SESSIONS.length
     const byK = {}
     for (const s of tourPathAt(seed)) byK[s.k] = s
@@ -1159,7 +1180,7 @@ export const recapPathAt = (seed, order, habit = {}) => {
     // byte-identical to slice 96. Counts sanitize to non-negative integers;
     // the physics is self-saturating (each look hurries less than the last),
     // so no cap rides the engine — the store caps itself at the desk.
-    return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) } })
+    return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) + (Number(watch[st.word]) >= TOUR_STARE_MS ? 1 : 0) } })
 }
 
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
