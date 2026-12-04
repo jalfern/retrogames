@@ -539,7 +539,7 @@ export default function FireCrew() {
             drawDarkness(g, sim)
             drawHud(g, sim, CLOCK)
             if (screenRef.current === 'attract') {
-                g.fillStyle = 'rgba(4,6,14,0.55)'
+                g.fillStyle = 'rgba(4,6,14,0.28)'
                 g.fillRect(0, 0, VW, VH)
             }
             if (screenRef.current === 'over' && end && end.win) {
