@@ -281,11 +281,47 @@ for (const [zx, zy] of [[spot.x, spot.y - 1], [spot.x, spot.y + 1], [spot.x + wi
 }
 r.check('an industry tile stands on the wire (a developed cell for the script to burn)', indOn)
 
+
 // 5 — the script burns on SMOKESTACK: fast-forward years through the real
 // step() and grade the event log AND a fire-coloured pixel. dudfire counts:
 // it is the script firing at ground the player never built on — honest.
 await page.evaluate(() => window.__scTest.years(12))
 await wait(300)
+
+// 4c — #4741 FACADES, not flat slabs (docs/ART.md #3, RETRO bar): every built
+// zone cell (lvl ≥ 1) must carry ≥ 4 tones in its tile — body, roof lip, lit
+// flank, floor lines/windows — and same-type same-level blocks must not twin
+// (windows are seeded by tile position, deterministic like the grass grain).
+// Presentation-only; the sim is untouched.
+const builtZones = await page.evaluate(() => {
+    const out = []
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 24; x++) {
+        const c = window.__scTest.probe().cellAt(x, y)
+        if (c && c.t >= 5 && c.t <= 7 && c.lvl >= 1 && !c.burn && !c.scar) out.push({ x, y, t: c.t, lvl: c.lvl })
+    }
+    return out
+})
+let facadeOK = 0
+const facadeFail = []
+const sigByKind = {}
+for (const z of builtZones) {
+    const zs = await page.evaluate(([x, y]) => {
+        const cv = document.querySelector('canvas[data-sc-stage]')
+        const d = cv.getContext('2d').getImageData(x * 28 + 2, y * 28 + 2, 24, 24).data
+        const tones = new Set()
+        let sig = 0
+        for (let i = 0; i < d.length; i += 4) { tones.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); sig = (sig * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0 }
+        return { colors: tones.size, sig }
+    }, [z.x, z.y])
+    if (zs.colors >= 4) facadeOK++
+    else facadeFail.push(`(${z.x},${z.y}) t${z.t} lvl${z.lvl} ${zs.colors} tones`)
+    const key = `${z.t}@${z.lvl}`
+    sigByKind[key] = sigByKind[key] || []
+    sigByKind[key].push(zs.sig)
+}
+const twinDupes = Object.entries(sigByKind).filter(([, sigs]) => new Set(sigs).size < sigs.length)
+r.check(`built zones wear facades, not flat slabs (${facadeOK}/${builtZones.length} tiles show ≥4 tones)`, builtZones.length >= 1 && facadeOK === builtZones.length, facadeFail.length ? facadeFail.slice(0, 6).join(', ') : '')
+r.check(`no two same-level blocks are pixel twins (${Object.values(sigByKind).reduce((a, s) => a + new Set(s).size, 0)}/${builtZones.length} distinct)`, twinDupes.length === 0, twinDupes.map(([k]) => k).join(', '))
 // sample a cell the SIM currently reports as burning — the year boundary
 // can land mid-call, so the scan may be the step that actually lights it
 let burning = null

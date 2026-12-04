@@ -231,13 +231,30 @@ const SimCityMinGame = () => {
             } else if (T.RES <= c.t && c.t <= T.IND) {
                 const base = ['#3a5a6b', '#274a5e', '#33465e', '#1e3a4e'][Math.min(3, c.lvl)]
                 ctx.fillStyle = base; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
+                // #4741 facades, not flat slabs (docs/ART.md #3): light falls from
+                // the left — a roof lip on the lot, a darker right flank on each
+                // tower — and seeded lit windows, so a district reads as a lit
+                // city, not a colour field. 1–2 px cells, era palette, zero
+                // motion, deterministic via tileRand like the grass grain (#3887).
+                ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px + 3, py + 3, TILE - 6, 2)
                 const col = c.t === T.RES ? '#57c95e' : c.t === T.COM ? '#4aa3ff' : '#d07a3a'
-                const h = 4 + c.lvl * 4
+                const h = 4 + c.lvl * 4, h2 = Math.max(3, h - 3)
+                const t1 = py + TILE - 4 - h, t2 = py + TILE - 4 - h2
                 ctx.fillStyle = col
-                ctx.fillRect(px + 5, py + TILE - 4 - h, 7, h)
-                ctx.fillRect(px + 15, py + TILE - 4 - Math.max(3, h - 3), 7, Math.max(3, h - 3))
-                ctx.fillStyle = '#0d1a12'
-                for (let k = 0; k < c.lvl; k++) { ctx.fillRect(px + 6, py + TILE - 8 - k * 4, 2, 2); ctx.fillRect(px + 16, py + TILE - 8 - k * 4, 2, 2) }
+                ctx.fillRect(px + 5, t1, 7, h)
+                ctx.fillRect(px + 15, t2, 7, h2)
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(px + 11, t1, 1, h); ctx.fillRect(px + 21, t2, 1, h2)
+                // floors every 4 px + seeded lit cells — no two blocks twin
+                const LIT = ['#ffe9a6', '#ffcf6b']
+                for (let k = 0; k * 4 + 5 <= h; k++) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 5, t1 + 3 + k * 4, 7, 1)
+                    if (tileRand(x, y, 20 + k) % 3) { ctx.fillStyle = LIT[(x + y + k) % 2]; ctx.fillRect(px + 6, t1 + 1 + k * 4, 2, 2) }
+                }
+                for (let k = 0; k * 4 + 5 <= h2; k++) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 15, t2 + 3 + k * 4, 7, 1)
+                    if (tileRand(x, y, 30 + k) % 3) { ctx.fillStyle = LIT[(x + y + k + 1) % 2]; ctx.fillRect(px + 16, t2 + 1 + k * 4, 2, 2) }
+                }
             }
             if (c.burn) {
                 ctx.fillStyle = (x + y + Math.floor(tk / 4)) % 2 ? '#ff7d3d' : '#ffcf3d'
