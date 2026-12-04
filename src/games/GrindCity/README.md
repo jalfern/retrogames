@@ -5468,3 +5468,46 @@ Honest gaps left:
   two clean drive runs agreeing.
 - Whether LEN_K itself wants recalibration at the ½-tangent remains a taste
   call for the drive runs (slice-95 note stands).
+## Slice 97 — BREATH IN ITS RATIO (#4645 polish pass, slice-87 umbrella)
+
+#4645 item 1, verbatim: the adaptive crown pushes each leg's widest point
+toward the exit (run-in legs crest ≈ e 0.72) and on a portrait phone the
+plate can read "overshoot then snap" at the arrival cut; the issue named its
+own medicine — "the breath (TOUR_DOLLY) may need its own per-leg scale next".
+It does, and the ratio was already on the shelf: the bell sin(π·e^p) arrives
+with lateral speed ∝ p = ln½/ln q, so a MAX-crowned leg tucks 45% harder
+than a floor leg. `tourBreathScaleAt(stops, j) = q(arrival leg)/TOUR_PEAK_MIN`
+∈ [1, 0.72/0.62 ≈ 1.1613] — zero new constants, monotone, byte-exact at the
+floor (a MIN-crowned arrival breathes slice-81's 2.6 m exactly; measured live
+dev ≤ 0.006 m). Each stop now retreats TOUR_DOLLY × ratio along its own
+station→view axis: the dwell, BOTH leg-ends meeting at the stop, the arrival
+cut and the drive anchor share one depth (no edge discontinuity anywhere),
+and apparent tuck speed scales ∝ 1/d — the deepest frame lands exactly where
+the crown lates. Item 2 falls out for free: the long-dwell legs are exactly
+the all-axes-late legs, so the busiest hold frames widest — a composed shot,
+not a stall. `recapPathAt` chains run the same helpers: far-apart ride orders
+(E→K→T) breathe deeper than the tour put between those letters — item 4's
+"come home before the next card" is the room earned by the ride's own chord.
+The crown law itself is untouched: chord/bend/sign/peak keep reading the
+NOMINAL-dolly chain (every slice-87..95 pin, median and floor bell rides it
+byte-exact); only the pose positions and projections carry the ratio.
+`tourFrameAt` projects at the real depth and reports `scale`; the hooks report
+the live ratio (`tour.scale`, `flight.scale`) for the drive.
+Measured: 72/120 tour stops breathe past the floor, max ratio 1.1375 (2.958 m
+retreat), worst dollied letter 0.642 (≥0.62 stands), near-edge margins improve
+everywhere; grindcheck ALL GREEN with five new slice-96 laws (ratio bounds/
+floor/monotone, one-depth-per-stop continuity, margins at depth, recap
+inheritance, purity+one-source+hook); mutants breathdead/breathflip/breathdep
+all die; grindarcdrive 47/47, grindhold 6/6, grindposedrive 4/4 (:5178).
+
+Honest gaps left (#4645's remaining items, per the issue's own routing):
+- Item 5 (raise the drive's back-load gate ≥1.8 → 2.2, mirror says the
+  adaptive crane lands ≈2.5 @60 fps) is harness-only and stays QA's — the
+  ratio shrinks apparent late-motion a touch more than slice 95 did, which
+  argues for measuring after two consecutive clean drive runs in the QA lane.
+- Item 6 (tourBlip ON the crest vs on the arrival) is a taste call filed to
+  Jon as #4653 (AWAITING; default keeps it on arrival — unchanged here).
+- The ratio rides the ARRIVAL crown only; whether a leg whose DEPARTURE stop
+  sits deep should bias its own span (an eased depth along the leg) was not
+  needed — the arrival-cut depth is where the snap lived, and the 0.3 m live
+  anchor proves the landing already sits on its depth.
