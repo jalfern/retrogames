@@ -711,11 +711,16 @@ export const TOUR_LETTER_FLOAT = 0.6
 // still under the title column. Pure seed math; the sim never sees it.
 export const TOUR_DOLLY = 2.6
 export const HALF_PLATE = 0.45   // m the word ribbon half-lengths along the line (art.HH)
-export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).map((s) => {
-    // pose: retreat along the unit station→viewpoint axis by `dolly`
+export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => {
+    const T = tourPathAt(seed)
+    return T.map((s, j) => {
+    // pose: retreat along the unit station→viewpoint axis by `dolly`, scaled by
+    // the stop's own breath ratio (#4645 slice 97 — deeper where the arrival
+    // crowned late; dolly = 0 answers the slice-73 nominal untouched)
+    const dS = dolly * tourBreathScaleAt(T, j)
     let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
     const rd = Math.hypot(rx, ry, rz) || 1
-    const cx = s.cx + (rx / rd) * dolly, cy = s.cy + (ry / rd) * dolly, cz = s.cz + (rz / rd) * dolly
+    const cx = s.cx + (rx / rd) * dS, cy = s.cy + (ry / rd) * dS, cz = s.cz + (rz / rd) * dS
     let fx = s.x - cx, fy = s.y + TOUR_LOOK_LIFT - cy, fz = s.z - cz
     const fd = Math.hypot(fx, fy, fz) || 1
     fx /= fd; fy /= fd; fz /= fd
@@ -737,11 +742,13 @@ export const tourFrameAt = (seed, fovDeg = 82, dolly = 0) => tourPathAt(seed).ma
     const nx2 = s.x + (hx / hd) * HALF_PLATE, nz2 = s.z + (hz / hd) * HALF_PLATE
     return {
         k: s.k, word: s.word,
+        scale: tourBreathScaleAt(T, j),
         letter: frac(s.x, s.y + TOUR_LETTER_FLOAT, s.z),
         wordF: frac(s.x, s.y, s.z),
         near: frac(nx2, meshHeightAt(nx2, nz2), nz2),
     }
-})
+    })
+}
 
 // ── #3941 slice 82 — CURVE THE CRANE (#4611): the fly leg BANKS ───────────
 // THPS2's flyover never travels in a straight line: the crane curves through
@@ -999,8 +1006,25 @@ export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
         TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))
 }
+// #4645 polish (slice 97) — BREATH IN ITS RATIO: the bell arrives with lateral
+// speed ∝ p = ln½/ln q, so a leg crowned at MAX (0.72, p 2.11) tucks 45% faster
+// at the arrival cut than a floor leg (0.62, p 1.45) — the portrait-phone
+// "overshoot then snap" #4645 item 1 names. The issue prescribes the medicine
+// ("the breath may need its own per-leg scale next"): each stop breathes by its
+// ARRIVAL LEG'S OWN CROWN RATIO, q/MIN ∈ [1, MAX/MIN]. Zero new constants; the
+// floor breathes byte-exact (q = MIN ⇒ scale 1 — every slice-85 floor leg and
+// every slice-0 stop sleep unchanged); monotone in the crown. Apparent tuck
+// speed scales ∝ 1/d, so the frame goes deeper exactly where the crown lates,
+// and the long-dwell leg of item 2 reads as a composed wide shot, not a stall.
+// The DWELL and both leg-ends meeting at a stop share that stop's depth, so the
+// pose stays continuous across every edge. The crown's OWN geometry (chord,
+// bend, sign, peak) stays measured on the NOMINAL-dolly chain — the scale is
+// framing, not geometry; every slice-87/88/89/93/94/95 pin rides it untouched.
+// recap chains run the same helpers, so recaps inherit per ride-leg transitively.
+export const tourBreathScaleAt = (stops, j) => (j > 0 ? tourArcPeakAt(stops, j - 1) / TOUR_PEAK_MIN : 1)
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
-    const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
+    const A = tourBreathAt(stops[j], dolly * tourBreathScaleAt(stops, j))
+    const B = tourBreathAt(stops[j + 1], dolly * tourBreathScaleAt(stops, j + 1))
     const bow = tourArcShapeAt(e, tourArcPeakAt(stops, j, dolly))   // #3941 slice 87 — the crown rides the leg
     let wx = B.x - A.x, wz = B.z - A.z
     const wd = Math.hypot(wx, wz) || 1
