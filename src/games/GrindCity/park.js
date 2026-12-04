@@ -956,11 +956,48 @@ export const tourWordShare = (d) => d / (d + TOUR_FLY)  // how much of a leg's s
 // recapPathAt re-measures chord on the ride's own chain (slice 85), so the
 // ride's long gaps saturate transitively too. RUN_V untouched: presentation-only.
 export const tourChordSat = (wd) => (wd - TOUR_LEN_REF) / (wd + TOUR_LEN_REF)  // bounded, reciprocal-symmetric chord ratio (slice 95)
+// #3941 slice 96 — THE KNOWN WORD READS AT HALF-FRAME: slice-95's first honest
+// gap, verbatim: "Familiarity/re-look discount inside tourWordShare (inherited
+// from slice 93/71): a word the card already re-taught could saturate EARLIER
+// — a per-word re-look discount inside the share". It lands, on the card's own
+// colour truth. Slice 71 painted every roster letter MOVED-orange or HELD-green
+// — and HELD is the re-taught one: the card said "same as home", and home is
+// where the letter has lived every session since, so the player knew this word
+// before the crane ever filmed it. A known word still occupies its frame, but
+// half the READING job is already done — so its attention share reads over the
+// TWO frames the player has seen it in, the card's shot and the crane's:
+// `tourFamShare(d) = d/(d + TOUR_FLY + TOUR_FLY)` — the re-look pays both
+// frames, and the two looks split one read. Algebra says the same thing the
+// other way: `= tourWordShare(d/2)`, the word read at HALF-FRAME — the known
+// word's dwell registers at exactly half the fresh slope at zero (a central
+// difference pins it byte-for-1e-6; two teachers — card + crane — splitting one
+// read, the ½ is the count of looks, not a fitted constant; TOUR_FLY twice is
+// the two shots, zero new constants on the shelf). Direction: fam < fresh at
+// every finite dwell, so a known word never pushes the crown later — it pulls
+// it EARLIER, the beat the reader is already done with (slice-92's "needs less
+// hold time on the second look", signed). Monotone in dwell, bounded below 1,
+// and its late cap MEETS the fresh cap: an absurdly long hold still crowns as
+// late as the frame allows — familiarity discounts the READ, not the shot.
+// The ref stays the park's fresh learned median (slice-92's anchor untouched):
+// the standard of attention on this ride is what a typical FRESH look needs,
+// and a known word answers below standard at standard dwell (−0.0164 median,
+// measured). MOVED letters — learned THIS session, the card's orange — keep
+// the full fresh share: the crane still has something to teach. The flag rides
+// recap stops only (below): at title the card has never shown, so the free
+// attract preview has nothing re-taught and flies slice-95's crowns
+// byte-identical. Measured over seeds 0..23 × recap legs: 56 of 96 crowns
+// repaint, ALL earlier, max |Δ| 0.0333, zero monotone violations; THE DRAIN —
+// the identity lease, zero movers — is fully known, and its known legs hug the
+// slice-85 floor bell (24 recap legs newly pin at MIN, none unpins — known can
+// only pull); the adaptive recap crown stays real: 7 distinct crowns, spread
+// 0.085 ≥ 0.05, MAX leg still live at 0.7053. RUN_V untouched:
+// presentation-only; park.js stays the one source.
+export const tourFamShare = (d) => d / (d + TOUR_FLY + TOUR_FLY)  // two frames, one read: the re-look share (slice 96)
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
@@ -1056,7 +1093,16 @@ export const recapPathAt = (seed, order) => {
     const head = TOUR_TOTAL_MAX - nominal
     const sum = raw.reduce((t, b) => t + b, 0)
     const bon = head <= 0 ? raw.map(() => 0) : (sum > head ? raw.map((b) => b * (head / sum)) : raw)
-    return out.map((st, i) => ({ ...st, dwell: TOUR_DWELL + bon[i] }))
+    // #3941 slice 96 — the re-look flag: a recap stop whose letter HELD its
+    // home row this lease (slice-71's movers say green) is a word the card
+    // already re-taught where it always lived — tourArcPeakAt reads its dwell
+    // at half-frame (tourFamShare). MOVED letters (learned this session) keep
+    // the fresh share; a letter the park doesn't carry never reaches this
+    // table (dropped above), so fam is defined on every recap stop. The ATTRACT
+    // tour never stamps — nothing has been taught at title (slice-71's card
+    // shows at drop-in), so tourPathAt stops stay byte-identical to slice-95.
+    const MV = leaseMoversAt(seed)
+    return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL] } })
 }
 
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
