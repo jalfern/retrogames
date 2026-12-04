@@ -216,11 +216,13 @@ const TempestGame = () => {
                 bgGrad.addColorStop(1, '#04060c')
             }
             ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H)
+            const sc = screenRef.current
             drawWorld()
-            drawHud()
+            // #4767 — attract owns its title/copy over the dimmed demo: skip the
+            // play-mode strip there (stub score/wave/lives ghosting the copy).
+            if (sc !== 'attract') drawHud()
             if (toast > 0) { text(toastMsg, W / 2, H - 44, 11, '#ffd76b', 6); toast-- }
 
-            const sc = screenRef.current
             if (sc === 'attract') {
                 ctx.fillStyle = DIM; ctx.fillRect(0, 0, W, H)
                 const b = board()[0]
