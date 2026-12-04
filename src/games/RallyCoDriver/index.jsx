@@ -50,6 +50,9 @@ const NIGHT_SKY = ['#0b1322', '#070c16', '#05070d', '#04060a'] // far -> near (r
 const HORIZON_GLOW = 'rgba(96,118,158,0.26)' // dusk band where the sky meets the far tree-line
 const STAR_MIN_A = 0.3 // low-contrast screens must still read the stars
 const LIT_TREE = '#1e2a3b' // moon/headlight rim on the road-facing flank
+// night-pine tones (#4737 art pass) — one flat pine cutout repeated 130× read
+// as wallpaper; the forest varies tree-to-tree inside the same night key.
+const PINE_TONES = ['#0c1119', '#0e141d', '#0a1018', '#0d1520']
 const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
 const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
@@ -984,18 +987,37 @@ export default function RallyCoDriver() {
                     const lit = Math.sign(worldToScreen(ctx, cam.x, cam.y, p.x, p.y)[0] - sx) || 1
                     const hl = headLit(d)
                     if (it.kind === 'tree') {
-                        ctx.fillStyle = '#0c1119'
-                        ctx.beginPath()
-                        ctx.moveTo(sx, sy - 9 * k); ctx.lineTo(sx - 2.5 * k, sy); ctx.lineTo(sx + 2.5 * k, sy)
-                        ctx.closePath(); ctx.fill()
-                        if (hl > 0.05) { // road-facing flank catches the lights
-                            ctx.globalAlpha = a * hl
-                            ctx.fillStyle = LIT_TREE
+                        // pine silhouette (#4737 art pass): trunk + 2–3 stacked
+                        // canopy tiers in a seeded tone — the one flat triangle
+                        // made every tree the same cutout. Variety is hashed from
+                        // the item's own seed fields (no extra rng draws: the deco
+                        // layout must stay byte-identical, only its rendering
+                        // gains detail). Total height/base stay 9k × 5k.
+                        const hsh = Math.round(it.s * 7 + it.off * 31)
+                        const pine = PINE_TONES[Math.abs(hsh) % PINE_TONES.length]
+                        const tiers = 9 * k < 6 ? 1 : 2 + (Math.abs(hsh >> 2) % 2) // tiers vanish below ~6 px
+                        const trunk = Math.max(0.8, 1.5 * k)
+                        const cw = 2.5 * k
+                        const ch = 9 * k - trunk // canopy height above the trunk
+                        ctx.fillStyle = '#080c12'
+                        ctx.fillRect(sx - 0.5 * k, sy - trunk, k, trunk)
+                        for (let t = 0; t < tiers; t++) {
+                            const y0 = sy - trunk - ch * (t / tiers)   // this tier's base
+                            const yt = y0 - ch * (tiers === 1 ? 1 : 0.68) // apex overshoots into the tier above
+                            const w = cw * (1 - 0.3 * t)
+                            ctx.fillStyle = pine
                             ctx.beginPath()
-                            ctx.moveTo(sx + lit * 0.7 * k, sy - 7.6 * k)
-                            ctx.lineTo(sx + lit * 2.5 * k, sy); ctx.lineTo(sx + lit * 1.1 * k, sy)
+                            ctx.moveTo(sx, yt); ctx.lineTo(sx - w, y0); ctx.lineTo(sx + w, y0)
                             ctx.closePath(); ctx.fill()
-                            ctx.globalAlpha = a
+                            if (hl > 0.05) { // road-facing flank catches the lights
+                                ctx.globalAlpha = a * hl
+                                ctx.fillStyle = LIT_TREE
+                                ctx.beginPath()
+                                ctx.moveTo(sx + lit * w * 0.3, yt + (y0 - yt) * 0.2)
+                                ctx.lineTo(sx + lit * w, y0); ctx.lineTo(sx + lit * w * 0.44, y0)
+                                ctx.closePath(); ctx.fill()
+                                ctx.globalAlpha = a
+                            }
                         }
                     } else if (it.kind === 'rock') {
                         ctx.fillStyle = '#10151f'
