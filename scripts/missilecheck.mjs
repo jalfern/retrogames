@@ -1177,6 +1177,46 @@ if (MUT) {
     }
 }
 
+{ // #4827 THE CABINET HAS SIDES — GameChrome paints 124px woodgrain rails
+    // (z-45) at ≥1200px ON TOP of viewport-pinned content, and the integer
+    // fit letterboxes the stage inside the wrap. Every desktop screenshot of
+    // the play HUD came back with the row eating it: wave badge and CITIES
+    // buried under the left board, ammo stranded on the pillar, SCORE half-
+    // eaten, HI-SCORE entirely under the right board below PADS. The row and
+    // the WATCH button must carry max(rail, stage offset), and this section
+    // re-reads GameChrome each run — chrome moving its numbers goes RED here
+    // instead of silently eating the gauges again (#4822 pattern).
+    const chrome = readFileSync(new URL('../src/components/GameChrome.jsx', import.meta.url), 'utf8')
+    const cw = +(/const RAIL_W = (\d+)/.exec(chrome) || [])[1]
+    const cmq = +(/min-width: (\d+)/.exec(chrome) || [])[1]
+    const { RAIL_W, RAIL_MQ_W, railPad } = await import('../src/games/MissileBattle/rails.js')
+    ok(cw === RAIL_W && cmq === RAIL_MQ_W,
+        `#4827: GameChrome rails are ${cw}px at ≥${cmq}px but rails.js mirrors ${RAIL_W}px at ≥${RAIL_MQ_W}px — the pad clears the wrong void`)
+    ok(railPad(1199) === 0 && railPad(RAIL_MQ_W) === RAIL_W,
+        '#4827: railPad must be 0 below the media query (phones keep byte-identical pins) and exactly the rail width at it')
+    const jsx = readFileSync(join(HERE, '../src/games/MissileBattle/index.jsx'), 'utf8')
+    ok(/from '\.\/rails\.js'/.test(jsx), '#4827: index.jsx stopped importing the rail mirror')
+    ok(/left: `calc\(0\.75rem \+ var\(--sal, 0px\) \+ \$\{hudPad\}px\)`/.test(jsx),
+        '#4827: the HUD row lost its left pad — wave/CITIES/ammo sit under the board again')
+    ok((jsx.match(/right: `calc\(0\.75rem \+ var\(--sar, 0px\) \+ \$\{hudPad\}px\)`/g) || []).length === 2,
+        '#4827: the HUD row and the WATCH button share the right pad law — one of them dropped it')
+    ok(/const ox = Math\.floor\(\(r\.width - W \* sc\) \/ 2\)/.test(jsx) && /Math\.max\(railPad\(window\.innerWidth\), ox\)/.test(jsx),
+        '#4827: resize stopped deriving the pad from the letterboxed canvas — chips float off the screen they describe')
+    // geometry: at the MQ width the padded row must land inside the visible
+    // machine, clear of BOTH boards (rail 124 + margin 12 both sides).
+    ok(12 + railPad(RAIL_MQ_W) >= RAIL_W && RAIL_MQ_W - (12 + railPad(RAIL_MQ_W)) >= RAIL_W,
+        '#4827: rail math broke — the row no longer lands between the boards at the MQ width')
+    // and the stage math the pin just proved: the 1280x720 shot that started
+    // this pass (W=256,H=224 → sc 3.214 → canvas 822.9 wide, offset 228).
+    {
+        const sc = Math.min(1280 / W, 720 / 224)
+        const ox = Math.floor((1280 - W * sc) / 2)
+        ok(ox >= RAIL_W + 12,
+            `#4827: at 1280x720 the stage offset is ${ox}px — a rail-only pad would leave chips on the pillar (${RAIL_W}px boards)`)
+    }
+    console.log(`  ..  rails ${cw}px at ≥${cmq}px, stage offset rides the row (${RAIL_W}px at ≥${RAIL_MQ_W}px mirrored)`)
+}
+
 console.log(`\nmissilecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
 fails.forEach((f) => console.log(`  FAIL  ${f}`))
 process.exit(fails.length ? 1 : 0)

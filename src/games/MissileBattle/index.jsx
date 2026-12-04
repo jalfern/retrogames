@@ -22,6 +22,7 @@ import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, ridge
 import { plan, decide } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
+import { railPad } from './rails.js' // #4827 the cabinet's side rails
 import { WAVES, WAVES_DUO } from './waves.js'
 import { PRESS, MESSAGES } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
@@ -68,6 +69,14 @@ const MissileBattleGame = () => {
     const overAtRef = useRef(0)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the intercept solver takes the keys
     const watchingRef = useRef(false)
+    // #4827 THE CABINET HAS SIDES — GameChrome's 124px rails (z-45, ≥1200px)
+    // paint over viewport-pinned content and the integer fit letterboxes the
+    // stage inside the wrap: at desktop the HUD row sat under the boards
+    // (wave/CITIES buried, HI-SCORE under PADS — the #4822 class). The row and
+    // the WATCH button carry max(rail, stage offset): clear of the wood, above
+    // the screen they describe. Phones: rails off, canvas full-width → pad 0,
+    // byte-identical.
+    const [hudPad, setHudPad] = useState(0)
     const watchHeldRef = useRef(new Map()) // the solver's target reservations, live
     // #2473 — arcade 2P: solo (default, phone-honest) | coop (you + the
     // autopilot seat 2) | duo (two humans on one keyboard, one aim control,
@@ -647,6 +656,14 @@ const MissileBattleGame = () => {
             const sc = Math.min(r.width / W, r.height / H)
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
+            // #4827 — the HUD's edge inset: whichever void is real, the boards
+            // (rails ≥1200px) or the letterbox the integer fit leaves beside
+            // the canvas. Flex centering makes the offset (wrapW − canvasW)/2.
+            const ox = Math.floor((r.width - W * sc) / 2)
+            setHudPad((p) => {
+                const pad = Math.max(railPad(window.innerWidth), ox)
+                return p === pad ? p : pad
+            })
         }
         window.addEventListener('resize', resize)
         resize()
@@ -808,7 +825,7 @@ const MissileBattleGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: `calc(0.75rem + var(--sal, 0px) + ${hudPad}px)`, right: `calc(0.75rem + var(--sar, 0px) + ${hudPad}px)` }}>
                     <span ref={setHud('wave')} className="border border-red-300/60 text-red-200 px-2 py-0.5 rounded bg-black/40">1/3</span>
                     <span className="text-cyan-200">CITIES <b ref={setHud('cities')}>6</b></span>
                     <span ref={setHud('ammo')} className="text-violet-200/90 whitespace-nowrap">10 10 10</span>
@@ -876,7 +893,7 @@ const MissileBattleGame = () => {
                 </div>
             )}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${hudPad}px)` }}>
                     <WatchButton on={watching} />
                 </div>
             )}
