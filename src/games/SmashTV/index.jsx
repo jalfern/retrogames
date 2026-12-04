@@ -162,6 +162,14 @@ const SmashTVGame = () => {
                 else if (e.type === 'enemyHit') { audioController.playNoise(0.03, 0.05); burst(e.x || gs.player.x, e.y || gs.player.y, 3, '#ffd23f') }
                 else if (e.type === 'kill') {
                     audioController.playSweep(420, 90, 0.16, 'square', 0.07)
+                    // #4722: a machine wreck burns the studio floor. The spark burst
+                    // fades in 20 ticks; this scorch keeps the kill site painted as the
+                    // wreck cools, so the room never shows an unpainted tile under a
+                    // downed droid. Presentation-only — the sim never sees it.
+                    // (#4725 rebase note: hoisted above the steel family so the
+                    // scorch stays inside #4722's source-pin distance budget.)
+                    scorches.push({ x: e.x, y: e.y + 2, r: scorchSize(e.kind, e.bossAdd), set: scorchSet(), t: 0 })
+                    while (scorches.length > 12) scorches.shift()
                     if (e.kind === 'boss') {
                         burst(e.x, e.y, 9, '#ffd23f', 4)
                     } else {
@@ -178,12 +186,6 @@ const SmashTVGame = () => {
                     while (gibs.length > 48) gibs.shift()
                     shake = Math.max(shake, killShake(e.kind, e.bossAdd))
                     if (e.kind === 'boss') flash = 16
-                    // #4722: a machine wreck burns the studio floor. The spark burst
-                    // fades in 20 ticks; this scorch keeps the kill site painted as the
-                    // wreck cools, so the room never shows an unpainted tile under a
-                    // downed droid. Presentation-only — the sim never sees it.
-                    scorches.push({ x: e.x, y: e.y + 2, r: scorchSize(e.kind, e.bossAdd), set: scorchSet(), t: 0 })
-                    while (scorches.length > 12) scorches.shift()
                 } else if (e.type === 'civKill') {
                     // #2044: the cabinet's splatter — red gibs with a bone chip, a
                     // floor stain, and a wet thud under the combo chime (the old
@@ -1178,7 +1180,7 @@ const SmashTVGame = () => {
                     camX, boardW: roomPx(), gw: gs.roomData.gw, scale: zs, // #1973: pixel checks are camera-aware; #2521: gates read the live view scale
                 }),
                 gameTime: () => gs.tick / 60,
-                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t })), stains: stains.length, scorches: scorches.map((s) => ({ x: s.x, y: s.y, r: s.r, t: s.t, marks: s.set.length })), metal: gibs.filter((p) => p.fam === 'metal').length, red: gibs.filter((p) => p.fam === 'red').length }),
+                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t, col: p.col })), stains: stains.length, scorches: scorches.map((s) => ({ x: s.x, y: s.y, r: s.r, t: s.t, marks: s.set.length })), metal: gibs.filter((p) => p.fam === 'metal').length, red: gibs.filter((p) => p.fam === 'red').length }),
             }
             exposeGame({
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log

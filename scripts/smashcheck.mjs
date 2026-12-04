@@ -1376,6 +1376,8 @@ console.log('scorch')
     ok(/'advance'[\s\S]{0,200}scorches\.length = 0/.test(SRC4722), 'the next room opens on a clean floor (scorches too)')
     // the walkcam — the exact corpse the issue named — must be covered by a stamp.
     ok(scorchSize('walkcam', false) >= 1, 'the walkcam wreck (the #4722 corpse) gets its scorch')
+}
+
 // --------------------------------------------------- death-gib (#4725) ----
 console.log('death-gib')
 {

@@ -517,8 +517,11 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
         gs.bullets = [{ id: 9412, x: 146, y: 140, dx: 1, dy: 0, kind: 'gun', dmg: 1, done: false, by: 0 }]
         T.stepWith({}) // gun round finds the walkcam: the sim pushes the kill
         const killed = !gs.enemies.some((e) => e.id === 9411)
-        await raf(); await raf() // sample at t≈1–2: alpha ≥0.93 keeps the exact-match honest (the #2044 gate's 6-frame window would dim the lightest steel past tol 40); the two frames also drain the kill event so the draw-layer set has spawned
-        const fx1 = T.goreFx()
+        // Drain race, read honestly: the kill handler spawns the set synchronously
+        // inside stepWith (t=0), so poll until a DRAWN frame — t increments in the
+        // render loop — while the parts are still young (t ≤ 5, alpha ≥ 0.83).
+        let fx1 = T.goreFx()
+        for (let i = 0; i < 60 && !(fx1.metal > 0 && fx1.gibs.some((p) => p.t >= 2) && fx1.gibs.every((p) => p.t <= 5)); i++) { await raf(); fx1 = T.goreFx() }
         const c = document.querySelector('canvas[data-smash-stage]')
         const g = c.getContext('2d')
         const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
@@ -532,7 +535,14 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
         }
         for (let i = 0; i < 60; i++) { await raf(); await raf() } // outlive SHARD_TICKS
         const fx2 = T.goreFx()
-        return { killed, metal: fx1.metal, steelPx, lensPx, redPx, metalGone: fx2.metal }
+        const lens = fx1.gibs.filter((p) => p.col === '#dff2ff')[0]
+        let lensProbe = 'none'
+        if (lens) {
+            const lx = Math.round(lens.x - camX), ly = Math.round(lens.y)
+            const dd = g.getImageData(lx, ly, 2, 2).data
+            lensProbe = [0, 4].map((o) => `${dd[o]},${dd[o + 1]},${dd[o + 2]}@${dd[o + 3]}`).join('|')
+        }
+        return { killed, metal: fx1.metal, steelPx, lensPx, redPx, metalGone: fx2.metal, dbg: fx1.gibs.map((p) => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '), box: `${Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16)},${Math.round((140 - 148) * sg + 148) - 16},camX=${camX.toFixed(1)},sg=${sg}`, lensProbe }
     })
     r.check('a droid kill really sprays steel on canvas', steel.killed && steel.steelPx >= 8, JSON.stringify(steel))
     r.check('the machine set lands whole — eight parts, and the walkcam lens glints on canvas', steel.metal === 8 && steel.lensPx >= 1, JSON.stringify({ metal: steel.metal, lens: steel.lensPx }))
@@ -557,8 +567,9 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
         gs.player.x = 150; gs.player.y = 141; gs.player.invuln = 0 // contact: touch-runner kills
         T.stepWith({})
         const died = gs.player.deadT > 0
-        await raf(); await raf() // t≈1–2: gore at alpha ≥0.93, and the death wash cannot fake a match at tol 60 (bare floor under the wash misses every blood bin by ≥100 on R)
-        const fx = T.goreFx()
+        // Same drain-race fix: wait for a drawn frame (t ∈ [2,5]) of red gore.
+        let fx = T.goreFx()
+        for (let i = 0; i < 60 && !(fx.red > 0 && fx.gibs.some((p) => p.t >= 2) && fx.gibs.every((p) => p.t <= 5)); i++) { await raf(); fx = T.goreFx() }
         const c = document.querySelector('canvas[data-smash-stage]')
         const g = c.getContext('2d')
         const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
