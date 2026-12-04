@@ -557,5 +557,37 @@ page.on('pageerror', () => { pageErrors++ })
     r.check('the two-human duel replays hash-identical', rc2 && rc2.match, rc2 && `${rc2.live} vs ${rc2.replay} tick ${rc2.tick}`)
 }
 
+// #4768 QA art pass — HUD at CABINET SCALE. At ≥1200px the arcade mounts its
+// woodgrain side rails (#4688: 124px each, z-[45]) over the page, and the duel
+// strip was left-packed: the P1 score and its red quiver fell UNDER the left
+// board and CROSSGLOVE lost its C (the shot that opened #4768). The most-glanced-at
+// numbers on the board were invisible. Law: with rails mounted, every chip of the
+// HUD row sits fully on-screen and shares no pixel box with a rail.
+{
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.evaluate(() => window.__archeryTest.start())
+    await sleep(500)
+    const hud = await page.evaluate(() => {
+        const rects = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } }
+        const rails = [...document.querySelectorAll('[data-chrome="side-rail"]')].map(rects)
+        const anchor = [...document.querySelectorAll('span')].find((s) => /^first to \d+$/.test(s.textContent.trim()))
+        if (!anchor) return { rails: rails.length, missing: 'row' }
+        const row = rects(anchor.parentElement)
+        const kids = [...anchor.parentElement.children].map((s) => ({ t: s.textContent.trim(), ...rects(s) }))
+        const hits = []
+        if (row.w === 0) hits.push('row@hidden')
+        for (const k of kids) {
+            if (k.w === 0) { hits.push(`${k.t}@w0`); continue }
+            if (k.l < 0 || k.r > window.innerWidth) hits.push(`${k.t}@offscreen`)
+            for (const rl of rails) if (k.l < rl.r && k.r > rl.l && k.t < rl.b && k.b > rl.t) hits.push(`${k.t}@under-rail`)
+        }
+        return { rails: rails.length, n: kids.length, hits, first: kids[0] ? kids[0].t : '-', last: kids[kids.length - 1] ? kids[kids.length - 1].t : '-' }
+    })
+    r.check('cabinet scale mounts the side rails (law has teeth)', hud.rails === 2, `rails=${hud.rails}`)
+    r.check('every HUD chip lives clear of the rails and the viewport edge (#4768)',
+        !hud.missing && hud.n >= 7 && hud.hits.length === 0 && /^P1 \d/.test(hud.first) && /^(BOT|P2) \d/.test(hud.last),
+        JSON.stringify(hud))
+}
+
 r.check('zero page errors across the whole session', pageErrors === 0, `errors=${pageErrors}`)
 r.exit(browser)

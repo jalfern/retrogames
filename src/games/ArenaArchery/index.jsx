@@ -861,7 +861,14 @@ const ArenaArcheryGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
+                {/* #4768 QA art pass: at cabinet scale (≥1200px) GameChrome's
+                    woodgrain side rails (#4688, z-[45], 124px each) sat ON TOP of
+                    this left-packed strip — the P1 score and its quiver vanished
+                    under the left board and CROSSGLOVE lost its C. The duel's own
+                    numbers are the most-glanced-at pixels on the board: they ride
+                    centred, clear of the rails at every width (the strip is
+                    ~412px; phones keep their 416px of track). */}
+                <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
                     <span ref={setHud('p1')} className="text-red-300 font-bold">P1 0</span>
                     <span ref={setHud('q1')} className="text-red-200/70">▮▮▮▮▮▮</span>
                     <span ref={setHud('arena')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">CROSSGLOVE</span>
