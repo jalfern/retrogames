@@ -71,7 +71,8 @@ if (MUTI > -1 && !MUT) {
         'decaydead', 'decayflip', 'punishskew', 'stampheal', 'migratekill', 'banknofold', 'stampfrozen', 'habitv1write',
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat',
-        'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate']
+        'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
+        'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -11798,9 +11799,9 @@ const WORDS62 = {
         ? { storeLost, loadDwell, dwellCredit, DWELL_CAP_MS }
         : await import('data:text/javascript;base64,' + Buffer.from(hb100).toString('base64'))
     const cab100 = MUT === 'resetnoisy'
-        ? cabRaw100.replace('resetWarn = false\n                    habitStore = {}', 'resetWarn = true\n                    habitStore = {}')
+        ? cabRaw100.replace('resetWarn = \'\'\n                    habitStore = {}', 'resetWarn = true\n                    habitStore = {}')
         : MUT === 'doubleflash'
-            ? cabRaw100.replace('if (resetWarn && res) { res.amnesia = true; resetWarn = false }', 'if (resetWarn && res) { res.amnesia = true }')
+            ? cabRaw100.replace('if (resetWarn && res) { res.amnesia = resetWarn; resetWarn = \'\' }', 'if (resetWarn && res) { res.amnesia = resetWarn }')
             : MUT === 'flashgate'
                 ? cabRaw100.replace('{result.amnesia && <div data-q="amnesia-flash"', '{<!result.amnesia && <div data-q="amnesia-flash"')
                 : cabRaw100
@@ -11851,28 +11852,31 @@ const WORDS62 = {
     // detector answers from raw strings ALREADY in hand.
     const calls100 = (cab100.match(/storeLost\(/g) || []).length
     const declare100 = (cab100.match(/let resetWarn/g) || []).length
-    const raise100 = (cab100.match(/let resetWarn = storeLost\(rawH !== null \? rawH : rawH1\) \|\| storeLost\(rawD\)/g) || []).length
-    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = true; resetWarn = false \}/g) || []).length
-    const clears100 = (cab100.match(/resetWarn = false/g) || []).length
+    const raise100 = (cab100.match(/let resetWarn = lostHabits && lostStares \? 'both' : lostHabits \? 'habits' : lostStares \? 'stares' : ''/g) || []).length
+    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = resetWarn; resetWarn = '' \}/g) || []).length
+    const clears100 = (cab100.match(/resetWarn = ''/g) || []).length
+    const flags100 = (cab100.match(/const lost(Habits|Stares) = storeLost\(/g) || []).length
     const flash100 = (cab100.match(/data-q="amnesia-flash"/g) || []).length
     const gate100 = (cab100.match(/\{result\.amnesia && <div data-q="amnesia-flash"/g) || []).length
     const reads100 = (cab100.match(/getItem\(HABIT_KEY\)/g) || []).length + (cab100.match(/getItem\(HABIT_KEY_OLD\)/g) || []).length + (cab100.match(/getItem\(DWELL_KEY\)/g) || []).length
-    ok('#3941 slice 100 the apology speaks exactly once per page: the boot question is put to the two habit keys and the stare key from the raw bytes ALREADY fetched (no extra storage reads: 3 getItem calls for 3 keys), the flag is raised once (' + raise100 + '), the first card consumes it behind a guard on the SAME line it attaches (' + consume100 + '), and the flag is cleared EXACTLY twice — once by the consumption, once by total forgetting (' + clears100 + ') — so a loss can never print twice and a line without a flag can never print at all (' + gate100 + ' gated flash)',
-        calls100 === 2 && declare100 === 1 && raise100 === 1 && consume100 === 1 && clears100 === 2 && flash100 === 1 && gate100 === 1 && reads100 === 3,
-        `calls=${calls100} declare=${declare100} raise=${raise100} consume=${consume100} clears=${clears100} flash=${flash100} gate=${gate100} reads=${reads100}`)
+    ok('#3941 slice 100 the apology speaks exactly once per page: the boot question is put to the two habit keys and the stare key from the raw bytes ALREADY fetched (no extra storage reads: 3 getItem calls for 3 keys), the loss is flagged per key (slice 101: ' + flags100 + '/2 flags) and the scope line is raised once (' + raise100 + '), the first card consumes it behind a guard on the SAME line it attaches (' + consume100 + '), and the flag is cleared EXACTLY twice — once by the consumption, once by total forgetting (' + clears100 + ') — so a loss can never print twice and a line without a flag can never print at all (' + gate100 + ' gated flash)',
+        calls100 === 2 && declare100 === 1 && flags100 === 2 && raise100 === 1 && consume100 === 1 && clears100 === 2 && flash100 === 1 && gate100 === 1 && reads100 === 3,
+        `calls=${calls100} declare=${declare100} flags=${flags100} raise=${raise100} consume=${consume100} clears=${clears100} flash=${flash100} gate=${gate100} reads=${reads100}`)
     // (4) chosen silence and the one-shot order: total forgetting clears the
     // flag BEFORE the stores go (the apology dies with the memory it named);
     // consumption attaches the line BEFORE the card renders.
-    const forgetFirst100 = cab100.indexOf('resetWarn = false\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = false\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)')
-    const cardOrder100 = cab100.indexOf('res.amnesia = true') > -1 && cab100.indexOf('res.amnesia = true') < cab100.indexOf('setResult(res)')
-    const bootWarn = (rawH, rawH1, rawD) => HB100.storeLost(rawH !== null ? rawH : rawH1) || HB100.storeLost(rawD)
-    const story100 = bootWarn(null, null, null) === false
-        && bootWarn('{oops', null, null) === true
-        && bootWarn(null, 'KERRY:3', null) === true
-        && bootWarn('{"K":2}', null, '{bad') === true
-        && bootWarn('{"K":[2,1764000000000]}', null, '{"K":[2200,1764000000000]}') === false
-        && bootWarn('{}', '{}', '{}') === false
-    ok('#3941 slice 100 the story orders itself: chosen forgetting clears the flag BEFORE the stores go (reset-noise is never apology), the card attaches the line BEFORE it renders (the first card over carries it, every later card reads a cleared flag — one page one apology), and the boot doctrine rides the three-key grid — a fresh board is silent, corrupt v2 apologizes, corrupt v1 alone apologizes (the migration could not read its elder), a clean v2 with corrupt dwells apologizes for the stares it lost, and full stores on every key are silent',
+    const forgetFirst100 = cab100.indexOf('resetWarn = \'\'\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = \'\'\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)')
+    const cardOrder100 = cab100.indexOf('res.amnesia = resetWarn') > -1 && cab100.indexOf('res.amnesia = resetWarn') < cab100.indexOf('setResult(res)')
+    const bootWarn = (rawH, rawH1, rawD) => { const h = HB100.storeLost(rawH !== null ? rawH : rawH1); const d = HB100.storeLost(rawD); return h && d ? 'both' : h ? 'habits' : d ? 'stares' : '' }
+    const story100 = bootWarn(null, null, null) === ''
+        && bootWarn('{oops', null, null) === 'habits'
+        && bootWarn(null, 'KERRY:3', null) === 'habits'
+        && bootWarn('{"K":2}', null, '{bad') === 'stares'
+        && bootWarn('{oops', null, '{bad') === 'both'
+        && bootWarn('{"K":[2,1764000000000]}', null, '{"K":[2200,1764000000000]}') === ''
+        && bootWarn('{"K":1}', '{oops', null) === ''
+        && bootWarn('{}', '{}', '{}') === ''
+    ok('#3941 slice 100 the story orders itself: chosen forgetting clears the flag BEFORE the stores go (reset-noise is never apology), the card attaches the line BEFORE it renders (the first card over carries it, every later card reads a cleared flag — one page one apology), and the boot doctrine rides the three-key grid — a fresh board is silent, corrupt v2 mourns its HABITS, corrupt v1 alone mourns HABITS (the migration could not read its elder), corrupt dwells mourns STARES, corrupt twins mourn BOTH (slice 101: the scope IS the name), a clean v2 silences a corrupt elder it never had to ask, and full stores on every key are silent',
         forgetFirst100 && cardOrder100 && story100, `forget=${forgetFirst100} card=${cardOrder100} story=${story100}`)
     // (5) park.js stays out of the apology: this slice touched no engine file —
     // the line is desk + cab only, and the flights above re-pass untouched.
@@ -11880,6 +11884,98 @@ const WORDS62 = {
     const habitQuiet100 = !/localStorage|window\.|document\.|Date\./.test(hb100)
     ok('#3941 slice 100 the engine never hears the apology: park.js names neither amnesia nor the detector nor the flag (pure seed + ride math — the line is desk doctrine and cab copy, the physics is byte-untouched this slice), and the desk module still owns no store and no wall clock after the new export',
         parkQuiet100 && habitQuiet100, `park=${parkQuiet100} desk=${habitQuiet100}`)
+}
+
+// ── #3941 slice 101 — NAMED AMNESIA ─────────────────────────────────────────
+// Slice 100 apologized once regardless of what was lost: one corrupt key and
+// two corrupt keys printed the SAME line, mourning memories that had survived
+// as happily as it mourned the ones that hadn't. Naming is the honesty the
+// apology was missing: the flag became one flag per key (lostHabits,
+// lostStares), the scope ('habits' | 'stares' | 'both' | '') picks the line,
+// and AMNESIA_COPY is the park's whole apology vocabulary — exactly three
+// lines, each naming exactly what failed (the habits line rides slice 100
+// verbatim: the park's memory IS its habits). Three laws: (1) the vocabulary
+// — one map, three verbatim lines, words matching memories; (2) naming is
+// honesty — the full 3-key raw grid, the printed line names EXACTLY the keys
+// that failed and survivors are never mourned; (3) the naming is cab voice
+// only — park.js and habit.js never quote it. Engine stays byte-quiet.
+// Mutants: namemix (swap two entries), undername (both mourns only habits),
+// overname (stares mourn habits too), scopeflat (the scope collapses to a
+// boolean — slice 100 returns), staresilent (stares loss goes unnamed),
+// copyecho (a second vocabulary enters the cab), renderflat (the card
+// hardcodes one line and ignores the scope).
+{
+    const cabRaw101 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const parkRaw101 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw101 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const LINE_HABITS = 'SAVED HABITS RESET — THE PARK LOST ITS MEMORY'
+    const LINE_STARES = 'SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES'
+    const LINE_BOTH = 'SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY'
+    const cab101 = MUT === 'namemix'
+        ? cabRaw101.replace(LINE_HABITS, '@@MIX@@').replace(LINE_STARES, LINE_HABITS).replace('@@MIX@@', LINE_STARES)
+        : MUT === 'undername'
+            ? cabRaw101.replace(LINE_BOTH, LINE_HABITS)
+            : MUT === 'overname'
+                ? cabRaw101.replace(LINE_STARES, LINE_BOTH)
+                : MUT === 'scopeflat'
+                    ? cabRaw101.replace("let resetWarn = lostHabits && lostStares ? 'both' : lostHabits ? 'habits' : lostStares ? 'stares' : ''", 'let resetWarn = lostHabits || lostStares')
+                    : MUT === 'staresilent'
+                        ? cabRaw101.replace("lostStares ? 'stares' : ''", "''")
+                        : MUT === 'copyecho'
+                            ? cabRaw101.replace('const AMNESIA_COPY = {', "const AMNESIA_COPY_ECHO = {\n    habits: '" + LINE_HABITS + "',\n}\nconst AMNESIA_COPY = {")
+                            : MUT === 'renderflat'
+                                ? cabRaw101.replace('{AMNESIA_COPY[result.amnesia]}', "{'" + LINE_HABITS + "'}")
+                                : cabRaw101
+    // (1) the vocabulary: ONE map, three entries, each line verbatim-exactly-
+    // once, words matching memories — and the card printing FROM the map.
+    const mapSrc101 = (cab101.match(/const AMNESIA_COPY = \{([\s\S]*?)\n\}/) || [, ''])[1]
+    const entryOf101 = (k) => { const m = mapSrc101.match(new RegExp(k + ": '([^']+)'")); return m ? m[1] : null }
+    const mapOwn101 = (cab101.match(/const AMNESIA_COPY/g) || []).length
+    const eH101 = entryOf101('habits'), eS101 = entryOf101('stares'), eB101 = entryOf101('both')
+    const renders101 = (cab101.match(/\{AMNESIA_COPY\[result\.amnesia\]\}/g) || []).length
+    const vocab101 = mapOwn101 === 1
+        && eH101 === LINE_HABITS && eS101 === LINE_STARES && eB101 === LINE_BOTH
+        && (cab101.split(LINE_HABITS).length - 1) === 1
+        && (cab101.split(LINE_STARES).length - 1) === 1
+        && (cab101.split(LINE_BOTH).length - 1) === 1
+        && (mapSrc101.match(/: '/g) || []).length === 3
+        && /HABITS/.test(String(eH101)) && !/STARES/.test(String(eH101))
+        && /STARES/.test(String(eS101)) && !/HABITS/.test(String(eS101))
+        && /HABITS/.test(String(eB101)) && /STARES/.test(String(eB101))
+        && renders101 === 1
+    ok('#3941 slice 101 the apology vocabulary is intact: exactly ONE map (' + mapOwn101 + ') of exactly THREE lines, each pinned VERBATIM and occurring once — habits mourns HABITS and never STARES, stares mourn STARES and never HABITS, both mourns both — and the card prints FROM the map (' + renders101 + ' scoped render, no inline grief); the habits line rides slice 100 verbatim: the park\'s memory IS its habits — maps=' + mapOwn101 + ' renders=' + renders101 + ' words=' + (vocab101 ? 'match' : 'MIXED'),
+        vocab101, `maps=${mapOwn101} renders=${renders101} vocab=${vocab101}`)
+    // (2) naming is honesty: over the full 3-key raw grid (27 combos of
+    // silent/absent/corrupt/clean per key — v1 elder queried only when v2 is
+    // absent, exactly as the cab asks), the line the scope selects names
+    // EXACTLY the keys that failed. A memory that survived is never mourned;
+    // no loss prints no line.
+    const scopeOf101 = (rawH, rawH1, rawD) => { const h = storeLost(rawH !== null ? rawH : rawH1); const d = storeLost(rawD); return h && d ? 'both' : h ? 'habits' : d ? 'stares' : '' }
+    const copyOf101 = (s) => s === 'habits' ? LINE_HABITS : s === 'stares' ? LINE_STARES : s === 'both' ? LINE_BOTH : ''
+    let honest101 = true, combos101 = 0
+    for (const rh of [null, '{oops', '{"K":1}']) {
+        for (const rh1 of [null, 'KERRY:3', '{"OLD":2}']) {
+            for (const rd of [null, '{bad', '{"K":[2200,1764000000000]}']) {
+                combos101++
+                const h101 = storeLost(rh !== null ? rh : rh1)
+                const d101 = storeLost(rd)
+                const line101 = copyOf101(scopeOf101(rh, rh1, rd))
+                if (/HABITS/.test(line101) !== h101) honest101 = false
+                if (/STARES/.test(line101) !== d101) honest101 = false
+                if (line101 === '' !== !(h101 || d101)) honest101 = false
+            }
+        }
+    }
+    ok('#3941 slice 101 naming is honesty: across the full three-key raw grid (' + combos101 + ' combos of absent/corrupt/clean, the v1 elder consulted only when v2 cannot answer) the printed line names EXACTLY the keys that failed — HABITS named iff the habit bytes failed, STARES named iff the stare bytes failed, silence iff nothing failed; a memory that survived is never mourned, and the two-second stare promise is untouched (permanence law re-passes above)',
+        honest101 && combos101 === 27, `honest=${honest101} combos=${combos101}`)
+    // (3) the naming is cab voice only: park.js and habit.js never quote the
+    // apology, never name the map or the per-key flags; the desk module still
+    // owns no store, no wall clock and no vocabulary.
+    const voice101 = !/AMNESIA|SAVED HABITS|SAVED STARES|lostHabits|lostStares/i.test(parkRaw101)
+        && !/AMNESIA_COPY|SAVED HABITS|SAVED STARES/.test(hbRaw101)
+        && !/localStorage|window\.|document\.|Date\./.test(hbRaw101)
+    ok('#3941 slice 101 the naming stays in the cab: park.js quotes neither the apology nor the map nor the per-key flags (pure seed + ride math again — the scope arithmetic is cab doctrine, the physics byte-quiet), and habit.js stays free of stores, clocks and vocabulary — the desk hands over raw bytes and the judge keeps its voice',
+        voice101, `voice=${voice101}`)
 }
 
 if (MUT) {
