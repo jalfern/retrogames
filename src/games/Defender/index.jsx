@@ -44,6 +44,16 @@ const DefenderGame = () => {
         // The rhythm (25 pts = 250 px, 16 around the planet) now lives in sim.js
         // as TERRAIN_BAND_PTS — one source with the #4704 edge-snap law; the
         // palette above stays here: colours are the renderer's voice.
+        // #4714 (critique item 3 on #4699): the scanner echoes this same palette,
+        // dimmed by ONE factor — the radar is a mini-map, and the dots (amber
+        // humans, red mutants, white ship) must stay the loudest thing on it.
+        // Derived from TERRAIN_BANDS, so there is still one palette, two views.
+        const RADAR_DIM = 0.58
+        const RADAR_BANDS = TERRAIN_BANDS.map((c) => {
+            const v = parseInt(c.slice(1), 16)
+            const d = (s) => Math.round(((v >> s) & 255) * RADAR_DIM)
+            return `rgb(${d(16)},${d(8)},${d(0)})`
+        })
 
         // RUN STATE
         let viewWidth = 0
@@ -603,15 +613,34 @@ const DefenderGame = () => {
             ctx.strokeStyle = '#444444'
             ctx.lineWidth = 1
             ctx.strokeRect(1, 1, viewWidth - 2, MINIMAP_HEIGHT - 2)
-            // terrain silhouette on the radar
-            ctx.strokeStyle = '#3f7f3f'
-            ctx.beginPath()
-            for (let i = 0; i < sim.terrain.length; i++) {
-                const x = i * 10 * sc
-                const y = MINIMAP_HEIGHT - 4 - (viewHeight - sim.terrain[i]) * 0.06
-                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+            // #4714 terrain echo on the radar — the scanner speaks the same band
+            // language as the main view (#4699 critique item 3). Reuses the cached
+            // bandRuns (valley-floor edges from terrainBandBounds, sim.js), so
+            // radar seams ARE the main-view seams by construction; the run that
+            // wraps the planet seam continues at the radar's left edge. Pure read
+            // of the same cache — zero new bounds work, no RNG, physics untouched.
+            ctx.lineWidth = 1
+            for (let k = 0; k < bandRuns.length; k++) {
+                const r = bandRuns[k]
+                ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]
+                ctx.beginPath()
+                const head = Math.min(r.e, nPts)
+                for (let i = r.s; i <= head; i++) {
+                    const x = i * 10 * sc
+                    const y = MINIMAP_HEIGHT - 4 - (viewHeight - sim.terrain[i]) * 0.06
+                    if (i === r.s) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                }
+                ctx.stroke()
+                if (r.e > nPts) { // seam run: tail at the right edge, head at the left
+                    ctx.beginPath()
+                    for (let i = nPts; i <= r.e; i++) {
+                        const x = (i - nPts) * 10 * sc
+                        const y = MINIMAP_HEIGHT - 4 - (viewHeight - sim.terrain[i - nPts]) * 0.06
+                        if (i === nPts) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke()
+                }
             }
-            ctx.stroke()
             // radar dots flicker like the CRT scanner (#1531)
             sim.humans.forEach((h, i) => { if (h.state !== 'dead' && (tickN + i * 7) % 24 > 3) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(h.x * sc - 1, MINIMAP_HEIGHT - 8, 2, 2) } })
             sim.enemies.forEach((e, i) => { if ((tickN + i * 5) % 18 > 2) { ctx.fillStyle = e.type === 'meteor' ? '#9ad8ff' : e.type === 'mutant' ? (sim.speedMode ? '#ff9d3c' : '#ff5555') : '#aaaaaa'; ctx.fillRect(e.x * sc - 1, Math.max(3, Math.min(MINIMAP_HEIGHT - 3, e.y * 0.05 + 3)), 2, 2) } })
