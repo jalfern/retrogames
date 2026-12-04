@@ -5380,3 +5380,91 @@ Honest gaps left:
   back-load spread shrinks from 0.65 to ~0.33, comfortably above the ≥1.8
   gate; raising LEN_K against the word axes is a taste call for the drive
   runs, parked here honestly.
+
+## Slice 96 — THE KNOWN WORD READS AT HALF-FRAME (#3941, PR pending)
+
+Slice-95's first honest gap, verbatim: "Familiarity/re-look discount inside
+`tourWordShare` (inherited from slice 93/71): a word the card already re-taught
+could saturate EARLIER — a per-word re-look discount inside the share". The
+signal is the card's own colour truth and it already ships: slice 71 painted
+every roster letter MOVED-orange or HELD-green, and **HELD is the re-taught
+one** — the card says "same as home", and home is where that letter has lived
+every session since, so the player knew this word before the crane ever filmed
+it. MOVED letters were learned THIS session: the crane still has something to
+teach there.
+
+The flag and the form. `recapPathAt` stamps every fly stop `fam` = its letter
+HELD its home this lease (pure movers truth; letters the park doesn't carry are
+dropped before the stamp). A familiar word's share reads over the TWO frames the
+player has seen it in, the card's shot and the crane's:
+
+`tourFamShare(d) = d/(d + TOUR_FLY + TOUR_FLY) = tourWordShare(d/2)`
+
+— two looks (the reveal + the re-film) splitting one read: the re-look pays
+both frames; algebraically the word reads at HALF-FRAME. Two derivations, one
+form (both pinned byte-for-1e-12), zero new constants — `TOUR_FLY` twice IS the
+two looks, no number on the shelf. Its physics: strictly increasing, bounded
+below 1, BELOW the fresh share at every finite dwell, converging to the SAME
+late cap (familiarity discounts the READ, never the shot), and its slope at
+zero is exactly half the fresh slope — 1/(2·FLY) by a central difference,
+geometry not calibration. The ref stays the park's fresh learned median
+(slice-92's anchor untouched): the standard of attention on a ride is what a
+typical FRESH look needs, and a known word answers below standard at standard
+dwell (−0.0164 per axis, measured). Direction: **known never pushes the crown
+later** — it pulls the beat earlier, the moment the reader is already done
+(slice-92's "needs less hold time on the second look", signed).
+
+Nothing was taught at title, so **attract carries no flag**: tourPathAt stops
+have no `fam` key at all and the free preview flies slice-95's crowns
+byte-identical — every slice-87…95 tour closed-form law re-passed UNAMENDED
+(that's the untouched proof). Measured over seeds 0..23 × full rides: 56 of 96
+recap crowns repaint, ALL earlier, zero later, max unclamped |Δ| 0.0333 —
+louder than slices 93/94's word repaints. Known words hug the floor: the recap
+pins 48 bells at MIN — all 24 historical pins stand (zero unpins) and exactly
+24 newly pin, EVERY new pin touching a HELD end; the crane stops dawdling over
+words the rider already banked. Adaptivity stays real: 7 distinct crowns,
+clamped spread 0.085 ≥ 0.05, MAX leg live at 0.7053. THE DRAIN — slice-71's
+identity lease, zero movers — stamps every word known, and all 32 DRAIN legs
+crown strictly earlier: the most familiar line is the park's steadiest crane
+(24 of 32 pinned at MIN). RUN_V untouched: presentation-only; park.js stays
+the one source.
+
+**Harness:** grindcheck ALL GREEN 806 (+7 SLICE96 laws: the stamp is raw
+movers truth recomputed HERE (LETTERS position compare, not leaseMoversAt — an
+off-by-one mover table can't hide), known counts exactly DRAIN 5 / TIP 1 /
+FOOT 3, attract flag-free; the transform's raw form, half-frame identity,
+monotone/bounded/compressive laws and the ½-slope tangent for-1e-6; the full
+raw closed form on the ride with per-end flags, byte-for-1e-12 (an off-balance
+helper cannot hide in it); earlier-only — zero late, ≥24 early, pull ∈ [0.03,
+0.035] — with the known-end monotone twin; the floor hug — pins 48, unpins 0,
+every new pin fam-touched, attract floors byte-identical, adaptivity ≥5/≥0.05;
+source purity — two ternaries, one helper with a digit-free body, ONE `fam:`
+writer, sim/cab name nothing; the DRAIN story law). Slice-87/88/89/94/95's
+recap laws re-ground in place: their closed forms and deltas now read each
+end's OWN half-frame flag (the flag is the stop's, not the dwell's), and
+slice-88's live-pay witness drops 0.004 → 0.002 with a named amendment
+(half-frame votes plus their MIN-hugs compress observable ride-word pay to
+≤0.00385, measured — the same saturation-shrinks-the-pay precedent slice 94
+banked). Mutants: `famlin` (stamp ignored — fresh everywhere), `famflip`
+(double-frame — known words push late), `famdead` (axis zeroed), `famquarter`
+(quarter-frame — only the tangent catches the different derivation), `fammove`
+(the stamp inverts), `famall` (every stop fam — the MOVED/HELD distinction
+dies); all six red, 282-rule suite. Live: grindposedrive 4/4, grindhold 6/6,
+grindarcdrive 45–47 box-swing band (:5173, software-render contention while
+the mutant suite ran; the failures moved across runs and hit attract-side
+timing laws, never the recap), zero page errors. lint:mario/fps/ai + eslint +
+build green.
+
+Honest gaps left:
+- The stamp is HELD-vs-MOVED only: a word the player REPEATEDLY banked across
+  sessions (a habit word) is not tracked — familiarity is one-bit (card truth),
+  not a count. A deeper tier wants persistent memory the presentation side does
+  not have, and the sim must never hear it; parked honestly.
+- Familiarity currently applies only to recap flights (the card has never shown
+  at title). Whether a RETURNING player deserves the discount on the attract
+  tour is open — it needs a notion of "seen before" that survives sessions,
+  same wall as the tier above.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing.
+- Whether LEN_K itself wants recalibration at the ½-tangent remains a taste
+  call for the drive runs (slice-95 note stands).

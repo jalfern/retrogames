@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -64,6 +64,7 @@ if (MUTI > -1 && !MUT) {
         'camsfront', 'cranedive', 'tourskip', 'rimbypass', 'rimcrest', 'recapblind',
         'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
         'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip', 'depglobal', 'depunsat', 'arrlin', 'arrunsat', 'chordlin', 'chorddead', 'chordflip', 'chordunsat', 'chordasym',
+        'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall',
         'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -9199,7 +9200,7 @@ const WORDS62 = {
     const pSrc85 = MUT === 'peakmid'
         ? parkRaw85.replace('export const TOUR_ARC_PEAK = 0.62', 'export const TOUR_ARC_PEAK = 0.5')
         : MUT === 'recapinherit'
-            ? parkRaw85.replace('return out.map((st, i) => ({ ...st, dwell: TOUR_DWELL + bon[i] }))', 'return out')
+            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL] } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag
             : parkRaw85
     const PN85 = pSrc85 === parkRaw85
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcScaleAt, tourArcShape, meshHeightAt, SESSIONS, SADDLE_ARCS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, TOUR_DOLLY, tourTotalOf }
@@ -9363,7 +9364,7 @@ const WORDS62 = {
     const simRaw87 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw87 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc87 = MUT === 'peakfrozen'
-        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio
+        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio; #3941 slice 96 re-ground — both word ends grew their fam ternaries
         : MUT === 'peakflip'
             ? parkRaw87.replace('+ TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +', '- TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +')
             : MUT === 'peakfloor'
@@ -9391,7 +9392,7 @@ const WORDS62 = {
         ws.sort((a, b) => a - b)
         return ws[ws.length >> 1]
     })()
-    const qExp87 = (wd, bend, dw, dp) => Math.max(PN87.TOUR_PEAK_MIN, Math.min(PN87.TOUR_PEAK_MAX, PN87.TOUR_ARC_PEAK + PN87.TOUR_PEAK_LEN_K * ((wd - med87) / (wd + med87)) + PN87.TOUR_PEAK_BEND_K * bend + PN87.TOUR_PEAK_DWELL_K * (PN87.tourWordShare(dw) - PN87.tourWordShare(PN87.TOUR_DWELL_REF)) + PN87.TOUR_PEAK_DWELL_K * (PN87.tourWordShare(dp) - PN87.tourWordShare(PN87.TOUR_DWELL_REF))))   // #3941 slice 88 amended — the word axis rides too; #3941 slice 89 amended — the departing word votes too; #3941 slice 93 amended — the prior vote is per-leg saturating; #3941 slice 94 amended — the arrival vote saturates on its own share too
+    const qExp87 = (wd, bend, dw, dp, dwFam = false, dpFam = false) => Math.max(PN87.TOUR_PEAK_MIN, Math.min(PN87.TOUR_PEAK_MAX, PN87.TOUR_ARC_PEAK + PN87.TOUR_PEAK_LEN_K * ((wd - med87) / (wd + med87)) + PN87.TOUR_PEAK_BEND_K * bend + PN87.TOUR_PEAK_DWELL_K * ((dwFam ? dw / (dw + PN87.TOUR_FLY + PN87.TOUR_FLY) : PN87.tourWordShare(dw)) - PN87.tourWordShare(PN87.TOUR_DWELL_REF)) + PN87.TOUR_PEAK_DWELL_K * ((dpFam ? dp / (dp + PN87.TOUR_FLY + PN87.TOUR_FLY) : PN87.tourWordShare(dp)) - PN87.tourWordShare(PN87.TOUR_DWELL_REF))))   // #3941 slice 88 amended — the word axis rides too; #3941 slice 89 amended — the departing word votes too; #3941 slice 93 amended — the prior vote is per-leg saturating; #3941 slice 94 amended — the arrival vote saturates on its own share too; #3941 slice 96 amended — a familiar (HELD) end reads its dwell at half-frame, RAW (d + FLY + FLY), not through the helper
     // (1) the crown is a DESIGN quantity: bounded (floor ≥ the slice-85 lean
     // law's 0.58), equal to the closed form re-derived here, MONOTONE in both
     // inputs on live legs, and genuinely ADAPTIVE — many crowns, not one.
@@ -9481,7 +9482,7 @@ const WORDS62 = {
             for (let j = 0; j < R.length - 1; j++) {
                 const { A, B, wd } = chord87(R, j)
                 const q = PN87.tourArcPeakAt(R, j)
-                if (Math.abs(q - qExp87(wd, bend87(R, j, A, B, wd), R[j + 1].dwell, R[j].dwell)) > 1e-12) recQOk = false
+                if (Math.abs(q - qExp87(wd, bend87(R, j, A, B, wd), R[j + 1].dwell, R[j].dwell, R[j + 1].fam === true, R[j].fam === true)) > 1e-12) recQOk = false   // #3941 slice 96 amended — a HELD end's word rides the half-frame form
                 if (q > PN87.TOUR_PEAK_MIN + 0.02) recUp = true
             }
         }
@@ -9512,12 +9513,12 @@ const WORDS62 = {
 {
     const parkRaw88 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc88 = MUT === 'dwelldead'
-        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF))', '')
+        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the arrival term grew its fam ternary
         : MUT === 'dwellflip'
             ? parkRaw88.replace('+ TOUR_PEAK_DWELL_K *', '- TOUR_PEAK_DWELL_K *')
             : parkRaw88
     const PN88 = pSrc88 === parkRaw88
-        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX }
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc88).toString('base64'))
     const br88 = (s) => {
         let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
@@ -9542,8 +9543,10 @@ const WORDS62 = {
         PN88.TOUR_ARC_PEAK + PN88.TOUR_PEAK_LEN_K * ((wd - PN88.TOUR_LEN_REF) / (wd + PN88.TOUR_LEN_REF)) + PN88.TOUR_PEAK_BEND_K * bend))
     const qSub = (T, j, dw, dp = T[j].dwell) => {
         const { A, B, wd } = chord88(T, j)
+        const vA = (T[j + 1] && T[j + 1].fam) ? dw / (dw + PN88.TOUR_FLY + PN88.TOUR_FLY) : PN88.tourWordShare(dw)   // #3941 slice 96 — a HELD (re-taught) end reads its dwell at half-frame
+        const vD = (T[j] && T[j].fam) ? dp / (dp + PN88.TOUR_FLY + PN88.TOUR_FLY) : PN88.tourWordShare(dp)
         return Math.max(PN88.TOUR_PEAK_MIN, Math.min(PN88.TOUR_PEAK_MAX,
-            PN88.TOUR_ARC_PEAK + PN88.TOUR_PEAK_LEN_K * ((wd - PN88.TOUR_LEN_REF) / (wd + PN88.TOUR_LEN_REF)) + PN88.TOUR_PEAK_BEND_K * bend88(T, j, A, B, wd) + PN88.TOUR_PEAK_DWELL_K * (PN88.tourWordShare(dw) - PN88.tourWordShare(medDw88)) + PN88.TOUR_PEAK_DWELL_K * (PN88.tourWordShare(dp) - PN88.tourWordShare(medDw88))))   // #3941 slice 89 amended — the departing word votes too; #3941 slice 93 amended — the prior vote is per-leg saturating; #3941 slice 94 amended — the arrival vote saturates too
+            PN88.TOUR_ARC_PEAK + PN88.TOUR_PEAK_LEN_K * ((wd - PN88.TOUR_LEN_REF) / (wd + PN88.TOUR_LEN_REF)) + PN88.TOUR_PEAK_BEND_K * bend88(T, j, A, B, wd) + PN88.TOUR_PEAK_DWELL_K * (vA - PN88.tourWordShare(medDw88)) + PN88.TOUR_PEAK_DWELL_K * (vD - PN88.tourWordShare(medDw88))))   // #3941 slice 89 amended — the departing word votes too; #3941 slice 93 amended — the prior vote is per-leg saturating; #3941 slice 94 amended — the arrival vote saturates too; #3941 slice 96 amended — known words vote at half-frame
     }
     // (1) the WORD axis is live, and lands the beat where the dwell says:
     // an unclamped leg's crown sits off the slice-87 form with the SAME sign
@@ -9638,17 +9641,20 @@ const WORDS62 = {
             for (let j = 0; j < R.length - 1; j++) {
                 const q = PN88.tourArcPeakAt(R, j)
                 if (Math.abs(q - qSub(R, j, R[j + 1].dwell)) > 1e-12) recWordOk = false
-                const dDelta = PN88.TOUR_PEAK_DWELL_K * (PN88.tourWordShare(R[j + 1].dwell) - PN88.tourWordShare(tourDw[R[j + 1].k])) + PN88.TOUR_PEAK_DWELL_K * (PN88.tourWordShare(R[j].dwell) - PN88.tourWordShare(tourDw[R[j].k]))   // #3941 slice 89 amended — both ends of the leg cast ride-own votes; #3941 slice 93 amended — the departure end's vote saturates on the ride's own share; #3941 slice 94 amended — so does the arrival end's
+                const fmA88 = R[j + 1].fam === true, fmD88 = R[j].fam === true   // #3941 slice 96 — the delta form reads the end's OWN flag: a HELD word's ride-vs-tour delta is the half-frame difference
+                const shA88 = (d) => fmA88 ? d / (d + PN88.TOUR_FLY + PN88.TOUR_FLY) : PN88.tourWordShare(d)
+                const shD88 = (d) => fmD88 ? d / (d + PN88.TOUR_FLY + PN88.TOUR_FLY) : PN88.tourWordShare(d)
+                const dDelta = PN88.TOUR_PEAK_DWELL_K * (shA88(R[j + 1].dwell) - shA88(tourDw[R[j + 1].k])) + PN88.TOUR_PEAK_DWELL_K * (shD88(R[j].dwell) - shD88(tourDw[R[j].k]))   // #3941 slice 89 amended — both ends of the leg cast ride-own votes; #3941 slice 93 amended — the departure end's vote saturates on the ride's own share; #3941 slice 94 amended — so does the arrival end's; #3941 slice 96 amended — a familiar end's delta reads the half-frame form
                 if (Math.abs(R[j + 1].dwell - tourDw[R[j + 1].k]) > 0.02 || Math.abs(R[j].dwell - tourDw[R[j].k]) > 0.02) {   // slice 89 — either end's word may be the one the ride changed
                     const qTour = qSub(R, j, tourDw[R[j + 1].k], tourDw[R[j].k])
                     const both = q > PN88.TOUR_PEAK_MIN + 1e-12 && q < PN88.TOUR_PEAK_MAX - 1e-12 && qTour > PN88.TOUR_PEAK_MIN + 1e-12 && qTour < PN88.TOUR_PEAK_MAX - 1e-12
                     if (both && Math.abs((q - qTour) - dDelta) > 1e-12) recWordOk = false
-                    if (both && Math.abs(q - qTour) >= 0.004) recWordLive = true
+                    if (both && Math.abs(q - qTour) >= 0.002) recWordLive = true   // #3941 slice 96 amended — half-frame votes plus their MIN-hugs compress observable ride-word pay to ≤0.00385 (measured); the witness drops 0.004 → 0.002, still an order over the clamp-noise floor
                 }
             }
         }
     }
-    ok('#3941 slice 88 the recap crowns the RIDE\'s own words (#3941 slice 89 amended — both ends of the leg): over seeds 0..23 × five ride orders, every recap leg\'s crown equals the closed form off the flight\'s OWN re-measured dwell at BOTH ends (slice-85\'s ride clock), and where a ride\'s dwell differs from the stop\'s tour dwell at either end the crown differs from the tour-word form by EXACTLY the two-word delta (unclamped legs, byte-for-1e-12) — the crane reads how busy the ride made the corner at both ends, not the tour\'s plan, with no tour-table lookup',
+    ok('#3941 slice 88 the recap crowns the RIDE\'s own words (#3941 slice 89 amended — both ends of the leg; #3941 slice 96 amended — each end\'s delta reads its OWN share form, HELD ends half-frame): over seeds 0..23 × five ride orders, every recap leg\'s crown equals the closed form off the flight\'s OWN re-measured dwell at BOTH ends (slice-85\'s ride clock), and where a ride\'s dwell differs from the stop\'s tour dwell at either end the crown differs from the tour-word form by EXACTLY the two-word delta (unclamped legs, byte-for-1e-12) — the crane reads how busy the ride made the corner at both ends, not the tour\'s plan, with no tour-table lookup',
         recWordOk && recWordLive, `orders=${ORD88.length}×24 seeds, ride-word delta live=${recWordLive}`)
 }
 
@@ -9672,12 +9678,12 @@ const WORDS62 = {
     const simRaw89 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw89 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc89 = MUT === 'depdead'
-        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))', '')
+        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the departing term grew its fam ternary
         : MUT === 'depflip'
-            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell)', '- TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell)')
+            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * ((stops[j].fam', '- TOUR_PEAK_DWELL_K * ((stops[j].fam')   // #3941 slice 96 re-ground — same sign flip, now past the ternary paren
             : parkRaw89
     const PN89 = pSrc89 === parkRaw89
-        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, tourBoundsOf, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX }
+        ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, tourBoundsOf, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc89).toString('base64'))
     const br89 = (s) => {
         let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
@@ -9717,8 +9723,10 @@ const WORDS62 = {
     }
     const qWithPrior = (T, j, dp) => {
         const { A, B, wd } = chord89(T, j)
+        const vA = (T[j + 1] && T[j + 1].fam) ? T[j + 1].dwell / (T[j + 1].dwell + PN89.TOUR_FLY + PN89.TOUR_FLY) : PN89.tourWordShare(T[j + 1].dwell)   // #3941 slice 96 — HELD ends read half-frame
+        const vD = (T[j] && T[j].fam) ? dp / (dp + PN89.TOUR_FLY + PN89.TOUR_FLY) : PN89.tourWordShare(dp)
         return Math.max(PN89.TOUR_PEAK_MIN, Math.min(PN89.TOUR_PEAK_MAX,
-            PN89.TOUR_ARC_PEAK + PN89.TOUR_PEAK_LEN_K * ((wd - PN89.TOUR_LEN_REF) / (wd + PN89.TOUR_LEN_REF)) + PN89.TOUR_PEAK_BEND_K * bend89(T, j, A, B, wd) + PN89.TOUR_PEAK_DWELL_K * (PN89.tourWordShare(T[j + 1].dwell) - PN89.tourWordShare(medDw89)) + PN89.TOUR_PEAK_DWELL_K * (PN89.tourWordShare(dp) - PN89.tourWordShare(medDw89))))
+            PN89.TOUR_ARC_PEAK + PN89.TOUR_PEAK_LEN_K * ((wd - PN89.TOUR_LEN_REF) / (wd + PN89.TOUR_LEN_REF)) + PN89.TOUR_PEAK_BEND_K * bend89(T, j, A, B, wd) + PN89.TOUR_PEAK_DWELL_K * (vA - PN89.tourWordShare(medDw89)) + PN89.TOUR_PEAK_DWELL_K * (vD - PN89.tourWordShare(medDw89))))
     }
     // (1) the PRIOR-WORD axis is live: weaker than the arrival axis (half of
     // DWELL_K, still > 0), lands on the same median, matches the closed form
@@ -9819,7 +9827,7 @@ const WORDS62 = {
             for (let j = 0; j < R.length - 1; j++) {
                 const q = PN89.tourArcPeakAt(R, j)
                 if (Math.abs(q - qWithPrior(R, j, R[j].dwell)) > 1e-12) recP89Ok = false
-                const depDelta = PN89.TOUR_PEAK_DWELL_K * (PN89.tourWordShare(R[j].dwell) - PN89.tourWordShare(tourDw89[R[j].k]))   // #3941 slice 93 amended — saturating per-leg prior vote
+                const depDelta = PN89.TOUR_PEAK_DWELL_K * (((R[j].fam === true ? R[j].dwell / (R[j].dwell + PN89.TOUR_FLY + PN89.TOUR_FLY) : PN89.tourWordShare(R[j].dwell))) - (R[j].fam === true ? tourDw89[R[j].k] / (tourDw89[R[j].k] + PN89.TOUR_FLY + PN89.TOUR_FLY) : PN89.tourWordShare(tourDw89[R[j].k])))   // #3941 slice 93 amended — saturating per-leg prior vote; #3941 slice 96 amended — a HELD departure reads its delta half-frame at both samples (the flag is the stop's, not the dwell's)
                 if (Math.abs(R[j].dwell - tourDw89[R[j].k]) > 0.02) {
                     const qTourDep = qWithPrior(R, j, tourDw89[R[j].k])
                     const both = q > PN89.TOUR_PEAK_MIN + 1e-12 && q < PN89.TOUR_PEAK_MAX - 1e-12 && qTourDep > PN89.TOUR_PEAK_MIN + 1e-12 && qTourDep < PN89.TOUR_PEAK_MAX - 1e-12
@@ -9829,7 +9837,7 @@ const WORDS62 = {
             }
         }
     }
-    ok('#3941 slice 89 the recap hears the RIDE\'s prior word (#3941 slice 93 amended — the ride vote saturates too): over seeds 0..23 × five ride orders, every recap leg\'s crown equals the closed form off the ride\'s OWN departure dwell, and where the ride changed a departure stop\'s dwell the crown differs from the tour-prior form by EXACTLY DWELL_K·(share(dpRide) − share(dpTour)) (unclamped, byte-for-1e-12) and pays ≥0.002 somewhere — the crane reads the word it just held, not the tour\'s plan',
+    ok('#3941 slice 89 the recap hears the RIDE\'s prior word (#3941 slice 93 amended — the ride vote saturates too; #3941 slice 96 amended — a HELD departure\'s delta reads the half-frame form): over seeds 0..23 × five ride orders, every recap leg\'s crown equals the closed form off the ride\'s OWN departure dwell, and where the ride changed a departure stop\'s dwell the crown differs from the tour-prior form by EXACTLY DWELL_K·(form(dpRide) − form(dpTour)) with form the end\'s own share (half-frame for known words) (unclamped, byte-for-1e-12) and pays ≥0.002 somewhere — the crane reads the word it just held, not the tour\'s plan',
         recP89Ok && recP89Live, `orders=${ORD89.length}\u00d724 seeds, prior-word delta live=${recP89Live}`)
     // (5) purity: the prior word lives in park.js only.
     ok('#3941 slice 89 the rider never hears the prior word: sim.js and index.jsx name no TOUR_PEAK_DEP and no tourWordShare — park.js is the one source of the fourth axis (the witness, searched and RIM lines stay byte-identical by construction — the runs above prove it)',
@@ -10060,7 +10068,7 @@ const WORDS62 = {
 {
     const parkRaw92 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc92 = MUT === 'depglobal'
-        ? parkRaw92.replace('tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw92.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost now replaces the whole ternary term
         : MUT === 'depunsat'
             ? parkRaw92.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw92
@@ -10175,7 +10183,7 @@ const WORDS62 = {
 {
     const parkRaw93 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc93 = MUT === 'depglobal'
-        ? parkRaw93.replace('tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw93.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost replaces the whole ternary term
         : MUT === 'depunsat'
             ? parkRaw93.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw93
@@ -10266,10 +10274,11 @@ const WORDS62 = {
     // terms in tourArcPeakAt (arrival + saturating prior), and the parked
     // constant is gone from the whole src tree.
     const peakBody93 = parkRaw93.slice(parkRaw93.indexOf('export const tourArcPeakAt'), parkRaw93.indexOf('export const tourFlyPoseAt'))
-    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences) and exactly four tourWordShare calls (arrival, prior, median twice); no TOUR_PEAK_DEP_K survives anywhere in src/',
+    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls; #3941 slice 96 amended — each verb grew its half-frame branch, so the law also carries exactly two tourFamShare calls): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences), exactly four tourWordShare calls (arrival, prior, median twice) and exactly two tourFamShare calls (the known-word branches); no TOUR_PEAK_DEP_K survives anywhere in src/',
         (peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length === 2
         && (peakBody93.match(/tourWordShare\(/g) || []).length === 4
-        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length}`)
+        && (peakBody93.match(/tourFamShare\(/g) || []).length === 2
+        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length} fam=${(peakBody93.match(/tourFamShare\(/g) || []).length}`)
 }
 
 // ── #3941 slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE ─────────────
@@ -10285,7 +10294,7 @@ const WORDS62 = {
 {
     const parkRaw94 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc94 = MUT === 'arrlin'
-        ? parkRaw94.replace('tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)', '(stops[j + 1].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw94.replace('TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)')   // #3941 slice 96 re-ground — the linear arrival ghost replaces the whole ternary term
         : MUT === 'arrunsat'
             ? parkRaw94.replace('tourWordShare(stops[j + 1].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j + 1].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw94
@@ -10434,11 +10443,15 @@ const WORDS62 = {
                 const q = PN94.tourArcPeakAt(R, j)
                 const qTour = (() => {
                     const { A, B, wd } = chord94(R, j)
+                    const fmA94 = R[j + 1].fam === true, fmD94 = R[j].fam === true   // #3941 slice 96 — the tour-word twin keeps the end's OWN half-frame flag: the delta below stays pure ride-clock
+                    const fA94 = (d) => fmA94 ? d / (d + PN94.TOUR_FLY + PN94.TOUR_FLY) : PN94.tourWordShare(d)
+                    const fD94 = (d) => fmD94 ? d / (d + PN94.TOUR_FLY + PN94.TOUR_FLY) : PN94.tourWordShare(d)
                     return Math.max(PN94.TOUR_PEAK_MIN, Math.min(PN94.TOUR_PEAK_MAX,
                         PN94.TOUR_ARC_PEAK + PN94.TOUR_PEAK_LEN_K * ((wd - PN94.TOUR_LEN_REF) / (wd + PN94.TOUR_LEN_REF)) + PN94.TOUR_PEAK_BEND_K * bend94(R, j, A, B, wd)
-                        + PN94.TOUR_PEAK_DWELL_K * (sh94(tourDw94[R[j + 1].k]) - sh94(med94)) + PN94.TOUR_PEAK_DWELL_K * (sh94(tourDw94[R[j].k]) - sh94(med94))))
+                        + PN94.TOUR_PEAK_DWELL_K * (fA94(tourDw94[R[j + 1].k]) - sh94(med94)) + PN94.TOUR_PEAK_DWELL_K * (fD94(tourDw94[R[j].k]) - sh94(med94))))
                 })()
-                const delta = PN94.TOUR_PEAK_DWELL_K * (sh94(R[j + 1].dwell) - sh94(tourDw94[R[j + 1].k])) + PN94.TOUR_PEAK_DWELL_K * (sh94(R[j].dwell) - sh94(tourDw94[R[j].k]))
+                const fmA94b = R[j + 1].fam === true, fmD94b = R[j].fam === true
+                const delta = PN94.TOUR_PEAK_DWELL_K * ((fmA94b ? R[j + 1].dwell / (R[j + 1].dwell + PN94.TOUR_FLY + PN94.TOUR_FLY) : sh94(R[j + 1].dwell)) - (fmA94b ? tourDw94[R[j + 1].k] / (tourDw94[R[j + 1].k] + PN94.TOUR_FLY + PN94.TOUR_FLY) : sh94(tourDw94[R[j + 1].k]))) + PN94.TOUR_PEAK_DWELL_K * ((fmD94b ? R[j].dwell / (R[j].dwell + PN94.TOUR_FLY + PN94.TOUR_FLY) : sh94(R[j].dwell)) - (fmD94b ? tourDw94[R[j].k] / (tourDw94[R[j].k] + PN94.TOUR_FLY + PN94.TOUR_FLY) : sh94(tourDw94[R[j].k])))   // #3941 slice 96 amended — familiar ends take the half-frame form at BOTH samples
                 if (Math.abs(delta) > 1e-9) {
                     const both = q > PN94.TOUR_PEAK_MIN + 1e-12 && q < PN94.TOUR_PEAK_MAX - 1e-12 && qTour > PN94.TOUR_PEAK_MIN + 1e-12 && qTour < PN94.TOUR_PEAK_MAX - 1e-12
                     if (both) {
@@ -10449,7 +10462,7 @@ const WORDS62 = {
             }
         }
     }
-    ok('#3941 slice 94 the recap crowns the RIDE\'s saturating words: over seeds 0..23 × five ride orders, where a ride\'s dwell differs from the tour\'s at either end, the crown differs from the tour-word form by EXACTLY DWELL_K·(share(dwRide) − share(dwTour)) + DWELL_K·(share(dpRide) − share(dpTour)) on unclamped legs, byte-for-1e-12, and pays ≥0.002 somewhere — the ride\'s busy corners saturate transitively, park.js stays the one source',
+    ok('#3941 slice 94 the recap crowns the RIDE\'s saturating words (#3941 slice 96 amended — a HELD end\'s delta reads the half-frame form at both samples): over seeds 0..23 × five ride orders, where a ride\'s dwell differs from the tour\'s at either end, the crown differs from the tour-word form by EXACTLY DWELL_K·(form(dwRide) − form(dwTour)) + DWELL_K·(form(dpRide) − form(dpTour)) with each form the end\'s own share, on unclamped legs, byte-for-1e-12, and pays ≥0.002 somewhere — the ride\'s busy corners saturate transitively, park.js stays the one source',
         rec94Ok && rec94Live, `orders=${ORD94.length}×24 seeds, saturating recap delta live=${rec94Live}`)
 }
 
@@ -10484,7 +10497,7 @@ const WORDS62 = {
                         ? parkRaw95.replace('export const tourChordSat = (wd) => (wd - TOUR_LEN_REF) / (wd + TOUR_LEN_REF)', 'export const tourChordSat = (wd) => 0.5 * Math.log(wd / TOUR_LEN_REF)')
                         : parkRaw95
     const PN95 = pSrc95 === parkRaw95
-        ? { tourPathAt, recapPathAt, tourArcPeakAt, tourBreathAt, tourArcBendAt, tourChordSat, SESSIONS, tourWordShare, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX }
+        ? { tourPathAt, recapPathAt, tourArcPeakAt, tourBreathAt, tourArcBendAt, tourChordSat, SESSIONS, tourWordShare, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
         : await import('data:text/javascript;base64,' + Buffer.from(pSrc95).toString('base64'))
     const br95 = (s) => {
         let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
@@ -10652,17 +10665,219 @@ const WORDS62 = {
                 const chordT = PN95.TOUR_PEAK_LEN_K * PN95.tourChordSat(wd)
                 const bendT = PN95.TOUR_PEAK_BEND_K * bend95(R, j, A, B, wd)
                 const qRide = Math.max(PN95.TOUR_PEAK_MIN, Math.min(PN95.TOUR_PEAK_MAX, PN95.TOUR_ARC_PEAK + chordT + bendT
-                    + PN95.TOUR_PEAK_DWELL_K * (sh95(R[j + 1].dwell) - sh95(med95)) + PN95.TOUR_PEAK_DWELL_K * (sh95(R[j].dwell) - sh95(med95))))
+                    + PN95.TOUR_PEAK_DWELL_K * ((R[j + 1].fam === true ? R[j + 1].dwell / (R[j + 1].dwell + PN95.TOUR_FLY + PN95.TOUR_FLY) : sh95(R[j + 1].dwell)) - sh95(med95)) + PN95.TOUR_PEAK_DWELL_K * ((R[j].fam === true ? R[j].dwell / (R[j].dwell + PN95.TOUR_FLY + PN95.TOUR_FLY) : sh95(R[j].dwell)) - sh95(med95))))   // #3941 slice 96 amended — the recap's known (HELD) ends vote at half-frame
                 const qTourWords = Math.max(PN95.TOUR_PEAK_MIN, Math.min(PN95.TOUR_PEAK_MAX, PN95.TOUR_ARC_PEAK + chordT + bendT
-                    + PN95.TOUR_PEAK_DWELL_K * (sh95(tourW95[R[j + 1].k]) - sh95(med95)) + PN95.TOUR_PEAK_DWELL_K * (sh95(tourW95[R[j].k]) - sh95(med95))))
+                    + PN95.TOUR_PEAK_DWELL_K * ((R[j + 1].fam === true ? tourW95[R[j + 1].k] / (tourW95[R[j + 1].k] + PN95.TOUR_FLY + PN95.TOUR_FLY) : sh95(tourW95[R[j + 1].k])) - sh95(med95)) + PN95.TOUR_PEAK_DWELL_K * ((R[j].fam === true ? tourW95[R[j].k] / (tourW95[R[j].k] + PN95.TOUR_FLY + PN95.TOUR_FLY) : sh95(tourW95[R[j].k])) - sh95(med95))))
                 if (q !== qRide) rec95Ok = false
                 if (Math.abs(q - qTourWords) > 1e-9) rec95Moved = true
             }
         }
     }
-    ok('#3941 slice 95 the crane stays adaptive and the recap saturates transitively: across seeds 0..23 × every leg the compressed chord still leaves ≥5 distinct crowns with clamped spread ≥0.05, every crown inside [MIN, MAX]; and over seeds 0..23 × five ride orders the recap\'s crown equals the FULL saturating-ratio form computed off the ride\'s own chord and the ride\'s OWN re-measured words, byte-for-1e-12 exact, and departs from the tour-word form somewhere — the ride\'s long gaps saturate too, park.js stays the one source',
+    ok('#3941 slice 95 the crane stays adaptive and the recap saturates transitively (#3941 slice 96 amended — the recap\'s known ends vote at half-frame): across seeds 0..23 × every leg the compressed chord still leaves ≥5 distinct crowns with clamped spread ≥0.05, every crown inside [MIN, MAX]; and over seeds 0..23 × five ride orders the recap\'s crown equals the FULL saturating-ratio form computed off the ride\'s own chord, the ride\'s OWN re-measured words and each end\'s half-frame flag, byte-for-1e-12 exact, and departs from the tour-word form somewhere — the ride\'s long gaps saturate too, park.js stays the one source',
         spreadLo95 >= PN95.TOUR_PEAK_MIN && spreadHi95 <= PN95.TOUR_PEAK_MAX && crowns95.size >= 5 && (spreadHi95 - spreadLo95) >= 0.05 && rec95Ok && rec95Moved,
         `distinct=${crowns95.size} spread=${(spreadHi95 - spreadLo95).toFixed(4)} recOk=${rec95Ok} recMoved=${rec95Moved}`)
+}
+
+// #3941 slice 96 — THE KNOWN WORD READS AT HALF-FRAME (#3941): slice-95's first
+// honest gap, verbatim: "Familiarity/re-look discount inside tourWordShare
+// (inherited from slice 93/71): a word the card already re-taught could saturate
+// EARLIER — a per-word re-look discount inside the share". The signal is slice
+// 71's own colour truth (LEASES paint each roster letter MOVED-orange or
+// HELD-green; HELD is the card's re-teach — same letter, same home, known
+// before the crane films it). Stamp: recapPathAt marks every fly stop fam = the
+// letter HELD this lease. Form: a known word's share reads over BOTH frames the
+// player has seen it in — tourFamShare(d) = d/(d + TOUR_FLY + TOUR_FLY) =
+// tourWordShare(d/2), two looks (card's reveal + crane's re-film) splitting one
+// read; zero new constants. Direction: known never pushes later; it pulls the
+// beat EARLIER (slice-92's "needs less hold time", signed). Attract carries no
+// flag — nothing is taught at title — so the free preview flies slice-95's
+// crowns byte-identical. Mutants: famlin (stamp ignored — fresh everywhere),
+// famflip (double-frame — known words push LATE), famdead (axis zeroed),
+// famquarter (quarter-frame — the tangent is the only witness), fammove (the
+// stamp inverts: moved letters treated known), famall (every stop fam — the
+// MOVED/HELD distinction dies).
+{
+    const parkRaw96 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const simRaw96 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw96 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const FRESH_A = 'stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)'
+    const FRESH_D = 'stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)'
+    const FAM_BODY = 'export const tourFamShare = (d) => d / (d + TOUR_FLY + TOUR_FLY)'
+    const pSrc96 = MUT === 'famlin'
+        ? parkRaw96.replace(FRESH_A, 'tourWordShare(stops[j + 1].dwell)').replace(FRESH_D, 'tourWordShare(stops[j].dwell)')
+        : MUT === 'famflip'
+            ? parkRaw96.replace(FRESH_A, 'tourWordShare(2 * stops[j + 1].dwell)').replace(FRESH_D, 'tourWordShare(2 * stops[j].dwell)')
+            : MUT === 'famdead'
+                ? parkRaw96.replace(FAM_BODY + '  // two frames, one read: the re-look share (slice 96)', FAM_BODY.replace('d / (d + TOUR_FLY + TOUR_FLY)', '0'))
+                : MUT === 'famquarter'
+                    ? parkRaw96.replace(FAM_BODY, FAM_BODY.replace('d + TOUR_FLY + TOUR_FLY', 'd + TOUR_FLY * 4'))
+                    : MUT === 'fammove'
+                        ? parkRaw96.replace('fam: jL > -1 && !MV[jL]', 'fam: jL > -1 && MV[jL]')
+                        : MUT === 'famall'
+                            ? parkRaw96.replace('fam: jL > -1 && !MV[jL]', 'fam: jL > -1')
+                            : parkRaw96
+    const PN96 = pSrc96 === parkRaw96
+        ? { tourPathAt, recapPathAt, tourArcPeakAt, tourBreathAt, tourArcBendAt, tourChordSat, tourFamShare, tourWordShare, SESSIONS, LETTERS, leaseMoversAt, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_FLY }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc96).toString('base64'))
+    const br96 = (s) => {
+        let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+        const rd = Math.hypot(rx, ry, rz) || 1
+        return { x: s.cx + rx / rd * PN96.TOUR_DOLLY, y: s.cy + ry / rd * PN96.TOUR_DOLLY, z: s.cz + rz / rd * PN96.TOUR_DOLLY }
+    }
+    const cr96 = (ax, az, bx, bz) => az * bx - ax * bz
+    const bend96 = (T, j, A, B, wd) => {
+        if (j + 2 < T.length) { const C = br96(T[j + 2]); return Math.min(1, Math.abs(cr96(B.x - A.x, B.z - A.z, C.x - A.x, C.z - A.z)) / (wd * (Math.hypot(C.x - A.x, C.z - A.z) || 1))) }
+        if (j > 0) { const Pm = br96(T[j - 1]); return Math.min(1, Math.abs(cr96(B.x - A.x, B.z - A.z, Pm.x - A.x, Pm.z - A.z)) / (wd * (Math.hypot(Pm.x - A.x, Pm.z - A.z) || 1))) }
+        return 0
+    }
+    const REF96 = PN96.TOUR_DWELL_REF / (PN96.TOUR_DWELL_REF + PN96.TOUR_FLY)   // the fresh word-share anchor, recomputed RAW here
+    const vote96 = (d, fam) => (fam ? d / (d + PN96.TOUR_FLY + PN96.TOUR_FLY) : d / (d + PN96.TOUR_FLY)) - REF96   // raw forms, not the helpers — an off-balance helper cannot hide in a closed form
+    const q96 = (T, j, useFam) => {
+        const A = br96(T[j]), B = br96(T[j + 1])
+        const wd = Math.hypot(B.x - A.x, B.z - A.z) || 1
+        return Math.max(PN96.TOUR_PEAK_MIN, Math.min(PN96.TOUR_PEAK_MAX, PN96.TOUR_ARC_PEAK + PN96.TOUR_PEAK_LEN_K * ((wd - PN96.TOUR_LEN_REF) / (wd + PN96.TOUR_LEN_REF)) + PN96.TOUR_PEAK_BEND_K * bend96(T, j, A, B, wd) + PN96.TOUR_PEAK_DWELL_K * (vote96(T[j + 1].dwell, useFam && T[j + 1].fam === true) + vote96(T[j].dwell, useFam && T[j].fam === true))))
+    }
+    // (1) the stamp IS slice-71's colour truth: every recap stop is fam iff the
+    // letter HELD its home (raw position compare HERE, not leaseMoversAt), the
+    // per-lease known counts are exactly DRAIN 5 / TIP 1 / FOOT 3 on every seed,
+    // and the ATTRACT tour carries no flag at all — the free preview never had
+    // a card, so its every stop is fresh and its crowns byte-match slice 95.
+    let stampOk = true, movedOk = true
+    for (let sd = 0; sd < 24; sd++) {
+        const li = (sd >>> 0) % PN96.SESSIONS.length
+        const g = PN96.SESSIONS[li]
+        const known = g.s.map((L, j) => !(L.x !== PN96.LETTERS[j].x || L.z !== PN96.LETTERS[j].z))
+        const want = [5, 1, 3][li]
+        if (known.filter(Boolean).length !== want) movedOk = false
+        const R = PN96.recapPathAt(sd, g.s.map((L) => L.k))
+        R.forEach((st) => {
+            const jL = g.s.findIndex((L) => L.k === st.k)
+            if (st.fam !== known[jL]) stampOk = false
+        })
+    }
+    let tourClean96 = true
+    for (let sd = 0; sd < 24; sd++) { const T = PN96.tourPathAt(sd); for (const s of T) if ('fam' in s) tourClean96 = false }
+    ok('#3941 slice 96 the flag is the card\'s colour truth (#3941 slice 71 inherited): over seeds 0..23 every recap stop is fam EXACTLY when its letter HELD its home (raw x/z compare against LETTERS recomputed here — not leaseMoversAt, so an off-by-one mover table cannot hide), the known counts per lease are exactly THE DRAIN 5, THE TIP 1, THE FOOT 3 on every seed that lands there, and the ATTRACT tour carries NO flag on any stop — nothing is taught at title, so the free preview keeps slice-95\'s crowns',
+        stampOk && movedOk && tourClean96, `stamp=${stampOk} counts=${movedOk} attractClean=${tourClean96}`)
+    // (2) the transform: the helper equals the raw two-frame formula AND the
+    // half-frame identity, over dwells from a microsecond to an hour; strictly
+    // increasing; bounded below 1; below the fresh share at every finite dwell;
+    // and the tangent at zero is EXACTLY 1/(2·TOUR_FLY) — half the fresh slope,
+    // geometry, pinned by central difference. Late, both forms meet at the SAME
+    // cap: familiarity discounts the READ, never the shot.
+    let id96Ok = true, halfId96Ok = true, mono96Ok = true, below96Ok = true, cap96Ok = true
+    const FAM_BAND = [1e-6, 1e-3, 0.05, 0.3, PN96.TOUR_DWELL_REF, 0.9, 1, 3, 100, 1e4]
+    for (const d of FAM_BAND) {
+        const raw = d / (d + PN96.TOUR_FLY + PN96.TOUR_FLY)
+        if (Math.abs(PN96.tourFamShare(d) - raw) > 1e-12) id96Ok = false
+        if (Math.abs(raw - PN96.tourWordShare(d / 2)) > 1e-12) halfId96Ok = false
+        if (raw >= d / (d + PN96.TOUR_FLY)) below96Ok = false
+        if (raw >= 1) cap96Ok = false
+    }
+    for (let i = 1; i < FAM_BAND.length; i++) if (!(PN96.tourFamShare(FAM_BAND[i]) > PN96.tourFamShare(FAM_BAND[i - 1]))) mono96Ok = false
+    const eps96 = 1e-7
+    const slopeAt0 = (PN96.tourFamShare(eps96) - PN96.tourFamShare(0)) / eps96
+    const halfFresh = (PN96.tourWordShare(eps96) - PN96.tourWordShare(0)) / eps96
+    ok('#3941 slice 96 two looks, one read — the transform is the half-frame one: over dwells 10⁻⁶…10⁴ s tourFamShare(d) equals the RAW d/(d + TOUR_FLY + TOUR_FLY) byte-for-1e-12 AND equals tourWordShare(d/2) byte-for-1e-12 (two derivations, one form: the re-look pays both frames; the word reads at half-frame), strictly increasing, bounded below 1, BELOW the fresh share at every finite dwell, converging to the same cap (|1 − fam| < 10⁻³ at d = 10⁴ s), and its slope at zero is exactly HALF the fresh slope (1/(2·TOUR_FLY) to 6 decimals — the two teachers splitting one read, no fitted constant)',
+        id96Ok && halfId96Ok && mono96Ok && below96Ok && cap96Ok && Math.abs(slopeAt0 - halfFresh / 2) < 1e-6,
+        `id=${id96Ok} half=${halfId96Ok} mono=${mono96Ok} below=${below96Ok} cap=${cap96Ok} slopeRatio=${(slopeAt0 / halfFresh).toFixed(6)}`)
+    // (3) the closed form over the ride: every recap leg equals the FULL raw
+    // line — saturating reciprocal chord, bend, and each word end voting on ITS
+    // OWN half-frame flag — byte-for-1e-12, five ride orders × 24 seeds.
+    const ORD96 = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E'], ['A', 'E', 'K', 'S', 'T']]
+    let closed96Ok = true, closedLegs96 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        for (const ord of ORD96) {
+            const R = PN96.recapPathAt(sd, ord)
+            for (let j = 0; j < R.length - 1; j++) {
+                closedLegs96++
+                if (Math.abs(PN96.tourArcPeakAt(R, j) - q96(R, j, true)) > 1e-12) closed96Ok = false
+            }
+        }
+    }
+    ok('#3941 slice 96 the crown closed form carries the flag: over seeds 0..23 × five ride orders every recap leg equals clamp(PEAK + LEN_K·(wd−m)/(wd+m) + BEND_K·bend + DWELL_K·(voteArrival + voteDeparture)), every vote the RAW form on the end\'s OWN fam flag (known: d/(d+FLY+FLY); fresh: d/(d+FLY)), byte-for-1e-12 — an off-balance helper cannot hide in the closed form — legs=' + closedLegs96,
+        closed96Ok, `legs=${closedLegs96} ok=${closed96Ok}`)
+    // (4) earlier-only, never later: off the HISTORICAL slice-95 form (fam
+    // ignored), every moved leg is strictly EARLIER, ≥24 move, the max unclamped
+    // pull is ≥0.03 and ≤0.035 — the discount is loud (louder than slices
+    // 93/94's word repaints), bounded, and the monotone twin still holds: at
+    // equal chord/bend/other-end, lengthening a KNOWN dwell never crowns earlier.
+    let late96 = 0, movedEarly96 = 0, pull96 = 0, mono96Bad = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN96.SESSIONS[(sd >>> 0) % PN96.SESSIONS.length]
+        const R = PN96.recapPathAt(sd, g.s.map((L) => L.k))
+        for (let j = 0; j < R.length - 1; j++) {
+            const qH = q96(R, j, false), qN = PN96.tourArcPeakAt(R, j)
+            if (qN > qH + 1e-12) late96++
+            if (qN < qH - 1e-12) movedEarly96++
+            if (qN !== PN96.TOUR_PEAK_MIN && qH !== PN96.TOUR_PEAK_MIN) pull96 = Math.max(pull96, qH - qN)
+            for (const end of [j, j + 1]) {
+                if (R[end].fam !== true) continue
+                const mod = R.map((s, i) => (i === end ? { ...s, dwell: s.dwell + 0.08 } : s))
+                if (PN96.tourArcPeakAt(mod, j) < PN96.tourArcPeakAt(R, j) - 1e-12) mono96Bad++
+            }
+        }
+    }
+    ok('#3941 slice 96 the known word only ever hurries the beat: off slice-95\'s historical form (fam ignored), over the 24 full rides no leg crowns LATER (late=0), ≥24 legs crown strictly earlier (56 measured — every leg touching a HELD letter), and the biggest unclamped pull sits at ≥0.03 and ≤0.035 (0.0333 measured — louder than slices 93/94\'s word repaints, and still under a third of the band) — while at equal chord, bend and other end, lengthening a KNOWN dwell never crowns earlier: monotone, just quieter',
+        late96 === 0 && movedEarly96 >= 24 && pull96 >= 0.03 && pull96 <= 0.035 && mono96Bad === 0,
+        `late=${late96} early=${movedEarly96} pull=${pull96.toFixed(4)} monoBad=${mono96Bad}`)
+    // (5) the floors hug: full-ride recap pins 48 at MIN — the 24 historical
+    // bells ALL stand (zero unpins) and exactly 24 KNOWN legs newly pin, every
+    // new pin touching ≥1 HELD end (the crane dawdles for nobody over words the
+    // rider banked at); the attract floors are byte-identical (24 pins, same
+    // legs, module reads MIN exactly); and the adaptive recap crown stays real:
+    // ≥5 distinct crowns, clamped spread ≥0.05, every crown inside [MIN, MAX].
+    let pins96 = 0, unpins96 = 0, newPinNoFam96 = 0, pinExactRead96 = true
+    const distinct96 = new Set()
+    let lo96 = 1, hi96 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN96.SESSIONS[(sd >>> 0) % PN96.SESSIONS.length]
+        const R = PN96.recapPathAt(sd, g.s.map((L) => L.k))
+        const T = PN96.tourPathAt(sd)
+        for (let j = 0; j < R.length - 1; j++) {
+            const qH = q96(R, j, false), qN = PN96.tourArcPeakAt(R, j)
+            if (qH === PN96.TOUR_PEAK_MIN && qN !== PN96.TOUR_PEAK_MIN) unpins96++
+            if (qN === PN96.TOUR_PEAK_MIN) { pins96++; if (q96(R, j, true) !== PN96.TOUR_PEAK_MIN) pinExactRead96 = false; if (qH > PN96.TOUR_PEAK_MIN && !(R[j + 1].fam === true || R[j].fam === true)) newPinNoFam96++ }
+            distinct96.add(qN.toFixed(6)); lo96 = Math.min(lo96, qN); hi96 = Math.max(hi96, qN)
+        }
+        for (let j = 0; j < T.length - 1; j++) if (PN96.tourArcPeakAt(T, j) !== q96(T, j, false)) pinExactRead96 = false
+    }
+    ok('#3941 slice 96 known words hug the floor: over the 24 full rides 48 recap legs pin at MIN — ALL 24 historical bells stand (zero unpins) and exactly 24 legs newly pin, EVERY new pin touching ≥1 HELD end (a known word\'s pull is what closes the leg — the crane stops dawdling where the rider already banked), every pinned leg reads exactly MIN through the module, and the ATTRACT floors are untouched (every tour leg byte-matches the historical fresh closed form — 24 bells, slice-95, still 24); adaptivity stays real on the ride: ≥5 distinct crowns (7), clamped spread ≥0.05 (0.085), all inside [MIN, MAX]',
+        pins96 === 48 && unpins96 === 0 && newPinNoFam96 === 0 && pinExactRead96 && distinct96.size >= 5 && (hi96 - lo96) >= 0.05,
+        `pins=${pins96} unpins=${unpins96} newNoFam=${newPinNoFam96} exact=${pinExactRead96} distinct=${distinct96.size} spread=${(hi96 - lo96).toFixed(4)}`)
+    // (6) purity: two ternaries on the line (one per end), the helper exported
+    // once with the two-frame body and no numeric literals, ONE fam stamp in
+    // park.js, and neither sim.js nor index.jsx names the flag or the helper —
+    // park.js stays the one source, and the constants behind it are untouched.
+    const s96 = parkRaw96.indexOf('export const tourArcPeakAt')
+    const body96 = parkRaw96.slice(s96, parkRaw96.indexOf('\n}', s96) + 2)
+    const famHelpers = parkRaw96.split('\n').filter((l) => l.startsWith('export const tourFamShare'))
+    const ternaries96 = (body96.match(/\? tourFamShare\(/g) || []).length
+    const stamps96 = (parkRaw96.match(/fam: /g) || []).length
+    ok('#3941 slice 96 one flag, one helper, zero parked constants: inside tourArcPeakAt exactly two `? tourFamShare(` ternaries (one per word end); tourFamShare is exported exactly once, its body is d/(d + TOUR_FLY + TOUR_FLY) with NO numeric literal (TOUR_FLY twice IS the two looks); exactly one `fam:` writer in park.js (the recap stamp); sim.js and index.jsx name neither `fam:` nor tourFamShare (park.js is the one source — the sim never hears the flag); TOUR_FLY is still 0.9 and TOUR_PEAK_DWELL_K is still 0.10 — the discount is structure, not a tuned number',
+        s96 > 0 && ternaries96 === 2 && famHelpers.length === 1 && /export const tourFamShare = \(d\) => d \/ \(d \+ TOUR_FLY \+ TOUR_FLY\)/.test(famHelpers[0]) && !/tourFamShare = \(d\) => d \/ \(d \+ [0-9.]/.test(famHelpers[0]) && stamps96 === 1 && !simRaw96.includes('fam:') && !cabRaw96.includes('fam:') && !cabRaw96.includes('tourFamShare') && parkRaw96.includes('export const TOUR_FLY = 0.9') && parkRaw96.includes('export const TOUR_PEAK_DWELL_K = 0.10'),
+        `ternaries=${ternaries96} helpers=${famHelpers.length} stamps=${stamps96} sim=${simRaw96.includes('fam:')} cab=${cabRaw96.includes('tourFamShare')}`)
+    // (7) the DRAIN story (the gap\'s own words, riding): THE DRAIN is the
+    // identity lease — zero movers, every word re-taught green — and its recap
+    // legs are the program\'s quietest: on every seed that lands on DRAIN, EVERY
+    // full-ride leg moves earlier off the historical form (no exceptions), the
+    // one lease where "a word the card already re-taught" covers the whole line,
+    // and its known legs hug the floor hardest.
+    let drainLegs96 = 0, drainEarly96 = 0, drainPins96 = 0
+    for (let sd = 0; sd < 24; sd += 3) {   // seeds landing on lease 0 (THE DRAIN)
+        if ((sd >>> 0) % PN96.SESSIONS.length !== 0) continue
+        const g = PN96.SESSIONS[0]
+        const R = PN96.recapPathAt(sd, g.s.map((L) => L.k))
+        for (let j = 0; j < R.length - 1; j++) {
+            drainLegs96++
+            if (!(R[j].fam === true && R[j + 1].fam === true)) drainLegs96 = -1e9
+            if (PN96.tourArcPeakAt(R, j) < q96(R, j, false) - 1e-12) drainEarly96++
+            if (PN96.tourArcPeakAt(R, j) === PN96.TOUR_PEAK_MIN) drainPins96++
+        }
+    }
+    ok('#3941 slice 96 the DRAIN knows the whole line: THE DRAIN — slice-71\'s identity lease, zero movers — stamps EVERY word known, so across the seeds that land on it all 32 full-ride legs have BOTH ends fam by stamp and every single one crowns strictly earlier off slice-95\'s form — the identity lease reads as one long re-look — and its known legs hug the floor hardest (≥16 of the 32 pinned at MIN), the park\'s most familiar line also its steadiest crane',
+        drainLegs96 > 0 && drainEarly96 === drainLegs96 && drainPins96 >= 16,
+        `legs=${drainLegs96} early=${drainEarly96} pins=${drainPins96}`)
 }
 
 if (MUT) {
