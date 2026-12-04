@@ -39,6 +39,15 @@ const KEEPER_NOTES = {
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
 import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
+// #3941 slice 101 — NAMED AMNESIA: the apology names what it lost. A
+// memory that survived is never mourned — the line is chosen by which keys
+// failed to answer at boot. The habits line rides slice 100 verbatim (the
+// park's memory IS its habits); stares get their own grief; both says so.
+const AMNESIA_COPY = {
+    habits: 'SAVED HABITS RESET — THE PARK LOST ITS MEMORY',
+    stares: 'SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES',
+    both: 'SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY',
+}
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -514,7 +523,14 @@ const GrindCityGame = () => {
         // bytes and readable stores (however empty) stay silent — nothing was
         // lost that ever meant anything (storeLost carries the doctrine). A
         // deliberate total-forgetting is a choice, not amnesia — it clears.
-        let resetWarn = storeLost(rawH !== null ? rawH : rawH1) || storeLost(rawD)
+        // #3941 slice 101 — NAMED AMNESIA: one flag per key, and the scope
+        // picks the line. The boot question is still put to exactly the raw
+        // bytes in hand (v1 only when v2 is absent — the elder is consulted
+        // only when the current page cannot answer); naming is honesty — a
+        // memory that survived is never named.
+        const lostHabits = storeLost(rawH !== null ? rawH : rawH1)
+        const lostStares = storeLost(rawD)
+        let resetWarn = lostHabits && lostStares ? 'both' : lostHabits ? 'habits' : lostStares ? 'stares' : ''
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -1338,7 +1354,7 @@ const GrindCityGame = () => {
             // #3941 slice 100 — the apology is per loss, not per card: the
             // first card this page carries the line, every later card is the
             // park behaving normally again on a fresh (if empty) memory.
-            if (resetWarn && res) { res.amnesia = true; resetWarn = false }
+            if (resetWarn && res) { res.amnesia = resetWarn; resetWarn = '' }
             clearReplay()
             screenRef.current = 'over'
             setResult(res)
@@ -2936,7 +2952,7 @@ const GrindCityGame = () => {
                     // harness session has watched nothing.
                     // #3941 slice 100: chosen forgetting never apologizes —
                     // a pending amnesia line dies with the stores it named.
-                    resetWarn = false
+                    resetWarn = ''
                     habitStore = {}; habitRetire = false
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
                     dwellStore = {}; flightSeen = null
@@ -3255,8 +3271,11 @@ const GrindCityGame = () => {
                         {/* #3941 slice 100 — AMNESIA OUT LOUD: one line, one
                             page, only when bytes that once lived under a habit
                             key arrived too broken to answer. Fresh players and
-                            chosen forgetting never see it. */}
-                        {result.amnesia && <div data-q="amnesia-flash" className="mt-2 text-xs font-black tracking-[0.18em] text-[#ff9de2] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SAVED HABITS RESET — THE PARK LOST ITS MEMORY</div>}
+                            chosen forgetting never see it.
+                            #3941 slice 101 — NAMED AMNESIA: the line names the
+                            loss itself — habits, stares, or both. Survivors are
+                            never mourned (AMNESIA_COPY is the whole vocabulary). */}
+                        {result.amnesia && <div data-q="amnesia-flash" className="mt-2 text-xs font-black tracking-[0.18em] text-[#ff9de2] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{AMNESIA_COPY[result.amnesia]}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}
                         {/* #3941 slice 6 — race card: the rival's facts as of the
                             tick your run ended + the verdict law's one verdict. */}

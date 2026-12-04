@@ -5876,3 +5876,47 @@ Honest gaps left:
   tab writing junk) is read at next boot. Honest — the cab only reads at boot.
 - `#4769` still AWAITING — the over-card line could name the lost words once
   the attract learns to speak; inherits that answer.
+
+## NAMED AMNESIA (#3941 slice 101)
+
+Slice 100 spoke its first apology but spoke it blind: one corrupt key and two
+corrupt keys printed the SAME line, mourning memories that had survived as
+happily as the ones that actually hadn't. This slice closes slice 100's parked
+gap 1 ("the apology is per page-boot, not per key lost").
+
+**Naming is the honesty the apology was missing.** The single boolean flag
+became ONE FLAG PER KEY — `lostHabits = storeLost(rawH ?? rawH1)` and
+`lostStares = storeLost(rawD)` — and the scope (`'habits' | 'stares' | 'both'
+| ''`) picks the line from `AMNESIA_COPY`:
+`habits → SAVED HABITS RESET — THE PARK LOST ITS MEMORY` (slice 100 verbatim:
+the park's memory IS its habits),
+`stares → SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES`,
+`both → SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY`.
+A memory that survived is never named; no loss prints no line. The v1 elder is
+consulted only when v2 cannot answer (a clean v2 silences a corrupt elder), and
+`storeLost`'s doctrine — absent/blank/parses = silence, only unparseable
+garbage apologizes — is untouched.
+
+**Zero physics touched.** park.js and habit.js are byte-untouched this slice
+(vocabulary law 3): the scope arithmetic is cab doctrine, the two-second stare
+promise re-passes its permanence grid untouched, and every flight is
+byte-identical. `AMNESIA_COPY` is the park's whole apology vocabulary — exactly
+one map, exactly three lines, each pinned verbatim.
+
+**Proved:** 840 laws (3 new SLICE101: vocabulary integrity + verbatim scope
+pin, naming-honesty over the full 27-combo three-key raw grid, cab-only voice);
+mutants 323→330 all caught (namemix, undername, overname, scopeflat,
+staresilent, copyecho, renderflat). The scope line rides a VERBATIM pin in the
+vocabulary law — `scopeflat`/`staresilent` survived the first cut because the
+slice-100 block's own module string never sees their plants; a counting law
+must scan the module THIS slice mutates.
+
+Honest gaps left:
+- The apology names the KEY that failed (habits / stares / both), not the
+  WORDS inside it — `storeLost` sees only whether the bytes parse, so a
+  corrupt habit store that lost five words apologizes the same as one that
+  lost fifty. Naming the words wants the survivor count, which needs a
+  pre/post-sanitize read the boot doctrine forbids (no extra storage reads).
+- `#4769` still AWAITING — the over-card habit recap could name the survived
+  words ("KERRY — stared") once the attract learns to speak; inherits that
+  answer, and dwells already carry the evidence.
