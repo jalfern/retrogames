@@ -142,6 +142,11 @@ the witness so copy and measurement cannot drift apart).
 
 ## Honest gaps
 
+- The color bands (#4699) cycle by world index, not by peak — a mountain can straddle
+  two tones at a band edge. The cabinet's palette followed whole peaks; peak-following
+  needs the local-maxima walk the sim already does for groundAt, deferred.
+- Radar terrain echo stays monochrome olive (critique item 3 on #4699, not taken).
+
 - **#3497 (2026-11-26) — the mid-horizon ridge + the L/R interlock.** The
   stage-4 autopsy's surviving terrain column closed: every remaining terrain
   death pressed `up` at the killing tick while a ridge **mid-horizon** gained

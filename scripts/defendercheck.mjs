@@ -527,6 +527,17 @@ console.log('feel pass #1531: death pause, telegraph, thrust voice, radar flicke
     ok(/500 \+ Math\.min\(500, sim\.wave \* 80\)/.test(src), 'the wave fanfare pitch ramps per wave')
     ok(/drawHuman\(h, h\.state === 'walk'\)/.test(src), 'walking humans get the 2-frame shuffle')
     ok(/% 24 > 3/.test(src) && /% 18 > 2/.test(src), 'radar dots flicker on the scanner')
+
+    // #4699 art pass: multicolour wireframe mountains — Defender's signature; a flat
+    // single-stroke terrain is what the pass fixed. All colors invented, era palette.
+    const tb = (src.match(/TERRAIN_BANDS\s*=\s*\[([^\]]+)\]/) || [])[1] || ''
+    const tcols = (tb.match(/#[0-9a-f]{6}/gi) || []).map((c) => c.toLowerCase())
+    ok(tcols.length >= 4 && new Set(tcols).size >= 4, 'terrain cycles a multicolour band palette, not one flat line (#4699)', tcols.join(','))
+    ok(!tcols.some((c) => parseInt(c.slice(1, 3), 16) > 200 && parseInt(c.slice(3, 5), 16) < 120), 'no band is hostile-red — mutants keep the colour (#1907 law)', tcols.join(','))
+    const bandPts = Number((src.match(/TERRAIN_BAND_PTS\s*=\s*(\d+)/) || [])[1] || 0)
+    ok(bandPts > 0 && (s.terrain.length - 1) % bandPts === 0 && ((s.terrain.length - 1) / bandPts) % tcols.length === 0,
+        'terrain bands cycle whole and land colour-true on the wrap seam (#4699)', `pts=${bandPts} segs=${s.terrain.length - 1}`)
+    ok(/strokeStyle = TERRAIN_BANDS\[/.test(src), 'the band palette is what the terrain strokes with (#4699)')
 }
 
 // ---------------------------------------------------- presentation #1907 ----
