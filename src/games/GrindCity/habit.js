@@ -3,12 +3,11 @@
 // carries no time-decay: a word banked once a month ago reads as familiar as
 // one banked yesterday. Recency weighting wants a clock the store doesn't keep
 // (and a forgetting curve is a constant farm); parked." Here is the clock —
-// handed IN as data: this module names no storage and reaches for no
-// Date.now(); the cabinet (index.jsx) owns localStorage and the real clock and
-// calls these three functions with plain values. park.js still never hears any
-// of it: what arrives at recapPathAt's third arg stays exactly what slice 97
-// defined — plain integer counts — only now those counts mean *effective*
-// familiarity, not raw history.
+// handed IN as data: this module owns no store and keeps no wall clock (the
+// cabinet owns both and calls these three functions with plain values).
+// park.js still never hears any of it: what arrives at recapPathAt's third
+// arg stays exactly what slice 97 defined — plain integer counts — only now
+// those counts mean *effective* familiarity, not raw history.
 //
 // Half-life, honestly stated: HABIT_HALF_DAYS = 14 is not geometry, it is a
 // product promise, and the laws pin what that number BUYS rather than trusting

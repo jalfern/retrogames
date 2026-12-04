@@ -481,10 +481,11 @@ const GrindCityGame = () => {
         // the count caps at 999 (hygiene only — the crowning physics is
         // self-saturating long before that: each look hurries less than the last).
         // #3941 slice 98 — v2 remembers WHEN: entries become [count, lastSeenMs]
-        // so familiarity fades honestly (habit.js: half-life, folded banks, a
-        // wrong clock that never punishes). v1's bare counts migrate WITH FULL
-        // CREDIT — stamped now — so the upgrade itself changes no flight, and the
-        // retired generation leaves the store the moment the new one lands.
+        // so familiarity fades honestly (habit.js keeps the curve — folded
+        // banks, a wrong clock that never punishes). v1's bare counts migrate
+        // WITH FULL CREDIT — stamped now — so the upgrade itself changes no
+        // flight, and the retired generation leaves the store the moment the
+        // new one lands.
         const HABIT_KEY = 'grindcity.habit.v2'
         const HABIT_KEY_OLD = 'grindcity.habit.v1'
         let habitStore = {}
