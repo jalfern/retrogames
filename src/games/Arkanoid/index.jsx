@@ -248,6 +248,43 @@ const ArkanoidGame = () => {
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
             ctx.fillRect(0, CFG.ceilY, W, 3)
 
+            // floor — a lit teal plank under the field, echoing the ceiling's cap +
+            // shadow so the bottom reads as a lit floor/void stop, not empty space
+            const FLOOR_Y = 190, FLOOR_LIP = 'rgba(93,200,255,0.55)'
+            const haze = ctx.createLinearGradient(0, 150, 0, FLOOR_Y)
+            haze.addColorStop(0, 'rgba(10,26,38,0)')
+            haze.addColorStop(1, 'rgba(10,26,38,0.5)')
+            ctx.fillStyle = haze
+            ctx.fillRect(0, 150, W, FLOOR_Y - 150)
+            const plank = ctx.createLinearGradient(0, FLOOR_Y, 0, H)
+            plank.addColorStop(0, '#0e2230')
+            plank.addColorStop(0.35, '#0a1826')
+            plank.addColorStop(1, '#04080e')
+            ctx.fillStyle = plank
+            ctx.fillRect(CFG.wallX, FLOOR_Y, W - 2 * CFG.wallX, H - FLOOR_Y)
+            ctx.fillStyle = FLOOR_LIP
+            ctx.fillRect(CFG.wallX, FLOOR_Y, W - 2 * CFG.wallX, 1)
+            ctx.fillStyle = 'rgba(0,0,0,0.55)'
+            ctx.fillRect(CFG.wallX, FLOOR_Y + 1, W - 2 * CFG.wallX, 2)
+            // plank seams — two dim horizontals, static, so the plank reads as floor
+            ctx.fillStyle = 'rgba(0,0,0,0.38)'
+            ctx.fillRect(CFG.wallX, FLOOR_Y + 11, W - 2 * CFG.wallX, 1)
+            ctx.fillRect(CFG.wallX, FLOOR_Y + 19, W - 2 * CFG.wallX, 1)
+            // deterministic grain — sparse dim speckles, static per position (no shimmer)
+            for (let gy = FLOOR_Y + 6; gy < H - 1; gy += 5) {
+                for (let gx = CFG.wallX + 2; gx < W - CFG.wallX - 1; gx += 7) {
+                    const h = (gx * 13 + gy * 7) % 23
+                    if (h < 2) {
+                        ctx.fillStyle = 'rgba(93,200,255,0.16)'
+                        ctx.fillRect(gx + (h * 2) % 4, gy + (h * 3) % 3, 1, 1)
+                    }
+                }
+            }
+            // bolts where the plank meets the walls
+            ctx.fillStyle = '#b34a7d'
+            ctx.fillRect(CFG.wallX, FLOOR_Y + 7, 2, 2)
+            ctx.fillRect(W - CFG.wallX - 2, FLOOR_Y + 7, 2, 2)
+
             if (gs.boss) drawBoss(gs.boss)
             for (const b of gs.bricks) if (b.alive) drawBrick(b)
             for (const c of gs.capsules) drawCapsule(c)
@@ -275,6 +312,9 @@ const ArkanoidGame = () => {
             }
             const P = gs.paddle
             drawPaddle(P)
+            // soft cyan reflection where the paddle meets the plank
+            ctx.fillStyle = 'rgba(93,200,255,0.07)'
+            ctx.fillRect(P.x - P.w / 2, CFG.paddleY + CFG.paddleH + 3, P.w, 5)
 
             for (const p of parts) {
                 p.x += p.vx; p.y += p.vy; p.t++
