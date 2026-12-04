@@ -111,6 +111,7 @@ const SpaceInvadersGame = () => {
             seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
             rand = seedRng(seed)
             world = makeWorld(rand)
+            clearDecor()
         }
 
         let viewW = 0
@@ -264,6 +265,23 @@ const SpaceInvadersGame = () => {
         // (10/20/30, and the saucer's bounty). Blinking text decor, deterministic.
         const popups = []
         const popup = (x, y, val) => popups.push({ x, y, val, life: 45 })
+        // #4749 — a fresh run starts clean: no ghosts from the previous world.
+        // The attract demo runs the same sim and its kill flashes, booms and
+        // spark fans used to carry over into the player's first frame.
+        const clearDecor = () => {
+            parts.length = 0
+            booms.length = 0
+            popups.length = 0
+            waveBannerAt = -999
+            attractTick = 0
+            attractOver = 0
+            lastKillTick = -1000 // a fresh run has no recent kill to sell
+            prevShot = false
+            marchStep = 0
+            marchAt = 0
+            warbleAt = 0
+            prevMarchEvents = 0
+        }
 
         const doSim = (input) => {
             const was = world.phase
@@ -557,6 +575,7 @@ const SpaceInvadersGame = () => {
                 seed = s >>> 0
                 rand = seedRng(seed)
                 world = makeWorld(rand)
+                clearDecor()
                 uiOverMirror = false
                 setUiOver(false)
                 isAttractMode = false
