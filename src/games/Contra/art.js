@@ -1063,31 +1063,42 @@ export function drawDeathTumble (ctx, x, y, frame, blue = false) {
 // Expanding fireball (ART.md bar 5: juice on every impact). kind sizes it:
 // 'tnt' = full demolition multi-ring; 'kill' = a crisp snap for one soldier;
 // 'death' = the hero's red burst. t counts up in shell-cosmetic ticks.
+// Every stage draws hard-edged 1px-int pixel rects (no arcs, no alpha fade):
+// the burst is a dithered square, not a soft spotlight — the eye reads a
+// pixel-burst silhouette the same way the machine does.
 export function drawFireball (ctx, f) {
     const life = f.kind === 'kill' ? 16 : 26
     if (f.t >= life) return false
     const p = f.t / life
+    // int-stepped so the silhouette lands in discrete pixel sizes
+    const step = Math.min(4, Math.floor(p * 5))
     ctx.save()
     ctx.translate(Math.round(f.x), Math.round(f.y))
-    ctx.globalAlpha = 1 - p * p
-    const ring = (r, col) => {
+    // hard-edged pixel-cloud: each row is a hard rect whose width steps
+    // toward the middle rows — a pyramid silhouette, not a smooth disc.
+    const burst = (r, col) => {
         if (r <= 0) return
         ctx.fillStyle = col
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill()
+        for (let y = -r; y < r; y++) {
+            const dy = Math.abs(y) / r
+            const rowW = Math.max(1, Math.floor(r * 2 * (1 - dy)))
+            ctx.fillRect(-Math.floor(rowW / 2), y, rowW, 1)
+        }
     }
     if (f.kind === 'kill') {
-        ring(2 + 9 * p, '#ff6a2a')
-        ring(1 + 5 * p, p < 0.5 ? '#fff6c8' : '#ffd23c')
+        burst(2 + 9 * p, '#ff6a2a')
+        burst(1 + 5 * p, p < 0.5 ? '#fff6c8' : '#ffd23c')
     } else {
-        ring(4 + 24 * p, '#d0342c')          // outer fire ring
-        ring(3 + 17 * p, '#ff6a2a')         // middle ring
-        ring(2 + 9 * p, p < 0.45 ? '#ffffff' : '#ffd23c') // flash then core
-        // ember flecks riding the shockwave
+        burst(4 + 24 * p, '#d0342c')          // outer fire ring
+        burst(3 + 17 * p, '#ff6a2a')         // middle ring
+        if (step < 2) burst(2 + 9 * p, '#ffffff') // first beat: white flash
+        else burst(2 + 9 * p, '#ffd23c')
+        // ember flecks riding the shockwave: hard 2x2 rects, square orbit
         ctx.fillStyle = '#ffb347'
         for (let i = 0; i < 5; i++) {
             const a = (i / 5) * Math.PI * 2 + 0.5
             const r = 8 + 26 * p
-            ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, 2, 2)
+            ctx.fillRect(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), 2, 2)
         }
     }
     ctx.restore()
