@@ -5513,3 +5513,98 @@ Honest gaps left (#4645's remaining items, per the issue's own routing):
   sits deep should bias its own span (an eased depth along the leg) was not
   needed — the arrival-cut depth is where the snap lived, and the 0.3 m live
   anchor proves the landing already sits on its depth.
+
+
+## HABIT WORDS READ AT N-FRAME (#3941 slice 97, #4758)
+
+Slice-96's honest gap 1, verbatim: "The stamp is HELD-vs-MOVED only: a word
+the player REPEATEDLY banked across sessions (a habit word) is not tracked —
+familiarity is one-bit (card truth), not a count. A deeper tier wants
+persistent memory the presentation side does not have, and the sim must never
+hear it; parked honestly." The wall is passable AT THE DESK: STORE_KEY
+(`grindcity.best.v1`) already survives the page and park.js never touches it.
+Familiarity lifts from one bit to a COUNT, with the memory strictly
+presentation-side.
+
+**Engine.** `tourLookShare(d, n = 1) = d/(d + n·TOUR_FLY)` — n looks splitting
+one read; the word registers at 1/n-frame. The family hosts its ancestors
+byte-exactly: n=1 IS `tourWordShare` (diff exactly 0 — one look adds one
+frame), n=2 IS `tourFamShare` AND `tourWordShare(d/2)` (slice-96's two
+derivations become member cases; doubling is exact in binary). The slope at
+zero is exactly 1/(n·TOUR_FLY) for every n: the discount factor IS the count
+of teachers — geometry, zero new constants. The marginal look decays ~1/n²
+(pinned at three live dwells), so the tier is SELF-SATURATING: no fitted cap
+on the engine — the asymptotic pull lands at ≈0.095, inside the 0.10 crown
+band by construction.
+
+**Stamp.** `recapPathAt(seed, order, habit = {})` grows a third arg — plain
+bank counts — and stamps every fly stop `looks = (fam ? 2 : 1) + banks(word)`:
+the crane's shot now (1), the card's re-teach when HELD (+1, slice-96's colour
+truth, still stamped beside it), plus one per bank the store remembers for
+that trick word. `habit` is plain data: park.js names no storage, the sim
+never hears it; counts sanitize to non-negative integers (string/−5/null/
+undefined add nothing, 2.7 truncates to 2). Word keys are the trick names
+(LAND/FLOOR/…), so familiarity is lexical: a trick you keep banking is known
+wherever the park films it.
+
+**Cabinet.** `grindcity.habit.v1` in index.jsx — loaded at boot behind the
+same try/catch as STORE_KEY, incremented by ONE loop per ride at recap arming
+(after the flight is armed, so a flight reads yesterday's habit, never its
+own), persisted once, and wiped by the existing reset (total forgetting).
+A fresh profile is byte-identical to slice 96: looks ≡ fam ? 2 : 1, and the
+module crown over seeds 0..23 × ride AND attract legs differs from slice-96's
+historical raw form by EXACTLY ZERO (192 legs, max diff 0) — every
+slice-87…96 law re-passed UNAMENDED.
+
+**Measured** (seeds 0..23, full rides, every lease word banked hb times):
+zero legs later at any level; exactly 48 of 96 legs strictly earlier at every
+hb (the legs slice 96 left free — its 48 floor pins cannot go lower); pins
+climb 48→80→88→88→88 at hb 0/1/2/7/10; the biggest unclamped pull GROWS
+with the bank — 0.0332/0.0475/0.0723/0.0771 — and lands ≤0.08 (under ⅘ of
+the band); the eight crests still riding high at deep habit are chord-driven
+(familiarity quiets WORDS, not geometry). THE DRAIN at hb 5 pins ALL 32 legs
+at MIN — the identity lease, already all-known, reads to the floor by its
+fifth bank: the park's steadiest show for its steadiest rider. Foreign words
+(NOPE 999) change nothing anywhere, byte-identical. At hb 999 every leg of
+every full ride rides MIN (96/96) — the asymptote is the floor — and past the
+tenth bank nothing moves more than 0.0082: the 1/n² decay has done nearly all
+its work by the tenth re-bank. RUN_V untouched: presentation-only; park.js
+stays the one source.
+
+**Harness:** grindcheck ALL GREEN 813 (+7 SLICE97 laws: the count IS card
+truth + bank per word, seed+3 determinism with habit, attract flag-free;
+fresh-profile byte-parity measured EXACTLY 0 across legs and a {} deep-equal;
+the look family raw/ancestral/mono/decay laws with the per-n tangent
+1/(n·FLY); the bank earlier-only, monotone-in-count, pins-climbing with the
+measured pull ladder; the DRAIN whole-bank story; desk hygiene — one key, one
+bank loop, one set/removeItem, the pass-through, cab names no engine form,
+junk-count equivalence; and the story law — foreign inert, hb-1 adaptivity
+3 distinct/spread ≥0.05, hb-999 floor 96/96 + residual ≤0.01). Slice-96's
+purity law amended to the looks form (zero ternaries, two look votes, fam +
+looks writers side by side, park.js names no storage at all); slice-93/75's
+shape laws amended to the new line. String-plants re-grounded IN THIS PR (the
+slice-96 rule of thumb): the peak-line ghosts (slices 92/93/94/95), the term
+drops (88/89), the depflip sign flip, the 85-drop stamp line, famlin/famflip.
+Mutants: 8 new — `habitdead` (bank term gone), `habitlate` (bank subtracted),
+`lookmax` (votes forced fresh), `lookcross` (ends swap counts), `lookdefault`
+(n omitted reads 2), `parkstorage` (park reaches for localStorage),
+`habitdouble` (bank loop twice), `habitpass` (counts never handed over) —
+plus the six fam mutants surviving on the still-stamped flag/ancestor line.
+
+Honest gaps left:
+- Habit applies to recap flights only. A RETURNING player's ATTRACT tour still
+  flies the fresh slice-96 crowns — the store is already loaded at boot, so
+  the data is there; the open question is whether the free preview should show
+  a returning player their own habits (taste, and it would repaint the title
+  for regulars — parked honestly, slice-96 gap 2 stands).
+- The count carries no time-decay: a word banked once a month ago reads as
+  familiar as one banked yesterday. Recency weighting wants a clock the store
+  doesn't keep (and a forgetting curve is a constant farm); parked.
+- The bank is lexical, not per-park: LAND learned at the TIP counts toward
+  LAND at the DRAIN. Per-park (or per-station) keys would be a bigger store
+  and a smaller effect; the lexical choice ships the player-visible story —
+  revisit if the drive runs say otherwise.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing (slice-96 note stands).
+- Whether LEN_K itself wants recalibration at the ½-tangent remains a taste
+  call for the drive runs (slice-95 note stands).
