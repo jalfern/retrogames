@@ -86,6 +86,13 @@ export const OFFS = {
     kickHip: 0.85,
     kickDrop: 0.03,
     kickCad: 8.5,
+    // #4675 — the stance is ANATOMICAL, not a grammar mirror: real switch is
+    // left-foot-forward with the hips open, while the old flip only swapped the
+    // lead-arm/kick-leg assignment over square feet. The lead-side foot rides
+    // forward along the ride line, the trail foot back, and the torso holds a
+    // few degrees of open hip yaw the whole time it rolls (twist rides on top).
+    stanceStagger: 0.05,                // m, model +Z: front foot fore, back foot aft
+    stanceOpen: 0.12,                  // rad of standing torso yaw, sign flips with the stance
 }
 
 const CLIP_CYCLE = { skate: 0.5166, idle: 1.3333 }
@@ -148,7 +155,7 @@ const HAND_Z = 0.0024                   // tip drift, measured
 /** Aim the reaching arms' target quaternions at the deck's edge. Mutates
  *  `targets` (composeHeroTargets output); returns per-arm diagnostics
  *  { dx, dy, dz, dist, grip } in model space for the harness, or null. */
-export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null, gripT = 0) {
+export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null, gripT = 0, railSide = 0) {
     const spec = grab ? GRAB_EDGE[grab] : null
     if (!spec || !reach || !targets) return null
     const grip = Math.max(0, Math.min(1, gripT / GRAB_RAMP))
@@ -174,7 +181,11 @@ export function grabArmTargets(targets, D, reach, lead, flipRad = 0, grab = null
         // #4643: near rail = the arm's own side. The corrected yaw maps model
         // +x onto rig −z, so the side that reads “near” in rig space flipped
         // with it — the spec flips too and the reach stays body-relative.
-        const edgeZ = (spec.far ? side : -side) * DECK_EDGE_Z
+        // #4675: on a grind the target is the SIM's rail, not the arm's own
+        // edge — railSide (the rail's rider-frame side, ±1) pins the edge the
+        // hand hovers over. 0 = cruising/air and pre-91 lines: byte-exact old
+        // body-relative choice.
+        const edgeZ = railSide ? railSide * DECK_EDGE_Z : (spec.far ? side : -side) * DECK_EDGE_Z
         const pGrab = new THREE.Vector3(spec.x, GRAB_Y, edgeZ).applyQuaternion(deckQ)
         pGrab.sub(new THREE.Vector3(0, RIDER_Y, 0)).divideScalar(RIDER_SCALE).applyQuaternion(invYaw)
         const v = pGrab.clone().sub(pSh)
@@ -247,6 +258,10 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
     // mirrors). Phase needs the clock; a clockless caller holds full reach.
     const kickPhase = push > 0 ? (t === undefined ? 1 : Math.sin(t * O.kickCad)) : 0
     const kickName = lead === 0 ? 'leg-right' : 'leg-left'
+    // #4675 — staggered feet: the foot on the lead arm's side rides forward,
+    // the other back (regular = left foot fore; switch mirrors). The trail leg
+    // the push kicks is already the aft one, so the kick drives from behind.
+    const frontLeg = lead === 0 ? 'leg-left' : 'leg-right'
     for (const [side, sgn] of [['leg-left', 1], ['leg-right', -1]]) {
         let x = crouch * O.legCrouch + sq * O.sqKnee
         let dy = crouch * 0.018 * keep
@@ -255,9 +270,12 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
             dy -= (0.5 + 0.5 * kickPhase) * push * O.kickDrop          // foot reaches the ground on the drive half
         }
         qb(side, x, 0, sgn * 0.04 * crouch)
-        pb(side, 0, dy, 0)
+        pb(side, 0, dy, (side === frontLeg ? 1 : -1) * O.stanceStagger)
     }
-    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean + sq * O.sqFold, twist * O.torsoTwist, 0)
+    // #4675 — open hip: regular rolls with the chest turned a few degrees onto
+    // the lead shoulder's side (+x = model left), switch mirrors; a spin's
+    // look-over twist adds on top of the standing open.
+    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean + sq * O.sqFold, twist * O.torsoTwist + (lead === 0 ? 1 : -1) * O.stanceOpen, 0)
     qb('head', crouch * O.headSpot, twist * O.headTwist, 0)
     const names = ['arm-left', 'arm-right']
     const sgns = [1, -1]
@@ -498,10 +516,11 @@ export function attachRider(rig, { ghost = false } = {}) {
             const grab = (s.air && at && at.grab) || (s.grind && s.grind.grab) || null
             const gripT = (s.air && at && at.grab) ? (at.t || 0) : ((s.grind && s.grind.grab) ? (s.grind.grabT || 0) : 0)
             const flipRad = (s.air && at && at.flip) ? (at.flipRot || 0) * Math.PI / 180 : 0
-            if (grab && reach) grabArmTargets(targets, D, reach, lead, flipRad, grab, gripT)
+            const railSide = s.grind ? (s.grind.side || 0) : 0   // #4675: the hand follows the rail's side
+            if (grab && reach) grabArmTargets(targets, D, reach, lead, flipRad, grab, gripT, railSide)
             // #4643 — facing diagnostics for grindriderface: which grammar side
             // this stance rides (lead arm index + the trail leg the push kicks).
-            hero.diag = { clip: clipName, lead, reach, kick: lead === 0 ? 'leg-right' : 'leg-left', push }
+            hero.diag = { clip: clipName, lead, reach, kick: lead === 0 ? 'leg-right' : 'leg-left', push, rail: railSide }
             const a = ghost ? 0.36 : 0.34
             for (const name of Object.keys(targets)) {
                 const b = bones[name]

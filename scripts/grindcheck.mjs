@@ -994,19 +994,19 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const gFree = JSON.stringify(gIndy['arm-right'].q)
     const gBase = JSON.stringify(gIndy['arm-left'].q)
     const gd0 = GRABMOD.grabArmTargets(gIndy, GC(), 1, 0, 0, 'Indy', 0.3)
-    ok('#4359 an Indy hand aims down onto the deck edge — the grip vector reads down the body and along the board to the tail (dy ≈ −0.85, dz ≤ −0.5, reach 0.285 model units; #4643 re-grounded: the tail axis rides model +z now) and actually moves the bone target; the free arm is never dragged',
-        !!gd0 && Math.abs(gd0['arm-left'].dy + 0.849) < 0.06 && gd0['arm-left'].dz < -0.5
+    ok('#4359 an Indy hand aims down onto the deck edge — the grip vector reads down the body and along the board to the tail (dy ≈ −0.85, dz ≤ −0.5, reach 0.285 model units; #4643 re-grounded: the tail axis rides model +z now; #4675 re-grounded: the open hip turns the shoulder ~7° into the line, tail axis −0.485, reach 0.283) and actually moves the bone target; the free arm is never dragged',
+        !!gd0 && Math.abs(gd0['arm-left'].dy + 0.849) < 0.06 && gd0['arm-left'].dz < -0.45
         && Math.abs(gd0['arm-left'].dist - 0.285) < 0.02 && JSON.stringify(gIndy['arm-left'].q) !== gBase
         && JSON.stringify(gIndy['arm-right'].q) === gFree)
     const gFlip = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
     const gfd = GRABMOD.grabArmTargets(gFlip, GC(), 1, 0, Math.PI, 'Indy', 0.3)
-    ok('#4359 the grip rides the flip — at deck.rotation.y = π the Indy point swings to the far side of the board (dz −0.52 → > 0) and the aim lands on a different quaternion (this is the fix: the hand tracks the rail through the flip; #4643: the swing crosses the q[1]/q[2] plane now — the distance is measured as quaternion angle)',
-        gd0['arm-left'].dz < -0.5 && gfd['arm-left'].dz > 0
+    ok('#4359 the grip rides the flip — at deck.rotation.y = π the Indy point swings to the far side of the board (dz −0.49 → > 0) and the aim lands on a different quaternion (this is the fix: the hand tracks the rail through the flip; #4643: the swing crosses the q[1]/q[2] plane now — the distance is measured as quaternion angle)',
+        gd0['arm-left'].dz < -0.45 && gfd['arm-left'].dz > 0
         && 1 - Math.abs(gFlip['arm-left'].q.reduce((a, v, i) => a + v * gIndy['arm-left'].q[i], 0)) > 0.1)
     const gRoll = GRABMOD.composeHeroTargets(base7(), GC(0.5), 0, 1, 0, undefined)
     const grd = GRABMOD.grabArmTargets(gRoll, GC(0.5), 1, 0, 0, 'Indy', 0.3)
-    ok('#4359 deck roll moves the grip height — laying the deck over 0.5 rad drags the aim vector steeper (|Δdy| > 0.05), the hand follows the edge down the rail side',
-        Math.abs(grd['arm-left'].dy - gd0['arm-left'].dy) > 0.05)
+    ok('#4359 deck roll moves the grip height — laying the deck over 0.5 rad drags the aim vector steeper (|Δdy| > 0.04; #4675: the open shoulder trims the roll coupling from 0.05+ to 0.047), the hand follows the edge down the rail side',
+        Math.abs(grd['arm-left'].dy - gd0['arm-left'].dy) > 0.04)
     const gRamp = GRABMOD.composeHeroTargets(base7(), GC(), 0, 1, 0, undefined)
     const gRSnap = JSON.stringify(gRamp['arm-left'].q)
     const grz = GRABMOD.grabArmTargets(gRamp, GC(), 1, 0, 0, 'Indy', 0)
@@ -1025,7 +1025,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         (() => { const t = GRABMOD.composeHeroTargets(base7(), Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5), 0, 1, 1, undefined); const c = Cc(0.3, 0.14, 0.35, 2.1, 0.5, 0.5); const d = GRABMOD.grabArmTargets(t, c, 1, 1, 0, 'Indy', 0.3); return !!d && !!d['arm-right'] && !d['arm-left'] && d['arm-right'].dx > 0.05 })()
         && (() => { const c = Cc(0.3, 0.16, 0.35, 2.1, 0, 0.6); const tf = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const df = GRABMOD.grabArmTargets(tf, c, 2, 0, 0, 'Melon', 0.3); const tn = GRABMOD.composeHeroTargets(base7(), c, 0, 2, 0, undefined); const dn = GRABMOD.grabArmTargets(tn, c, 2, 0, 0, 'Indy', 0.3); return df['arm-right'].dx > 0.3 && Math.abs(df['arm-right'].dx - dn['arm-right'].dx) > 0.1 })())
     ok('#4359 heroPoseFn feeds the solve the raw flip exactly as poseSkater writes it — flipRot × π/180 from s.airTrick, grab and grip time from airTrick/grind, aim only while a hand reaches',
-        /if \(grab && reach\) grabArmTargets\(targets, D, reach, lead, flipRad, grab, gripT\)/.test(rdRaw)
+        /if \(grab && reach\) grabArmTargets\(targets, D, reach, lead, flipRad, grab, gripT, railSide\)/.test(rdRaw)
+        && /const railSide = s\.grind \? \(s\.grind\.side \|\| 0\) : 0/.test(rdRaw)
         && /at\.flipRot \|\| 0\) \* Math\.PI \/ 180/.test(rdRaw)
         && /s\.grind\.grab\) \? \(s\.grind\.grabT \|\| 0\)/.test(rdRaw))
 
@@ -9840,7 +9841,7 @@ const WORDS62 = {
     const artRaw91 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const cabRaw91 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const BASE91 = new URL('../src/games/GrindCity/', import.meta.url).href
-    ok('#3941 slice 91 the source carries exactly two side writes and two leans (one law, two verbs)',
+    ok('#3941 slice 91 the source carries exactly two side writes and two leans (one law, two verbs; #4675: grind\'s read also feeds the hand-pick below)',
         (simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length === 2
         && (artRaw91.match(/\.side \|\| 0/g) || []).length === 2
         && /export const GRIND_LEAN = ([0-9.]+), STALL_LEAN = ([0-9.]+)/.test(artRaw91),
@@ -9914,7 +9915,7 @@ const WORDS62 = {
     }
 
     // ── the pose end: the deck leans onto the side ──
-    const artSrc91 = MUT === 'railflat' ? artRaw91.replace('(s.grind.side || 0) * GRIND_LEAN', '0') : artRaw91
+    const artSrc91 = MUT === 'railflat' ? artRaw91.replace('gside * GRIND_LEAN', '0') : artRaw91
     const artData91 = artSrc91.replace("import * as THREE from 'three'",
         'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
         .replace(/from '\.\/(park|ambience)\.js'/g, `from '${BASE91}$1.js'`)
@@ -9969,6 +9970,72 @@ const WORDS62 = {
     // names neither — presentation stays one source per channel.
     ok('#3941 slice 91 one source per channel: index.jsx names no GRIND_LEAN/side-lean (the cabinet just poses), and the sim never reads .side for physics (the strip-law above proved the sim objects match byte-for-byte except the recorded field)',
         !cabRaw91.includes('GRIND_LEAN') && !simSrc91.includes('.side *') && !simSrc91.includes('.side*'), 'cabinet clean; sim writes-only')
+}
+
+// ── #4675 — THE STANCE IS ANATOMICAL AND THE HAND FINDS THE RAIL ────────
+// (facing-pass polish on #4643: switch gets staggered feet + an open hip
+// instead of a grammar mirror over square feet; and the grind's reaching arm
+// follows the SIM's rail side, so the rail-side law is provable, not assumed.
+// side = 0 keeps every pre-existing byte: pre-91 lines, ghosts and air grabs
+// ride the old body-relative choice.)
+{
+    const FM475 = await import('../src/games/GrindCity/rider.js')
+    const AM475 = await import('../src/games/GrindCity/art.js')
+    const I475 = [0, 0, 0, 1]
+    const base475 = () => ({ root: { p: [0, 0, 0], q: I475 }, 'leg-left': { p: [0, 0, 0], q: I475 }, 'leg-right': { p: [0, 0, 0], q: I475 }, torso: { q: I475 }, 'arm-left': { q: I475 }, 'arm-right': { q: I475 }, head: { q: I475 } })
+    const Cc475 = () => [0, 0, 0.3, 0, 0, 0, 0.35, 0.35, 0, 0]
+    const stR = FM475.composeHeroTargets(base475(), Cc475(), 0, 0, 0, undefined)
+    const stS = FM475.composeHeroTargets(base475(), Cc475(), 0, 0, 1, undefined)
+    ok('#4675 the switch stance is ANATOMICAL, not a grammar mirror: regular rides the left foot forward (model +Z) and the right foot back, switch mirrors both exactly, and the standing torso holds a few degrees of open hip yaw that flips sign across the stance (0.02 ≤ |q.y| ≤ 0.125 — an open hip, not a spin)',
+        stR['leg-left'].p[2] > 0.03 && stR['leg-right'].p[2] < -0.03
+        && Math.abs(stR['leg-left'].p[2] + stR['leg-right'].p[2]) < 1e-12
+        && Math.abs(stS['leg-left'].p[2] - stR['leg-right'].p[2]) < 1e-12
+        && Math.abs(stS['leg-right'].p[2] - stR['leg-left'].p[2]) < 1e-12
+        && stR.torso.q[1] > 0.02 && stR.torso.q[1] <= 0.125
+        && Math.abs(stS.torso.q[1] + stR.torso.q[1]) < 1e-12,
+        `stagger=${stR['leg-left'].p[2].toFixed(3)} open qy=${stR.torso.q[1].toFixed(4)}/${stS.torso.q[1].toFixed(4)}`)
+    ok('#4675 the open hip survives a spin, never fights it: at twist = 1 the regular torso still reads open-positive and the head stays twist-only (the stance rides every state; the look-over rides on top)',
+        (() => { const s1 = FM475.composeHeroTargets(base475(), Cc475(), 1, 0, 0, undefined); return s1.torso.q[1] > stR.torso.q[1] + 0.1 && Math.abs(s1.head.q[1] - stR.head.q[1]) > 0.1 })(),
+        'twist adds onto the standing open')
+    // rail-side edge on the grab aim (pure node drive, fake targets)
+    const t475 = () => ({ root: { p: [0, 0, 0], q: I475 }, torso: { q: I475 }, 'arm-left': { q: I475 }, 'arm-right': { q: I475 } })
+    const D475 = [0.05, 0, 0.2, 0, 0, 0, 2.1, 0.35, 0, 0]
+    const gP475 = FM475.grabArmTargets(t475(), D475, 1, 0, 0, 'Feeble', 1, 1)
+    const gN475 = FM475.grabArmTargets(t475(), D475, 1, 0, 0, 'Feeble', 1, -1)
+    const g0475 = FM475.grabArmTargets(t475(), D475, 1, 0, 0, 'Feeble', 1, 0)
+    ok('#4675 the grab edge follows the RAIL side, not the arm: railSide = +1 pins the grip point across the frame from railSide = −1 (lateral swing |Δdx| ≥ 0.3 in model space — rig +Z lands model −x, #4643), while railSide = 0 lands byte-exact on the old body-relative choice (equal to the −1 field-by-field — pre-91 lines and ghosts never moved)',
+        gP475 && gN475 && g0475
+        && gN475['arm-left'].dx - gP475['arm-left'].dx > 0.3
+        && g0475['arm-left'].dx === gN475['arm-left'].dx
+        && g0475['arm-left'].dz === gN475['arm-left'].dz
+        && g0475['arm-left'].dist === gN475['arm-left'].dist,
+        `swing=${(gN475 && gP475 ? (gN475['arm-left'].dx - gP475['arm-left'].dx).toFixed(3) : 'n/a')}`)
+    // the reaching HAND follows the rail side in the live pose grammar
+    const fakeRig475 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const hg475 = (side, sw) => {
+        const r = fakeRig475()
+        AM475.poseSkater(r, { x: 0, y: 2, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: !!sw,
+            grind: { ri: 1, t: 0.5, travel: 1, vt: 3, bal: 0, drift: 0, name: '50-50', trickle: 0, grab: 'Feeble', ...(side === null ? {} : { side }) } }, 0.5)
+        return r
+    }
+    const hgM = hg475(-1, false), hgO = hg475(1, false), hgZ = hg475(null, false), hgM2 = hg475(1, true), hgO2 = hg475(-1, true)
+    ok('#4675 the reaching hand picks the rail side: regular on a −Z rail keeps the lead (left) arm out; a +Z rail hands the reach to the TRAIL arm (mirrored spread signs, the idle arm stays under 1.3); switch mirrors both pairings; a side-less grind (0/absent) keeps the old lead-hand reach byte-exact',
+        hgM.arms[0].rotation.z > 1.9 && Math.abs(hgM.arms[1].rotation.z) < 1.3
+        && hgO.arms[1].rotation.z < -1.9 && Math.abs(hgO.arms[0].rotation.z) < 1.3
+        && hgM2.arms[1].rotation.z < -1.9 && Math.abs(hgM2.arms[0].rotation.z) < 1.3
+        && hgO2.arms[0].rotation.z > 1.9 && Math.abs(hgO2.arms[1].rotation.z) < 1.3
+        && hgZ.arms[0].rotation.z > 1.9 && Math.abs(hgZ.arms[1].rotation.z) < 1.3,
+        `lead=${hgM.arms[0].rotation.z.toFixed(2)} trail=${hgO.arms[1].rotation.z.toFixed(2)} zero=${hgZ.arms[0].rotation.z.toFixed(2)}`)
 }
 
 // ── #3941 slice 92 — THE DEPARTING WORD LEARNS ITS WEIGHT ──────────────

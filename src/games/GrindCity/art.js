@@ -880,9 +880,18 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
         // edge, so side·LEAN drops the edge toward the rail — mirror-symmetric
         // for a mirrored approach (grindcheck pins both). 0 = pre-slice-91
         // resumed state or ghost lines: byte-exact old pose, no lean.
-        deckTilt = (s.grind.side || 0) * GRIND_LEAN
+        const gside = s.grind.side || 0
+        deckTilt = gside * GRIND_LEAN
         armOut = 1.15
-        if (s.grind.grab) hands = hands | 1   // rail grab (#3289): reach down to the deck
+        if (s.grind.grab) {
+            // #4675 — THE REACHING HAND PICKS THE RAIL SIDE: the lead arm's own
+            // rig side is −z in regular (model +x → rig −z, #4643), +z in
+            // switch; when the rail sits on the OTHER side, the trail arm is
+            // the one nearer the rail and it takes the reach. 0 keeps the old
+            // lead-hand choice byte-exact (pre-91 lines, ghosts).
+            const lside = s.sw ? 1 : -1
+            hands = hands | (gside && gside === -lside ? 2 : 1)
+        }
     }
     if (s.stall) {
         // tail locked in the coping: nose up, deep crouch, arms tucked, and
