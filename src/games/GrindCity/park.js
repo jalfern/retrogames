@@ -928,11 +928,39 @@ export const tourWordShare = (d) => d / (d + TOUR_FLY)  // how much of a leg's s
 // (slice-88's pay/crest thresholds amend accordingly). recapPathAt re-measures
 // dwell on the ride's own chain, so the ride's busy corners saturate transitively
 // too. RUN_V untouched: presentation-only.
+// #3941 slice 95 — THE CHORD LIVES IN ITS RATIO: slice-94's first honest gap,
+// verbatim: "the chord axis stays linear in length (LEN_K·(wd/median − 1)): a
+// chord has no frame to fill, so the share function has no natural reading — if
+// the saturation doctrine is right, the chord wants its own bounded transform
+// (e.g. a sigmoid around the median) with its own justification". Its own
+// justification: the word axes saturate because a WORD is a share of its shot
+// (a share cannot pass 1); the CHORD axis reads a RATIO, and ratios live on log
+// scales — the canonical saturation odd in ln(wd/median) is
+// `sat(wd) = (wd − median)/(wd + median) = tanh(½·ln(wd/median))`. That form is
+// RECIPROCAL-SYMMETRIC: a chord twice the median pushes the crown out by exactly
+// what a chord half the median pulls it home (measured bit-exact; the linear
+// ratio paid +0.097 at 2× against only −0.050 at ½× — doubling answered with
+// twice the voice of halving, on a timing axis that is itself a fraction). It is
+// bounded at ±1 — the beat can never move by more than a whole LEN_K however
+// long the leg runs — sign-preserving, strictly monotone, and it compresses
+// toward zero on BOTH sides (|sat| < |r−1| for every r > 0), and it costs zero
+// new constants: the same LEN_K, the same park-learned median. Near the median
+// it runs at exactly ½ of slice-87's linear slope (the geometry of the form,
+// tanh'(0)·½ in log units over the linear metre slope); measured over seeds
+// 0..23 × every fly leg, 11 of 12 legs-per-lease repaint, max |Δ| 0.0644 (the
+// chord is the crown's loudest axis — the widest leg at r 1.97 paid 0.097 linear,
+// pays 0.0327 saturating), and the floors sleep through it: the pinned set at
+// MIN is IDENTICAL to slice-94's (every leg's compression lift ≤ 0.0172 < the
+// worst pinned margin 0.0343 — set-to-set compared, per the slice-94 lesson).
+// The adaptive crown stays real: 9 distinct crowns, clamped spread 0.085 ≥ 0.05.
+// recapPathAt re-measures chord on the ride's own chain (slice 85), so the
+// ride's long gaps saturate transitively too. RUN_V untouched: presentation-only.
+export const tourChordSat = (wd) => (wd - TOUR_LEN_REF) / (wd + TOUR_LEN_REF)  // bounded, reciprocal-symmetric chord ratio (slice 95)
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
