@@ -626,6 +626,13 @@ export const GAMES = [
         component: QBertGame,
         label: 'Q*BERT',
         theme: 'dark',
+        // #4777 art pass — the canvas paints its own score rows at the top
+        // (player 1 + player 2, at canvas y<26) exactly where the fixed corner
+        // pills sit: at cabinet scale the ARCADE pill lands on the player-1
+        // line and the FEEDBACK pill hides player-2. The game owns its top
+        // band the way Smash TV / Tempest do; the shell recedes the pills
+        // to ghosts on this route.
+        topHud: true,
         description: 'The 1982 Gottlieb pyramid, rebuilt honest: hop the diagonals over 28 isometric cubes and turn every top green — the apex counts at the start, and a diagonal that leaves the pyramid is a fall. Coily the snake drops in after your 9th flip and hops one cube per drop straight at you. The flying discs carry you from the apex back to the top, and a snake within reach follows the disc off the edge (+500). Red balls ricochet down the sides; from round 2 Ugg and Wrongway run the rows, and from round 3 Sam & Slick slide through and wipe your green away. Later rounds trade the flip for the 5-colour cycle: clear the round when every cube matches. Chain the hops — single 25, round-trip 50, heli-jump 100. The attract demo is the same autopilot a Node harness audits: geometry, snake chase, disc lure and the score ledger included.',
         controls: ['Hop the diagonals: a SINGLE arrow is a diagonal like the cabinet stick — UP = up-left, RIGHT = up-right, LEFT = down-left, DOWN = down-right (arrow pairs name the exact diagonal too: UP+LEFT, UP+RIGHT, DOWN+LEFT, DOWN+RIGHT)', 'Land on every cube to turn it green — the round ends when all 28 match (apex already counts)', 'Do NOT hop off the pyramid edges — the skirt corners are falls (the apex up-hop rides a passing disc instead)', 'Coily hops at you once the round gets going — ride a disc and a nearby snake follows it off the edge (+500)', 'Chain: two hops back onto the cube you came from = 50 (round trip); 2+ up-hops = 100 (heli)', 'Every round after the first cycles five colours — match them all · ? pauses', WATCH_HELP],
     },
