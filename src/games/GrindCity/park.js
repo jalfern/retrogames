@@ -847,7 +847,7 @@ export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of arrival-dwell 
 // has just lingered on a busy word at the departure stop, its line into the
 // flight starts slower, so the wide crown crests later still. The fourth axis
 // reads the DEPARTURE stop's dwell over the SAME median (TOUR_DWELL_REF):
-// `+ TOUR_PEAK_DEP_K·(stops[j].dwell / TOUR_DWELL_REF − 1)`, inside the SAME
+// `+ DEP_K·(stops[j].dwell / TOUR_DWELL_REF − 1)`, inside the SAME
 // [MIN, MAX] band. Slice 89 set DEP_K as HALF of DWELL_K on doctrine — the prior
 // word is the weaker signal: the arrival's hold is what the beat is waiting for;
 // the departure only delays the take-off (mirror, lag k 0.45, this session's Node
@@ -884,29 +884,35 @@ const tourDwellMedian = (() => {
     return ds[ds.length >> 1]
 })()
 export const TOUR_DWELL_REF = tourDwellMedian
-// #3941 slice 92 — THE DEPARTING WORD LEARNS ITS WEIGHT: slice-89's honest gap,
-// verbatim: "DEP_K mirrors DWELL_K/2 rather than being learned from the lease
-// geometry". It learns now. A prior word can only push the crown by how much of
-// the shot it actually occupies: the clock holds each stop its `dwell`, then
-// flies TOUR_FLY, so the word's share of a median leg's screen time is
-// dwell / (dwell + TOUR_FLY) — measured off the SAME lease median the dwell axis
-// divides by. The departure axis is therefore the arrival axis DISCOUNTED by the
-// leases' own word-share: `TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K ×
-// TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)` = 0.10 × 0.4789 = 0.047889.
-// Zero new constants — the doctrine slice 89 assumed ("the prior word is half
-// as strong") is now emergent: a word's share of its leg is always < 1, so
-// DEP_K < DWELL_K for ANY park by construction, and the belief value 0.05 was
-// right to within 4% — geometry signs it. A park repainted with longer holds
-// (bigger median dwell) learns a STRONGER prior with no code change; one that
-// sprints between quick stops learns a weaker one. Everything else stands: same
-// per-leg term, same [MIN, MAX] band, floors byte-exact (all-floor legs sit at
-// the median sum and never see the term), sign unchanged, RUN_V untouched.
-export const TOUR_PEAK_DEP_K = TOUR_PEAK_DWELL_K * (TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY))  // crown shift per unit of departure-dwell ratio — LEARNED word-share of the shot
+// #3941 slice 93 — THE PRIOR WORD VOTES BY ITS OWN SHARE: slice-92's honest
+// gap, verbatim: "park-wide share vs per-leg saturating discount" (filed to
+// #4659 too). Slice 92 learned ONE discount for every leg — the median word's
+// share of the shot. But a short prior word occupies LESS of its own frame
+// than the median does and a long one more: the crane hears the word the leg
+// actually carries, not the park's average one. The departure axis now reads
+// the PRIOR WORD'S OWN share of its leg, `+ TOUR_PEAK_DWELL_K · (dp/(dp +
+// TOUR_FLY) − median/(median + TOUR_FLY))`, inside the SAME [MIN, MAX] band.
+// Zero new constants — the same DWELL_K, the same TOUR_DWELL_REF, the same
+// TOUR_FLY, and the parked constant DEP_K retires with them: the discount
+// is a function of the leg, not a number on the shelf. And it SATURATES: a
+// word's share is always < 1, so however long the hold grows the prior push
+// can never exceed DWELL_K × (1 − ref-share) ≈ 0.052 — the crane cannot crest
+// later than the shot itself allows, where slice-92's linear form grew without
+// bound. Near the median the vote keeps its sign (share is strictly
+// increasing); away from it, the crowding of a busy frame compresses the vote
+// — strictly concave increments, |share(d) − share(m)| < |d/m − 1| for every
+// park, so the prior stays the weaker signal emergently, and harder than any
+// parked constant could ever be: f(m) = DWELL_K · share(m) still learns the
+// park's word-share and a repainted park re-learns itself. The pinned set is
+// IDENTICAL to slice-92's (all 24 floor bells: the compress-toward-zero delta
+// near the median never wakes a sleeping leg — pinned by law), witness/
+// searched/RIM lines byte-standing, RUN_V untouched: presentation-only.
+export const tourWordShare = (d) => d / (d + TOUR_FLY)  // how much of a leg's screen time its word holds
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1) + TOUR_PEAK_DEP_K * (stops[j].dwell / TOUR_DWELL_REF - 1)))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)

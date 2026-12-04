@@ -5158,3 +5158,75 @@ Honest gaps left:
 - Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
   two clean drive runs agreeing — the contention era is exactly why that gate
   exists.
+
+## Slice 93 — THE PRIOR WORD VOTES BY ITS OWN SHARE (#3941, PR #4697)
+
+Slice-92's last honest gap, verbatim: "each leg still votes the prior word with
+the SAME learned gain; whether the discount deserves to ride the leg's own
+dwell-share (saturating per leg: `DWELL_K·(d/(d+fly) − ref-share)`) stays
+parked". It rides now.
+
+The park-wide constant retires. `tourArcPeakAt`'s fourth axis is
+
+`+ TOUR_PEAK_DWELL_K · (tourWordShare(dp) − tourWordShare(TOUR_DWELL_REF))`,
+`tourWordShare(d) = d / (d + TOUR_FLY)`
+
+— each leg discounted by how much of ITS OWN shot the prior word holds. Zero
+new constants: the same DWELL_K (0.10), the same median (0.827 s), the same
+TOUR_FLY (0.9 s); `TOUR_PEAK_DEP_K` is deleted, not re-derived — the discount
+is a function of the leg now, not a number on the shelf. Slice 92's learning
+survives at the anchor: DWELL_K × share(median) = 0.047889… equals the retired
+DEP_K byte-exact, so the park's measured word-share still signs the scale.
+
+What leg-locality buys is SATURATION. A word's share of its frame is always
+< 1, so the prior push can never exceed DWELL_K × (1 − ref-share) ≈ 0.0521
+however long the hold grows (floor −DWELL_K × ref-share ≈ −0.0479); slice-92's
+linear form grew without bound — the crane can no longer crest later than the
+shot itself allows. On live legs the compression is a whisper with a hard sign:
+per-leg-vs-park-wide pays on every off-median departure with sign
+−(dp − median) — a busier-than-median word is pushed LESS than the park
+average pushed it (its word already fills its frame), a quieter one is pulled
+back LESS — max |Δ| = 0.00527, every crown inside the band. Monotone, never
+inverted: at equal chord/bend/arrival a busier prior word never crowns earlier
+(live legs), and cap-vs-base prior words on the same leg crown STRICTLY later
+while unclamped — slice-89's sign law intact; saturation only caps how late
+"later" can get.
+
+The floors sleep byte-exact: recomputing every lease leg's pre-clamp sum under
+the saturating vote and under slice-92's park-wide form pins the IDENTICAL set
+of 24 legs at MIN — the two forms differ by ≤5.3e-3 and that delta crosses no
+clamp edge anywhere in the 24-seed domain (verified, not assumed). Slice-85's
+constant bells, the drive's anchors, and the witness/searched/RIM lines never
+felt it (park.js is still the one source; RUN_V untouched).
+
+**Harness:** grindcheck ALL GREEN 782 (+4 SLICE93 laws: the per-leg closed-form
+match byte-for-1e-12, with two same-lease legs ≥0.15 s apart getting visibly
+different crowns — the park-wide constant could never tell them apart; the
+synthetic-word saturation ceiling — a 100 s departure lifts the crown by less
+than DWELL_K·(1 − ref-share) with the frame unclamped, dwells 10⁻⁶…10⁴ s all
+bounded; compression-without-inversion monotone; one-law purity — exactly two
+DWELL_K terms and two tourWordShare calls in tourArcPeakAt, no DEP_K left
+anywhere in src/). Slice-88/89/92's laws re-ground in place to the saturating
+closed form (qSub/qWithPrior/qExp87/qM, the recap two-word delta, and
+peakfrozen's target line), with precedent-threshold amendments: the prior-axis
+pay 0.005 → 0.004 and the crest-visible filter 0.006 → 0.003 — saturation
+shrinks what a busy departure can buy. Mutants: `depglobal` (the park-wide
+constant back on the shelf) dies 2 red, `depunsat` (the median tangent —
+matches at the median, unbounded away from it) dies 2 red; `depdead`/`depflip`
+re-verified 3/3. Live: grindposedrive 4/4, grindhold 6/6, zero page errors;
+grindarcdrive 46/47 — the red legs are the known slice-87 crown-sampling /
+#4555 phone-margin flakes (this box swings 44–46/47 run-to-run; the delta
+onto q̂ is ≤5.3e-3, an order under that lens's ~0.05 lag noise, banked per
+rule 3).
+
+Honest gaps left:
+- `tourWordShare` still treats every parked word as attention (slice-92's
+  note, now one level deeper): a word the card already re-taught (slice 71's
+  MOVED/HELD) could saturate EARLIER — a per-word re-look discount inside
+  the share.
+- The arrival axis stays linear in dwell: if saturation is right for the
+  prior word, `DWELL_K·(share(dw) − ref-share)` may be its natural twin —
+  a bigger change, every arrival-leg crown moves.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing — the contention era is exactly why that gate
+  exists.
