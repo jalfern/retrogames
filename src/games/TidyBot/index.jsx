@@ -862,9 +862,7 @@ const TidyBotGame = () => {
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
-                // #4762: same 96px right pad as the copy block — pill, copy and hint
-                // share one axis left of the chore card column.
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%', paddingRight: '96px' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pr-24 pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />
                 </div>
             )}
