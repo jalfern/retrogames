@@ -12,7 +12,7 @@ import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
-import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS } from '../src/games/GrindCity/habit.js'
+import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -70,7 +70,8 @@ if (MUTI > -1 && !MUT) {
         'habitdead', 'habitlate', 'lookmax', 'lookcross', 'lookdefault', 'parkstorage', 'habitdouble', 'habitpass',
         'decaydead', 'decayflip', 'punishskew', 'stampheal', 'migratekill', 'banknofold', 'stampfrozen', 'habitv1write',
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
-        'raildead', 'railflip', 'railflat']
+        'raildead', 'railflip', 'railflat',
+        'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -11759,6 +11760,126 @@ const WORDS62 = {
     }
     ok('#3941 slice 99 the story rides honest: ONE fully-watched flight is STILL a glance everywhere — every single viewing holds a plate for under two seconds by design (dwell ≤ 1.0 s, fly-out included < 2 s), so one watched tape mints zero stares; TWO watched flights cross the line for every mid-flight plate, a crossed stare never un-crosses as flights pile up, no watched leg ever crowns later than the unwatched one, and an emptied store re-arms the slice-98 flight byte-for-byte (' + storyLegs99 + ' legs) — remembering is the player\'s side of familiarity',
         noneAfter1 && someAfter2 && crossMono99 && forget99, `oneGlance=${noneAfter1} twoStare=${someAfter2} mono=${crossMono99} forget=${forget99}`)
+}
+
+// ── #3941 slice 100 — AMNESIA OUT LOUD (#3941) ─────────────────────────────
+// Slice 99's handoff left a fork: fade the stare seconds like the habit
+// counts, or pin the crossing as permanent knowledge. Settled here, and the
+// arithmetic argues it: the habit curve serves COUNTS (1..999); aimed at
+// millisecond holds it makes the two-second promise time-dependent — a
+// barely-crossed 2000 ms hold sinks back under the line within minutes, a
+// capped 60 s hold floats for ~69 days. One number, two meanings — no. The
+// crossing is permanent: the desk hands the park the stored seconds AT ANY
+// AGE (law 1 pins the age grid and the single curve occurrence), and the
+// only new voice is the apology: bytes that once lived under a habit key and
+// arrive too broken to answer print ONE line on the next card, once per
+// page. Fresh players, blank keys, readable stores (however empty) and
+// chosen forgetting all stay silent — nothing was lost that ever meant
+// anything (law 2 grids storeLost; law 3 counts the wiring; law 4 pins the
+// chosen-silence order; law 5 keeps park.js out of it).
+// Mutants: lostsilent (garbage passes as memory), lostnoisy (every boot
+// apologizes), dwellfade (the curve re-aimed at stare seconds), curvecopy
+// (a second curve enters the desk), resetnoisy (chosen forgetting apologizes),
+// doubleflash (the line outlives its apology).
+{
+    const parkRaw100 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw100 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cabRaw100 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const hb100 = MUT === 'dwellfade'
+        ? hbRaw100.replace('out[w] = Math.min(n, DWELL_CAP_MS)', 'out[w] = Math.round(Math.min(n, DWELL_CAP_MS) * Math.pow(2, -1))')
+        : MUT === 'curvecopy'
+            ? hbRaw100.replace('export const storeLost = (raw) => {', 'const _CURVE_ECHO = Math.pow(2, 0)\nexport const storeLost = (raw) => {')
+            : MUT === 'lostsilent'
+                ? hbRaw100.replace('try { JSON.parse(raw); return false } catch { return true }', 'try { JSON.parse(raw); return false } catch { return false }')
+                : MUT === 'lostnoisy'
+                    ? hbRaw100.replace('if (typeof raw !== \'string\' || raw.trim() === \'\') return false', 'if (typeof raw !== \'string\') return false')
+                    : hbRaw100
+    const HB100 = hb100 === hbRaw100
+        ? { storeLost, loadDwell, dwellCredit, DWELL_CAP_MS }
+        : await import('data:text/javascript;base64,' + Buffer.from(hb100).toString('base64'))
+    const cab100 = MUT === 'resetnoisy'
+        ? cabRaw100.replace('resetWarn = false\n                    habitStore = {}', 'resetWarn = true\n                    habitStore = {}')
+        : MUT === 'doubleflash'
+            ? cabRaw100.replace('if (resetWarn && res) { res.amnesia = true; resetWarn = false }', 'if (resetWarn && res) { res.amnesia = true }')
+            : MUT === 'flashgate'
+                ? cabRaw100.replace('{result.amnesia && <div data-q="amnesia-flash"', '{<!result.amnesia && <div data-q="amnesia-flash"')
+                : cabRaw100
+    const NOW100 = 1764000000000
+    const DAY100 = 86400000
+    // (1) the crossing is permanent: raw held seconds ride EVERY age — future
+    // (skew heals), ancient (+10 y), the full habit span — and park's stare
+    // verdict at ms lands identically at age 0 and age ±decades; exactly ONE
+    // curve lives in the desk module, scoped to counts.
+    let permOk100 = true, permFlight100 = true
+    for (const ms of [1999, 2000, 2001, 59999, 60000, 60001]) {
+        for (const age of [0, DAY100, -DAY100, 14 * DAY100, -14 * DAY100, 90 * DAY100, 3650 * DAY100, -500 * DAY100]) {
+            const st = HB100.loadDwell({ K: [ms, NOW100 - age] }, NOW100)
+            const cr = HB100.dwellCredit(st)
+            const want = Math.min(Math.trunc(ms), HB100.DWELL_CAP_MS)
+            if (!(cr.K === want)) permOk100 = false
+            if (ms >= 2000 && !(cr.K >= 2000)) permOk100 = false
+        }
+    }
+    for (let sd = 0; sd < 4; sd++) {
+        const ord = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E']][sd]
+        const R0 = recapPathAt(sd, ord)
+        const w0 = R0[0].word
+        for (const ms of [1999, 2000, 20000]) {
+            const fresh = JSON.stringify(recapPathAt(sd, ord, {}, { [w0]: ms }))
+            for (const age of [-500 * DAY100, 3650 * DAY100]) {
+                const cr = HB100.dwellCredit(HB100.loadDwell({ [w0]: [ms, NOW100 - age] }, NOW100))
+                if (JSON.stringify(recapPathAt(sd, ord, {}, cr)) !== fresh) permFlight100 = false
+            }
+        }
+    }
+    const curveOwn100 = (hb100.match(/Math\.pow\(/g) || []).length === 1 && (hb100.match(/2 \*\*/g) || []).length === 0
+    ok('#3941 slice 100 the crossing is permanent: raw held seconds ride EVERY age — a corrected clock heals, a decade-old stare still credits its full seconds (the desk folds COUNTS, never the stare map), so the park\'s glance/stare verdict at ms is byte-identical at age 0 and at ±decades (' + (permOk100 && permFlight100 ? 'grid+flights' : 'DRIFT') + '), and exactly one curve lives in the desk module (' + ((hb100.match(/Math\.pow\(/g) || []).length) + ' exponential, scoped to counts — the arithmetic that made the fork: a ms-scale fade would sink a 2000 ms crossing below its own line within minutes while a 60 s cap floats ~69 days, two promises in one number) — ok=' + permOk100 + ' flights=' + permFlight100 + ' curve=' + curveOwn100,
+        permOk100 && permFlight100 && curveOwn100, `perm=${permOk100} flights=${permFlight100} curve=${curveOwn100}`)
+    // (2) storeLost honesty grid: absent/blank/non-string silence; anything
+    // that PARSES is silence (the sanitizers keep whatever could mean
+    // credit — even a store that survives to zero honest survivors kept
+    // nothing worth mourning); only unparseable garbage apologizes.
+    const lostOk100 = HB100.storeLost(null) === false && HB100.storeLost(undefined) === false && HB100.storeLost(42) === false && HB100.storeLost('') === false && HB100.storeLost('   ') === false
+        && HB100.storeLost('{}') === false && HB100.storeLost('[]') === false && HB100.storeLost('{"KERRY":[9000,1764000000000]}') === false && HB100.storeLost('{"KERRY":null}') === false && HB100.storeLost('[1,2]') === false
+        && HB100.storeLost('{oops') === true && HB100.storeLost('KERRY:3') === true && HB100.storeLost('{ "a": ') === true
+    ok('#3941 slice 100 the apology grid is honest: absent keys, blank bytes and non-strings are fresh eyes — silence; ANY store that parses answers silence, because the sanitizers keep everything that ever could mean credit and an entry that never meant anything was never a habit (an empty survivor-set after a readable store is not loss); only bytes too broken to answer — garbage that once lived under the key — count as amnesia',
+        lostOk100, `grid=${lostOk100}`)
+    // (3) the cab wiring, counted: the boot question asked twice (two keys),
+    // the flag raised once, consumed ONCE behind a guard, cleared exactly
+    // twice (consume + chosen forgetting), and the line exists exactly once,
+    // gated by the flag on the over card. No extra storage reads: the
+    // detector answers from raw strings ALREADY in hand.
+    const calls100 = (cab100.match(/storeLost\(/g) || []).length
+    const declare100 = (cab100.match(/let resetWarn/g) || []).length
+    const raise100 = (cab100.match(/let resetWarn = storeLost\(rawH !== null \? rawH : rawH1\) \|\| storeLost\(rawD\)/g) || []).length
+    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = true; resetWarn = false \}/g) || []).length
+    const clears100 = (cab100.match(/resetWarn = false/g) || []).length
+    const flash100 = (cab100.match(/data-q="amnesia-flash"/g) || []).length
+    const gate100 = (cab100.match(/\{result\.amnesia && <div data-q="amnesia-flash"/g) || []).length
+    const reads100 = (cab100.match(/getItem\(HABIT_KEY\)/g) || []).length + (cab100.match(/getItem\(HABIT_KEY_OLD\)/g) || []).length + (cab100.match(/getItem\(DWELL_KEY\)/g) || []).length
+    ok('#3941 slice 100 the apology speaks exactly once per page: the boot question is put to the two habit keys and the stare key from the raw bytes ALREADY fetched (no extra storage reads: 3 getItem calls for 3 keys), the flag is raised once (' + raise100 + '), the first card consumes it behind a guard on the SAME line it attaches (' + consume100 + '), and the flag is cleared EXACTLY twice — once by the consumption, once by total forgetting (' + clears100 + ') — so a loss can never print twice and a line without a flag can never print at all (' + gate100 + ' gated flash)',
+        calls100 === 2 && declare100 === 1 && raise100 === 1 && consume100 === 1 && clears100 === 2 && flash100 === 1 && gate100 === 1 && reads100 === 3,
+        `calls=${calls100} declare=${declare100} raise=${raise100} consume=${consume100} clears=${clears100} flash=${flash100} gate=${gate100} reads=${reads100}`)
+    // (4) chosen silence and the one-shot order: total forgetting clears the
+    // flag BEFORE the stores go (the apology dies with the memory it named);
+    // consumption attaches the line BEFORE the card renders.
+    const forgetFirst100 = cab100.indexOf('resetWarn = false\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = false\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)')
+    const cardOrder100 = cab100.indexOf('res.amnesia = true') > -1 && cab100.indexOf('res.amnesia = true') < cab100.indexOf('setResult(res)')
+    const bootWarn = (rawH, rawH1, rawD) => HB100.storeLost(rawH !== null ? rawH : rawH1) || HB100.storeLost(rawD)
+    const story100 = bootWarn(null, null, null) === false
+        && bootWarn('{oops', null, null) === true
+        && bootWarn(null, 'KERRY:3', null) === true
+        && bootWarn('{"K":2}', null, '{bad') === true
+        && bootWarn('{"K":[2,1764000000000]}', null, '{"K":[2200,1764000000000]}') === false
+        && bootWarn('{}', '{}', '{}') === false
+    ok('#3941 slice 100 the story orders itself: chosen forgetting clears the flag BEFORE the stores go (reset-noise is never apology), the card attaches the line BEFORE it renders (the first card over carries it, every later card reads a cleared flag — one page one apology), and the boot doctrine rides the three-key grid — a fresh board is silent, corrupt v2 apologizes, corrupt v1 alone apologizes (the migration could not read its elder), a clean v2 with corrupt dwells apologizes for the stares it lost, and full stores on every key are silent',
+        forgetFirst100 && cardOrder100 && story100, `forget=${forgetFirst100} card=${cardOrder100} story=${story100}`)
+    // (5) park.js stays out of the apology: this slice touched no engine file —
+    // the line is desk + cab only, and the flights above re-pass untouched.
+    const parkQuiet100 = !/amnesia|storeLost|resetWarn/i.test(parkRaw100)
+    const habitQuiet100 = !/localStorage|window\.|document\.|Date\./.test(hb100)
+    ok('#3941 slice 100 the engine never hears the apology: park.js names neither amnesia nor the detector nor the flag (pure seed + ride math — the line is desk doctrine and cab copy, the physics is byte-untouched this slice), and the desk module still owns no store and no wall clock after the new export',
+        parkQuiet100 && habitQuiet100, `park=${parkQuiet100} desk=${habitQuiet100}`)
 }
 
 if (MUT) {
