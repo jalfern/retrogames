@@ -5818,9 +5818,11 @@ tally outgrows the stop's hold), `dwellcapfree` (the desk cap leaves the
 store) — wall 316.
 
 Honest gaps left:
-- Dwells never fade. The habit counts forget absence; a stare earned a year
+- ~~Dwells never fade. The habit counts forget absence; a stare earned a year
   ago still speaks. Honest next step: fade the dwell map with the same H —
-  or argue the crossing is permanent knowledge. Parked pending that argument.
+  or argue the crossing is permanent knowledge. Parked pending that argument.~~
+  SETTLED in slice 100: the crossing is permanent knowledge, pinned by law
+  (the arithmetic is in "AMNESIA OUT LOUD" below).
 - The stare counts screens, not eyes: a player who watches with the phone in
   their pocket still credits the hold. A camera/visibility signal is outside
   the browser's honesty; parked honestly.
@@ -5828,3 +5830,49 @@ Honest gaps left:
   the per-park half-life above (drive-run evidence, not taste).
 - `#4769` still AWAITING — if the attract learns to speak habits, dwells
   would make it say "you've really LOOKED at KERRY" — inherits that answer.
+
+## AMNESIA OUT LOUD (#3941 slice 100)
+
+Slice 99's handoff parked a fork: fade the stare seconds like the habit
+counts, or pin the crossing as permanent knowledge. This slice settles it
+with arithmetic, then gives the park its first apology.
+
+**The fork, closed: the crossing is permanent.** Re-aiming the habit curve
+(built for integer COUNTS 1..999) at millisecond holds makes the two-second
+promise time-dependent: `round(2000·2^(−age/H))` drops below 2000 the moment
+the product leaves its rounding window — a barely-crossed stare would un-cross
+within MINUTES — while a capped 60 000 ms hold floats above the line for
+≈ 69 days. One threshold, two meanings, neither of them the promise. A
+crossing is knowledge, not a habit: `dwellCredit` hands the park the stored
+seconds at ANY age (permanence law: age grid −500…+3650 d × 1999…60001 ms,
+credits exact, flights byte-identical at age 0 and ±decades), and the desk
+module keeps EXACTLY one curve, scoped to counts (`Math.pow(` occurrence-
+counted — the `curvecopy`/`dwellfade` plants die on it).
+
+**The apology.** What the fade argument surfaced: a store too corrupt to READ
+resets silently today. `storeLost(raw)` answers the boot question honestly
+from the raw bytes ALREADY in the cabinet's hand (no extra storage reads —
+slice-98/99's getItem counts stand): absent key = fresh eyes, silence; blank
+= nothing ever written, silence; anything that PARSES = silence, because the
+sanitizers keep whatever could ever have meant credit, and an entry that never
+meant anything was never a habit. Only garbage that once lived under the key
+apologizes — and then the first over-card of the page carries one line:
+`SAVED HABITS RESET — THE PARK LOST ITS MEMORY` (soft pink, `data-q=
+"amnesia-flash"`). The flag is consumed on attach (one page, one apology), and
+total forgetting clears it BEFORE the stores go — chosen forgetting never
+apologizes.
+
+**Zero physics touched.** park.js is byte-untouched this slice (engine-quiet
+law); looks, crowns and flights are byte-identical for every profile — the
+line is desk doctrine and cab copy only. 837 laws (5 new SLICE100), mutants
+316→323 all caught (lostsilent, lostnoisy, dwellfade, curvecopy, resetnoisy,
+doubleflash, flashgate).
+
+Honest gaps left:
+- The apology fires per page-boot, not per key lost — one corrupt key and two
+  print the same single line. Naming WHICH memory was lost wants per-store
+  copy; parked (the loss is the lesson, not the inventory).
+- Corruption detector at boot only: a store that corrupts mid-page (another
+  tab writing junk) is read at next boot. Honest — the cab only reads at boot.
+- `#4769` still AWAITING — the over-card line could name the lost words once
+  the attract learns to speak; inherits that answer.
