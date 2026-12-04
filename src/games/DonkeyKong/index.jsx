@@ -8,7 +8,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { GW, GH, TOP_PLAT, makeRun, tickDonkeyKong, stateHash, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, BARREL_SPEED, POPUP_LIFE, CAPTURE_TICKS, CAPTURE_GRAB_END, captureScene } from './sim.js'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, estWidth, DIM } from './attract.js'
 
 // DONKEY KONG — shell only since #1637 b27: canvas, sound, chrome, seat.
 // The world, physics and dice live in sim.js (seeded, Node-provable by
@@ -873,12 +873,28 @@ const DonkeyKongGame = () => {
                 ctx.fillRect(0, 0, GW, GH)
                 ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, GW, GH)) {
+                    // Scrim plate behind each line — the block title and the
+                    // info line ride the dim, but pink-girder art still
+                    // fought them; each line now sits in a dark capsule so it
+                    // reads on the art (the world stays visible behind it).
                     if (l.text === 'DONKEY KONG') {
+                        const p = Math.max(2, Math.min(
+                            Math.floor((GW * 0.9) / titleCells(l.text)),
+                            Math.floor((GH * 0.15) / TITLE_ROWS),
+                        ))
+                        const w = titleCells(l.text) * p
+                        const h = TITLE_ROWS * p
+                        const cy = l.y - l.size * 0.35
+                        ctx.fillStyle = 'rgba(0,0,0,0.82)'
+                        ctx.fillRect(Math.round(l.x - w / 2) - 6, Math.round(cy - h / 2) - 4, Math.round(w + 12), Math.round(h + 8))
                         // #4318 — block capitals, not the serif `monospace`
                         // fallback (macOS Chrome renders monospace as Courier).
-                        drawBlockTitle(ctx, l.text, l.x, l.y - l.size * 0.35, l.col, '#4d0808')
+                        drawBlockTitle(ctx, l.text, l.x, cy, l.col, '#4d0808')
                         continue
                     }
+                    const w = estWidth(l)
+                    ctx.fillStyle = 'rgba(0,0,0,0.82)'
+                    ctx.fillRect(Math.round(l.x - w / 2) - 5, Math.round(l.y - l.size * 0.9) - 2, Math.round(w + 10), Math.round(l.size * 1.3) + 4)
                     ctx.font = `${l.size}px monospace`
                     ctx.fillStyle = l.col
                     ctx.fillText(l.text, l.x, l.y)
