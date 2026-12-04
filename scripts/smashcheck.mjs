@@ -67,7 +67,7 @@ const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_RO
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
-const { muzzleFlash, casingCol, killShake, KILL_SHAKE, SHUTTER_TICKS, shutterPhase, roomScore, recoilKick, RECOIL_TICKS, RECOIL_PX, SHELL_KICK, shellKick, barrelHot, HOT_FLOOR, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, GORE_GRAV, STAIN_TICKS, stainRadius, camPan, CAM_PAN, CAM_SNAP, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, MARK_CAP, CAM_LEAD, walkHype, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_HOLD, ZOOM_SETTLE, ENTRY_ZOOM } = await import('../src/games/SmashTV/juice.js')
+const { muzzleFlash, casingCol, killShake, KILL_SHAKE, SHUTTER_TICKS, shutterPhase, roomScore, recoilKick, RECOIL_TICKS, RECOIL_PX, SHELL_KICK, shellKick, barrelHot, HOT_FLOOR, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, GORE_GRAV, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, CAM_PAN, CAM_SNAP, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, MARK_CAP, CAM_LEAD, walkHype, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_HOLD, ZOOM_SETTLE, ENTRY_ZOOM } = await import('../src/games/SmashTV/juice.js')
 const { PLAYER_PAL, PAULDRON_BOB } = await import('../src/games/SmashTV/art.js')
 const { FIRE, fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, MURMUR_TICKS, WHOOSH, ALERT, ALERT_RADIUS, ALERT_CD, POWER_PING } = await import('../src/games/SmashTV/audio.js')
 const { BAR, PIP, POWER_LABEL, labelClearsBar, pipFits, bombReady, RACK_FLASH, hiRoll, respawnState, RESPAWN_BLINK_SHIFT, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } = await import('../src/games/SmashTV/hud.js')
@@ -1342,6 +1342,42 @@ console.log('gore')
     ok(/'advance'[\s\S]{0,160}stains\.length = 0/.test(SRC), 'the next room opens on a clean floor')
 }
 
+// ------------------------------------------------------ scorch (#4722) ----
+console.log('scorch')
+{
+    // #4722: a droid wreck burns the studio floor. The gore family (#2044) paints
+    // organic crowd-kills; every MACHINE kill used to leave the floor bare once the
+    // 20-tick spark burst faded — a walkcam's kill site read as an unpainted grey
+    // tile. A scorch is the machine branch: charred core + cinders, kind-scaled,
+    // cooled over SCORCH_TICKS. Pure + deterministic (like goreSet) so it pins here.
+    const mkRng = (seed) => { let v = seed; return () => { v = (Math.imul(v, 1103515245) + 12345) & 0x7fffffff; return v / 0x7fffffff } }
+    const sc = scorchSet(mkRng(11))
+    ok(sc.length >= 8, 'a wreck scorches with a core and a cinder sprinkle', `${sc.length} marks`)
+    ok(sc.every((m) => m.w >= 1 && m.h >= 1), 'every scorch mark is on the pixel grid', sc.map((m) => `${m.w}x${m.h}`).join(' '))
+    ok(sc[0].w >= 3 && sc[0].h >= 3, 'the charred core is a chunk, not a spark', `${sc[0].w}x${sc[0].h}`)
+    ok(JSON.stringify(scorchSet(mkRng(7))) === JSON.stringify(scorchSet(mkRng(7))), 'the scorch set is deterministic by rng')
+    ok(scorchSet(mkRng(3)).slice(5).length >= 3, 'the cinder count stays in the 3–5 sprinkle')
+    // the char palette reads cold-to-warm: a black core with spent emitters.
+    const sCols = new Set(sc.map((m) => m.col))
+    ok(sCols.has('#0c0910'), 'the burn carries a charred-black core')
+    ok([...sCols].some((c) => c === '#9a4418' || c === '#7a3312'), 'spent emitters glow on the char edge')
+    // kind weight: heavier droids scorch wider, walkcam/runner stays a smudge.
+    ok(scorchSize('walkcam', false) === 1 && scorchSize('runner', false) === 1, 'a light droid leaves a smudge')
+    ok(scorchSize('turret', false) === 2 && scorchSize('heavy', false) === 3, 'the heavies burn a wider dish', `${scorchSize('turret', false)}→${scorchSize('heavy', false)}`)
+    ok(scorchSize('walkcam', true) === 2 && scorchSize('boss', false) === 3, 'a boss add scorches wider than a solo runner')
+    ok(SCORCH_TICKS >= 60, 'the burn cools slowly — the room keeps its scars', `${SCORCH_TICKS}`)
+    // presentation-only wiring, pinned at source: the kill event stamps the scorch,
+    // it draws at floor level (under the wreck), and a room change scrubs it.
+    const SRC4722 = readFileSync('src/games/SmashTV/index.jsx', 'utf8')
+    ok(/'kill'[\s\S]{0,900}scorchSet\(\)/.test(SRC4722), 'the kill event stamps a scorch set')
+    ok(/'kill'[\s\S]{0,900}scorches\.push/.test(SRC4722), 'the kill event parks the scorch on the draw layer')
+    ok(/drawScorches\(\)/.test(SRC4722), 'the floor draws the scorch marks')
+    ok(/drawStains\(\)[\s\S]{0,120}drawScorches\(\)/.test(SRC4722), 'the scorch draws at floor level, under everything')
+    ok(/'advance'[\s\S]{0,200}scorches\.length = 0/.test(SRC4722), 'the next room opens on a clean floor (scorches too)')
+    // the walkcam — the exact corpse the issue named — must be covered by a stamp.
+    ok(scorchSize('walkcam', false) >= 1, 'the walkcam wreck (the #4722 corpse) gets its scorch')
+}
+
 // ---------------------------------------------------------- polish (#1978) ----
 console.log('polish')
 {
@@ -1710,6 +1746,8 @@ if (process.argv.includes('--mutate')) {
         ['#2044: gore vanishes before the arc reads', 'export const GORE_TICKS = 34', 'export const GORE_TICKS = 8'],
         ['#2044: gibs float — no weight on the splatter', 'export const GORE_GRAV = 0.22', 'export const GORE_GRAV = 0'],
         ['#2044: the floor dries instantly', 'export const STAIN_TICKS = 120', 'export const STAIN_TICKS = 4'],
+        ['#4722: every droid scorches the same size — the heavies lose their dish', 'export const scorchSize = (kind, bossAdd) => bossAdd ? 2 : kind === \'boss\' ? 3 : kind === \'heavy\' ? 3 : kind === \'turret\' || kind === \'thrower\' ? 2 : 1', 'export const scorchSize = () => 1'],
+        ['#4722: the burn cools instantly — the room forgets its scars', 'export const SCORCH_TICKS = 96', 'export const SCORCH_TICKS = 4'],
         ['#1978: the pan regrows its 2 px hops', 'export const CAM_PAN = 1', 'export const CAM_PAN = 2'],
         ['#1978: respawns drift across the board instead of snapping', 'export const CAM_SNAP = 24', 'export const CAM_SNAP = 1e9'],
         ['#1978: the far-door confirm is switched off', 'export const FAR_EXIT_PX = 96', 'export const FAR_EXIT_PX = 1e9'],
@@ -1726,6 +1764,8 @@ if (process.argv.includes('--mutate')) {
     const IDX = 'src/games/SmashTV/index.jsx'
     const IDX_MUTANTS = [
         ['#4712: the bark rides the bottom rail again', 'text(toastMsg, CW / 2, CH - CELL - 10,', 'text(toastMsg, CW / 2, CH - 18,'],
+        ['#4722: the kill stops stamping a scorch — the wreck sits on bare floor', 'scorches.push({ x: e.x, y: e.y + 2, r: scorchSize(e.kind, e.bossAdd), set: scorchSet(), t: 0 })', 'void 0'],
+        ['#4722: the scorch goes undrawn — the stamp never reaches the floor', 'drawScorches() // #4722: the droid burns cool into the same floor, under everything', 'void 0 // #4722: the droid burns cool into the same floor, under everything'],
         ['#1978: the far-door confirm goes blind', 'if (farExitPx(q.x, q.y, doors) > FAR_EXIT_PX) {', 'if (false) {'],
         ['#1978: the combo pop slides back onto the door row', 'ctx.translate(CW / 2 + camX, HUD_H + 48)', 'ctx.translate(CW / 2 + camX, HUD_H + 30)'],
         ['#2011: the swell drops out of the bed', 'MURMUR.vol + MURMUR_SWELL * (e.hype || 0)', 'MURMUR.vol'],

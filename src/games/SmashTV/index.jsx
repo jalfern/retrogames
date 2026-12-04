@@ -26,7 +26,7 @@ import { buildSprites, buildFloor } from './art.js'
 import { wallCell, NEON_TOP, CHROME, borderRivet } from './walls.js'
 import { playerFrame, GUN, STOCK, gunPose } from './sprite.js'
 import { enemyFrame, CHARGE, TELEGRAPH, OUTLINE, bossMouth, ADD_TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
-import { muzzleFlash, casingCol, killShake, recoilKick, shutterPhase, SHUTTER_TICKS, shellKick, barrelHot, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, STAIN_TICKS, stainRadius, camPan, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_SETTLE } from './juice.js'
+import { muzzleFlash, casingCol, killShake, recoilKick, shutterPhase, SHUTTER_TICKS, shellKick, barrelHot, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_SETTLE } from './juice.js'
 import { BAR, PIP, POWER_LABEL, ICON, bombReady, hiRoll, RACK_FLASH, respawnState, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } from './hud.js'
 import { fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, WHOOSH, ALERT, POWER_PING } from './audio.js'
 import { attractFrame, DIM } from './attract.js'
@@ -97,6 +97,9 @@ const SmashTVGame = () => {
         // #2044 bonus gibs + floor stains (draw layer only; the sim never sees them)
         const gibs = []
         const stains = []
+        // #4722 droid scorch marks (draw layer only): a charred burn under every
+        // machine wreck, so the kill site reads as hot studio floor, not bare tile.
+        const scorches = []
         // #2028 off-camera add-entry cues (draw layer only): {x, y, t} from the
         // boss's spawn events; the chip's side is re-read per frame so it dies
         // the tick the camera pans onto the add
@@ -162,6 +165,12 @@ const SmashTVGame = () => {
                     burst(e.x, e.y, 9, e.kind === 'boss' ? '#ffd23f' : '#ff5d5d', e.kind === 'boss' ? 4 : 2.2)
                     shake = Math.max(shake, killShake(e.kind, e.bossAdd))
                     if (e.kind === 'boss') flash = 16
+                    // #4722: a machine wreck burns the studio floor. The spark burst
+                    // fades in 20 ticks; this scorch keeps the kill site painted as the
+                    // wreck cools, so the room never shows an unpainted tile under a
+                    // downed droid. Presentation-only — the sim never sees it.
+                    scorches.push({ x: e.x, y: e.y + 2, r: scorchSize(e.kind, e.bossAdd), set: scorchSet(), t: 0 })
+                    while (scorches.length > 12) scorches.shift()
                 } else if (e.type === 'civKill') {
                     // #2044: the cabinet's splatter — red gibs with a bone chip, a
                     // floor stain, and a wet thud under the combo chime (the old
@@ -223,7 +232,7 @@ const SmashTVGame = () => {
                         audioController.playNoise(SHUTTER_CONFIRM.noise, 0.07)
                     }
                     say(e.bonus ? 'THAT WAS BEAUTIFUL!' : 'ROOM CLEAR! EXIT OPEN!')
-                } else if (e.type === 'advance') { stains.length = 0; gibs.length = 0; spawnCues.length = 0; bornFx.length = 0; audioController.playSweep(220, 660, 0.25, 'square', 0.07) }
+                } else if (e.type === 'advance') { stains.length = 0; gibs.length = 0; scorches.length = 0; spawnCues.length = 0; bornFx.length = 0; audioController.playSweep(220, 660, 0.25, 'square', 0.07) }
                 else if (e.type === 'bomb') { audioController.playFilteredNoise(WHOOSH.dur, WHOOSH.vol, WHOOSH.freq); audioController.playNoise(0.4, 0.12); audioController.playSweep(80, 900, 0.4, 'sawtooth', 0.1); shake = 8; flash = 12; say('FIREBOMB! THE AUDIENCE ROARS!') }
                 else if (e.type === 'bombFail') { audioController.playTone(110, 0.12, 'square', 0.05); say('NOT ENOUGH POWER!') }
                 // #2507 dry tank: the trigger just entered the reload zone — a
@@ -595,6 +604,27 @@ const SmashTVGame = () => {
             while (stains.length && stains[0].t >= STAIN_TICKS) stains.shift()
         }
 
+        // #4722 droid scorch: a charred burn that cools out over SCORCH_TICKS. Drawn
+        // at floor level (like the gore stains) inside the camera transform, so the
+        // wreck reads as painted onto the studio floor. Snapped to the pixel grid
+        // (#2043 lesson) — a fractional fill anti-alias the char away at 1× canvas.
+        const drawScorches = () => {
+            for (const s of scorches) {
+                s.t++
+                const a = 0.85 * (1 - s.t / SCORCH_TICKS)
+                if (a <= 0) continue
+                ctx.globalAlpha = a
+                for (const m of s.set) {
+                    ctx.fillStyle = m.col
+                    const w = Math.max(1, m.w + (s.r - 1))
+                    const h = Math.max(1, m.h + (s.r - 1))
+                    ctx.fillRect(Math.round(s.x - (w >> 1) + m.dx * s.r), Math.round(s.y - (h >> 1) + m.dy * s.r), w, h)
+                }
+                ctx.globalAlpha = 1
+            }
+            while (scorches.length && scorches[0].t >= SCORCH_TICKS) scorches.shift()
+        }
+
         const drawCivilians = () => {            for (const v of gs.civilians) {
                 const frame = Math.floor(v.walk / 5) % 2
                 ctx.drawImage(SP[`civ${v.id % 3}${frame}`], v.x + v.sdir[0] * v.soff - 5, v.y + v.sdir[1] * v.soff - 7)
@@ -815,6 +845,7 @@ const SmashTVGame = () => {
             drawExits()
             drawSpawns()
             drawStains() // #2044: the crowd paint dries on the studio floor, under everything
+            drawScorches() // #4722: the droid burns cool into the same floor, under everything
             drawCratesItems()
             if (gs.roomData.bonus) drawCivilians()
             drawEnemies()
@@ -1120,7 +1151,7 @@ const SmashTVGame = () => {
                     camX, boardW: roomPx(), gw: gs.roomData.gw, scale: zs, // #1973: pixel checks are camera-aware; #2521: gates read the live view scale
                 }),
                 gameTime: () => gs.tick / 60,
-                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t })), stains: stains.length }),
+                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t })), stains: stains.length, scorches: scorches.map((s) => ({ x: s.x, y: s.y, r: s.r, t: s.t, marks: s.set.length })) }),
             }
             exposeGame({
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
@@ -1134,7 +1165,7 @@ const SmashTVGame = () => {
                     floor = buildFloor(0, gs.seed)
                     demoAt = 0
                     parts.length = 0; pops.length = 0; evLog.length = 0
-                    gibs.length = 0; stains.length = 0; spawnCues.length = 0; bornFx.length = 0
+                    gibs.length = 0; stains.length = 0; scorches.length = 0; spawnCues.length = 0; bornFx.length = 0
                     held.clear(); bombEdge = false
                     shake = 0; flash = 0; toast = 0
                     glint[0] = glint[1] = 0

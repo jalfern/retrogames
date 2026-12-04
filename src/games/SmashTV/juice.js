@@ -101,6 +101,37 @@ export function goreSet(rng = Math.random) {
 // the stain a kill leaves on the studio floor: combo makes it a bigger pizza
 export const stainRadius = (combo) => 3 + Math.min(3, combo)
 
+// #4722 — the SCORCH a droid explosion leaves. The bonus crowd (organic) splats
+// red gore (#2044), but a machine wreck used to leave the studio floor bare: once
+// the 20-tick spark burst faded, a walkcam's kill site read as an unpainted grey
+// tile, breaking the one-material language of the room (every surface gets texture
+// + a burn, docs/ART.md §3). A scorch is that burn: charred core, a cooling cinder
+// ring, on the floor under the wreck. A pure function of an injectable rng (like
+// goreSet) so the Node harness pins shape, size and lifetime without a browser.
+export const SCORCH_TICKS = 96 // burn cools slower than gore dries — the floor keeps its scars
+// [dx, dy, w, h, col] relative to the wreck centre, in a ~±1 unit blob; the
+// kind weight (scorchSize) scales the layout so heavier droids burn bigger.
+const SCORCH_SHAPES = [
+    [0, 0, 3, 3, '#0c0910'], // charred core
+    [-1, 0, 1, 2, '#17111a'], // char spread
+    [1, 0, 1, 2, '#17111a'],
+    [0, -1, 2, 1, '#17111a'],
+    [0, 1, 2, 1, '#5a2410'], // warm base edge — the floor still smouldering
+]
+const SCORCH_CINDERS = ['#9a4418', '#7a3312', '#3a1608'] // spent emitters, hottest first
+export function scorchSet(rng = Math.random) {
+    const marks = SCORCH_SHAPES.map(([dx, dy, w, h, col]) => ({ dx, dy, w, h, col }))
+    const n = 3 + Math.floor(rng() * 3) // a seeded sprinkle of 3–5 cinders around the core
+    for (let i = 0; i < n; i++) {
+        const a = rng() * Math.PI * 2, d = 1 + rng() * 1.5
+        marks.push({ dx: Math.round(Math.cos(a) * d), dy: Math.round(Math.sin(a) * d), w: 1, h: 1, col: SCORCH_CINDERS[Math.floor(rng() * SCORCH_CINDERS.length)] })
+    }
+    return marks
+}
+// heavier droids scorch wider: walkcam/runner a smudge, turret/thrower a dish,
+// heavy/boss the full burn; a boss add sits between (bigger than a solo runner).
+export const scorchSize = (kind, bossAdd) => bossAdd ? 2 : kind === 'boss' ? 3 : kind === 'heavy' ? 3 : kind === 'turret' || kind === 'thrower' ? 2 : 1
+
 // #1978 — the smooth pan. The old camera recomputed camX = round(mid − CW/2) each
 // frame: a 1.2 px/tick walk made the world step 1,1,2,1,1,2 px — visible 1-px hops
 // (the hero appeared to stutter backwards every fifth tick). The pan law replaces
