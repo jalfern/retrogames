@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path'
 import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs } from '../src/games/PapersPleaseMin/rules.js'
 import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
-import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows } from '../src/games/PapersPleaseMin/layout.js'
+import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = join(HERE, '../src/games/PapersPleaseMin')
@@ -1532,6 +1532,34 @@ section('THE WALL FITS THE BOOTH (#410) — nothing hides, nothing is postage')
         const f = wallFit(worstDay, worstDay.rules.map((r) => RULES[r].text))
         ok(f.listsFit && f.listsClearScale && f.rulesClearScale, `the worst buildable day reaches y=${f.bottom} vs scale y=${SCALE.y} and strip y=${CHS - STRIP_H} — the wall hides its own evidence`)
         console.log(`  ..    worst buildable day: bottom y=${f.bottom}, scale box top y=${SCALE.y}, strip top y=${CHS - STRIP_H} — clear`)
+    }
+    // #4756 THE NOTICE IS PINNED ON THE WALL — the wanted sheet rides a kraft
+    // plate. The plate must contain every name and every mug it will ever
+    // print, stay clear of the door jamb (the wall's paint ends at x=250),
+    // and its pins must sit ABOVE the pixel probes' rects (bulletinPix's hl
+    // scan starts entries-12, wantedInk's at entries-10) so the enamel heads
+    // can never be mistaken for announcement ink. If the generator grows a
+    // longer name or the rows shift, this goes RED instead of the sheet
+    // half-bleeding off its own paper.
+    ok(NOTICE.x >= WALL.x + 60, 'the notice plate crowds the entry list column')
+    ok(NOTICE.x + NOTICE.w <= 248, `the notice plate reaches x=${NOTICE.x + NOTICE.w} — paper over the door jamb (the wall ends at 250)`)
+    ok(NOTICE.top >= 9, `notice top sits ${NOTICE.top}px above the lists label — the pins would enter the bulletinPix hl scan (entries-12)`)
+    {
+        let worstInk = 0
+        for (const seed of SEEDS) {
+            for (const day of genWeek(seed).days) {
+                const rulesT = day.rules.map((r) => RULES[r].text)
+                const n = noticeRect(day, rulesT)
+                ok(n.y >= 52 && n.y + n.h <= CHS - STRIP_H, `seed ${seed} day ${day.n}: the notice plate ${n.y}..${n.y + n.h} leaves the wall`)
+                const ink = Math.max(0, ...day.wanted.map((w) => (`${w.name} #${w.id}`).length)) * WALL.wantedSize * CHAR
+                worstInk = Math.max(worstInk, WALL.x + 114 + ink)
+                for (const row of bulletinRows(day, rulesT, false))
+                    if (row.mug) ok(row.mug.x - 1 >= n.x && row.mug.x + row.mug.w + 2 <= n.x + n.w && row.mug.y - 1 >= n.y,
+                        `seed ${seed} day ${day.n}: the bulletin mugshot walks off the notice plate`)
+            }
+        }
+        ok(worstInk <= NOTICE.x + NOTICE.w - 4, `worst wanted label reaches x=${worstInk} — ink past the notice paper (≤${NOTICE.x + NOTICE.w - 4})`)
+        console.log(`  ..    notice plate x=${NOTICE.x}..${NOTICE.x + NOTICE.w}; worst ink x=${worstInk} — every name, every mug, tacked on the paper`)
     }
 }
 

@@ -1379,7 +1379,7 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
     const weekEntrants = new Set(wk.days.flatMap((d) => d.queue.filter((a) => a.person.passport).map((a) => a.person.passport.name)))
     const seenNames = new Set()
     let dupAcrossDays = 0, framed = 0, offPlanRows = 0, totalRows = 0
-    let ink3 = -1, ink5 = -1
+    let ink3 = -1, ink5 = -1, np = null
     for (let d = 1; d <= 7; d++) {
         // #2145 morning-veil fix: the bulletin's upper rows sit under the day
         // banner's dark overlay; the fixed 200ms wait caught CI's slower tick
@@ -1401,7 +1401,7 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
                 seenNames.add(w.name)
                 if (weekEntrants.has(w.name)) framed++
             })
-            if (nodeRows.length === 3 && ink3 < 0) ink3 = Math.max(sheet.ink, (await settledWantedInk()).ink)
+            if (nodeRows.length === 3 && ink3 < 0) { ink3 = Math.max(sheet.ink, (await settledWantedInk()).ink); np = await page.evaluate(() => window.__ppTest.noticePix()) }
             if (nodeRows.length === 5) ink5 = Math.max(ink5, sheet.ink, (await settledWantedInk()).ink)
         } else {
             r.check(`day ${d} sheet read live`, false, JSON.stringify({ got: sheet.day, rows: sheet.wanted.length }))
@@ -1413,6 +1413,7 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
     r.check('no name repeats across the live week\'s walls — the bulletin reads lived-in', dupAcrossDays === 0, `${dupAcrossDays}`)
     r.check('no wall row names anyone standing in the line this week', framed === 0, `${framed}`)
     r.check(`the five-row bulletin paints more sheet than the three-row day (${ink5} > ${ink3})`, ink5 > ink3 && ink5 > 0, `${ink5}/${ink3}`)
+    r.check(`#4756 the wanted sheet rides a pinned kraft notice (${np && np.field} paper px, ${np && np.pin} enamel px on the pins)`, !!np && np.field > 3000 && np.pin > 12, JSON.stringify(np))
     await wait(1100)
     await page.keyboard.press('a') // leave the week-end screen
 }

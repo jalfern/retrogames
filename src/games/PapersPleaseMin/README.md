@@ -1177,3 +1177,27 @@ different KIND of week:
   #232c40 counts in the plate interior (>20k px) and darker-than-void pixels in
   the drop band below the bottom edge (>100 px). The pre-fix plate counts zero
   on both, so a reverted paint goes red at the gate.
+
+## #4756 — the notice pinned up (#4756 art pass, gap #4 of #4750)
+
+- The wanted sheet used to be text stencilled straight on the wallpaper and
+  the mug frames floated as bare UI boxes. It is now a notice: a kraft paper
+  plate (#c9bf9d, edge #8a7a5c, drop shadow) carrying the header, a printed
+  rule under it, the rows and the mug, pinned at its top corners with two red
+  enamel pushpins — the booth's tacked-paper vocabulary, all code-generated.
+  The rows print dark maroon (#5c1710) on the paper: at the
+  10px row size that beats the old bright wallRed-on-coal contrast, so the
+  #1908 readability law holds harder than before. The two-space row indent is
+  gone — names hang flush on the paper — and the header rides centered on the
+  plate, clear of both pins; the longest name pair the wall can
+  print (`DRAGAN LAGODA #7146`, 19 chars) keeps 6px of paper margin.
+  ARC_HL semantics, verdicts, hashes and every replay pin untouched; the pins
+  sit above the probe rects (lowest pin pixel entries-13, hl scan starts
+  entries-12, wantedInk starts entries-10).
+- Geometry lives in `layout.js` (`NOTICE`, `noticeRect`). `paperscheck` re-pins
+  a fit sweep over every seed/day: the plate contains every name's ink
+  (x ≤ 242) and every mug, never reaches the door jamb (250), and never leaves
+  the wall. `wantedInk` gained the maroon-on-kraft family (warm-dark reds,
+  rr < 175) next to the legacy bright-red cover; `papersplay` pins the plate
+  live — exact-field px in the header window (>3000) and enamel px on the
+  pin heads (>12). A reverted paint goes red at the gate.

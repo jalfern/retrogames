@@ -111,6 +111,25 @@ export const STAMP = { x: 506, y: 110 }
 // mouth multi-pixel, so the wall photo carries detail like the original's.
 export const ARC_MUG = { w: 26, h: 26, s: 0.44, oy: -13 }
 export const ARC_HL = '#ff3b30'
+
+// #4756 THE NOTICE PINNED UP — the wanted sheet is not text stencilled on
+// the wall: it is paper tacked to it (#4750 critique #4 — the mug frames
+// read as bare UI boxes). One kraft notice plate carries the header, the
+// rows and the mug, with a drop shadow and two red enamel pins at its top
+// corners. Fixed rect 120..246 — clear of the door jamb seam at 250; the
+// ink margin is law (paperscheck: worst name pair `DRAGAN LAGODA #7146`
+// = 19 chars = 114px lands x=240 ≤ 242), so the sheet can never bleed past
+// its own paper. Rows print dark maroon on the kraft — #1908's readability
+// law still holds, better against the plate than the coal wall ever gave.
+// ARC_HL semantics are untouched, and the pins sit ABOVE the probe rects:
+// bulletinPix's hl scan starts entries-12, wantedInk's at entries-10, the
+// lowest pin pixel is entries-13.
+export const NOTICE = { x: 120, w: 126, top: 9, bot: 4, field: '#c9bf9d', edge: '#8a7a5c', ink: '#5c1710', rule: '#8f7f60', pin: '#c1271d', pinHi: '#ea8074', pinLo: '#7a120b' }
+export function noticeRect(day, ruleTexts) {
+    const r = wallRows(day, ruleTexts)
+    const y = r.listsY - NOTICE.top
+    return { x: NOTICE.x, y, w: NOTICE.w, h: r.wantedEnd + NOTICE.bot - y }
+}
 // #1988 DENY AFTERSHOCK — the original lingers when a familiar face is taken:
 // the seized argue line prints under the DENIED stamp while the #2021 pin
 // holds. The zone clears the rotated stamp's lowest stroke (global y ≤ 147 at
