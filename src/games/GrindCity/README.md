@@ -5920,3 +5920,63 @@ Honest gaps left:
 - `#4769` still AWAITING — the over-card habit recap could name the survived
   words ("KERRY — stared") once the attract learns to speak; inherits that
   answer, and dwells already carry the evidence.
+
+## WRECKAGE READER (#3941 slice 102)
+
+Slice 101 named the KEY that failed — but five lost words apologized exactly
+like fifty. An exact count from dead bytes would be a lie: garbage keeps at
+least what it shows and rarely all it held (a torn tail swallows entries whole).
+What IS honest is the salvage — a torn JSON corpse still spells some of its
+keys, and naming those is reading, not guessing. So under the apology the park
+recites what its own wreckage still says:
+
+`THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL+2`
+
+— at most THREE names, habits-first across stores, deduped, `+N` for the
+still-hidden rest. A corpse that shows no complete name prints no whisper.
+
+**The rules that keep it honest** (all in `index.jsx` — park.js and habit.js
+byte-untouched, flights byte-identical):
+
+- `wreckage(raw)` **refuses parsable bytes** (`JSON.parse` succeeds → `[]`).
+  Bytes that parse answer for themselves; a living store is never scanned and
+  its words are never read aloud as lost (survivors are never mourned — the
+  slice-101 doctrine, now extended to the whisper).
+- Only complete `"WORD":` key shapes count: uppercase, 3–12 characters.
+  A truncated key (`"TO`) is unknowable; lowercase and unquoted prose name
+  nobody. The regex never runs against anything but dead bytes anyway — the
+  boot gates every scan on its OWN store's `storeLost` verdict, and the v1
+  elder is scanned only when v2 was absent (the exact strings judged).
+- **Zero new storage reads** — the scan reads the raw strings already in the
+  cabinet's hand; the boot's three-getItem budget is untouched.
+- The whisper rides the apology's ONE flash: attached on the same guarded line
+  (`res.amnesia` and `res.wreckage` set together), consumed once, cleared
+  exactly twice (consume + total forgetting). No apology, no echo; chosen
+  forgetting reads nobody's wreckage.
+- `AMNESIA_COPY` is untouched — exactly three grief lines. An echo is naming,
+  not grief; the whisper is its own pinned template, `THE WRECKAGE STILL
+  SAYS: `, occurring once in the cab.
+
+**Proved:** 843 laws (3 new SLICE102: salvage honesty run on the LIVE
+`wreckage()` rebuilt from this module string — STATE note 1, scan what ships —
+11 behaviour cases incl. parsable-refusal, truncation, lowercase, prose,
+stutter and the dangling quote (the live browser caught `"GRAB"` without a
+colon and the law now carries the case); echo doctrine over 10 boot combos
+incl. cross-store dedupe and the `+N` cap; vocabulary/voice/lifecycle with the
+slice-100 consume + forget-first pins RE-GROUNDED to the shared guarded line);
+mutants 330→338 all caught (echolive, echodead, echotrun, echolower, echodup,
+echonocap, echogate, echostale). Live proof (throwaway /tmp script, 6 boots):
+fresh silent / habits wreckage names HABITS + `KERRY, TOE` / dwells names
+STARES / twins merge habits-first with the cap / colon-less and spelling
+corpses whisper nothing; every second card silent; zero page errors.
+
+Honest gaps left:
+- The whisper names what the bytes still spell, not what was lost — `+N` says
+  "at least N more lived here" and never "exactly". A full count would want
+  the write-time mirror (store the word-count WITH the store) — a redundant
+  second truth per save; parked until a second store wants it too.
+- The cap (three names, `+N`) is HUD arithmetic, not memory: a long-in-the-tooth
+  regular with thirty habits sees three and a number. The recap card is the
+  natural place for the full salvaged list — parked with `#4769` (the attract
+  speaking is the same open question).
+- `#4769` still AWAITING — inherits unchanged; dwells already carry the evidence.
