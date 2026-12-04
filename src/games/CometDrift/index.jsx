@@ -63,6 +63,24 @@ export default function CometDrift() {
     const [attractUi, setAttractUi] = useState(true)
     const keysRef = useRef({})
     const tapRef = useRef(null)
+    const relayoutRef = useRef(null)
+
+    // #4825 (QA): dock the drawable area below the fixed 124px side rails
+    // (GameChrome) so the race HUD never sits under them. Kept in state so
+    // the host's padding tracks the matchMedia flip without a reload.
+    const [railInset, setRailInset] = useState(() =>
+        typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 1200px)')?.matches ? 124 : 0)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia('(min-width: 1200px)')
+        const on = (e) => setRailInset(e.matches ? 124 : 0)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
+
+    // re-fit after the rails dock (the host border-box is unchanged, so the
+    // ResizeObserver never fires) — padding is pure style, geometry is not.
+    useEffect(() => { relayoutRef.current?.() }, [railInset])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
 
@@ -96,7 +114,11 @@ export default function CometDrift() {
             // (POS badge, LAP plate, minimap) clears the chrome instead of
             // hiding behind it.
             const padTop = parseFloat(getComputedStyle(host).paddingTop) || 0
-            const contentW = r.width
+            // #4825 (QA): the side rails are fixed chrome at >=1200px; dock
+            // the drawable area so canvas/HUD never sit under them.
+            const padL = parseFloat(getComputedStyle(host).paddingLeft) || 0
+            const padR = parseFloat(getComputedStyle(host).paddingRight) || 0
+            const contentW = Math.max(1, r.width - padL - padR)
             const contentH = Math.max(1, r.height - padTop)
             const aspect = contentW / contentH
             if (aspect >= 1) {
@@ -127,6 +149,7 @@ export default function CometDrift() {
             canvas.style.height = `${Math.floor(H * sc)}px`
         }
         relayout()
+        relayoutRef.current = relayout
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => relayout()) : null
         if (ro) ro.observe(host)
         const onWinResize = () => relayout()
@@ -1503,7 +1526,7 @@ export default function CometDrift() {
     return (
         <div
             className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none"
-            style={{ paddingTop: 'calc(78px + var(--sat, 0px))' }}
+            style={{ paddingTop: 'calc(78px + var(--sat, 0px))', paddingLeft: railInset, paddingRight: railInset }}
             onPointerDown={(e) => tapRef.current && tapRef.current(e)}
         >
             <canvas ref={canvasRef} data-fit="source" width={LAND_W_MAX} height={LAND_H} className="block" style={{ imageRendering: 'pixelated', touchAction: 'none' }} />
