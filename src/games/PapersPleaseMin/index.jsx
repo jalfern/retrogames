@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, CHAR, DRAG, wallRows, bulletinRows } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, CHAR, DRAG, fitScale, wallRows, bulletinRows } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -1161,7 +1161,10 @@ const PapersPleaseMinGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const s = Math.min(r.width / CW, r.height / CHS)
+            // #4750 fit BETWEEN the arcade rails — the woodgrain boards sit over
+            // the stage at ≥1200px; measuring the whole stage buried the wall's
+            // first glyph column under the left board (paperscheck pins the law).
+            const s = fitScale(r.width, r.height)
             canvas.style.width = `${CW * s}px`
             canvas.style.height = `${CHS * s}px`
         }
