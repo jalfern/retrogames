@@ -271,6 +271,12 @@ const Bob = () => {
             const belly = i === 0 ? '#c9f5a8' : '#c8ecff'
             const stepF = p.moving ? Math.floor(gs.tick / 6) % 2 : 0
             const fly = !p.onGround
+            // dark contour (#4705): inflate each mass 1 px in the body's own
+            // darkened hue so the hero lifts off the stage and every actor
+            // shares one stroke language (docs/ART.md rubric 1 + 4)
+            ctx.fillStyle = i === 0 ? '#1e5c22' : '#1e4a78'
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, 7.4, 8, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(p.x + p.dir * 2, p.y - 6, 5.6, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = body
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 6.4, 7, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = belly
@@ -319,6 +325,8 @@ const Bob = () => {
             const blinkA = e.angry && (gs.tick >> 2) % 2 === 0
             if (e.state === 'trap') return
             if (e.kind === 'boss') {
+                ctx.fillStyle = '#3a1f56'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y, 16, 14, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#ff7fd0' : '#8f4fc8'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y, 15, 13, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#5f2f90'
@@ -335,6 +343,8 @@ const Bob = () => {
                 return
             }
             if (e.snail) {
+                ctx.fillStyle = '#5a4a1e'
+                ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#e0c878'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#a8842f'
@@ -347,6 +357,8 @@ const Bob = () => {
                 return
             }
             if (e.kind === 'pulppul') {
+                ctx.fillStyle = '#9c3f72'
+                ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#ffd0e8' : '#ff8fc8'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = 'rgba(255,255,255,0.7)'
@@ -360,10 +372,13 @@ const Bob = () => {
                 return
             }
             if (e.kind === 'tongling') {
+                ctx.fillStyle = '#1d3f6e'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y, 9, 6.6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(e.x + e.dir * 7, e.y - 2, 5, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#8fc8ff' : '#3f7fd0'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y, 8, 5.6, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#8fc8ff' : '#3f7fd0'
-                ctx.beginPath(); ctx.arc(e.x + e.dir * 7, e.y - 2, 4, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(e.x + e.dir * 7, e.y - 2, 4, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#dfe8ff'
                 ctx.fillRect(e.x + e.dir * 9 - 1, e.y - 2, 3, 1.6)
                 ctx.fillStyle = '#fff'
@@ -381,6 +396,9 @@ const Bob = () => {
                 // body, waddling feet, and a key that keeps winding on the side
                 const stepF = Math.floor(gs.tick / 6 + e.id) % 2
                 const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
+                ctx.fillStyle = '#46612c'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 3 + bobY * 0.4, 5.6, 4.4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(e.x, e.y - 3.4 + bobY, 6.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#b8d878' : '#8fb85f'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 3 + bobY * 0.4, 4.6, 3.4, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#d8ee9f' : '#b8d878'
@@ -400,6 +418,8 @@ const Bob = () => {
                 ctx.fillRect(kx - tw, ky - 0.6, tw * 2, 1.2)
                 return
             }
+            ctx.fillStyle = '#165c32'
+            ctx.beginPath(); ctx.ellipse(e.x, e.y, 8, 7, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = blinkA ? '#8fe07f' : '#3faf5f'
             ctx.beginPath(); ctx.ellipse(e.x, e.y, 7, 6, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#fff'
@@ -445,6 +465,8 @@ const Bob = () => {
             ctx.closePath(); ctx.fill()
         }
         const drawBlubba = (b) => {
+            ctx.fillStyle = '#141f4d'
+            ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = (gs.tick >> 3) % 2 === 0 ? '#5f8fff' : '#3f5fd0'
             ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = 'rgba(63,95,208,0.6)'
