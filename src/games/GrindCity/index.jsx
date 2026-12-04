@@ -48,6 +48,26 @@ const AMNESIA_COPY = {
     stares: 'SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES',
     both: 'SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY',
 }
+// #3941 slice 102 — WRECKAGE READER: the apology names the KEY; the wreckage
+// still says the WORDS. A torn JSON corpse keeps whatever its bytes still show
+// — complete `"WORD":` key shapes survive truncation, their counts rarely do.
+// wreckage() reads ONLY bytes storeLost already judged dead (parsable bytes
+// answer for themselves — a living store is never scanned and its words are
+// never read aloud), and only what is literally still in them: complete,
+// uppercase, 3–12 characters. A truncated key (`"KE`) is unknowable and stays
+// silent; so does a corpse that shows nothing. Zero new storage reads — the
+// strings are already in the cabinet's hand. The cap lives at the merge: three
+// names on the card, `+N` for the rest the bytes still hold.
+const wreckage = (raw) => {
+    if (typeof raw !== 'string' || raw.trim() === '') return []
+    try { JSON.parse(raw); return [] } catch { /* dead bytes — read what they still say */ }
+    const names = []
+    const seen = new Set()
+    for (const m of raw.matchAll(/"([A-Z][A-Z0-9]{2,11})"\s*:/g)) {
+        if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]) }
+    }
+    return names
+}
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -531,6 +551,19 @@ const GrindCityGame = () => {
         const lostHabits = storeLost(rawH !== null ? rawH : rawH1)
         const lostStares = storeLost(rawD)
         let resetWarn = lostHabits && lostStares ? 'both' : lostHabits ? 'habits' : lostStares ? 'stares' : ''
+        // #3941 slice 102 — WRECKAGE READER: the apology's whisper. Only dead
+        // corpses are read (each its own judge-failed bytes — the v1 elder
+        // only when v2 was absent, the exact bytes storeLost saw); names merge
+        // habits-first across stores, dedupe, and three ride the card with `+N`
+        // for the still-hidden rest. Nothing readable, no line — an echo the
+        // bytes never showed would be a ghost, and the park does not invent grief.
+        const echoNames = [...new Set([
+            ...(lostHabits ? wreckage(rawH !== null ? rawH : rawH1) : []),
+            ...(lostStares ? wreckage(rawD) : []),
+        ])]
+        let resetEcho = echoNames.length
+            ? `THE WRECKAGE STILL SAYS: ${echoNames.slice(0, 3).join(', ')}${echoNames.length > 3 ? `+${echoNames.length - 3}` : ''}`
+            : ''
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -1354,7 +1387,9 @@ const GrindCityGame = () => {
             // #3941 slice 100 — the apology is per loss, not per card: the
             // first card this page carries the line, every later card is the
             // park behaving normally again on a fresh (if empty) memory.
-            if (resetWarn && res) { res.amnesia = resetWarn; resetWarn = '' }
+            // #3941 slice 102 — the whisper rides the apology: same guard, same
+            // consume; a card with no apology carries no echo.
+            if (resetWarn && res) { res.amnesia = resetWarn; res.wreckage = resetEcho; resetWarn = ''; resetEcho = '' }
             clearReplay()
             screenRef.current = 'over'
             setResult(res)
@@ -2952,7 +2987,10 @@ const GrindCityGame = () => {
                     // harness session has watched nothing.
                     // #3941 slice 100: chosen forgetting never apologizes —
                     // a pending amnesia line dies with the stores it named.
+                    // #3941 slice 102: and its whisper dies with them — chosen
+                    // forgetting reads nobody's wreckage.
                     resetWarn = ''
+                    resetEcho = ''
                     habitStore = {}; habitRetire = false
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
                     dwellStore = {}; flightSeen = null
@@ -3276,6 +3314,11 @@ const GrindCityGame = () => {
                             loss itself — habits, stares, or both. Survivors are
                             never mourned (AMNESIA_COPY is the whole vocabulary). */}
                         {result.amnesia && <div data-q="amnesia-flash" className="mt-2 text-xs font-black tracking-[0.18em] text-[#ff9de2] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{AMNESIA_COPY[result.amnesia]}</div>}
+                        {/* #3941 slice 102 — WRECKAGE READER: under the apology,
+                            the names the dead bytes still show. Whispered (smaller,
+                            amber), never alone (rides the apology), never a ghost
+                            (only literally-readable keys). */}
+                        {result.wreckage && <div data-q="wreckage-flash" className="mt-1 text-[10px] font-black tracking-[0.18em] text-[#ffd47d] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">{result.wreckage}</div>}
                         {result.allTime && <div className="mt-2 text-lg font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse">NEW ALL-TIME LINE</div>}
                         {/* #3941 slice 6 — race card: the rival's facts as of the
                             tick your run ended + the verdict law's one verdict. */}

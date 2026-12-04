@@ -72,7 +72,8 @@ if (MUTI > -1 && !MUT) {
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat',
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
-        'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat']
+        'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
+        'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -11853,7 +11854,7 @@ const WORDS62 = {
     const calls100 = (cab100.match(/storeLost\(/g) || []).length
     const declare100 = (cab100.match(/let resetWarn/g) || []).length
     const raise100 = (cab100.match(/let resetWarn = lostHabits && lostStares \? 'both' : lostHabits \? 'habits' : lostStares \? 'stares' : ''/g) || []).length
-    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = resetWarn; resetWarn = '' \}/g) || []).length
+    const consume100 = (cab100.match(/if \(resetWarn && res\) \{ res\.amnesia = resetWarn; res\.wreckage = resetEcho; resetWarn = ''; resetEcho = '' \}/g) || []).length // slice 102 re-ground: the same guarded line now carries the whisper too — no echo walks without its apology
     const clears100 = (cab100.match(/resetWarn = ''/g) || []).length
     const flags100 = (cab100.match(/const lost(Habits|Stares) = storeLost\(/g) || []).length
     const flash100 = (cab100.match(/data-q="amnesia-flash"/g) || []).length
@@ -11865,7 +11866,7 @@ const WORDS62 = {
     // (4) chosen silence and the one-shot order: total forgetting clears the
     // flag BEFORE the stores go (the apology dies with the memory it named);
     // consumption attaches the line BEFORE the card renders.
-    const forgetFirst100 = cab100.indexOf('resetWarn = \'\'\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = \'\'\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)')
+    const forgetFirst100 = cab100.indexOf('resetWarn = \'\'\n                    resetEcho = \'\'\n                    habitStore = {}') > -1 && cab100.indexOf('resetWarn = \'\'\n                    resetEcho = \'\'\n                    habitStore = {}') < cab100.indexOf('removeItem(HABIT_KEY)') // slice 102 re-ground: the whisper dies with its flag, still before the stores go
     const cardOrder100 = cab100.indexOf('res.amnesia = resetWarn') > -1 && cab100.indexOf('res.amnesia = resetWarn') < cab100.indexOf('setResult(res)')
     const bootWarn = (rawH, rawH1, rawD) => { const h = HB100.storeLost(rawH !== null ? rawH : rawH1); const d = HB100.storeLost(rawD); return h && d ? 'both' : h ? 'habits' : d ? 'stares' : '' }
     const story100 = bootWarn(null, null, null) === ''
@@ -11978,6 +11979,133 @@ const WORDS62 = {
         && !/localStorage|window\.|document\.|Date\./.test(hbRaw101)
     ok('#3941 slice 101 the naming stays in the cab: park.js quotes neither the apology nor the map nor the per-key flags (pure seed + ride math again — the scope arithmetic is cab doctrine, the physics byte-quiet), and habit.js stays free of stores, clocks and vocabulary — the desk hands over raw bytes and the judge keeps its voice',
         voice101, `voice=${voice101}`)
+}
+
+// ── #3941 slice 102 — WRECKAGE READER ───────────────────────────────────────
+// Slice 101 named the KEY that failed; the park still mourned five lost words
+// exactly like fifty. An exact count from dead bytes would be a lie (garbage
+// keeps at least what it shows, rarely all it held) — but complete `"WORD":`
+// key shapes DO survive truncation, and naming THOSE is honesty: the card may
+// recite only what the corpse's own bytes still spell. Three laws: (1) salvage
+// honesty — the LIVE wreckage() rebuilt from this slice's module string (STATE
+// note 1: scan what ships, never the pre-plant raw) reads nothing from bytes
+// that parse, nothing lowercase, nothing unquoted, nothing truncated, and
+// dedupes; (2) the echo line — boot doctrine reimplemented over the live scan:
+// corpses only, gates by the loss flags, habits-first merge, three names + `+N`,
+// zero new storage reads, the prefix pinned verbatim exactly once; (3) voice &
+// lifecycle — AMNESIA_COPY stays the untouched three-line vocabulary (the echo
+// is not grief-copy), park.js/habit.js never quote the wreckage, the echo
+// rides the apology's one guard and dies at both clears (consume, forget).
+// Mutants: echolive (parsable bytes are scanned too — survivors read aloud),
+// echodead (the park never reads its wreckage), echotrun (unquoted prose names
+// nobody becomes a key), echolower (case is not honoured), echodup (a name
+// printed twice is a stutter, not a ledger), echonocap (the cap lifts),
+// echogate (the echo walks without its apology), echostale (the flag survives
+// its consumption and haunts every later card).
+{
+    const cabRaw102 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const parkRaw102 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw102 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cab102 = MUT === 'echolive'
+        ? cabRaw102.replace('try { JSON.parse(raw); return [] } catch { /* dead bytes — read what they still say */ }', 'try { JSON.parse(raw) } catch { /* dead bytes — read what they still say */ }')
+        : MUT === 'echodead'
+            ? cabRaw102.replace('if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]) }', 'if (!seen.has(m[1])) { seen.add(m[1]) }')
+            : MUT === 'echotrun'
+                ? cabRaw102.replace('/"([A-Z][A-Z0-9]{2,11})"\\s*:/g', '/([A-Z][A-Z0-9]{2,11})\\s*:/g')
+                : MUT === 'echolower'
+                    ? cabRaw102.replace('/"([A-Z][A-Z0-9]{2,11})"\\s*:/g', '/"([A-Za-z][A-Za-z0-9]{2,11})"\\s*:/g')
+                    : MUT === 'echodup'
+                        ? cabRaw102.replace('if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]) }', 'seen.add(m[1]); names.push(m[1])')
+                        : MUT === 'echonocap'
+                            ? cabRaw102.replace('echoNames.slice(0, 3)', 'echoNames.slice(0, 99)')
+                            : MUT === 'echogate'
+                                ? cabRaw102.replace("if (resetWarn && res) { res.amnesia = resetWarn; res.wreckage = resetEcho; resetWarn = ''; resetEcho = '' }", 'if (res) { res.amnesia = resetWarn; res.wreckage = resetEcho; resetWarn = \'\'; resetEcho = \'\' }')
+                                : MUT === 'echostale'
+                                    ? cabRaw102.replace("res.wreckage = resetEcho; resetWarn = ''; resetEcho = ''", "res.wreckage = resetEcho; resetWarn = ''")
+                                    : cabRaw102
+    // Rebuild the LIVE salvage scan from THIS string — behaviour mutants must
+    // bend the law, not just the pin (a missing/broken function throws red).
+    const wSrc102 = (cab102.match(/const wreckage = \(raw\) => \{([\s\S]*?)\n\}/) || [, null])[1]
+    const wLive102 = wSrc102 === null ? () => { throw new Error('wreckage gone') } : new Function('raw', wSrc102)
+    // (1) salvage honesty, on the live scanner:
+    // — bytes that parse ANSWER for themselves: never scanned (a living store's
+    //   words are survivors, and survivors are never read aloud as lost);
+    // — only complete, uppercase, quoted-and-coloned keys are names; lowercase,
+    //   unquoted prose, truncated keys (`"TO`), 2-char stubs and >12-char
+    //   runs are unknowable and stay silent; a name printed twice is a stutter.
+    const pinRe102 = (cab102.match(/raw\.matchAll\(\s*\/"?\(\[A-Z\]\[A-Z0-9\]\{2,11\}\)"?\\s\*\:\//g) || []).length
+    const cases102 = [
+        ['parsable store stays silent', '{"KERRY":12,"TOE":3}', []],
+        ['blank stays silent', '   ', []],
+        ['non-string stays silent', 7, []],
+        ['torn corpse says its names', '{"KERRY":12,"TOE":3,', ['KERRY', 'TOE']],
+        ['a truncated key is unknowable', '{"KERRY":1,"TO', ['KERRY']],
+        ['lowercase is not a name', '{"kerry":1', []],
+        ['prose names nobody', 'THE PARK DIED: KERRY', []],
+        ['two letters is a stub', '{"KE":1', []],
+        ['sixteen letters is not a word', '{"ABCDEFGHIJKLMNOP":1', []],
+        ['a ledger never stutters', '{"AAA":1,"AAA":2,', ['AAA']],
+    ]
+    let salv102 = true
+    for (const [what, raw, want] of cases102) {
+        let got
+        try { got = JSON.stringify(wLive102(raw)) } catch { salv102 = false; continue }
+        if (got !== JSON.stringify(want)) { salv102 = false; console.log(`  salvage lie (${what}): raw=${JSON.stringify(raw)} got=${got} want=${JSON.stringify(want)}`) }
+    }
+    ok('#3941 slice 102 salvage is honest — run on the LIVE wreckage() rebuilt from this module (not the pre-plant raw): bytes that PARSE are never scanned (a living store is never read aloud), only complete "WORD": key shapes are names — lowercase, unquoted prose, truncated keys, 2-char stubs and 13+-char runs stay silent, and a duplicate key is named once (' + cases102.length + ' cases) — honest=' + salv102 + ' pin=' + (pinRe102 === 1 ? 'verbatim' : pinRe102),
+        salv102 && pinRe102 === 1, `salv=${salv102} pin=${pinRe102}`)
+    // (2) the echo line: boot doctrine over the live scan — corpses only (each
+    // gate on its OWN loss flag, v1 only when v2 was absent — the very bytes
+    // storeLost judged), habits-first merge deduped ACROSS stores, three names
+    // ride with `+N` for the still-hidden rest, nothing readable prints nothing.
+    // Zero new storage reads: the scan never touches a store, only strings.
+    const echoOf102 = (rh, rh1, rd) => {
+        const h = storeLost(rh !== null ? rh : rh1)
+        const d = storeLost(rd)
+        const names = [...new Set([...(h ? wLive102(rh !== null ? rh : rh1) : []), ...(d ? wLive102(rd) : [])])]
+        return names.length ? 'THE WRECKAGE STILL SAYS: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? '+' + (names.length - 3) : '') : ''
+    }
+    const CORPSE5 = '{"KERRY":12,"TOE":3,"MANUAL":1,"GRAB":2,"PARK';
+    const grid102 = [
+        [null, null, null, ''],
+        ['{"KERRY":12}', null, '{"K":[2200,1]}', ''],
+        ['{"KERRY":12,"TOE":3,', null, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE'],
+        [CORPSE5, null, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL+1'],
+        [null, CORPSE5, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL+1'],
+        ['{"KERRY":1,', null, '{"STARED":9,', 'THE WRECKAGE STILL SAYS: KERRY, STARED'],
+        [CORPSE5, null, '{"STARED":1,"KERRY":2,', 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL+2'],
+        ['{"KERRY":1}', '{"STALE":4', null, ''],
+        ['   ', null, null, ''],
+        ['{"KERRY":12,"TOE":3,', null, '{"STARED":9', 'THE WRECKAGE STILL SAYS: KERRY, TOE, STARED'],
+    ]
+    let echo102 = true
+    for (const [rh, rh1, rd, want] of grid102) {
+        const got = echoOf102(rh, rh1, rd)
+        if (got !== want) { echo102 = false; console.log(`  echo lie: rh=${JSON.stringify(rh)} rh1=${JSON.stringify(rh1)} rd=${JSON.stringify(rd)} got=${JSON.stringify(got)} want=${JSON.stringify(want)}`) }
+    }
+    const reads102 = (wSrc102 || '').match(/getItem|localStorage/g) || []
+    const echoGatePin102 = (cab102.match(/lostHabits \? wreckage\(rawH !== null \? rawH : rawH1\) : \[\]/g) || []).length === 1
+        && (cab102.match(/lostStares \? wreckage\(rawD\) : \[\]/g) || []).length === 1
+        && (cab102.match(/echoNames\.slice\(0, 3\)/g) || []).length === 1
+        && (cab102.match(/echoNames\.length > 3 \? `\+\$\{echoNames\.length - 3\}` : ''/g) || []).length === 1
+    ok('#3941 slice 102 the whisper speaks honestly (' + grid102.length + ' boot cases on the live scan): only corpses are read — each store is scanned iff ITS OWN bytes failed (v1 elder only when v2 was absent, the exact strings storeLost judged), names merge habits-first and dedupe ACROSS stores, exactly three ride the card with `+N` for the still-hidden rest, a corpse that shows nothing prints nothing, and the scanner never touches storage (' + reads102.length + ' reads inside it — the raw bytes were already in hand) — echo=' + echo102 + ' gates=verbatim cap=verbatim reads=0',
+        echo102 && reads102.length === 0 && echoGatePin102, `echo=${echo102} reads=${reads102.length} gates=${echoGatePin102}`)
+    // (3) voice & lifecycle: the apology vocabulary rides untouched (an echo is
+    // not grief-copy — AMNESIA_COPY is still exactly three lines); park.js and
+    // habit.js never quote the wreckage; the echo is attached on the SAME
+    // guarded line as its apology (no echo walks alone) and its flag is cleared
+    // EXACTLY twice — once by the consumption, once by total forgetting.
+    const mapSrc102 = (cab102.match(/const AMNESIA_COPY = \{([\s\S]*?)\n\}/) || [, ''])[1]
+    const vocabQuiet102 = (cab102.match(/const AMNESIA_COPY/g) || []).length === 1
+        && (mapSrc102.match(/: '/g) || []).length === 3
+        && !/WRECKAGE|wreckage/.test(mapSrc102)
+    const prefixPin102 = (cab102.match(/THE WRECKAGE STILL SAYS: /g) || []).length === 1
+    const attachPin102 = (cab102.match(/if \(resetWarn && res\) \{ res\.amnesia = resetWarn; res\.wreckage = resetEcho; resetWarn = ''; resetEcho = '' \}/g) || []).length === 1
+    const echoClears102 = (cab102.match(/resetEcho = ''/g) || []).length
+    const voice102 = !/WRECKAGE|wreckage|resetEcho/i.test(parkRaw102) && !/WRECKAGE|wreckage|resetEcho/i.test(hbRaw102)
+    ok('#3941 slice 102 the whisper stays in the cab and on one card: AMNESIA_COPY rides untouched (ONE map, exactly THREE lines — an echo is naming, not grief, and never enters the vocabulary), the whisper prefix is pinned VERBATIM exactly once, park.js and habit.js quote neither the wreckage nor its flag (the physics stays byte-quiet), the echo is attached on the SAME guarded line as its apology (' + (attachPin102 ? 'together' : 'SPLIT — an echo could walk alone') + '), and the flag is cleared EXACTLY twice (' + echoClears102 + ') — vocab=' + vocabQuiet102 + ' prefix=1 voice=' + voice102 + ' clears=2',
+        vocabQuiet102 && prefixPin102 && attachPin102 && echoClears102 === 2 && voice102,
+        `vocab=${vocabQuiet102} prefix=${prefixPin102} attach=${attachPin102} clears=${echoClears102} voice=${voice102}`)
 }
 
 if (MUT) {
