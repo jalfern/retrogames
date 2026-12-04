@@ -98,6 +98,51 @@ export function goreSet(rng = Math.random) {
     })
 }
 
+// #4725 — TWO DEATH FAMILIES. The cabinet's gore was systemic: EVERY kill blew
+// the contestant apart, yet #2044 dressed only the bonus crowd — droid kills
+// popped the generic spark and the seat's own death left just a screen wash.
+// This stage completes the language by separating it: hardware does not bleed.
+// The machine family is steel + hot amber (the studio's own chrome and muzzle
+// colors) on a lighter, faster arc than gore — shards are plates and trim, not
+// meat. The two palettes must stay disjoint: the crowd's red pizza remains the
+// bonus round's identity, and steel never appears in a civ splat. The exports
+// are the law the harness pins — both families derive their sets FROM these
+// arrays, so a colour can never join one family without the other side seeing it.
+export const SHARD_TICKS = 30 // lighter than gore (34): plates skitter, then settle
+export const SHARD_GRAV = 0.19 // between sparks (0.18) and gore (0.22): they have mass, less of it
+export const LENS_COL = '#dff2ff' // the walkcam's cracked eye — the brightest chip on the floor
+export const GORE_COLS = ['#e8464a', '#c81f2f', '#a01824', '#f0e6d8']
+export const SHARD_COLS = ['#8d99b5', '#4a5568', '#b8c6dc', '#ffb04f', '#ffd23f', LENS_COL]
+
+// [w, h, col] — two chassis plates, a bright trim sliver, a limb stub, the hot
+// core glint, a spark streak, a trim dash. Multi-pixel law: never 1px (#2043).
+const SHARD_SHAPES = [
+    [2, 3, '#8d99b5'], // chassis plate, tall
+    [3, 2, '#4a5568'], // chassis plate, wide (the dark one)
+    [4, 1, '#b8c6dc'], // bright trim sliver
+    [1, 3, '#8d99b5'], // limb stub
+    [2, 2, '#ffb04f'], // hot core glint
+    [3, 1, '#ffd23f'], // spark streak
+    [2, 1, '#b8c6dc'], // trim dash
+]
+
+// The droid break-up set: seven plates, plus the walkcam's lens chip when the
+// dead kind carried a camera eye. Same bounded launch as gore (bounded speeds
+// law), flung a touch harder — a spring-loaded chassis.
+export function shardSet(rng = Math.random, lens = false) {
+    const out = SHARD_SHAPES.map(([w, h, col]) => {
+        const a = rng() * Math.PI * 2
+        const s = 1.0 + rng() * 2.0
+        return { vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.7, w, h, col, grav: SHARD_GRAV }
+    })
+    if (lens) {
+        const a = rng() * Math.PI * 2
+        const s = 1.4 + rng() * 1.6
+        out.push({ vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.9, w: 2, h: 2, col: LENS_COL, grav: SHARD_GRAV })
+    }
+    return out
+}
+
 // the stain a kill leaves on the studio floor: combo makes it a bigger pizza
 export const stainRadius = (combo) => 3 + Math.min(3, combo)
 

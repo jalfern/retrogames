@@ -26,7 +26,7 @@ import { buildSprites, buildFloor } from './art.js'
 import { wallCell, NEON_TOP, CHROME, borderRivet } from './walls.js'
 import { playerFrame, GUN, STOCK, gunPose } from './sprite.js'
 import { enemyFrame, CHARGE, TELEGRAPH, OUTLINE, bossMouth, ADD_TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
-import { muzzleFlash, casingCol, killShake, recoilKick, shutterPhase, SHUTTER_TICKS, shellKick, barrelHot, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_SETTLE } from './juice.js'
+import { muzzleFlash, casingCol, killShake, recoilKick, shutterPhase, SHUTTER_TICKS, shellKick, barrelHot, GLINT_TICKS, glintPhase, goreSet, shardSet, SHARD_TICKS, GORE_TICKS, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_SETTLE } from './juice.js'
 import { BAR, PIP, POWER_LABEL, ICON, bombReady, hiRoll, RACK_FLASH, respawnState, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } from './hud.js'
 import { fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, WHOOSH, ALERT, POWER_PING } from './audio.js'
 import { attractFrame, DIM } from './attract.js'
@@ -162,7 +162,20 @@ const SmashTVGame = () => {
                 else if (e.type === 'enemyHit') { audioController.playNoise(0.03, 0.05); burst(e.x || gs.player.x, e.y || gs.player.y, 3, '#ffd23f') }
                 else if (e.type === 'kill') {
                     audioController.playSweep(420, 90, 0.16, 'square', 0.07)
-                    burst(e.x, e.y, 9, e.kind === 'boss' ? '#ffd23f' : '#ff5d5d', e.kind === 'boss' ? 4 : 2.2)
+                    if (e.kind === 'boss') {
+                        burst(e.x, e.y, 9, '#ffd23f', 4)
+                    } else {
+                        // #4725: hardware does not bleed — the droid breaks into
+                        // steel plates on the spark line, and the walkcam skews
+                        // one glass lens chip (its eye). The host keeps his
+                        // pinned multi-explosion; the crowd keeps its red.
+                        burst(e.x, e.y, 9, '#b8c6dc', 2.2)
+                        audioController.playNoise(0.08, 0.12)
+                        audioController.playTone(70, 0.09, 'square', 0.05)
+                        if (e.kind === 'walkcam') audioController.playSweep(1500, 950, 0.06, 'triangle', 0.05)
+                        for (const g of shardSet(undefined, e.kind === 'walkcam')) gibs.push({ x: e.x, y: e.y, ...g, t: 0, fam: 'metal', life: SHARD_TICKS })
+                    }
+                    while (gibs.length > 48) gibs.shift()
                     shake = Math.max(shake, killShake(e.kind, e.bossAdd))
                     if (e.kind === 'boss') flash = 16
                     // #4722: a machine wreck burns the studio floor. The spark burst
@@ -178,7 +191,7 @@ const SmashTVGame = () => {
                     audioController.playSweep(300 + e.combo * 60, 90, 0.12, 'square', 0.06)
                     audioController.playNoise(0.1, 0.14)
                     audioController.playSweep(150, 55, 0.1, 'triangle', 0.08)
-                    for (const g of goreSet()) gibs.push({ x: e.x, y: e.y, ...g, t: 0 })
+                    for (const g of goreSet()) gibs.push({ x: e.x, y: e.y, ...g, t: 0, fam: 'red', life: GORE_TICKS })
                     stains.push({ x: e.x, y: e.y + 3, r: stainRadius(e.combo), t: 0 })
                     while (stains.length > 14) stains.shift()
                     if (e.combo === 5) say('THE CROWD GOES WILD!')
@@ -207,7 +220,19 @@ const SmashTVGame = () => {
                 }
                 else if (e.type === 'murmur') audioController.playFilteredNoise(MURMUR.dur, MURMUR.vol + MURMUR_SWELL * (e.hype || 0), MURMUR.freq + MURMUR_HYPE_FREQ * (e.hype || 0))
                 else if (e.type === 'alert') audioController.playTone(ALERT.freq, ALERT.dur, ALERT.type, ALERT.vol)
-                else if (e.type === 'death') { audioController.playDeath(); shake = 10; flash = 14; say(BARKS[Math.floor(Math.random() * BARKS.length)]) }
+                else if (e.type === 'death') {
+                    audioController.playDeath(); shake = 10; flash = 14
+                    // #4725: the contestant bursts like the crowd he gunned — the
+                    // cabinet blew its own star apart too. The seat stands at its
+                    // kill spot through the death freeze (the renderer skips dead
+                    // seats, so the gore IS the body leaving). Sim untouched: no
+                    // shield, no landing change — dress, not mercy.
+                    const seat = gs.players[e.pi || 0] || gs.player
+                    for (const g of goreSet()) gibs.push({ x: seat.x, y: seat.y, ...g, t: 0, fam: 'red', life: GORE_TICKS })
+                    stains.push({ x: seat.x, y: seat.y + 3, r: stainRadius(0), t: 0 })
+                    while (stains.length > 14) stains.shift()
+                    say(BARKS[Math.floor(Math.random() * BARKS.length)])
+                }
                 else if (e.type === 'respawn') {
                     audioController.playSweep(110, 440, 0.3, 'triangle', 0.07)
                     // #2507 item 2: the seat stepped off the door cell — flash
@@ -861,17 +886,19 @@ const SmashTVGame = () => {
             while (parts.length && parts[0].t >= 20) parts.shift()
             // #2044 gibs: multi-pixel shapes on a heavier arc than sparks,
             // snapped to the pixel grid (#2043's lesson — fractional fills
-            // anti-alias the gore away at 1× canvas resolution)
+            // anti-alias the gore away at 1× canvas resolution). #4725: the
+            // shard family flies its own shorter life (`life`), gore stays 34.
             for (const p of gibs) {
+                const life = p.life || GORE_TICKS
                 p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.t++
-                if (p.t < GORE_TICKS) {
+                if (p.t < life) {
                     ctx.fillStyle = p.col
-                    ctx.globalAlpha = 1 - p.t / GORE_TICKS
+                    ctx.globalAlpha = 1 - p.t / life
                     ctx.fillRect(Math.round(p.x), Math.round(p.y), p.w, p.h)
                     ctx.globalAlpha = 1
                 }
             }
-            while (gibs.length && gibs[0].t >= GORE_TICKS) gibs.shift()
+            for (let i = gibs.length - 1; i >= 0; i--) if (gibs[i].t >= (gibs[i].life || GORE_TICKS)) gibs.splice(i, 1)
             // #2507 item 2 — the landing beat. Where a dodged respawn came
             // down, a spawn-yellow ring of ticks closes in (the seat, seen) and
             // a low step thuds (heard, in the event handler); the body that
@@ -1151,7 +1178,7 @@ const SmashTVGame = () => {
                     camX, boardW: roomPx(), gw: gs.roomData.gw, scale: zs, // #1973: pixel checks are camera-aware; #2521: gates read the live view scale
                 }),
                 gameTime: () => gs.tick / 60,
-                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t })), stains: stains.length, scorches: scorches.map((s) => ({ x: s.x, y: s.y, r: s.r, t: s.t, marks: s.set.length })) }),
+                goreFx: () => ({ gibs: gibs.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, t: p.t })), stains: stains.length, scorches: scorches.map((s) => ({ x: s.x, y: s.y, r: s.r, t: s.t, marks: s.set.length })), metal: gibs.filter((p) => p.fam === 'metal').length, red: gibs.filter((p) => p.fam === 'red').length }),
             }
             exposeGame({
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
