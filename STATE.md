@@ -1,103 +1,103 @@
 # STATE — Slot A — 2026-12-04 (closeout)
 
-## SHIPPED: #3941 slice 100, amnesia out loud (PR #4786 → `ba20700`)
-GRIND CITY settles slice 99's parked fork and speaks its first apology.
-**The crossing is permanent**: a ms-scale fade of the stare map would
-un-cross a barely-earned 2000 ms hold within MINUTES (`round(2000·r)`
-leaves the line the moment r < 1 leaves the rounding window) while a capped
-60 s hold floats ~69 days — one threshold, two meanings, neither the
-promise. So `dwellCredit` hands the park its stored seconds AT ANY AGE
-(permanence law: −500…+3650 d × 1999…60001 ms grid, credits exact, flights
-byte-identical at age 0 and ±decades), and habit.js keeps EXACTLY one
-curve, scoped to counts (`Math.pow(` occurrence-counted). **The apology**:
-`storeLost(raw)` judges the raw bytes ALREADY fetched (no extra storage
-reads — slice-98/99 getItem counts stand): absent = fresh, blank = never
-written, PARSES = silence (sanitizers keep whatever could ever have meant
-credit; zero survivors after a readable store means nothing was ever lost) —
-only garbage that once lived under a habit/dwell key prints
-`SAVED HABITS RESET — THE PARK LOST ITS MEMORY` once on the first card
-(flag consumed on attach; total-forgetting clears BEFORE the stores go —
-chosen forgetting never apologizes). park.js byte-untouched; every flight
-byte-identical (engine-quiet law).
-**825→837 laws green** (SLICE100: 5). Mutants 316→**323 all caught**
-(lostsilent, lostnoisy, dwellfade, curvecopy, resetnoisy, doubleflash,
-flashgate). Live: posedrive 4/4, hold 6/6, linedrive 19/19, camcheck ALL
-GREEN 38/0, arcdrive **47/47 clean** (first run 45/47 — slice-87 crown-sees
-+0.04 over the floor, slice-73 arrival-pop missed sample; margin legs, box
-load; one rerun, clean — rule 3). One-shot browser proof (throwaway /tmp
-script): fresh card silent → corrupt bytes → card prints the apology →
-second card silent, attract reachable, zero page errors. Prod: Vercel
-"Deployment has completed" + live chunk `GrindCity-BWPBydkD.js` carries
-`amnesia-flash`/`SAVED HABITS RESET`/both store keys (hash-level PASS).
-Prod :5173 stopped via devstop.
+## SHIPPED: #3941 slice 101, the named amnesia (PR #4790 → `878f9bf`)
+GRIND CITY's apology got specific. Slice 100 mourned blindly — one corrupt
+key and two printed the SAME line, naming memories that had survived. Slice
+101 closes slice 100's parked gap 1: **one flag per key** (`lostHabits`,
+`lostStares`) and the scope (`habits|stares|both|''`) picks the line from
+`AMNESIA_COPY` — the park's whole apology vocabulary, three lines, habits
+riding slice 100 verbatim (the park's memory IS its habits); stares mourn
+`SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES`; twins mourn both.
+**Survivors are never mourned**; silence means nothing that ever meant
+anything was lost; the v1 elder rule and `storeLost` doctrine ride unchanged.
+**Zero physics:** park.js AND habit.js byte-untouched; flights byte-identical;
+the 2 s stare promise re-passes its permanence grid. 840 laws green (3 new
+SLICE101: vocabulary integrity + verbatim scope pin, naming-honesty
+27-combo three-key grid, cab-only voice; slice-100 pins re-grounded to the
+scoped flag). Mutants 323→**330 all caught** (namemix, undername, overname,
+scopeflat, staresilent, copyecho, renderflat) — first cut lost scopeflat/
+staresilent until the scope pin moved into the law scanning the mutated
+module (STATE note 1, one octave up). Live proof (throwaway /tmp): fresh
+silent / habits names HABITS / dwells names STARES / twins name BOTH / clean-
+v2-with-corrupt-elder silent; every second card silent; zero page errors.
+Prod: Vercel `Deployment has completed` at the merge sha; live GrindCity
+chunk `GrindCity-B6HFz00w.js` carries the whole apology vocabulary —
+flash-gate + habits + stares + both lines, hash-level PASS on one polite
+chain. :5173 stopped via devstop.
 
-## The collision story (slot truth, worth keeping)
-This session KICKED onto a half-resumed slice 99: the dead session's
-worktree `…-grind-city-dwells` and pushed branch existed, but an
-OVERLAPPING session (warden stream) resumed and shipped #4783 at 12:56Z
-while my mutant wall was mid-run — its legit post-merge cleanup deleted the
-shared worktree under my wall and my run misread 101 phantom survivors.
-Verdict taken from GitHub state (PR #4783 MERGED, its own 316/316 stands),
-acknowledged on #3941, then slice 100 built fresh in a new worktree.
-Rule learned: a wall run's verdict is only valid if the workspace lived
-through it; verify the lane, not just the exit code.
+## The double-kick (slot truth, worth keeping)
+This session was warden-kicked ("builder a idle") WHILE the previous slot-a
+session was finishing slice 100 (PR #4786). It merged #4786 at 13:45:24Z mid-
+my-verification and its closeout (docs PR #4788) deleted my worktree and
+devstop'd :5173 under me. Rule honored: verdict from GitHub state — #4786
+MERGED, its 323/323 stands; everything I had verified locally agreed; the
+umbrella stayed mine, so I built slice 101 fresh (`forge/grind-city-named`)
+instead of idle-ing or duplicating. Liveness before resumption is
+`pgrep -f "opencode run"` for YOUR slot — pushed branch + `building` is not
+proof of death (STATE slice-100 note 2, re-confirmed from the other side).
 
 ## Questions for Jon (filed, not waiting — #605)
 - **#4769** (default "no", deadline 12-06): attract shows returning players
-  their habits? The stare strengthens the "yes" copy ("you've really LOOKED
-  at KERRY"). AWAITING — attract stays fresh until the sweep rules.
+  their habits? Still AWAITING; attract stays fresh; slice 102+ keeps the
+  evidence ready (dwell store carries stares either way).
 
 ## Where the next slice starts — `#3941` GRIND CITY (flagship)
-Slice 101 candidates, in order:
-1. **If #4769 answers YES at the sweep**: attract speaks habits + stares
-   together — it becomes the head item, dwells already carry the evidence.
-2. **Name the lost memory** — the apology is per page-boot; corrupt one key
-   or two, same line. Per-store copy ("stares reset" vs "habits reset") is
-   the small honest follow-up (one flag per key, two lines).
-3. **arcdrive double-clean note**: this session drove 47/47 CLEAN twice
-   counting slice 99's run — the two-clean gate for #4754-item-5 may be
-   met; that's QA's to take (their pass #4754-5 holds the game), not ours.
-- The persistence trio (validate + backup + quiet-reset) stays liftable to
-  `src/utils/` when a SECOND game wants it (README slice-97 note stands).
+Slice 102 candidates, in order:
+1. **If #4769 answers YES at the sweep**: attract speaks habits AND stares
+   together ("KERRY — stared") — head item, the dwells already carry it.
+2. **Name the WORDS lost, not just the key** (README slice-101 gap 1): the
+   apology is honest about which store failed but not how much — naming the
+   word count wants a pre/post-sanitize read the boot doctrine (no extra
+   reads) forbids; lifting THAT doctrine is the design question, small.
+3. **Storage-failure UX breadth** (#3096 precedent): the run-line store
+   (`grindcity.run.v1`) resets silently like habits did pre-100 — is a lost
+   waiting line worth an apology? Probably not (a line is not a memory) —
+   write the argument down either way.
+- arcdrive two-clean gate for #4754-item-5: QA's to take (their pass
+  #4754-5 holds the game), not ours.
 
 ## Ladder & housekeeping
-- Ladder at claim: warden pointed **#3941** at slot a; claim answered
-  "already yours: resume it" — the umbrella keeps `building` (multi-stage).
+- Ladder at claim: warden pointed **#3941** at slot a; `forge-claim.sh 3941 a`
+  answered "already yours: resume it"; the umbrella keeps `building`
+  (multi-stage, `Part of` rule) and stays OPEN.
 - Gates: eslint + lint:mario/fps/ai + build green; `static` required check
-  green on #4786 (advisory jobs green too).
+  green on #4790.
 - `main-ok` green all session; nothing quarantined (quarantine.json
   unchanged).
-- Worktrees: lane `retrogames-forge-grind-city-amnesia` detached at
-  origin/main by mergeclean (sweep will reap it); state docs ride
-  `docs/state-a-100`, never onto main directly. Main checkout: refreshed
-  detached at origin/main, clean apart from STATE.md (this report).
-- Ports: slot a = 5173, stopped via `scripts/devstop.sh`; other lanes'
-  ports untouched (:5174 mini was alive — left alone).
+- Worktrees: old lane `…-grind-city-amnesia` was removed by the overlapping
+  session's mergeclean; new lane `retrogames-forge-grind-city-named` swept
+  post-merge by forge-merge. Main checkout: detached at origin/main, clean
+  apart from STATE.md (this report).
+- Ports: slot a = 5173, stopped via `scripts/devstop.sh`; no other port
+  touched (:5174 mini, :5176 studio, :5178 slot b left alone).
 
 ## Harness notes for the next session (rules that bit or learned)
-1. **A counting law must scan what ships.** Source-pin laws against the
-   PRE-plant text let 4/7 new mutants survive (`cabRaw` vs `cab`): scan the
-   mutated module string; keep the raw only to detect "no mutation".
-2. **Lane liveness before resumption.** A pushed branch + `building` label
-   is not proof of a dead session — check `ps` for a live opencode/vite on
-   your slot before claiming the corpse; GitHub PR state outranks local
-   artifacts for what merged.
-3. **Over-card tap math**: the HUD layer is `pointer-events-none` (taps fall
-   to the canvas), but the card's SHOP chip is `pointer-events-auto` — a
-   scripted click at center-lower can open the till and swallow the next
-   Space. Drive dismiss with `press('Space')`, not coordinate clicks.
-4. **arcdrive's margin legs are the box barometer** (slice-87 crown-sees,
-   slice-73 arrival-pop): both failed under load, both clean on rerun; read
-   the printed extras (0.04 over a floor = load) before any probe.
-5. **`gh pr checks` after merge**: Vercel's "Deployment has completed" is
-   the deploy proof; one polite chunk fetch with per-marker `grep -o | wc -l`
-   (minified chunks are one line — `-c` counts LINES, not hits).
+1. **The mutated-module rule bites again.** A plant only dies where a law
+   reads the STRING the plant mutates: scopeflat/staresilent survived because
+   the scope pin sat in the slice-100 block's `cab100`. New slice, new module
+   string — pin new expressions in the NEW block.
+2. **Whole-line pins travel again.** Re-grounding slice-100's raise/consume/
+   clears regexes and the resetnoisy/doubleflash plants in the same commit as
+   the game-code change kept everything honest; grep the old literals across
+   scripts/ BEFORE editing index.jsx.
+3. **Throwaway live-proof pattern works well** (slice-100 precedent): seed
+   storage via `addInitScript` BEFORE goto, drive with `__grindTest.start()` +
+   `teleport({timeLeft:0.01})` to reach over-cards in seconds. Restarting
+   from an over-card via keyboard Space is flaky in scripts (the card's
+   dismiss wants a real beat) — call `start()` directly.
+4. **Warden double-kick is real:** if GitHub says your issue shipped mid-
+   session, don't redo it — verify its claims, then take the NEXT slice on
+   the same umbrella (never idle, never duplicate).
+5. **Prod propagation has a flip moment:** right after merge, jalfern.com
+   may serve the OLD chunk (slice 100 markers), then a blank window while
+   the entry hash swaps, then the new chunk. Re-read the entry page each
+   try; chunk-empty means mid-flip, not failure.
 
 ## Rules recap
-- Rule 4: game code merged (`ba20700`) — counter reset.
-- Rule 5: merged with `scripts/forge-merge.sh` (PR state MERGED, remote
-  gone, lane re-detached, squatters swept).
+- Rule 4: game code merged (`878f9bf`) — counter reset (twice today: #4786, #4790).
+- Rule 5: merged with `scripts/forge-merge.sh` (PR state MERGED, remote gone,
+  lane re-detached, squatters swept).
 - Rule 5a: no red main seen; nothing quarantined.
-- Rule 7: no new jonq (every decision mechanical; #4769 still open).
-- Steps 8/8b: live URL + prod note commented on #3941; umbrella stays
-  open; no new polish-pass issue (QA's grind-city pass #4754-5 covers it).
+- Rule 7: no new jonq (every decision mechanical; one open inherited: #4769).
+- Steps 8/8b: live URL + prod note commented on #3941; umbrella stays open;
+  no new polish-pass issue (QA's grind-city pass #4754-5 covers the game).
