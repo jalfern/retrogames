@@ -19,6 +19,7 @@
 //                route re-wins with 3 seconds shaved at every checkpoint (slack)
 //                yet DIES at 4 — so the winning is load-bearing, not padding.
 
+import { readFileSync } from 'node:fs'
 import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
 import { plan } from '../src/games/OutRun/planner.js'
@@ -209,6 +210,20 @@ section('SCORE SANITY')
 {
     ok('score accumulates with distance travelled', RUN.score > 1000, `${RUN.score}`)
     ok('final score books the remaining-time bonus', RUN.score > 0 && Number.isFinite(RUN.score))
+}
+
+// ----------------------------------------- verge blooms (#4824, renderer art) ----
+{
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('VERGE bloom palette covers every stage theme (#4824)',
+        SCENES.every((s) => jsx.includes(s.name)),
+        SCENES.map((s) => s.name).filter((n) => !jsx.includes(n)).join(','))
+    ok('grassPoly paints seeded verge blooms hugging the road edge (#4824)',
+        /const vc = VERGE\[gs\.stage\.theme\.name\]/.test(jsx) && /spanY \/ 46/.test(jsx) && /dir \* \(2 \+ grand\(\)/.test(jsx))
+    ok('blooms are paint-only — no sim sprite added (#4824)', (() => {
+        const sec = jsx.slice(jsx.indexOf('const vc = VERGE'), jsx.indexOf('const drawScene'))
+        return sec.includes('ctx.fillRect') && !sec.includes('sprites')
+    })())
 }
 
 // --------------------------------------------------------------- mutants ----
