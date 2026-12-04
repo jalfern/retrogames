@@ -38,7 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
-import { loadHabit, habitEff, habitBank } from './habit.js'
+import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee } from './habit.js'
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -496,6 +496,17 @@ const GrindCityGame = () => {
             const srcH = rawH !== null ? JSON.parse(rawH) : rawH1 !== null ? JSON.parse(rawH1) : null
             if (srcH) { habitStore = loadHabit(srcH, Date.now()); habitRetire = rawH === null }
         } catch { /* no storage — every word reads fresh */ }
+        // #3941 slice 99 — THE STARE CREDIT, desk side: the seconds the player
+        // actually WATCHED each recap plate, { word: [heldMs, stamp] }. The park
+        // calls when a hold has become a stare; the desk only counts
+        // screen-time and persists it. Same reader policy as the habit store:
+        // junk drops words, never the store, and total forgetting takes it too.
+        const DWELL_KEY = 'grindcity.dwells.v1'
+        let dwellStore = {}
+        try {
+            const rawD = window.localStorage.getItem(DWELL_KEY)
+            if (rawD !== null) dwellStore = loadDwell(JSON.parse(rawD), Date.now())
+        } catch { /* no storage — every plate reads unwatched */ }
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -712,6 +723,9 @@ const GrindCityGame = () => {
         // and the over card. Same dwell/fly/kick grammar as the attract tour;
         // any key or tap lands it early (skip law), finishing shows the card.
         let flightStops = null, flightT = 0, flightTotal = 0, flightI = 0, flightKickT = 0, flightDwell = 1, flightLive = false, pendingFlight = null
+        // #3941 slice 99 — screen-milliseconds each word's plate has been held
+        // THIS flight (null when no flight owns the screen; {} while flying).
+        let flightSeen = null
         let flightBnd = null   // #3941 slice 82 / #4611 — the flight's own stop arrivals (inherited per-letter dwell)
         let flightDolly = 0   // #3941 slice 81 / #4587 — the recap flight breathes with the SAME dolly
         let flightScale = 1   // #4645 slice 97 — the recap flight breathes with its own per-stop ratio too
@@ -962,6 +976,9 @@ const GrindCityGame = () => {
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
+            // #3941 slice 99: but what the player WATCHED of a killed flight is
+            // already spent attention — commit it before the record goes.
+            commitDwell()
             pendingFlight = null; flightLive = false; flightStops = null
             // #3941 slice 63 — READ YOUR LEASE: a new run is a new lease —
             // announce where the word lives before the first trick.
@@ -1180,7 +1197,10 @@ const GrindCityGame = () => {
                 // #3941 slice 75 skip law: any key lands the recap flight and
                 // shows the card — the flight never swallows a key's usual job
                 // and never delays the score you already earned.
+                // #3941 slice 99: the seconds watched before the skip are real
+                // attention — they bank toward the stare.
                 flightLive = false
+                commitDwell()
                 finishOver()
                 return
             } else if (screenRef.current === 'over') {
@@ -1195,7 +1215,7 @@ const GrindCityGame = () => {
             if (pausedRef.current) return
             if (screenRef.current === 'attract') startGame(modeRef.current)
             else if (screenRef.current === 'replay') finishOver()
-            else if (screenRef.current === 'flight') { flightLive = false; finishOver() }   // slice 75 skip law, tap edition
+            else if (screenRef.current === 'flight') { flightLive = false; commitDwell(); finishOver() }   // slice 75 skip law, tap edition (slice 99: watched seconds commit on the way out)
             else if (screenRef.current === 'over') toAttract()
         }
         window.addEventListener('keydown', onKeyDown)
@@ -1296,6 +1316,7 @@ const GrindCityGame = () => {
             if (pendingFlight && pendingFlight.length >= 2) {
                 flightStops = pendingFlight; pendingFlight = null
                 flightT = 0; flightI = 0; flightKickT = KICK_T; flightDwell = 1; flightDolly = 0; flightScale = 1
+                flightSeen = {}   // #3941 slice 99 — this flight's attention tally starts empty
                 flightBnd = tourBoundsOf(flightStops)
                 flightTotal = tourTotalOf(flightStops)
                 flightLive = true
@@ -1310,6 +1331,20 @@ const GrindCityGame = () => {
             screenRef.current = 'over'
             setResult(res)
             setScreen('over')
+        }
+
+        // #3941 slice 99 — COMMIT THE ATTENTION SPENT: fold the flight's held
+        // screen-seconds into the desk store and persist. Idempotent — the FIRST
+        // exit from a flight (natural landing, skip key/tap, or a run-start
+        // kill) banks what was watched; later exits see a null tally and add
+        // nothing, so land-then-card can never double-count one viewing.
+        const commitDwell = () => {
+            if (!flightSeen) return
+            const seen = flightSeen
+            flightSeen = null
+            if (!Object.keys(seen).length) return
+            dwellSee(dwellStore, seen, Date.now())
+            try { window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)) } catch { /* no storage — the session remembers anyway */ }
         }
 
         const startReplay = () => {
@@ -1396,7 +1431,7 @@ const GrindCityGame = () => {
             // through it exactly once.
             const ord = recap.ridden.filter((k) => sim.letters[k])
             for (const k of Object.keys(sim.letters)) if (!ord.includes(k)) ord.push(k)
-            pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))
+            pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()), dwellCredit(dwellStore))
             // #3941 slice 97: this ride COMPLETES a look at every word it flew —
             // bank them for the NEXT ride's familiarity. Past banks already sit
             // in the counts; this ride's banks land after arming, so a flight
@@ -2127,8 +2162,24 @@ const GrindCityGame = () => {
             if (tour) {
                 if (flying) flightT += pdt84; else tourT += pdt84
                 const tNow = flying ? flightT : tourT
+                // #3941 slice 99 — measure the watching: every stop the crane has
+                // LANDED on accrues held screen-time for its word, capped at the
+                // stop's own hold (its dwell, plus the fly-out while the plate
+                // still fills the frame — attention transfers at the next
+                // landing). The tally is re-read from the clock each frame (not
+                // summed), so catch-up frames and frame-rate never inflate it;
+                // the landing frame counts the last stop's full dwell.
+                if (flying && flightSeen) {
+                    for (let fw = 0; fw < tN; fw++) {
+                        if (tNow < tBnd[fw]) break
+                        const wCap = fw < tN - 1 ? tTab[fw].dwell + TOUR_FLY : tTab[fw].dwell
+                        const wMs = Math.min(tNow - tBnd[fw], wCap)
+                        const kw = tTab[fw].word
+                        if (wMs > (flightSeen[kw] || 0)) flightSeen[kw] = wMs
+                    }
+                }
                 if (tNow >= tTot) {
-                    if (flying) { flightLive = false; finishOver() }
+                    if (flying) { flightLive = false; commitDwell(); finishOver() }
                     else tourLive = false
                 } else {
                     // #3941 slice 82 / #4611 — SEED DWELL: stops arrive on the
@@ -2869,8 +2920,12 @@ const GrindCityGame = () => {
                     // #3941 slice 98: total forgetting covers BOTH generations —
                     // the retired v1 key goes too, so a reset can never resurrect
                     // last month's familiarity.
+                    // #3941 slice 99: and the stare ledger goes with it — a
+                    // harness session has watched nothing.
                     habitStore = {}; habitRetire = false
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
+                    dwellStore = {}; flightSeen = null
+                    try { window.localStorage.removeItem(DWELL_KEY) } catch { /* nothing to forget */ }
                     try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to forget */ }
                     coachId = null; coachT = 0; coachBurn = {}
                     demoSeen = {}; demoLit = {}; demoId = null; demoT = 0; demoDoneV = false

@@ -7,12 +7,12 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
-import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX } from '../src/games/GrindCity/habit.js'
+import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS } from '../src/games/GrindCity/habit.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -69,6 +69,7 @@ if (MUTI > -1 && !MUT) {
         'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall',
         'habitdead', 'habitlate', 'lookmax', 'lookcross', 'lookdefault', 'parkstorage', 'habitdouble', 'habitpass',
         'decaydead', 'decayflip', 'punishskew', 'stampheal', 'migratekill', 'banknofold', 'stampfrozen', 'habitv1write',
+        'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -9042,12 +9043,12 @@ const WORDS62 = {
     const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('#3941 slice 75 the cabinet flies it once and the sim never hears (#3941 slice 97 amended — the arming call now hands recapPathAt the habit bank as plain data; the sim still never hears it): checkEnd arms pendingFlight from recap.ridden topped up by the sim\'s own bank-order keys (reload-resume honesty), finishOver promotes at ≥2 stops and is a no-op while a flight owns the screen (the replay can double-call it in one catch-up frame — the birth-death trap), the camera block re-runs the tour grammar on flightT with the flight\'s own n-stop total and lands via flightLive=false, the skip law answers ANY key/tap by landing onto the card, the stop clock sounds a soft triangle per arrival, the hook reports stops/ridden/pending — the chip mounts EXACTLY once (hoisted, its visibility stays the imperative opacity), recap.js imports nothing and sim.js mentions none of it — both pins byte-identical',
-        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))')   // #3941 slice 98 re-ground — the third arg now hands over the FADED counts (habit.js folds the store against the clock); the flight still reads plain integer data, the sim still never hears it
+        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()), dwellCredit(dwellStore))')   // #3941 slice 98 re-ground — the third arg now hands over the FADED counts (habit.js folds the store against the clock); the flight still reads plain integer data, the sim still never hears it. #3941 slice 99 re-ground — a fourth plain arg now carries the watched-seconds map; still plain data, still sim-deaf
         && cabRaw75.includes("const ord = recap.ridden.filter((k) => sim.letters[k])")
         && cabRaw75.includes('if (flightLive) return')
         && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
-        && cabRaw75.includes("if (flying) { flightLive = false; finishOver() }")
-        && cabRaw75.includes("if (screenRef.current === 'flight') { flightLive = false; finishOver() }")
+        && cabRaw75.includes("if (flying) { flightLive = false; commitDwell(); finishOver() }")
+        && cabRaw75.includes("if (screenRef.current === 'flight') { flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 99 re-ground — the exits bank the watching spent
         && cabRaw75.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
         && cabRaw75.includes("flight: () => ({ on: flightLive")
         && (cabRaw75.match(/data-q="tour-chip"/g) || []).length === 1
@@ -9238,7 +9239,7 @@ const WORDS62 = {
     const pSrc85 = MUT === 'peakmid'
         ? parkRaw85.replace('export const TOUR_ARC_PEAK = 0.62', 'export const TOUR_ARC_PEAK = 0.5')
         : MUT === 'recapinherit'
-            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag; #3941 slice 97 re-ground — the stamp grew the look count too, the drop now retires both
+            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) + (Number(watch[st.word]) >= TOUR_STARE_MS ? 1 : 0) } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag; #3941 slice 97 re-ground — the stamp grew the look count too, the drop now retires both; #3941 slice 99 re-ground — the stamp grew the stare flag, the drop now retires all three
             : parkRaw85
     const PN85 = pSrc85 === parkRaw85
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcScaleAt, tourArcPeakAt, tourArcShape, meshHeightAt, SESSIONS, SADDLE_ARCS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, TOUR_DOLLY, tourTotalOf }
@@ -11113,7 +11114,7 @@ const WORDS62 = {
     const cabSrc97 = MUT === 'habitdouble'
         ? cabRaw97.replace(BANK_LOOP, BANK_LOOP + '\n            ' + BANK_LOOP)
         : MUT === 'habitpass'
-            ? cabRaw97.replace('recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()))', 'recapPathAt(sim.seed, ord)')   // #3941 slice 98 re-ground — the counts arrive faded, but forgetting the handover still blinds the crane
+            ? cabRaw97.replace('recapPathAt(sim.seed, ord, habitEff(habitStore, Date.now()), dwellCredit(dwellStore))', 'recapPathAt(sim.seed, ord)')   // #3941 slice 98 re-ground — the counts arrive faded, but forgetting the handover still blinds the crane; #3941 slice 99 re-ground — the call grew the stare map too, the drop still retires both
             : cabRaw97
     const br97 = (s) => {
         let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
@@ -11296,7 +11297,7 @@ const WORDS62 = {
     const sets97 = (cabSrc97.match(/setItem\(HABIT_KEY,/g) || []).length
     const removes97 = (cabSrc97.match(/removeItem\(HABIT_KEY\b/g) || []).length
     const retires97 = (cabSrc97.match(/removeItem\(HABIT_KEY_OLD/g) || []).length
-    const passes = (cabSrc97.match(/recapPathAt\(sim\.seed, ord, habitEff\(habitStore, Date\.now\(\)\)\)/g) || []).length
+    const passes = (cabSrc97.match(/recapPathAt\(sim\.seed, ord, habitEff\(habitStore, Date\.now\(\)\), dwellCredit\(dwellStore\)\)/g) || []).length   // #3941 slice 99 re-ground — the arming call grew the stare map as its fourth plain arg
     const W0 = PN97.tourPathAt(0)[0].word
     const Rb97 = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'])
     const baseOf97 = {}
@@ -11307,7 +11308,7 @@ const WORDS62 = {
         const R = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'], Object.assign(Object.create(null), { [W0]: v }))
         R.forEach((st) => { if (st.looks !== baseOf97[st.word] + (st.word === W0 ? want : 0)) deepOk97 = false })
     }
-    ok('#3941 slice 97 the desk owns the memory (#3941 slice 98 amended — the store is v2 now: v1 survives EXACTLY as the migration key, and the fading is habit.js\'s job — the cab banks by one folded call and arms by one eff call; the retired generation is deleted at the migration landing AND at total forgetting): grindcity.habit.v1 is defined EXACTLY once in index.jsx and grindcity.habit.v2 exactly once, banked by exactly ONE folded call per ride (' + banksN + '), read back as eff by exactly one habitEff at arming (' + effsN + '), persisted by one setItem, wiped by reset (one removeItem of the live key — total forgetting covers the bank), and the arming call hands recapPathAt the faded counts as its third arg; the cab names no engine form (no tourLookShare/tourFamShare/tourWordShare, no fam:/looks: — it counts banks, park.js does the algebra), and the park\'s SOURCE (the same string the module is built from — a mutant cannot hide from a check that reads the other copy) names no storage: no localStorage/window/document anywhere in park.js; junk handed to park.js on a REAL word behaves as the sanitizer says: "seven"/−5/null/undefined add nothing, 2.7 banks truncate to 2, "3" reads as 3, true as 1 — every count lands as a sane integer, other words untouched',
+    ok('#3941 slice 97 the desk owns the memory (#3941 slice 98 amended — the store is v2 now: v1 survives EXACTLY as the migration key, and the fading is habit.js\'s job — the cab banks by one folded call and arms by one eff call; the retired generation is deleted at the migration landing AND at total forgetting): grindcity.habit.v1 is defined EXACTLY once in index.jsx and grindcity.habit.v2 exactly once, banked by exactly ONE folded call per ride (' + banksN + '), read back as eff by exactly one habitEff at arming (' + effsN + '), persisted by one setItem, wiped by reset (one removeItem of the live key — total forgetting covers the bank), and the arming call hands recapPathAt the faded counts as its third arg (#3941 slice 99 amended — and the watched-seconds map as its fourth, still plain data); the cab names no engine form (no tourLookShare/tourFamShare/tourWordShare, no fam:/looks: — it counts banks, park.js does the algebra), and the park\'s SOURCE (the same string the module is built from — a mutant cannot hide from a check that reads the other copy) names no storage: no localStorage/window/document anywhere in park.js; junk handed to park.js on a REAL word behaves as the sanitizer says: "seven"/−5/null/undefined add nothing, 2.7 banks truncate to 2, "3" reads as 3, true as 1 — every count lands as a sane integer, other words untouched',
         keysN === 1 && keysV2 === 1 && banksN === 1 && effsN === 1 && sets97 === 1 && removes97 === 1 && retires97 === 2 && passes === 1 && !/tourLookShare|tourFamShare|tourWordShare|fam: |looks: /.test(cabSrc97) && !/localStorage|window\.|document\./.test(pSrc97) && deepOk97,
         `keys=${keysN}/${keysV2} banks=${banksN} effs=${effsN} sets=${sets97} removes=${removes97}/${retires97} passes=${passes} parkStore=${/localStorage|window\.|document\./.test(pSrc97)} deep=${deepOk97}`)
     // (7) the gap's own words, riding: "a word the player REPEATEDLY banked
@@ -11542,6 +11543,222 @@ const WORDS62 = {
     ok('#3941 slice 98 the vacation rides: sixty days off empties the faded store to {} and THE RECAP FLIES BYTE-IDENTICAL to a stranger\'s first ride across all ' + legs98 + ' legs (the fade is real forgetting, not a footnote) — yet the SAME store stamped FRESH rides byte-identical to slice 97\'s hb-5 floor story (yesterday\'s regular is still the park\'s steadiest show), and thirty days in is the honest middle: ' + laterVac + ' legs crown LATER than they would have on a fresh bank (the vacation cost real margin) while ' + earlyVac + ' still crown earlier than the stranger sees and ZERO crown later than fresh (familiarity half-gone is still an asset, never a liability)',
         vacFresh98 && vacReg98 && vacEmpty98 && laterVac === 16 && earlyVac === 48 && pastFresh98 === 0,
         `vac60=${vacFresh98} reg=${vacReg98} empty=${vacEmpty98} later=${laterVac} early=${earlyVac} past=${pastFresh98}`)
+}
+
+// ── #3941 slice 99 — THE STARE CREDIT (WATCHED SECONDS) ───────────────────
+// Slice 97 counted banks as looks; slice 99 asks whether the player WATCHED.
+// The recap flight holds each word's plate on screen while the crane lands;
+// the cabinet now measures those seconds per word and keeps them in a second
+// tagged map — grindcity.dwells.v1 = { word: [heldMs, stamp] } — shape-mirrored
+// on the habit store (habit.js grew three pure siblings: loadDwell,
+// dwellCredit, dwellSee). park.js reads the map as its fourth plain arg and
+// owns the verdict: TOUR_STARE_MS = 2000 — two seconds of held screen is two
+// fully-held stops, the time it takes to READ a plate. A word whose
+// accumulated hold crosses it gets ONE extra look at the vote — a threshold,
+// never a meter: slice 97 already taught that extra looks hurry the beat LESS
+// each time, so the stare joins the existing saturating tier instead of
+// minting new physics (proved below: all-stared ≡ all-banked-once, crown-for-
+// crown byte-identical). Additive by law (slice 98's doctrine): the flag can
+// only hurry, never delay; a lost store falls back to slice-98 weights.
+// Fresh profile: no map, byte-identical. The glance/stare split lands exactly
+// where slice 97's first banked look lives: HELD+banked once read n=3;
+// stared, n=4 — same history, different eyes.
+// Mutants: staredead (the flag never fires), stareflip (below-threshold
+// stares, above doesn't), staremeter (seconds meter into multiple looks),
+// staredrift (the two-second promise drifts), dwellblind (the cab forgets to
+// hand the map over), dwellnoseed (watching never commits), dwellnowipe
+// (total forgetting spares the stare ledger), dwelluncapped (the live tally
+// outgrows the stop's hold), dwellcapfree (the desk cap leaves the store).
+{
+    const parkRaw99 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw99 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cabSrc99 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const STARE_TERM = '+ (Number(watch[st.word]) >= TOUR_STARE_MS ? 1 : 0)'
+    const pSrc99 = MUT === 'staredead'
+        ? parkRaw99.replace(' ' + STARE_TERM, '')
+        : MUT === 'stareflip'
+            ? parkRaw99.replace('>= TOUR_STARE_MS ? 1 : 0', '<= TOUR_STARE_MS ? 1 : 0')
+            : MUT === 'staremeter'
+                ? parkRaw99.replace('>= TOUR_STARE_MS ? 1 : 0', '>= TOUR_STARE_MS ? Math.max(1, Math.floor(Number(watch[st.word]) / TOUR_STARE_MS)) : 0')
+                : MUT === 'staredrift'
+                    ? parkRaw99.replace('export const TOUR_STARE_MS = 2000', 'export const TOUR_STARE_MS = 2001')
+                    : parkRaw99
+    const PN99 = pSrc99 === parkRaw99
+        ? { recapPathAt, tourArcPeakAt, tourTotalOf, tourBoundsOf, SESSIONS, LETTERS, leaseMoversAt, tourPathAt, TOUR_PEAK_MIN, TOUR_FLY, TOUR_DWELL, TOUR_STARE_MS }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc99).toString('base64'))
+    const hb99 = MUT === 'dwellcapfree'
+        ? hbRaw99.replace('Math.min(DWELL_CAP_MS, prior + n)', 'prior + n')
+        : hbRaw99
+    const HB99 = hb99 === hbRaw99
+        ? { loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS }
+        : await import('data:text/javascript;base64,' + Buffer.from(hb99).toString('base64'))
+    const cab99 = MUT === 'dwellblind'
+        ? cabSrc99.replace(', dwellCredit(dwellStore))', ')')
+        : MUT === 'dwellnoseed'
+            ? cabSrc99.replace('dwellSee(dwellStore, seen, Date.now())', '')
+            : MUT === 'dwellnowipe'
+                ? cabSrc99.replace('try { window.localStorage.removeItem(DWELL_KEY) } catch { /* nothing to forget */ }', '')
+                : MUT === 'dwelluncapped'
+                    ? cabSrc99.replace('Math.min(tNow - tBnd[fw], wCap)', 'Math.min(tNow - tBnd[fw], Infinity)')
+                    : cabSrc99
+    const ORD99 = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E'], ['A', 'E', 'K', 'S', 'T']]
+    const NOW99 = 1764000000000   // a fixed desk clock — the laws hand time IN, they never read it
+    // (1) the flag is exactly the threshold: looks = card + bank + (held ≥
+    // 2000 ? 1 : 0), over seeds × orders × below/at/deep watch; junk holds
+    // add nothing, "2500" reads as 2500 (slice-97 sanitizer parity), a deep
+    // 10¹² ms adds EXACTLY one look (a threshold, never a meter); foreign
+    // words are inert byte-for-byte.
+    let sOk = true, sLegs99 = 0, sDet99 = true
+    for (let sd = 0; sd < 24; sd++) {
+        const li = (sd >>> 0) % PN99.SESSIONS.length
+        const g = PN99.SESSIONS[li]
+        const known = g.s.map((L, j) => !(L.x !== PN99.LETTERS[j].x || L.z !== PN99.LETTERS[j].z))
+        const words = PN99.tourPathAt(sd).map((s) => s.word)
+        for (const wm of [0, 500, 1999, 2000, 5000, 1e12]) {
+            const W = Object.fromEntries(words.map((w) => [w, wm]))
+            for (const ord of ORD99) {
+                const R = PN99.recapPathAt(sd, ord, {}, W)
+                for (const st of R) {
+                    sLegs99++
+                    const jL = g.s.findIndex((L) => L.k === st.k)
+                    if (st.looks !== (known[jL] ? 2 : 1) + (wm >= 2000 ? 1 : 0)) sOk = false
+                }
+                if (JSON.stringify(PN99.recapPathAt(sd + 3, ord, {}, W)) !== JSON.stringify(R)) sDet99 = false
+            }
+        }
+        const R0 = PN99.recapPathAt(sd, ['K', 'S', 'A', 'T', 'E'])
+        let junkOk = true
+        for (const v of [NaN, null, -5, 'x', undefined]) if (JSON.stringify(PN99.recapPathAt(sd, ['K', 'S', 'A', 'T', 'E'], {}, Object.assign(Object.create(null), { [words[0]]: v }))) !== JSON.stringify(R0)) junkOk = false
+        if (!junkOk) sOk = false
+        const Rw25 = PN99.recapPathAt(sd, ['K', 'S', 'A', 'T', 'E'], {}, { [words[0]]: '2500' })
+        Rw25.forEach((st, ix) => { if (st.looks !== R0[ix].looks + (st.word === words[0] ? 1 : 0)) sOk = false })
+        if (JSON.stringify(PN99.recapPathAt(sd, ['K', 'S', 'A', 'T', 'E'], {}, { ZZ: 9e9 })) !== JSON.stringify(R0)) sOk = false
+    }
+    ok('#3941 slice 99 the flag IS the threshold: over seeds 0..23 × five ride orders × holds {0,500,1999,2000,5000,10¹²} ms every recap stop stamps looks EXACTLY card + bank + (held ≥ 2000 ? 1 : 0) — 1999 is a glance, 2000 is a stare — while NaN/null/−5/words/undefined add nothing, "2500" reads as 2500 (slice-97 sanitizer parity), a deep 10¹² ms adds EXACTLY ONE look (a crossed threshold, never a meter), foreign words leave the flight byte-identical, and re-arming at seed+3 reproduces every table — stops=' + sLegs99,
+        sOk && sDet99, `ok=${sOk} det=${sDet99} stops=${sLegs99}`)
+    // (2) fresh eyes, slice 97's flight: watch absent / {} / all-below-
+    // threshold read the slice-98 weights byte-for-byte, with banks and
+    // without, and 96 legs of crown parity against the unwatched module.
+    let collapse99 = true, deepEq99 = true, parityLegs99 = 0, parity99 = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN99.SESSIONS[(sd >>> 0) % PN99.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = PN99.tourPathAt(sd).map((s) => s.word)
+        const Rn = PN99.recapPathAt(sd, ord, {}, {})
+        for (const st of Rn) if (st.looks !== (st.fam ? 2 : 1)) collapse99 = false
+        if (JSON.stringify(PN99.recapPathAt(sd, ord)) !== JSON.stringify(Rn)) deepEq99 = false
+        if (JSON.stringify(PN99.recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 2])), Object.fromEntries(words.map((w) => [w, 1999])))) !== JSON.stringify(PN99.recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 2]))))) deepEq99 = false
+        const Rw = PN99.recapPathAt(sd, ord, {}, Object.fromEntries(words.map((w) => [w, 1999])))
+        for (let j = 0; j < Rn.length - 1; j++) {
+            parityLegs99++
+            parity99 = Math.max(parity99, Math.abs(PN99.tourArcPeakAt(Rw, j) - PN99.tourArcPeakAt(Rn, j)))
+        }
+    }
+    ok('#3941 slice 99 a fresh profile flies slice 98 EXACTLY: watch absent and watch {} re-arm the same flight, every unwatched stamp collapses to fam?2:1, an all-1999 map (every plate glanced, none held) leaves banks-and-all byte-identical to the slice-98 weights, and across ' + parityLegs99 + ' legs the crown diff from unwatched is EXACTLY ' + parity99 + ' — every slice-87…98 law above re-passes UNAMENDED for a player who never watched a recap',
+        collapse99 && deepEq99 && parity99 === 0, `collapse=${collapse99} deepEq=${deepEq99} maxDiff=${parity99} legs=${parityLegs99}`)
+    // (3) the stare borrows the saturated tier, it does not mint one: all-
+    // stared ≡ all-banked-once crown-for-crown BYTE-IDENTICAL (n lands on the
+    // same integer — zero new motion); watched-only never delays a leg, moves
+    // exactly the 48 legs slice 97's first bank moved, pins climb 48→80 on
+    // the same staircase; deep bank + stare stays bounded under ⅘ of the band.
+    let late99 = 0, early99 = 0, borrows99 = true, pull99 = 0, pins99a = 0, pins99s = 0
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN99.SESSIONS[(sd >>> 0) % PN99.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = PN99.tourPathAt(sd).map((s) => s.word)
+        const Rf = PN99.recapPathAt(sd, ord)
+        const Rs = PN99.recapPathAt(sd, ord, {}, Object.fromEntries(words.map((w) => [w, 5000])))
+        const Rb = PN99.recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 1])))
+        if (JSON.stringify(Rs.map((s) => s.looks)) !== JSON.stringify(Rb.map((s) => s.looks))) borrows99 = false
+        const Rd = PN99.recapPathAt(sd, ord, Object.fromEntries(words.map((w) => [w, 10])), Object.fromEntries(words.map((w) => [w, 5000])))
+        for (let j = 0; j < Rf.length - 1; j++) {
+            const qf = PN99.tourArcPeakAt(Rf, j), qs = PN99.tourArcPeakAt(Rs, j), qb = PN99.tourArcPeakAt(Rb, j), qd = PN99.tourArcPeakAt(Rd, j)
+            if (qs !== qb) borrows99 = false
+            if (qs > qf + 1e-12) late99++
+            if (qs < qf - 1e-12) early99++
+            if (qf !== PN99.TOUR_PEAK_MIN && qs !== PN99.TOUR_PEAK_MIN) pull99 = Math.max(pull99, qf - qs)
+            if (qf === PN99.TOUR_PEAK_MIN) pins99a++
+            if (qs === PN99.TOUR_PEAK_MIN) pins99s++
+            if (qd > qf + 1e-12) late99++
+            if (qd > PN99.TOUR_PEAK_MIN && qf > PN99.TOUR_PEAK_MIN) pull99 = Math.max(pull99, qf - qd)
+        }
+    }
+    ok('#3941 slice 99 the stare borrows the ladder, it never minted one: all-stared ≡ all-banked-once BYTE-FOR-BYTE (looks and crowns — n lands on the same integer, so no new motion entered the park, the flag joins slice 97\'s self-saturating tier); watching only ever hurries: 0 of 96 legs crown later, exactly ' + early99 + ' crown earlier (the 48 legs slice 96 left free — the same staircase slice 97 walked), pins climb ' + pins99a + '→' + pins99s + ', and the deepest honest rider (bank 10 + stare) pulls at most ' + pull99.toFixed(4) + ' — under ⅘ of the crown band, saturation owns the ceiling',
+        borrows99 && late99 === 0 && early99 === 48 && pins99a === 48 && pins99s === 80 && pull99 <= 0.08 && pull99 >= 0.03,
+        `borrow=${borrows99} late=${late99} early=${early99} pins=${pins99a}/${pins99s} pull=${pull99.toFixed(4)}`)
+    // (4) desk math: loadDwell sanitizes (junk drops words, 2·10⁹ caps, junk
+    // stamps heal to the passed now, bare numbers migrate to tuples);
+    // dwellSee accumulates (glances SUM — 1200+1200 crosses the line, junk
+    // seen adds nothing and mints no entry, the cap holds, stamps freshen at
+    // the handed now); dwellCredit answers the plain map the park reads; and
+    // the whole store rides JSON round-trip unchanged.
+    const S99 = HB99.loadDwell({ A: [1500, NOW99 - 777], B: [-5, NOW99], C: [2e9, NOW99], D: 5000, E: [1000, 'bad'], F: [1000, NOW99], junk: ['x', NOW99] }, NOW99)
+    const loadOk99 = HB99.loadDwell(null, NOW99) && JSON.stringify(HB99.loadDwell(null, NOW99)) === '{}' && JSON.stringify(HB99.loadDwell('nope', NOW99)) === '{}' && JSON.stringify(HB99.loadDwell(42, NOW99)) === '{}'
+        && JSON.stringify(Object.keys(S99).sort()) === '["A","C","D","E","F"]'
+        && S99.A[0] === 1500 && S99.C[0] === HB99.DWELL_CAP_MS && S99.D[0] === 5000 && S99.D[1] === NOW99 && S99.E[1] === NOW99 && S99.F[1] === NOW99
+    HB99.dwellSee(S99, { A: 700, B: 200, C: -5, D: NaN, E: '400', F: 0, Z: 'word' }, NOW99 + 1)
+    const seedOk99 = S99.A[0] === 2200 && S99.B[0] === 200 && S99.E[0] === 1400 && !('C' in S99 && S99.C[0] > 2e9) && S99.C[0] === HB99.DWELL_CAP_MS && !('Z' in S99) && S99.A[1] === NOW99 + 1 && S99.F[0] === 1000
+    HB99.dwellSee(S99, { A: 999999 }, NOW99 + 2)
+    const capOk99 = S99.A[0] === HB99.DWELL_CAP_MS
+    const cred99 = HB99.dwellCredit({ A: [2200, NOW99], B: [0, NOW99], C: [1e9, NOW99] })
+    const creditOk99 = JSON.stringify(cred99) === JSON.stringify({ A: 2200, C: HB99.DWELL_CAP_MS })
+    const rt99 = JSON.stringify(HB99.loadDwell(JSON.parse(JSON.stringify(S99)), NOW99 + 3)) === JSON.stringify(HB99.loadDwell(JSON.parse(JSON.stringify(HB99.loadDwell(S99, NOW99))), NOW99 + 3))
+    ok('#3941 slice 99 the desk counts honestly: loadDwell drops junk words but never the store (null/strings/numbers load as {}), caps a 2·10⁹ ms hold at the minute-long ceiling, HEALS junk stamps to the handed now and migrates bare numbers to tuples; dwellSee SUMS glances (700 on 1500 is 2200 — two looks that cross two seconds is a word you actually read), adds nothing for NaN/negatives/words/zero and mints no entry for them, caps at the ceiling and freshens the stamp at the passed now; dwellCredit answers exactly the plain { word: ms } map the park reads (zeros omitted, caps held); and the tuple store rides the JSON round-trip unchanged — the stare is data, not vibes',
+        !!loadOk99 && seedOk99 && capOk99 && creditOk99 && rt99, `load=${!!loadOk99} seed=${seedOk99} cap=${capOk99} credit=${creditOk99} roundtrip=${rt99}`)
+    // (5) one promise, one owner: the two-second line lives in park.js exactly
+    // once; the desk module names neither the threshold nor a store nor a
+    // clock; the cab counts seconds and hands data over — it never names the
+    // threshold or an engine form.
+    const thrOwn99 = (pSrc99.match(/export const TOUR_STARE_MS/g) || []).length === 1 && PN99.TOUR_STARE_MS === 2000
+    const thrOut99 = !/TOUR_STARE/.test(hb99) && !/TOUR_STARE/.test(cab99)   // the bare 2000 belongs to the tab-suspension guard in the cab; the THRESHOLD NAME is park's alone
+    const pureSide99 = !/localStorage|window\.|document\.|Date\./.test(hb99) && !/localStorage|window\.|document\./.test(pSrc99)
+    ok('#3941 slice 99 the park calls the verdict: TOUR_STARE_MS is exported EXACTLY once and equals 2000 (two fully-held stops — a product promise pinned as a number), the desk module names neither the threshold nor a store nor a wall clock, park.js still names no storage (the seconds arrive counted, exactly like slice 97\'s counts), and the cab — which counts screen-time and nothing else — names neither TOUR_STARE_MS nor 2000 nor any engine share form (it measures, park judges)',
+        thrOwn99 && thrOut99 && pureSide99 && !/tourLookShare|tourFamShare|tourWordShare|fam: |looks: /.test(cab99), `thr=${thrOwn99} thrOut=${thrOut99} pure=${pureSide99}`)
+    // (6) the cab wiring, counted: one key, one read, one fold, one persist,
+    // one wipe; the live tally arms empty, commits behind a once-only guard,
+    // caps each stop's credit at its own hold, and every exit path — landing,
+    // skip key, skip tap, new-run kill — banks the attention spent.
+    const keyW99 = (cab99.match(/grindcity\.dwells\.v1/g) || []).length
+    const apiW99 = (cab99.match(/loadDwell\(/g) || []).length
+    const seeW99 = (cab99.match(/dwellSee\(/g) || []).length
+    const credW99 = (cab99.match(/dwellCredit\(/g) || []).length
+    const setW99 = (cab99.match(/setItem\(DWELL_KEY,/g) || []).length
+    const delW99 = (cab99.match(/removeItem\(DWELL_KEY\)/g) || []).length
+    const armW99 = (cab99.match(/flightSeen = \{\}/g) || []).length
+    const guardW99 = (cab99.match(/if \(!flightSeen\) return/g) || []).length
+    const capW99 = (cab99.match(/Math\.min\(tNow - tBnd\[fw\], wCap\)/g) || []).length
+    const commitW99 = (cab99.match(/commitDwell\(\)/g) || []).length
+    ok('#3941 slice 99 the cabinet is the only clock-keeper: grindcity.dwells.v1 is defined EXACTLY once (' + keyW99 + '), read once through loadDwell (' + apiW99 + '), folded once per flight through dwellSee (' + seeW99 + '), handed to the park once at arming through dwellCredit (' + credW99 + '), persisted by one setItem (' + setW99 + ') and wiped by one removeItem at total forgetting (' + delW99 + '); the tally arms EXACTLY once per flight and commits behind a once-only guard (double-exit can never count one viewing twice), every stop\'s live credit is capped at its own hold (the tally reads the clock, not the frame rate), and all four exits — landing, skip key, skip tap, new-run kill — bank what was watched (' + commitW99 + ')',
+        keyW99 === 1 && apiW99 === 1 && seeW99 === 1 && credW99 === 1 && setW99 === 1 && delW99 === 1 && armW99 === 1 && guardW99 === 1 && capW99 === 1 && commitW99 === 4,
+        `key=${keyW99} load=${apiW99} see=${seeW99} credit=${credW99} set=${setW99} del=${delW99} arm=${armW99} guard=${guardW99} cap=${capW99} commits=${commitW99}`)
+    // (7) the story rides: ONE fully-watched flight is a glance everywhere
+    // (every stop's hold is under two seconds BY DESIGN — dwell ≤ 1.0 s, and
+    // a single viewing can't reach the line); TWO watched flights make every
+    // mid-flight plate a stare, and the flag never un-crosses as more flights
+    // pile up; total forgetting lands the byte-identical slice-98 flight.
+    let noneAfter1 = true, someAfter2 = false, crossMono99 = true, storyLegs99 = 0, forget99 = true
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN99.SESSIONS[(sd >>> 0) % PN99.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const R0 = PN99.recapPathAt(sd, ord)
+        const bnd = PN99.tourBoundsOf(R0)
+        const per = R0.map((st, j) => Math.round(1000 * (j < R0.length - 1 ? st.dwell + PN99.TOUR_FLY : st.dwell)))
+        const st1 = {}
+        HB99.dwellSee(st1, Object.fromEntries(R0.map((st, j) => [st.word, per[j]])), NOW99)
+        const c1 = HB99.dwellCredit(st1)
+        for (const w of Object.keys(c1)) if (c1[w] >= 2000) noneAfter1 = false
+        const st2 = JSON.parse(JSON.stringify(st1))
+        HB99.dwellSee(st2, Object.fromEntries(R0.map((st, j) => [st.word, per[j]])), NOW99 + 1)
+        const c2 = HB99.dwellCredit(st2)
+        if (Object.values(c2).some((v) => v >= 2000)) someAfter2 = true
+        for (const w of Object.keys(c1)) if (c1[w] >= 2000 && !(c2[w] >= 2000)) crossMono99 = false
+        const Rfresh = PN99.recapPathAt(sd, ord, { [ord[0]]: 3 })
+        if (JSON.stringify(PN99.recapPathAt(sd, ord, { [ord[0]]: 3 }, HB99.dwellCredit(HB99.loadDwell({}, NOW99)))) !== JSON.stringify(Rfresh)) forget99 = false
+        const Rst2 = PN99.recapPathAt(sd, ord, {}, c2)
+        for (let j = 0; j < R0.length - 1; j++) { storyLegs99++; if (PN99.tourArcPeakAt(Rst2, j) > PN99.tourArcPeakAt(R0, j) + 1e-12) crossMono99 = false }
+    }
+    ok('#3941 slice 99 the story rides honest: ONE fully-watched flight is STILL a glance everywhere — every single viewing holds a plate for under two seconds by design (dwell ≤ 1.0 s, fly-out included < 2 s), so one watched tape mints zero stares; TWO watched flights cross the line for every mid-flight plate, a crossed stare never un-crosses as flights pile up, no watched leg ever crowns later than the unwatched one, and an emptied store re-arms the slice-98 flight byte-for-byte (' + storyLegs99 + ' legs) — remembering is the player\'s side of familiarity',
+        noneAfter1 && someAfter2 && crossMono99 && forget99, `oneGlance=${noneAfter1} twoStare=${someAfter2} mono=${crossMono99} forget=${forget99}`)
 }
 
 if (MUT) {

@@ -87,3 +87,66 @@ export const habitBank = (store, words, now) => {
     }
     return store
 }
+
+// ── #3941 slice 99 — THE STARE CREDIT (dwells) ─────────────────────────────
+// Slice 97 counted BANKS; slice 99 asks whether the bank was WATCHED. The
+// recap flight holds each word's plate on screen while the crane lands and
+// settles; the cabinet measures the hold per word in screen-milliseconds and
+// keeps them in a second tagged map — grindcity.dwells.v1 = { word: [ms,
+// stamp] } — shape-mirrored on the habit store so one policy serves both.
+// DWELL_CAP_MS is hygiene, not physics: a minute of held screen is deep past
+// any stare worth storing (five fully-held stops ≈ 9 s, so the cap sits a
+// thousand-fold past the honest ceiling and can only be reached by junk).
+// The same honesty rules as slice 98: this module names neither the store nor
+// the wall clock — the cabinet hands both in as plain values. Stamps are
+// shape-parity with the habit map (valid = positive finite; junk heals to the
+// passed now); nothing here fades — a stare is an event that happened, and
+// recency already rides the habit counts.
+export const DWELL_CAP_MS = 60000 // hygiene ceiling on accumulated held time
+
+// Read the dwells store: [ms, stamp] tuples. Junk drops the word, never the
+// store; a bare finite number migrates to the tuple at its face value (no
+// v1 existed — this is leniency, not a generation); negatives and words
+// count nothing. ms lands at ≥ 0, capped, integer.
+export const loadDwell = (raw, now) => {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    for (const [w, v] of Object.entries(raw)) {
+        if (typeof w !== 'string' || !w) continue
+        const t = Array.isArray(v) ? v[0] : v
+        const n = Math.trunc(Number(t))
+        if (Number.isFinite(n) && n > 0) out[w] = [Math.min(n, DWELL_CAP_MS), Array.isArray(v) && validStamp(v[1]) ? Number(v[1]) : now]
+    }
+    return out
+}
+
+// The plain { word: ms } map the cabinet hands the park at arming — park.js
+// reads the held seconds and decides what counts as a look; the desk never
+// says so. Words at 0 hold are omitted (absent reads as never seen).
+export const dwellCredit = (store) => {
+    const out = {}
+    for (const [w, e] of Object.entries(store)) {
+        if (!Array.isArray(e)) continue
+        const n = Math.trunc(Number(e[0]))
+        if (Number.isFinite(n) && n > 0) out[w] = Math.min(n, DWELL_CAP_MS)
+    }
+    return out
+}
+
+// Fold one flight's screen-seconds into the store: each seen word's held ms
+// ADD to what the store already carries (stares accumulate — two glances that
+// cross the park's two-second line is a word you've actually read), capped at
+// DWELL_CAP_MS and stamped at the passed now. Junk seen-values (NaN, words,
+// negatives, zero) add nothing and mint no entry. Mutates the desk's own
+// store; returns it for chaining, same shape as habitBank.
+export const dwellSee = (store, seen, now) => {
+    if (!seen || typeof seen !== 'object') return store
+    for (const [w, ms] of Object.entries(seen)) {
+        if (typeof w !== 'string' || !w) continue
+        const n = Number(ms)
+        if (!Number.isFinite(n) || n <= 0) continue
+        const prior = Array.isArray(store[w]) ? Math.max(0, Math.trunc(Number(store[w][0])) || 0) : 0
+        store[w] = [Math.min(DWELL_CAP_MS, prior + n), now]
+    }
+    return store
+}
