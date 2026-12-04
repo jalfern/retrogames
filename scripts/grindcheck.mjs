@@ -73,7 +73,8 @@ if (MUTI > -1 && !MUT) {
         'raildead', 'railflip', 'railflat',
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
         'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
-        'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale']
+        'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
+        'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -12107,6 +12108,156 @@ const WORDS62 = {
     ok('#3941 slice 102 the whisper stays in the cab and on one card: AMNESIA_COPY rides untouched (ONE map, exactly THREE lines — an echo is naming, not grief, and never enters the vocabulary), the whisper prefix is pinned VERBATIM exactly once, park.js and habit.js quote neither the wreckage nor its flag (the physics stays byte-quiet), the echo is attached on the SAME guarded line as its apology (' + (attachPin102 ? 'together' : 'SPLIT — an echo could walk alone') + '), and the flag is cleared EXACTLY twice (' + echoClears102 + ') — vocab=' + vocabQuiet102 + ' prefix=1 voice=' + voice102 + ' clears=2',
         vocabQuiet102 && prefixPin102 && attachPin102 && echoClears102 === 2 && voice102,
         `vocab=${vocabQuiet102} prefix=${prefixPin102} attach=${attachPin102} clears=${echoClears102} voice=${voice102}`)
+}
+
+// ── #3941 slice 103 — LAST CENSUS ───────────────────────────────────────────
+// Slice 102 named what the corpse still spelled; `+N` could only say "at least".
+// An exact count from dead bytes would be a lie — honesty needs redundancy
+// WRITTEN WHILE ALIVE, so every save now lands a tiny census beside the store
+// it counts, and a dead door may ask its mirror. Three laws: (1) census honesty
+// — the LIVE census() rebuilt from this slice's module string: absent/blank/
+// non-string/garbage/non-object counts, zero, negatives, fractions, numeric
+// strings and implausible runs all stay silent, a true count answers exactly;
+// (2) the census doctrine at the door — boot reimplemented over the LIVE scan
+// and the LIVE census: mirrors read only at dead doors of the v2 era, a mirror
+// claiming fewer words than the corpse spells is censored, `+N` retires when
+// the count stands, and the fully-illegible corpse with a surviving census
+// still says its size; (3) wiring, voice and lifecycle — one key pair, written
+// AFTER (never before) each store lands, wiped at total forgetting, park.js and
+// habit.js quote neither mirror nor count, AMNESIA_COPY untouched.
+// Mutants: mirlive (mirrors answered even for living stores), mirghost (a v1
+// corpse — an era that predates censuses — collects a count), mirzero (an empty
+// census prints), mirfrac (a fractional census is no census), mirbig (an
+// implausible count passes), mirlowcount (the lie-censor drops — a mirror that
+// undercounts the corpse's own names still speaks), mirprewrite (the census
+// lands before its store — a hope, not a fact), mirstalemirror (total forgetting
+// spares the mirrors — chosen loss would later mourn itself).
+{
+    const cabRaw103 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const parkRaw103 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw103 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cab103 = MUT === 'mirlive'
+        ? cabRaw103.replace('if (lostHabits && rawH !== null) {', 'if (rawH !== null) {').replace('if (lostStares) { try', 'if (true) { try')
+        : MUT === 'mirghost'
+            ? cabRaw103.replace('if (lostHabits && rawH !== null) {', 'if (lostHabits) {')
+            : MUT === 'mirzero'
+                ? cabRaw103.replace('return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null', 'return Number.isInteger(n) && n >= 0 && n <= 9999 ? n : null')
+                : MUT === 'mirfrac'
+                    ? cabRaw103.replace('return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null', 'return typeof n === \'number\' && n > 0 && n <= 9999 ? n : null')
+                    : MUT === 'mirbig'
+                        ? cabRaw103.replace('return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null', 'return Number.isInteger(n) && n > 0 && n <= 1e15 ? n : null')
+                        : MUT === 'mirlowcount'
+                            ? cabRaw103.replace('const censusOk = held > 0 && held >= echoNames.length', 'const censusOk = held > 0')
+                            : MUT === 'mirprewrite'
+                                ? cabRaw103.replace('window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitStore)); window.localStorage.setItem(CENSUS_H_KEY, JSON.stringify({ v: 1, n: Object.keys(habitStore).length }))', 'window.localStorage.setItem(CENSUS_H_KEY, JSON.stringify({ v: 1, n: Object.keys(habitStore).length })); window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitStore))').replace('window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)); window.localStorage.setItem(CENSUS_D_KEY, JSON.stringify({ v: 1, n: Object.keys(dwellStore).length }))', 'window.localStorage.setItem(CENSUS_D_KEY, JSON.stringify({ v: 1, n: Object.keys(dwellStore).length })); window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore))')
+                                : MUT === 'mirstalemirror'
+                                    ? cabRaw103.replace('try { window.localStorage.removeItem(CENSUS_H_KEY) } catch { /* nothing to forget */ }\n                    try { window.localStorage.removeItem(CENSUS_D_KEY) } catch { /* nothing to forget */ }', '')
+                                    : cabRaw103
+    // Rebuild the LIVE census AND the LIVE salvage from THIS string — behaviour
+    // mutants must bend the laws, not just the pins (STATE note 1: scan what
+    // ships; a missing/broken function throws red).
+    const cSrc103 = (cab103.match(/const census = \(raw\) => \{([\s\S]*?)\n\}/) || [, null])[1]
+    const cLive103 = cSrc103 === null ? () => { throw new Error('census gone') } : new Function('raw', cSrc103)
+    const wSrc103 = (cab103.match(/const wreckage = \(raw\) => \{([\s\S]*?)\n\}/) || [, null])[1]
+    const wLive103 = wSrc103 === null ? () => { throw new Error('wreckage gone') } : new Function('raw', wSrc103)
+    // (1) census honesty, on the live reader:
+    const cases103 = [
+        ['absent is silence', null, null],
+        ['blank is silence', '   ', null],
+        ['non-string is silence', 7, null],
+        ['a dead mirror is silence', '{oops', null],
+        ['a number is not a ledger', '7', null],
+        ['null is not a ledger', 'null', null],
+        ['the true count answers', '{"v":1,"n":7}', 7],
+        ['one word is one word', '{"v":1,"n":1}', 1],
+        ['an empty store counts nothing', '{"v":1,"n":0}', null],
+        ['negatives lie', '{"v":1,"n":-3}', null],
+        ['a fraction is no census', '{"v":1,"n":2.5}', null],
+        ['a numeric string is not a number', '{"v":1,"n":"7"}', null],
+        ['a missing count is no count', '{"v":1}', null],
+        ['ten thousand is not a memory', '{"v":1,"n":10000}', null],
+        ['the ceiling itself stands', '{"v":1,"n":9999}', 9999],
+    ]
+    let cen103 = true
+    for (const [what, raw, want] of cases103) {
+        let got
+        try { got = cLive103(raw) } catch { cen103 = false; continue }
+        if (got !== want) { cen103 = false; console.log(`  census lie (${what}): raw=${JSON.stringify(raw)} got=${JSON.stringify(got)} want=${JSON.stringify(want)}`) }
+    }
+    const cenOwn103 = (cab103.match(/const census = \(raw\) => \{/g) || []).length
+    const cenQuiet103 = !/localStorage|getItem|setItem/.test(cSrc103 || '')
+    ok('#3941 slice 103 the census reads honestly — run on the LIVE census() rebuilt from this module (' + cases103.length + ' cases): absent, blank, non-string, dead bytes, bare numbers and null answers are silence; zero, negatives, fractions, numeric strings, missing counts and implausible runs (10 000+) are silence; a true integer 1..9999 answers exactly — and the reader itself never touches storage (' + (cenQuiet103 ? 'quiet' : 'TOUCHES STORAGE') + '), owning exactly one definition (' + cenOwn103 + ') — cen=' + cen103,
+        cen103 && cenOwn103 === 1 && cenQuiet103, `cen=${cen103} own=${cenOwn103} quiet=${cenQuiet103}`)
+    // (2) the doctrine at the door, reimplemented over the LIVE scan + census:
+    // mirrors speak ONLY at dead doors, ONLY for v2-era corpses, NEVER when they
+    // claim fewer words than the corpse itself still spells; when the count
+    // stands, `+N` retires and the whisper says exactly how many WORDS it held
+    // (one word is a WORD, not a WORDS); a corpse with no readable name and a
+    // surviving census still tells its size — HELD, not SAYS.
+    const echoOf103 = (rh, rh1, rd, mh, md) => {
+        const h = storeLost(rh !== null ? rh : rh1)
+        const d = storeLost(rd)
+        const names = [...new Set([...(h ? wLive103(rh !== null ? rh : rh1) : []), ...(d ? wLive103(rd) : [])])]
+        let held = 0
+        if (h && rh !== null) { const a = cLive103(mh); if (a !== null) held += a }
+        if (d) { const b = cLive103(md); if (b !== null) held += b }
+        const okC = held > 0 && held >= names.length
+        return names.length
+            ? 'THE WRECKAGE STILL SAYS: ' + names.slice(0, 3).join(', ') + (okC ? ` — IT HELD ${held} WORD${held === 1 ? '' : 'S'}` : names.length > 3 ? '+' + (names.length - 3) : '')
+            : held > 0 ? `THE WRECKAGE STILL HELD ${held} WORD${held === 1 ? '' : 'S'}` : ''
+    }
+    const CORPSE103H = '{"KERRY":12,"TOE":3,"MANUAL":1,"GRAB":2,"PARK'
+    const MIR7 = '{"v":1,"n":7}'
+    const grid103 = [
+        [null, null, null, null, null, ''],
+        ['{"KERRY":12}', null, '{"K":[2200,1]}', MIR7, '{"v":1,"n":3}', ''],
+        ['{"KERRY":12,"TOE":3,', null, null, MIR7, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE — IT HELD 7 WORDS'],
+        ['{"KERRY":12,"TOE":3,', null, null, null, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE'],
+        ['{"KERRY":12,"TOE":3,', null, null, '{oops', null, 'THE WRECKAGE STILL SAYS: KERRY, TOE'],
+        ['{"KERRY":12,"TOE":3,', null, null, '{"v":1,"n":0}', null, 'THE WRECKAGE STILL SAYS: KERRY, TOE'],
+        [CORPSE103H, null, null, MIR7, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL — IT HELD 7 WORDS'],
+        ['{"KERRY":12,"TOE":3,', null, null, '{"v":1,"n":1}', null, 'THE WRECKAGE STILL SAYS: KERRY, TOE'],
+        [null, CORPSE103H, null, MIR7, null, 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL+1'],
+        ['{"STARED":9,', null, null, '{"v":1,"n":1}', null, 'THE WRECKAGE STILL SAYS: STARED — IT HELD 1 WORD'],
+        [CORPSE103H, null, '{"STARED":1,"KERRY":2,', MIR7, '{"v":1,"n":3}', 'THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL — IT HELD 10 WORDS'],
+        ['NOT JSON AT ALL!!!', null, null, MIR7, null, 'THE WRECKAGE STILL HELD 7 WORDS'],
+        ['NOT JSON AT ALL!!!', null, null, null, null, ''],
+        ['NOT JSON AT ALL!!!', null, 'NO PLATE HERE', MIR7, '{"v":1,"n":3}', 'THE WRECKAGE STILL HELD 10 WORDS'],
+        ['{"KERRY":1,', null, null, '{"v":1,"n":1}', null, 'THE WRECKAGE STILL SAYS: KERRY — IT HELD 1 WORD'],
+    ]
+    let doc103 = true
+    for (const [rh, rh1, rd, mh, md, want] of grid103) {
+        const got = echoOf103(rh, rh1, rd, mh, md)
+        if (got !== want) { doc103 = false; console.log(`  doctrine lie: rh=${JSON.stringify(rh)} mh=${JSON.stringify(mh)} md=${JSON.stringify(md)} got=${JSON.stringify(got)} want=${JSON.stringify(want)}`) }
+    }
+    const gatePin103 = (cab103.match(/if \(lostHabits && rawH !== null\) \{/g) || []).length === 1
+        && (cab103.match(/if \(lostStares\) \{ try/g) || []).length === 1
+    const censorPin103 = (cab103.match(/const censusOk = held > 0 && held >= echoNames\.length/g) || []).length === 1
+    const suffixPin103 = (cab103.match(/ — IT HELD \$\{held\} WORD\$\{held === 1 \? '' : 'S'\}/g) || []).length === 1
+    const heldFormPin103 = (cab103.match(/THE WRECKAGE STILL HELD \$\{held\} WORD\$\{held === 1 \? '' : 'S'\}/g) || []).length === 1
+    const plusRetires103 = (cab103.match(/censusOk \? heldCopy : echoNames\.length > 3/g) || []).length === 1
+    ok('#3941 slice 103 the census doctrine holds at the door (' + grid103.length + ' boot cases on the LIVE scan + census): mirrors are asked ONLY through dead doors (own loss flag), ONLY for v2 corpses (a v1 elder predates the census era — a cross-era count is a ghost, silent), a mirror claiming FEWER words than the corpse still spells is censored, `+N` retires the moment the count stands (seven held beats "at least four"), one word is a WORD, and a nameless corpse with a surviving mirror says its size — SAYS names, HELD counts — doctrine=' + doc103 + ' gates=verbatim censor=verbatim',
+        doc103 && gatePin103 && censorPin103 && suffixPin103 && heldFormPin103 && plusRetires103,
+        `doc=${doc103} gates=${gatePin103} censor=${censorPin103} suffix=${suffixPin103} held=${heldFormPin103} retires=${plusRetires103}`)
+    // (3) wiring, voice and lifecycle: one key pair defined once, written AFTER
+    // its store lands (a census before the save would count a hope), wiped whole
+    // at total forgetting (chosen loss leaves no mirror to mourn it), park.js and
+    // habit.js quote neither mirror nor count, and AMNESIA_COPY stays the
+    // untouched three-line grief vocabulary — a census is arithmetic, not grief.
+    const keyH103 = (cab103.match(/grindcity\.habit\.census\.v1/g) || []).length
+    const keyD103 = (cab103.match(/grindcity\.dwell\.census\.v1/g) || []).length
+    const setH103 = (cab103.match(/setItem\(CENSUS_H_KEY, JSON\.stringify\(\{ v: 1, n: Object\.keys\(habitStore\)\.length \}\)/g) || []).length
+    const setD103 = (cab103.match(/setItem\(CENSUS_D_KEY, JSON\.stringify\(\{ v: 1, n: Object\.keys\(dwellStore\)\.length \}\)/g) || []).length
+    const orderH103 = cab103.indexOf('setItem(HABIT_KEY, JSON.stringify(habitStore)); window.localStorage.setItem(CENSUS_H_KEY,') > -1
+    const orderD103 = cab103.indexOf('setItem(DWELL_KEY, JSON.stringify(dwellStore)); window.localStorage.setItem(CENSUS_D_KEY,') > -1
+    const delH103 = (cab103.match(/removeItem\(CENSUS_H_KEY\)/g) || []).length
+    const delD103 = (cab103.match(/removeItem\(CENSUS_D_KEY\)/g) || []).length
+    const voice103 = !/census|CENSUS|IT HELD|STILL HELD/.test(parkRaw103) && !/census|CENSUS|IT HELD|STILL HELD/.test(hbRaw103)
+    const mapSrc103 = (cab103.match(/const AMNESIA_COPY = \{([\s\S]*?)\n\}/) || [, ''])[1]
+    const vocab103 = (cab103.match(/const AMNESIA_COPY/g) || []).length === 1 && (mapSrc103.match(/: '/g) || []).length === 3 && !/HELD|CENSUS|census/.test(mapSrc103)
+    ok('#3941 slice 103 the mirrors are wired once and die honestly: each census key is defined EXACTLY once (' + keyH103 + '/' + keyD103 + '), written EXACTLY once per store and ONLY after its store lands (hope=' + (orderH103 && orderD103 ? 'no, fact' : 'HOPE — census could precede its save') + '), wiped EXACTLY once each at total forgetting (' + delH103 + '/' + delD103 + ') — chosen forgetting leaves no mirror to mourn a chosen loss; park.js and habit.js quote neither mirror nor count (the physics stays byte-quiet), and AMNESIA_COPY rides untouched — exactly three grief lines, arithmetic is not grief',
+        keyH103 === 1 && keyD103 === 1 && setH103 === 1 && setD103 === 1 && orderH103 && orderD103 && delH103 === 1 && delD103 === 1 && voice103 && vocab103,
+        `keys=${keyH103}/${keyD103} sets=${setH103}/${setD103} order=${orderH103 && orderD103} dels=${delH103}/${delD103} voice=${voice103} vocab=${vocab103}`)
 }
 
 if (MUT) {
