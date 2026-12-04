@@ -11493,7 +11493,10 @@ const WORDS62 = {
     const store98 = HB98.loadHabit({ LAND: 5, GRAB: [7, NOW98 - 3 * D98], W: [9, NOW98 - 40 * D98] }, NOW98)
     const rtOk98 = JSON.stringify(HB98.loadHabit(JSON.parse(JSON.stringify(store98)), NOW98)) === JSON.stringify(store98)
     const re98 = HB98.loadHabit(store98, NOW98 + 10 * D98)
-    const restampOk98 = re98.LAND[1] === NOW98 && re98.GRAB[1] === NOW98 - 3 * D98
+    // guarded: a mutant that drops migrations (migratekill) empties the map —
+    // this law must go RED, not crash (a crashed child skips the verdict and
+    // the parent would misread the escape as a survival)
+    const restampOk98 = !!re98.LAND && !!re98.GRAB && re98.LAND[1] === NOW98 && re98.GRAB[1] === NOW98 - 3 * D98
     const junk98 = JSON.stringify(HB98.loadHabit(null, NOW98)) === '{}' && JSON.stringify(HB98.loadHabit('nope', NOW98)) === '{}' && JSON.stringify(HB98.loadHabit(42, NOW98)) === '{}'
     ok('#3941 slice 98 the store survives the round-trip: [count, stamp] tuples are JSON-native — stringify/parse/load byte-identical, loadHabit idempotent over valid entries, a migration stamps ONCE and the stamp survives every later load (re-stamping at boot would be free immortality — the fade keeps its teeth), and non-object junk (null, strings, numbers) loads as an empty store, never a crash',
         rtOk98 && restampOk98 && junk98, `roundtrip=${rtOk98} restamp=${restampOk98} junk=${junk98}`)
