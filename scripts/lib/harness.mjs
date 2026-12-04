@@ -43,17 +43,35 @@ try {
 
 // Fail early with an actionable message instead of a 30s Playwright timeout.
 export async function requireDevServer(url = URL_DEFAULT) {
-    try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(2000) })
-        if (res.ok) return
-        console.error(`Dev server answered ${res.status} at ${url} — restart \`npm run dev\`.`)
-        process.exit(1)
-    } catch {
-        console.error(`No dev server at ${url}.`)
+    // #4807: retry/backoff, not a lone probe. The CI workflow proves vite is up
+    // by curling ONE route, but Vite dev compiles each route's module graph on
+    // its FIRST request. The first smoke check to run (tapstartcheck) pays that
+    // cold transform for its own route inside a single 2s window; on software-
+    // rendered CI that transform exceeds 2s, the abort fires, and the whole
+    // nightly dies "No dev server at …/pacman" while every later check — warm —
+    // passes. Poll across the same budget the CI readiness gate allows before
+    // declaring the server absent (per-attempt timeout is generous so a slow
+    // cold compile still counts as "up"; DEV_WAIT_MS overrides, for tests).
+    const budgetMs = Number(process.env.DEV_WAIT_MS) || 60_000
+    const deadline = Date.now() + budgetMs
+    let lastStatus = null
+    for (;;) {
+        try {
+            const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+            if (res.ok) return
+            lastStatus = res.status
+        } catch { /* not listening yet, or Vite still compiling this route — retry */ }
+        if (Date.now() >= deadline) break
+        await new Promise(r => setTimeout(r, 1000))
+    }
+    if (lastStatus != null) {
+        console.error(`Dev server answered ${lastStatus} at ${url} — restart \`npm run dev\`.`)
+    } else {
+        console.error(`No dev server at ${url} (waited ${Math.round(budgetMs / 1000)}s).`)
         console.error('Start it in another terminal: `npm run dev`')
         console.error('(Or point the check elsewhere: MARIO_URL=http://localhost:4173/retrogames/mario)')
-        process.exit(1)
     }
+    process.exit(1)
 }
 
 export async function launch(opts = {}) {
