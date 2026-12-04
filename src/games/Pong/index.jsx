@@ -310,8 +310,11 @@ const PongGame = () => {
             ctx.fillRect(20, state.left.y, 10, PADDLE_HEIGHT)
             ctx.fillRect(state.width - 20 - 10, state.right.y, 10, PADDLE_HEIGHT)
 
-            // Draw Ball
-            ctx.fillRect(state.ball.x, state.ball.y, 8, 8)
+            // #4744-art — the live ball stays hidden in attract mode: its
+            // random serve position lands it ON the title chrome (word-mark,
+            // dial bank, PRESS line), a stray block on the text. The paddles
+            // and net stay — the cabinet reads lit, never a dead void.
+            if (!isAttractMode) ctx.fillRect(state.ball.x, state.ball.y, 8, 8)
 
             // Draw Net (Optional dashed line) — brighter than the old #333 so
             // the mid-table read survive the vignette.
@@ -352,21 +355,25 @@ const PongGame = () => {
                 // #3565 — the bank is two dials side by side: GAME (←/→) and
                 // RANGE (↑/↓), each on its own net-dash rail. Two columns fit
                 // the phone cabinet; the PRESS prompt keeps its line below.
+                // #4744-art — the bank holds clear air around the PRESS prompt
+                // (the rail ran 12 px above it and grazed the glyph tops at phone
+                // height): labels/values/rails moved up as one block, the PRESS
+                // line (attract.js, rule-6 audited) stays put.
                 ctx.font = '11px monospace'
                 ctx.fillStyle = '#9aa4b2'
-                ctx.fillText('SELECT GAME', state.width * 0.28, state.height * 0.50)
-                ctx.fillText('SELECT RANGE', state.width * 0.72, state.height * 0.50)
+                ctx.fillText('SELECT GAME', state.width * 0.28, state.height * 0.452)
+                ctx.fillText('SELECT RANGE', state.width * 0.72, state.height * 0.452)
                 ctx.font = '14px monospace'
                 ctx.fillStyle = '#ffd23f'
-                ctx.fillText(`< ${DIFFS[diff]} >`, state.width * 0.28, state.height * 0.535)
-                ctx.fillText(`< ${RANGES[rangeIdx]} >`, state.width * 0.72, state.height * 0.535)
+                ctx.fillText(`< ${DIFFS[diff]} >`, state.width * 0.28, state.height * 0.49)
+                ctx.fillText(`< ${RANGES[rangeIdx]} >`, state.width * 0.72, state.height * 0.49)
                 ctx.save()
                 ctx.setLineDash([3, 4])
                 ctx.strokeStyle = 'rgba(255, 210, 63, 0.4)'
                 for (const rx of [state.width * 0.28, state.width * 0.72]) {
                     ctx.beginPath()
-                    ctx.moveTo(rx - 40, state.height * 0.555)
-                    ctx.lineTo(rx + 40, state.height * 0.555)
+                    ctx.moveTo(rx - 40, state.height * 0.507)
+                    ctx.lineTo(rx + 40, state.height * 0.507)
                     ctx.stroke()
                 }
                 ctx.restore()
@@ -636,7 +643,7 @@ const PongGame = () => {
                             e.stopPropagation()
                             cyclePickRef.current(1)
                         }}
-                        style={{ position: 'absolute', top: '47%', height: '10%', left: '4%', width: '42%', zIndex: 60, background: 'transparent', border: 0, cursor: 'pointer', padding: 0 }}
+                        style={{ position: 'absolute', top: '43%', height: '9.5%', left: '4%', width: '42%', zIndex: 60, background: 'transparent', border: 0, cursor: 'pointer', padding: 0 }}
                     />
                 )}
                 {screen === 'attract' && (
@@ -656,7 +663,7 @@ const PongGame = () => {
                             e.stopPropagation()
                             cycleRangeRef.current(1)
                         }}
-                        style={{ position: 'absolute', top: '47%', height: '10%', left: '54%', width: '42%', zIndex: 60, background: 'transparent', border: 0, cursor: 'pointer', padding: 0 }}
+                        style={{ position: 'absolute', top: '43%', height: '9.5%', left: '54%', width: '42%', zIndex: 60, background: 'transparent', border: 0, cursor: 'pointer', padding: 0 }}
                     />
                 )}
                 {screen === 'play' && !paused && (
