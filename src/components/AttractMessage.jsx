@@ -7,7 +7,10 @@ import React, { useEffect, useRef, useState } from 'react'
 // #2599 item 3: a title that wants to stage a beat against a copy LINE may
 // pass onIndex — it fires with the index each time a line becomes the one
 // on screen (and once with 0 on mount). Optional: other titles never see it.
-const AttractMessage = ({ messages, ms = 2600, className = 'text-white/70', onIndex }) => {
+// #4762: an optional `style` — a title whose copy rides a tight band between
+// chrome rows needs font metrics inline (a class loses the cascade against the
+// base text-[11px]/leading-4 unpredictably). Unset = byte-identical default.
+const AttractMessage = ({ messages, ms = 2600, className = 'text-white/70', onIndex, style }) => {
     const [i, setI] = useState(0)
     const ixRef = useRef(0)
     const cbRef = useRef(onIndex)
@@ -23,7 +26,7 @@ const AttractMessage = ({ messages, ms = 2600, className = 'text-white/70', onIn
         return () => clearInterval(id)
     }, [messages.length, ms])
     if (!messages.length) return null
-    return <p className={`font-mono text-[11px] leading-4 max-w-[calc(100vw-32px)] ${className}`}>{messages[i % messages.length]}</p>
+    return <p data-attract-copy style={style} className={`font-mono text-[11px] leading-4 max-w-[calc(100vw-32px)] ${className}`}>{messages[i % messages.length]}</p>
 }
 
 export default AttractMessage

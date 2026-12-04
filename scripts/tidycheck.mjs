@@ -765,6 +765,34 @@ if (!NODE_ONLY) {
         ok(!attractText.includes('A USE'), '#4134 the hint strip clocks out of attract')
         ok(!attractText.includes('STYLE:'), '#4134 the STYLE pill clocks out of attract')
 
+        // #4762 art pass law: the attract bottom third is one row per band — the
+        // cycling copy runs BELOW the WATCH pill and ABOVE the fixed JALFERN.COM
+        // band, and nothing in the column reaches the canvas chore card (world
+        // x246+). Geometry measured live, so any viewport passes only while the
+        // bands own their rows; a relapse of the y-stack reds.
+        {
+            const lay = await page.evaluate(() => {
+                const r = (e) => e && e.getBoundingClientRect().toJSON()
+                const msg = document.querySelector('[data-attract-copy]')
+                const pill = document.querySelector('[data-watch-attract]')
+                const cands = [...document.querySelectorAll('div,h1,p,span,a')]
+                    .filter(e => e.textContent.trim().startsWith('JALFERN') && e.textContent.trim().length < 40)
+                const band = cands[cands.length - 1] // deepest = the text line itself
+                const c = document.querySelector('canvas').getBoundingClientRect()
+                return { msg: r(msg), pill: r(pill), foot: r(band), cardLeft: c.left + 246 * (c.width / 320) }
+            })
+            ok(!!lay.msg && !!lay.pill && !!lay.foot, '#4762 attract copy, pill and footer all render')
+            ok(lay.msg && lay.pill && lay.msg.top >= lay.pill.bottom,
+                `#4762 the cycling copy runs below the WATCH pill (${lay.msg && Math.round(lay.msg.top)} >= ${lay.pill && Math.round(lay.pill.bottom)})`)
+            ok(lay.msg && lay.foot && lay.msg.bottom <= lay.foot.top,
+                `#4762 the copy clears the JALFERN.COM band (${lay.msg && Math.round(lay.msg.bottom)} <= ${lay.foot && Math.round(lay.foot.top)})`)
+            ok(lay.msg && lay.msg.right <= lay.cardLeft - 4,
+                `#4762 the copy column stops left of the chore card (${lay.msg && Math.round(lay.msg.right)} <= ${Math.round(lay.cardLeft - 4)})`)
+            ok(lay.pill && lay.pill.right <= lay.cardLeft - 4,
+                `#4762 the WATCH pill stops left of the chore card (${lay.pill && Math.round(lay.pill.right)} <= ${Math.round(lay.cardLeft - 4)})`)
+            ok(lay.msg && lay.msg.height <= 14, `#4762 each copy line owns one row (h ${lay.msg && lay.msg.height})`)
+        }
+
         await page.keyboard.press('Space')
         let st = await page.evaluate(() => window.__tidybotTest.state())
         ok(st.mode === 'play' && !st.done, 'a real SPACE clocks in')
