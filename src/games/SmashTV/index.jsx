@@ -948,7 +948,11 @@ const SmashTVGame = () => {
             }
 
             drawHud()
-            if (toast > 0) { text(toastMsg, CW / 2, CH - 18, 9, '#e9f7ff', 6); toast-- }
+            // #4712 art pass: the bark used to ride the arena's bottom rail
+            // (CH - 18 sits 2 px above the border row, and its descenders + 6 px
+            // glow crushed into the drive-wall — ART.md #6: never over the HUD).
+            // Dock it one cell clear of the rail so every line reads whole.
+            if (toast > 0) { text(toastMsg, CW / 2, CH - CELL - 10, 9, '#e9f7ff', 6); toast-- }
 
             const sc = screenRef.current
             if (sc === 'attract') {

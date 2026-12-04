@@ -1505,6 +1505,18 @@ console.log('polish')
         const low = genRoom(0, idx).walls.filter(([, r]) => r <= 2)
         ok(low.length === 0, `room ${idx + 1}: nothing built in the pop's band (rows 0–2)`)
     }
+    // #4712 (QA art pass): the announcer bark must clear the bottom drive-rail.
+    // It docks at CH - CELL - 10 (glyph box ~213..224 incl. descenders): the
+    // rail top sits at CH - CELL = 232, and the two rows between (r11–r12) are
+    // the bark's reserved corridor — no generator chrome may build into it at
+    // any seed, or the line lands on a wall bar just like the rail did.
+    const TOAST_M = SRC2.match(/text\(toastMsg, CW \/ 2, CH - CELL - (\d+)/)
+    ok(!!TOAST_M, 'the bark docks relative to the bottom border cell (CH - CELL - N)')
+    ok(TOAST_M && +TOAST_M[1] >= 10, `the bark clears the rail + glow (offset ${TOAST_M && TOAST_M[1]} >= 10 below CH - CELL)`)
+    for (let seed = 0; seed < 6; seed++) for (let idx = 0; idx < TOTAL_ROOMS; idx++) {
+        const inBand = genRoom(seed, idx).walls.filter(([, r]) => r >= 11 && r <= 12)
+        ok(inBand.length === 0, `seed ${seed} room ${idx + 1}: bark corridor (rows 11–12) stays empty`)
+    }
 }
 
 // --------------------------------------------------------- walk-home (#2011) ----
@@ -1713,6 +1725,7 @@ if (process.argv.includes('--mutate')) {
     ]
     const IDX = 'src/games/SmashTV/index.jsx'
     const IDX_MUTANTS = [
+        ['#4712: the bark rides the bottom rail again', 'text(toastMsg, CW / 2, CH - CELL - 10,', 'text(toastMsg, CW / 2, CH - 18,'],
         ['#1978: the far-door confirm goes blind', 'if (farExitPx(q.x, q.y, doors) > FAR_EXIT_PX) {', 'if (false) {'],
         ['#1978: the combo pop slides back onto the door row', 'ctx.translate(CW / 2 + camX, HUD_H + 48)', 'ctx.translate(CW / 2 + camX, HUD_H + 30)'],
         ['#2011: the swell drops out of the bed', 'MURMUR.vol + MURMUR_SWELL * (e.hype || 0)', 'MURMUR.vol'],

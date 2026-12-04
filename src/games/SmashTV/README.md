@@ -563,3 +563,16 @@ Gates: smashcheck `entry-zoom` (15 pins — reveal ≥80% of the board, curve
 endpoints/monotone/range, edge-flow ≤ pan budget, superset + host-margin
 sweep, capped pan through the reveal, and the renderer/sim-purity source pins)
 + 5 mutants (never-wide, overshoot, blind camera, blind chips, unarmed entry).
+
+## THE BARK CLEARANCE (#4712, QA studio art pass)
+
+The announcer toast (`say()`) rode the arena's bottom drive-rail: `CH - 18` puts the
+baseline 2 px above the border row (y 232) and the glyph descenders + 6 px glow
+crushed onto the red wall band — ART.md #6 (text never over the HUD), and on the
+over-screen the half-cut line read as broken. The bark now docks at
+`CH - CELL - 10` (glyph box ~213..224) in a reserved corridor: the generator builds
+no chrome in rows 11–12 at any seed (lowest interior bar measured r10 across the
+6-seed × 9-room probe). Presentation-only: sim, hashes and the pilot sweep untouched.
+Gates: smashcheck §4 adds the dock-form pin, the ≥10 offset floor, and the
+bark-corridor emptiness law (54 room seeds); one IDX mutant (bark back on the rail)
+must die.
