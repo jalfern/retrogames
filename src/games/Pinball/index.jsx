@@ -1380,8 +1380,11 @@ const PinballGame = () => {
                 ctx.fillText('MULTIBALL x2', 180, SCORE_Y + 54)
             }
             ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'
-            ctx.fillStyle = gs.mult > 1 ? pal.hot : pal.hotDim
+            ctx.save()
+            ctx.shadowColor = `rgba(${pal.hotRgb},0.85)`; ctx.shadowBlur = 8
+            ctx.fillStyle = gs.mult > 1 ? pal.hot : `rgba(${pal.hotRgb},0.92)`
             ctx.fillText(`BONUS x${gs.mult}`, 180, SCORE_Y + 40)
+            ctx.restore()
             if (gs.nudgeMeter > 0 && !gs.tilt) {
                 ctx.fillStyle = 'rgba(255,176,46,0.8)'
                 ctx.fillText('~ NUDGE ~', 180, SCORE_Y + 54)
