@@ -11933,7 +11933,9 @@ const WORDS62 = {
     const mapOwn101 = (cab101.match(/const AMNESIA_COPY/g) || []).length
     const eH101 = entryOf101('habits'), eS101 = entryOf101('stares'), eB101 = entryOf101('both')
     const renders101 = (cab101.match(/\{AMNESIA_COPY\[result\.amnesia\]\}/g) || []).length
+    const scopeOwn101 = (cab101.match(/let resetWarn = lostHabits && lostStares \? 'both' : lostHabits \? 'habits' : lostStares \? 'stares' : ''/g) || []).length === 1
     const vocab101 = mapOwn101 === 1
+        && scopeOwn101
         && eH101 === LINE_HABITS && eS101 === LINE_STARES && eB101 === LINE_BOTH
         && (cab101.split(LINE_HABITS).length - 1) === 1
         && (cab101.split(LINE_STARES).length - 1) === 1
@@ -11943,8 +11945,8 @@ const WORDS62 = {
         && /STARES/.test(String(eS101)) && !/HABITS/.test(String(eS101))
         && /HABITS/.test(String(eB101)) && /STARES/.test(String(eB101))
         && renders101 === 1
-    ok('#3941 slice 101 the apology vocabulary is intact: exactly ONE map (' + mapOwn101 + ') of exactly THREE lines, each pinned VERBATIM and occurring once — habits mourns HABITS and never STARES, stares mourn STARES and never HABITS, both mourns both — and the card prints FROM the map (' + renders101 + ' scoped render, no inline grief); the habits line rides slice 100 verbatim: the park\'s memory IS its habits — maps=' + mapOwn101 + ' renders=' + renders101 + ' words=' + (vocab101 ? 'match' : 'MIXED'),
-        vocab101, `maps=${mapOwn101} renders=${renders101} vocab=${vocab101}`)
+    ok('#3941 slice 101 the apology vocabulary is intact: exactly ONE map (' + mapOwn101 + ') of exactly THREE lines, each pinned VERBATIM and occurring once — habits mourns HABITS and never STARES, stares mourn STARES and never HABITS, both mourns both — and the card prints FROM the map (' + renders101 + ' scoped render, no inline grief); the habits line rides slice 100 verbatim: the park\'s memory IS its habits; and the scope line is pinned VERBATIM — the naming arithmetic is exactly one line, collapsible to no boolean (' + (scopeOwn101 ? 'pinned' : 'LOOSE') + ') — maps=' + mapOwn101 + ' renders=' + renders101 + ' words=' + (vocab101 ? 'match' : 'MIXED'),
+        vocab101, `maps=${mapOwn101} renders=${renders101} scope=${scopeOwn101} vocab=${vocab101}`)
     // (2) naming is honesty: over the full 3-key raw grid (27 combos of
     // silent/absent/corrupt/clean per key — v1 elder queried only when v2 is
     // absent, exactly as the cab asks), the line the scope selects names
