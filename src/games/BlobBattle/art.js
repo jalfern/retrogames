@@ -217,13 +217,94 @@ export function stage() {
     return c
 }
 
+// Well interior: a cached enamel plate drawn behind the orbs. The previous
+// flat near-black fill made 12 rows of cells invisible and the orbs read as
+// floating pebbles — this plate gives the well a gradient, per-row banding,
+// a seam every four rows, a faint cell grid and a top-light lip.
+let wellPlateCache = null
+let wellPlateKey = ''
+
+function wellInteriorCanvas(cols, rows, cell) {
+    const key = `well:${cols}x${rows}x${cell}`
+    if (wellPlateCache && wellPlateKey === key) return wellPlateCache
+    const w = cols * cell
+    const h = rows * cell
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const g = c.getContext('2d')
+    // base: vertical enamel gradient — a cool lit lip at the top, dark foot
+    const grd = g.createLinearGradient(0, 0, 0, h)
+    grd.addColorStop(0, '#121633')
+    grd.addColorStop(0.5, '#0b0e26')
+    grd.addColorStop(1, '#04050f')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    // subtle per-row banding: odd rows carry a whisper of light
+    for (let r = 1; r < rows; r += 2) {
+        g.fillStyle = 'rgba(220,230,255,0.028)'
+        g.fillRect(0, r * cell, w, cell)
+    }
+    // depth seams every four rows — the "every-4-rows" plate ridge
+    g.fillStyle = 'rgba(0,0,0,0.3)'
+    for (let r = 4; r < rows; r += 4) g.fillRect(0, r * cell - 1, w, 2)
+    // faint cell grid — readable structure without fighting the orbs
+    g.strokeStyle = 'rgba(150,165,215,0.075)'
+    g.lineWidth = 1
+    for (let i = 1; i < cols; i++) {
+        g.beginPath()
+        g.moveTo(i * cell + 0.5, 0)
+        g.lineTo(i * cell + 0.5, h)
+        g.stroke()
+    }
+    for (let r = 1; r < rows; r++) {
+        g.beginPath()
+        g.moveTo(0, r * cell + 0.5)
+        g.lineTo(w, r * cell + 0.5)
+        g.stroke()
+    }
+    // inner shadow: cool light strip at the lip, fading dark just beneath
+    g.fillStyle = 'rgba(205,220,255,0.16)'
+    g.fillRect(0, 0, w, 2)
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillRect(0, 2, w, 2)
+    // soft side shadows so the well reads as a box, not a screen
+    const side = g.createLinearGradient(0, 0, 6, 0)
+    side.addColorStop(0, 'rgba(0,0,0,0.55)')
+    side.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = side
+    g.fillRect(0, 0, 6, h)
+    const side2 = g.createLinearGradient(w, 0, w - 6, 0)
+    side2.addColorStop(0, 'rgba(0,0,0,0.55)')
+    side2.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = side2
+    g.fillRect(w - 6, 0, 6, h)
+    wellPlateCache = c
+    wellPlateKey = key
+    return c
+}
+
 export function wellFrame(ctx, x, y, cols, rows, cell) {
+    // chrome wall backdrop, then the interior plate, then the chrome lip
     ctx.fillStyle = 'rgba(4,4,16,0.9)'
     ctx.fillRect(x - 3, y - 3, cols * cell + 6, rows * cell + 6)
+    const plate = wellInteriorCanvas(cols, rows, cell)
+    ctx.drawImage(plate, x, y)
     ctx.strokeStyle = PALETTE.wallDark
     ctx.lineWidth = 2
     ctx.strokeRect(x - 4, y - 4, cols * cell + 8, rows * cell + 8)
     ctx.strokeStyle = PALETTE.wall
     ctx.lineWidth = 1
     ctx.strokeRect(x - 1.5, y - 1.5, cols * cell + 3, rows * cell + 3)
+    // corner rivets: the same riveted-slab language the garbage wells carry
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'
+    ctx.fillRect(x - 4, y - 4, 3, 3)
+    ctx.fillRect(x + cols * cell + 1.5, y - 4, 3, 3)
+    ctx.fillRect(x - 4, y + rows * cell + 1.5, 3, 3)
+    ctx.fillRect(x + cols * cell + 1.5, y + rows * cell + 1.5, 3, 3)
+    ctx.fillStyle = PALETTE.wall
+    ctx.fillRect(x - 3.5, y - 3.5, 1.5, 1.5)
+    ctx.fillRect(x + cols * cell + 2, y - 3.5, 1.5, 1.5)
+    ctx.fillRect(x - 3.5, y + rows * cell + 2, 1.5, 1.5)
+    ctx.fillRect(x + cols * cell + 2, y + rows * cell + 2, 1.5, 1.5)
 }
