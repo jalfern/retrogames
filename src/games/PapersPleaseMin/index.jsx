@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, CHAR, DRAG, fitScale, wallRows, bulletinRows } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -761,8 +761,40 @@ const PapersPleaseMinGame = () => {
                 yy += WALL.ruleGap
             }
             const rows = wallRows(day, day.rules.map((r) => RULES[r].text))
+            // #4756 THE NOTICE PINNED UP — the wanted sheet rides a kraft
+            // plate with a drop shadow, a printed header rule and two red
+            // enamel pins; everything below (label, rows, mug) prints ON it,
+            // so the column reads as a notice tacked to the wall at a glance,
+            // not as UI boxes on the wallpaper. View-side paint only: no
+            // layout row moves and the sim never sees it.
+            {
+                const n = noticeRect(day, day.rules.map((r) => RULES[r].text))
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(n.x + 1, n.y + 2, n.w, n.h)
+                ctx.fillStyle = NOTICE.field
+                ctx.fillRect(n.x, n.y, n.w, n.h)
+                ctx.strokeStyle = NOTICE.edge
+                ctx.lineWidth = 1
+                ctx.strokeRect(n.x + 0.5, n.y + 0.5, n.w - 1, n.h - 1)
+                ctx.fillStyle = NOTICE.rule
+                ctx.fillRect(n.x + 6, rows.listsY + 4, n.w - 12, 1)
+                for (const px of [n.x + 7, n.x + n.w - 7]) {
+                    const py = n.y + 6
+                    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                    ctx.beginPath(); ctx.arc(px + 1, py + 1, 3, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = NOTICE.pinLo
+                    ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = NOTICE.pin
+                    ctx.beginPath(); ctx.arc(px - 0.5, py - 0.5, 2.4, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = NOTICE.pinHi
+                    ctx.fillRect(px - 2, py - 2, 1, 1)
+                    ctx.fillStyle = '#3a3f52'
+                    ctx.fillRect(px + 1, py + 1, 1, 1)
+                }
+            }
             text('ENTRY LIST:', WALL.x, rows.listsY, WALL.size, COL.text)
-            text('WANTED:', WALL.x + 114, rows.listsY, WALL.size, COL.text)
+            // the header rides centered on the plate, clear of both pins
+            text('WANTED:', NOTICE.x + NOTICE.w / 2, rows.listsY, WALL.size, NOTICE.ink, 'center')
             let ey = rows.entries
             for (const c of day.allowed) { text(`  ${c}`, WALL.x, ey, WALL.listSize, '#7ddc5d'); ey += WALL.listLine }
             // every name on the sheet must FIT on the wall — paperscheck
@@ -779,8 +811,8 @@ const PapersPleaseMinGame = () => {
             // row — the wall noticing the neighbor. View-side only: keyed off
             // the live applicant, never gs, so stateHash is byte-identical.
             for (const row of bulletinRows(day, day.rules.map((r) => RULES[r].text), !!(view.person && view.person.arc))) {
-                const label = `  ${row.w.name} #${row.w.id}`
-                text(label, WALL.x + 114, row.y, WALL.wantedSize, COL.wallRed)
+                const label = `${row.w.name} #${row.w.id}`
+                text(label, WALL.x + 114, row.y, WALL.wantedSize, NOTICE.ink)
                 if (row.hl) {
                     ctx.fillStyle = ARC_HL
                     ctx.fillRect(WALL.x + 114, row.y + 3, label.length * WALL.wantedSize * CHAR, 2)
@@ -1653,13 +1685,37 @@ const PapersPleaseMinGame = () => {
                     }
                     return { ink: n, argue: insp && insp.argue ? insp.argue : null, sfx: sfxSeize }
                 },
-                // #1908 THE WALL THAT LIVES: ink of the wanted column's own
-                // brighter red, counted as the hue FAMILY (rr>170, gg 80..150,
-                // bb 80..150) — 9px glyphs are mostly antialiased against the
-                // dark wall, so a pure-#ff6f5e count would measure ~8 px and
-                // prove nothing. The rect holds sheet rows only: the entry list
-                // is green/gold, the header is #cfd6e6, and the stamp/strip/
-                // strike reds live outside it (x>=416 or y>=400).
+                // #4756 THE NOTICE IS PINNED: the wanted column rides kraft
+                // paper and the enamel pin heads glint at its top corners. The
+                // window sits inside the plate (n+2) and covers header + first
+                // rows; exact-field px are the paper minus glyphs (~3.9k of
+                // 4.9k), exact pin px only exist if the pins were painted.
+                noticePix: () => {
+                    const day = current(gs).day
+                    const rulesT = day.rules.map((r) => RULES[r].text)
+                    const n = noticeRect(day, rulesT)
+                    const d = ctx.getImageData(n.x + 2, n.y + 2, n.w - 4, 40).data
+                    let field = 0, pin = 0
+                    for (let i = 0; i < d.length; i += 4) {
+                        const [rr, gg, bb] = [d[i], d[i + 1], d[i + 2]]
+                        if (rr === 0xc9 && gg === 0xbf && bb === 0x9d) field++
+                        // enamel head + its dark blends; kraft blends (gg≥70)
+                        // and maroon ink (rr≤150) fail the window
+                        else if (rr > 150 && rr < 215 && gg < 70 && bb < 70) pin++
+                    }
+                    return { field, pin }
+                },
+                // #1908 THE WALL THAT LIVES: ink of the wanted rows, counted
+                // as a hue FAMILY. The sheet rides kraft paper since #4756, so
+                // the rows print dark maroon (#5c1710) — the old bright-red
+                // family (rr>170, gg/bb 80..150, the wall-era wallRed) stays
+                // as regression cover and the new family takes maroon glyphs
+                // and their kraft blends: warm-dark reds (rr > gg+40 and
+                // rr > bb+40, gg/bb < 140) below the paper's brightness
+                // (rr < 175). The field itself (201,191,157) fails rr<175 and
+                // the edge line (138,122,92) fails the +40 margins; the ARC_HL
+                // underline (255,59,48) fails rr<175 — announcement stays the
+                // bulletinPix probe's business, rows are this one's.
                 wantedInk: () => {
                     const day = current(gs).day
                     const rulesT = day.rules.map((r) => RULES[r].text)
@@ -1680,7 +1736,8 @@ const PapersPleaseMinGame = () => {
                         if (M && xx >= M.x0 && xx <= M.x1 && yy >= M.y0 && yy <= M.y1) continue
                         const i = (yy * 130 + xx) * 4
                         const [rr, gg, bb] = [d[i], d[i + 1], d[i + 2]]
-                        if (rr > 170 && gg > 80 && gg < 150 && bb > 80 && bb < 150) n++
+                        if ((rr > 170 && gg > 80 && gg < 150 && bb > 80 && bb < 150) ||
+                            (rr < 175 && gg < 140 && bb < 140 && rr > gg + 40 && rr > bb + 40)) n++
                     }
                     return { ink: n, rows: day.wanted.length }
                 },
