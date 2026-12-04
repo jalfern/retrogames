@@ -853,15 +853,34 @@ const BritanniaGame = () => {
                     const m = memberState(S.trail, S.x, S.y, S.cd > 0, S.anim, w)
                     return { w, mx: px + WD(m.x - S.x) * TILE, my: py + WD(m.y - S.y) * TILE, m }
                 })
+                // #4732 art pass: the fellowship sits IN the frame now. A soft
+                // two-part contact shadow (core + softener) grounds each walker,
+                // and the hero wears a cream foot-ring — the same warm ink the
+                // title and gold HUD already use — so "where am I" answers in a
+                // glance even in dark vegetation at noon. Classic CON-sheet mode
+                // stays untouched, same law as the chapel shrines above.
+                const footShadow = (rx = 7, ry = 2.6) => {
+                    ctx.fillStyle = 'rgba(10,12,20,0.16)'
+                    ctx.beginPath(); ctx.ellipse(0, 12, rx + 2, ry + 1.1, 0, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = 'rgba(10,12,20,0.26)'
+                    ctx.beginPath(); ctx.ellipse(0, 12, rx, ry, 0, 0, Math.PI * 2); ctx.fill()
+                }
                 const drawMate = (q) => {
                     ctx.save()
                     ctx.translate(q.mx, q.my)
+                    if (!classicOn) footShadow()
                     drawCompanion(ctx, q.m.face, q.m.frame, q.m.frame ? Math.sin(t / 5 + q.w) * 1.2 : 0, q.w)
                     ctx.restore()
                 }
                 for (const q of mates) if (q.my < py) drawMate(q)
                 ctx.save()
                 ctx.translate(px, py)
+                if (!classicOn) {
+                    footShadow()
+                    ctx.strokeStyle = 'rgba(232,224,200,0.40)'
+                    ctx.lineWidth = 1.5
+                    ctx.beginPath(); ctx.ellipse(0, 12, 9.5, 3.4, 0, 0, Math.PI * 2); ctx.stroke()
+                }
                 drawAvatar(ctx, S.face, walkFrame(S.anim, S.cd > 0), S.cd > 0 ? Math.sin(t / 5) * 1.2 : 0)
                 ctx.restore()
                 for (const q of mates) if (q.my >= py) drawMate(q)
