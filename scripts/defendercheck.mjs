@@ -21,6 +21,7 @@ import {
     thrustHum, BOMBS_PER_WAVE, BOMB_SCREEN, MUTANT_SPEED, SPEEDER_SPEED,
     LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED,
     SCORE_METEOR, METEOR_BONUS, METEOR_COUNT, METEOR_SPEED, METEOR_BONUS_TICKS, spawnBonusWave,
+    terrainBandBounds, TERRAIN_BAND_PTS,
 } from '../src/games/Defender/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { patrol } from './watchmeasure.mjs'
@@ -534,10 +535,70 @@ console.log('feel pass #1531: death pause, telegraph, thrust voice, radar flicke
     const tcols = (tb.match(/#[0-9a-f]{6}/gi) || []).map((c) => c.toLowerCase())
     ok(tcols.length >= 4 && new Set(tcols).size >= 4, 'terrain cycles a multicolour band palette, not one flat line (#4699)', tcols.join(','))
     ok(!tcols.some((c) => parseInt(c.slice(1, 3), 16) > 200 && parseInt(c.slice(3, 5), 16) < 120), 'no band is hostile-red — mutants keep the colour (#1907 law)', tcols.join(','))
-    const bandPts = Number((src.match(/TERRAIN_BAND_PTS\s*=\s*(\d+)/) || [])[1] || 0)
+    const bandPts = Number((readFileSync('src/games/Defender/sim.js', 'utf8').match(/TERRAIN_BAND_PTS\s*=\s*(\d+)/) || [])[1] || 0) // #4704: the rhythm moved to sim.js with the edge law
     ok(bandPts > 0 && (s.terrain.length - 1) % bandPts === 0 && ((s.terrain.length - 1) / bandPts) % tcols.length === 0,
         'terrain bands cycle whole and land colour-true on the wrap seam (#4699)', `pts=${bandPts} segs=${s.terrain.length - 1}`)
     ok(/strokeStyle = TERRAIN_BANDS\[/.test(src), 'the band palette is what the terrain strokes with (#4699)')
+}
+
+// ---------------------------------------------- peak-following bands (#4704) --
+console.log('ridge bands follow whole peaks — every colour edge sits at a valley floor (#4704)')
+{
+    const src = readFileSync('src/games/Defender/index.jsx', 'utf8')
+    const simSrc = readFileSync('src/games/Defender/sim.js', 'utf8')
+    const N = WORLD_WIDTH / 10 // live samples around the planet (pts[n] mirrors the seam)
+    // Determinism — same terrain, same edges; and the sim's physics never calls the snap.
+    ok(JSON.stringify(terrainBandBounds(makeTerrain(seedRng(7), WORLD_WIDTH, 420)))
+        === JSON.stringify(terrainBandBounds(makeTerrain(seedRng(7), WORLD_WIDTH, 420))),
+        'band bounds are deterministic — same seed, same edges (#4704)')
+    ok((simSrc.match(/terrainBandBounds/g) || []).length === 1,
+        'the edge law lives exactly once — the definition in sim.js, no second brain (#4704)')
+    // Valley-floor, order and rhythm laws over the audit worlds.
+    let vf = 0, ord = 0, maxDev = 0
+    for (let k = 0; k < 40; k++) {
+        const t = makeTerrain(seedRng(900 + k * 13), WORLD_WIDTH, 420)
+        const bb = terrainBandBounds(t)
+        if (bb.length !== N / TERRAIN_BAND_PTS) { vf++; continue }
+        for (let j = 0; j < bb.length; j++) {
+            const v = bb[j]
+            if (!(t[v] >= t[(v - 1 + N) % N] && t[v] >= t[(v + 1) % N])) vf++
+            if (((bb[(j + 1) % bb.length] - v) % N + N) % N === 0) ord++
+            const b = j * TERRAIN_BAND_PTS
+            const d = Math.min(((v - b) % N + N) % N, ((b - v) % N + N) % N)
+            if (d > maxDev) maxDev = d
+        }
+    }
+    ok(vf === 0, 'every colour edge sits at a valley floor on 40 generated worlds — a flank is never cut (#4704)', `${vf}`)
+    ok(ord === 0, 'edges keep strict cyclic order — bands stay whole and cover the planet exactly once (#4704)', `${ord}`)
+    ok(maxDev <= 12, `edges stay at their nominal beat — max deviation ${maxDev} samples ≤ 12 (#4704)`, `${maxDev}`)
+    // Whole peaks: no strict summit ever carries an edge.
+    let sumAtEdge = 0
+    for (let k = 0; k < 40; k++) {
+        const t = makeTerrain(seedRng(900 + k * 13), WORLD_WIDTH, 420)
+        const bb = new Set(terrainBandBounds(t))
+        for (let i = 0; i < N; i++) {
+            if (t[i] < t[(i - 1 + N) % N] && t[i] < t[(i + 1) % N] && bb.has(i)) sumAtEdge++
+        }
+    }
+    ok(sumAtEdge === 0, 'no strict summit is ever an edge — every peak renders in ONE tone (#4704)', `${sumAtEdge}`)
+    // The gap reproduced, then closed: the fixed-index scheme DID cut ridges.
+    let oldCut = 0, newCut = 0
+    for (let k = 0; k < 40; k++) {
+        const t = makeTerrain(seedRng(900 + k * 13), WORLD_WIDTH, 420)
+        const bb = new Set(terrainBandBounds(t))
+        for (let j = 0; j < N / TERRAIN_BAND_PTS; j++) {
+            const b = j * TERRAIN_BAND_PTS
+            const onFlank = t[b] < t[(b - 1 + N) % N] || t[b] < t[(b + 1) % N]
+            if (onFlank) oldCut++
+            if (onFlank && bb.has(b)) newCut++
+        }
+    }
+    ok(oldCut > 0 && newCut === 0,
+        `fixed-index edges cut ${oldCut} flanks across the audit worlds; the snapped edges cut none — gap named, gap closed (#4704)`,
+        `old=${oldCut} new=${newCut}`)
+    // Wiring: the renderer asks the sim; the old fixed-index stroke is gone.
+    ok(/terrainBandBounds\(sim\.terrain\)/.test(src), 'the renderer asks the sim for its band edges (#4704)')
+    ok(!/Math\.floor\(s \/ TERRAIN_BAND_PTS\)/.test(src), 'the fixed-index colour stroke is gone from the renderer (#4704)')
 }
 
 // ---------------------------------------------------- presentation #1907 ----
@@ -1654,6 +1715,12 @@ if (process.argv.includes('--mutant')) {
         ['#4305 desperation fires early (waiver inverted — shells mutate while humans live)', S,
             `if (humansAlive(s.humans) === 0) {`,
             `if (humansAlive(s.humans) >= 0) {`],
+        ['#4704 snap dead (edges back to the nominal index — mountains straddle again)', S,
+            `for (let d = 1; d <= n; d++) { // nearest valley floor, earlier side first`,
+            `for (let d = 1; d <= 0; d++) { // nearest valley floor, earlier side first`],
+        ['#4704 snap climbs summits (valley test inverted — a colour edge parks on every peak)', S,
+            `return pts[(a - 1 + n) % n] < c && pts[(b + 1) % n] < c`,
+            `return pts[(a - 1 + n) % n] > c && pts[(b + 1) % n] > c`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -46,9 +46,11 @@ on one seeded stream.
   turns over. A two-voice rising klaxon announces it; the death freeze pauses
   the clock, and the whole mechanic is rand-free, so the seed stream cannot
   shift.
-- **Look** (docs/ART.md, RETRO): black starfield with twinkle, white mountain
-  wireframe, grey lander shells with tractor bar, red diamond mutants, small
-  yellow humanoids, thrust flame, red/yellow score sheet under the radar.
+- **Look** (docs/ART.md, RETRO): black starfield with twinkle, mountain
+  wireframe stroked in colour bands (#4699) whose edges sit at valley floors so
+  whole peaks run one tone (#4704), grey lander shells with tractor bar, red
+  diamond mutants, small yellow humanoids, thrust flame, red/yellow score sheet
+  under the radar.
 - **Smart bomb (#3443 — Jon's #2016 answer A, "port it. Smart bomb on the
   B/secondAction button, 3 per wave")**: B (Shift / pad **BOMB**) vaporizes
   every hostile inside the 1000 px screen window — wrap-aware, centered on the
@@ -142,9 +144,22 @@ the witness so copy and measurement cannot drift apart).
 
 ## Honest gaps
 
-- The color bands (#4699) cycle by world index, not by peak — a mountain can straddle
-  two tones at a band edge. The cabinet's palette followed whole peaks; peak-following
-  needs the local-maxima walk the sim already does for groundAt, deferred.
+- **CLOSED by #4704 (2026-12-04) — the ridge bands follow whole peaks.** #4699
+  stroked the wireframe in fixed 250 px slices of world index, so a mountain could
+  straddle two tones at a slice edge (audit: fixed-index edges landed mid-flank
+  **2305 times** across 200 generated worlds). The cabinet palette followed whole
+  peaks, and the law is now written down in one place — `terrainBandBounds` (sim.js,
+  pure, zero-RNG): each nominal edge (the 16-slot rhythm is kept) snaps to the
+  **nearest valley floor**, a ground sample whose flat run sits strictly lower than
+  BOTH flanking samples — so a plateau summit can never host an edge. Ties take the
+  earlier side; a flat planet keeps its nominal slots (the global-low run always
+  qualifies, so on real terrain the search is short). Measured over 1000 worlds:
+  valley-floor violations **0**, strict cyclic order **0**, strict summits carrying
+  an edge **0**, max edge drift from nominal **8 samples** (mean 1.18) — the
+  16-band rhythm holds and the palette stays colour-true across the wrap seam.
+  The renderer caches the runs by terrain reference; sim physics never calls the
+  snap, so every witness/autopilot stream is bit-stable (`defendercheck` gains the
+  laws + gap-reproduction contrast; mutants **snap-dead** and **snap-summit** red).
 - Radar terrain echo stays monochrome olive (critique item 3 on #4699, not taken).
 
 - **#3497 (2026-11-26) — the mid-horizon ridge + the L/R interlock.** The

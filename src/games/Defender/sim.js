@@ -113,6 +113,45 @@ export function groundAt(pts, x) {
     return pts[i] * (1 - t) + pts[i + 1] * t
 }
 
+// #4704 peak-following band edges — the ONE source for renderer and harness law.
+// #4699 stroked the wireframe in fixed 250 px slices of world index, so a mountain
+// could straddle two tones at a slice edge. The cabinet palette followed whole peaks:
+// every band edge sits at a VALLEY FLOOR — the ground sample nearest its nominal
+// slot whose (flat) run is lower than BOTH flanking samples. The search goes out
+// from the nominal index, ties to the earlier side; every summit's flanks run down
+// to valley floors, so an edge never cuts a mountain — whole peaks render one tone,
+// and no strict summit can coincide with an edge. The palette still cycles k % 4
+// over 16 nominal slots, colour-true across the wrap seam (#4699's rhythm, kept).
+// On cyclic terrain a valley always exists (the lowest point's run qualifies); a
+// flat planet has none and keeps its nominal slots. Pure read of pts: zero RNG,
+// zero physics — groundAt and every witness stream stay bit-stable.
+export const TERRAIN_BAND_PTS = 25 // #4699's nominal band: 250 px, 16 around the planet
+
+export function terrainBandBounds(pts, bandPts = TERRAIN_BAND_PTS) {
+    const n = pts.length - 1 // live samples are 0..n-1; pts[n] mirrors the wrap seam
+    // True valley floor: the maximal run of equal samples strictly below BOTH flanks.
+    const isValley = (j) => {
+        const c = pts[j]
+        let a = j
+        let b = j
+        for (let g = 0; g < n && pts[(a - 1 + n) % n] === c; g++) a = (a - 1 + n) % n
+        for (let g = 0; g < n && pts[(b + 1) % n] === c; g++) b = (b + 1) % n
+        return pts[(a - 1 + n) % n] < c && pts[(b + 1) % n] < c
+    }
+    const bounds = []
+    for (let b = 0; b < n; b += bandPts) {
+        let v = b % n
+        if (!isValley(v)) {
+            for (let d = 1; d <= n; d++) { // nearest valley floor, earlier side first
+                if (isValley((b - d + n) % n)) { v = (b - d + n) % n; break }
+                if (isValley((b + d) % n)) { v = (b + d) % n; break }
+            }
+        }
+        bounds.push(v)
+    }
+    return bounds
+}
+
 // Five humans, evenly spread around the planet, each walking one way.
 export function makeHumans(rand, pts) {
     const humans = []
