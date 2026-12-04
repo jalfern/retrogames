@@ -573,15 +573,19 @@ page.on('pageerror', () => { pageErrors++ })
         const anchor = [...document.querySelectorAll('span')].find((s) => /^first to \d+$/.test(s.textContent.trim()))
         if (!anchor) return { rails: rails.length, missing: 'row' }
         const row = rects(anchor.parentElement)
-        const kids = [...anchor.parentElement.children].map((s) => ({ t: s.textContent.trim(), ...rects(s) }))
+        // #4812: `text`, NOT `t` — rects() returns t (= b.top), and a spread
+        // AFTER the text key silently replaces the chip label with its top
+        // coordinate, so /^P1 \\d/ never matched anything. The rail law still
+        // passed while the label law read pixels; keep the names apart.
+        const kids = [...anchor.parentElement.children].map((s) => ({ text: s.textContent.trim(), ...rects(s) }))
         const hits = []
         if (row.w === 0) hits.push('row@hidden')
         for (const k of kids) {
-            if (k.w === 0) { hits.push(`${k.t}@w0`); continue }
-            if (k.l < 0 || k.r > window.innerWidth) hits.push(`${k.t}@offscreen`)
-            for (const rl of rails) if (k.l < rl.r && k.r > rl.l && k.t < rl.b && k.b > rl.t) hits.push(`${k.t}@under-rail`)
+            if (k.w === 0) { hits.push(`${k.text}@w0`); continue }
+            if (k.l < 0 || k.r > window.innerWidth) hits.push(`${k.text}@offscreen`)
+            for (const rl of rails) if (k.l < rl.r && k.r > rl.l && k.t < rl.b && k.b > rl.t) hits.push(`${k.text}@under-rail`)
         }
-        return { rails: rails.length, n: kids.length, hits, first: kids[0] ? kids[0].t : '-', last: kids[kids.length - 1] ? kids[kids.length - 1].t : '-' }
+        return { rails: rails.length, n: kids.length, hits, first: kids[0] ? kids[0].text : '-', last: kids[kids.length - 1] ? kids[kids.length - 1].text : '-' }
     })
     r.check('cabinet scale mounts the side rails (law has teeth)', hud.rails === 2, `rails=${hud.rails}`)
     r.check('every HUD chip lives clear of the rails and the viewport edge (#4768)',
