@@ -268,7 +268,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     borderRadius: 6, color: '#cfc0a4', fontFamily: 'monospace', fontSize: 13,
     padding: '4px 10px', cursor: 'pointer', minWidth: 38, textAlign: 'center',
   }
-  const arrow = { ...btn, color: '#d6ab71', padding: '4px 8px' }
+  // #4726 — the whole d-pad read as hairline daggers at real 1x (13px,
+  // weight 400): the four movement keys — the first buttons a player sees and
+  // presses — read as crosses, while the verbs they sit beside are bold letters.
+  // Larger glyph, heavier weight, slight copper lift; geometry and palette untouched.
+  const arrow = { ...btn, color: '#d6ab71', fontSize: 18, fontWeight: 700, lineHeight: 1, letterSpacing: 0, padding: '2px 9px', minWidth: 42 }
   const cmd = { ...btn, color: '#f0c274', minWidth: 30, padding: '4px 7px' }
 
   // Boot-card identity (#4130). The five shells are one component, but each
