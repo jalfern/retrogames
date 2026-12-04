@@ -722,7 +722,14 @@ export const GAMES = [
         label: 'SPACE INVADERS',
         theme: 'light',
         description: 'Defend Earth from waves of descending aliens. Shoot them down before they land.',
-        controls: ['Arrow Left/Right: Move', 'Space: Shoot', WATCH_HELP + ' — the flight that clears the formation without a scratch does it for real']
+        controls: ['Arrow Left/Right: Move', 'Space: Shoot', WATCH_HELP + ' — the flight that clears the formation without a scratch does it for real'],
+        // #4706 art pass — the game's attract WATCH band (hint + ▶ WATCH pill)
+        // rides the stage's own letterbox (#4454); the shared shell footer
+        // (JALFERN.COM + label, fixed bottom) painted over that band in
+        // attract, stacking four text layers in one strip — the same failure
+        // the #4258 art pass fixed for Frogger/Asteroids, and the game
+        // owns its bottom band, so the shell footer opts out.
+        footer: 'none'
     },
     {
         path: '/pacman',
