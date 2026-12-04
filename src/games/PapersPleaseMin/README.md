@@ -1161,3 +1161,19 @@ different KIND of week:
   remembers the line (`I VISITED LAST WEEK TOO.`, three rows, real keys), and
   Petr on day 7 — last week's arc face — remembers the wall
   (`THE WALL KNOWS MY FACE.`).
+
+## #4754 — the empty hand prints a caption (#4754 art pass)
+
+- The no-papers line (`"I HAVE NO PAPERS."`) used to ride a wireframe: a fill
+  one hex-step off the void (#12161f on #181c28), no inner line, no weight.
+  The booth speaks in printed cards — the arc bubble #1983, the papers #2120 —
+  so the caption now carries the same language: the lit booth panel tone #232c40
+  (#4289 structure), a hard `#000` edge, the passport's inset rule
+  (rgba(120,134,170,.28), 3.5/2.5 in) and the #4289 resting drop under the
+  bottom edge. The quote rides #cfd9f0, the murmur/aside slate lifted for the
+  plate's own contrast. Paint only — content, position, timing and probe laws
+  untouched.
+- `papersplay` pins it at seed 0's first walk-up (the no-papers customer): exact
+  #232c40 counts in the plate interior (>20k px) and darker-than-void pixels in
+  the drop band below the bottom edge (>100 px). The pre-fix plate counts zero
+  on both, so a reverted paint goes red at the gate.

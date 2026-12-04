@@ -550,6 +550,33 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
         return { x: b.x, y: b.y, w: b.width, h: b.height }
     })
     const toClient = (cx, cy) => ({ x: geo.x + cx / 680 * geo.w, y: geo.y + cy / 440 * geo.h })
+    // #4754 THE EMPTY HAND PRINTS A CAPTION — the no-papers line rides a CARD,
+    // not a wireframe: a lit panel fill inside the frame (the #4289 booth tone,
+    // two steps above the void) and the #4289 resting drop under its bottom
+    // edge. The pre-fix plate (#12161f fill on a #181c28 void, no drop) matches
+    // neither count, so a reverted paint goes red here instead of floating.
+    {
+        for (let i = 0; i < 10; i++) {
+            const at = await page.evaluate(() => {
+                const p = window.__ppTest.probe().view?.person
+                return !!(p && !p.passport && !p.idcard)
+            })
+            if (at) break
+            await wait(200)
+        }
+        await wait(400) // the walk-up's settle rests before pixels are read
+        const plate = await page.evaluate(() => {
+            const d = document.querySelector('canvas[data-pp-stage]').getContext('2d').getImageData(360, 64, 292, 112).data
+            let fill = 0
+            for (let i = 0; i < d.length; i += 4) if (d[i] === 0x23 && d[i + 1] === 0x2c && d[i + 2] === 0x40) fill++
+            const b = document.querySelector('canvas[data-pp-stage]').getContext('2d').getImageData(360, 182, 292, 5).data
+            let drop = 0 // rgba(0,0,0,.34) over the void lands near 0x10131a;
+            for (let i = 0; i < b.length; i += 4) if (b[i] <= 0x12 && b[i + 1] <= 0x15 && b[i + 2] <= 0x1e) drop++
+            return { fill, drop } // the void itself is 0x181c28 and never counts
+        })
+        r.check(`the no-papers caption prints as a lit plate (${plate.fill} panel px, ${plate.drop} drop px)`,
+            plate.fill > 20000 && plate.drop > 100, JSON.stringify(plate))
+    }
     const dragS = () => page.evaluate(() => window.__ppTest.drag())
     // the booth must be staffed with the right entrant: seed 0's first walk-up
     // is a NO-PAPERS customer (the dark "I HAVE NO PAPERS" box has no card to

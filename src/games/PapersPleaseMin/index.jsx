@@ -884,8 +884,24 @@ const PapersPleaseMinGame = () => {
                 if (topCard === 'pp') { if (shown.idcard) drawCard('id'); drawCard('pp') }
                 else { drawCard('pp'); if (shown.idcard) drawCard('id') }
             } else {
-                box(PAPERS.x, 60 + dy, PAPERS.w, 120, '#12161f', '#39415c')
-                text('"I HAVE NO PAPERS."', STAMP.x, 125 + dy, 14, '#6d7a9c', 'center')
+                // #4754 THE CAPTION PLATE — the entrant's line was a bare
+                // wireframe: a fill one hex-step off the void, no inner line,
+                // no weight. The booth speaks in printed cards (the arc bubble
+                // #1983, the papers #2120), so the caption gets the same
+                // language: a lit panel tone (the #4289 booth structure), a
+                // hard edge, the passport's inset rule, and the resting drop
+                // under the bottom edge — the plate sits ON the desk instead of
+                // floating in the room behind the glass. The quote rides a
+                // brighter voice slate (the murmur/aside family, lifted).
+                // Paint only: content, position, timing and every probe law
+                // untouched.
+                ctx.fillStyle = 'rgba(0,0,0,0.34)'
+                ctx.fillRect(PAPERS.x + 4, 60 + dy + 122, PAPERS.w - 8, 5)
+                box(PAPERS.x, 60 + dy, PAPERS.w, 120, '#232c40', '#000')
+                ctx.strokeStyle = 'rgba(120,134,170,0.28)'
+                ctx.lineWidth = 1
+                ctx.strokeRect(PAPERS.x + 3.5, 60 + dy + 2.5, PAPERS.w - 7, 115)
+                text('"I HAVE NO PAPERS."', STAMP.x, 125 + dy, 14, '#cfd9f0', 'center')
             }
             // #1983 THE ARC — the neighborhood remembers. A returning entrant
             // speaks at the counter: a printed paper bubble under the face
