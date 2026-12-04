@@ -34,6 +34,29 @@ const Y0 = 74                  // horizon
 const LOOK = 320               // how far ahead the road is drawn
 const Z = 1.05                 // lateral px per sim unit at the boy
 
+// #4693 art pass: the sun's glow as a Bayer 4×4 ordered dither — the era's
+// way to fake a gradient without one. Stacked translucent discs read as
+// concentric banding rings and mix to olive under the dusk sky; dot density
+// reads as light. Cached per palette colour (the halo never scrolls, so the
+// cache never goes stale). Sky-only: the #186 road/grass columns are below.
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const haloCache = {}
+const sunHalo = (col) => {
+    if (haloCache[col]) return haloCache[col]
+    const c = document.createElement('canvas')
+    c.width = c.height = 80
+    const g = c.getContext('2d')
+    g.fillStyle = col
+    for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
+        const r = Math.hypot(x - 40, y - 40)
+        if (r < 11.5 || r > 40) continue
+        const d = r < 18 ? 0.55 : r < 26 ? 0.35 : r < 33 ? 0.18 : 0.08
+        if (BAYER4[(y & 3) * 4 + (x & 3)] / 16 < d) g.fillRect(x, y, 1, 1)
+    }
+    haloCache[col] = c
+    return c
+}
+
 let proven = null
 const provenRun = () => { if (!proven) proven = solveGame({}); return proven }
 
@@ -188,13 +211,14 @@ const PaperboyGame = () => {
             const grad = ctx.createLinearGradient(0, 0, 0, Y0 + 8)
             grad.addColorStop(0, P.skyTop); grad.addColorStop(1, P.skyBot)
             ctx.fillStyle = grad; ctx.fillRect(0, 0, W, Y0 + 8)
-            // sun halo: stepped rings + thin rays + a lit core (atmosphere,
-            // painted behind the clouds so puffs catch sky light)
+            // sun halo: a Bayer-dithered glow + thin rays + a lit core
+            // (atmosphere, painted behind the clouds so puffs catch sky
+            // light). Ordered dither, not stacked alpha — stepped translucent
+            // discs read as concentric banding rings and mix to muddy olive
+            // under the dusk sky; period CRTs faked the same glow with dot
+            // density (#4693 art pass; sky-only, the #186 columns are below).
+            ctx.drawImage(sunHalo(P.sun), 165, -14)
             ctx.fillStyle = P.sun
-            for (const [hr, a] of [[40, 0.10], [30, 0.16], [22, 0.22]]) {
-                ctx.globalAlpha = a
-                ctx.beginPath(); ctx.arc(205, 26, hr, 0, Math.PI * 2); ctx.fill()
-            }
             ctx.globalAlpha = 0.5
             ctx.strokeStyle = P.sun
             ctx.lineWidth = 1.5
