@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum } from './sim.js'
+import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -41,14 +41,16 @@ const DefenderGame = () => {
         // Our own invented cycle in the era's RGBI flavour; red stays out of the
         // mountains — hostile red is mutant-only (the colour-read law, #1907).
         const TERRAIN_BANDS = ['#ffffff', '#ffd23f', '#5ee39f', '#5ea8ff']
-        const TERRAIN_BAND_PTS = 25 // 250 px world bands — 16 around the planet, cycling
-        // the 4 tones four times, so the colour is true across the wrap seam AND two
-        // or three tones share any screen — the cabinet's colour rhythm at a glance.
+        // The rhythm (25 pts = 250 px, 16 around the planet) now lives in sim.js
+        // as TERRAIN_BAND_PTS — one source with the #4704 edge-snap law; the
+        // palette above stays here: colours are the renderer's voice.
 
         // RUN STATE
         let viewWidth = 0
         let viewHeight = 0
         let cameraX = 0
+        let bandTerrain = null // #4704: valley-snapped band runs, cached per terrain
+        let bandRuns = []
         let isAttractMode = true
         let attractTick = 0
         let tickN = 0
@@ -422,18 +424,32 @@ const DefenderGame = () => {
             }
 
             // Terrain wireframe, twice for the seam — #4699: drawn in color bands
-            // (see TERRAIN_BANDS), deterministic by world index; no RNG touched.
+            // (see TERRAIN_BANDS); #4704: each edge sits at a valley floor
+            // (terrainBandBounds, sim.js) so whole mountains render one tone.
+            // Deterministic by terrain content; no RNG touched.
             ctx.lineWidth = 2
+            if (bandTerrain !== sim.terrain) {
+                bandTerrain = sim.terrain
+                const nPts = sim.terrain.length - 1
+                const vb = terrainBandBounds(sim.terrain)
+                bandRuns = vb.map((s, k) => {
+                    let e = vb[(k + 1) % vb.length]
+                    if (e <= s) e += nPts // the run that wraps the seam lifts past n
+                    return { s, e }
+                })
+            }
+            const nPts = sim.terrain.length - 1
             atSeam((off) => {
-                for (let s = 0; s < sim.terrain.length - 1; s += TERRAIN_BAND_PTS) {
-                    const e = Math.min(s + TERRAIN_BAND_PTS, sim.terrain.length - 1)
-                    if (s * 10 + off > camR + 12 || e * 10 + off < cameraX - 12) continue
-                    ctx.strokeStyle = TERRAIN_BANDS[Math.floor(s / TERRAIN_BAND_PTS) % TERRAIN_BANDS.length]
+                for (let k = 0; k < bandRuns.length; k++) {
+                    const r = bandRuns[k]
+                    if (r.s * 10 + off > camR + 12 || r.e * 10 + off < cameraX - 12) continue
+                    ctx.strokeStyle = TERRAIN_BANDS[k % TERRAIN_BANDS.length]
                     ctx.beginPath()
-                    for (let i = s; i <= e; i++) {
+                    for (let i = r.s; i <= r.e; i++) {
                         const x = i * 10 + off
-                        if (i === s) ctx.moveTo(x, sim.terrain[i])
-                        else ctx.lineTo(x, sim.terrain[i])
+                        const y = sim.terrain[i <= nPts ? i : i - nPts]
+                        if (i === r.s) ctx.moveTo(x, y)
+                        else ctx.lineTo(x, y)
                     }
                     ctx.stroke()
                 }
