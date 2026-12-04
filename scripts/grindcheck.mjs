@@ -9200,7 +9200,7 @@ const WORDS62 = {
     const pSrc85 = MUT === 'peakmid'
         ? parkRaw85.replace('export const TOUR_ARC_PEAK = 0.62', 'export const TOUR_ARC_PEAK = 0.5')
         : MUT === 'recapinherit'
-            ? parkRaw85.replace('return out.map((st, i) => ({ ...st, dwell: TOUR_DWELL + bon[i] }))', 'return out')
+            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL] } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag
             : parkRaw85
     const PN85 = pSrc85 === parkRaw85
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcScaleAt, tourArcShape, meshHeightAt, SESSIONS, SADDLE_ARCS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, TOUR_DOLLY, tourTotalOf }
@@ -9364,7 +9364,7 @@ const WORDS62 = {
     const simRaw87 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw87 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc87 = MUT === 'peakfrozen'
-        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio
+        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio; #3941 slice 96 re-ground — both word ends grew their fam ternaries
         : MUT === 'peakflip'
             ? parkRaw87.replace('+ TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +', '- TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +')
             : MUT === 'peakfloor'
@@ -9513,7 +9513,7 @@ const WORDS62 = {
 {
     const parkRaw88 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc88 = MUT === 'dwelldead'
-        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF))', '')
+        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the arrival term grew its fam ternary
         : MUT === 'dwellflip'
             ? parkRaw88.replace('+ TOUR_PEAK_DWELL_K *', '- TOUR_PEAK_DWELL_K *')
             : parkRaw88
@@ -9678,9 +9678,9 @@ const WORDS62 = {
     const simRaw89 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw89 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc89 = MUT === 'depdead'
-        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))', '')
+        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the departing term grew its fam ternary
         : MUT === 'depflip'
-            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell)', '- TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell)')
+            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * ((stops[j].fam', '- TOUR_PEAK_DWELL_K * ((stops[j].fam')   // #3941 slice 96 re-ground — same sign flip, now past the ternary paren
             : parkRaw89
     const PN89 = pSrc89 === parkRaw89
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, tourBoundsOf, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
@@ -10068,7 +10068,7 @@ const WORDS62 = {
 {
     const parkRaw92 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc92 = MUT === 'depglobal'
-        ? parkRaw92.replace('tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw92.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost now replaces the whole ternary term
         : MUT === 'depunsat'
             ? parkRaw92.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw92
@@ -10183,7 +10183,7 @@ const WORDS62 = {
 {
     const parkRaw93 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc93 = MUT === 'depglobal'
-        ? parkRaw93.replace('tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw93.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost replaces the whole ternary term
         : MUT === 'depunsat'
             ? parkRaw93.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw93
@@ -10274,10 +10274,11 @@ const WORDS62 = {
     // terms in tourArcPeakAt (arrival + saturating prior), and the parked
     // constant is gone from the whole src tree.
     const peakBody93 = parkRaw93.slice(parkRaw93.indexOf('export const tourArcPeakAt'), parkRaw93.indexOf('export const tourFlyPoseAt'))
-    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences) and exactly four tourWordShare calls (arrival, prior, median twice); no TOUR_PEAK_DEP_K survives anywhere in src/',
+    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls; #3941 slice 96 amended — each verb grew its half-frame branch, so the law also carries exactly two tourFamShare calls): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences), exactly four tourWordShare calls (arrival, prior, median twice) and exactly two tourFamShare calls (the known-word branches); no TOUR_PEAK_DEP_K survives anywhere in src/',
         (peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length === 2
         && (peakBody93.match(/tourWordShare\(/g) || []).length === 4
-        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length}`)
+        && (peakBody93.match(/tourFamShare\(/g) || []).length === 2
+        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length} fam=${(peakBody93.match(/tourFamShare\(/g) || []).length}`)
 }
 
 // ── #3941 slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE ─────────────
@@ -10293,7 +10294,7 @@ const WORDS62 = {
 {
     const parkRaw94 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc94 = MUT === 'arrlin'
-        ? parkRaw94.replace('tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)', '(stops[j + 1].dwell / TOUR_DWELL_REF - 1)')
+        ? parkRaw94.replace('TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)')   // #3941 slice 96 re-ground — the linear arrival ghost replaces the whole ternary term
         : MUT === 'arrunsat'
             ? parkRaw94.replace('tourWordShare(stops[j + 1].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j + 1].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
             : parkRaw94
