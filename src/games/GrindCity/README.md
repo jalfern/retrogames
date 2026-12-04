@@ -6115,3 +6115,40 @@ Honest gaps left:
   dedicated live leg (flow law path 2 covers the handback line).
 - `#4769` still AWAITING — inherits unchanged; the cap-overflow names that
   want an attract voice are the same waiting list.
+
+## #4806 — clocks under drive: the end-of-run chain is provable live
+
+Symptom (filed by the slice-104 drive work): a headless run driven to the
+timer bell via the contract parked on `screen='replay'` forever. Root cause:
+`step()` closes the loop lock (one driver per law), and the replay tape
+(`stepReplay`) plus the recap-flight crane clock (`flightT += pdt84`) advanced
+ONLY inside the rAF frame function — the contract's `tick` hook always ran
+`simTick`, so the driven clock ticked a finished sim while the presentation
+machines stood still. The recap flight and over-card were unreachable live;
+grindcheck's node laws carried the doctrine alone.
+
+Fix (this file): the driven tick now mirrors the frame function's branch order —
+
+```
+if (flightLive && screenRef.current === 'flight') driveFlightTick()
+else if (replayMode) stepReplay()
+else simTick(p)
+```
+
+- `driveFlightTick()` (above `startReplay`) advances `flightT` by one
+  `FIXED_DT`, accrues the slice-99 watched-seconds tally with the SAME
+  per-stop cap, beats `flightI` + chip tone on arrivals, and lands behind
+  `flightTotal` with `commitDwell(); finishOver()`. Camera poses are
+  re-derived from `flightT` every drawn frame, so the lens code is untouched.
+- Order matters: `finishOver` keeps `replayMode` up while the crane owns the
+  screen (the frame loop runs both) — test flight BEFORE replay or the tape
+  swallows the flight forever (`driveflip` mutant dies on this law).
+- The human paths are untouched: rAF drives everything exactly as before, and
+  the skip law (Space ends replay / lands flight) still works under real keys.
+
+Browser leg: `npm run grindoverdrive` (DEV contract, never releases the loop
+lock) — 12 checks: bell→replay, tape→flight, crane flies+lands→card, dwell
+census banks, seed-7 chain repeats identically twice, skip law under real
+keys, zero page errors. Prove-red: `drivestall` / `driveflip` / `drivefree`
+in the `RULES` roster; slice-99's clock-keeper law now counts FIVE
+commitDwell exits (the fifth is the driven landing).

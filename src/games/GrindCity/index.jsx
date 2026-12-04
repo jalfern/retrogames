@@ -1481,6 +1481,36 @@ const GrindCityGame = () => {
             try { window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)); window.localStorage.setItem(CENSUS_D_KEY, JSON.stringify({ v: 1, n: Object.keys(dwellStore).length })) } catch { /* no storage — the session remembers anyway */ }
         }
 
+        // #4806 — CLOCKS UNDER DRIVE. `step()` closes the loop lock, so while a
+        // harness owns the clock the rAF frame never runs — and the recap chain
+        // (tape → flight → card) advanced only there, parking every driven run
+        // on `screen='replay'` forever. The driven tick IS the loop while the
+        // lock is closed, so it advances the same machines the frame advances.
+        // Same semantics as the crane branch of the frame function, in seconds:
+        // flightT rides one fixed tick, landed stops accrue their watched
+        // seconds (slice-99 tally, re-read from the clock — never summed), each
+        // arrival beats flightI + the chip tone, and the last dwell's landing
+        // commits the attention and hands the run to the card. Camera poses are
+        // re-derived from flightT every drawn frame, so the lens is untouched.
+        const driveFlightTick = () => {
+            if (!flightStops) { flightLive = false; finishOver(); return }
+            flightT += FIXED_DT / 1000
+            const n = flightStops.length
+            if (flightSeen) {
+                for (let fw = 0; fw < n; fw++) {
+                    if (flightT < flightBnd[fw]) break
+                    const cap = fw < n - 1 ? flightStops[fw].dwell + TOUR_FLY : flightStops[fw].dwell
+                    const held = Math.min(flightT - flightBnd[fw], cap)
+                    const kw = flightStops[fw].word
+                    if (held > (flightSeen[kw] || 0)) flightSeen[kw] = held
+                }
+            }
+            if (flightT >= flightTotal) { flightLive = false; commitDwell(); finishOver(); return }
+            let i = 0
+            while (i < n - 1 && flightT >= flightBnd[i + 1]) i++
+            if (i !== flightI) { flightI = i; flightKickT = KICK_T; AC.playTone(330 + i * 60, 0.06, 'triangle', 0.05) }
+        }
+
         const startReplay = () => {
             replaySim = makeGame(sim.seed, sim.mode)
             replaySim.phase = 'play'
@@ -3112,7 +3142,21 @@ const GrindCityGame = () => {
                     if (modeRef.current === 'run') startGhost(0)   // #3941 slice 6
                     return stateOf(sim)
                 },
-                tick: (p) => { simTick(p); return stateOf(sim) },
+                tick: (p) => {
+                    // #4806 — while driven, these ticks ARE the loop: the recap
+                    // flight rides driveFlightTick and the replay tape advances
+                    // through stepReplay (its pads come from the log, exactly as
+                    // the frame feeds them), so play → replay → flight → over-card
+                    // is reachable by step() alone — the whole end-of-run chain is
+                    // provable live, not just in the node laws. The flight test
+                    // goes FIRST because finishOver keeps replayMode up while the
+                    // crane owns the screen (the frame loop runs both, exactly
+                    // like this mirror does when flight ends).
+                    if (flightLive && screenRef.current === 'flight') driveFlightTick()
+                    else if (replayMode) stepReplay()
+                    else simTick(p)
+                    return stateOf(sim)
+                },
                 // #3470: the contract's mid-run state save — snapshot packs the
                 // plain sim + pad log, restore resumes the exact tick. One pack
                 // may be restored any number of times (#381 — unpackRun deep-copies).
