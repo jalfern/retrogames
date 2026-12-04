@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path'
 import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs } from '../src/games/PapersPleaseMin/rules.js'
 import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
-import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, DRAG, wallFit, ruleLines, bulletinRows } from '../src/games/PapersPleaseMin/layout.js'
+import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows } from '../src/games/PapersPleaseMin/layout.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = join(HERE, '../src/games/PapersPleaseMin')
@@ -1455,6 +1455,30 @@ section('DETERMINISM')
 // ------------------------------------------------------------ booth fit ----
 section('THE WALL FITS THE BOOTH (#410) — nothing hides, nothing is postage')
 {
+    // #4750 THE CABINET HAS SIDES — GameChrome paints 124px woodgrain
+    // side-rails over the stage at viewports ≥1200px (z-45, pointer-events-
+    // none). The booth used to fit the WHOLE stage, so the wall's first
+    // glyph column ("DAY 1" -> "AY 1") and the footer's right tag sat under
+    // wood at exactly the desktop sizes where players judge the game. The fit
+    // now subtracts the rails; this law re-reads GameChrome each run, so the
+    // chrome moving its rail numbers goes RED here instead of silently
+    // clipping the wall again.
+    const chromeSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/components/GameChrome.jsx'), 'utf8')
+    const railW = +(/const RAIL_W = (\d+)/.exec(chromeSrc) || [])[1]
+    const railMQ = +(/min-width: (\d+)/.exec(chromeSrc) || [])[1]
+    ok(railW === RAIL_W && railMQ === RAIL_MQ_W, `GameChrome rails are ${railW}px at ≥${railMQ}px but layout.js pins ${RAIL_W}px at ≥${RAIL_MQ_W}px — the fit subtracts the wrong margin`)
+    {
+        const worstRight = RAIL_MQ_W, s = fitScale(worstRight, 4000)
+        const left = (worstRight - CW * s) / 2
+        ok(left >= RAIL_W - 0.5, `at ${worstRight}px the canvas starts at x=${left.toFixed(1)} — the left rail (x<${RAIL_W}) eats ${Math.max(0, RAIL_W - left).toFixed(1)}px of it`)
+        ok(WALL.x * s + left >= RAIL_W, `the DAY line (wall x=${WALL.x}) still prints under the rail (${(WALL.x * s + left).toFixed(1)} < ${RAIL_W})`)
+        // widest wall ink: the date line "DAY 7   NOV 28 1982" is 18 chars
+        // at 15px — it must also clear the RIGHT rail.
+        const dateR = left + (WALL.x + 18 * 15 * CHAR) * s
+        ok(dateR <= worstRight - RAIL_W, `the date line reaches x=${dateR.toFixed(1)} — past the right rail (≤${worstRight - RAIL_W})`)
+        console.log(`  ..    rails ${railW}px at ≥${railMQ}px — the booth fits BETWEEN the boards at the worst-case width`)
+    }
+
     // the rulebook is the most important text in the game: it may never be
     // smaller than the passport body text (11px) the player reads in hand
     ok(WALL.ruleSize >= 11, `rulebook prints at ${WALL.ruleSize}px — smaller than the passport text (11px) is unreadable on a phone`)

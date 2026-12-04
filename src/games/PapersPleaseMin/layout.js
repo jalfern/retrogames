@@ -5,6 +5,16 @@
 // the entrant's face or the ENTRANT label.
 
 export const CW = 680, CHS = 440
+
+// #4750 THE CABINET HAS SIDES — on viewports ≥1200px the arcade chrome paints
+// woodgrain side-rails 124px wide OVER the stage (GameChrome.jsx RAIL_MQ /
+// RAIL_W, z-45, pointer-events-none). The booth's CSS fit used to measure the
+// whole stage, so ~40px at each canvas edge sat under wood: the wall's first
+// glyph vanished ("DAY 1" printed "AY 1"). The fit now subtracts the rails —
+// and paperscheck re-reads GameChrome's source each run, so chrome drift is a
+// red law here, not a silent clip on the player's screen.
+export const RAIL_MQ_W = 1200, RAIL_W = 124
+export const fitScale = (vw, vh) => Math.min((vw - (vw >= RAIL_MQ_W ? 2 * RAIL_W : 0)) / CW, vh / CHS)
 export const STRIP_H = 40
 
 export const WALL = {
