@@ -68,6 +68,26 @@ const wreckage = (raw) => {
     }
     return names
 }
+// #3941 slice 103 — LAST CENSUS: the wreckage could name its survivors but never
+// size its loss — `+N` said "at least", and an exact count from dead bytes would
+// be a lie (garbage keeps rarely all it held). Honesty needs redundancy WRITTEN
+// WHILE ALIVE: every save that lands a store also lands a tiny census of it, and
+// a dead store that still has its census can state the exact truth — how many
+// words it held at the last roll. census() reads only the MIRROR's bytes (the
+// store itself is judged by storeLost; the mirror never overrules a judge): a
+// missing, blank, unparseable, fractional, zero or implausible count stays
+// silent — an unknowable census is a quiet census, and the whisper falls back to
+// the slice-102 salvage. n ≤ 9999 is plausibility, not a promise: the park
+// holds far fewer distinct words than that, and a bigger number is a broken
+// mirror, not a big memory.
+const census = (raw) => {
+    if (typeof raw !== 'string' || raw.trim() === '') return null
+    let o = null
+    try { o = JSON.parse(raw) } catch { /* dead mirror — silence */ }
+    if (!o || typeof o !== 'object') return null
+    const n = o.n
+    return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null
+}
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -517,6 +537,11 @@ const GrindCityGame = () => {
         // new one lands.
         const HABIT_KEY = 'grindcity.habit.v2'
         const HABIT_KEY_OLD = 'grindcity.habit.v1'
+        // #3941 slice 103 — LAST CENSUS: the mirror key. Written beside every
+        // habit save with the count of words that save carried; read ONLY at a
+        // dead door (the store judged unparseable, v2 bytes — the elder predates
+        // the census). park.js still names no storage; the mirror is desk-side.
+        const CENSUS_H_KEY = 'grindcity.habit.census.v1'
         let habitStore = {}
         let habitRetire = false
         let rawH = null, rawH1 = null, rawD = null
@@ -532,6 +557,8 @@ const GrindCityGame = () => {
         // screen-time and persists it. Same reader policy as the habit store:
         // junk drops words, never the store, and total forgetting takes it too.
         const DWELL_KEY = 'grindcity.dwells.v1'
+        // #3941 slice 103 — the stare store's mirror, same law as CENSUS_H_KEY.
+        const CENSUS_D_KEY = 'grindcity.dwell.census.v1'
         let dwellStore = {}
         try {
             rawD = window.localStorage.getItem(DWELL_KEY)
@@ -561,9 +588,26 @@ const GrindCityGame = () => {
             ...(lostHabits ? wreckage(rawH !== null ? rawH : rawH1) : []),
             ...(lostStares ? wreckage(rawD) : []),
         ])]
+        // #3941 slice 103 — LAST CENSUS: a dead door may still ask its mirror.
+        // The read is gated THREE ways — the store must be dead (its own loss
+        // flag), the judged bytes must be v2 (a v1 corpse predates the census
+        // era, and a count from the wrong generation would be a ghost census),
+        // and a lie is censored: if the mirror claims FEWER words than the
+        // corpse itself still spells, the mirror cannot be trusted and goes
+        // silent. The clean boot never reaches here — the budget of three
+        // store-getItems at the door is untouched; only corruption pays the
+        // extra read. When the census stands, the whisper stops guessing:
+        // `+N` retires and the card says exactly what the park held.
+        let held = 0
+        if (lostHabits && rawH !== null) { try { const mH = census(window.localStorage.getItem(CENSUS_H_KEY)); if (mH !== null) held += mH } catch { /* private mode — the census stays quiet */ } }
+        if (lostStares) { try { const mD = census(window.localStorage.getItem(CENSUS_D_KEY)); if (mD !== null) held += mD } catch { /* private mode — same */ } }
+        const censusOk = held > 0 && held >= echoNames.length
+        const heldCopy = ` — IT HELD ${held} WORD${held === 1 ? '' : 'S'}`
         let resetEcho = echoNames.length
-            ? `THE WRECKAGE STILL SAYS: ${echoNames.slice(0, 3).join(', ')}${echoNames.length > 3 ? `+${echoNames.length - 3}` : ''}`
-            : ''
+            ? `THE WRECKAGE STILL SAYS: ${echoNames.slice(0, 3).join(', ')}${censusOk ? heldCopy : echoNames.length > 3 ? `+${echoNames.length - 3}` : ''}`
+            : held > 0
+                ? `THE WRECKAGE STILL HELD ${held} WORD${held === 1 ? '' : 'S'}`
+                : ''
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -1407,7 +1451,10 @@ const GrindCityGame = () => {
             flightSeen = null
             if (!Object.keys(seen).length) return
             dwellSee(dwellStore, seen, Date.now())
-            try { window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)) } catch { /* no storage — the session remembers anyway */ }
+            // #3941 slice 103 — the census rides the store it counts: written
+            // AFTER the store lands, never before (a census of bytes that may
+            // never have arrived would count a hope, not a fact).
+            try { window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)); window.localStorage.setItem(CENSUS_D_KEY, JSON.stringify({ v: 1, n: Object.keys(dwellStore).length })) } catch { /* no storage — the session remembers anyway */ }
         }
 
         const startReplay = () => {
@@ -1504,7 +1551,10 @@ const GrindCityGame = () => {
             // v1 generation leaves the store the moment the v2 one lands.
             habitBank(habitStore, pendingFlight.map((st) => st.word), Date.now())
             if (habitRetire) { try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to retire */ } habitRetire = false }
-            try { window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitStore)) } catch { /* no storage — the session remembers anyway */ }
+            // #3941 slice 103 — last census: the mirror counts the very object
+            // this save just wrote, so the whisper's future number is this
+            // store's true size, not a guess torn from its corpse.
+            try { window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitStore)); window.localStorage.setItem(CENSUS_H_KEY, JSON.stringify({ v: 1, n: Object.keys(habitStore).length })) } catch { /* no storage — the session remembers anyway */ }
             if (replayWorthy(inputLog.length, lettersGot)) startReplay()
             else finishOver()
         }
@@ -2996,6 +3046,11 @@ const GrindCityGame = () => {
                     dwellStore = {}; flightSeen = null
                     try { window.localStorage.removeItem(DWELL_KEY) } catch { /* nothing to forget */ }
                     try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to forget */ }
+                    // #3941 slice 103 — chosen forgetting leaves no census behind:
+                    // a mirror of an emptied store could only mourn words the
+                    // player chose to lose, and chosen forgetting never apologizes.
+                    try { window.localStorage.removeItem(CENSUS_H_KEY) } catch { /* nothing to forget */ }
+                    try { window.localStorage.removeItem(CENSUS_D_KEY) } catch { /* nothing to forget */ }
                     coachId = null; coachT = 0; coachBurn = {}
                     demoSeen = {}; demoLit = {}; demoId = null; demoT = 0; demoDoneV = false
                     setDemoV({ seen: {}, done: false, sealed: 0 })
