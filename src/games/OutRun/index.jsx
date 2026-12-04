@@ -29,6 +29,18 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 
 const SIM_MS = 1000 / 60
 const HORIZON = Math.round(H * 0.42)
+// Decorative verge blooms (#4824) — visual only, the sim never sees them, so no
+// collision and no difficulty change. The collidable props ride offsets 1.25+ which
+// project off-screen at the bottom of the frame; these sit hugging the rumble and
+// fill the near verge with the roadside life the original's seaside stage had.
+const VERGE = {
+    SEASIDE: ['#ffffff', '#ffd23e', '#ff5d5d'],
+    DESERT: ['#e8d5a8', '#c69c5e', '#f2e6c8'],
+    ALPINE: ['#9fd0b0', '#e8f4ff', '#6fae86'],
+    COUNTRYSIDE: ['#ffffff', '#ffd23e', '#ff8adf'],
+    'CAPITAL COAST': ['#ffffff', '#ffd23e', '#ff8a5d'],
+}
+
 const RADIOS = [
     { track: 'cruise', label: 'MAGICAL COAST' },
     { track: 'sunset', label: 'SUNSET RUN' },
@@ -184,6 +196,24 @@ const OutRunGame = () => {
                     const w = sizeHint + Math.floor(grand() * 2)
                     ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,220,0.20)'
                     ctx.fillRect(Math.round(x), Math.round(y), w, 1)
+                }
+            }
+            // seeded verge blooms hugging the rumble (#4824): dense near, gone far.
+            // Purely paint — the sim keeps its own collision props untouched.
+            const vc = VERGE[gs.stage.theme.name]
+            if (vc && spanY >= 2 && xHi - xLo > 6) {
+                const near = Math.min(1, spanY / 46)
+                const nF = near > 0.08 ? 1 + Math.floor(near * 4) : 0
+                const dir = side === 'l' ? -1 : 1
+                for (let k = 0; k < nF; k++) {
+                    const t = 0.25 + grand() * 0.75           // 0 = far edge of the strip, 1 = near
+                    const fy = yFar + t * spanY
+                    const bx = xFarE + (xNearE - xFarE) * t   // road edge at that depth
+                    const fx = bx + dir * (2 + grand() * (8 + near * 34))
+                    if (fx < xLo || fx > xHi) continue
+                    const s = near > 0.45 ? 2 : 1
+                    ctx.fillStyle = vc[Math.floor(grand() * vc.length)]
+                    ctx.fillRect(Math.round(fx), Math.round(fy), s, s)
                 }
             }
             ctx.restore()
