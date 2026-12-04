@@ -1162,6 +1162,12 @@ export const GAMES = [
         component: TempestGame,
         label: 'TEMPEST',
         theme: 'dark',
+        // #4767 — the canvas paints its own SCORE/WAVE/faces strip in the tube's
+        // top band, exactly where the fixed corner pills sit: at cabinet scale
+        // the ARCADE pill lands on SCORE and PAUSE rides the WAVE readout. The
+        // game owns its top band the way Smash TV does; the shell recedes the
+        // pills to ghosts on this route.
+        topHud: true,
         description: "Atari's 1981 vector classic, rebuilt honest: you ride the glowing rim of a polygonal tube, the camera locked to your color-cycling ship, and the whole tube rotates when you slide. Flippers hinge up the faces, pulsers peel off the far end and fly straight at you, spinners spiral the deep and then dive — and NOTHING that reaches the rim survives, yours included. Fire down the face you stand on; line up an edge and the shot becomes the super bullet, raking both faces it touches. Four waves cycle the cabinet's geometry — 16 faces, a ridged diamond tube, 32 faces, the near-infinite 96 — at the classic pace, with an extra ship every 10,000. The attract demo is the autopilot's own proven four-wave clear, audited tick-for-tick by a Node harness — slack-scheduled intercepts, edge super-bullets, and the slack rule: the campaign still wins deathless with the guns jammed to nearly half speed, and loses the moment the tube outruns them.",
         controls: ['◀ ▶ / D-pad: slide the rim — it wraps all the way around', 'SPACE / Z / A: fire down the face you stand on', 'Stand exactly on an edge line and the shot goes down the edge — it kills everything riding it', 'Nothing may reach the rim alive: flippers, pulsers and diving spinners all kill on arrival', 'Clear a wave to bank the bonus — four waves, then the tube is yours', WATCH_HELP, '?: pause and read the tube rules'],
     },
