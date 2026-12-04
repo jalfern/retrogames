@@ -5749,3 +5749,82 @@ Honest gaps left:
 - The store writes once per ride (slice 97's cadence kept); a player who
   closes the tab mid-recap loses only the in-progress bank — same honesty
   budget as slice 97, unchanged.
+
+## THE STARE CREDIT (#3941 slice 99)
+
+Slice 97 counted banks as looks; slice 99 asks whether the player WATCHED.
+A run whose recap was skipped is a ride the crane filmed and the player never
+re-saw — yet its words deepened the habit all the same. The cabinet now
+measures the attention actually spent: while the recap flight holds each word's
+plate, screen-milliseconds accrue per word and fold into a second tagged map,
+`grindcity.dwells.v1` = `{ word: [heldMs, stamp] }` — shape-mirrored on the
+habit store so one policy (sanitizer, stamp-heal, total-forgetting) serves both.
+
+**One verdict, one owner.** The park owns the line: `TOUR_STARE_MS = 2000` —
+two fully-held stops (dwell ≤ 1.0 s each plus the fly-out a plate stays legible
+while the crane departs; attention transfers at the next landing). A word whose
+ACCUMULATED hold crosses it gets ONE extra look at the vote —
+`looks = card + bank + (held ≥ 2000 ? 1 : 0)`. A threshold, never a meter:
+slice 97 already taught that each extra look hurries the beat LESS, so the
+stare joins the existing saturating tier instead of minting physics — proved
+byte-for-byte: all-stared ≡ all-banked-once, looks AND crowns, across the 24
+full rides (n lands on the same integer; zero new motion entered the park).
+
+**Additive by law.** The flag can only hurry the crown, never delay it
+(0 late legs of 96; exactly the 48 free legs move, pins climb 48→80 on
+slice 97's own staircase; deepest honest rider — bank 10 + stare — pulls
+0.0782, under ⅘ of the band). A lost or corrupt dwell store falls back to the
+slice-98 weights: forgetting the watching never punishes the player
+(slice-98's skew doctrine, applied to attention).
+
+**Desk.** `habit.js` grew three pure siblings: `loadDwell(raw, now)` (junk
+drops words, never the store; junk stamps heal to the handed now; bare numbers
+migrate to tuples; cap 60 000 ms — hygiene a thousand-fold past the honest
+ceiling), `dwellSee(store, seen, now)` (glances SUM — two looks that cross two
+seconds is a word you actually read — and add exactly nothing for junk),
+`dwellCredit(store)` (the plain `{ word: ms }` map the park reads). park.js
+names neither store nor clock nor even the map's name; the cab names no
+threshold (it measures; park judges) and no engine form.
+
+**Cabinet exits.** Every exit from a flight banks what was watched — natural
+landing, skip key, skip tap, new-run kill — behind a once-only guard, so one
+viewing can never be counted twice. The live tally re-reads the clock each
+frame (capped at each stop's own hold), so catch-up frames and frame rate
+cannot inflate it. Total forgetting wipes `grindcity.dwells.v1` alongside the
+habit generations; a fresh profile flies slice 98 byte-identical (96 legs,
+diff exactly 0).
+
+**Measured — the story rides.** ONE fully-watched flight is still a glance
+everywhere: every single viewing holds a plate under two seconds BY DESIGN
+(dwell + fly-out < 2 s), so one watched tape mints zero stares. TWO watched
+flights cross the line for every mid-flight plate (last stop needs a third —
+its hold has no fly-out). A crossed stare never un-crosses as flights pile up.
+
+**Harness:** grindcheck ALL GREEN 832 (+7 SLICE99 laws: the flag-is-the-
+threshold grid {0,500,1999,2000,5000,10¹² ms} × seeds × orders incl. junk
+parity and the exactly-one-look rule, fresh-profile byte-parity to slice 98,
+ladder-borrowing ≡ bank-1 + never-late + bounded pull, honest desk math,
+threshold ownership (park owns the number; desk/cab name neither it nor a
+store), cab wiring counts (one key/read/fold/persist/wipe, four banking exits,
+capped live tally), and the glance→stare story rides). Re-grounded: slice-75's
+arming pin and skip-exit pins (the exits now carry `commitDwell()`), the
+desk law's passes regex (fourth arg), the `recapinherit` plant (the stamp line
+grew the stare flag). Mutants: 9 new — `staredead` (flag never fires),
+`stareflip` (glances stare, stares glance), `staremeter` (seconds meter into
+multiple looks), `staredrift` (the two-second promise drifts), `dwellblind`
+(the map never reaches the park), `dwellnoseed` (watching never commits),
+`dwellnowipe` (forgetting spares the stare ledger), `dwelluncapped` (the live
+tally outgrows the stop's hold), `dwellcapfree` (the desk cap leaves the
+store) — wall 316.
+
+Honest gaps left:
+- Dwells never fade. The habit counts forget absence; a stare earned a year
+  ago still speaks. Honest next step: fade the dwell map with the same H —
+  or argue the crossing is permanent knowledge. Parked pending that argument.
+- The stare counts screens, not eyes: a player who watches with the phone in
+  their pocket still credits the hold. A camera/visibility signal is outside
+  the browser's honesty; parked honestly.
+- One global threshold. Per-park `TOUR_STARE_MS` waits on the same data as
+  the per-park half-life above (drive-run evidence, not taste).
+- `#4769` still AWAITING — if the attract learns to speak habits, dwells
+  would make it say "you've really LOOKED at KERRY" — inherits that answer.
