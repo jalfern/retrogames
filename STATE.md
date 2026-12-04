@@ -1,107 +1,95 @@
 # STATE — Slot A — 2026-12-04 (closeout)
 
-## SHIPPED: #3941 slice 98, habit fades honestly (PR #4779 → `7a75ac4`)
-GRIND CITY's bank now remembers WHEN, not just how much. New pure desk module
-`src/games/GrindCity/habit.js` (`loadHabit`/`habitEff`/`habitBank` — store and
-wall clock HANDED IN; it names neither, park.js byte-untouched, sim still deaf).
-`grindcity.habit.v2` = `[count, lastSeenMs]` per word; effective counts
-`round(n·2^(−age/14d))`; banks FOLD (kept+1): daily rider settles 11 (past the
-engine's own saturation — settle-vs-33 = 0.0054 ≤ slice-97's 0.0082 residual),
-weeklies 2, month-ends 1; 60 days off empties the store and the recap flies
-BYTE-IDENTICAL to a stranger's first (96 legs); 30 days in the fade bites 16
-legs yet ZERO crown later than fresh. Skew never punishes: future stamps read
-age 0, invalid stamps (null/epoch-zero/NaN/words — `Number(null)` IS 0, 1970 is
-a wrong clock) heal to now at full credit; DST story costs nothing. v1 migrates
-at FULL credit (same sanitizer policy) — the upgrade itself changes no flight
-(96 legs byte-equal); retired key deleted at landing AND reset. Fresh profile
-byte-identical to slices 96/97.
-**825 laws green** (SLICE98 block: 7 laws — raw-form fade over −500…+365 d ×
-1…999, never-grants + monotone + exact halves, skew grid + DST, migration
-parity desk+flights, folded-rehearse settle ladder, JSON round-trip +
-stamp-once, purity seam, vacation story; slice-75 arming pin and slice-97 desk
-law amended to the v2 shape; `habitdouble`/`habitpass` plants re-grounded).
-Mutants 299→**307, all caught**. Live: posedrive 4/4, hold 6/6, linedrive
-19/19 (one advisory flake, clean twice), camcheck ALL GREEN 38/0, arcdrive
-**47/47 clean**. Prod: Vercel check "Deployment has completed" + Native sync at
-`7a75ac4`; jalfern.com is answering the Vercel bot checkpoint to curl AND
-headless Chrome today, so the hash-level chunk grep could not run (documented on
-#3941; replay it whenever the checkpoint lifts: live GrindCity chunk must carry
-`grindcity.habit.v2`). Prod :5173 stopped via devstop.
+## SHIPPED: #3941 slice 99, the stare credit (PR #4783 → `e1c76e7`)
+GRIND CITY's bank now remembers WHETHER you watched, not just that you banked.
+New tagged store `grindcity.dwells.v1` = `{word: [heldMs, stamp]}` (desk
+siblings `loadDwell`/`dwellSee`/`dwellCredit` in habit.js — park.js still names
+no store and no wall clock); the cabinet accrues per-word screen-seconds while
+the crane holds recap plates (landing→next landing; all four exits — landing,
+skip key, skip tap, run-kill — bank behind a once-only guard; clock-read, not
+frame-summed). park.js owns the verdict `TOUR_STARE_MS = 2000`: accumulated
+hold ≥ 2 s = ONE extra look at the look-vote — a threshold, never a meter.
+**Zero new motion proved:** all-stared ≡ bank-once, looks AND crowns
+byte-identical (96 legs). Additive by law: 0 legs late, the same 48 free legs
+move, pins 48→80, pull 0.0782 ≤ 0.08. Fresh AND glance-only (all-1999 ms)
+profiles byte-identical to slice 98; a lost store falls back to slice-98
+weights (skew doctrine extended to attention). Story: one fully-watched flight
+mints ZERO stares (every single viewing < 2 s by design); two flights cross
+the line for every mid-flight plate. **832 laws green** (7 SLICE99; slice-75
+arming/skip pins, desk passes-regex, recapinherit plant re-grounded).
+Mutants 307→**316, all caught**. Live: posedrive 4/4, hold 6/6, linedrive
+19/19, camcheck ALL GREEN 38/0, arcdrive **46/47** — the one leg (slice-87
+attract crown-sees) failed at the 0.01–0.02 lag margin twice; documented box-
+swing 44–47, and the fresh-parity law proves attract crowns byte-untouched
+here — advisory, rerun-once done, moved on (rule 3). Prod: Vercel check
+"Deployment has completed" at `e1c76e7` AND jalfern.com answered curl today —
+live GrindCity chunk `GrindCity-BurZHoNQ.js` carries `grindcity.dwells.v1`
+(2×) + the stare comparison: hash-level check PASSED. Prod :5173 stopped via
+devstop.
 
 ## Questions for Jon (filed, not waiting — #605)
 - **#4769** (default "no"): attract shows returning players their habits? The
-  fade strengthens the "yes" case (a spoken habit would now fade too).
-  AWAITING — attract stays fresh until the sweep rules.
+  stare strengthens the "yes" case (it could now say "you've really LOOKED at
+  KERRY"). AWAITING — attract stays fresh until the sweep rules.
 
 ## Board snapshots
 - **PRs:** open (this lane) = **#4769** (question). Merged this session:
-  **#4779**. Other lanes rode main during the shift (#4772, #4777/#4778 qbert).
-- **Issues:** #3941 stays OPEN (multi-stage umbrella, `Part of` rule). QA still
-  holds grind-city polish (#4754/#4755/#4756, `building-qa`) — untouched here;
-  no new polish-pass issue (QA's pass covers the game).
+  **#4783**. QA still holds grind-city polish (#4754/#4755/#4756) — untouched.
+- **Issues:** #3941 stays OPEN (multi-stage umbrella, `Part of` rule).
 
 ## Where the next slice starts — `#3941` GRIND CITY (flagship)
-Slice 99 candidates, in order:
-1. **time-decay on habit counts — DONE at the word level**; the honest next
-   step is the **`dwells` map** (recaps held >2 s) feeding the look-vote line
-   at n=3 — the v2 store shape already carries tuples, a second tagged map fits
-   (`[dwells, stamp]` entries or a `d` prefix), and it separates "glanced" from
-   "stared".
-2. **per-park half-life / crown thresholds** — one global H=14 and one global
-   crown-lift 1.8 today; DRAIN's low spawn weight makes its habit arrive late.
-   Gate any raise on two clean `grindarcdrive` runs — this session's 47/47 is
-   ONE data point (three prior sessions saw 44–47 box-swing; it has now passed
-   clean twice counting slice-96's run — if the next session also drives 47/47
-   the gate for #4754-item-5 (QA's) may finally be met: that's QA's job to
-   take, not ours).
-3. **storage failure UX** — corrupt v2 store → silent reset today; a "saved
-   habits reset" flash on the recap plate would make the rule visible (#3096's
-   cold-rebuild precedent).
-- If #4769 answers YES at the sweep: attract habit names + the fade together
-  become slice 99's head item.
-- The recap store trio (JSON-validate + backup + quiet-reset) is liftable —
-  lift to `src/utils/` when a SECOND game wants persistence (README slice-97
-  note stands).
+Slice 100 candidates, in order:
+1. **Fade the dwells too** — habit counts forget absence, stares currently
+   don't. The v2 shape already carries stamps; the same H=14 fold over
+   `[ms, stamp]` is ten lines of desk math plus one law amendment; or argue
+   the crossing is permanent knowledge and pin THAT. Pick one, write it down.
+2. **Stares on the card** — if #4769 answers YES, the over/attract copy can
+   name what you actually watched ("KERRY — stared"); inherit that answer
+   first, dwells already carry the evidence.
+3. **storage failure UX** (#3096 precedent) — corrupt habit/dwell store →
+   silent reset today; a "saved habits reset" flash would make the rule
+   visible. The persistence trio stays liftable to `src/utils/` when a second
+   game wants it (README slice-97 note stands).
+- arcdrive 46/47 twice (box): the two-clean-runs gate for #4754-item-5 was
+  NOT met this session — QA's to take, not ours.
 
 ## Ladder & housekeeping
-- Ladder at claim: warden pointed **#3941** at slot a (claim succeeded; no
-  never-dry kick needed).
+- Ladder at claim: warden pointed **#3941** at slot a; `forge-claim.sh 3941 a`
+  answered "already yours: resume it" (umbrella holds its `building` label).
 - Gates: eslint + lint:mario/fps/ai + build green; `static` was the only
-  required check on #4779 (green; advisory jobs green too).
+  required check on #4783 (green).
 - `main-ok` green all session; nothing quarantined (quarantine.json unchanged).
-- Worktrees: lane worktree `retrogames-forge-grind-city-habitdecay` was swept
-  by mergeclean (server truth MERGED); state docs ride `docs/state-a-98`;
-  never onto main directly. Main checkout: detached at origin/main, clean.
-- Ports: slot a = 5173, stopped via `scripts/devstop.sh`; no other port touched.
+- Worktrees: lane worktree `retrogames-forge-grind-city-dwells` removed after
+  merge (mergeclean detached the lane at origin/main); state docs ride
+  `docs/state-a-99`, never onto main directly. Main checkout: detached at
+  origin/main, clean apart from STATE.md (this report).
+- Ports: slot a = 5173, stopped via `scripts/devstop.sh`; no other port
+  touched (mini :5174, studio :5176, slot b :5178).
 
 ## Harness notes for the next session (rules that bit or learned)
-1. **A crashed mutant child escapes the wall.** `--mutate` children must reach
-   the verdict exit; an uncaught TypeError (law probing a property a mutant
-   deleted) exits non-zero and the parent misreads it as SURVIVES. Guard probes
-   with `!!x &&` — red must be a verdict, not an exception (`migratekill`, cost
-   one full re-run).
-2. **Source-scan laws hit your own comments.** "localStorage", "Date.now",
-   "half-life" written in prose comments trip the purity regexes that scan the
-   same file (slice-97 parkstorage-style law + new 98-6). Re-word comments
-   ("owns no store", "keeps no wall clock") before blaming the code.
-3. **`Math.pow(2, x)` is not unique to decay** — semitone pitch math already
-   borrows base 2 at the desk; discriminator laws must pin the SHAPE
-   (`HABIT_HALF|half-life|2 **`), not the primitive.
-4. **JS `round` pulls the fold down**: the daily-bank asymptote is
-   n=round(n·r)+1 stable at 11, not the analytic 1/(1−r)=20 — measure settles,
-   don't derive them. And `Number(null)===0` sneaks past `Number.isFinite && ≥0`
-   — stamps need `>0` + the heal path, or junk stamps become 1970 punishments.
-5. **Don't hammer jalfern.com with curl polls** — repeated hits trip the Vercel
-   bot checkpoint and lock out every later hash-grep for the day (headless
-   Chrome too). Deploy state is already proven by the PR's Vercel check; grep
-   the chunk ONCE, politely, or defer with a note.
+1. **Whole-line pins travel.** The recap stamp line is pinned VERBATIM by the
+   `recapinherit` plant AND slice-75's cab exit pins; extending the stamp
+   expression means re-grounding every literal in the same commit — grep the
+   old line across scripts/ BEFORE editing park.
+2. **Comment vocabulary holds, and so does numeric vocabulary.** The cab's
+   `gap84 < 2000` tab-suspend guard means a law cannot ban the literal 2000
+   in index.jsx — pin the NAME (`TOUR_STARE_MS`) for ownership instead
+   (slice-98 note 2, one octave up).
+3. **Unbalanced parens hide in ternaries.** `Math.max(0, x || 0 : 0` — node
+   blamed the right file but only after the laws were written; run grindcheck
+   right after the FIRST code edit, not after the law block.
+4. **arcdrive's slice-87 leg is the box barometer.** Same leg twice, ±0.02 at
+   the lag margin = load, not logic; read the `q̂/ê` extras first — they name
+   which side is noisy before any probe.
+5. **jalfern.com answered curl today** (slice 98's checkpoint was lifted) —
+   follow the redirect (the bare path answers "Redirecting..."), then the
+   entry chunk names `GrindCity-*.js`; three polite requests, one verdict.
 
 ## Rules recap
-- Rule 4: game code merged (`7a75ac4`) — counter reset.
+- Rule 4: game code merged (`e1c76e7`) — counter reset.
 - Rule 5: merged with `scripts/forge-merge.sh` (PR state MERGED, remote gone,
   lane re-detached, squatters swept).
 - Rule 5a: no red main seen; nothing quarantined.
-- Rule 7: no new jonq (one open inherited: #4769; nothing taste-blocking came
-  up — every decision this slice was mechanical).
+- Rule 7: no new jonq (every decision mechanical; one open inherited: #4769).
 - Steps 8/8b: live URL + prod note commented on #3941; umbrella stays open;
-  QA's grind-city issues untouched.
+  no new polish-pass issue (QA's grind-city pass #4754-5 covers the game).
