@@ -5489,12 +5489,14 @@ not a stall. `recapPathAt` chains run the same helpers: far-apart ride orders
 (E→K→T) breathe deeper than the tour put between those letters — item 4's
 "come home before the next card" is the room earned by the ride's own chord.
 The crown law itself is untouched: chord/bend/sign/peak keep reading the
-NOMINAL-dolly chain (every slice-87..95 pin, median and floor bell rides it
-byte-exact); only the pose positions and projections carry the ratio.
+NOMINAL-dolly chain (every slice-87..96 pin, median and floor bell rides it
+byte-exact); only the pose positions and projections carry the ratio — the
+ratio hears slice 96's fam flag transitively through tourArcPeakAt, so a
+known word's shallower crown breathes shallower too.
 `tourFrameAt` projects at the real depth and reports `scale`; the hooks report
 the live ratio (`tour.scale`, `flight.scale`) for the drive.
 Measured: 72/120 tour stops breathe past the floor, max ratio 1.1375 (2.958 m
-retreat), worst dollied letter 0.642 (≥0.62 stands), near-edge margins improve
+retreat), worst dollied letter 0.639 (≥0.62 stands), near-edge margins improve
 everywhere; grindcheck ALL GREEN with five new slice-96 laws (ratio bounds/
 floor/monotone, one-depth-per-stop continuity, margins at depth, recap
 inheritance, purity+one-source+hook); mutants breathdead/breathflip/breathdep
