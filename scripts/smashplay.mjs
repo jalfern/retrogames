@@ -518,31 +518,31 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
         T.stepWith({}) // gun round finds the walkcam: the sim pushes the kill
         const killed = !gs.enemies.some((e) => e.id === 9411)
         // Drain race, read honestly: the kill handler spawns the set synchronously
-        // inside stepWith (t=0), so poll until a DRAWN frame — t increments in the
-        // render loop — while the parts are still young (t ≤ 5, alpha ≥ 0.83).
+        // inside stepWith (t=0), and the game re-queues its rAF after drawing, so
+        // getImageData can run a frame ahead of the hook state. Poll across the
+        // young flight (t ≤ 6, alpha ≥ 0.8) and accumulate the PEAK per-frame hits
+        // — frame-order-proof, and still one kill site at play scale.
         let fx1 = T.goreFx()
-        for (let i = 0; i < 60 && !(fx1.metal > 0 && fx1.gibs.some((p) => p.t >= 2) && fx1.gibs.every((p) => p.t <= 5)); i++) { await raf(); fx1 = T.goreFx() }
+        for (let i = 0; i < 60 && !(fx1.metal > 0 && fx1.gibs.every((p) => p.t <= 6)); i++) { await raf(); fx1 = T.goreFx() }
         const c = document.querySelector('canvas[data-smash-stage]')
         const g = c.getContext('2d')
         const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
-        const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
-        const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((140 - 148) * sg + 148) - 16, 33, 33).data
         let steelPx = 0, lensPx = 0, redPx = 0
-        for (let i = 0; i < d.length; i += 4) {
-            if (near(d, i, [184, 198, 220], 40) || near(d, i, [255, 210, 63], 40) || near(d, i, [255, 176, 79], 40)) steelPx++
-            if (near(d, i, [223, 242, 255], 40)) lensPx++
-            if (near(d, i, [200, 31, 47], 40) || near(d, i, [232, 70, 74], 40)) redPx++
+        for (let k = 0; k < 5; k++) {
+            await raf()
+            const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
+            const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((140 - 148) * sg + 148) - 16, 33, 33).data
+            let s = 0, l = 0, r = 0
+            for (let i = 0; i < d.length; i += 4) {
+                if (near(d, i, [184, 198, 220], 40) || near(d, i, [255, 210, 63], 40) || near(d, i, [255, 176, 79], 40)) s++
+                if (near(d, i, [223, 242, 255], 40)) l++
+                if (near(d, i, [200, 31, 47], 40) || near(d, i, [232, 70, 74], 40)) r++
+            }
+            steelPx = Math.max(steelPx, s); lensPx = Math.max(lensPx, l); redPx = Math.max(redPx, r)
         }
         for (let i = 0; i < 60; i++) { await raf(); await raf() } // outlive SHARD_TICKS
         const fx2 = T.goreFx()
-        const lens = fx1.gibs.filter((p) => p.col === '#dff2ff')[0]
-        let lensProbe = 'none'
-        if (lens) {
-            const lx = Math.round(lens.x - camX), ly = Math.round(lens.y)
-            const dd = g.getImageData(lx, ly, 2, 2).data
-            lensProbe = [0, 4].map((o) => `${dd[o]},${dd[o + 1]},${dd[o + 2]}@${dd[o + 3]}`).join('|')
-        }
-        return { killed, metal: fx1.metal, steelPx, lensPx, redPx, metalGone: fx2.metal, dbg: fx1.gibs.map((p) => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '), box: `${Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16)},${Math.round((140 - 148) * sg + 148) - 16},camX=${camX.toFixed(1)},sg=${sg}`, lensProbe }
+        return { killed, metal: fx1.metal, steelPx, lensPx, redPx, metalGone: fx2.metal }
     })
     r.check('a droid kill really sprays steel on canvas', steel.killed && steel.steelPx >= 8, JSON.stringify(steel))
     r.check('the machine set lands whole — eight parts, and the walkcam lens glints on canvas', steel.metal === 8 && steel.lensPx >= 1, JSON.stringify({ metal: steel.metal, lens: steel.lensPx }))
@@ -567,16 +567,23 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
         gs.player.x = 150; gs.player.y = 141; gs.player.invuln = 0 // contact: touch-runner kills
         T.stepWith({})
         const died = gs.player.deadT > 0
-        // Same drain-race fix: wait for a drawn frame (t ∈ [2,5]) of red gore.
+        // Same drain-race fix as the steel gate: poll while the burst is young
+        // (t ≤ 6) and accumulate peak red across frames; bare floor under the
+        // death wash misses every blood bin by ≥60 on R, so matches are gore.
         let fx = T.goreFx()
-        for (let i = 0; i < 60 && !(fx.red > 0 && fx.gibs.some((p) => p.t >= 2) && fx.gibs.every((p) => p.t <= 5)); i++) { await raf(); fx = T.goreFx() }
+        for (let i = 0; i < 60 && !(fx.red > 0 && fx.gibs.every((p) => p.t <= 6)); i++) { await raf(); fx = T.goreFx() }
         const c = document.querySelector('canvas[data-smash-stage]')
         const g = c.getContext('2d')
         const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
-        const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
-        const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((141 - 148) * sg + 148) - 16, 33, 33).data
         let redPx = 0
-        for (let i = 0; i < d.length; i += 4) if (near(d, i, [200, 31, 47], 60) || near(d, i, [232, 70, 74], 60)) redPx++
+        for (let k = 0; k < 6; k++) {
+            await raf()
+            const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
+            const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((141 - 148) * sg + 148) - 16, 33, 33).data
+            let r = 0
+            for (let i = 0; i < d.length; i += 4) if (near(d, i, [200, 31, 47], 60) || near(d, i, [232, 70, 74], 60)) r++
+            redPx = Math.max(redPx, r)
+        }
         return { died, lives: gs.player.lives, red: fx.red, stain: fx.stains, redPx }
     })
     r.check('the fallen contestant bursts red at the seat — gore, not just a screen wash', burst.died && burst.red >= 7 && burst.redPx >= 6, JSON.stringify(burst))
