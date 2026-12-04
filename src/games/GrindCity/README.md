@@ -5980,3 +5980,76 @@ Honest gaps left:
   natural place for the full salvaged list — parked with `#4769` (the attract
   speaking is the same open question).
 - `#4769` still AWAITING — inherits unchanged; dwells already carry the evidence.
+
+## LAST CENSUS (#3941 slice 103)
+
+Slice 102 named the survivors but could only size the loss as "at least". An
+exact count from dead bytes would be a lie — so this slice stopped digging at
+corruption and started writing while alive: **every save now lands a tiny census
+beside the store it counts**, and a dead store whose mirror survived can say the
+exact truth. Slice-102 gap 1's own park condition was "until a second store
+wants it too" — slice 102 gave BOTH stores salvage interest, so the census was
+due, and it ships.
+
+`THE WRECKAGE STILL SAYS: KERRY, TOE, MANUAL — IT HELD 9 WORDS`
+`THE WRECKAGE STILL HELD 7 WORDS` — when the corpse spells no complete name but
+the mirror stands.
+
+**The rules that keep it honest** (all in `index.jsx` — park.js and habit.js
+byte-untouched, flights byte-identical):
+
+- **Written AFTER, never before.** `grindcity.habit.census.v1` rides the habit
+  save and `grindcity.dwell.census.v1` the dwell save, each in the SAME try,
+  each AFTER its store's `setItem` lands. A census written before the save would
+  count a hope, not a fact; a failed store write skips its census write.
+- **The count is the very object that landed.** `n` is `Object.keys(store).length`
+  of the object just stringified — the mirror is exact by construction, not by
+  luck. (The live page sharpened this: even an idle ride banks its seed flight's
+  words, so a fresh census reads 1, not 0 — exactness is the promise, emptiness
+  never was.)
+- **Reads only at dead doors.** The mirror is asked only when that store's own
+  `storeLost` verdict failed — the clean boot's three-getItem budget stands. And
+  only for v2 corpses: a v1 elder predates the census era, and a count from the
+  wrong generation is a ghost census, silent.
+- **Lies are censored.** A mirror claiming FEWER words than the corpse itself
+  still spells cannot be trusted — the count goes silent and the whisper falls
+  back to slice-102 salvage (`+N` and all). `census()` itself refuses absent,
+  blank, unparseable, non-object, zero, negative, fractional, numeric-string and
+  implausible (≥10 000) counts — an unknowable census is a quiet census.
+- **`+N` retires when the count stands** — "at least four" has nothing left to
+  say once the park knows it held nine. One word is a WORD.
+- **Chosen forgetting leaves no mirrors.** Total forgetting wipes both census
+  keys with the stores they counted — a mirror that mourns a chosen loss is a
+  contradictor, and chosen forgetting never apologizes.
+- `AMNESIA_COPY` is untouched — three grief lines, still. A census is
+  arithmetic, not grief; both census forms are pinned templates, each occurring
+  exactly once in the cab.
+
+**Proved:** 846 laws (3 new SLICE103: census honesty run on the LIVE
+`census()` rebuilt from the mutated module string — 15 cases incl. the era
+silences, zero/negative/fraction/string/plausibility refusals and the standing
+ceiling; door doctrine over 15 boot combos on the live scan AND census incl.
+censor, cap, era gate, the singular WORD and both HELD/SAYS forms; wiring,
+voice and lifecycle pins); mutants 338→**346 all caught** (mirlive, mirghost,
+mirzero, mirfrac, mirbig, mirlowcount, mirprewrite, mirstalemirror). Live proof
+25/25 (throwaway /tmp script, 9 boots): fresh silent + mirror exact, v1
+migration installs its census, exact loss speaks and is consumed once, the
+undercounting mirror is censored, the nameless corpse says its size, the v1-era
+corpse collects nothing, both-dead merges habits-first and sums, slice-102 `+N`
+stands untouched without a census, chosen forgetting wipes both mirrors — zero
+page errors throughout.
+
+Honest gaps left:
+- The census only remembers saves written AFTER it shipped. A corruption of a
+  pre-103 save keeps names (salvage) but no count — redundancy can only vouch
+  for the time it was alive to write. Unavoidable, and the whisper degrades to
+  the honest slice-102 form instead of guessing.
+- Mirror and store share one localStorage origin: a total storage wipe takes
+  both, and the whisper dies whole. Per-key corruption is what mirrors; a
+  format that survives origin wipes lives outside this game's storage, parked
+  as out-of-scope.
+- The count sums the two stores when both died ("IT HELD 9" = habits + stares
+  together); which store held how much stays with the apology line, which
+  already names them separately. Splitting the card would want two lines — the
+  one-flash doctrine says no.
+- `#4769` still AWAITING — inherits unchanged; dwells already carry the evidence.
