@@ -689,10 +689,51 @@ const PapersPleaseMinGame = () => {
             // geometry, texts and every probe stay untouched.
             ctx.fillStyle = '#181c28'
             ctx.fillRect(0, 0, CW, CHS)
+            // #4755 THE DESK LAMP BREATHES — the booth kept its dead void to the
+            // right of the jamb (never moves, never breathes). An amber pool
+            // hangs over it, keyed to the clock: the breath quickens as the
+            // shift runs down, so the lamp feels like it fights the last hour.
+            // Pure paint, presentation only — clipped to the void right of the
+            // jamb (x >= 264) and to the band above the strip (y < 348, where
+            // the aside line lives), so it never washes the wall, the wants,
+            // the corridor under the scale box, or any probe rectangle. It is
+            // painted BEFORE every furniture piece, so cards and text stay
+            // crisp on top of it. Everything is deterministic (gs-only, never
+            // random, never wall-clock), so replay shots stay byte-identical.
+            {
+                const lamp = gameClock(gs)
+                const drift = 0.016 + (1 - lamp.frac) * 0.028
+                const breath = Math.sin(gs.clock * drift)
+                const pool = 0.05 + 0.032 * (0.5 + 0.5 * breath)
+                ctx.save()
+                ctx.beginPath(); ctx.rect(264, 0, CW - 264, 348); ctx.clip()
+                const poolGrad = ctx.createRadialGradient(450, 238, 16, 450, 238, 185)
+                poolGrad.addColorStop(0, `rgba(240,214,120,${pool.toFixed(3)})`)
+                poolGrad.addColorStop(0.55, `rgba(232,193,90,${(pool * 0.55).toFixed(3)})`)
+                poolGrad.addColorStop(1, 'rgba(232,193,90,0)')
+                ctx.fillStyle = poolGrad
+                ctx.fillRect(264, 0, CW - 264, 348)
+                ctx.restore()
+            }
             ctx.fillStyle = COL.wall
             ctx.fillRect(0, 0, 250, CHS)
-            ctx.strokeStyle = COL.wallLine
-            for (let y = 14; y < CHS; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(250, y); ctx.stroke() }
+            // the wallpaper: a rare sway. Every 150 ticks the loose paper flexes
+            // for a short window — a 1px tremble per rule line (per-line phase),
+            // eased in and out. It never touches text (the lines sit UNDER the
+            // printed wall, which paints after them) and never moves a probe.
+            const swayPhase = gs.clock % 150
+            if (swayPhase < 22) {
+                const t = swayPhase / 22
+                const env = Math.sin(t * Math.PI)
+                ctx.strokeStyle = 'rgba(66,78,118,0.75)'
+                for (let y = 14; y < CHS; y += 14) {
+                    const dy = Math.round(Math.sin(y * 0.31 + t * 21) * 1.4 * env)
+                    ctx.beginPath(); ctx.moveTo(0, y + dy); ctx.lineTo(250, y + dy); ctx.stroke()
+                }
+            } else {
+                ctx.strokeStyle = COL.wallLine
+                for (let y = 14; y < CHS; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(250, y); ctx.stroke() }
+            }
             ctx.fillStyle = '#0d111c'
             ctx.fillRect(250, 0, 2, CHS)
             ctx.fillStyle = '#35405e'
