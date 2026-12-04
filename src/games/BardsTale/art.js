@@ -101,43 +101,56 @@ export function drawDungeon(ctx, st, t) {
         const base = side === 1 ? pal.wall : pal.wallLit
         const x = Math.floor(s * colW)
         const w = Math.ceil(colW) + 1
-        // per-column gradient: lit at the bottom edge, darker toward the top — a tiny
-        // amount of height makes each column read as its own slab of stone.
-        const grad = ctx.createLinearGradient(0, top, 0, top + lineH)
-        grad.addColorStop(0, shade(base, lit * 0.72))
-        grad.addColorStop(0.55, shade(base, lit))
-        grad.addColorStop(1, shade(base, lit * 1.18))
-        ctx.fillStyle = grad
-        ctx.fillRect(x, top, w, lineH)
-        // brick courses: 3-4 horizontal seams + a short staggered vertical hint so the
-        // wall reads as coursed stone, not one flat fill.
-        const courses = 3 + Math.floor(grainHash(mapX, mapY, side + 10) * 2)
-        const courseStep = lineH / (courses + 1)
-        ctx.fillStyle = shade(base, lit * 0.55)
-        // grazing test first: on a wall seen edge-on the cells are a few px wide,
+        const hI = Math.max(1, Math.round(lineH))
+        // grazing test: on a wall seen edge-on the cells are a few px wide,
         // so per-block vertical breaks degrade into hatching (the original drew
         // such faces flat — the silhouette already shows every corner)
         const facing = side === 0 ? Math.abs(dirX) : Math.abs(dirY)
-        // brick breaks only where a block is big on screen: square to the view
+        // brick joints only where a block is big on screen: square to the view
         // and close — beyond that the cells alias into hatching, and the original
-        // drew far faces as flat color anyway
+        // drew far faces as flat color anyway (#4279 guard unchanged)
         const brickWear = facing > 0.5 && dist < 5
-        for (let c = 1; c <= courses; c++) {
-            const cy = top + c * courseStep
-            ctx.fillRect(x, cy, w, 1)
-            // staggered vertical hint on alternate courses — near square faces only
-            if (brickWear && (mapX + mapY + side + c) % 2 === 0) {
-                const vx = x + ((grainHash(mapX + c, mapY, side) * 0.8 + 0.1) * w)
-                ctx.fillRect(vx, cy, 1, courseStep)
+        const courses = 3 + Math.floor(grainHash(mapX, mapY, side + 10) * 2)
+        const capH = 2
+        const courseStep = (hI - capH - 3) / (courses + 1)
+        if (courseStep >= 3) {
+            // coursed masonry (#4695): the column wears mortar-dark and flat brick
+            // flats lie on top. The original drew flat-coloured bricks in courses,
+            // not a gradient — quantised flats with per-brick tint jitter read as
+            // brickwork at a glance, where the old single gradient read as one
+            // smooth plane.
+            ctx.fillStyle = shade(base, lit * 0.5)
+            ctx.fillRect(x, top, w, hI)
+            const blockBias = (grainHash(mapX, mapY, side) - 0.5) * 0.10
+            for (let c = 0; c <= courses; c++) {
+                const y0 = top + capH + Math.round(c * courseStep)
+                const y1 = top + capH + Math.round((c + 1) * courseStep)
+                const bh = Math.max(1, y1 - y0 - 1)
+                // torch light rises across the courses — lower bricks catch more;
+                // a deterministic ±5% jitter keeps neighbouring bricks distinct
+                const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 + blockBias
+                    + (grainHash(mapX, mapY + 7 * c, side + 13) - 0.5) * 0.10)
+                ctx.fillStyle = shade(base, tint)
+                ctx.fillRect(x, y0, w, bh)
+                // staggered per-brick mortar joint — near square faces only
+                if (brickWear && (mapX + mapY + side + c) % 2 === 0) {
+                    const vx = x + Math.floor((grainHash(mapX + c, mapY, side) * 0.8 + 0.1) * w)
+                    ctx.fillStyle = shade(base, lit * 0.5)
+                    ctx.fillRect(vx, y0, 1, bh)
+                }
             }
+        } else {
+            // far face: flat colour at the block's own grain, like the original
+            ctx.fillStyle = shade(base, lit)
+            ctx.fillRect(x, top, w, hI)
         }
         // lighter cap at the top edge of the wall — soft, so faces read as slabs,
         // not as a row of lit pipes
         ctx.fillStyle = shade(base, lit * 1.28)
-        ctx.fillRect(x, top, w, 2)
+        ctx.fillRect(x, top, w, capH)
         // dark baseboard at the bottom edge
         ctx.fillStyle = shade(base, lit * 0.55)
-        ctx.fillRect(x, top + lineH - 3, w, 3)
+        ctx.fillRect(x, top + hI - 3, w, 3)
         // block-corner seam: only where two different blocks meet AND the face
         // nearly squares the view (see facing test above)
         if (brickWear && (u < 0.08 || u > 0.92)) {
