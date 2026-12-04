@@ -613,11 +613,15 @@ console.log('radar scanner echoes the bands — one palette, two views, valley e
     const dim = Number((src.match(/RADAR_DIM\s*=\s*([\d.]+)/) || [])[1] || 0)
     ok(dim >= 0.3 && dim <= 0.75, 'the echo dims by one constant factor — dots stay loudest on the scanner (#4714)', `${dim}`)
     ok(/const RADAR_BANDS = TERRAIN_BANDS\.map\(/.test(src), 'the scanner palette derives from the main palette — no second palette (#4714)')
-    ok(/strokeStyle = RADAR_BANDS\[k % RADAR_BANDS\.length\]/.test(src), 'the scanner cycles k % 4 — same tone order as the main view (#4714)')
-    // Edges by construction: the radar strokes the SAME valley-snapped runs, and
-    // the run wrapping the planet seam continues at the radar's left edge.
-    ok(/const r = bandRuns\[k\]/.test(src), 'the scanner strokes the same valley-snapped runs the main view draws (#4714)')
-    ok(/if \(r\.e > nPts\)/.test(src), 'the seam run continues at the radar left edge — the wrap stays colour-true (#4714)')
+    // Edges by construction: the scanner block (extracted, so a law can't be
+    // satisfied by the main view's identical line elsewhere) strokes the SAME
+    // valley-snapped runs, and the run wrapping the planet seam continues at
+    // the radar's left edge.
+    const radarBlock = (src.match(/\/\/ --- SCANNER \(radar\)[\s\S]*?\/\/ --- HUD/) || [''])[0]
+    ok(radarBlock.length > 400, 'the scanner section exists to be judged in (#4714)', `${radarBlock.length}`)
+    ok(/const r = bandRuns\[k\]/.test(radarBlock), 'the scanner strokes the same valley-snapped runs the main view draws (#4714)')
+    ok(/strokeStyle = RADAR_BANDS\[k % RADAR_BANDS\.length\]/.test(radarBlock), 'the scanner cycles k % 4 in its own block — same tone order as the main view (#4714)')
+    ok(/if \(r\.e > nPts\)/.test(radarBlock), 'the seam run continues at the radar left edge — the wrap stays colour-true (#4714)')
     // Measured over the audit worlds, replaying the renderer's run split: the
     // scanner covers the planet exactly once, and every colour edge on the
     // mini-map sits at a valley floor — the #4704 guarantee, echoed.
@@ -1772,8 +1776,8 @@ if (process.argv.includes('--mutant')) {
             `const RADAR_DIM = 0.58`,
             `const RADAR_DIM = 1`],
         ['#4714 radar cuts nominal slices (edges ignore the valley snap — mountains straddle on the mini-map)', I,
-            `const r = bandRuns[k]`,
-            `const r = { s: k * 25, e: (k + 1) * 25 }`],
+            `const r = bandRuns[k]\n                ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]`,
+            `const r = { s: k * 25, e: (k + 1) * 25 }\n                ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
