@@ -496,5 +496,81 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
     r.check('the gore clears after its lifetime', gore.gibsGone === 0, `${gore.gibsGone} gibs left`)
 }
 
+// #4725: hardware does not bleed. A staged droid kill must spray the STEEL
+// family on canvas (bright trim, hot glint, the walkcam's lens chip) beside
+// the kill point, the hook must count the whole machine set, and the plates
+// must skitter and settle within their shorter lifetime. The crowd's red is
+// the gate's negative space: no blood colour may appear in the steel sample.
+{
+    const steel = await page.evaluate(async () => {
+        const raf = () => new Promise((res) => requestAnimationFrame(res))
+        const T = window.__smashTest
+        const api = window.__game
+        api.reset(0, 1)
+        for (let i = 0; i < 4; i++) T.stepWith({})
+        await new Promise((rz) => { const q = () => { window.__smashTest.state().player.invuln = 1e9; ((window.__smashTest.probe().scale ?? 1) >= 1) ? rz() : requestAnimationFrame(q) }; requestAnimationFrame(q) })
+        const gs = T.state()
+        gs.enemies = [{ id: 9411, kind: 'walkcam', x: 150, y: 140, hp: 1, cd: 1e9, wanderT: 1e9, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0] }]
+        gs.ebullets = []; gs.bullets = []; gs.items = []; gs.crates = []
+        gs.combo = 0
+        gs.player.x = 120; gs.player.y = 160; gs.player.invuln = 1e9
+        gs.bullets = [{ id: 9412, x: 146, y: 140, dx: 1, dy: 0, kind: 'gun', dmg: 1, done: false, by: 0 }]
+        T.stepWith({}) // gun round finds the walkcam: the sim pushes the kill
+        const killed = !gs.enemies.some((e) => e.id === 9411)
+        await raf(); await raf() // sample at t≈1–2: alpha ≥0.93 keeps the exact-match honest (the #2044 gate's 6-frame window would dim the lightest steel past tol 40); the two frames also drain the kill event so the draw-layer set has spawned
+        const fx1 = T.goreFx()
+        const c = document.querySelector('canvas[data-smash-stage]')
+        const g = c.getContext('2d')
+        const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
+        const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
+        const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((140 - 148) * sg + 148) - 16, 33, 33).data
+        let steelPx = 0, lensPx = 0, redPx = 0
+        for (let i = 0; i < d.length; i += 4) {
+            if (near(d, i, [184, 198, 220], 40) || near(d, i, [255, 210, 63], 40) || near(d, i, [255, 176, 79], 40)) steelPx++
+            if (near(d, i, [223, 242, 255], 40)) lensPx++
+            if (near(d, i, [200, 31, 47], 40) || near(d, i, [232, 70, 74], 40)) redPx++
+        }
+        for (let i = 0; i < 60; i++) { await raf(); await raf() } // outlive SHARD_TICKS
+        const fx2 = T.goreFx()
+        return { killed, metal: fx1.metal, steelPx, lensPx, redPx, metalGone: fx2.metal }
+    })
+    r.check('a droid kill really sprays steel on canvas', steel.killed && steel.steelPx >= 8, JSON.stringify(steel))
+    r.check('the machine set lands whole — eight parts, and the walkcam lens glints on canvas', steel.metal === 8 && steel.lensPx >= 1, JSON.stringify({ metal: steel.metal, lens: steel.lensPx }))
+    r.check('no blood in a droid death — the steel sample stays clean of the crowd family', steel.redPx === 0, `${steel.redPx} red px by the wreck`)
+    r.check('the plates settle inside their shorter lifetime', steel.metalGone === 0, `${steel.metalGone} shards left`)
+}
+
+// #4725 (second family): the contestant himself. A contact death must burst
+// the red set AT THE SEAT (not at whoever else holds a gun), leave a stain,
+// and read as gore on canvas while the body is gone from the floor.
+{
+    const burst = await page.evaluate(async () => {
+        const raf = () => new Promise((res) => requestAnimationFrame(res))
+        const T = window.__smashTest
+        const api = window.__game
+        api.reset(0, 1)
+        for (let i = 0; i < 4; i++) T.stepWith({})
+        await new Promise((rz) => { const q = () => { window.__smashTest.state().player.invuln = 1e9; ((window.__smashTest.probe().scale ?? 1) >= 1) ? rz() : requestAnimationFrame(q) }; requestAnimationFrame(q) })
+        const gs = T.state()
+        gs.enemies = [{ id: 9421, kind: 'runner', x: 150, y: 140, hp: 9, cd: 1e9, wanderT: 1e9, wdx: 0, wdy: 0, hitT: 0, dir: 1, walk: 0, moving: false, chg: 0, aim: [0, 0] }]
+        gs.ebullets = []; gs.bullets = []; gs.items = []; gs.crates = []
+        gs.player.x = 150; gs.player.y = 141; gs.player.invuln = 0 // contact: touch-runner kills
+        T.stepWith({})
+        const died = gs.player.deadT > 0
+        await raf(); await raf() // t≈1–2: gore at alpha ≥0.93, and the death wash cannot fake a match at tol 60 (bare floor under the wash misses every blood bin by ≥100 on R)
+        const fx = T.goreFx()
+        const c = document.querySelector('canvas[data-smash-stage]')
+        const g = c.getContext('2d')
+        const near = (d, i, rgb, tol) => Math.abs(d[i] - rgb[0]) < tol && Math.abs(d[i + 1] - rgb[1]) < tol && Math.abs(d[i + 2] - rgb[2]) < tol
+        const prG = T.probe(); const camX = prG.camX || 0; const sg = prG.scale ?? 1
+        const d = g.getImageData(Math.max(0, Math.round((150 - camX - 128) * sg + 128) - 16), Math.round((141 - 148) * sg + 148) - 16, 33, 33).data
+        let redPx = 0
+        for (let i = 0; i < d.length; i += 4) if (near(d, i, [200, 31, 47], 60) || near(d, i, [232, 70, 74], 60)) redPx++
+        return { died, lives: gs.player.lives, red: fx.red, stain: fx.stains, redPx }
+    })
+    r.check('the fallen contestant bursts red at the seat — gore, not just a screen wash', burst.died && burst.red >= 7 && burst.redPx >= 6, JSON.stringify(burst))
+    r.check('the seat leaves a stain on the studio floor', burst.stain >= 1, JSON.stringify({ stain: burst.stain }))
+}
+
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)
