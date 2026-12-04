@@ -471,6 +471,23 @@ const GrindCityGame = () => {
             const raw = window.localStorage.getItem(STORE_KEY)
             if (raw) { const b = JSON.parse(raw); if (validBank(b)) storedBank = b }
         } catch { /* private mode or corrupt JSON — the plaza just starts cold */ }
+        // #3941 slice 97 habit bank — the tricks this player has banked before,
+        // counted ACROSS sessions (slice-96's gap: familiarity as a count, not a
+        // bit). Like STORE_KEY the memory lives at the desk: park.js names no
+        // storage and the sim never hears it — the counts only ride into
+        // recapPathAt's third arg, and the free preview never sees them. The
+        // reader is total: junk, negatives and non-numbers sanitize to zero, and
+        // the count caps at 999 (hygiene only — the crowning physics is
+        // self-saturating long before that: each look hurries less than the last).
+        const HABIT_KEY = 'grindcity.habit.v1'
+        let habitCounts = {}
+        try {
+            const rawH = window.localStorage.getItem(HABIT_KEY)
+            if (rawH) {
+                const h = JSON.parse(rawH)
+                if (h && typeof h === 'object') for (const [w, n] of Object.entries(h)) { const v = Math.trunc(Number(n)); if (typeof w === 'string' && w && Number.isFinite(v) && v > 0) habitCounts[w] = Math.min(v, 999) }
+            }
+        } catch { /* no storage — every word reads fresh */ }
         // #3470 waiting line — a run left mid-page waits here (throttled auto-save
         // below). Read is as strict as the record store's: invalidRun junk, a
         // finished line or an older engine's schema never resumes the plaza.
@@ -1371,7 +1388,13 @@ const GrindCityGame = () => {
             // through it exactly once.
             const ord = recap.ridden.filter((k) => sim.letters[k])
             for (const k of Object.keys(sim.letters)) if (!ord.includes(k)) ord.push(k)
-            pendingFlight = recapPathAt(sim.seed, ord)
+            pendingFlight = recapPathAt(sim.seed, ord, habitCounts)
+            // #3941 slice 97: this ride COMPLETES a look at every word it flew —
+            // bank them for the NEXT ride's familiarity. Past banks already sit
+            // in the counts; this ride's banks land after arming, so a flight
+            // reads yesterday's habit, never its own.
+            for (const st of pendingFlight) habitCounts[st.word] = Math.min(999, (habitCounts[st.word] || 0) + 1)
+            try { window.localStorage.setItem(HABIT_KEY, JSON.stringify(habitCounts)) } catch { /* no storage — the session remembers anyway */ }
             if (replayWorthy(inputLog.length, lettersGot)) startReplay()
             else finishOver()
         }
@@ -2823,6 +2846,11 @@ const GrindCityGame = () => {
                     // STORE_KEY above: a harness session starts with no memory.
                     coachFlags = {}
                     try { window.localStorage.removeItem(HINTS_KEY) } catch { /* nothing to forget */ }
+                    // #3941 slice 97: total forgetting includes the habit bank —
+                    // a harness session starts with every word fresh (slice-96's
+                    // byte-identical crowns), the same law as STORE_KEY above.
+                    habitCounts = {}
+                    try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
                     coachId = null; coachT = 0; coachBurn = {}
                     demoSeen = {}; demoLit = {}; demoId = null; demoT = 0; demoDoneV = false
                     setDemoV({ seen: {}, done: false, sealed: 0 })
