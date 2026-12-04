@@ -160,7 +160,22 @@ the witness so copy and measurement cannot drift apart).
   The renderer caches the runs by terrain reference; sim physics never calls the
   snap, so every witness/autopilot stream is bit-stable (`defendercheck` gains the
   laws + gap-reproduction contrast; mutants **snap-dead** and **snap-summit** red).
-- Radar terrain echo stays monochrome olive (critique item 3 on #4699, not taken).
+- **CLOSED by #4714 (2026-12-04) — the radar echoes the whole-peak bands.** The
+  scanner's terrain used to be one monochrome olive stroke (#4699 critique item 3,
+  then not taken). It now speaks the main view's language: the renderer strokes the
+  SAME cached `bandRuns` (valley-floor edges from `terrainBandBounds`, sim.js), so
+  radar seams ARE the main-view seams **by construction** — zero new bounds work,
+  zero RNG, physics bit-stable. `RADAR_BANDS` derives from `TERRAIN_BANDS` by one
+  factor (`RADAR_DIM` 0.58) and cycles the same k % 4: grey, amber, green and blue
+  whole peaks around the planet, dim enough that the dots (amber humans, red
+  mutants, white ship) stay the loudest thing on the scanner. The run that wraps
+  the planet seam continues at the radar's left edge, so the wrap is colour-true
+  too. Measured over the audit 40 worlds (defendercheck #4714 section): scanner
+  coverage gaps **0**, radar edges off a valley floor **0**, band strokes **16 per
+  world where the old echo drew exactly 1**. Mutants **echo-flat**,
+  **echo-too-bright** and **radar-nominal-slices** all red. Note the laws are
+  scoped to the SCANNER block — the first wiring draft rode the main view's
+  identical `bandRuns[k]` line and let a radar-only mutant live.
 
 - **#3497 (2026-11-26) — the mid-horizon ridge + the L/R interlock.** The
   stage-4 autopsy's surviving terrain column closed: every remaining terrain
