@@ -2577,6 +2577,11 @@ const GrindCityGame = () => {
                     const gl = renderer.getContext()
                     return { steps: qStep, armed: qArmed, dpr: renderer.getPixelRatio(),
                         samples: gl.getParameter(gl.SAMPLES), shadowPx: sun.shadow.mapSize.x,
+                        // #4659 — the cap the profile ships with and whether the
+                        // coarse pointer was seen, so the PHONE leg can prove the
+                        // cap at boot (before any throttle could let the RESCUE
+                        // ladder's own step-down masquerade as a capped dpr).
+                        cap: DPR_CAP, coarse: PHONE,
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },

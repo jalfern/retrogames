@@ -14,7 +14,8 @@
 //   PLAY — novice input (turns, ollies, pumps, manuals): landings, grinds,
 //     chains, the recap fold, the 2 s save pack, the rival ghost.
 //   PHONE — 390×844 @ dsf 2 (a handset-shaped framebuffer) with the CPU
-//     throttled `--throttle` (default 8): the worst-case budget.
+//     throttled `--throttle` (default 8): the worst-case budget. The cap is
+//     lawed at boot, before the throttle (#4659 — rescue must not fake it).
 //   LITE  — the phone profile: dpr 1, no MSAA, 512 shadow map, half pools.
 //
 // PASS laws (above the 4 fps floor — a machine that cannot draw four frames
@@ -136,7 +137,13 @@ const browser = await launch()
     const mP = measure(page, 'PLAY · novice · 1280×720', PLAY_S)
     await Promise.all([driveP, mP])
     const q = await page.evaluate(() => window.__grindTest.quality())
-    console.log(`  quality: dpr ${q.dpr} samples ${q.samples} shadowPx ${q.shadowPx} steps ${q.steps}`)
+    console.log(`  quality: dpr ${q.dpr} samples ${q.samples} shadowPx ${q.shadowPx} steps ${q.steps} armed ${q.armed}`)
+    // #4659 item 3 — the watchdog must be silent when no storm happened: 40 s
+    // of novice play on an armed box may not trade a single pixel. Slow-mo
+    // can't fake a miss either: the spell halves the ACCUMULATOR, never the
+    // real gaps the watchdog reads (#3941 slice 4, refined by slice 86).
+    if (q.armed && q.steps > 0) fail('PLAY: watchdog stepped down without a storm', `armed, steps ${q.steps}`)
+    else pass(`PLAY: watchdog silent in normal play (armed ${q.armed}, steps ${q.steps})`)
     await page.close()
 }
 
@@ -147,6 +154,16 @@ const browser = await launch()
     page.on('pageerror', (e) => console.log('[pageerror]', e.message))
     await page.goto(url('style=0'), { waitUntil: 'load' })
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 20000 })
+    // #4659 — prove the cap AT BOOT, before any throttle. The old leg read
+    // dpr only after the storm, and a RESCUE step-down (1.25/1) satisfies
+    // ≤1.5 by itself — the law could pass with the cap logic broken. With
+    // quality().cap/.coarse exposed, boot must show the profile's own cap
+    // already in force and zero rescue steps.
+    const q0 = await page.evaluate(() => window.__grindTest.quality())
+    if (q0.cap !== 1.5) fail('PHONE: coarse handset page does not carry the 1.5 cap', `cap ${q0.cap}, coarse ${q0.coarse}`)
+    else pass(`PHONE: handset cap in force (${q0.cap}, coarse ${q0.coarse})`)
+    if (q0.steps === 0 && q0.dpr <= q0.cap + 1e-6 && q0.dpr > 1) pass(`PHONE: boot rides the cap before throttle (dpr ${q0.dpr}, steps ${q0.steps})`)
+    else fail('PHONE: dpr not capped at boot', `dpr ${q0.dpr} steps ${q0.steps}`)
     if (THROTTLE > 1) await throttleCPU(page, THROTTLE)
     await page.waitForTimeout(2500)
     await page.evaluate(() => window.__grindTest.start())
@@ -156,7 +173,7 @@ const browser = await launch()
     await Promise.all([driveP, mP])
     const q = await page.evaluate(() => window.__grindTest.quality())
     console.log(`  quality: dpr ${q.dpr} (cap 1.5 coarse-pointer) samples ${q.samples} shadowPx ${q.shadowPx}`)
-    if (q.dpr > 1.5 + 1e-6) fail('PHONE: coarse pointer runs at full dpr', `dpr ${q.dpr}`)
+    if (q.dpr > 1.5 + 1e-6) fail('PHONE: handset profile runs above its cap', `dpr ${q.dpr}`)
     else pass(`PHONE: dpr capped for handsets (${q.dpr})`)
     await page.close()
 }
