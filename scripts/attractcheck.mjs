@@ -306,6 +306,10 @@ const REACT_TITLES = [
         import: '../src/games/Beezee/attract.js',
         slot: '<AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />',
         blinkFrom: `animate-pulse text-white">{PRESS}</p>`,
+        // #4808: veil lifted 55 → 40 so the sunlit meadow reads through the
+        // attract (bomb-defuse #4518 pattern); pin the pin so the file-first
+        // anchor is the veil, not the HUD timer track (bg-black/45).
+        dimFrom: 'bg-black/40',
         wrap: `    'WIND DRIFTS YOUR HOVER',\n`,
         leak: `    'BANK AT THE HIVE BEFORE SUNSET',\n`,
     },

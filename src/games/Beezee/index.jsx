@@ -825,7 +825,7 @@ const BeeGame = () => {
                     Layout-only. */}
                 <div className="absolute left-4 right-4 flex items-center gap-3 text-amber-50 font-mono" style={{ top: 'calc(8rem + var(--sat, 0px))' }}>
                     <span className="text-sm font-bold tracking-widest">SUN</span>
-                    <div className="w-36 h-3 bg-black/40 rounded-full overflow-hidden border border-black/40">
+                    <div className="w-36 h-3 bg-black/45 rounded-full overflow-hidden border border-black/40">
                         <div id="bee-sun" ref={setHud('sun')} className="h-full rounded-full" style={{ background: 'linear-gradient(90deg,#ffd873,#ff5a2a)', width: '100%' }} />
                     </div>
                     <span className="text-lg"><span id="bee-nectar" ref={setHud('nectar')} className="tracking-tighter text-yellow-300" /></span>
@@ -848,7 +848,7 @@ const BeeGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.85)' }}>
                     <h1 className="text-6xl font-black text-amber-300" style={{ textShadow: '0 4px 0 #7a4a00, 0 10px 28px #000' }}>BEEZEE</h1>
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
