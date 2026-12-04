@@ -631,8 +631,23 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   instead of squeezing the input. `flex-basis: 0` keeps it
                   stretching to the full width on its own line. */}
               <form onSubmit={handleSubmit} style={{ flex: '1 0 280px', minWidth: 280, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ color: '#8a7f6a', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
-                <input
+                {/* #4745 — the typed line gets its channel. Every other control on this
+                    deck is machined (keycaps, ESC row, Send); the prompt sat raw on the
+                    grain — a loose screw in the cabinet language (ART.md §3, one
+                    stroke/pixel language across the frame). Now ▶ + input sit in a
+                    recessed graphite trough with the keycaps' own copper keyline,
+                    the panel's top-sheen echo and a deep inner shadow — the fitted
+                    slot a 1988 deck would have. Ivory ink and copper caret untouched;
+                    layout and verbs untouched (#4155 flex law intact). */}
+                <div style={{
+                  flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6,
+                  padding: '4px 10px', borderRadius: 6,
+                  background: 'linear-gradient(180deg, #0c0905 0%, #150f08 60%, #1b1309 100%)',
+                  border: '1px solid #3a2f1d',
+                  boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.7), inset 0 -1px 0 rgba(214,171,113,0.06), 0 1px 0 rgba(238,220,186,0.05)',
+                }}>
+                  <span style={{ color: '#d6ab71', fontFamily: 'monospace', fontSize: 13 }}>▶</span>
+                  <input
                   ref={inputRef}
                   value={inputVal}
                   onChange={(e) => setInputVal(e.target.value)}
@@ -643,7 +658,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     color: '#e8dcc8', fontFamily: 'monospace', fontSize: 15, caretColor: '#d6ab71',
                     overflow: 'hidden', textOverflow: 'ellipsis', // #4155 — graceful "…" beats a hard clip if a phone squeezes anyway
                   }}
-                />
+                  />
+                </div>
                 <button type="submit" className="dossend" style={{
                   flexShrink: 0, background: 'linear-gradient(180deg, #3d2f1a 0%, #251a0e 55%, #17100a 100%)',
                   border: '1px solid #4c4231', borderRadius: 6,
