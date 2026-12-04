@@ -74,7 +74,9 @@ if (MUTI > -1 && !MUT) {
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
         'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
-        'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror']
+        'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror',
+        'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
+        'drivestall', 'driveflip', 'drivefree', 'drivebeat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -9051,7 +9053,7 @@ const WORDS62 = {
         && cabRaw75.includes("const ord = recap.ridden.filter((k) => sim.letters[k])")
         && cabRaw75.includes('if (flightLive) return')
         && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
-        && cabRaw75.includes("if (flying) { flightLive = false; commitDwell(); finishOver() }")
+        && cabRaw75.includes("if (flying) { flightEcho = ''; flightSaid = true; flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 103 re-ground — landing now also consumes the carried whisper (the beat was held, the crane said it); the exit shape otherwise rides byte-identical
         && cabRaw75.includes("if (screenRef.current === 'flight') { flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 99 re-ground — the exits bank the watching spent
         && cabRaw75.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
         && cabRaw75.includes("flight: () => ({ on: flightLive")
@@ -11732,9 +11734,37 @@ const WORDS62 = {
     const guardW99 = (cab99.match(/if \(!flightSeen\) return/g) || []).length
     const capW99 = (cab99.match(/Math\.min\(tNow - tBnd\[fw\], wCap\)/g) || []).length
     const commitW99 = (cab99.match(/commitDwell\(\)/g) || []).length
-    ok('#3941 slice 99 the cabinet is the only clock-keeper: grindcity.dwells.v1 is defined EXACTLY once (' + keyW99 + '), read once through loadDwell (' + apiW99 + '), folded once per flight through dwellSee (' + seeW99 + '), handed to the park once at arming through dwellCredit (' + credW99 + '), persisted by one setItem (' + setW99 + ') and wiped by one removeItem at total forgetting (' + delW99 + '); the tally arms EXACTLY once per flight and commits behind a once-only guard (double-exit can never count one viewing twice), every stop\'s live credit is capped at its own hold (the tally reads the clock, not the frame rate), and all four exits — landing, skip key, skip tap, new-run kill — bank what was watched (' + commitW99 + ')',
-        keyW99 === 1 && apiW99 === 1 && seeW99 === 1 && credW99 === 1 && setW99 === 1 && delW99 === 1 && armW99 === 1 && guardW99 === 1 && capW99 === 1 && commitW99 === 4,
+    ok('#3941 slice 99 the cabinet is the only clock-keeper: grindcity.dwells.v1 is defined EXACTLY once (' + keyW99 + '), read once through loadDwell (' + apiW99 + '), folded once per flight through dwellSee (' + seeW99 + '), handed to the park once at arming through dwellCredit (' + credW99 + '), persisted by one setItem (' + setW99 + ') and wiped by one removeItem at total forgetting (' + delW99 + '); the tally arms EXACTLY once per flight and commits behind a once-only guard (double-exit can never count one viewing twice), every stop\'s live credit is capped at its own hold (the tally reads the clock, not the frame rate), and all five exits — landing, skip key, skip tap, new-run kill, driven landing (#4806) — bank what was watched (' + commitW99 + ')',
+        keyW99 === 1 && apiW99 === 1 && seeW99 === 1 && credW99 === 1 && setW99 === 1 && delW99 === 1 && armW99 === 1 && guardW99 === 1 && capW99 === 1 && commitW99 === 5,
         `key=${keyW99} load=${apiW99} see=${seeW99} credit=${credW99} set=${setW99} del=${delW99} arm=${armW99} guard=${guardW99} cap=${capW99} commits=${commitW99}`)
+    // #4806 — the driven mirror. While the contract lock is shut, step() IS
+    // the loop, so the tick routes to the same machines the frame runs. The
+    // mirror must be honest: one clock advance, the same per-stop cap as the
+    // frame's tally, the whisper beat firing at flightTotal − WHISPER_T with
+    // the frame's low tick, landing behind the SAME total consuming the echo
+    // and committing the dwell — and the flight branch must be tested BEFORE
+    // the replay branch, because finishOver keeps replayMode up while the
+    // crane owns the screen.
+    const drvSrc = MUT === 'drivestall'
+        ? cabSrc99.replace('flightT += FIXED_DT / 1000', '')
+        : MUT === 'driveflip'
+            ? cabSrc99.replace("if (flightLive && screenRef.current === 'flight') driveFlightTick()\n                    else if (replayMode) stepReplay()", "if (replayMode) stepReplay()\n                    else if (flightLive && screenRef.current === 'flight') driveFlightTick()")
+            : MUT === 'drivefree'
+                ? cabSrc99.replace('Math.min(flightT - flightBnd[fw], cap)', 'flightT - flightBnd[fw]')
+                : MUT === 'drivebeat'
+                    ? cabSrc99.replace("if (!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T) { flightSaid = true; flightKickT = KICK_T; AC.playTone(240, 0.08, 'triangle', 0.04) }", '')
+                    : cabSrc99
+    const drvOwn = (drvSrc.match(/const driveFlightTick = \(\)/g) || []).length
+    const drvAdv = (drvSrc.match(/flightT \+= FIXED_DT \/ 1000/g) || []).length
+    const drvCap = (drvSrc.match(/Math\.min\(flightT - flightBnd\[fw\], cap\)/g) || []).length
+    const drvLnd = (drvSrc.match(/flightT >= flightTotal\) \{ flightSaid = true; flightEcho = ''; flightLive = false; commitDwell\(\); finishOver\(\); return \}/g) || []).length
+    const drvBeat = (drvSrc.match(/!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T/g) || []).length
+    const drvFly = (drvSrc.match(/if \(flightLive && screenRef\.current === 'flight'\) driveFlightTick\(\)/g) || []).length
+    const drvRep = (drvSrc.match(/else if \(replayMode\) stepReplay\(\)/g) || []).length
+    const drvOrd = drvSrc.indexOf("if (flightLive && screenRef.current === 'flight') driveFlightTick()") < drvSrc.indexOf("else if (replayMode) stepReplay()")
+    ok('#3941 #4806 the driven tick mirrors the frame honestly: driveFlightTick is defined EXACTLY once (' + drvOwn + '), advances the crane one fixed tick (' + drvAdv + '), caps every stop\'s watched credit at its own hold exactly like the frame\'s tally (' + drvCap + '), fires the whisper beat at flightTotal − WHISPER_T (' + drvBeat + '), and lands behind the flight\'s own total consuming the echo and committing the attention — chip speaks, card silent, like the watched path (' + drvLnd + '); the contract tick routes the flight BEFORE the replay (the replay stays up while the crane flies — flip the order and the tape swallows the flight forever) (' + drvFly + '/' + drvRep + ' order=' + drvOrd + ')',
+        drvOwn === 1 && drvAdv === 1 && drvCap === 1 && drvLnd === 1 && drvBeat === 1 && drvFly === 1 && drvRep === 1 && drvOrd,
+        `own=${drvOwn} adv=${drvAdv} cap=${drvCap} land=${drvLnd} beat=${drvBeat} fly=${drvFly} rep=${drvRep} ord=${drvOrd}`)
     // (7) the story rides: ONE fully-watched flight is a glance everywhere
     // (every stop's hold is under two seconds BY DESIGN — dwell ≤ 1.0 s, and
     // a single viewing can't reach the line); TWO watched flights make every
@@ -12258,6 +12288,110 @@ const WORDS62 = {
     ok('#3941 slice 103 the mirrors are wired once and die honestly: each census key is defined EXACTLY once (' + keyH103 + '/' + keyD103 + '), written EXACTLY once per store and ONLY after its store lands (hope=' + (orderH103 && orderD103 ? 'no, fact' : 'HOPE — census could precede its save') + '), wiped EXACTLY once each at total forgetting (' + delH103 + '/' + delD103 + ') — chosen forgetting leaves no mirror to mourn a chosen loss; park.js and habit.js quote neither mirror nor count (the physics stays byte-quiet), and AMNESIA_COPY rides untouched — exactly three grief lines, arithmetic is not grief',
         keyH103 === 1 && keyD103 === 1 && setH103 === 1 && setD103 === 1 && orderH103 && orderD103 && delH103 === 1 && delD103 === 1 && voice103 && vocab103,
         `keys=${keyH103}/${keyD103} sets=${setH103}/${setD103} order=${orderH103 && orderD103} dels=${delH103}/${delD103} voice=${voice103} vocab=${vocab103}`)
+}
+
+// ── #3941 slice 104 — WHISPER ON THE RECAP ───────────────────────────────
+// The crane apologizes on its own terms: a recap flight that launches while
+// the page's whisper is unsaid carries it and recites it over one closing
+// beat (hold the last stop's breath, chip names the salvage); a flight that
+// never reached the beat hands the names back and the card speaks them. One
+// whisper per page, whichever voice arrives first — and a beat already begun
+// counts as spoken (glimpsed names are never printed twice). The card's
+// consume line from slice 102 stays BYTE-EXACT: seats change by destructuring
+// swap, so every older pin (attach-together, clears-exactly-twice) rides.
+// Census interplay (slice 103): the whisper string may now END in an exact
+// `— IT HELD N WORDS` instead of `+N`, or be the HELD-only line for an
+// illegible corpse — the crane carries whatever resetEcho holds, VERBATIM;
+// which copy the boot composes is slice 103's law, not this one's.
+// Mutants: echodouble (landing forgets to consume — card repeats the crane),
+// echostranded (the handback deletes instead of passing back), chipsilent
+// (the beat arrives but the chip never says it), whispercheap (the flight
+// boards the whisper but buys no beat), sayslie (launch claims the beat was
+// already spoken — skips strand the names), beatfree (the beat's clock opens
+// to the landing edge — the names are consumed unspoken).
+{
+    const cabRaw104 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const parkRaw104 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const hbRaw104 = readFileSync(new URL('../src/games/GrindCity/habit.js', import.meta.url), 'utf8')
+    const cab104 = MUT === 'echodouble'
+        ? cabRaw104.replace("if (flying) { flightEcho = ''; flightSaid = true; flightLive = false; commitDwell(); finishOver() }", 'if (flying) { flightSaid = true; flightLive = false; commitDwell(); finishOver() }')
+        : MUT === 'echostranded'
+            ? cabRaw104.replace("if (!flightSaid && flightEcho !== '') { [resetEcho, flightEcho] = [flightEcho, ''] }", "if (!flightSaid && flightEcho !== '') { flightEcho = '' }")
+            : MUT === 'chipsilent'
+                ? cabRaw104.replace('if (wBeat72) el72.textContent = flightEcho', "if (wBeat72) el72.textContent = ''")
+                : MUT === 'whispercheap'
+                    ? cabRaw104.replace('[resetEcho, flightEcho] = [\'\', resetEcho]; flightTotal += WHISPER_T', "[resetEcho, flightEcho] = ['', resetEcho]; flightTotal += 0")
+                    : MUT === 'sayslie'
+                        ? cabRaw104.replace("flightSaid = false; flightEcho = ''", "flightSaid = true; flightEcho = ''")
+                        : MUT === 'beatfree'
+                            ? cabRaw104.replace("} else if (flying && flightEcho !== '' && tNow >= tTot - WHISPER_T) {", '} else if (flying && flightEcho !== \'\' && tNow >= tTot - WHISPER_T * 0) {')
+                            : cabRaw104
+    const count104 = (re) => (cab104.match(re) || []).length
+    const wtLine104 = cab104.match(/const WHISPER_T = ([0-9.]+)/)
+    // (1) the grammar, verbatim: every seat the whisper can occupy is pinned
+    // once (twice for the handback — the card path and the run-start kill are
+    // the same promise at two doors), and nothing new leaks into park/habit.
+    const pins104 = {
+        wt: count104(/const WHISPER_T = 1\.4\b/g),
+        ini: count104(/flightSaid = false; flightEcho = ''/g),
+        board: count104(/\[resetEcho, flightEcho\] = \['', resetEcho\]; flightTotal \+= WHISPER_T/g),
+        land: count104(/if \(flying\) \{ flightEcho = ''; flightSaid = true; flightLive = false; commitDwell\(\); finishOver\(\) \}/g),
+        beat: count104(/\} else if \(flying && flightEcho !== '' && tNow >= tTot - WHISPER_T\) \{/g),
+        kick: count104(/if \(!flightSaid\) \{ flightSaid = true; flightKickT = KICK_T; AC\.playTone\(240, 0\.08, 'triangle', 0\.04\) \}/g),
+        hand: count104(/if \(!flightSaid && flightEcho !== ''\) \{ \[resetEcho, flightEcho\] = \[flightEcho, ''\] \}/g),
+        chip: count104(/if \(wBeat72\) el72\.textContent = flightEcho/g),
+        forget: count104(/flightEcho = ''; flightSaid = false/g),
+    }
+    const voice104 = !/WHISPER_T|flightEcho|flightSaid|wBeat72/i.test(parkRaw104) && !/WHISPER_T|flightEcho|flightSaid|wBeat72/i.test(hbRaw104)
+    ok('#3941 slice 104 the crane owns the whisper — grammar verbatim: the beat constant is pinned once (WHISPER_T = 1.4), a launching flight resets its claim (init ×1) and boards an unsaid whisper by DESTRUCTURING SWAP while buying exactly one beat (flightTotal += WHISPER_T, ×1), the beat condition reads tTot − WHISPER_T (×1) with its single low-tick kick, the chip recites flightEcho on the beat (×1), landing consumes (×1), the handback stands at BOTH doors (finishOver head + run-start kill, ×2), total forgetting kills the seat too (×1), and park.js/habit.js quote none of it — pins=' + JSON.stringify(pins104) + ' voice=' + voice104,
+        pins104.wt === 1 && pins104.ini === 1 && pins104.board === 1 && pins104.land === 1 && pins104.beat === 1 && pins104.kick === 1 && pins104.hand === 2 && pins104.chip === 1 && pins104.forget === 1 && voice104,
+        `pins=${Object.values(pins104).join('')} voice=${voice104}`)
+    // (2) the doctrine, RUN: rebuild the seat changes from THIS module's own
+    // lines (STATE note 1 — scan what ships; a plant that deletes a seat
+    // throws red, one that bends it bends the answers). Five paths through
+    // one whisper, against a fixture (echo 'W', flight base 10 s).
+    // A plant that deletes a seat must turn the flow RED, not crash the child
+    // (a crash exits non-zero, which the mutant runner reads as a survivor —
+    // the toothless-shape trap, met at its own plant wall).
+    let seatsGone = false
+    const grab104 = (re, what) => { const m = cab104.match(re); if (!m) { seatsGone = true; return '/* missing: ' + what + ' */' } return m[0] }
+    const wt104 = wtLine104 ? wtLine104[1] : 'ERR'
+    const ini104 = grab104(/flightSaid = false; flightEcho = ''/, 'launch init')
+    const board104 = grab104(/if \(resetEcho !== ''\) \{ \[resetEcho, flightEcho\] = \['', resetEcho\]; flightTotal \+= WHISPER_T \}/, 'boarding')
+    const kick104 = grab104(/if \(!flightSaid\) \{ flightSaid = true; flightKickT = KICK_T;[^}]*\}/, 'beat kick')
+    const land104 = grab104(/flightEcho = ''; flightSaid = true; flightLive = false;/, 'landing consume')
+    const hand104 = grab104(/if \(!flightSaid && flightEcho !== ''\) \{ \[resetEcho, flightEcho\] = \[flightEcho, ''\] \}/, 'handback')
+    const flow104 = (startEcho, steps) => {
+        const body = `let WHISPER_T = ${wt104}, flightTotal = 10, flightKickT = 0, KICK_T = 0.18, AC = { playTone: () => {} }, resetEcho = ${JSON.stringify(startEcho)}, flightEcho = '', flightSaid = false;
+            ${steps.join('; ')}; return [resetEcho, flightEcho, flightSaid, flightTotal]`
+        return new Function(body)()
+    }
+    const paths104 = [
+        ['the crane says it and the card stays silent', 'S', [ini104, board104, kick104, land104], ['', '', true, 11.4]],
+        ['a skip before the beat hands the names back to the card', 'S', [ini104, board104, hand104], ['S', '', false, 11.4]],
+        ['a skip DURING the beat keeps them (glimpsed is spoken)', 'S', [ini104, board104, kick104, hand104], ['', 'S', true, 11.4]],
+        ['a fresh page boards nothing', '', [ini104, hand104], ['', '', false, 10]],
+        ['a handed-back whisper re-boards the next flight', 'S', [ini104, board104, hand104, ini104, board104], ['', 'S', false, 12.8]],
+    ]
+    let flow104ok = true
+    for (const [what, start, steps, want] of paths104) {
+        let got
+        try { got = flow104(start, steps) } catch (e) { flow104ok = false; console.log(`  flow broken (${what}): ${e.message}`); continue }
+        if (got.join('|') !== want.join('|')) { flow104ok = false; console.log(`  whisper lie (${what}): got=${got.join('|')} want=${want.join('|')}`) }
+    }
+    ok('#3941 slice 104 one whisper, first voice home (' + paths104.length + ' paths on lines rebuilt from this module): the crane says it → card silent; skipped before the beat → card inherits; skipped mid-beat → nobody repeats it; nothing salvageable → nobody boards; handed-back names re-board the next recap — flightTotal carries the beat only while a whisper rides (' + wt104 + ' s)',
+        flow104ok && !seatsGone, `flow=${flow104ok} seats=${seatsGone ? 'MISSING' : 'all'}`)
+    // (3) the older promises ride untouched: the card's voice is unchanged
+    // (attach-together, one prefix, one map of three grief lines), and the
+    // swap seat never adds a third clear of resetEcho/resetWarn — the crash
+    // flags stay cleared EXACTLY twice each.
+    const legacy104 = count104(/if \(resetWarn && res\) \{ res\.amnesia = resetWarn; res\.wreckage = resetEcho; resetWarn = ''; resetEcho = '' \}/g) === 1
+        && count104(/resetEcho = ''/g) === 2 && count104(/resetWarn = ''/g) === 2
+        && count104(/THE WRECKAGE STILL SAYS: /g) === 1
+        && count104(/const AMNESIA_COPY/g) === 1
+        && ((cab104.match(/const AMNESIA_COPY = \{([\s\S]*?)\n\}/) || [, ''])[1].match(/: '/g) || []).length === 3
+    ok('#3941 slice 104 the older doctrine rides byte-exact: slice 102\'s guarded attach line survives VERBATIM exactly once (an echo still never walks without its apology), resetEcho and resetWarn stay cleared EXACTLY twice each (the crane seats whisper names by swap, never by clearing), the prefix occurs once, and AMNESIA_COPY is still ONE map of THREE lines — legacy=' + legacy104,
+        legacy104, `legacy=${legacy104}`)
 }
 
 if (MUT) {

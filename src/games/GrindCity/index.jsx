@@ -88,6 +88,10 @@ const census = (raw) => {
     const n = o.n
     return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null
 }
+// #3941 slice 104 — the whisper's beat on the recap chip: world seconds the
+// crane holds the names after its last station (presentation clock, like every
+// timer here — the 2 s stare promise measures separately and is untouched).
+const WHISPER_T = 1.4
 import { makeCamRig, camClearance, camPose, camPinch, FOV_PIN } from './camrig.js'
 import { attachRider } from './rider.js'
 
@@ -824,6 +828,11 @@ const GrindCityGame = () => {
         // and the over card. Same dwell/fly/kick grammar as the attract tour;
         // any key or tap lands it early (skip law), finishing shows the card.
         let flightStops = null, flightT = 0, flightTotal = 0, flightI = 0, flightKickT = 0, flightDwell = 1, flightLive = false, pendingFlight = null
+        // #3941 slice 103 — WHISPER ON THE RECAP: a recap flight that launches
+        // while the page's whisper is still unsaid carries it (seats change:
+        // crane first, card as the fallback), and flightSaid marks the beat
+        // reached — the chip spoke, so nobody prints the names again.
+        let flightEcho = '', flightSaid = false
         // #3941 slice 99 — screen-milliseconds each word's plate has been held
         // THIS flight (null when no flight owns the screen; {} while flying).
         let flightSeen = null
@@ -1081,6 +1090,9 @@ const GrindCityGame = () => {
             // already spent attention — commit it before the record goes.
             commitDwell()
             pendingFlight = null; flightLive = false; flightStops = null
+            // #3941 slice 103 — a flight killed mid-air gives the whisper back:
+            // its beat was never reached; the page's next card speaks the names.
+            if (!flightSaid && flightEcho !== '') { [resetEcho, flightEcho] = [flightEcho, ''] }
             // #3941 slice 63 — READ YOUR LEASE: a new run is a new lease —
             // announce where the word lives before the first trick.
             leaseCallT = 3.2
@@ -1409,6 +1421,12 @@ const GrindCityGame = () => {
             // calls (the replay can fire it twice in one catch-up frame) are
             // no-ops; the flight's own landing (or the skip law) ends it.
             if (flightLive) return
+            // #3941 slice 103 — WHISPER ON THE RECAP: the crane carries the
+            // whisper only to its beat. A flight that never reached the beat
+            // (a skip, any exit) hands the names back — the card speaks them.
+            // One whisper per page, whichever voice got there first; a beat
+            // already begun counts as spoken (glimpsed names never print twice).
+            if (!flightSaid && flightEcho !== '') { [resetEcho, flightEcho] = [flightEcho, ''] }
             // #3941 slice 75 — the recap flight is earned before the card: two
             // or more banked letters make a line worth re-flying. pendingFlight
             // is consumed here, so a skipped flight (or its landing) falls
@@ -1420,6 +1438,12 @@ const GrindCityGame = () => {
                 flightSeen = {}   // #3941 slice 99 — this flight's attention tally starts empty
                 flightBnd = tourBoundsOf(flightStops)
                 flightTotal = tourTotalOf(flightStops)
+                // #3941 slice 103 — an unsaid whisper boards the flight: it
+                // changes seats with the card (the destructuring swap keeps the
+                // card's consume line — and its law — byte-exact), and the
+                // flight buys one closing beat for the names.
+                flightSaid = false; flightEcho = ''
+                if (resetEcho !== '') { [resetEcho, flightEcho] = ['', resetEcho]; flightTotal += WHISPER_T }
                 flightLive = true
                 screenRef.current = 'flight'
                 setScreen('flight')
@@ -1455,6 +1479,43 @@ const GrindCityGame = () => {
             // AFTER the store lands, never before (a census of bytes that may
             // never have arrived would count a hope, not a fact).
             try { window.localStorage.setItem(DWELL_KEY, JSON.stringify(dwellStore)); window.localStorage.setItem(CENSUS_D_KEY, JSON.stringify({ v: 1, n: Object.keys(dwellStore).length })) } catch { /* no storage — the session remembers anyway */ }
+        }
+
+        // #4806 — CLOCKS UNDER DRIVE. `step()` closes the loop lock, so while a
+        // harness owns the clock the rAF frame never runs — and the recap chain
+        // (tape → flight → card) advanced only there, parking every driven run
+        // on `screen='replay'` forever. The driven tick IS the loop while the
+        // lock is closed, so it advances the same machines the frame advances.
+        // Same semantics as the crane branch of the frame function, in seconds:
+        // flightT rides one fixed tick, landed stops accrue their watched
+        // seconds (slice-99 tally, re-read from the clock — never summed), each
+        // arrival beats flightI + the chip tone, the whisper beat (slice 104)
+        // speaks its low tick at flightTotal − WHISPER_T, and the landing
+        // consumes the echo before committing the attention and handing the run
+        // to the card — a driven flight mourns exactly like a watched one: the
+        // chip names the salvage, the card stays silent. Camera poses are
+        // re-derived from flightT every drawn frame, so the lens is untouched.
+        // (The landing pair writes `flightSaid` before `flightEcho` — the frame
+        // line writes them the other way; functionally nothing, but slice-104
+        // pins that line's bytes verbatim and pinned teeth never get tidied.)
+        const driveFlightTick = () => {
+            if (!flightStops) { flightLive = false; finishOver(); return }
+            flightT += FIXED_DT / 1000
+            const n = flightStops.length
+            if (flightSeen) {
+                for (let fw = 0; fw < n; fw++) {
+                    if (flightT < flightBnd[fw]) break
+                    const cap = fw < n - 1 ? flightStops[fw].dwell + TOUR_FLY : flightStops[fw].dwell
+                    const held = Math.min(flightT - flightBnd[fw], cap)
+                    const kw = flightStops[fw].word
+                    if (held > (flightSeen[kw] || 0)) flightSeen[kw] = held
+                }
+            }
+            if (flightT >= flightTotal) { flightSaid = true; flightEcho = ''; flightLive = false; commitDwell(); finishOver(); return }
+            if (!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T) { flightSaid = true; flightKickT = KICK_T; AC.playTone(240, 0.08, 'triangle', 0.04) }
+            let i = 0
+            while (i < n - 1 && flightT >= flightBnd[i + 1]) i++
+            if (i !== flightI) { flightI = i; flightKickT = KICK_T; AC.playTone(330 + i * 60, 0.06, 'triangle', 0.05) }
         }
 
         const startReplay = () => {
@@ -2271,7 +2332,7 @@ const GrindCityGame = () => {
             const tTot = flying ? flightTotal : tourTot   // #3941 slice 82: per-seed total — arc stops dwell longer
             const tBnd = flying ? flightBnd : tourBnd
             const tN = tTab && tTab.length ? tTab.length : 1
-            let tHit72 = false, tArr72 = false
+            let tHit72 = false, tArr72 = false, wBeat72 = false
             if (tour) {
                 if (flying) flightT += pdt84; else tourT += pdt84
                 const tNow = flying ? flightT : tourT
@@ -2292,8 +2353,18 @@ const GrindCityGame = () => {
                     }
                 }
                 if (tNow >= tTot) {
-                    if (flying) { flightLive = false; commitDwell(); finishOver() }
+                    // #3941 slice 103 — landing after the beat: the crane said
+                    // the names; they are consumed here, so the card is silent.
+                    if (flying) { flightEcho = ''; flightSaid = true; flightLive = false; commitDwell(); finishOver() }
                     else tourLive = false
+                } else if (flying && flightEcho !== '' && tNow >= tTot - WHISPER_T) {
+                    // #3941 slice 103 — THE WHISPER BEAT: the crane holds the
+                    // last stop's breath pose (targets untouched, dwell reads
+                    // full) while the chip names what the corpse still spells —
+                    // soft low tick, no arrival cut, the amber chip grammar.
+                    if (!flightSaid) { flightSaid = true; flightKickT = KICK_T; AC.playTone(240, 0.08, 'triangle', 0.04) }
+                    wBeat72 = true
+                    tHit72 = true
                 } else {
                     // #3941 slice 82 / #4611 — SEED DWELL: stops arrive on the
                     // table's own clock (per-stop dwell), not a metronome; the
@@ -2429,8 +2500,13 @@ const GrindCityGame = () => {
             if (hud.tourChip.current) {
                 const el72 = hud.tourChip.current
                 if (tour && tHit72 && tTab) {
-                    const s72 = tTab[flying ? flightI : tourI]
-                    el72.textContent = `${s72.k} \u00b7 ${s72.word}`
+                    // #3941 slice 103 — on the whisper beat the chip is no
+                    // longer naming a station: it recites the salvage.
+                    if (wBeat72) el72.textContent = flightEcho
+                    else {
+                        const s72 = tTab[flying ? flightI : tourI]
+                        el72.textContent = `${s72.k} · ${s72.word}`
+                    }
                     el72.style.opacity = Math.min(1, 0.5 + 0.42 * (flying ? flightDwell : tourDwell) + 0.3 * ((flying ? flightKickT : tourKickT) / KICK_T)).toFixed(3)
                     el72.style.transform = `translate(-50%,0) scale(${(1 + 0.16 * ((flying ? flightKickT : tourKickT) / KICK_T)).toFixed(3)})`
                 } else el72.style.opacity = '0'
@@ -2899,6 +2975,7 @@ const GrindCityGame = () => {
                 // names (k:word), the run's ride record, and the flight's own
                 // card clock (t is flight-seconds). `pending` proves the arm.
                 flight: () => ({ on: flightLive, t: Math.round(flightT * 1000) / 1000, i: flightI,
+                    echo: flightEcho, said: flightSaid,
                     dwell: flightDwell, kick: Math.round(flightKickT * 1000) / 1000,
                     // #3941 slice 82 / #4611 — the flight inherits per-letter
                     // dwell; report its clock too.
@@ -3045,6 +3122,10 @@ const GrindCityGame = () => {
                     try { window.localStorage.removeItem(HABIT_KEY) } catch { /* nothing to forget */ }
                     dwellStore = {}; flightSeen = null
                     try { window.localStorage.removeItem(DWELL_KEY) } catch { /* nothing to forget */ }
+                    // #3941 slice 103 — and the seat the whisper may have
+                    // boarded dies with the stores: chosen forgetting reads
+                    // nobody's wreckage, not even a flight's.
+                    flightEcho = ''; flightSaid = false
                     try { window.localStorage.removeItem(HABIT_KEY_OLD) } catch { /* nothing to forget */ }
                     // #3941 slice 103 — chosen forgetting leaves no census behind:
                     // a mirror of an emptied store could only mourn words the
@@ -3068,7 +3149,21 @@ const GrindCityGame = () => {
                     if (modeRef.current === 'run') startGhost(0)   // #3941 slice 6
                     return stateOf(sim)
                 },
-                tick: (p) => { simTick(p); return stateOf(sim) },
+                tick: (p) => {
+                    // #4806 — while driven, these ticks ARE the loop: the recap
+                    // flight rides driveFlightTick and the replay tape advances
+                    // through stepReplay (its pads come from the log, exactly as
+                    // the frame feeds them), so play → replay → flight → over-card
+                    // is reachable by step() alone — the whole end-of-run chain is
+                    // provable live, not just in the node laws. The flight test
+                    // goes FIRST because finishOver keeps replayMode up while the
+                    // crane owns the screen (the frame loop runs both, exactly
+                    // like this mirror does when flight ends).
+                    if (flightLive && screenRef.current === 'flight') driveFlightTick()
+                    else if (replayMode) stepReplay()
+                    else simTick(p)
+                    return stateOf(sim)
+                },
                 // #3470: the contract's mid-run state save — snapshot packs the
                 // plain sim + pad log, restore resumes the exact tick. One pack
                 // may be restored any number of times (#381 — unpackRun deep-copies).
