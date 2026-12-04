@@ -6053,3 +6053,65 @@ Honest gaps left:
   already names them separately. Splitting the card would want two lines — the
   one-flash doctrine says no.
 - `#4769` still AWAITING — inherits unchanged; dwells already carry the evidence.
+
+## WHISPER ON THE RECAP (#3941 slice 104)
+
+Slice 102 gave the apology names; this slice gives it a voice of its own.
+The crash card is the park interrupted — but when a run earns a recap flight,
+the crane is already re-flying the player's line when the grief is due. So
+the whisper now boards that flight: after the last station's dwell the crane
+holds the breath pose for one closing beat (`WHISPER_T = 1.4` world-seconds)
+and the tour chip recites `THE WRECKAGE STILL SAYS: KERRY, TOE` — soft low
+tick, amber grammar, no arrival cut. The card, when it lands, mourns in
+silence. **The park apologizes on its own terms: it names the dead while it
+remembers you, and grieves on the card.**
+
+If the crane never reaches the beat — the player skips early, a new run kills
+the flight — the whisper is handed back (finishOver head and the run-start
+kill: the same promise at two doors) and the card speaks it, exactly as
+slice 102 shipped it. A beat already begun counts as spoken: names the player
+glimpsed are never printed twice.
+
+**The rules that keep it honest** (all in `index.jsx` — park.js and habit.js
+byte-untouched):
+
+- The whisper seats by **destructuring swap** (`[resetEcho, flightEcho] = …`),
+  so slice 102's guarded attach line survives BYTE-EXACT and `resetEcho` /
+  `resetWarn` stay cleared EXACTLY twice each. The card's doctrine never
+  moved; only the names changed seats.
+- A launching flight resets its claim (`flightSaid = false`) and boards only
+  an unsaid whisper; the beat condition reads `tTot − WHISPER_T`, so the
+  beat is the last thing the flight owns before landing consumes it.
+- `flightEcho` is emptied at landing (the crane said it) and by total
+  forgetting (chosen forgetting reads nobody's wreckage, not even a
+  flight's) — a residual echo can never re-speak on a later flight, and a
+  handed-back whisper re-boards the NEXT flight instead of being lost.
+- The stare promise rides untouched: the whisper beat lives AFTER the last
+  station's boundary, and slice 99's attention tally caps every word at its
+  own dwell, so extra flight seconds credit nobody.
+- `AMNESIA_COPY`, the prefix (`THE WRECKAGE STILL SAYS: `, once), and the
+  naming arithmetic are slice-102 verbatim; the recap leg never invents
+  names — it recites the SAME string the card would have.
+
+**Proved:** 849 laws (3 new SLICE104: grammar pins ×9 with the handback at
+both doors ×2; the one-whisper doctrine as a 5-path flow REBUILT from this
+module's own lines — crane-says, skip-before, skip-during, fresh, re-board;
+legacy byte-exactness — attach line, clears-twice, prefix, vocabulary).
+Slice-75's landing pin re-grounded to the whisper-consuming exit. Mutants
+346→352 all caught (echodouble, echostranded, chipsilent, whispercheap,
+sayslie, beatfree). Live proof 11/11 (:5179, 3 boots): chip recites after
+`E · DOOR` with the card mourning silently; skip at 0.6 s hands back and the
+card mourns AND names; fresh flights whisper nothing; second flights and
+second cards silent; zero page errors.
+
+Honest gaps left:
+- The beat lands at the END of the recap; a skip at 2 s and a full watch
+  differ in which voice the player heard (chip vs card) though never in
+  content. A mid-flight whisper slot was rejected — the chip's grammar is
+  station-names, and the salvage is not a station.
+- The whisper beat rides recap flights only; a boot with salvage but a
+  flightless first run (one banked letter) speaks on the card — the
+  slice-102 path. Correct by doctrine (first voice home), unproven by a
+  dedicated live leg (flow law path 2 covers the handback line).
+- `#4769` still AWAITING — inherits unchanged; the cap-overflow names that
+  want an attract voice are the same waiting list.
