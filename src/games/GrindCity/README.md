@@ -4902,6 +4902,63 @@ threshold-raising item stays gated on two clean drive runs agreeing, and the
 contention era (#4644's adaptive-resolution legs aside, two browsers on one
 Studio) is exactly why that gate exists.
 
+## #4659 — the quality tiers, eyeballed (QA pass, forge slot b)
+
+The clock laws price the tiers; this pass judged how they LOOK, eyes plus
+probes at phone viewports:
+
+1. **Lite is the same park.** 390×844@dsf3 `?lite=1`: HUD/chip text is
+   pixel-identical (DOM overlay, CSS — dpr can't touch it); the word-rail
+   plates stay readable at low camera angles; the shadow under skate reads
+   soft and stable at 512. Only long diagonals (rail, drain rim) gain mild
+   stair-stepping from MSAA-off. Nothing legibility-bearing is lost.
+2. **The step is not a flicker.** Forced-arm under cpu-8 storm, ladder events
+   land ~8 s apart (a 40-miss window at storm fps) — each is a settle, not a
+   cascade, and every post-step frame keeps plates and text readable (compared
+   at dpr 1.5/1.25/1.0). The issue's slower-ladder medicine (80-frame steps)
+   was measured and declined: it only delays relief ~20 s for a device already
+   losing half its frames. Cross-fade: nothing to hide.
+3. **The watchdog is never wrong.** Normal play (desktop + phone viewports):
+   steps 0. Slow-mo can't fake a miss — SPECIAL halves the ACCUMULATOR, never
+   the real gaps the watchdog reads (slice 4/86 grammar). The arm gate (first
+   60 frames ≥80 % ≤20 ms) keeps slow-box browsers out of the ladder entirely.
+4. **Lite still sells the sparks.** Pools halve honestly (sparks 220→110,
+   spray/dust/burst 160/140/120→80/70/60); one landing kicks 8–16 dust, one
+   gem bursts 16 — single events are identical on both tiers; only sustained
+   grinds and gem-hoard chains shave late trail particles. Captured lite
+   burst: bright-pixel share peaks ~0.15 % — the pop survives.
+5. **Cap framing.** Handset dpr-1.5 at 390×844: chips, plates and rails are
+   clean, MSAA still smooths the coping; 2→1.5 costs no readability, so the
+   44 % pixel saving is free.
+
+**What this pass ships** (making the eyeball half provable): `quality()`
+reports `cap` + `coarse`, and grindperf's PHONE leg proves the dpr cap at
+BOOT, before the throttle — the old leg read dpr only after the storm, and a
+RESCUE step-down (1.25/1) satisfies ≤1.5 by itself, so the law could pass
+with the cap logic broken. The PLAY leg now laws item 3's other half: armed
+box, no storm, steps stay 0.
+
+Probe lessons (rule-8 one-liners): CDP `Emulation.setEmulatedMedia` pointer
+features are ignored by this Chrome build (matchMedia keeps answering false),
+but `browser.newPage({isMobile: true})` DOES emulate a coarse pointer — while
+`openGame({isMobile})` silently drops that flag (its knob is `touch:`), so
+probe #1 measured a desktop page at dsf 3 and cried "cap never fires"; the
+correct probe showed dpr 1.5 at boot. And the mean luma-gradient across dprs
+is NOT a sharpness proxy — aliasing inflates the low-res side (8.4 at dpr 1
+vs 6.9 at dpr 1.25 of the same scene) — which is why this issue is, and
+stays, an eyeball check.
+
+**#4621 item 4 lineage:** grindcheck ran 3× on this build — 818/818 ALL GREEN
+every time; slice-72 `near=false` / slice-83 recap-ratio never blipped.
+Nothing to pin; the sampling-not-fact stance holds. (RESCUE itself flapped
+red 3× mid-session at load avg ~11 — PLAY clamped the same runs; green before
+and after the spike: box contention, advisory, not chased per rule 3.)
+
+Honest gaps left: shadow-edge crawl under skate is judged from stills only
+(no motion audit); real-device coarse-pointer detection remains proven on
+hardware alone (emulators disagree by build); the 2→1.25→1 comparison above
+ran forced-arm on a throttled box, not a genuinely hot phone.
+
 ## #4644 — the clock: why play ever slows, and what keeps it honest
 
 Jon: *"something in the game loop occasionally REALLY slows down the game play"* —
