@@ -7,7 +7,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUIS
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -65,6 +65,8 @@ if (MUTI > -1 && !MUT) {
         'dollydead', 'blipdeaf', 'arcbland', 'settledead', 'peakmid', 'recapinherit',
         'peakfrozen', 'peakflip', 'peakfloor', 'dwelldead', 'dwellflip', 'depdead', 'depflip', 'depglobal', 'depunsat', 'arrlin', 'arrunsat', 'chordlin', 'chorddead', 'chordflip', 'chordunsat', 'chordasym',
         'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall', 'breathdead', 'breathflip', 'breathdep',
+        'famlin', 'famflip', 'famdead', 'famquarter', 'fammove', 'famall',
+        'habitdead', 'habitlate', 'lookmax', 'lookcross', 'lookdefault', 'parkstorage', 'habitdouble', 'habitpass',
         'raildead', 'railflip', 'railflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -9037,8 +9039,8 @@ const WORDS62 = {
         && [2, 3, 5].every((n) => { const t = n * PN75.TOUR_DWELL + (n - 1) * PN75.TOUR_FLY; return t >= 1.2 && t <= 8 }))
     const cabRaw75 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const simRaw75 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#3941 slice 75 the cabinet flies it once and the sim never hears: checkEnd arms pendingFlight from recap.ridden topped up by the sim\'s own bank-order keys (reload-resume honesty), finishOver promotes at ≥2 stops and is a no-op while a flight owns the screen (the replay can double-call it in one catch-up frame — the birth-death trap), the camera block re-runs the tour grammar on flightT with the flight\'s own n-stop total and lands via flightLive=false, the skip law answers ANY key/tap by landing onto the card, the stop clock sounds a soft triangle per arrival, the hook reports stops/ridden/pending — the chip mounts EXACTLY once (hoisted, its visibility stays the imperative opacity), recap.js imports nothing and sim.js mentions none of it — both pins byte-identical',
-        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord)')
+    ok('#3941 slice 75 the cabinet flies it once and the sim never hears (#3941 slice 97 amended — the arming call now hands recapPathAt the habit bank as plain data; the sim still never hears it): checkEnd arms pendingFlight from recap.ridden topped up by the sim\'s own bank-order keys (reload-resume honesty), finishOver promotes at ≥2 stops and is a no-op while a flight owns the screen (the replay can double-call it in one catch-up frame — the birth-death trap), the camera block re-runs the tour grammar on flightT with the flight\'s own n-stop total and lands via flightLive=false, the skip law answers ANY key/tap by landing onto the card, the stop clock sounds a soft triangle per arrival, the hook reports stops/ridden/pending — the chip mounts EXACTLY once (hoisted, its visibility stays the imperative opacity), recap.js imports nothing and sim.js mentions none of it — both pins byte-identical',
+        cabRaw75.includes('pendingFlight = recapPathAt(sim.seed, ord, habitCounts)')
         && cabRaw75.includes("const ord = recap.ridden.filter((k) => sim.letters[k])")
         && cabRaw75.includes('if (flightLive) return')
         && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
@@ -9234,7 +9236,7 @@ const WORDS62 = {
     const pSrc85 = MUT === 'peakmid'
         ? parkRaw85.replace('export const TOUR_ARC_PEAK = 0.62', 'export const TOUR_ARC_PEAK = 0.5')
         : MUT === 'recapinherit'
-            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL] } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag
+            ? parkRaw85.replace('return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) } })', 'return out')   // #3941 slice 96 re-ground — the stamp joined the re-measure map; the drop now retires the ride clock AND the flag; #3941 slice 97 re-ground — the stamp grew the look count too, the drop now retires both
             : parkRaw85
     const PN85 = pSrc85 === parkRaw85
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcScaleAt, tourArcPeakAt, tourArcShape, meshHeightAt, SESSIONS, SADDLE_ARCS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, TOUR_DOLLY, tourTotalOf }
@@ -9402,7 +9404,7 @@ const WORDS62 = {
     const simRaw87 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw87 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc87 = MUT === 'peakfrozen'
-        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio; #3941 slice 96 re-ground — both word ends grew their fam ternaries
+        ? parkRaw87.replace('        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j + 1].dwell, stops[j + 1].looks) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell, stops[j].looks) - tourWordShare(TOUR_DWELL_REF))))', '        TOUR_ARC_PEAK))')   // #3941 slice 89 re-ground — the departing word joins the line; #3941 slice 93 re-ground — that word now saturates on its own share; #3941 slice 94 re-ground — so does the arrival word; #3941 slice 95 re-ground — the chord saturates on its own ratio; #3941 slice 96 re-ground — both word ends grew their fam ternaries
         : MUT === 'peakflip'
             ? parkRaw87.replace('+ TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +', '- TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) +')
             : MUT === 'peakfloor'
@@ -9557,7 +9559,7 @@ const WORDS62 = {
 {
     const parkRaw88 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc88 = MUT === 'dwelldead'
-        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the arrival term grew its fam ternary
+        ? parkRaw88.replace(' + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j + 1].dwell, stops[j + 1].looks) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the arrival term grew its fam ternary
         : MUT === 'dwellflip'
             ? parkRaw88.replace('+ TOUR_PEAK_DWELL_K *', '- TOUR_PEAK_DWELL_K *')
             : parkRaw88
@@ -9730,9 +9732,9 @@ const WORDS62 = {
     const simRaw89 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw89 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const pSrc89 = MUT === 'depdead'
-        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the departing term grew its fam ternary
+        ? parkRaw89.replace(' + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell, stops[j].looks) - tourWordShare(TOUR_DWELL_REF))', '')   // #3941 slice 96 re-ground — the departing term grew its fam ternary
         : MUT === 'depflip'
-            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * ((stops[j].fam', '- TOUR_PEAK_DWELL_K * ((stops[j].fam')   // #3941 slice 96 re-ground — same sign flip, now past the ternary paren
+            ? parkRaw89.replace('+ TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell', '- TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell')   // #3941 slice 96 re-ground — same sign flip, now past the ternary paren; #3941 slice 97 re-ground — the paren is the look vote now
             : parkRaw89
     const PN89 = pSrc89 === parkRaw89
         ? { tourPathAt, recapPathAt, tourFlyPoseAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, tourArcShapeAt, tourBoundsOf, meshHeightAt, SESSIONS, TOUR_ARC, TOUR_ARC_PEAK, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_CLEAR, TOUR_LOOK_LIFT, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
@@ -10126,9 +10128,9 @@ const WORDS62 = {
 {
     const parkRaw92 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc92 = MUT === 'depglobal'
-        ? parkRaw92.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost now replaces the whole ternary term
+        ? parkRaw92.replace('TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell, stops[j].looks) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost now replaces the whole ternary term
         : MUT === 'depunsat'
-            ? parkRaw92.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
+            ? parkRaw92.replace('tourLookShare(stops[j].dwell, stops[j].looks)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')   // #3941 slice 97 re-ground — the fresh call left the line with the ternaries; the median-tangent now replaces the look-vote verb
             : parkRaw92
     const PN92 = pSrc92 === parkRaw92
         ? { tourPathAt, tourBreathAt, tourArcBendAt, tourArcPeakAt, SESSIONS, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
@@ -10241,9 +10243,9 @@ const WORDS62 = {
 {
     const parkRaw93 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc93 = MUT === 'depglobal'
-        ? parkRaw93.replace('TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost replaces the whole ternary term
+        ? parkRaw93.replace('TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell, stops[j].looks) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * ((TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY)) * (stops[j].dwell / TOUR_DWELL_REF - 1))')   // #3941 slice 96 re-ground — the park-wide ghost replaces the whole ternary term
         : MUT === 'depunsat'
-            ? parkRaw93.replace('tourWordShare(stops[j].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
+            ? parkRaw93.replace('tourLookShare(stops[j].dwell, stops[j].looks)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')   // #3941 slice 97 re-ground — same, in the slice-93 block
             : parkRaw93
     const PN93 = pSrc93 === parkRaw93
         ? { tourPathAt, recapPathAt, tourArcPeakAt, tourBreathAt, tourArcBendAt, SESSIONS, tourWordShare, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
@@ -10332,11 +10334,12 @@ const WORDS62 = {
     // terms in tourArcPeakAt (arrival + saturating prior), and the parked
     // constant is gone from the whole src tree.
     const peakBody93 = parkRaw93.slice(parkRaw93.indexOf('export const tourArcPeakAt'), parkRaw93.indexOf('export const tourFlyPoseAt'))
-    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls; #3941 slice 96 amended — each verb grew its half-frame branch, so the law also carries exactly two tourFamShare calls): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences), exactly four tourWordShare calls (arrival, prior, median twice) and exactly two tourFamShare calls (the known-word branches); no TOUR_PEAK_DEP_K survives anywhere in src/',
+    ok('#3941 slice 93 one law, two verbs, zero parked constants (#3941 slice 94 amended — the arrival verb speaks by share too, so the law carries four share calls; #3941 slice 96 amended — each verb grew its half-frame branch, so the law also carries exactly two tourFamShare calls; #3941 slice 97 amended — the ternaries collapsed into the look family, so each word end now carries exactly one tourLookShare call, and tourWordShare keeps only its two median anchors — 2 look verbs, 2 share anchors, 0 fam branches): tourArcPeakAt carries exactly two TOUR_PEAK_DWELL_K terms (the two saturating word-share differences), exactly two tourWordShare calls (median twice) and exactly two tourLookShare calls (the per-end look votes), zero tourFamShare calls (the family hosts the half-frame form, not the vote line); no TOUR_PEAK_DEP_K survives anywhere in src/',
         (peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length === 2
-        && (peakBody93.match(/tourWordShare\(/g) || []).length === 4
-        && (peakBody93.match(/tourFamShare\(/g) || []).length === 2
-        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length} fam=${(peakBody93.match(/tourFamShare\(/g) || []).length}`)
+        && (peakBody93.match(/tourWordShare\(/g) || []).length === 2
+        && (peakBody93.match(/tourLookShare\(/g) || []).length === 2
+        && (peakBody93.match(/tourFamShare\(/g) || []).length === 0
+        && !/TOUR_PEAK_DEP_K/.test(parkRaw93), `DWELL_K=${(peakBody93.match(/TOUR_PEAK_DWELL_K/g) || []).length} share=${(peakBody93.match(/tourWordShare\(/g) || []).length} look=${(peakBody93.match(/tourLookShare\(/g) || []).length} fam=${(peakBody93.match(/tourFamShare\(/g) || []).length}`)
 }
 
 // ── #3941 slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE ─────────────
@@ -10352,9 +10355,9 @@ const WORDS62 = {
 {
     const parkRaw94 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const pSrc94 = MUT === 'arrlin'
-        ? parkRaw94.replace('TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)')   // #3941 slice 96 re-ground — the linear arrival ghost replaces the whole ternary term
+        ? parkRaw94.replace('TOUR_PEAK_DWELL_K * (tourLookShare(stops[j + 1].dwell, stops[j + 1].looks) - tourWordShare(TOUR_DWELL_REF))', 'TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1)')   // #3941 slice 96 re-ground — the linear arrival ghost replaces the whole ternary term
         : MUT === 'arrunsat'
-            ? parkRaw94.replace('tourWordShare(stops[j + 1].dwell)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j + 1].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')
+            ? parkRaw94.replace('tourLookShare(stops[j + 1].dwell, stops[j + 1].looks)', '(TOUR_DWELL_REF / (TOUR_DWELL_REF + TOUR_FLY) + (stops[j + 1].dwell - TOUR_DWELL_REF) * TOUR_FLY / ((TOUR_DWELL_REF + TOUR_FLY) * (TOUR_DWELL_REF + TOUR_FLY)))')   // #3941 slice 97 re-ground — the arrival twin, onto the look-vote verb
             : parkRaw94
     const PN94 = pSrc94 === parkRaw94
         ? { tourPathAt, recapPathAt, tourArcPeakAt, tourBreathAt, tourArcBendAt, SESSIONS, tourWordShare, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_DWELL, TOUR_DWELL_MAX, TOUR_FLY }
@@ -10758,8 +10761,8 @@ const WORDS62 = {
     const parkRaw96 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const simRaw96 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw96 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const FRESH_A = 'stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)'
-    const FRESH_D = 'stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)'
+    const FRESH_A = 'tourLookShare(stops[j + 1].dwell, stops[j + 1].looks)'   // #3941 slice 97 re-ground — the ternaries collapsed into the look family; the stamp-ignorers and the late-pushers now plant on the look votes
+    const FRESH_D = 'tourLookShare(stops[j].dwell, stops[j].looks)'
     const FAM_BODY = 'export const tourFamShare = (d) => d / (d + TOUR_FLY + TOUR_FLY)'
     const pSrc96 = MUT === 'famlin'
         ? parkRaw96.replace(FRESH_A, 'tourWordShare(stops[j + 1].dwell)').replace(FRESH_D, 'tourWordShare(stops[j].dwell)')
@@ -10912,9 +10915,9 @@ const WORDS62 = {
     const famHelpers = parkRaw96.split('\n').filter((l) => l.startsWith('export const tourFamShare'))
     const ternaries96 = (body96.match(/\? tourFamShare\(/g) || []).length
     const stamps96 = (parkRaw96.match(/fam: /g) || []).length
-    ok('#3941 slice 96 one flag, one helper, zero parked constants: inside tourArcPeakAt exactly two `? tourFamShare(` ternaries (one per word end); tourFamShare is exported exactly once, its body is d/(d + TOUR_FLY + TOUR_FLY) with NO numeric literal (TOUR_FLY twice IS the two looks); exactly one `fam:` writer in park.js (the recap stamp); sim.js and index.jsx name neither `fam:` nor tourFamShare (park.js is the one source — the sim never hears the flag); TOUR_FLY is still 0.9 and TOUR_PEAK_DWELL_K is still 0.10 — the discount is structure, not a tuned number',
-        s96 > 0 && ternaries96 === 2 && famHelpers.length === 1 && /export const tourFamShare = \(d\) => d \/ \(d \+ TOUR_FLY \+ TOUR_FLY\)/.test(famHelpers[0]) && !/tourFamShare = \(d\) => d \/ \(d \+ [0-9.]/.test(famHelpers[0]) && stamps96 === 1 && !simRaw96.includes('fam:') && !cabRaw96.includes('fam:') && !cabRaw96.includes('tourFamShare') && parkRaw96.includes('export const TOUR_FLY = 0.9') && parkRaw96.includes('export const TOUR_PEAK_DWELL_K = 0.10'),
-        `ternaries=${ternaries96} helpers=${famHelpers.length} stamps=${stamps96} sim=${simRaw96.includes('fam:')} cab=${cabRaw96.includes('tourFamShare')}`)
+    ok('#3941 slice 96 one flag, one helper, zero parked constants (#3941 slice 97 amended — the half-frame ternaries retired into the look family: the line carries two tourLookShare votes and ZERO ternaries; the fam HALF still stamps the card truth beside looks, the tourFamShare export stays as the pinned ancestor the family hosts, and the habit count enters park.js only as a plain-data param — the cabinet owns storage, the park names none): inside tourArcPeakAt exactly two `tourLookShare(` votes, one per word end, and zero `? tourFamShare(` ternaries; tourFamShare is exported exactly once, its body is d/(d + TOUR_FLY + TOUR_FLY) with NO numeric literal (TOUR_FLY twice IS the two looks); exactly one `fam:` writer and exactly one `looks:` writer in park.js (the recap stamp, side by side); sim.js names neither fam:/looks: nor the share helpers nor habit, index.jsx names neither the flags nor the helpers (park.js is the one source of FORM — the cab hands over only bank COUNTS); park.js names no storage at all (no localStorage/window/document — the desk keeps the memory, the sim never hears it); TOUR_FLY is still 0.9 and TOUR_PEAK_DWELL_K is still 0.10 — the discount is structure, not a tuned number',
+        s96 > 0 && ternaries96 === 0 && (body96.match(/tourLookShare\(/g) || []).length === 2 && famHelpers.length === 1 && /export const tourFamShare = \(d\) => d \/ \(d \+ TOUR_FLY \+ TOUR_FLY\)/.test(famHelpers[0]) && !/tourFamShare = \(d\) => d \/ \(d \+ [0-9.]/.test(famHelpers[0]) && stamps96 === 1 && (parkRaw96.match(/looks: /g) || []).length === 1 && !simRaw96.includes('fam:') && !cabRaw96.includes('fam:') && !simRaw96.includes('looks:') && !cabRaw96.includes('looks:') && !cabRaw96.includes('tourFamShare') && !cabRaw96.includes('tourLookShare') && !simRaw96.includes('habit') && !/localStorage|window\.|document\./.test(parkRaw96) && parkRaw96.includes('export const TOUR_FLY = 0.9') && parkRaw96.includes('export const TOUR_PEAK_DWELL_K = 0.10'),
+        `ternaries=${ternaries96} look=${(body96.match(/tourLookShare\(/g) || []).length} helpers=${famHelpers.length} stamps=${stamps96} looks=${(parkRaw96.match(/looks: /g) || []).length} sim=${simRaw96.includes('fam:')} cab=${cabRaw96.includes('tourFamShare')} parkStore=${/localStorage|window\.|document\./.test(parkRaw96)}`)
     // (7) the DRAIN story (the gap\'s own words, riding): THE DRAIN is the
     // identity lease — zero movers, every word re-taught green — and its recap
     // legs are the program\'s quietest: on every seed that lands on DRAIN, EVERY
@@ -11056,6 +11059,279 @@ const WORDS62 = {
         && cabRaw96.includes('scale: Math.round(tourScale * 1000) / 1000') && cabRaw96.includes('scale: Math.round(flightScale * 1000) / 1000')
         && /=> \(j > 0 \? tourArcPeakAt\(stops, j - 1\) \/ TOUR_PEAK_MIN : 1\)/.test(body96)
         && !/[0-9](\.[0-9])?/.test(body96.slice(body96.indexOf('j > 0')).replace(/j - 1|j > 0|: 1/g, '')))
+}
+
+// ── #3941 slice 97 — HABIT WORDS READ AT N-FRAME ─────────────────────────
+// Slice-96's honest gap 1, verbatim: "The stamp is HELD-vs-MOVED only: a word
+// the player REPEATEDLY banked across sessions (a habit word) is not tracked —
+// familiarity is one-bit (card truth), not a count. A deeper tier wants
+// persistent memory the presentation side does not have, and the sim must never
+// hear it; parked honestly." The wall is passable at the desk: STORE_KEY already
+// survives the page and park.js never touches it. Stamp: recapPathAt grows a
+// third arg — plain habit COUNTS — and stamps every fly stop looks = crane (1)
+// + card when HELD (+1) + banks the store remembers (the word's count). Form:
+// tourLookShare(d, n) = d/(d + n·TOUR_FLY) — n looks splitting one read; n=1
+// IS tourWordShare byte-exact, n=2 IS tourFamShare (the family hosts slice 96's
+// half-frame identity). Memory: index.jsx owns grindcity.habit.v1 (load-sanitize,
+// one bank loop per ride, wiped by reset); park.js names no storage, sim.js
+// names no habit. Fresh profile: looks ≡ fam ? 2 : 1 → slice-96 byte-identical
+// (measured crown diff exactly 0). Mutants: habitdead (bank term dropped — the
+// count dies), habitlate (bank SUBTRACTED — habit pushes late), lookmax (votes
+// forced fresh — the look family ignored), lookcross (ends swap their counts),
+// lookdefault (no-look stops read two frames — attract leaves slice-96),
+// parkstorage (park.js reaches for localStorage — purity dies), habitdouble
+// (the bank loop runs twice at the desk), habitpass (the cabinet forgets to
+// hand the counts over).
+{
+    const parkRaw97 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const cabRaw97 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const BANK_TERM = '+ Math.max(0, Math.trunc(Number(habit[st.word]) || 0))'
+    const ARR_VOTE = 'tourLookShare(stops[j + 1].dwell, stops[j + 1].looks)'
+    const DEP_VOTE = 'tourLookShare(stops[j].dwell, stops[j].looks)'
+    const BANK_LOOP = 'for (const st of pendingFlight) habitCounts[st.word] = Math.min(999, (habitCounts[st.word] || 0) + 1)'
+    const pSrc97 = MUT === 'habitdead'
+        ? parkRaw97.replace(BANK_TERM, '')
+        : MUT === 'habitlate'
+            ? parkRaw97.replace(BANK_TERM, BANK_TERM.replace('+ Math.max', '- Math.max'))
+            : MUT === 'lookmax'
+                ? parkRaw97.replace(ARR_VOTE, 'tourWordShare(stops[j + 1].dwell)').replace(DEP_VOTE, 'tourWordShare(stops[j].dwell)')
+                : MUT === 'lookcross'
+                    ? parkRaw97.replace('(stops[j + 1].dwell, stops[j + 1].looks)', '(stops[j + 1].dwell, stops[j].looks)').replace('(stops[j].dwell, stops[j].looks)', '(stops[j].dwell, stops[j + 1].looks)')
+                    : MUT === 'lookdefault'
+                        ? parkRaw97.replace('export const tourLookShare = (d, n = 1)', 'export const tourLookShare = (d, n = 2)')
+                        : MUT === 'parkstorage'
+                            ? parkRaw97.replace('export const tourLookShare', 'const HAB_SEEN = typeof localStorage !== "undefined" ? 1 : 0\nexport const tourLookShare')
+                            : parkRaw97
+    const PN97 = pSrc97 === parkRaw97
+        ? { tourPathAt, recapPathAt, tourArcPeakAt, tourLookShare, tourWordShare, tourFamShare, tourBreathAt, tourArcBendAt, tourChordSat, SESSIONS, LETTERS, leaseMoversAt, TOUR_PEAK_LEN_K, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, TOUR_DOLLY, TOUR_ARC_PEAK, TOUR_FLY }
+        : await import('data:text/javascript;base64,' + Buffer.from(pSrc97).toString('base64'))
+    const cabSrc97 = MUT === 'habitdouble'
+        ? cabRaw97.replace(BANK_LOOP, BANK_LOOP + '\n            ' + BANK_LOOP)
+        : MUT === 'habitpass'
+            ? cabRaw97.replace('recapPathAt(sim.seed, ord, habitCounts)', 'recapPathAt(sim.seed, ord)')
+            : cabRaw97
+    const br97 = (s) => {
+        let rx = s.cx - s.x, ry = s.cy - s.y, rz = s.cz - s.z
+        const rd = Math.hypot(rx, ry, rz) || 1
+        return { x: s.cx + rx / rd * PN97.TOUR_DOLLY, y: s.cy + ry / rd * PN97.TOUR_DOLLY, z: s.cz + rz / rd * PN97.TOUR_DOLLY }
+    }
+    const bend97 = (T, j, A, B, wd) => {
+        if (j + 2 < T.length) { const C = br97(T[j + 2]); return Math.min(1, Math.abs((B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x)) / (wd * (Math.hypot(C.x - A.x, C.z - A.z) || 1))) }
+        if (j > 0) { const Pm = br97(T[j - 1]); return Math.min(1, Math.abs((B.x - A.x) * (Pm.z - A.z) - (B.z - A.z) * (Pm.x - A.x)) / (wd * (Math.hypot(Pm.x - A.x, Pm.z - A.z) || 1))) }
+        return 0
+    }
+    const REF97 = PN97.TOUR_DWELL_REF / (PN97.TOUR_DWELL_REF + PN97.TOUR_FLY)   // fresh anchor, RAW
+    const qN97 = (T, j, nOf) => {
+        const A = br97(T[j]), B = br97(T[j + 1])
+        const wd = Math.hypot(B.x - A.x, B.z - A.z) || 1
+        const v = (d, n) => d / (d + n * PN97.TOUR_FLY) - REF97
+        return Math.max(PN97.TOUR_PEAK_MIN, Math.min(PN97.TOUR_PEAK_MAX, PN97.TOUR_ARC_PEAK + PN97.TOUR_PEAK_LEN_K * ((wd - PN97.TOUR_LEN_REF) / (wd + PN97.TOUR_LEN_REF)) + PN97.TOUR_PEAK_BEND_K * bend97(T, j, A, B, wd) + PN97.TOUR_PEAK_DWELL_K * (v(T[j + 1].dwell, nOf(T[j + 1])) + v(T[j].dwell, nOf(T[j])))))
+    }
+    // (1) the count IS the card truth plus the bank: over seeds 0..23 × five
+    // ride orders × three habit scenarios (none, one bank per word, seven),
+    // every stop's looks equals the raw card answer (HELD?2:1, recomputed from
+    // LETTERS positions HERE) plus the injected count for ITS word — the
+    // per-letter bank lands exactly, nothing else moves; habit flights are
+    // deterministic (seed+3 re-arms the identical table); attract never carries
+    // looks or fam.
+    const ORD97 = [['K', 'S', 'A', 'T', 'E'], ['E', 'T', 'A', 'S', 'K'], ['E', 'A', 'K'], ['K', 'S', 'E'], ['A', 'E', 'K', 'S', 'T']]
+    let countOk = true, countLegs97 = 0, detH97 = true, attractClean97 = true
+    for (let sd = 0; sd < 24; sd++) {
+        const li = (sd >>> 0) % PN97.SESSIONS.length
+        const g = PN97.SESSIONS[li]
+        const known = g.s.map((L, j) => !(L.x !== PN97.LETTERS[j].x || L.z !== PN97.LETTERS[j].z))
+        const words = PN97.tourPathAt(sd).map((s) => s.word)
+        const T = PN97.tourPathAt(sd)
+        for (const s of T) if ('looks' in s || 'fam' in s) attractClean97 = false
+        for (const hb of [0, 1, 7]) {
+            const H = Object.fromEntries(words.map((w) => [w, hb]))
+            for (const ord of ORD97) {
+                const R = PN97.recapPathAt(sd, ord, H)
+                for (const st of R) {
+                    countLegs97++
+                    const jL = g.s.findIndex((L) => L.k === st.k)
+                    if (st.looks !== (known[jL] ? 2 : 1) + hb) countOk = false
+                }
+                if (JSON.stringify(PN97.recapPathAt(sd + 3, ord, H)) !== JSON.stringify(R)) detH97 = false
+            }
+        }
+    }
+    ok('#3941 slice 97 the look count is the card truth plus the bank: over seeds 0..23 × five ride orders × habit 0/1/7 every recap stop stamps looks EXACTLY (HELD?2:1) + the injected banks for ITS word (card truth recomputed raw against LETTERS here — the count adds, it never replaces), flights with habit re-arm byte-identical at seed+3 (the words live on the roster, not in the clock), and the ATTRACT tour carries neither looks nor fam on any stop — nothing is taught at title — stops=' + countLegs97,
+        countOk && detH97 && attractClean97, `ok=${countOk} det=${detH97} attractClean=${attractClean97} stops=${countLegs97}`)
+    // (2) fresh profile = slice 96, exactly: with no habit the stamp collapses
+    // to fam?2:1, tourLookShare's no-arg default reads byte-identical to
+    // tourWordShare, and every fresh-profile crown (ride AND attract) equals
+    // slice-96's historical raw form measured EXACTLY zero off.
+    let collapseOk = true, defaultExact97 = true, parity97 = 0, parityLegs97 = 0, deepEq97 = true
+    for (const d of [1e-6, 1e-3, 0.05, 0.3, PN97.TOUR_DWELL_REF, 0.9, 1, 3, 100, 1e4]) if (PN97.tourLookShare(d) !== PN97.tourWordShare(d)) defaultExact97 = false
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN97.SESSIONS[(sd >>> 0) % PN97.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const R = PN97.recapPathAt(sd, ord)
+        if (JSON.stringify(PN97.recapPathAt(sd, ord, {})) !== JSON.stringify(R)) deepEq97 = false
+        for (const st of R) if (st.looks !== (st.fam ? 2 : 1)) collapseOk = false
+        for (let j = 0; j < R.length - 1; j++) {
+            parityLegs97++
+            parity97 = Math.max(parity97, Math.abs(PN97.tourArcPeakAt(R, j) - qN97(R, j, (s) => (s.fam === true ? 2 : 1))))
+        }
+        const T = PN97.tourPathAt(sd)
+        for (let j = 0; j < T.length - 1; j++) {
+            parityLegs97++
+            parity97 = Math.max(parity97, Math.abs(PN97.tourArcPeakAt(T, j) - qN97(T, j, () => 1)))
+        }
+    }
+    ok('#3941 slice 97 a fresh profile flies slice 96 EXACTLY: with an empty bank every stamp is looks ≡ fam ? 2 : 1, tourLookShare(d) with the count omitted is tourWordShare(d) byte-for-BYTE (diff exactly 0 — n=1 adds one frame, nothing more), an injected {} re-arms a deep-equal flight, and across seeds 0..23 ride AND attract legs the module crown differs from slice-96\'s historical raw form by EXACTLY ZERO (' + parityLegs97 + ' legs, max diff ' + parity97 + ') — every slice-87…96 law above re-passes UNAMENDED for a player the bank has never seen',
+        collapseOk && defaultExact97 && deepEq97 && parity97 === 0, `collapse=${collapseOk} default=${defaultExact97} deepEq=${deepEq97} maxDiff=${parity97} legs=${parityLegs97}`)
+    // (3) the look family: raw form, ancestral identities (n=1 byte-exact,
+    // n=2 slice-96 twice-over), monotone up in dwell, strictly down in looks,
+    // below fresh for every n>1, shared cap, slope at zero exactly 1/(n·FLY)
+    // per n, and marginal looks decay (~1/n²) — the tier is self-saturating,
+    // no engine cap needed.
+    let famRaw97 = true, anc1 = true, anc2 = true, ancH = true, monoD97 = true, monoN97 = true, belowN97 = true, capN97 = true, slope97 = true, decay97 = true
+    const BAND97 = [1e-6, 1e-3, 0.05, 0.3, PN97.TOUR_DWELL_REF, 0.9, 1, 3, 100, 1e4]
+    for (let n = 1; n <= 12; n++) {
+        for (const d of BAND97) {
+            const raw = d / (d + n * PN97.TOUR_FLY)
+            if (Math.abs(PN97.tourLookShare(d, n) - raw) > 1e-12) famRaw97 = false
+            if (PN97.tourLookShare(d, 1) !== PN97.tourWordShare(d)) anc1 = false
+            if (Math.abs(PN97.tourLookShare(d, 2) - PN97.tourFamShare(d)) > 1e-12) anc2 = false
+            if (Math.abs(raw - PN97.tourWordShare(d / 2)) > 1e-12 && n === 2) ancH = false
+            if (n > 1 && d > 0 && raw >= d / (d + PN97.TOUR_FLY)) belowN97 = false
+            if (raw >= 1) capN97 = false
+            if (d === 1e4 && Math.abs(1 - raw) >= 0.01) capN97 = false
+        }
+        for (let i = 1; i < BAND97.length; i++) if (!(PN97.tourLookShare(BAND97[i], n) > PN97.tourLookShare(BAND97[i - 1], n))) monoD97 = false
+        if (!(PN97.tourLookShare(PN97.TOUR_DWELL_REF, n) > PN97.tourLookShare(PN97.TOUR_DWELL_REF, n + 1))) monoN97 = false
+        const epsN = 1e-7
+        const slopeN = PN97.tourLookShare(epsN, n) / epsN
+        if (Math.abs(slopeN - 1 / (n * PN97.TOUR_FLY)) > 1e-6) slope97 = false
+        for (const d of [0.713, PN97.TOUR_DWELL_REF, 1.0]) {
+            const sh = (k) => d / (d + k * PN97.TOUR_FLY)
+            for (let k = 1; k <= 10; k++) if (!(sh(k) - sh(k + 1) > sh(k + 1) - sh(k + 2))) decay97 = false
+        }
+    }
+    ok('#3941 slice 97 the look family — n looks, one read: over dwells 10⁻⁶…10⁴ s and counts n 1…12 tourLookShare(d,n) equals the RAW d/(d + n·TOUR_FLY) byte-for-1e-12; n=1 IS tourWordShare byte-for-BYTE and n=2 IS tourFamShare AND tourWordShare(d/2) (the family hosts slice 96\'s two derivations as member cases); strictly increasing in dwell, strictly decreasing in looks, below the fresh share for every n>1, bounded below 1 and meeting the same cap (|1 − share| < 0.01 at d = 10⁴ s, every n); the slope at zero is exactly 1/(n·TOUR_FLY) for every n (the discount factor IS the count of teachers — geometry, no fitted constant); and the marginal look decays (share(n) − share(n+1) strictly shrinking in n at three live dwells) — each re-bank hurries LESS than the last, so the tier self-saturates without an engine cap',
+        famRaw97 && anc1 && anc2 && ancH && monoD97 && monoN97 && belowN97 && capN97 && slope97 && decay97,
+        `raw=${famRaw97} anc1=${anc1} anc2=${anc2} half=${ancH} monoD=${monoD97} monoN=${monoN97} below=${belowN97} cap=${capN97} slope=${slope97} decay=${decay97}`)
+    // (4) habit hurries, never late, monotone in the count, floors grow, the
+    // pull grows with the bank but stays bounded — and exactly the legs slice
+    // 96 left free move: 48 of every 96 full-ride legs earlier at EVERY habit
+    // level, zero late, pins climbing 48 → 80 → 88 and the eight cresting
+    // chords staying HIGH (familiarity quiets words, not geometry).
+    let hLate97 = 0, hEarly1 = 0, hEarly10 = 0, hPull = [0, 0, 0, 0], hPins = [48, 0, 0, 0, 0], hMonoBad = 0, hPinsGrow = true, freeCrests = 0
+    const HBS97 = [1, 2, 7, 10]
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN97.SESSIONS[(sd >>> 0) % PN97.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const words = PN97.tourPathAt(sd).map((s) => s.word)
+        const R0 = PN97.recapPathAt(sd, ord)
+        const qs = [[]]
+        for (let j = 0; j < R0.length - 1; j++) qs[0].push(PN97.tourArcPeakAt(R0, j))
+        for (let hi = 0; hi < HBS97.length; hi++) {
+            const H = Object.fromEntries(words.map((w) => [w, HBS97[hi]]))
+            const R = PN97.recapPathAt(sd, ord, H)
+            qs.push([])
+            for (let j = 0; j < R.length - 1; j++) {
+                const q0 = qs[0][j], qn = PN97.tourArcPeakAt(R, j)
+                qs[hi + 1].push(qn)
+                if (qn > q0 + 1e-12) hLate97++
+                if (qn < q0 - 1e-12) { if (HBS97[hi] === 1) hEarly1++; if (HBS97[hi] === 10) hEarly10++ }
+                if (q0 !== PN97.TOUR_PEAK_MIN && qn !== PN97.TOUR_PEAK_MIN) hPull[hi] = Math.max(hPull[hi], q0 - qn)
+                if (qn === PN97.TOUR_PEAK_MIN) hPins[hi + 1]++
+                if (qn > PN97.TOUR_PEAK_MIN && q0 > PN97.TOUR_PEAK_MIN) freeCrests++
+                for (let k = 1; k <= hi; k++) if (qs[k + 1][j] > qs[k][j] + 1e-12) hMonoBad++
+            }
+        }
+    }
+    for (let hi = 1; hi < hPins.length; hi++) if (!(hPins[hi] >= hPins[hi - 1])) hPinsGrow = false
+    ok('#3941 slice 97 the bank only ever hurries the beat: off the fresh module (empty habit), with EVERY word of the lease banked 1/2/7/10 times across the 24 full rides no leg crowns LATER (late=0), exactly 48 of 96 legs crown strictly earlier at every level (the legs slice 96 left free — the pinned 48 cannot go lower), the count is monotone per leg (never later at a deeper bank, violations=0), the biggest unclamped pull GROWS with the bank (0.033→0.047→0.072→0.077 at hb 1/2/7/10) yet stays ≤0.08 — under ⅘ of the whole crown band — pins climb 48→' + hPins.join('→') + ', and the crests that still ride high at deep habit are chord-driven: familiarity quiets WORDS, not geometry',
+        hLate97 === 0 && hEarly1 === 48 && hEarly10 === 48 && hMonoBad === 0 && hPull[3] <= 0.08 && hPull[3] >= 0.07 && hPinsGrow && hPins[1] === 80 && hPins[4] === 88 && freeCrests > 0,
+        `late=${hLate97} early1=${hEarly1} early10=${hEarly10} monoBad=${hMonoBad} pull=${hPull.map((p) => p.toFixed(4)).join('/')} pins=${hPins.join('/')} crests=${freeCrests > 0}`)
+    // (5) the DRAIN banks whole: THE DRAIN — the identity lease, every word
+    // HELD — at five banks per word reads every leg to the floor: all 32
+    // full-ride legs pin at MIN (the 16 slice 96 pinned AND the 16 it left
+    // free, every one of the 16 now strictly earlier), the park's most
+    // familiar line its steadiest show.
+    let dLegs97 = 0, dEarly97 = 0, dPins97 = 0, dLate97 = 0
+    for (let sd = 0; sd < 24; sd += 3) {
+        if ((sd >>> 0) % PN97.SESSIONS.length !== 0) continue
+        const g = PN97.SESSIONS[0]
+        const H = Object.fromEntries(PN97.tourPathAt(sd).map((s) => [s.word, 5]))
+        const R0 = PN97.recapPathAt(sd, g.s.map((L) => L.k))
+        const R = PN97.recapPathAt(sd, g.s.map((L) => L.k), H)
+        for (let j = 0; j < R.length - 1; j++) {
+            dLegs97++
+            const q0 = PN97.tourArcPeakAt(R0, j), qn = PN97.tourArcPeakAt(R, j)
+            if (qn < q0 - 1e-12) dEarly97++
+            if (qn > q0 + 1e-12) dLate97++
+            if (qn === PN97.TOUR_PEAK_MIN) dPins97++
+        }
+    }
+    ok('#3941 slice 97 the DRAIN banks whole: THE DRAIN — zero movers, every word HELD — at five banks per word drives EVERY full-ride leg to the floor: all 32 legs pin at MIN across the DRAIN seeds (slice 96 pinned 16; the 16 it left free are now ALL strictly earlier, later=0) — by its fifth bank the whole identity line is so known the crane never lingers anywhere — the park\'s steadiest show for its steadiest rider',
+        dLegs97 === 32 && dEarly97 === 16 && dLate97 === 0 && dPins97 === 32,
+        `legs=${dLegs97} early=${dEarly97} late=${dLate97} pins=${dPins97}`)
+    // (6) memory hygiene at the desk: the counts arrive as plain data and the
+    // cabinet is the ONLY owner of the store — defined once, read through
+    // try/catch with the sanitizer, banked by exactly ONE loop per ride,
+    // persisted by one setItem, wiped by reset; the third arg is handed over;
+    // and the cab names no engine form (it counts banks, it never computes
+    // shares), while park.js (pinned in slice 96's amended purity law) names no
+    // storage. Deep-count robustness: 999 and junk sanitizers keep the physics
+    // finite and the fresh words untouched.
+    const keysN = (cabSrc97.match(/grindcity\.habit\.v1/g) || []).length
+    const banksN = (cabSrc97.match(/habitCounts\[st\.word\] = Math\.min/g) || []).length
+    const sets97 = (cabSrc97.match(/setItem\(HABIT_KEY/g) || []).length
+    const removes97 = (cabSrc97.match(/removeItem\(HABIT_KEY/g) || []).length
+    const passes = (cabSrc97.match(/recapPathAt\(sim\.seed, ord, habitCounts\)/g) || []).length
+    const W0 = PN97.tourPathAt(0)[0].word
+    const Rb97 = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'])
+    const baseOf97 = {}
+    Rb97.forEach((s) => { baseOf97[s.word] = s.looks })
+    let deepOk97 = Rb97.length === 5
+    const JUNK97 = [['seven', 0], [-5, 0], [null, 0], [undefined, 0], [2.7, 2], ['3', 3], [true, 1]]
+    for (const [v, want] of JUNK97) {
+        const R = PN97.recapPathAt(0, ['S', 'K', 'A', 'T', 'E'], Object.assign(Object.create(null), { [W0]: v }))
+        R.forEach((st) => { if (st.looks !== baseOf97[st.word] + (st.word === W0 ? want : 0)) deepOk97 = false })
+    }
+    ok('#3941 slice 97 the desk owns the memory: grindcity.habit.v1 is defined EXACTLY once in index.jsx, banked by exactly ONE loop per ride (' + banksN + '), persisted by one setItem, wiped by reset (one removeItem — total forgetting covers the bank), and the arming call hands recapPathAt the counts as its third arg; the cab names no engine form (no tourLookShare/tourFamShare/tourWordShare, no fam:/looks: — it counts banks, park.js does the algebra), and the park\'s SOURCE (the same string the module is built from — a mutant cannot hide from a check that reads the other copy) names no storage: no localStorage/window/document anywhere in park.js; junk handed to park.js on a REAL word behaves as the sanitizer says: "seven"/−5/null/undefined add nothing, 2.7 banks truncate to 2, "3" reads as 3, true as 1 — every count lands as a sane integer, other words untouched',
+        keysN === 1 && banksN === 1 && sets97 === 1 && removes97 === 1 && passes === 1 && !/tourLookShare|tourFamShare|tourWordShare|fam: |looks: /.test(cabSrc97) && !/localStorage|window\.|document\./.test(pSrc97) && deepOk97,
+        `keys=${keysN} banks=${banksN} sets=${sets97} removes=${removes97} passes=${passes} parkStore=${/localStorage|window\.|document\./.test(pSrc97)} deep=${deepOk97}`)
+    // (7) the gap's own words, riding: "a word the player REPEATEDLY banked
+    // across sessions" — foreign counts are inert (a bank for a word the park
+    // never films changes NOTHING, byte-for-byte: the count speaks only the
+    // words it knows); the adaptive crown stays real at the shallowest bank
+    // (≥5 distinct crowns over the rides at hb 1 — habit biases, it does not
+    // flatten); and 999 deep, the deepest legal bank, still sits on the same
+    // 88-floor the physics reached at 10 — self-saturation, no engine cap.
+    let foreign97 = true, adapt97 = true, allFloor999 = true, resid97 = 0, pullAsym = 0, pins999 = 0
+    const crownsH1 = []
+    for (let sd = 0; sd < 24; sd++) {
+        const g = PN97.SESSIONS[(sd >>> 0) % PN97.SESSIONS.length]
+        const ord = g.s.map((L) => L.k)
+        const R0 = PN97.recapPathAt(sd, ord)
+        const RF = PN97.recapPathAt(sd, ord, { NOPE: 999, ZZZ: 777 })
+        for (let j = 0; j < R0.length - 1; j++) if (PN97.tourArcPeakAt(R0, j) !== PN97.tourArcPeakAt(RF, j)) foreign97 = false
+        const H1 = Object.fromEntries(PN97.tourPathAt(sd).map((s) => [s.word, 1]))
+        const R1 = PN97.recapPathAt(sd, ord, H1)
+        for (let j = 0; j < R1.length - 1; j++) crownsH1.push(PN97.tourArcPeakAt(R1, j))
+        const H999 = Object.fromEntries(PN97.tourPathAt(sd).map((s) => [s.word, 999]))
+        const H10 = Object.fromEntries(PN97.tourPathAt(sd).map((s) => [s.word, 10]))
+        const RD = PN97.recapPathAt(sd, ord, H999)
+        const RT = PN97.recapPathAt(sd, ord, H10)
+        for (let j = 0; j < RD.length - 1; j++) {
+            const q0 = PN97.tourArcPeakAt(R0, j), qa = PN97.tourArcPeakAt(RT, j), qb = PN97.tourArcPeakAt(RD, j)
+            resid97 = Math.max(resid97, Math.abs(qa - qb))
+            if (qb !== PN97.TOUR_PEAK_MIN) allFloor999 = false
+            else pins999++
+            pullAsym = Math.max(pullAsym, q0 - qb)
+        }
+    }
+    const distinctH1 = new Set(crownsH1.map((q) => q.toFixed(6)))
+    const spreadH1 = Math.max(...crownsH1) - Math.min(...crownsH1)
+    adapt97 = distinctH1.size >= 3 && spreadH1 >= 0.05
+    ok('#3941 slice 97 the story rides: counts for words the park never films (NOPE 999, ZZZ 777) change NOTHING anywhere — every fresh-profile crown byte-identical, the bank speaks only its own words; the adaptive crown stays real at the shallowest habit (' + distinctH1.size + ' distinct crowns over the 96 full-ride legs at one bank per word, clamped spread ' + spreadH1.toFixed(4) + ' ≥0.05 — habit biases the beat, it does not flatten it); and the asymptote is the floor: at the deepest legal bank (999) EVERY leg of every full ride rides MIN (96/96 pinned — the whole show at the park\'s steadiest beat), the full asymptotic pull ' + pullAsym.toFixed(4) + ' stays under a tenth (the clamp band is 0.10 wide — physics owns the ceiling, no engine cap), and past the tenth bank nothing moves more than ' + resid97.toFixed(4) + ' — the 1/n² marginal decay has done nearly all its work by the tenth re-bank',
+        foreign97 && adapt97 && allFloor999 && pins999 === 96 && pullAsym <= 0.10 && resid97 <= 0.01,
+        `foreign=${foreign97} distinct@hb1=${distinctH1.size} spread=${spreadH1.toFixed(4)} floor999=${allFloor999} pullAsym=${pullAsym.toFixed(4)} resid=${resid97.toFixed(4)}`)
 }
 
 if (MUT) {

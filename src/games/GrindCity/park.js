@@ -1000,11 +1000,35 @@ export const tourChordSat = (wd) => (wd - TOUR_LEN_REF) / (wd + TOUR_LEN_REF)  /
 // 0.085 ≥ 0.05, MAX leg still live at 0.7053. RUN_V untouched:
 // presentation-only; park.js stays the one source.
 export const tourFamShare = (d) => d / (d + TOUR_FLY + TOUR_FLY)  // two frames, one read: the re-look share (slice 96)
+// #3941 slice 97 — HABIT WORDS READ AT N-FRAME: slice-96's first honest gap,
+// verbatim: "The stamp is HELD-vs-MOVED only: a word the player REPEATEDLY
+// banked across sessions (a habit word) is not tracked — familiarity is one-bit
+// (card truth), not a count. A deeper tier wants persistent memory the
+// presentation side does not have, and the sim must never hear it; parked
+// honestly." The wall is passable at the desk — the cabinet already keeps a
+// cross-session store (grindcity.best.v1) that park.js never touches — so the
+// bit becomes a COUNT. Slice 96 read a known word over the TWO frames it had
+// been seen in; a word banked before has been seen in more: one general form,
+// `tourLookShare(d, n) = d/(d + n·TOUR_FLY)` — n looks splitting one read, the
+// word registers at 1/n-frame. Its family hosts both shipped forms byte-exactly:
+// n=1 IS tourWordShare (one look — nothing to divide), n=2 IS tourFamShare =
+// tourWordShare(d/2) (slice-96's half-frame pinned again as a member case;
+// doubling is exact in binary, so the identities are bit-identical, not just
+// within a tolerance). The slope at zero is 1/(n·TOUR_FLY): the discount
+// factor IS the count of teachers — zero new constants, and each extra look
+// hurries the beat LESS than the last (the marginal share falls ~1/n²), so the
+// habit tier is self-saturating: no fitted cap, physics owns the ceiling.
+// Direction is slice-96's, signed: more looks, never later. The count itself
+// enters through recapPathAt's habit param — plain data handed over at the
+// cabinet; park.js names no storage and the sim never hears it. Stops with no
+// looks (the attract tour — nothing taught at title) read n=1 by the default:
+// a fresh profile flies slice-96's crowns byte-identical.
+export const tourLookShare = (d, n = 1) => d / (d + n * TOUR_FLY)  // n looks, one read (slice 97)
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * ((stops[j + 1].fam ? tourFamShare(stops[j + 1].dwell) : tourWordShare(stops[j + 1].dwell)) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * ((stops[j].fam ? tourFamShare(stops[j].dwell) : tourWordShare(stops[j].dwell)) - tourWordShare(TOUR_DWELL_REF))))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * tourChordSat(wd) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j + 1].dwell, stops[j + 1].looks) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourLookShare(stops[j].dwell, stops[j].looks) - tourWordShare(TOUR_DWELL_REF))))
 }
 // #4645 polish (slice 97) — BREATH IN ITS RATIO: the bell arrives with lateral
 // speed ∝ p = ln½/ln q, so a leg crowned at MAX (0.72, p 2.11) tucks 45% faster
@@ -1080,7 +1104,7 @@ export const tourTotalOf = (stops) => (stops.length ? tourBoundsOf(stops)[stops.
 // letter once, this is just belt-and-braces. Empty/one-stop tables can't fly
 // (a flight is a LINE; the cabinet only arms this at ≥2 stops). Pure seed +
 // ride math: the sim never sees any of it — both pins byte-identical.
-export const recapPathAt = (seed, order) => {
+export const recapPathAt = (seed, order, habit = {}) => {
     const li = (seed >>> 0) % SESSIONS.length
     const byK = {}
     for (const s of tourPathAt(seed)) byK[s.k] = s
@@ -1126,7 +1150,16 @@ export const recapPathAt = (seed, order) => {
     // tour never stamps — nothing has been taught at title (slice-71's card
     // shows at drop-in), so tourPathAt stops stay byte-identical to slice-95.
     const MV = leaseMoversAt(seed)
-    return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL] } })
+    // #3941 slice 97 — the look count: every fly stop carries `looks` = the
+    // frames this word has been read in — the crane's shot now (1), the card's
+    // re-teach when HELD (+1, slice-96's fam truth), and one per bank the
+    // cabinet's habit store remembers for this trick word across past rides.
+    // habit is PLAIN DATA (default {}): park.js names no storage, the sim
+    // never hears it; empty habit gives looks ≡ fam ? 2 : 1, which reads
+    // byte-identical to slice 96. Counts sanitize to non-negative integers;
+    // the physics is self-saturating (each look hurries less than the last),
+    // so no cap rides the engine — the store caps itself at the desk.
+    return out.map((st, i) => { const jL = SESSIONS[li].s.findIndex((L) => L.k === st.k); return { ...st, dwell: TOUR_DWELL + bon[i], fam: jL > -1 && !MV[jL], looks: (jL > -1 && !MV[jL] ? 2 : 1) + Math.max(0, Math.trunc(Number(habit[st.word]) || 0)) } })
 }
 
 // #3941 slice 68 — HUG THE CONCRETE → slice 69 — HUG THE DRAWN PARK:
