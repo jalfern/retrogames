@@ -67,7 +67,7 @@ const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_RO
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
-const { muzzleFlash, casingCol, killShake, KILL_SHAKE, SHUTTER_TICKS, shutterPhase, roomScore, recoilKick, RECOIL_TICKS, RECOIL_PX, SHELL_KICK, shellKick, barrelHot, HOT_FLOOR, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, GORE_GRAV, STAIN_TICKS, stainRadius, scorchSet, SCORCH_TICKS, scorchSize, camPan, CAM_PAN, CAM_SNAP, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, MARK_CAP, CAM_LEAD, walkHype, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_HOLD, ZOOM_SETTLE, ENTRY_ZOOM } = await import('../src/games/SmashTV/juice.js')
+const { muzzleFlash, casingCol, killShake, KILL_SHAKE, SHUTTER_TICKS, shutterPhase, roomScore, recoilKick, RECOIL_TICKS, RECOIL_PX, SHELL_KICK, shellKick, barrelHot, HOT_FLOOR, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, GORE_GRAV, STAIN_TICKS, stainRadius, shardSet, SHARD_TICKS, SHARD_GRAV, LENS_COL, GORE_COLS, SHARD_COLS, scorchSet, SCORCH_TICKS, scorchSize, camPan, CAM_PAN, CAM_SNAP, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, MARK_CAP, CAM_LEAD, walkHype, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_HOLD, ZOOM_SETTLE, ENTRY_ZOOM } = await import('../src/games/SmashTV/juice.js')
 const { PLAYER_PAL, PAULDRON_BOB } = await import('../src/games/SmashTV/art.js')
 const { FIRE, fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, MURMUR_TICKS, WHOOSH, ALERT, ALERT_RADIUS, ALERT_CD, POWER_PING } = await import('../src/games/SmashTV/audio.js')
 const { BAR, PIP, POWER_LABEL, labelClearsBar, pipFits, bombReady, RACK_FLASH, hiRoll, respawnState, RESPAWN_BLINK_SHIFT, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } = await import('../src/games/SmashTV/hud.js')
@@ -1378,6 +1378,61 @@ console.log('scorch')
     ok(scorchSize('walkcam', false) >= 1, 'the walkcam wreck (the #4722 corpse) gets its scorch')
 }
 
+// --------------------------------------------------- death-gib (#4725) ----
+console.log('death-gib')
+{
+    // #4725: the cabinet's gore was systemic — every kill blew the contestant
+    // apart — but #2044 dressed only the bonus crowd. Two families now close the
+    // language: hardware sprays steel (walkcam loses its lens too), the seats and
+    // the crowd bleed red, and the palettes never mix.
+    const mkRng = (seed) => { let v = seed; return () => { v = (Math.imul(v, 1103515245) + 12345) & 0x7fffffff; return v / 0x7fffffff } }
+    const shards = shardSet(mkRng(5))
+    ok(shards.length === 7, 'a droid comes apart into seven parts', `${shards.length}`)
+    ok(shards.every((p) => p.w * p.h >= 2), 'every shard is MULTI-pixel — never a burst spark', shards.map((p) => `${p.w}x${p.h}`).join(' '))
+    const scols = new Set(shards.map((p) => p.col))
+    ok(scols.size >= 4, 'steel reads in more than one tone', [...scols].join(' '))
+    ok([...scols].every((c) => SHARD_COLS.includes(c)), 'the shard set derives its palette from SHARD_COLS', [...scols].join(' '))
+    ok(goreSet(mkRng(5)).every((p) => GORE_COLS.includes(p.col)), 'the gore set derives its palette from GORE_COLS')
+    ok(!SHARD_COLS.some((c) => GORE_COLS.includes(c)), 'hardware does not bleed — the two families are disjoint', `${SHARD_COLS.length} steel vs ${GORE_COLS.length} red`)
+    ok(!shards.some((p) => p.col === LENS_COL), 'no lens chip unless a lens died')
+    const withLens = shardSet(mkRng(5), true)
+    ok(withLens.length === 8 && withLens[7].col === LENS_COL, 'the walkcam skews exactly one glass lens chip', `${withLens.length}`)
+    ok(withLens[7].w * withLens[7].h >= 2, 'the lens chip is multi-pixel too')
+    ok(shards.every((p) => p.grav === SHARD_GRAV && SHARD_GRAV > 0.18 && SHARD_GRAV < GORE_GRAV), 'shards fall between sparks and gore', `g=${SHARD_GRAV}`)
+    ok(shards.every((p) => Math.abs(p.vx) <= 3 && p.vy >= -4 && p.vy <= 2.4), 'the fling stays bounded', shards.map((p) => `${p.vx.toFixed(1)},${p.vy.toFixed(1)}`).join(' '))
+    ok(JSON.stringify(shardSet(mkRng(9), true)) === JSON.stringify(shardSet(mkRng(9), true)), 'the break-up set is deterministic by rng')
+    ok(SHARD_TICKS >= 20 && SHARD_TICKS < GORE_TICKS, 'plates skitter and settle sooner than meat lands', `${SHARD_TICKS} < ${GORE_TICKS}`)
+    // presentation-only wiring, pinned at source. The region lesson from #4718:
+    // extract each handler and judge INSIDE it — a whole-file check rides another
+    // handler's identical line (the kill region would pass on civKill's goreSet).
+    const SRC = readFileSync('src/games/SmashTV/index.jsx', 'utf8')
+    const killR = SRC.match(/e\.type === 'kill'\) \{([\s\S]*?)\n\s*\} else if \(e\.type === 'civKill'/)
+    ok(!!killR, 'the kill handler reads as a region')
+    if (killR) {
+        const R = killR[1]
+        ok(R.includes('shardSet('), 'every droid kill sprays the steel set')
+        ok(/shardSet\(\s*[^)]*walkcam/.test(R), 'the lens rides the shardSet call itself, not just the audio')
+        ok(!R.includes('goreSet('), 'the kill handler never calls the crowd family')
+        ok(!GORE_COLS.some((c) => R.includes(c)), 'no blood colour appears in a droid death', GORE_COLS.join(' '))
+        ok(R.includes("'boss' ?") || R.includes("kind === 'boss'"), "the host keeps his own explosion branch")
+    }
+    const deathR = SRC.match(/e\.type === 'death'\) \{([\s\S]*?)\n\s*\}/)
+    ok(!!deathR, 'the death handler reads as a region')
+    if (deathR) {
+        ok(deathR[1].includes('goreSet()'), "the seat's own death bursts the red set")
+        ok(deathR[1].includes('stains.push'), "the fallen contestant leaves a stain")
+        ok(/gs\.players\[e\.pi/.test(deathR[1]), 'the burst rides the DEAD seat, not whoever holds the gun')
+    }
+    const civR = SRC.match(/e\.type === 'civKill'\) \{([\s\S]*?)\n\s*\} else if/)
+    ok(!!civR, 'the civKill handler reads as a region')
+    if (civR) {
+        ok(civR[1].includes('goreSet()'), 'the crowd still splats red')
+        ok(!civR[1].includes('shardSet('), 'steel never appears in a crowd splat')
+        ok(!SHARD_COLS.some((c) => civR[1].includes(c)), 'no steel colour joins the bonus-round family', SHARD_COLS.join(' '))
+    }
+    ok(/goreFx: \(\) => \(\{[^]{0,400}metal/.test(SRC) && /goreFx: \(\) => \(\{[^]{0,400}red:/.test(SRC), 'the DEV hook reports both families for the live gates')
+}
+
 // ---------------------------------------------------------- polish (#1978) ----
 console.log('polish')
 {
@@ -1760,6 +1815,11 @@ if (process.argv.includes('--mutate')) {
         ['#2507: the entry ring never opens', 'export const entryRingR = (age) => 4 + 11 * Math.min(Math.max(age, 0), ADD_TELEGRAPH) / ADD_TELEGRAPH', 'export const entryRingR = () => 4'],
         ['#2521: the reveal never opens wide', 'if (t <= ZOOM_HOLD) return ENTRY_ZOOM', 'if (t <= ZOOM_HOLD) return 1'],
         ['#2521: the push-in overshoots past play scale', 'return ENTRY_ZOOM + (1 - ENTRY_ZOOM) * u * u * (3 - 2 * u)', 'return Math.min(1.2, ENTRY_ZOOM + (1 - ENTRY_ZOOM) * u * u * (3 - 2 * u) + 0.08)'],
+        ['#4725: shards shrink to burst sparks', "[2, 3, '#8d99b5'], // chassis plate, tall", "[1, 1, '#8d99b5'], // chassis plate, tall"],
+        ['#4725: machines bleed — a gore red joins the steel', "[2, 2, '#ffb04f'], // hot core glint", "[2, 2, '#c81f2f'], // hot core glint"],
+        ['#4725: shards float — the plates have no weight', 'export const SHARD_GRAV = 0.19', 'export const SHARD_GRAV = 0'],
+        ['#4725: plates outlive the gore', 'export const SHARD_TICKS = 30', 'export const SHARD_TICKS = 44'],
+        ['#4725: the walkcam keeps its eye', 'col: LENS_COL', "col: '#b8c6dc'"],
     ]
     const IDX = 'src/games/SmashTV/index.jsx'
     const IDX_MUTANTS = [
@@ -1776,6 +1836,12 @@ if (process.argv.includes('--mutate')) {
         ['#2521: the zoom transform dies — the reveal never widens the frame', 'ctx.scale(zs, zs)', 'ctx.scale(1, zs)'],
         ['#2521: edge chips go blind through the pull-back', 'edgeMarks(marks, camX - zOver, CW / zs)', 'edgeMarks(marks, camX - zOver, CW)'],
         ['#2521: room entry forgets to arm the reveal', 'roomTotal = 0; roomBump = 0; clearedAt = -1; zt = 0', 'roomTotal = 0; roomBump = 0; clearedAt = -1'],
+        ['#4725: droid kills stop spraying steel', 'for (const g of shardSet(undefined, e.kind === \'walkcam\')) gibs.push({ x: e.x, y: e.y, ...g, t: 0, fam: \'metal\', life: SHARD_TICKS })', 'void 0'],
+        ['#4725: the walkcam lens never drops', "shardSet(undefined, e.kind === 'walkcam')", 'shardSet(undefined, false)'],
+        ['#4725: the contestant dies clean — no gore at the seat', "for (const g of goreSet()) gibs.push({ x: seat.x, y: seat.y, ...g, t: 0, fam: 'red', life: GORE_TICKS })", 'void 0'],
+        ['#4725: the burst rides whoever holds the gun', 'const seat = gs.players[e.pi || 0] || gs.player', 'const seat = gs.player'],
+        ['#4725: the crowd gets hardware instead of gore', "for (const g of goreSet()) gibs.push({ x: e.x, y: e.y, ...g, t: 0, fam: 'red', life: GORE_TICKS })", "for (const g of shardSet()) gibs.push({ x: e.x, y: e.y, ...g, t: 0, fam: 'red', life: GORE_TICKS })"],
+        ['#4725: the hook stops reporting the steel family', "metal: gibs.filter((p) => p.fam === 'metal').length, ", ''],
     ]
     const targets = [[SIM, MUTANTS], [SPRITE, SPRITE_MUTANTS], [LEVELS, LEVELS_MUTANTS], [PLANNER, PLANNER_MUTANTS], [JUICE, JUICE_MUTANTS], [IDX, IDX_MUTANTS]]
     let died = 0, total = 0

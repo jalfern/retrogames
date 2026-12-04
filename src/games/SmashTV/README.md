@@ -576,3 +576,32 @@ no chrome in rows 11–12 at any seed (lowest interior bar measured r10 across t
 Gates: smashcheck §4 adds the dock-form pin, the ≥10 offset floor, and the
 bark-corridor emptiness law (54 room seeds); one IDX mutant (bark back on the rail)
 must die.
+## TWO DEATH FAMILIES — systemic gore (#4725)
+
+The cabinet's gore was systemic: EVERY death blew the contestant apart. #2044 dressed
+the bonus crowd only; this stage completes the language, and separates it while doing
+so — hardware does not bleed.
+
+- `juice.js` owns the machine family: `SHARD_TICKS 30 / SHARD_GRAV 0.19` (between
+  sparks' 0.18 and gore's 0.22 — plates have mass, less of it), seven multi-pixel
+  parts in steel/dark-chrome/bright trim plus hot amber glints, bounded fling
+  (`|vx| ≤ 3`, `vy ∈ [-4, 2.4]`), and `LENS_COL '#dff2ff'` — the walkcam's cracked
+  eye, the only chip brighter than the spotlights. `GORE_COLS` and `SHARD_COLS` are
+  exported disjoint palettes, and both sets derive their colours from them: a colour
+  cannot join one family without the other side seeing it.
+- `index.jsx`: the kill handler sprays `shardSet` for every non-boss droid (the host
+  keeps his pinned multi-explosion branch), switches the kill sparks from blood red
+  to steel, adds a metallic crunch + glass ping, and caps the fx queue at 48. The
+  death handler bursts the #2044 gore set + a stain AT THE DEAD SEAT
+  (`gs.players[e.pi]`) — the gore is the body leaving (dead seats are not drawn).
+  The gibs render carries per-particle lifetimes (`life`, default GORE_TICKS):
+  plates skitter and settle sooner than meat lands.
+- Sim untouched: no-mercy (#2491), the open-door landing, respawn and every seed
+  hash are byte-identical by construction.
+
+Gates: smashcheck `death-gib` (28 pins — shard laws + palette disjointness both ways
++ handler-region extraction, the #4718 lesson: judge steel-in/blood-out INSIDE the
+kill handler, steel-out INSIDE civKill, gore+stain+dead-seat read INSIDE death) +
+11 mutants; smashplay 6 live gates (steel px at alpha-honest frames t≈1–2, whole
+set of 8, lens glint ≥1 px, zero blood px by the wreck, plates settled, 189 red px
+at the fallen seat + stain).
