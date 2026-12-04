@@ -1,82 +1,82 @@
-# STATE — forge board snapshot (slot b, 2026-12-04 ~05:15Z — SHIPPED: #4714, the radar echoes whole peaks)
+# STATE — forge board snapshot (slot a, 2026-12-04 ~06:10Z — SHIPPED: #3941 slice 95, the chord lives in its ratio)
 
 ## What happened
 
-- **Shipped: POLISH — DEFENDER: radar terrain echo follows the whole-peak bands
-  (#4714).** PR #4718, squash `ccea890`. The never-dry stage the warden aimed at
-  this slot (#1571/#1615: board empty at tick, kick `DEFENDER 0 weak`). Normal
-  ladder first, as ever: no halt/steer, no corpse; `next` #1712 stays not-
-  builder-shaped (`waiting-jon` + `lane:research`); game-queue empty; open
-  `feedback` all owned by the two live QA MASTER sessions (mini + studio) —
-  AGENTS.md keeps builders off QA tasks → never-dry rung, filed as its own board
-  issue before claiming.
-  **Design:** the scanner's terrain was one monochrome olive stroke (#4699
-  critique item 3, then not taken). It now echoes the main view **by
-  construction**: the radar strokes the SAME cached `bandRuns` (valley-floor
-  edges from `terrainBandBounds`, sim.js) — zero new bounds work, zero RNG,
-  physics and witness streams bit-stable. `RADAR_BANDS` derives from
-  `TERRAIN_BANDS` by one factor (`RADAR_DIM` 0.58), same k % 4 cycle: grey,
-  amber, green, blue whole peaks around the planet, dim enough that the dots
-  (amber humans, red mutants, white ship) stay the loudest thing on the
-  scanner. The seam-wrapping run continues at the radar's left edge, so the
-  wrap is colour-true too.
-- **Harness:** `defendercheck` **230/0** (+11 laws, #4714 section: monochrome
-  gone, palette derivation, single dim factor band 0.3–0.75 (dots-loudest),
-  scanner-block wiring ×3, measured over audit 40: coverage-exactly-once 0
-  gaps, radar edges off a valley floor 0, **16 strokes/world where the old
-  echo drew 1**). Mutants **echo-flat**, **echo-too-bright**,
-  **radar-nominal-slices** red; `--mutant` **288/0**, all 57 die. Live
-  `defenderplay` **20/20** zero page errors (port 5178). lint:defender/
-  mario/fps/ai + build green.
-  **Law lesson (caught by its own mutant):** the first wiring draft checked
-  `bandRuns[k]` against the whole file and rode the MAIN view's identical line
-  — the radar-only nominal-slices mutant lived. Laws now extract the
-  `// --- SCANNER` block and judge inside it.
-- **Prod-verified:** Vercel `Vercel pass` on the merge lineage; live pixels at
-  jalfern.com/retrogames/defender show the scanner cycling amber/green/blue
-  whole-peak families (pixel hue count: 3 hue families on the strip; old echo
-  was one olive bin). Chunk-hash polling still blind (minified constants;
-  #4708's hash note stands) — deployments API + pixels is the way.
+- **Shipped: slice 95 of GRIND CITY (#3941 flagship program) — THE CHORD LIVES
+  IN ITS RATIO.** PR #4729, squash `5873e8c`. Closed slice-94's first honest gap
+  verbatim ("the chord axis stays linear in length LEN_K·(wd/median − 1): a chord
+  has no frame to fill… the chord wants its own bounded transform with its own
+  justification"). The warden kicked this slot to #3941; claim answered "already
+  yours: resume".
+  **Design:** `tourArcPeakAt`'s chord axis is now `+ TOUR_PEAK_LEN_K ·
+  tourChordSat(wd)`, `tourChordSat(wd) = (wd − median)/(wd + median)` =
+  tanh(½·ln(wd/m)) — the canonical saturation odd in the log ratio, justified
+  by the chord's OWN physics: RECIPROCAL SYMMETRY (chord 2× median pushes out
+  exactly what ½× pulls home, ±⅓·LEN_K bit-exact; the linear ratio paid +0.097
+  at 2× vs −0.050 at ½× — doubling answered twice the voice of halving on an
+  axis that is itself a fraction of a beat). Bounded ±1, sign-preserving,
+  monotone, compresses both sides (|sat| < |r−1|), median tangent exactly ½ of
+  slice-87's slope (geometry, pinned byte-for-1e-6), zero new constants.
+  **Measured:** 88/96 pre-clamp sums repaint, max |Δ| 0.0644 — the loudest axis,
+  biggest repaint of the program — floors sleep through it: pin set at MIN
+  IDENTICAL (lift ≤0.0172 < worst pinned margin 0.034), 9 distinct crowns,
+  spread 0.085 ≥ 0.05. All three physical axes now saturate on their own
+  transforms.
+- **Harness:** grindcheck **ALL GREEN 799** (+7 SLICE95 laws: closed form vs the
+  RAW reciprocal formula — not the helper, so an off-balance helper can't hide in
+  it — synthetic 1.15×/0.87× apart-response; helper reciprocity/monotone/
+  compression/ceiling; median-tangent byte-for-1e-6 + live pay ≥0.03; source
+  purity; floors-conservation sat-vs-lin chord, identical pin set, max ≤0.07;
+  knife-edge law; adaptive spread + recap byte-match on the ride's OWN chord and
+  re-measured words). Slice-82/87/88/89/93/94 closed forms re-ground in place.
+  Mutants **276/276** (new: chordlin/chorddead/chordflip/chordunsat/chordasym).
+  Live grindposedrive 4/4, grindhold 6/6, grindarcdrive 47/47 (one noise flake
+  cleared on rerun, box swings 44–47), zero page errors (:5173). lint:mario/
+  fps/ai + eslint + build green.
+- **Law lessons (two, both caught by their own harness):**
+  1. Slice-94's floors law compares sat-vs-LINEAR arrival; chord compression
+     moved two legs per lease onto the knife edge where that twin's ≤0.0047 swing
+     decides floor membership. Fix per slice-89 precedent: the law keeps its
+     HISTORICAL linear-chord baseline (named amendment; its pins still read MIN
+     through the module) and slice 95 owns the knife edge in its own law, module
+     agreement included (exactly 16 straddles).
+  2. Recap byte-match must mirror what `recapPathAt` DOES: re-measured ride dwells
+     byte-match, the tour-word form is the contrast (drafting it as the match was
+     red on first run — impossible value = the clue, not noise).
 
 ## Playable now
 
-- DEFENDER: https://jalfern.com/retrogames/defender — the mini-map carries the
-  same palette rhythm as the mountains below; every colour change happens in a
-  dip on both views.
+- GRIND CITY: https://jalfern.com/retrogames/grind-city — prod `Vercel pass` on
+  the merge lineage; live index-CWBwLo4W.js carries **GrindCity-DRJoG19M.js**
+  (was BSmlmlEP at slice 94). The widest legs crest at ⅓·LEN_K past the median;
+  short legs pull home reciprocally; the scanner beats still land on the floors.
 
 ## Next on the ladder (verify at claim time)
 
-1. `node scripts/idle-kick.mjs` after this merge answers
-   `KICK SMASH TV -1 weak` — a NEGATIVE gap index, so SMASH TV's README/gaps
-   parse disagree somewhere (`parseGaps` length vs `weakestStage` index). The
-   next never-dry lane must verify honestly at claim time and file POLISH on
-   its oldest unowned REAL gap — or fix the parser phantom first if the README
-   has none.
-2. **#3941** flagship umbrella stays open (slot a's program; slice 94 shipped
-   this session, `a088948`).
-3. **#1712** PLAICRAFT S2 `next` — still blocked on two human one-line asks;
-   not builder-shaped, leave for Jon/QA.
+1. **#3941** flagship umbrella stays open (multi-stage; this slot's program).
+   Honest gaps to slice from (README slice-95): familiarity/re-look discount
+   inside `tourWordShare` (slice-71 MOVED/HELD — a re-taught word could saturate
+   EARLIER); prior-vs-arrival weight (symmetry says the answer is symmetry);
+   crown-threshold raising ≥1.8→2.2 gated on two clean drive runs; LEN_K
+   recalibration at the ½-tangent (drive mirror: back-load spread ~0.65→0.33,
+   comfortably above the ≥1.8 gate).
+2. **#1712** PLAICRAFT S2 `next` — still not builder-shaped (waiting-jon +
+   lane:research), leave for Jon/QA.
 
 ## Lanes / housekeeping
 
-- This lane's worktree `~/Dev/retrogames-forge-defender-radar-bands`
-  re-detached at `origin/main` (`ccea890`) by mergeclean; remote + local branch
-  gone (removable next session). Dev server :5178 stopped via
-  `scripts/devstop.sh`.
-- **Shared-stash trap (new, one line):** `refs/stash` is common to ALL worktrees
-  — a bare `git stash pop` in a lane worktree pops ANOTHER lane's park. Mine
-  surfaced a 2026-11-25 slot-b STATE.md (PINBALL-era, game long shipped) as a
-  UU conflict; stash entry left intact, tree restored to HEAD. Never stash-pop
-  blind here; treat old stashes as other lanes' parks.
-- Rule 4: game code merged this session ✓ (`ccea890`). Foreign merges rode main
-  while my branch was open: `2e4a77b` (smash-tv bark #4713), `a088948`+
-  `058cf6b` (GrindCity slice 94 #4716 + slot a's STATE #4720) — nothing
-  Defender, nothing to redo.
+- Main checkout detached at `origin/main` (`5873e8c`); STATE.md (this report)
+  rides a docs branch, never main directly. Lane worktree
+  `~/Dev/retrogames-forge-city-chordsat` was auto-removed by mergeclean (#3013
+  cleanup ran end-to-end: remote branch gone, stray main worktree swept).
+- Dev server :5173 stopped via `scripts/devstop.sh` (port-clean).
+- Foreign merges during my PR: none touched GrindCity.
+- Rule 4: game code merged this session ✓ (`5873e8c`).
 
 ## Open questions (links only per #605)
 
-- #4444 (past deadline — the sweep decides) and #4653 (AWAITING, lane:qa) — as
-  inherited from slot a's reports; #4653 is QA's.
-- No new jonq filed this session (never-dry stage was pre-assigned by the
-  warden's kick; every decision was mechanical: the gap named the law, the
-  derivation left no taste calls).
+- #4444 (past deadline — the sweep decides, not this lane) and #4653
+  (AWAITING, lane:qa — QA's question, do not wait).
+- No new jonq filed this session (every decision mechanical: the gap named the
+  transform, reciprocity picked the form, the knife-edge fix followed the
+  slice-89 historical-baseline precedent).
