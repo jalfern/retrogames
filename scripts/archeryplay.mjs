@@ -573,15 +573,20 @@ page.on('pageerror', () => { pageErrors++ })
         const anchor = [...document.querySelectorAll('span')].find((s) => /^first to \d+$/.test(s.textContent.trim()))
         if (!anchor) return { rails: rails.length, missing: 'row' }
         const row = rects(anchor.parentElement)
-        const kids = [...anchor.parentElement.children].map((s) => ({ t: s.textContent.trim(), ...rects(s) }))
+        // #4812: the spread must NOT follow the text key — rects() returns its
+        // OWN `t` (rect.top), which silently overwrote the chip text, so first/
+        // last were pixel tops and the /^P1 \d/ & /^(BOT|P2) \d/ tests could
+        // never match (un-passable since #4772). Text rides `text`; k.t stays
+        // the rect top for the rail-intersection math.
+        const kids = [...anchor.parentElement.children].map((s) => ({ ...rects(s), text: s.textContent.trim() }))
         const hits = []
         if (row.w === 0) hits.push('row@hidden')
         for (const k of kids) {
-            if (k.w === 0) { hits.push(`${k.t}@w0`); continue }
-            if (k.l < 0 || k.r > window.innerWidth) hits.push(`${k.t}@offscreen`)
-            for (const rl of rails) if (k.l < rl.r && k.r > rl.l && k.t < rl.b && k.b > rl.t) hits.push(`${k.t}@under-rail`)
+            if (k.w === 0) { hits.push(`${k.text}@w0`); continue }
+            if (k.l < 0 || k.r > window.innerWidth) hits.push(`${k.text}@offscreen`)
+            for (const rl of rails) if (k.l < rl.r && k.r > rl.l && k.t < rl.b && k.b > rl.t) hits.push(`${k.text}@under-rail`)
         }
-        return { rails: rails.length, n: kids.length, hits, first: kids[0] ? kids[0].t : '-', last: kids[kids.length - 1] ? kids[kids.length - 1].t : '-' }
+        return { rails: rails.length, n: kids.length, hits, first: kids[0] ? kids[0].text : '-', last: kids[kids.length - 1] ? kids[kids.length - 1].text : '-' }
     })
     r.check('cabinet scale mounts the side rails (law has teeth)', hud.rails === 2, `rails=${hud.rails}`)
     r.check('every HUD chip lives clear of the rails and the viewport edge (#4768)',
