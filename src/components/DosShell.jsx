@@ -504,12 +504,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
                 {legend && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.1em', color: '#8a7f6a', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.1em', color: '#a89a7d', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {legend}
                   </div>
                 )}
                 {sheetItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 8 : 10, letterSpacing: '0.08em', color: '#6d6656', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.08em', color: '#8d8266', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {sheetItems.map(({ ch, pair }, i) => (
                       <span key={ch} style={{ whiteSpace: 'nowrap' }}>
                         {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
