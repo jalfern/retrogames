@@ -238,8 +238,9 @@ barrel-per-ladder, dangling-foot retake and the runner refusal.
 
 ## Scoring honesty (#3761)
 
-Every point value here (jump arc 100, walk-past 50, rivet 100, lap 1000) is
-OUR house scoreboard law, pinned by kongcheck — NOT the arcade's ledger. The
+Every point value here (jump arc 100, walk-past 50, rivet 100) is OUR
+house scoreboard law, pinned by kongcheck — NOT the arcade's ledger. The lap
+pays the remaining bonus counter (#3786), not a flat fee. The
 1981 §Scoring values could not be verified from sources this lane reaches:
 Wikipedia (current + 2023 revisions) lists the scoring CATEGORIES with no
 values; the DK fandom, the wiki.gg mirror, StrategyWiki and the operation-
