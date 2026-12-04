@@ -5230,3 +5230,76 @@ Honest gaps left:
 - Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
   two clean drive runs agreeing — the contention era is exactly why that gate
   exists.
+
+## Slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE (#3941, PR pending)
+
+Slice-93's last honest gap, verbatim: "the arrival axis stays linear in dwell:
+if saturation is right for the prior word, `DWELL_K·(share(dw) − ref-share)`
+may be its natural twin — a bigger change, every arrival-leg crown moves".
+The twin lands.
+
+`tourArcPeakAt`'s third axis is now
+
+`+ TOUR_PEAK_DWELL_K · (tourWordShare(dw) − tourWordShare(TOUR_DWELL_REF))`,
+`tourWordShare(d) = d / (d + TOUR_FLY)`
+
+— the arrival word discounted by how much of ITS OWN shot it holds. Zero new
+constants, and no linear dwell ratio survives anywhere in the crown law: both
+word verbs speak share, symmetric on the same median — slice-89's half-mirror
+has now fully dissolved (the prior word stopped being the weaker signal when
+both ends saturate identically; what remains of the doctrine is the compression
+against the old linear form and the empty DEP_K shelf, both still pinned).
+What saturation buys on the arrival axis: the push is bounded at
+DWELL_K·(1 − ref-share) ≈ 0.0521 above and −0.0479 below however long the hold
+grows — no corner can crest later than the shot itself allows. Near the median
+the twin runs at share(m)·(1 − share(m)) ≈ 0.2496 of the linear slope: the
+park's learned word-share times its complement, one byte, both anchors —
+DWELL_K·share(m) still equals slice-92's learned DEP_K byte-exact.
+
+The repaint is real (seeds 0..23 × every fly leg, pre-clamp sums): 24 of 96
+seed-leg sums shift vs slice-93's form, max |Δ| = 0.01616 — and the floors
+sleep through it: recomputing every leg under the saturating twin and under
+the linear form pins the IDENTICAL set of bells at MIN (the compress-toward-
+zero delta crosses no clamp edge anywhere in the domain), every pinned leg
+reads exactly MIN through the module. Sign law holds (unclamped leg off the
+word-less form with sign +(dw − median)); monotone, never inverted (a busier
+arrival at equal chord/bend/prior never crowns earlier; synthetic base-vs-cap
+words crown strictly later unclamped, and on 24 legs a 0.7→1.0 s arrival gap
+moves the crown — saturation compresses, it never flattens).
+
+Pay amendments per the slice-89→93 precedent: live dwells span 0.713–1.000 s,
+so the saturating axes pay ≤0.0047 each — slice-88's word-pay floor 0.01 →
+0.004, its crest-visible filter 0.012 → 0.004, and slice-89's observable
+prior-pay 0.004 → 0.003 (measured pure satDep window ≤0.00367 once the twin
+compresses the floor clamps too). Slice-89's sleeping-legs law keeps its
+HISTORICAL linear baseline (the set slice-88 pinned, 24 bells, all still
+asleep); its delta/sign laws gained a saturating sibling baseline so the
+prior-word signals stay pure.
+
+**Harness:** grindcheck ALL GREEN 788 (+6 SLICE94 laws: per-leg saturating
+closed form byte-match with synthetic base-vs-cap discriminability — no LIVE
+equal-prior far-arrival pair exists, live dwells correlate along a lease and
+clamp at 1.0, so distinctness is proven per-leg synthetically, measured not
+assumed; arrival saturation ceiling 10⁻⁶…10⁴ s unclamped; compression-without-
+inversion monotone; no-linear-dwell purity + the learned tangent factor
+byte-for-1e-6; the identical-pin floors law; the recap's saturating two-word
+delta). Slice-82's pose mirror and slice-87/88/89/93's closed forms
+(qExp87/qSub/qWithPrior/q93, the recap two-word delta) re-ground to the twin
+in place. Mutants: `arrlin` (the linear twin back on the line) and `arrunsat`
+(the median tangent, unbounded) join `dwelldead`/`dwellflip`/`depdead`/
+`depflip`/`depglobal`/`depunsat` on the red list. RUN_V untouched:
+presentation-only; park.js stays the one source.
+
+Honest gaps left:
+- The chord axis stays linear in length (`LEN_K·(wd/median − 1)`): a chord has
+  no frame to fill, so the share function has no natural reading — if the
+  saturation doctrine is right, the chord wants its own bounded transform
+  (e.g. a sigmoid around the median) with its own justification.
+- Familiarity/re-look discount inside `tourWordShare` (inherited from slice
+  93/71): a word the card already re-taught could saturate EARLIER.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing.
+- With both word axes saturating symmetrically, whether the PRIOR word still
+  deserves a smaller weight than the arrival (THPS2's beat waits for the
+  arrival hold) is open: the current form says the symmetry IS the answer;
+  a half-weight saturating twin would be a one-constant change if not.

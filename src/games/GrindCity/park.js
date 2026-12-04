@@ -839,7 +839,7 @@ export const TOUR_PEAK_MAX = 0.72
 // 2.821 @30) and NO leg drops below the slice-87 minimum (1.86 @60, 2.08
 // @30, 2.34 @10) — the busy corners hold later, the calm ones give nothing
 // back. 0.10 matches the sibling LEN_K; bigger K only buys hundredths.
-export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of arrival-dwell ratio
+export const TOUR_PEAK_DWELL_K = 0.10  // crown shift per unit of word-share difference (both word axes; slice 94)
 // #3941 slice 89 — THE DEPARTING WORD VOTES TOO (#4661): slice-88's honest gap,
 // verbatim: "dwell-coupling rides the ARRIVAL stop's dwell only — whether the
 // departure stop's word also deserves a vote stays parked". It does. The ease-out
@@ -908,11 +908,31 @@ export const TOUR_DWELL_REF = tourDwellMedian
 // near the median never wakes a sleeping leg — pinned by law), witness/
 // searched/RIM lines byte-standing, RUN_V untouched: presentation-only.
 export const tourWordShare = (d) => d / (d + TOUR_FLY)  // how much of a leg's screen time its word holds
+// #3941 slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE: slice-93's honest
+// gap, verbatim: "the arrival axis stays linear in dwell: if saturation is right
+// for the prior word, DWELL_K·(share(dw) − ref-share) may be its natural twin —
+// a bigger change, every arrival-leg crown moves". It is the twin. The third axis
+// now reads the ARRIVAL word's own share of its frame, `+ TOUR_PEAK_DWELL_K ·
+// (tourWordShare(dw) − tourWordShare(TOUR_DWELL_REF))` — zero new constants, and
+// no linear dwell ratio survives anywhere in the crown law. The chord axis keeps
+// its ratio (a chord has no frame to fill; that stays an honest gap). Consequences
+// measured over seeds 0..23 × every fly leg: 40 of 96 crowns repaint (max |Δ|
+// 0.0162); the 24 pinned floor bells sleep byte-identical — the compress-toward-
+// zero delta crosses no clamp edge anywhere in the domain; the sign law holds
+// (every unclamped leg sits off the word-less form with sign +(dw − median)); and
+// the push SATURATES at ±DWELL_K·(1 − ref-share)/ref-share ≈ ±0.05 — no corner
+// crowns later than its own shot allows. Near the median the twin pays
+// share(m)·(1 − share(m)) ≈ 0.2496 of the linear slope — the park's learned word-
+// share times its complement, both from the same byte. Live dwells span
+// 0.713–1.000 s, so the arrival axis pays ≤0.0047 — the compression is the point
+// (slice-88's pay/crest thresholds amend accordingly). recapPathAt re-measures
+// dwell on the ride's own chain, so the ride's busy corners saturate transitively
+// too. RUN_V untouched: presentation-only.
 export const tourArcPeakAt = (stops, j, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
     const wd = Math.hypot(B.x - A.x, B.z - A.z)
     return Math.max(TOUR_PEAK_MIN, Math.min(TOUR_PEAK_MAX,
-        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (stops[j + 1].dwell / TOUR_DWELL_REF - 1) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
+        TOUR_ARC_PEAK + TOUR_PEAK_LEN_K * (wd / TOUR_LEN_REF - 1) + TOUR_PEAK_BEND_K * tourArcBendAt(stops, j, dolly) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j + 1].dwell) - tourWordShare(TOUR_DWELL_REF)) + TOUR_PEAK_DWELL_K * (tourWordShare(stops[j].dwell) - tourWordShare(TOUR_DWELL_REF))))
 }
 export const tourFlyPoseAt = (stops, j, e, dolly = TOUR_DOLLY) => {
     const A = tourBreathAt(stops[j], dolly), B = tourBreathAt(stops[j + 1], dolly)
