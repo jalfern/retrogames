@@ -14,6 +14,9 @@
 //     commit (the dwell census counts the ride);
 //   - the whole chain repeats byte-honest: seed 7 driven twice flies the
 //     same stops onto the same card;
+//   - a boarded whisper (seeded wreckage) fires its beat mid-flight under
+//     drive and lands consumed — chip speaks, card silent (the mirror owns
+//     slice 104's beat too);
 //   - the skip law survives the fix: real Space ends a replay, real Space
 //     lands a flight;
 //   - the loop lock stayed shut through the whole ride (viewClock.hold — the
@@ -170,6 +173,43 @@ const skipEnd = await probe()
 r.check('O11 skip law survives the fix: real Space ends a replay, real Space lands the flight',
     bell3 === 'replay' && skipsFlight && skipEnd.screen === 'over',
     `bell=${bell3} skip=${afterSkip.screen} end=${skipEnd.screen}`)
+
+// ── Ride 4 — the whisper beat under drive (the mirror's slice-104 leg) ───
+// Dead bytes that spell names seed the salvage; the recap flight must BOARD
+// the whisper (the only way the beat can fire at all), the driven tick must
+// FIRE the beat mid-flight (said=true while the crane still owns the
+// screen), and landing must CONSUME it — echo='' at the card, the card
+// mourns in silence, exactly the watched path. Without the mirror's beat
+// branch, said only flips at landing: this leg is the live bite.
+async function seedWreckage() {
+    await page.evaluate(() => {
+        window.localStorage.setItem('grindcity.habit.v2', '"KERRY":')
+        window.localStorage.setItem('grindcity.dwells.v1', '"TOE":')
+    })
+    await page.reload()
+    await waitForHook()
+}
+await seedWreckage()
+const bell4 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+let beatMid = false
+let totSeeded = 0
+if (bell4 === 'replay') {
+    const b4 = await driveThrough('replay')
+    if (b4.screen === 'flight') {
+        totSeeded = (await flight()).totSec
+        for (let k = 0; k < 400; k++) {
+            const f4 = await flight()
+            if (!f4.on) break
+            if (f4.said && f4.t < f4.totSec - 0.05) { beatMid = true; break }
+            await page.evaluate(() => window.__game.step({}, 12))
+        }
+        await driveThrough('flight', 2000)
+    }
+}
+const f4end = await flight()
+r.check('O13 a boarded whisper beats mid-flight and lands consumed (chip speaks, card silent)',
+    bell4 === 'replay' && beatMid && (await probe()).screen === 'over' && f4end.echo === '' && totSeeded > 0,
+    `bell=${bell4} beatMid=${beatMid} echo=${JSON.stringify(f4end.echo)} tot=${totSeeded}`)
 
 r.check('O12 zero page errors across every ride', errors.length === 0, errors.slice(0, 3).join(' | '))
 

@@ -6137,9 +6137,15 @@ else simTick(p)
 
 - `driveFlightTick()` (above `startReplay`) advances `flightT` by one
   `FIXED_DT`, accrues the slice-99 watched-seconds tally with the SAME
-  per-stop cap, beats `flightI` + chip tone on arrivals, and lands behind
-  `flightTotal` with `commitDwell(); finishOver()`. Camera poses are
-  re-derived from `flightT` every drawn frame, so the lens code is untouched.
+  per-stop cap, beats `flightI` + chip tone on arrivals, fires the slice-104
+  whisper beat at `flightTotal − WHISPER_T` (low 240 Hz tick), and lands
+  behind `flightTotal` consuming the echo with `commitDwell(); finishOver()`
+  — a driven flight mourns like a watched one: chip names the salvage, the
+  card stays silent. Camera poses are re-derived from `flightT` every drawn
+  frame, so the lens code is untouched. (The landing pair writes `flightSaid`
+  before `flightEcho`; the frame line writes them the other way — nothing
+  functional, but slice-104 pins that line's bytes verbatim and pinned teeth
+  never get tidied.)
 - Order matters: `finishOver` keeps `replayMode` up while the crane owns the
   screen (the frame loop runs both) — test flight BEFORE replay or the tape
   swallows the flight forever (`driveflip` mutant dies on this law).
@@ -6147,8 +6153,9 @@ else simTick(p)
   the skip law (Space ends replay / lands flight) still works under real keys.
 
 Browser leg: `npm run grindoverdrive` (DEV contract, never releases the loop
-lock) — 12 checks: bell→replay, tape→flight, crane flies+lands→card, dwell
+lock) — 13 checks: bell→replay, tape→flight, crane flies+lands→card, dwell
 census banks, seed-7 chain repeats identically twice, skip law under real
-keys, zero page errors. Prove-red: `drivestall` / `driveflip` / `drivefree`
-in the `RULES` roster; slice-99's clock-keeper law now counts FIVE
-commitDwell exits (the fifth is the driven landing).
+keys, a seeded-wreckage flight boards its whisper and beats mid-flight
+landing consumed, zero page errors. Prove-red: `drivestall` / `driveflip` /
+`drivefree` / `drivebeat` in the `RULES` roster; slice-99's clock-keeper law
+now counts FIVE commitDwell exits (the fifth is the driven landing).

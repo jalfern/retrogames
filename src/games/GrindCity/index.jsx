@@ -1489,9 +1489,15 @@ const GrindCityGame = () => {
         // Same semantics as the crane branch of the frame function, in seconds:
         // flightT rides one fixed tick, landed stops accrue their watched
         // seconds (slice-99 tally, re-read from the clock — never summed), each
-        // arrival beats flightI + the chip tone, and the last dwell's landing
-        // commits the attention and hands the run to the card. Camera poses are
+        // arrival beats flightI + the chip tone, the whisper beat (slice 104)
+        // speaks its low tick at flightTotal − WHISPER_T, and the landing
+        // consumes the echo before committing the attention and handing the run
+        // to the card — a driven flight mourns exactly like a watched one: the
+        // chip names the salvage, the card stays silent. Camera poses are
         // re-derived from flightT every drawn frame, so the lens is untouched.
+        // (The landing pair writes `flightSaid` before `flightEcho` — the frame
+        // line writes them the other way; functionally nothing, but slice-104
+        // pins that line's bytes verbatim and pinned teeth never get tidied.)
         const driveFlightTick = () => {
             if (!flightStops) { flightLive = false; finishOver(); return }
             flightT += FIXED_DT / 1000
@@ -1505,7 +1511,8 @@ const GrindCityGame = () => {
                     if (held > (flightSeen[kw] || 0)) flightSeen[kw] = held
                 }
             }
-            if (flightT >= flightTotal) { flightLive = false; commitDwell(); finishOver(); return }
+            if (flightT >= flightTotal) { flightSaid = true; flightEcho = ''; flightLive = false; commitDwell(); finishOver(); return }
+            if (!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T) { flightSaid = true; flightKickT = KICK_T; AC.playTone(240, 0.08, 'triangle', 0.04) }
             let i = 0
             while (i < n - 1 && flightT >= flightBnd[i + 1]) i++
             if (i !== flightI) { flightI = i; flightKickT = KICK_T; AC.playTone(330 + i * 60, 0.06, 'triangle', 0.05) }

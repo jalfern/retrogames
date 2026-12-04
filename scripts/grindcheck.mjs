@@ -76,7 +76,7 @@ if (MUTI > -1 && !MUT) {
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
         'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror',
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
-        'drivestall', 'driveflip', 'drivefree']
+        'drivestall', 'driveflip', 'drivefree', 'drivebeat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -11740,26 +11740,31 @@ const WORDS62 = {
     // #4806 — the driven mirror. While the contract lock is shut, step() IS
     // the loop, so the tick routes to the same machines the frame runs. The
     // mirror must be honest: one clock advance, the same per-stop cap as the
-    // frame's tally, landing behind the SAME total with the dwell committed —
-    // and the flight branch must be tested BEFORE the replay branch, because
-    // finishOver keeps replayMode up while the crane owns the screen.
+    // frame's tally, the whisper beat firing at flightTotal − WHISPER_T with
+    // the frame's low tick, landing behind the SAME total consuming the echo
+    // and committing the dwell — and the flight branch must be tested BEFORE
+    // the replay branch, because finishOver keeps replayMode up while the
+    // crane owns the screen.
     const drvSrc = MUT === 'drivestall'
         ? cabSrc99.replace('flightT += FIXED_DT / 1000', '')
         : MUT === 'driveflip'
             ? cabSrc99.replace("if (flightLive && screenRef.current === 'flight') driveFlightTick()\n                    else if (replayMode) stepReplay()", "if (replayMode) stepReplay()\n                    else if (flightLive && screenRef.current === 'flight') driveFlightTick()")
             : MUT === 'drivefree'
                 ? cabSrc99.replace('Math.min(flightT - flightBnd[fw], cap)', 'flightT - flightBnd[fw]')
-                : cabSrc99
+                : MUT === 'drivebeat'
+                    ? cabSrc99.replace("if (!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T) { flightSaid = true; flightKickT = KICK_T; AC.playTone(240, 0.08, 'triangle', 0.04) }", '')
+                    : cabSrc99
     const drvOwn = (drvSrc.match(/const driveFlightTick = \(\)/g) || []).length
     const drvAdv = (drvSrc.match(/flightT \+= FIXED_DT \/ 1000/g) || []).length
     const drvCap = (drvSrc.match(/Math\.min\(flightT - flightBnd\[fw\], cap\)/g) || []).length
-    const drvLnd = (drvSrc.match(/flightT >= flightTotal\) \{ flightLive = false; commitDwell\(\); finishOver\(\); return \}/g) || []).length
+    const drvLnd = (drvSrc.match(/flightT >= flightTotal\) \{ flightSaid = true; flightEcho = ''; flightLive = false; commitDwell\(\); finishOver\(\); return \}/g) || []).length
+    const drvBeat = (drvSrc.match(/!flightSaid && flightEcho !== '' && flightT >= flightTotal - WHISPER_T/g) || []).length
     const drvFly = (drvSrc.match(/if \(flightLive && screenRef\.current === 'flight'\) driveFlightTick\(\)/g) || []).length
     const drvRep = (drvSrc.match(/else if \(replayMode\) stepReplay\(\)/g) || []).length
     const drvOrd = drvSrc.indexOf("if (flightLive && screenRef.current === 'flight') driveFlightTick()") < drvSrc.indexOf("else if (replayMode) stepReplay()")
-    ok('#3941 #4806 the driven tick mirrors the frame honestly: driveFlightTick is defined EXACTLY once (' + drvOwn + '), advances the crane one fixed tick (' + drvAdv + '), caps every stop\'s watched credit at its own hold exactly like the frame\'s tally (' + drvCap + '), and lands behind the flight\'s own total committing the attention (' + drvLnd + '); the contract tick routes the flight BEFORE the replay (the replay stays up while the crane flies — flip the order and the tape swallows the flight forever) (' + drvFly + '/' + drvRep + ' order=' + drvOrd + ')',
-        drvOwn === 1 && drvAdv === 1 && drvCap === 1 && drvLnd === 1 && drvFly === 1 && drvRep === 1 && drvOrd,
-        `own=${drvOwn} adv=${drvAdv} cap=${drvCap} land=${drvLnd} fly=${drvFly} rep=${drvRep} ord=${drvOrd}`)
+    ok('#3941 #4806 the driven tick mirrors the frame honestly: driveFlightTick is defined EXACTLY once (' + drvOwn + '), advances the crane one fixed tick (' + drvAdv + '), caps every stop\'s watched credit at its own hold exactly like the frame\'s tally (' + drvCap + '), fires the whisper beat at flightTotal − WHISPER_T (' + drvBeat + '), and lands behind the flight\'s own total consuming the echo and committing the attention — chip speaks, card silent, like the watched path (' + drvLnd + '); the contract tick routes the flight BEFORE the replay (the replay stays up while the crane flies — flip the order and the tape swallows the flight forever) (' + drvFly + '/' + drvRep + ' order=' + drvOrd + ')',
+        drvOwn === 1 && drvAdv === 1 && drvCap === 1 && drvLnd === 1 && drvBeat === 1 && drvFly === 1 && drvRep === 1 && drvOrd,
+        `own=${drvOwn} adv=${drvAdv} cap=${drvCap} land=${drvLnd} beat=${drvBeat} fly=${drvFly} rep=${drvRep} ord=${drvOrd}`)
     // (7) the story rides: ONE fully-watched flight is a glance everywhere
     // (every stop's hold is under two seconds BY DESIGN — dwell ≤ 1.0 s, and
     // a single viewing can't reach the line); TWO watched flights make every
