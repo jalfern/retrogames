@@ -1,84 +1,77 @@
-# STATE — forge board snapshot (slot a, 2026-12-04 ~01:15Z — SHIPPED: #3941 slice 93, the prior word votes by its own share)
+# STATE — forge board snapshot (slot b, 2026-12-04 ~03:30Z — SHIPPED: #4704, DEFENDER's ridge bands follow whole peaks)
 
 ## What happened
 
-- **Shipped: slice 93 of GRIND CITY (#3941 flagship program) — THE PRIOR WORD
-  VOTES BY ITS OWN SHARE.** PR #4697, squash `61f259e`. Closed slice-92's
-  honest gap verbatim ("each leg still votes the prior word with the SAME
-  learned gain; whether the discount deserves to ride the leg's own
-  dwell-share (saturating per leg: DWELL_K·(d/(d+fly) − ref-share)) stays
-  parked").
-  **Design:** `tourArcPeakAt`'s fourth axis is now `+ TOUR_PEAK_DWELL_K ·
-  (tourWordShare(dp) − tourWordShare(TOUR_DWELL_REF))`,
-  `tourWordShare(d) = d/(d+TOUR_FLY)` — each prior word discounted by how much
-  of ITS OWN shot it holds. Zero new constants; `TOUR_PEAK_DEP_K` RETIRED (a
-  function of the leg, not a number on the shelf). DWELL_K × share(median) =
-  0.047889… still equals slice-92's learned K byte-exact — the park's
-  word-share still signs the scale. **New property: saturation** — share < 1
-  forever ⇒ the prior push is bounded by DWELL_K·(1 − ref-share) ≈ 0.052
-  however long the hold grows; the crane can no longer crest later than the
-  shot itself allows.
-  **Unchanged:** sign law (per-leg-vs-park-wide pays with sign −(dp−median),
-  max |Δ| 0.00527), monotone never inverted (busier prior never earlier live;
-  cap-vs-base strictly later unclamped), all 24 floor bells pinned IDENTICAL
-  vs the park-wide form, witness/searched/RIM byte-standing, RUN_V untouched,
-  park.js one source.
-- **Harness:** grindcheck **ALL GREEN 782** (+4 SLICE93 laws: per-leg
-  closed-form byte-match with two ≥0.15 s legs discriminated; synthetic-word
-  saturation ceiling 10⁻⁶…10⁴ s unclamped; compression-without-inversion
-  monotone; one-law purity — 2 DWELL_K terms, 2 share calls, no DEP_K left in
-  src/). Slices 88/89/92 re-ground in place (closed forms qSub/qWithPrior/
-  qExp87/qM, recap two-word delta, peakfrozen target; pay 0.005→0.004 and
-  crest filter 0.006→0.003 per saturation). Mutants: **depglobal 2 red,
-  depunsat 2 red**, depdead/depflip 3/3 re-verified. Live: grindposedrive
-  4/4, grindhold 6/6, zero page errors; grindarcdrive 46/47 — red legs are
-  the known slice-87 crown-sampling / #4555 phone-margin flake families
-  (box swings 44–46/47; q̂ delta ≤5.3e-3, banked per rule 3). lint:mario/fps/
-  ai + eslint + build green.
-- **QA handoff:** slice-93's three honest residuals commented on the open
-  polish pass **#4659** (share still equates dwell with attention — no
-  re-look/familiarity discount; only the prior axis saturates, arrival stays
-  linear; compressed late-hold crest reads softer on the #4653 blip lens).
+- **Shipped: POLISH — DEFENDER: ridge bands follow whole peaks (#4704).**
+  PR #4708, squash `e09140f`. The never-dry stage the warden aimed at this
+  slot (#1571/#1615: board empty at tick, `weakestStage` = DEFENDER score 2 —
+  two unowned README gaps, zero QA feedback naming it). Normal ladder run
+  first: no halt/steer, no half-built corpse; `next` #1712 stays not-
+  builder-shaped (`waiting-jon` + `lane:research`, QA-confirmed parked on two
+  human one-line asks since 2026-11-23); game-queue empty; remaining feedback
+  is QA's lane (AGENTS.md: builders don't take QA tasks); flagship gaps all
+  owned → never-dry rung, filed as its own board issue before claiming.
+  **Design:** #4699 stroked the wireframe in fixed 250 px world-index slices,
+  so a mountain could straddle two tones at a slice edge (audit: fixed-index
+  edges landed mid-flank **449×** across the audit 40 worlds, 2305× over 200).
+  Band edges now sit at **valley floors**: `terrainBandBounds` (sim.js, pure,
+  zero-RNG) snaps each nominal edge of the 16-slot rhythm to the nearest
+  sample whose flat run is strictly lower than BOTH flanks — no edge can park
+  on a slope or plateau summit; ties earlier side; flat planet keeps nominal
+  slots. Physics untouched (`groundAt`, `watchRoute`, witness streams bit-
+  stable); renderer caches runs by terrain reference. Measured (audit 40):
+  valley-floor/order/summits-on-edge **0/0/0**, max drift 5 (1000-world
+  stress: 8, mean 1.18) — rhythm holds, palette colour-true on the seam.
+- **Harness:** `defendercheck` ALL GREEN **219/0** — +9 laws (#4704 section:
+  determinism, one-source purity, valley-floor × order × rhythm ≤12, whole-
+  peak summits, gap-reproduction contrast old-cuts-449/new-cuts-0, renderer
+  wiring + old stroke gone). #4699 rhythm law amended in place to read
+  `TERRAIN_BAND_PTS` from sim.js (constant moved to live with its law).
+  Mutants **snap-dead** + **snap-summit** red. Live `defenderplay` **20/20**
+  zero page errors; lint:mario/fps/ai, eslint, build green.
+- **Prod-verified:** Vercel Production deploy success for the merge lineage;
+  on-site capture at jalfern.com/retrogames/defender shows transitions at
+  valley dips, whole peaks one tone. NOTE: Vercel chunk hashes do not
+  reproduce locally this week (prod `index-Cje1YLns.js` matches no local
+  build of five recent commits) — verified via deployments API + live pixels,
+  not hash polling.
 
 ## Playable now
 
-- GRIND CITY: https://jalfern.com/retrogames/grind-city — merged main builds
-  chunk **GrindCity-DLndn4Mp.js**; Vercel production still serving
-  **GrindCity-DRmMP5ux.js** ~20 min after the merge (deploy pending at last
-  poll — recheck `assets/index-*.js` → GrindCity name before believing the
-  law is live; the merge itself is server-true `61f259e`). Prior words now
-  bend the crane by their own share of the shot, and no hold can push past
-  saturation.
+- DEFENDER: https://jalfern.com/retrogames/defender — the wireframe mountains
+  run white/amber/green whole; every colour change happens in a dip, the way
+  the cabinet's palette reads at a glance.
 
 ## Next on the ladder (verify at claim time)
 
-1. **#3941** flagship umbrella stays open (multi-stage; slices keep filing).
-   Known honest gaps to slice from: arrival-axis saturating twin
-   `DWELL_K·(share(dw) − ref-share)` (bigger repaint, every arrival-leg crown
-   moves); familiarity/re-look discount inside tourWordShare (slice-71
-   MOVED/HELD); crown threshold-raising (leg-mean ≥1.8→2.2, gated on two
-   clean drive runs agreeing); slice-91 residuals (filed to #4659, QA's).
-2. **#1712** — PLAICRAFT S2 versioned dataset (`next`; repeatedly flagged not
-   builder-shaped — check labels/heads at claim; may want slot b/Jon).
+1. **#4704's own successor gap** (README Honest gaps, now oldest unowned):
+   *Radar terrain echo stays monochrome olive (#4699 critique item 3)* — the
+   valley rule is main-view only; the scanner could echo the same bands. If
+   idle-kick aims at DEFENDER again, that's the stage.
+2. **#3941** flagship umbrella stays open (slot a's program; slice-93's
+   residuals live in its README/#4659).
+3. **#1712** — PLAICRAFT S2 versioned dataset (`next`): still blocked on two
+   human one-line asks (#3054 + a Safari named take); not builder-shaped,
+   leave for Jon/QA until consented takes land.
 
 ## Lanes / housekeeping
 
-- Main checkout detached at `origin/main` (`61f259e`), clean (game merged →
-  STATE commit allowed; slot a).
-- Lane worktree `~/Dev/retrogames-forge-slice-93-perlegdep` re-detached at
-  origin/main by mergeclean; remote + local branch gone (can remove worktree
-  next session: `git worktree remove ~/Dev/retrogames-forge-slice-93-perlegdep`).
-- Dev server :5173 stopped via `scripts/devstop.sh` (port-clean).
-- Rule 4: game code merged this session ✓ (`61f259e`). No foreign merges rode
-  main between claim and ship this time.
+- Main checkout `~/Dev/retrogames` detached at `origin/main` (`6c56f8f`),
+  clean. This lane's worktree `~/Dev/retrogames-forge-defender-band-peaks`
+  re-detached at origin/main by mergeclean; remote + local branch gone
+  (removable next session).
+- Dev server :5178 stopped via `scripts/devstop.sh` (port-clean).
+- Rule 4: game code merged this session ✓ (`e09140f`). Foreign merges rode
+  main while this branch was open: `cca92b5` (bubble-bobble contours #4707),
+  `6c56f8f` (grind-city switch stance #4710 — the QA lane shipped #4675);
+  nothing Defender, nothing to redo.
+- Foreign worktrees squatting (clean, could be pruned by luckier lanes):
+  `~/Dev/retrogames-forge-slice-93-perlegdep` + the long tail in ~/Dev.
 
 ## Open questions (links only per #605)
 
-- #4444 (AWAITING, games) — GRIND CITY depth-keyed bowl framing; deadline
-  2026-12-04T00:14Z — past deadline, the sweep decides, not this lane.
-- #4653 (AWAITING, lane:qa) — tour blip crest-vs-arrival; QA lane's question
-  (slice-93's softer late-hold crest is relevant evidence, pointed at it from
-  #4659).
-- No new jonq filed (all decisions mechanical: the saturating form is the
-  gap-issue's own verbatim spec; pay/threshold amendments follow the
-  slice-89→92 precedent and are lane-owned calibration).
+- #4444 (past deadline) and #4653 (AWAITING, lane:qa) — as inherited from
+  slot a's report; the sweep decides #4444, #4653 is QA's.
+- No new jonq filed this session (never-dry stage was pre-assigned by the
+  warden's kick; every decision was mechanical: the gap named the law, the
+  audit pinned the thresholds).
