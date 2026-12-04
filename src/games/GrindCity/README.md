@@ -5231,7 +5231,7 @@ Honest gaps left:
   two clean drive runs agreeing — the contention era is exactly why that gate
   exists.
 
-## Slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE (#3941, PR pending)
+## Slice 94 — THE BUSY CORNER SPEAKS IN ITS OWN SHARE (#3941, PR #4716)
 
 Slice-93's last honest gap, verbatim: "the arrival axis stays linear in dwell:
 if saturation is right for the prior word, `DWELL_K·(share(dw) − ref-share)`
@@ -5303,3 +5303,80 @@ Honest gaps left:
   deserves a smaller weight than the arrival (THPS2's beat waits for the
   arrival hold) is open: the current form says the symmetry IS the answer;
   a half-weight saturating twin would be a one-constant change if not.
+
+## Slice 95 — THE CHORD LIVES IN ITS RATIO (#3941, PR pending)
+
+Slice-94's first honest gap, verbatim: "the chord axis stays linear in length
+(`LEN_K·(wd/median − 1)`): a chord has no frame to fill, so the share function
+has no natural reading — if the saturation doctrine is right, the chord wants
+its own bounded transform (e.g. a sigmoid around the median) with its own
+justification". It lands, with a justification of the chord's own.
+
+`tourArcPeakAt`'s chord axis is now
+
+`+ TOUR_PEAK_LEN_K · tourChordSat(wd)`, `tourChordSat(wd) = (wd − median)/(wd + median)`
+
+— the canonical saturation of a RATIO. Where the word axes saturate because a
+word is a *share* of its shot (a share cannot pass 1), the chord reads a ratio,
+and ratios live on log scales: `(r−1)/(r+1) = tanh(½·ln r)` is the saturation
+odd in ln r. Its physics is RECIPROCAL SYMMETRY — a chord twice the median
+pushes the crown out by exactly what a chord half the median pulls home
+(±⅓·LEN_K, bit-exact at k ∈ {1.5, 2, 3, 10}). The linear ratio it replaces
+paid +0.097 at 2× against only −0.050 at ½×: doubling answered with twice the
+voice of halving, on an axis that is itself a fraction of a beat. Bounded at
+±1 — the beat can never move by a whole LEN_K however long the leg runs —
+sign-preserving, strictly monotone, compressing toward zero on BOTH sides
+(|sat| < |r−1| for every r > 0), and zero new constants: same LEN_K (still
+0.10), same park-learned median chord (25.1 m, recomputed at load). Near the
+median it runs at exactly ½ of slice-87's linear slope — the geometry of
+tanh'(0)·½ in log units, pinned byte-for-1e-6, not a fitted K.
+
+The repaint is the loudest of the program (the chord is the crown's dominant
+axis): seeds 0..23 × every fly leg, 88 of 96 pre-clamp sums shift, max |Δ|
+0.0644 — and the floors sleep through it anyway: the pinned set at MIN is
+IDENTICAL to slice-94's (compression lifts any sum by ≤ 0.0172 while every
+pinned margin sits ≥ 0.034 deep), every pinned leg reads exactly MIN through
+the module, and the adaptive crown stays real: 9 distinct crowns, clamped
+spread 0.085 ≥ 0.05. New live lesson: chord compression puts 16 seed-leg sums
+on the knife edge where the ARRIVAL twin's ≤0.0047 swing alone decides floor
+membership (2 legs per lease — one wakes below-median-word, one stands pinned
+because saturation holds a busy lift down); slice-94's floors law therefore
+keeps its HISTORICAL linear-chord baseline (it measured what slice 94 shipped),
+and slice 95 owns the knife edge in its own law, module agreement included.
+No linear dwell-or-chord ratio survives anywhere in the crown law — all three
+physical axes now saturate on their own bounded transforms.
+
+**Harness:** grindcheck ALL GREEN 799 (+7 SLICE95 laws: closed-form byte-match
+against the RAW reciprocal formula — not the helper, so an off-balance helper
+cannot hide in the closed form — plus synthetic 1.15×/0.87× per-leg apart
+response on unclamped legs; the helper's own law (zero at median, exact
+reciprocity k ∈ {1.5,2,3,10}, monotone, compressive both sides, |sat| < 1 for
+chords from a micrometre to a kilometre); median-tangent = LEN_K/(2·median)
+byte-for-1e-6 with live pay ≥0.03 (the chord stays the loudest axis); source
+purity (no `wd / TOUR_LEN_REF` in the peak line, helper body is the one-byte
+ratio, LEN_K unchanged); floors-conservation sat-vs-lin chord, identical pin
+set, max shift ≤0.07; the knife-edge law (exactly 16 straddles, module
+agrees); adaptive spread + recap byte-match on the ride's OWN chord and
+re-measured words). Slice-82/87/88/89/93/94 closed forms re-ground to the
+saturating chord in place; slice-94's floors law keeps its historical baseline
+with a named amendment comment. Mutants: `chordlin`, `chorddead`, `chordflip`,
+`chordunsat` (the SAME median tangent and symmetry written unbounded as
+½·ln — only the ceiling catches it), `chordasym` (off-balance denominator; the
+closed form's raw formula catches what a mutated helper would hide). RUN_V
+untouched: presentation-only; park.js stays the one source.
+
+Honest gaps left:
+- Familiarity/re-look discount inside `tourWordShare` (inherited from slice
+  93/71): a word the card already re-taught could saturate EARLIER.
+- Crown-threshold raising (drive back-load mean ≥1.8 → 2.2) remains gated on
+  two clean drive runs agreeing.
+- With both word axes saturating symmetrically, whether the PRIOR word still
+  deserves a smaller weight than the arrival (THPS2's beat waits for the
+  arrival hold) is open: the current form says the symmetry IS the answer;
+  a half-weight saturating twin would be a one-constant change if not.
+- All three axes now saturate; whether LEN_K itself wants recalibration at the
+  ½-tangent (the chord pays half what slice-87 calibrated at the median, but
+  still pays MORE than the word axes far out) — the drive mirror says the
+  back-load spread shrinks from 0.65 to ~0.33, comfortably above the ≥1.8
+  gate; raising LEN_K against the word axes is a taste call for the drive
+  runs, parked here honestly.
