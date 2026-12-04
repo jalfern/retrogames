@@ -5159,7 +5159,7 @@ Honest gaps left:
   two clean drive runs agreeing — the contention era is exactly why that gate
   exists.
 
-## Slice 93 — THE PRIOR WORD VOTES BY ITS OWN SHARE (#3941, PR #<n>)
+## Slice 93 — THE PRIOR WORD VOTES BY ITS OWN SHARE (#3941, PR #4697)
 
 Slice-92's last honest gap, verbatim: "each leg still votes the prior word with
 the SAME learned gain; whether the discount deserves to ride the leg's own
