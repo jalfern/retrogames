@@ -11800,9 +11800,9 @@ const WORDS62 = {
         ? { storeLost, loadDwell, dwellCredit, DWELL_CAP_MS }
         : await import('data:text/javascript;base64,' + Buffer.from(hb100).toString('base64'))
     const cab100 = MUT === 'resetnoisy'
-        ? cabRaw100.replace('resetWarn = \'\'\n                    habitStore = {}', 'resetWarn = true\n                    habitStore = {}')
+        ? cabRaw100.replace('resetWarn = \'\'\n                    resetEcho = \'\'\n                    habitStore = {}', 'resetWarn = true\n                    resetEcho = true\n                    habitStore = {}') // slice 102 re-ground: the guarded pair still falls together into chosen forgetting
         : MUT === 'doubleflash'
-            ? cabRaw100.replace('if (resetWarn && res) { res.amnesia = resetWarn; resetWarn = \'\' }', 'if (resetWarn && res) { res.amnesia = resetWarn }')
+            ? cabRaw100.replace('if (resetWarn && res) { res.amnesia = resetWarn; res.wreckage = resetEcho; resetWarn = \'\'; resetEcho = \'\' }', 'if (resetWarn && res) { res.amnesia = resetWarn; res.wreckage = resetEcho }')
             : MUT === 'flashgate'
                 ? cabRaw100.replace('{result.amnesia && <div data-q="amnesia-flash"', '{<!result.amnesia && <div data-q="amnesia-flash"')
                 : cabRaw100
@@ -12043,6 +12043,7 @@ const WORDS62 = {
         ['lowercase is not a name', '{"kerry":1', []],
         ['prose names nobody', 'THE PARK DIED: KERRY', []],
         ['two letters is a stub', '{"KE":1', []],
+        ['a quote without a colon is not a key', '{"AAA":"x","BBB"', ['AAA']],
         ['sixteen letters is not a word', '{"ABCDEFGHIJKLMNOP":1', []],
         ['a ledger never stutters', '{"AAA":1,"AAA":2,', ['AAA']],
     ]
