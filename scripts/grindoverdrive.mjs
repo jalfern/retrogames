@@ -21,6 +21,13 @@
 //     lands a flight;
 //   - the loop lock stayed shut through the whole ride (viewClock.hold — the
 //     rAF never ran a tick; the contract drove every one);
+//   - #3941 slice 105, the WHOLE whisper doctrine under drive: skip before
+//     the beat -> the card inherits and names; skip mid-beat -> nobody repeats
+//     it (amnesia yes, wreckage no); a run-start kill hands it back at the
+//     second door and the next flight re-boards the same names (beat fires
+//     again); once consumed, no flight re-arms and the card stays silent;
+//     salvage without a replay line mourns on a flightless first card
+//     (slice-104's honest gap, now a live leg);
 //   - zero page errors across every ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -41,6 +48,14 @@ const dwellCensus = () => page.evaluate(() => {
 const dwellStore = () => page.evaluate(() => {
     try { return Object.keys(JSON.parse(window.localStorage.getItem('grindcity.dwells.v1') || '{}')) } catch { return [] }
 })
+// #3941 slice 105 — the card's two grief lines, read as DOM (what the player
+// SEES, not just the state swap the node laws already legislate).
+const flashText = (q) => page.evaluate((qq) => {
+    const el = document.querySelector(`[data-q="${qq}"]`)
+    return el ? el.textContent : null
+}, q)
+const wreckage = () => flashText('wreckage-flash')
+const amnesia = () => flashText('amnesia-flash')
 
 // Fresh page: cold storages (the census/dwell stores must not ride over).
 async function cleanBoot() {
@@ -210,6 +225,166 @@ const f4end = await flight()
 r.check('O13 a boarded whisper beats mid-flight and lands consumed (chip speaks, card silent)',
     bell4 === 'replay' && beatMid && (await probe()).screen === 'over' && f4end.echo === '' && totSeeded > 0,
     `bell=${bell4} beatMid=${beatMid} echo=${JSON.stringify(f4end.echo)} tot=${totSeeded}`)
+
+// ── Rides 5-9 — #3941 slice 105: the WHOLE whisper doctrine, driven ────────
+// Slice 104 proved the five-path flow as node laws and one live leg (O13,
+// crane-says). The other doors were node-only. Here the same page, the same
+// closed loop lock and real Space keys walk every voice the doctrine has:
+// inherit on a before-beat skip, silence on a mid-beat skip, re-board after
+// the run-start kill, no phantom beat once consumed, and the flightless card
+// that names the dead when no line was worth re-flying.
+// A salvage page with a CLEAN slate: O13's landed flight wrote a dwell census,
+// and a surviving mirror would trade the whisper's `+N` tail for an exact
+// `IT HELD` count — the names, not the arithmetic, are what these legs law.
+async function seedWreckFresh() {
+    await page.evaluate(() => {
+        window.localStorage.clear()
+        window.localStorage.setItem('grindcity.habit.v2', '"KERRY":')
+        window.localStorage.setItem('grindcity.dwells.v1', '"TOE":')
+    })
+    await page.reload()
+    await waitForHook()
+}
+const waitOver = () => page.waitForFunction(() => window.__grindTest.state().screen === 'over', null, { timeout: 8000 }).catch(() => {})
+
+// Ride 5 — skip BEFORE the beat: the card inherits.
+await seedWreckFresh()
+const bell14 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+let pre14 = false
+if (bell14 === 'replay') {
+    const b14 = await driveThrough('replay')
+    if (b14.screen === 'flight') {
+        for (let k = 0; k < 300; k++) {
+            const f = await flight()
+            if (!f.on) break
+            if (!f.said && f.echo !== '' && f.t > 0.25 && f.t < f.totSec - 1.4) { pre14 = true; break }
+            await page.evaluate(() => window.__game.step({}, 12))
+        }
+        if (pre14) await page.keyboard.press('Space')   // slice-75 skip law, real key
+        await waitOver()
+    }
+}
+{
+    const w = await wreckage(), a = await amnesia(), f = await flight()
+    r.check('O14 skip BEFORE the beat hands the names back — the card inherits and mourns AND names',
+        bell14 === 'replay' && pre14 && (await probe()).screen === 'over' && f.on === false && f.echo === '' &&
+        !!w && w.includes('KERRY') && w.includes('TOE') && !!a,
+        `bell=${bell14} pre=${pre14} wreckage=${JSON.stringify(w)} amnesia=${!!a}`)
+}
+
+// Ride 6 — skip MID-BEAT: names glimpsed on the chip are never printed twice.
+await seedWreckFresh()
+const bell15 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+let mid15 = false
+if (bell15 === 'replay') {
+    const b15 = await driveThrough('replay')
+    if (b15.screen === 'flight') {
+        for (let k = 0; k < 400; k++) {
+            const f = await flight()
+            if (!f.on) break
+            if (f.said && f.t < f.totSec - 0.05) { mid15 = true; break }
+            await page.evaluate(() => window.__game.step({}, 12))
+        }
+        if (mid15) await page.keyboard.press('Space')
+        await waitOver()
+    }
+}
+{
+    const w = await wreckage(), a = await amnesia()
+    r.check('O15 skip MID-BEAT: the apology is due but the names stay withheld — a begun beat counts as spoken',
+        bell15 === 'replay' && mid15 && (await probe()).screen === 'over' && w === null && !!a,
+        `bell=${bell15} mid=${mid15} wreckage=${JSON.stringify(w)} amnesia=${!!a}`)
+}
+
+// Ride 7 — the SECOND door: a run-start kill hands the whisper back (no card
+// between), and the next replay-worthy flight re-boards the SAME names — the
+// beat fires mid-flight again, then lands consumed. Echoes compared as
+// strings: a mid-air skip banks partial dwells, so stop clocks may drift —
+// the NAMES are the doctrine, not the seconds.
+await seedWreckFresh()
+const bell16 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+let w16 = null, killed16 = false, reboarded16 = null, beat16 = false
+if (bell16 === 'replay') {
+    const b16 = await driveThrough('replay')
+    if (b16.screen === 'flight') {
+        for (let k = 0; k < 300; k++) {
+            const f = await flight()
+            if (!f.on) break
+            if (!f.said && f.echo !== '' && f.t > 0.25) { w16 = f.echo; break }
+            await page.evaluate(() => window.__game.step({}, 12))
+        }
+        if (w16 !== null) {
+            await page.evaluate(() => window.__grindTest.start())   // the line-1095 door
+            const fk = await flight()
+            killed16 = fk.on === false && (await probe()).screen === 'play'
+            const bell16b = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+            if (bell16b === 'replay') {
+                const b16b = await driveThrough('replay')
+                if (b16b.screen === 'flight') {
+                    const f2 = await flight()
+                    reboarded16 = f2.on ? f2.echo : null
+                    for (let k = 0; k < 400; k++) {
+                        const f = await flight()
+                        if (!f.on) break
+                        if (f.said && f.t < f.totSec - 0.05) { beat16 = true; break }
+                        await page.evaluate(() => window.__game.step({}, 12))
+                    }
+                    await driveThrough('flight', 2000)
+                }
+            }
+        }
+    }
+}
+{
+    const w = await wreckage()
+    r.check('O16 run-start kill is the second door: the whisper is handed back with NO card between and re-boards the next flight (same names, beat fires, lands consumed)',
+        bell16 === 'replay' && killed16 && w16 !== null && reboarded16 === w16 && beat16 &&
+        (await probe()).screen === 'over' && w === null,
+        `killed=${killed16} boarded=${JSON.stringify(reboarded16)} same=${reboarded16 === w16} beat=${beat16} cardWreckage=${JSON.stringify(w)}`)
+}
+
+// Ride 8 (same page — the whisper is CONSUMED now): nobody boards, no phantom
+// beat, silence at both voices.
+const bell17 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+let armedEmpty17 = false, phantom17 = false
+if (bell17 === 'replay') {
+    const b17 = await driveThrough('replay')
+    if (b17.screen === 'flight') {
+        const fa = await flight()
+        armedEmpty17 = fa.on && fa.echo === '' && !fa.said
+        for (let k = 0; k < 400; k++) {
+            const f = await flight()
+            if (!f.on) break
+            if (f.said && f.t < f.totSec - 0.05) phantom17 = true
+            await page.evaluate(() => window.__game.step({}, 12))
+        }
+        await driveThrough('flight', 2000)
+    }
+}
+{
+    const w = await wreckage()
+    r.check('O17 a consumed whisper never re-arms: the next flight boards empty, said flips only at landing, both voices stay silent',
+        armedEmpty17 && !phantom17 && (await probe()).screen === 'over' && w === null,
+        `armedEmpty=${armedEmpty17} phantom=${phantom17} cardWreckage=${JSON.stringify(w)}`)
+}
+
+// Ride 9 — no replay line, no flight: the slice-102 card mourns AND names
+// (slice-104's honest gap "first voice home, unproven live" closed).
+await seedWreckFresh()
+const bell18raw = await driveToBell(['S'])
+let v18 = [bell18raw]
+if (bell18raw === 'replay') {
+    const b18 = await driveThrough('replay', 2000)
+    v18 = b18.visited
+}
+await waitOver()
+{
+    const s = await probe(), w = await wreckage(), a = await amnesia(), f = await flight()
+    r.check('O18 salvage without a replay line: the flightless first card mourns and names on the slice-102 path',
+        s.screen === 'over' && !v18.includes('flight') && f.on === false &&
+        !!w && w.includes('KERRY') && w.includes('TOE') && !!a,
+        `visited=${v18.join('>')} wreckage=${JSON.stringify(w)} amnesia=${!!a}`)
+}
 
 r.check('O12 zero page errors across every ride', errors.length === 0, errors.slice(0, 3).join(' | '))
 
