@@ -263,22 +263,74 @@ const AsteroidsGame = () => {
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, gs.width, gs.height)
 
-            ctx.strokeStyle = '#ffffff'
+            // #4785 art pass — the cabinet's wireframe re-read in a cool
+            // steel-blue ink, not raw white: one tint, two weights, so the
+            // ship, rocks and saucers read as one family instead of three
+            // different thin strokes. Draw-time only.
+            const INK = '#cfe3ff'
+            const INK_BRIGHT = '#eaf6ff'
+
+            // Subtle starfield — deterministic per run seed (never sim state),
+            // so the field reads as space, not flat black.
+            const starRng = (() => { let s = (gs.seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
+            for (let i = 0; i < 26; i++) {
+                const sx = starRng() * gs.width
+                const sy = starRng() * gs.height
+                const tw = 0.7 + 0.3 * Math.sin(gs.tickN / 16 + i * 1.7)
+                ctx.fillStyle = `rgba(214,232,255,${0.22 + 0.18 * tw})`
+                ctx.fillRect(sx, sy, 1.6, 1.6)
+            }
+
+            // Edge vignette — a hint of depth at the frame border.
+            const vg = ctx.createRadialGradient(gs.width / 2, gs.height / 2, Math.min(gs.width, gs.height) * 0.45, gs.width / 2, gs.height / 2, Math.max(gs.width, gs.height) * 0.72)
+            vg.addColorStop(0, 'rgba(0,0,0,0)')
+            vg.addColorStop(1, 'rgba(0,0,0,0.42)')
+            ctx.fillStyle = vg
+            ctx.fillRect(0, 0, gs.width, gs.height)
+
+            ctx.strokeStyle = INK
             ctx.lineWidth = 1.5
 
             // Draw Ship (hidden while dark; blinks through the respawn grace)
             const invulnBlink = gs.tickN < gs.invulnUntil && Math.floor(gs.tickN / 6) % 2 === 0
             if (gs.respawnAt < 0 && gs.tickN >= gs.hyperUntil && !invulnBlink) {
+                // #4785 — inner fill + bright nose + flickering engine.
+                // Engine glow rides the same thrust signal the sim already
+                // fires (thruster particles live near the tail); no sim change.
+                const tailX = gs.ship.x - Math.cos(gs.ship.angle) * 20
+                const tailY = gs.ship.y - Math.sin(gs.ship.angle) * 20
+                const thrusting = gs.particles.some(p => Math.abs(p.x - tailX) < 14 && Math.abs(p.y - tailY) < 14)
                 ctx.save()
                 ctx.translate(gs.ship.x, gs.ship.y)
                 ctx.rotate(gs.ship.angle)
+                // Flame (draw first, so the hull sits on top)
+                if (thrusting) {
+                    const flick = 0.55 + 0.35 * Math.sin(gs.tickN * 0.9) + (Math.floor(gs.tickN / 3) % 2) * 0.18
+                    ctx.fillStyle = `rgba(255,190,90,${Math.min(0.95, flick)})`
+                    ctx.beginPath()
+                    ctx.moveTo(-9, -4.5)
+                    ctx.lineTo(-9 - 11 - flick * 4, 0)
+                    ctx.lineTo(-9, 4.5)
+                    ctx.closePath()
+                    ctx.fill()
+                }
                 ctx.beginPath()
                 SHIP_HULL.forEach(([hx, hy], i) => {
                     if (i === 0) ctx.moveTo(hx, hy)
                     else ctx.lineTo(hx, hy)
                 })
                 ctx.closePath()
+                ctx.fillStyle = 'rgba(150,205,255,0.14)'
+                ctx.fill()
+                ctx.strokeStyle = INK_BRIGHT
+                ctx.lineWidth = 2.2
                 ctx.stroke()
+                // Cockpit hot-spot at the nose — a tiny white dot that
+                // reads at a glance.
+                ctx.fillStyle = '#ffffff'
+                ctx.beginPath()
+                ctx.arc(14, 0, 2.4, 0, Math.PI * 2)
+                ctx.fill()
                 ctx.restore()
             }
 
@@ -297,6 +349,8 @@ const AsteroidsGame = () => {
                     else ctx.lineTo(v.x, v.y)
                 })
                 ctx.closePath()
+                ctx.strokeStyle = INK
+                ctx.lineWidth = a.size >= 30 ? 2.4 : a.size >= 20 ? 1.9 : 1.6
                 ctx.stroke()
                 ctx.restore()
             })
@@ -311,6 +365,8 @@ const AsteroidsGame = () => {
                 // The frame never dims below the shipped look.
                 const m = saucerTell(s)
                 ctx.save()
+                ctx.strokeStyle = INK
+                ctx.lineWidth = 1.8
                 ctx.translate(s.x, s.y)
                 for (let pass = 0; pass < 3; pass++) {
                     if (pass === 1 && m <= 0) break
@@ -331,14 +387,15 @@ const AsteroidsGame = () => {
             })
 
             // Draw Bullets
-            ctx.fillStyle = '#ffffff'
+            ctx.fillStyle = '#eaf6ff'
             gs.bullets.forEach(b => {
-                ctx.fillRect(b.x - 1, b.y - 1, 3, 3)
+                ctx.fillRect(b.x - 1.5, b.y - 1.5, 3, 3)
             })
 
             // Draw Particles
             gs.particles.forEach(p => {
                 ctx.globalAlpha = p.life
+                ctx.fillStyle = 'rgba(255,220,150,0.9)'
                 ctx.fillRect(p.x, p.y, 2, 2)
                 ctx.globalAlpha = 1.0
             })
