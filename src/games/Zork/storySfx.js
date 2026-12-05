@@ -67,6 +67,16 @@ export const STORY_SFX_LAWS = [
   // leaving Cellar and dropping back in is a new arrival while every look,
   // move and curse in the same dark stays silent.
   { id: 'drip', room: /^cellar$/i, steady: true, key: m => m[0] },
+  // "Land of Shadow" — ZORK III's nemesis lands (#4941). The score mystery of
+  // the sequels lives here (the trilogy's first +1 on the shipped zork3.z3 rides
+  // the random figure-appearance event, proven by three seeded walks — a random
+  // event cannot ride a route, so the LAW answers the ROOM instead): the band's
+  // room column names Land of Shadow every visit, and the hush arrives with it,
+  // silent while the shadows hold, a new arrival on return. Five commands from
+  // the first prompt reach it (`take lamp, turn on lamp, s, w, sw` — pinned on
+  // the shipped ROM in zorkstatuscheck); when the figure does show, the chime
+  // law (#4886, title-agnostic) rings the point with it.
+  { id: 'shadow', room: /^land of shadow$/i, steady: true, key: m => m[0] },
 ]
 
 export function createStorySfx() {

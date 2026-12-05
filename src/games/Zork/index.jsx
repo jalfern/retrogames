@@ -92,6 +92,13 @@ function playStorySfx(id) {
     audioController.playTone(61.74, 1.8, 'sine', 0.03)
     audioController.playSweep(1244.5, 330, 0.05, 'sine', 0.04, null, 0.25)
     audioController.playSweep(987.77, 246.94, 0.06, 'sine', 0.03, null, 0.95)
+  } else if (id === 'shadow') {
+    // Land of Shadow (#4941): the hush of arrival in the nemesis lands — a
+    // breathless noise over a floor-level sub-bass, and a faint thin whistle
+    // sinking slowly, as if something far off heard you and drew breath.
+    audioController.playTone(43.65, 2.4, 'sine', 0.028)
+    audioController.playNoise(1.1, 0.02)
+    audioController.playSweep(830.61, 587.33, 1.8, 'sine', 0.008, null, 0.35)
   }
 }
 
