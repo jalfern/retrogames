@@ -224,4 +224,72 @@ rs.invalidate()
 r.check('sfx: after invalidate the steady law answers the next dark arrival',
   rs.prompt(GRUE).join(',') === 'grue')
 
+// #4889 item 3 — the status-band flash law. The band acknowledged a room
+// change on the original machine with a hard reverse-video blink; ours repainted
+// per READ and said nothing. roomFlash.js is that law, diffing the ROOM column
+// at the prompt boundary; this section drives it against the real ROM through
+// the real adapter: silent at the first paint, flashing on a real move, and
+// still on everything the room column does NOT carry.
+//
+// Red proofs (each pin falls alone on its named mutant):
+//   • flash on ANY band change → 'a quiet look in the same room stays still'
+//     and 'a score moving in place stays still' fall (the band repaints every
+//     READ — turns advance even when nothing moved);
+//   • flash on the first paint → 'the first band is a silent anchor' falls;
+//   • re-anchor on an unreadable band → 'a garbage band declines without
+//     moving the anchor' falls (the next real-room band then "changes");
+//   • no invalidate on reload → 'after invalidate a reloaded room is silent'
+//     falls.
+const { createRoomFlash, roomOfBand } = await import('../src/games/Zork/roomFlash.js')
+
+r.check('flash: the room column parses out of a finished band',
+  roomOfBand(' West of House                                                   Score: 0  Turns: 3') === 'West of House' &&
+  roomOfBand('Inside the Barrow                                                 Time: 12:04 AM') === 'Inside the Barrow' &&
+  roomOfBand('no token here') === null,
+  JSON.stringify(roomOfBand(' West of House                                          Score: 0  Turns: 3')))
+
+// zork1: first paint silent, then "n" crosses into North of House — flash.
+const f1 = boot(TALES[0])
+await wait(140)
+const fl = createRoomFlash()
+const f1band0 = f1.st.bands[f1.st.bands.length - 1] || ''
+r.check('flash: the first band is a silent anchor', fl.prompt(f1band0) === false, JSON.stringify(f1band0))
+await send(f1.st, f1.vm, 'n')
+r.check('flash: a real move flashes ("n" → North of House)',
+  fl.prompt(f1.st.bands[f1.st.bands.length - 1]) === true,
+  JSON.stringify(f1.st.bands[f1.st.bands.length - 1]))
+r.check('flash: the same room twice is still',
+  fl.prompt(f1.st.bands[f1.st.bands.length - 1]) === false)
+
+// zork3: "look" repaints the band (turns advance) inside Endless Stair — the
+// room column did not move, so the band stays still. This is the pin a
+// "flash on any band change" mutant fails first.
+const f3 = boot(TALES[2])
+await wait(140)
+const fl3 = createRoomFlash()
+fl3.prompt(f3.st.bands[f3.st.bands.length - 1])
+await send(f3.st, f3.vm, 'look')
+r.check('flash: a quiet look in the same room stays still',
+  fl3.prompt(f3.st.bands[f3.st.bands.length - 1]) === false,
+  JSON.stringify(f3.st.bands[f3.st.bands.length - 1]))
+
+// Score-only shapes (synthetic, the chime section's own idiom): the score is
+// the chime's column; the band blinks for the ROOM alone.
+const PAD = '                                                     '
+const fl2 = createRoomFlash()
+fl2.prompt(` West of House${PAD}Score: 0  Turns: 5`)
+r.check('flash: a score moving in place stays still',
+  fl2.prompt(` West of House${PAD}Score: 5  Turns: 6`) === false)
+r.check('flash: a garbage band declines without moving the anchor',
+  fl2.prompt('the machine stuttered') === false &&
+  fl2.prompt(` West of House${PAD}Score: 5  Turns: 7`) === false &&
+  fl2.prompt(` North of House${PAD}Score: 5  Turns: 8`) === true)
+fl2.invalidate()
+// The reload shape: RESTART drops the player back at West of House while the
+// anchor still holds North of House — the reloaded band must anchor silently,
+// not flash as if the player had just walked backwards.
+r.check('flash: after invalidate a reloaded room is silent, then real',
+  fl2.prompt(` West of House${PAD}Score: 0  Turns: 1`) === false &&
+  fl2.prompt(` North of House${PAD}Score: 0  Turns: 2`) === true)
+
 r.exit()
