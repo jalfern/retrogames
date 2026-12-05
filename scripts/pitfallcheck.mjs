@@ -26,12 +26,14 @@
 //     ladder within reach-but-not-lined-up lights a column and says LINE UP;
 //     the 15px grab law itself is untouched);
 //
-// `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants sixteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
-// cave, width-coupled gangs, mercy; #4915/#4921 — and the four cavern laws —
-// floor-open, swim entry, route honesty, cave stagger; #4930); each MUST turn
-// this file red. Commit before running mutants (plant() rewrites tracked files —
-// mutateguard, #2047).
+// cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
+// floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
+// both ways; #4943 — and the death-reset at the landing and the eased
+// squash; #4951);
+// each MUST turn this file red. Commit before running mutants (plant()
+// rewrites tracked files — mutateguard, #2047).
 //
 //   npm run dev            (slot port; DEV_PORT is read)
 //   npm run pitfallcheck
@@ -677,6 +679,109 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check('#4943 the tier boundary is real: a <=240px stream carries the same no-back stroke across alive',
             !carry.deepFlag && carry.swam && !carry.dead && carry.x >= carry.right && carry.lives === 3,
             JSON.stringify(carry))
+
+        // #4951 — landing fairness, verified and pinned: the drop lands x=80,
+        // >=160px west of every pool (pool left >= 240), and dead ticks return
+        // before the croc pre-pass — so the spawn-stagger reset killPlayer
+        // plants at the death tick is frozen across the flash and still fresh
+        // at the landing, west handhold surfaced. The mutant (reset off) makes
+        // the drop read the stale sinking phases.
+        const land = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            T.warpScreen(3)
+            let s = g.state()
+            const left = s.pool.left
+            let deadSeen = false
+            for (let i = 0; i < 400; i++) {
+                T.setCrocPhase(0, 120); T.setCrocPhase(1, 120) // drown in open water
+                g.step({ right: true }); s = g.state()
+                if (s.pstate === 'dead') { deadSeen = true; break }
+            }
+            let drop = null
+            for (let i = 0; i < 150 && !drop; i++) {
+                g.step({}); s = g.state()
+                if (s.pstate === 'jump') drop = { x: s.x, y: s.y, phases: s.crocPhases.slice() }
+            }
+            return { deadSeen, left, drop }
+        })
+        const spawnStag = land.drop ? land.drop.phases.map((_, k) => Math.round((k * 180) / land.drop.phases.length) % 180) : null
+        r.check('#4951 respawn lands upstream on the bank — the drop sits >=160px west of the pool line',
+            land.deadSeen && !!land.drop && land.drop.x === 80 && land.left - land.drop.x >= 160,
+            JSON.stringify(land))
+        r.check('#4951 the gang is fresh at the landing — spawn stagger from its top, the west back surfaced',
+            !!land.drop && JSON.stringify(land.drop.phases) === JSON.stringify(spawnStag) && land.drop.phases[0] < 110,
+            JSON.stringify({ ph: land.drop && land.drop.phases, want: spawnStag }))
+
+        // #4951 — the boarding squash eases: full depth at the landing and
+        // decaying tick-by-tick to nothing within twelve (the field drives the
+        // eased render; the source law below pins the curve).
+        const weight = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            T.warpScreen(3)
+            let s = g.state()
+            for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 5) // surfaced gang at the bank
+            for (let i = 0; i < 200 && !s.riding; i++) { for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 5); g.step({ right: true }); s = g.state() }
+            const atBoard = Math.max(...s.crocSquash)
+            const trace = []
+            for (let i = 0; i < 14; i++) {
+                g.step({}); s = g.state()
+                trace.push(Math.max(...s.crocSquash))
+                if (trace[trace.length - 1] === 0) break
+            }
+            return { riding: s.riding, atBoard, trace, gone: trace[trace.length - 1] === 0 }
+        })
+        r.check('#4951 boarding squash: full depth at the landing, eased down to zero within 12 ticks',
+            weight.riding && weight.atBoard >= 8 && weight.gone && weight.trace.length <= 12 &&
+            weight.trace.every((q, k) => k === 0 || q <= weight.trace[k - 1]),
+            JSON.stringify(weight))
+
+        // #4951 — a sunk croc's ring is the ONLY read: sample it through draw's
+        // own letterbox math (the ladder-check pattern) and prove the bright
+        // wide stroke actually paints, not just exists in source.
+        await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0); T.warpScreen(3)
+            T.setCrocPhase(0, 150) // submerged: rings only
+        })
+        await sleep(120)
+        const ring = await page.evaluate(() => {
+            const c = document.querySelector('canvas')
+            const ctx = c.getContext('2d')
+            const dpr = window.devicePixelRatio || 1
+            const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+            const tx = (c.width / dpr - 800 * sc) / 2
+            const ty = (c.height / dpr - 600 * sc) / 2
+            const cx = window.__game.state().crocXs[0]
+            let hits = 0
+            for (let wx = cx - 34; wx <= cx + 34; wx += 1) {
+                for (let wy = 454; wy <= 470; wy += 1) {
+                    const x = Math.round((tx + wx * sc) * dpr)
+                    const y = Math.round((ty + wy * sc) * dpr)
+                    const p = ctx.getImageData(x, y, 1, 1).data
+                    if (Math.abs(p[0] - 0x6C) <= 24 && Math.abs(p[1] - 0x9C) <= 24 && Math.abs(p[2] - 0xC4) <= 16) hits++
+                }
+            }
+            return { cx, hits }
+        })
+        r.check('#4951 a sunk croc paints bright wide ripple rings — sampled through the letterbox, not asserted',
+            ring.hits >= 8, JSON.stringify(ring))
+
+        const src4951 = readFileSync(GAME_FILE, 'utf8')
+        r.check('#4951 the deep sink keeps a struggle-bob and the water closes over it (dark mouth, thick ring, 3px bubbles)',
+            src4951.includes('const bob = deepSink && sinkOff > 0') &&
+            src4951.includes('rgba(16,42,62,0.5)') &&
+            src4951.includes("ctx.strokeStyle = sinkOff > 13 ? '#C8E0F0' : '#9FC4DC'"), 'source')
+        r.check('#4951 the drown cue climbs and shortens, its bubble tail delayed under the death motif (never the old masking rumble)',
+            src4951.includes('playFilteredNoise(0.28, 0.09, 340, 0.04)') &&
+            src4951.includes("playSweep(200, 70, 0.22, 'sine', 0.09, null, 0.08)") &&
+            !src4951.includes('playSweep(180, 55, 0.4,'), 'source')
+        r.check('#4951 the boarding squash is an eased q^2 spring, not one flat held frame',
+            src4951.includes('const q = obj.squash / 10') && src4951.includes('const ease = q * q') &&
+            !src4951.includes('ctx.scale(1.12, 0.78)'), 'source')
+        r.check('#4951 the attract takes a half-step back at a deep bank — the wait has a shape',
+            src4951.includes('if (player.x > river.left - 26) keys.ArrowLeft = true'), 'source')
     }
 
     await page.evaluate(() => window.__game.reset(0))
@@ -981,6 +1086,14 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const deep = width >= DEEP_WIDTH',
             'const deep = width >= 0'],
+        ['#4951 the sink that kills you is still there at the drop: no spawn-stagger reset on death',
+            GAME_FILE,
+            "if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }",
+            "if (o.type === 'croc') { o.squash = 0 }"],
+        ['#4951 the squash goes flat again: a held hard frame instead of the q^2 spring',
+            GAME_FILE,
+            'const ease = q * q',
+            'const ease = 1'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
