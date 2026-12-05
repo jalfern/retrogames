@@ -1,4 +1,4 @@
-// shadowcrawl — #3941 slices 105–106, 108: the skate's shadow, audited IN MOTION.
+// shadowcrawl — #3941 slices 105–106, 108–109: the skate's shadow, audited IN MOTION.
 // The QA pass (#4659) judged shadow quality from stills; its honest gap said
 // "shadow-edge crawl under skate is judged from stills only (no motion audit)".
 // Stills can't see crawl: texel-snap flicker is temporal — the shadow geometry
@@ -29,18 +29,27 @@
 //      a rig silhouette. A new drive leg ollies into a held Indy grab (real
 //      A presses) and measures rider-luma pixels OUTSIDE the mask every
 //      grab-pose frame — the bleed slice 106 admitted (limbs far out of the
-//      column at the widest pose). FH4 (the coverage LAW) ships as INFO
-//      this slice: see the FH4 note — the airborne camera needs render-
-//      anchored projections before the law can be honest.
+//      column at the widest pose).
+//   6. slice 109: the views became RENDER-ANCHORED — feet()/rigBody() now
+//      hand back projections stamped right after renderer.render, the exact
+//      matrices (camera + bone chain) that produced the pixels the readback
+//      sees. The mask-shift compensation slice 108 needed to fake this is
+//      demoted to a desk A/B knob (SC_SHIFT_MASK=1 restores it), the grab
+//      window moved so the station's gold letter (park.js LETTERS A @ x5,
+//      z13) never enters the bleed box. The ground-domain cleanliness these
+//      fixes achieve stands as the new LAW FH5; FH4 (grab-pose coverage) is
+//      measured INFO with a specific, named residue (side-cam limb tips).
 //
-// Laws (slice 108 final set): SC1 sample length, FH1 hook sanity (red-proved
+// Laws (slice 109 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
 // point), FH3 shadow-field band (red-proved by masking the shadow away —
-// shareMed hits 0), SC3 zero page errors. FH2 "column runs cold" was retired
+// shareMed hits 0), FH5 ground-domain leak (red-proved by stubbing the
+// letterPts subtraction — the SKATE glyphs flood the count back to ~290px),
+// SC3 zero page errors. FH2 "column runs cold" was retired
 // by its own proof — see its note below; column temperature is INFO.
-// FH4 (silhouette coverage at the grab pose) ships as MACHINERY + INFO this
-// slice — the airborne camera domain needs render-anchored projections first;
-// see the FH4 note block at the verdict for the full desk trail.
+// FH4 (silhouette coverage at the grab pose) ships as measured INFO: the
+// three premises slice 108 named are closed this slice, and the residue is
+// specific (side-cam limb-tip geometry) — see the FH4 note at the verdict.
 //
 // Advisory by design (rule 6): a measured audit with recorded numbers, run at
 // the desk with `npm run shadowcrawl`. FH3's ceilings are calibrated at the
@@ -91,7 +100,16 @@ const MIN_SHARE = +(process.env.SC_MIN_SHARE || 0.002)  //  shareMed ~0.006, col
 // the column already covers the body, so cruise leak is the floor of truth.
 const RH = +(process.env.SC_RH || 130)
 const SH = +(process.env.SC_SH || 0.38)
-const NG = +(process.env.SC_GRAB_FRAMES || 18)
+const NG = +(process.env.SC_GRAB_FRAMES || 14)
+// slice 109 — SHIFT demotes slice 108's mask-shift compensation to a desk A/B
+// knob: the views are RENDER-ANCHORED now (the stamp rides the frame whose
+// pixels the readback sees), so masks need no translation to land on the
+// rider. SC_SHIFT_MASK=1 restores the old live-camera compensation for the
+// comparison run (desk: old shift ≈ current ground flow — close but frame-off
+// by exactly the air-cam delta this slice removes).
+const SHIFT = process.env.SC_SHIFT_MASK === '1'
+// FH4_MAX — retired knob (slice 109's FH4 stayed INFO; the coverage ceiling
+// returns with slice 110's limb-tip fix).
 // MOT — the flow-mismatch floor of the leak count (see leakOf): must sit
 // above the texel-crawl + parallax noise of static gold features and below
 // the skin-vs-concrete step (~70). SC_MOT for the desk scan.
@@ -106,7 +124,7 @@ const ALIGN_MAX = +(process.env.SC_ALIGN_MAX || 240)
 const DBG = process.env.SC_DEBUG_SEG === '1'
 const DG = process.env.SC_DEBUG_G === '1'
 
-const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG, SC_DUMP }) => new Promise((resolve) => {
+const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SC_DUMP }) => new Promise((resolve) => {
     // the DEV contract wraps canvas() into frame() (dataURL) — too heavy per
     // frame; the live GL context comes off the page's canvas element instead.
     const c = document.querySelector('canvas')
@@ -248,22 +266,69 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
     // to the camera, slides across the ground, and mismatches hard (skin
     // ~167 vs concrete ~95 at the lite tier). MOT absorbs the crawl + the
     // few-pixel parallax of near-ground plate edges.
-    const leakOf = (a, b, dx, dy, maskFn, win) => {
+    // slice 109 — brightness equalisation for the airborne domain. The action
+    // cam widens fov frame-to-frame (96→106 through the pullback + the pinch),
+    // which modulates EVERY pixel's luma between drawn pairs; the raw MOT diff
+    // then reads that global shift as motion and floods the count with static
+    // gold letters (~700–2400px desk trail). Fix: before any per-pixel test,
+    // fit the pair's brightness ratio r (median lum(b)/lum(a) over aligned,
+    // NON-chromatic pixels — the concrete) and compare lum(b) against r·lum(a).
+    // Static features then diff at texel noise whatever the light does, and a
+    // rider pixel (skin ~167 over r-scaled concrete ~110) still mismatches hard.
+    // Returns null on a fresh pair (no previous frame).
+    const brightR = (a, b, dx, dy) => {
+        if (!a || !b) return null
+        const rs = []
+        for (let y = 0; y < H; y += 4) {
+            const yb = y - dy
+            if (yb < 0 || yb >= H) continue
+            for (let x = 0; x < W; x += 4) {
+                const xb = x - dx
+                if (xb < 0 || xb >= W) continue
+                const i = (y * W + x) * 4, j = (yb * W + xb) * 4
+                const r = b[i], g = b[i + 1], bb = b[i + 2]
+                const mx = Math.max(r, g, bb)
+                if (mx <= 40 || (mx - Math.min(r, g, bb)) / mx > 0.2) continue   // chromatic: features, not concrete
+                const la = lumOf(a, j)
+                if (la < 40) continue
+                rs.push(lumOf(b, i) / la)
+            }
+        }
+        if (rs.length < 60) return null
+        rs.sort((p, q) => p - q)
+        const r = rs[Math.floor(rs.length / 2)]
+        return r > 0.4 && r < 2.5 ? r : null
+    }
+    // slice 109 — letter footprints in region px: the gold SKATE glyphs come
+    // back projected through the SAME rendered frame the readback sees (game
+    // letterPts stamp); the leak count skips pixels inside their disks, so the
+    // signage that shares the rider palette can never masquerade as bleed.
+    const letterPx = () => {
+        const L = window.__grindTest.letterPts()
+        const out = []
+        for (const q of L) {
+            if (!q) continue
+            const p = n2p(q)
+            out.push([p[0], p[1], q[2] * c.width / 2 + 3])
+        }
+        return out.length ? out : null
+    }
+    const leakOf = (a, b, dx, dy, maskFn, win, r, L) => {
         let n = 0, sx = 0, sy = 0
         let [wx0, wx1, wy0, wy1] = win || [-Infinity, Infinity, -Infinity, Infinity]
-        if (win && a && b && dx !== 0 && dy !== 0) {
-            // Airborne fix (desk dump, slice 108): the pixel pair is one
-            // RENDERED frame apart while feet()/rigBody() project through the
-            // LIVE camera — mid-pullback the live view sits ahead of the
-            // rendered one, so both masks land ~a flow-shift in FRONT of the
-            // drawn rider (capsules covered ground, leakSil ≡ leakCol). The
-            // rendered→live camera delta tracks the ground flow itself, so
-            // shift the mask window and every mask test along (dx,dy): the
-            // column/capsule geometry then lands where the pixels actually
-            // drew the rider (desk: drop 0% → measured).
+        if (SHIFT && win && a && b && dx !== 0 && dy !== 0) {
+            // A/B knob only since slice 109: slice 108's airborne workaround —
+            // the views projected LIVE matrices while readPixels saw the last
+            // RENDERED frame, so mid-pullback both masks landed ~a flow-shift
+            // in front of the drawn rider (capsules covered ground, leakSil ≡
+            // leakCol); shifting the window and every mask test along (dx,dy)
+            // faked the truth (desk: drop 0% → measured). The game now STAMPS
+            // the projections right after renderer.render, so masks are
+            // pixel-true to the pixels they mask and this clause is off by
+            // default — keep SC_SHIFT_MASK=1 to replay the old behaviour.
             wx0 += dx; wx1 += dx; wy0 += dy; wy1 += dy
         }
-        const mdx = win && a ? dx : 0, mdy = win && a ? dy : 0
+        const mdx = SHIFT && win && a ? dx : 0, mdy = SHIFT && win && a ? dy : 0
         const mk = maskFn ? ((x, y) => maskFn(x - mdx, y - mdy)) : null
         for (let y = 0; y < H; y++) {
             if (y < wy0 || y > wy1) continue
@@ -271,11 +336,19 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
             for (let x = 0; x < W; x++) {
                 if (x < wx0 || x > wx1) continue
                 if (mk && mk(x, y)) continue
+                if (L) {
+                    let onGlyph = false
+                    for (let k = 0; k < L.length; k++) {
+                        const q = L[k], ddx = x - q[0], ddy = y - q[1]
+                        if (ddx * ddx + ddy * ddy <= q[2] * q[2]) { onGlyph = true; break }
+                    }
+                    if (onGlyph) continue
+                }
                 const xb = x - dx
                 if (xb < 0 || xb >= W || yb < 0 || yb >= H) continue
                 const i = (y * W + x) * 4
                 if (!riderish(b, i)) continue
-                if (Math.abs(lumOf(b, i) - lumOf(a, (yb * W + xb) * 4)) <= MOT) continue
+                if (Math.abs(lumOf(b, i) - (r || 1) * lumOf(a, (yb * W + xb) * 4)) <= MOT) continue
                 n++; sx += x; sy += y
             }
         }
@@ -293,6 +366,63 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
             if (tot < bs) { bs = tot; bx = dx; by = dy }
         }
         return [bx, by, bs]
+    }
+    // ── slice 109: similarity alignment for the AIRBORNE pair domain ───────
+    // The action cam widens ~1–2° fov per drawn frame through the pullback
+    // (stamped feet().fov), so the view SCALES about the frame centre between
+    // pairs — pure translation cannot fit it (desk: ground residual ~44–46 at
+    // grab vs ~14 at cruise), and every hard edge in the park then reads as
+    // motion the flow clause cannot honour. Undo the scale analytically
+    // (s = tan(fovA/2)/tan(fovB/2) about the canvas centre — the same lens
+    // math the render used) and search only the small residual translation;
+    // warpA then hands back frame a resampled into frame b's view, so the
+    // flow clause (a-pixel under b-pixel) is honest again at the pose.
+    const warpA = (a, tx, ty, s) => {
+        const out = new Uint8Array(W * H * 4)
+        const cx0 = c.width / 2, cy0 = c.height / 2
+        for (let y = 0; y < H; y++) {
+            const gy = y + RY0
+            for (let x = 0; x < W; x++) {
+                const gx = x + RX
+                const sxp = Math.round((gx - cx0 - tx) / s + cx0) - RX
+                const syp = Math.round((gy - cy0 - ty) / s + cy0) - RY0
+                const o = (y * W + x) * 4
+                if (sxp < 0 || sxp >= W || syp < 0 || syp >= H) continue
+                const j = (syp * W + sxp) * 4
+                out[o] = a[j]; out[o + 1] = a[j + 1]; out[o + 2] = a[j + 2]; out[o + 3] = 255
+            }
+        }
+        return out
+    }
+    const simAlign = (a, b, fA, fB, mask) => {
+        if (!(fA > 1 && fB > 1)) return null
+        const s = Math.tan(fA * Math.PI / 360) / Math.tan(fB * Math.PI / 360)
+        if (s < 0.9 || s > 1.1) return null
+        const cx0 = c.width / 2, cy0 = c.height / 2
+        const score = (tx, ty) => {
+            let tot = 0, n = 0
+            for (let y = 0; y < H; y += 2) {
+                const gy = y + RY0
+                for (let x = 0; x < W; x += 2) {
+                    if (mask && mask(x, y)) continue
+                    const gx = x + RX
+                    const sxp = Math.round((gx - cx0 - tx) / s + cx0) - RX
+                    const syp = Math.round((gy - cy0 - ty) / s + cy0) - RY0
+                    if (sxp < 0 || sxp >= W || syp < 0 || syp >= H) continue
+                    tot += Math.abs(lumOf(b, (y * W + x) * 4) - lumOf(a, (syp * W + sxp) * 4)); n++
+                }
+            }
+            return n > 400 ? { m: tot / n, tx, ty } : null
+        }
+        let best = null
+        for (let ty = -12; ty <= 12; ty += 3) for (let tx = -12; tx <= 12; tx += 3) {
+            const q = score(tx, ty); if (q && (!best || q.m < best.m)) best = q
+        }
+        if (!best) return null
+        for (let ty = best.ty - 2; ty <= best.ty + 2; ty++) for (let tx = best.tx - 2; tx <= best.tx + 2; tx++) {
+            const q = score(tx, ty); if (q && q.m < best.m) best = q
+        }
+        return { w: warpA(a, best.tx, best.ty, s), bs: best.m, s }
     }
     // ── phase A: the cruise leg (slices 105–106, plus slice-108 leak
     // control: at the compact cruise pose the leak outside column vs outside
@@ -341,8 +471,9 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
             const [bx, by] = align(prev, cur)
             samples.push(ratioSum(prev, cur, bx, by, null))
             if (m) {
-                cruiseLeak.col.push(leakOf(prev, cur, bx, by, colMaskFn(m), m.win))
-                if (m.segs) cruiseLeak.sil.push(leakOf(prev, cur, bx, by, silMaskFn(m), m.win))
+                const LA = letterPx()
+                cruiseLeak.col.push(leakOf(prev, cur, bx, by, colMaskFn(m), m.win, null, LA))
+                if (m.segs) cruiseLeak.sil.push(leakOf(prev, cur, bx, by, silMaskFn(m), m.win, null, LA))
             }
             if (prevMask && m) {
                 const cm = colMaskFn(m)
@@ -360,18 +491,23 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
         else if (!(samples.length >= 40 && masked.length >= 30)) finish(false)
         else stepB()
     }
-    // ── phase B: the GRAB leg (slice 108) — real A presses on the same flat
-    // lane: ollie, then A again at t≈0.2 s latches a held Indy (the pose the
-    // sim itself names; frames gate on state().air && state().airGrab).
-    // Every grab-pose frame measures leakOut(column) vs leakOut(silhouette):
-    // limbs (and the board ends) outside the column are the bleed FH4
-    // legislates away. ─────────────────────────────────────────────────────────
+    // ── phase B: the GRAB leg (slice 108, re-timed by slice 109) — real A
+    // presses on the same flat lane: ollie, then A again at t≈0.2 s latches a
+    // held Indy (the pose the sim itself names; frames gate on state().air &&
+    // state().airGrab). Every grab-pose frame measures leakOut(column) vs
+    // leakOut(silhouette): limbs (and the board ends) outside the column are
+    // the bleed FH4 legislates. Slice 109 WINDOW: speed 7 (not 9) plus a hard
+    // x < 4.4 gate keep the measured span at x ≈ 1.5–4.1 — the station's
+    // floating gold letter (park.js LETTERS A, x 5 z 13) shares the rider
+    // palette and rides the bleed-box corner once the pose gets past x≈4.4,
+    // and no rider mask claims a letter a metre off the lane.
+    // ─────────────────────────────────────────────────────────────────────────
     const G = { n: 0, ok: 0, bad: 0, askip: 0, bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
         silDark: [], silLight: [], silShare: [] }
     let settleB = 0, arm = -1, airFrames = 0
-    let prevB = null
+    let prevB = null, prevBFov = 0
     const stepB = () => {
-        window.__grindTest.teleport({ x: -2, z: 12, y: 0, speed: 9, heading: 0, letters: {}, gapDone: false })
+        window.__grindTest.teleport({ x: -2, z: 12, y: 0, speed: 7, heading: 0, letters: {}, gapDone: false })
         settleB = 0; arm = -1
         const t1 = performance.now()
         const step = () => {
@@ -383,7 +519,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
             else if (arm === 1 && !st.air) { /* waiting for the pop */ }
             else if (arm === 1 && st.air && st.vy < 5.5) { window.__grindTest.press('Space'); arm = 2 }
             if (DG && arm >= 1) dbgLines.push(`S ${Math.round(performance.now() - t1)} ${st.phase} x${st.x} air${st.air ? 1 : 0} ${st.airGrab || '-'} grind${st.grinding ? 1 : 0}`)
-            if (st.air && st.airGrab) {
+            if (st.air && st.airGrab && st.x < 4.4) {
                 const cur = grab()
                 const f = window.__grindTest.feet()
                 const seated = f.on && [f.dx, f.dy, f.cy, f.hw].every(Number.isFinite) && f.cy > f.dy && f.hw > 0
@@ -391,41 +527,53 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
                     const pxW = Math.abs(((f.cy + 1) / 2 * c.height - RY0) - ((f.dy + 1) / 2 * c.height - RY0)) / 1.16
                     const m = makeMasks(f, pxW)
                     const pair = !!prevB
-                    const settledG = G.ok >= 8   // first ~8 grab frames ride the pop's camera spring — feet()/rigBody() read LIVE matrices while readPixels sees the last RENDERED frame; during the spring the two disagree by tens of px (desk dump), so leak measurement starts after the spring damps.
+                    const settledG = G.ok >= 8   // first ~8 grab frames ride the pop's camera spring — the views are render-anchored now (slice 109), but the spring still swings the whole view tens of px per drawn frame (desk dump), so leak measurement starts once it damps and the align fit has a steady lens.
                     if (pair && settledG) {
-                        // Ground-only align fit: at a grab the rider holds a
-                        // nearly FIXED screen position while the ground races
-                        // — an unmasked search can "win" by aligning the big
-                        // static body (dx≈0) and then calls every painted
-                        // plate's flow-mismatch a leak (desk: dx collapsed
-                        // 44→2). Fit on ground pixels only (the silhouette
-                        // masked out), and refuse frames the translation
-                        // cannot fit at all (mid-tilt: residual ceiling).
+                        // Fit the pair on ground pixels only (the silhouette
+                        // masked out — an unmasked search can "win" by aligning
+                        // the big static body). Slice 109: the fit runs through
+                        // the similarity warp, so the pullback's fov-scale is
+                        // undone and the residual is a true motion measurement
+                        // again; frames no transform fits still askip.
                         const fitG = m.bodyOn ? silMaskFn(m) : colMaskFn(m)
-                        const [bx, by, bs] = align(prevB, cur, fitG, true)
+                        const sim = simAlign(prevB, cur, prevBFov, f.fov, fitG)
+                        const pa = sim ? sim.w : prevB
+                        const bx = 0, by = 0, bs = sim ? sim.bs : 1e9
                         G.bs.push(bs)
                         if (bs <= ALIGN_MAX) {
                         if (m.bodyOn) {
-                            G.leakCol.push(leakOf(prevB, cur, bx, by, colMaskFn(m), m.win))
-                            G.leakSil.push(leakOf(prevB, cur, bx, by, silMaskFn(m), m.win))
+                            const rB = brightR(pa, cur, 0, 0)
+                            const LB = letterPx()
+                            G.leakCol.push(leakOf(pa, cur, bx, by, colMaskFn(m), m.win, rB, LB))
+                            G.leakSil.push(leakOf(pa, cur, bx, by, silMaskFn(m), m.win, rB, LB))
                             if (SC_DUMP && DUMPIMG === 0) {
                                 DUMPIMG = 1
                                 const cm = colMaskFn(m), sm = silMaskFn(m)
                                 const px = new Uint8Array(W * H * 3)
+                                let rlx = 0, rly = 0, rln = 0
+                                const LB = letterPx()
+                                const put = (x, y, R, G, B) => { if (x >= 0 && x < W && y >= 0 && y < H) { const o = ((H - 1 - y) * W + x) * 3; px[o] = R; px[o + 1] = G; px[o + 2] = B } }
                                 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
                                     const i = (y * W + x) * 4
                                     const L = Math.round(lumOf(cur, i))
-                                    const o = (y * W + x) * 3
                                     const xb = x - bx, yb = y - by
-                                    const flow = xb >= 0 && xb < W && yb >= 0 && yb < H
-                                    const leak = flow && !cm(x, y) && x >= m.win[0] && x <= m.win[1] && y >= m.win[2] && y <= m.win[3] &&
+                                    const leak = xb >= 0 && xb < W && yb >= 0 && yb < H && !cm(x, y) && x >= m.win[0] && x <= m.win[1] && y >= m.win[2] && y <= m.win[3] &&
                                         riderish(cur, i) &&
-                                        Math.abs(lumOf(cur, i) - lumOf(prevB, (yb * W + xb) * 4)) > MOT
-                                    px[o] = leak ? 235 : L
-                                    px[o + 1] = !cm(x, y) && sm(x, y) ? 190 : L
-                                    px[o + 2] = cm(x, y) ? 150 : L
+                                        Math.abs(lumOf(cur, i) - (rB || 1) * lumOf(pa, i)) > MOT
+                                    if (riderish(cur, i)) { rlx += x; rly += y; rln++ }
+                                    put(x, y, leak ? 235 : L, !cm(x, y) && sm(x, y) ? 190 : L, cm(x, y) ? 150 : L)
                                 }
-                                dump = { px: Array.from(px), W, H, bx, by }
+                                for (let x = Math.max(0, m.win[0]); x <= Math.min(W - 1, m.win[1]); x++) { put(x, m.win[2], 255, 255, 255); put(x, m.win[3], 255, 255, 255) }
+                                for (let y = Math.max(0, m.win[2]); y <= Math.min(H - 1, m.win[3]); y++) { put(m.win[0], y, 255, 255, 255); put(m.win[1], y, 255, 255, 255) }
+                                if (LB) for (const q of LB) for (let a = 0; a < 64; a++) {
+                                    const th = a / 64 * Math.PI * 2
+                                    put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
+                                }
+                                dump = { px: Array.from(px), W, H, bx, by,
+                                    col: { x: Math.round(m.col.x), hw: Math.round(m.col.hw), y0: Math.round(m.col.y0), y1: Math.round(m.col.y1) },
+                                    riderPx: rln ? { x: Math.round(rlx / rln), y: Math.round(rly / rln), n: rln } : null,
+                                    pts: m.segs ? m.segs.map((s) => [s[0] | 0, s[1] | 0, s[2] | 0, s[3] | 0]) : null,
+                                    sim: { x: window.__grindTest.state().x, speed: window.__grindTest.state().speed } }
                             }
                             if (DBG && G.segDrop) {
                                 for (let i = 0; i < SEGS.length; i++) {
@@ -438,22 +586,24 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
                                         }
                                         return false
                                     }
-                                    G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] = (G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] || 0) + leakOf(prevB, cur, bx, by, drop, m.win).n
+                                    G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] = (G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] || 0) + leakOf(pa, cur, bx, by, drop, m.win, rB, letterPx()).n
                                 }
                             }
                         }
-                        const s = ratioSum(prevB, cur, bx, by, silMaskFn(m))
+                        const s = ratioSum(pa, cur, bx, by, silMaskFn(m))
                         G.silDark.push(s.dark); G.silLight.push(s.light); G.silShare.push(s.share)
                         } else G.askip++
                     }
                     if (m.bodyOn) G.ok++; else G.bad++
                     prevB = cur
+                    prevBFov = f.fov
                     airFrames++
                     if (G.leakCol.length >= NG) { window.__grindTest.release('Space'); finish(true); return }
                 } else G.bad++
                 stall = 0
             } else {
                 prevB = null
+                prevBFov = 0
                 if (arm === 2) stall++
                 else stall = 0
             }
@@ -501,7 +651,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG,
         })
     }
     requestAnimationFrame(stepA)
-}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, DBG, DG, SC_DUMP: process.env.SC_DUMP === '1' })
+}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SC_DUMP: process.env.SC_DUMP === '1' })
 
 // SC_DUMP=1 → write the annotated grab-pose frame (red = leak outside the
 // column, green = silhouette-only coverage, blue = column) for desk review.
@@ -512,6 +662,8 @@ if (res && res.dump) {
     Buffer.from(px).copy(ppm, 15)
     writeFileSync('/tmp/forge/leak.ppm', ppm)
     console.log(`  DUMP  /tmp/forge/leak.ppm (${W}x${H}, align dx=${res.dump.bx} dy=${res.dump.by}) — run: sips -s format png /tmp/forge/leak.ppm --out /tmp/forge/leak.png`)
+    console.log(`  DUMP  mask@dx0: col x=${res.dump.col.x}±${res.dump.col.hw} y ${res.dump.col.y0}..${res.dump.col.y1}; riderish centroid=${JSON.stringify(res.dump.riderPx)} simX=${res.dump.sim.x} spd=${res.dump.sim.speed}`)
+    console.log(`  DUMP  capsule endpoints: ${JSON.stringify(res.dump.pts)}`)
 }
 
 if (DG && res.dbg) res.dbg.forEach((l) => console.log('DBG', l))
@@ -580,32 +732,45 @@ if (res.err) {
     // that the rider-luma gate is honest at this site (INFO by design; the
     // magnitude claim lives at the POSE where the body actually widens).
     console.log(`  INFO  cruise leak control (rider-luma px outside mask, RH=${RH} SH=${SH}): column=${res.cruiseLeakColMed} silhouette=${res.cruiseLeakSilMed}`)
-    // FH4 — silhouette coverage on the grab pose. See the verdict block
-    // below: the machinery shipped this slice, the LAW does not.
+    // FH5 — GROUND-DOMAIN CLEANLINESS (legislated slice 109). With the three
+    // slice-109 fixes live — render-anchored stamps, brightness equalisation
+    // and the gold-letter footprint subtraction — the cruise domain must be
+    // leak-free: at most 4 rider-luma px outside the column, at most 2
+    // outside the silhouette (desk: 0/0; the letter-flood this law catches
+    // ran ~290 px before the subtraction, 2/1 with letters but no disks).
+    // This is the load-bearing proof that the leak counter measures RIDERS
+    // and not the park, and the honest gate for the letterPts contract:
+    // red-proved by stubbing letterPts to null — the SKATE glyphs flood the
+    // count back up (~290) and FH5 goes red alone.
+    r.check('FH5 ground-domain leak: cruise rider-luma <= 4px outside column and <= 2px outside silhouette (render-anchored stamps + letter subtraction honest)',
+        res.cruiseLeakColMed <= 4 && res.cruiseLeakSilMed <= 2,
+        `column=${res.cruiseLeakColMed}px silhouette=${res.cruiseLeakSilMed}px`)
+    // FH4 — silhouette coverage at the grab pose: STILL honest INFO after
+    // slice 109, but the domain moved from "unmeasurable" to "measured, and
+    // the residue is specific". Closed this slice (trail in the commit/README):
+    //   • RENDER-ANCHORED views (feet()/rigBody()/letterPts() stamped right
+    //     after renderer.render — pixel-true by construction; probe: the
+    //     chest stamp lands on the orange hoodie at the grab pose);
+    //   • SIMILARITY ALIGNMENT (feet().fov stamp → s = tan(fovA/2)/
+    //     tan(fovB/2) about the frame centre): the pullback's scale-between-
+    //     frames is undone, ground residual fell ~44 → ~14, cruise-level;
+    //   • LETTER SUBTRACTION (letterPts disks): the cruise letter-flood is
+    //     gone (FH5 is its law), and the station-gold corner case no longer
+    //     contaminates the box.
+    // What still stands between this domain and a coverage LAW (slice 110's
+    // finding, new honest gap): the action cam is a SIDE cam (camrig.js
+    // side 2.7 m) and a grab twists the body toward the board — the drawn
+    // torso/arm then spans FARTHER than rigBody's fixed local-axis limb tips
+    // (hand offsets ride arm-bone ±x; under the twist the drawn forearm points
+    // elsewhere), so leak sits ~one half-body right of the capsules (desk:
+    // centroid 76–91 px, column edge 52). Fix is geometry, not gates: project
+    // the tips along the live bone-chain direction (or skinned bounds) instead
+    // of fixed local offsets, then re-legislate with the leak ceilings.
     const g = res.g
     const gSeated = g.ok + g.bad > 0 ? g.ok / (g.ok + g.bad) : 0
-    // FH4 NOT LEGISLATED this slice — demoted to honest INFO (rule 6 spirit:
-    // a law whose domain is not yet measurable cannot be honestly gated).
-    // The desk trail (this lane, dumps + debug runs): the leak machinery
-    // works on the ground (cruise control: rider-luma pixels outside the
-    // mask fell 290 → ~1 once MOT + the bleed box rejected static gold), and
-    // the grab leg drives a real Indy — but the AIRBORNE camera breaks the
-    // translate-then-classify assumption slice 106 built cruise on:
-    //   • the air-cam hold/tilt changes the view between consecutive DRAWN
-    //     frames (ground flow collapses to ~1–3 px with residual ~80+, and
-    //     no translation fits), so the flow clause has no honest vector;
-    //   • feet()/rigBody() project LIVE matrices while readPixels sees the
-    //     last RENDERED frame — mid-pullback the masks land in front of the
-    //     drawn rider (sil collapse ≡ column, drop 0%);
-    //   • the station's floating gold letter (park.js LETTERS A @ x5,z13 —
-    //     one metre off the audit lane) shares the rider palette and rides
-    //     the box corner at the end of the pose window.
-    // Next slice (documented in the README honest gaps): anchor the views to
-    // the RENDER frame (the game stamps feet()/rigBody() projections right
-    // after camera.updateMatrixWorld in the loop), and re-legislate FH4 with
-    // the mask pixel-true to the pixels it masks.
     const drop = g.leakColMed > 0 ? 1 - g.leakSilMed / g.leakColMed : 0
-    console.log(`  INFO  grab-pose coverage telemetry (NOT a law yet): leak column=${g.leakColMed}px -> silhouette=${g.leakSilMed}px (drop=${Math.round(drop * 100)}%), n=${g.ok} seated=${Math.round(gSeated * 100)}% askip=${g.askip} bs=${g.bsMed.toFixed(0)}/${g.bsMax.toFixed(0)} — air-cam domain, see FH4 note; rig-silhouette machinery verified on the ground leg (cruise control above)`)
+    console.log(`  INFO  grab-pose coverage telemetry (NOT a law yet): leak column=${g.leakColMed}px -> silhouette=${g.leakSilMed}px (drop=${Math.round(drop * 100)}%), n=${g.ok} seated=${Math.round(gSeated * 100)}% askip=${g.askip} bs=${g.bsMed.toFixed(0)}/${g.bsMax.toFixed(0)} — domain now measurable (see FH4 note); next blocker: rig limb-tip offsets`)
+    console.log(`  INFO  median grab-pose leak centroid (region px, y-up): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
     if (DBG && g.segDrop) console.log('  INFO  per-segment removal (mean leak px if segment dropped): ' + JSON.stringify(g.segDrop))
     console.log(`  INFO  grab-pose telemetry under the silhouette (DARK=${DARK}): darkRes=${g.silDarkMed.toFixed(2)} lightRes=${g.silLightMed.toFixed(2)} shareMed=${g.silShareMed.toFixed(4)} — air at grab puts the shadow further below the board, so the share runs below the cruise field (INFO)`)
 }
