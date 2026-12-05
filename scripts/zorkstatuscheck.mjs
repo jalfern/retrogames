@@ -119,4 +119,40 @@ for (const tale of TALES) {
   }
 }
 
+// #4886 — the score-chime law. The story writes its score into the v3 status
+// variables (io.js global #1; GET EGG moves the shipped tale 0→5, proven in
+// the band itself), and the original Infocom machines chimed the instant that
+// number changed. scoreDing.js is that law; this section drives it against the
+// real ROM through the real adapter: silent at the first paint and on quiet
+// moves, exactly ONE ding when the egg is taken, no second ding for the same
+// score, and silence for a score arriving with rewound time (memory reload).
+const { createScoreDing, scoreOfBand } = await import('../src/games/Zork/scoreDing.js')
+
+r.check('ding: score parses out of a finished band',
+  scoreOfBand(' Forest                                                     Score: 10  Turns: 3') === 10,
+  String(scoreOfBand(' Forest                                                     Score: 10  Turns: 3')))
+
+const dd = boot(TALES[0])
+await wait(140)
+const chime = createScoreDing()
+const band0 = dd.st.bands[dd.st.bands.length - 1] || ''
+r.check('ding: first paint is silent (nothing known yet)', chime.prompt(band0) === false, JSON.stringify(band0))
+await send(dd.st, dd.vm, 'n')
+r.check('ding: a quiet move stays silent', chime.prompt(dd.st.bands[dd.st.bands.length - 1]) === false,
+  JSON.stringify(dd.st.bands[dd.st.bands.length - 1]))
+await send(dd.st, dd.vm, 'n')
+await send(dd.st, dd.vm, 'climb')
+chime.prompt(dd.st.bands[dd.st.bands.length - 1])
+await send(dd.st, dd.vm, 'get egg')
+const eggBand = dd.st.bands[dd.st.bands.length - 1] || ''
+r.check('ding: the egg (+5 on the shipped tale) chimes', chime.prompt(eggBand) === true, JSON.stringify(eggBand))
+await send(dd.st, dd.vm, 's')
+r.check('ding: the same score never dings twice', chime.prompt(dd.st.bands[dd.st.bands.length - 1]) === false,
+  JSON.stringify(dd.st.bands[dd.st.bands.length - 1]))
+// Memory reload shape: RESTORE/RESTART print a score with rewound turns — the
+// typed verb invalidates in the shell; the turns-decrease is the module's own
+// belt-and-braces, exercised here without the invalidate.
+r.check('ding: score arriving with rewound time is silent', chime.prompt(' Forest                                                     Score: 0  Turns: 2') === false)
+r.check('ding: after the reload, earned points chime again', chime.prompt(' Forest                                                     Score: 5  Turns: 6') === true)
+
 r.exit()
