@@ -47,6 +47,13 @@ const PitfallGame = () => {
         const CURRENT_DRIFT = 0.35 // downstream pull while in the water
         const CROC_SINKING = 110 // phase where the back starts to go down (warning)
         const CROC_SUNK = 140 // phase where the croc is under — riders are taken
+        // #4943 — the deep tier: wide rivers (>= 280px, the big-back class #4927
+        // already draws) run deep, and the water does not carry you. In deep
+        // water without a mount Harry sinks; when the timer runs out, the river
+        // takes him. Gator backs are the only dry ground — the mercy verdict
+        // still rules, so a surfaced back catches a sinking swimmer.
+        const DEEP_WIDTH = 280 // the width at which a river goes deep
+        const SINK_TICKS = 60 // how long deep water holds a swimmer: one second
         // #4930 — the Alligator Cavern: screen 0's underground, the escape the
         // endings implied. The cave floor opens on a pool whose only dry ground
         // is gator backs (same surfacing + mercy laws as the surface rivers,
@@ -81,7 +88,7 @@ const PitfallGame = () => {
         // from screen to screen; here the layout is a hash of the screen index
         // — same screen, same river, every run. Default matches the old
         // uniform 200px pool so non-croc screens are unaffected.
-        let river = { left: 300, right: 500, width: 200 }
+        let river = { left: 300, right: 500, width: 200, deep: false }
         let collectedTreasures = new Set()
 
         // INPUT
@@ -106,6 +113,7 @@ const PitfallGame = () => {
             onLadder: false,
             vine: null,
             rideOn: null, // the croc Harry is riding across the river (#4915)
+            sinkT: 0, // #4943 — ticks spent sinking in deep water (>= DEEP_WIDTH)
             paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
             vineCooldown: 0,
             knockbackCooldown: 0,
@@ -124,6 +132,7 @@ const PitfallGame = () => {
             // must never face a half-sunk gang (the drag that killed you could
             // chain into a second unfair death).
             player.rideOn = null
+            player.sinkT = 0 // #4943 — the next plunge starts fresh
             if (roomType === 'croc_pit' || currentScreen === 0) { // #4930 — the cavern resets too
                 activeObjects.forEach(o => {
                     if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
@@ -611,6 +620,12 @@ const PitfallGame = () => {
             const count = 1 + Math.floor(rand() * Math.min(7, maxCount))
             const left = 400 - width / 2
             const right = 400 + width / 2
+            // #4943 — the depth tier: big rivers run deep. Player math says every
+            // deep river is still crossable: the banks are reachable (retreat is
+            // always alive), and on the 180-tick staggered gang a surfaced back
+            // is always within stroke range of the sink timer (SINK_TICKS × the
+            // swim reach beats the longest gap between backs).
+            const deep = width >= DEEP_WIDTH
             const step = count > 1 ? (width - 56) / (count - 1) : 0
             const crocs = []
             for (let i = 0; i < count; i++) {
@@ -620,7 +635,7 @@ const PitfallGame = () => {
                 // crowded river reads as individuals. Wide (>=280px) rivers carry
                 // bigger, slower backs — mass you can see from the bank.
                 const variant = (i + index) % 3
-                const big = width >= 280
+                const big = deep
                 crocs.push({
                     type: 'croc',
                     x: count > 1 ? Math.round(left + 28 + i * step) : 400,
@@ -634,7 +649,7 @@ const PitfallGame = () => {
                     squash: 0,
                 })
             }
-            return { left, right, width, crocs }
+            return { left, right, width, deep, crocs }
         }
 
         // ENTITIES (Active per screen)
@@ -804,8 +819,8 @@ const PitfallGame = () => {
         // swimming. Same laws read both — pickMount is the single verdict.
         const caverMode = () => currentScreen === 0 && player.y > UNDERGROUND_Y - 20
         const riverWater = () => (roomType === 'croc_pit'
-            ? { bank: GROUND_Y, deep: WATER_Y, left: river.left, right: river.right }
-            : { bank: UNDERGROUND_Y, deep: CAVE_SWIM_Y, left: CAVE_POOL.left, right: CAVE_POOL.right })
+            ? { bank: GROUND_Y, deep: WATER_Y, left: river.left, right: river.right, deepWater: river.deep }
+            : { bank: UNDERGROUND_Y, deep: CAVE_SWIM_Y, left: CAVE_POOL.left, right: CAVE_POOL.right, deepWater: false })
 
         // #4930 — the run ends the same way on either ladder: the prize rides
         // the treasure count (all 32 → +20,000; 10 or more → +10,000; fewer →
@@ -897,6 +912,7 @@ const PitfallGame = () => {
             player.state = 'idle'
             player.vine = null
             player.rideOn = null
+            player.sinkT = 0 // #4943 — new run, dry feet
             loadScreen(startScreen)
             Object.keys(keys).forEach(k => keys[k] = false)
         }
@@ -1050,6 +1066,18 @@ const PitfallGame = () => {
                     if (player.state === 'swim') { keys.ArrowRight = true; keys.ArrowLeft = false }
                     if (player.state === 'ride' && player.rideOn && player.rideOn.mouthTimer >= 100) keys.Space = true
                 }
+                // #4943 — the reel learns the deep: on a deep river the demo
+                // waits at the bank while every back is down, rather than
+                // paddling into water that will not carry it. The wait is
+                // bounded (the gang rides the 180-tick clock — a back is up
+                // within 180 ticks), and once one surfaces the step-in let the
+                // mercy law mount it.
+                if (roomType === 'croc_pit' && river.deep &&
+                    (player.state === 'idle' || player.state === 'run') &&
+                    player.x > river.left - 40 && player.x < river.left + 2 &&
+                    !activeObjects.some(o => o.type === 'croc' && !o.sinking && !o.submerged)) {
+                    keys.ArrowRight = false
+                }
             }
 
             // --- PRE-PASS: Update timers ---
@@ -1102,37 +1130,63 @@ const PitfallGame = () => {
             } else if (player.state === 'swim') {
                 const w = riverWater()
                 const stroke = keys.ArrowLeft ? -SWIM_SPEED : keys.ArrowRight ? SWIM_SPEED : 0
-                player.x += stroke + CURRENT_DRIFT
-                player.y = w.deep
-                player.vx = stroke
+                // #4943 honesty fix (found by the deep law): the old block
+                // added stroke + current to x AND set vx for the velocity
+                // integrator — two applications. The river ran at ~5.3px/t,
+                // faster than a run, and the README's 2.5 + 0.35 was a lie.
+                // One application now (the integrator owns x); the verdicts
+                // below read the PROSPECTIVE position nx — the tick's earned
+                // spot — exactly what the old double-add's checks saw.
+                player.vx = stroke + CURRENT_DRIFT
                 player.vy = 0
+                player.y = w.deep
                 player.onGround = false
+                const nx = player.x + player.vx
                 // #4921 mercy law (river.js): crowded gangs overlap their reach
                 // zones — mount the nearest surfaced back, drown only when none
                 // is up. Same function the harness audits.
-                const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
+                const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), nx)
                 if (verdict.mount) { // a surfaced back is a handhold
                     player.x = verdict.mount.x
+                    player.vx = 0 // the back holds: no drift under the haul-out
                     player.y = w.bank
                     player.state = 'ride'
                     player.rideOn = verdict.mount
                     player.onGround = true
+                    player.sinkT = 0 // #4943 — dry at last
                     verdict.mount.squash = 10 // #4927 — the back takes the weight: a squash on boarding
                     audioController.playTone(240, 0.08, 'square') // hauling out onto the back
                 } else if (verdict.fatal) {
                     killPlayer(100) // pulled down beside a sunk croc
                 }
                 if (player.state === 'swim') {
-                    if (player.x <= w.left - 4) { // back on the near bank
+                    // #4943 — release thresholds sit ON the bank edges (the hole
+                    // is open for left < x < right): the old -4/+4 inset let the
+                    // ground collision take a swimmer out 4px early, still
+                    // carrying a live sink count. The swim block owns leaving the
+                    // water, and clears the count.
+                    if (nx <= w.left) { // back on the near bank
                         player.x = w.left - 6
+                        player.vx = 0
                         player.y = w.bank
                         player.onGround = true
+                        player.sinkT = 0 // #4943 — the bank holds: retreat is always alive
                         player.state = stroke ? 'run' : 'idle'
-                    } else if (player.x >= w.right + 4) { // the far bank
+                    } else if (nx >= w.right) { // the far bank
                         player.x = w.right + 6
+                        player.vx = 0
                         player.y = w.bank
                         player.onGround = true
+                        player.sinkT = 0 // #4943 — banked it
                         player.state = stroke ? 'run' : 'idle'
+                    } else if (w.deepWater) {
+                        player.sinkT++
+                        player.y = w.bank + (player.sinkT / SINK_TICKS) * (w.deep - w.bank)
+                        if (player.sinkT === SINK_TICKS - 20) audioController.playFilteredNoise(0.35, 0.08, 200, 0.05) // the surface closes over
+                        if (player.sinkT >= SINK_TICKS) {
+                            audioController.playSweep(180, 55, 0.4, 'sine', 0.12) // under — a long bubble down
+                            killPlayer(100) // the deep took him: gator backs are the only dry ground
+                        }
                     }
                 }
             }
@@ -1239,12 +1293,14 @@ const PitfallGame = () => {
                             player.rideOn = null
                             player.vy = 0
                             player.onGround = false
+                            player.sinkT = 0 // #4943 — a fresh plunge: the deep starts its count
                             // #4927 — the splash has a depth: the wide rivers
                             // take a fuller, lower entry; the streams a quicker,
                             // brighter one.
                             const deep = Math.min(1, Math.max(0, (river.width - 160) / 160))
                             audioController.playNoise(0.12 + deep * 0.14, 0.2 + deep * 0.12)
                             if (deep > 0.4) audioController.playFilteredNoise(0.3, 0.1 + deep * 0.08, 320 - deep * 120, 0.03)
+                            if (river.deep) audioController.playSweep(200, 90, 0.3, 'triangle', 0.12) // #4943 — deep water swallows the entry whole
                         }
                     } else if (player.y >= GROUND_Y && player.onGround) {
                         // Falling into pit — drop to underground
@@ -1307,6 +1363,7 @@ const PitfallGame = () => {
                         player.state = 'swim'
                         player.rideOn = null
                         player.vy = 0
+                        player.sinkT = 0 // #4943 — the cavern keeps its safe swim: no sink, but a fresh entry hygiene all the same
                         player.y = CAVE_SWIM_Y
                         audioController.playNoise(0.2, 0.26) // the cavern takes its landings whole
                         audioController.playFilteredNoise(0.3, 0.14, 260, 0.03)
@@ -1892,6 +1949,21 @@ const PitfallGame = () => {
                                 ctx.fillRect(wx, wy, 14, 2)
                             }
                         }
+                        if (river.deep) {
+                            // #4943 — the deep rivers: no readable bottom. The
+                            // band darkens again toward the floor and cold
+                            // bubbles rise slow through it — deep water reads
+                            // bottomless before Harry ever has to test it.
+                            ctx.fillStyle = '#1E4058'
+                            ctx.fillRect(river.left, 452, river.width, 18)
+                            ctx.fillStyle = '#7FA8C8'
+                            for (let b = 0; b < 4; b++) {
+                                const bt = (gameTime + b * 53) % 84
+                                const bx = river.left + 28 + b * Math.round((river.width - 56) / 3) + Math.round(Math.sin(bt * 0.2) * 2)
+                                const by = 468 - Math.round(bt * 0.38)
+                                ctx.fillRect(bx, by, 2, 2)
+                            }
+                        }
                     }
                 } else if (holePattern === 'triple') {
                     drawPit(240, 120)
@@ -2070,10 +2142,28 @@ const PitfallGame = () => {
                 if (player.state === 'swim') {
                     // chest above the blue field, arms stroking, wake each side
                     const strokeFrame = Math.floor(gameTime / 7) % 2
-                    drawSprite(ctx, `harry_swim_${strokeFrame}`, player.x - 12, WATER_Y - 32, 3, flip)
+                    // #4943 — in the deep, the water does not carry you: the
+                    // swim pose slides lower as the sink counts, a ring and
+                    // cold bubbles marking the spot (the cavern's language,
+                    // #4930, on the surface).
+                    const sinkOff = riverWater().deepWater
+                        ? Math.round((player.sinkT / SINK_TICKS) * (WATER_Y - GROUND_Y)) : 0
+                    drawSprite(ctx, `harry_swim_${strokeFrame}`, player.x - 12, WATER_Y - 32 + sinkOff, 3, flip)
                     ctx.fillStyle = '#4A7CA8'
-                    ctx.fillRect(player.x - 33, WATER_Y - 26, 12, 3)
-                    ctx.fillRect(player.x + 21, WATER_Y - 26, 12, 3)
+                    ctx.fillRect(player.x - 33, WATER_Y - 26 + sinkOff, 12, 3)
+                    ctx.fillRect(player.x + 21, WATER_Y - 26 + sinkOff, 12, 3)
+                    if (sinkOff > 0) {
+                        ctx.strokeStyle = sinkOff > 13 ? '#A8C8E0' : '#7FA8C8'
+                        ctx.lineWidth = 1
+                        ctx.beginPath()
+                        ctx.ellipse(player.x, WATER_Y - 2 + sinkOff, 16 + sinkOff, 4 + sinkOff / 2, 0, 0, Math.PI * 2)
+                        ctx.stroke()
+                        ctx.fillStyle = '#A8C8E0'
+                        for (let b = 0; b < 3; b++) {
+                            const bt = (gameTime + b * 17) % 24
+                            ctx.fillRect(player.x - 8 + b * 8, WATER_Y - 2 - bt, 2, 2)
+                        }
+                    }
                 } else if (player.state === 'ride') {
                     drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42, 3, false)
                 } else {
@@ -2249,8 +2339,9 @@ const PitfallGame = () => {
             // cavern the pool is the cave trench, and `route` says which ladder
             // the run escaped by.
             pool: roomType === 'croc_pit'
-                ? { left: river.left, right: river.right, width: river.width }
-                : (caverMode() ? { left: CAVE_POOL.left, right: CAVE_POOL.right, width: CAVE_POOL.right - CAVE_POOL.left } : null),
+                ? { left: river.left, right: river.right, width: river.width, deep: river.deep }
+                : (caverMode() ? { left: CAVE_POOL.left, right: CAVE_POOL.right, width: CAVE_POOL.right - CAVE_POOL.left, deep: false } : null),
+            sinkT: player.sinkT, // #4943 — the deep's count, so gates can watch the sink
             cavern: caverMode(),
             route: escaped ? escapeRoute : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,

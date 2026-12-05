@@ -16,7 +16,7 @@
 //   * a keypress after the win restarts a clean run, and the state hash is
 //     honest: same script twice → same hash.
 //
-// `--mutate` re-plants twelve load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — and the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930); each MUST turn
@@ -329,7 +329,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             window.__pitfallTest.warpScreen(i)
             const s = window.__game.state()
             if (s.room === 'croc_pit' && s.pool) {
-                rows.push({ i, width: s.pool.width, left: s.pool.left, right: s.pool.right, xs: s.crocXs, phases: s.crocPhases, variants: s.crocVariants, scales: s.crocScales })
+                rows.push({ i, width: s.pool.width, left: s.pool.left, right: s.pool.right, deep: s.pool.deep, xs: s.crocXs, phases: s.crocPhases, variants: s.crocVariants, scales: s.crocScales })
             }
         }
         window.__game.reset(0)
@@ -436,8 +436,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             JSON.stringify(verdict.aloneUnder))
     }
 
-    // #4921 — the biggest river on the shelf still crosses alive: swim stays
-    // the escape at every width, and the big gangs still carry a rider east.
+    // #4921 — the biggest river on the shelf still crosses alive. #4943
+    // rewrote what "crossing" means on the deep tier: the water carries no
+    // one there — the big gangs are the road east, and the banks hold the
+    // retreat. The bot rides its own timing; the river still gives.
     {
         const widest = shelf.reduce((a, b) =>
             (b.xs.length > a.xs.length || (b.xs.length === a.xs.length && b.width > a.width)) ? b : a, shelf[0])
@@ -445,6 +447,95 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check(`the widest river (screen ${widest.i}, ${widest.width}px x ${widest.xs.length} crocs) crosses east alive`,
             crossed.x >= crossed.bank && crossed.lives === 3 && ['run', 'idle'].includes(crossed.pstate),
             `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate} n=${crossed.n}`)
+    }
+
+    // #4943 — the deep tier: wide rivers (>= 280px) run deep and the water
+    // does not carry you. One second of open water, mercy live every tick,
+    // the banks holding the retreat; streams (<= 240px) and the cavern keep
+    // the #4915 safe swim.
+    {
+        const depthLaw = shelf.every(row => !!row.deep === (row.width >= 280))
+        const deepN = shelf.filter(row => row.deep).length
+        const shallowN = shelf.length - deepN
+        r.check(`#4943 the depth tier is the width tier — deep iff >= 280px, across ${shelf.length} screens`,
+            depthLaw && deepN > 0 && shallowN > 0, `deep=${deepN} shallow=${shallowN}`)
+
+        // open-water drown: both backs pinned sinking (never a mount, never a
+        // fatal — the verdict cannot rule here), enter screen 3's 320px deep
+        // and watch the timer alone take the life, one second after the swim.
+        const drown = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            T.warpScreen(3)
+            let s = g.state()
+            const deepPool = !!(s.pool && s.pool.deep)
+            let swamAt = -1, deadAt = -1, sinkMax = 0
+            for (let i = 0; i < 400; i++) {
+                T.setCrocPhase(0, 120) // sinking forever: no mount, no fatal — open water
+                T.setCrocPhase(1, 120)
+                g.step({ right: true })
+                s = g.state()
+                if (swamAt < 0 && s.pstate === 'swim') swamAt = i
+                if (s.pstate === 'swim') sinkMax = Math.max(sinkMax, s.sinkT)
+                if (deadAt < 0 && (s.lives === 2 || s.pstate === 'dead')) { deadAt = i; break }
+            }
+            // the life is paid when the death anim finishes — step it home.
+            for (let i = 0; i < 150 && s.lives === 3; i++) { g.step({}); s = g.state() }
+            return { deepPool, swamAt, deadAt, sinkMax, lives: s.lives }
+        })
+        r.check('#4943 deep water drowns a swimmer no back can reach — one second, then the river takes him',
+            drown.deepPool && drown.swamAt >= 0 && drown.deadAt - drown.swamAt >= 55 && drown.deadAt - drown.swamAt <= 65 &&
+            drown.sinkMax >= 55 && drown.sinkMax <= 60 && drown.lives === 2,
+            JSON.stringify(drown))
+
+        // the bank holds and the plunge is fresh: dip into open water (backs
+        // pinned sinking so only the timer rules), stroke west onto the near
+        // bank alive with the count cleared, step back in — the sink starts
+        // again from zero, not from where it left off.
+        const retreat = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            T.warpScreen(3)
+            let s = g.state()
+            let sankTo = 0
+            for (let i = 0; i < 200 && s.pstate !== 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state() }
+            for (let i = 0; i < 20 && s.pstate === 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state(); sankTo = Math.max(sankTo, s.sinkT) }
+            let outAt = -1
+            for (let i = 0; i < 80 && s.pstate === 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ left: true }); s = g.state(); if (s.pstate === 'run' || s.pstate === 'idle') { outAt = i; break } }
+            const cleared = s.sinkT === 0 && s.lives === 3
+            let re = -1
+            for (let i = 0; i < 120 && !(re >= 0); i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state(); if (s.pstate === 'swim') re = s.sinkT }
+            return { sankTo, outAt, cleared, re, lives: s.lives }
+        })
+        r.check('#4943 the bank holds a retreater alive and the next plunge counts fresh',
+            retreat.sankTo >= 15 && retreat.outAt >= 0 && retreat.cleared && retreat.re >= 0 && retreat.re <= 2 && retreat.lives === 3,
+            JSON.stringify(retreat))
+
+        // the tier boundary is real: the same no-back stroke that drowns on
+        // the deep is the old law on a stream — bank to bank alive. On a
+        // 240px pool the crossing costs ~85 strokes: deeper-tier water would
+        // have taken the life at sixty.
+        const stream = shelf.find(row => row.width === 240) || shelf.find(row => row.width <= 240)
+        const carry = await page.evaluate(({ i }) => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            T.warpScreen(i)
+            let s = g.state()
+            const wide = s.pool.width, deepFlag = !!s.pool.deep
+            let swam = false, dead = false
+            for (let n = 0; n < 400; n++) {
+                for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 120) // no mounts, no fatals: pure carry
+                g.step({ right: true })
+                s = g.state()
+                if (s.pstate === 'swim') swam = true
+                if (s.lives === 2 || s.pstate === 'dead') { dead = true; break }
+                if (swam && (s.pstate === 'run' || s.pstate === 'idle') && s.x > s.pool.right) break
+            }
+            return { i, wide, deepFlag, swam, dead, x: Math.round(s.x), right: s.pool.right, lives: s.lives }
+        }, { i: stream.i })
+        r.check('#4943 the tier boundary is real: a <=240px stream carries the same no-back stroke across alive',
+            !carry.deepFlag && carry.swam && !carry.dead && carry.x >= carry.right && carry.lives === 3,
+            JSON.stringify(carry))
     }
 
     await page.evaluate(() => window.__game.reset(0))
@@ -741,6 +832,14 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             '{ x: 380, phase: 60 },',
             '{ x: 380, phase: 0 },'],
+        ['#4943 the deep runs shallow: the sink timer never starts, open water carries',
+            GAME_FILE,
+            '} else if (w.deepWater) {',
+            '} else if (false && w.deepWater) {'],
+        ['#4943 every river runs deep: streams drown the stroke that must carry them',
+            GAME_FILE,
+            'const deep = width >= DEEP_WIDTH',
+            'const deep = width >= 0'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
