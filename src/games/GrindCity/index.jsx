@@ -2844,6 +2844,30 @@ const GrindCityGame = () => {
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
+                // #3941 slice 106 — PROJECTED-FEET view for the motion audit
+                // (shadowcrawl): deck contact, helmet crown and the rig's
+                // half-width projected through the live camera in NDC, so the
+                // audit can mask the rider column and read the dark channel as
+                // ground shadow alone (slice 105's honest gap: the silhouette's
+                // camera-spring bob swamped every unmasked reading). The camera
+                // matrices are the ones the last rendered frame used — the same
+                // frame the readback pixels come from. Stand-offs are world
+                // metres: crown = head centre + 0.16 (helmet). The half-width
+                // offset rides the rig's LATERAL axis (−sin/cos of heading —
+                // heading 0 is +x, sim.js), not world +x: a fixed-x offset
+                // points along the travel on east–west lines and its projection
+                // collapses toward the vanishing point (desk: hw decayed
+                // 0.056→0.017 mid-cruise at heading 0).
+                feet: () => {
+                    const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3()
+                    rig.deck.getWorldPosition(fa)
+                    fb.copy(fa); fb.y += 1.16
+                    fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
+                    fa.project(camera); fb.project(camera); fc.project(camera)
+                    return { dx: Math.round(fa.x * 1000) / 1000, dy: Math.round(fa.y * 1000) / 1000,
+                        cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
+                        on: fa.z > -1 && fa.z < 1 }
+                },
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
                 snapshot: () => packRun(sim, inputLog),
