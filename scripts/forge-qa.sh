@@ -58,7 +58,11 @@ case "$NODE" in
     mbp)     MODEL="omlxmbp/Qwen3.8-27B-oQ4e-mtp";  PORT=18001; TAG="mbp-";     DEV=5175
              # The MBP is slow, so it never drives a browser.
              EXTRA=" Node checks only: never run browser suites (*play scripts, npm run verify, shot.mjs). So pick only an item you can finish and verify with Node checks in one session; skip items that need screenshots or a browser, or touch many games, and leave those to the other nodes." ;;
-    studio)  MODEL="$STUDIO_MODEL"; PORT=8000; TAG="studio-";  DEV=5176 ;;
+    # 2026-12-04 (Jon): one-lane Qwen4 trial on the studio QA lane (oMLX 0.8.5, Trust Remote Code on for this model).
+    # Clean bench vs Flash-Next (MTP off, as the other lanes run it): single-stream decode 98 vs 74 tok/s at 8-32K,
+    # 120 vs 74 at 32-64K. Judge on the Desk (PRs per model-hour, CI first-try pass), not tok/s.
+    # Roll back: MODEL="$STUDIO_MODEL". Record: ~/Dev/infra/omlx/UPGRADES.md on the studio.
+    studio)  MODEL="omlx/Qwen4-35B-A3B-oQ4e-mtp"; PORT=8000; TAG="studio-";  DEV=5176 ;;
     builder) MODEL="$STUDIO_MODEL"; PORT=8000; TAG="builder-"; DEV=5177
              EXTRA=" You are in the builder's slot because no game is queued: do this one item, then exit." ;;
     # #4821: the 3090 (jonubuntubox) as an idle-time QA node. OpenCode provider
