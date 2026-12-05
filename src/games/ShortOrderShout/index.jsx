@@ -1484,11 +1484,32 @@ export default function ShortOrderShout() {
                 }
             }
             if (sc !== 'play' && sc !== 'over') {
-                ctx.fillStyle = 'rgba(10,5,10,0.82)'
-                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+                // #4869 art pass: a soft, copy-centered scrim instead of the
+                // 0.82 blanket — the diorama (kitchen, cooks, floor) shows
+                // through around the copy; the title/prompt lines keep their
+                // dark backing. The copy itself gets a hard 2px shadow (below)
+                // so the last leg of the lines stays legible over the bright
+                // tiles; the edges stay transparent so the attract still
+                // advertises the shift.
+                ctx.save()
+                ctx.translate(CANVAS_W / 2, 122)
+                ctx.scale(1.5, 1)
+                const scrim = ctx.createRadialGradient(0, 0, 46, 0, 0, 106)
+                scrim.addColorStop(0, 'rgba(10,5,10,0.88)')
+                scrim.addColorStop(0.55, 'rgba(10,5,10,0.82)')
+                scrim.addColorStop(0.80, 'rgba(10,5,10,0.48)')
+                scrim.addColorStop(1, 'rgba(10,5,10,0)')
+                ctx.fillStyle = scrim
+                ctx.fillRect(-CANVAS_W, -CANVAS_H, CANVAS_W * 2, CANVAS_H * 2)
+                ctx.restore()
             }
             if (sc === 'attract') {
                 ctx.textAlign = 'center'
+                ctx.save()
+                ctx.shadowColor = 'rgba(0,0,0,0.9)'
+                ctx.shadowOffsetX = 0
+                ctx.shadowOffsetY = 2
+                ctx.shadowBlur = 0
                 ctx.font = '16px "Press Start 2P", monospace'
                 ctx.fillStyle = Math.floor(t / 24) % 2 ? '#ff8fb0' : '#f06292'
                 ctx.fillText('SHORT ORDER', CANVAS_W / 2, 78)
@@ -1505,9 +1526,15 @@ export default function ShortOrderShout() {
                 // only — the wire is the online guide, #1656).
                 if (!net.active) { ctx.fillStyle = '#7dd39a'; ctx.fillText(WATCH_ATTRACT_HINT, CANVAS_W / 2, 168) }
                 if (Math.floor(t / 32) % 2) { ctx.fillStyle = '#58d048'; ctx.fillText('PRESS ANY KEY  /  TAP', CANVAS_W / 2, 184) }
+                ctx.restore()
                 ctx.textAlign = 'left'
             } else if (sc === 'select') {
                 ctx.textAlign = 'center'
+                ctx.save()
+                ctx.shadowColor = 'rgba(0,0,0,0.9)'
+                ctx.shadowOffsetX = 0
+                ctx.shadowOffsetY = 2
+                ctx.shadowBlur = 0
                 ctx.font = '10px "Press Start 2P", monospace'
                 ctx.fillStyle = '#ffd54f'
                 ctx.fillText('HOW MANY COOKS?', CANVAS_W / 2, 70)
@@ -1515,7 +1542,12 @@ export default function ShortOrderShout() {
                     const px = CANVAS_W / 2 - 60 + (n - 1) * 40
                     ctx.fillStyle = n === selectRef.current ? '#ff8fb0' : '#4a3040'
                     ctx.fillRect(px, 86, 24, 24)
+                    // the sprite itself stays shadow-free; only the copy gets the hard offset
+                    ctx.save()
+                    ctx.shadowColor = 'rgba(0,0,0,0)'
+                    ctx.shadowOffsetY = 0
                     ctx.drawImage(S.cook[n - 1][0], px + 4, 88)
+                    ctx.restore()
                     ctx.fillStyle = n === selectRef.current ? '#fff' : '#8a7a8a'
                     ctx.font = '7px "Press Start 2P", monospace'
                     ctx.fillText(String(n), px + 9, 122)
@@ -1529,6 +1561,7 @@ export default function ShortOrderShout() {
                     ctx.fillStyle = '#8a7a8a'
                     ctx.fillText('ON TOUCH: PAD DRIVES SEAT 1 — SEAT 2 NEEDS A KEYBOARD', CANVAS_W / 2, 178)
                 }
+                ctx.restore()
                 ctx.textAlign = 'left'
             } else if (sc === 'over') {
                 const g2 = gsRef.current
