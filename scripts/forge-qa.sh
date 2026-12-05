@@ -49,8 +49,12 @@ case "$NODE" in
     # for 27B oQ4e; 27B oQ8e could not hold 2 streams at all. (The 2026-11-21 trial failed on oMLX 0.8.2
     # from KV memory, fixed in 0.8.3.) Judge on session length vs the 27B history. Roll back: put a 27B
     # model string back on both lines. Record: ~/Dev/infra/omlx/UPGRADES.md on the studio.
-    mini)    MODEL="omlxmini/Inkling-2-Mini-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
-    mini2)   MODEL="omlxmini/Inkling-2-Mini-oQ4e-mtp"; PORT=18000; TAG="mini2-";   DEV=5179
+    # 2026-12-05 (Jon): both mini slots move to Qwen4-35B-A3B oQ4e (33 GB; Inkling and Qwen4 don't both fit in
+    # 64 GB). Studio QA trial 12-04/05: ~60 tok/s in lane work vs Flash-Next ~42, 9/9 clean sessions overnight.
+    # Context capped at 96K for the mini's memory (opencode.json). While no lane runs Inkling, `reimagine` and
+    # plain `demo` issues wait. Roll back: put "omlxmini/Inkling-2-Mini-oQ4e-mtp" back on both lines.
+    mini)    MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
+    mini2)   MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="mini2-";   DEV=5179
              # #2280: the mini's second QA slot — same model stream as mini (Jon
              # accepted shared inference for the two; back off to one slot in
              # warden.sh step 5 if it does not pay).
