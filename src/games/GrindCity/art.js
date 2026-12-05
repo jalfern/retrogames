@@ -919,7 +919,13 @@ export function wreckBoard(cv, s) {
 // rig group rides g.position.y = s.y + 0.3 + |sin(t·6)|·0.4 during a tumble,
 // so the board converts its world height through that exact formula — a
 // resting deck stays glued to the CONCRETE, not to the bouncing rider.
-export function wreckPose(s, t, bailT) {
+// #4989: `spin` is the sign the failed flip carried (the cabinet stamps it
+// at the arm edge from the pre-step airTrick — bail() nulls it in the same
+// tick). spin > 0 mirrors the end-over-end tumble to the flip's direction;
+// anything else (0, -1, no flip — a grind or spin bail) keeps slice 118's
+// fixed legacy sign, byte-exact. Either sign turns whole turns: both land
+// flat (≡ 0 mod 2π).
+export function wreckPose(s, t, bailT, spin = 0) {
     const e = WRECK_T - bailT
     const pl = WRECK_LAND * WRECK_T
     const p = Math.min(1, e / pl)
@@ -932,7 +938,7 @@ export function wreckPose(s, t, bailT) {
     return {
         x: fx,
         y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4),
-        pitch: -WRECK_TURNS * 2 * Math.PI * p,                        // lands exactly flat (2 turns ≡ 0)
+        pitch: (spin > 0 ? 1 : -1) * WRECK_TURNS * 2 * Math.PI * p,   // lands exactly flat (2 turns ≡ 0); #4989 — spin>0 mirrors to the flip's sign, the rest keeps the legacy tumble
         roll: WRECK_ROLL * Math.sin(Math.PI * p),                        // chaos roll rides the FIRST hop: flat at launch, flat at the clack
         yaw: WRECK_YAW * p,
         tilt: WRECK_REST_TILT * Math.max(0, Math.min(1, (e - pl) / WRECK_T2)), // settles onto a slight lean after the clatter
@@ -943,7 +949,7 @@ export function wreckPose(s, t, bailT) {
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
  *  `wreck` (#3941 slice 118) is wreckBoard's remaining-flight time. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0) {
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1092,7 +1098,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0) {
     // the wreck rides raw deck transforms, exactly like deckFlip. A rig
     // without a position channel (#4315 pose rigs, old test fakes) pays
     // nothing but the rotations — the guard is free.
-    const wp = wreck > 0 && s.phase === 'tumble' ? wreckPose(s, t, wreck) : null
+    const wp = wreck > 0 && s.phase === 'tumble' ? wreckPose(s, t, wreck, wSpin) : null
     if (deck.position) {
         deck.position.set(0, 0, 0)
         if (wp) { deck.position.x = wp.x; deck.position.y = wp.y }
