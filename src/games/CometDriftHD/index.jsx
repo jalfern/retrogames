@@ -65,14 +65,14 @@ function texCanvas(w, h) {
 function asphaltTex() {
     const c = texCanvas(256, 256)
     const x = c.getContext('2d')
-    x.fillStyle = '#585464'; x.fillRect(0, 0, 256, 256)
+    x.fillStyle = '#6a6678'; x.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 2600; i++) {
         const g = 76 + jit(i * 1.7) * 50
         x.fillStyle = `rgba(${g + 10},${g},${g + 18},0.5)`
         x.fillRect(jit(i * 3.1) * 256, jit(i * 5.3) * 256, 2, 2)
     }
     // worn wheel grooves, darker and slightly polished
-    x.fillStyle = 'rgba(40,34,46,0.45)'
+    x.fillStyle = 'rgba(40,34,46,0.32)'
     x.fillRect(78, 0, 20, 256); x.fillRect(158, 0, 20, 256)
     x.fillStyle = 'rgba(150,144,164,0.32)'
     x.fillRect(82, 0, 3, 256); x.fillRect(162, 0, 3, 256)
@@ -303,7 +303,14 @@ export default function CometDriftHD() {
         scene.add(sun)
         const hemi = new THREE.HemisphereLight(0xd06a50, 0x553018, 1.8)
         const amb = new THREE.AmbientLight(0x6a4050, 0.95)
-        scene.add(hemi, amb)
+        // #4904 art pass: the sky-fill — the bounce a real sky dome gives every
+        // horizontal surface. At the dusk sun's ~7° elevation the road and
+        // run-off received ~12% of the sun and read as mud; this cool dome
+        // light lifts them to legibility without touching the sun's drama.
+        // Per-palette through applyCourseTint (COURSE_TINTS.fill / fillI).
+        const fill = new THREE.DirectionalLight(0xa8bcd8, 0)
+        fill.position.set(0, 60, 0)
+        scene.add(hemi, amb, fill)
 
         // ---- #478 item 1: earned bloom + boost radial blur (post chain) ----
         // The node pipeline samples its own scene pass: a 21-tap donut blur is
@@ -497,6 +504,8 @@ export default function CometDriftHD() {
             hemi.intensity = t.hemiI
             amb.color.setHex(t.amb)
             amb.intensity = t.ambI
+            fill.color.setHex(t.fill)
+            fill.intensity = t.fillI
             plateauMat.color.setHex(t.plateau)
             starMat.opacity = 0.9 * t.starGain
             sunGlow.material.color.setHex(t.sunWash)
