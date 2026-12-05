@@ -20,7 +20,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep } from '../../utils/lockstep.js'
 import { newGame, step, pairCells, fits, ROWS, COLS, GARBAGE, FIXED_DT, POP_FRAMES, DROP_BEAT, LAND_FRAMES, stateHash, idx, winPresentation } from './sim.js'
-import { makeCpu, choosePlacement } from './planner.js'
+import { makeCpu, choosePlacement, cycleTier, TIER_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { CANVAS, PALETTE, orbSprite, championOrb, text, textWidth, stage, wellFrame } from './art.js'
@@ -56,6 +56,12 @@ const BlobBattleGame = () => {
     const screenRef = useRef('attract')
     const [watching, setWatching] = useState(false) // #1637 WATCH: the proven CPU brain stacks your well
     const watchingRef = useRef(false)
+    // #4971 — thumb-reachable CPU rung picker. The choice lives in a ref (the
+    // sim closure reads it at every start) mirrored to state (the attract chip
+    // draws it). Default `normal` = the pre-#4971 phone behaviour.
+    const tierRef = useRef('normal')
+    const [tier, setTier] = useState('normal')
+    const nudgeTier = (dir) => { tierRef.current = cycleTier(tierRef.current, dir); setTier(tierRef.current) }
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
 
@@ -77,7 +83,8 @@ const BlobBattleGame = () => {
 
         let gs = null, demo = null
         let mode = 'cpu'                      // cpu | local | online
-        let cpuTier = 'normal'                // easy | normal | hard — the arcade ladder (#863)
+        // #4971: the rung now rides tierRef (component scope, shared with the
+        // attract picker chip); cpuTier was the old name inside this closure.
         let mySeat = 0
         let raf = 0, last = 0, acc = 0
         let seedCounter = (Date.now() >>> 0) ^ 0xb0b5
@@ -211,9 +218,9 @@ const BlobBattleGame = () => {
             setSc('over')
         }
 
-        const startPlay = (m, seed, tier) => {
+        const startPlay = (m, seed, tierName) => {
             mode = m
-            if (tier) cpuTier = tier
+            if (tierName) { tierRef.current = tierName; setTier(tierName) }
             mySeat = net.active ? net.slot : 0
             seedCounter = (seedCounter * 1103515245 + 12345) >>> 0
             // #1473: offline starts honor ?seed=N so a filed report replays the
@@ -226,7 +233,7 @@ const BlobBattleGame = () => {
             }
             gs = newGame(sd === undefined ? seedCounter : sd >>> 0, m === 'local' ? 2 : 1)
             gs._cpu1 = makeCpu(gs.seed)
-            gs._cpu2 = makeCpu(gs.seed ^ 0xbeef, cpuTier)
+            gs._cpu2 = makeCpu(gs.seed ^ 0xbeef, tierRef.current)
             ls.reset()
             padMirror[0].clear(); padMirror[1].clear()
             stalledTicks = 0
@@ -566,7 +573,12 @@ const BlobBattleGame = () => {
                 return
             }
             if (code === 'Digit2') { startPlay('local'); return }
-            startPlay('cpu', undefined, code === 'Digit1' ? 'easy' : code === 'Digit3' ? 'hard' : 'normal')
+            // #4971 — on the attract screen the D-pad cycles the CPU rung
+            // instead of dropping into a match (the chip below shows the pick);
+            // every other key still starts, and 1/3 quick-pick as before.
+            if (code === 'ArrowLeft') { nudgeTier(-1); return }
+            if (code === 'ArrowRight') { nudgeTier(1); return }
+            startPlay('cpu', undefined, code === 'Digit1' ? 'easy' : code === 'Digit3' ? 'hard' : tierRef.current)
         }
 
         const onDown = (e) => {
@@ -646,7 +658,7 @@ const BlobBattleGame = () => {
                 probe: () => {
                     const s = screenRef.current === 'attract' ? demo : gs
                     return {
-                        screen: screenRef.current, mode, cpuTier, over: s.over, winner: s.winner,
+                        screen: screenRef.current, mode, cpuTier: tierRef.current, over: s.over, winner: s.winner,
                         tick: s.tick, round: s.round, rounds: [s.wells[0].rounds, s.wells[1].rounds],
                         scores: [s.wells[0].score, s.wells[1].score],
                         chains: [s.wells[0].chain, s.wells[1].chain],
@@ -726,7 +738,7 @@ const BlobBattleGame = () => {
                 state: () => ({
                     tick: gs.tick, score: gs.wells[0].score, done: !!gs.over,
                     seed: gs.seed, round: gs.round, players: mode === 'local' ? 2 : 1,
-                    cpuTier,
+                    cpuTier: tierRef.current,
                     countdown,
                     winner: gs.winner, rounds: [gs.wells[0].rounds, gs.wells[1].rounds],
                     scores: [gs.wells[0].score, gs.wells[1].score],
@@ -771,7 +783,24 @@ const BlobBattleGame = () => {
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-pink-200/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-pink-300">PRESS ANY KEY</p>
-                    <p className="mt-2 text-xs font-mono font-bold tracking-widest text-pink-200/70">1 EASY · 3 HARD CPU · 2 LOCAL 2P</p>
+                    {/* #4971 — thumb-reachable rung picker: tapping the chip cycles
+                        EASY→NORMAL→HARD and swallows the tap (stopPropagation) so the
+                        cabinet's window-level tap-to-start stays a start-only gesture;
+                        ← / → on a keyboard do the same. */}
+                    <div
+                        className="pointer-events-auto mt-3 flex items-center gap-1.5 font-mono font-black tracking-widest"
+                        role="button"
+                        aria-label={`CPU difficulty: ${tier}`}
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); nudgeTier(1) }}
+                    >
+                        <span className="text-sm text-pink-300/70">&#9664;</span>
+                        {TIER_ORDER.map((t) => (
+                            <span key={t} className={`px-2 py-0.5 text-[11px] border ${tier === t ? 'border-pink-300 bg-pink-500/25 text-pink-100' : 'border-white/15 text-white/35'}`}>{t.toUpperCase()}</span>
+                        ))}
+                        <span className="text-sm text-pink-300/70">&#9654;</span>
+                    </div>
+                    <p className="mt-1.5 text-[10px] font-mono font-bold tracking-widest text-pink-200/60">TAP CPU &middot; ARROWS PICK THE OPPONENT</p>
+                    <p className="mt-1 text-[10px] font-mono font-bold tracking-widest text-pink-200/45">2 LOCAL 2P &middot; 1/3 QUICK-PICK</p>
                     <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
                 </div>
             )}

@@ -7,7 +7,9 @@
 import {
     newGame, step, stateHash, findGroups, idx, COLS, ROWS, GARBAGE, ROUNDS_TO_WIN, POP_FRAMES, winPresentation,
 } from '../src/games/BlobBattle/sim.js'
-import { makeCpu, choosePlacement } from '../src/games/BlobBattle/planner.js'
+import { makeCpu, choosePlacement, TIERS, TIER_ORDER, cycleTier } from '../src/games/BlobBattle/planner.js'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createLockStep } from '../src/utils/lockstep.js'
 import { SEATS, PAD_DELAY, HASH_EVERY, toWire, assemblePads, randomCode, boardFor } from '../src/games/BlobBattle/net.js'
 
@@ -421,6 +423,34 @@ console.log('win screen (#863) — the result podium script')
     const b2 = g.events.length
     step(g, [{}, {}])
     ok(g.over && g.events.slice(b2).every((e) => e.t !== 'gravity'), 'the final round does not tick — the fanfare plays instead')
+}
+
+console.log('tier picker (#4971) — thumb-reachable ladder select')
+{
+    ok(JSON.stringify(TIER_ORDER) === JSON.stringify(Object.keys(TIERS)), 'the picker order IS the ladder (TIER_ORDER == TIERS keys)')
+    ok(cycleTier('easy', 1) === 'normal' && cycleTier('normal', 1) === 'hard' && cycleTier('hard', 1) === 'easy', '→ walks up the ladder and wraps past HARD')
+    ok(cycleTier('easy', -1) === 'hard' && cycleTier('hard', -1) === 'normal' && cycleTier('normal', -1) === 'easy', '← walks back and wraps under EASY')
+    ok(cycleTier('bogus', 1) === 'normal' && cycleTier(undefined, -1) === 'normal', 'an unknown rung lands on the default, never off the ladder')
+    // every rung the picker can STOP on must actually play: a selection that
+    // can't produce a working opponent is a broken actuator, not a menu.
+    for (const t of TIER_ORDER) {
+        const s = newGame(7, 2); const c = makeCpu(9, t); let locks = 0
+        for (let i = 0; i < 900; i++) { step(s, [c(s.wells[0]), {}]); while (s.events.length) { const e = s.events.shift(); if (e.t === 'lock' && e.seat === 0) locks++ } }
+        ok(locks > 0, `${t}: every landable rung drives a real CPU (${locks} locks in 900f)`)
+    }
+    // wiring gates (the index.jsx-renders-THE-pose shape): the attract screen
+    // must route the arrows through nudgeTier, the chip must swallow its own
+    // tap (picking never starts), and the start path must ride the SELECTION
+    // (a reverted tierRef.current re-locks phone players onto normal).
+    const src = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/index.jsx', import.meta.url)), 'utf8')
+    ok(/ArrowLeft'\) \{ nudgeTier\(-1\)/.test(src) && /ArrowRight'\) \{ nudgeTier\(1\)/.test(src),
+        'attract: ← / → nudge the rung instead of free-fire starting')
+    ok(/stopPropagation\(\); nudgeTier\(1\)/.test(src),
+        'the chip swallows its own tap — a pick is never a start')
+    ok(/startPlay\('cpu', undefined, code === 'Digit1' \? 'easy' : code === 'Digit3' \? 'hard' : tierRef\.current\)/.test(src),
+        'any other key starts at the picked rung; 1/3 quick-pick unchanged')
+    ok(/makeCpu\(gs\.seed \^ 0xbeef, tierRef\.current\)/.test(src) && /if \(tierName\)/.test(src),
+        'the rung rides into every start — rematches keep the phone pick')
 }
 
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)
