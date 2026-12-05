@@ -16,7 +16,12 @@
 // Silent cases (the original never chimed for these either):
 //   • the first band of a session — nothing is known yet;
 //   • a TURNS DECREASE — the score arriving with rewound time comes from
-//     memory (RESTORE) or a reboot (RESTART), not from play.
+//     memory (RESTORE) or a reboot (RESTART), not from play;
+//   • a score DECREASE — the sequels levy penalties (ZORK II takes ten for a
+//     death), and the original interpreter chimed the GAIN, never the loss
+//     (#4905: the trilogy law, proven on the shipped zork2.z3 where dying at
+//     zero points was about to ring the bell AND print the wrapped word
+//     "Score: 65526" — the fold to signed lives in GlkAdapter.js).
 
 // The band the story paints: " Room   Score: N  Turns: M" (two spaces split).
 // `Time:` mode (zorkless tales) has no Score token → null → the law declines.
@@ -46,7 +51,7 @@ export function createScoreDing() {
         turns = t
         return false
       }
-      const ding = s !== score
+      const ding = s > score   // a GAIN rings; a penalty never does (#4905)
       score = s
       turns = t
       return ding
