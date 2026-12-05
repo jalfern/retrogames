@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the four laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 4 &&
+r.check('sfx: the five laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 5 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -255,6 +255,54 @@ r.check('sfx: …and stays silent while the dark holds',
   drop.prompt(await sendCap(ss.st, ss.vm, 'look')).length === 0)
 r.check('sfx: a transient still answers inside a steady dark',
   drop.prompt(await sendCap(ss.st, ss.vm, 'plugh')).join(',') === 'hollow')
+
+// #4933 — room-keyed ambience: the cellar drip. The gap named it by hand:
+// "the droplet-hum of the cellar … want[s] a per-room ambient law, not a
+// prose law". The law answers the BAND's room column — the story's own word
+// for where you are, painted before every READ whether the room is lit or
+// pitch black — so it arrives with the ROOM, not with a sentence. Re-driving
+// the same eight-command cellar drop from the grue section, band riding every
+// prompt: crash + grue + drip answer the drop together, every look in the
+// same dark keeps the steady silence, and the room anchor clears on leave and
+// answers a return as a new arrival.
+//
+// Red proofs (verified per mutant):
+//   • dead the drip room pattern → the drop pin loses drip alone (crash+grue
+//     still ride it) and the return pin falls;
+//   • steady laws fire every time → the two cellar-silence pins fall alone
+//     (alongside the existing dark-look pins);
+//   • roomOfBand dead → every room pin falls (the parse itself is pinned by
+//     the flash section — one parser, one contract).
+const sz = boot(TALES[0])
+await wait(140)
+const cellar = createStorySfx()
+for (const cmd of ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door']) {
+  cellar.prompt(await sendCap(sz.st, sz.vm, cmd), sz.st.bands[sz.st.bands.length - 1])
+}
+const dropReply2 = await sendCap(sz.st, sz.vm, 'down')
+const dropFired2 = cellar.prompt(dropReply2, sz.st.bands[sz.st.bands.length - 1])
+r.check("#4933: the cellar drop answers crash, grue AND the room's drip",
+  dropFired2.join(',') === 'crash,grue,drip',
+  `${dropFired2.join('+')} / ${JSON.stringify(sz.st.bands[sz.st.bands.length - 1]).slice(0, 60)}`)
+r.check('#4933: the drip is steady — a dark look in the Cellar stays silent',
+  cellar.prompt(await sendCap(sz.st, sz.vm, 'look'), sz.st.bands[sz.st.bands.length - 1]).length === 0)
+r.check('#4933: …and stays silent while the room holds (lamp on, same room)',
+  cellar.prompt(await sendCap(sz.st, sz.vm, 'turn on lamp'), sz.st.bands[sz.st.bands.length - 1]).length === 0)
+// Leave and return: the anchor rides the ROOM, so any other band clears it and
+// the same room again is a new arrival — the mist law's semantics, one room
+// at a time. (Synthetic bands, like the reload pin below: the trap door bars
+// from above; what is being proven is the anchor's key, not the geography.)
+r.check("#4933: another room's band clears the anchor",
+  cellar.prompt('', ' Kitchen                                                  Score: 35  Turns: 11').length === 0)
+r.check('#4933: dropping back into the Cellar answers as a new arrival',
+  cellar.prompt('', ' Cellar                                                   Score: 35  Turns: 12').join(',') === 'drip')
+const rz = createStorySfx()
+rz.prompt('', ' Cellar                                                   Score: 0  Turns: 5')
+r.check('#4933: the same room never answers twice un-anchored',
+  rz.prompt('', ' Cellar                                                   Score: 0  Turns: 6').length === 0)
+rz.invalidate()
+r.check('#4933: after a typed restart the room answers the next arrival',
+  rz.prompt('', ' Cellar                                                   Score: 0  Turns: 0').join(',') === 'drip')
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.
