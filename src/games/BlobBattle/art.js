@@ -18,7 +18,9 @@ export const PALETTE = {
     gold: '#ffd23c',
 }
 
-const ORB_COLORS = {
+// #4965 — exported so the landing ghost can tint itself with the falling
+// pair's own colours (the plain-white ghost read as garbage grey).
+export const ORB_COLORS = {
     1: { hi: '#ff8ab4', mid: '#ff2d78', lo: '#8f0a3c' },
     2: { hi: '#9df6ff', mid: '#22d3ee', lo: '#0a5f78' },
     3: { hi: '#c4ff9e', mid: '#54d42e', lo: '#1d6410' },

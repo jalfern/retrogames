@@ -23,7 +23,7 @@ import { newGame, step, pairCells, fits, ROWS, COLS, GARBAGE, FIXED_DT, POP_FRAM
 import { makeCpu, choosePlacement, cycleTier, TIER_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { CANVAS, PALETTE, orbSprite, championOrb, text, textWidth, stage, wellFrame } from './art.js'
+import { CANVAS, PALETTE, ORB_COLORS, orbSprite, championOrb, text, textWidth, stage, wellFrame } from './art.js'
 import { SEATS, PAD_DELAY, HASH_EVERY, toWire, assemblePads, hostSeed } from './net.js'
 
 const W = CANVAS.W, H = CANVAS.H
@@ -117,6 +117,9 @@ const BlobBattleGame = () => {
         const keys1 = { left: false, right: false, down: false, rot: false, drop: false }
         const keys2 = { left: false, right: false, down: false, rot: false, drop: false }
         let shake = 0, flash = 0, toast = 0, toastMsg = '', toastCol = PALETTE.gold
+        // #4965 — the round-result banner beat ({ winner, t }): a round end has
+        // a visual moment now, not just two notes and a pip nudge
+        let roundFx = null
         const chainFx = [0, 0]
         const say = (m, col) => { toastMsg = m; toastCol = col || PALETTE.gold; toast = 110 }
 
@@ -228,6 +231,8 @@ const BlobBattleGame = () => {
                 } else if (e.t === 'round') {
                     audioController.playTone(523, 0.09, 'square', 0.09)
                     setTimeout(() => audioController.playTone(784, 0.14, 'square', 0.09), 100)
+                    // #4965 — the beat gets a face: name the round's winner
+                    roundFx = { winner: e.winner, t: 130 }
                 } else if (e.t === 'match') {
                     [0, 4, 7, 12].forEach((semi, i) => setTimeout(() => audioController.playTone(523 * Math.pow(2, semi / 12), 0.16, 'square', 0.1), i * 110))
                 } else if (e.t === 'gravity') {
@@ -270,6 +275,7 @@ const BlobBattleGame = () => {
             pausedRef.current = false
             setPaused(false)
             countdown = m === 'online' ? GO_FRAMES : 0
+            roundFx = null // #4965 — a fresh match never inherits the last banner
             watchingRef.current = false; setWatching(false) // #1637 a new match starts in your hands
             keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = false
             keys2.left = keys2.right = keys2.down = keys2.rot = keys2.drop = false
@@ -401,15 +407,25 @@ const BlobBattleGame = () => {
                 text(ctx, '<' + w.pending, x + COLS * CELL + 3, WELL_Y + ROWS * CELL - 16, PALETTE.bad, 2)
             }
             if (w.cur && !w.over) {
-                // landing ghost for the hard-drop feel
+                // landing ghost for the hard-drop feel. #4965: plain white at
+                // 0.22 read as the SAME grey as the garbage slab on the dark
+                // plate — newcomers thought the well had already filled. The
+                // ghost is tinted with the falling pair's own colours now
+                // (fill + outline), so it reads as "these orbs land here".
                 let gy = w.cur.y
                 while (fits(w, w.cur.x, gy + 1, w.cur.rot)) gy++
                 if (gy !== w.cur.y) {
-                    ctx.globalAlpha = 0.22
-                    for (const [r, c] of pairCells(w.cur.x, gy, w.cur.rot)) {
+                    const gcells = pairCells(w.cur.x, gy, w.cur.rot)
+                    for (let i = 0; i < gcells.length; i++) {
+                        const [r, c] = gcells[i]
                         if (r < 0 || r >= ROWS) continue
-                        ctx.fillStyle = '#ffffff'
+                        const mid = ORB_COLORS[i === 0 ? w.cur.c1 : w.cur.c2].mid
+                        ctx.globalAlpha = 0.3
+                        ctx.fillStyle = mid
                         ctx.fillRect(x + c * CELL + 2, WELL_Y + r * CELL + 2, CELL - 4, CELL - 4)
+                        ctx.globalAlpha = 0.6
+                        ctx.strokeStyle = mid
+                        ctx.strokeRect(x + c * CELL + 2.5, WELL_Y + r * CELL + 2.5, CELL - 5, CELL - 5)
                     }
                     ctx.globalAlpha = 1
                 }
@@ -428,19 +444,34 @@ const BlobBattleGame = () => {
                 }
                 chainFx[seat]--
             }
-            if (w.next && !w.over) {
-                const px = seat === 0 ? x - 20 : x + COLS * CELL + 4
-                text(ctx, 'NEXT', px, WELL_Y, PALETTE.wall, 1)
-                ctx.globalAlpha = 0.9
-                ctx.drawImage(orbsSmall[w.next[0]], px, WELL_Y + 8, 8, 8)
-                ctx.drawImage(orbsSmall[w.next[1]], px + 8, WELL_Y + 8, 8, 8)
-                ctx.globalAlpha = 1
-            }
         }
+
+        // #4965 — one source of truth for the seat labels: the centre column and
+        // the round banner both name seats through this (online follows mySeat).
+        const seatNames = () => (mode === 'online'
+            ? (mySeat === 0 ? ['YOU', 'RIVAL'] : ['RIVAL', 'YOU'])
+            : mode === 'local' ? ['P1', 'P2'] : ['YOU', 'CPU'])
 
         const paintCenter = (s) => {
             const cx = W / 2
             text(ctx, 'BLOB BATTLE', (W - textWidth('BLOB BATTLE', 3)) / 2, 6, PALETTE.ink, 3)
+            // #4965 — NEXT previews live INSIDE the play area. The old side
+            // gutter (well x-20 / well edge+4) sat ~4px from the canvas edge and
+            // the cabinet's side panels covered it on both seats: a newcomer
+            // saw a stray "T" and half an orb, so the pair coming was
+            // unplannable. Each seat's preview now rides its own edge of the
+            // centre column, above VS — label at the well-side edge, the 8px
+            // pair under it.
+            for (let i = 0; i < 2; i++) {
+                const w = s.wells[i]
+                if (!w.next || w.over) continue
+                const px = i === 0 ? 124 : 244 - 17 // block = 'NEXT' (15px) + the 17px orb pair
+                text(ctx, 'NEXT', px, WELL_Y + 4, PALETTE.wall, 1)
+                ctx.globalAlpha = 0.9
+                ctx.drawImage(orbsSmall[w.next[0]], px, WELL_Y + 11, 8, 8)
+                ctx.drawImage(orbsSmall[w.next[1]], px + 9, WELL_Y + 11, 8, 8)
+                ctx.globalAlpha = 1
+            }
             text(ctx, 'VS', cx - textWidth('VS', 4) / 2, WELL_Y + 40, Math.floor(s.tick / 20) % 2 ? PALETTE.gold : PALETTE.bad, 4)
             // round pips: best of 3
             for (let i = 0; i < 2; i++) {
@@ -452,16 +483,20 @@ const BlobBattleGame = () => {
                     ctx.fill()
                 }
             }
-            const names = mode === 'online'
-                ? (mySeat === 0 ? ['YOU', 'RIVAL'] : ['RIVAL', 'YOU'])
-                : mode === 'local' ? ['P1', 'P2'] : ['YOU', 'CPU']
+            const names = seatNames()
             text(ctx, names[0], WELL_X0, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
             text(ctx, names[1], WELL_X1 + 8, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
             text(ctx, String(s.wells[0].score).padStart(6, '0'), WELL_X0 + 30, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
             text(ctx, String(s.wells[1].score).padStart(6, '0'), WELL_X1 - textWidth(String(s.wells[1].score).padStart(6, '0'), 2) - 8, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
             // #4345: centred HUD labels at scale 1 were illegible mush when the
             // 368x240 board upscaled — the centre column (128px wide) fits scale 2.
-            text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 2) / 2, WELL_Y + 94, PALETTE.dim, 2)
+            // #4965 — the attract DOM prompt ("PRESS ANY KEY" + the mode lines)
+            // sits dead-centre over the canvas and smeared the ROUND glyphs
+            // under it. The demo board has no match to count — the label rides
+            // the non-attract screens only (same gate shape as the rung tag).
+            if (screenRef.current !== 'attract') {
+                text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 2) / 2, WELL_Y + 94, PALETTE.dim, 2)
+            }
             // #4979 — in-match rung confirmation: the picked CPU tier rides the centre
             // column under ROUND so a player can see who they're up against. Dim, scale
             // 1, cpu mode only (local/online have no CPU rung), play screen only (the
@@ -534,6 +569,28 @@ const BlobBattleGame = () => {
                 paintWell(s, s.wells[0], WELL_X0, 0)
                 paintWell(s, s.wells[1], WELL_X1, 1)
                 paintCenter(s)
+                if (roundFx && screenRef.current === 'play') {
+                    // #4965 — the round used to end with two notes and a pip
+                    // nudge: newcomers could not tell who took it. The banner
+                    // names the winner over the centre column — the scoreboard
+                    // strip (VS/pips/ROUND live here) — so it never covers a
+                    // well the next round is already filling. Fade in, hold,
+                    // fade out; gold for a human winner, red for the CPU.
+                    const t = roundFx.t
+                    const a = t > 118 ? (130 - t) / 12 : t < 24 ? t / 24 : 1
+                    const winner = seatNames()[roundFx.winner]
+                    const msg = winner === 'YOU' ? 'YOU WIN' : winner + ' WINS'
+                    const col = winner === 'YOU' || mode === 'local' ? PALETTE.gold : PALETTE.bad
+                    ctx.globalAlpha = 0.9 * a
+                    ctx.fillStyle = 'rgba(6,6,20,0.92)'
+                    ctx.fillRect(120, WELL_Y + 34, 128, 26)
+                    ctx.strokeStyle = col
+                    ctx.strokeRect(120.5, WELL_Y + 34.5, 127, 25)
+                    ctx.globalAlpha = a
+                    text(ctx, msg, W / 2 - textWidth(msg, 2) / 2, WELL_Y + 42, col, 2)
+                    ctx.globalAlpha = 1
+                    roundFx.t--
+                }
                 if (screenRef.current === 'over' && gs) paintWin(gs)
             }
             if (toast > 0) {
