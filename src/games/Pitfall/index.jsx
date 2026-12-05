@@ -5,6 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState, exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { attractFrame, DIM } from './attract.js'
+import { pickMount } from './river.js'
 
 const PitfallGame = () => {
     const canvasRef = useRef(null)
@@ -65,6 +66,12 @@ const PitfallGame = () => {
         let undergroundWallSide = 'left'
         let hasUndergroundWall = false
         let tarPitPhase = 0
+        // #4921 — the river of THIS screen: varied crossings (Activision 1982
+        // law). The original changed the pool's width and its croc count (1–7)
+        // from screen to screen; here the layout is a hash of the screen index
+        // — same screen, same river, every run. Default matches the old
+        // uniform 200px pool so non-croc screens are unaffected.
+        let river = { left: 300, right: 500, width: 200 }
         let collectedTreasures = new Set()
 
         // INPUT
@@ -542,6 +549,41 @@ const PitfallGame = () => {
             return byte
         }
 
+        // #4921 — varied crossings (Activision 1982 law): the original varied
+        // each river's width and its crocodile count (1–7). Deterministic per
+        // screen (hash of the index — no Math.random on the shelf), and the
+        // count is COUPLED to the width: backs keep centers ≥40px apart with a
+        // 28px bank margin, so a narrow stream never strands its banks behind
+        // an unavoidable wall of thrashing backs. Phases stay on the #4915
+        // 180-tick surfacing clock, staggered i·(180/count).
+        const crocLayout = (index) => {
+            let h = (index * 2654435761 + 1013904223) >>> 0
+            const rand = () => {
+                h ^= h << 13; h >>>= 0
+                h ^= h >>> 17
+                h ^= h << 5; h >>>= 0
+                return h / 4294967296
+            }
+            const width = 160 + Math.floor(rand() * 5) * 40 // 160–320 px
+            const maxCount = 1 + Math.floor((width - 56) / 40) // step ≥ 40px
+            const count = 1 + Math.floor(rand() * Math.min(7, maxCount))
+            const left = 400 - width / 2
+            const right = 400 + width / 2
+            const step = count > 1 ? (width - 56) / (count - 1) : 0
+            const crocs = []
+            for (let i = 0; i < count; i++) {
+                const phase = Math.round((i * 180) / count) % 180
+                crocs.push({
+                    type: 'croc',
+                    x: count > 1 ? Math.round(left + 28 + i * step) : 400,
+                    mouthTimer: phase, spawnPhase: phase,
+                    sinking: phase >= CROC_SINKING && phase < CROC_SUNK,
+                    submerged: phase >= CROC_SUNK,
+                })
+            }
+            return { left, right, width, crocs }
+        }
+
         // ENTITIES (Active per screen)
         let activeObjects = []
 
@@ -583,13 +625,14 @@ const PitfallGame = () => {
                     holePattern = 'none'
                     tarPitPhase = 0
                     break
-                case 4: // Crocodile river (#4915) — a timed swim, not a wading pit
+                case 4: { // Crocodile river (#4915) — a timed swim, not a wading pit
                     roomType = 'croc_pit'
                     holePattern = 'single'
-                    objects.push({ type: 'croc', x: 340, mouthTimer: 0, spawnPhase: 0, sinking: false, submerged: false })
-                    objects.push({ type: 'croc', x: 400, mouthTimer: 60, spawnPhase: 60, sinking: false, submerged: false })
-                    objects.push({ type: 'croc', x: 460, mouthTimer: 120, spawnPhase: 120, sinking: false, submerged: false })
+                    // #4921 — this screen's own river: varied width + gang size
+                    river = crocLayout(index)
+                    objects.push(...river.crocs)
                     break
+                }
                 case 5: { // Treasure screen
                     roomType = 'ground'
                     holePattern = 'none'
@@ -935,27 +978,28 @@ const PitfallGame = () => {
                 player.vx = stroke
                 player.vy = 0
                 player.onGround = false
-                for (const c of activeObjects) {
-                    if (c.type !== 'croc' || Math.abs(player.x - c.x) >= 26) continue
-                    if (c.submerged) { killPlayer(100); break } // pulled down beside a sunk croc
-                    if (!c.sinking) { // a surfaced back is a handhold
-                        player.x = c.x
-                        player.y = GROUND_Y
-                        player.state = 'ride'
-                        player.rideOn = c
-                        player.onGround = true
-                        audioController.playTone(240, 0.08, 'square') // hauling out onto the back
-                        break
-                    }
+                // #4921 mercy law (river.js): crowded gangs overlap their reach
+                // zones — mount the nearest surfaced back, drown only when none
+                // is up. Same function the harness audits.
+                const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
+                if (verdict.mount) { // a surfaced back is a handhold
+                    player.x = verdict.mount.x
+                    player.y = GROUND_Y
+                    player.state = 'ride'
+                    player.rideOn = verdict.mount
+                    player.onGround = true
+                    audioController.playTone(240, 0.08, 'square') // hauling out onto the back
+                } else if (verdict.fatal) {
+                    killPlayer(100) // pulled down beside a sunk croc
                 }
                 if (player.state === 'swim') {
-                    if (player.x <= 296) { // back on the near bank
-                        player.x = 294
+                    if (player.x <= river.left - 4) { // back on the near bank
+                        player.x = river.left - 6
                         player.y = GROUND_Y
                         player.onGround = true
                         player.state = stroke ? 'run' : 'idle'
-                    } else if (player.x >= 504) { // the far bank
-                        player.x = 506
+                    } else if (player.x >= river.right + 4) { // the far bank
+                        player.x = river.right + 6
                         player.y = GROUND_Y
                         player.onGround = true
                         player.state = stroke ? 'run' : 'idle'
@@ -1000,7 +1044,10 @@ const PitfallGame = () => {
             const isHole = ['pit', 'croc_pit'].includes(roomType)
             let inHoleZone = false
             if (holePattern === 'single') {
-                inHoleZone = (player.x > 300 && player.x < 500)
+                // #4921 — a croc screen's hole is its own pool; the banks move with it.
+                inHoleZone = roomType === 'croc_pit'
+                    ? (player.x > river.left && player.x < river.right)
+                    : (player.x > 300 && player.x < 500)
             } else if (holePattern === 'triple') {
                 inHoleZone = (player.x > 180 && player.x < 300) ||
                              (player.x > 340 && player.x < 460) ||
@@ -1016,18 +1063,19 @@ const PitfallGame = () => {
                         // catches a falling player; anything else lands in water.
                         // (Ride and swim states manage their own croc contact above.)
                         let handled = false
-                        for (const obj of activeObjects) {
-                            if (obj.type === 'croc' && Math.abs(player.x - obj.x) < 26 &&
-                                player.y >= GROUND_Y - 12 && player.vy >= 0) {
-                                if (obj.submerged) { killPlayer(100); handled = true; break } // a sunk back mid-air
-                                if (!obj.sinking) {
-                                    player.x = obj.x
-                                    player.y = GROUND_Y; player.vy = 0; player.onGround = true
-                                    player.state = 'ride'; player.rideOn = obj
-                                    audioController.playTone(240, 0.08, 'square')
-                                    handled = true
-                                    break
-                                }
+                        // #4921 mercy law (river.js, same verdict as the swim
+                        // block): nearest surfaced back wins; only an all-under
+                        // reach drags you down.
+                        if (player.y >= GROUND_Y - 12 && player.vy >= 0) {
+                            const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
+                            if (verdict.mount) {
+                                player.x = verdict.mount.x
+                                player.y = GROUND_Y; player.vy = 0; player.onGround = true
+                                player.state = 'ride'; player.rideOn = verdict.mount
+                                audioController.playTone(240, 0.08, 'square')
+                                handled = true
+                            } else if (verdict.fatal) {
+                                killPlayer(100); handled = true
                             }
                         }
                         if (!handled && player.y >= GROUND_Y) {
@@ -1561,11 +1609,12 @@ const PitfallGame = () => {
                 }
 
                 if (holePattern === 'single') {
-                    drawPit(400, 200)
+                    // #4921 — croc screens draw their own river, bank to bank.
+                    drawPit(400, isCrocWater ? river.width : 200)
                     if (isCrocWater) {
                         // Water wave shimmer
                         ctx.fillStyle = '#4A7CA8'
-                        for (let wx = 310; wx < 490; wx += 18) {
+                        for (let wx = river.left + 10; wx < river.right - 10; wx += 18) {
                             const wy = 400 + Math.sin((wx + gameTime * 2) * 0.08) * 3
                             ctx.fillRect(wx, wy, 12, 2)
                         }
@@ -1852,6 +1901,10 @@ const PitfallGame = () => {
             swimming: player.state === 'swim',
             riding: player.state === 'ride',
             crocPhases: activeObjects.filter(o => o.type === 'croc').map(o => o.mouthTimer),
+            crocXs: activeObjects.filter(o => o.type === 'croc').map(o => o.x),
+            // #4921 — this screen's river, so gates can test the layout law
+            // instead of hardcoding the old uniform 200px pool.
+            pool: roomType === 'croc_pit' ? { left: river.left, right: river.right, width: river.width } : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0].join('|')),
@@ -1909,6 +1962,12 @@ const PitfallGame = () => {
                     c.sinking = t >= CROC_SINKING && t < CROC_SUNK
                     c.submerged = t >= CROC_SUNK
                     return c.mouthTimer
+                },
+                // DEV-only: judge position x with the very river.js verdict the
+                // swim/air blocks run (#4921 mercy-law gate).
+                mercyProbe: (x) => {
+                    const v = pickMount(activeObjects.filter(o => o.type === 'croc'), x)
+                    return { mountX: v.mount ? v.mount.x : null, fatal: v.fatal }
                 },
             }
         }
