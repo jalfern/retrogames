@@ -831,29 +831,41 @@ export const CARVE_LEAN = 0.20      // rad at a full carve (~11.5°) — whole-r
 export const CARVE_FULL = 2.35      // rad/s heading rate that pays full lean (TURN's ceiling)
 export const CARVE_EASE = 0.10      // s of tip-in / tip-out (a parked meter never snaps)
 const CARVE_DEAD = 1e-4             // below this the channel is exactly zero (clean exits)
+// The ground-carve gate, exported pure: only the BASE pose (ground cruise)
+// charges; manual, grind, stall, air and tumble already own the body — the
+// air's heading sweep belongs to the spin, not the carve.
+export function carveGate(s) {
+    return !s.air && !s.grind && !s.stall && !s.manual && s.phase === 'play'
+}
 
-/** One eased step of the carve channel: advance the rig's lean toward the
+/** One eased step of the carve channel: advance the carrier's lean toward the
  *  current heading rate, return the rendered tilt (0 = upright). `on` is the
- *  ground-carve gate; when off, the lean eases out instead of charging. */
-export function carveLean(rig, s, t, on) {
-    if (!rig.carv) { rig.carv = { h: s.heading, t, v: 0 }; return 0 }
-    const cv = rig.carv
-    const dt = t - cv.t
-    let dh = s.heading - cv.h
+ *  ground-carve gate; when off, the lean eases out instead of charging.
+ *  WORLD CLOCK ONLY — the cabinet steps this once per sim tick (t = tick/60),
+ *  so the lean is a function of the input log, never of frame jitter
+ *  (contractcheck re-runs a seed and demands the JSON byte-equal; squash's
+ *  stamp-determinism doctrine, slice 8). */
+export function carveLean(cv, s, t, on) {
+    if (!cv.carv) { cv.carv = { h: s.heading, t, v: 0 }; return 0 }
+    const v = cv.carv
+    const dt = t - v.t
+    let dh = s.heading - v.h
     while (dh > Math.PI) dh -= 2 * Math.PI
     while (dh < -Math.PI) dh += 2 * Math.PI
-    cv.t = t; cv.h = s.heading
+    v.t = t; v.h = s.heading
     // dt-less calls (harness/contract steps) settle in two steps — WIND_STEP's
     // precedent; a zero-dh idle call just relaxes the channel.
     const rate = dt > 0 ? dh / dt : dh * 2
     const want = on ? Math.max(-CARVE_LEAN, Math.min(CARVE_LEAN, (rate / CARVE_FULL) * CARVE_LEAN)) : 0
     const k = dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5
-    cv.v += (want - cv.v) * k
-    return Math.abs(cv.v) < CARVE_DEAD ? 0 : cv.v
+    v.v += (want - v.v) * k
+    return Math.abs(v.v) < CARVE_DEAD ? 0 : v.v
 }
 
-/** Pose the rig for the sim state (call every rendered frame). */
-export function poseSkater(rig, s, t, sq = 0, push = 0) {
+/** Pose the rig for the sim state (call every rendered frame). `carve` is
+ *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
+ *  a forwarded presentation value like sq/push, never a wall-clock surprise. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -945,12 +957,10 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4
         armOut = 1.5
     } else g.rotation.x = 0
-    // CARVE LEAN (slice 115): the group tips into the turn while the rig is
-    // on the base pose (ground cruise — the very key slice 12 defines). Any
-    // other pose decays the channel; manual-180, stall and tumble write
+    // CARVE LEAN (slice 115): the cabinet stepped this on the world clock;
+    // render it into the group tilt. Manual-180, stall and tumble write
     // g.rotation.z themselves and keep the axis verbatim.
-    const carving = poseKeyOf(s) === BASE_KEY
-    leanZ = carveLean(rig, s, t, carving)
+    leanZ = carve
     if (!((s.manual && s.manual.spin) || s.stall || s.phase === 'tumble')) g.rotation.z = leanZ
     // ── slice 12: wind targets. Style channels the ease blends, in order:
     // [deckTilt, deckRoll, crouch+ tuck, torsoLean, armRx0, armRx1, armRz0,
@@ -1014,7 +1024,6 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
     // wheels spin with speed
     const spin = (s.speed || 0) * 0.06
     for (const w of rig.wheels) w.rotation.y += spin
-    return leanZ
 }
 
 // ── particles: grind sparks + carving spray ───────────────────────────────
