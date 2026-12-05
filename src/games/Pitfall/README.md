@@ -22,9 +22,17 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   THREE screens per screen of surface travel — a deliberate design liberty
   recorded here (the original's cave system differs); scorpions patrol rooms
   without ladders.
-- Crocs bite when Harry lands on them with jaws open (mouth cycle 180 ticks,
-  open for the last ~40); a closed snout is a platform. Logs drain 10 pts per
-  8 ticks while in contact.
+- Crocodile rivers (#4915) are the original's timed swim, not a wading pit:
+  walking into the water starts a SWIM (slow strokes at 2.5px/t + a 0.35px/t
+  downstream current — never the cave). Crocs ride a staggered 180-tick cycle:
+  surfaced (phase 0–109, back flush with the waterline = a platform), SINKING
+  (110–139, the back slides down as a visible warning), submerged (140–179,
+  only ripple rings). Boarding a surfaced back mounts you (`ride`); the mount
+  sinking under you is fatal, as is touching a submerged croc; banks release you
+  at either edge, and Space leaps you off a mount or hops you clear of the
+  water. A river death resets the gang to its spawn phases so respawn (canopy
+  drop, upstream) is never into a half-sunk set. Logs drain 10 pts per 8 ticks
+  while in contact.
 
 ## The endings (#4894)
 
@@ -56,14 +64,17 @@ The original scored the END at the way out; so do we:
   ladder without escaping, so ticks always flow.
 - DEV hooks: `window.__pitfallTest.collect(n)` marks the first n real treasure
   screens collected (bonus tiers are a law about the COUNT; pinning them via
-  the walk would be a 32-screen expedition per tier).
+  the walk would be a 32-screen expedition per tier). `warpScreen(n)` stands
+  Harry at screen n's left edge (the river legs test the crossing law, not
+  screens 1–2 platforming). `setCrocPhase(i, t)` pins a croc's cycle phase —
+  the crossing law itself stays LFSR-clock deterministic.
 
 ## Verify
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 20 checks in real Chrome
-npm run pitfallcheck -- --mutate        # 3 planted lies, each must die
+npm run pitfallcheck                     # 32 checks in real Chrome
+npm run pitfallcheck -- --mutate        # 5 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -71,13 +82,18 @@ CONTRACT_ONLY=pitfall npm run contractcheck
 (cream rungs + canopy hole, mapped through the letterbox math), no accidental
 escape at spawn, bonus tiers at exactly 0/9/10/31/32, climb breakable
 sideways/down, jump cannot reach the canopy, attract cannot win, keypress
-restart, deterministic hashes.
+restart, deterministic hashes — and since #4915 the river law: the gang
+staggers 0/60/120 on its 180-tick clock and wraps, entering the croc scene
+swims (not the cave), banks release harmlessly, a surfaced croc carries, its
+sink takes the rider's life, a sunk croc is fatal to touch, and the crossing
+is crossable east on contract ticks (far bank reached alive).
 
 ## Honest gaps
 
-- No swimmable crocodile river yet — the croc scene is a wading pit with
-  platforms, not the original's timed river swim; the alligator-cavern escape
-  route this implies is the remaining fidelity step on the endings.
+- River crossings are uniform: every croc scene is the same 200px pool with a
+  3-croc gang at fixed phases. The original varied crossings' width and croc
+  count (1–7); the alligator-cavern route implied on the endings is still not
+  built (see The endings — one canopy ladder carries both tiers).
 - The underground is a 3-screen shortcut, not the original's cave map with its
   own ledges and the quick-climb ladder.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
