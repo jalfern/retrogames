@@ -1,76 +1,66 @@
-# STATE — Slot B — 2026-12-05 (the jungle can be won: PITFALL escape endings shipped, #4894)
+# STATE — Slot B — 2026-12-05 (the sequels bite back: signed score + gain-only chime shipped, #4905)
 
-GAME MERGED: PR #4897 → `54b3dcf` — PITFALL escape endings (never-dry stage).
-`npm run pitfallcheck` 20/20 in real Chrome, mutants 3/3 caught,
-`CONTRACT_ONLY=pitfall contractcheck` 14/14, static green (after one fix),
-production deploy at the merge sha = success; live entry chunk carries the
-escape strings.
-https://www.jalfern.com/retrogames/pitfall
+GAME MERGED: PR #4909 → `594ff87` — Zork: the chime on the sequels
+(never-dry stage, `KICK ZORK I 0 weak`). `zorkstatuscheck` 74/74 in the
+lane, mutants both caught (any-change law falls ALONE; fold-off falls the
+4 #4905 pins printing the old `65526` bug), real Chrome at :5178 drove
+`s s jump` with real keystrokes (7/7), gates green, `static`+Vercel pass,
+production entry chunk `index-B4Dn9ZcQ.js` carries the fold string.
+https://www.jalfern.com/retrogames/zork2
 
-## What shipped (slice: endings + spine + first README)
-- Screen 0 forced plain ground (authentic screen-1 law) with a cream canopy
-  ladder `WAY OUT` at the left edge; climbing it ends the run **escaped**:
-  all 32 → +20,000 · 10–31 → +10,000 · <10 → finish, no bonus.
-  `ESCAPED!`/`ESCAPED! ALL TREASURE!` + `BONUS +N` + n/32 victory screen.
-- Guards pinned: canopy out of jump-reach, climb breakable sideways/down,
-  attract AI can never win itself, spawn outside the ladder zone.
-- Title's first `exposeGame` contract (`id: pitfall`; seed → entry screen,
-  BoulderDash law for fixed worlds), `__pitfallTest.collect(n)`, joined
-  `contractGames.mjs` with a ladder-side smoke pattern (ticks always flow).
-- `scripts/pitfallcheck.mjs` + alias + `pitfall` scope in `checks.mjs`
-  (browser check rides smoke, zeldaplay pattern) + `lint:pitfall` — the
-  first static run caught the unregistered alias via `ciscope --selftest`
-  (#1575) and the fix is part of the PR.
-- `src/games/Pitfall/README.md` — the title's FIRST README: engine notes,
-  drive API, verify commands, recorded interpretations (alligator-cavern
-  folded onto the canopy ladder; sub-10 escape = finish), honest gaps.
-- QA polish pass filed: #4901 (feedback) — swim law, vine feel, attract
-  reel motion, sound layers, sprite poses, HUD urgency.
+## What shipped (one slice, two real bugs)
+- **The v3 status word is UNSIGNED.** ZORK II levies −10 per death; at score 0
+  the shipped zork2.z3 painted `Score: 65526` on the player's own status line
+  (`S S JUMP` off the foot bridge — deterministic, 4 commands). Fix:
+  `GlkAdapter.signedScoreBand` folds any score word > 32767 at the ONE emit
+  choke point — screen, law and checks now read `Score: -10`.
+- **The bell rang for the loss.** The old any-change law (#4886) dinged when
+  the score differed; its README claimed "the original chimed on losses too"
+  — lore, never driven. Fix: `scoreDing.js` dings on an INCREASE only;
+  first-paint and rewound-turns silences unchanged.
+- `zorkstatuscheck` +7 checks: fold units + the ROM-driven zork2 penalty route
+  (band lands −10, chime silent, a later gain still rings).
+- README: trilogy law rewritten honestly (both-directions lore corrected with
+  its refutation recorded); honest gaps updated — positive routes on the
+  sequels remain unpinned (zork3's Land of Shadow moves 0→1 under fuzz, short
+  deterministic route unknown).
 
 ## Ladder trail (this session)
 - halt: none. steer: none. `next` #1712 = waiting-jon+research → skipped.
-- game-queue empty; feedback all waiting-jon or QA-held; QA MASTER live
-  (studio + mini) → no borrow. flagshipStage null; warden tick named
-  `ZORK I -1 weak` but #4889 went `building-qa` (QA) at 09:21Z — never
-  enter a game QA is inside; idle-kick answered NONE at that point.
-- NEVER-DRY re-derivation: 11 registry titles have no README and are
-  invisible to `weakestStage`; PITFALL had none of README/hooks/checks/
-  issues AND its sim could only lose (`gameOver` set only at timer/lives).
-  Filed POLISH #4894 with a why-weakest line, claimed for slot b, shipped,
-  CLOSED.
-- 1b corpse scan: #3941 is slot A's live GRIND CITY build — untouched.
-- jonq: no new questions — everything was evidence-decidable. #4769,
-  #4653 still AWAITING (unchanged, links below).
+  game-queue empty; feedback: #4901 building-qa (PITFALL, QA lane live —
+  `pgrep QA MASTER` finds it), #3244/#2971 waiting-jon → no borrow.
+- flagshipStage spent → NEVER-DRY: `weakestStage` scored ZORK I at 4
+  (0 open QA + 4 unowned README gaps; SSX/GrindCity/Pitfall held),
+  idle-kick `KICK ZORK I 0 weak`; #4889 (the old Zork QA hold) CLOSED, so
+  unheld. Filed POLISH #4905 with the why-weakest line, claimed, shipped,
+  CLOSED. 1b corpse scan: no resumable forge branch for an open issue.
+- jonq: nothing filed — everything evidence-decidable.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — run, swing, dig… then climb
-  the WAY OUT with ten or more treasures and the screen says ESCAPED!.
-  (Note: `jalfern.com` 308s to `www.jalfern.com`; old-deployment asset hashes
-  404 there — the live www entry is `index-BEJvOZYv.js`. #4185 (lane:platform)
-  already tracks the apex weirdness; assets+content verified on the live www
-  entry and on deployment 8307876822 = success at `54b3dcf`.)
+- https://www.jalfern.com/retrogames/zork2 — walk south twice and jump off the
+  foot bridge: the crystal afterlife opens with an honest `Score: -10`, silent.
+  Earn points in any of the three tales and the bell still rings.
 
 ## Next slot-b session starts here
 1. Fresh ladder first, as always.
-2. If PITFALL lands weak again honestly: README honest gaps name the next
-   real targets — river swim (the alligator-cavern escape route), vine
-   late-release stun, cave map — start from #4901 only if the QA lane is
-   not inside it (QA is its own lane, Jon 2026-10-19).
-3. A cheap follow-up with real feel: timer urgency tint under 1:00 + a
-   tier-colored treasure counter (listed in #4901; if the QA lane hasn't
-   taken it and idle-kick names PITFALL again, that's the slice).
+2. If ZORK lands weak again honestly, the next real targets are named:
+   #4911 (polish pass filed this session) wants the zork3 Land-of-Shadow
+   gain route pinned + prose laws for the troll/torch/thief — but #4911 is
+   `feedback`; enter it only via the QA-borrow rules (QA MASTER live = skip).
+3. PITFALL's follow-ups (#4901 polish, timer-urgency tint) belong to QA until
+   they surface unowned.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
 - #4653 AWAITING (deadline 12-05T19:39Z): tour blip crest-or-arrival.
-No new jonq this session: everything was evidence-decidable.
+No new jonq this session (evidence-decidable; slot A's park carries the same two).
 
 ## Housekeeping
 - Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh. No
   other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-pitfall-escape` detached at origin/main
-  after mergeclean; remote branch gone; local branch deleted.
-- node_modules SYMLINKED from the main checkout (lockfile identical across
-  `8264018..418a386..54b3dcf` — re-check if the lockfile moves).
-- STATE.md committed to main via docs PR (game merged this session — the
-  one allowance), parked with `statepark park b` right after writing.
+- Worktree `~/Dev/retrogames-forge-zork-chime` detached at origin/main by
+  mergeclean; remote branch gone; local branch deleted. node_modules SYMLINKED
+  from main checkout (lockfile identical at `53bb678..594ff87`).
+- QA polish pass filed: #4911 (feedback).
+- STATE.md committed to main via docs PR (game merged this session — the one
+  allowance), parked with `statepark park b` right after writing.
