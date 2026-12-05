@@ -16,10 +16,11 @@
 //   * a keypress after the win restarts a clean run, and the state hash is
 //     honest: same script twice → same hash.
 //
-// `--mutate` re-plants eight load-bearing lies (tiers swapped, 10-threshold
-// moved, escape disabled, and the four river laws — sunk mount, swim-not-
-// cave, width-coupled gangs, mercy; #4915/#4921); each MUST turn this file
-// red. Commit before running mutants (plant() rewrites tracked files —
+// `--mutate` re-plants twelve load-bearing lies (tiers swapped, 10-threshold
+// moved, escape disabled, the four river laws — sunk mount, swim-not-
+// cave, width-coupled gangs, mercy; #4915/#4921 — and the four cavern laws —
+// floor-open, swim entry, route honesty, cave stagger; #4930); each MUST turn
+// this file red. Commit before running mutants (plant() rewrites tracked files —
 // mutateguard, #2047).
 //
 //   npm run dev            (slot port; DEV_PORT is read)
@@ -443,6 +444,154 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     await sleep(100)
 }
 
+{ // ------------------------------------------------ alligator cavern (#4930) ----
+    // Screen 0's underground: the cave river whose only dry ground is gator
+    // backs, and the quick-climb on the far bank up through the canopy. The
+    // route that reaches it is pinned straight from the jungle's generator
+    // (no browser); the laws reuse the river machinery — same clock, same
+    // mercy verdict — so the legs run the same way: walk off the bank,
+    // cross west, climb out.
+
+    { // the route home, from the LFSR itself: screen 12 is a pit+ladder room
+      // whose underground wall stands right of the ladder foot (the ladder
+      // lands at x=400, west of the wall at x=450), and rooms 9/6/3 are
+      // wall-free — a westbound caver rides the 3-screen shortcut to home.
+        const lfsr = (b) => ((b << 1) & 0xFF) | (((b >> 3) & 1) ^ ((b >> 4) & 1) ^ ((b >> 5) & 1) ^ ((b >> 7) & 1))
+        const byteAt = (n) => { let b = 0xC4; for (let i = 0; i < n; i++) b = lfsr(b); return b }
+        const scene = (n) => (byteAt(n) >> 3) & 7
+        const s12 = scene(12)
+        const wallRight = (byteAt(12) & 0x80) !== 0
+        const openChain = [9, 6, 3].every((q) => scene(q) >= 2)
+        r.check('#4930 the LFSR routes westbound underground to home: screen 12 is a ladder pit, its wall sits right of the ladder foot, rooms 9/6/3 stand wall-free',
+            (s12 === 0 || s12 === 1) && wallRight && openChain,
+            `scene12=${s12} wallRight=${wallRight} open=${openChain}`)
+    }
+
+    const ENTER = () => page.evaluate(() => {
+        window.__game.reset(0)
+        window.__pitfallTest.enterCavern()
+        return window.__game.state()
+    })
+
+    const s0 = await ENTER()
+    r.check('#4930 screen 0 underground is the Alligator Cavern: a 280px pool, 3 crocs thirdwise-staggered, banks kept clear',
+        s0.cavern && !!s0.pool && s0.pool.left === 240 && s0.pool.right === 520 &&
+        s0.crocXs.length === 3 && JSON.stringify(s0.crocPhases) === JSON.stringify([0, 60, 120]) &&
+        s0.crocXs[0] - s0.pool.left >= 28 && s0.pool.right - s0.crocXs[2] >= 28,
+        JSON.stringify({ pool: s0.pool, xs: s0.crocXs, ph: s0.crocPhases }))
+
+    { // walking off the cave bank lands in water or on a back — never solid
+        const enter = await page.evaluate(() => {
+            const g = window.__game
+            let s = g.state()
+            for (let i = 0; i < 62 && s.crocPhases[2] > 97; i++) { g.step({}); s = g.state() } // wait for the near back to surface
+            for (let i = 0; i < 120 && s.pstate === 'idle'; i++) { g.step({ left: true }); s = g.state() }
+            return s
+        })
+        r.check('#4930 walking off the cave bank lands on water or a back, not solid ground',
+            ['swim', 'ride'].includes(enter.pstate) && enter.lives === 3 && enter.cavern,
+            `pstate=${enter.pstate} lives=${enter.lives}`)
+    }
+
+    { // ride a surfaced back, hold, never hop — the sink takes the rider, and
+      // the gang resets to its spawn stagger for whoever drops in next
+        const sunk = await page.evaluate(() => {
+            const g = window.__game
+            g.reset(0); window.__pitfallTest.enterCavern()
+            let s = g.state()
+            for (let i = 0; i < 62 && s.crocPhases[2] > 97; i++) { g.step({}); s = g.state() } // wait for the near back
+            for (let i = 0; i < 140 && !s.riding; i++) { g.step({ left: true }); s = g.state() }
+            const rode = s.riding
+            for (let i = 0; i < 400 && s.lives === 3; i++) { g.step({}); s = g.state() } // never hop
+            return { rode, lives: s.lives, phases: s.crocPhases }
+        })
+        r.check('#4930 a mount that sinks in the cavern takes its rider (a life, not a splash)',
+            sunk.rode && sunk.lives === 2, `rode=${sunk.rode} lives=${sunk.lives}`)
+        const stagger = sunk.phases.map((p) => (((p - sunk.phases[0]) % 180) + 180) % 180)
+        r.check('#4930 the cavern gang resets to its thirdwise stagger when it takes a life',
+            JSON.stringify(stagger.slice(0, 3)) === JSON.stringify([0, 60, 120]),
+            JSON.stringify(sunk.phases))
+    }
+
+    { // mercy over the cave gang: a sunk back beside a dry one mounts the dry
+        const verdict = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0); T.enterCavern()
+            T.setCrocPhase(0, 145) // croc0 stays under
+            T.setCrocPhase(1, 5)   // croc1 is up
+            const s = g.state()
+            const mid = (s.crocXs[0] + s.crocXs[1]) / 2
+            return { straddle: T.mercyProbe(mid), aloneUnder: T.mercyProbe(s.crocXs[0]), xs: s.crocXs }
+        })
+        r.check('#4930 the mercy law rules the cavern too: sunk beside dry mounts the dry back, alone-under still drowns',
+            verdict.straddle.mountX === verdict.xs[1] && !verdict.straddle.fatal &&
+            verdict.aloneUnder.mountX === null && verdict.aloneUnder.fatal,
+            JSON.stringify(verdict))
+    }
+
+    { // the full original route, contract-ticked: wait for the near back, walk
+      // on, cross the pool west (stroke when swimming, hop a mount before it
+      // sinks), reach the west bank, quick-climb to the canopy. The prize law
+      // is the treasure-count law — same tiers as the surface ladder.
+        const cavernEscape = (nT) => page.evaluate((n) => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0)
+            if (n > 0) T.collect(n)
+            T.enterCavern()
+            let s = g.state()
+            for (let i = 0; i < 62 && s.crocPhases[2] > 97; i++) { g.step({}); s = g.state() } // wait for the near back
+            let crossed = false
+            for (let i = 0; i < 2000 && !crossed && s.lives === 3; i++) {
+                if (s.pstate === 'swim') g.step({ left: true })
+                else if (s.pstate === 'ride') {
+                    const cx = Math.round(s.x)
+                    const ph = s.crocPhases[s.crocXs.findIndex((x) => Math.abs(x - cx) < 2)] ?? 0
+                    g.step(ph >= 98 ? { left: true, a: true } : {})
+                } else if (s.x <= s.pool.left && (s.pstate === 'run' || s.pstate === 'idle')) crossed = true
+                else g.step({ left: true })
+                s = g.state()
+            }
+            if (!crossed) return { fail: `cross pstate=${s.pstate} lives=${s.lives} x=${s.x}` }
+            for (let i = 0; i < 40 && g.state().x > 132; i++) g.step({ left: true }) // walk to the quick-climb
+            const atLadder = Math.abs(g.state().x - 130) < 15
+            for (let i = 0; i < 400 && !g.state().done; i++) g.step({ up: true })
+            const f = g.state()
+            return { atLadder, done: f.done, escaped: f.escaped, route: f.route, bonus: f.bonus, lives: f.lives, treasures: f.treasures }
+        }, nT)
+        const esc0 = await cavernEscape(0)
+        r.check('#4930 the cavern route escapes alive: west bank, quick-climb, canopy — no bonus under ten treasures',
+            esc0.atLadder && esc0.done && esc0.escaped && esc0.route === 'cavern' && esc0.bonus === 0 && esc0.lives === 3,
+            JSON.stringify(esc0))
+        const esc10 = await cavernEscape(10)
+        r.check('#4930 the cavern escape pays the ten-tier (+10,000)',
+            esc10.done && esc10.route === 'cavern' && esc10.bonus === 10000, JSON.stringify(esc10))
+        const esc32 = await cavernEscape(32)
+        r.check('#4930 the cavern escape pays the all-treasure tier (+20,000) — the route the original routed it by',
+            esc32.done && esc32.route === 'cavern' && esc32.bonus === 20000 && esc32.treasures === 32,
+            JSON.stringify(esc32))
+    }
+
+    { // the quick-climb opens from the cave only — the surface keeps screen
+      // 0's cream ladder as the casual way out (and it reports its route too)
+        const surf = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0); T.warpScreen(0)
+            let s = g.state()
+            for (let i = 0; i < 40 && s.x < 126; i++) { g.step({ right: true }); s = g.state() }
+            for (let i = 0; i < 120; i++) { g.step({ up: true }); s = g.state() }
+            return { x: s.x, pstate: s.pstate, escaped: s.escaped, done: s.done, lives: s.lives }
+        })
+        r.check('#4930 the quick-climb cannot be grabbed from the surface (no canopy shortcut at x=130)',
+            !surf.escaped && !surf.done && surf.pstate !== 'climb' && surf.lives === 3, JSON.stringify(surf))
+        const canopy = await escapeWith(0)
+        r.check('#4930 the surface ladder reports route canopy (the two ways out stay told apart)',
+            canopy.done && canopy.route === 'canopy', JSON.stringify({ r: canopy.route }))
+    }
+
+    await page.evaluate(() => window.__game.reset(0))
+    await sleep(100)
+}
+
 { // HUD urgency + treasure tiers (#4901) — the clock flashes heat under 1:00,
     // and the count colors by its tier. Pinned via the DEV warp hook; the pixels
     // are sampled through the letterbox math like the ladder checks.
@@ -526,6 +675,22 @@ if (process.argv.includes('--mutate')) {
             RIVER_FILE,
             'if (c.submerged) { anySubmerged = true; continue }',
             'if (c.submerged) { return { mount: null, fatal: true } }'],
+        ['#4930 the cavern floor never opens: walking off the bank hits solid rock',
+            GAME_FILE,
+            'const overCavePool = caverMode() &&',
+            'const overCavePool = false &&'],
+        ['#4930 the cavern water rejects swimmers: fall in and you keep falling',
+            GAME_FILE,
+            'if (!handled && player.y >= CAVE_SWIM_Y) {',
+            'if (false && player.y >= CAVE_SWIM_Y) {'],
+        ['#4930 the escape route is never recorded: the two ways out read identical',
+            GAME_FILE,
+            'escapeRoute = route',
+            'escapeRoute = null'],
+        ['#4930 the cave gang loses its stagger: croc1 spawns beside croc0',
+            GAME_FILE,
+            '{ x: 380, phase: 60 },',
+            '{ x: 380, phase: 0 },'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

@@ -759,12 +759,14 @@ const PitfallGame = () => {
                 // at x=400, west of it), and rooms 9/6/3 are wall-free — a
                 // westbound caver rides the 3-screen shortcut home. pitfallcheck
                 // pins that chain from the LFSR, so a jungle that changes the
-                // route says so. Crocs ride the #4915 clock, staggered thirdwise.
+                // route says so. Crocs ride the #4915 clock, staggered thirdwise;
+                // 44px spacing overlaps their reach zones, so the #4921 mercy
+                // law rules the cave exactly as it rules the crowded rivers.
                 objects.push({ type: 'quickclimb', x: CLIMB_X })
                 const CAVE_CROCS = [
-                    { x: 292, phase: 0 },
-                    { x: 384, phase: 60 },
-                    { x: 476, phase: 120 },
+                    { x: 336, phase: 0 },
+                    { x: 380, phase: 60 },
+                    { x: 424, phase: 120 },
                 ]
                 CAVE_CROCS.forEach((c, i) => objects.push({
                     type: 'croc', cave: true, x: c.x,
