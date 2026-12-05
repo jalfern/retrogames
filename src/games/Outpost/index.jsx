@@ -42,8 +42,8 @@ const TOOLCOL = { dig: '#ff7d5d', farm: '#7ddc5d', rally: '#ffd23e' }
 // the colony carves into it. All shades cool (blue > red): outpostplay pins
 // cool rock, warm zero.
 const ROCK_SHADES = [
-    '#0f1219', '#141824', '#191e2c', '#1e2436', '#232a3f',
-    '#283049', '#2e3854', '#354061', '#3d4a70', '#465580',
+    '#0f1522', '#151d30', '#1b263d', '#222e49', '#2b3a58',
+    '#34425f', '#455478', '#5c6f92', '#7183a8', '#8796bd',
 ]
 const rockGrain = (i) => {
     let h = (i * 2654435761) >>> 0
@@ -210,7 +210,7 @@ const OutpostGame = () => {
                         bgx.fillText('#', px + CW / 2, py + CH - 7)
                         if (gs.cave.ore[i]) { bgx.fillStyle = '#d8b23e'; bgx.fillText('%', px + CW / 2, py + CH - 7) }
                     } else {
-                        bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#3b3325'
+                        bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#6b5433'
                         bgx.fillText(t === STAIRS ? '>' : '.', px + CW / 2, py + CH - 7)
                     }
                     if (gs.cave.bush[i]) { bgx.fillStyle = '#2f9e44'; bgx.fillText('*', px + CW / 2, py + CH - 7) }
