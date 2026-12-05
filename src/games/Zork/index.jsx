@@ -85,6 +85,13 @@ function playStorySfx(id) {
     audioController.playTone(196, 2.0, 'sine', 0.045)
     audioController.playTone(246.94, 2.0, 'sine', 0.03, 0.08)
     audioController.playSweep(1174.66, 1567.98, 1.6, 'sine', 0.012)
+  } else if (id === 'drip') {
+    // The Cellar (#4933): a low stone-hollow hum with two slow water drops
+    // over it — each drop a quick downward plop, the second lower and an
+    // off-beat later, because cellar water never falls in rhythm.
+    audioController.playTone(61.74, 1.8, 'sine', 0.03)
+    audioController.playSweep(1244.5, 330, 0.05, 'sine', 0.04, null, 0.25)
+    audioController.playSweep(987.77, 246.94, 0.06, 'sine', 0.03, null, 0.95)
   }
 }
 
@@ -257,7 +264,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               // "eaten by a grue" halfway through the digits of a sentence.
               // Steady laws (the grue warning) answer on arrival only; the
               // transient ones (the hollow voice, the crash) answer every time.
-              for (const id of sfxRef.current.prompt(reply)) {
+              // #4933: the band rides along — the room-keyed laws answer the
+              // story's own word for where you are, from the same finished
+              // status line the chime diffs.
+              for (const id of sfxRef.current.prompt(reply, statusRef.current)) {
                 playStorySfx(id)
                 logStorySfx(id)
               }

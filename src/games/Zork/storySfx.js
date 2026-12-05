@@ -26,8 +26,16 @@
 // Every voice is synthesized in index.jsx (audioController) — this module
 // decides WHEN, never HOW.
 
+// The status band carries the story's own word for where you are, in the room
+// column — rooms, not prose, are what the room-keyed ambience laws below
+// answer. The parser is the one the room-flash uses (#4889 item 3): ONE
+// reading of the band, so the blink, the laws and the checks cannot drift.
+import { roomOfBand } from './roomFlash.js'
+
 // The signatures, in firing order. Each names prose the shipped tales actually
-// print — zorkstatuscheck drives the real ROM and proves each one.
+// print — zorkstatuscheck drives the real ROM and proves each one. A `test`
+// law answers the reply's words; a `room` law answers the BAND's room column
+// (#4933 — "a per-room ambient law, not a prose law").
 // A steady law fires on ARRIVAL — the turn the prose first appears — and stays
 // silent while the state persists; `key` (optional) anchors the steady state
 // on more than the law's own id, so two states of the same kind (the red / blue
@@ -51,6 +59,14 @@ export const STORY_SFX_LAWS = [
   // hollow voice's semantics, one room at a time) and a re-look in the same
   // room stays silent.
   { id: 'mist', test: /crystalline sphere filled with thin (\w+) mist/i, steady: true, key: m => m[1].toLowerCase() },
+  // "Cellar" — ZORK I's dark under-house (band room column proven on the shipped
+  // zork1.z3 by the grue law's eight-command drop). The gap asked for this by
+  // name (#4933): "the droplet-hum of the cellar … want[s] a per-room ambient
+  // law, not a prose law" — the room answers on arrival, whatever the prose
+  // says, and the room keeps its name even pitch black. The key is the room, so
+  // leaving Cellar and dropping back in is a new arrival while every look,
+  // move and curse in the same dark stays silent.
+  { id: 'drip', room: /^cellar$/i, steady: true, key: m => m[0] },
 ]
 
 export function createStorySfx() {
@@ -63,14 +79,24 @@ export function createStorySfx() {
   let prevSteady = new Set()
   const anchor = (law, m) => `${law.id}:${law.key ? law.key(m) : ''}`
   return {
-    // Called once per PROMPT with the reply that just finished printing.
+    // Called once per PROMPT with the reply that just finished printing, and
+    // (since #4933) the finished status band; omit the band and the room-keyed
+    // laws decline, exactly like the chime when no band has painted yet.
     // Returns the ids of the laws that must sound, in firing order.
-    prompt(reply) {
+    prompt(reply, band) {
       const text = String(reply || '')
+      const room = band === null || band === undefined ? '' : String(roomOfBand(band) || '').toLowerCase()
       const fired = []
       const nowSteady = new Set()
       for (const law of STORY_SFX_LAWS) {
-        const m = law.test.exec(text)
+        let m = null
+        if (law.room) {
+          // A room law without a band cannot know where the player is.
+          if (!room) continue
+          m = law.room.test(room) ? [room] : null
+        } else {
+          m = law.test.exec(text)
+        }
         if (!m) continue
         if (law.steady) {
           const a = anchor(law, m)

@@ -52,7 +52,8 @@ ONE emit choke point, so screen, law and checks all read the same number.
 ## The soundscape laws (#4889 item 1)
 
 The chime answered a NUMBER; `storySfx.js` answers the story's own PROSE at the
-same prompt boundary. Four laws, each proven against the shipped ROM:
+same prompt boundary — and since #4933, its ROOMS too (the room column of the
+same band). Five laws, each proven against the shipped ROM:
 
 - `hollow` (transient) — "A hollow voice says 'Fool.'": an open hollow fifth,
   slow and breathy. Answers every time the story says it (plugh twice, twice).
@@ -71,8 +72,21 @@ same prompt boundary. Four laws, each proven against the shipped ROM:
   not the law id, and each new room answers on arrival while a re-look in the
   same room stays silent. Driven against the shipped zork2.z3 through the real
   adapter (the same deterministic ravine death the chime section pins).
+- `drip` (steady, ROOM-keyed, #4933) — the Cellar of ZORK I: a low
+  stone-hollow hum with two slow water drops over it, the second lower and an
+  off-beat later (cellar water never falls in rhythm). The gap asked for this
+  shape by name: "the droplet-hum of the cellar … want[s] a per-room ambient
+  law, not a prose law" — the law answers the band's ROOM column, the story's
+  own word for where you are, painted before every READ whether the room is
+  lit or pitch black (the Cellar keeps its name in the dark). The anchor is
+  the room: arriving by the proven trap-door drop answers crash + grue + drip
+  together, looks and lamp-clicks in the same dark keep the steady silence,
+  and any other room's band clears the anchor so walking back in is a new
+  arrival. Red proofs: dead the room pattern → the drop pin loses drip alone
+  and the return pin falls; steady laws fire every time → the two cellar
+  silence pins fall alone.
 
-A typed `restart`/`restore` re-anchors all four laws (the chime's belt-and-braces):
+A typed `restart`/`restore` re-anchors all five laws (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
 Red proofs: dead the grue signature → the drop pin falls alone; steady laws
 fire every time → the two dark-look pins fall alone; hollow marked steady →
@@ -85,7 +99,7 @@ white arrival pins fall.
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law (79 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law (86 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -106,10 +120,16 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   event; the fuzz's 0→1 attributed to that entrance does not reproduce, so
   the +1 lives in a deeper random-walk event and its route is still unknown.
   zork2's first positive route is unpinned as well.
-- No other story audio beyond the four laws above: the troll's breathing, the
+- No other story audio beyond the five laws above: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
-  so their laws are unwritten. The droplet-hum of the cellar and the battery
-  room's hum want a per-room ambient law, not a prose law.
+  so their laws are unwritten. The room-law machinery landed with the cellar
+  drip (#4933 — room-keyed steady laws on the band's room column); the
+  battery room's hum rides the same shape, but the Battery Room is NOT
+  reachable from the ZORK III opening: lamp-first seeded random walks (300
+  steps × 3 seeds, 2026-12-05) cover Endless Stair → Junction → Creepy Crawl
+  → Foggy Room → Land of Shadow and the lake/cliff west, and the Battery Room
+  sits beyond the sealed western dungeon whose route is unpinned. Wiring the
+  `hum` without a drivable route would be dead code, so it stays a named gap.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
 - The `mist` law covers the crystal-sphere rooms (red → blue → white) but
   not the afterlife prose beyond the sphere — the corridor of black mist and
