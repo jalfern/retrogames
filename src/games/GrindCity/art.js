@@ -900,6 +900,7 @@ export const WRECK_YAW = 0.7        // rad of loose yaw drift across the flight
 export const WRECK_ROLL = 0.22      // rad chaos roll, sin-profiled: zero at launch & landing
 export const WRECK_REST_Y = 0.152   // m deck centre above ground when resting on wheels
 export const WRECK_REST_TILT = 0.05 // rad of settled lean so the resting deck is not glued flat
+export const WRECK_RET_TICKS = 3    // #4989 — the dash-back: ticks the deck eases from its rest to the welded pose once the rider is up
 
 /** The wreck stepper (carveLean's sibling): the cabinet calls it once per sim
  *  tick with the actor. Returns the board's remaining flight time (the sim's
@@ -909,7 +910,18 @@ export const WRECK_REST_TILT = 0.05 // rad of settled lean so the resting deck i
  *  wrecks). State-only: the ghost, replays and attract lines derive the same
  *  wreck from the same log, and contractcheck re-runs stay byte-equal. */
 export function wreckBoard(cv, s) {
-    if (s.phase !== 'tumble') { cv.full = false; return 0 }
+    if (s.phase !== 'tumble') {
+        // #4989 item 3 — THE DASH-BACK: the tick a FULL slam ends arms a
+        // WRECK_RET_TICKS countdown while the cabinet eases the deck home over
+        // those ticks, instead of resume's one-frame teleport. The returned
+        // channel stays dead-zero — the clack law and every dead-zero pin are
+        // untouched; ret rides beside it in the buffer. A re-bail inside the
+        // window clears it: the new slam owns the deck again.
+        if (cv.full) { cv.ret = WRECK_RET_TICKS; cv.full = false }
+        else if (cv.ret > 0) cv.ret -= 1
+        return 0
+    }
+    cv.ret = 0
     if (s.bailT > RIG_SAVE_T) cv.full = true
     return cv.full ? s.bailT : 0
 }
@@ -945,11 +957,27 @@ export function wreckPose(s, t, bailT, spin = 0) {
     }
 }
 
+/** #4989 item 3 — the dash-back's start offset: where the resting deck lies
+ *  relative to the rig ONCE THE RIDER IS UP — play height (s.y + 0.12, the
+ *  non-tumble g.position.y), no bounce term. Recomputed every frame from the
+ *  current state, so it is closed-form like the flight itself: the deck stays
+ *  glued to the concrete it landed on (world y = parkHeight + WRECK_REST_Y at
+ *  full offset, exactly the flight's rest), and replays and ghosts derive the
+ *  same pose from the same state by construction. The rest attitude is flat —
+ *  whole turns — so only the loose yaw and the settled lean remain to unwind. */
+export function wreckRetPose(s) {
+    const gy = parkHeight(s.x + WRECK_FWD * Math.cos(s.heading), s.z + WRECK_FWD * Math.sin(s.heading))
+    return { x: WRECK_FWD, y: gy + WRECK_REST_Y - (s.y + 0.12), yaw: WRECK_YAW, tilt: WRECK_REST_TILT }
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
- *  `wreck` (#3941 slice 118) is wreckBoard's remaining-flight time. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0) {
+ *  `wreck` (#3941 slice 118) is wreckBoard's remaining-flight time; `wSpin`
+ *  (#4989) is the failed flip's mirror sign; `wRet` (#4989) is the dash-back
+ *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
+ *  byte-exact. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1099,14 +1127,26 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // without a position channel (#4315 pose rigs, old test fakes) pays
     // nothing but the rotations — the guard is free.
     const wp = wreck > 0 && s.phase === 'tumble' ? wreckPose(s, t, wreck, wSpin) : null
+    // #4989 item 3 — THE DASH-BACK: a slam that just ended (wreck 0, ret still
+    // counting down) eases the deck from its rest pose home over
+    // WRECK_RET_TICKS ticks — ease-out cubic, the dash leads and the weld lands
+    // soft. The rest attitude is already flat (whole turns): only the loose yaw
+    // and the settled lean unwind — lerping the 4π pitch would spin the deck.
+    // wRet 0 (every save, every clean line, every old caller) is byte-exact.
+    const wr = !wp && wRet > 0 ? wreckRetPose(s) : null
+    const wq = wr ? 1 - Math.pow(wRet / WRECK_RET_TICKS, 3) : 0
     if (deck.position) {
         deck.position.set(0, 0, 0)
         if (wp) { deck.position.x = wp.x; deck.position.y = wp.y }
+        else if (wr) { deck.position.x = wr.x * (1 - wq); deck.position.y = wr.y * (1 - wq) }
     }
     if (wp) {
         deck.rotation.z += wp.pitch
         deck.rotation.x += wp.roll + wp.tilt
         deck.rotation.y += wp.yaw
+    } else if (wr) {
+        deck.rotation.x += wr.tilt * (1 - wq)
+        deck.rotation.y += wr.yaw * (1 - wq)
     }
     legs[0].scale.y = 1 - D[2] * 0.8; legs[1].scale.y = 1 - D[2] * 0.8
     legs[0].position.y = 0.28 - D[2] * 0.16; legs[1].position.y = 0.28 - D[2] * 0.16
