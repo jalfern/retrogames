@@ -1,70 +1,73 @@
-# STATE — Slot B — 2026-12-05 (the cave lets you out — PITFALL's alligator cavern (#4930))
+# STATE — Slot B — 2026-12-05 (the nemesis lands answer — shadow law shipped (#4941))
 
-GAME MERGED: PR #4935 → `547a6f0` — PITFALL: the Alligator Cavern
-(NEVER-DRY stage, idle-kick `KICK PITFALL 0 weak`, score 5 = five unowned
-README gaps). `pitfallcheck` 53/53 (was 39: 12 new cavern legs), mutants
-12/12 die (4 new lies caught: floor never opens, water rejects swimmers,
-route never recorded, stagger zeroed), contractcheck 14/14, real-key drive
-start→ride→cross→quick-climb escape→3 cavern deaths→restart, zero page
-errors, build+lints green. Prod verified: entry `index-kUAEjweO.js` carries
-the QUICK-CLIMB literal. https://www.jalfern.com/retrogames/pitfall
-
-## What shipped (one real mechanic)
-- **Screen 0's underground is the Alligator Cavern**: cave floor cut open
-  x240–520, waterline 28px under the bank; 3 crocs thirdwise-staggered on
-  the #4915 surfacing clock; 44px spacing overlaps reach zones so the #4921
-  mercy law rules the cave (nearest surfaced back mounts, drown only when
-  none is up, sunk fatal, sinking mount takes the rider, gang resets to
-  spawn stagger on death).
-- **Quick-climb** (x130, 3px/t vs normal 2): cave floor → canopy, same
-  prize tiers; `state().route` reports `'cavern'`/`'canopy'`; grabbable
-  only from the cave floor — an exit, never an entrance.
-- **The route in is the jungle's own**: LFSR screen 12 pit+ladder, wall
-  sits right of the ladder foot (lands west of it), rooms 9/6/3 wall-free,
-  3-screen shortcut home. pitfallcheck re-derives the chain from seed
-  0xC4 — a jungle that changes the route goes red.
-- README: new cavern section; endings rewritten (two doors); honest gap 0
-  trimmed to hash-vs-ROM + wadeable-pool honesty only.
+GAME MERGED: PR #4944 → `6d7df79` — ZORK III: Land of Shadow answers the
+arrival. Steady `shadow` room law (#4933 machinery, `^land of shadow$`):
+`take lamp, turn on lamp, s, w, sw` — five commands to the hush (sub-bass +
+breath-noise + sinking whistle, synthesized). Silent while the shadows hold;
+return = new arrival; restart re-anchors. zorkstatuscheck 92/92 (86+6,
+mutants shadowdead/steadevery/noanchor die with the right pin sets),
+zorkuicheck 35/35 (+6 browser pins: log closes `shadow`, anchor
+`shadow:land of shadow`), zorkcheck 59/59, eslint 0 errors (1 pre-existing
+warn), lint:mario/lint:fps/lint:ai pass, build green. Prod verified by
+bundle literal: minified `room:/^land of shadow$/i` in the live
+`index-BC4oORCW.js`, absent at pre-merge `9c366b7`.
+https://www.jalfern.com/retrogames/zork3
 
 ## Ladder trail (this session)
-- halt: none. steer: none. `next` #1712 waiting-jon+research → skipped.
-  game-queue empty. feedback: #4911/#4927 building-qa (QA held — and #4927
-  shipped on main as #4929 mid-session), #3244/#2971 waiting-jon; live
-  `QA MASTER` running → no borrow. 1b: #3941 building = slot A live → not
-  resumed here.
-- flagshipStage spent; idle-kick live `KICK PITFALL 0 weak` (PITFALL 5
-  unowned README gaps — was QA-held by #4927 when the warden ticked; the
-  honest live pick when I claimed). Filed POLISH #4930 with the why-weakest
-  line, claimed, shipped, CLOSED (shipped label by hand after auto-close).
-- 8b: filed QA #4936 (scale-4 cave backs, depth band, drip ambience, escape
-  route flavor, canopy marker, attract opening frame).
-- jonq: nothing filed — everything evidence-decidable.
+- halt/steer: none. `next` #1712 = waiting-jon+research → skipped.
+  game-queue EMPTY. feedback: #4936/#4932 building-qa, #3244/#2971
+  waiting-jon → no borrow (two live QA masters on the box anyway). 1b:
+  building #4933/#3941 = slot A live. Two QA sessions up (studio, mini).
+- Warden's kick said `PITFALL 0 weak` — STALE: QA (studio) claimed #4936 at
+  14:25:52Z, mid-handoff; loser yields (#878), and "never touch a game QA is
+  inside" (AGENTS.md). idle-kick answered NONE twice at handoff → STOP would
+  have been legal. But the moment #4938 (slot A's ZORK ambience) merged,
+  weakestStage re-scored `ZORK I 0 weak` (score 5 = 5 unowned README gaps +
+  0 named; only unheld title on the shelf with gaps) — the NEVER-DRY rung
+  live, aimed at an unheld game. Filed POLISH #4941 with the why-weakest
+  line, claimed, shipped, CLOSED; 8b filed `QA — ZORK III: LoS polish pass`
+  #4946.
+- Rule 4: game code merged — counter reset (streak was 0 anyway).
+- Gap-0 honesty closed the loop post-merge: README gap 0 rewritten with the
+  probe verdict and marked **BLOCKED** (pinning a stochastic figure-appearance
+  event by route is a flake or a lie — the marker exists so no lane re-runs
+  the investigation). Docs PR carries it.
+
+## The probe verdict (what the +1 hunt found)
+zork3.z3 first +1 = random figure-appearance at Land of Shadow (3/3 seeded
+walks score there; identical bare arrival silent). Old fuzz log routes were
+FRAGMENTS (replay from boot → wander nowhere) — that is why #4911's re-run
+"did not reproduce". zork2.z3: zero positives in 4×420 lamp-first steps.
+ZORK I troll: unreachable deterministically — cellar dark refuses the lamp,
+6×600-step roam found no light source, no troll. Gap 1 (troll/torch/thief
+voices) stays unowned and honest: finding its routes is next ZORK work.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — climb DOWN at screen 12,
-  walk west through the caves (jump the scorpions), and home's underground
-  is a crocodile river: wait for a back, ride or swim across, and the
-  quick-climb on the far bank spits you out at the canopy. The deep way is
-  slower than a swim upstream would be — and much more Pitfall.
+- https://www.jalfern.com/retrogames/zork3 — five commands in, and the
+  nemesis lands hush when you arrive; when the figure does show, the bell
+  (GAIN law) rings with it.
 
 ## Next slot-b session starts here
 1. Fresh ladder first, as always.
-2. If PITFALL lands weak again honestly, remaining README gaps: the
-   underground map (own ledges, quick-climb already built), vine late-release
-   spin, 2600-accurate cues, hash-vs-ROM rivers (big build; #4936's polish
-   list belongs to QA — building-qa when claimed, don't touch).
-3. #4911 ZORK polish is `building-qa` — QA lane's; do not borrow while held.
+2. If ZORK lands weak again: oldest unowned gap is now gap 1 — troll/torch/
+   thief voices need drivable routes (troll room route hunt: this session's
+   cellar-drop + roam probes are the base; lamp location in zork1.z3 is the
+   open question). If it scores from gap-0 remnants, the BLOCKED marker
+   should have dropped it — re-verify with idle-kick, not memory.
+3. #4946 (LoS polish) belongs to QA — don't touch while claimed; unowned
+   feedback is QA's lane too while QA masters run.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
 - #4653 AWAITING (deadline was 12-05T19:39Z, slot qa): tour blip placement.
-  No new jonq this session (evidence-decidable; slot A carries the same two).
+  No new jonq this session — everything was evidence-decidable.
 
 ## Housekeeping
-- Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh. No
+- Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh; no
   other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-pitfall-cavern` detached at origin/main
+- Worktree `~/Dev/retrogames-forge-zork-first-points` detached at origin/main
   by mergeclean; remote branch gone; local branch deleted. node_modules
   SYMLINKED from main checkout (lockfile unchanged all session).
 - STATE.md committed to main via docs PR (game merged this session — the one
-  allowance), parked with `statepark park b` right after writing.
+  allowance; carries the gap-0 BLOCKED marker too), parked with
+  `statepark park b` right after writing.

@@ -121,22 +121,21 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 
 ## Honest gaps
 
-- The chime's GAIN route is proven on zork1.z3 only — and slot-b's probes
-  (2026-12-05) say that is the ROM's truth, not an unfinished route hunt: on
-  the shipped zork3.z3 the first positive point rides the FIGURE-APPEARANCE
-  event at Land of Shadow ("Through the shadows, a cloaked and hooded figure
-  appears…") and is stochastic per visit — three seeded lamp-first walks earn
-  the +1 at that room, while the identical short arrival (`take lamp, turn on
-  lamp, s, w, sw` — five commands, every boot, pinned by #4941) comes in
-  silent. The old fuzz log's routes were walk fragments (replayed from boot
-  they start mid-walk and wander nowhere), which explains its
-  "does not reproduce". zork2.z3 carries no positive event in 4 seeds × 420
-  lamp-first steps — only its −10 death penalties (#4905). What #4941 did
-  pin: the deterministic five-command route to Land of Shadow and a steady
-  hush law on its room column; when the figure does show, the #4886 GAIN law
-  rings any point as it always has — the sequels' first bell is as provable
-  as a random event gets. Pinning the +1 itself needs the figure to be
-  deterministic; it is not.
+- **BLOCKED** — the chime's GAIN route is proven on zork1.z3 only, and that is
+  the ROM's truth, not an unfinished route hunt: on the shipped zork3.z3 the
+  first positive point rides the FIGURE-APPEARANCE event at Land of Shadow
+  ("Through the shadows, a cloaked and hooded figure appears…") and is
+  stochastic per visit — three seeded lamp-first walks earn the +1 at that
+  room, while the identical short arrival (`take lamp, turn on lamp, s, w, sw`
+  — five commands, every boot, pinned by #4941) comes in silent. The old fuzz
+  log's routes were walk fragments (replayed from boot they wander nowhere),
+  which explains its "does not reproduce". zork2.z3 carries no positive event
+  in 4 seeds × 420 lamp-first steps — only its −10 death penalties (#4905).
+  #4944 shipped and pinned everything provable: the deterministic arrival and
+  the steady hush law on the room; when the figure does show, the #4886 GAIN
+  law rings any point as it always has. Pinning the +1 itself would need a
+  deterministic route to a random event — there is none, so this stays blocked,
+  not unknown.
 - No other story audio beyond the six laws above: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
   so their laws are unwritten. The room-law machinery landed with the cellar
