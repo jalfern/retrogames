@@ -311,6 +311,30 @@ select,
   }
 }
 
+/* #4922 ZORK II art pass — the beam retraces across the glass. A line is born
+   with the tube's own act of drawing it: a bright phosphor bloom over ~0.22 s
+   sliding 3 px up, then it rests. Motion-safe (the shared pattern, like
+   z-crt-roll); lines are not re-keyed, so the bloom fires once per line on
+   mount — the title card prints in on boot, mid-game only the newest line. */
+@keyframes z-line-in {
+  0% {
+    opacity: 0;
+    filter: brightness(2.4);
+    transform: translateY(3px);
+  }
+
+  45% {
+    opacity: 1;
+    filter: brightness(1.55);
+  }
+
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+    transform: none;
+  }
+}
+
 @keyframes z-crt-flicker {
   0%,
   100% {
