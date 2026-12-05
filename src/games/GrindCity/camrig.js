@@ -66,6 +66,26 @@ export const CAM_PIN_SNAP = 2.0    // L5: a bigger pose jump is a CUT — reset 
 export const FOV_PIN = 12          // #4369 item 6: degrees of lens the pin buys at full pinch
 const SAMPLES = 12                 // ground samples along the skater→camera line
 
+// L6 BANK (#3941 slice 116) — the chase lens rolls INTO the turn, closing
+// slice 115's last honest gap ("the camera does not bank"). The bank is read
+// off the SAME world-ticked carve lean the rig tips with (`visCarve`, art.js
+// carveLean), so it is measured from the sim's OWN heading rate — the quantity
+// the drag tax prices — needs no new input, and rides the ghost, replays,
+// banked lines and attract lines by construction. Pure orientation: it touches
+// neither camPose() nor place()/clamp(), so L1–L5 hold verbatim. Ground-gate
+// inherited: visCarve tips out off-ground, so the horizon is level in the air.
+export const CAM_BANK_GAIN = 0.8   // camera roll per rad of rig lean (full carve 0.20 → 0.16)
+export const CAM_BANK_MAX = 0.16   // rad (~9°) — beyond this it reads as a corkscrew, not a carve
+const CAM_BANK_DEAD = 1e-3         // below this the roll is exactly zero (clean exits)
+// Which cams sell the bank: the riding cams. The crane tour and free-orbit own
+// their own framing, so they never roll.
+export const camBank = (lean, mode) => {
+    if (mode !== 'chase' && mode !== 'action' && mode !== 'replay') return 0
+    const r = (lean || 0) * CAM_BANK_GAIN
+    const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r
+    return c > CAM_BANK_DEAD || c < -CAM_BANK_DEAD ? c : 0
+}
+
 /** Signed clearance of a camera position: ≥0 ⇔ the body is out of the park's
  *  keep-off floor (L1). Placement aims a further SHAKE_KEEP higher. */
 export const camClearance = (x, y, z) => y - parkHeight(x, z) - CAM_FLOOR_MARGIN

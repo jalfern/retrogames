@@ -59,6 +59,8 @@ const MUTS = {
     liftcrane: [['Math.min(LIFT_MAX + LIFT_DEPTH_K * depth, LIFT_DEPTH_MAX)', 'LIFT_DEPTH_MAX']],
     pinoff: [['const step = PIN_RATE * dt', 'const step = 1e9']],
     pinfrozen: [['Math.min(step, target - pin)', 'Math.min(step, 0)']],
+    bankzero: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r\n    return c > CAM_BANK_DEAD || c < -CAM_BANK_DEAD ? c : 0', 'return 0']],
+    bankcap: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r', 'const c = r']],
 }
 const RULES = Object.keys(MUTS)
 if (MUTI > -1 && !MUT) {
@@ -86,7 +88,7 @@ const CAM = await (async () => {
         .replace(/from '\.\/sim\.js'/g, `from '${abs('sim.js')}'`)
     return import(camUrl(src))
 })()
-const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN } = CAM
+const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX } = CAM
 
 // Independent physical bound for L4 (never reads CAM_RAIL_R, so a mutated
 // radius can't make its own row trivially true): bar 0.055 + near plane 0.1 +
@@ -539,6 +541,37 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
         idx.includes('camPinch(') && idx.includes('FOV_PIN') && /FOV_PIN \* pinch/.test(idx))
     ok('#4369 item 5 the shared ?line= ride feeds the same sim path whose cams are proven above',
         idx.includes('unpackIn(sharedLine.log[') && /const CAM_FOV = \{[^}]*replay:/.test(idx))
+}
+
+// ── #3941 slice 116 L6 — the chase lens banks INTO the carve ───────────────
+{
+    const here116 = fileURLToPath(new URL('.', import.meta.url))
+    const idx = readFileSync(here116 + '../src/games/GrindCity/index.jsx', 'utf8')
+    const FULL = CAM_BANK_MAX / CAM_BANK_GAIN   // the rig lean (CARVE_LEAN 0.20) that pays the ceiling
+    ok(`#3941 s116 bank ceiling: full carve (lean ${FULL.toFixed(2)}) rolls exactly CAM_BANK_MAX, gain ${CAM_BANK_GAIN}`,
+        Math.abs(camBank(FULL, 'chase') - CAM_BANK_MAX) < 1e-12 && Math.abs(camBank(-FULL, 'chase') + CAM_BANK_MAX) < 1e-12,
+        `bank(${FULL.toFixed(2)}) = ${camBank(FULL, 'chase').toFixed(4)} rad ≈ ${(camBank(FULL, 'chase') * 180 / Math.PI).toFixed(1)}°`)
+    ok('#3941 s116 bank clamp: lean past the rig ceiling never corkscrews (cap holds both directions)',
+        camBank(1.0, 'chase') === CAM_BANK_MAX && camBank(-1.0, 'chase') === -CAM_BANK_MAX)
+    ok('#3941 s116 bank mirror: left is the exact negative of right at matched lean',
+        camBank(0.093, 'chase') === -camBank(-0.093, 'chase'))
+    ok('#3941 s116 bank monotone in lean (harder steer, more bank) across the band',
+        [0.02, 0.05, 0.10, 0.15, 0.20].every((v, i, a) => i === 0 || camBank(v, 'chase') > camBank(a[i - 1], 'chase')))
+    ok('#3941 s116 bank zero: parked meter / straight cruise rolls exactly 0 (clean exits)',
+        camBank(0, 'chase') === 0 && camBank(-0, 'action') === 0)
+    ok('#3941 s116 bank mode gate: only the riding cams roll — replay banks with the line, tour/orbit own their framing',
+        camBank(FULL, 'replay') === camBank(FULL, 'action') && camBank(FULL, 'replay') === CAM_BANK_MAX && camBank(FULL, 'tour') === 0)
+    ok('#3941 s116 bank ceiling ties to CARVE_LEAN 0.20 at CAM_BANK_GAIN 0.8 (CAM_BANK_MAX = gain × the rig lean)',
+        Math.abs(CAM_BANK_MAX - CAM_BANK_GAIN * 0.20) < 1e-12, `gain ${CAM_BANK_GAIN} × CARVE_LEAN 0.20 = ${(CAM_BANK_GAIN * 0.20).toFixed(3)}`)
+    // Single-source pins: the bank is camrig's law, index.jsx only reads it.
+    ok('#3941 s116 bank single-source: index.jsx calls camBank and never re-grows its own roll math',
+        idx.includes('camBank(visCarve,') && !/camBankGain|CAM_BANK_GAIN\s*[*×]/.test(idx))
+    ok('#3941 s116 bank rides the SAME world-ticked visCarve the rig leans with (no second heading integrator)',
+        idx.includes('camBank(visCarve, camMode)') && idx.includes('visCarve = carveLean('))
+    ok('#3941 s116 bank applied as camera.up rotation about the forward axis, before lookAt (L1–L5 position untouched)',
+        /camera\.up\.copy\(UPV\)\.applyQuaternion\(TMPQ\.setFromAxisAngle\(/.test(idx) && /\.sub\(camera\.position\)\.normalize\(\),\s*visBank\)/.test(idx) && /visBank[\s\S]{0,400}camera\.lookAt\(camLook\)/.test(idx))
+    ok('#3941 s116 bank honest in the exposed state (the browser drive sees the roll, not just the eye)',
+        /bank:\s*Math\.round\(visBank \* 1000\)/.test(idx))
 }
 
 if (MUT) {
