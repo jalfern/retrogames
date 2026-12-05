@@ -8,10 +8,20 @@
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #14121c; overflow: hidden; }
   #c { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+  #hud {
+    position: fixed; top: 14px; left: 14px; z-index: 5;
+    background: rgba(238, 228, 205, 0.9); border: 1.5px solid #b23e28;
+    padding: 8px 14px 9px; font-family: Georgia, 'Times New Roman', serif;
+    color: #281e22; transition: opacity 0.7s; pointer-events: none;
+  }
+  #hud b { display: block; font-size: 15px; letter-spacing: 0.06em; }
+  #hud .hint { font-size: 10.5px; color: #5a423c; margin-top: 3px; }
+  #hud.gone { opacity: 0; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="hud"><b>MURMURATION</b><div class="hint">drag — you are the falcon · tap — startle wave</div></div>
 <script>
 /* MURMURATION (#4854) — a flock of starlings over a winter marsh at dusk,
  * painted as a Japanese woodblock evening scene (Hiroshige bokashi skies,
@@ -52,7 +62,6 @@
   let falconTimer = 14 + Math.random() * 16;
   let pointerFalcon = null;                // {x,y} while the user drags
   let rings = [];                          // visual startle rings
-  let hintAlpha = 1;
   let interacted = false;
   let audio = null, muted = false;
 
@@ -371,12 +380,12 @@
       if (b.y > mBot && !roosting) fy -= (b.y - mBot) * 1.4;
 
       // --- alarm activation: threat + diffusion through the neighbour graph ---
-      let a = b.act * Math.exp(-0.75 * dt);            // decay
+      let a = b.act * Math.exp(-0.6 * dt);            // decay
       for (const th of threats) {
         const dx = b.x - th.x, dy = b.y - th.y;
         if (dx * dx + dy * dy < th.r * th.r) a = Math.max(a, th.s);
       }
-      a = Math.max(a, maxAct * 0.9);                   // wave runs outward
+      a = Math.max(a, maxAct * 0.93);                 // wave runs outward
       b.act = Math.min(1, a);
 
       // flee threats
@@ -560,32 +569,6 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawCartouche() {
-    if (hintAlpha <= 0.01) return;
-    ctx.save();
-    ctx.globalAlpha = hintAlpha;
-    const pad = 10 * S + 6;
-    const x = 14, y = 14;
-    ctx.font = `600 ${Math.round(13 * S + 4)}px Georgia, 'Times New Roman', serif`;
-    const tw = ctx.measureText('MURMURATION').width;
-    ctx.font = `${Math.round(9 * S + 3)}px Georgia, serif`;
-    const hw = ctx.measureText('drag — you are the falcon · tap — startle wave').width;
-    const bw = Math.max(tw, hw) + pad * 2, bh = 46 * S + 22;
-    // print cartouche: washi panel, vermilion rule
-    ctx.fillStyle = css([238, 228, 205], 0.88);
-    ctx.fillRect(x, y, bw, bh);
-    ctx.strokeStyle = css([178, 62, 40], 0.9);
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(x + 2.5, y + 2.5, bw - 5, bh - 5);
-    ctx.fillStyle = css([40, 30, 34], 0.95);
-    ctx.font = `600 ${Math.round(13 * S + 4)}px Georgia, 'Times New Roman', serif`;
-    ctx.fillText('MURMURATION', x + pad - 4, y + 20 * S + 8);
-    ctx.fillStyle = css([90, 66, 60], 0.9);
-    ctx.font = `${Math.round(9 * S + 3)}px Georgia, serif`;
-    ctx.fillText('drag — you are the falcon · tap — startle wave', x + pad - 4, y + bh - 12 * S - 4);
-    ctx.restore();
-  }
-
   function draw() {
     renderSkyCache();
     ctx.drawImage(skyCache, 0, 0, W, H);
@@ -609,7 +592,6 @@
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
-    drawCartouche();
   }
 
   // ---------- audio (synth, unlock on first gesture) ----------
@@ -680,7 +662,7 @@
   }
   cv.addEventListener('pointerdown', e => {
     initAudio();
-    interacted = true;
+    if (!interacted) { interacted = true; document.getElementById('hud').classList.add('gone'); }
     down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
     cv.setPointerCapture(e.pointerId);
   });
@@ -710,17 +692,19 @@
       muted = !muted;
       if (audio) audio.master.gain.value = muted ? 0 : 0.5;
     }
+    if (!interacted) { interacted = true; document.getElementById('hud').classList.add('gone'); }
   });
 
   function startle(x, y) {
     rings.push({ x, y, r: 6, t: 0 });
     flutter(1);
-    // direct shock inside ~2 radii; diffusion carries the wave outward
-    const R = 110 * S;
+    // tap: alarm field spikes then settles — shock a wide radius, the wave
+    // carries outward by diffusion
+    const R = 150 * S;
     for (const b of birds) {
       if (b.roosted) continue;
       const d = Math.hypot(b.x - x, b.y - y);
-      if (d < R * 2.2) b.act = Math.max(b.act, 1 - d / (R * 2.6));
+      if (d < R * 3.2) b.act = Math.max(b.act, 1 - d / (R * 3.6));
     }
   }
 
@@ -732,7 +716,6 @@
     lastTs = ts;
     dt = Math.min(dt, 0.05);           // fixed-step ceiling; world time, not wall
     t += dt;
-    if (!interacted) { /* hint stays */ } else hintAlpha = Math.max(0, hintAlpha - dt * 0.8);
     stepBirds(dt);
     draw();
     frames++;
@@ -775,6 +758,7 @@
   };
 })();
 </script>
+<script src="feedback.js"></script>
 <script>
 window.DEMO_CREDITS = {
   name: 'MURMURATION', accent: '#c8502e',
