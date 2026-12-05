@@ -30,18 +30,18 @@ import { launch, requireDevServer, Report, opt } from './lib/harness.mjs'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 const ARGV = process.argv.slice(2)
-const URL = opt(ARGV, '--url', `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/pitfall`)
+const GAME_URL = opt(ARGV, '--url', `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/pitfall`)
 const GAME_FILE = 'src/games/Pitfall/index.jsx'
 
 const sleep = (ms) => new Promise(res => setTimeout(res, ms))
-await requireDevServer(URL)
+await requireDevServer(GAME_URL)
 const browser = await launch()
 const r = new Report('pitfallcheck')
 const errors = []
 const page = await browser.newPage()
 page.on('pageerror', (e) => errors.push(String(e.message || e)))
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-await page.goto(URL, { waitUntil: 'networkidle' })
+await page.goto(GAME_URL, { waitUntil: 'networkidle' })
 
 // wait for the contract to expose itself
 let up = false
@@ -155,7 +155,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 
 { // attract mode can never win: fresh page, contract up-steps must climb nothing
     const page2 = await browser.newPage()
-    await page2.goto(URL, { waitUntil: 'networkidle' })
+    await page2.goto(GAME_URL, { waitUntil: 'networkidle' })
     let up2 = false
     for (let i = 0; i < 100 && !up2; i++) {
         try { up2 = await page2.evaluate(() => !!window.__game) } catch { /* booting */ }
