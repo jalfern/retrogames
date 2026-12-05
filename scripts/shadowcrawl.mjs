@@ -430,7 +430,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     const samples = [], masked = [], cols = []
     const hook = { ok: 0, bad: 0, span: [], hw: [] }
     const hi = { ok: 0, bad: 0 }
-    const cruiseLeak = { col: [], sil: [] }
+    const cruiseLeak = { col: [], sil: [], silG: [] }
     const dbgLines = []
     let DUMPIMG = SC_DUMP ? 0 : -1, dump = null
     let prev = grab(), prevMask = null, stall = 0, settle = 0
@@ -473,7 +473,19 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
             if (m) {
                 const LA = letterPx()
                 cruiseLeak.col.push(leakOf(prev, cur, bx, by, colMaskFn(m), m.win, null, LA))
-                if (m.segs) cruiseLeak.sil.push(leakOf(prev, cur, bx, by, silMaskFn(m), m.win, null, LA))
+                if (m.segs) {
+                    const lk = leakOf(prev, cur, bx, by, silMaskFn(m), m.win, null, LA)
+                    cruiseLeak.sil.push(lk)
+                    // slice 109 — glyph-contamination clause (FH5): a frame on
+                    // which a gold SKATE glyph OVERLAPS the bleed box is the
+                    // frame the subtraction must earn its keep — leak stays in a
+                    // narrow band right through the pass (desk 0–7px; the band's
+                    // edge is glyph geometry the disk can't hug). Without the
+                    // letterPts disks the pass never registers at all (0 glyph
+                    // frames) — that is FH5's red-proof.
+                    const over = (LA || []).some((q) => q[0] + q[2] >= m.win[0] && q[0] - q[2] <= m.win[1] && q[1] + q[2] >= m.win[2] && q[1] - q[2] <= m.win[3])
+                    if (over) cruiseLeak.silG.push(lk.n)
+                }
             }
             if (prevMask && m) {
                 const cm = colMaskFn(m)
@@ -635,6 +647,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
             dump,
             dbg: dbgLines,
             cruiseLeakColMed: med(cruiseLeak.col.map((l) => l.n)), cruiseLeakSilMed: med(cruiseLeak.sil.map((l) => l.n)),
+            cruiseLeakSilGMed: med(cruiseLeak.silG), glyphN: cruiseLeak.silG.length,
             g: {
                 ok: G.ok, bad: G.bad, askip: G.askip, airFrames,
                 bsMed: med(G.bs), bsMax: G.bs.length ? Math.max(...G.bs) : 0,
@@ -742,9 +755,9 @@ if (res.err) {
     // and not the park, and the honest gate for the letterPts contract:
     // red-proved by stubbing letterPts to null — the SKATE glyphs flood the
     // count back up (~290) and FH5 goes red alone.
-    r.check('FH5 ground-domain leak: cruise rider-luma <= 4px outside column and <= 2px outside silhouette (render-anchored stamps + letter subtraction honest)',
-        res.cruiseLeakColMed <= 4 && res.cruiseLeakSilMed <= 2,
-        `column=${res.cruiseLeakColMed}px silhouette=${res.cruiseLeakSilMed}px`)
+    r.check('FH5 ground-domain leak: cruise rider-luma <= 4px outside column, <= 2px outside silhouette, and <= 12px while a gold glyph rides the box',
+        res.cruiseLeakColMed <= 4 && res.cruiseLeakSilMed <= 2 && res.glyphN >= 1 && res.cruiseLeakSilGMed <= 12,
+        `column=${res.cruiseLeakColMed}px silhouette=${res.cruiseLeakSilMed}px glyph-overlap frames=${res.glyphN} glyph leakMed=${res.cruiseLeakSilGMed}px`)
     // FH4 — silhouette coverage at the grab pose: STILL honest INFO after
     // slice 109, but the domain moved from "unmeasurable" to "measured, and
     // the residue is specific". Closed this slice (trail in the commit/README):
@@ -771,6 +784,14 @@ if (res.err) {
     const drop = g.leakColMed > 0 ? 1 - g.leakSilMed / g.leakColMed : 0
     console.log(`  INFO  grab-pose coverage telemetry (NOT a law yet): leak column=${g.leakColMed}px -> silhouette=${g.leakSilMed}px (drop=${Math.round(drop * 100)}%), n=${g.ok} seated=${Math.round(gSeated * 100)}% askip=${g.askip} bs=${g.bsMed.toFixed(0)}/${g.bsMax.toFixed(0)} — domain now measurable (see FH4 note); next blocker: rig limb-tip offsets`)
     console.log(`  INFO  median grab-pose leak centroid (region px, y-up): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
+    // FH4M — AIR-DOMAIN MEASURABILITY (legislated slice 109): the grab-pose
+    // pairs must FIT at cruise-level residual. This is load-bearing for the
+    // fov stamp and the similarity aligner wired through it: stub feet().fov
+    // and every airborne pair askips (the sim cannot undo a scale it cannot
+    // see), red alone. Desk: residual 12–14, ceiling 25 = ~1.8x margin.
+    r.check('FH4M air-domain measurability: grab-pose ground residual median <= 25 (fov-stamp + similarity align live), >= 8 pose frames, askip <= 3',
+        g.ok >= 8 && g.askip <= 3 && g.bsMed <= 25,
+        `n=${g.ok} askip=${g.askip} bsMed=${g.bsMed.toFixed(0)} bsMax=${g.bsMax.toFixed(0)}`)
     if (DBG && g.segDrop) console.log('  INFO  per-segment removal (mean leak px if segment dropped): ' + JSON.stringify(g.segDrop))
     console.log(`  INFO  grab-pose telemetry under the silhouette (DARK=${DARK}): darkRes=${g.silDarkMed.toFixed(2)} lightRes=${g.silLightMed.toFixed(2)} shareMed=${g.silShareMed.toFixed(4)} — air at grab puts the shadow further below the board, so the share runs below the cruise field (INFO)`)
 }
