@@ -35,7 +35,7 @@ export const THEMES = {
         ice: [105, 165, 230],
         lane: [97, 117, 173],
         capSnow: [252, 254, 255],
-        peak: [148, 158, 186], peakSun: [225, 232, 245], peakRock: [104, 112, 138],
+        peak: [92, 102, 132], peakSun: [225, 232, 245], peakRock: [58, 64, 96],
     },
     night: {
         sky: 0x0a0c22, skyTop: 0x04051a, fog: 0x101436, fogD: 0.0016,
@@ -55,7 +55,7 @@ export const THEMES = {
         ice: [128, 148, 224],
         lane: [97, 117, 173],
         capSnow: [255, 238, 228],
-        peak: [186, 126, 138], peakSun: [255, 200, 170], peakRock: [122, 74, 92],
+        peak: [128, 76, 92], peakSun: [255, 200, 170], peakRock: [76, 46, 66],
     },
 }
 
@@ -398,9 +398,9 @@ export function detailTexture(theme) {
                 const cy = 1 + Math.floor(rnd() * 3)
                 const ph = rnd() * Math.PI * 2
                 const amp = 2 + rnd() * 3
-                for (const [style, lift] of [['rgba(120,132,168,0.16)', 0], ['rgba(255,255,255,0.35)', -2.5]]) {
+                for (const [style, lift] of [['rgba(96,108,140,0.24)', 0], ['rgba(255,255,255,0.45)', -2.5]]) {
                     g.strokeStyle = style
-                    g.lineWidth = lift === 0 ? 2.5 : 1.2
+                    g.lineWidth = lift === 0 ? 3.2 : 1.4
                     g.beginPath()
                     for (let px = 0; px <= 256; px += 4) {
                         const yy = y + lift + amp * Math.sin((px / 256) * Math.PI * 2 * cy + ph)
@@ -410,9 +410,9 @@ export function detailTexture(theme) {
                 }
             }
             // crust: a few branching crack lines
-            g.strokeStyle = night ? 'rgba(14,18,52,0.42)' : 'rgba(112,120,142,0.26)'
-            g.lineWidth = 1
-            for (let k = 0; k < 5; k++) {
+            g.strokeStyle = night ? 'rgba(14,18,52,0.50)' : 'rgba(96,104,126,0.36)'
+            g.lineWidth = 1.2
+            for (let k = 0; k < 7; k++) {
                 let px = rnd() * 256, py = rnd() * 256
                 let dir = rnd() * Math.PI * 2
                 g.beginPath(); g.moveTo(px, py)
@@ -426,8 +426,8 @@ export function detailTexture(theme) {
                 g.stroke()
             }
             // grit + firn speckle
-            for (let i = 0; i < 900; i++) {
-                g.fillStyle = rnd() < 0.5 ? 'rgba(150,158,182,0.20)' : 'rgba(255,255,255,0.28)'
+            for (let i = 0; i < 1250; i++) {
+                g.fillStyle = rnd() < 0.5 ? 'rgba(140,148,176,0.28)' : 'rgba(255,255,255,0.34)'
                 g.fillRect(rnd() * 256, rnd() * 256, 1, 1)
             }
         })
@@ -716,10 +716,10 @@ export function aerialHaze(dist) {
 // the summit with a noise-jittered snowline, coarse strata steps across the
 // rock body below it. Rendered into one shared canvas by buildSky.
 export function peakSkinLuma(u, v) {
-    const base = 0.66 + 0.30 * v
+    const base = 0.585 + 0.30 * v
     const line = 0.60 + 0.12 * Math.sin(u * Math.PI * 6 + 1.3) + 0.05 * Math.sin(u * Math.PI * 14 + 0.5)
-    const snow = smooth01((v - line) / 0.12) * 0.30
-    const strata = 0.05 * Math.sin(v * 34 + u * Math.PI * 2 * 3 + hash(Math.floor(v * 14) * 7.7 + Math.floor(u * 16) * 3.1) * 2.2)
+    const snow = smooth01((v - line) / 0.10) * 0.36
+    const strata = 0.095 * Math.sin(v * 41 + u * Math.PI * 2 * 3 + hash(Math.floor(v * 14) * 7.7 + Math.floor(u * 16) * 3.1) * 2.2)
     return Math.min(1, base + snow + strata)
 }
 
@@ -935,8 +935,8 @@ export function buildSky(course) {
         peak.scale.set(pk.sx, 1, pk.sz)
         peak.rotation.y = hash(pk.ang * 5.3) * Math.PI
         if (pk.cap) {
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.rad * 0.42, pk.h * 0.32, pk.segs), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.8) }))
-            cap.position.y = pk.h * 0.34
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.rad * 0.32, pk.h * 0.25, pk.segs), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.9) }))
+            cap.position.y = pk.h * 0.345
             cap.rotation.y = peak.rotation.y
             peak.add(cap)
         }
