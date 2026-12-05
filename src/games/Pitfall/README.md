@@ -5,8 +5,9 @@ swing and fall through a 255-screen jungle of pits, tar, quicksand, crocodile
 rivers, rolling logs and vines, collecting 32 treasures against a 20:00 clock,
 with 3 lives — and since #4894, **escape with a prize**.
 
-Single-file game: `src/games/Pitfall/index.jsx` (sim + renderer + shell) and
-`src/games/Pitfall/attract.js` (the attract reel). All art is pixel sprites
+Game files: `src/games/Pitfall/index.jsx` (sim + renderer + shell),
+`attract.js` (the attract reel) and `river.js` (the croc-contact verdict,
+#4921). All art is pixel sprites
 drawn at runtime from byte-tables; all sound is synthesized via
 `audioController` — no assets, no entropy (`Math.random` appears nowhere: the
 jungle and its treasures are the authentic room LFSR, seed `0xC4`).
@@ -33,6 +34,16 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   water. A river death resets the gang to its spawn phases so respawn (canopy
   drop, upstream) is never into a half-sunk set. Logs drain 10 pts per 8 ticks
   while in contact.
+- Varied crossings (#4921): no two rivers are alike. A hash of the screen index
+  (`crocLayout`, deterministic — the shelf keeps its zero-entropy law) picks
+  each pool's width (160–320px in 40px steps) and its gang (1–7 crocs, the
+  original's range). Count is COUPLED to width — centers stay ≥40px apart with
+  a 28px bank margin — so a narrow stream never walls its banks behind an
+  unavoidable thrash; phases stagger i·(180/count). Crowded gangs overlap their
+  26px reach zones, so the verdict is taken over ALL backs in reach
+  (`river.js pickMount`, shared by the swim block, the air-catch and the
+  harness): mount the nearest surfaced back, drown only when none is up.
+  Wider rivers are pure time cost — swim stays the escape at every width.
 
 ## The endings (#4894)
 
@@ -67,14 +78,18 @@ The original scored the END at the way out; so do we:
   the walk would be a 32-screen expedition per tier). `warpScreen(n)` stands
   Harry at screen n's left edge (the river legs test the crossing law, not
   screens 1–2 platforming). `setCrocPhase(i, t)` pins a croc's cycle phase —
-  the crossing law itself stays LFSR-clock deterministic.
+  the crossing law itself stays LFSR-clock deterministic. `mercyProbe(x)`
+  answers the river.js verdict at world-x for the live gang (`{mountX,
+  fatal}`) — the same function the sim runs (#4921). `state()` also carries
+  `crocPhases, crocXs, pool {left,right,width}` so gates read each screen's
+  river instead of hardcoding it.
 
 ## Verify
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 32 checks in real Chrome
-npm run pitfallcheck -- --mutate        # 5 planted lies, each must die
+npm run pitfallcheck                     # 39 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 8 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -82,18 +97,25 @@ CONTRACT_ONLY=pitfall npm run contractcheck
 (cream rungs + canopy hole, mapped through the letterbox math), no accidental
 escape at spawn, bonus tiers at exactly 0/9/10/31/32, climb breakable
 sideways/down, jump cannot reach the canopy, attract cannot win, keypress
-restart, deterministic hashes — and since #4915 the river law: the gang
-staggers 0/60/120 on its 180-tick clock and wraps, entering the croc scene
-swims (not the cave), banks release harmlessly, a surfaced croc carries, its
-sink takes the rider's life, a sunk croc is fatal to touch, and the crossing
-is crossable east on contract ticks (far bank reached alive).
+restart, deterministic hashes — and the river law (#4915): entering the croc
+scene is water (not the cave), banks release harmlessly, a surfaced croc
+carries, its sink takes the rider's life, a sunk croc is fatal to touch, the
+crossing goes east alive on contract ticks, gangs stagger i·(180/count) on the
+180-tick clock and wrap — and the varied crossings (#4921): all 32 croc
+screens obey the layout law (width 160–320 step 40, gangs 1–7 coupled to it,
+centers ≥40px, phases staggered), widths span 160..320 and gangs span 1..7,
+every river is hash-fixed (same screens, same layout twice), the mercy verdict
+mounts the dry back beside a sunk one (and only that — a lone sunk back still
+drowns), and the biggest river (320px x 7 crocs) still crosses east alive.
 
 ## Honest gaps
 
-- River crossings are uniform: every croc scene is the same 200px pool with a
-  3-croc gang at fixed phases. The original varied crossings' width and croc
-  count (1–7); the alligator-cavern route implied on the endings is still not
-  built (see The endings — one canopy ladder carries both tiers).
+- The alligator-cavern route implied on the endings is still not built (see
+  The endings — one canopy ladder carries both tiers). The varied crossings
+  #4921 shipped match the original's shape (widths 160–320px, gangs 1–7,
+  fixed per screen), but the variety is our screen-index hash, not the
+  original's per-level ROM, and our rivers stay wadeable pools rather than
+  the original's screen-wide swim where only gator backs are dry.
 - The underground is a 3-screen shortcut, not the original's cave map with its
   own ledges and the quick-climb ladder.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
