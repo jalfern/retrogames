@@ -47,6 +47,15 @@ const PitfallGame = () => {
         const CURRENT_DRIFT = 0.35 // downstream pull while in the water
         const CROC_SINKING = 110 // phase where the back starts to go down (warning)
         const CROC_SUNK = 140 // phase where the croc is under — riders are taken
+        // #4930 — the Alligator Cavern: screen 0's underground, the escape the
+        // endings implied. The cave floor opens on a pool whose only dry ground
+        // is gator backs (same surfacing + mercy laws as the surface rivers,
+        // #4915/#4921), and the far bank carries the quick-climb — a ladder up
+        // through the canopy, faster than any other ladder in the jungle.
+        const CAVE_POOL = { left: 240, right: 520 } // the trench cut into the cave floor
+        const CAVE_SWIM_Y = 578 // feet line in the cavern water (28px below the bank)
+        const CLIMB_X = 130 // the quick-climb, on the west bank
+        const QUICK_CLIMB_SPEED = 3 // px/tick against the normal 2 — quick, it is
 
         // GAME STATE
         let currentScreen = 0
@@ -58,6 +67,7 @@ const PitfallGame = () => {
         let gameOver = false
         let escaped = false // #4894 — run ended by the canopy ladder, not by clock or lives
         let escapeBonus = 0
+        let escapeRoute = null // #4930 — 'canopy' (screen 0's ladder) or 'cavern' (the quick-climb)
         let contractSeed = 0 // contract honesty: the jungle is fixed, the seed picks the entry screen
         let isAttractMode = true
         let attractTick = 0
@@ -114,7 +124,7 @@ const PitfallGame = () => {
             // must never face a half-sunk gang (the drag that killed you could
             // chain into a second unfair death).
             player.rideOn = null
-            if (roomType === 'croc_pit') {
+            if (roomType === 'croc_pit' || currentScreen === 0) { // #4930 — the cavern resets too
                 activeObjects.forEach(o => {
                     if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
                 })
@@ -741,9 +751,60 @@ const PitfallGame = () => {
                 tarPitPhase = 0
                 hasUndergroundWall = false
                 objects = [{ type: 'escape', x: ESCAPE_X }]
+                // #4930 — screen 0's UNDERGROUND is the Alligator Cavern: a cave
+                // river cut into the floor (bank flush, backs flush) and the
+                // quick-climb ladder on the far bank. The route into it is the
+                // authentic LFSR's own: screen 12 is a pit+ladder room whose
+                // underground wall sits RIGHT of the fall zone (the ladder lands
+                // at x=400, west of it), and rooms 9/6/3 are wall-free — a
+                // westbound caver rides the 3-screen shortcut home. pitfallcheck
+                // pins that chain from the LFSR, so a jungle that changes the
+                // route says so. Crocs ride the #4915 clock, staggered thirdwise.
+                objects.push({ type: 'quickclimb', x: CLIMB_X })
+                const CAVE_CROCS = [
+                    { x: 292, phase: 0 },
+                    { x: 384, phase: 60 },
+                    { x: 476, phase: 120 },
+                ]
+                CAVE_CROCS.forEach((c, i) => objects.push({
+                    type: 'croc', cave: true, x: c.x,
+                    mouthTimer: c.phase, spawnPhase: c.phase,
+                    sinking: false, submerged: false,
+                    variant: i % 3, scale: 3,
+                    bobAmp: 1 + (i % 3) * 0.75, bobSpd: 0.08 + (i % 2) * 0.012,
+                    squash: 0,
+                }))
             }
 
             activeObjects = objects
+        }
+
+        // #4930 — which water Harry is in: the surface river of a croc screen,
+        // or the Alligator Cavern pool under screen 0. `bank` is where feet land
+        // (bank edge and croc backs flush); `deep` is the feet line while
+        // swimming. Same laws read both — pickMount is the single verdict.
+        const caverMode = () => currentScreen === 0 && player.y > UNDERGROUND_Y - 20
+        const riverWater = () => (roomType === 'croc_pit'
+            ? { bank: GROUND_Y, deep: WATER_Y, left: river.left, right: river.right }
+            : { bank: UNDERGROUND_Y, deep: CAVE_SWIM_Y, left: CAVE_POOL.left, right: CAVE_POOL.right })
+
+        // #4930 — the run ends the same way on either ladder: the prize rides
+        // the treasure count (all 32 → +20,000; 10 or more → +10,000; fewer →
+        // a finish, no bonus), and the route the escape took is recorded so
+        // gates can tell the canopy ladder from the cavern's quick-climb.
+        const finishEscape = (route) => {
+            escaped = true
+            escapeRoute = route
+            const n = collectedTreasures.size
+            escapeBonus = n >= TOTAL_TREASURES ? 20000 : n >= 10 ? 10000 : 0
+            score += escapeBonus
+            gameOver = true
+            // Victory fanfare — ascending triad into a high hold,
+            // the run's own prize sound, no assets.
+            audioController.playTone(523, 0.12, 'square')
+            setTimeout(() => audioController.playTone(659, 0.12, 'square'), 120)
+            setTimeout(() => audioController.playTone(784, 0.12, 'square'), 240)
+            setTimeout(() => audioController.playTone(1047, 0.3, 'square'), 360)
         }
 
         // INIT
@@ -801,6 +862,7 @@ const PitfallGame = () => {
             gameOver = false
             escaped = false
             escapeBonus = 0
+            escapeRoute = null // #4930
             contractSeed = startScreen
             lives = 3
             score = 2000
@@ -951,8 +1013,12 @@ const PitfallGame = () => {
 
                 // #4915 — the attract crossing: stroke for the far bank, and hop
                 // off a mount before it sinks. The demo rides its own timing.
-                if (roomType === 'croc_pit') {
-                    if (player.state === 'swim') keys.ArrowRight = true
+                // #4930 — the same law in the cavern: if the demo ever finds the
+                // pool, it strokes east (the way it came in) and never rides a
+                // sinking back; Up stays pinned, so the quick-climb's top is
+                // unreachable for the reel.
+                if (roomType === 'croc_pit' || caverMode()) {
+                    if (player.state === 'swim') { keys.ArrowRight = true; keys.ArrowLeft = false }
                     if (player.state === 'ride' && player.rideOn && player.rideOn.mouthTimer >= 100) keys.Space = true
                 }
             }
@@ -989,6 +1055,7 @@ const PitfallGame = () => {
             // — the crossing is timing, and the banks are always reachable.
             if (player.state === 'ride' && player.rideOn) {
                 const c = player.rideOn
+                const w = riverWater()
                 if (c.submerged) {
                     killPlayer(100) // your mount went down — the river takes you
                 } else {
@@ -997,16 +1064,17 @@ const PitfallGame = () => {
                     player.vy = 0
                     if (c.sinking) {
                         player.onGround = false
-                        player.y = GROUND_Y + ((c.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * (WATER_Y - GROUND_Y)
+                        player.y = w.bank + ((c.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * (w.deep - w.bank)
                     } else {
-                        player.y = GROUND_Y
+                        player.y = w.bank
                         player.onGround = true
                     }
                 }
             } else if (player.state === 'swim') {
+                const w = riverWater()
                 const stroke = keys.ArrowLeft ? -SWIM_SPEED : keys.ArrowRight ? SWIM_SPEED : 0
                 player.x += stroke + CURRENT_DRIFT
-                player.y = WATER_Y
+                player.y = w.deep
                 player.vx = stroke
                 player.vy = 0
                 player.onGround = false
@@ -1016,7 +1084,7 @@ const PitfallGame = () => {
                 const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
                 if (verdict.mount) { // a surfaced back is a handhold
                     player.x = verdict.mount.x
-                    player.y = GROUND_Y
+                    player.y = w.bank
                     player.state = 'ride'
                     player.rideOn = verdict.mount
                     player.onGround = true
@@ -1026,14 +1094,14 @@ const PitfallGame = () => {
                     killPlayer(100) // pulled down beside a sunk croc
                 }
                 if (player.state === 'swim') {
-                    if (player.x <= river.left - 4) { // back on the near bank
-                        player.x = river.left - 6
-                        player.y = GROUND_Y
+                    if (player.x <= w.left - 4) { // back on the near bank
+                        player.x = w.left - 6
+                        player.y = w.bank
                         player.onGround = true
                         player.state = stroke ? 'run' : 'idle'
-                    } else if (player.x >= river.right + 4) { // the far bank
-                        player.x = river.right + 6
-                        player.y = GROUND_Y
+                    } else if (player.x >= w.right + 4) { // the far bank
+                        player.x = w.right + 6
+                        player.y = w.bank
                         player.onGround = true
                         player.state = stroke ? 'run' : 'idle'
                     }
@@ -1042,9 +1110,12 @@ const PitfallGame = () => {
 
             // #4927 — the river is never silent: a soft lapping bed runs under
             // Harry while he is in the water, deeper and fuller on the wide
-            // rivers, lighter on the narrow streams.
+            // rivers, lighter on the narrow streams. #4930 — the cavern pool has
+            // its own voice: wide, and the ceiling carries it.
             if (player.state === 'swim' || player.state === 'ride') {
-                const deep = Math.min(1, Math.max(0, (river.width - 160) / 160))
+                const w = riverWater()
+                const wd = w.right - w.left
+                const deep = Math.min(1, Math.max(0, (wd - 160) / 160))
                 if (gameTime % 26 === 0) audioController.playFilteredNoise(0.4, 0.03 + deep * 0.02, 400 - deep * 150)
             }
 
@@ -1164,11 +1235,44 @@ const PitfallGame = () => {
                     }
                 }
 
-                // Underground floor
-                if (player.y > UNDERGROUND_Y && player.vy >= 0) {
+                // Underground floor — #4930: in the cavern the floor is OPEN
+                // over the pool. Walking off either bank, the same verdict as
+                // the surface river rules: a surfaced back catches you, an
+                // all-sunk reach takes your life, otherwise you splash in.
+                const overCavePool = caverMode() &&
+                    player.x > CAVE_POOL.left && player.x < CAVE_POOL.right
+                if (!overCavePool && player.y > UNDERGROUND_Y && player.vy >= 0) {
                     player.y = UNDERGROUND_Y; player.vy = 0; player.onGround = true
                     player.state = player.vx !== 0 ? 'run' : 'idle'
                     player.isFalling = false
+                }
+                if (overCavePool && player.state !== 'ride' && player.state !== 'swim' &&
+                    player.state !== 'dead' && !player.onLadder) {
+                    player.onGround = false
+                    let handled = false
+                    if (player.y >= UNDERGROUND_Y - 12 && player.vy >= 0) {
+                        const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
+                        if (verdict.mount) {
+                            player.x = verdict.mount.x
+                            player.y = UNDERGROUND_Y; player.vy = 0; player.onGround = true
+                            player.state = 'ride'; player.rideOn = verdict.mount
+                            verdict.mount.squash = 10
+                            audioController.playTone(240, 0.08, 'square')
+                            handled = true
+                        } else if (verdict.fatal) {
+                            killPlayer(100); handled = true
+                        }
+                    }
+                    if (!handled && player.y >= CAVE_SWIM_Y) {
+                        player.state = 'swim'
+                        player.rideOn = null
+                        player.vy = 0
+                        player.y = CAVE_SWIM_Y
+                        audioController.playNoise(0.2, 0.26) // the cavern takes its landings whole
+                        audioController.playFilteredNoise(0.3, 0.14, 260, 0.03)
+                    } else if (!handled) {
+                        player.vy = Math.max(player.vy, 0.5)
+                    }
                 }
             }
 
@@ -1249,17 +1353,49 @@ const PitfallGame = () => {
 
                         // Reached the canopy — out of the jungle.
                         if (player.onLadder && player.y <= CANOPY_Y) {
-                            escaped = true
-                            const n = collectedTreasures.size
-                            escapeBonus = n >= TOTAL_TREASURES ? 20000 : n >= 10 ? 10000 : 0
-                            score += escapeBonus
-                            gameOver = true
-                            // Victory fanfare — ascending triad into a high hold,
-                            // the run's own prize sound, no assets.
-                            audioController.playTone(523, 0.12, 'square')
-                            setTimeout(() => audioController.playTone(659, 0.12, 'square'), 120)
-                            setTimeout(() => audioController.playTone(784, 0.12, 'square'), 240)
-                            setTimeout(() => audioController.playTone(1047, 0.3, 'square'), 360)
+                            finishEscape('canopy') // #4930 — the casual way; the cavern's
+                            // quick-climb (#4930) is the deep way, same prize law.
+                        }
+                    }
+                }
+
+                // QUICK-CLIMB (#4930) — the cavern's ladder up through the
+                // canopy. Grab from the west bank only (its shaft starts at the
+                // cave floor — the surface keeps screen 0's cream ladder as the
+                // casual way out); climbs at QUICK_CLIMB_SPEED, faster than any
+                // other ladder, and the top of it ends the run escaped.
+                if (obj.type === 'quickclimb') {
+                    const grabbable = player.onLadder ||
+                        (player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
+                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
+                        player.state = 'climb'
+                        player.onLadder = true
+                        player.onGround = false
+                        player.vx = 0; player.vy = 0
+                        player.x = obj.x
+                        if (keys.ArrowUp) player.y -= QUICK_CLIMB_SPEED
+                        if (keys.ArrowDown) player.y += 2
+
+                        // Step off sideways — off the bank into the pool is a
+                        // swim's problem, and the ladder let you down.
+                        if (keys.ArrowLeft || keys.ArrowRight) {
+                            const dir = keys.ArrowLeft ? -1 : 1
+                            player.x = obj.x + dir * 50
+                            player.onLadder = false
+                            player.onGround = false
+                            player.state = 'jump'
+                            player.vy = 0
+                        }
+
+                        // Reached the bottom — stand on the west bank.
+                        if (player.onLadder && player.y >= UNDERGROUND_Y) {
+                            player.y = UNDERGROUND_Y; player.onLadder = false
+                            player.onGround = true; player.state = 'idle'
+                        }
+
+                        // Reached the canopy the deep way — the cavern let you out.
+                        if (player.onLadder && player.y <= CANOPY_Y) {
+                            finishEscape('cavern')
                         }
                     }
                 }
@@ -1616,6 +1752,26 @@ const PitfallGame = () => {
                 }
             }
 
+            // #4930 — the Alligator Cavern under screen 0, in cross-section:
+            // the cave floor is cut open bank to bank, backs flush with the
+            // banks, a slow shimmer under the waterline. Always visible from
+            // above — the jungle shows its own way out to anyone who looks.
+            if (currentScreen === 0) {
+                ctx.fillStyle = '#2C5878' // deep cavern water
+                ctx.fillRect(CAVE_POOL.left, UNDERGROUND_Y, CAVE_POOL.right - CAVE_POOL.left, 600 - UNDERGROUND_Y)
+                ctx.fillStyle = '#386890' // waterline, flush with the bank
+                ctx.fillRect(CAVE_POOL.left, UNDERGROUND_Y, CAVE_POOL.right - CAVE_POOL.left, 4)
+                ctx.fillStyle = '#4A7CA8' // the cavern's slow shimmer
+                for (let wx = CAVE_POOL.left + 10; wx < CAVE_POOL.right - 10; wx += 16) {
+                    const wy = UNDERGROUND_Y + 10 + Math.sin((wx + gameTime * 1.5) * 0.11) * 2
+                    ctx.fillRect(wx, wy, 10, 2)
+                }
+                // Cut faces — the floor ends clean at the trench
+                ctx.fillStyle = '#848424'
+                ctx.fillRect(CAVE_POOL.left - 3, UNDERGROUND_Y, 3, 10)
+                ctx.fillRect(CAVE_POOL.right, UNDERGROUND_Y, 3, 10)
+            }
+
             // Holes / Pits / Tar / Crocs / Quicksand
             if (roomType === 'tar_pit') {
                 // Tar pit — flat black ($00), like original
@@ -1729,6 +1885,25 @@ const PitfallGame = () => {
                     ctx.fillText('WAY OUT', obj.x + 52, CANOPY_Y - 3)
                     ctx.textAlign = 'left'
                 }
+                if (obj.type === 'quickclimb') {
+                    // #4930 — the cavern's ladder up through the canopy: cream
+                    // like the way out (it IS a way out), tight rungs because
+                    // it climbs faster than any other ladder, dark opening
+                    // punched at the top, and its name signed at cave height.
+                    ctx.fillStyle = '#ECECEC'
+                    ctx.fillRect(obj.x - 12, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
+                    ctx.fillRect(obj.x + 8, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
+                    for (let ly = CANOPY_Y + 8; ly < UNDERGROUND_Y; ly += 16) {
+                        ctx.fillRect(obj.x - 12, ly, 24, 3)
+                    }
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
+                    ctx.fillStyle = '#FCFC68'
+                    ctx.font = '10px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillText('QUICK-CLIMB', obj.x + 70, UNDERGROUND_Y - 14)
+                    ctx.textAlign = 'left'
+                }
                 if (obj.type === 'fire') {
                     const fireFrame = Math.floor(gameTime / 6) % 2 === 0 ? 'fire' : 'fire_1'
                     drawSprite(ctx, fireFrame, obj.x - 13, GROUND_Y - 33, 3)
@@ -1745,15 +1920,20 @@ const PitfallGame = () => {
                 // Crocs — #4915: surfaced backs bob at the waterline, sink as
                 // the warning, then leave only ripple rings where they went down.
                 if (obj.type === 'croc') {
+                    // #4930 — crocs live at two depths: the surface river and
+                    // the cavern pool under screen 0. A cave flag says which
+                    // bank line their backs ride.
+                    const cBank = obj.cave ? UNDERGROUND_Y : GROUND_Y
+                    const cDeep = obj.cave ? CAVE_SWIM_Y : WATER_Y
                     if (obj.submerged) {
                         const wob = (Math.floor(gameTime / 6) % 2) * 5
                         ctx.strokeStyle = '#4A7CA8'
                         ctx.lineWidth = 2
                         ctx.beginPath()
-                        ctx.ellipse(obj.x, WATER_Y - 14, 20 + wob, 4, 0, 0, Math.PI * 2)
+                        ctx.ellipse(obj.x, cDeep - 14, 20 + wob, 4, 0, 0, Math.PI * 2)
                         ctx.stroke()
                         ctx.beginPath()
-                        ctx.ellipse(obj.x, WATER_Y - 14, 34 + wob, 7, 0, 0, Math.PI * 2)
+                        ctx.ellipse(obj.x, cDeep - 14, 34 + wob, 7, 0, 0, Math.PI * 2)
                         ctx.stroke()
                     } else {
                         // #4927 — each back bobs on its own amplitude and speed;
@@ -1769,7 +1949,7 @@ const PitfallGame = () => {
                         ctx.save()
                         if (obj.squash > 0) {
                             // the boarding squash: flatten about the waterline
-                            const cy = GROUND_Y - 4 + sink + (SPRITES[key].length * sc) / 2
+                            const cy = cBank - 4 + sink + (SPRITES[key].length * sc) / 2
                             ctx.translate(obj.x, cy)
                             ctx.scale(1.12, 0.78)
                             ctx.translate(-obj.x, -cy)
@@ -2003,8 +2183,14 @@ const PitfallGame = () => {
             crocSquash: activeObjects.filter(o => o.type === 'croc').map(o => o.squash | 0),
             paddling: player.paddleT > 0,
             // #4921 — this screen's river, so gates can test the layout law
-            // instead of hardcoding the old uniform 200px pool.
-            pool: roomType === 'croc_pit' ? { left: river.left, right: river.right, width: river.width } : null,
+            // instead of hardcoding the old uniform 200px pool. #4930 — in the
+            // cavern the pool is the cave trench, and `route` says which ladder
+            // the run escaped by.
+            pool: roomType === 'croc_pit'
+                ? { left: river.left, right: river.right, width: river.width }
+                : (caverMode() ? { left: CAVE_POOL.left, right: CAVE_POOL.right, width: CAVE_POOL.right - CAVE_POOL.left } : null),
+            cavern: caverMode(),
+            route: escaped ? escapeRoute : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0].join('|')),
@@ -2052,6 +2238,19 @@ const PitfallGame = () => {
                     player.onGround = true; player.state = 'idle'
                     player.vine = null; player.rideOn = null
                     return currentScreen
+                },
+                // DEV-only: stand Harry on the east bank of the Alligator
+                // Cavern (#4930) — gates test the cavern's own laws directly;
+                // the route's existence is pinned separately from the LFSR.
+                enterCavern: () => {
+                    loadScreen(0)
+                    player.x = CAVE_POOL.right + 60
+                    player.y = UNDERGROUND_Y
+                    player.vx = 0; player.vy = 0
+                    player.onGround = true; player.state = 'idle'
+                    player.vine = null; player.rideOn = null
+                    player.onLadder = false
+                    return { cavern: caverMode(), screen: currentScreen }
                 },
                 // DEV-only: pin a croc's phase for the river gates (#4915) — the
                 // crossing law itself stays LFSR-clock deterministic.
