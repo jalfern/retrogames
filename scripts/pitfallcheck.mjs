@@ -25,13 +25,18 @@
 //     names what ends the run — never in attract, never off screen 0 — and a
 //     ladder within reach-but-not-lined-up lights a column and says LINE UP;
 //     the 15px grab law itself is untouched);
+//   * the screen fuse pays once (#4995: every screen is a 30-second countdown,
+//     crossing its border pays secsLeft × 10, and the law is FIRST-VISIT-ONLY —
+//     the paid set makes the border ping-pong unfarmable; death does not refund
+//     a screen, only a fresh run does; the burn bar under the lives reads it);
 //
-// `--mutate` re-plants sixteen load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants twenty-two load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
 // both ways; #4943 — and the death-reset at the landing and the eased
-// squash; #4951);
+// squash; #4951 — the vine/spin laws; #4985 — and the screen fuse's
+// first-visit law; #4995);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -343,6 +348,75 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     const b = await runOnce()
     r.check('same script twice → same tick and hash', a.tick === b.tick && a.hash === b.hash, `${a.tick} vs ${b.tick}`)
     r.check('the smoke script itself stays win-free and death-free (ticks flow, lives 3)', a.lives === 3 && !a.done)
+}
+
+{ // ------------------------------------- the screen fuse (#4995) — pay law ----
+    // Walking onto a NEW screen pays secsLeft × 10 (fuse starts at 30s). The
+    // walk is deterministic: reset(0) then step({right:true}) until screen 1.
+    const walk = await page.evaluate(() => {
+        window.__game.reset(0)
+        const s0 = window.__game.state()
+        let steps = 0
+        let s = s0
+        while (s.screen === 0 && s.pstate !== 'dead' && steps < 900) {
+            window.__game.step({ right: true })
+            steps++
+            s = window.__game.state()
+        }
+        return { steps, screen: s.screen, score: s.score, crossBonus: s.crossBonus, fuseSecs: s.fuseSecs, pstate: s.pstate }
+    })
+    r.check('walk east off screen 0 lands on screen 1 alive', walk.screen === 1 && walk.pstate !== 'dead', JSON.stringify(walk))
+    r.check(`first crossing pays secsLeft × 10 (${walk.steps} ticks walked)`,
+        walk.crossBonus === Math.max(0, Math.floor((30 * 60 - walk.steps) / 60)) * 10 &&
+        walk.score === 2000 + walk.crossBonus,
+        `bonus=${walk.crossBonus} expected=${Math.floor((30 * 60 - walk.steps) / 60) * 10} score=${walk.score}`)
+    r.check('fuse bar counts down after the crossing', walk.fuseSecs > 0 && walk.fuseSecs <= 30, `fuseSecs=${walk.fuseSecs}`)
+
+    // 2) the fuse window closes: after 1800 ticks the burn is gone, nothing pays
+    const late = await page.evaluate(() => {
+        window.__game.reset(0)
+        for (let i = 0; i < 1800; i++) window.__game.step({})
+        const before = window.__game.state()
+        let steps = 0
+        let s = before
+        while (s.screen === 0 && s.pstate !== 'dead' && steps < 900) {
+            window.__game.step({ right: true })
+            steps++
+            s = window.__game.state()
+        }
+        return { screen: s.screen, score: s.score, crossBonus: s.crossBonus, fuseSecs: s.fuseSecs, pstate: s.pstate, t: before.tick }
+    })
+    r.check('idle 1800 ticks then walk east pays nothing (window closed)',
+        late.screen === 1 && late.crossBonus === 0 && late.score === 2000,
+        JSON.stringify(late))
+
+    // 3) first-visit only: east pays once, west back pays nothing, east again nothing
+    const visits = await page.evaluate(() => {
+        window.__game.reset(0)
+        let s = window.__game.state()
+        while (s.screen === 0 && s.pstate !== 'dead') { window.__game.step({ right: true }); s = window.__game.state() }
+        const east1 = s.crossBonus
+        while (s.screen === 1 && s.pstate !== 'dead') { window.__game.step({ left: true }); s = window.__game.state() }
+        const west = s.crossBonus
+        while (s.screen === 0 && s.pstate !== 'dead') { window.__game.step({ right: true }); s = window.__game.state() }
+        const east2 = s.crossBonus
+        return { east1, west, east2, screen: s.screen, pstate: s.pstate }
+    })
+    r.check('re-crossing a visited screen never pays again (first-visit law)',
+        visits.east1 > 0 && visits.west === 0 && visits.east2 === 0 && visits.screen === 1,
+        JSON.stringify(visits))
+
+    // 4) death does not reopen the farm: restartRun resets the paid set
+    const farm = await page.evaluate(() => {
+        window.__game.reset(0)
+        let s = window.__game.state()
+        while (s.screen === 0 && s.pstate !== 'dead') { window.__game.step({ right: true }); s = window.__game.state() }
+        window.__game.reset(0)
+        s = window.__game.state()
+        while (s.screen === 0 && s.pstate !== 'dead') { window.__game.step({ right: true }); s = window.__game.state() }
+        return { crossBonus: s.crossBonus, score: s.score }
+    })
+    r.check('a fresh run re-pays (restartRun clears the visited set)', farm.crossBonus > 0 && farm.score > 2000, JSON.stringify(farm))
 }
 
 { // ------------------------------------------------ the river (#4915/#4921) ----
@@ -1226,6 +1300,10 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             "if (player.state === 'spin') spinLand() // #4985 — the cave floor takes the tumble too\n                    else player.state = player.vx !== 0 ? 'run' : 'idle'",
             "player.state = player.vx !== 0 ? 'run' : 'idle'"],
+        ['#4995 the fuse pays every crossing: the visited set is forgotten',
+            GAME_FILE,
+            'if (screensPaid.has(dest)) return',
+            'if (false) return'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

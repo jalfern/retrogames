@@ -64,6 +64,12 @@ const PitfallGame = () => {
         const CLIMB_X = 130 // the quick-climb, on the west bank
         const QUICK_CLIMB_SPEED = 3 // px/tick against the normal 2 — quick, it is
         const GOAL_CARD_TICKS = 360 // #4964 — the first-screen goal card lives six seconds
+        // #4995 — the per-screen fuse: the original's per-screen timer paid the
+        // moment Harry set foot on the next screen. Ours: thirty seconds of
+        // window per screen; the crossing pays the whole seconds left × 10,
+        // once per screen — first visit only, so pacing back and forth over a
+        // border can never farm the fuse.
+        const SCREEN_FUSE_TICKS = 30 * 60
 
         // GAME STATE
         let currentScreen = 0
@@ -94,6 +100,13 @@ const PitfallGame = () => {
         // uniform 200px pool so non-croc screens are unaffected.
         let river = { left: 300, right: 500, width: 200, deep: false }
         let collectedTreasures = new Set()
+        // #4995 — the fuse state: ticks spent on the current screen, the
+        // screens whose crossing bonus this run has already claimed, and what
+        // the last crossing paid (0 when it paid nothing — gates read it right
+        // after the crossing, before the next one overwrites it).
+        let screenTicks = 0
+        let screensPaid = new Set()
+        let crossBonus = 0
 
         // INPUT
         const keys = {
@@ -138,6 +151,32 @@ const PitfallGame = () => {
             score = score > amount ? score - amount : 0
             scoreFlash = 30
             if (scorePops.length < 8) scorePops.push({ x: px, y: py, text: `-${amount}`, t: 45 })
+        }
+
+        // #4995 — the per-screen fuse: every screen is a 30-second countdown,
+        // and crossing its border pays what is left of it (×10). The law is
+        // FIRST-VISIT-ONLY — the original charges you once per screen, and a
+        // set of visited screens makes the border ping-pong unfarmable. Death
+        // does not refund a screen; only a fresh run does.
+        const payCrossing = (dest) => {
+            dest = ((dest % 255) + 255) % 255
+            crossBonus = 0
+            if (screensPaid.has(dest)) return
+            screensPaid.add(dest)
+            const secsLeft = Math.max(0, Math.floor((SCREEN_FUSE_TICKS - screenTicks) / 60))
+            if (secsLeft <= 0) return
+            crossBonus = secsLeft * 10
+            score += crossBonus
+            if (scorePops.length < 8) {
+                scorePops.push({
+                    x: Math.max(50, Math.min(player.x, SCREEN_WIDTH - 50)),
+                    y: player.y - 40,
+                    text: `+${crossBonus}`,
+                    t: 45,
+                    good: true
+                })
+            }
+            audioController.playTone(880, 0.07, 'square', 0.05)
         }
 
         // #4985 — the spin-out's landing, both floors: a late vine release
@@ -701,6 +740,7 @@ const PitfallGame = () => {
             // Wrap around 255-screen LFSR cycle
             index = ((index % 255) + 255) % 255
             currentScreen = index
+            screenTicks = 0 // #4995 — the new screen's fuse starts at full
             const roomByte = getRoomByte(index)
 
             const objBits = roomByte & 0x07
@@ -953,6 +993,11 @@ const PitfallGame = () => {
             timeLeft = 20 * 60
             gameTime = 0
             collectedTreasures = new Set()
+            // #4995 — a fresh run marks the START screen as visited (you're
+            // already on it, so crossing into it pays nothing), and the bonus
+            // readout clears with the rest of the score.
+            screensPaid = new Set([((startScreen % 255) + 255) % 255])
+            crossBonus = 0
             player.x = 50
             player.y = GROUND_Y
             player.vy = 0
@@ -1762,16 +1807,19 @@ const PitfallGame = () => {
             }
 
             // Screen Switching
+            screenTicks++ // #4995 — the fuse burns one tick per frame
             if (player.x > SCREEN_WIDTH) {
                 // Going Right
                 let step = 1
                 if (player.y > UNDERGROUND_Y - 20) step = 3 // Underground Shortcut
+                payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen + step)
                 player.x = 10
             } else if (player.x < 0) {
                 // Going Left
                 let step = 1
                 if (player.y > UNDERGROUND_Y - 20) step = 3 // Underground Shortcut
+                payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen - step)
                 player.x = SCREEN_WIDTH - 10
             }
@@ -2443,14 +2491,16 @@ const PitfallGame = () => {
             }
 
             // #4964 — the floating deductions: rise and fade where the loss
-            // happened, in the same red the readout flashes.
+            // happened, in the same red the readout flashes. #4995 — a border
+            // crossing's bonus floats up in the escape green instead, so a pay
+            // never reads as another bite.
             if (scorePops.length) {
                 ctx.font = '16px monospace'
                 ctx.textAlign = 'center'
                 scorePops.forEach(p => {
                     const age = 45 - p.t
                     ctx.globalAlpha = Math.max(0, Math.min(1, p.t / 30))
-                    ctx.fillStyle = '#E05030'
+                    ctx.fillStyle = p.good ? '#74B474' : '#E05030'
                     ctx.fillText(p.text, p.x, p.y - 10 - age * 0.7)
                 })
                 ctx.globalAlpha = 1
@@ -2493,6 +2543,21 @@ const PitfallGame = () => {
             ctx.textAlign = 'right'
             for (let li = 0; li < lives; li++) {
                 drawSprite(ctx, 'harry_head', SCREEN_WIDTH - 100 + li * 28, 10, 2)
+            }
+
+            // #4995 — the per-screen fuse: a slim bar under the lives that
+            // burns down through the screen's 30 seconds. White while there is
+            // time to spare, amber as it bites, red at the last second — the
+            // same language the clock uses. Crossing the border pays what is
+            // left, so the bar is the stake made visible. Off over a finished
+            // run.
+            if (!gameOver) {
+                const fuseLeft = Math.max(0, SCREEN_FUSE_TICKS - screenTicks)
+                const fuseRatio = fuseLeft / SCREEN_FUSE_TICKS
+                ctx.fillStyle = '#282828' // dark track
+                ctx.fillRect(SCREEN_WIDTH - 100, 42, 84, 5)
+                ctx.fillStyle = fuseRatio > 0.5 ? '#ECECEC' : fuseRatio > 0.25 ? '#FFB300' : '#E05030'
+                ctx.fillRect(SCREEN_WIDTH - 100, 42, Math.round(84 * fuseRatio), 5)
             }
 
             // #4964 item 2 — the first-screen goal card. A playtester reached
@@ -2616,6 +2681,11 @@ const PitfallGame = () => {
             escaped: escaped,
             bonus: escapeBonus,
             timeLeft: timeLeft,
+            // #4995 — the per-screen fuse: seconds left on THIS screen's 30s
+            // countdown, and the bonus the last border crossing paid (0 when a
+            // crossing paid nothing). Gates audit the pay law off these.
+            fuseSecs: Math.max(0, Math.floor((SCREEN_FUSE_TICKS - screenTicks) / 60)),
+            crossBonus: crossBonus,
             room: roomType,
             x: Math.round(player.x),
             y: Math.round(player.y),
