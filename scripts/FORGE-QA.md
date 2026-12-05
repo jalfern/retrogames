@@ -145,7 +145,9 @@ confuse the two queues.
           title); Jon decides whether it gets promoted to the default, and rolling back is
           simply not promoting it. Multi-session is fine (checkpoint per step 6).
        0b. **`demo` next — also only the Inkling lane** (every other lane skips this rule and
-          never claims a `demo` issue). If no `reimagine` issue is open and an open issue carries
+          never claims a `demo` issue). Exception, for model trials (Jon, 2026-12-04): a `demo`
+          issue that also carries `node:<node>` (e.g. `node:studio`) belongs to that node's lane
+          only; the Inkling lane skips it. If no `reimagine` issue is open and an open issue carries
           the `demo` label (Jon's call, only he adds it), claim it and build the demo its body
           describes, following `docs/DEMO-BRIEF.md` (composition first, a committed stage per
           step with screenshots, a real art pass, phone-first). Multi-session is fine
