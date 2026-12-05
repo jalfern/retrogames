@@ -502,8 +502,10 @@ r.check('#4954: after a typed restart the room answers the next living-troll arr
   trolp.prompt(TROLL_IN, ' The Troll Room                                             Score: 0  Turns: 0').join(',') === 'troll')
 // The voice (#4946 machinery, spy audio): the breath of a threat — a chest
 // hum under 60 Hz, two rasping breaths off-beat from each other, and a growl
-// curling down underneath; the loudness law holds — the troll sits at the
-// cellar hum's level, under the grue's dread.
+// curling between them; the loudness law holds — the troll sits at the cellar
+// hum's level, under the grue's dread. #4961 deepened the schedule: the
+// creature lives on BOTH sides of the dread band (phone readability and the
+// grue register split — see voices.js), proven by the pins after these.
 const trollVoice = spyAudio()
 playStorySfx('troll', trollVoice)
 const tv = trollVoice.calls
@@ -512,11 +514,114 @@ r.check('#4954: the troll breathes — a chest hum under 60 Hz and two off-beat 
     tv.filter((c) => c.k === 'fnoise').length === 2 &&
     new Set(tv.filter((c) => c.k === 'fnoise').map((c) => c.delay)).size === 2,
   JSON.stringify(tv))
-r.check('#4954: …and a growl curls down under the hum',
-  tv.some((c) => c.k === 'sweep' && c.sf < 100 && c.ef < c.sf), JSON.stringify(tv))
+r.check('#4954: …and a growl curls down between the breaths',
+  tv.some((c) => {
+    if (c.k !== 'sweep' || c.ef >= c.sf) return false
+    const rasps = tv.filter((x) => x.k === 'fnoise').map((x) => x.delay).sort((a, b) => a - b)
+    return rasps.length === 2 && c.delay > rasps[0] && c.delay < rasps[1]
+  }), JSON.stringify(tv))
 r.check("#4954: the loudness law — the troll's breath stays under the grue's dread",
   Math.max(...tv.map((c) => c.vol)) < grueLoud,
   `troll=${Math.max(...tv.map((c) => c.vol))} grue=${grueLoud}`)
+// #4961 (polish pass 1) — register split. The grue's dread owns the band its
+// twin sweeps actually paint (measured from the shipped grue voice, not a
+// literal); the cellar drop crams crash+grue+drip into it together, so no
+// pitched troll voice may sit inside it — the d-then-n walk answers the cellar
+// and the room one typing-beat apart, and two sub-band swells phase into one
+// muddy drone. The troll lives on both sides: chest hum BELOW the band, growl
+// curl ABOVE it.
+const gruePitches = grueVoice.calls.flatMap((c) => (c.k === 'tone' ? [c.freq] : c.k === 'sweep' ? [c.sf, c.ef] : []))
+const GRUE_LO = Math.min(...gruePitches)
+const GRUE_HI = Math.max(...gruePitches)
+const trollPitches = tv.filter((c) => c.k === 'tone' || c.k === 'sweep')
+r.check('#4961: register split — no pitched troll voice sits inside the dread band',
+  trollPitches.length > 0 && trollPitches.every((c) => {
+    const lo = Math.min(c.freq ?? c.sf, c.ef ?? c.freq)
+    const hi = Math.max(c.freq ?? c.sf, c.ef ?? c.freq)
+    return hi < GRUE_LO || lo > GRUE_HI
+  }), `band=[${GRUE_LO},${GRUE_HI}] ${JSON.stringify(trollPitches)}`)
+// #4961 — phone carrier. Phone speakers roll off below ~150 Hz, so a voice
+// of nothing but sub-tones leaves only the two rasps on small speakers: the
+// issue's suspected "two glitches". At least one pitched element must start at
+// 110 Hz or above — the growl curl is the creature a phone can hear.
+const startsHi = trollPitches.filter((c) => (c.freq ?? c.sf) >= 110)
+r.check('#4961: phone carrier — the growl starts at 110 Hz or above so small speakers carry the creature',
+  startsHi.length >= 1, JSON.stringify(trollPitches))
+// #4961 — one creature, one breath: the rasps are a DIRECTIONED pair (short
+// bright inhale, long dull soft exhale) an off-beat apart, with the growl
+// living BETWEEN them. Three events in an arc read as breathing; two lone
+// bursts read as glitches.
+const tRasps = tv.filter((c) => c.k === 'fnoise').sort((a, b) => a.delay - b.delay)
+const tCurl = tv.find((c) => c.k === 'sweep')
+r.check('#4961: one breath — short bright inhale, growl between, long dull exhale off-beat',
+  tRasps.length === 2 && tCurl &&
+    tRasps[0].freq > tRasps[1].freq && tRasps[0].dur < tRasps[1].dur &&
+    tRasps[0].vol > tRasps[1].vol &&
+    tRasps[0].delay < tCurl.delay && tCurl.delay < tRasps[1].delay &&
+    tRasps[1].delay - tRasps[0].delay >= 0.5,
+  JSON.stringify(tRasps.concat(tCurl || [])))
+// #4961 — corpse honesty, DRIVEN on the shipped ROM (the gap's open question:
+// "if QA can reach an axe…"). The fight IS drivable from the first prompt:
+// take sword (the elvish blade above the trophy case — bare hands are refused,
+// the parser insists on "the bloody axe" the troll never drops until it dies)
+// + the lamp chain + kill troll. Win or lose, the fight is RNG — reboot-retry
+// like the arrival pin above (RESTART's y is load-bearing). Observed win prose:
+// "The troll takes a fatal blow and slumps to the floor dead." and the carcass
+// VANISHES in a sinister black fog — the corpse room prints only bloodstains
+// and the dropped axe, never a living-troll line, so the presence gate needs no
+// corpse exclusion on this ROM (proved, not assumed: every post-kill prompt
+// below must be gate-free AND law-silent).
+const YOU_DIE = /you have died|you are dead|removes your head|game over/i
+const TROLL_DIES = /dead troll|troll[^.!|]*\b(dead|lifeless|expires|dies)\b/i
+const SWORD_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'take sword', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']
+const tclock = Date.now()
+let killTried = 0
+let killed = false
+let winProse = ''
+let killFired = []
+let corpseLook = ''
+let corpseFired = []
+let reentry = ''
+let reentryBand = ''
+let reentryFired = []
+outer: for (let tries = 0; tries < 16 && Date.now() - tclock < 75000; tries++) {
+  const tc = boot(TALES[0])
+  await wait(140)
+  for (const cmd of SWORD_ROUTE) await sendCap(tc.st, tc.vm, cmd)
+  for (let i = 0; i < 24 && !tc.vm.quit; i++) {
+    killTried++
+    const rp = await sendCap(tc.st, tc.vm, 'kill troll')
+    if (YOU_DIE.test(rp)) break
+    if (TROLL_DIES.test(rp)) {
+      // ONE fresh law instance drives kill → look → leave → re-entry, so every
+      // silence below is the GATE refusing, never the steady anchor hiding it:
+      // the gate has had no anchor to consume since the living line last printed.
+      const rd = createStorySfx()
+      winProse = rp
+      killFired = rd.prompt(rp, tc.st.bands[tc.st.bands.length - 1] || '')
+      corpseLook = await sendCap(tc.st, tc.vm, 'look')
+      corpseFired = rd.prompt(corpseLook, tc.st.bands[tc.st.bands.length - 1] || '')
+      await sendCap(tc.st, tc.vm, 's') // back to the Cellar
+      reentry = await sendCap(tc.st, tc.vm, 'n') // a NEW arrival at the corpse room
+      reentryBand = tc.st.bands[tc.st.bands.length - 1] || ''
+      reentryFired = rd.prompt(reentry, reentryBand)
+      killed = true
+      break outer
+    }
+  }
+}
+r.check('#4961: the fight is drivable — sword + lamp chain kills the troll on the shipped ROM',
+  killed, `tries=${killTried}`)
+r.check('#4961: corpse honesty — the kill turn and the corpse-room look name no living troll and the breath stays quiet',
+  killed && /bloodstains|bloody axe/i.test(corpseLook) &&
+    !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(winProse) && killFired.length === 0 &&
+    !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(corpseLook) && corpseFired.length === 0,
+  `${killFired.join('+')}/${corpseFired.join('+')} / ${corpseLook.replace(/\s*\n\s*/g, ' | ').slice(0, 140)}`)
+r.check('#4961: …and a NEW arrival at the corpse-room answers nothing — the voice followed the creature out',
+  killed && shadowRoom(reentryBand) === 'The Troll Room' &&
+    !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(reentry) &&
+    reentryFired.length === 0,
+  `${reentryFired.join('+')} / ${JSON.stringify(reentryBand).slice(0, 40)}`)
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.
