@@ -7,10 +7,19 @@
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #8fd3f4; }
   canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 4; max-width: 56vw; font: 10px/1.7 Georgia, serif; letter-spacing: .14em; text-transform: uppercase;
+    color: #5c4033; background: rgba(255, 250, 235, .72); border: 1px solid rgba(92, 64, 51, .3);
+    border-radius: 999px; padding: 8px 14px; pointer-events: none; transition: opacity 1.2s;
+  }
+  #hud.gone { opacity: 0; }
+  @media (max-width: 640px) { #hud { font-size: 9px; letter-spacing: .1em; } }
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="hud">tap · ring the bell</div>
 <script>
 (() => {
   const canvas = document.getElementById('scene');
@@ -624,11 +633,13 @@
     ctx.moveTo(HEAD[0], HEAD[1]);
     ctx.quadraticCurveTo(HEAD[0] + 6, HEAD[1] - 8, HEAD[0] + 2, HEAD[1] - 12);
     ctx.stroke();
-    // bell on the bars
+    // bell on the bars — jiggles for a moment after a ring
+    const bdt = t - ringAt;
+    const bj = bdt >= 0 && bdt < 0.35 ? Math.sin(bdt * 42) * (1 - bdt / 0.35) * 1.6 : 0;
     ctx.fillStyle = '#ffd93d';
-    ctx.beginPath(); ctx.arc(HEAD[0] + 6, HEAD[1] - 8, 4.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.arc(HEAD[0] + 6 + bj, HEAD[1] - 8, 4.5, Math.PI, 0); ctx.fill();
     ctx.fillStyle = '#b8860b';
-    ctx.beginPath(); ctx.arc(HEAD[0] + 6, HEAD[1] - 8, 1.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(HEAD[0] + 6 + bj, HEAD[1] - 8, 1.4, 0, 7); ctx.fill();
 
     // chainring + crank
     ctx.strokeStyle = '#777'; ctx.lineWidth = 2;
@@ -725,6 +736,56 @@
     ctx.restore();
   }
 
+  // ---- audio + interaction (synth, unlocked on first tap) --------------------
+  const hintEl = document.getElementById('hud');
+  let AC = null;
+  function audioUnlock() {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    AC = new Ctx();
+    // gentle surf: looped brown noise through a lowpass with a slow swell
+    const len = AC.sampleRate * 2;
+    const buf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = buf.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < len; i++) {
+      v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      d[i] = v * 3.5;
+    }
+    const src = AC.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const wg = AC.createGain(); wg.gain.value = 0.05;
+    const lfo = AC.createOscillator(); lfo.frequency.value = 0.14;
+    const lfoG = AC.createGain(); lfoG.gain.value = 0.03;
+    lfo.connect(lfoG); lfoG.connect(wg.gain);
+    src.connect(lp); lp.connect(wg); wg.connect(AC.destination);
+    src.start(); lfo.start();
+  }
+  function bellSound() {
+    if (!AC) return;
+    const now = AC.currentTime;
+    for (const pair of [[1568, 0.16], [2093, 0.08], [3136, 0.04]]) {
+      const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = pair[0];
+      const g = AC.createGain();
+      g.gain.setValueAtTime(pair[1], now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      o.connect(g); g.connect(AC.destination);
+      o.start(now); o.stop(now + 1);
+    }
+  }
+  let ringAt = -9;
+  function ringBell() {
+    audioUnlock(); bellSound();
+    pouchImp = 1; ringAt = t;
+    hintEl.classList.add('gone');
+  }
+  canvas.addEventListener('pointerdown', ringBell);
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); ringBell(); }
+  });
+
   // ---- frame ------------------------------------------------------------------
   let frames = 0, last = 0;
   function frame(ts) {
@@ -748,12 +809,25 @@
     const bob = Math.sin(theta * 2) * 2;
     const pouch = Math.sin(t * 2.6) * 1.5 + pouchImp * 9;
     drawPelicanBike(0.38 * W, gy, H / REF_H, theta, bob, pouch);
+    // bell ring: expanding chime circles at the bell on the bars
+    const ra = t - ringAt;
+    if (ra >= 0 && ra < 0.55) {
+      const S = H / REF_H;
+      const bx = 0.38 * W + 48 * S, by = gy - 96 * S;
+      const k = ra / 0.55;
+      ctx.lineWidth = Math.max(1.5, 4.5 * (1 - k));
+      for (let i = 0; i < 2; i++) {
+        const rr = (10 + 52 * k + i * 14) * S;
+        ctx.strokeStyle = `rgba(255,205,40,${(1 - k).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(bx, by, rr, 0, 7); ctx.stroke();
+      }
+    }
     window.__pelicanTest.frames = frames;
     window.__pelicanTest.t = t;
     requestAnimationFrame(frame);
   }
 
-  window.__pelicanTest = { ready: true, frames: 0, t: 0 };
+  window.__pelicanTest = { ready: true, frames: 0, t: 0, ring: ringBell };
   requestAnimationFrame(frame);
 })();
 </script>
