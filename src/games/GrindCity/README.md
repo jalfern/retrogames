@@ -6718,3 +6718,38 @@ same quantity the rig leans with.
   peak-bank screenshot for the record. 7 checks; grindcamcheck stays green.
   `grindcheck` ALL GREEN (slice-115 lean laws verbatim, both bot pins frozen),
   `contractcheck` 873/873 (the new `bank` field is additive across the contract).
+
+## The deck rolls onto its rails — truck articulation (#4956 slice 117)
+
+Slices 115 and 116 sold the carve at the body and the lens, but the board itself
+stayed a rigid slab: one group tip, no articulation under the feet. QA's #4956
+polish pass closes the first residual: the deck now rolls ONTO its wheel rails
+through the springy kingpins while the trucks trail a step behind — the same
+world-ticked `visCarve` channel, spent on the deck's own roll axis.
+
+- **The law** (`carveTruckRoll(carve)` in `art.js` — one pure command, three
+  readers): `CARVE_TRUCK_ROLL` 0.055 rad at a full carve (~3.2°, a polish not a
+  lean), clamped at the cap so a resumed fast-forward can never overshoot.
+  `poseSkater` adds it to `deck.rotation.x` — the grind-lean idiom
+  (rotation.x > 0 sinks the +z edge), so a right carve rolls onto the right
+  rail and a left carve is the exact mirror.
+- **The trucks trail** (`rig.trucks` in `rider.js`): each truck hangs off its
+  own pivot parked AT THE DECK ORIGIN, so #4315's wheel laws read
+  `w.position` / `w.rotation` untouched (sign-diversity, the π/2 axle cap, the
+  spin contract). The pivot takes `(CARVE_TRUCK_FOLLOW − 1) × roll` — the
+  wheels achieve 35% of the deck's roll, the kingpin lag — and squats
+  `CARVE_TRUCK_COMP` 8 mm into the load. The axle tilts WITH the truck because
+  the roll rides the pivot, not the wheel.
+- **Byte-exact old pose at rest** — `carve = 0` (ghosts, fake rigs, every
+  pre-117 line, settle) writes roll 0 / squat 0; a rig without pivots (the
+  #4315 pose rigs, the primitive box) takes the deck roll and pays nothing
+  else. The ghost keeps its 3-arg silence: it rides upright, as slice 115 named.
+- **The wire** — both exposed states carry `truck` (×1000) beside `carve`;
+  the harness reads the same pure command the pose does. Sim stays silent.
+- **Harness** — grindcheck +5 slice-117 laws (constants sane / command pure
+  and symmetric / pose spends the channel with mirror / the guard is free /
+  the board grows pivots not holes) and the #4315 board law re-grounded to
+  count meshes under the deck (the pivots made `deck.children` lie). Mutant
+  `truckflat` (roll → 0) dies red. grindcamcheck, contractcheck 873/873,
+  the three lint gates and the build stay green; before/after chase-cam crops
+  in the PR show the deck attitude change at peak carve.

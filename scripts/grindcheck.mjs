@@ -77,7 +77,7 @@ if (MUTI > -1 && !MUT) {
         'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror',
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
-        'carve', 'carvesnap', 'carveleak']
+        'carve', 'carvesnap', 'carveleak', 'truckflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -898,14 +898,18 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const bRig = () => ({ deck: new T.Group(), mats: mkMats(), wheels: [] })
     const br = bRig()
     BOARDMOD.buildRealBoard(br)
+    // #4956 slice 117 re-grounded: the truck parts now hang off two origin
+    // pivots, so deck.children counts the pivots, not the parts — the law
+    // counts the MESHES under the deck (the board's richness it always meant).
+    const boardMeshes = (o) => { let n = 0; o.traverse((c) => { if (c.isMesh) n++ }); return n }
     ok('#4315 the board is real — a dished kicked deck with grip, metal trucks and FOUR wheels that honour the spin contract (rotation.x caps the axle; rotation.y rolls)',
         br.wheels.length === 4 && br.wheels.every(w => Math.abs(w.rotation.x - Math.PI / 2) < 1e-6)
         && new Set(br.wheels.map(w => `${Math.sign(w.position.x)}:${Math.sign(w.position.z)}`)).size === 4
-        && br.deck.children.length >= 12 && !!br.mats.truck)
-    const nOnce = br.deck.children.length
+        && boardMeshes(br.deck) >= 12 && !!br.mats.truck)
+    const nOnce = boardMeshes(br.deck)
     BOARDMOD.buildRealBoard(br)
     ok('#4315 the board swaps once — a second attach is a no-op (wheels never double onto the spin list)',
-        br.deck.children.length === nOnce && br.wheels.length === 4)
+        boardMeshes(br.deck) === nOnce && br.wheels.length === 4)
     // provenance + wiring laws
     const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
     const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')
@@ -12527,6 +12531,99 @@ const WORDS62 = {
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
+    }
+}
+
+// ── #4956 slice 117: TRUCK ARTICULATION — the deck rolls onto its rails ────
+// Slice 115 tips the WHOLE rig as one rigid body, so the carve never showed
+// on the board: the classics sell a carve with the deck rolling onto the
+// wheel rails through the springy kingpins while the trucks trail a step
+// behind. The SAME world-ticked carve channel (no new inputs, sim silent)
+// spends itself on the deck's OWN roll axis — rotation.x > 0 sinks the +z
+// edge, the grind-lean idiom — so a right carve rolls onto the right rail
+// and a left carve mirrors exactly. Each truck hangs off its own pivot parked
+// AT THE DECK ORIGIN (#4315's wheel laws read w.position / w.rotation
+// untouched); the pivot trails the deck roll (CARVE_TRUCK_FOLLOW) and squats
+// into the load (CARVE_TRUCK_COMP). carve = 0 — ghosts, fake rigs, every
+// pre-117 line — writes roll 0 / squat 0: the byte-exact old pose.
+// Mutant: truckflat (roll → 0) dies red.
+{
+    const artRaw117 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artMut117 = MUT === 'truckflat' ? artRaw117.replace('export const CARVE_TRUCK_ROLL = 0.055', 'export const CARVE_TRUCK_ROLL = 0') : artRaw117
+    const src117 = artMut117
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const AM117 = artMut117 === artRaw117
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(src117).toString('base64'))
+    const ROLL117 = AM117.CARVE_TRUCK_ROLL, FOLLOW117 = AM117.CARVE_TRUCK_FOLLOW, COMP117 = AM117.CARVE_TRUCK_COMP
+    ok('#4956 slice 117 teeth: constants sane (roll 0.02–0.12 rad — a polish, not a lean; the follow share strictly inside (0,1); squat 0–2 cm), the roll command exported pure, poseSkater adds it to the decks OWN roll axis and drives the pivots under a trucks guard exactly once',
+        /export const CARVE_TRUCK_ROLL = [0-9.]+/.test(artRaw117) && /export const CARVE_TRUCK_FOLLOW = [0-9.]+/.test(artRaw117)
+        && /export const CARVE_TRUCK_COMP = [0-9.]+/.test(artRaw117)
+        && ROLL117 > 0.02 && ROLL117 <= 0.12 && FOLLOW117 > 0 && FOLLOW117 < 1 && COMP117 > 0 && COMP117 <= 0.02
+        && /export function carveTruckRoll\(carve\)/.test(artRaw117)
+        && /deck\.rotation\.x = D\[0\] \+ tr/.test(artRaw117)
+        && (artRaw117.match(/if \(rig\.trucks\) \{/g) || []).length === 1
+        && /tk\.pivot\.rotation\.x = tr \* \(CARVE_TRUCK_FOLLOW - 1\)/.test(artRaw117)
+        && /tk\.pivot\.position\.y = -CARVE_TRUCK_COMP \* load/.test(artRaw117))
+    ok('#4956 slice 117 the command is pure and symmetric: dead zero at rest, exact mirror at the negated lean, clamped at the cap (a resumed fast-forward can never overshoot the roll)',
+        AM117.carveTruckRoll(0) === 0
+        && Math.abs(AM117.carveTruckRoll(AM117.CARVE_LEAN) - ROLL117) < 1e-12
+        && Math.abs(AM117.carveTruckRoll(-AM117.CARVE_LEAN) + ROLL117) < 1e-12
+        && Math.abs(AM117.carveTruckRoll(AM117.CARVE_LEAN * 4) - ROLL117) < 1e-12
+        && AM117.carveTruckRoll(0.05) < AM117.carveTruckRoll(0.1) && AM117.carveTruckRoll(0.1) < AM117.carveTruckRoll(0.15))
+    const rig117 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+        trucks: [-1, 1].map((sx) => ({ pivot: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } }, sx })),
+    })
+    const ground117 = () => ({ x: 0, y: 0, z: 0, heading: 0, speed: 8, vy: 0, phase: 'play', manual: null, grind: null, stall: null, air: false, airTrick: null, sw: false })
+    {
+        const rp = rig117(), rn = rig117(), r0 = rig117()
+        AM117.poseSkater(rp, ground117(), 0.5, 0, 0, AM117.CARVE_LEAN)
+        AM117.poseSkater(rn, ground117(), 0.5, 0, 0, -AM117.CARVE_LEAN)
+        AM117.poseSkater(r0, ground117(), 0.5, 0, 0, 0)
+        ok('#4956 slice 117 the pose spends the channel: a full right carve rolls the deck +ROLL on its own axis while both trucks trail at (FOLLOW−1)·ROLL and squat COMP; a full left carve mirrors exactly; rest writes dead zero on deck and pivots alike',
+            Math.abs(rp.deck.rotation.x - ROLL117) < 1e-12
+            && rp.trucks.every((t) => Math.abs(t.pivot.rotation.x - ROLL117 * (FOLLOW117 - 1)) < 1e-12 && Math.abs(t.pivot.position.y + COMP117) < 1e-12)
+            && Math.abs(rn.deck.rotation.x + ROLL117) < 1e-12
+            && rn.trucks.every((t) => Math.abs(t.pivot.rotation.x + ROLL117 * (FOLLOW117 - 1)) < 1e-12 && Math.abs(t.pivot.position.y + COMP117) < 1e-12)
+            && r0.deck.rotation.x === 0 && r0.trucks.every((t) => t.pivot.rotation.x === 0 && t.pivot.position.y === 0))
+    }
+    {
+        const rf = rig117()
+        delete rf.trucks
+        AM117.poseSkater(rf, ground117(), 0.5, 0, 0, AM117.CARVE_LEAN)
+        ok('#4956 slice 117 the guard is free: a rig without pivots (#4315 pose rigs, the primitive box before buildRealBoard) takes the deck roll and pays nothing else — no throw, no phantom writes',
+            Math.abs(rf.deck.rotation.x - ROLL117) < 1e-12 && !('trucks' in rf))
+    }
+    {
+        const RD117 = await import('../src/games/GrindCity/rider.js')
+        const T117 = await import('three')
+        const br = { deck: new T117.Group(), mats: { deck: new T117.MeshStandardMaterial(), grip: new T117.MeshStandardMaterial(), wheel: new T117.MeshStandardMaterial() }, wheels: [] }
+        RD117.buildRealBoard(br)
+        ok('#4956 slice 117 the board grows pivots, not holes: two truck pivots hang off the deck AT THE ORIGIN, every wheel rides inside its pivot (the spin contract and the sign-diversity law read w.position / w.rotation untouched), and the deck still carries its full mesh count',
+            br.trucks.length === 2
+            && br.trucks.every((t) => t.pivot.parent === br.deck && t.pivot.position.x === 0 && t.pivot.position.y === 0 && t.pivot.position.z === 0)
+            && br.wheels.length === 4 && br.wheels.every((w) => br.trucks.some((t) => w.parent === t.pivot))
+            && br.wheels.every((w) => Math.abs(w.rotation.x - Math.PI / 2) < 1e-6)
+            && new Set(br.wheels.map((w) => `${Math.sign(w.position.x)}:${Math.sign(w.position.z)}`)).size === 4
+            && (() => { let n = 0; br.deck.traverse((c) => { if (c.isMesh) n++ }); return n >= 12 })())
+    }
+    {
+        const cab117 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        const sim117 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+        ok('#4956 slice 117 the wire: both exposed states carry the roll beside carve (the harness reads truck; the pose reads the same pure command), and the sim stays silent about the channel',
+            (cab117.match(/truck: Math\.round\(carveTruckRoll\(visCarve\) \* 1000\) \/ 1000/g) || []).length === 2
+            && /carveTruckRoll,/.test(cab117)
+            && !/CARVE_TRUCK|carveTruckRoll/.test(sim117))
     }
 }
 if (MUT) {

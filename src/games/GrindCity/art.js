@@ -831,6 +831,24 @@ export const CARVE_LEAN = 0.20      // rad at a full carve (~11.5°) — whole-r
 export const CARVE_FULL = 2.35      // rad/s heading rate that pays full lean (TURN's ceiling)
 export const CARVE_EASE = 0.10      // s of tip-in / tip-out (a parked meter never snaps)
 const CARVE_DEAD = 1e-4             // below this the channel is exactly zero (clean exits)
+// #4956 slice 117 — TRUCK ARTICULATION: the slice-115 lean tips the WHOLE rig
+// (one rigid group), so the board never showed the carve the classics sell:
+// the deck rolling onto its wheel rails through the springy kingpins while
+// the trucks trail a step behind. This is the same world-ticked carve channel
+// (never a new input), spent on the deck's OWN roll axis — rotation.x > 0
+// sinks the +z edge (the grind-lean idiom grindcheck pins), so a right carve
+// rolls onto the right rail and a left carve mirrors exactly. carve = 0
+// (ghosts, fake rigs, every pre-117 line) writes roll 0 and squat 0: the
+// byte-exact old pose.
+export const CARVE_TRUCK_ROLL = 0.055   // rad of extra deck roll at a full carve (~3.2°)
+export const CARVE_TRUCK_FOLLOW = 0.35  // share of the roll the trucks trail (kingpin lag)
+export const CARVE_TRUCK_COMP = 0.008   // m of squat the board sits into at full load
+/** The carve's deck-roll command, pure: clamp the lean to the cap, scale to
+ *  the roll. The single source for poseSkater, the exposed state and the
+ *  harness — one law, three readers. */
+export function carveTruckRoll(carve) {
+    return Math.max(-1, Math.min(1, carve / CARVE_LEAN)) * CARVE_TRUCK_ROLL
+}
 // The ground-carve gate, exported pure: only the BASE pose (ground cruise)
 // charges; manual, grind, stall, air and tumble already own the body — the
 // air's heading sweep belongs to the spin, not the carve.
@@ -989,7 +1007,20 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0) {
         else { const e = POP ? 1 : pw.w * pw.w * (3 - 2 * pw.w); for (let i = 0; i < T.length; i++) pw.cur[i] = pw.from[i] + (T[i] - pw.from[i]) * e }
     }
     const D = pw.cur
-    deck.rotation.x = D[0]
+    // #4956 slice 117: the carve rolls the deck ONTO its wheel rails — the
+    // deck leads on its own roll axis, the trucks trail a step behind through
+    // the kingpins and squat into the load. carve 0 writes roll 0 / squat 0
+    // (byte-exact old pose); a rig without pivots (fake rigs, the #4315 pose
+    // tests) pays nothing.
+    const tr = carveTruckRoll(carve)
+    deck.rotation.x = D[0] + tr
+    if (rig.trucks) {
+        const load = Math.abs(tr) / CARVE_TRUCK_ROLL
+        for (const tk of rig.trucks) {
+            tk.pivot.rotation.x = tr * (CARVE_TRUCK_FOLLOW - 1)
+            tk.pivot.position.y = -CARVE_TRUCK_COMP * load
+        }
+    }
     deck.rotation.z = D[1]
     deck.rotation.y = deckFlip
     legs[0].scale.y = 1 - D[2] * 0.8; legs[1].scale.y = 1 - D[2] * 0.8

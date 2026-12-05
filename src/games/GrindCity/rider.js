@@ -336,6 +336,7 @@ export function buildRealBoard(rig) {
         if (c.geometry) c.geometry.dispose()
     }
     rig.wheels.length = 0
+    rig.trucks = []
     const top = 0.026
     const deckMesh = new THREE.Mesh(deckGeometry(0.80, 0.103, 0.052, { dished: 0.011 }), mats.deck)
     deckMesh.castShadow = true
@@ -357,28 +358,38 @@ export function buildRealBoard(rig) {
     deck.add(stripe)
     const wheelGroup = []
     for (const sx of [-1, 1]) {
+        // #4956 slice 117: one pivot per truck, parked AT THE DECK ORIGIN.
+        // The carve channel (art.js poseSkater) rolls the pivot — the wheels
+        // trail the deck's lead roll through the kingpins — and squats it into
+        // the load. The origin keeps every wheel's local position untouched
+        // (#4315's sign-diversity law reads w.position) and the spin contract
+        // (rotation.x caps the axle, rotation.y rolls) stays the wheel's own;
+        // the pivot carries the roll so the axle tilts WITH the truck.
+        const pivot = new THREE.Group()
+        deck.add(pivot)
+        rig.trucks.push({ pivot, sx })
         const plate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.15), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
         plate.position.set(sx * 0.245, -top - 0.012, 0)
         plate.castShadow = true
-        deck.add(plate)
+        pivot.add(plate)
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), mats.truck)
         post.position.set(sx * 0.245, -top - 0.043, 0)
-        deck.add(post)
+        pivot.add(post)
         const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.20, 10), mats.truck)
         hangar.rotation.x = Math.PI / 2
         hangar.position.set(sx * 0.245, -0.09, 0)
-        deck.add(hangar)
+        pivot.add(hangar)
         for (const sz of [-1, 1]) {
             const w = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.055, 16), mats.wheel)
             w.rotation.x = Math.PI / 2                    // spin contract: rotation.y = roll (art.js poseSkater)
             w.position.set(sx * 0.245, -0.09, sz * 0.105)
             w.castShadow = true
-            deck.add(w)
+            pivot.add(w)
             wheelGroup.push(w)
             const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.058, 10), mats.truck)
             cap.rotation.x = Math.PI / 2
             cap.position.copy(w.position)
-            deck.add(cap)
+            pivot.add(cap)
         }
     }
     for (const w of wheelGroup) rig.wheels.push(w)
