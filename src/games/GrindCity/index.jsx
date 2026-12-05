@@ -1766,12 +1766,112 @@ const GrindCityGame = () => {
             fb.copy(fa); fb.y += 1.16
             fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
             fa.project(camera); fb.project(camera); fc.project(camera)
+            // #3941 slice 110 — horizon line for the audit: the action cam
+            // flattens in air and the sky enters the leak window; distant sky
+            // is NOT matched by the ground-referenced flow/warp (the camera
+            // turns, the ground slides — the sky translates differently), so
+            // cloud edges read as motion at any rider mask. The leak claim is
+            // rider-vs-ground: the audit clips its window at the horizon.
+            // eye + horizontal-forward·600 projects to the horizon line.
+            const hd = new THREE.Vector3()
+            camera.getWorldDirection(hd); hd.y = 0
+            const hy = hd.lengthSq() < 1e-8 ? 2 : (() => {
+                hd.normalize().multiplyScalar(600).add(camera.position)
+                hd.project(camera); return hd.y
+            })()
             return { dx: Math.round(fa.x * 1000) / 1000, dy: Math.round(fa.y * 1000) / 1000,
                 cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
                 // slice 109 — the lens this frame was drawn through: the audit's
                 // similarity aligner undoes the pullback's scale between pairs.
                 fov: Math.round(camera.fov * 10) / 10,
+                horizon: Math.round(hy * 1000) / 1000,
                 on: fa.z > -1 && fa.z < 1 }
+        }
+        // #3941 slice 110 — SKINNED-BOUNDS limb tips (STATE: "derive tips along
+        // the live bone-chain, not fixed local offsets"). Slice 108's capsule ends
+        // rode HAND_LEN 0.135 arm-bone ±x and shoe −0.16 guesses; the GLB says the
+        // drawn limbs are longer (rest arm tip bone-local ±(0.290,−0.055,0.030),
+        // |d|≈0.297, arm verts weighted 100% to their bone; leg tip (−0.053,
+        // −0.176,+0.131)), and the desk dump (#4870) shows the drawn forearm
+        // reaching past the capsule end — grab leak ran sil ≡ col, drop 0%.
+        // So the tips come from the skinned vertices themselves: per vertex the
+        // GPU's exact blend (meshWorld · bindMatrixInverse · Σ w·bone·boneInverse ·
+        // bindMatrix · v) at THIS rendered frame, argmax distance from the joint
+        // origin = fingertip / sole. Feet also take the welded shoe's rigid corners
+        // (weldBoots turns the shoe independently of the leg bone; corners ride
+        // shoe.matrixWorld exactly). Vertex sets cache per hero — the per-frame
+        // cost is ~500 blends, DEV-only. Old guessed offsets stay as fallback.
+        const SKIN = { hero: null, sets: null, kickY: null }
+        const skinSets = () => {
+            const hero = rig.hero
+            if (!hero) return null
+            if (SKIN.hero === hero) return SKIN.sets
+            const sets = { head: [], 'arm-left': [], 'arm-right': [], 'leg-left': [], 'leg-right': [] }
+            hero.model.traverse((o) => {
+                if (!o.isSkinnedMesh || !o.skeleton) return
+                const pos = o.geometry.attributes.position
+                const si = o.geometry.attributes.skinIndex
+                const sw = o.geometry.attributes.skinWeight
+                if (!pos || !si || !sw) return
+                for (let v = 0; v < pos.count; v++) {
+                    let bi = -1, bw = 0
+                    for (let k = 0; k < 4; k++) { const wj = sw.getComponent(v, k); if (wj > bw) { bw = wj; bi = si.getComponent(v, k) } }
+                    const bone = o.skeleton.bones[bi]
+                    if (!bone || !(bone.name in sets) || bw <= 0.4) continue
+                    const js = []
+                    for (let k = 0; k < 4; k++) {
+                        const wj = sw.getComponent(v, k)
+                        if (wj <= 0.01) continue
+                        const jn = si.getComponent(v, k)
+                        if (o.skeleton.bones[jn]) js.push({ w: wj, b: o.skeleton.bones[jn], inv: o.skeleton.boneInverses[jn] })
+                    }
+                    sets[bone.name].push({
+                        p: new THREE.Vector3(pos.getX(v), pos.getY(v), pos.getZ(v)).applyMatrix4(o.bindMatrix),
+                        mesh: o, js,
+                    })
+                }
+            })
+            for (const k of Object.keys(sets)) {
+                const L = sets[k]
+                if (L.length > 96) sets[k] = L.filter((_, i) => i % Math.ceil(L.length / 96) === 0)
+            }
+            // welded shoes: rigid corners, exact through their own world matrix.
+            // rig.heroShoes follows hero.legBones order (buildGear).
+            const shoes = rig.heroShoes || []
+            for (let i = 0; i < Math.min(shoes.length, 2); i++) {
+                const sh = shoes[i]
+                const box = (sh.geometry && sh.geometry.boundingBox) || (sh.geometry && (sh.geometry.computeBoundingBox(), sh.geometry.boundingBox))
+                if (!box) continue
+                for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+                    const c = new THREE.Vector3(sx * (sx > 0 ? box.max.x : box.min.x), sy * (sy > 0 ? box.max.y : box.min.y), sz * (sz > 0 ? box.max.z : box.min.z))
+                    sets[i === 0 ? 'leg-left' : 'leg-right'].push({ corner: c, mesh: sh })
+                }
+            }
+            const any = Object.values(sets).some((L) => L.length)
+            SKIN.hero = hero; SKIN.sets = any ? sets : null
+            return SKIN.sets
+        }
+        const TMPK1 = new THREE.Vector3(), TMPK2 = new THREE.Vector3(), TMPK3 = new THREE.Vector3(), TMPK4 = new THREE.Matrix4()
+        // farthest skinned vertex of `boneName` from the joint's world origin
+        const skinnedTip = (boneName, originW) => {
+            const sets = skinSets()
+            const L = sets && sets[boneName]
+            if (!L || !L.length) return null
+            let best = null, bd = -1
+            for (const it of L) {
+                if (it.corner) TMPK1.copy(it.corner).applyMatrix4(it.mesh.matrixWorld)
+                else {
+                    TMPK1.set(0, 0, 0)
+                    for (const jd of it.js) {
+                        TMPK2.copy(it.p).applyMatrix4(TMPK4.multiplyMatrices(jd.b.matrixWorld, jd.inv))
+                        TMPK1.addScaledVector(TMPK2, jd.w)
+                    }
+                    TMPK1.applyMatrix4(it.mesh.bindMatrixInverse).applyMatrix4(it.mesh.matrixWorld)
+                }
+                const d = TMPK1.distanceToSquared(originW)
+                if (d > bd) { bd = d; best = TMPK1.clone() }
+            }
+            return best
         }
         const projectRigBody = () => {
             const hero = rig.hero
@@ -1790,15 +1890,35 @@ const GrindCityGame = () => {
                 put('hip', at(b.root))
                 put('chest', at(b.torso))
                 put('head', at(b.head))
-                put('crown', at(b.head, 0, 0.12, 0))
-                put('shL', at(b['arm-left'])); put('handL', at(b['arm-left'], 0.135, 0, 0.0024))
-                put('shR', at(b['arm-right'])); put('handR', at(b['arm-right'], -0.135, 0, 0.0024))
-                put('hipL', at(b['leg-left'])); put('kneeL', at(b['leg-left'], 0, -0.075, 0))
-                put('footL', at(b['leg-left'], 0, -0.16, 0.03))
-                put('hipR', at(b['leg-right'])); put('kneeR', at(b['leg-right'], 0, -0.075, 0))
-                put('footR', at(b['leg-right'], 0, -0.16, 0.03))
-                put('nose', at(rig.deck, 0.40, 0, 0))
-                put('tail', at(rig.deck, -0.40, 0, 0))
+                const headW = at(b.head)
+                // slice 110 — crown from the skinned bounds too: the GLB hair spikes
+                // reach ~0.36 m past the helmet line (dump rows above the cap).
+                put('crown', skinnedTip('head', headW) || at(b.head, 0, 0.12, 0))
+                const shL = at(b['arm-left']), shR = at(b['arm-right'])
+                put('shL', shL); put('handL', skinnedTip('arm-left', shL) || at(b['arm-left'], 0.135, 0, 0.0024))
+                put('shR', shR); put('handR', skinnedTip('arm-right', shR) || at(b['arm-right'], -0.135, 0, 0.0024))
+                const hipL = at(b['leg-left']), hipR = at(b['leg-right'])
+                put('hipL', hipL); put('kneeL', at(b['leg-left'], 0, -0.075, 0))
+                put('footL', skinnedTip('leg-left', hipL) || at(b['leg-left'], 0, -0.16, 0.03))
+                put('hipR', hipR); put('kneeR', at(b['leg-right'], 0, -0.075, 0))
+                put('footR', skinnedTip('leg-right', hipR) || at(b['leg-right'], 0, -0.16, 0.03))
+                // slice 110 — the deck's kick lifts ~0.135 at the tips (deckGeometry
+                // KICK dy, deck.js units); measure once from the real geometry so
+                // nose/tail sit on the DRAWN tip, not the mid-thickness line.
+                if (SKIN.kickY === null) {
+                    let ky = 0
+                    rig.deck.traverse((o) => {
+                        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return
+                        const p = o.geometry.attributes.position
+                        for (let v = 0; v < p.count; v++) {
+                            const lx = p.getX(v) + o.position.x
+                            if (Math.abs(lx) > 0.35) ky = Math.max(ky, p.getY(v) + o.position.y)
+                        }
+                    })
+                    SKIN.kickY = ky > 0.02 ? ky : 0
+                }
+                put('nose', at(rig.deck, 0.40, SKIN.kickY, 0))
+                put('tail', at(rig.deck, -0.40, SKIN.kickY, 0))
             } catch { return { on: false, pts: null } }
             return { on: ok, pts: ok ? out : null }
         }
@@ -2986,6 +3106,12 @@ const GrindCityGame = () => {
                 // DEV-only QA teleport (#3289 drive legs reach the coping/rail without
                 // burning 10 s of real skating; the verbs still fire through real keys)
                 teleport: (p) => { Object.assign(sim, p); sim.air = false },
+                // #3941 slice 110 — audit determinism for shadowcrawl: the replay
+                // ghost is a SECOND moving rider crossing the leak window; its cyan
+                // glass passes the rider-luma gate (saturation) and no rider mask
+                // can claim it. The motion audit has no business measuring it.
+                // DEV-only; production runs always keep their ghost.
+                auditNoGhost: () => { ghostSim = null; ghostRig.g.visible = false },
                 // #4327 — live pop-arm toggle for grindposedrive's A/B leg; call
                 // with no argument to read which arm the pixel recorder is on.
                 windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
