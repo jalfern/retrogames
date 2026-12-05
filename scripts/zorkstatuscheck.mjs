@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the three laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 3 &&
+r.check('sfx: the four laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 4 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient',
+  'crash:transient,grue:steady,hollow:transient,mist:steady',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -265,6 +265,54 @@ rs.prompt(GRUE)
 rs.invalidate()
 r.check('sfx: after invalidate the steady law answers the next dark arrival',
   rs.prompt(GRUE).join(',') === 'grue')
+
+// #4911 — the afterlife law. After the ravine death the story walks the player
+// into the Room of Red Mist ("You are inside a huge crystalline sphere filled
+// with thin red mist…"), and the mist colour-shifts as you walk west — red →
+// blue → white — each new room an arrival worth answering. The steady law is
+// anchored on the mist COLOUR (the law's key), so one room re-looked stays
+// silent, a new colour answers again, and leaving the sphere clears the anchor
+// so a return re-answers. Driven against the shipped zork2.z3 through the real
+// adapter — the same deterministic death the chime section pins.
+//
+// Red proofs (verified per mutant, 2026-12-05):
+//   • dead the mist signature → the three arrival pins fall (crystal-room
+//     death, blue, white) — no other law matches the afterlife prose;
+//   • steady laws fire every time → 'a re-look in the same mist stays silent'
+//     and 'a re-look in the white mist stays silent' fall (plus the existing
+//     dark-look pins);
+//   • the anchor keyed on the law id only → 'the blue mist answers on arrival'
+//     and 'the white mist answers on arrival' fall (red still answers).
+const { createStorySfx: createAfterlife } = await import('../src/games/Zork/storySfx.js')
+const af = boot(TALES[1])
+await wait(140)
+const after = createAfterlife()
+for (const cmd of ['s', 's']) await send(af.st, af.vm, cmd)
+const dMark = af.st.outputs.length
+await send(af.st, af.vm, 'jump')
+const deathReply = af.st.outputs.slice(dMark).join('')
+const deathFired = after.prompt(deathReply)
+r.check('sfx: the crystal-room death answers the mist law once',
+  /crystalline sphere/i.test(deathReply) && deathFired.join(',') === 'mist',
+  `${deathReply.trim().split('\n').slice(-3).join(' | ')} :: fired=${deathFired.join(',')}`)
+const lookReply = await sendCap(af.st, af.vm, 'look')
+const lookFired = after.prompt(lookReply)
+r.check('sfx: a re-look in the same mist stays silent',
+  lookFired.length === 0, `${lookReply.trim().split('\n')[0]} :: fired=${lookFired.join(',')}`)
+const blueReply = await sendCap(af.st, af.vm, 'w')
+const blueFired = after.prompt(blueReply)
+r.check('sfx: the blue mist answers on arrival',
+  /Room of Blue Mist/.test(blueReply) && blueFired.join(',') === 'mist',
+  `${blueReply.trim().split('\n')[0]} :: fired=${blueFired.join(',')}`)
+const whiteReply = await sendCap(af.st, af.vm, 'w')
+const whiteFired = after.prompt(whiteReply)
+r.check('sfx: the white mist answers on arrival',
+  /Room of White Mist/.test(whiteReply) && whiteFired.join(',') === 'mist',
+  `${whiteReply.trim().split('\n')[0]} :: fired=${whiteFired.join(',')}`)
+const whiteLook = await sendCap(af.st, af.vm, 'look')
+const whiteLookFired = after.prompt(whiteLook)
+r.check('sfx: a re-look in the white mist stays silent',
+  whiteLookFired.length === 0, `${whiteLook.trim().split('\n')[0]} :: fired=${whiteLookFired.join(',')}`)
 
 // #4889 item 3 — the status-band flash law. The band acknowledged a room
 // change on the original machine with a hard reverse-video blink; ours repainted
