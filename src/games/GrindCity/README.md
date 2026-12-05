@@ -6441,3 +6441,59 @@ slice 110's tips), then it legislates at the same ceiling; the heading fix
 wants a replayed line that turns (the ghost/attract lines bank headings ≠ the
 death heading) before it is measurably load-bearing; the horizon clip still
 assumes a flat horizon — over the roof stage it falls back to the raw window.
+
+## The banked line and the seated column — FH4R gains seating; the spine hypothesis closes (#3941 slice 112)
+
+Slice 111 left the heading fix "principled-but-unexercised": its replay line
+ran straight, so the frozen-'over' sim heading equalled the actor heading at
+every pose frame and a mutant reverting `projectFeet`'s heading arg survived.
+STATE named two slice-112 items; one landed load-bearing, one was falsified.
+
+**Item 2 (landed, load-bearing).** The kicker-cam leg now BANKS hard
+(~1.6 rad, ArrowRight held `SC_BANK_T`=38 ticks) AFTER the grab lands, before
+ending the run — pose frames carry actor heading π/2 while the frozen sim
+holds the banked one (desk probe: sin 1.00 vs sin 0.03). Bank alone was NOT
+enough, and the probe said why: the column is a screen-space vertical band —
+the heading enters only through its half-width — and even collapsed by
+cos(bank) the fat 0.5 m kicker column still swallowed the drawn rider (leak
+0, mutant survived). So FH4R gained a SEATING clause: the column's half-width
+must cover the widest RIG-ENDPOINT projection about the board centre +2px on
+≥8 pose frames. Column and joints are the same RENDER_STAMP's two views of
+the replayed actor — the heading fix is what keeps them aligned. Desk: seat
+34px ≥ 22px+2 (median; tightest frame +2px margin, median +12px). Red-proof:
+revert the stamp to `sim.heading` → seat 8 ≥ 24 FAILS, FH4R red ALONE (10/10
+others green). The replay leg also releases ArrowRight at attempt boundaries —
+a stuck steer bit would pin every later grab's authorship.
+
+**Item 1 (built, measured, falsified).** The skinned spine-extent nodes —
+projectRigBody argmaxes of the torso+head vertex sets per side of the
+projected hip→chest segment (screen-space, px-aspect aware: the side cams
+look down the lateral axis, so a world-space argmax lands on shoulders that
+project back ONTO the spine line) — shipped first, then the desk killed them:
+Method's band barely moved (16–19px with the nodes vs 15–19px stubbed, drop
+~75% both ways), and the DG LK trace localised the residual to a LOWER
+cluster near the boot tuck — frames where col≈sil, i.e. pixels outside EVERY
+capsule, the folded knee/sole domain — not the spine line at all. Rule 6 (no
+code the harness cannot pin): the nodes are removed; the optional-seg
+machinery they rode (SEGS 4th arg + segNames, skip-don't-kill) stays — it is
+3 lines and the seat spread reads endpoints through it.
+
+**Honest findings the slice named.** (1) At the kicker cam the replay tint
+defeats `riderish`: a pixel colour-spread scan returned rider pixels ≡ 0 on
+every pose frame — FH4R's COLOUR leak clauses run vacuous-small there (its
+conditional-drop clause already knew), and the endpoint seating carries the
+law instead. (2) Method's honest INFO got vindicated the hard way: two
+final desk runs measured silMed 20 and 21px — legislating it at the unbent
+20px ceiling this slice would have made main red on the next seed. The
+residue's real address is the knee stamps: `kneeL/kneeR` ride fixed local
+guesses (0,−0.075,0) while Method tucks the drawn knees far off them;
+slice-113 named fix — knees from the leg vertex set (the skinnedWorld
+refactor this slice left in place makes it cheap). (3) `skinnedTip`'s blend
+loop is now the named helper `skinnedWorld(it, out)` — behaviour-identical;
+slice-110's skinnedTip stub remains the machinery's red proof.
+
+No RUN_V change. Desk: 10/10 twice (banked line; seat 33–34 ≥ 22).
+Honest gaps left: knee-domain stamps for Method's tuck (above); the horizon
+clip still assumes a flat horizon — over the roof stage it falls back to the
+raw window; the seat clause is median-based — a per-frame seat floor is the
+stricter version if frames ever drift.

@@ -1857,7 +1857,19 @@ const GrindCityGame = () => {
             SKIN.hero = hero; SKIN.sets = any ? sets : null
             return SKIN.sets
         }
-        const TMPK1 = new THREE.Vector3(), TMPK2 = new THREE.Vector3(), TMPK3 = new THREE.Vector3(), TMPK4 = new THREE.Matrix4()
+        const TMPK1 = new THREE.Vector3(), TMPK2 = new THREE.Vector3(), TMPK4 = new THREE.Matrix4()
+        // slice 112 — the GPU's exact blend for one cached skinned vertex at
+        // THIS rendered frame; skinnedTip used to inline it (behaviour-identical
+        // refactor — the desk's red proof names the blend it rides).
+        const skinnedWorld = (it, out) => {
+            if (it.corner) return out.copy(it.corner).applyMatrix4(it.mesh.matrixWorld)
+            out.set(0, 0, 0)
+            for (const jd of it.js) {
+                TMPK2.copy(it.p).applyMatrix4(TMPK4.multiplyMatrices(jd.b.matrixWorld, jd.inv))
+                out.addScaledVector(TMPK2, jd.w)
+            }
+            return out.applyMatrix4(it.mesh.bindMatrixInverse).applyMatrix4(it.mesh.matrixWorld)
+        }
         // farthest skinned vertex of `boneName` from the joint's world origin
         const skinnedTip = (boneName, originW) => {
             const sets = skinSets()
@@ -1865,15 +1877,7 @@ const GrindCityGame = () => {
             if (!L || !L.length) return null
             let best = null, bd = -1
             for (const it of L) {
-                if (it.corner) TMPK1.copy(it.corner).applyMatrix4(it.mesh.matrixWorld)
-                else {
-                    TMPK1.set(0, 0, 0)
-                    for (const jd of it.js) {
-                        TMPK2.copy(it.p).applyMatrix4(TMPK4.multiplyMatrices(jd.b.matrixWorld, jd.inv))
-                        TMPK1.addScaledVector(TMPK2, jd.w)
-                    }
-                    TMPK1.applyMatrix4(it.mesh.bindMatrixInverse).applyMatrix4(it.mesh.matrixWorld)
-                }
+                skinnedWorld(it, TMPK1)
                 const d = TMPK1.distanceToSquared(originW)
                 if (d > bd) { bd = d; best = TMPK1.clone() }
             }
