@@ -20,7 +20,11 @@
 //     him is not starting; every run drops new on screen 0, on the surface);
 //   * every score drain is SEEN (#4964: the readout flashes and the deduction
 //     floats where the loss happened — a raw clamp site is a silent drain, and
-//     the source gate keeps drainScore the one path).
+//     the source gate keeps drainScore the one path);
+//   * the first run is legible (#4964: a six-second goal card on screen 0
+//     names what ends the run — never in attract, never off screen 0 — and a
+//     ladder within reach-but-not-lined-up lights a column and says LINE UP;
+//     the 15px grab law itself is untouched);
 //
 // `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
@@ -238,6 +242,66 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     const src = readFileSync(GAME_FILE, 'utf8')
     const raw = (src.match(/score = Math\.max\(0, score -/g) || []).length + (src.match(/score -=/g) || []).length
     r.check('#4964 no silent drains: every score loss routes through drainScore', raw === 0, `${raw} raw drain site(s)`)
+}
+
+{ // #4964 — the first run is legible: a six-second goal card on screen 0 names
+    // what ends the run (never in attract — the demo does not burn the card),
+    // and a ladder Harry can reach but has not lined up with lights a soft
+    // column and says LINE UP. The grab law itself is untouched: inside 15px
+    // Up grabs, outside 45px the light stays silent.
+    const p4 = await browser.newPage()
+    await p4.goto(GAME_URL, { waitUntil: 'networkidle' })
+    let up4 = false
+    for (let i = 0; i < 100 && !up4; i++) {
+        try { up4 = await p4.evaluate(() => !!window.__game) } catch { /* booting */ }
+        if (!up4) await sleep(100)
+    }
+    const attract = await p4.evaluate(() => { for (let i = 0; i < 30; i++) window.__game.step({}); return window.__game.state() })
+    r.check('#4964 the goal card never shows in attract (the demo does not burn the card)',
+        up4 && attract.goalCard === false, JSON.stringify({ goalCard: attract.goalCard }))
+    await p4.close()
+
+    const gc = await page.evaluate(() => {
+        window.__game.reset(0)
+        const fresh = window.__game.state().goalCard
+        for (let i = 0; i < 361; i++) window.__game.step({})
+        const expired = window.__game.state().goalCard
+        window.__game.reset(0)
+        window.__pitfallTest.warpScreen(3)
+        const elsewhere = window.__game.state().goalCard
+        return { fresh, expired, elsewhere }
+    })
+    r.check('#4964 a fresh run names the goal on screen 0 (grab treasure, climb out)',
+        gc.fresh === true, JSON.stringify(gc))
+    r.check('#4964 the goal card expires after six seconds and never shows off screen 0',
+        gc.expired === false && gc.elsewhere === false, JSON.stringify(gc))
+
+    const hz = await page.evaluate(() => {
+        window.__game.reset(0)
+        const at = (x) => { window.__pitfallTest.warpTo(x); window.__game.step({}); return window.__game.state().ladderHints }
+        return { near: at(50), far: at(80), inside: at(40) }
+    })
+    r.check('#4964 the way out invites from 15–45px out (dx=20 lights the column)',
+        hz.near.includes('escape@30'), JSON.stringify(hz.near))
+    r.check('#4964 the way out stays silent beyond the reach (dx=50)',
+        hz.far.length === 0, JSON.stringify(hz.far))
+    r.check('#4964 inside the grab range no invitation is needed (dx=10)',
+        hz.inside.length === 0, JSON.stringify(hz.inside))
+
+    // source law: the light covers every ladder kind, and both exit signs read
+    // at the HUD's size language (the old 10px was a 6px speck in playtests).
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#4964 the near-miss light covers every ladder kind (pit, way out, quick-climb)',
+        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb'")
+        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 3, 'source')
+    const signPx = (label) => {
+        const at = src.indexOf(`fillText('${label}'`)
+        if (at < 0) return -1
+        const m = src.slice(src.lastIndexOf("ctx.font = '", at), at).match(/(\d+)px/)
+        return m ? parseInt(m[1], 10) : -1
+    }
+    r.check('#4964 the WAY OUT sign reads at HUD size (>= 12px)', signPx('WAY OUT') >= 12, `${signPx('WAY OUT')}px`)
+    r.check('#4964 the QUICK-CLIMB sign reads at HUD size (>= 12px)', signPx('QUICK-CLIMB') >= 12, `${signPx('QUICK-CLIMB')}px`)
 }
 
 { // real keypress after the win restarts a clean run (human path, real event)

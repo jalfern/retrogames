@@ -63,6 +63,7 @@ const PitfallGame = () => {
         const CAVE_SWIM_Y = 578 // feet line in the cavern water (28px below the bank)
         const CLIMB_X = 130 // the quick-climb, on the west bank
         const QUICK_CLIMB_SPEED = 3 // px/tick against the normal 2 — quick, it is
+        const GOAL_CARD_TICKS = 360 // #4964 — the first-screen goal card lives six seconds
 
         // GAME STATE
         let currentScreen = 0
@@ -71,6 +72,7 @@ const PitfallGame = () => {
         let score = 2000
         let scoreFlash = 0 // #4964 — ticks the score readout flashes after a drain
         let scorePops = [] // #4964 — floating "-N" deductions where the loss happened
+        let goalCardT = 0 // #4964 — ticks since the run started; the goal card's window
         let timeLeft = 20 * 60
         let lives = 3
         let gameOver = false
@@ -134,6 +136,16 @@ const PitfallGame = () => {
             score = score > amount ? score - amount : 0
             scoreFlash = 30
             if (scorePops.length < 8) scorePops.push({ x: px, y: py, text: `-${amount}`, t: 45 })
+        }
+
+        // #4964 item 4 — the near-miss invitation's light: a soft column behind
+        // a ladder Harry can reach but has not lined up with, breathing on a
+        // half-hertz sine so it reads as an offer, not an alarm. The grab law
+        // itself is untouched — this only shows what the Up he is already
+        // holding is waiting for.
+        const drawLadderHint = (ctx, x, topY, height) => {
+            ctx.fillStyle = `rgba(252,252,104,${(0.14 + 0.06 * Math.sin(gameTime / 5)).toFixed(3)})`
+            ctx.fillRect(x - 16, topY, 32, height)
         }
 
         const killPlayer = (penalty = 100) => {
@@ -916,6 +928,7 @@ const PitfallGame = () => {
             score = 2000
             scoreFlash = 0 // #4964 — a fresh run starts with a clean readout
             scorePops = []
+            goalCardT = 0 // #4964 — the goal card window restarts with the run
             timeLeft = 20 * 60
             gameTime = 0
             collectedTreasures = new Set()
@@ -986,6 +999,10 @@ const PitfallGame = () => {
                 scorePops.forEach(p => p.t--)
                 scorePops = scorePops.filter(p => p.t > 0)
             }
+
+            // #4964 — the first-screen goal card counts its window down; the
+            // attract demo does not burn it (a run's card starts with the run).
+            if (!isAttractMode) goalCardT++
 
             // Death animation
             if (player.state === 'dead') {
@@ -1411,6 +1428,23 @@ const PitfallGame = () => {
 
             // Objects
             activeObjects.forEach(obj => {
+                // #4964 item 4 — the near-miss invitation. Every ladder grabs
+                // only inside 15px, and a player standing beside one holding Up
+                // got silence: no hint that lining up was the missing move. A
+                // ladder Harry can reach from the floor he stands on, but has
+                // not lined up with (15px <= dx < 45px), lights a soft column
+                // and names itself — the same 15px boundary the grab uses.
+                if (obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb') {
+                    const dx = Math.abs(player.x - obj.x)
+                    const reachable = obj.type === 'quickclimb'
+                        ? player.y >= UNDERGROUND_Y - 20 // the cavern ladder grabs from the cave floor
+                        : player.onGround // the way out and the pit ladders: the floor Harry stands on
+                    obj.hint = dx >= 15 && dx < 45 && reachable && !player.onLadder &&
+                        player.state !== 'climb' && player.state !== 'dead'
+                } else {
+                    obj.hint = false
+                }
+
                 // LOGS — rolling or stationary, knockback on collision
                 if (obj.type === 'log') {
                     if (obj.rolling) {
@@ -2015,17 +2049,32 @@ const PitfallGame = () => {
                 }
                 if (obj.type === 'ladder') {
                     // Flat ladder — matches playfield color ($D6)
+                    if (obj.hint) drawLadderHint(ctx, obj.x, 350, 200) // #4964 — the near-miss light
                     ctx.fillStyle = '#6C9850'
                     ctx.fillRect(obj.x - 12, 350, 4, 200)
                     ctx.fillRect(obj.x + 8, 350, 4, 200)
                     for (let ly = 360; ly < 550; ly += 20) {
                         ctx.fillRect(obj.x - 12, ly, 24, 3)
                     }
+                    if (obj.hint) {
+                        // #4964 — the invitation names itself at the floor Harry
+                        // stands on: the surface foot or the cave-side foot.
+                        // Above his head, not at it: the label is centred on the
+                        // ladder and Harry stands 15–45px off it, so at floor
+                        // level his sprite hid half the words.
+                        ctx.fillStyle = '#FCFC68'
+                        ctx.font = '10px monospace'
+                        ctx.textAlign = 'center'
+                        ctx.fillText('LINE UP ↑', obj.x,
+                            Math.abs(player.y - UNDERGROUND_Y) < 30 ? UNDERGROUND_Y - 64 : GROUND_Y - 64)
+                        ctx.textAlign = 'left'
+                    }
                 }
                 if (obj.type === 'escape') {
                     // #4894 — the way out: screen 0's ladder up through the
                     // canopy, drawn cream to read distinct from pit ladders,
                     // with a dark opening punched above its top rung.
+                    if (obj.hint) drawLadderHint(ctx, obj.x, CANOPY_Y, GROUND_Y - CANOPY_Y + 4) // #4964
                     ctx.fillStyle = '#ECECEC'
                     ctx.fillRect(obj.x - 12, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
                     ctx.fillRect(obj.x + 8, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
@@ -2034,17 +2083,27 @@ const PitfallGame = () => {
                     }
                     ctx.fillStyle = '#000000'
                     ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
+                    // #4964 — the sign was 10px in a playtest's eye a 6px speck:
+                    // the way out is named at 14px, the HUD's own size language.
                     ctx.fillStyle = '#FCFC68'
-                    ctx.font = '10px monospace'
+                    ctx.font = '14px monospace'
                     ctx.textAlign = 'center'
                     ctx.fillText('WAY OUT', obj.x + 52, CANOPY_Y - 3)
                     ctx.textAlign = 'left'
+                    if (obj.hint) {
+                        ctx.fillStyle = '#FCFC68'
+                        ctx.font = '10px monospace'
+                        ctx.textAlign = 'center'
+                        ctx.fillText('LINE UP ↑', obj.x, GROUND_Y - 64) // #4964 — above Harry's head
+                        ctx.textAlign = 'left'
+                    }
                 }
                 if (obj.type === 'quickclimb') {
                     // #4930 — the cavern's ladder up through the canopy: cream
                     // like the way out (it IS a way out), tight rungs because
                     // it climbs faster than any other ladder, dark opening
                     // punched at the top, and its name signed at cave height.
+                    if (obj.hint) drawLadderHint(ctx, obj.x, CANOPY_Y, UNDERGROUND_Y - CANOPY_Y + 4) // #4964
                     ctx.fillStyle = '#ECECEC'
                     ctx.fillRect(obj.x - 12, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
                     ctx.fillRect(obj.x + 8, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
@@ -2053,8 +2112,10 @@ const PitfallGame = () => {
                     }
                     ctx.fillStyle = '#000000'
                     ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
+                    // #4964 — 14px like the way out's sign: both exits named
+                    // at the HUD's own size language.
                     ctx.fillStyle = '#FCFC68'
-                    ctx.font = '10px monospace'
+                    ctx.font = '14px monospace'
                     ctx.textAlign = 'center'
                     // #4936 — the sign hangs at the canopy beside its hole, like
                     // WAY OUT's: the exit reads from the surface, not from the
@@ -2062,6 +2123,13 @@ const PitfallGame = () => {
                     // grab guard (cave floor only) is untouched.
                     ctx.fillText('QUICK-CLIMB', obj.x + 70, CANOPY_Y - 3)
                     ctx.textAlign = 'left'
+                    if (obj.hint) {
+                        ctx.fillStyle = '#FCFC68'
+                        ctx.font = '10px monospace'
+                        ctx.textAlign = 'center'
+                        ctx.fillText('LINE UP ↑', obj.x, UNDERGROUND_Y - 64) // #4964 — above Harry's head
+                        ctx.textAlign = 'left'
+                    }
                 }
                 if (obj.type === 'fire') {
                     const fireFrame = Math.floor(gameTime / 6) % 2 === 0 ? 'fire' : 'fire_1'
@@ -2267,6 +2335,22 @@ const PitfallGame = () => {
                 drawSprite(ctx, 'harry_head', SCREEN_WIDTH - 100 + li * 28, 10, 2)
             }
 
+            // #4964 item 2 — the first-screen goal card. A playtester reached
+            // screen 3 without ever naming what ends a run: grab treasure, climb
+            // the way out. The card lives six seconds of the first screen, off
+            // in attract, and never over a finished run — a named goal, not a
+            // tutorial wall.
+            if (!isAttractMode && !gameOver && goalCardT < GOAL_CARD_TICKS && currentScreen === 0) {
+                ctx.fillStyle = 'rgba(0,0,0,0.75)'
+                ctx.fillRect(SCREEN_WIDTH / 2 - 260, 206, 520, 36)
+                ctx.fillStyle = '#FCFC68'
+                ctx.font = '14px monospace'
+                ctx.textAlign = 'center'
+                ctx.fillText('GRAB TREASURE, CLIMB THE WAY OUT TO END THE RUN',
+                    SCREEN_WIDTH / 2, 229)
+                ctx.textAlign = 'left'
+            }
+
             if (gameOver) {
                 ctx.fillStyle = 'rgba(0,0,0,0.75)'
                 ctx.fillRect(0, SCREEN_HEIGHT / 2 - 80, SCREEN_WIDTH, 160)
@@ -2362,6 +2446,8 @@ const PitfallGame = () => {
             score: score,
             drainFlash: scoreFlash > 0 ? 1 : 0, // #4964 — the readout is flashing
             pops: scorePops.length, // #4964 — floating deductions on screen
+            goalCard: !isAttractMode && !gameOver && goalCardT < GOAL_CARD_TICKS && currentScreen === 0, // #4964 — the first-screen goal card is up
+            ladderHints: activeObjects.filter(o => o.hint).map(o => `${o.type}@${Math.round(o.x)}`), // #4964 — ladders showing the near-miss light
             done: gameOver,
             seed: contractSeed,
             lives: lives,
@@ -2461,6 +2547,17 @@ const PitfallGame = () => {
                     player.vine = null; player.rideOn = null
                     player.onLadder = false
                     return { cavern: caverMode(), screen: currentScreen }
+                },
+                // DEV-only: stand Harry at an absolute x on the surface floor
+                // (#4964 hint-zone gates: the ladder-grab distance law is the
+                // thing under test, not the walk that gets there).
+                warpTo: (x) => {
+                    player.x = x
+                    player.y = GROUND_Y
+                    player.vx = 0; player.vy = 0
+                    player.onGround = true; player.state = 'idle'
+                    player.onLadder = false
+                    return { x: player.x, y: player.y }
                 },
                 // DEV-only: pin a croc's phase for the river gates (#4915) — the
                 // crossing law itself stays LFSR-clock deterministic.
