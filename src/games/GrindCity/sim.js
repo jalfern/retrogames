@@ -255,7 +255,23 @@ export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TR
 export const FLIP_DEG = 360
 export const FLIP_SLACK = 60
 export const FLIP_MAX_TURNS = 2
-export const flipName = (n) => (n >= 2 ? 'Double Flip' : 'Flip')
+// THE FLICK GETS ITS NAME (#3941 slice 119 — the last trick family is named):
+// THPS (PS1, 1999) never lands a generic FLIP — the board spinning one way is
+// a Kickflip, the other a Heelflip, and the game prints it. The sim already
+// carries the sign (at.flipDir set at the commit edge, speed > 5 flicks the
+// fast-board way; slice 118's wreck mirror reads the same stamp) and the art
+// already mirrors flipRot across it — only the NAME was generic. dir > 0 is
+// named Kickflip, dir < 0 Heelflip, n ≥ 2 doubles the word. A dir that is not
+// finite (pose rigs, old test fakes — slice 118's guard shape) pays the legacy
+// name byte-exactly. NAMING, NOT PRICING: both names keep flipPts (80 × n),
+// because direction here is a byproduct of board speed at the commit, not a
+// reach CHOICE like slice 41's grabs — pricing by name would tax momentum, and
+// momentum pays (slice 1).
+export const flipName = (n, dir) => {
+    const flick = Number.isFinite(dir) && dir !== 0 ? (dir > 0 ? 'Kickflip' : 'Heelflip') : null
+    if (flick === null) return n >= 2 ? 'Double Flip' : 'Flip'
+    return (n >= 2 ? 'Double ' : '') + flick
+}
 export const flipPts = (n) => TRICK_PTS.Flip * n
 
 // SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
@@ -654,7 +670,7 @@ function land(s) {
             // paid toast speaks it at the moment it banks (read = commit).
             if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
             if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1), flipPts(at.flipTurns || 1))
+            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir), flipPts(at.flipTurns || 1))
         }
         s.airTrick = null
     }
@@ -815,7 +831,7 @@ function tryLatch(s) {
             const padDeg = s.rig.land * RIG_LAND
             if (at.grab) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
             if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1), flipPts(at.flipTurns || 1))
+            if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1, at.flipDir), flipPts(at.flipTurns || 1))
         }
         s.airTrick = null
         s.stats.grinds++

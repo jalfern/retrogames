@@ -2097,12 +2097,15 @@ const GrindCityGame = () => {
                 // player-only proof), so no loop may name it (slice 13's honesty).
                 else if (e === 'manual:extend') markBeat('manspin')
                 // #3941 slice 45: the flip and its double demonstrate at the
-                // BANK — the chips retire on `trick:Flip:` / `trick:Double Flip:`
-                // (paid events, plant:paid doctrine), never on the kick press,
-                // which a bail can undo. No demoMark: the attract never asks
-                // twice (slice 13's honesty law stands).
-                else if (e.startsWith('trick:Flip:')) markBeat('flip')
-                else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')
+                // BANK — the chips retire on the PAID flick names (plant:paid
+                // doctrine), never on the kick press, which a bail can undo.
+                // Slice 119 named the flick — the retire keys ride the new names
+                // (Kickflip/Heelflip and their doubles) as well as the legacy
+                // strings, so no held chip can strand on a renamed bank.
+                // No demoMark: the attract never asks twice (slice 13's honesty
+                // law stands).
+                else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')
+                else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
