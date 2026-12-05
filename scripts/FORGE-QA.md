@@ -56,12 +56,16 @@ confuse the two queues.
     it has a pushed `qa/<slug>` branch (a previous session's step 6
     checkpoint), open it in its worktree from `origin/qa/<slug>` (step 1) and
     continue that item — never start a new one while one is half-built.
-    **Your node** is the one your prompt names ("on node mini|mini2|studio|builder|mbp";
+    **Your node** is the one your prompt names ("on node mini|mini2|studio|builder|mbp|gpu3090";
     no node named = `mini`). Several QA sessions run at once, one per node, each
     with its own dev-server port (your prompt names it; 5173 is the forge's): an item
     another node claimed is not yours — skip it, and never open, inspect,
     commit in or clean another node's worktree (`~/Dev/retrogames-qa-*`): it
-    is live work in progress. A claim is **dead** only when
+    is live work in progress. Node `gpu3090` (#4821) runs on the 3090 box at
+    idle time: if its model server answers 503 "3090 busy", training has claimed
+    the GPU — rewrite STATE.md honestly and exit cleanly, do not retry or churn
+    the issue. Its context is 40K: keep reads lean (AGENTS rule 9) and pick only
+    items finishable in one short session. A claim is **dead** only when
     the issue's newest *liveness* comment — any `QA (<node>):` /
     `FORGE (<slot>):` comment (claimed, `checkpoint <sha>`, a handoff note) —
     is more than 90 minutes old (#1234, widened by #3072: word-only matching

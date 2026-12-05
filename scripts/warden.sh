@@ -675,13 +675,22 @@ main() {
     #             holds the next game until that one item is done.
     #   mbp     — PARKED 2026-10-19 (Jon). To bring it back, add:
     #             "mbp 18001 UNCLAIMED 2 com.jalfern.forge-qa-mbp 5175"
+    #   gpu3090 — the 3090 box, idle-time only (#4821): kicked like any lane
+    #             when feedback waits, but its STRICT gate lives in forge-qa.sh
+    #             (a 503 "3090 busy" exits the job before a session exists, so
+    #             busy-GPU kicks are free no-ops). It is deliberately NOT in the
+    #             planner (lib/lanes.mjs): no queue reserve, no flagship fallback
+    #             flag — the ladder never counts or waits on a lane that training
+    #             can evict mid-session. Its claims also stay out of the studio
+    #             trial metrics (laneOfClaims answers null for unknown nodes).
     QA_WAITING=$(print -r -- "$ISSUES" | jq '[.[] | select(any(.labels[]; .name == "feedback"))
                                           | select(any(.labels[]; .name == "needs-approval") | not)] | length')
     UNCLAIMED=$(print -r -- "$ISSUES" | jq '[.[] | select(any(.labels[]; .name == "feedback"))
         | select(any(.labels[]; .name == "needs-approval" or .name == "building-qa" or .name == "waiting-jon") | not)] | length')
     LANES=("mini 18000 QA_WAITING 1 com.jalfern.forge-qa 5174"
            "mini2 18000 QA_WAITING 1 com.jalfern.forge-qa-mini2 5179"
-           "studio 8000 UNCLAIMED 1 com.jalfern.forge-qa-studio 5176")
+           "studio 8000 UNCLAIMED 1 com.jalfern.forge-qa-studio 5176"
+           "gpu3090 18091 QA_WAITING 1 com.jalfern.forge-qa-3090 5180")
     # #1258: the builder-slot QA spill is superseded while slot b is loaded —
     # a free second builder is worth more than a QA item, and the whole-queue
     # rule reaches feedback through slot b anyway. Reverting the trial restores

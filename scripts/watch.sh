@@ -28,6 +28,10 @@
 #             The \. matters: mini2 is its own pane (#2280).
 #   QA·MINI·2 (#2280, model via the :18000 tunnel too) — the mini's second
 #             QA slot; naming node mini2., tap :8014, dev :5179.
+#   QA·GPU·3090 (#4821, model via the :18091 tunnel) — the 3090 box's
+#             idle-time QA node; naming node gpu3090., tap :8015, dev :5180.
+#             The row only exists while its launchd job is loaded (it may
+#             vanish any time — training owns that GPU).
 #   QA·STUDIO (Studio, model on :8000) — the second stream on the Studio
 #   WARDEN   — the newest warden tick log, a 6-row strip at the bottom.
 # The five lane rows share the column EVENLY — busy or idle, idle lanes no
@@ -409,7 +413,10 @@ LIVE_BODY=$WDIR/body-live.zsh;     live_pane   > "$LIVE_BODY"
 # QA·MINI·2 only while its launchd job is loaded (Jon parked mini2 2026-11-23:
 # one Inkling lane per mini). The warden evens NLANES rows, so the count follows.
 MINI2=0; launchctl print "gui/$(id -u)/com.jalfern.forge-qa-mini2" >/dev/null 2>&1 && MINI2=1
-NLANES=$(( 4 + MINI2 ))
+# QA·GPU·3090 the same way (#4821): only while its job is loaded — the 3090 is
+# an idle-time lane that may vanish any time training needs the box.
+GPU3090=0; launchctl print "gui/$(id -u)/com.jalfern.forge-qa-3090" >/dev/null 2>&1 && GPU3090=1
+NLANES=$(( 4 + MINI2 + GPU3090 ))
 
 # First pane: new-session can't use `pane`, so bake it and record it by hand.
 bake builder-a 'BUILDER·A' "$LANE_BODY" L='BUILDER·A' KL='BUILDER-A' PORT=8000 PROV=omlx FIT=$FITPATH \
@@ -434,6 +441,11 @@ if (( MINI2 )); then
 else
     STUDIO_ABOVE=qa-mini
 fi
+if (( GPU3090 )); then
+    ENVK=(L='QA·GPU·3090' KL='QA-GPU-3090' PORT=18091 PROV=gpu3090 FIT=$FITPATH P1='opencode run.*QA MASTER on node ' P2='gpu3090\.')
+    pane qa-gpu3090 'QA·GPU·3090' "$LANE_BODY" -v -l 66% -t "${PANEID[$STUDIO_ABOVE]}"
+    STUDIO_ABOVE=qa-gpu3090
+fi
 ENVK=(L='QA·STUDIO' KL='QA-STUDIO' PORT=8000 PROV=omlx FIT=$FITPATH P1='opencode run.*QA MASTER on node ' P2='studio\.')
 pane qa-studio 'QA·STUDIO' "$LANE_BODY" -v -l 50% -t "${PANEID[$STUDIO_ABOVE]}"
 ENVK=(PWLOG=$WDIR/pane.log FIT=$FITPATH NLANES=$NLANES)
@@ -441,6 +453,7 @@ pane warden 'WARDEN' "$WARDEN_BODY" -v -l 6 -t "${PANEID[qa-studio]}"
 set_title "${PANEID[builder-b]}" 'BUILDER·B'
 set_title "${PANEID[qa-mini]}" 'QA·MINI'
 (( MINI2 )) && set_title "${PANEID[qa-mini2]}" 'QA·MINI·2'
+(( GPU3090 )) && set_title "${PANEID[qa-gpu3090]}" 'QA·GPU·3090'
 set_title "${PANEID[qa-studio]}" 'QA·STUDIO'
 set_title "${PANEID[warden]}" 'WARDEN'
 
@@ -472,12 +485,17 @@ if (( LIVE )); then
         ENVK=(L='QA·MINI·2' KL='QA-MINI-2' LANE=mini2 TAPPORT=8014 FIT=$FITPATH)
         pane live-mini2 'QA·MINI·2 · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-mini2]}"
     fi
+    if (( GPU3090 )); then
+        ENVK=(L='QA·GPU·3090' KL='QA-GPU-3090' LANE=gpu3090 TAPPORT=8015 FIT=$FITPATH)
+        pane live-gpu3090 'QA·GPU·3090 · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-gpu3090]}"
+    fi
     ENVK=(L='QA·STUDIO' KL='QA-STUDIO' LANE=studio TAPPORT=8011 FIT=$FITPATH)
     pane live-studio 'QA·STUDIO · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-studio]}"
     set_title "${PANEID[live-builder]}" 'BUILDER·A · output'
     set_title "${PANEID[live-builderb]}" 'BUILDER·B · output'
     set_title "${PANEID[live-mini]}" 'QA·MINI · output'
     (( MINI2 )) && set_title "${PANEID[live-mini2]}" 'QA·MINI·2 · output'
+    (( GPU3090 )) && set_title "${PANEID[live-gpu3090]}" 'QA·GPU·3090 · output'
     set_title "${PANEID[live-studio]}" 'QA·STUDIO · output'
 fi
 

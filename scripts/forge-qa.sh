@@ -3,7 +3,7 @@
 # the forge. Every session runs here on the Studio; the node named is where
 # its model runs.
 #
-#   forge-qa.sh [--foreground] [mini|mini2|mbp|studio|builder]      (default: mini)
+#   forge-qa.sh [--foreground] [mini|mini2|mbp|studio|builder|gpu3090]      (default: mini)
 #
 #   mini    — Mac mini, omlxmini via the :18000 tunnel  (launchd: com.jalfern.forge-qa)
 #   mini2   — the mini's SECOND QA slot (#2280): same model stream, its own
@@ -16,6 +16,11 @@
 #             only when no game is queued or building. A game that arrives waits
 #             for this one item to finish, then builds (forge.sh and warden step 4
 #             both skip while it runs). (launchd: com.jalfern.forge-qa-builder)
+#   gpu3090 — the 3090 box (jonubuntubox) via the :18091 tunnel, idle-time only
+#             (#4821): its gate answers 503 "3090 busy" whenever training holds the
+#             GPU, and this script refuses to start a session then. The warden kicks
+#             it like any QA lane, but the planner never counts it as capacity —
+#             it may vanish mid-session.  (launchd: com.jalfern.forge-qa-3090)
 #
 # A lane's identity is its node name in the prompt ("QA MASTER on node <node>."),
 # so "is this lane busy?" is a pgrep on that, and lanes never block each other.
@@ -31,7 +36,7 @@ FG=0; NODE=mini
 for a in "$@"; do
     case "$a" in
         --foreground) FG=1 ;;
-        mini|mini2|mbp|studio|builder) NODE=$a ;;
+        mini|mini2|mbp|studio|builder|gpu3090) NODE=$a ;;
     esac
 done
 
@@ -56,6 +61,15 @@ case "$NODE" in
     studio)  MODEL="$STUDIO_MODEL"; PORT=8000; TAG="studio-";  DEV=5176 ;;
     builder) MODEL="$STUDIO_MODEL"; PORT=8000; TAG="builder-"; DEV=5177
              EXTRA=" You are in the builder's slot because no game is queued: do this one item, then exit." ;;
+    # #4821: the 3090 (jonubuntubox) as an idle-time QA node. OpenCode provider
+    # `gpu3090` talks to the box's gate (:18091 tunnel -> :8091), which answers
+    # 503 "3090 busy" while training holds the GPU — see the strict gate below.
+    # DEV is NOT the 5178 the issue suggests: slot b pins it (forge.sh, and the
+    # warden's kick_slot witness reads a driven :5178 as "slot b is live", which
+    # would starve the builder every time this lane drives a browser). 5180 is
+    # the first port no lane or check owns.
+    gpu3090) MODEL="gpu3090/qwen3.8-27b-lane"; PORT=18091; TAG="gpu3090-"; DEV=5180
+             EXTRA=" Node gpu3090: the 3090 box, idle-time only — training always wins the GPU. Your model's context is 40K, so keep reads lean (AGENTS rule 9): grep before reading, ranges over whole files, tail long output. Pick only an item you can finish in one short session. If the model server answers 503 \"3090 busy\", the GPU has been claimed: rewrite STATE.md honestly and exit cleanly right away — never retry the model or churn the issue." ;;
 esac
 # Jon 2026-11-23: the WORK a QA lane takes follows its MODEL, not its node. Every QA lane
 # (not the builder spill slot, not the browserless mbp) gets the art & fidelity rung when its
@@ -75,6 +89,11 @@ mkdir -p "$LOG_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$LOG_DIR/qa-$TAG$STAMP.log"
 ln -sf "$LOG" "$LOG_DIR/last-qa${TAG:+-${TAG%-}}.log"
+# Prune up-front, not at the tail: the early exits below (halt, unreachable,
+# #4821 gpu3090 gate) never reach the tail, and the 3090 lane self-ticks every
+# 15 min while training holds the GPU — a tail prune would let dead logs pile up
+# ~96/day on busy days. Same pattern, same keep-26 rule, every path runs it.
+ls -t "$LOG_DIR"/qa-${TAG}2*.log 2>/dev/null | tail -n +26 | xargs rm -f 2>/dev/null
 
 if pgrep -f "opencode run.*QA MASTER on node $NODE\\." >/dev/null; then
     echo "$(date): a QA session on $NODE is already running, skipping" >> "$LOG"
@@ -111,6 +130,18 @@ if ! curl -s -m 3 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then
     exit 0
 fi
 
+# #4821 strict gate (gpu3090 only): reachability is not enough for the 3090 —
+# its GPU gate forwards when idle and answers 503 "3090 busy" when training
+# holds the card; both are reachable. Require a 200 on /v1/models or exit
+# before the session exists: no session, no issue churn, training has the GPU.
+if [[ "$NODE" == gpu3090 ]]; then
+    GATE_CODE=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$PORT/v1/models" 2>/dev/null)
+    if [[ "$GATE_CODE" != 200 ]]; then
+        echo "$(date): 3090 gate closed (HTTP $GATE_CODE on :$PORT) — training has the GPU, gpu3090 QA stays asleep" >> "$LOG"
+        exit 0
+    fi
+fi
+
 # #1614 oMLX key rotation: tap providers hold their own copy of the key; a
 # rotated source makes them stale and kills the session at the first request.
 # Re-sync before the model routing below (merge = install: the lib comes from
@@ -141,6 +172,12 @@ elif [[ "$NODE" == mini2 ]]; then
     # #2280: own tap, same upstream (:18000) — the two mini lanes get separate
     # stream logs so watch's LIVE panes never mix their generations.
     JOB=com.jalfern.tap-mini2; TAPPROV=omlxtapmini2; TAPPORT=8014; SRC_PROV=omlxmini
+elif [[ "$NODE" == gpu3090 ]]; then
+    # #4821: own tap on the tunnel (:18091). The gate's 503 "3090 busy" rides
+    # through verbatim (tap.mjs forwards upstream status), so the session sees
+    # exactly what a direct call would. gpu3090 holds its own key — keysync's
+    # allow-list never touches it (the omlxtapmini2 precedent).
+    JOB=com.jalfern.tap-gpu3090; TAPPROV=gpu3090tap; TAPPORT=8015; SRC_PROV=gpu3090
 fi
 if [[ -n "$TAPPORT" ]]; then
     LA="$HOME/Library/LaunchAgents/$JOB.plist"
@@ -235,5 +272,4 @@ nohup /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LO
 BG=$!
 echo "$(date): kicked $NODE QA session pid=$BG log=$LOG" >> "$LOG"
 
-ls -t "$LOG_DIR"/qa-${TAG}2*.log 2>/dev/null | tail -n +26 | xargs rm -f 2>/dev/null
 exit 0
