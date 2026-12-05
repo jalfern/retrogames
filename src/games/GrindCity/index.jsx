@@ -1760,11 +1760,17 @@ const GrindCityGame = () => {
         // sees. The DEV hooks hand back the stamp, not a fresh live projection.
         // DEV-only stamping: production never pays for it.
         const RENDER_STAMP = { feet: null, rig: null, letters: null }
-        const projectFeet = () => {
+        // #3941 slice 111 — the heading arg: during a replay the RENDERED rider
+        // is replaySim while `sim` sits frozen in 'over' (rig.deck follows the
+        // animated actor, but the lateral half-width point must rotate about the
+        // ACTOR'S heading — the frozen live one would tilt the column off the
+        // drawn board). The stamp passes the actor; the hook's direct-call
+        // fallback keeps the live sim, which is the actor whenever no replay runs.
+        const projectFeet = (h = sim.heading) => {
             const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3()
             rig.deck.getWorldPosition(fa)
             fb.copy(fa); fb.y += 1.16
-            fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
+            fc.copy(fa); fc.x += -Math.sin(h) * 0.50; fc.z += Math.cos(h) * 0.50
             fa.project(camera); fb.project(camera); fc.project(camera)
             // #3941 slice 110 — horizon line for the audit: the action cam
             // flattens in air and the sky enters the leak window; distant sky
@@ -2719,7 +2725,7 @@ const GrindCityGame = () => {
             // walk, so these projections are pixel-true to the pixels the
             // readback will see (see RENDER_STAMP above).
             if (import.meta.env.DEV) {
-                RENDER_STAMP.feet = projectFeet()
+                RENDER_STAMP.feet = projectFeet(actor.heading)
                 RENDER_STAMP.rig = projectRigBody()
                 RENDER_STAMP.letters = projectLetters()
             }
@@ -3112,6 +3118,12 @@ const GrindCityGame = () => {
                 // can claim it. The motion audit has no business measuring it.
                 // DEV-only; production runs always keep their ghost.
                 auditNoGhost: () => { ghostSim = null; ghostRig.g.visible = false },
+                // #3941 slice 111 — REPLAY view for the kicker-cam audit leg: the
+                // actor the replay is drawing (replaySim) in stateOf() shape, so a
+                // drive leg can gate on the replayed air/airGrab/heading at the
+                // replay cam (mode 'replay': back 3.4, side 0.9, lead 2.2). null
+                // when no replay runs. DEV-only.
+                replayView: () => (replayMode && replaySim ? stateOf(replaySim) : null),
                 // #4327 — live pop-arm toggle for grindposedrive's A/B leg; call
                 // with no argument to read which arm the pixel recorder is on.
                 windpop: (v) => (v === undefined ? posePop() : setPosePop(v)),
