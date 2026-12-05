@@ -453,5 +453,34 @@ console.log('tier picker (#4971) — thumb-reachable ladder select')
         'the rung rides into every start — rematches keep the phone pick')
 }
 
+console.log('tier-chip juice (#4979) — tick, memory, rung tag, keyboard parity')
+{
+    const src = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/index.jsx', import.meta.url)), 'utf8')
+    // 1. the cycle tick climbs with the rung (selection is never silent)
+    ok(/TIER_TICK_HZ\s*=\s*\{\s*easy:\s*392,\s*normal:\s*523,\s*hard:\s*659/.test(src),
+        'the cycle tick maps EASY/NORMAL/HARD to a climbing G4/C5/E5')
+    ok(/playTone\(TIER_TICK_HZ\[tierRef\.current\]/.test(src),
+        'cycling the rung fires the climb tick on the landed rung')
+    // 2. the pick is remembered across reloads (arcade cabinets remember)
+    ok(/TIER_KEY\s*=\s*'blobbattle\.tier'/.test(src), 'the rung persists under blobbattle.tier')
+    ok(/localStorage\.getItem\(TIER_KEY\)/.test(src) && /localStorage\.setItem\(TIER_KEY/.test(src),
+        'the remembered rung is read on load and written on every pick')
+    ok(/TIER_ORDER\.includes\(v\)/.test(src), 'a corrupt/foreign stored rung is rejected, never trusted')
+    // 3. the in-match rung tag: centre column, cpu + play only, never over wells
+    ok(/const tag = 'CPU ' \+ \(tierRef\.current/.test(src),
+        'the picked rung is confirmed in-match near ROUND')
+    ok(/mode === 'cpu' && screenRef\.current === 'play'/.test(src),
+        'the rung tag rides cpu mode on the play screen only (attract stays clean)')
+    // 4. keyboard parity on the focused chip + the start-gesture guard
+    ok(/tabIndex=\{0\}/.test(src) && /data-tier-chip/.test(src),
+        'the chip is focusable and tagged for the start-gesture guard')
+    ok(/onKeyDown/.test(src) && /e\.code === 'NumpadEnter' \|\| e\.code === 'Space'/.test(src),
+        'a focused chip cycles on Enter/Space (keyboard parity)')
+    ok(/e\.target\.closest\('\[data-tier-chip\]'\)/.test(src),
+        'the global start gesture yields Enter/Space to the focused chip (no double-start)')
+    // the press pop — the tap feels physical
+    ok(/scale-110/.test(src) && /setPressed\(true\)/.test(src), 'a cycle pops the chip (press feedback)')
+}
+
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
