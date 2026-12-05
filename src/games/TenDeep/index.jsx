@@ -1321,9 +1321,15 @@ const TenDeepGame = () => {
             if (root) {
                 const hr = holder.getBoundingClientRect()
                 if (hr.width) {
+                    // #4862: the automap rides the canvas too — pinned to the
+                    // letterbox's bottom edge, lifted by the party strip's
+                    // height (the strip band is the canvas's bottom 24 logical
+                    // rows) so it never sits on top of the six name panels.
+                    const stripPx = Math.round(hr.height * 24 / H)
                     root.style.setProperty('--dt-left', `${Math.round(hr.left + 12)}px`)
                     root.style.setProperty('--dt-right', `${Math.round(window.innerWidth - hr.right + 12)}px`)
                     root.style.setProperty('--dt-top', `${Math.round(hr.top + 8)}px`)
+                    root.style.setProperty('--dt-bottom', `${Math.round(window.innerHeight - hr.bottom + stripPx + 10)}px`)
                 }
             }
             if (R && glWasOn) R.resize()
@@ -1565,8 +1571,8 @@ const TenDeepGame = () => {
         <div ref={rootRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
             <canvas ref={mapRef} data-deep-map="1" width={134} height={114}
-                className="absolute bottom-3 left-3 border border-indigo-500/40 bg-black/80 rounded opacity-90 pointer-events-none"
-                style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px' }} />
+                className="absolute border border-indigo-500/40 bg-black/80 rounded opacity-90 pointer-events-none"
+                style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px', left: 'var(--dt-left, 0.75rem)', bottom: 'var(--dt-bottom, 0.75rem)' }} />
 
             <div style={{ zIndex: 2 }} className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
