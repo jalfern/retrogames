@@ -1259,8 +1259,10 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     const wind = (p) => p && gs.tick - p.backAt < 90 && gs.tick % 12 < 6
     label(ctx, '1UP', 78, 6, wind(gs.billy) ? '#ffffff' : '#ff5a52', 1)
     label(ctx, String(gs.score).padStart(6, '0'), 102, 6, '#fff', 1)
-    label(ctx, 'HI', 150, 6, '#ffd98a', 1)
-    label(ctx, String(Math.max(gs.hi, gs.score)).padStart(6, '0'), 166, 6, '#fff', 1)
+    // gap law: the HI cell keeps ~10px clear of the 2P tag (#4837 QA art pass) —
+    // the old 150/166 placement butted the two cells together and read as one string
+    label(ctx, 'HI', 142, 6, '#ffd98a', 1)
+    label(ctx, String(Math.max(gs.hi, gs.score)).padStart(6, '0'), 157, 6, '#fff', 1)
     // #2899 right-corner clearance law: the app chrome pins PAUSE at the
     // viewport's top-right, and at mid-size windows (1280x800 and narrower)
     // the letterboxed canvas is flush with that corner — the button covers the
@@ -1280,9 +1282,11 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
         // #2833: the tiny blue 2P tag — 12px of chrome in the gap between
         // the HI score and the band column; it clears the weapon label zone
         // (x=78, y=11) by a street. #2899: one px left, so the tag's drop
-        // shadow never touches the 1P column's first band. #2889 item 2: it
-        // also blinks white on the relief clock — the freed grip flashes in
-        // the corner while Jimmy still holds his arms up on the street.
+        // shadow never touches the 1P column's first band. #4837: the HI
+        // cell slid left so the tag's gap is 10px, not a 1px toe-touch.
+        // #2889 item 2: it also blinks white on the relief clock — the freed
+        // grip flashes in the corner while Jimmy still holds his arms up on
+        // the street.
         label(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
         // #2863 discoverability: the cabinet greets a waking slot 2 the way
         // the arcade greeted a second player — while a friend's pad or linked
