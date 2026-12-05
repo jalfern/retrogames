@@ -471,6 +471,41 @@ try {
       true, `tries=${fig.tries} score=${fig.score} baseline=${fig.base}`)
   }
 
+  // ── #4954: the troll's breath, typed by a hand ────────────────────────────
+  // The twelve-command route pinned by zorkstatuscheck, typed into the real
+  // field on the real glass: arriving at The Troll Room must log the breath,
+  // and the anchor must hold the room. ZORK I monsters move when you do — an
+  // absent troll is honest silence (the presence gate), so the drive reboots
+  // and re-walks up to four times: the route is the proof, the troll being
+  // home is a coin the ROM flips.
+  await page.goto(URL, { waitUntil: 'load', timeout: 60000 })
+  await until(() => page.evaluate(() => !!window.__zorkTest?.ready?.()), 60000)
+  await until(() => page.evaluate(() => window.__zorkTest.state().inputEnabled), 60000)
+  const typeCmd = async (cmd) => {
+    const before = await page.evaluate(() => window.__zorkTest.state().exchanges)
+    await page.click('input[type=text]')
+    await page.keyboard.type(cmd)
+    await page.keyboard.press('Enter')
+    return until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, before), 30000)
+  }
+  let trollLog = []
+  let trollAnchor = []
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) { await typeCmd('restart'); await typeCmd('y') }
+    let ok = true
+    for (const cmd of ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']) {
+      ok = await typeCmd(cmd) && ok
+    }
+    r.check(`#4954 browser: troll walk ${attempt + 1} completed`, ok, 'no exchange within 30 s')
+    const st = await page.evaluate(() => window.__zorkTest.storySfx())
+    trollLog = (st.log || []).map((e) => e.id)
+    trollAnchor = (st.anchor && st.anchor.steady) || []
+    if (trollLog[trollLog.length - 1] === 'troll') break
+  }
+  r.check('#4954 browser: typing into The Troll Room answers the breath — the anchor holds the room',
+    trollLog[trollLog.length - 1] === 'troll' && trollAnchor.includes('troll:the troll room'),
+    `log=${trollLog.join(',')} anchor=${JSON.stringify(trollAnchor)}`)
+
   r.check('no page errors across the whole session', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
   r.check('session survived', false, e.message)
