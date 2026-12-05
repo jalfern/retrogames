@@ -176,25 +176,93 @@ const texFrom = (w, h, paint) => {
     return t
 }
 
+const rgba = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
+// A tiny deterministic hash for the texture's pseudo-random placement —
+// same seed, same sky: replays and fresh tabs see the same field.
+const groundRand = (i, j) => {
+    let h = (i * 374761393 + j * 668265263) | 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+// Soft-edged organic blotch — one radial-gradient blob, drawn 9x so it tiles.
+const drawBlob = (x, cx, cy, rx, ry, col, alpha) => {
+    for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+        const px = cx + dx, py = cy + dy
+        x.save()
+        x.translate(px, py)
+        x.scale(1, ry / rx)
+        const g = x.createRadialGradient(0, 0, 2, 0, 0, rx)
+        g.addColorStop(0, rgba(col, alpha))
+        g.addColorStop(0.55, rgba(col, alpha * 0.62))
+        g.addColorStop(1, rgba(col, 0))
+        x.fillStyle = g
+        x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill()
+        x.restore()
+    }
+}
+
+// The ground: soft-edged banding, organic blotches, fine grain and dirt
+// roads — no more hard-edged fillRect carpet (docs/ART.md: ground has grain).
 const groundTex = () => texFrom(512, 512, (x, w) => {
-    x.fillStyle = '#5a6e3a'; x.fillRect(0, 0, w, w)
-    for (let i = 0; i < 90; i++) {
-        const px = (i * 173) % w, py = (i * 271) % w
-        const s = 26 + ((i * 37) % 70)
-        x.fillStyle = ['#66794a', '#7d8a4e', '#4d5e33', '#8a7b52', '#5d7040'][i % 5]
-        x.fillRect(px, py, s, s * 0.66)
-        x.strokeStyle = 'rgba(40,50,25,0.5)'
-        x.strokeRect(px, py, s, s * 0.66)
+    // Base — loam that reads as fields from the air, not a flat fill.
+    const base = x.createLinearGradient(0, 0, 0, w)
+    base.addColorStop(0, '#556b39')
+    base.addColorStop(0.5, '#5d713f')
+    base.addColorStop(1, '#4c5c32')
+    x.fillStyle = base
+    x.fillRect(0, 0, w, w)
+
+    // Large bands — soft-edged ellipses of olive, meadow and dirt, wrapped so
+    // the tile repeats without seams.
+    const bands = [
+        [126, 88, 212, 86, '#6e804c', 0.55],
+        [388, 256, 222, 96, '#495b2e', 0.50],
+        [94, 418, 176, 80, '#8a7b52', 0.45],
+        [408, 96, 168, 74, '#3e4f2b', 0.42],
+        [252, 348, 196, 118, '#6f8148', 0.38],
+        [258, 168, 240, 62, '#546a38', 0.42],
+    ]
+    for (const [bx, by, brx, bry, col, a] of bands) drawBlob(x, bx, by, brx, bry, col, a)
+
+    // Medium-grain blotches — organic farm-field variation, scattered deterministically.
+    for (let i = 0; i < 46; i++) {
+        const bx = groundRand(i, 7) * w, by = groundRand(i, 17) * w
+        const brx = 24 + groundRand(i, 29) * 56
+        const bry = brx * (0.45 + groundRand(i, 41) * 0.5)
+        const palette = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148']
+        drawBlob(x, bx, by, brx, bry, palette[i % palette.length], 0.28 + groundRand(i, 53) * 0.28)
     }
-    x.strokeStyle = '#3d4a2c'; x.lineWidth = 5
-    x.beginPath(); x.moveTo(30, 500); x.quadraticCurveTo(200, 300, 180, 120); x.stroke()
-    x.strokeStyle = '#6b7d8a'; x.lineWidth = 9
-    x.beginPath(); x.moveTo(512, 210); x.quadraticCurveTo(330, 260, 300, 420); x.stroke()
-    x.strokeStyle = 'rgba(30,36,20,0.7)'; x.lineWidth = 2
-    for (let i = 0; i < 10; i++) {
-        x.beginPath(); x.moveTo(60 + i * 42, 40 + (i % 3) * 90)
-        x.lineTo(120 + i * 40, 150 + (i % 2) * 130); x.stroke()
+
+    // Fine grain — dense stipple, wrapped, darker and lighter tones at low alpha.
+    for (let i = 0; i < 2400; i++) {
+        const px = groundRand(i, 61) * w, py = groundRand(i, 77) * w
+        const s = 1 + groundRand(i, 89) * 1.4
+        const light = groundRand(i, 101) > 0.5
+        x.fillStyle = light ? 'rgba(126,146,84,0.16)' : 'rgba(30,40,20,0.18)'
+        for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
+            x.fillRect(px + dx, py + dy, s, s)
+        }
     }
+
+    // Roads — dirt tracks with soft edges and a faint lighter center line.
+    const road = (points) => {
+        for (const dx of [-w, 0, w]) {
+            x.lineCap = 'round'
+            x.beginPath()
+            x.moveTo(points[0][0] + dx, points[0][1])
+            x.quadraticCurveTo(points[1][0] + dx, points[1][1], points[2][0] + dx, points[2][1])
+            x.strokeStyle = 'rgba(58,64,38,0.42)'; x.lineWidth = 16; x.stroke()
+            x.strokeStyle = 'rgba(122,106,72,0.88)'; x.lineWidth = 8; x.stroke()
+            x.strokeStyle = 'rgba(214,204,170,0.30)'; x.lineWidth = 2.4; x.stroke()
+        }
+    }
+    road([[30, 500], [200, 300], [180, 120]])
+    road([[512, 210], [330, 260], [300, 420]])
 })
 
 const cloudTex = () => texFrom(128, 128, (x, w) => {
