@@ -2550,10 +2550,12 @@ const PitfallGame = () => {
                 },
                 // DEV-only: stand Harry at an absolute x on the surface floor
                 // (#4964 hint-zone gates: the ladder-grab distance law is the
-                // thing under test, not the walk that gets there).
-                warpTo: (x) => {
+                // thing under test, not the walk that gets there). The optional
+                // y stands him on the cavern floor instead, where the
+                // quick-climb's own reach law lives.
+                warpTo: (x, y) => {
                     player.x = x
-                    player.y = GROUND_Y
+                    player.y = y === undefined ? GROUND_Y : y
                     player.vx = 0; player.vy = 0
                     player.onGround = true; player.state = 'idle'
                     player.onLadder = false

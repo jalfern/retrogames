@@ -288,6 +288,20 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('#4964 inside the grab range no invitation is needed (dx=10)',
         hz.inside.length === 0, JSON.stringify(hz.inside))
 
+    // the cavern branch of the reach law: the quick-climb grabs from the cave
+    // floor only, so its light lives there too — and only there.
+    const cav = await page.evaluate(() => {
+        window.__pitfallTest.enterCavern()
+        const y0 = window.__game.state().y
+        const at = (x) => { window.__pitfallTest.warpTo(x, y0); window.__game.step({}); return window.__game.state().ladderHints }
+        return { near: at(150), far: at(180) }
+    })
+    r.check('#4964 the quick-climb invites from the cave floor (dx=20 lights the column)',
+        cav.near.includes('quickclimb@130'), JSON.stringify(cav.near))
+    r.check('#4964 the quick-climb stays silent beyond the reach (dx=50)',
+        cav.far.length === 0, JSON.stringify(cav.far))
+    await page.evaluate(() => window.__game.reset(0))
+
     // source law: the light covers every ladder kind, and both exit signs read
     // at the HUD's size language (the old 10px was a 6px speck in playtests).
     const src = readFileSync(GAME_FILE, 'utf8')
