@@ -50,6 +50,31 @@ const hz2 = await hudScan()
 r.check('the attract HUD is live — the demo clock repaints the band',
     hz2.mode === 'attract' && hz2.hash !== hz.hash && hz2.text > 40, JSON.stringify({ a: hz.hash, b: hz2.hash, text: hz2.text }))
 
+// ---- background depth pass (#4884) ----
+// Painter proof in pixels: the starfield used to seed `% 100`, so every star
+// lived in the top band and the void under the course was a dead gradient. The
+// field now spans the whole sky, so in attract (race 0 = mint/pink checker,
+// the only palette whose tiles cannot fake a star) the BOTTOM rows must carry
+// twinkling stars: bluish-white pixels — all channels > 170, b > r + 4,
+// b >= g. No course color, rim stroke, steelie/marble gloss or attract glyph
+// produces that signature (pink/mint fail b > r + 4, sand fails b > 170,
+// white glyphs tie b == r, slate is too dark). Mutant: re-seed stars `% 100`
+// and the count below drops to 0 — this gate goes red alone.
+const starScan = () => page.evaluate(() => {
+    const c = document.querySelector('canvas')
+    const g = c.getContext('2d')
+    const d = g.getImageData(0, 256, c.width, c.height - 256).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) {
+        const rr = d[i], gg = d[i + 1], bb = d[i + 2]
+        if (rr > 170 && gg > 170 && bb > 170 && bb > rr + 4 && bb >= gg) n++
+    }
+    return n
+})
+let sn = await starScan()
+for (let i = 0; i < 5 && sn < 4; i++) { await settle(400); sn = await starScan() }
+r.check('attract starfield reaches the void — twinkling stars in rows 256+ (#4884)', sn >= 4, `star pixels ${sn}`)
+
 // ---- attract lanes never collide (#4402) ----
 // The hint used to ride top:72% while the WATCH pill rode bottom:24%, so on the
 // 4:3 canvas the pill wrote through `Y — WATCH THE PROVEN ROUTE` (ART.md rule 6:
