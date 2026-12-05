@@ -165,6 +165,29 @@ try {
   r.check('Zork boots in the browser', booted, errors.slice(0, 1).join(' | '))
   await until(() => page.evaluate(() => window.__zorkTest.state().inputEnabled), 60000)
 
+  // ── #4889 item 2: the glass ────────────────────────────────────────────────
+  // The scanlines only darken LIT phosphor, so an unlit tube face used to read
+  // as a flat void at d1. The mask/grain + room sheen layers are what make the
+  // black field glass instead of a rectangle; they must exist, carry gradients,
+  // and stay out of the pointer path. Named mutant: delete either layer -> this
+  // pin falls alone.
+  const glass = await page.evaluate(() => {
+    const mask = document.querySelector('[data-crt=mask]')
+    const sheen = document.querySelector('[data-crt=sheen]')
+    if (!mask || !sheen) return null
+    const ms = getComputedStyle(mask)
+    const ss = getComputedStyle(sheen)
+    return {
+      maskRepeat: /repeating-linear-gradient/.test(ms.backgroundImage),
+      maskPE: ms.pointerEvents,
+      sheenGrad: /linear-gradient/.test(ss.backgroundImage),
+      sheenPE: ss.pointerEvents,
+    }
+  })
+  r.check('the tube face is glass, not a void (phosphor mask + room sheen)',
+    !!glass && glass.maskRepeat && glass.maskPE === 'none' && glass.sheenGrad && glass.sheenPE === 'none',
+    glass ? `mask=${glass.maskRepeat}/${glass.maskPE} sheen=${glass.sheenGrad}/${glass.sheenPE}` : 'mask/sheen layer missing')
+
   // ── #2876 first-time player pass ─────────────────────────────────────────────
   // A newcomer reads only the screen. Each check below matches a reported
   // failure: a doubled prompt per turn (story ">" plus echo), the live caret

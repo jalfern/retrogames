@@ -832,7 +832,16 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             invisible. Honest pitch now: 1 dark line per 3 at 0.38 (black stays
             black, green phosphor stripes like a real mask), the field rolls one
             pitch per loop, and a faint green wash breathes — a period tube is
-            never pixel-still. Overlays stay pointer-events-none; motion-safe. */}
+            never pixel-still. Overlays stay pointer-events-none; motion-safe.
+            #4889 item 2 (the glass): the scanlines only darken LIT phosphor, so
+            the unlit face was a flat void at d1 — no mask, no grain, no room.
+            A real tube's face is physical: its mask/spot grain catches ambient
+            light where the beam is off, and the curved glass takes a soft sheen
+            off the room. Two more static layers (phosphor-tinted, so the amber
+            tube rides the same law) and the centre haze lifted 0.028 -> 0.05 so
+            the beam glow registers. Still CSS, still original, still
+            pointer-events-none; the mask does not roll — the beam moves, the
+            glass does not. */}
         <div className="absolute inset-0 pointer-events-none motion-safe:animate-[z-crt-roll_4s_linear_infinite]"
              style={{
                background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.38) 0px, rgba(0,0,0,0.38) 1px, transparent 1px, transparent 3px)'
@@ -841,7 +850,18 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
              style={{ background: `rgba(${ph.rgb},0.035)` }} />
         <div className="absolute inset-0 pointer-events-none"
              style={{
-               background: `radial-gradient(ellipse at 50% 50%, rgba(${ph.rgb},0.028) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)`
+               background: `radial-gradient(ellipse at 50% 50%, rgba(${ph.rgb},0.05) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)`
+             }} />
+        {/* #4889 item 2: the phosphor mask/grain — two 1-per-3 stripe families
+            crossed at the phosphor's own colour, static (the mask is the glass,
+            not the beam), and the room sheen off the top of the curved glass. */}
+        <div data-crt="mask" className="absolute inset-0 pointer-events-none"
+             style={{
+               background: `repeating-linear-gradient(90deg, rgba(${ph.rgb},0.05) 0px, rgba(${ph.rgb},0.05) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(0deg, rgba(${ph.rgb},0.03) 0px, rgba(${ph.rgb},0.03) 1px, transparent 1px, transparent 3px)`
+             }} />
+        <div data-crt="sheen" className="absolute inset-0 pointer-events-none"
+             style={{
+               background: 'linear-gradient(178deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.014) 11%, transparent 28%)'
              }} />
 
         {paused && game && <PauseOverlay game={game} onResume={handleResume} />}
