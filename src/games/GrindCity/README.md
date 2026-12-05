@@ -6159,3 +6159,54 @@ keys, a seeded-wreckage flight boards its whisper and beats mid-flight
 landing consumed, zero page errors. Prove-red: `drivestall` / `driveflip` /
 `drivefree` / `drivebeat` in the `RULES` roster; slice-99's clock-keeper law
 now counts FIVE commitDwell exits (the fifth is the driven landing).
+
+## #3941 slice 105 — the whole whisper doctrine, driven live (O14–O18)
+
+Slice 104 shipped the whisper on the recap flight and legislated the five-path
+flow in node; only one path (crane-says) had a live leg. This slice drives the
+rest in real Chrome through the closed loop lock — game code rides untouched,
+the harness gains the doctrine's bite (`npm run grindoverdrive`, 18/18):
+
+- **O14 skip before the beat → the card inherits.** Real Space lands the flight
+  mid-ascent (`said=false`); the hand-back at finishOver's head seats the names
+  and the card's `wreckage-flash` speaks them — read as DOM, what the player
+  actually sees, not just the state swap.
+- **O15 skip mid-beat → nobody repeats it.** Space inside the beat window with
+  the apology still due: amnesia line present, wreckage withheld — a beat begun
+  counts as spoken; glimpsed names never print twice.
+- **O16 the second door.** A run-start kill (the contract's `start()` while the
+  crane owns the screen) hands the whisper back with NO card between, and the
+  next replay-worthy flight re-boards the SAME string — the beat fires
+  mid-flight again and landing consumes it. Handed-back names are never lost.
+  (Echoes compare as strings: a mid-air skip banks partial dwells, so stop
+  clocks may drift; the NAMES are the doctrine, not the seconds.)
+- **O17 consumed → no phantom beat.** On the same page after the crane has
+  spoken, the next flight arms empty (`echo=''`), `said` flips only at landing,
+  and both voices stay silent — the beat rides only while a whisper rides.
+- **O18 flightless first card.** Slice 104's honest gap closed live: salvage +
+  a one-letter run (no replay line, no flight) — the card mourns AND names on
+  the slice-102 path, first voice home.
+
+Prove-red: nulling the finishOver-head hand-back guard flips O14 red alone —
+O16 (the other door) correctly stays green; each leg has its own teeth.
+
+## Shadow-crawl motion audit (`npm run shadowcrawl`) — telemetry, honest gap
+
+#4659's gap said shadow edge crawl was judged from stills only. This tool
+audits IN MOTION at the risk tier (`?lite=1`: dpr 1, MSAA off, 512 map): run
+straight downhill, align each drawn frame pair by the horizontal shift that
+minimizes the residual (ground flow), split that residual by darkness, and
+track the shadow-area share frame to frame.
+
+Measured at the desk (several runs): darkRes 15–18 vs lightRes 1.2–2.2
+(ratio 8–12), area wobble ~0.03. Verdict: **not a usable crawl reading** —
+the dark channel is dominated by the rider's own silhouette, which the camera
+spring bobs vertically every frame, and translation alignment reads that bob as
+change. A clean verdict needs a projected-feet hook (rider screen position to
+mask or lock onto). Shipped as advisory measurement with data-quality laws
+(n≥40 cruise-aligned pairs, zero page errors); the numbers are the record.
+
+Honest gaps left: the crawl verdict still needs the projected-feet hook (the
+tool is ready the day the hook lands); the whisper legs drive ONE salvage
+pairing (habits+dwells corpses) — three-name `+N` whispers ride the same code
+but drive only the two-name page.

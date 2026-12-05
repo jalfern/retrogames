@@ -428,6 +428,7 @@
     "foxcheck": "node scripts/foxcheck.mjs",
     "grindcheck": "node scripts/grindcheck.mjs",
     "grindoverdrive": "node scripts/grindoverdrive.mjs",
+    "shadowcrawl": "node scripts/shadowcrawl.mjs",
     "grindperf": "node scripts/grindperf.mjs",
     "grindstagesc": "node scripts/grindstagesc.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
