@@ -28,6 +28,11 @@
 
 // The signatures, in firing order. Each names prose the shipped tales actually
 // print — zorkstatuscheck drives the real ROM and proves each one.
+// A steady law fires on ARRIVAL — the turn the prose first appears — and stays
+// silent while the state persists; `key` (optional) anchors the steady state
+// on more than the law's own id, so two states of the same kind (the red / blue
+// / white mist rooms) each answer once. Leaving the state and walking back in
+// is a new arrival: the law answers again.
 export const STORY_SFX_LAWS = [
   // "The trap door crashes shut, and you hear someone barring it." (Zork I,
   // the cellar trap door) — a wooden crash with a thud underneath.
@@ -39,13 +44,24 @@ export const STORY_SFX_LAWS = [
   // "A hollow voice says \"Fool.\"" — the refused-teleport answer (plugh,
   // xyzzy and their cousins), an open hollow fifth, slow and breathy.
   { id: 'hollow', test: /a hollow voice says/i, steady: false },
+  // "You are inside a huge crystalline sphere filled with thin <colour> mist."
+  // — the afterlife of ZORK II (#4911): death drops you into the Room of Red
+  // Mist, and the mist colour-shifts as you walk west — red → blue → white.
+  // The key is the mist colour, so each new room answers on arrival (the
+  // hollow voice's semantics, one room at a time) and a re-look in the same
+  // room stays silent.
+  { id: 'mist', test: /crystalline sphere filled with thin (\w+) mist/i, steady: true, key: m => m[1].toLowerCase() },
 ]
 
 export function createStorySfx() {
-  // Steady laws that matched the PREVIOUS prompt's reply. A steady law fires
+  // Steady laws anchored on the PREVIOUS prompt's reply. A steady law fires
   // on arrival only: it matched last turn and matches again this turn → the
-  // state persists → silence. Transient laws ignore this anchor entirely.
+  // state persists → silence. The anchor is `id` for a plain steady law, or
+  // `id:key` for a colour-keyed one — so two mist rooms (red, blue, white)
+  // stay separate arrivals while one room re-looked is silent. Transient laws
+  // ignore this anchor entirely.
   let prevSteady = new Set()
+  const anchor = (law, m) => `${law.id}:${law.key ? law.key(m) : ''}`
   return {
     // Called once per PROMPT with the reply that just finished printing.
     // Returns the ids of the laws that must sound, in firing order.
@@ -54,10 +70,12 @@ export function createStorySfx() {
       const fired = []
       const nowSteady = new Set()
       for (const law of STORY_SFX_LAWS) {
-        if (!law.test.test(text)) continue
+        const m = law.test.exec(text)
+        if (!m) continue
         if (law.steady) {
-          nowSteady.add(law.id)
-          if (prevSteady.has(law.id)) continue // steady state — already answered
+          const a = anchor(law, m)
+          nowSteady.add(a)
+          if (prevSteady.has(a)) continue // steady state — already answered
         }
         fired.push(law.id)
       }

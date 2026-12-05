@@ -78,6 +78,13 @@ function playStorySfx(id) {
   } else if (id === 'crash') {
     audioController.playNoise(0.32, 0.12)
     audioController.playTone(58, 0.45, 'sine', 0.09, 0.02)
+  } else if (id === 'mist') {
+    // The afterlife (#4911): a slow minor-third swell at mid-low register,
+    // with a thin crystalline shimmer creeping above it — a crystal room
+    // answering the mist, not the dread.
+    audioController.playTone(196, 2.0, 'sine', 0.045)
+    audioController.playTone(246.94, 2.0, 'sine', 0.03, 0.08)
+    audioController.playSweep(1174.66, 1567.98, 1.6, 'sine', 0.012)
   }
 }
 

@@ -52,7 +52,7 @@ ONE emit choke point, so screen, law and checks all read the same number.
 ## The soundscape laws (#4889 item 1)
 
 The chime answered a NUMBER; `storySfx.js` answers the story's own PROSE at the
-same prompt boundary. Three laws, each proven against the shipped zork1.z3:
+same prompt boundary. Four laws, each proven against the shipped ROM:
 
 - `hollow` (transient) — "A hollow voice says 'Fool.'": an open hollow fifth,
   slow and breathy. Answers every time the story says it (plugh twice, twice).
@@ -63,19 +63,29 @@ same prompt boundary. Three laws, each proven against the shipped zork1.z3:
   turn in the dark, so the law answers on ARRIVAL only — the cellar drop (the
   eight-command route window → kitchen → rug → trap door → down) dreads once,
   and lingering looks stay silent until you leave the dark and walk back in.
+- `mist` (steady, colour-keyed) — "You are inside a huge crystalline sphere
+  filled with thin red mist…" (the afterlife of ZORK II, #4911): a slow
+  minor-third swell at mid-low register with a thin crystalline shimmer.
+  Death drops you into the Room of Red Mist, and the mist colour-shifts as
+  you walk west (red → blue → white) — so the law anchors on the mist COLOUR,
+  not the law id, and each new room answers on arrival while a re-look in the
+  same room stays silent. Driven against the shipped zork2.z3 through the real
+  adapter (the same deterministic ravine death the chime section pins).
 
-A typed `restart`/`restore` re-anchors both laws (the chime's belt-and-braces):
+A typed `restart`/`restore` re-anchors all four laws (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
 Red proofs: dead the grue signature → the drop pin falls alone; steady laws
 fire every time → the two dark-look pins fall alone; hollow marked steady →
-the second-Fool pin falls alone.
+the second-Fool pin falls alone; dead the mist signature → the three
+colour-arrival pins fall; anchor keyed on the law id only → the blue and
+white arrival pins fall.
 
 ## Verify
 
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws (53 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law (79 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -96,11 +106,15 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   event; the fuzz's 0→1 attributed to that entrance does not reproduce, so
   the +1 lives in a deeper random-walk event and its route is still unknown.
   zork2's first positive route is unpinned as well.
-- No other story audio beyond the three #4889 laws: the troll's breathing, the
+- No other story audio beyond the four laws above: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
   so their laws are unwritten. The droplet-hum of the cellar and the battery
   room's hum want a per-room ambient law, not a prose law.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
+- The `mist` law covers the crystal-sphere rooms (red → blue → white) but
+  not the afterlife prose beyond the sphere — the corridor of black mist and
+  the face materializing in it get no sound yet (they are prose states, not
+  colour states, and the face is the tale's own beat).
 - The save story is honest now (#4889 item 4): ifvms never calls
   `fileref_create_by_name`, so `SAVE` — bare or with an argument — rides ONE
   slot per title (`zork-i-save` in localStorage for ZORK I), and the bare-save
