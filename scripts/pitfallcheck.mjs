@@ -17,7 +17,10 @@
 //     honest: same script twice → same hash;
 //   * any key OUT OF THE ATTRACT starts a fresh run, not the demo's mid-run
 //     (#4964: the AI's Harry is underground with the clock burning — joining
-//     him is not starting; every run drops new on screen 0, on the surface).
+//     him is not starting; every run drops new on screen 0, on the surface);
+//   * every score drain is SEEN (#4964: the readout flashes and the deduction
+//     floats where the loss happened — a raw clamp site is a silent drain, and
+//     the source gate keeps drainScore the one path).
 //
 // `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
@@ -210,6 +213,31 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         s2.screen === 0 && s2.y === 450 && s2.score === 2000 && s2.tick >= 120,
         JSON.stringify({ s: s2.screen, y: s2.y, sc: s2.score, t: s2.tick }))
     await page3.close()
+}
+
+{ // #4964 — the score drain is visible: the readout flashes and the deduction
+    // floats where the loss happened, then both expire. The DEV lever pulls
+    // the real drainScore path; the source gate keeps that path single.
+    const d = await page.evaluate(() => {
+        window.__game.reset(0)
+        const before = window.__game.state().score
+        const r = window.__pitfallTest.drain(100)
+        return { before, r }
+    })
+    r.check('#4964 a drain pulls the score, flashes the readout, floats the deduction',
+        d.r.score === d.before - 100 && d.r.flash > 0 && d.r.pops >= 1, JSON.stringify(d))
+    const exp = await page.evaluate(() => {
+        for (let i = 0; i < 60; i++) window.__game.step({})
+        const s = window.__game.state()
+        return { flash: s.drainFlash, pops: s.pops, score: s.score }
+    })
+    r.check('#4964 the drain feedback expires (flash and pops decay to nothing)',
+        exp.flash === 0 && exp.pops === 0 && exp.score === d.r.score, JSON.stringify(exp))
+    // the one drain path: no silent raw `score = Math.max(0, score - n)` sites
+    // (drainScore's own clamp uses a different form on purpose — #4964).
+    const src = readFileSync(GAME_FILE, 'utf8')
+    const raw = (src.match(/score = Math\.max\(0, score -/g) || []).length + (src.match(/score -=/g) || []).length
+    r.check('#4964 no silent drains: every score loss routes through drainScore', raw === 0, `${raw} raw drain site(s)`)
 }
 
 { // real keypress after the win restarts a clean run (human path, real event)

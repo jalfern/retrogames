@@ -69,6 +69,8 @@ const PitfallGame = () => {
         let roomType = 'ground'
         let gameTime = 0
         let score = 2000
+        let scoreFlash = 0 // #4964 — ticks the score readout flashes after a drain
+        let scorePops = [] // #4964 — floating "-N" deductions where the loss happened
         let timeLeft = 20 * 60
         let lives = 3
         let gameOver = false
@@ -122,6 +124,18 @@ const PitfallGame = () => {
             isFalling: false
         }
 
+        // #4964 — the one drain path: a point loss is faithful (the original is
+        // a drumbeat of small losses), but the player has to SEE it. Every
+        // deduction flashes the score readout and floats the amount where the
+        // loss happened. Any raw Math.max clamp of the score anywhere else is
+        // a silent drain — pitfallcheck's source gate keeps the path single.
+        const drainScore = (amount, px, py) => {
+            if (amount <= 0) return
+            score = score > amount ? score - amount : 0
+            scoreFlash = 30
+            if (scorePops.length < 8) scorePops.push({ x: px, y: py, text: `-${amount}`, t: 45 })
+        }
+
         const killPlayer = (penalty = 100) => {
             if (player.state === 'dead') return
             player.state = 'dead'
@@ -138,7 +152,7 @@ const PitfallGame = () => {
                     if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
                 })
             }
-            score = Math.max(0, score - penalty)
+            drainScore(penalty, player.x, player.y - 40) // #4964 — the death's cost, seen
             // Dragnet-style death motif — descending notes
             audioController.playTone(440, 0.15, 'square')
             setTimeout(() => audioController.playTone(415, 0.15, 'square'), 180)
@@ -900,6 +914,8 @@ const PitfallGame = () => {
             contractSeed = startScreen
             lives = 3
             score = 2000
+            scoreFlash = 0 // #4964 — a fresh run starts with a clean readout
+            scorePops = []
             timeLeft = 20 * 60
             gameTime = 0
             collectedTreasures = new Set()
@@ -962,6 +978,14 @@ const PitfallGame = () => {
         const update = () => {
             if (pausedRef.current) return
             if (gameOver) return
+
+            // #4964 — drain feedback runs every frame, death included: the
+            // flash expires and the floating deductions rise and fade.
+            if (scoreFlash > 0) scoreFlash--
+            if (scorePops.length) {
+                scorePops.forEach(p => p.t--)
+                scorePops = scorePops.filter(p => p.t > 0)
+            }
 
             // Death animation
             if (player.state === 'dead') {
@@ -1315,7 +1339,7 @@ const PitfallGame = () => {
                         player.isFalling = true
                         player.vx = 0
                         player.vy = 2
-                        score = Math.max(0, score - 100)
+                        drainScore(100, player.x, player.y - 20) // #4964 — the pit's toll, floated
                         audioController.playSweep(300, 80, 0.2, 'sawtooth')
                     }
                 } else if (roomType === 'tar_pit' && tarPitPhase > 0.5 &&
@@ -1397,7 +1421,7 @@ const PitfallGame = () => {
                     if (Math.abs(player.x - obj.x) < 18 &&
                         Math.abs(player.y - GROUND_Y) < 10 && player.state !== 'jump') {
                         if (gameTime % 8 === 0) {
-                            score = Math.max(0, score - 10)
+                            drainScore(10, player.x, player.y - 20) // #4964 — the log's grind, seen tick by tick
                         }
                         // Slight push but not hard knockback
                         if (player.knockbackCooldown <= 0) {
@@ -2190,12 +2214,29 @@ const PitfallGame = () => {
                 }
             }
 
+            // #4964 — the floating deductions: rise and fade where the loss
+            // happened, in the same red the readout flashes.
+            if (scorePops.length) {
+                ctx.font = '16px monospace'
+                ctx.textAlign = 'center'
+                scorePops.forEach(p => {
+                    const age = 45 - p.t
+                    ctx.globalAlpha = Math.max(0, Math.min(1, p.t / 30))
+                    ctx.fillStyle = '#E05030'
+                    ctx.fillText(p.text, p.x, p.y - 10 - age * 0.7)
+                })
+                ctx.globalAlpha = 1
+            }
+
             // --- UI ---
             // Top Bar
             ctx.fillStyle = '#000000' // Black Bar
             ctx.fillRect(0, 0, SCREEN_WIDTH, 50)
 
-            ctx.fillStyle = '#ECECEC' // Atari white ($0E)
+            // #4964 — the score flashes the timer's urgent red when a drain
+            // pulls it (same language the clock uses under 1:00), then settles
+            // back to Atari white.
+            ctx.fillStyle = scoreFlash > 0 && Math.floor(scoreFlash / 4) % 2 === 0 ? '#E05030' : '#ECECEC' // Atari white ($0E)
             ctx.font = '24px monospace'
             ctx.textAlign = 'left'
             ctx.fillText(`${score.toString().padStart(6, '0')}`, 40, 35)
@@ -2319,6 +2360,8 @@ const PitfallGame = () => {
         const simState = () => ({
             tick: gameTime,
             score: score,
+            drainFlash: scoreFlash > 0 ? 1 : 0, // #4964 — the readout is flashing
+            pops: scorePops.length, // #4964 — floating deductions on screen
             done: gameOver,
             seed: contractSeed,
             lives: lives,
@@ -2389,6 +2432,13 @@ const PitfallGame = () => {
                 },
                 // DEV-only: pin the clock for the urgency-tint gate (render-only).
                 warpTime: (t) => { timeLeft = t; return timeLeft },
+                // DEV-only: pull the drain lever — gates test the feedback a
+                // drain makes (flash + floating deduction), not the hazard
+                // navigation that causes it.
+                drain: (n) => {
+                    drainScore(n, player.x, player.y - 40)
+                    return { score, flash: scoreFlash, pops: scorePops.length }
+                },
                 // DEV-only: stand Harry at the left edge of screen n (the river
                 // gates test the crossing law, not screens 1–2 platforming).
                 warpScreen: (n) => {
