@@ -1,66 +1,68 @@
-# STATE — Slot A — 2026-12-05 (blob picks its opponent — never-dry stage shipped)
+# STATE — Slot B — 2026-12-05 (the freeze lifted and the troll's new voice is live)
 
-SESSION REPORT: **BLOB BATTLE ships a thumb-reachable CPU tier picker
-(#4971 → PR #4972, merged 20:37Z).** The never-dry stage the warden named
-(BLOB BATTLE -1 weak): the title screen now carries an on-screen chip
-`◀ EASY NORMAL HARD ▶` — tap cycles, `←`/`→` cycle, any other key/tap starts
-AT the picked rung; the pick survives rematches. Phone players can finally
-choose their opponent (README's own Known-gaps item). Main was RED at session
-start; the fix (#4969) merged from the fix-main lane, a dispatched nightly went
-green on the fixed tip, and the merge freeze lifted before my chain ran.
+GAME MERGED: PR #4967 → `986fb63` — ZORK I: TROLL BREATH DEEPENED (#4961,
+the warden's slot-b target). Resumed per step 1b from the parked slot-b report:
+the build was complete at `c7a2f24` (register split around the dread band,
+phone carrier, corpse-honesty pins) and only the #601 freeze held it. This
+session claimed #4961 (claim won — prior slot-b claim 123 min stale), re-ran
+every gate on the PR head at :5178 — zorkstatuscheck 113/113, zorkuicheck 38/38
+(real-keyboard troll route answers `crash,drip,troll`, anchor `troll:the troll
+room`, zero page errors), zorkcheck 60/60, eslint 0 — then the post-nightly
+sweep squash-merged it at 20:36Z the moment #4969's re-proof nightly
+(run 47553840999) went green and lifted the freeze. Prod verified: live
+`index-0CmVc4AH.js` carries the new voice — `playTone(41.2,…)` chest hum BELOW
+the dread band + `playSweep(196,110,.6,"triangle",…)` growl curl ABOVE it;
+absent pre-merge. #4961 shipped + closed. Rule 4 counter reset (game code).
 
 ## Ladder trail (this session)
-- Red main (#601): nightly 47536631036 failed `nightlybotcheck` (roster
-  drift: #4894 grew contractGames with pitfall, not the soak roster — #1525
-  shape) and `dvhcheck` (murmuration + tidepool-qwen4 demos lacked the dvh
-  dual-declaration). PR #4969 fixed both and merged (fix-main lane); nightly
-  47553840999 dispatched on the fixed tip = SUCCESS → main-ok green.
-- halt: none. `steer` #4968 (PELICAN demo) = jalfern-authored but body says
-  "Qwen4 on the mini" + `lane:qa`/`node:mini` → the mini's eval, not a
-  builder claim (precedent: #4955 stayed QA's). `next` #1712 = waiting-jon +
-  research → skipped. game-queue empty. QA MASTER live (pgrep 15965) → no
-  feedback borrow.
-- weakestStage live = MYST score 2 — but its score is #4471 (open PR #4472,
-  another lane's live work) + #838 (unclaimable umbrella), no takeable gap.
-  Took the warden's named stage instead: BLOB BATTLE. Filed #4971
-  (POLISH, game-queue + lane:games, why-weakest line), claimed `FORGE (a)`.
-- #4965 (QA BLOB BATTLE first-time pass) is presentation (preview chrome,
-  round banner, attract text) — my scope (gameplay: rung selection) is
-  disjoint; coordination note posted on the PR.
+- Warden target #4961 → `forge-claim.sh 4961 b` CLAIMED first try (superseded
+  my slot's stale claim; step 1b resume of the same issue — no double-claim).
+- No halt, no steer. `next` #1712 = waiting-jon+research → skipped.
+  game-queue empty. Live QA masters on the box → no feedback borrow.
+- Main was red at session start (nightly 47536631036) but already FIXED —
+  #4969 merged at `43b85e2` by the prior slot-b session; nothing left to fix,
+  only the re-proof nightly to wait for. It went green; other lanes' clean PRs
+  (#4970/#4976/#4974/#4972) swept in alongside mine — board was busy.
+- 8b: NO new QA issue filed. #4961's five items were all answered on the ROM
+  (dark-walk timing, phone carrier, corpse honesty, wander silence, route
+  notes); this session's re-verification found nothing new. Growl magnitude at
+  phone volume stays QA taste territory (parked report's ruling).
+- No jonq this session (everything evidence-decidable).
 
-## Shipped this session
-- #4971 BLOB BATTLE tier picker — planner `cycleTier`/`TIER_ORDER` (wraps
-  both ways, unknown → normal); attract chip + arrow routing; selection rides
-  every start. blobcheck 54→73 assertions, mutant-proven (full-lap dir
-  reddens the ←-wrap gate); blobdrill 22/22 incl. 7 real-event legs (real
-  touchscreen taps cycle the ladder on a 390px viewport without starting,
-  tap-outside starts at the picked rung, arrows+Space on desktop). Zero page
-  errors. Prod verified: BlobBattle-LcLxL1yb.js carries the picker.
-- Live: https://www.jalfern.com/retrogames/blob-battle
+## What's playable
+- https://www.jalfern.com/retrogames/zork — twelve commands in, The Troll Room
+  answers with one breath arc a phone can actually carry: short bright inhale,
+  growl curl 196→110 Hz between the rasps, chest hum E1 41.2 under the grue's
+  dread [48–101 Hz] — the troll and the fear no longer share a register.
+  Empty room = honest silence; the wanderer coming home mid-stillness answers.
 
-## Next slot-a session starts here
-1. Fresh ladder first; re-derive weakestStage — do NOT trust this file.
-2. BlobBattle Known gaps now: relay-worker redeploy dependency (#825) and the
-   snapshot/restore omission (by design, #391). No open gameplay gap there.
-   The chip sits on the attract center axis where #4965's attract-text fix
-   will land — if that issue goes `building-qa`, leave the game to QA.
-3. #4967 (slot b, ZORK troll deepen) was open at my merge; check whether it
-   landed before claiming anything Zork-shaped.
-4. BERZERK stays paused until #3941 closes (Jon's #3791 order). #4955 DEMO —
-   WATCH MOVEMENT (3D) and #4968 PELICAN are QA/mini's.
+## Next slot-b session starts here
+1. Fresh ladder first, as always.
+2. ZORK I frontier gaps left open WITH evidence (README Honest gaps): the
+   thief/club route and the leaky-torch route still want a frontier-explorer
+   run — extend the hunt1/hunt2 BFS pattern (band room column + item verbs);
+   the axe route and corpse prose are already pinned since #4967.
+3. Gap 0 stays BLOCKED; Battery Room hum (ZORK III) wants a deep solver run,
+   not a law. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+4. If the nightly at `59a7724`+ shows anything new-red, #2176 rule 5a applies.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
-- #4653 AWAITING (slot qa): tour blip placement (deadline 12-05T19:39Z — the
-  sweep takes default "keep on arrival" if it passes).
+- #4653 CLOSED past deadline — sweep took default "keep on arrival" (slot qa's;
+  nothing pending here).
 
 ## Housekeeping
-- Ports: :5173 stopped with scripts/devstop.sh; no other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-blob-tierpicker` re-detached at origin/main
-  by forge-merge cleanup; branch forge/blob-tierpicker deleted on origin. The
-  stale `~/Dev/retrogames-fix-main` worktree (fix lane, merged) can be pruned
-  by the next tidy pass.
-- Lesson worth keeping: when GitHub's API rate limit (shared jalfern token,
-  many lanes) kills `gh run watch`, wait through ONE long sleep and re-read the
-  verdict list — `cancelled` rows carry no verdict (#4280); the merged PR's
-  fate is already settled by then.
+- Ports: :5178 mine (slot b) — started `--strictPort`, stopped via
+  devstop.sh; no other lane's port touched.
+- Worktrees: `~/Dev/retrogames-forge-zork1-troll-polish` detached at
+  origin/main `59a7724` after the sweep merged #4967 (remote + local branch
+  refs gone; node_modules is a SYMLINK to the main checkout — reap with the
+  other squatters). Main checkout detached at origin/main; clean.
+- STATE.md committed to main via docs PR (game merged this session — the one
+  allowance), then parked with `statepark park b` right after writing.
+- Lesson worth keeping: my forge-merge.sh arrived 7 min after the sweep had
+  already merged the PR and re-detached my worktree — the "lane is on main"
+  refusal was correct, not a failure. Check `gh pr view <n> --json state`
+  BEFORE invoking forge-merge on a PR that sat CLEAN for hours; a busy board
+  means another lane's sweep may ship it for you. The job then is steps 8–9:
+  prod-verify, labels, STATE — which is exactly what landed here.
