@@ -65,6 +65,7 @@
 
   let scroll = 0;   // ref px of world travel
   let t = 0;        // seconds
+  let pouchImp = 0; // bell-ring pouch bounce impulse (decays)
 
   // ---- layout (fractions of H; portrait-first) ----------------------------
   function L() {
@@ -114,18 +115,20 @@
       ctx.fill();
     }
 
-    // gulls — little "m" strokes
+    // gulls — flapping "m" strokes drifting downwind
     ctx.strokeStyle = 'rgba(70,90,110,0.75)';
     ctx.lineCap = 'round';
     for (const gu of gulls) {
-      const gx = ((gu.x - scroll * 0.12) % 2400 + 2400) % 2400 - 150;
+      const gx = ((gu.x - scroll * 0.12 - t * 16) % 2400 + 2400) % 2400 - 150;
       if (gx > W + 150) continue;
-      const gy = gu.y * S * 0.5 + 20, s = gu.s * S * 9;
+      const gy = gu.y * S * 0.5 + 20 + Math.sin(t * 0.7 + gu.x) * 4 * S;
+      const s = gu.s * S * 9;
+      const flap = Math.sin(t * 5.2 + gu.x * 0.7);
       ctx.lineWidth = 1.6 * S;
       ctx.beginPath();
-      ctx.moveTo(gx - s, gy);
-      ctx.quadraticCurveTo(gx - s * 0.5, gy - s * 0.55, gx, gy);
-      ctx.quadraticCurveTo(gx + s * 0.5, gy - s * 0.55, gx + s, gy);
+      ctx.moveTo(gx - s, gy - flap * s * 0.45);
+      ctx.quadraticCurveTo(gx - s * 0.5, gy - s * 0.55 - flap * s * 0.25, gx, gy);
+      ctx.quadraticCurveTo(gx + s * 0.5, gy - s * 0.55 - flap * s * 0.25, gx + s, gy - flap * s * 0.45);
       ctx.stroke();
     }
   }
@@ -572,7 +575,7 @@
     ctx.closePath(); ctx.fill();
   }
 
-  function drawPelicanBike(x, gy, S, theta) {
+  function drawPelicanBike(x, gy, S, theta, bob, pouch) {
     ctx.save();
     ctx.translate(x, gy);
     ctx.scale(S, S);
@@ -588,7 +591,7 @@
     const HIP = [-26, -R - 66];
 
     // far leg + far pedal (behind everything)
-    leg(HIP[0] - 4, HIP[1] + 2, p2, '#d98e4a', '#d98e4a');
+    leg(HIP[0] - 4, HIP[1] + 2 + bob, p2, '#d98e4a', '#d98e4a');
     ctx.fillStyle = '#555';
     ctx.fillRect(p2[0] - 8, p2[1] - 2, 16, 4);
 
@@ -636,8 +639,10 @@
     ctx.fillRect(p1[0] - 8, p1[1] - 2, 16, 4);
 
     // near leg
-    leg(HIP[0], HIP[1], p1, '#f4a259', '#f4a259');
+    leg(HIP[0], HIP[1] + bob, p1, '#f4a259', '#f4a259');
 
+    ctx.save();
+    ctx.translate(0, bob);
     // tail
     ctx.fillStyle = '#fdfdf8';
     ctx.beginPath();
@@ -662,6 +667,17 @@
     ctx.moveTo(-2, -R - 96);
     ctx.quadraticCurveTo(16, -R - 108, 22, -R - 128);
     ctx.stroke();
+    // scarf trailing in the wind
+    const sw = Math.sin(t * 5) * 3, sw2 = Math.sin(t * 5 + 1.2) * 5;
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath();
+    ctx.moveTo(4, -R - 112);
+    ctx.quadraticCurveTo(-18, -R - 112 + sw, -44, -R - 120 + sw2);
+    ctx.lineTo(-41, -R - 112 + sw2);
+    ctx.quadraticCurveTo(-16, -R - 104 + sw, 6, -R - 104);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c1121f';
+    ctx.beginPath(); ctx.ellipse(4, -R - 108, 6, 4.5, 0.3, 0, 7); ctx.fill();
     ctx.fillStyle = '#fdfdf8';
     ctx.beginPath(); ctx.ellipse(26, -R - 135, 16, 12, -0.12, 0, 7); ctx.fill();
 
@@ -675,13 +691,13 @@
     ctx.fillStyle = '#f7b267';
     ctx.beginPath();
     ctx.moveTo(39, -R - 131);
-    ctx.quadraticCurveTo(52, -R - 104, 72, -R - 112);
+    ctx.quadraticCurveTo(52, -R - 104 + pouch, 72, -R - 112 + pouch * 0.6);
     ctx.quadraticCurveTo(86, -R - 120, 92, -R - 127);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(200,120,50,0.55)'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(42, -R - 128);
-    ctx.quadraticCurveTo(56, -R - 110, 76, -R - 116);
+    ctx.quadraticCurveTo(56, -R - 110 + pouch, 76, -R - 116 + pouch * 0.6);
     ctx.stroke();
 
     // eye
@@ -705,6 +721,7 @@
     ctx.quadraticCurveTo(30, -R - 67, 26, -R - 72);
     ctx.closePath(); ctx.fill();
 
+    ctx.restore(); // bob group
     ctx.restore();
   }
 
@@ -715,6 +732,8 @@
     const dt = Math.min(0.05, (ts - last) / 1000);
     last = ts;
     t += dt;
+    scroll += 150 * dt;
+    pouchImp *= Math.pow(0.02, dt);
     frames++;
     const l = L();
     ctx.clearRect(0, 0, W, H);
@@ -725,7 +744,10 @@
     drawDeck(l);
     drawProps(l);
     const gy = l.deckY + (H - l.deckY) * 0.52;
-    drawPelicanBike(0.38 * W, gy, H / REF_H, 0.9);
+    const theta = t * 3.4;
+    const bob = Math.sin(theta * 2) * 2;
+    const pouch = Math.sin(t * 2.6) * 1.5 + pouchImp * 9;
+    drawPelicanBike(0.38 * W, gy, H / REF_H, theta, bob, pouch);
     window.__pelicanTest.frames = frames;
     window.__pelicanTest.t = t;
     requestAnimationFrame(frame);
