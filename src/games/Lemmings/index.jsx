@@ -538,10 +538,21 @@ const LemGame = () => {
             ridge(150, 11, 'rgba(120,160,168,0.5)')
             ridge(168, 13, 'rgba(84,126,136,0.65)')
             const cloud = (cx, cy, s) => {
+                // two-tone lit puff — crisp RETRO flat edges, still a pure
+                // function of (cx, cy, s): a pale blue-grey base drawn a touch
+                // lower, then the white top, then one small bright highlight
+                // on the main lobe. No gradients — the era's language is
+                // crisp shapes, and everything else in the painter does the same.
+                ctx.fillStyle = 'rgba(183,200,212,0.80)'
+                for (const [dx, dy, w, h] of [[-13, 2.6, 25, 8], [3, -2.2, 21, 9], [-1, 4.6, 29, 7]]) {
+                    ctx.beginPath(); ctx.ellipse(cx + dx * s, cy + dy * s, w * s, h * s, 0, 0, Math.PI * 2); ctx.fill()
+                }
                 ctx.fillStyle = 'rgba(255,255,255,0.92)'
                 for (const [dx, dy, w, h] of [[-13, 2, 24, 8], [3, -3, 20, 9], [-1, 4, 28, 7]]) {
                     ctx.beginPath(); ctx.ellipse(cx + dx * s, cy + dy * s, w * s, h * s, 0, 0, Math.PI * 2); ctx.fill()
                 }
+                ctx.fillStyle = 'rgba(255,255,255,1)'
+                ctx.beginPath(); ctx.ellipse(cx + 2 * s, cy - 3.5 * s, 8 * s, 3.2 * s, 0, 0, Math.PI * 2); ctx.fill()
             }
             cloud(86, 54, 1); cloud(214, 84, 1.25); cloud(300, 96, 0.9)
 
