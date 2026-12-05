@@ -1419,6 +1419,10 @@ export const GAMES = [
         builtBy: 'forge',
         added: '2026-10-31',
         visibility: 'private',
+        // #4843: the bottom strip is the yard's own bottom surface (seat tags +
+        // controls, and the radio banner just above it) — the site footer used to
+        // paint JALFERN.COM over it, so the strip opted out like TenDeep (#1351).
+        footer: 'none',
         tapStart: false,
         component: GravelYardGame,
         label: 'GRAVEL YARD',
