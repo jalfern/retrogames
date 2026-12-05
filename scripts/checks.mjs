@@ -309,6 +309,9 @@ export const MANUAL_CHECKS = [
   "scripts/voicecheck.mjs",
   "scripts/voicecmdcheck.mjs",
   "scripts/volcanocheck.mjs",
+  // #4955: WATCH MOVEMENT (3D) — browser-driven demo gate (Chrome via CDP over
+  // file://, no dev server); advisory from the lane: npm run watchmovementcheck.
+  "scripts/watchmovementcheck.mjs",
   "scripts/ws2check.mjs",
   "scripts/ws3check.mjs",
   "scripts/zorkuicheck.mjs",

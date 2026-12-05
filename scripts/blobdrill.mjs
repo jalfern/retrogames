@@ -121,6 +121,59 @@ r.check('any key starts the match vs CPU', p.screen === 'play' && p.mode === 'cp
     await touchPage.close()
 }
 
+{
+    // #4971 — thumb-reachable rung picker on a phone viewport: real taps on the
+    // chip cycle EASY→NORMAL→HARD and never start the match; a tap outside the
+    // chip starts at the picked rung. The chip position is measured, not assumed.
+    const touchPage = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    touchPage.on('pageerror', (e) => errors.push(e.message))
+    await touchPage.goto(URL, { waitUntil: 'load' })
+    await touchPage.waitForFunction(() => !!window.__blobbattleTest, null, { timeout: 15000 })
+    const chip = await touchPage.evaluate(() => {
+        const el = document.querySelector('[aria-label^="CPU difficulty"]')
+        if (!el) return null
+        const b = el.getBoundingClientRect()
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    })
+    r.check('the attract screen carries the CPU rung chip', !!chip, chip ? `chip @${Math.round(chip.x)},${Math.round(chip.y)}` : 'MISSING')
+    if (chip) {
+        const tpP = async () => touchPage.evaluate(() => window.__blobbattleTest.probe())
+        const p0 = await tpP()
+        r.check('the pick opens on normal (the phone default)', p0.cpuTier === 'normal' && p0.screen === 'attract', `${p0.cpuTier}/${p0.screen}`)
+        await touchPage.touchscreen.tap(chip.x, chip.y)
+        await touchPage.waitForTimeout(140)
+        const p1 = await tpP()
+        r.check('tapping the chip cycles NORMAL->HARD without starting', p1.cpuTier === 'hard' && p1.screen === 'attract', `${p1.cpuTier}/${p1.screen}`)
+        await touchPage.touchscreen.tap(chip.x, chip.y)
+        await touchPage.waitForTimeout(140)
+        const p2 = await tpP()
+        r.check('…and wraps HARD->EASY — a pick is never a start', p2.cpuTier === 'easy' && p2.screen === 'attract', `${p2.cpuTier}/${p2.screen}`)
+        await touchPage.touchscreen.tap(195, 300) // clear of the chip = start
+        let p3 = p2
+        for (let t = 0; t < 4000; t += 50) { p3 = await tpP(); if (p3.screen === 'play') break; await touchPage.waitForTimeout(50) }
+        r.check('a tap outside still starts — at the rung the thumb picked (easy)', p3.screen === 'play' && p3.cpuTier === 'easy', `${p3.screen}/${p3.cpuTier}`)
+    }
+    await touchPage.close()
+}
+
+{
+    // #4971 desktop leg: ← cycles the ladder from attract (two back-steps from
+    // normal land on HARD) and Space starts the match against THAT rung.
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__blobbattleTest, null, { timeout: 15000 })
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(120)
+    let k = await probe()
+    r.check('attract: ← steps the rung (normal->easy) without starting', k.cpuTier === 'easy' && k.screen === 'attract', `${k.cpuTier}/${k.screen}`)
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(120)
+    k = await probe()
+    r.check('← wraps under EASY onto HARD', k.cpuTier === 'hard' && k.screen === 'attract', `${k.cpuTier}/${k.screen}`)
+    await page.keyboard.press('Space')
+    let p = await settle((q) => q.screen === 'play')
+    r.check('SPACE starts the match at the picked rung (hard)', p.screen === 'play' && p.mode === 'cpu' && p.cpuTier === 'hard', `${p.screen}/${p.mode}/${p.cpuTier}`)
+}
+
 r.check('zero page errors across the whole drill', errors.length === 0, errors.join(' | '))
 await browser.close()
 clearTimeout(HARD)

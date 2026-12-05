@@ -2823,7 +2823,15 @@ for (const [name, f] of Object.entries(B4_SRC)) {
         const src = readFileSync(f, 'utf8')
         rep.check(`${name}: imports the shared blips and logs`,
             /utils\/watch'/.test(src) && /playWatchStart/.test(src) && /playWatchStop/.test(src) && /watchSfx: watchSfxLog/.test(src))
-        rep.check(`${name}: attract screen shows the WATCH hint`, (src.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2)
+        // Two legal shapes of the hint (#4975): the shared constant drawn twice
+        // (import + line — the ~30-game form), or a quoted attract-copy line
+        // spelling the hint inline (TidyBot's #4765 cycling TIDY_ATTRACT line
+        // 'PRESS Y TO WATCH THE PROVEN ROUTE', the ≤38-char one-line law).
+        // Neither shape = no hint = red: the pin proves discoverability, not
+        // one spelling. An unquoted mention (comment, dead code) proves nothing.
+        const hintShared = (src.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2
+        const hintInline = /['"`][^'"`\n]*WATCH THE PROVEN ROUTE/.test(src)
+        rep.check(`${name}: attract screen shows the WATCH hint`, hintShared || hintInline)
     }
     // The seat IS the attract call — each pin names the exact swap in the play tick.
     rep.check('BEEZEE: the watcher seats autopilot(gs) in the play tick and the probe counts consumed thrust',
