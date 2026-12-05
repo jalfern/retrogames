@@ -78,7 +78,7 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
-        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror']
+        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -630,9 +630,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign)?)?\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -839,7 +839,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -12428,7 +12428,7 @@ const WORDS62 = {
         /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
         && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0)?)?\)/.test(artRaw115)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0)?)?)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
         && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
@@ -12528,7 +12528,7 @@ const WORDS62 = {
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
             && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
             && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
-            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign)?)?\)/.test(cab115)
+            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
@@ -12637,7 +12637,8 @@ const WORDS62 = {
 // Zero sim change; rides ghost/replay/attract by construction.
 // Mutants: wreckdead (never arms), wrecksave (saves wreck too),
 // wrecksink (rest sinks under the wheels), wreckspin (lands off-flat),
-// wreckmirror (#4989 — the tumble loses its mirror: every flip bails alike).
+// wreckmirror (#4989 — the tumble loses its mirror: every flip bails alike),
+// wrecksnap (#4989 — the dash-back never arms: resume teleports again).
 {
     const artRaw118 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const rewrites118 = (src) => src
@@ -12649,6 +12650,7 @@ const WORDS62 = {
         : MUT === 'wrecksink' ? artRaw118.replace('export const WRECK_REST_Y = 0.152', 'export const WRECK_REST_Y = 0.01')
         : MUT === 'wreckspin' ? artRaw118.replace('export const WRECK_TURNS = 2', 'export const WRECK_TURNS = 1.5')
         : MUT === 'wreckmirror' ? artRaw118.replace('(spin > 0 ? 1 : -1)', '-1')
+        : MUT === 'wrecksnap' ? artRaw118.replace('if (cv.full) { cv.ret = WRECK_RET_TICKS; cv.full = false }', 'if (cv.full) { cv.full = false }')
         : artRaw118
     const AM118 = artMut118 === artRaw118
         ? await import('../src/games/GrindCity/art.js')
@@ -12666,7 +12668,7 @@ const WORDS62 = {
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
         && /export function wreckBoard\(cv, s\)/.test(artRaw118)
         && /export function wreckPose\(s, t, bailT, spin = 0\)/.test(artRaw118)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0\)/.test(artRaw118)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0\)/.test(artRaw118)
         && (artRaw118.match(/if \(deck\.position\) \{/g) || []).length === 1
         && (artRaw118.match(/deck\.position\.set\(0, 0, 0\)/g) || []).length === 1
         && (artRaw118.match(/wreck > 0 && s\.phase === 'tumble'/g) || []).length === 1)
@@ -12785,11 +12787,72 @@ const WORDS62 = {
         const liveCap = /const preFlipDir = sim\.airTrick && sim\.airTrick\.flip \? \(Math\.sign\(sim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const repCap = /const preFlipDir = replaySim\.airTrick && replaySim\.airTrick\.flip \? \(Math\.sign\(replaySim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const stampCount = (cabRaw4989.match(/if \(prev(?:Wreck|W) === 0 && visWreck > 0\) wreckBuf\.spinSign = preFlipDir/g) || []).length
-        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign\)/.test(cabRaw4989)
+        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0\)/.test(cabRaw4989)
         const carried = /spinSign: wreckBuf\.spinSign \|\| 0/.test(cabRaw4989) && /wreckBuf\.spinSign = p\.v\.spinSign \|\| 0/.test(cabRaw4989)
         const resetCount = (cabRaw4989.match(/wreckBuf\.spinSign = 0/g) || []).length
         ok('#4989 the mirror wiring is honest: both tick paths capture the pre-step flip sign, the stamp fires exactly twice (once per arm edge, never mid-tumble), the pose call spends it, the rewind sidecar carries it, and the two channel resets clear it',
             liveCap && repCap && stampCount === 2 && poseCall && carried && resetCount === 2)
+    }
+    {
+        // #4989 item 3 — THE DASH-BACK LAW: resume used to teleport the deck
+        // from its rest (ahead, on the concrete) to the welded pose in one
+        // frame. The tick a FULL slam ends now arms WRECK_RET_TICKS on the
+        // buffer — the channel itself still reads dead-zero (the clack law and
+        // every dead-zero pin untouched) — and the pose eases the deck home
+        // over those ticks: glued to the concrete at full offset, welded at
+        // zero, and never spinning (the rest attitude is flat — the 4π pitch
+        // is never lerped). wRet 0 (saves, clean lines, old callers) is
+        // byte-exact. Mutant: wrecksnap (the arm never fires — the teleport).
+        const cvD = {}
+        const upD = { phase: 'play', bailT: 0 }
+        AM118.wreckBoard(cvD, { phase: 'tumble', bailT: 0.9 })            // in flight, beyond the save window: the channel is alive
+        const resumeD = AM118.wreckBoard(cvD, upD)                        // the ending tick
+        const armedD = resumeD === 0 && cvD.full === false && cvD.ret === AM118.WRECK_RET_TICKS
+        AM118.wreckBoard(cvD, upD); const midD = cvD.ret === AM118.WRECK_RET_TICKS - 1
+        AM118.wreckBoard(cvD, upD); const mid2D = cvD.ret === 1
+        AM118.wreckBoard(cvD, upD); const settledD = cvD.ret === 0
+        AM118.wreckBoard(cvD, upD); const staysD = cvD.ret === 0
+        const saveD = {}
+        const saveNeverD = [0.45, 0.3, 0.1, 0.016].every((b) => AM118.wreckBoard(saveD, { phase: 'tumble', bailT: b }) === 0) && !saveD.full
+        AM118.wreckBoard(saveD, upD)
+        const saveResumeD = !saveD.ret && !saveD.full
+        const reD = { full: true, ret: 2 }
+        AM118.wreckBoard(reD, { phase: 'tumble', bailT: 0.9 })            // a re-bail inside the window: the new slam owns the deck
+        const reOk = reD.ret === 0
+        const rigD = () => ({
+            g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+            deck: { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z } }, rotation: { x: 0, y: 0, z: 0 } },
+            torso: { rotation: { x: 0, y: 0, z: 0 } }, head: { rotation: { x: 0, y: 0, z: 0 } },
+            capTop: { rotation: { x: 0, y: 0, z: 0 } }, brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+            legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+            arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0 } }],
+            wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+        })
+        const sD = { x: 6, z: -31.5, y: PK118.parkHeight(6, -31.5), heading: 0.3, speed: 1.6, vy: 0, phase: 'play', bailT: 0, manual: null, grind: null, stall: null, air: false, airTrick: null, sw: false }
+        const poseD = (ret) => { const r = rigD(); AM118.poseSkater(r, sD, 3.7, 0, 0, 0, 0, 0, ret); return r }
+        const r3D = poseD(AM118.WRECK_RET_TICKS), r2D = poseD(2), r1D = poseD(1), r0D = poseD(0)
+        const rBaseD = rigD(); AM118.poseSkater(rBaseD, sD, 3.7)          // the legacy 3-arg call: the byte-exact pre-dash-back pose
+        const gyD = PK118.parkHeight(sD.x + AM118.WRECK_FWD * Math.cos(sD.heading), sD.z + AM118.WRECK_FWD * Math.sin(sD.heading))
+        const glueD = Math.abs(r3D.deck.position.x - AM118.WRECK_FWD) < 1e-12
+            && Math.abs((r3D.deck.position.y + (sD.y + 0.12)) - (gyD + AM118.WRECK_REST_Y)) < 1e-9
+        const easeD = r3D.deck.position.x > r2D.deck.position.x && r2D.deck.position.x > r1D.deck.position.x && r1D.deck.position.x > 0
+        const weldD = r0D.deck.position.x === 0 && r0D.deck.position.y === 0 && r0D.deck.position.z === 0
+            && r0D.deck.rotation.x === rBaseD.deck.rotation.x && r0D.deck.rotation.y === rBaseD.deck.rotation.y && r0D.deck.rotation.z === rBaseD.deck.rotation.z
+        const noSpinD = r3D.deck.rotation.z === r0D.deck.rotation.z && r2D.deck.rotation.z === r0D.deck.rotation.z
+        const unwindD = r3D.deck.rotation.y - r0D.deck.rotation.y > r2D.deck.rotation.y - r0D.deck.rotation.y
+            && r2D.deck.rotation.y - r0D.deck.rotation.y > r1D.deck.rotation.y - r0D.deck.rotation.y
+            && Math.abs((r3D.deck.rotation.y - r0D.deck.rotation.y) - AM118.WRECK_YAW) < 1e-12
+            && Math.abs((r3D.deck.rotation.x - r0D.deck.rotation.x) - AM118.WRECK_REST_TILT) < 1e-12
+        const cabD = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0\)/.test(cabD)
+        const resetWd = (cabD.match(/wreckBuf\.ret = 0/g) || []).length === 2
+        const carriedWd = /ret: wreckBuf\.ret \|\| 0/.test(cabD) && /wreckBuf\.ret = p\.v\.ret \|\| 0/.test(cabD)
+        const hookWd = /wreckRet: \(\) => wreckBuf\.ret \|\| 0/.test(cabD)
+        const ghostWd = /poseSkater\(ghostRig, ghostSim, clock\)/.test(cabD)
+        ok('#4989 the dash-back is honest: the tick a full slam ends arms the countdown while the channel reads dead-zero, the countdown settles inside WRECK_RET_TICKS ticks and a re-bail inside the window clears it, a SAVE never arms one; the pose eases the deck home glued to the concrete (full offset = the rest pose, world height parkHeight + REST_Y), monotone to the weld, unwinding only the yaw and the settled lean — never spinning the flat rest attitude — and wRet 0 writes the byte-exact old pose; the cabinet spends the 9th arg in the one skater call (the ghost stays silent), both channel resets clear it, the rewind sidecar carries it, and the DEV hook reads it',
+            armedD && midD && mid2D && settledD && staysD && saveNeverD && saveResumeD && reOk
+            && glueD && easeD && weldD && noSpinD && unwindD
+            && poseWd && resetWd && carriedWd && hookWd && ghostWd)
     }
     {
         const crash = (saveLeft) => {

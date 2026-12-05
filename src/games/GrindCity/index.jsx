@@ -1535,7 +1535,7 @@ const GrindCityGame = () => {
             // slice 115 — fresh lean carrier for the replayed line (dh starts
             // at the recorded spawn, not at the live run's last heading).
             delete carveBuf.carv; visCarve = 0
-            wreckBuf.full = false; visWreck = 0; wreckBuf.spinSign = 0   // #3941 slice 118 — the tape re-runs its slams too, silent; #4989 — its own mirror sign, stamped at its own arm edge
+            wreckBuf.full = false; visWreck = 0; wreckBuf.spinSign = 0; wreckBuf.ret = 0   // #3941 slice 118 — the tape re-runs its slams too, silent; #4989 — its own mirror sign, stamped at its own arm edge, and its own dash-back
             replaySim.phase = 'play'
             applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
@@ -2547,7 +2547,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign)
+            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign, wreckBuf.ret || 0)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -3193,6 +3193,9 @@ const GrindCityGame = () => {
                     sim.air = true; sim.vy = -14
                     sim.airTrick = { t: 0, flip: 1, flipDir: dir || 1, flipRot: 90, spin: 0, rot: 0 }
                 },
+                // #4989 item 3 QA: the dash-back countdown (ticks the deck still
+                // eases home after a slam ends; 0 = welded). DEV-only.
+                wreckRet: () => wreckBuf.ret || 0,
                 // #3941 slice 111 — REPLAY view for the kicker-cam audit leg: the
                 // actor the replay is drawing (replaySim) in stateOf() shape, so a
                 // drive leg can gate on the replayed air/airGrab/heading at the
@@ -3483,7 +3486,7 @@ const GrindCityGame = () => {
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
                     visSquash = 0; attractV = style0
-                    visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0   // slice 118 — the lobby never rides a wreck
+                    visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0   // slice 118 — the lobby never rides a wreck
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
@@ -3524,7 +3527,7 @@ const GrindCityGame = () => {
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
-                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, attractV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, ret: wreckBuf.ret || 0, attractV,
                     },
                 }),
                 restore: (p) => {
@@ -3540,6 +3543,7 @@ const GrindCityGame = () => {
                         visSquash = p.v.visSquash; visCarve = p.v.visCarve || 0
                         visWreck = p.v.visWreck || 0; wreckBuf.full = !!p.v.wreckFull   // slice 118 — a rewind lands mid-slam with its board still flying
                         wreckBuf.spinSign = p.v.spinSign || 0   // #4989 — the rewind carries the slam's mirror sign too (a bare legacy pack restores the fixed tumble)
+                        wreckBuf.ret = p.v.ret || 0             // #4989 — and the dash-back countdown (a bare legacy pack lands welded)
                         carveBuf.carv = p.v.carveH === null || p.v.carveH === undefined ? null : { h: p.v.carveH, t: 0, v: p.v.visCarve || 0 }
                         if (carveBuf.carv === null) delete carveBuf.carv
                         attractV = p.v.attractV
