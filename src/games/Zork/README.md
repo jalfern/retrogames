@@ -77,5 +77,10 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   so their laws are unwritten. The droplet-hum of the cellar and the battery
   room's hum want a per-room ambient law, not a prose law.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
-- `SAVE` with a file argument saves by name (`zork1-<name>`); a bare `SAVE`
-  goes through the by-prompt fileref, which is one implicit slot per title.
+- The save story is honest now (#4889 item 4): ifvms never calls
+  `fileref_create_by_name`, so `SAVE` — bare or with an argument — rides ONE
+  slot per title (`zork-i-save` in localStorage for ZORK I), and the bare-save
+  moment labels it on screen in the system channel. By-prompt streams other
+  than the save (the input stream, the transcript) get their own keys and can
+  never read or clobber the slot. A real slot list would need an interactive
+  prompt inside ifvms's synchronous fileref call; that stays unwritten.
