@@ -230,10 +230,12 @@ function groundTexture(stage) {
     const g = cv.getContext('2d')
     g.fillStyle = stage.ground; g.fillRect(0, 0, 256, 256)
     g.strokeStyle = stage.groundLine; g.lineWidth = 2
+    g.globalAlpha = 0.55
     for (let i = 0; i <= 8; i++) {
         g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.stroke()
         g.beginPath(); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke()
     }
+    g.globalAlpha = 1
     for (let i = 0; i < 900; i++) {
         g.fillStyle = `rgba(0,0,0,${(i * 7919 % 13) / 160})`
         g.fillRect(i * 37 % 256, i * 53 % 256, 2, 2)
@@ -245,17 +247,35 @@ function groundTexture(stage) {
     return tex
 }
 
+function poolTexture() {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62)
+    grad.addColorStop(0, 'rgba(255,238,196,0.5)')
+    grad.addColorStop(0.4, 'rgba(255,238,196,0.18)')
+    grad.addColorStop(1, 'rgba(255,238,196,0)')
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
 export function buildStage(scene, stage) {
     const grp = new THREE.Group()
     scene.add(grp)
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: 0.9 }))
+    // stage-tinted fog, so the wall edge reads instead of a black void
+    const fogC = new THREE.Color(stage.wall).lerp(new THREE.Color(0x060610), 0.5)
+    scene.fog = new THREE.Fog(fogC, 15, 46)
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: 0.85 }))
     floor.rotation.x = -Math.PI / 2; floor.position.z = -4
     grp.add(floor)
-    const ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.1, 48), mat(stage.accent, { emissive: stage.accent, ei: 0.4 }))
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015
+
+    const ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.1, 48), mat(stage.accent, { emissive: stage.accent, ei: 1.15 }))
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.018
     grp.add(ring)
 
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(46, 14), mat(stage.wall, { rough: 0.95 }))
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(46, 14), mat(stage.wall, { rough: 0.92 }))
     wall.position.set(0, 7, -13)
     grp.add(wall)
 
@@ -263,7 +283,7 @@ export function buildStage(scene, stage) {
     const cols = stage.crowdColors
     for (let row = 0; row < 3; row++) {
         for (let i = 0; i < 26; i++) {
-            const m = box(0.55, 0.9, 0.4, mat(cols[(i * 7 + row * 3) % cols.length], { rough: 0.9 }))
+            const m = box(0.55, 0.9, 0.4, mat(cols[(i * 7 + row * 3) % cols.length], { rough: 0.72, emissive: cols[(i * 7 + row * 3) % cols.length], ei: 0.13 }))
             m.position.set(-12 + i * 0.95 + (row % 2) * 0.4, 1.6 + row * 0.75, -11.5 + row * 0.5)
             m.userData.ph = i * 1.7 + row
             grp.add(m); crowd.push(m)
@@ -271,7 +291,7 @@ export function buildStage(scene, stage) {
     }
     const banners = []
     for (let i = 0; i < 5; i++) {
-        const bnr = box(2.6, 1.6, 0.06, mat(stage.banner, { rough: 0.8 }))
+        const bnr = box(2.6, 1.6, 0.06, mat(stage.banner, { rough: 0.6, emissive: stage.banner, ei: 0.3 }))
         bnr.position.set(-10 + i * 5, 6.4, -12.6)
         grp.add(bnr); banners.push(bnr)
         const pole = box(0.12, 3.4, 0.12, mat(0x2a2a30))
@@ -280,19 +300,30 @@ export function buildStage(scene, stage) {
     }
     const neon = []
     stage.neon.forEach((n, i) => {
-        const m = box(n.w || 2.2, n.h || 0.7, 0.16, mat(n.c, { emissive: n.c, ei: 1.6, rough: 0.3 }))
+        const m = box(n.w || 2.2, n.h || 0.7, 0.16, mat(n.c, { emissive: n.c, ei: 2.2, rough: 0.3 }))
         m.position.set(n.x, n.y, -12.2)
         grp.add(m); neon.push({ mesh: m, ph: i * 2.1 })
+        // additive halo behind the strip so neon reads as light, not a sticker
+        const haloN = new THREE.Mesh(new THREE.PlaneGeometry((n.w || 2.2) + 1.6, (n.h || 0.7) + 1.2), new THREE.MeshBasicMaterial({ color: n.c, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }))
+        haloN.position.set(n.x, n.y, -12.65)
+        grp.add(haloN); neon.push({ mesh: haloN, ph: i * 2.1, glow: true })
     })
     const lamps = [-7, 7].map((x) => {
         const pole = box(0.18, 5.4, 0.18, mat(0x1d1d22)); pole.position.set(x, 2.7, -8)
-        const bulb = new THREE.Mesh(SPHERE, mat(0xfff2c0, { emissive: 0xffdf80, ei: 2 }))
+        const bulb = new THREE.Mesh(SPHERE, mat(0xfff2c0, { emissive: 0xffdf80, ei: 2.6 }))
         bulb.scale.setScalar(0.5); bulb.position.set(x, 5.5, -8)
         grp.add(pole); grp.add(bulb)
-        const light = new THREE.PointLight(0xffdf90, 14, 22, 1.8); light.position.set(x, 5.4, -6.5)
+        const light = new THREE.PointLight(0xffe9b8, 46, 34, 1.6); light.position.set(x, 5.4, -6.5)
         grp.add(light)
         return bulb
     })
+    // soft warm pools on the wall under the floodlamps (in-frame band)
+    for (const x of [-7, 7]) {
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(11, 7), new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+        pool.position.set(x, 3.2, -12.8)
+        grp.add(pool)
+    }
+
     const midAnim = buildMidground(grp, stage)
     return { grp, crowd, banners, neon, lamps, midAnim }
 }
@@ -342,7 +373,7 @@ export function buildMidground(grp, stage) {
                 const bx = -11 + i * (22 / Math.max(1, n - 1))
                 at(bx, base + hh / 2, z, ww, hh, 0.6, mat(c, { rough: 0.95 }))
                 const rows = Math.min(4, Math.floor(hh / 1.6))
-                for (let r = 0; r < rows; r++) at(bx, base + 0.8 + r * 1.4, z + 0.34, ww * 0.5, 0.16, 0.06, mat(win, { emissive: win, ei: 0.8, rough: 0.3 }))
+                for (let r = 0; r < rows; r++) at(bx, base + 0.8 + r * 1.4, z + 0.34, ww * 0.5, 0.16, 0.06, mat(win, { emissive: win, ei: 1.15, rough: 0.3 }))
                 if (hh > 6) {
                     const bc = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(beaconC, { emissive: beaconC, ei: 1.8 }))
                     bc.position.set(bx, base + hh + 0.2, z); grp.add(bc)
@@ -388,13 +419,16 @@ export function createScene(canvas) {
     const scene = new THREE.Scene()
     scene.fog = new THREE.Fog(0x0a0a12, 16, 44)
     const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 120)
-    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2018, 0.85))
-    const key = new THREE.DirectionalLight(0xffffff, 2.4)
+    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2018, 1.0))
+    const key = new THREE.DirectionalLight(0xffffff, 2.6)
     key.position.set(6, 12, 8)
     scene.add(key)
-    const rim = new THREE.DirectionalLight(0x7fa8ff, 1.2)
+    const rim = new THREE.DirectionalLight(0x8fb0ff, 1.55)
     rim.position.set(-8, 6, -6)
     scene.add(rim)
+    const fill = new THREE.DirectionalLight(0xcfd8ff, 0.9)
+    fill.position.set(2, 4, 14)
+    scene.add(fill)
 
     const projMeshes = []
     const sparks = []
@@ -428,7 +462,10 @@ export function createScene(canvas) {
             // crowd life
             for (const c of stageFx.crowd) c.position.y += Math.sin(tSec * 3 + c.userData.ph) * 0.0018
             for (let i = 0; i < stageFx.banners.length; i++) stageFx.banners[i].rotation.z = Math.sin(tSec * 1.8 + i) * 0.06
-            for (const n of stageFx.neon) n.mesh.material.emissiveIntensity = 1.2 + Math.sin(tSec * 6 + n.ph) * 0.5
+            for (const n of stageFx.neon) {
+                if (n.glow) n.mesh.material.opacity = 0.14 + (Math.sin(tSec * 6 + n.ph) * 0.5 + 0.5) * 0.14
+                else n.mesh.material.emissiveIntensity = 2.0 + Math.sin(tSec * 6 + n.ph) * 0.7
+            }
             for (const a of (stageFx.midAnim || [])) {
                 if (a.kind === 'blink') a.mesh.material.emissiveIntensity = a.base * (Math.sin(tSec * a.rate + a.ph) > 0 ? 1 : 0.15)
                 else if (a.kind === 'pulse') a.mesh.material.emissiveIntensity = a.base * (0.75 + 0.25 * Math.sin(tSec * a.rate + a.ph))
