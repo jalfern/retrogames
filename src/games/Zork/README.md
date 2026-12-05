@@ -19,20 +19,35 @@ story buffer + the rock-202 TextGrid status line; `io.js`' `v3_status()` repaint
 the grid **before every READ**, so a band is only final at the prompt boundary —
 per-emit parsing would read partial digits ("Score: 1" mid-way through "10").
 
-## The score chime (#4886)
+## The score chime (#4886, trilogy law amended #4905)
 
-Original Infocom machines played their `ding!` the instant the score changed.
+Original Infocom machines played their `ding!` at the score moment.
 `scoreDing.js` diffs the score at the prompt boundary:
 
 - silent on the session's first paint (nothing known yet);
-- `ding` when the score differs from the last anchored paint (both directions —
-  the original chimed on losses too);
+- `ding` when the score RISES above the last anchored paint;
+- silent on a score DECREASE — the sequels levy penalties (ZORK II takes ten
+  per death), and the bell is the sound of earning, not of losing. The old
+  any-change law (#4886) claimed the original chimed on losses too; that was
+  lore — no shipped tale was ever driven to a loss until #4905 did it, and
+  there the bell rang at the wrong moment;
 - silent when a score arrives with **rewound turns** (RESTORE/RESTART deliver
   state from memory); a typed `restart`/`restore` additionally un-anchors the
   law in `index.jsx`.
 
-Proven against the shipped ROM by `zorkstatuscheck`: `N N CLIMB GET EGG` moves
-global #1 0→5 and the band lands `Score: 5` — one ding, exactly there.
+Proven against the shipped ROMs by `zorkstatuscheck`:
+- zork1.z3 — `N N CLIMB GET EGG` moves global #1 0→5 and the band lands
+  `Score: 5` — one ding, exactly there;
+- zork2.z3 — `S S JUMP` off the foot bridge is a deterministic death: the
+  penalty −10 lands signed on the band (`Score: -10`) and stays silent, and a
+  later gain still rings.
+
+### The wrapped status word (#4905)
+
+The v3 status word is UNSIGNED, and ZORK II's −10 deaths push it below zero at
+start: the shipped tale painted `Score: 65526` on the player's own status line.
+`GlkAdapter.signedScoreBand` folds any score word > 32767 back to signed at the
+ONE emit choke point, so screen, law and checks all read the same number.
 
 ## The soundscape laws (#4889 item 1)
 
@@ -59,7 +74,7 @@ the second-Fool pin falls alone.
 
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
-npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law
+npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
                           #   + the #4889 soundscape laws (53 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
@@ -70,8 +85,12 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 
 ## Honest gaps
 
-- The chime is proven on zork1.z3 only; the sequels ride the same component,
-  but no early-scoring route is pinned for zork2/zork3.
+- The chime's GAIN route is proven on zork1.z3 only. The trilogy law and the
+  signed-status fold are pinned on zork2.z3 by its real −10 death penalty
+  (#4905), but no positive-score route is pinned for zork2/zork3: a fuzz of
+  the shipped zork3.z3 shows its first objective (entering the Land of
+  Shadow) moves 0→1, but no short deterministic route to it is known, and
+  zork2's first positive route is unpinned as well.
 - No other story audio beyond the three #4889 laws: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
   so their laws are unwritten. The droplet-hum of the cellar and the battery

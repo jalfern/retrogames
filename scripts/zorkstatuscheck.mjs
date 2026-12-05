@@ -20,7 +20,7 @@ import { Report } from './lib/harness.mjs'
 
 const require = createRequire(import.meta.url)
 const { ZVM } = require('ifvms/src/index.js')
-const { createGlk } = await import('../src/games/Zork/GlkAdapter.js')
+const { createGlk, signedScoreBand } = await import('../src/games/Zork/GlkAdapter.js')
 const { HINT_EXAMPLES } = await import('../src/games/Zork/hints.js')
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -162,6 +162,40 @@ r.check('ding: the same score never dings twice', chime.prompt(dd.st.bands[dd.st
 // belt-and-braces, exercised here without the invalidate.
 r.check('ding: score arriving with rewound time is silent', chime.prompt(' Forest                                                     Score: 0  Turns: 2') === false)
 r.check('ding: after the reload, earned points chime again', chime.prompt(' Forest                                                     Score: 5  Turns: 6') === true)
+
+// #4905 — the chime law pinned on the SEQUEL's own ROM. The gap was evidence,
+// and the evidence found a bug: the v3 status word is UNSIGNED and ZORK II
+// levies −10 per death, so dying at zero points painted "Score: 65526" on the
+// player's band — and the old any-change law rang the cheerful bell for the
+// loss. Two fixes ride here: the fold to signed (GlkAdapter.signedScoreBand,
+// applied at the one emit choke point) and the gain-only law (scoreDing.js),
+// both driven against the shipped zork2.z3 through the real adapter: barrow,
+// two souths, and a jump off the foot bridge is a deterministic death.
+r.check('fold: a wrapped score word reads signed',
+  signedScoreBand(' Narrow Tunnel                                               Score: 65526  Turns: 3') === ' Narrow Tunnel                                               Score: -10  Turns: 3',
+  signedScoreBand(' Narrow Tunnel                                               Score: 65526  Turns: 3'))
+r.check('fold: a normal band passes through untouched',
+  signedScoreBand(' Forest                                                     Score: 5  Turns: 2') === ' Forest                                                     Score: 5  Turns: 2')
+
+const qz = boot(TALES[1]) // zork2.z3 — the penalty tale
+await wait(140)
+const qchime = createScoreDing()
+r.check('zork2: the first band is a silent anchor',
+  qchime.prompt(qz.st.bands[qz.st.bands.length - 1] || '') === false,
+  JSON.stringify(qz.st.bands[qz.st.bands.length - 1] || ''))
+await send(qz.st, qz.vm, 's')
+await send(qz.st, qz.vm, 's')
+r.check('zork2: the walk to the bridge stays silent',
+  qchime.prompt(qz.st.bands[qz.st.bands.length - 1] || '') === false,
+  JSON.stringify(qz.st.bands[qz.st.bands.length - 1] || ''))
+await send(qz.st, qz.vm, 'jump')
+const deadBand = qz.st.bands[qz.st.bands.length - 1] || ''
+r.check('zork2: the death penalty paints the signed score (−10, not 65526)',
+  /Score: -10\b/.test(deadBand) && !/65526/.test(deadBand), JSON.stringify(deadBand))
+r.check('zork2: a penalty never rings the chime',
+  qchime.prompt(deadBand) === false, JSON.stringify(deadBand))
+r.check('zork2: a gain after the loss still rings',
+  qchime.prompt(' Room of Red Mist                                            Score: 5  Turns: 8') === true)
 
 // #4889 item 1 — the soundscape laws beyond the chime. The story's prose had
 // texture the glass never answered; storySfx.js is the law that listens at the

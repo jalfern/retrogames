@@ -35,6 +35,18 @@ function gridText(grid) {
   return grid.rows.map(r => r.join('').replace(/\s+$/, '')).join('\n')
 }
 
+// #4905 — the v3 status word is UNSIGNED. The sequels levy score penalties
+// (ZORK II: −10 a death), and at score 0 the word wraps: the shipped
+// zork2.z3 paints "Score: 65526" after a jump into the ravine. Fold the word
+// back to signed at the ONE choke point, so the player's band, the chime law
+// and the checks all read the same honest number (−10).
+export function signedScoreBand(t) {
+  return String(t).replace(/(Score:\s*)(\d+)/, (m, k, n) => {
+    const v = Number(n)
+    return v > 32767 ? `${k}${v - 65536}` : m
+  })
+}
+
 const filemode_Write = 0x01
 const filemode_Read = 0x02
 const filemode_ReadWrite = 0x03
@@ -94,7 +106,7 @@ export function createGlk(terminal, savePrefix) {
   let lastStatusText = null
   function emitStatus(force) {
     if (!statusGrid || !terminal.statusLine) return
-    const t = gridText(statusGrid)
+    const t = signedScoreBand(gridText(statusGrid))
     if (force || t !== lastStatusText) { lastStatusText = t; terminal.statusLine(t) }
   }
 
