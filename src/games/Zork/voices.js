@@ -86,5 +86,29 @@ export function playStorySfx(id, audio) {
     audio.playSweep(66, 42, 0.1, 'sine', 0.011, null, 0.83)           //          dub
     audio.playSweep(74, 46, 0.13, 'sine', 0.013, null, 1.7)           // heartbeat: lub
     audio.playSweep(66, 42, 0.1, 'sine', 0.01, null, 1.93)            //          dub
+  } else if (id === 'curtains') {
+    // The first fight, ended (#4990): the stroke lands, the creature's breath
+    // fails, the body falls. The #4961 register-split holds — the throe rides
+    // the phone carrier (a sawtooth 196→82 Hz whose third harmonic buzzes
+    // 588→246: a big lung emptying, audible even on a tiny speaker) and the
+    // fall drops below the dread band to E1 — the troll law's own chest-hum
+    // frequency: the body sinks to its root. The score chime (#4886) rings
+    // bright and HIGH on this same prompt; this voice is dark and LOW, so the
+    // two read as one event — the monster dies here, the adventurer is
+    // rewarded there. Delays are asymmetric; this death never falls in rhythm.
+    // Loudness law: nothing reaches the grue's dread (0.06).
+    audio.playFilteredNoise(0.28, 0.03, 620)                          // the stroke — short, bright, first
+    audio.playSweep(196, 82, 0.75, 'sawtooth', 0.02, null, 0.12)    // the throe — a breath failing, pitch collapsing
+    audio.playTone(41.2, 0.9, 'sine', 0.028, 0.38)                   // the fall — E1, the troll's own root note
+  } else if (id === 'gleam') {
+    // "Your sword has begun to glow very brightly." (#4990): not a threat —
+    // a cold, pure warning, the blade singing because evil is near. Two
+    // high sine voices a fifth apart, the second an off-beat late, with a
+    // thin shimmer climbing over them: light arriving, not sound attacking.
+    // It stays well under the cellar hum (0.03) — an alarm you notice at the
+    // edge of the room, and the dread band belongs to the grue alone.
+    audio.playTone(987.77, 1.1, 'sine', 0.018)                          // B5 — the first light
+    audio.playTone(1318.51, 1.3, 'sine', 0.012, 0.15)                   // E6 — a fifth above, off-beat
+    audio.playSweep(987.77, 1567.98, 1.4, 'sine', 0.008, null, 0.3)    // the shimmer climbing
   }
 }
