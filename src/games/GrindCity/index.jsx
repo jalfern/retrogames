@@ -2868,6 +2868,54 @@ const GrindCityGame = () => {
                         cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
                         on: fa.z > -1 && fa.z < 1 }
                 },
+                // #3941 slice 108 — RIG-SILHOUETTE view for the motion audit
+                // (shadowcrawl FH4): the animated skater's joint chain projected
+                // through the live camera, so the mask becomes the union of the
+                // body's capsules instead of one column. Slice 106's honest gap
+                // said limbs far out of the column (grab poses, handplants) still
+                // bleed into the shadow telemetry at exactly the widest pose.
+                // Endpoints ride the SAME measured bind offsets the gear and the
+                // grab-aim use (rider.js): HAND_LEN 0.135 along arm-bone ±x
+                // (arm-left rides model +x, #4359 measurement), the shoe/knee
+                // pads at leg-bone local −y (−0.16 / −0.075, #4643), the crown
+                // 0.12 head-local (≈ the helmet dome line, feet()'s +1.16 over
+                // the deck), and the deck's own nose/tail at ±0.40 deck-local x
+                // (buildRealBoard len 0.80) — the board ends ride the heading
+                // and stick out past the column's lateral half-width on
+                // east–west lines. localToWorld carries the model's 1.36 scale,
+                // so every point here is world-metre truth through the same
+                // matrices the last rendered frame used. `on` is honest: no
+                // hero (GLB failed), any joint behind the camera or non-finite,
+                // the whole view is off — the audit counts it as a body miss.
+                rigBody: () => {
+                    const hero = rig.hero
+                    if (!hero) return { on: false, pts: null }
+                    const b = hero.bones
+                    const out = {}
+                    let ok = true
+                    const put = (key, vec) => {
+                        if (!ok) return
+                        vec.project(camera)
+                        if (!Number.isFinite(vec.x) || !Number.isFinite(vec.y) || vec.z <= -1 || vec.z >= 1) { ok = false; return }
+                        out[key] = [Math.round(vec.x * 1000) / 1000, Math.round(vec.y * 1000) / 1000]
+                    }
+                    const at = (bone, ox = 0, oy = 0, oz = 0) => bone.localToWorld(new THREE.Vector3(ox, oy, oz))
+                    try {
+                        put('hip', at(b.root))
+                        put('chest', at(b.torso))
+                        put('head', at(b.head))
+                        put('crown', at(b.head, 0, 0.12, 0))
+                        put('shL', at(b['arm-left'])); put('handL', at(b['arm-left'], 0.135, 0, 0.0024))
+                        put('shR', at(b['arm-right'])); put('handR', at(b['arm-right'], -0.135, 0, 0.0024))
+                        put('hipL', at(b['leg-left'])); put('kneeL', at(b['leg-left'], 0, -0.075, 0))
+                        put('footL', at(b['leg-left'], 0, -0.16, 0.03))
+                        put('hipR', at(b['leg-right'])); put('kneeR', at(b['leg-right'], 0, -0.075, 0))
+                        put('footR', at(b['leg-right'], 0, -0.16, 0.03))
+                        put('nose', at(rig.deck, 0.40, 0, 0))
+                        put('tail', at(rig.deck, -0.40, 0, 0))
+                    } catch { return { on: false, pts: null } }
+                    return { on: ok, pts: ok ? out : null }
+                },
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
                 snapshot: () => packRun(sim, inputLog),
