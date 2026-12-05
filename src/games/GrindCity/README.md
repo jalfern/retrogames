@@ -6223,6 +6223,36 @@ flip it — column temperature stays INFO domain telemetry (drain 0.8 vs plaza
 
 Honest gaps left: the mask is a column, not a rig silhouette — limbs far out
 of the column (grab poses, handplants) still bleed; the verdict is lite-tier
-and desk-calibrated, so CI never gates it (advisory, rule 6); and the whisper
+and desk-calibrated, so CI never gates it (advisory, rule 6); and ~~the whisper
 legs drive ONE salvage pairing (habits+dwells corpses) — three-name `+N`
-whispers ride the same code but drive only the two-name page.
+whispers ride the same code but drive only the two-name page~~ — **closed by
+slice 107:** the tail, the census and the censor all ride live now.
+
+## #3941 slice 107 — the whisper's last three pages, driven live (O19–O21)
+
+Every whisper leg until now seeded the same two-name salvage — KERRY + TOE —
+so the strings beyond two names the merge code prints were node-only:
+slice 102's cap of three with its `+N` tail, and both pages of slice 103's
+LAST CENSUS (the exact `IT HELD N WORDS` when the mirror stands, and the
+censor that shuts a lying mirror back to salvage). This slice adds three rides
+to `npm run grindoverdrive` (21/21) — game code untouched — on the same page,
+the same closed loop lock, real Space at the skip, and the strings read as DOM:
+the chip's echo mid-flight (skipped before the beat, so the card inherits) and
+the card's wreckage-flash must be the same string, characters and all.
+
+- **O19 five names, two corpses.** habit.v2 reads `"KERRY":"TOE":"OLGA":`,
+  dwells.v1 reads `"TOE":"MILO":"PIKE":`, census keys wiped. The merge is
+  habits-first, dedupes TOE across stores, caps at three and tails `+2`: chip
+  and card both say `THE WRECKAGE STILL SAYS: KERRY, TOE, OLGA+2`.
+- **O20 the census stands.** A two-name habit corpse, mirror `{"v":1,"n":5}`
+  (3 ≤ 5 ≤ 9999): the card states the exact truth — `KERRY, OLGA, TOE —
+  IT HELD 5 WORDS` — and `+N` retires.
+- **O21 the mirror lies.** Four words spelled, mirror claims n=2: a mirror
+  counting fewer words than the corpse itself spells cannot be trusted, the
+  `IT HELD` goes silent and the salvage tail rides — `KERRY, OLGA, MILO+1`.
+
+Prove-red: mutating the cap (`echoNames.slice(0, 3)` → `99`) flips O19+O21
+alone — the only legs beyond three names (O20 sits at exactly three; the
+two-name legs never reach the cap); mutating the censor
+(`held >= echoNames.length` → `held > 0`) flips O21 alone — the lying mirror
+speaks, and count and tail fight for the tail. Both restored.
