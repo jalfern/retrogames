@@ -14,7 +14,17 @@
 //     attract-mode AI can never escape (it pins Up false — a self-winning
 //     demo is a broken demo);
 //   * a keypress after the win restarts a clean run, and the state hash is
-//     honest: same script twice → same hash.
+//     honest: same script twice → same hash;
+//   * any key OUT OF THE ATTRACT starts a fresh run, not the demo's mid-run
+//     (#4964: the AI's Harry is underground with the clock burning — joining
+//     him is not starting; every run drops new on screen 0, on the surface);
+//   * every score drain is SEEN (#4964: the readout flashes and the deduction
+//     floats where the loss happened — a raw clamp site is a silent drain, and
+//     the source gate keeps drainScore the one path);
+//   * the first run is legible (#4964: a six-second goal card on screen 0
+//     names what ends the run — never in attract, never off screen 0 — and a
+//     ladder within reach-but-not-lined-up lights a column and says LINE UP;
+//     the 15px grab law itself is untouched);
 //
 // `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
@@ -175,6 +185,137 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     const s2 = await page2.evaluate(() => { for (let i = 0; i < 200; i++) window.__game.step({ up: true }); return window.__game.state() })
     r.check('attract mode cannot escape (self-winning demo is a broken demo)', up2 && !s2.escaped && !s2.done, `done=${s2.done}`)
     await page2.close()
+}
+
+{ // #4964 — any key out of the attract starts a FRESH run: the demo leaves
+    // Harry underground with the clock burning, so joining him mid-run is not
+    // starting. Fresh page, drive the attract through the contract (the loop
+    // latch holds it), then a REAL keypress — the human path, not a hook.
+    const page3 = await browser.newPage()
+    await page3.goto(GAME_URL, { waitUntil: 'networkidle' })
+    let up3 = false
+    for (let i = 0; i < 100 && !up3; i++) {
+        try { up3 = await page3.evaluate(() => !!window.__game) } catch { /* booting */ }
+        if (!up3) await sleep(100)
+    }
+    // let the demo play its opening act: the AI drops into the cavern at tick
+    // 1 (#4936) and the clock burns a tick per second of world time.
+    const a = await page3.evaluate(() => { for (let i = 0; i < 150; i++) window.__game.step({}); return window.__game.state() })
+    const premise = up3 && a.tick >= 140 && a.y > 530 && a.timeLeft <= 1198
+    await page3.keyboard.press('Enter')
+    await sleep(50)
+    const s = await page3.evaluate(() => window.__game.state())
+    r.check('#4964 attract premise: the demo leaves Harry underground, clock burning',
+        premise, JSON.stringify({ tick: a.tick, y: a.y, tl: a.timeLeft }))
+    r.check('#4964 any key starts a FRESH run (screen 0, surface y=450, score 2000, lives 3, clock full)',
+        s.screen === 0 && s.y === 450 && s.score === 2000 && s.lives === 3 && s.timeLeft >= 1190 && s.tick < 30 && !s.done,
+        JSON.stringify({ s: s.screen, y: s.y, sc: s.score, lv: s.lives, tl: s.timeLeft, t: s.tick }))
+    // and the started run stays a run: idle Harry plays on the surface, no
+    // teleport back into the cavern theater.
+    const s2 = await page3.evaluate(() => { for (let i = 0; i < 120; i++) window.__game.step({}); return window.__game.state() })
+    r.check('#4964 the started run plays on screen 0 on the surface (no mid-run join)',
+        s2.screen === 0 && s2.y === 450 && s2.score === 2000 && s2.tick >= 120,
+        JSON.stringify({ s: s2.screen, y: s2.y, sc: s2.score, t: s2.tick }))
+    await page3.close()
+}
+
+{ // #4964 — the score drain is visible: the readout flashes and the deduction
+    // floats where the loss happened, then both expire. The DEV lever pulls
+    // the real drainScore path; the source gate keeps that path single.
+    const d = await page.evaluate(() => {
+        window.__game.reset(0)
+        const before = window.__game.state().score
+        const r = window.__pitfallTest.drain(100)
+        return { before, r }
+    })
+    r.check('#4964 a drain pulls the score, flashes the readout, floats the deduction',
+        d.r.score === d.before - 100 && d.r.flash > 0 && d.r.pops >= 1, JSON.stringify(d))
+    const exp = await page.evaluate(() => {
+        for (let i = 0; i < 60; i++) window.__game.step({})
+        const s = window.__game.state()
+        return { flash: s.drainFlash, pops: s.pops, score: s.score }
+    })
+    r.check('#4964 the drain feedback expires (flash and pops decay to nothing)',
+        exp.flash === 0 && exp.pops === 0 && exp.score === d.r.score, JSON.stringify(exp))
+    // the one drain path: no silent raw `score = Math.max(0, score - n)` sites
+    // (drainScore's own clamp uses a different form on purpose — #4964).
+    const src = readFileSync(GAME_FILE, 'utf8')
+    const raw = (src.match(/score = Math\.max\(0, score -/g) || []).length + (src.match(/score -=/g) || []).length
+    r.check('#4964 no silent drains: every score loss routes through drainScore', raw === 0, `${raw} raw drain site(s)`)
+}
+
+{ // #4964 — the first run is legible: a six-second goal card on screen 0 names
+    // what ends the run (never in attract — the demo does not burn the card),
+    // and a ladder Harry can reach but has not lined up with lights a soft
+    // column and says LINE UP. The grab law itself is untouched: inside 15px
+    // Up grabs, outside 45px the light stays silent.
+    const p4 = await browser.newPage()
+    await p4.goto(GAME_URL, { waitUntil: 'networkidle' })
+    let up4 = false
+    for (let i = 0; i < 100 && !up4; i++) {
+        try { up4 = await p4.evaluate(() => !!window.__game) } catch { /* booting */ }
+        if (!up4) await sleep(100)
+    }
+    const attract = await p4.evaluate(() => { for (let i = 0; i < 30; i++) window.__game.step({}); return window.__game.state() })
+    r.check('#4964 the goal card never shows in attract (the demo does not burn the card)',
+        up4 && attract.goalCard === false, JSON.stringify({ goalCard: attract.goalCard }))
+    await p4.close()
+
+    const gc = await page.evaluate(() => {
+        window.__game.reset(0)
+        const fresh = window.__game.state().goalCard
+        for (let i = 0; i < 361; i++) window.__game.step({})
+        const expired = window.__game.state().goalCard
+        window.__game.reset(0)
+        window.__pitfallTest.warpScreen(3)
+        const elsewhere = window.__game.state().goalCard
+        return { fresh, expired, elsewhere }
+    })
+    r.check('#4964 a fresh run names the goal on screen 0 (grab treasure, climb out)',
+        gc.fresh === true, JSON.stringify(gc))
+    r.check('#4964 the goal card expires after six seconds and never shows off screen 0',
+        gc.expired === false && gc.elsewhere === false, JSON.stringify(gc))
+
+    const hz = await page.evaluate(() => {
+        window.__game.reset(0)
+        const at = (x) => { window.__pitfallTest.warpTo(x); window.__game.step({}); return window.__game.state().ladderHints }
+        return { near: at(50), far: at(80), inside: at(40) }
+    })
+    r.check('#4964 the way out invites from 15–45px out (dx=20 lights the column)',
+        hz.near.includes('escape@30'), JSON.stringify(hz.near))
+    r.check('#4964 the way out stays silent beyond the reach (dx=50)',
+        hz.far.length === 0, JSON.stringify(hz.far))
+    r.check('#4964 inside the grab range no invitation is needed (dx=10)',
+        hz.inside.length === 0, JSON.stringify(hz.inside))
+
+    // the cavern branch of the reach law: the quick-climb grabs from the cave
+    // floor only, so its light lives there too — and only there.
+    const cav = await page.evaluate(() => {
+        window.__pitfallTest.enterCavern()
+        const y0 = window.__game.state().y
+        const at = (x) => { window.__pitfallTest.warpTo(x, y0); window.__game.step({}); return window.__game.state().ladderHints }
+        return { near: at(150), far: at(180) }
+    })
+    r.check('#4964 the quick-climb invites from the cave floor (dx=20 lights the column)',
+        cav.near.includes('quickclimb@130'), JSON.stringify(cav.near))
+    r.check('#4964 the quick-climb stays silent beyond the reach (dx=50)',
+        cav.far.length === 0, JSON.stringify(cav.far))
+    await page.evaluate(() => window.__game.reset(0))
+
+    // source law: the light covers every ladder kind, and both exit signs read
+    // at the HUD's size language (the old 10px was a 6px speck in playtests).
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#4964 the near-miss light covers every ladder kind (pit, way out, quick-climb)',
+        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb'")
+        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 3, 'source')
+    const signPx = (label) => {
+        const at = src.indexOf(`fillText('${label}'`)
+        if (at < 0) return -1
+        const m = src.slice(src.lastIndexOf("ctx.font = '", at), at).match(/(\d+)px/)
+        return m ? parseInt(m[1], 10) : -1
+    }
+    r.check('#4964 the WAY OUT sign reads at HUD size (>= 12px)', signPx('WAY OUT') >= 12, `${signPx('WAY OUT')}px`)
+    r.check('#4964 the QUICK-CLIMB sign reads at HUD size (>= 12px)', signPx('QUICK-CLIMB') >= 12, `${signPx('QUICK-CLIMB')}px`)
 }
 
 { // real keypress after the win restarts a clean run (human path, real event)
