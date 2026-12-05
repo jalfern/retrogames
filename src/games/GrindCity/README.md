@@ -6816,3 +6816,21 @@ to the feet. Slice 118 flies it: game code, zero sim change.
   a ground law); the board re-materialises under the feet at resume
   (the original's respawn snap — spec feature 5, kept as magic); the
   rival's wreck stays un-driven by doctrine (ghost silence).
+- **The mirror sign** (#4989) — a FLIP bail's tumble now inherits the
+  failed flip's direction: the cabinet stamps `sign(flipDir)` at the arm
+  edge, read off the PRE-STEP airTrick (bail() nulls the trick in the
+  slam tick, so the tick boundary is the only place the direction still
+  lives), and `wreckPose(s, t, bailT, spin)` mirrors the pitch for
+  spin > 0 only. Grind/spin bails and unset stamps keep slice 118's
+  fixed legacy tumble byte-exactly; whole turns land flat under either
+  sign. The stamp rides `wreckBuf` (a presentation buffer — zero sim
+  change, the exposed `wreck` wire stays sign-blind), is carried by the
+  rewind sidecar (a bare legacy pack falls back to the fixed tumble) and
+  cleared wherever the channel resets; the replay path stamps its own
+  arm edge off the same log. grindcheck pins the mirror law (pitch
+  exactly opposite per sample, flight sign-blind, legacy exact, both
+  flat) and the wiring (two captures, two arm-edge stamps, sidecar
+  carry, two resets); mutant `wreckmirror` (the tumble loses its
+  mirror) dies red. `grindwreckdrive` gained the dir=-1 mirror leg —
+  the channel arms/decays identically, and the mid-hop shots land for
+  the side-cam record.

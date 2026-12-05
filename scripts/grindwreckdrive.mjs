@@ -32,7 +32,7 @@ const started = await page.evaluate(() => { const s = window.__grindTest.state()
 r.check('a real tap starts a run (the drive slams a live board, not a menu)', started)
 
 // full slam: arm, sample the channel at ~16 ms, catch the peak and the rest
-const sampleLeg = async (save, shotPeak, shotRest) => {
+const sampleLeg = async (save, shotPeak, shotRest, dir, peakMs = 330) => {
     await page.evaluate(() => {
         window.__wreck = []
         window.__wi = setInterval(() => {
@@ -40,8 +40,8 @@ const sampleLeg = async (save, shotPeak, shotRest) => {
             window.__wreck.push(s ? s.wreck : null)
         }, 16)
     })
-    await page.evaluate((sv) => window.__grindTest.armWreck(sv), save)
-    if (shotPeak) { await page.waitForTimeout(330); await page.screenshot({ path: shotPeak }) }
+    await page.evaluate(([sv, d]) => window.__grindTest.armWreck(sv, d), [save, dir])
+    if (shotPeak) { await page.waitForTimeout(peakMs); await page.screenshot({ path: shotPeak }) }
     if (shotRest) { await page.waitForTimeout(620); await page.screenshot({ path: shotRest }) }
     await page.waitForTimeout(900)
     const out = await page.evaluate(() => { clearInterval(window.__wi); return window.__wreck })
@@ -61,6 +61,18 @@ r.check('the same slam WITH A LID is a save — the channel never arms (0.45 s o
     sv.length > 10 && sv.every((v) => v === 0),
     `${sv.length} samples, max ${Math.max(...sv, 0)}`)
 
+// #4989 mirror pair: the same slam stamped with the OTHER flip sign. The
+// channel is sign-blind (it carries the tumble's TIME, not its sense), so the
+// leg arms/decays identically; the shots land early in the first hop for the
+// side-cam judgment of the mirrored tumble.
+const mir = await sampleLeg(false, '/tmp/forge/gc118-mirror-peak.png', '/tmp/forge/gc118-mirror-rest.png', -1, 150)
+const mirArmed = mir.filter((v) => v > 0)
+const mirDecay = mirArmed.every((v, i) => i === 0 || v <= mirArmed[i - 1] + 1e-9)
+const mirZero = mir.length > 0 && mir[mir.length - 1] === 0
+r.check('the mirrored flip sign arms the wreck identically — the channel decays monotonically to dead zero like any slam (the mirror lives in the pose, never in the countdown)',
+    mirArmed.length >= 40 && mirArmed[0] >= 1.1 && mirArmed[0] <= 1.15 && mirDecay && mirZero,
+    `${mirArmed.length} armed samples, first ${mirArmed[0]}, zero after resume: ${mirZero}`)
+
 const after = await page.evaluate(() => { const s = window.__grindTest.state(); return s.wreck === 0 })
 r.check('the wire reads dead zero on the standing board after both slams', after)
 
@@ -69,6 +81,7 @@ r.check('zero page errors across both slams', errors.length === 0, errors.slice(
 writeFileSync('/tmp/forge/gc118-drive.json', JSON.stringify({
     full: { armed: armed.length, first: armed[0], decay, tailZero },
     save: { n: sv.length, max: Math.max(...sv, 0) },
+    mirror: { armed: mirArmed.length, first: mirArmed[0], decay: mirDecay, tailZero: mirZero },
     errors,
 }, null, 2))
 

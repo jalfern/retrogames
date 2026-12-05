@@ -1535,7 +1535,7 @@ const GrindCityGame = () => {
             // slice 115 — fresh lean carrier for the replayed line (dh starts
             // at the recorded spawn, not at the live run's last heading).
             delete carveBuf.carv; visCarve = 0
-            wreckBuf.full = false; visWreck = 0   // #3941 slice 118 — the tape re-runs its slams too, silent
+            wreckBuf.full = false; visWreck = 0; wreckBuf.spinSign = 0   // #3941 slice 118 — the tape re-runs its slams too, silent; #4989 — its own mirror sign, stamped at its own arm edge
             replaySim.phase = 'play'
             applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
@@ -1643,13 +1643,18 @@ const GrindCityGame = () => {
             replayAcc += (replaySim.air ? 0.5 : 1) * replaySpeed
             while (replayAcc >= 1 && replayIdx < inputLog.length) {
                 replayAcc -= 1
+                // #4989 — the replay mirrors its own slams: same pre-step capture,
+                // same arm edge, its own clock (the log is the same log).
+                const preFlipDir = replaySim.airTrick && replaySim.airTrick.flip ? (Math.sign(replaySim.airTrick.flipDir) || 1) : 0
                 step(replaySim, unpackIn(inputLog[replayIdx++]))
                 replaySim.events.length = 0
                 // slice 115 — the replay leans too: the channel rides recorded
                 // sim ticks (same law, own clock zero), never a frozen tilt from
                 // the live run's last frame.
                 visCarve = carveLean(carveBuf, replaySim, replaySim.tick / 60, carveGate(replaySim))
+                const prevW = visWreck
                 visWreck = wreckBoard(wreckBuf, replaySim)   // slice 118 — the replay clatters its own wreck, silent
+                if (prevW === 0 && visWreck > 0) wreckBuf.spinSign = preFlipDir
             }
             if (replayIdx >= inputLog.length) finishOver()
         }
@@ -1694,6 +1699,10 @@ const GrindCityGame = () => {
                 if (ds84 > 2) { PERF.searches++; if (ds84 > PERF.maxSearchMs) PERF.maxSearchMs = ds84 }
             }
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
+            // #4989 — the mirror sign is read OFF THE PRE-STEP airTrick: bail()
+            // nulls the trick in the same tick that slams, so the cabinet's tick
+            // boundary is the only place the failed flip's direction still lives.
+            const preFlipDir = sim.airTrick && sim.airTrick.flip ? (Math.sign(sim.airTrick.flipDir) || 1) : 0
             step(sim, input)
             // #3941 slice 115 — carve lean ON THE WORLD CLOCK: one heading
             // step per sim tick (t = tick/60, dt ≡ 1/60), so the rendered tilt
@@ -1705,6 +1714,10 @@ const GrindCityGame = () => {
             // function of the sim's own tumble countdown.
             const prevWreck = visWreck
             visWreck = wreckBoard(wreckBuf, sim)
+            // #4989 — stamp the mirror sign ON THE ARM EDGE only (0 → slice 118's
+            // fixed legacy tumble): a flip bail inherits sign(flipDir), a grind or
+            // spin bail keeps the old look byte-exact.
+            if (prevWreck === 0 && visWreck > 0) wreckBuf.spinSign = preFlipDir
             // clack: the deck knocks concrete on each of its two hops — a wood
             // bark (short noise) over a low knock. Attract ducks like every
             // other street voice; the replay path never reaches this line.
@@ -2534,7 +2547,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck)
+            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf.spinSign)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -3172,11 +3185,13 @@ const GrindCityGame = () => {
                 // #3941 slice 118 QA: arm the bail wreck from the page — the
                 // same short-flip slam the grindcheck real-sim leg drives.
                 // save=true lands it on the lid instead (the wink keeps the board).
-                armWreck: (save) => {
+                // #4989: dir stamps the failed flip's sign (default +1) so a drive
+                // leg can shoot the mirror pair from the side cams.
+                armWreck: (save, dir) => {
                     if (save) { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) }
                     else { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) }
                     sim.air = true; sim.vy = -14
-                    sim.airTrick = { t: 0, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0 }
+                    sim.airTrick = { t: 0, flip: 1, flipDir: dir || 1, flipRot: 90, spin: 0, rot: 0 }
                 },
                 // #3941 slice 111 — REPLAY view for the kicker-cam audit leg: the
                 // actor the replay is drawing (replaySim) in stateOf() shape, so a
@@ -3468,7 +3483,7 @@ const GrindCityGame = () => {
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
                     visSquash = 0; attractV = style0
-                    visWreck = 0; wreckBuf.full = false   // slice 118 — the lobby never rides a wreck
+                    visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0   // slice 118 — the lobby never rides a wreck
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
@@ -3509,7 +3524,7 @@ const GrindCityGame = () => {
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
-                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, attractV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, attractV,
                     },
                 }),
                 restore: (p) => {
@@ -3524,6 +3539,7 @@ const GrindCityGame = () => {
                         lastRace = p.v.lastRace ? { ...p.v.lastRace } : null
                         visSquash = p.v.visSquash; visCarve = p.v.visCarve || 0
                         visWreck = p.v.visWreck || 0; wreckBuf.full = !!p.v.wreckFull   // slice 118 — a rewind lands mid-slam with its board still flying
+                        wreckBuf.spinSign = p.v.spinSign || 0   // #4989 — the rewind carries the slam's mirror sign too (a bare legacy pack restores the fixed tumble)
                         carveBuf.carv = p.v.carveH === null || p.v.carveH === undefined ? null : { h: p.v.carveH, t: 0, v: p.v.visCarve || 0 }
                         if (carveBuf.carv === null) delete carveBuf.carv
                         attractV = p.v.attractV
