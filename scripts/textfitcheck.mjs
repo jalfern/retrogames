@@ -71,6 +71,27 @@ ok('packPages: 3x100 into 210(+gap10) => 2 pages', JSON.stringify(P) === '[[0,1]
 ok('packPages: everything fits => single page', JSON.stringify(packPages([50, 40], 400, 8)) === '[[0,1]]')
 ok('packPages: block taller than avail claims its own page', JSON.stringify(packPages([500, 10], 100, 0)) === '[[0],[1]]')
 ok('packPages: empty input => no pages', packPages([], 100, 8).length === 0)
+// #4964 item 5 — `together` ranges: a section joins the current page when it
+// still fits, else takes a page of its own; one taller than avail can never
+// fit, so greedy splits it.
+ok('packPages: together-range that fits moves whole onto one page',
+    JSON.stringify(packPages([100, 30, 30, 30, 40], 120, 8, [{ from: 1, to: 3 }])) === '[[0],[1,2,3],[4]]',
+    JSON.stringify(packPages([100, 30, 30, 30, 40], 120, 8, [{ from: 1, to: 3 }])))
+ok('packPages: together-range takes its own page when the join would overflow',
+    JSON.stringify(packPages([70, 30, 30, 60], 120, 8, [{ from: 1, to: 2 }])) === '[[0],[1,2],[3]]',
+    JSON.stringify(packPages([70, 30, 30, 60], 120, 8, [{ from: 1, to: 2 }])))
+ok('packPages: together-range taller than avail splits greedily (#1099 kept)',
+    JSON.stringify(packPages([100, 100, 100, 100], 120, 8, [{ from: 0, to: 2 }])) === '[[0],[1],[2],[3]]',
+    JSON.stringify(packPages([100, 100, 100, 100], 120, 8, [{ from: 0, to: 2 }])))
+ok('packPages: oversized block still claims its own page beside a whole range',
+    JSON.stringify(packPages([500, 10, 10], 100, 0, [{ from: 1, to: 2 }])) === '[[0],[1,2]]',
+    JSON.stringify(packPages([500, 10, 10], 100, 0, [{ from: 1, to: 2 }])))
+ok('packPages: together-range joins the current page when it still fits',
+    JSON.stringify(packPages([20, 30, 30, 16], 120, 8, [{ from: 1, to: 2 }])) === '[[0,1,2,3]]',
+    JSON.stringify(packPages([20, 30, 30, 16], 120, 8, [{ from: 1, to: 2 }])))
+ok('packPages: together-range never overflows the page it joins (#1099 kept)',
+    JSON.stringify(packPages([60, 20, 20, 10], 100, 5, [{ from: 1, to: 2 }])) === '[[0],[1,2,3]]',
+    JSON.stringify(packPages([60, 20, 20, 10], 100, 5, [{ from: 1, to: 2 }])))
 
 const po = readFileSync(resolve(ROOT, 'src/components/PauseOverlay.jsx'), 'utf8')
 ok('PauseOverlay packs via the shared util', /packPages\(/.test(po) && /from '\.\.\/utils\/textFit'/.test(po))
@@ -80,17 +101,26 @@ ok('PauseOverlay pager: prev/next + page counter + 44px targets',
     /data-help-page=\{/.test(po) && /min-h-\[44px\]/.test(po))
 ok('PauseOverlay keeps RESUME pinned outside the pages',
     /RESUME GAME/.test(po) && po.indexOf('data-help-body') < po.indexOf('RESUME GAME'))
+// #4964 item 5 — the CONTROLS section packs as one atomic range, tagged for
+// the mirror-measured gate below.
+ok('PauseOverlay packs the CONTROLS section as one atomic range (#4964.5)',
+    /data-ctl="head"/.test(po) && /data-ctl="row"/.test(po) && /data-ctl="end"/.test(po) &&
+    /packPages\(heights, avail, 8, together\)/.test(po) &&
+    /b\.key === 'ch'/.test(po) && /b\.key === 'cq'/.test(po))
 
 const cj = readFileSync(resolve(ROOT, 'public/demos/credits.js'), 'utf8')
 ok('credits.js reserves the badge column (#1078 kept)', /function reserveCaption\(\)/.test(cj) && /maxWidth/.test(cj))
 ok('credits.js caption-fit: tighten then clamp (#1099)',
     /fontSize = fs \+ 'px'/.test(cj) && /webkitLineClamp = String\(lines\)/.test(cj))
 
-// titles that used to stack rule-walls now use the shared cycling slot
+// titles that used to stack rule-walls now narrate in ONE caption line: the
+// shared AttractMessage cycling slot, or (MagicCarpet, #2568/#4516) its own
+// attract.js caption line. Either mechanism counts; a <br> rule-wall never does.
+const captionMech = /import AttractMessage|import \{ attractCaption/
 for (const g of ['MagicCarpet', 'CivilizationV']) {
     const src = readFileSync(resolve(ROOT, `src/games/${g}/index.jsx`), 'utf8')
-    ok(`${g}: uses shared AttractMessage (no attract rule-wall)`,
-        /import AttractMessage/.test(src) && !/<br\s*\/>/.test(src))
+    ok(`${g}: attract narrates in one caption line, no rule-wall`,
+        captionMech.test(src) && !/<br\s*\/>/.test(src))
 }
 
 // #2187: fire-crew/metroid/robot-lab attract copy sat over the RotateHint
@@ -202,8 +232,33 @@ const FIT_AUDIT = () => {
     return { clip, help, vw, vh }
 }
 
+// #4964 item 5 — read the help sheet's CONTROLS section: how tall it is in the
+// mirror (against the body's available height, same formula measure() uses) and
+// how many of its rows landed on the page currently shown. The mirror is the
+// body's previous sibling and always renders every block, which is what makes
+// the section height measurable while paging hides most of it.
+const HELP_CTL_AUDIT = () => {
+    const root = document.querySelector('[data-help-fit]')
+    const body = root && root.querySelector('[data-help-body]')
+    const mirror = body && body.previousElementSibling
+    const rowsShown = body ? body.querySelectorAll('[data-ctl="row"]').length : 0
+    if (!mirror) return { totalRows: 0, fits: true, rows: rowsShown }
+    const kids = [...mirror.children]
+    const hi = kids.findIndex((el) => el.getAttribute('data-ctl') === 'head')
+    const ei = kids.findIndex((el) => el.getAttribute('data-ctl') === 'end')
+    if (hi < 0 || ei < hi) return { totalRows: 0, fits: true, rows: rowsShown }
+    let h = 0
+    for (let i = hi; i <= ei; i++) h += kids[i].getBoundingClientRect().height + (i > hi ? 8 : 0)
+    return {
+        totalRows: kids.filter((el) => el.getAttribute('data-ctl') === 'row').length,
+        fits: h <= body.clientHeight - 12,
+        rows: rowsShown,
+    }
+}
+
 async function auditView(pages) {
     const paged = []
+    const ctlAudits = []
     for (const { page, vp } of pages) {
         for (const { path } of games) {
             const label = `${path} @${vp.name}`
@@ -226,13 +281,20 @@ async function auditView(pages) {
                     if (b.help) {
                         help = b.help
                         help.clipped = help.clipped || help.resume === false
+                        // #4964 item 5 — walk the pages once and record how many
+                        // control rows land on each: the CONTROLS section must
+                        // stay whole on one page whenever it fits the body.
+                        const firstCtl = await page.evaluate(HELP_CTL_AUDIT)
+                        const perPage = [firstCtl.rows]
+                        const total = parseInt((b.help.pages || '1/1').split('/')[1], 10)
+                        for (let i = 1; i < total; i++) {
+                            await page.click('[data-help-next]').catch(() => {})
+                            await page.waitForTimeout(120)
+                            perPage.push((await page.evaluate(HELP_CTL_AUDIT)).rows)
+                        }
+                        ctlAudits.push({ label, ...firstCtl, perPage })
                         if (b.help.fit === 'paged') {
                             paged.push({ label })
-                            const total = parseInt((b.help.pages || '1/1').split('/')[1], 10)
-                            for (let i = 1; i < total; i++) {
-                                await page.click('[data-help-next]').catch(() => {})
-                                await page.waitForTimeout(120)
-                            }
                             await page.click('[data-help-prev]').catch(() => {})
                         }
                     }
@@ -248,6 +310,23 @@ async function auditView(pages) {
             } finally {
                 page.off('pageerror', onErr)
             }
+        }
+    }
+    // #4964 item 5 — the CONTROLS section whole-on-one-page law. A section
+    // taller than the body can never fit any page (#1099), so splitting is the
+    // only honest option there; the rows must still all land somewhere.
+    for (const c of ctlAudits) {
+        if (!c.totalRows) continue
+        const sum = c.perPage.reduce((a, b) => a + b, 0)
+        const pagesWith = c.perPage.filter((r) => r > 0).length
+        if (c.fits) {
+            ok(`${c.label}: CONTROLS section whole on one page (#4964.5)`,
+                pagesWith === 1 && sum === c.totalRows,
+                `rows/page ${c.perPage.join(',')} of ${c.totalRows}`)
+        } else {
+            ok(`${c.label}: CONTROLS section taller than the body — greedy split allowed, rows complete (#1099)`,
+                sum === c.totalRows,
+                `rows/page ${c.perPage.join(',')} of ${c.totalRows}`)
         }
     }
     return paged
