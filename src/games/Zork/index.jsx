@@ -727,6 +727,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             running={aiOn}
             arm={effectiveArm(game)}
             arms={armsForGame(game)}
+            tone={phosphor}
             onArm={(next) => { selectArm(next); setArmState(getArm()) }}
             onToggle={aiOn ? () => stopAi('you stopped it') : startAi}
             progress={aiStatus?.progress ? { label: 'PROGRESS', value: aiStatus.progress, max: null } : null}
