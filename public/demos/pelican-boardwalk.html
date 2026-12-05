@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pelican on the Boardwalk</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #8fd3f4; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- deterministic deco -------------------------------------------------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rnd = mulberry32(20261205);
+
+  // deco generated once in REF space (H = 844 reference), scaled at draw time
+  const REF_H = 844;
+  const P = 1200;                       // world tile period, ref px
+  const clouds = [];
+  for (let i = 0; i < 5; i++) {
+    clouds.push({ x: rnd() * 2400, y: 40 + rnd() * 130, s: 0.7 + rnd() * 0.8, puffs: 3 + (i % 3) });
+  }
+  const gulls = [
+    { x: 300, y: 120, s: 1.0 }, { x: 980, y: 80, s: 0.7 }, { x: 1700, y: 160, s: 0.85 },
+  ];
+  const sparkles = [];
+  for (let i = 0; i < 90; i++) sparkles.push({ x: rnd() * 2400, y: rnd(), ph: rnd() * 6.28, w: 3 + rnd() * 7 });
+  const sandSpeck = [];
+  for (let i = 0; i < 160; i++) sandSpeck.push({ x: rnd() * 2400, y: rnd(), r: 0.6 + rnd() * 1.4 });
+  const grain = [];
+  for (let i = 0; i < 120; i++) grain.push({ x: rnd() * 2400, y: rnd(), w: 8 + rnd() * 26 });
+
+  // props standing on the deck, one tile
+  const props = [
+    { kind: 'lamp', x: 120 },
+    { kind: 'icecream', x: 340 },
+    { kind: 'soda', x: 620 },
+    { kind: 'lamp', x: 800 },
+    { kind: 'souvenir', x: 1000 },
+  ];
+
+  let scroll = 0;   // ref px of world travel
+  let t = 0;        // seconds
+
+  // ---- layout (fractions of H; portrait-first) ----------------------------
+  function L() {
+    return {
+      horizon: 0.32 * H,
+      seaBot: 0.52 * H,
+      deckY: 0.70 * H,
+      railH: 0.12 * H,
+    };
+  }
+
+  // ---- sky ----------------------------------------------------------------
+  function drawSky(l) {
+    const g = ctx.createLinearGradient(0, 0, 0, l.horizon);
+    g.addColorStop(0, '#5db9ee');
+    g.addColorStop(0.6, '#a5dff7');
+    g.addColorStop(1, '#e9f8fd');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, l.horizon + 2);
+
+    // sun
+    const sx = 0.8 * W, sy = 0.11 * H, r = 0.042 * H;
+    const glow = ctx.createRadialGradient(sx, sy, r * 0.4, sx, sy, r * 5);
+    glow.addColorStop(0, 'rgba(255,244,190,0.55)');
+    glow.addColorStop(1, 'rgba(255,244,190,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - r * 5, sy - r * 5, r * 10, r * 10);
+    ctx.fillStyle = '#fff6c9';
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+
+    // clouds (slow parallax)
+    const S = H / REF_H;
+    for (const c of clouds) {
+      const cx = ((c.x - scroll * 0.08) % 2400 + 2400) % 2400 - 200;
+      if (cx > W + 200) continue;
+      const cy = c.y * S * 0.55 + 10;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (let p = 0; p < c.puffs; p++) {
+        const px = cx + p * 26 * c.s * S, py = cy + Math.sin(p * 2.1) * 6 * S;
+        ctx.beginPath();
+        ctx.arc(px, py, (16 + (p % 2) * 7) * c.s * S, 0, 7);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(214,236,248,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 26 * c.s * S, cy + 10 * c.s * S, 34 * c.s * S, 8 * c.s * S, 0, 0, 7);
+      ctx.fill();
+    }
+
+    // gulls — little "m" strokes
+    ctx.strokeStyle = 'rgba(70,90,110,0.75)';
+    ctx.lineCap = 'round';
+    for (const gu of gulls) {
+      const gx = ((gu.x - scroll * 0.12) % 2400 + 2400) % 2400 - 150;
+      if (gx > W + 150) continue;
+      const gy = gu.y * S * 0.5 + 20, s = gu.s * S * 9;
+      ctx.lineWidth = 1.6 * S;
+      ctx.beginPath();
+      ctx.moveTo(gx - s, gy);
+      ctx.quadraticCurveTo(gx - s * 0.5, gy - s * 0.55, gx, gy);
+      ctx.quadraticCurveTo(gx + s * 0.5, gy - s * 0.55, gx + s, gy);
+      ctx.stroke();
+    }
+  }
+
+  // ---- ocean ---------------------------------------------------------------
+  function drawSea(l) {
+    const g = ctx.createLinearGradient(0, l.horizon, 0, l.seaBot);
+    g.addColorStop(0, '#1878bd');
+    g.addColorStop(0.55, '#2fa3d8');
+    g.addColorStop(1, '#79d7e8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, l.horizon, W, l.seaBot - l.horizon + 2);
+
+    const S = H / REF_H;
+    // horizon haze
+    const hz = ctx.createLinearGradient(0, l.horizon, 0, l.horizon + 18 * S);
+    hz.addColorStop(0, 'rgba(233,248,253,0.85)');
+    hz.addColorStop(1, 'rgba(233,248,253,0)');
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, l.horizon, W, 18 * S);
+
+    // sailboats on the horizon
+    for (const b of [{ x: 500, s: 1 }, { x: 1500, s: 0.7 }]) {
+      const bx = ((b.x - scroll * 0.1) % 2400 + 2400) % 2400 - 100;
+      if (bx > W + 100) continue;
+      const by = l.horizon + 6 * S, bs = b.s * S;
+      ctx.fillStyle = '#31506b';
+      ctx.beginPath();
+      ctx.moveTo(bx - 11 * bs, by); ctx.lineTo(bx + 11 * bs, by);
+      ctx.lineTo(bx + 7 * bs, by + 5 * bs); ctx.lineTo(bx - 7 * bs, by + 5 * bs);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fdfdf6';
+      ctx.beginPath();
+      ctx.moveTo(bx + 1 * bs, by - 1 * bs); ctx.lineTo(bx + 1 * bs, by - 20 * bs);
+      ctx.lineTo(bx + 13 * bs, by - 2 * bs); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx - 1 * bs, by - 1 * bs); ctx.lineTo(bx - 1 * bs, by - 15 * bs);
+      ctx.lineTo(bx - 9 * bs, by - 2 * bs); ctx.closePath(); ctx.fill();
+    }
+
+    // wave crest rows — amplitude grows toward the shore
+    const rows = 5;
+    for (let i = 0; i < rows; i++) {
+      const f = (i + 1) / (rows + 1);
+      const y = l.horizon + (l.seaBot - l.horizon) * f;
+      const amp = (1.5 + f * 4.5) * S;
+      const per = (90 + i * 40) * S;
+      const ph = t * (0.4 + i * 0.12) + i * 1.7 - scroll * 0.0006 * (i + 1);
+      ctx.strokeStyle = `rgba(255,255,255,${0.25 + f * 0.4})`;
+      ctx.lineWidth = (1 + f * 1.6) * S;
+      ctx.beginPath();
+      for (let x = -20; x <= W + 20; x += 6) {
+        const yy = y + Math.sin((x + ph * per) / per * 6.28) * amp;
+        if (x === -20) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+
+    // sun sparkles
+    for (const sp of sparkles) {
+      const sx = ((sp.x - scroll * 0.15) % 2400 + 2400) % 2400 - 100;
+      if (sx > W + 50) continue;
+      const sy = l.horizon + 10 * S + sp.y * (l.seaBot - l.horizon - 16 * S);
+      const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.3 + sp.ph));
+      ctx.strokeStyle = `rgba(255,255,240,${a * (0.3 + sp.y * 0.7)})`;
+      ctx.lineWidth = 1.4 * S;
+      ctx.beginPath();
+      ctx.moveTo(sx - sp.w * S * 0.5, sy); ctx.lineTo(sx + sp.w * S * 0.5, sy);
+      ctx.stroke();
+    }
+
+    // shore foam — soft wavy edge onto the sand
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(0, l.seaBot);
+    for (let x = 0; x <= W; x += 8) {
+      ctx.lineTo(x, l.seaBot - (3 + 3 * Math.sin(x * 0.05 / S + t * 0.8)) * S);
+    }
+    ctx.lineTo(W, l.seaBot + 6 * S); ctx.lineTo(0, l.seaBot + 6 * S);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // ---- beach ----------------------------------------------------------------
+  function drawBeach(l) {
+    const S = H / REF_H;
+    const g = ctx.createLinearGradient(0, l.seaBot, 0, l.deckY);
+    g.addColorStop(0, '#f6e3b4');
+    g.addColorStop(1, '#eed49c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, l.seaBot, W, l.deckY - l.seaBot + 2);
+
+    for (const s of sandSpeck) {
+      const sx = ((s.x - scroll * 0.5) % 2400 + 2400) % 2400 - 50;
+      if (sx > W + 20) continue;
+      const sy = l.seaBot + 8 * S + s.y * (l.deckY - l.seaBot - 12 * S);
+      ctx.fillStyle = 'rgba(190,150,95,0.5)';
+      ctx.beginPath(); ctx.arc(sx, sy, s.r * S, 0, 7); ctx.fill();
+    }
+
+    // beach ball + starfish low on the sand so portrait never shows bare sand
+    for (const d of [{ x: 210, k: 'ball' }, { x: 470, k: 'star' }, { x: 880, k: 'ball' }]) {
+      const dx = ((d.x - scroll * 0.5) % 2400 + 2400) % 2400 - 60;
+      if (dx > W + 60) continue;
+      const dy = l.seaBot + (l.deckY - l.seaBot) * 0.72;
+      if (d.k === 'ball') {
+        ctx.fillStyle = '#fffdf5';
+        ctx.beginPath(); ctx.arc(dx, dy, 11 * S, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ff6b6b';
+        ctx.beginPath(); ctx.arc(dx, dy, 11 * S, -0.5, 0.9); ctx.lineTo(dx, dy); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#4ecdc4';
+        ctx.beginPath(); ctx.arc(dx, dy, 11 * S, 2.4, 3.8); ctx.lineTo(dx, dy); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = '#ff9ff3';
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + i * 1.2566;
+          ctx.beginPath();
+          ctx.ellipse(dx + Math.cos(a) * 6 * S, dy + Math.sin(a) * 6 * S, 4.5 * S, 2.6 * S, a, 0, 7);
+          ctx.fill();
+        }
+      }
+    }
+
+    // two beach umbrellas + a towel, mid-parallax
+    for (const u of [{ x: 700, c1: '#ff6b6b', c2: '#fff3e0' }, { x: 1750, c1: '#4ecdc4', c2: '#fffde7' }]) {
+      const ux = ((u.x - scroll * 0.5) % 2400 + 2400) % 2400 - 120;
+      if (ux > W + 120) continue;
+      const uy = l.seaBot + (l.deckY - l.seaBot) * 0.5, r = 52 * S;
+      // pole
+      ctx.strokeStyle = '#c9b183'; ctx.lineWidth = 3 * S;
+      ctx.beginPath(); ctx.moveTo(ux, uy + 30 * S); ctx.lineTo(ux, uy - r * 0.9); ctx.stroke();
+      // striped canopy
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 ? u.c1 : u.c2;
+        ctx.beginPath();
+        ctx.moveTo(ux, uy - r * 0.95);
+        ctx.arc(ux, uy - r * 0.55, r, Math.PI + (i / 6) * Math.PI, Math.PI + ((i + 1) / 6) * Math.PI);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  // ---- railing (ocean side, behind the deck) --------------------------------
+  function drawRail(l) {
+    const S = H / REF_H;
+    const topY = l.deckY - l.railH;
+    const step = 64 * S;
+    const off = -((scroll * S) % step);
+    // soft shadow on the sand under the rail line
+    const sh = ctx.createLinearGradient(0, l.deckY - 10 * S, 0, l.deckY);
+    sh.addColorStop(0, 'rgba(150,110,60,0)');
+    sh.addColorStop(1, 'rgba(150,110,60,0.35)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, l.deckY - 10 * S, W, 10 * S);
+
+    ctx.lineCap = 'round';
+    // posts
+    for (let x = off - step; x < W + step; x += step) {
+      ctx.fillStyle = '#f4efe2';
+      ctx.fillRect(x - 3.4 * S, topY, 6.8 * S, l.railH);
+      ctx.fillStyle = 'rgba(160,150,125,0.5)';
+      ctx.fillRect(x + 1.4 * S, topY, 2 * S, l.railH);
+    }
+    // rails
+    ctx.fillStyle = '#f8f4e9';
+    ctx.fillRect(0, topY - 4 * S, W, 8 * S);
+    ctx.fillRect(0, topY + l.railH * 0.45, W, 5 * S);
+    ctx.fillStyle = 'rgba(160,150,125,0.45)';
+    ctx.fillRect(0, topY + 2.4 * S, W, 1.8 * S);
+    ctx.fillRect(0, topY + l.railH * 0.45 + 3.4 * S, W, 1.6 * S);
+  }
+
+  // ---- deck ------------------------------------------------------------------
+  function drawDeck(l) {
+    const S = H / REF_H;
+    const g = ctx.createLinearGradient(0, l.deckY, 0, H);
+    g.addColorStop(0, '#e0aa63');
+    g.addColorStop(1, '#c98d4b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, l.deckY, W, H - l.deckY);
+
+    // fascia board at the far edge
+    ctx.fillStyle = '#a9713a';
+    ctx.fillRect(0, l.deckY - 3 * S, W, 7 * S);
+    ctx.fillStyle = 'rgba(255,225,170,0.5)';
+    ctx.fillRect(0, l.deckY - 3 * S, W, 2 * S);
+
+    // board rows (horizontal lines) + staggered vertical seams
+    const rows = 4;
+    const rowH = (H - l.deckY) / rows;
+    ctx.strokeStyle = 'rgba(122,74,32,0.4)';
+    ctx.lineWidth = 2 * S;
+    for (let i = 1; i < rows; i++) {
+      const y = l.deckY + rowH * i;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,220,160,0.25)';
+      ctx.beginPath(); ctx.moveTo(0, y + 2 * S); ctx.lineTo(W, y + 2 * S); ctx.stroke();
+      ctx.strokeStyle = 'rgba(122,74,32,0.4)';
+    }
+    const seamStep = 96 * S;
+    for (let i = 0; i < rows; i++) {
+      const stagger = (i % 2) * seamStep * 0.5;
+      const off = -(((scroll + stagger) * S) % seamStep);
+      ctx.strokeStyle = 'rgba(122,74,32,0.32)';
+      ctx.lineWidth = 1.6 * S;
+      for (let x = off - seamStep; x < W + seamStep; x += seamStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, l.deckY + rowH * i + 2);
+        ctx.lineTo(x, l.deckY + rowH * (i + 1) - 2);
+        ctx.stroke();
+      }
+    }
+    // wood grain
+    ctx.strokeStyle = 'rgba(150,95,45,0.25)';
+    ctx.lineWidth = 1.2 * S;
+    for (const gr of grain) {
+      const gx = ((gr.x - scroll) % 2400 + 2400) % 2400 - 60;
+      if (gx > W + 40) continue;
+      const gy = l.deckY + 8 * S + gr.y * (H - l.deckY - 14 * S);
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.quadraticCurveTo(gx + gr.w * S * 0.5, gy + 2 * S, gx + gr.w * S, gy);
+      ctx.stroke();
+    }
+    // near-edge shade at the bottom of the frame
+    const eg = ctx.createLinearGradient(0, H - 40 * S, 0, H);
+    eg.addColorStop(0, 'rgba(90,50,20,0)');
+    eg.addColorStop(1, 'rgba(90,50,20,0.28)');
+    ctx.fillStyle = eg;
+    ctx.fillRect(0, H - 40 * S, W, 40 * S);
+  }
+
+  // ---- props on the deck ------------------------------------------------------
+  function shadowBlob(x, y, w, S) {
+    ctx.fillStyle = 'rgba(90,50,20,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, w * 0.22, 0, 0, 7);
+    ctx.fill();
+  }
+
+  function drawLamp(x, baseY, S) {
+    shadowBlob(x, baseY + 3 * S, 16 * S, S);
+    const h = 205 * S;
+    ctx.fillStyle = '#2e4057';
+    ctx.fillRect(x - 4 * S, baseY - h, 8 * S, h);
+    ctx.fillRect(x - 9 * S, baseY - 6 * S, 18 * S, 6 * S);
+    ctx.fillRect(x - 7 * S, baseY - h - 4 * S, 14 * S, 5 * S);
+    // lantern
+    ctx.fillStyle = '#2e4057';
+    ctx.beginPath();
+    ctx.moveTo(x - 12 * S, baseY - h - 8 * S);
+    ctx.lineTo(x + 12 * S, baseY - h - 8 * S);
+    ctx.lineTo(x + 8 * S, baseY - h - 30 * S);
+    ctx.lineTo(x - 8 * S, baseY - h - 30 * S);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    ctx.moveTo(x - 8 * S, baseY - h - 11 * S);
+    ctx.lineTo(x + 8 * S, baseY - h - 11 * S);
+    ctx.lineTo(x + 5.5 * S, baseY - h - 27 * S);
+    ctx.lineTo(x - 5.5 * S, baseY - h - 27 * S);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2e4057';
+    ctx.beginPath(); ctx.arc(x, baseY - h - 34 * S, 4 * S, 0, 7); ctx.fill();
+  }
+
+  function drawIceCream(x, baseY, S) {
+    shadowBlob(x, baseY + 3 * S, 44 * S, S);
+    const w = 84 * S, h = 58 * S;
+    // awning poles
+    ctx.fillStyle = '#b98a55';
+    ctx.fillRect(x - w / 2 + 3 * S, baseY - h - 52 * S, 4 * S, 52 * S + h);
+    ctx.fillRect(x + w / 2 - 7 * S, baseY - h - 52 * S, 4 * S, 52 * S + h);
+    // cart body
+    ctx.fillStyle = '#ff8fa3';
+    ctx.fillRect(x - w / 2, baseY - h, w, h);
+    ctx.fillStyle = '#fff3e0';
+    ctx.fillRect(x - w / 2, baseY - h, w, 10 * S);
+    ctx.fillStyle = '#e56b84';
+    ctx.fillRect(x - w / 2, baseY - 10 * S, w, 10 * S);
+    // wheels
+    ctx.fillStyle = '#5c4033';
+    ctx.beginPath(); ctx.arc(x - w / 2 + 16 * S, baseY, 9 * S, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + w / 2 - 16 * S, baseY, 9 * S, 0, 7); ctx.fill();
+    // scalloped striped awning
+    const aw = w + 18 * S, ax = x - aw / 2, ay = baseY - h - 52 * S;
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#ff6b6b' : '#fffdf5';
+      ctx.beginPath();
+      ctx.moveTo(ax + (i / 8) * aw, ay);
+      ctx.lineTo(ax + ((i + 1) / 8) * aw, ay);
+      ctx.lineTo(ax + ((i + 1) / 8) * aw, ay + 12 * S);
+      ctx.arc(ax + ((i + 0.5) / 8) * aw, ay + 12 * S, aw / 16, 0, Math.PI);
+      ctx.closePath(); ctx.fill();
+    }
+    // giant cone on the roof
+    const cy = ay - 6 * S;
+    ctx.fillStyle = '#e8b267';
+    ctx.beginPath();
+    ctx.moveTo(x - 13 * S, cy - 20 * S); ctx.lineTo(x + 13 * S, cy - 20 * S);
+    ctx.lineTo(x, cy + 14 * S); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,95,45,0.6)'; ctx.lineWidth = 1.2 * S;
+    ctx.beginPath(); ctx.moveTo(x - 8 * S, cy - 12 * S); ctx.lineTo(x + 6 * S, cy + 2 * S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 8 * S, cy - 12 * S); ctx.lineTo(x - 6 * S, cy + 2 * S); ctx.stroke();
+    ctx.fillStyle = '#ffd1e0';
+    ctx.beginPath(); ctx.arc(x - 6 * S, cy - 24 * S, 9 * S, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b8f2e6';
+    ctx.beginPath(); ctx.arc(x + 6 * S, cy - 26 * S, 9 * S, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff3d6';
+    ctx.beginPath(); ctx.arc(x, cy - 33 * S, 8 * S, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.arc(x, cy - 42 * S, 3.4 * S, 0, 7); ctx.fill();
+  }
+
+  function drawSoda(x, baseY, S) {
+    shadowBlob(x, baseY + 3 * S, 36 * S, S);
+    const w = 66 * S, h = 46 * S;
+    ctx.fillStyle = '#7fd8f7';
+    ctx.fillRect(x - w / 2, baseY - h, w, h);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 3; i++) ctx.fillRect(x - w / 2 + (6 + i * 22) * S, baseY - h, 10 * S, h);
+    ctx.fillStyle = '#2b6cb0';
+    ctx.fillRect(x - w / 2 - 4 * S, baseY - h - 8 * S, w + 8 * S, 9 * S);
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${11 * S}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('SODA', x, baseY - h - 3.2 * S);
+    // bottles on the counter
+    const cols = ['#e63946', '#f4a261', '#2a9d8f'];
+    for (let i = 0; i < 3; i++) {
+      const bx = x - 18 * S + i * 18 * S;
+      ctx.fillStyle = cols[i];
+      ctx.fillRect(bx - 4 * S, baseY - h - 24 * S, 8 * S, 16 * S);
+      ctx.fillRect(bx - 1.6 * S, baseY - h - 29 * S, 3.2 * S, 6 * S);
+      ctx.fillStyle = '#fffdf5';
+      ctx.fillRect(bx - 1.6 * S, baseY - h - 31 * S, 3.2 * S, 2.4 * S);
+    }
+  }
+
+  function drawSouvenir(x, baseY, S) {
+    shadowBlob(x, baseY + 3 * S, 40 * S, S);
+    const w = 74 * S, h = 52 * S;
+    // A-frame rack
+    ctx.fillStyle = '#c98d4b';
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, baseY); ctx.lineTo(x - w / 2 + 10 * S, baseY - h);
+    ctx.lineTo(x + w / 2 - 10 * S, baseY - h); ctx.lineTo(x + w / 2, baseY);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8d5a2b';
+    ctx.fillRect(x - w / 2 + 6 * S, baseY - h - 6 * S, w - 12 * S, 8 * S);
+    // postcard rows
+    const cols = ['#ffd166', '#06d6a0', '#118ab2', '#ef476f', '#f78c6b'];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = cols[(r * 4 + c) % cols.length];
+        ctx.fillRect(x - w / 2 + 10 * S + c * 14.5 * S, baseY - h + 8 * S + r * 14 * S, 11 * S, 10 * S);
+      }
+    }
+    // shell on top
+    ctx.fillStyle = '#ffe8d6';
+    ctx.beginPath(); ctx.arc(x, baseY - h - 10 * S, 6 * S, Math.PI, 0); ctx.fill();
+  }
+
+  function drawProps(l) {
+    const S = H / REF_H;
+    const baseY = l.deckY + 14 * S;
+    // iterate tiles covering the screen
+    const k0 = Math.floor((scroll - 200) / P), k1 = Math.ceil((scroll + W / S + 200) / P);
+    for (let k = k0; k <= k1; k++) {
+      for (const p of props) {
+        const x = (k * P + p.x - scroll) * S;
+        if (x < -160 || x > W + 160) continue;
+        if (p.kind === 'lamp') drawLamp(x, baseY, S);
+        else if (p.kind === 'icecream') drawIceCream(x, baseY, S);
+        else if (p.kind === 'soda') drawSoda(x, baseY, S);
+        else if (p.kind === 'souvenir') drawSouvenir(x, baseY, S);
+      }
+    }
+    // bunting: one string per lamp pair, defined in world space so narrow
+    // portrait viewports still get strings across the frame
+    const flagCols = ['#ff6b6b', '#ffd93d', '#4ecdc4', '#fffdf5', '#ff9ff3'];
+    const lampXs = props.filter(p => p.kind === 'lamp').map(p => p.x);
+    const strings = [];
+    for (let k = k0; k <= k1; k++) {
+      for (let i = 0; i < lampXs.length - 1; i++) strings.push([k * P + lampXs[i], k * P + lampXs[i + 1]]);
+      const lastLamp = k * P + lampXs[lampXs.length - 1];
+      strings.push([lastLamp, (k + 1) * P + lampXs[0]]);
+    }
+    for (let i = 0; i < strings.length; i++) {
+      const x0 = (strings[i][0] - scroll) * S, x1 = (strings[i][1] - scroll) * S;
+      if (x1 < -80 || x0 > W + 80) continue;
+      const y0 = baseY - 205 * S - 30 * S, y1 = y0;
+      const sag = 26 * S;
+      ctx.strokeStyle = 'rgba(90,60,30,0.6)';
+      ctx.lineWidth = 1.4 * S;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + x1) / 2, y0 + sag * 2, x1, y1);
+      ctx.stroke();
+      const n = Math.max(4, Math.floor((x1 - x0) / (34 * S)));
+      for (let f = 1; f < n; f++) {
+        const u = f / n;
+        // point on the quadratic
+        const mx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * ((x0 + x1) / 2) + u * u * x1;
+        const my = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (y0 + sag * 2) + u * u * y1;
+        const sway = Math.sin(t * 2 + f * 0.9 + i) * 2.4 * S;
+        ctx.fillStyle = flagCols[f % flagCols.length];
+        ctx.beginPath();
+        ctx.moveTo(mx - 7 * S, my);
+        ctx.lineTo(mx + 7 * S, my);
+        ctx.lineTo(mx + sway, my + 15 * S);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  // ---- frame ------------------------------------------------------------------
+  let frames = 0, last = 0;
+  function frame(ts) {
+    if (!last) last = ts;
+    const dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    t += dt;
+    frames++;
+    const l = L();
+    ctx.clearRect(0, 0, W, H);
+    drawSky(l);
+    drawSea(l);
+    drawBeach(l);
+    drawRail(l);
+    drawDeck(l);
+    drawProps(l);
+    window.__pelicanTest.frames = frames;
+    window.__pelicanTest.t = t;
+    requestAnimationFrame(frame);
+  }
+
+  window.__pelicanTest = { ready: true, frames: 0, t: 0 };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
