@@ -118,17 +118,17 @@ export function createStorySfx() {
           m = law.test.exec(text)
         }
         if (!m) continue
+        // #4954 — a law may carry an `also` prose gate: the VOICE answers only
+        // while the prose says so. An unoccupied room — a corpse, a wanderer
+        // gone — is silent, and its arrival does not consume the steady
+        // anchor: when the creature comes back mid-stay and the room prints
+        // its line again, the breath answers then. The voice follows the
+        // creature, not the walk.
+        if (law.also && !law.also.test(text)) continue
         if (law.steady) {
           const a = anchor(law, m)
           nowSteady.add(a)
           if (prevSteady.has(a)) continue // steady state — already answered
-          // #4954 — a room law may carry an `also` prose gate: the arrival is
-          // consumed either way (the anchor above stands while the room holds,
-          // so looks and combat chatter stay silent), but the VOICE answers only
-          // while the occupant's own line is in the reply. An unoccupied room
-          // — a corpse, a wanderer gone — is announced by prose, and prose that
-          // no longer names the living thing gets no breath.
-          if (law.also && !law.also.test(text)) continue
         }
         fired.push(law.id)
       }
