@@ -454,6 +454,7 @@ const paintInterior = (ctx, gs, bob, bKey) => {
 }
 
 const TenDeepGame = () => {
+    const rootRef = useRef(null)
     const stageRef = useRef(null)
     const mapRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -1313,6 +1314,18 @@ const TenDeepGame = () => {
             holder.style.width = `${W * sc}px`
             holder.style.height = `${H * sc}px`
             holder.style.marginBottom = touch ? `${reserve}px` : '0px'
+            // Canvas-anchored chrome: the HUD row rides the letterboxed canvas,
+            // not the viewport's corners — on 1200px+ screens the fixed side
+            // rails sit out in the void and would otherwise sit on top of it.
+            const root = rootRef.current
+            if (root) {
+                const hr = holder.getBoundingClientRect()
+                if (hr.width) {
+                    root.style.setProperty('--dt-left', `${Math.round(hr.left + 12)}px`)
+                    root.style.setProperty('--dt-right', `${Math.round(window.innerWidth - hr.right + 12)}px`)
+                    root.style.setProperty('--dt-top', `${Math.round(hr.top + 8)}px`)
+                }
+            }
             if (R && glWasOn) R.resize()
         }
         window.addEventListener('resize', resize)
@@ -1549,14 +1562,14 @@ const TenDeepGame = () => {
     const play = screen === 'play'
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div ref={rootRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
             <canvas ref={mapRef} data-deep-map="1" width={134} height={114}
                 className="absolute bottom-3 left-3 border border-indigo-500/40 bg-black/80 rounded opacity-90 pointer-events-none"
                 style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px' }} />
 
             <div style={{ zIndex: 2 }} className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-20 left-3 right-3 pr-36 flex items-center gap-3 text-white font-mono text-xs">
+                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
                     <span ref={setHud('floor')} className="border border-indigo-400/60 text-indigo-200 px-2 py-0.5 rounded bg-black/40">LEVEL 1</span>
                     <span className="text-amber-200">POTIONS <b ref={setHud('potions')}>1</b></span>
                     <span className="text-yellow-100">PURSE <b ref={setHud('gold')}>120</b></span>
