@@ -143,6 +143,7 @@ export const slotsLine = (slots) => {
         cell('qa·studio', slots.qaStudio),
         cell('qa·mini', slots.qaMini),
         cell('qa·mini·2', slots.qaMini2),
+        cell('qa·gpu·3090', slots.qaGpu3090),
     ]
     const busy = [slots.a, slots.b].filter((s) => s && s.pid).length
     let fleet = null

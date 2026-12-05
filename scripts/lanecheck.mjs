@@ -524,8 +524,8 @@ ok(warden.includes('builders=$nb/2'), 'pulse line carries slot liveness')
 ok(read('forge-claim.sh').includes('yielding to') && qac.includes('(QA|FORGE)'),
     'claim scripts share one liveness namespace and yield on collision')
 
-ok(watch.includes('BUILDER·B') && watch.includes('n=${NLANES:-5}') && watch.includes('NLANES=$(( 4 + MINI2 ))') && watch.includes('com.jalfern.forge-qa-mini2'),
-    'watch.sh shows slot b (pane + resize bits; warden evens NLANES rows = 4 + mini2 only while its job is loaded, #2286/#2280)')
+ok(watch.includes('BUILDER·B') && watch.includes('n=${NLANES:-5}') && watch.includes('NLANES=$(( 4 + MINI2 + GPU3090 ))') && watch.includes('com.jalfern.forge-qa-mini2'),
+    'watch.sh shows slot b (pane + resize bits; warden evens NLANES rows = 4 + mini2 + gpu3090, each only while its job is loaded, #2286/#2280/#4821)')
 ok(!watch.includes('pane qa-mbp') && !watch.includes('QA·MBP  up'),
     'watch.sh retired the QA·MBP pane (#2286, Jon 2026-11-14)')
 ok(watch.includes('allow-set-title off') && watch.includes('pane-border-status top')
@@ -626,6 +626,49 @@ ok(watch.includes('LANE=builderb') && watch.includes('TAPPORT=8012')
         && parseSpanName('qa-20261115-021212.log')?.lane === 'qaMini',
         'span names: qa-mini2-* is its own lane, plain qa-* stays mini (#2280)')
     ok(BOX_MIN.qaMini2 === 60, 'mini2 time-box 60 min like mini QA (#2280)')
+}
+
+// #4821 — the 3090 (jonubuntubox) as an idle-time QA node: identity, strict
+// GPU gate, tap, pane, board — and the one rule that makes it different:
+// the ladder must NEVER count it as capacity (training can evict it anytime).
+{
+    const tapGpu = read('com.jalfern.tap-gpu3090.plist')
+    const qaGpuPl = read('com.jalfern.forge-qa-3090.plist')
+    ok(qaGpuPl.includes('<string>com.jalfern.forge-qa-3090</string>')
+        && qaGpuPl.includes('<string>gpu3090</string>') && qaGpuPl.includes('--foreground')
+        && qaGpuPl.includes('origin/main:scripts/forge-qa.sh') && qaGpuPl.includes('qa-3090-launchd.log')
+        && /<integer>900<\/integer>/.test(qaGpuPl),
+        'forge-qa-3090 plist: foreground launchd job running origin/main forge-qa.sh gpu3090, 15-min self-tick (#4821)')
+    ok(tapGpu.includes('<string>com.jalfern.tap-gpu3090</string>') && /<string>8015<\/string>/.test(tapGpu)
+        && /<string>18091<\/string>/.test(tapGpu) && tapGpu.includes('stream-gpu3090.log')
+        && tapGpu.includes('<key>KeepAlive</key>'),
+        'tap-gpu3090 plist: :8015 -> :18091 -> stream-gpu3090.log, KeepAlive (#4821)')
+    ok(qafa.includes('gpu3090)') && qafa.includes('DEV=5180') && qafa.includes('PORT=18091')
+        && qafa.includes('gpu3090/qwen3.8-27b-lane'),
+        'forge-qa.sh knows the gpu3090 node (identity, tunnel :18091, dev port 5180 — NOT slot b\'s pinned 5178)')
+    ok(qafa.includes('"$NODE" == gpu3090') && qafa.includes('%{http_code}') && qafa.includes('!= 200'),
+        'forge-qa.sh strict-gates gpu3090 on the HTTP status: any non-200 (gate 503 "3090 busy") exits before a session exists (#4821 training wins)')
+    ok(qafa.includes('JOB=com.jalfern.tap-gpu3090') && qafa.includes('TAPPORT=8015')
+        && qafa.includes('gpu3090tap') && qafa.includes('SRC_PROV=gpu3090'),
+        'forge-qa.sh routes gpu3090 through its own tap :8015 cloned from provider gpu3090 (#4821)')
+    ok(warden.includes('gpu3090 18091 QA_WAITING 1 com.jalfern.forge-qa-3090 5180'),
+        'warden step 5 LANES carries the gpu3090 lane — kicked like any QA lane (#4821)')
+    ok(!warden.includes('QA_GPU3090') && !read('lib/lanes.mjs').includes('gpu3090'),
+        'the planner holds NO gpu3090 reserve or flagship flag — the queue ladder never counts or waits on the 3090 lane (#4821)')
+    ok(laneOfClaims(['QA (gpu3090): claimed x']) === null
+        && parseSpanName('qa-gpu3090-20261204-021212.log') === null,
+        'trial metrics ignore the 3090 lane by construction: unknown-node claims and span names attribute to no lane (#4821)')
+    ok(watch.includes('QA·GPU·3090') && watch.includes('pane qa-gpu3090')
+        && watch.includes('GPU3090=0; launchctl print') && watch.includes('LANE=gpu3090') && watch.includes('TAPPORT=8015'),
+        'watch.sh shows QA·GPU·3090 (lane pane + live pane over tap :8015) only while its job is loaded, NLANES follows (#4821)')
+    ok(telem.includes("'qaGpu3090': live('opencode run.*QA MASTER on node gpu3090\\\\.')")
+        && telem.includes('G_UP=false; pgrep'),
+        'board.json slots carries qaGpu3090 live (#4821)')
+    ok(floor.includes("cell('qa·gpu·3090', slots.qaGpu3090)"),
+        'floor.js slotsLine names the qa·gpu·3090 lane (#4821)')
+    // the strict gate must not be a mutant away from being the generic probe:
+    // if the 200-comparison line dies, a busy 3090 silently starts sessions.
+    // (proven red below by the same --mutate harness the other gates use.)
 }
 ok(telem.includes("board['slots']") && telem.includes('opencode run.*THE FORGE on slot b'),
     'telemetry bakes live slots into board.json')
