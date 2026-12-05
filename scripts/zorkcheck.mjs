@@ -51,6 +51,22 @@ const storyPath = join(here, '..', 'public', 'games', 'zork', storyName)
 const r = new Report('zorkcheck')
 const wait = (ms) => new Promise(res => setTimeout(res, ms))
 
+// ── #4922 — the print-in bloom is legal chrome ──────────────────────────────
+// The art pass that shipped a transcript line born with a phosphor bloom is
+// only half of the feature: the bloom is a shared keyframe and a motion-safe
+// animate class on the mount wrapper, so it can be swept away by a routine
+// refactor without anything else noticing. These two static assertions are the
+// harness that can fail on that exact regression — no browser, cheap, and run
+// before the story boots so a swept-away bloom fails the run in a second.
+const zorkCss = readFileSync(join(here, '..', 'src', 'index.css'), 'utf8')
+const zorkIndex = readFileSync(join(here, '..', 'src', 'games', 'Zork', 'index.jsx'), 'utf8')
+r.check('#4922 — @keyframes z-line-in: the line prints in bright and gathers (opacity 0, brightness(2.4), translateY)',
+  /@keyframes z-line-in[\s\S]{0,400}?opacity: 0[\s\S]{0,200}?filter: brightness\(2\.4\)[\s\S]{0,100}?transform: translateY\(3px\)/.test(zorkCss),
+  zorkCss.match(/@keyframes z-line-in[\s\S]{0,400}?\}/)?.[0]?.replace(/\s+/g, ' ').trim() || '(no @keyframes z-line-in block)')
+r.check('#4922 — the transcript line mount carries motion-safe:animate-[z-line-in …]',
+  /motion-safe:animate-\[z-line-in_0\.22s_ease-out_both\]/.test(zorkIndex),
+  '(the class is on the transcript line wrapper)')
+
 // ── Boot the real story file ─────────────────────────────────────────────────
 let story
 try {
