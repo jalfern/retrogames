@@ -47,14 +47,18 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
             : []),
         ...(controls.length
             ? [
-                <div key="ch" className="text-xl font-bold text-[#ffff00] border-b border-gray-700 pb-2 w-full max-w-md text-left">CONTROLS</div>,
+                // #4964 item 5: the CONTROLS section (header -> rows -> the "?"
+                // toggle row) is tagged so the packer can keep it whole on one
+                // page and the gate can measure it; the tag rides the mirror
+                // copy too, which is how textfitcheck reads the section height.
+                <div key="ch" data-ctl="head" className="text-xl font-bold text-[#ffff00] border-b border-gray-700 pb-2 w-full max-w-md text-left">CONTROLS</div>,
                 ...controls.map((control, i) => (
-                    <div key={`c${i}`} className="flex items-center w-full max-w-md text-base text-gray-100 text-left">
+                    <div key={`c${i}`} data-ctl="row" className="flex items-center w-full max-w-md text-base text-gray-100 text-left">
                         <span className="text-[#00ff00] mr-2">▶</span>
                         {control}
                     </div>
                 )),
-                <div key="cq" className="flex items-center pt-2 border-t border-gray-800 text-gray-400 w-full max-w-md text-base text-left">
+                <div key="cq" data-ctl="end" className="flex items-center pt-2 border-t border-gray-800 text-gray-400 w-full max-w-md text-base text-left">
                     <span className="mr-2">?</span>
                     Toggle Help / Pause
                 </div>,
@@ -163,6 +167,14 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
             : []),
     ]
 
+    // #4964 item 5 — the CONTROLS section packs as ONE atomic range: a controls
+    // list split mid-way ("Page 1 lists only Arrow Left/Right: Run") reads
+    // broken. measure() is a stable callback and blocks rebuild every render,
+    // so the latest blocks live in a ref the layout effect below syncs; a
+    // section taller than the page still splits (packPages falls back to
+    // greedy), so #1099's never-overflow holds.
+    const blocksRef = useRef(blocks)
+
     const measure = useCallback(() => {
         const body = bodyRef.current
         const mirror = mirrorRef.current
@@ -171,10 +183,18 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
         // (DejaVu wraps/measures a hair wider than the mirror's first pass —
         // packing to the last pixel clipped paged help on phones)
         const heights = Array.from(mirror.children).map((el) => el.getBoundingClientRect().height)
-        const g = packPages(heights, avail, 8)
+        const bs = blocksRef.current
+        const chIdx = bs.findIndex((b) => b.key === 'ch')
+        const cqIdx = bs.findIndex((b) => b.key === 'cq')
+        const together = chIdx >= 0 && cqIdx > chIdx ? [{ from: chIdx, to: cqIdx }] : []
+        const g = packPages(heights, avail, 8, together)
         setGroups(g)
         setPage((p) => Math.min(p, g.length - 1))
     }, [])
+
+    // sync before every measure() — declared first so it runs before the
+    // measure effect on mount and after each render thereafter
+    useLayoutEffect(() => { blocksRef.current = blocks })
 
     useLayoutEffect(() => {
         measure()
