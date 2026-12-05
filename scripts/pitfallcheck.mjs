@@ -16,9 +16,11 @@
 //   * a keypress after the win restarts a clean run, and the state hash is
 //     honest: same script twice → same hash.
 //
-// `--mutate` re-plants three load-bearing lies (tiers swapped, 10-threshold
-// moved, escape disabled); each MUST turn this file red. Commit before running
-// mutants (plant() rewrites tracked files — mutateguard, #2047).
+// `--mutate` re-plants eight load-bearing lies (tiers swapped, 10-threshold
+// moved, escape disabled, and the four river laws — sunk mount, swim-not-
+// cave, width-coupled gangs, mercy; #4915/#4921); each MUST turn this file
+// red. Commit before running mutants (plant() rewrites tracked files —
+// mutateguard, #2047).
 //
 //   npm run dev            (slot port; DEV_PORT is read)
 //   npm run pitfallcheck
@@ -32,6 +34,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 const ARGV = process.argv.slice(2)
 const GAME_URL = opt(ARGV, '--url', `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/pitfall`)
 const GAME_FILE = 'src/games/Pitfall/index.jsx'
+const RIVER_FILE = 'src/games/Pitfall/river.js'
 
 const sleep = (ms) => new Promise(res => setTimeout(res, ms))
 await requireDevServer(GAME_URL)
@@ -191,11 +194,15 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('the smoke script itself stays win-free and death-free (ticks flow, lives 3)', a.lives === 3 && !a.done)
 }
 
-{ // ------------------------------------------------ the river (#4915) ----
-    // The timed swim, in real contract ticks: entering the croc scene is a
-    // SWIM (not a cave fall), surfaced backs ride, the sink warns, submersion
-    // takes the rider and the banks release you. Screens 1–2 are pinned away
-    // with the DEV warp — these legs test the crossing law itself.
+{ // ------------------------------------------------ the river (#4915/#4921) ----
+    // The timed swim, in real contract ticks: entering the croc scene is
+    // water, not a cave fall; surfaced backs ride, the sink warns, submersion
+    // takes the rider; the banks release you. Screens 1–2 are pinned away with
+    // the DEV warp — these legs test the crossing law itself. #4921 removed
+    // the uniform pool: every croc screen hashes its own width (160–320) and
+    // gang (1–7 crocs), so these legs read pool, croc positions and phases
+    // from state — and the shelf-wide legs below prove the variety is real,
+    // deterministic, and always fair enough to cross.
     const W = (n) => page.evaluate((w) => { window.__game.reset(0); return window.__pitfallTest.warpScreen(w) }, n)
     const stepRight = (k, extra = {}) => page.evaluate(({ k, extra }) => {
         const g = window.__game
@@ -208,10 +215,32 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         for (let i = 0; i < k; i++) g.step({})
         return g.state()
     }, k)
+    // the east-crossing bot, river-agnostic (#4921): stroke when swimming,
+    // hop off a mount before its sink, run otherwise, stop at the far bank.
+    const crossEast = (screen, budget = 1400) => page.evaluate(({ screen, budget }) => {
+        const g = window.__game
+        g.reset(0)
+        window.__pitfallTest.warpScreen(screen)
+        let s = g.state(), n = 0
+        const bank = s.pool.right
+        while (n < budget && s.screen === screen && s.lives === 3) {
+            if (s.pstate === 'swim') g.step({ right: true })
+            else if (s.pstate === 'ride') {
+                const cx = Math.round(s.x)
+                const ph = s.crocPhases[s.crocXs.findIndex((x) => Math.abs(x - cx) < 2)] ?? 0
+                g.step(ph >= 98 ? { right: true, a: true } : {})
+            } else if (s.x >= bank && (s.pstate === 'run' || s.pstate === 'idle')) break
+            else g.step({ right: true })
+            s = g.state(); n++
+        }
+        return { ...s, n, bank }
+    }, { screen, budget })
 
     await W(3)
-    const cyc0 = await S()
-    r.check('croc gang staggers on the 180-tick clock (0/60/120)', JSON.stringify(cyc0.crocPhases) === '[0,60,120]', JSON.stringify(cyc0.crocPhases))
+    const geo = await S()
+    r.check('the screen carries its own pool geometry (#4921)', !!geo.pool && geo.pool.width >= 160 && geo.pool.width <= 320 && geo.crocXs.length === geo.crocPhases.length, JSON.stringify(geo.pool))
+    const expPhases = geo.crocPhases.map((_, i) => Math.round((i * 180) / geo.crocPhases.length) % 180)
+    r.check('the gang staggers i·(180/count) on the 180-tick clock', JSON.stringify(geo.crocPhases) === JSON.stringify(expPhases), JSON.stringify(geo.crocPhases))
     await stepIdle(145) // stand on the bank — the gang cycles untouched
     const cyc1 = await S()
     r.check('the cycle holds: croc0 at the sinking/sunk boundary at t=145', cyc1.crocPhases[0] === 145, JSON.stringify(cyc1.crocPhases))
@@ -220,24 +249,37 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 
     await W(3)
     const enter = await stepRight(63)
-    r.check('walking into the river puts you in a swim, not the cave', enter.pstate === 'swim' && enter.room === 'croc_pit' && enter.lives === 3, `pstate=${enter.pstate}`)
+    r.check('walking into the river puts you in water, not the cave',
+        ['swim', 'ride'].includes(enter.pstate) && enter.room === 'croc_pit' && enter.lives === 3, `pstate=${enter.pstate}`)
 
-    // swim back out onto the near bank
+    // swim back out onto the near bank: walk in, and the moment the water
+    // takes him stroke west — the near bank releases a swimmer unharmed.
     {
+        await W(3)
         const out = await page.evaluate(() => {
             const g = window.__game
-            let s = g.state()
-            for (let i = 0; i < 60 && s.pstate === 'swim'; i++) { g.step({ left: true }); s = g.state() }
-            return s
+            let s = g.state(), swam = false
+            const left = s.pool.left
+            for (let i = 0; i < 200 && s.screen === 3 && s.lives === 3; i++) {
+                if (swam && (s.pstate === 'run' || s.pstate === 'idle') && s.x < left) break // back on solid ground
+                if (s.pstate === 'swim') { swam = true; g.step({ left: true }) }
+                else if (s.pstate === 'ride') g.step({ left: true, a: true }) // hop off, drifting west
+                else g.step({ right: true })
+                s = g.state()
+            }
+            return { ...s, swam, left }
         })
-        r.check('the bank releases a swimmer without harm', out.pstate !== 'swim' && out.x < 300 && out.lives === 3, `pstate=${out.pstate} x=${out.x}`)
+        r.check('the bank releases a swimmer without harm',
+            out.swam && out.pstate !== 'swim' && out.pstate !== 'ride' && out.x < out.left && out.lives === 3,
+            `pstate=${out.pstate} x=${out.x} swam=${out.swam}`)
     }
 
     // ride: board and sit — surfaced backs hold until the sink takes them
     await W(3)
     await stepRight(75)
     const ride = await S()
-    r.check('a surfaced croc carries its rider (ride state holds)', ride.riding && ride.lives === 3 && ride.x === 340, `riding=${ride.riding} x=${ride.x}`)
+    r.check('a surfaced croc carries its rider (ride state holds)',
+        ride.riding && ride.lives === 3 && ride.x === geo.crocXs[0], `riding=${ride.riding} x=${ride.x}`)
     {
         const sunk = await page.evaluate(() => {
             const g = window.__game
@@ -266,24 +308,97 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 
     // the crossing is crossable: hop the gang east on contract ticks
     {
-        const crossed = await page.evaluate(() => {
-            const g = window.__game
-            g.reset(0)
-            window.__pitfallTest.warpScreen(3)
-            let s = g.state(), n = 0
-            while (n < 500 && s.screen === 3 && s.lives === 3) {
-                if (s.pstate === 'swim') g.step({ right: true })
-                else if (s.pstate === 'ride') {
-                    const cx = Math.round(s.x)
-                    const ph = s.crocPhases.find((p, i) => Math.abs([340, 400, 460][i] - cx) < 2) ?? 0
-                    g.step(ph >= 98 ? { right: true, a: true } : {})
-                } else if (s.x >= 500 && (s.pstate === 'run' || s.pstate === 'idle')) break
-                else g.step({ right: true })
-                s = g.state(); n++
+        const crossed = await crossEast(3)
+        r.check('the swim crosses east: far bank reached alive',
+            crossed.x >= crossed.bank && crossed.lives === 3 && ['run', 'idle'].includes(crossed.pstate),
+            `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate}`)
+    }
+
+    // #4921 — the shelf-wide layout law: hash-fixed, width-coupled, staggered.
+    const shelf = await page.evaluate(() => {
+        const rows = []
+        for (let i = 0; i < 255; i++) {
+            window.__pitfallTest.warpScreen(i)
+            const s = window.__game.state()
+            if (s.room === 'croc_pit' && s.pool) {
+                rows.push({ i, width: s.pool.width, left: s.pool.left, right: s.pool.right, xs: s.crocXs, phases: s.crocPhases })
             }
-            return { ...s, n }
+        }
+        window.__game.reset(0)
+        return rows
+    })
+    {
+        const widths = new Set(), counts = new Set()
+        let bad = null
+        for (const row of shelf) {
+            widths.add(row.width); counts.add(row.xs.length)
+            if (row.width < 160 || row.width > 320 || row.width % 40 !== 0) bad = bad || `w${row.width}@${row.i}`
+            if (row.xs.length < 1 || row.xs.length > 7) bad = bad || `n${row.xs.length}@${row.i}`
+            for (let k = 1; k < row.xs.length; k++) {
+                if (row.xs[k] - row.xs[k - 1] < 39) bad = bad || `tight@${row.i}` // step >= 40px
+            }
+            if (row.xs[0] - row.left < 26 || row.right - row.xs[row.xs.length - 1] < 26) bad = bad || `edge@${row.i}`
+            const exp = row.phases.map((_, k) => Math.round((k * 180) / row.phases.length) % 180)
+            if (JSON.stringify(row.phases) !== JSON.stringify(exp)) bad = bad || `phase@${row.i}`
+        }
+        r.check(`all ${shelf.length} croc screens obey the layout law (width 160-320 step 40, gangs 1-7 coupled, step >= 40, phases staggered)`, !bad, bad || '')
+        r.check('the shelf really varies: widths span 160..320 and gangs span 1..7',
+            widths.has(160) && widths.has(320) && counts.has(1) && counts.has(7),
+            `widths=${[...widths].sort((a, b) => a - b)} counts=${[...counts].sort((a, b) => a - b)}`)
+    }
+
+    // #4921 — same screen, same river: the layout is hash-fixed, not rolled.
+    {
+        const twice = await page.evaluate(() => {
+            const screens = []
+            for (let i = 0; i < 255 && screens.length < 8; i++) {
+                window.__pitfallTest.warpScreen(i)
+                if (window.__game.state().room === 'croc_pit') screens.push(i)
+            }
+            const grab = () => screens.map((i) => {
+                window.__pitfallTest.warpScreen(i)
+                const s = window.__game.state()
+                return `${s.pool.width}|${s.crocXs.join(',')}|${s.crocPhases.join(',')}`
+            }).join(' ')
+            const a = grab(), b = grab()
+            window.__game.reset(0)
+            return { a, b }
         })
-        r.check('the swim crosses east: far bank reached alive', crossed.x >= 500 && crossed.lives === 3 && ['run', 'idle'].includes(crossed.pstate), `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate}`)
+        r.check('the river is hash-fixed: the same screens lay out identically twice', twice.a === twice.b, twice.a.slice(0, 60))
+    }
+
+    // #4921 — the mercy law: straddling a sunk back beside a dry one mounts
+    // the dry back; the order of the gang array must not decide who drowns.
+    {
+        const crowd = shelf.find((row) => row.xs.length > 1 && row.xs[1] - row.xs[0] < 52)
+        const verdict = await page.evaluate(({ i, k }) => {
+            window.__game.reset(0)
+            window.__pitfallTest.warpScreen(i)
+            window.__pitfallTest.setCrocPhase(k, 145)    // the near back stays under
+            window.__pitfallTest.setCrocPhase(k + 1, 5)   // the next one is up
+            const s = window.__game.state()
+            const mid = (s.crocXs[k] + s.crocXs[k + 1]) / 2
+            return { straddle: window.__pitfallTest.mercyProbe(mid),
+                aloneUnder: window.__pitfallTest.mercyProbe(s.crocXs[k]),
+                xs: s.crocXs }
+        }, { i: crowd.i, k: 0 })
+        r.check('mercy: a sunk back beside a surfaced one mounts the dry back',
+            verdict.straddle.mountX === verdict.xs[1] && !verdict.straddle.fatal,
+            JSON.stringify(verdict.straddle))
+        r.check('no mercy when nothing is up: a lone sunk back drowns you',
+            verdict.aloneUnder.mountX === null && verdict.aloneUnder.fatal,
+            JSON.stringify(verdict.aloneUnder))
+    }
+
+    // #4921 — the biggest river on the shelf still crosses alive: swim stays
+    // the escape at every width, and the big gangs still carry a rider east.
+    {
+        const widest = shelf.reduce((a, b) =>
+            (b.xs.length > a.xs.length || (b.xs.length === a.xs.length && b.width > a.width)) ? b : a, shelf[0])
+        const crossed = await crossEast(widest.i, 2000)
+        r.check(`the widest river (screen ${widest.i}, ${widest.width}px x ${widest.xs.length} crocs) crosses east alive`,
+            crossed.x >= crossed.bank && crossed.lives === 3 && ['run', 'idle'].includes(crossed.pstate),
+            `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate} n=${crossed.n}`)
     }
 
     await page.evaluate(() => window.__game.reset(0))
@@ -338,27 +453,46 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
     const original = readFileSync(GAME_FILE, 'utf8')
+    const originalRiver = readFileSync(RIVER_FILE, 'utf8')
+    const originals = { [GAME_FILE]: original, [RIVER_FILE]: originalRiver }
     const mutants = [
         ['tiers swapped (10k pays 20k, 32 pays 10k)',
+            GAME_FILE,
             'n >= TOTAL_TREASURES ? 20000 : n >= 10 ? 10000 : 0',
             'n >= TOTAL_TREASURES ? 10000 : n >= 10 ? 20000 : 0'],
         ['the ten-tiers threshold moved to eleven',
+            GAME_FILE,
             'n >= 10 ? 10000',
             'n >= 11 ? 10000'],
         ['the climb no longer ends the run',
+            GAME_FILE,
             'escaped = true\n',
             'escaped = false\n'],
         ['a sunk mount no longer takes its rider (#4915)',
+            GAME_FILE,
             'if (c.submerged) {\n                    killPlayer(100) // your mount went down',
             'if (false) {\n                    killPlayer(100) // your mount went down'],
         ['the river is a cave pit again — no swim (#4915)',
+            GAME_FILE,
             'if (!handled && player.y >= GROUND_Y) {',
             'if (false && player.y >= GROUND_Y) {'],
+        ['the croc count ignores the width (#4921: 7 crocs into a 160px stream)',
+            GAME_FILE,
+            'rand() * Math.min(7, maxCount)',
+            'rand() * 7'],
+        ['the river stops varying: every screen rebuilds the old uniform pool (#4921)',
+            GAME_FILE,
+            'river = crocLayout(index)',
+            'river = { left: 300, right: 500, width: 200, crocs: crocLayout(index).crocs.slice(0, 3) }'],
+        ['mercy off: the first sunk back in reach drowns you beside a dry one (#4921)',
+            RIVER_FILE,
+            'if (c.submerged) { anySubmerged = true; continue }',
+            'if (c.submerged) { return { mount: null, fatal: true } }'],
     ]
     let caught = 0
-    for (const [name, from, to] of mutants) {
-        if (!original.includes(from)) { console.log(`FAIL mutant anchor: ${name}`); continue }
-        plant(GAME_FILE, original.replace(from, to))
+    for (const [name, file, from, to] of mutants) {
+        if (!originals[file].includes(from)) { console.log(`FAIL mutant anchor: ${name}`); continue }
+        plant(file, originals[file].replace(from, to))
         try {
             const child = spawnSync(process.execPath, [new URL(import.meta.url).pathname], { encoding: 'utf8' })
             const died = child.status !== 0
@@ -366,7 +500,7 @@ if (process.argv.includes('--mutate')) {
             console.log(`  ${died ? 'caught ' : 'SURVIVED'} ${name}` +
                 (died ? `  (${(child.stdout.match(/FAIL .*/) || [''])[0].trim()})` : ''))
         } finally {
-            pull(GAME_FILE)
+            pull(file)
         }
     }
     console.log(`mutants: ${caught}/${mutants.length} caught`)
