@@ -679,10 +679,26 @@ const MissileCommandGame = () => {
                 ctx.fillRect(s.x + (s.dir === 1 ? -25 : 22), sy + 1, 3, 3)
             })
 
+            // #4932 art pass — the blast is the game's signature moment and it
+            // must not read as a flat rendering defect: three layers, not one
+            // disc. The kill envelope the sim rules on is the middle layer
+            // (radius 1→40 grows/shrinks 1 px/tick), so the paint stays
+            // honest; the soft rim and the white-hot core ride around it.
             gs.blasts.forEach((e) => {
+                const r = e.radius
+                ctx.globalAlpha = 0.45
                 ctx.fillStyle = e.color
                 ctx.beginPath()
-                ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2)
+                ctx.arc(e.x, e.y, r + 6, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = 0.85
+                ctx.beginPath()
+                ctx.arc(e.x, e.y, r, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = 1
+                ctx.fillStyle = '#ffffff'
+                ctx.beginPath()
+                ctx.arc(e.x, e.y, Math.max(1.5, r * 0.5), 0, Math.PI * 2)
                 ctx.fill()
             })
 
@@ -696,10 +712,25 @@ const MissileCommandGame = () => {
             })
             ctx.globalAlpha = 1
             if (gs.flash) {
-                ctx.globalAlpha = gs.flash.t / 4
+                // #4932 art pass — kill flash, layered like the blast: soft
+                // warm rim, yellow flare, white-hot core. The t-sweep and the
+                // envelope radius are untouched; only the paint changed.
+                const fr = 30 - gs.flash.t * 4
+                const fade = gs.flash.t / 4
+                ctx.globalAlpha = fade * 0.45
+                ctx.fillStyle = '#ff9a3d'
+                ctx.beginPath()
+                ctx.arc(gs.flash.x, gs.flash.y, fr + 8, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = fade * 0.8
+                ctx.fillStyle = '#ffd23d'
+                ctx.beginPath()
+                ctx.arc(gs.flash.x, gs.flash.y, fr, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = fade
                 ctx.fillStyle = '#ffffff'
                 ctx.beginPath()
-                ctx.arc(gs.flash.x, gs.flash.y, 30 - gs.flash.t * 4, 0, Math.PI * 2)
+                ctx.arc(gs.flash.x, gs.flash.y, Math.max(2, fr * 0.55), 0, Math.PI * 2)
                 ctx.fill()
                 ctx.globalAlpha = 1
             }
