@@ -43,7 +43,18 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   26px reach zones, so the verdict is taken over ALL backs in reach
   (`river.js pickMount`, shared by the swim block, the air-catch and the
   harness): mount the nearest surfaced back, drown only when none is up.
-  Wider rivers are pure time cost — swim stays the escape at every width.
+- The deep tier (#4943): rivers ≥ 280px — the big-back class — run DEEP,
+  and the water does not carry you. Swimming a deep pool with no mount in
+  reach sinks over one second (SINK_TICKS = 60: the pose slides below the
+  waterline, the surface closes over with a filtered-noise gurgle, then a
+  long bubble-down as the river takes him, 100 pts). The mercy verdict runs
+  EVERY tick, so a surfaced back catches a sinking swimmer mid-plunge; the
+  banks release at their exact edges (no inset) and clear the count — retreat
+  west is always alive, east across the deep must be ridden. Streams ≤ 240px
+  keep the #4915 safe swim, the cavern keeps its own laws untouched. The
+  attract reel learns it: at a deep bank it waits while every back is down,
+  steps in when one surfaces, rides. Deep pools read bottomless from the
+  bank — a darker floor band and slow rising bubbles — before Harry tests it.
 
 ## The endings (#4894, #4930)
 
@@ -137,6 +148,12 @@ centers ≥40px, phases staggered), widths span 160..320 and gangs span 1..7,
 every river is hash-fixed (same screens, same layout twice), the mercy verdict
 mounts the dry back beside a sunk one (and only that — a lone sunk back still
 drowns), and the biggest river (320px x 7 crocs) still crosses east alive.
+And the deep tier (#4943): the depth flag is the width tier on all 32
+screens (deep iff ≥ 280px, both tiers present), deep water drowns a pinned
+no-back swimmer at one second (deadAt − swamAt within 55–65, sinkMax 55–60,
+a life paid), the bank holds a retreater alive with the count cleared and
+the next plunge counts fresh, and a 240px stream carries the same no-back
+stroke bank-to-bank alive — the tier boundary is real.
 And the Alligator Cavern (#4930): the LFSR route re-derived from the seed
 (screen 12 opens westbound, rooms 9/6/3 wall-free), the cave pool carries the
 swim/mount/sink/mercy laws at cave depth, the gang resets to its stagger when
@@ -148,9 +165,9 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
 
 - The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
-  screen-index hash, not the original's per-level ROM, and our rivers stay
-  wadeable pools rather than the original's screen-wide swim where only gator
-  backs are dry. The cavern (#4930) is the only screen-wide swim we have.
+  screen-index hash, not the original's per-level ROM. The wadeable-pool
+  half of this gap closed with #4943: wide rivers (≥ 280px) now run deep —
+  only gator backs are dry, as on the original's screen-wide swim.
 - The underground is a 3-screen shortcut, not the original's cave map with its
   own ledges and the quick-climb ladder.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
