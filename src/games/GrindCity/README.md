@@ -6221,8 +6221,13 @@ the mask sits (on the rider 0.42, 60px off it 0.18), so no honest drift can
 flip it — column temperature stays INFO domain telemetry (drain 0.8 vs plaza
 0.42 is what found 105's wrong site).
 
-Honest gaps left: the mask is a column, not a rig silhouette — limbs far out
-of the column (grab poses, handplants) still bleed; the verdict is lite-tier
+Honest gaps left: ~~the mask is a column, not a rig silhouette — limbs far out
+of the column (grab poses, handplants) still bleed~~ — slice 108 ships the
+rig-silhouette machinery (`rigBody()` + capsule-union masks + a driven Indy-grab
+leg) and the MOT flow clause that makes leak counting honest on the ground
+(cruise control: rider-luma pixels outside the mask fell ~290 → ~1); the
+coverage LAW (FH4) is next, gated on render-anchored projections — the airborne
+camera changes the view between drawn frames (see "Rig silhouette" below); the verdict is lite-tier
 and desk-calibrated, so CI never gates it (advisory, rule 6); and ~~the whisper
 legs drive ONE salvage pairing (habits+dwells corpses) — three-name `+N`
 whispers ride the same code but drive only the two-name page~~ — **closed by
@@ -6256,3 +6261,40 @@ alone — the only legs beyond three names (O20 sits at exactly three; the
 two-name legs never reach the cap); mutating the censor
 (`held >= echoNames.length` → `held > 0`) flips O21 alone — the lying mirror
 speaks, and count and tail fight for the tail. Both restored.
+
+## Rig silhouette — the shadow mask grows a body (#3941 slice 108)
+
+Slice 106's first honest gap: the audit's rider mask is a column (contact +
+crown + lateral half-width), and the GRAB pose is not a column — the grabbed
+arm reaches the deck edge, knees fold, and the board's nose/tail ride along
+the heading past the column's rim. This slice ships the rig-silhouette
+machinery and the honest verdict on what the LAW still needs.
+
+Game (DEV contract, `index.jsx`): `rigBody()` projects the animated skater's
+joint chain through the live camera — hips, chest, head + crown, both arms to
+the hand tips (`HAND_LEN` 0.135 along arm-bone ±x, arm-left rides model +x),
+both legs to the shoes (leg-bone local −y −0.16, where the welded soles
+live), and the deck's nose/tail (±0.40 deck-local x, buildRealBoard len 0.80)
+— all world-truth through `localToWorld` with the same matrices the last
+render used. `on` is honest: no hero, or any joint behind the camera, the
+whole view is off.
+
+Harness (`shadowcrawl`): the per-frame mask becomes the union of the column
+and ten world-capsules over those joints; a new drive leg ollies into a held
+Indy (real A presses, gated by `state().air && state().airGrab` — ~50 frames
+of grab pose); the leak count gains a MOT clause — a pixel counts as rider
+only if it is rider-luma AND doesn't arrive with the ground flow — which
+rejects the park's permanent chromatic geometry (station letters, painted word
+plates: cruise control fell ~290 → ~1 px). A bleed box (±0.55 m around the
+column) scopes the claim to the rider, not the plaza.
+
+Verdict (desk, this lane): the machinery measures what it claims ON THE GROUND;
+the AIRBORNE pose breaks the translate-then-classify assumption — the air-cam
+hold/tilt changes the view between drawn frames (ground flow collapses to ~1–3
+px, residual ~70–80 vs cruise ~14), live-matrix masks land ahead of the drawn
+rider, and the station's floating gold letter shares the rider palette one
+metre off the lane. FH4 is therefore INFO this slice with the full trail in
+its note block; the next slice anchors feet()/rigBody() to the RENDER frame
+(stamp the projections right after `camera.updateMatrixWorld` in the loop)
+and re-legislates coverage pixel-true. No RUN_V change; laws unchanged
+(SC1/FH1/FH3/SC3 green, slice 106's red proofs still stand).
