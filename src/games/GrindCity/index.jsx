@@ -1883,12 +1883,6 @@ const GrindCityGame = () => {
             }
             return best
         }
-        // slice 113 FALSIFIED — skinnedKnee (chord-deviation argmax over the leg
-        // vertex set, per STATE item 1) was BUILT and desk-measured: Method's band
-        // unmoved (silMed 18px either way) and the named grabs got worse (Indy
-        // 2→5/7px) — the argmax lands on shorts flare/heel corners, tilting the
-        // hip→knee→foot capsules off the drawn leg. Rule 6: gone; the residue
-        // re-named again — see FH4 Method note + README (hanging wheels/trucks).
         const projectRigBody = () => {
             const hero = rig.hero
             if (!hero) return { on: false, pts: null }
@@ -1948,28 +1942,16 @@ const GrindCityGame = () => {
         // along the camera's right axis — the honest projected size at the
         // glyph's own depth, not the rider's. Collected letters are hidden
         // meshes (sp.visible false) and drop out on their own.
-        // slice 113 — SPIN fit: the planes YAW (rotation.y += 0.03, float loop),
-        // so a centre+0.8 m disc missed the swept corners: desk dumps at the
-        // grab site carried 20–60 px gold serifs beyond the rim (Method's excess
-        // over Indy — same letters, tighter cam). Stamp now carries per-axis
-        // half-extents: project the plane half (0.75·scale) along the WORLD x/y
-        // axes — spin around Y only shuffles x↔z, so world-axis halves bound the
-        // sweep at every yaw, and perspective rides each projection. Fields
-        // [x, y, r, hx, hy] NDC; r (= max) keeps old harness readers working.
         const projectLetters = () => {
-            const LX = new THREE.Vector3(), LY = new THREE.Vector3()
+            const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
             return letterObjs.map((o) => {
                 if (!o.sp.visible) return null
                 const c = o.sp.getWorldPosition(new THREE.Vector3())
                 const p = c.clone().project(camera)
                 if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.z <= -1 || p.z >= 1) return null
-                const h = 0.75 * (o.sp.scale.x || 1)
-                const ex = LX.copy(c).add(new THREE.Vector3(h, 0, 0)).project(camera)
-                const ey = LY.copy(c).add(new THREE.Vector3(0, h, 0)).project(camera)
-                const hx = Math.abs(ex.x - p.x), hy = Math.abs(ey.y - p.y)
-                if (!Number.isFinite(hx) || !Number.isFinite(hy)) return null
-                const q = (v) => Math.round(v * 1000) / 1000
-                return [q(p.x), q(p.y), q(Math.max(hx, hy)), q(hx), q(hy)]
+                const e = c.addScaledVector(up, 0.8).project(camera)
+                const rr = Math.abs(e.y - p.y)
+                return [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, Math.round(rr * 1000) / 1000]
             })
         }
 

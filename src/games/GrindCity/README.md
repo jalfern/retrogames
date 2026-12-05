@@ -6497,3 +6497,69 @@ Honest gaps left: knee-domain stamps for Method's tuck (above); the horizon
 clip still assumes a flat horizon — over the roof stage it falls back to the
 raw window; the seat clause is median-based — a per-frame seat floor is the
 stricter version if frames ever drift.
+
+## The falsification slice — knees, wheels, letter spin, and a re-named residue (#3941 slice 113)
+
+Slice 112 named the FH4 Method residue "knee/boot tuck" and STATE item 1
+prescribed deriving knee stamps from the skinned leg vertex set. Built at the
+desk, measured, reverted — and the same fate took two more fixes. What
+survives is a better desk tool and a re-named suspect.
+
+Falsified, in order, each BUILT and desk-measured (shadowcrawl, flat plaza
+site, 3+ seeds):
+
+1. Knee chord-argmax (`skinnedKnee`): per leg, the skinned vertex maximizing
+   perpendicular deviation from the hip→sole chord (t-window 0.2–0.8 to drop
+   hip/foot clusters). Method silMed unmoved (18px live vs 18px fixed-guess)
+   and the named grabs REGRESSED (Indy 2→5–7px, Melon 3→9): the argmax lands
+   on shorts flare and heel corners, tilting hip→knee→foot capsules off the
+   drawn leg. Reverted (rule 6); the helper is gone, the knee stamps ride
+   their fixed local guesses (0,−0.075,0).
+2. Nose/tail capsule 0.08→0.12 m — dump showed bright wheel/truck px hanging
+   ~0.06–0.09 m below the deck centreline. Medians unmoved: those pixels
+   already ride other masks (the column, neighbouring capsules). Reverted.
+3. Letter spin-fit: the SKATE glyph planes YAW every frame
+   (`sp.rotation.y += 0.03`, index.jsx float loop), so slice 109's disc fit
+   misses their rotating corners (dumps carry 20–60px gold serifs beyond the
+   rim). A spin-honest stamp was built (per-axis screen half-extents
+   [x,y,r,hx,hy] from world-axis projections; harness subtracts rects) —
+   and measured INERT at the laws: collapsing the subtraction entirely keeps
+   10/10 (brightR's static-ratio equalisation already absorbs the letters at
+   cruise; FH5 glyph leakMed stays 0). Kept OUT. FH5 stays green and the
+   disc remains slice 109's shape — the corner-overshoot is real and
+   documented, it just costs nothing measurable today.
+
+Re-named residue (the actual finding): the Method worst-frames are thin
+rider-ish STRUCTURE strips at fixed screen positions at the column rim — a
+~100px-wide band beside the rider (and Indy a ~7×60px vertical strip), luma
+140–184, chromatic enough to pass `riderish`, but park geometry. They
+survive leakOf because the leak compare is translation-only (+global luma
+ratio) while the AIR cam zooms the fov 96→106 frame-to-frame: structure far
+from the zoom centre shifts several px between the compared pairs and
+mismatches. Method pops highest → widest pinch → its 15–21px band; Indy
+barely zooms → 1–8px. Named next fix: a scale-aware MOT in leakOf (the
+aligner already fits similarity; the compare should ride the same scale).
+Until then Method stays honest INFO — observed median touches 21 on some
+seeds, and legislating at the ceiling codes luck, not rig (slice 112's
+verdict, reaffirmed on new evidence).
+
+KEPT (harness only — zero game-code change survived, and that is the point:
+the game was right about its own rig; three plausible fixes all measured
+inert or harmful):
+
+- `SC_DUMP=1` now captures the WORST leakSil frame per grab bank (not just
+  the first seated frame) and stamps each dump line with the knee px and the
+  segment names — the tool that drove every finding above; desk review of
+  Method without it is guesswork.
+- FH4R seat-MARGIN telemetry: per-frame hw−spread min/max logged (seeds:
+  min 2–6px, median ~14). A ≥1 per-frame floor (STATE item 2) was tried and
+  stands off — observed min sits too near it; the median +2 clause remains
+  the law (red-proved again this slice: revert projectFeet's actor-heading
+  arg and FH4R reddens ALONE, seat 8 vs 22, silMed 28, others green).
+
+Honest gaps (unchanged from slice 112 except where sharpened): Method stays
+un-legislated (structure-strip cause named, fix named, not yet built); the
+knee stamps remain fixed guesses — the leg vertices are the WRONG sensor for
+them (the tuck that the capsules miss is cam-parallax structure, not legs);
+letter disc footprints overshoot at spin corners (measured inert — fix only
+if a future site puts spinning letters inside a legislated box).

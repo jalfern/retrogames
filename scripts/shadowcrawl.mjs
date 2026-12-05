@@ -84,18 +84,28 @@
 //      built, measured, and proved inert (Method's band unchanged stubbed vs
 //      live); the Method residual is re-named to the knee/boot tuck cluster
 //      (README slice 112) and the nodes were removed — rule 6.
-//  SLICE 113 (#3941, this lane): the knee-stamp hypothesis went the same way —
-//      chord-deviation argmax over the leg vertex set BUILT, measured Method
-//      unmoved (18px), named grabs hurt (Indy 2→5–7), reverted (rule 6). What
-//      the worst-frame dumps DO show: the letters YAW (rotation.y += 0.03) so
-//      the old disc fit missed their corners — game projectLetters now stamps
-//      per-axis screen half-extents ([x,y,r,hx,hy], spin-honest world-axis
-//      bounds) and the audit subtracts rects; nose/tail capsule 0.08→0.12 m
-//      (dump-justified hanging wheels/trucks); FH4R gains seat-margin
-//      telemetry (min 2–6px across seeds — floor stays INFO, median clause is
-//      the law). Method's residue re-named again: col-rim structure strips that
-//      survive the translation-only MOT under the air-cam zoom; the named next
-//      candidate is a scale-aware MOT in leakOf. README slice 113.
+//  SLICE 113 (#3941, this lane): a falsification slice. The knee-stamp
+//      hypothesis (STATE item 1) was BUILT, desk-measured and REVERTED —
+//      chord-deviation argmax over the leg vertex set left Method unmoved
+//      (18px) and hurt the named grabs (Indy 2→5–7px: argmax lands on shorts
+//      flare/heel corners, tilting the leg capsules). A nose/tail 0.08→0.12 m
+//      bump for dumped hanging wheels/trucks: medians unmoved → reverted
+//      (rule 6). The dumps further show the SKATE letter planes YAW
+//      (rotation.y += 0.03) so slice 109's disc fit misses their corners — a
+//      spin-honest rect stamp was built and measured inert at the laws
+//      (collapsing the subtraction keeps 10/10: brightR already absorbs the
+//      static letters at cruise) → kept OUT (rule 6), recorded as a finding.
+//      Method's residue re-NAMED: thin rider-ish STRUCTURE strips at fixed
+//      screen positions at the col rim — surviving the translation-only MOT
+//      compare exactly where the air cam zooms (Method pops highest, widest
+//      fov pinch → its 15–20px band vs Indy's 1–8). Named next candidate:
+//      scale-aware MOT in leakOf (the aligner fits similarity; the compare
+//      rides only a luma ratio). KEPT: worst-frame annotated dumps per grab
+//      (SC_DUMP now captures each bank's worst leakSil frame, stamps knee
+//      px + seg names — the tool that drove every finding above) and FH4R
+//      seat-MARGIN telemetry (per-frame hw−spread: min 2–6px across seeds —
+//      a ≥1 floor stays INFO; median clause remains the law, observed min is
+//      too near it to legislate without codifying seed luck). README slice 113.
 //
 // Laws (slice 112 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
@@ -302,11 +312,10 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         ['shL', 'handL', 0.09], ['shR', 'handR', 0.09],
         ['hipL', 'kneeL', 0.10], ['kneeL', 'footL', 0.08],
         ['hipR', 'kneeR', 0.10], ['kneeR', 'footR', 0.08],
-        // slice 113 — nose/tail 0.08→0.12 m: the worst-frame dump shows the deck's
-        // hanging hardware escaping the rim — bright wheel/truck px ~0.06–0.09 m
-        // below the deck centreline (and to the sides at halfW 0.103), outside the
-        // old cap. Same desk-calibrated bump as slice 110's head/hand +0.03.
-        ['nose', 'tail', 0.12],
+        // slice 113 FALSIFIED — a 0.08→0.12 m bump for the dump's hanging
+        // wheel/truck px was built and measured: medians unmoved (those px ride
+        // other masks), so rule 6 keeps the proven 0.08.
+        ['nose', 'tail', 0.08],
     ]
     const n2p = (p) => [(p[0] + 1) / 2 * c.width - RX, (p[1] + 1) / 2 * c.height - RY0]
     const makeCol = (f, pxW) => {
@@ -417,9 +426,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         for (const q of L) {
             if (!q) continue
             const p = n2p(q)
-            // slice 113 — [x,y,r,hx,hy]: screen rect from the yawing plane's world-axis
-            // halves (NDC); the disc r stays as fallback for the spin-independent axis.
-            out.push(q.length >= 5 ? [p[0], p[1], q[2] * c.width / 2 + 8, q[3] * c.width / 2 + 8, q[4] * c.height / 2 + 8] : [p[0], p[1], q[2] * c.width / 2 + 8])
+            out.push([p[0], p[1], q[2] * c.width / 2 + 8])
         }
         return out.length ? out : null
     }
@@ -449,9 +456,8 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                 if (L) {
                     let onGlyph = false
                     for (let k = 0; k < L.length; k++) {
-                        const q = L[k]
-                        if (q.length >= 5) { if (Math.abs(x - q[0]) <= q[3] && Math.abs(y - q[1]) <= q[4]) { onGlyph = true; break } }
-                        else { const ddx = x - q[0], ddy = y - q[1]; if (ddx * ddx + ddy * ddy <= q[2] * q[2]) { onGlyph = true; break } }
+                        const q = L[k], ddx = x - q[0], ddy = y - q[1]
+                        if (ddx * ddx + ddy * ddy <= q[2] * q[2]) { onGlyph = true; break }
                     }
                     if (onGlyph) continue
                 }
@@ -736,20 +742,9 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                         }
                                         put(Math.round(m.col.x), m.col.y0, 255, 0, 255); put(Math.round(m.col.x), m.col.y1, 255, 0, 255)
                                     }
-                                    if (LB) for (const q of LB) {
-                                        if (q.length >= 5) {   // slice 113 — subtracted footprint is a screen rect
-                                            for (let t = 0; t <= 1; t += 1 / 64) {
-                                                put(Math.round(q[0] - q[3] + 2 * q[3] * t), Math.round(q[1] - q[4]), 0, 220, 220)
-                                                put(Math.round(q[0] - q[3] + 2 * q[3] * t), Math.round(q[1] + q[4]), 0, 220, 220)
-                                                put(Math.round(q[0] - q[3]), Math.round(q[1] - q[4] + 2 * q[4] * t), 0, 220, 220)
-                                                put(Math.round(q[0] + q[3]), Math.round(q[1] - q[4] + 2 * q[4] * t), 0, 220, 220)
-                                            }
-                                            continue
-                                        }
-                                        for (let a = 0; a < 64; a++) {
-                                            const th = a / 64 * Math.PI * 2
-                                            put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
-                                        }
+                                    if (LB) for (const q of LB) for (let a = 0; a < 64; a++) {
+                                        const th = a / 64 * Math.PI * 2
+                                        put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
                                     }
                                     const rec = { want, n: lsN, px: Array.from(px), W, H, bx, by,
                                         cv: { w: c.width, h: c.height }, pxW: Math.round(pxW * 10) / 10, fov: f.fov,
