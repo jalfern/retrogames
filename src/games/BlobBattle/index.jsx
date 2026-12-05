@@ -44,6 +44,21 @@ const MESSAGES = [
 const CHAIN_SCALE = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36]
 const GO_FRAMES = 180 // 3 s of 3-2-1: both online boxes see the countdown before the board moves
 
+// #4979 — the rung picker's juice + memory. The cycle tick climbs with the rung
+// (G4/C5/E5 as you walk EASY->NORMAL->HARD); the pick persists across reloads so
+// a phone player who lives on HARD never re-picks. Module scope so the sim
+// closure and the attract chip share one source of truth.
+const TIER_KEY = 'blobbattle.tier'
+const TIER_TICK_HZ = { easy: 392, normal: 523, hard: 659 }
+const loadTier = () => {
+    try {
+        const v = localStorage.getItem(TIER_KEY)
+        if (v && TIER_ORDER.includes(v)) return v
+    } catch { /* private mode / storage disabled — fall through to the default */ }
+    return 'normal'
+}
+const saveTier = (t) => { try { localStorage.setItem(TIER_KEY, t) } catch { /* memory only */ } }
+
 const BlobBattleGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -58,10 +73,21 @@ const BlobBattleGame = () => {
     const watchingRef = useRef(false)
     // #4971 — thumb-reachable CPU rung picker. The choice lives in a ref (the
     // sim closure reads it at every start) mirrored to state (the attract chip
-    // draws it). Default `normal` = the pre-#4971 phone behaviour.
-    const tierRef = useRef('normal')
-    const [tier, setTier] = useState('normal')
-    const nudgeTier = (dir) => { tierRef.current = cycleTier(tierRef.current, dir); setTier(tierRef.current) }
+    // draws it). Default `normal` = the pre-#4971 phone behaviour. #4979: the
+    // pick now persists (loadTier restores it) and every cycle ticks + pops.
+    const tierRef = useRef(null)
+    if (tierRef.current === null) tierRef.current = loadTier() // lazy: read storage once per mount
+    const [tier, setTier] = useState(tierRef.current)
+    const [pressed, setPressed] = useState(false) // #4979 — the brief scale-pop on a cycle
+    const pressTRef = useRef(0)
+    const popChip = () => { setPressed(true); clearTimeout(pressTRef.current); pressTRef.current = setTimeout(() => setPressed(false), 140) }
+    const nudgeTier = (dir) => {
+        tierRef.current = cycleTier(tierRef.current, dir)
+        setTier(tierRef.current)
+        saveTier(tierRef.current) // #4979 — the cabinet remembers the last CPU setting
+        audioController.playTone(TIER_TICK_HZ[tierRef.current] ?? 523, 0.04, 'square', 0.05) // #4979 — the tick climbs with the rung
+        popChip() // #4979 — the tap feels physical
+    }
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
 
@@ -436,6 +462,15 @@ const BlobBattleGame = () => {
             // #4345: centred HUD labels at scale 1 were illegible mush when the
             // 368x240 board upscaled — the centre column (128px wide) fits scale 2.
             text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 2) / 2, WELL_Y + 94, PALETTE.dim, 2)
+            // #4979 — in-match rung confirmation: the picked CPU tier rides the centre
+            // column under ROUND so a player can see who they're up against. Dim, scale
+            // 1, cpu mode only (local/online have no CPU rung), play screen only (the
+            // attract demo board stays clean — the #4965 crowding verdict). Never over
+            // the wells: the 128px centre column fits "CPU NORMAL" at scale 1.
+            if (mode === 'cpu' && screenRef.current === 'play') {
+                const tag = 'CPU ' + (tierRef.current || 'normal').toUpperCase()
+                text(ctx, tag, cx - textWidth(tag, 1) / 2, WELL_Y + 116, PALETTE.dim, 1)
+            }
             if (mode === 'online') {
                 text(ctx, 'ROOM ' + net.code, cx - textWidth('ROOM ' + net.code, 2) / 2, H - 14, PALETTE.dim, 2)
                 if (stalledTicks > 30) text(ctx, 'SYNC...', cx - textWidth('SYNC...', 2) / 2, WELL_Y + 116, PALETTE.bad, 2)
@@ -583,6 +618,10 @@ const BlobBattleGame = () => {
 
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            // #4979 — a focused rung chip owns Enter/Space (it cycles the CPU tier);
+            // swallow those here so the global start gesture doesn't fire underneath.
+            if ((code === 'Enter' || code === 'NumpadEnter' || code === 'Space') &&
+                e.target instanceof HTMLElement && e.target.closest('[data-tier-chip]')) return
             if (code === 'Question') {
                 if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
                 return
@@ -788,10 +827,19 @@ const BlobBattleGame = () => {
                         cabinet's window-level tap-to-start stays a start-only gesture;
                         ← / → on a keyboard do the same. */}
                     <div
-                        className="pointer-events-auto mt-3 flex items-center gap-1.5 font-mono font-black tracking-widest"
+                        className={`pointer-events-auto mt-3 flex items-center gap-1.5 font-mono font-black tracking-widest transition-transform duration-100 ${pressed ? 'scale-110' : ''} focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-300/80`}
                         role="button"
+                        tabIndex={0}
+                        data-tier-chip
                         aria-label={`CPU difficulty: ${tier}`}
                         onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); nudgeTier(1) }}
+                        onKeyDown={(e) => {
+                            // #4979 — keyboard parity: a focused chip cycles the rung on
+                            // Enter/Space. The window-level start gesture ignores these keys
+                            // while the chip is the target (the data-tier-chip guard in onDown),
+                            // so this is the chip's only action — no double-start.
+                            if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); nudgeTier(1) }
+                        }}
                     >
                         <span className="text-sm text-pink-300/70">&#9664;</span>
                         {TIER_ORDER.map((t) => (
