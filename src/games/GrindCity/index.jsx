@@ -1748,6 +1748,83 @@ const GrindCityGame = () => {
             }
         }
 
+        // #3941 slice 109 — RENDER-ANCHORED projections for the motion audit
+        // (shadowcrawl). Slice 108's FH4 trail: feet()/rigBody() projected LIVE
+        // matrices while readPixels sees the last RENDERED frame — mid-pullback
+        // the live view sits ahead of the drawn one, and the masks landed a
+        // flow-shift in front of the rider they claim to mask (grab-leg desk
+        // dump: silhouette collapse, drop 0%). The fix is a stamp: right after
+        // renderer.render, camera.matrixWorldInverse and the animated rig's bone
+        // chains are EXACTLY the matrices that produced the pixels, so the
+        // projections computed there are pixel-true to the frame the readback
+        // sees. The DEV hooks hand back the stamp, not a fresh live projection.
+        // DEV-only stamping: production never pays for it.
+        const RENDER_STAMP = { feet: null, rig: null, letters: null }
+        const projectFeet = () => {
+            const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3()
+            rig.deck.getWorldPosition(fa)
+            fb.copy(fa); fb.y += 1.16
+            fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
+            fa.project(camera); fb.project(camera); fc.project(camera)
+            return { dx: Math.round(fa.x * 1000) / 1000, dy: Math.round(fa.y * 1000) / 1000,
+                cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
+                // slice 109 — the lens this frame was drawn through: the audit's
+                // similarity aligner undoes the pullback's scale between pairs.
+                fov: Math.round(camera.fov * 10) / 10,
+                on: fa.z > -1 && fa.z < 1 }
+        }
+        const projectRigBody = () => {
+            const hero = rig.hero
+            if (!hero) return { on: false, pts: null }
+            const b = hero.bones
+            const out = {}
+            let ok = true
+            const put = (key, vec) => {
+                if (!ok) return
+                vec.project(camera)
+                if (!Number.isFinite(vec.x) || !Number.isFinite(vec.y) || vec.z <= -1 || vec.z >= 1) { ok = false; return }
+                out[key] = [Math.round(vec.x * 1000) / 1000, Math.round(vec.y * 1000) / 1000]
+            }
+            const at = (bone, ox = 0, oy = 0, oz = 0) => bone.localToWorld(new THREE.Vector3(ox, oy, oz))
+            try {
+                put('hip', at(b.root))
+                put('chest', at(b.torso))
+                put('head', at(b.head))
+                put('crown', at(b.head, 0, 0.12, 0))
+                put('shL', at(b['arm-left'])); put('handL', at(b['arm-left'], 0.135, 0, 0.0024))
+                put('shR', at(b['arm-right'])); put('handR', at(b['arm-right'], -0.135, 0, 0.0024))
+                put('hipL', at(b['leg-left'])); put('kneeL', at(b['leg-left'], 0, -0.075, 0))
+                put('footL', at(b['leg-left'], 0, -0.16, 0.03))
+                put('hipR', at(b['leg-right'])); put('kneeR', at(b['leg-right'], 0, -0.075, 0))
+                put('footR', at(b['leg-right'], 0, -0.16, 0.03))
+                put('nose', at(rig.deck, 0.40, 0, 0))
+                put('tail', at(rig.deck, -0.40, 0, 0))
+            } catch { return { on: false, pts: null } }
+            return { on: ok, pts: ok ? out : null }
+        }
+        // #3941 slice 109 — the gold SKATE letters are the leak counter's
+        // worst neighbours: same palette as the hoodie, and they ride their
+        // own parallax (floating 0.6 m up, closer camera line than the ground
+        // the aligner fit) so no ground translation matches them. The audit
+        // subtracts their footprints instead: each still-visible letter's
+        // centre projected through THIS rendered frame, plus a screen-space
+        // half-width measured by projecting a point one glyph-half (0.8 m)
+        // along the camera's right axis — the honest projected size at the
+        // glyph's own depth, not the rider's. Collected letters are hidden
+        // meshes (sp.visible false) and drop out on their own.
+        const projectLetters = () => {
+            const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+            return letterObjs.map((o) => {
+                if (!o.sp.visible) return null
+                const c = o.sp.getWorldPosition(new THREE.Vector3())
+                const p = c.clone().project(camera)
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || p.z <= -1 || p.z >= 1) return null
+                const e = c.addScaledVector(up, 0.8).project(camera)
+                const rr = Math.abs(e.y - p.y)
+                return [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, Math.round(rr * 1000) / 1000]
+            })
+        }
+
         const frame = (now) => {
             raf = requestAnimationFrame(frame)
             const tf84 = PERF ? now : 0
@@ -2517,6 +2594,15 @@ const GrindCityGame = () => {
             const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
             if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
+            // #3941 slice 109 — stamp the audit views against THIS rendered frame:
+            // render() has just run camera.updateMatrixWorld + the scene graph
+            // walk, so these projections are pixel-true to the pixels the
+            // readback will see (see RENDER_STAMP above).
+            if (import.meta.env.DEV) {
+                RENDER_STAMP.feet = projectFeet()
+                RENDER_STAMP.rig = projectRigBody()
+                RENDER_STAMP.letters = projectLetters()
+            }
 
             // HUD (imperative — no React state churn at 60 Hz)
             if (hud.score.current) hud.score.current.textContent = st.score
@@ -2846,34 +2932,31 @@ const GrindCityGame = () => {
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's
-                // half-width projected through the live camera in NDC, so the
+                // half-width projected through the camera in NDC, so the
                 // audit can mask the rider column and read the dark channel as
                 // ground shadow alone (slice 105's honest gap: the silhouette's
-                // camera-spring bob swamped every unmasked reading). The camera
-                // matrices are the ones the last rendered frame used — the same
-                // frame the readback pixels come from. Stand-offs are world
-                // metres: crown = head centre + 0.16 (helmet). The half-width
+                // camera-spring bob swamped every unmasked reading).
+                // #3941 slice 109 — RENDER-ANCHORED: the loop stamps the
+                // projections right after renderer.render (see RENDER_STAMP), so
+                // the numbers belong to the SAME frame the readback pixels come
+                // from — the live-matrix version sat ahead of the drawn rider
+                // mid-pullback (slice 108's FH4 trail); the live call survives
+                // as the pre-first-frame fallback. Stand-offs are world metres:
+                // crown = deck contact + 1.16. The half-width
                 // offset rides the rig's LATERAL axis (−sin/cos of heading —
                 // heading 0 is +x, sim.js), not world +x: a fixed-x offset
                 // points along the travel on east–west lines and its projection
                 // collapses toward the vanishing point (desk: hw decayed
                 // 0.056→0.017 mid-cruise at heading 0).
-                feet: () => {
-                    const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3()
-                    rig.deck.getWorldPosition(fa)
-                    fb.copy(fa); fb.y += 1.16
-                    fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
-                    fa.project(camera); fb.project(camera); fc.project(camera)
-                    return { dx: Math.round(fa.x * 1000) / 1000, dy: Math.round(fa.y * 1000) / 1000,
-                        cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
-                        on: fa.z > -1 && fa.z < 1 }
-                },
+                feet: () => RENDER_STAMP.feet || projectFeet(),
                 // #3941 slice 108 — RIG-SILHOUETTE view for the motion audit
                 // (shadowcrawl FH4): the animated skater's joint chain projected
-                // through the live camera, so the mask becomes the union of the
+                // through the camera, so the mask becomes the union of the
                 // body's capsules instead of one column. Slice 106's honest gap
                 // said limbs far out of the column (grab poses, handplants) still
                 // bleed into the shadow telemetry at exactly the widest pose.
+                // #3941 slice 109 — RENDER-ANCHORED like feet(): the stamp rides
+                // the frame whose pixels the audit masks.
                 // Endpoints ride the SAME measured bind offsets the gear and the
                 // grab-aim use (rider.js): HAND_LEN 0.135 along arm-bone ±x
                 // (arm-left rides model +x, #4359 measurement), the shoe/knee
@@ -2883,39 +2966,16 @@ const GrindCityGame = () => {
                 // (buildRealBoard len 0.80) — the board ends ride the heading
                 // and stick out past the column's lateral half-width on
                 // east–west lines. localToWorld carries the model's 1.36 scale,
-                // so every point here is world-metre truth through the same
-                // matrices the last rendered frame used. `on` is honest: no
+                // so every point here is world-metre truth. `on` is honest: no
                 // hero (GLB failed), any joint behind the camera or non-finite,
                 // the whole view is off — the audit counts it as a body miss.
-                rigBody: () => {
-                    const hero = rig.hero
-                    if (!hero) return { on: false, pts: null }
-                    const b = hero.bones
-                    const out = {}
-                    let ok = true
-                    const put = (key, vec) => {
-                        if (!ok) return
-                        vec.project(camera)
-                        if (!Number.isFinite(vec.x) || !Number.isFinite(vec.y) || vec.z <= -1 || vec.z >= 1) { ok = false; return }
-                        out[key] = [Math.round(vec.x * 1000) / 1000, Math.round(vec.y * 1000) / 1000]
-                    }
-                    const at = (bone, ox = 0, oy = 0, oz = 0) => bone.localToWorld(new THREE.Vector3(ox, oy, oz))
-                    try {
-                        put('hip', at(b.root))
-                        put('chest', at(b.torso))
-                        put('head', at(b.head))
-                        put('crown', at(b.head, 0, 0.12, 0))
-                        put('shL', at(b['arm-left'])); put('handL', at(b['arm-left'], 0.135, 0, 0.0024))
-                        put('shR', at(b['arm-right'])); put('handR', at(b['arm-right'], -0.135, 0, 0.0024))
-                        put('hipL', at(b['leg-left'])); put('kneeL', at(b['leg-left'], 0, -0.075, 0))
-                        put('footL', at(b['leg-left'], 0, -0.16, 0.03))
-                        put('hipR', at(b['leg-right'])); put('kneeR', at(b['leg-right'], 0, -0.075, 0))
-                        put('footR', at(b['leg-right'], 0, -0.16, 0.03))
-                        put('nose', at(rig.deck, 0.40, 0, 0))
-                        put('tail', at(rig.deck, -0.40, 0, 0))
-                    } catch { return { on: false, pts: null } }
-                    return { on: ok, pts: ok ? out : null }
-                },
+                rigBody: () => RENDER_STAMP.rig || { on: false, pts: null },
+                // #3941 slice 109 — LETTERS view for the leak counter: the five
+                // gold SKATE glyphs (art.buildLetters) projected through THIS
+                // rendered frame at [ndcX, ndcY, ndcHalfWidth]; null entries are
+                // off-lens or collected. The audit subtracts these footprints so
+                // the rider-luma gate never counts signage as rider.
+                letterPts: () => RENDER_STAMP.letters || projectLetters(),
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
                 snapshot: () => packRun(sim, inputLog),

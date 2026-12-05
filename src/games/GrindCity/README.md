@@ -6226,8 +6226,8 @@ of the column (grab poses, handplants) still bleed~~ — slice 108 ships the
 rig-silhouette machinery (`rigBody()` + capsule-union masks + a driven Indy-grab
 leg) and the MOT flow clause that makes leak counting honest on the ground
 (cruise control: rider-luma pixels outside the mask fell ~290 → ~1); the
-coverage LAW (FH4) is next, gated on render-anchored projections — the airborne
-camera changes the view between drawn frames (see "Rig silhouette" below); the verdict is lite-tier
+coverage LAW (FH4) is next, gated on the side-cam limb-tip fix (render-anchoring
+landed in slice 109 — see "Render-anchored views" below); the verdict is lite-tier
 and desk-calibrated, so CI never gates it (advisory, rule 6); and ~~the whisper
 legs drive ONE salvage pairing (habits+dwells corpses) — three-name `+N`
 whispers ride the same code but drive only the two-name page~~ — **closed by
@@ -6298,3 +6298,42 @@ its note block; the next slice anchors feet()/rigBody() to the RENDER frame
 (stamp the projections right after `camera.updateMatrixWorld` in the loop)
 and re-legislates coverage pixel-true. No RUN_V change; laws unchanged
 (SC1/FH1/FH3/SC3 green, slice 106's red proofs still stand).
+
+## Render-anchored views — the audit reads the frame it measures (#3941 slice 109)
+
+Slice 108's FH4 trail named the missing precondition: feet()/rigBody() projected
+LIVE matrices while readPixels saw the last RENDERED frame. Game (DEV contract):
+the loop now STAMPS the projections right after `renderer.render`
+(`RENDER_STAMP`) — at that instant camera.matrixWorldInverse and the animated
+bone chain are exactly the matrices that produced the pixels, so the DEV views
+(`feet()` — now carrying the stamped `fov` — plus `rigBody()`) are pixel-true by
+construction; production never pays (DEV-only stamping, live fallback kept).
+New third view `letterPts()`: the five gold SKATE glyphs (art.buildLetters) at
+their own depths — centre plus a projected half-width measured 0.8 m along the
+camera axis — so the audit can subtract signage it shares a palette with.
+Probe truth (desk): at the grab pose the chest stamp lands on the orange hoodie
+(RGB 255,95,66) — render anchoring is real at the hardest pose.
+
+Harness (`shadowcrawl`) gains: letter-footprint subtraction in `leakOf`;
+brightness equalisation (`brightR` — median lum ratio over aligned concrete, the
+pullback's fov dimming no longer masquerades as motion); similarity alignment
+(`simAlign` — s = tan(fovA/2)/tan(fovB/2) about the frame centre undoes the
+scale-between-frames, grab ground residual ~44 → ~12–14, cruise-level); and the
+grab window retimed (speed 7, hard x < 4.4) so the station letter at (5, 13)
+never rides the bleed-box corner. SC_SHIFT_MASK=1 replays slice 108's live-camera
+compensation for desk A/B.
+
+Laws: FH5 (ground-domain leak — cruise ≤ 4 px outside the column, ≤ 2 outside
+the silhouette, ≤ 12 while a gold glyph overlaps the box; desk 0/0
+with 0–7 px on 24–27 glyph-overlap frames; red-proved by stubbing letterPx —
+FH5 goes red alone, glyph frames 0), FH4M (air-domain measurability — pose-pair residual median
+≤ 25, askip ≤ 3; load-bearing for the fov stamp + sim-align chain: stub the
+stamp and every airborne pair askips). FH4 stays honest INFO: its three named
+premises are closed, and the residue is now SPECIFIC — the action cam is a SIDE
+cam (camrig side 2.7 m) and a grab twists the torso toward the board, so drawn
+torso/arm spans farther right than rigBody's fixed local-axis limb tips
+(HAND_LEN rides arm-bone ±x; under the twist the drawn forearm points
+elsewhere): leak centroid sits ~one half-body (76–91 px) past the column edge.
+Slice 110: project the tips along the live bone-chain direction (or skinned
+bounds) instead of fixed local offsets, then re-legislate coverage.
+No RUN_V change; SC1/FH1/FH3/SC3 unchanged and green (6/6 desk).
