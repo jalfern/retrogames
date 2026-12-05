@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Pelican on the Boardwalk</title>
+<link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #8fd3f4; }
   canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
@@ -62,6 +63,18 @@
   for (let i = 0; i < 160; i++) sandSpeck.push({ x: rnd() * 2400, y: rnd(), r: 0.6 + rnd() * 1.4 });
   const grain = [];
   for (let i = 0; i < 120; i++) grain.push({ x: rnd() * 2400, y: rnd(), w: 8 + rnd() * 26 });
+
+  // print-medium paper grain: one speckle tile, reused as a canvas pattern
+  const paperTile = document.createElement('canvas');
+  paperTile.width = paperTile.height = 140;
+  {
+    const pg = paperTile.getContext('2d');
+    for (let i = 0; i < 2400; i++) {
+      pg.fillStyle = Math.random() < 0.5 ? 'rgba(110,80,50,0.55)' : 'rgba(255,250,238,0.55)';
+      pg.fillRect((Math.random() * 140) | 0, (Math.random() * 140) | 0, 1, 1);
+    }
+  }
+  let paperPat = null;
 
   // props standing on the deck, one tile
   const props = [
@@ -371,9 +384,10 @@
 
   // ---- props on the deck ------------------------------------------------------
   function shadowBlob(x, y, w, S) {
+    // one light: sun high right, so every shadow leans down-left
     ctx.fillStyle = 'rgba(90,50,20,0.28)';
     ctx.beginPath();
-    ctx.ellipse(x, y, w, w * 0.22, 0, 0, 7);
+    ctx.ellipse(x - w * 0.55, y, w * 1.15, w * 0.22, 0, 0, 7);
     ctx.fill();
   }
 
@@ -588,9 +602,9 @@
     ctx.save();
     ctx.translate(x, gy);
     ctx.scale(S, S);
-    // ground shadow
+    // ground shadow, leaning down-left with the sun
     ctx.fillStyle = 'rgba(90,50,20,0.30)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 96, 13, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-42, 5, 122, 13, 0, 0, 7); ctx.fill();
 
     const R = 30;
     const RH = [-55, -R], FH = [55, -R], BB = [-2, -R - 4];
@@ -822,6 +836,19 @@
         ctx.beginPath(); ctx.arc(bx, by, rr, 0, 7); ctx.stroke();
       }
     }
+    // aged-print grade: warm wash + paper grain over the whole frame
+    const wash = ctx.createLinearGradient(0, 0, 0, H);
+    wash.addColorStop(0, 'rgba(255,238,196,0.10)');
+    wash.addColorStop(0.55, 'rgba(255,214,150,0.05)');
+    wash.addColorStop(1, 'rgba(96,74,112,0.09)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, W, H);
+    if (!paperPat) paperPat = ctx.createPattern(paperTile, 'repeat');
+    ctx.save();
+    ctx.globalAlpha = 0.17;
+    ctx.fillStyle = paperPat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
     window.__pelicanTest.frames = frames;
     window.__pelicanTest.t = t;
     requestAnimationFrame(frame);
