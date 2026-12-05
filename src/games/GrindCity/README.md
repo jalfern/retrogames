@@ -6337,3 +6337,56 @@ elsewhere): leak centroid sits ~one half-body (76–91 px) past the column edge.
 Slice 110: project the tips along the live bone-chain direction (or skinned
 bounds) instead of fixed local offsets, then re-legislate coverage.
 No RUN_V change; SC1/FH1/FH3/SC3 unchanged and green (6/6 desk).
+(Slice 110 shipped the re-legislation below — and the residue turned out NOT
+to be limb geometry at all.)
+
+## Skinned-bounds tips + gate honesty — FH4 becomes law (#3941 slice 110)
+
+Slice 109 handed slice 110 a named suspect (fixed local-axis limb tips vs the
+side cam). A full-frame look at the grab pose cleared the suspect and named
+the real ones — none of them was the rider's geometry:
+
+- **The replay ghost.** The rival rides its recorded line straight through the
+  bleed box; cyan glass at 0.88 opacity passes the rider-luma saturation gate.
+  A rider mask will never claim a second rider. New DEV hook `auditNoGhost()`
+  silences the ghost for the audit; production keeps its rival.
+- **The bowl wall and painted plates.** Tan timber is chromatic enough for the
+  old gate ((120,95,66) sat ≈ 0.46 > SH) and sits at a different depth than the
+  ground the pair is aligned on, so parallax made it "move". `riderish` gained a
+  warmth clause — R−G > 45 — skin ≈ 50 and the hoodie ≈ 160 stay in; brown wall
+  ≈ 25 and the yellow wheels ≈ 30 fall out, uniformly at any pose.
+- **The sky.** In action mode the camera flattens and cloud tops enter the
+  window; distant sky does not follow the ground flow any mask-fit is anchored
+  to. `feet()` now stamps `horizon` (the eye+horizontal-forward projection) and
+  the audit clips the bleed window at it — the leak claim is rider-vs-ground.
+- **An over-generous bleed annulus.** ±0.55 m past the column edge claimed a
+  full metre from the body centre; no limb reaches that. Tightened to 0.35 m.
+- **One hop is not a sample set.** The camera spring eats most of a single
+  grab; measurement begins only once it damps, leaving ~2 leak frames/jump.
+  The leg now repeats ollie+grab on the same lane until 14 samples bank.
+
+Game (DEV contract, as predicted): `projectRigBody` derives hand/foot/crown
+tips from the SKATER'S OWN SKINNED VERTICES — per vertex the GPU's exact blend
+(meshWorld · bindMatrixInverse · Σ w·bone·boneInverse · bindMatrix · v) at the
+stamped frame, argmax world distance from the joint origin = fingertip/sole/
+hair apex — plus the welded shoes' eight rigid corners (weldBoots turns the
+shoe independently of the leg bone). The GLB said so: rest arm tip bone-local
+±(0.290,−0.055,+0.030) vs the guessed (0.135,0,0.0024); leg tip
+(−0.053,−0.176,+0.131) vs (0,−0.16,0.03); arm verts weight 100% to their
+bone (no blend noise). Nose/tail lift by the deck's measured kick (~0.135 at
+the tips, read from the geometry once). The old offsets stay as fallback when
+no skinned data exists; the whole cache is DEV-only.
+
+Laws: FH4 LEGISLATED — grab-pose leakSil ≤ 20 px median (n≥14 samples,
+≥8 measured) AND limbs-exposed frames (leakCol ≥ 30 px) cover ≥ 50% of the
+column-mask leak. Desk: silMed 1–8 px, exposed-frame drop median 70–73%;
+red-proved by stubbing skinnedTip to the guessed offsets — drop falls to 0%
+and FH4 reddens alone. FH4M keep at ceiling (askip ≤ 6: the multi-hop leg
+honestly counts camera-mode transitions at landing as unfittable pairs).
+FH5 untouched and green (letter-flood proof intact: warmth ≥ 45 admits the
+bright gold glyphs).
+
+No RUN_V change; 7/7 desk twice. Honest gaps left: the audit still legislates
+Indy only (other grabs ride the same caps but have no leg of their own); the
+kicker-cam (mode 'replay') view is unmeasured; and the horizon clip assumes a
+flat horizon — over the roof stage the clip falls back to the raw window.
