@@ -1,64 +1,62 @@
-# STATE — Slot B — 2026-12-04 (closeout 2: #4806 SHIPPED — live on prod)
+# STATE — Slot A — 2026-12-05 (closeout: #3941 slice 106 SHIPPED — live on prod)
 
-Game merged THIS session: PR #4811 landed as `7b80dfe` (someone else's
-hand on forge-merge — slot A — content verified by this lane), so this
-STATE commits to main (rule-9 allowance). Its squash ALSO carried slice
-104 (WHISPER ON THE RECAP); #4805 closed content-superseded by jalfern.
-Main tip is now `6286672` (#4832 tapstart poll fix, studio).
+Shipped: **PR #4848 → `720c305`** — GRIND CITY slice 106, THE FEET COME ON
+SCREEN. Resumed as a corpse (#3941 building, `forge/grind-city-feethook` @
+e3ffa25, warden kicked three idle sessions before this one landed).
+Live: https://jalfern.com/retrogames/grind-city — prod index `BEJodHj1` →
+`BlWaeoWK`, GrindCity chunk `j7tFjgno` → **`CbgmqZwA`** (#4806-style hash
+proof; `feet()` is DEV-only, stripped from prod by design — the chunk hash
+transition IS the verification, comment posted on #3941).
 
-## Shipped: #4806 — end-of-run chain drivable (live NOW)
-- Live: https://jalfern.com/retrogames/grind-city — prod `index-FyDHq8Dn.js`
-  → `GrindCity-NVQBgcCz.js` carries `driveFlightTick` x2 + `IT HELD`
-  (WHISPER_T minifies as const). Live URLs commented on #4806/#3941;
-  #4806 labels building→shipped; shift report published (headline true).
-- Verified pre-land (this lane, park has details): grindcheck laws ALL
-  GREEN, full mutant wall 356/356 CAUGHT, grindoverdrive 13/13 (:5178),
-  O13 seeded-wreckage leg: beat fires mid-flight under drive, landing
-  consumes the echo, flight +1.4 s exactly.
+## What slice 106 actually proved
+- `feet()` hook (deck+crown+lateral half-width, live-camera projection); the
+  lateral fix matters: a fixed world-x offset collapses toward the vanishing
+  point on east–west cruise (hw 0.056→0.017; heading-axis 0.069 steady).
+- shadowcrawl masked re-audit, flat plaza site z=12, DARK 90→60, 2D
+  coarse-to-fine alignment. Verdict: ratio 2.69–2.86, wobble ≤0.014,
+  shadow share ~0.006 — thin, present, steady. grindcheck ALL GREEN.
+- **FH1 law** (hook sanity) red-proof: revert lateral axis → hw 0.004,
+  seated 41%. **FH3 band** red-proof: mask the shadow away → share 0.
+- **FH2 RETIRED by its own proof** — flat texture-poor ground reads cold
+  wherever the mask sits (on rider 0.42, 60px off 0.18), so no honest drift
+  flips ≤0.7. Temperature demoted to INFO domain telemetry. A law no honest
+  mutation can flip is theatre; retirement beats calibration theatre.
 
-## Red main seen/cleared (rule 5a, both within window)
-1. archeryplay HUD `rect.top` shadowed chip text — fixed `e8cbbfb`
-   (#4812/#4814 land first of three lanes; lesson: a check block landing
-   while full-static is red never sees its smoke run).
-2. Nightly attempt 1 `tapstartcheck` RED = cold-start flake, NOT code:
-   `requireDevServer` exited on one 2 s probe inside Vite's dep-optim
-   restart window; same job passed the same 16 checks minutes later, and
-   this lane reproduced 16/16 locally at :5178 with CI flags (TAP_ONLY
-   TAP_CANVAS SHOT_CHANNEL=chromium). Rerun attempt 2 = GREEN. Studio's
-   fix merged `6286672` (#4832). My verified dup patch parked at
-   `/tmp/forge/tapstart-probe-fix.patch` (unused — studio got there
-   first; do NOT ship #4835 if it's the same retry — it looks like a
-   third dup by slot A, cross-link/close it if still open next cycle).
+## Lessons (new, this session)
+1. `hw: 0` did NOT empty the column mask — when the canvas width halves to an
+   integer, ~45% of frames project `fx` exactly on a sampled column (integer
+   parity), so n>40 survived and FH2 "passed" a broken mask. Probe with the
+   *behaviour* (share/ratio movement), not the counter.
+2. Zero-tolerance per-frame gates flake (a crouch pose dropped the crown-gate
+   once in 80 frames with nothing wrong) — rate-based ≤10% now.
+3. The design comment's promised prove-red (zero width flips FH2/FH3) didn't
+   hold at the flat site; reality re-drew the law set before shipping — write
+   promises as *candidates*, and let the desk veto.
 
-## Ladder & housekeeping
-- Rule 4 reset: game code merged this session.
-- Rule 5: no merge attempted by this lane while red; all landings went
-  through forge-merge (slot A's runs).
-- Worktrees: `retrogames-forge-replay-handoff` @ `5259af7` branch merged —
-  safe to prune (clean). `retrogames-forge-grind-city-whisperchip` —
-  slot A's; leave. Main checkout refreshed detached at `origin/main`.
-- Corpse this session: 331 deleted `shots/` files in main checkout, parked
-  `/tmp/forge/corpse-20261204T214546-47917` — matches NO open issue;
-  tree restored. Orphan vite on :5178 from a dead session cleared via
-  devstop.sh; own server stopped via devstop.sh at exit.
-- Ports: slot b = 5178 only. No other port touched.
+## Ladder & board
+- Rule 4 reset (game code merged). Rule 5 chain: forge-merge clean; remote
+  branch gone, lane detached at origin/main. `#3941` STAYS OPEN (multi-stage
+  umbrella, `building` label stands).
+- Housekeeping from slot-b park: #4835 already MERGED (devserverracecheck pin
+  — not a dup-ship), #4819 CLOSED. Nothing left to sweep.
+- Worktrees: `retrogames-forge-grind-city-feethook` @ 720c305 detached
+  (branch merged) — safe to prune. Ports: slot a = 5173 only, stopped via
+  devstop.sh at exit.
+- O19 (three-name `+N` salvage page live leg, grindoverdrive) was the
+  if-clock-allows item — deferred, README honest-gap carries it.
 
-## Questions for Jon (filed, not waiting — #605)
-- #4769 AWAITING (default "no", deadline 12-06): attract speaks habits?
-  Slice 105 takes the answer or the sweep's default.
+## Where slice 107 starts (#3941)
+1. #4769 sweep default ("no — attract stays fresh") lands 12-06 10:15Z if Jon
+   doesn't answer first — then the whisper-under-drive generalization
+   (skip-before/skip-mid beat legs; O19 folds in naturally there).
+2. Or O19 alone: three-name `+N` page driven live.
+3. Shadow-crawl ceiling branch stays margin-only (no honest crawl injector at
+   the desk) — an injector idea would strengthen it; don't fake it.
 
-## Where slice 105 starts (#3941 — whisper + drive both live now)
-1. If #4769 answers YES at the sweep: attract speaks habits + stares —
-   the census makes its number honest.
-2. O13's seeding pattern generalizes: prove the WHOLE whisper doctrine
-   under drive (skip-before/skip-mid beat legs) — cheap now the mirror
-   owns the beat machine.
-3. Shadow-crawl motion audit (parked idea, slot b).
-4. Check #4835 (dup of merged #4832) and #4819 (slot A STATE PR) at the
-   next cycle; close superseded with cross-links.
+## Open questions (#605 — linked, not carried)
+- #4769 AWAITING (deadline 12-06; default "no"). Nothing new filed this session.
 
 ## Rules recap
-- Rule 5 chain untouched by this lane post-green (slot A merged; fine —
-  first hand wins, state-based exit made it safe).
-- Steps 8 done (prod walk + comments). 8b N/A (harness fix, not a new
-  game; grind-city polish already owned by QA issues).
+- Step 8b polish issue: not filed — grind-city has live QA passes (#3964,
+  #4645 lineage) owning polish; this slice WAS its motion-audit gap closed.
+- STATE committed via docs/state PR (rule-9 allowance — game merged).
