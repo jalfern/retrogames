@@ -411,6 +411,12 @@ export const GAMES = [
         // fighter y≈268/288 → footer band y≈652–686, fighter screen-y≈670).
         // The game owns its bottom band (Frogger #3436 precedent).
         footer: 'none',
+        // #4940 — the canvas HUD (1UP score, ★/ x2, HIGH SCORE + wave pill) paints
+        // in the top band exactly where the fixed pills sit: at cabinet scale the
+        // ARCADE pill lands on the 1UP line and PAUSE rides the HIGH SCORE. The
+        // game owns its top band the way Q*BERT / Smash TV / Tempest do; the shell
+        // recedes the pills to ghosts on this route.
+        topHud: true,
         builtBy: 'forge',
         added: '2026-10-10',
         component: GalagaGame,
