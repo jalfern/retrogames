@@ -31,13 +31,14 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   only ripple rings). Boarding a surfaced back mounts you (`ride`); the mount
   sinking under you is fatal, as is touching a submerged croc; banks release you
   at either edge, and Space leaps you off a mount or hops you clear of the
-  water. A river death resets the gang — and since #4951 the reset rides
-  the RESPAWN landing tick, not the death tick (90 ticks of death
-  animation otherwise slide the gang back toward the sink that just took
-  the life): the drop (canopy, x=80 — always ≥160px west of every pool
-  by the layout law) lands as the stagger starts from its top, croc 0
-  (the west handhold, x = left+28) fresh-surfaced. Logs drain 10 pts
-  per 8 ticks while in contact.
+  water. A river death resets the gang (#4915) — and #4951 verified and
+  pinned what that promise really rests on: dead ticks return before the
+  croc pre-pass, so the reset is frozen across the whole death animation
+  and the drop lands into the spawn stagger from its top (croc 0, the
+  west handhold, fresh-surfaced) — and the drop spot itself (canopy,
+  x=80) sits ≥160px west of every pool (pool left ≥ 240), so the respawn
+  can never be above a submerged gang. Logs drain 10 pts per 8 ticks
+  while in contact.
 - Varied crossings (#4921): no two rivers are alike. A hash of the screen index
   (`crocLayout`, deterministic — the shelf keeps its zero-entropy law) picks
   each pool's width (160–320px in 40px steps) and its gang (1–7 crocs, the

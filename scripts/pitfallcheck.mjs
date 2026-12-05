@@ -30,7 +30,8 @@
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
-// both ways; #4943 — and the landing refresh and the eased squash; #4951);
+// both ways; #4943 — and the death-reset at the landing and the eased
+// squash; #4951);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -679,13 +680,12 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             !carry.deepFlag && carry.swam && !carry.dead && carry.x >= carry.right && carry.lives === 3,
             JSON.stringify(carry))
 
-        // #4951 — landing fairness: when the river takes a life, the gang's
-        // stagger must be FRESH at the moment of the drop, not spawnPhase+90
-        // (the death animation advances the clock: a reset planted only at the
-        // death tick slides back toward sinking while Harry flashes). And the
-        // drop itself sits x=80 — >=160px west of every pool by the layout law
-        // (pool left >= 240) — so the respawn can never be above a submerged
-        // gang; the west handhold (croc 0) is surfaced as he lands.
+        // #4951 — landing fairness, verified and pinned: the drop lands x=80,
+        // >=160px west of every pool (pool left >= 240), and dead ticks return
+        // before the croc pre-pass — so the spawn-stagger reset killPlayer
+        // plants at the death tick is frozen across the flash and still fresh
+        // at the landing, west handhold surfaced. The mutant (reset off) makes
+        // the drop read the stale sinking phases.
         const land = await page.evaluate(() => {
             const g = window.__game, T = window.__pitfallTest
             g.reset(0)
@@ -1086,10 +1086,10 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const deep = width >= DEEP_WIDTH',
             'const deep = width >= 0'],
-        ['#4951 the stale gang greets the drop: land without the refresh and face spawnPhase+90',
+        ['#4951 the sink that kills you is still there at the drop: no spawn-stagger reset on death',
             GAME_FILE,
-            '                    if (roomType === \'croc_pit\' || currentScreen === 0) {\n                        activeObjects.forEach(o => {',
-            '                    if (false && (roomType === \'croc_pit\' || currentScreen === 0)) {\n                        activeObjects.forEach(o => {'],
+            "if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }",
+            "if (o.type === 'croc') { o.squash = 0 }"],
         ['#4951 the squash goes flat again: a held hard frame instead of the q^2 spring',
             GAME_FILE,
             'const ease = q * q',
