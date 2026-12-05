@@ -116,6 +116,7 @@
     "padlayoutcheck": "node scripts/padlayoutcheck.mjs",
     "zorkuicheck": "node scripts/zorkuicheck.mjs",
     "pitfallcheck": "node scripts/pitfallcheck.mjs",
+    "lint:pitfall": "eslint src/games/Pitfall src/components src/utils src/config src/main.jsx scripts/pitfallcheck.mjs scripts/lib",
     "zorkpulse": "node scripts/zorkpulse.mjs",
     "doscheck": "node scripts/doscheck.mjs",
     "keepplay": "node scripts/keepplay.mjs",

@@ -86,6 +86,9 @@ export const SCOPES = {
   pacman: { dirs: ['src/games/Pacman'], lint: ['lint:pacman'], checks: [['pacmancheck', true]], smoke: [] },
   pong: { dirs: ['src/games/Pong'], lint: ['lint:pong'], checks: [['pongcheck', true]], smoke: [] },
   frogger: { dirs: ['src/games/Frogger'], lint: ['lint:frogger'], checks: [['froggercheck', true]], smoke: [] },
+  // #4894: pitfallcheck drives real Chrome (needs the dev server), so it rides
+  // the smoke job like zeldaplay — the browser-check pattern of this table.
+  pitfall: { dirs: ['src/games/Pitfall'], lint: ['lint:pitfall'], checks: [], smoke: ['pitfallcheck'] },
   attract: { dirs: [], anyAttract: true, lint: ['lint:attract'], checks: [['attractcheck', true]], smoke: [] },
   // #3102: game dirs own the watch/pad-zone contract. watchphonecheck pins the
   // attract-cluster geometry (`bottom: '24%'`, z-stack, pill anchors) from source,
