@@ -602,7 +602,10 @@ export default function Emberwood() {
                 </div>
             )}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center pointer-events-none font-mono px-4" style={{ bottom: '24%', textShadow: '3px 3px 0 #000' }}>
+                <div className="absolute inset-x-0 top-0 bottom-[24%] flex flex-col items-center justify-center pointer-events-none font-mono px-4" style={{ background: 'radial-gradient(ellipse 90% 76% at 50% 44%, rgba(6,4,12,0.66) 0%, rgba(6,4,12,0.46) 38%, rgba(6,4,12,0.14) 62%, rgba(6,4,12,0) 80%)', textShadow: '3px 3px 0 #000' }}>
+                    {/* #4866 art pass: the copy reads over the live diorama — the soft
+                        scrim keeps the diorama visible at the corners while the teaching
+                        lines and the Y hint never sit on sprite detail. */}
                     <div className="text-amber-300 text-4xl sm:text-5xl font-bold tracking-widest mb-1 leading-none">EMBERWOOD</div>
                     <div className="text-violet-300 text-sm tracking-widest mb-4">THE CINDER VALE</div>
                     <div className="w-full max-w-[92%] text-center text-emerald-200 text-xs leading-snug font-bold">{line}</div>
