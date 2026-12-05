@@ -524,7 +524,20 @@ const PitfallGame = () => {
             ]
         }
 
-        const drawSprite = (ctx, spriteKey, x, y, scale = 2, flipX = false) => {
+        // #4936 — the cave drinks the light: shadeCave pulls a palette colour
+        // toward the cavern's dark blue-black so underground sprites sit in the
+        // pool's shadow instead of floating at surface brightness. k is the
+        // drink depth (0 = untouched); blue is kept longest, so a dimmed gator
+        // still reads green against blue water.
+        const shadeCave = (hex, k) => {
+            const r = parseInt(hex.slice(1, 3), 16)
+            const g = parseInt(hex.slice(3, 5), 16)
+            const b = parseInt(hex.slice(5, 7), 16)
+            const f = 1 - k
+            return `rgb(${Math.round(r * (f + 0.06))},${Math.round(g * (f + 0.02))},${Math.round(b * (f + 0.22))})`
+        }
+
+        const drawSprite = (ctx, spriteKey, x, y, scale = 2, flipX = false, dim = 0) => {
             const sprite = SPRITES[spriteKey]
             if (!sprite) return
 
@@ -540,7 +553,7 @@ const PitfallGame = () => {
                 for (let c = 0; c < cols; c++) {
                     const char = rowStr[c]
                     if (char !== ' ' && char !== '.') {
-                        const color = PALETTE[char] || '#FF00FF'
+                        const color = dim > 0 ? shadeCave(PALETTE[char] || '#FF00FF', dim) : (PALETTE[char] || '#FF00FF')
                         ctx.fillStyle = color
 
                         let drawX
@@ -768,12 +781,16 @@ const PitfallGame = () => {
                     { x: 380, phase: 60 },
                     { x: 424, phase: 120 },
                 ]
+                // #4936 — the pool is 280px wide, so the surface law rules the
+                // cave too: big slow backs (scale 4, the wide-river bob) carry
+                // mass you can read from the bank, and the draw dims them into
+                // the pool's shadow below.
                 CAVE_CROCS.forEach((c, i) => objects.push({
                     type: 'croc', cave: true, x: c.x,
                     mouthTimer: c.phase, spawnPhase: c.phase,
                     sinking: false, submerged: false,
-                    variant: i % 3, scale: 3,
-                    bobAmp: 1 + (i % 3) * 0.75, bobSpd: 0.08 + (i % 2) * 0.012,
+                    variant: i % 3, scale: 4,
+                    bobAmp: 1 + (i % 3) * 0.75, bobSpd: 0.055 + (i % 2) * 0.012,
                     squash: 0,
                 }))
             }
@@ -949,6 +966,16 @@ const PitfallGame = () => {
 
             // --- AI LOGIC (ATTRACT MODE) ---
             if (isAttractMode) {
+                // #4936 — the attract opens in the cavern: the shelf's first
+                // frame is the feature itself, gator backs rising and sinking
+                // under home, and the AI's first crossing is the cave crossing.
+                if (gameTime === 1 && currentScreen === 0 && !caverMode()) {
+                    player.x = CAVE_POOL.left - 60
+                    player.y = UNDERGROUND_Y
+                    player.vx = 0; player.vy = 0
+                    player.onGround = true; player.state = 'idle'
+                    player.vine = null; player.rideOn = null; player.onLadder = false
+                }
                 keys.ArrowRight = true
                 keys.ArrowLeft = false
                 keys.ArrowUp = false
@@ -1119,6 +1146,17 @@ const PitfallGame = () => {
                 const wd = w.right - w.left
                 const deep = Math.min(1, Math.max(0, (wd - 160) / 160))
                 if (gameTime % 26 === 0) audioController.playFilteredNoise(0.4, 0.03 + deep * 0.02, 400 - deep * 150)
+            }
+
+            // #4936 — the cavern is never dry-silent: while Harry is under the
+            // jungle a slow drip falls in the cave band, on a 211-tick interval
+            // (prime, so it never marches with the lap bed), and the ceiling
+            // answers it a beat later, quieter.
+            if (currentScreen === 0 && player.y > UNDERGROUND_Y - 40) {
+                if (gameTime % 211 === 40) {
+                    audioController.playSweep(1500, 420, 0.09, 'sine', 0.05)
+                    audioController.playSweep(1100, 360, 0.12, 'sine', 0.028, null, 0.26)
+                }
             }
 
             // --- PLAYER MOVEMENT ---
@@ -1761,12 +1799,24 @@ const PitfallGame = () => {
             if (currentScreen === 0) {
                 ctx.fillStyle = '#2C5878' // deep cavern water
                 ctx.fillRect(CAVE_POOL.left, UNDERGROUND_Y, CAVE_POOL.right - CAVE_POOL.left, 600 - UNDERGROUND_Y)
+                // #4936 — the bottomless band: the pool darkens again toward the
+                // floor, the surface rivers' deep slab read one layer deeper.
+                ctx.fillStyle = '#204A68'
+                ctx.fillRect(CAVE_POOL.left, UNDERGROUND_Y + 28, CAVE_POOL.right - CAVE_POOL.left, 600 - UNDERGROUND_Y - 28)
                 ctx.fillStyle = '#386890' // waterline, flush with the bank
                 ctx.fillRect(CAVE_POOL.left, UNDERGROUND_Y, CAVE_POOL.right - CAVE_POOL.left, 4)
-                ctx.fillStyle = '#4A7CA8' // the cavern's slow shimmer
-                for (let wx = CAVE_POOL.left + 10; wx < CAVE_POOL.right - 10; wx += 16) {
-                    const wy = UNDERGROUND_Y + 10 + Math.sin((wx + gameTime * 1.5) * 0.11) * 2
-                    ctx.fillRect(wx, wy, 10, 2)
+                // #4936 — the cavern's shimmer rolls slower and wider than the
+                // surface's: still, deep water, not a stream. A second, slower
+                // row drifts through the bottomless band.
+                ctx.fillStyle = '#4A7CA8'
+                for (let wx = CAVE_POOL.left + 12; wx < CAVE_POOL.right - 12; wx += 22) {
+                    const wy = UNDERGROUND_Y + 10 + Math.sin((wx + gameTime * 0.8) * 0.09) * 3
+                    ctx.fillRect(wx, wy, 16, 2)
+                }
+                ctx.fillStyle = '#42709C'
+                for (let wx = CAVE_POOL.left + 20; wx < CAVE_POOL.right - 20; wx += 34) {
+                    const wy = UNDERGROUND_Y + 36 + Math.sin((wx + gameTime * 0.5) * 0.07) * 2
+                    ctx.fillRect(wx, wy, 18, 2)
                 }
                 // Cut faces — the floor ends clean at the trench
                 ctx.fillStyle = '#848424'
@@ -1903,7 +1953,11 @@ const PitfallGame = () => {
                     ctx.fillStyle = '#FCFC68'
                     ctx.font = '10px monospace'
                     ctx.textAlign = 'center'
-                    ctx.fillText('QUICK-CLIMB', obj.x + 70, UNDERGROUND_Y - 14)
+                    // #4936 — the sign hangs at the canopy beside its hole, like
+                    // WAY OUT's: the exit reads from the surface, not from the
+                    // brick it climbs past. The shaft stays unlabelled and the
+                    // grab guard (cave floor only) is untouched.
+                    ctx.fillText('QUICK-CLIMB', obj.x + 70, CANOPY_Y - 3)
                     ctx.textAlign = 'left'
                 }
                 if (obj.type === 'fire') {
@@ -1957,8 +2011,11 @@ const PitfallGame = () => {
                             ctx.translate(-obj.x, -cy)
                         }
                         // back rides flush with the waterline — a rider's feet
-                        // (bank level) stand ON it, not through it
-                        drawSprite(ctx, key, obj.x - (cols * sc) / 2, cBank - 4 + sink, sc)
+                        // (bank level) stand ON it, not through it. #4936 — cave
+                        // backs ride a shade darker: the pool's shadow, not the
+                        // jungle's sun.
+                        drawSprite(ctx, key, obj.x - (cols * sc) / 2, cBank - 4 + sink, sc, false,
+                            obj.cave ? 0.35 : 0)
                         ctx.restore()
                     }
                 }
@@ -2080,7 +2137,10 @@ const PitfallGame = () => {
                 ctx.font = 'bold 36px monospace'
                 if (escaped) {
                     ctx.fillStyle = '#74B474' // Atari $C8 yellow-green — the way out
-                    ctx.fillText(escapeBonus >= 20000 ? 'ESCAPED! ALL TREASURE!' : 'ESCAPED!',
+                    // #4936 — the door is named: the quick-climb's way out reads
+                    // as the deep way, the canopy ladder stays the plain ESCAPED!.
+                    ctx.fillText(escapeBonus >= 20000 ? 'ESCAPED! ALL TREASURE!'
+                        : escapeRoute === 'cavern' ? 'ESCAPED! THE DEEP WAY' : 'ESCAPED!',
                         SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 34)
                 } else {
                     ctx.fillStyle = '#9C2020'

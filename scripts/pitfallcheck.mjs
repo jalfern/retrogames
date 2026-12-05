@@ -58,6 +58,13 @@ r.check('page errors: none', errors.length === 0, errors.slice(0, 3).join(' | ')
 
 const S = () => page.evaluate(() => window.__game.state())
 
+{ // #4936 — the attract opens in the cavern: the shelf's first frame is the
+    // feature itself, the cave pool under home with the gang mid-theater.
+    const a0 = await S()
+    r.check('#4936 the attract opens underground on screen 0 (the shelf card reads the cavern)',
+        a0.screen === 0 && a0.y > 530, JSON.stringify({ s: a0.screen, y: a0.y }))
+}
+
 // drive helper: walk to the ladder and climb until done or guard ticks run out
 const climbToTop = (guard = 500) => page.evaluate(async (g) => {
     const g1 = window.__game
@@ -586,6 +593,49 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         const canopy = await escapeWith(0)
         r.check('#4930 the surface ladder reports route canopy (the two ways out stay told apart)',
             canopy.done && canopy.route === 'canopy', JSON.stringify({ r: canopy.route }))
+    }
+
+    { // #4936 — the cavern's juice: scale-4 backs on the 280px pool (the
+      // surface width law), a three-band pool that darkens toward the floor,
+      // a drip in the cave band, the door named on the escape screen, and the
+      // sign hung at the canopy where the surface can read it. State and
+      // pixels where they can fail; source laws for the render-only rests.
+        await page.evaluate(() => { const T = window.__pitfallTest; window.__game.reset(0); T.enterCavern() })
+        await sleep(120)
+        const cav = await page.evaluate(() => {
+            const g = window.__game
+            let s = g.state()
+            for (let i = 0; i < 30; i++) { g.step({}); s = g.state() }
+            const c = document.querySelector('canvas')
+            const ctx = c.getContext('2d')
+            const dpr = window.devicePixelRatio || 1
+            const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+            const tx = (c.width / dpr - 800 * sc) / 2
+            const ty = (c.height / dpr - 600 * sc) / 2
+            // x=270 keeps clear of the gang's backs (308-452) and of every
+            // shimmer dash row; the three y's walk the pool top to bottom.
+            const at = (wx, wy) => {
+                const x = Math.round((tx + wx * sc) * dpr)
+                const y = Math.round((ty + wy * sc) * dpr)
+                const p = ctx.getImageData(x, y, 2, 2).data
+                return [p[0], p[1], p[2]]
+            }
+            return { scales: s.crocScales, line: at(270, 551), body: at(270, 570), deep: at(270, 580) }
+        })
+        const near = (c, t) => Math.abs(c[0] - t[0]) <= 16 && Math.abs(c[1] - t[1]) <= 16 && Math.abs(c[2] - t[2]) <= 16
+        r.check('#4936 the cave gang carries scale-4 backs on the 280px pool (the surface width law)',
+            cav.scales.length === 3 && cav.scales.every(v => v === 4), JSON.stringify(cav.scales))
+        r.check('#4936 the cavern pool darkens toward the floor: waterline, body, bottomless band',
+            near(cav.line, [0x38, 0x68, 0x90]) && near(cav.body, [0x2C, 0x58, 0x78]) && near(cav.deep, [0x20, 0x4A, 0x68]),
+            JSON.stringify({ line: cav.line, body: cav.body, deep: cav.deep }))
+        const src = readFileSync(GAME_FILE, 'utf8')
+        r.check('#4936 the escape screen names the door (the deep way vs the plain way)',
+            src.includes("escapeRoute === 'cavern' ? 'ESCAPED! THE DEEP WAY' : 'ESCAPED!'"), 'source')
+        r.check('#4936 the cave band drips: a slow sine drip with the ceiling answering',
+            src.includes('playSweep(1500, 420, 0.09') && src.includes('playSweep(1100, 360, 0.12'), 'source')
+        r.check('#4936 the quick-climb sign hangs at the canopy, not in the brick',
+            src.includes("ctx.fillText('QUICK-CLIMB', obj.x + 70, CANOPY_Y - 3)")
+            && !src.includes("ctx.fillText('QUICK-CLIMB', obj.x + 70, UNDERGROUND_Y - 14)"), 'source')
     }
 
     await page.evaluate(() => window.__game.reset(0))
