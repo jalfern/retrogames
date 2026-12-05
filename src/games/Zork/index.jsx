@@ -15,6 +15,7 @@ import WatchButton, { WatchToast } from '../../components/WatchButton'
 import { audioController } from '../../utils/AudioController'
 import { createScoreDing, logScoreDing, scoreSfxLog } from './scoreDing'
 import { createStorySfx, logStorySfx, storySfxLog } from './storySfx'
+import { createRoomFlash, logRoomFlash, roomFlashLog } from './roomFlash'
 
 // Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
 // when amber P3 monochrome tubes were the desk standard — so the final chapter
@@ -97,6 +98,11 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   // so the harness reads it synchronously like the transcript log.
   const [statusText, setStatusText] = useState(null)
   const statusRef = useRef(null)
+  // #4889 item 3: the band's room-change blink. `bandFlash` inverts the strip
+  // for one hard terminal blink (no fade — 1980 glass cuts, it does not glow);
+  // the timer ref lets a second room change re-arm the same window.
+  const [bandFlash, setBandFlash] = useState(false)
+  const flashTimerRef = useRef(null)
   // ── STAGE 5a: the first face ────────────────────────────────────────────────
   // The brain has lived in Node since it was written; this is the first time a
   // visitor can press it. `aiOn` is the truth of who owns the keyboard, and
@@ -116,6 +122,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   const inputResolverRef = useRef(null)
   const dingRef = useRef(createScoreDing()) // #4886 — the chime's anchor lives here
   const sfxRef = useRef(createStorySfx()) // #4889 — the soundscape laws' anchors live here
+  const flashRef = useRef(createRoomFlash()) // #4889 item 3 — the band's room anchor
   const historyRef = useRef([])
   const historyIndexRef = useRef(-1)
   const outputRef = useRef(null)
@@ -137,6 +144,17 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight
     }
   }, [])
+
+  // #4889 item 3: one hard reverse-video blink on the band, ~half a second —
+  // the terminal's own "this line is new" gesture. Re-arming clears the old
+  // window so two quick room changes still read as one acknowledged blink.
+  const triggerBandFlash = useCallback(() => {
+    setBandFlash(true)
+    clearTimeout(flashTimerRef.current)
+    flashTimerRef.current = setTimeout(() => setBandFlash(false), 520)
+  }, [])
+
+  useEffect(() => () => clearTimeout(flashTimerRef.current), [])
 
   useEffect(scrollToBottom, [lines, scrollToBottom])
 
@@ -257,6 +275,14 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               playScoreChime()
               logScoreDing()
             }
+            // #4889 item 3 — the band answers a room change at the same
+            // boundary: one hard reverse-video blink, the room column only.
+            // Score/turns moving in place is the chime's business — see
+            // roomFlash.js.
+            if (flashRef.current.prompt(statusRef.current)) {
+              triggerBandFlash()
+              logRoomFlash()
+            }
             inputResolverRef.current = callback
             setInputEnabled(true)
           },
@@ -318,6 +344,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
     if (/^\s*(restart|restore)\b/i.test(text)) {
       dingRef.current.invalidate()
       sfxRef.current.invalidate() // #4889 — a reload re-anchors the laws too
+      flashRef.current.invalidate() // #4889 item 3 — …and the band's room anchor
     }
     setInputValue('')
     setInputEnabled(false)
@@ -669,6 +696,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       // #4889: the soundscape laws — which prose signatures were answered, in
       // firing order, and the steady anchor the laws currently hold.
       storySfx: () => ({ log: storySfxLog.slice(), anchor: sfxRef.current.peek() }),
+      // #4889 item 3: the band flash — every room-change blink in order and
+      // the room anchor the law currently holds.
+      roomFlash: () => ({ log: roomFlashLog.slice(), anchor: flashRef.current.peek() }),
       probe: () => api.state(),
       watchSfx: watchSfxLog,
     }
@@ -700,10 +730,15 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
         {/* #3962: the status band — the story draws it (v3_status via the
             rock-202 grid), we only reverse it: room name left, score and turns
             right, exactly the columns Infocom computed. Rendered from boot so
-            the layout never jumps; empty until the story paints its first. */}
-        <div data-testid="zork-status"
+            the layout never jumps; empty until the story paints its first.
+            #4889 item 3: on a room change the band hard-inverts for one blink —
+            the terminal's own gesture that the line is new. No fade: 1980 glass
+            cuts. data-flash carries the state for the browser probes. */}
+        <div data-testid="zork-status" data-flash={bandFlash ? 'on' : 'off'}
              className="shrink-0 px-4 py-0.5 select-none whitespace-pre overflow-hidden"
-             style={{ background: ph.core, color: '#000', textShadow: 'none' }}>
+             style={bandFlash
+               ? { background: '#050505', color: ph.core, textShadow: `0 0 5px rgba(${ph.rgb}, 0.5)` }
+               : { background: ph.core, color: '#000', textShadow: 'none' }}>
           {statusText || '\u00A0'}
         </div>
 
