@@ -6810,12 +6810,21 @@ to the feet. Slice 118 flies it: game code, zero sim change.
   screenshots for the record. grindcamcheck, contractcheck 873/873 (the
   `wreck` field is additive across the determinism legs), lint gates and
   the build stay green.
-- **Honest gaps**: the flight reads the GROUND surface only — a slam
-  taken over the roof stage lets the resting deck sit at ground height
-  under the roof (parkHeight has no rails/roof; the never-sink law is
-  a ground law); the board re-materialises under the feet at resume
-  (the original's respawn snap — spec feature 5, kept as magic); the
-  rival's wreck stays un-driven by doctrine (ghost silence).
+- **Honest gaps**: the flight reads parkHeight — the same surface the
+  mesh is triangulated from and the sim rides — so the never-sink law
+  is a WHOLE-PARK law, not a ground-only one. A slam taken over the
+  roof stage rests its deck ON the roof deck: parkHeight has carried
+  the roof band since #3246, and the #4989 probe (every heading at the
+  roof rail plus four over-flights) lands the rest at ROOF_Y 2.5 m
+  everywhere on the stage — the deck only rests at plaza height past
+  the south edge fade (z > 23), where the ground itself is the plaza.
+  A rail bail's deck rests on the terrain under the rail — the board
+  falling off the rail is the beat, not a gap; extending the rest
+  lookup to the rail table would park decks on rails they flew past.
+  What stays honest: the board re-materialises under the feet at
+  resume (the original's respawn snap — spec feature 5, kept as magic;
+  a 3-tick dash-back is an open taste call on #4989); the rival's
+  wreck stays un-driven by doctrine (ghost silence).
 - **The mirror sign** (#4989) — a FLIP bail's tumble now inherits the
   failed flip's direction: the cabinet stamps `sign(flipDir)` at the arm
   edge, read off the PRE-STEP airTrick (bail() nulls the trick in the
