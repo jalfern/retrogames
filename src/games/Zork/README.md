@@ -196,28 +196,33 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   and the send seam expose the encounter from the outside. Pinning the +1
   itself would need a deterministic route to a random event — there is none,
   so this stays blocked, not unknown.
-- Beyond the seven laws, the leaky torch and the thief's club still have no
-  voice: routes to those moments are not pinned yet, so their laws are
-  unwritten. The troll's breathing IS pinned now (#4954 — twelve commands from
-  the first prompt, driven on the shipped ROM), and #4961 added the next
-  route notes: the troll IS killable from the first prompt (`take sword` above
-  the trophy case, inserted before the lamp chain, then `kill troll` — RNG,
-  won within two reboots in the pinning run; the black fog carries the carcass
-  away and `take axe` lifts the bloody axe from the bloodstained room), so a
-  victory moment or the axe itself has a drivable prefix waiting for its law.
-  The thief and its club remain unreached (the thief wanders; a fight route is
-  unprobed) and the leaky torch's room was never located — both want a
-  frontier-explorer run (the hunt1/hunt2 BFS pattern in the git history)
-  before law-writing. The room-law machinery landed with the cellar drip
-  (#4933 — room-keyed steady laws on the band's room
-  column) and has since claimed Land of Shadow for ZORK III (#4941) and The
-  Troll Room for ZORK I (#4954); the battery room's hum rides the same shape,
-  but the Battery Room is NOT reachable from the ZORK III opening: lamp-first
-  seeded random walks (300 steps × 3 seeds, 2026-12-05) cover Endless Stair →
+- **BLOCKED** — the battery room's hum rides the room-law shape the cellar drip
+  proved (#4933 — room-keyed steady laws on the band's room column), but the
+  Battery Room is NOT reachable from the ZORK III opening: lamp-first seeded
+  random walks (300 steps × 3 seeds, 2026-12-05) cover Endless Stair →
   Junction → Creepy Crawl → Foggy Room → Land of Shadow and the lake/cliff
   west, and the Battery Room sits beyond the sealed western dungeon whose route
   is unpinned. Wiring the `hum` without a drivable route would be dead code,
-  so it stays a named gap.
+  so it stays blocked, not open.
+- The thief still has no voice. #4990 wrote the other half of #4954's voice
+  gap: the first fight now ENDS with a voice (`curtains` — the death-throes,
+  keyed on both death wordings the shipped ROM prints, the bright stroke
+  "It's curtains for the troll as your sword removes his head." and the
+  knockout's fog line "…the troll breathes his last breath…", both driven and
+  pinned on the sword+lamp route), and the elvish blade's alarm has one
+  (`gleam` — "Your sword has begun to glow very brightly.", driven on the
+  same walk). What the frontier did NOT reach: fourteen lamp-first walks
+  (240 steps each, 2026-12-05, into Cellar, Troll Room, Gallery, East of
+  Chasm, Studio, Attic, Canyon and back) produced zero hits on
+  thief/torch/fuel/leak/sputter/burn prose — the leaky torch's wording was
+  never observed anywhere these walks went, and may live only in the deeper
+  dungeon the shallow routes don't open. But the thief found US twice: the
+  `"lean and hungry" gentleman, carrying a large bag`, wandered through rooms
+  at the victory scene, and on one driven route the elvish sword had been
+  moved off the trophy case and left lying on the Troll Room floor — he
+  roams early, lifts unattended things and drops them elsewhere. Route note
+  for the next lane: follow the gentleman, and write his prose only from a
+  driven encounter — the club must ring from the ROM's words, not ours.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
 - The `mist` law covers the crystal-sphere rooms (red → blue → white) but
   not the afterlife prose beyond the sphere — the corridor of black mist and
