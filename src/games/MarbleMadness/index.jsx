@@ -94,8 +94,21 @@ const MarbleMadnessGame = () => {
         const resetCam = () => { cam.wx = gs.m.x; cam.wy = gs.m.y; cam.z = gs.m.z; cam.init = true; camZoom = ZOOM_BASE }
         const toScreen = (x, y, z) => [ANCHOR_X + camZoom * (isoX(x, y) - camIsoX), ANCHOR_Y + camZoom * (isoY(x, y, z) - camIsoY)]
         const marblePx = () => { const mm = gs.m; const s = toScreen(mm.x, mm.y, mm.z); return { x: s[0], y: s[1] - 5 * camZoom } }
+        // Background depth pass (#4884 art & fidelity): the old starfield was
+        // seeded `% 100`, so all seventy stars sat in a 100px band up top and
+        // read as one diagonal clump — everything under the course was the bare
+        // sky gradient, half the frame with no texture and no motion (ART.md
+        // bar 3). Now three layers, all painter-only, sim never sees them: a
+        // twinkling tier spread over the WHOLE sky, a fainter static deep tier,
+        // and slow drifting dust motes over the void so the space under the
+        // course reads as depth. The vignette below darkens the void toward the
+        // bottom edge; the course paints over it and stays bright.
         const stars = []
-        for (let i = 0; i < 70; i++) stars.push([(i * 173) % W, (i * 97) % 100, (i * 37) % 3])
+        for (let i = 0; i < 70; i++) stars.push([(i * 173) % W, (i * 97) % H, (i * 37) % 3])
+        const deep = []
+        for (let i = 0; i < 60; i++) deep.push([(i * 211 + 53) % W, (i * 149 + 29) % H])
+        const dust = []
+        for (let i = 0; i < 26; i++) dust.push([(i * 211) % W, 150 + ((i * 137) % (H - 150)), 0.10 + (i % 4) * 0.04, 0.08 + (i % 3) * 0.06])
 
         // ---- audio -----------------------------------------------------------
         // #1752: the races finally sing. A continuous virtuosic bed (original,
@@ -217,10 +230,23 @@ const MarbleMadnessGame = () => {
             sky.addColorStop(1, SKY_BOT)
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, W, H)
+            // #4884: bottom depth vignette FIRST (it darkens the void, not the
+            // stars), then the field on top: deep tier + drifting void dust.
+            const vg = ctx.createLinearGradient(0, H * 0.55, 0, H)
+            vg.addColorStop(0, 'rgba(4,2,14,0)')
+            vg.addColorStop(1, 'rgba(4,2,14,0.45)')
+            ctx.fillStyle = vg
+            ctx.fillRect(0, (H * 0.55) | 0, W, H - ((H * 0.55) | 0))
             ctx.fillStyle = 'rgba(255,255,255,0.7)'
             for (const [sx, sy, tw] of stars) {
                 if ((gs.tick >> 4) % 3 === tw % 3) continue
                 ctx.fillRect(sx, sy, 1, 1)
+            }
+            ctx.fillStyle = 'rgba(190,205,255,0.30)'
+            for (const [sx, sy] of deep) ctx.fillRect(sx, sy, 1, 1)
+            for (const [dx, dy, al, sp] of dust) {
+                ctx.fillStyle = `rgba(200,214,255,${al})`
+                ctx.fillRect((dx + gs.tick * sp) % W, dy, 1, 1)
             }
 
             ctx.save()
