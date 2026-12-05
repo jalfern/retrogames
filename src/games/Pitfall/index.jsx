@@ -1644,7 +1644,9 @@ const PitfallGame = () => {
                         const sink = obj.sinking
                             ? Math.round(((obj.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * 16)
                             : Math.round(Math.sin(gameTime * 0.08 + obj.spawnPhase) * 1.5)
-                        drawSprite(ctx, 'croc_closed', obj.x - 27, GROUND_Y - 18 + sink, 3)
+                        // back rides flush with the waterline — a rider's feet
+                        // (GROUND_Y) stand ON it, not through it
+                        drawSprite(ctx, 'croc_closed', obj.x - 27, GROUND_Y - 4 + sink, 3)
                     }
                 }
                 if (obj.type === 'vine') {
