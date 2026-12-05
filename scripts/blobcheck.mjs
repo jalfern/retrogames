@@ -482,5 +482,30 @@ console.log('tier-chip juice (#4979) — tick, memory, rung tag, keyboard parity
     ok(/scale-110/.test(src) && /setPressed\(true\)/.test(src), 'a cycle pops the chip (press feedback)')
 }
 
+console.log('first-timer readability (#4965) — NEXT inside the play area, a round beat, clean attract, tinted ghost')
+{
+    const src = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/index.jsx', import.meta.url)), 'utf8')
+    // 1. the NEXT preview is inside the play area — the side gutter is covered chrome
+    ok(!/const px = seat === 0 \? x - 20 : x \+ COLS \* CELL \+ 4/.test(src),
+        'NEXT no longer rides the side gutter the cabinet panels cover')
+    ok(/const px = i === 0 \? 124 : 244 - 17/.test(src),
+        "each seat's NEXT rides its own edge of the centre column, above VS")
+    ok(/orbsSmall\[w\.next\[0\]\], px, WELL_Y \+ 11/.test(src),
+        'the 8px pair under each label is that wells own next pair')
+    // 2. the round end has a visual beat that names the winner
+    ok(/roundFx = \{ winner: e\.winner, t: 130 \}/.test(src),
+        'the round event arms the winner banner (the sim already reports who took it)')
+    ok(/const msg = winner === 'YOU' \? 'YOU WIN' : winner \+ ' WINS'/.test(src),
+        'the banner reads as words a newcomer parses: YOU WIN / CPU WINS / P1 WINS')
+    ok(/roundFx\.t--/.test(src) && /roundFx = null \/\/ #4965/.test(src),
+        'the banner beats out on its own and never survives into a fresh match')
+    // 3. the attract board stays clean under the DOM prompt
+    ok(/if \(screenRef\.current !== 'attract'\) \{\n\s+text\(ctx, 'ROUND '/.test(src),
+        'the ROUND counter hides on attract so the DOM prompt cannot smear it')
+    // 4. the landing ghost cannot be mistaken for garbage
+    ok(/ORB_COLORS\[i === 0 \? w\.cur\.c1 : w\.cur\.c2\]\.mid/.test(src),
+        "the landing ghost is tinted with the falling pair's own colours, not garbage grey")
+}
+
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
