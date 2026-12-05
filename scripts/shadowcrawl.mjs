@@ -84,6 +84,28 @@
 //      built, measured, and proved inert (Method's band unchanged stubbed vs
 //      live); the Method residual is re-named to the knee/boot tuck cluster
 //      (README slice 112) and the nodes were removed — rule 6.
+//  SLICE 113 (#3941, this lane): a falsification slice. The knee-stamp
+//      hypothesis (STATE item 1) was BUILT, desk-measured and REVERTED —
+//      chord-deviation argmax over the leg vertex set left Method unmoved
+//      (18px) and hurt the named grabs (Indy 2→5–7px: argmax lands on shorts
+//      flare/heel corners, tilting the leg capsules). A nose/tail 0.08→0.12 m
+//      bump for dumped hanging wheels/trucks: medians unmoved → reverted
+//      (rule 6). The dumps further show the SKATE letter planes YAW
+//      (rotation.y += 0.03) so slice 109's disc fit misses their corners — a
+//      spin-honest rect stamp was built and measured inert at the laws
+//      (collapsing the subtraction keeps 10/10: brightR already absorbs the
+//      static letters at cruise) → kept OUT (rule 6), recorded as a finding.
+//      Method's residue re-NAMED: thin rider-ish STRUCTURE strips at fixed
+//      screen positions at the col rim — surviving the translation-only MOT
+//      compare exactly where the air cam zooms (Method pops highest, widest
+//      fov pinch → its 15–20px band vs Indy's 1–8). Named next candidate:
+//      scale-aware MOT in leakOf (the aligner fits similarity; the compare
+//      rides only a luma ratio). KEPT: worst-frame annotated dumps per grab
+//      (SC_DUMP now captures each bank's worst leakSil frame, stamps knee
+//      px + seg names — the tool that drove every finding above) and FH4R
+//      seat-MARGIN telemetry (per-frame hw−spread: min 2–6px across seeds —
+//      a ≥1 floor stays INFO; median clause remains the law, observed min is
+//      too near it to legislate without codifying seed luck). README slice 113.
 //
 // Laws (slice 112 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
@@ -124,7 +146,7 @@ if (process.env.SC_DEBUG_G) page.on('console', (m) => console.log('PAGE', m.text
 const emptyBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: -1, airFrames: 0, jumps: 0,
     bsMed: 1e9, bsMax: 0, leakColMed: 0, leakSilMed: -1, leakColRaw: [], leakSilRaw: [], leakSilMax: 0,
     leakColFrame: { n: 0, cx: -1, cy: -1 }, segDrop: null, silDarkMed: 0, silLightMed: 0, silShareMed: 0,
-    spreadMed: 0, hwPxMed: 0, spreadN: 0 })
+    spreadMed: 0, hwPxMed: 0, spreadN: 0, spreadMinMrg: -999, spreadMaxMrg: -999, mrgN: 0 })
 
 // Start a run (real key) and let the rider fall: rAF drives, no contract step.
 await page.keyboard.press('Space')
@@ -290,6 +312,9 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         ['shL', 'handL', 0.09], ['shR', 'handR', 0.09],
         ['hipL', 'kneeL', 0.10], ['kneeL', 'footL', 0.08],
         ['hipR', 'kneeR', 0.10], ['kneeR', 'footR', 0.08],
+        // slice 113 FALSIFIED — a 0.08→0.12 m bump for the dump's hanging
+        // wheel/truck px was built and measured: medians unmoved (those px ride
+        // other masks), so rule 6 keeps the proven 0.08.
         ['nose', 'tail', 0.08],
     ]
     const n2p = (p) => [(p[0] + 1) / 2 * c.width - RX, (p[1] + 1) / 2 * c.height - RY0]
@@ -524,7 +549,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     const hi = { ok: 0, bad: 0 }
     const cruiseLeak = { col: [], sil: [], silG: [] }
     const dbgLines = []
-    let DUMPIMG = SC_DUMP ? 0 : -1, dump = null
+    let DUMPIMG = SC_DUMP ? { Indy: 0, Method: 0, Nosegrab: 0, Melon: 0 } : null, dump = []
     let prev = grab(), prevMask = null, stall = 0, settle = 0
     const t0 = performance.now()
     const stepA = () => {
@@ -616,7 +641,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     ]
     const newBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: 0, airFrames: 0, jumps: 0,
         bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
-        silDark: [], silLight: [], silShare: [], spread: [], hwPx: [] })
+        silDark: [], silLight: [], silShare: [], spread: [], hwPx: [], mrg: [] })
     const BANKS = {}
     const grabLeg = (spec, done) => {
         const want = spec.want, dir = spec.dir
@@ -682,8 +707,9 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                 G.leakSil.push(leakOf(pa, cur, bx, by, silMaskFn(m), m.win, rB, LB))
                                 if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
                                     dbgLines.push(`LK ${want} n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) colx=${m.col.x.toFixed(0)}±${m.col.hw.toFixed(0)} y=${m.col.y0.toFixed(0)}..${m.col.y1.toFixed(0)} win=[${m.win.map((v) => v.toFixed(0))}] body=${m.bodyOn}`) }
-                                if (SC_DUMP && DUMPIMG === 0) {
-                                    DUMPIMG = 1
+                                const lsN = G.leakSil[G.leakSil.length - 1].n
+                                if (SC_DUMP && DUMPIMG && (DUMPIMG[want] === 0 || (G.leakSil.length > 2 && lsN > (DUMPIMG[want + ':n'] || 0)))) {
+                                    DUMPIMG[want] = 1; DUMPIMG[want + ':n'] = lsN
                                     const cm = colMaskFn(m), sm = silMaskFn(m)
                                     const px = new Uint8Array(W * H * 3)
                                     let rlx = 0, rly = 0, rln = 0, lmax = null, lmin = null
@@ -720,13 +746,16 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                         const th = a / 64 * Math.PI * 2
                                         put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
                                     }
-                                    dump = { px: Array.from(px), W, H, bx, by,
+                                    const rec = { want, n: lsN, px: Array.from(px), W, H, bx, by,
                                         cv: { w: c.width, h: c.height }, pxW: Math.round(pxW * 10) / 10, fov: f.fov,
                                         col: { x: Math.round(m.col.x), hw: Math.round(m.col.hw), y0: Math.round(m.col.y0), y1: Math.round(m.col.y1) },
                                         riderPx: rln ? { x: Math.round(rlx / rln), y: Math.round(rly / rln), n: rln } : null,
                                         leakMax: lmax, leakMin: lmin,
                                         pts: m.segs ? m.segs.map((s) => [s[0] | 0, s[1] | 0, s[2] | 0, s[3] | 0]) : null,
+                                        segNames: m.segNames || null,
+                                        knees: (() => { const rb = window.__grindTest.rigBody(); if (!rb.on || !rb.pts) return null; const q = (k) => { const p = rb.pts[k]; return p ? [Math.round(n2p(p)[0]), Math.round(n2p(p)[1])] : null }; return { kneeL: q('kneeL'), kneeR: q('kneeR'), hipL: q('hipL'), hipR: q('hipR'), footL: q('footL'), footR: q('footR') } })(),
                                         sim: { x: window.__grindTest.state().x, speed: window.__grindTest.state().speed } }
+                                    if (DUMPIMG[want + ':i'] === undefined) { DUMPIMG[want + ':i'] = dump.length; dump.push(rec) } else dump[DUMPIMG[want + ':i']] = rec
                                 }
                                 if (DBG && G.segDrop) {
                                     for (let i = 0; i < m.segs.length; i++) {
@@ -883,7 +912,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                         // vacuous-small at kicker, the endpoints carry it.)
                                         let spx = 0
                                         for (const q of m.segs || []) { spx = Math.max(spx, Math.abs(q[0] - m.col.x), Math.abs(q[2] - m.col.x)) }
-                                        G.spread.push(spx); G.hwPx.push(m.col.hw)
+                                        G.spread.push(spx); G.hwPx.push(m.col.hw); G.mrg.push(m.col.hw - spx)
                                         if (DG) dbgLines.push(`SP n=${G.spread.length} spread=${spx.toFixed(0)} hw=${m.col.hw.toFixed(0)} dx=${m.col.x.toFixed(0)}`)
                                     } else if (bs > ALIGN_MAX) G.askip++
                                 }
@@ -977,6 +1006,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                     segDrop: b.segDrop ? Object.fromEntries(Object.entries(b.segDrop).map((k) => [k[0], Math.round(k[1] / Math.max(b.airFrames, 1))])) : null,
                     silDarkMed: med(b.silDark), silLightMed: med(b.silLight), silShareMed: med(b.silShare),
                     spreadMed: med(b.spread), hwPxMed: med(b.hwPx), spreadN: b.spread.length,
+                    spreadMinMrg: b.mrg.length ? Math.min(...b.mrg) : -999, spreadMaxMrg: b.mrg.length ? Math.max(...b.mrg) : -999, mrgN: b.mrg.length,
                 })
                 const out = {}
                 for (const k of Object.keys(BANKS)) if (BANKS[k]) out[k] = stats(BANKS[k])
@@ -989,15 +1019,18 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
 
 // SC_DUMP=1 → write the annotated grab-pose frame (red = leak outside the
 // column, green = silhouette-only coverage, blue = column) for desk review.
-if (res && res.dump) {
-    const { px, W, H } = res.dump
-    const ppm = Buffer.alloc(15 + px.length)
-    ppm.write(`P6\n${W} ${H}\n255\n`)
-    Buffer.from(px).copy(ppm, 15)
-    writeFileSync('/tmp/forge/leak.ppm', ppm)
-    console.log(`  DUMP  /tmp/forge/leak.ppm (${W}x${H}, align dx=${res.dump.bx} dy=${res.dump.by}) — run: sips -s format png /tmp/forge/leak.ppm --out /tmp/forge/leak.png`)
-    console.log(`  DUMP  mask@dx0: col x=${res.dump.col.x}±${res.dump.col.hw} y ${res.dump.col.y0}..${res.dump.col.y1}; riderish centroid=${JSON.stringify(res.dump.riderPx)} simX=${res.dump.sim.x} spd=${res.dump.sim.speed} canvas=${res.dump.cv.w}x${res.dump.cv.h} pxW=${res.dump.pxW} fov=${res.dump.fov} leakX=${res.dump.leakMin && res.dump.leakMin.x}..${res.dump.leakMax && res.dump.leakMax.x}@${res.dump.leakMax && res.dump.leakMax.y} luma=${res.dump.leakMax && res.dump.leakMax.L}`)
-    console.log(`  DUMP  capsule endpoints: ${JSON.stringify(res.dump.pts)}`)
+if (res && res.dump && res.dump.length) {
+    for (const d of res.dump) {
+        const { px, W, H } = d
+        const ppm = Buffer.alloc(15 + px.length)
+        ppm.write(`P6\n${W} ${H}\n255\n`)
+        Buffer.from(px).copy(ppm, 15)
+        const tag = String(d.want || 'x').toLowerCase()
+        writeFileSync(`/tmp/forge/leak-${tag}.ppm`, ppm)
+        console.log(`  DUMP  /tmp/forge/leak-${tag}.ppm (${W}x${H}, worst sil=${d.n}px, align dx=${d.bx} dy=${d.by}) — run: sips -s format png /tmp/forge/leak-${tag}.ppm --out /tmp/forge/leak-${tag}.png`)
+        console.log(`  DUMP  mask@dx0: col x=${d.col.x}±${d.col.hw} y ${d.col.y0}..${d.col.y1}; riderish centroid=${JSON.stringify(d.riderPx)} simX=${d.sim.x} spd=${d.sim.speed} canvas=${d.cv.w}x${d.cv.h} pxW=${d.pxW} fov=${d.fov} leakX=${d.leakMin && d.leakMin.x}..${d.leakMax && d.leakMax.x}@${d.leakMax && d.leakMax.y} luma=${d.leakMax && d.leakMax.L}`)
+        console.log(`  DUMP  capsule endpoints: ${JSON.stringify(d.pts)} names=${JSON.stringify(d.segNames)} knees=${JSON.stringify(d.knees)}`)
+    }
 }
 
 if (DG && res.dbg) res.dbg.forEach((l) => console.log('DBG', l))
@@ -1103,24 +1136,29 @@ if (res.err) {
             q.leakSilRaw.length >= 8 && q.leakSilMed <= FH4_MAX && dropExp.length >= 4 && dropMed >= 0.5 && q.wrong === 0,
             `silN=${q.leakSilRaw.length} silMed=${q.leakSilMed}px dropMed=${dropMed < 0 ? 'n/a' : Math.round(dropMed * 100) + '%'} exp=${dropExp.length} wrong=${q.wrong} jumps=${q.jumps}`)
     }
-    // Method — honest INFO, and slice 112 CLOSES the spine hypothesis. Desk
-    // bands across slices: 17–21px (slice 111, red once at 21), 15–19px
-    // (slice 112, many seeds) — today's band sits under the unbent 20px
-    // ceiling without help, so legislating it would codify luck, not rig.
-    // The named fix was BUILT and falsified: skinned torso+head spine-extent
-    // nodes (screen-space argmax per side of the projected hip→chest line)
-    // moved Method's median not at all (16–19px live vs 15–19px stubbed, drop
-    // ~75% both ways) — the DG LK trace localises the residual to a lower
-    // cluster near the boot tuck (col≈sil frames: pixels outside EVERY capsule,
-    // the folded knee/sole domain), not the spine line. Next named fix: knee
-    // stamps from the leg vertex set (slice-110 tips already cover hands/soles/
-    // crown; knees ride fixed local guesses (0,-0.075,0) that the tuck leaves
-    // far behind).
+    // Method — honest INFO since slice 110; slice 112 CLOSED the spine
+    // hypothesis (torso+head extent nodes built, measured inert: 16–19px live
+    // vs 15–19 stubbed) and re-named the residue knee/boot tuck.
     const mq = res.banks.Method || emptyBank()
     const mDropExp = []
     for (let i = 0; i < mq.leakSilRaw.length; i++) if (mq.leakColRaw[i] >= 30) mDropExp.push(1 - mq.leakSilRaw[i] / mq.leakColRaw[i])
     const mDropMed = mDropExp.length ? [...mDropExp].sort((a, b) => a - b)[Math.floor(mDropExp.length / 2)] : -1
-    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: spine hypothesis closed (nodes built, proved inert); residue named = knee/boot tuck cluster (README slice 112)`)
+    // Method — honest INFO, slice 113 RE-NAMES the residue a third time.
+    // FALSIFIED this slice, built-and-measured: (1) knee chord-argmax stamps
+    // (STATE item 1) — Method unmoved (18px either way), named grabs WORSE
+    // (Indy 2→5–7px: the argmax lands on shorts flare/heel corners and tilts
+    // the leg capsules); (2) nose/tail radius 0.08→0.12 (dump-justified wheels)
+    // — median unchanged. What the worst-frame dump actually shows: thin strips
+    // at fixed screen positions at the col rim (a ~100px-wide band above the
+    // rider; Indy a vertical strip), rider-ISH by luma but structure — park
+    // edges surviving the translation-only MOT compare while the air cam zooms
+    // (Method pops highest → widest fov pinch → why its band sits 15–20 while
+    // Indy's sits 1–8). Candidate named for the next slice: scale-aware MOT in
+    // leakOf (the aligner already fits similarity; the compare only rides a
+    // global luma ratio). LEGISLATION STANDS OFF until that lands — band
+    // touches the 20px ceiling, and slice 112's verdict (don't codify luck)
+    // holds on new evidence.
+    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: knee-hypothesis falsified (built, measured, reverted); residue re-named = col-rim structure strips under air-cam zoom (README slice 113)`)
     console.log(`  INFO  grab-pose leak centroid (median frame): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
     // FH4M — AIR-DOMAIN MEASURABILITY (legislated slice 109): the grab-pose
     // pairs must FIT at cruise-level residual. This is load-bearing for the
@@ -1162,6 +1200,7 @@ if (res.err) {
     // collapses the column below the joint span (desk: hw 6px vs span ~S) —
     // FH4R reddens alone.
     const rpSeat = rp.spreadN >= 8 && rp.hwPxMed >= rp.spreadMed + 2
+    console.log(`  INFO  FH4R seat margin: median=${(rp.hwPxMed - rp.spreadMed).toFixed(0)}px min=${rp.spreadMinMrg.toFixed(0)}px n=${rp.mrgN} — spread=${rp.spreadMed.toFixed(0)} hw=${rp.hwPxMed.toFixed(0)}`)
     r.check(`FH4R replay-cam coverage: replayed-grab pose frames >= 8, askip <= 8, ground residual median <= 30, leakSil <= ${FH4_MAX}px median (n>=8), limbs-exposed frames drop >= 50% where any exist (else column alone <= 30px), and column seated (hw >= rig-endpoint spread + 2, n>=8)`,
         rp.ok >= 8 && rp.askip <= 8 && rp.bsMed <= 30 && rp.leakSilRaw.length >= 8 && rp.leakSilMed <= FH4_MAX && rpClean && rpSeat,
         `n=${rp.ok} bad=${rp.bad} askip=${rp.askip} bsMed=${Number.isFinite(rp.bsMed) ? rp.bsMed.toFixed(0) : '-'} silN=${rp.leakSilRaw.length} silMed=${rp.leakSilMed}px colMed=${rp.leakColMed} exp=${rpDrop.length} dropMed=${rpDropMed < 0 ? 'n/a' : Math.round(rpDropMed * 100) + '%'} seat=${rp.hwPxMed.toFixed(0)}>=${(rp.spreadMed + 2).toFixed(0)}(n=${rp.spreadN}) jumps=${rp.jumps}`)
