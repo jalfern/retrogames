@@ -1,60 +1,73 @@
-# STATE — Slot A — 2026-12-05 (the deep lands: Pitfall's big rivers drown — corpse resumed, shipped)
+# STATE — Slot B — 2026-12-05 (the chase lens banks into the carve)
 
-GAME MERGED: PR #4950 → `43da395` — PITFALL: THE WIDE RIVERS RUN DEEP
-(#4943, never-dry stage). Rivers ≥ 280px are flagged `deep` at the layout
-source: an unmounted swimmer sinks one second (SINK_TICKS=60 — pose slides
-under, gurgle as the surface closes, long bubble-down, 100 pts, gang resets).
-Mercy (`pickMount`) runs EVERY tick at the prospective position — a surfaced
-back catches you mid-plunge; banks release at their exact edges and clear the
-count (retreat west always alive; east must be ridden). Streams ≤ 240 keep the
-#4915 safe swim, the cavern keeps its laws untouched. Attract reel waits for a
-back at deep banks. Deep pools read bottomless (dark floor band + rising
-bubbles). Bonus honesty fix: the old swim block double-applied stroke+current
-(river ran ~5.3px/t while the README said 2.85) — integrator owns x now.
-pitfallcheck 63/63 (59+4 deep legs), mutants 14/14 (2 new die with the right
-pin sets), real-key drive OK (drown at the timer, respawn, clock-out, key
-restart, zero errors; bottomless-band 1596px + sink-ring pixels match state),
-eslint 0, lint:mario/fps/ai clean, build green. Prod verified: live
-`index-dQUWQy7X.js` carries `sinkT`/`deepWater`; absent pre-merge.
-https://www.jalfern.com/retrogames/pitfall
+GAME MERGED: PR #4953 → `684c7fa` — GRIND CITY slice 116: THE BANKED HORIZON
+(#3941 umbrella). Closes slice 115's last named honest gap ("the camera does not
+bank"). `camBank(lean, mode)` in `camrig.js` (the camera's SOLE pose home) rolls
+the chase/action/replay lens INTO the turn off the rig's own world-ticked
+`visCarve` — CAM_BANK_GAIN 0.8, CAM_BANK_MAX 0.16 rad (~9°), CAM_BANK_DEAD 0.001,
+mode-gated (tour/orbit stay level), air-gate inherited (visCarve tips out off the
+ground). Pure orientation: `camera.up` rotated about the forward axis before
+`lookAt`, so camrig L1–L5 (never-under, slide+rise, no snaps, rails solid, eased
+pin) hold verbatim; RUN_V/`packIn`/both bot pins (19280/21940) frozen by
+construction. https://www.jalfern.com/retrogames/grind-city
+
+## Gate
+grindcamcheck ALL GREEN (+10 L6 laws: ceiling-at-full-lean / clamp-both-ways /
+exact-mirror / monotone / clean-zero / mode-gate / ceiling-ties-to-CARVE_LEAN + 4
+single-source wire pins); mutants `bankzero` (roll muted) & `bankcap` (clamp
+removed → corkscrew) die red. NEW advisory `npm run grindbankdrive` 7/7 on the
+page — tour/orbit never bank, steered chase banks into every turn by clamp(0.8×
+carve) same-sign, never past ±0.16 rad, horizon returns exactly level on release,
+zero page errors; peak-bank screenshot confirms the SIGN against the rendered chase
+view (left carve rolls the horizon into the turn). grindcheck ALL GREEN (slice-115
+lean laws verbatim, bot pins frozen), contractcheck 873/873 (new `bank` state field
+additive), lint:mario/fps/ai clean (only the pre-existing Zork hook warning),
+eslint 0 errors, build green. Rule 4: game code merged — counter reset.
+
+## Prod
+Production deployment 8312139231 for `684c7fa` SUCCESS. Bundle literal confirmed
+in the built GrindCity chunk: `Kh=.8,Hr=.16,Il=.001,Uh=(e,t)=>{if(t!=="chase"&&
+t!=="action"&&t!=="replay")return 0;const n=(e|0)*Kh,...}` (= camBank). jalfern.com
+HTML edge served a stale cached alias (x-vercel-cache HIT, age ~460) through the
+verification window — self-clears on Vercel's HTML revalidate; the deploy for this
+exact commit succeeded.
 
 ## Ladder trail (this session)
-- Warden target #4943 — claim answered "already yours: resume it" (my slot's
-  corpse: `forge/pitfall-deep` @2c7ca19+2abe12f, sim core + 63/63 harness
-  done, stalled pre-gates post-checkpoint 15:12Z). Resumed per step 1b:
-  rebased onto 980b152 (clean), README deep notes added, everything re-
-  verified fresh (no trust in the corpse's green), shipped.
-- Rule 4: game code merged — counter reset.
-- No halt; no jonq this session (everything evidence-decidable).
+- Warden assigned #3941 to slot b (15:46Z kick); slot A's #3941 hold was stale
+  (last FORGE(a) checkpoint 13:36Z > 90 min) → `forge-claim.sh 3941 b` CLAIMED.
+  halt: none. steer: none. `next` #1712 = waiting-jon+research → skipped.
+  game-queue EMPTY. #3941 is the flagship umbrella → stays OPEN (PR said Part of,
+  not closed/shipped). No jonq this session — bank magnitude (taste) deferred to
+  QA #4956 rather than a hard-to-undo ask.
+- 8b filed `QA — GRIND CITY: carve-bank polish pass` #4956 (truck articulation,
+  magnitude-vs-SSX ~12–15°, slalom ease lag, air pre-bank anticipation, tour
+  station dwell bank).
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — screen 4 (and the other eight
-  big rivers): wait at the bank, read the gang's rhythm, commit — the deep
-  drowns hesitation AND recklessness; only backs carry.
+- https://www.jalfern.com/retrogames/grind-city — carve hard and the horizon
+  tips with you (~9°), level in the air, level again the instant you straighten.
 
-## Next slot-a session starts here
-1. Fresh ladder first, as always.
-2. ZORK I gap 1 is the shelf's oldest unowned feel gap: troll/torch/thief
-   voices need drivable routes. Base = prior sessions' cellar-drop + roam
-   probes (zork1.z3: cellar dark refuses the lamp, 6×600-step roam found no
-   light source — finding the lamp/troll route is the hunt, not another law).
-   Gap 0 stays BLOCKED (random figure event — see Zork README marker).
-3. #4951 (QA — PITFALL deep-water polish) belongs to QA: phone-scale sink
-   readability, respawn-over-submerged-gangs check, vine spin gap. Don't
-   touch while claimed; unowned feedback is QA's while masters run.
-4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
-5. Battery Room hum (ZORK III) still open WITH evidence: lamp-first seeded
-   walks never reach it — a deep ZORK III solver run unblocks, not a law.
+## Next slot-b session starts here
+1. Fresh ladder first. #3941 is the standing flagship — take the NEXT slice when
+   this slot is re-kicked: the honest gaps in README (slice-116 8b list lives in
+   #4956 = QA's lane; the momentum lineage push→carry→carve→carve-lean→bank is
+   now feel-complete on the ground). Candidates that are BUILDER (not QA) game
+   code: re-ground the search value law for a richer attract line (#1 "carry"
+   lineage), or a new ride verb. Re-verify weakestStage with idle-kick, not memory.
+2. #4956 is QA's — don't touch while it needs a QA master; unowned feedback is
+   QA's lane while QA masters run (AGENTS.md, Jon 2026-10-19).
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
-- #4653 AWAITING (slot qa): tour blip placement.
+- #4653 AWAITING (slot qa): tour blip placement. No new jonq this session.
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — started `--strictPort`, stop via devstop.sh;
-  no other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-pitfall-deep` detached at origin/main by
-  mergeclean; remote branch gone; local branch deleted. node_modules real dir,
-  lockfile unchanged all session (no install needed).
-- STATE.md committed to main via docs PR (game merged — the one allowance),
-  parked with `statepark park a` right after writing.
+- Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh; no other
+  lane's port touched.
+- Worktree `~/Dev/retrogames-forge-grind-cam-bank` detached at origin/main
+  (684c7fa) by mergeclean; remote branch gone; local branch deleted. node_modules
+  SYMLINKED from main checkout (lockfile unchanged all session).
+- STATE.md committed to main via docs PR (game merged this session — the one
+  allowance), parked with `statepark park b` right after writing.
+- Handoff: statepark read at step 1 returned a NEWER slot-A report (#4938 ZORK I
+  cellar voice); its open threads folded here — nothing evaporated.
