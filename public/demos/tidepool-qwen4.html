@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TIDE POOL — a naturalist's plate (Qwen4)</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#211d17;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #hud{position:fixed;top:10px;left:12px;z-index:2;pointer-events:none;
+    font:italic clamp(11px,2.6vw,15px)/1.35 Georgia,'Times New Roman',serif;
+    color:rgba(52,45,34,0.78);padding:8px 18px 9px 14px;
+    background:rgba(242,233,211,0.88);
+    border-radius:48% 52% 50% 50%/60% 55% 62% 58%;
+    box-shadow:2px 3px 0 rgba(242,233,211,0.5)}
+  #hud span{font-size:0.82em;color:rgba(52,45,34,0.55)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">Fig. 1 — Tide-pool at low water<br><span>ink &amp; wash · anemones, crabs, blennies</span></div>
+<script>
+'use strict';
+/* TIDE POOL (Qwen4 rerun, #4855) — a rocky tide pool at low tide, rendered as a
+   Victorian naturalist's field-guide plate: ink linework with watercolour wash.
+   Top-down, the pool fills the frame: dark rock rim at the edges, shallow water
+   over sand inside, pebbles and weed, deeper pockets under rock ledges.
+   Raw Canvas 2D, single file, zero libraries, zero image assets. */
+
+// ---------------------------------------------------------------- seeded rng
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function ihash(n){n=Math.imul(n^n>>>15,0x27d4eb2d);n^=n>>>10;n=Math.imul(n,0x85ebca6b);n^=n>>>13;return((n^n>>>16)>>>0)/4294967296;}
+function noise1(x){const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return ihash(i)*(1-u)+ihash(i+1)*u;}
+const QS=(new URLSearchParams(location.search)).get('seed');
+const SEED=QS?(+QS>>>0):7;
+
+// ---------------------------------------------------------------- canvas/view
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,cx=0,cy=0,RW=0,MN=0;
+let bg=null,fg=null,caustic=null,grain=null;          // offscreen layers
+let poolPath=null, ledges=[], rB=null;                 // scene geometry
+let T=0, frames=0;
+
+const R=(a,b)=>a+(b-a)*R.rnd(); // seeded helpers bound per-build; see buildScene
+function bindRng(seed){const r=mulberry32(seed);R.rnd=r;return r;}
+
+// superellipse-ish pool boundary: distance from centre at angle th
+function makeBoundary(ax,ay){
+  const n=4.2, sA=SEED*0.7;
+  return function(th){
+    const dx=Math.cos(th),dy=Math.sin(th);
+    let t=Math.pow(Math.pow(Math.abs(dx/ax),n)+Math.pow(Math.abs(dy/ay),n),-1/n);
+    t*=1+0.030*(noise1(th*2.3+sA)-0.5)*2+0.016*(noise1(th*5.9+sA+40)-0.5)*2;
+    return t;
+  };
+}
+function insidePool(x,y,margin){
+  const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy),th=Math.atan2(dy,dx);
+  return r<=rB(th)*(margin===undefined?1:margin);
+}
+// ---------------------------------------------------------------- scene build
+function buildScene(){
+  const rnd=bindRng(SEED);
+  R.rnd=rnd;
+  cx=W/2; cy=H/2; MN=Math.min(W,H);
+  RW=Math.max(30,Math.min(96,MN*0.095));
+  const ax=W/2-RW, ay=H/2-RW;
+  rB=makeBoundary(ax,ay);
+
+  // boundary polygon (CSS px)
+  const N=280, bpts=[];
+  for(let i=0;i<N;i++){const th=i/N*2*Math.PI,r=rB(th);bpts.push([cx+Math.cos(th)*r,cy+Math.sin(th)*r]);}
+  poolPath=new Path2D();
+  poolPath.moveTo(bpts[0][0],bpts[0][1]);
+  for(let i=1;i<N;i++)poolPath.lineTo(bpts[i][0],bpts[i][1]);
+  poolPath.closePath();
+
+  // ledges: rocky promontories from the rim into the pool
+  ledges=[];
+  const anchors=[0.55,2.15,3.62,5.15];
+  for(let k=0;k<anchors.length;k++){
+    const th=anchors[k]+(rnd()-0.5)*0.5;
+    const wk=0.30+rnd()*0.30;                       // angular half-width (rad)
+    const len=MN*(0.13+rnd()*0.10);                 // inward length
+    const s1=rnd()*90,s2=rnd()*90;
+    const M=36, outer=[], inner=[];
+    const rInAt=(t)=>{ // inner edge radius at absolute angle t
+      let d=t-th; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+      const q=Math.max(0,1-(d/wk)*(d/wk));          // cos^2-ish bump
+      const bump=0.5+0.5*Math.cos(Math.PI*Math.min(1,Math.abs(d)/wk));
+      const sm=bump*bump*(3-2*bump);                // smoothstep: rounded shelf, no flag tips
+      let rr=rB(t)-len*sm*(0.8+0.2*q);
+      rr+= (noise1(t*7+s1)-0.5)*7 + (noise1(t*17+s2)-0.5)*3.5;
+      return rr;
+    };
+    for(let i=0;i<=M;i++){
+      const t=th-wk+ (2*wk)*i/M;
+      const ro=rB(t)+8;
+      outer.push([cx+Math.cos(t)*ro, cy+Math.sin(t)*ro]);
+      const ri=rInAt(t);
+      inner.push([cx+Math.cos(t)*ri, cy+Math.sin(t)*ri]);
+    }
+    const path=new Path2D();
+    path.moveTo(outer[0][0],outer[0][1]);
+    for(let i=1;i<outer.length;i++)path.lineTo(outer[i][0],outer[i][1]);
+    for(let i=inner.length-1;i>=0;i--)path.lineTo(inner[i][0],inner[i][1]);
+    path.closePath();
+    const innerPath=new Path2D();
+    innerPath.moveTo(inner[0][0],inner[0][1]);
+    for(let i=1;i<inner.length;i++)innerPath.lineTo(inner[i][0],inner[i][1]);
+    // shelter point: just inside the inner edge, mid-ledge (creatures duck here)
+    const mid=Math.floor(M/2), rm=rInAt(th)-MN*0.012;
+    ledges.push({th,wk,len,path,innerPath,inner,
+      shelter:[cx+Math.cos(th)*rm, cy+Math.sin(th)*rm],
+      rIn:rInAt, seedA:s1, seedB:s2});
+  }
+
+  // static features (seeded positions inside the pool, off the ledges)
+  function spotInPool(margin,minR){
+    for(let tries=0;tries<80;tries++){
+      const th=rnd()*2*Math.PI;
+      const rr=rB(th)*(minR||0)+(rB(th)-(minR||0))*Math.sqrt(rnd());
+      const x=cx+Math.cos(th)*rr, y=cy+Math.sin(th)*rr;
+      if(!insidePool(x,y,margin))continue;
+      let bad=false;
+      for(const L of ledges){
+        let d=th-L.th; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+        if(Math.abs(d)<L.wk+0.10 && rr>L.rIn(L.th)-MN*0.03){bad=true;break;}
+      }
+      if(!bad)return[x,y,th,rr];
+    }
+    return null;
+  }
+  scene.pebbles=[]; scene.ripples=[]; scene.weed=[]; scene.boulders=[]; scene.pockets=[];
+  // pebbles: loose scatter + a few clusters
+  const nPeb=Math.round(MN*0.16);
+  for(let i=0;i<nPeb;i++){
+    const s=spotInPool(0.94); if(!s)continue;
+    scene.pebbles.push({x:s[0],y:s[1],rx:2.2+rnd()*5.5,ry:1.6+rnd()*4,rot:rnd()*Math.PI,
+      tone:rnd(),dark:rnd()});
+  }
+  for(let c=0;c<4;c++){
+    const s=spotInPool(0.9); if(!s)continue;
+    const n=3+Math.floor(rnd()*4);
+    for(let i=0;i<n;i++)scene.pebbles.push({x:s[0]+(rnd()-0.5)*26,y:s[1]+(rnd()-0.5)*20,
+      rx:2.5+rnd()*6,ry:2+rnd()*4.5,rot:rnd()*Math.PI,tone:rnd(),dark:rnd()});
+  }
+  // sand ripple marks
+  for(let i=0;i<Math.round(MN*0.09);i++){
+    const s=spotInPool(0.9); if(!s)continue;
+    scene.ripples.push({x:s[0],y:s[1],a:rnd()*Math.PI,len:10+rnd()*22,bow:(rnd()-0.5)*8,al:0.05+rnd()*0.08});
+  }
+  // weed beds (near rim / pockets)
+  for(let i=0;i<6;i++){
+    const s=spotInPool(0.88,0.45); if(!s)continue;
+    const blades=[]; const nb=6+Math.floor(rnd()*6);
+    for(let b=0;b<nb;b++)blades.push({ox:(rnd()-0.5)*16,h:12+rnd()*30,ph:rnd()*6.28,am:0.5+rnd()*0.9,w:1.2+rnd()*1.8,tone:rnd()});
+    scene.weed.push({x:s[0],y:s[1],blades});
+  }
+  // rim boulders (on the band; rejection-sampled so none land off-canvas)
+  for(let i=0;i<12;i++){
+    for(let t=0;t<40;t++){
+      const x=rnd()*W, y=rnd()*H;
+      if(insidePool(x,y,1.0))continue;
+      if(x<10||y<10||x>W-10||y>H-10)continue;
+      scene.boulders.push({x,y,rx:8+rnd()*16,ry:6+rnd()*11,rot:rnd()*Math.PI,tone:rnd()});
+      break;
+    }
+  }
+  // deep pockets: one under each ledge, plus two free ones
+  for(const L of ledges){
+    const rm=L.rIn(L.th)-L.len*0.18;
+    scene.pockets.push({x:cx+Math.cos(L.th)*rm*0.985,y:cy+Math.sin(L.th)*rm*0.985,
+      rx:L.len*0.85,ry:L.wk*MN*0.30,rot:L.th+Math.PI/2,al:0.5});
+  }
+  for(let i=0;i<2;i++){
+    const s=spotInPool(0.85,0.3); if(!s)continue;
+    scene.pockets.push({x:s[0],y:s[1],rx:MN*(0.07+rnd()*0.05),ry:MN*(0.05+rnd()*0.04),rot:rnd()*Math.PI,al:0.34});
+  }
+  buildCaustics(rnd);
+}
+const scene={pebbles:[],ripples:[],weed:[],boulders:[],pockets:[]};
+
+// caustic light-net, pre-rendered on a transparent offscreen (CSS-px coords)
+function buildCaustics(rnd){
+  caustic=document.createElement('canvas');
+  caustic.width=Math.max(1,Math.round(W*DPR)); caustic.height=Math.max(1,Math.round(H*DPR));
+  const g=caustic.getContext('2d'); g.scale(DPR,DPR);
+  const nodes=[];
+  const nN=Math.round(MN*0.30);
+  for(let i=0;i<nN;i++){
+    const s=(function(){for(let t=0;t<40;t++){const th=rnd()*2*Math.PI,r=rB(th)*Math.sqrt(rnd());
+      const x=cx+Math.cos(th)*r,y=cy+Math.sin(th)*r;
+      if(!insidePool(x,y,0.97))continue;
+      let inP=false; // keep the light net off the deep pockets
+      for(const p of scene.pockets){const qx=(x-p.x)/p.rx,qy=(y-p.y)/p.ry;if(qx*qx+qy*qy<1.15){inP=true;break;}}
+      if(!inP)return[x,y];}return null;})();
+    if(s)nodes.push(s);
+  }
+  g.lineCap='round';
+  for(let i=0;i<nodes.length;i++){
+    const a=nodes[i]; let links=0;
+    const cand=[];
+    for(let j=0;j<nodes.length;j++){ if(i===j)continue;
+      const d=Math.hypot(nodes[j][0]-a[0],nodes[j][1]-a[1]);
+      if(d<MN*0.13)cand.push([d,j]); }
+    cand.sort((p,q)=>p[0]-q[0]);
+    for(const[c,j]of cand.slice(0,3)){
+      const b=nodes[j]; links++;
+      const mx=(a[0]+b[0])/2+(rnd()-0.5)*10, my=(a[1]+b[1])/2+(rnd()-0.5)*10;
+      g.strokeStyle='rgba(250,244,222,0.10)'; g.lineWidth=2.4;
+      g.beginPath(); g.moveTo(a[0],a[1]); g.quadraticCurveTo(mx,my,b[0],b[1]); g.stroke();
+      g.strokeStyle='rgba(252,248,232,0.26)'; g.lineWidth=0.95;
+      g.beginPath(); g.moveTo(a[0],a[1]); g.quadraticCurveTo(mx,my,b[0],b[1]); g.stroke();
+    }
+    if(links===0){ // isolated node: small star glint
+      g.strokeStyle='rgba(252,248,232,0.2)'; g.lineWidth=0.9;
+      for(let k=0;k<3;k++){const an=rnd()*6.28,l=2+rnd()*3;
+        g.beginPath();g.moveTo(a[0]-Math.cos(an)*l,a[1]-Math.sin(an)*l);
+        g.lineTo(a[0]+Math.cos(an)*l,a[1]+Math.sin(an)*l);g.stroke();}
+    }
+  }
+}
+
+// grain tile (paper tooth), built once
+function buildGrain(){
+  grain=document.createElement('canvas'); grain.width=grain.height=170;
+  const g=grain.getContext('2d'), id=g.createImageData(170,170), r=mulberry32(SEED*3+11);
+  for(let i=0;i<id.data.length;i+=4){
+    const v=200+r()*55; id.data[i]=id.data[i+1]=id.data[i+2]=v;
+    id.data[i+3]=r()<0.5?10+r()*14:0;
+  }
+  g.putImageData(id,0,0);
+}
+
+// ---------------------------------------------------------------- bg layer
+// paper, rock rim, sand bed, pebbles, ripples, pockets, water tint, ledges' shadows
+function paintBG(){
+  bg=document.createElement('canvas'); bg.width=cv.width; bg.height=cv.height;
+  const g=bg.getContext('2d'); g.scale(DPR,DPR);
+  const rnd=mulberry32(SEED*5+3);
+
+  // paper base (warm cream — the plate's paper shows through every wash)
+  g.fillStyle='#efe5cf'; g.fillRect(0,0,W,H);
+  let pg=g.createLinearGradient(0,0,W*0.3,H);
+  pg.addColorStop(0,'rgba(246,238,220,0.5)'); pg.addColorStop(1,'rgba(226,213,188,0.4)');
+  g.fillStyle=pg; g.fillRect(0,0,W,H);
+
+  // --- rock rim: band between canvas edge and pool boundary
+  // rim wash: fill everything OUTSIDE poolPath with layered translucent umber
+  g.save();
+  const rimPath=new Path2D();
+  rimPath.rect(-4,-4,W+8,H+8); rimPath.addPath(poolPath);
+  g.clip(rimPath,'evenodd');
+  g.fillStyle='rgba(88,76,58,0.82)'; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(56,48,37,0.60)';  g.fillRect(0,0,W,H);
+  // mottled wash variation
+  for(let i=0;i<170;i++){
+    const th=rnd()*6.28, rr=rB(th)*(1+rnd()*0.9);
+    const x=cx+Math.cos(th)*rr, y=cy+Math.sin(th)*rr;
+    if(x<0||y<0||x>W||y>H)continue;
+    const rad=MN*(0.02+rnd()*0.06);
+    const gr=g.createRadialGradient(x,y,0,x,y,rad);
+    const dark=rnd()<0.5;
+    gr.addColorStop(0,dark?'rgba(50,44,34,0.22)':'rgba(150,133,102,0.18)');
+    gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,rad,0,6.29); g.fill();
+  }
+  // hatch strokes following the band — light pen on dark rock
+  g.lineCap='round';
+  for(let i=0;i<650;i++){
+    const th=rnd()*6.28, off=rnd();
+    const rr=rB(th)+off*(MN*0.22+30);
+    const x=cx+Math.cos(th)*rr, y=cy+Math.sin(th)*rr;
+    if(x<2||y<2||x>W-2||y>H-2)continue;
+    const ta=th+Math.PI/2+(rnd()-0.5)*0.7, l=6+rnd()*16;
+    const light=rnd()<0.62;
+    g.strokeStyle=light?`rgba(163,145,112,${0.14+rnd()*0.22})`:`rgba(32,27,20,${0.18+rnd()*0.2})`;
+    g.lineWidth=0.8+rnd()*1.3;
+    g.beginPath(); g.moveTo(x-Math.cos(ta)*l/2,y-Math.sin(ta)*l/2);
+    g.lineTo(x+Math.cos(ta)*l/2,y+Math.sin(ta)*l/2); g.stroke();
+  }
+  // cracks radiating inward
+  for(let i=0;i<30;i++){
+    const th=rnd()*6.28; let rr=rB(th)+MN*(0.02+rnd()*0.16);
+    let x=cx+Math.cos(th)*rr, y=cy+Math.sin(th)*rr;
+    g.strokeStyle=`rgba(28,24,18,${0.22+rnd()*0.2})`; g.lineWidth=0.8+rnd()*0.9;
+    g.beginPath(); g.moveTo(x,y);
+    for(let k=0;k<4;k++){ rr-=MN*(0.01+rnd()*0.03); x=cx+Math.cos(th+(rnd()-0.5)*0.3)*rr; y=cy+Math.sin(th+(rnd()-0.5)*0.3)*rr; g.lineTo(x,y); }
+    g.stroke();
+  }
+  g.restore();
+
+  // rim boulders (on the band)
+  for(const b of scene.boulders){
+    g.save(); g.translate(b.x,b.y); g.rotate(b.rot);
+    g.fillStyle='rgba(88,78,62,0.5)';
+    g.beginPath(); g.ellipse(0,0,b.rx,b.ry,0,0,6.29); g.fill();
+    g.fillStyle='rgba(148,132,102,0.4)';
+    g.beginPath(); g.ellipse(-b.rx*0.2,-b.ry*0.25,b.rx*0.6,b.ry*0.55,0,0,6.29); g.fill();
+    g.strokeStyle='rgba(24,20,15,0.5)'; g.lineWidth=1.2;
+    g.beginPath(); g.ellipse(0,0,b.rx,b.ry,0,0,6.29); g.stroke();
+    g.strokeStyle='rgba(196,178,142,0.3)'; g.lineWidth=1;
+    g.beginPath(); g.ellipse(-b.rx*0.12,-b.ry*0.16,b.rx*0.62,b.ry*0.55,0,3.4,5.5); g.stroke();
+    g.restore();
+  }
+
+  // --- pool interior: sand bed over the paper
+  g.save(); g.clip(poolPath);
+  g.fillStyle='rgba(214,196,158,0.75)'; g.fillRect(0,0,W,H);
+  let sg=g.createRadialGradient(cx,cy,MN*0.1,cx,cy,MN*0.75);
+  sg.addColorStop(0,'rgba(226,209,170,0.5)'); sg.addColorStop(1,'rgba(186,166,128,0.55)');
+  g.fillStyle=sg; g.fillRect(0,0,W,H);
+  // sand mottle
+  for(let i=0;i<90;i++){
+    const th=rnd()*6.28, rr=rB(th)*Math.sqrt(rnd());
+    const x=cx+Math.cos(th)*rr,y=cy+Math.sin(th)*rr,rad=MN*(0.03+rnd()*0.07);
+    const gr=g.createRadialGradient(x,y,0,x,y,rad);
+    gr.addColorStop(0,rnd()<0.5?'rgba(198,178,138,0.14)':'rgba(232,216,180,0.14)');
+    gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,rad,0,6.29); g.fill();
+  }
+  // sand ripple marks
+  g.lineCap='round';
+  for(const rp of scene.ripples){
+    g.strokeStyle=`rgba(120,102,72,${rp.al})`; g.lineWidth=1;
+    g.beginPath(); g.moveTo(rp.x-Math.cos(rp.a)*rp.len/2, rp.y-Math.sin(rp.a)*rp.len/2);
+    g.quadraticCurveTo(rp.x+Math.cos(rp.a+1.57)*rp.bow, rp.y+Math.sin(rp.a+1.57)*rp.bow,
+      rp.x+Math.cos(rp.a)*rp.len/2, rp.y+Math.sin(rp.a)*rp.len/2);
+    g.stroke();
+  }
+  // deep pockets (under ledges + free)
+  for(const p of scene.pockets){
+    g.save(); g.translate(p.x,p.y); g.rotate(p.rot);
+    const gr=g.createRadialGradient(0,0,0,0,0,Math.max(p.rx,p.ry));
+    gr.addColorStop(0,`rgba(37,72,74,${p.al})`);
+    gr.addColorStop(0.65,`rgba(48,86,86,${p.al*0.55})`);
+    gr.addColorStop(1,'rgba(60,96,94,0)');
+    g.fillStyle=gr; g.beginPath(); g.ellipse(0,0,p.rx,p.ry,0,0,6.29); g.fill();
+    g.restore();
+  }
+  // pebbles
+  for(const p of scene.pebbles){
+    g.save(); g.translate(p.x,p.y); g.rotate(p.rot);
+    const tones=['rgba(150,138,116,0.75)','rgba(122,113,98,0.75)','rgba(168,152,124,0.7)','rgba(104,96,84,0.75)','rgba(186,170,140,0.7)'];
+    g.fillStyle=tones[Math.floor(p.tone*tones.length)%tones.length];
+    g.beginPath(); g.ellipse(0,0,p.rx,p.ry,0,0,6.29); g.fill();
+    g.strokeStyle='rgba(52,46,36,0.5)'; g.lineWidth=0.9;
+    g.beginPath(); g.ellipse(0,0,p.rx,p.ry,0,0.5,2.4); g.stroke();
+    g.strokeStyle='rgba(244,238,220,0.4)'; g.lineWidth=0.9;
+    g.beginPath(); g.ellipse(-p.rx*0.15,-p.ry*0.18,p.rx*0.6,p.ry*0.55,0,3.5,5.4); g.stroke();
+    g.restore();
+  }
+  // water tint over the bed: pale teal, shallower (sunnier) at the margins
+  g.fillStyle='rgba(112,158,150,0.27)'; g.fillRect(0,0,W,H);
+  const wg=g.createRadialGradient(cx,cy,MN*0.05,cx,cy,MN*0.7);
+  wg.addColorStop(0,'rgba(96,146,142,0.16)'); wg.addColorStop(1,'rgba(96,146,142,0)');
+  g.fillStyle=wg; g.fillRect(0,0,W,H);
+  // shallow margin: sandy light bleeding inward from the rock
+  g.save(); g.clip(poolPath);
+  g.strokeStyle='rgba(219,201,162,0.3)'; g.lineWidth=MN*0.05;
+  g.stroke(poolPath);
+  g.strokeStyle='rgba(219,201,162,0.18)'; g.lineWidth=MN*0.1;
+  g.stroke(poolPath);
+  g.restore();
+  // ledge shadows on the bed: soft bands hugging each inner edge (light from upper-left)
+  for(const L of ledges){
+    g.save(); g.clip(poolPath);
+    g.lineCap='round'; g.lineJoin='round';
+    g.save(); g.translate(5,7);
+    g.strokeStyle='rgba(31,60,62,0.20)'; g.lineWidth=MN*0.075; g.stroke(L.innerPath);
+    g.strokeStyle='rgba(31,60,62,0.12)'; g.lineWidth=MN*0.13; g.stroke(L.innerPath);
+    g.restore();
+    g.restore();
+  }
+  g.restore();
+
+  // waterline ink: the pool's edge drawn as pen on the plate
+  g.save();
+  g.strokeStyle='rgba(48,42,32,0.55)'; g.lineWidth=1.7; g.stroke(poolPath);
+  g.strokeStyle='rgba(48,42,32,0.22)'; g.lineWidth=3.4; g.stroke(poolPath);
+  g.clip(poolPath);
+  g.strokeStyle='rgba(246,240,222,0.30)'; g.lineWidth=1.1;
+  g.save(); g.translate(0,0); g.stroke(poolPath); g.restore();
+  g.restore();
+}
+
+// ---------------------------------------------------------------- fg layer
+// ledge rock bodies (painted OVER swimming creatures so they can hide beneath)
+function paintFG(){
+  fg=document.createElement('canvas'); fg.width=cv.width; fg.height=cv.height;
+  const g=fg.getContext('2d'); g.scale(DPR,DPR);
+  const rnd=mulberry32(SEED*9+17);
+  for(const L of ledges){
+    g.save();
+    // rock body: dark wash, near-opaque so hid creatures vanish beneath
+    g.fillStyle='rgba(62,55,44,0.96)'; g.fill(L.path);
+    g.save(); g.clip(L.path);
+    // wash variation
+    for(let i=0;i<26;i++){
+      const x=cx+(rnd()-0.5)*W*0.7, y=cy+(rnd()-0.5)*H*0.7, rad=MN*(0.03+rnd()*0.08);
+      if(!insidePool(x,y,1.25))continue;
+      const gr=g.createRadialGradient(x,y,0,x,y,rad);
+      gr.addColorStop(0,rnd()<0.5?'rgba(40,35,27,0.25)':'rgba(122,108,84,0.2)');
+      gr.addColorStop(1,'rgba(0,0,0,0)');
+      g.fillStyle=gr; g.beginPath(); g.arc(x,y,rad,0,6.29); g.fill();
+    }
+    // hatch across the body
+    g.lineCap='round';
+    for(let i=0;i<70;i++){
+      const x=cx+(rnd()-0.5)*W, y=cy+(rnd()-0.5)*H;
+      if(!insidePool(x,y,1.2))continue;
+      const ta=rnd()*6.28,l=4+rnd()*10;
+      g.strokeStyle=`rgba(30,26,20,${0.08+rnd()*0.14})`; g.lineWidth=0.7+rnd();
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(ta)*l,y+Math.sin(ta)*l); g.stroke();
+    }
+    g.restore();
+    // inner-edge ink contour (heavier — the pen line of the plate)
+    g.strokeStyle='rgba(35,30,23,0.8)'; g.lineWidth=1.8; g.stroke(L.innerPath);
+    g.strokeStyle='rgba(35,30,23,0.25)'; g.lineWidth=4; g.stroke(L.innerPath);
+    // strata: lighter contours stepping inside the body (layered rock shelves)
+    g.save(); g.clip(L.path);
+    g.strokeStyle='rgba(126,112,86,0.22)'; g.lineWidth=1.1;
+    g.save(); g.translate(4,4); g.stroke(L.innerPath); g.restore();
+    g.strokeStyle='rgba(126,112,86,0.12)';
+    g.save(); g.translate(9,9); g.stroke(L.innerPath); g.restore();
+    g.restore();
+    // dry highlight along the outer shoulder of the shelf
+    g.save(); g.clip(L.path);
+    g.strokeStyle='rgba(196,178,142,0.20)'; g.lineWidth=2.2;
+    g.save(); g.translate(-3,-3); g.stroke(L.innerPath); g.restore();
+    g.restore();
+    // wet glint just inside the rock line
+    g.save(); g.clip(poolPath);
+    g.strokeStyle='rgba(238,232,210,0.22)'; g.lineWidth=1.2;
+    g.save(); g.translate(-2,-2); g.stroke(L.innerPath); g.restore();
+    g.restore();
+    g.restore();
+  }
+}
+
+// ---------------------------------------------------------------- resize
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  buildScene(); paintBG(); paintFG(); buildCreatures();
+}
+let rzT=null;
+window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(resize,120);});
+
+// ---------------------------------------------------------------- per-frame water life
+function drawWaterLife(g){
+  // caustic net: two drifting copies
+  g.save(); g.clip(poolPath);
+  const d1x=Math.sin(T*0.21)*5, d1y=Math.cos(T*0.17)*4;
+  const d2x=Math.cos(T*0.13+2)*7, d2y=Math.sin(T*0.11+1)*6;
+  g.globalAlpha=0.42; g.drawImage(caustic,d1x,d1y,W,H);
+  g.globalAlpha=0.22;  g.drawImage(caustic,-d2x*0.7,-d2y*0.7,W,H);
+  g.globalAlpha=1;
+  // sky reflection: pale wash + drifting glints
+  const gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,'rgba(214,228,224,0.15)'); gr.addColorStop(1,'rgba(214,228,224,0.03)');
+  g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(248,244,228,0.07)';
+  for(let i=0;i<4;i++){
+    const yy=H*(0.18+i*0.21)+Math.sin(T*0.1+i*2)*6;
+    const xx=cx+Math.sin(T*0.07+i*1.7)*W*0.18;
+    g.beginPath(); g.ellipse(xx,yy,W*(0.13+0.05*Math.sin(i*3)),2.2+i*0.7,0.02*Math.sin(T*0.05+i),0,6.29); g.fill();
+  }
+  // weed: swaying blades
+  g.lineCap='round';
+  for(const w of scene.weed){
+    for(const b of w.blades){
+      const sway=Math.sin(T*0.9+b.ph)*b.h*0.16*b.am;
+      const tipX=w.x+b.ox+sway, tipY=w.y-b.h;
+      const col=b.tone<0.5?'rgba(62,86,60,0.55)':'rgba(78,100,66,0.5)';
+      g.strokeStyle=col; g.lineWidth=b.w;
+      g.beginPath(); g.moveTo(w.x+b.ox,w.y);
+      g.quadraticCurveTo(w.x+b.ox+sway*0.4,w.y-b.h*0.55,tipX,tipY); g.stroke();
+      g.strokeStyle='rgba(40,58,40,0.5)'; g.lineWidth=b.w*0.45;
+      g.beginPath(); g.moveTo(w.x+b.ox,w.y);
+      g.quadraticCurveTo(w.x+b.ox+sway*0.4,w.y-b.h*0.55,tipX,tipY); g.stroke();
+    }
+  }
+  g.restore();
+}
+
+// ---------------------------------------------------------------- creatures
+const rrnd=mulberry32((SEED*101+7)|0);
+const covers=[];            // hiding spots: ledge shelters + margin crevices
+const creatures=[];
+let ripples=[], motes=[], shadow=null, waveEv=null, nextWave=0;
+
+function pickCover(x,y){
+  let b=covers[0]||[cx,cy],bd=1e9;
+  for(const c of covers){const d=Math.hypot(c[0]-x,c[1]-y);if(d<bd){bd=d;b=c;}}
+  return b;
+}
+function onLedgeAt(th,rr,pad){
+  for(const L of ledges){
+    let d=th-L.th;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+    if(Math.abs(d)<L.wk+(pad||0)&&rr>L.rIn(L.th)-(pad||0)*MN)return true;
+  }
+  return false;
+}
+function buildCreatures(){
+  creatures.length=0; covers.length=0; ripples=[]; motes=[]; shadow=null; waveEv=null;
+  const rnd=mulberry32(SEED*23+5);
+  for(const L of ledges)covers.push(L.shelter);
+  for(let i=0;i<8;i++){
+    for(let t=0;t<30;t++){
+      const th=rnd()*2*Math.PI, rr=rB(th)*(0.86+rnd()*0.1);
+      if(!insidePool(cx+Math.cos(th)*rr,cy+Math.sin(th)*rr,0.94))continue;
+      if(onLedgeAt(th,rr,0.08))continue;
+      covers.push([cx+Math.cos(th)*rr,cy+Math.sin(th)*rr]);break;
+    }
+  }
+  // anemones: shallow water near the margin
+  for(let i=0;i<4;i++){
+    for(let t=0;t<40;t++){
+      const th=rnd()*2*Math.PI, rr=rB(th)*(0.70+rnd()*0.22);
+      const x=cx+Math.cos(th)*rr,y=cy+Math.sin(th)*rr;
+      if(!insidePool(x,y,0.94)||onLedgeAt(th,rr,0.06))continue;
+      const tints=[['rgba(190,136,120,0.72)','rgba(236,212,194,0.88)'],
+        ['rgba(148,156,102,0.72)','rgba(224,220,184,0.88)'],
+        ['rgba(172,118,134,0.68)','rgba(234,212,212,0.88)'],
+        ['rgba(138,148,118,0.72)','rgba(220,222,194,0.88)']];
+      creatures.push({type:'anemone',x,y,s:MN*(0.028+rnd()*0.014),ph:rnd()*6.28,
+        open:1,closeT:0,openRate:1/(8+rnd()*6),n:14+Math.floor(rnd()*6),
+        tint:tints[Math.floor(rnd()*tints.length)]});
+      break;
+    }
+  }
+  // fish: blennies + gobies holding territory by the crevices
+  for(let i=0;i<5;i++){
+    const c=covers[Math.floor(rnd()*covers.length)];
+    creatures.push({type:'fish',sp:i<3?'blenny':'goby',x:c[0],y:c[1],
+      home:[c[0]+(rnd()-0.5)*MN*0.14,c[1]+(rnd()-0.5)*MN*0.14],
+      state:'hover',t:0,tg:c,hd:rnd()*6.28,ph:rnd()*6.28,spd:0.7+rnd()*0.6,
+      len:MN*(0.036+rnd()*0.014),
+      col:i<3?['rgba(122,132,80,0.92)','rgba(94,104,60,0.92)']:['rgba(176,163,119,0.92)','rgba(140,126,88,0.92)']});
+  }
+  // shore crabs + one hermit in the shallow margin
+  for(let i=0;i<3;i++){
+    const th=rnd()*2*Math.PI, rr=rB(th)*(0.78+rnd()*0.16);
+    creatures.push({type:'shore',x:cx+Math.cos(th)*rr,y:cy+Math.sin(th)*rr,
+      state:'walk',t:0,dir:rnd()*6.28,ph:rnd()*6.28,w:MN*(0.020+rnd()*0.008)});
+  }
+  {
+    const th=rnd()*2*Math.PI, rr=rB(th)*0.6;
+    creatures.push({type:'hermit',x:cx+Math.cos(th)*rr,y:cy+Math.sin(th)*rr,
+      state:'walk',t:0,dir:rnd()*6.28,ph:rnd()*6.28,w:MN*0.021});
+  }
+  // starfish creeping on the rim band
+  {
+    const th=rnd()*2*Math.PI;
+    const off=MN*0.05+rnd()*MN*0.05;
+    const rr=rB(th)+off;
+    creatures.push({type:'star',th,off,spd:(rrnd()<0.5?-1:1)*(0.05+rrnd()*0.05),
+      s:MN*0.026,ph:rrnd()*6.28,pause:0,
+      x:cx+Math.cos(th)*rr,y:cy+Math.sin(th)*rr});
+  }
+  nextWave=T+14+rrnd()*16;
+}
+
+function startleAt(x,y,r){
+  for(const c of creatures){
+    const d=Math.hypot(c.x-x,c.y-y);
+    if(c.type==='anemone'){ if(d<r*1.15)c.closeT=Math.max(c.closeT,1.6+rrnd()*1.4); continue; }
+    if(c.type==='star'){ if(d<r)c.pause=2.2; continue; }
+    if(d>r)continue;
+    if(c.type==='fish'){
+      if(c.state==='hover'||c.state==='emerge'){c.state='dart';c.tg=pickCover(c.x,c.y);}
+    }else if(c.state==='walk'){c.state='flee';c.tg=pickCover(c.x,c.y);}
+  }
+}
+function startWave(){
+  waveEv={t:0,dur:4.6,a:rrnd()*6.28,stirred:false};
+  surge();
+}
+
+function updateCreatures(dt){
+  for(const c of creatures){
+    if(c.type==='anemone'){
+      if(c.closeT>0){c.closeT-=dt;c.open=Math.max(0,c.open-dt*4);}
+      else c.open=Math.min(1,c.open+c.openRate*dt);
+      continue;
+    }
+    if(c.type==='star'){
+      if(c.pause>0){c.pause-=dt;continue;}
+      c.th+=c.spd*dt;
+      const rr=rB(c.th)+c.off;
+      c.x=cx+Math.cos(c.th)*rr; c.y=cy+Math.sin(c.th)*rr;
+      continue;
+    }
+    if(c.type==='fish'){
+      c.ph+=dt*(c.state==='dart'?26:6)*c.spd;
+      if(c.state==='hover'){
+        c.x+=(c.home[0]-c.x)*0.5*dt+Math.sin(T*0.7+c.ph)*9*dt;
+        c.y+=(c.home[1]-c.y)*0.5*dt+Math.cos(T*0.9+c.ph*1.3)*9*dt;
+        if(rrnd()<dt*0.10){c.state='dart';
+          c.tg=[c.home[0]+(rrnd()-0.5)*MN*0.12,c.home[1]+(rrnd()-0.5)*MN*0.12];}
+      }else if(c.state==='dart'){
+        const dx=c.tg[0]-c.x,dy=c.tg[1]-c.y,d=Math.hypot(dx,dy),v=MN*0.55;
+        if(d<4){c.state='hidden';c.t=2+rrnd()*3.5;}
+        else{c.x+=dx/d*v*dt;c.y+=dy/d*v*dt;}
+      }else if(c.state==='hidden'){
+        c.t-=dt;if(c.t<=0){c.state='emerge';c.tg=c.home;}
+      }else if(c.state==='emerge'){
+        const dx=c.tg[0]-c.x,dy=c.tg[1]-c.y,d=Math.hypot(dx,dy),v=MN*0.22;
+        if(d<5)c.state='hover';
+        else{c.x+=dx/d*v*dt;c.y+=dy/d*v*dt;}
+      }
+      const ta=c.state==='dart'||c.state==='emerge'?Math.atan2(c.tg[1]-c.y,c.tg[0]-c.x)
+        :c.hd+Math.sin(T*0.6+c.ph)*0.4;
+      let da=ta-c.hd;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+      c.hd+=da*Math.min(1,dt*10);
+      continue;
+    }
+    // crabs
+    c.ph+=dt*(c.state==='flee'?22:9);
+    if(c.state==='walk'){
+      c.t-=dt;if(c.t<=0){c.dir+=(rrnd()-0.5)*2.2;c.t=0.8+rrnd()*2;}
+      const v=MN*0.05;
+      c.x+=Math.cos(c.dir)*v*dt;c.y+=Math.sin(c.dir)*v*dt;
+      if(!insidePool(c.x,c.y,0.96)){c.dir+=Math.PI*(0.7+rrnd()*0.6);
+        c.x-=Math.cos(c.dir)*6;c.y-=Math.sin(c.dir)*6;}
+    }else if(c.state==='flee'){
+      const dx=c.tg[0]-c.x,dy=c.tg[1]-c.y,d=Math.hypot(dx,dy),v=MN*0.30;
+      c.dir=Math.atan2(dy,dx);
+      if(d<MN*0.02){c.state='hidden';c.t=3+rrnd()*5;}
+      else{c.x+=dx/d*v*dt;c.y+=dy/d*v*dt;}
+    }else if(c.state==='hidden'){
+      c.t-=dt;
+      if(c.t<=0){c.state='walk';c.t=0;c.dir=rrnd()*6.28;
+        c.x+=Math.cos(c.dir)*MN*0.035;c.y+=Math.sin(c.dir)*MN*0.035;
+        if(!insidePool(c.x,c.y,0.95)){c.x-=Math.cos(c.dir)*MN*0.05;c.y-=Math.sin(c.dir)*MN*0.05;c.dir+=Math.PI;}}
+    }
+  }
+  // hold-shadow keeps startling while it hovers
+  if(shadow){
+    if(shadow.on)shadow.a=Math.min(1,shadow.a+dt*4);
+    else{shadow.a-=dt*1.8;if(shadow.a<=0){shadow=null;}}
+    if(shadow&&shadow.on&&shadow.a>0.4)startleAt(shadow.x,shadow.y,shadow.r);
+  }
+  // wave schedule
+  if(!waveEv&&T>nextWave)startWave();
+  if(waveEv){
+    waveEv.t+=dt;
+    if(!waveEv.stirred&&waveEv.t>0.2){
+      waveEv.stirred=true;
+      startleAt(cx,cy,Math.max(W,H));
+      for(let i=0;i<70;i++){
+        const th=rrnd()*6.28,rr=rB(th)*Math.sqrt(rrnd());
+        motes.push({x:cx+Math.cos(th)*rr,y:cy+Math.sin(th)*rr,
+          vx:Math.cos(waveEv.a)*(20+rrnd()*50),vy:Math.sin(waveEv.a)*(20+rrnd()*50),
+          life:1.2+rrnd()*1.2,al:0.3+rrnd()*0.3});
+      }
+    }
+    if(waveEv.t>waveEv.dur){waveEv=null;nextWave=T+20+rrnd()*22;}
+  }
+  for(const m of motes){m.x+=m.vx*dt;m.y+=m.vy*dt;m.life-=dt;}
+  motes=motes.filter(m=>m.life>0);
+}
+
+// ---- creature painting (ink linework + wash fills, top-down)
+function drawAnemone(g,c){
+  g.save();g.translate(c.x,c.y);
+  g.fillStyle='rgba(126,136,92,0.8)';
+  g.beginPath();g.ellipse(0,0,c.s*0.55,c.s*0.46,0.3,0,6.29);g.fill();
+  g.strokeStyle='rgba(66,74,46,0.65)';g.lineWidth=1;
+  g.beginPath();g.ellipse(0,0,c.s*0.55,c.s*0.46,0.3,0,6.29);g.stroke();
+  g.lineCap='round';
+  const tc=c.tint||['rgba(190,136,120,0.72)','rgba(236,212,194,0.88)'];
+  for(let k=0;k<c.n;k++){
+    const a=k/c.n*6.283+Math.sin(T*0.8+c.ph+k)*0.06;
+    const stagger=Math.max(0,Math.min(1,c.open*1.25-(k%5)*0.05));
+    const len=c.s*(0.16+0.95*stagger)*(0.8+0.35*noise1(k*3.1+c.ph));
+    const mx=Math.cos(a)*len*0.55+Math.sin(T*1.1+k)*c.s*0.06;
+    const my=Math.sin(a)*len*0.55+Math.cos(T*0.9+k)*c.s*0.06;
+    const tx=Math.cos(a)*len,ty=Math.sin(a)*len;
+    g.strokeStyle=tc[0];g.lineWidth=Math.max(1,c.s*0.14);
+    g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(mx,my,tx,ty);g.stroke();
+    g.fillStyle=tc[1];
+    g.beginPath();g.arc(tx,ty,Math.max(0.8,c.s*0.06),0,6.29);g.fill();
+  }
+  g.restore();
+}
+function drawFish(g,c){
+  g.save();g.translate(c.x,c.y);g.rotate(c.hd);
+  const L=c.len,flap=Math.sin(c.ph)*0.5;
+  g.fillStyle=c.col[1];
+  g.beginPath();g.moveTo(-L*0.45,0);
+  g.lineTo(-L*0.85,-L*0.28+flap*L*0.2);g.lineTo(-L*0.85,L*0.28+flap*L*0.2);
+  g.closePath();g.fill();
+  g.fillStyle=c.col[0];
+  g.beginPath();g.moveTo(L*0.5,0);
+  g.quadraticCurveTo(L*0.1,-L*0.22,-L*0.45,-L*0.10);
+  g.quadraticCurveTo(-L*0.5,0,-L*0.45,L*0.10);
+  g.quadraticCurveTo(L*0.1,L*0.22,L*0.5,0);g.closePath();g.fill();
+  g.strokeStyle='rgba(52,50,36,0.5)';g.lineWidth=0.9;
+  g.beginPath();g.moveTo(L*0.5,0);
+  g.quadraticCurveTo(L*0.1,-L*0.22,-L*0.45,-L*0.10);
+  g.quadraticCurveTo(-L*0.5,0,-L*0.45,L*0.10);
+  g.quadraticCurveTo(L*0.1,L*0.22,L*0.5,0);g.closePath();g.stroke();
+  if(c.sp==='goby'){
+    g.fillStyle='rgba(96,82,52,0.55)';
+    for(let k=0;k<4;k++){
+      g.beginPath();g.arc(L*(0.25-k*0.18),(k%2?-1:1)*L*0.07,L*0.045,0,6.29);g.fill();}
+  }
+  g.strokeStyle='rgba(60,64,40,0.55)';g.lineWidth=0.8;
+  g.beginPath();g.moveTo(L*0.3,-L*0.10);g.quadraticCurveTo(0,-L*0.20,-L*0.4,-L*0.08);g.stroke();
+  g.fillStyle='rgba(52,56,36,0.5)';
+  g.beginPath();g.arc(L*0.05,L*0.02,L*0.06,0,6.29);g.fill();
+  g.beginPath();g.arc(-L*0.2,-L*0.04,L*0.05,0,6.29);g.fill();
+  g.fillStyle='rgba(30,30,26,0.85)';
+  g.beginPath();g.arc(L*0.32,-L*0.05,L*0.05,0,6.29);g.fill();
+  g.restore();
+}
+function drawCrab(g,c){
+  g.save();g.translate(c.x,c.y);g.rotate(c.dir);
+  const w=c.w,legPh=Math.sin(c.ph);
+  g.lineCap='round';
+  if(c.type==='shore'){
+    g.strokeStyle='rgba(122,74,44,0.85)';g.lineWidth=Math.max(1,w*0.12);
+    for(let s=-1;s<=1;s+=2)for(let k=0;k<4;k++){
+      const lx=-w*0.5+k*w*0.3,ly=s*w*0.5;
+      g.beginPath();g.moveTo(lx,ly*0.6);
+      g.lineTo(lx+w*0.13*(k%2?1:-1)+legPh*w*0.1,ly+s*w*0.34);g.stroke();
+    }
+    g.beginPath();g.moveTo(w*0.5,-w*0.22);g.lineTo(w*0.88,-w*0.36+legPh*w*0.08);g.stroke();
+    g.beginPath();g.moveTo(w*0.5,w*0.22);g.lineTo(w*0.88,w*0.36-legPh*w*0.08);g.stroke();
+    g.fillStyle='rgba(176,106,62,0.9)';
+    g.beginPath();g.ellipse(0,0,w*0.72,w*0.40,0,0,6.29);g.fill();
+    g.strokeStyle='rgba(96,52,28,0.7)';g.lineWidth=1;
+    g.beginPath();g.ellipse(0,0,w*0.72,w*0.40,0,0,6.29);g.stroke();
+    g.fillStyle='rgba(96,52,28,0.5)';
+    for(let k=0;k<5;k++){
+      g.beginPath();g.arc((noise1(k*7+c.ph)-0.5)*w*0.8,(noise1(k*13+c.ph)-0.5)*w*0.6,w*0.07,0,6.29);g.fill();}
+    g.fillStyle='rgba(30,26,22,0.9)';
+    g.beginPath();g.arc(w*0.5,-w*0.12,w*0.07,0,6.29);g.fill();
+    g.beginPath();g.arc(w*0.5,w*0.12,w*0.07,0,6.29);g.fill();
+  }else{
+    g.strokeStyle='rgba(150,120,92,0.9)';g.lineWidth=Math.max(1,w*0.10);
+    for(let s=-1;s<=1;s+=2){
+      g.beginPath();g.moveTo(w*0.35,s*w*0.16);g.lineTo(w*0.8,s*(w*0.3)+legPh*w*0.08);g.stroke();}
+    g.fillStyle='rgba(40,34,28,0.9)';
+    g.beginPath();g.arc(w*0.85,-w*0.14,w*0.06,0,6.29);g.fill();
+    g.beginPath();g.arc(w*0.85,w*0.14,w*0.06,0,6.29);g.fill();
+    g.save();g.rotate(0.5);
+    g.strokeStyle='rgba(122,101,74,0.95)';g.lineWidth=Math.max(1.2,w*0.16);
+    g.beginPath();
+    for(let a=0;a<10;a+=0.22){
+      const r=w*0.14+a*w*0.072,x=Math.cos(a)*r,y=Math.sin(a)*r;
+      if(a===0)g.moveTo(x,y);else g.lineTo(x,y);}
+    g.stroke();
+    g.strokeStyle='rgba(70,56,40,0.6)';g.lineWidth=1;
+    g.beginPath();g.ellipse(w*0.62,w*0.1,w*0.3,w*0.22,0.5,0,6.29);g.stroke();
+    g.restore();
+  }
+  g.restore();
+}
+function drawStar(g,c){
+  g.save();g.translate(c.x,c.y);g.rotate(c.th+Math.PI/2*Math.sign(c.spd));
+  const s=c.s;
+  for(let k=0;k<5;k++){
+    const a=k/5*6.283,rip=Math.sin(T*1.3+c.ph+k*1.7)*0.10;
+    const ax=Math.cos(a+rip),ay=Math.sin(a+rip);
+    g.fillStyle='rgba(181,84,60,0.88)';
+    g.beginPath();
+    g.moveTo(Math.cos(a-0.35)*s*0.3,Math.sin(a-0.35)*s*0.3);
+    g.quadraticCurveTo(ax*s*0.7,ay*s*0.7,ax*s,ay*s);
+    g.quadraticCurveTo(ax*s*0.55+Math.cos(a+0.35)*s*0.2,ay*s*0.55+Math.sin(a+0.35)*s*0.2,
+      Math.cos(a+0.35)*s*0.3,Math.sin(a+0.35)*s*0.3);
+    g.closePath();g.fill();
+    g.strokeStyle='rgba(120,48,32,0.6)';g.lineWidth=0.9;g.stroke();
+    g.fillStyle='rgba(232,217,184,0.7)';
+    g.beginPath();g.arc(ax*s*0.55,ay*s*0.55,s*0.07,0,6.29);g.fill();
+  }
+  g.fillStyle='rgba(196,100,72,0.9)';
+  g.beginPath();g.arc(0,0,s*0.3,0,6.29);g.fill();
+  g.restore();
+}
+function drawSwimmers(g){
+  for(const c of creatures)if(c.type==='anemone')drawAnemone(g,c);
+  for(const c of creatures){
+    if(c.type==='fish'){if(c.state!=='hidden')drawFish(g,c);}
+    else if((c.type==='shore'||c.type==='hermit')&&c.state!=='hidden')drawCrab(g,c);
+  }
+}
+function drawRockers(g){
+  for(const c of creatures)if(c.type==='star')drawStar(g,c);
+}
+function drawSurfaceFx(g){
+  for(const r of ripples){
+    const age=T-r.t0;if(age>1.4)continue;
+    for(let k=0;k<3;k++){
+      const rad=age*MN*0.30*(1-k*0.22)+k*6;
+      const al=(1-age/1.4)*(0.4-k*0.1);
+      if(al<=0||rad<=0)continue;
+      g.strokeStyle=`rgba(246,240,222,${al.toFixed(3)})`;g.lineWidth=1.4-k*0.3;
+      g.beginPath();g.arc(r.x,r.y,rad,0,6.29);g.stroke();
+      g.strokeStyle=`rgba(40,60,58,${(al*0.5).toFixed(3)})`;g.lineWidth=0.8;
+      g.beginPath();g.arc(r.x,r.y,rad*0.86,0,6.29);g.stroke();
+    }
+  }
+  ripples=ripples.filter(r=>T-r.t0<1.4);
+  for(const m of motes){
+    g.fillStyle=`rgba(196,178,138,${(m.al*Math.min(1,m.life)).toFixed(3)})`;
+    g.beginPath();g.arc(m.x,m.y,1.4,0,6.29);g.fill();
+  }
+  if(shadow&&shadow.a>0){
+    const gr=g.createRadialGradient(shadow.x,shadow.y,0,shadow.x,shadow.y,shadow.r);
+    gr.addColorStop(0,`rgba(16,26,24,${(0.34*shadow.a).toFixed(3)})`);
+    gr.addColorStop(0.7,`rgba(16,26,24,${(0.18*shadow.a).toFixed(3)})`);
+    gr.addColorStop(1,'rgba(16,26,24,0)');
+    g.save();g.clip(poolPath);
+    g.fillStyle=gr;g.beginPath();g.arc(shadow.x,shadow.y,shadow.r,0,6.29);g.fill();
+    g.restore();
+  }
+  if(waveEv){
+    const p=waveEv.t/waveEv.dur;
+    const env=p<0.35?p/0.35:p<0.65?1:Math.max(0,1-(p-0.65)/0.35);
+    const ux=Math.cos(waveEv.a),uy=Math.sin(waveEv.a);
+    const px=-uy,py=ux,Rmax=Math.max(W,H)*0.75;
+    const flood=Math.min(1,p/0.42);
+    const f=-Rmax+flood*2*Rmax;
+    g.save();g.clip(poolPath);
+    g.fillStyle=`rgba(226,238,232,${(0.20*env).toFixed(3)})`;g.fillRect(0,0,W,H);
+    g.lineCap='round';
+    g.strokeStyle=`rgba(248,246,236,${(0.55*env).toFixed(3)})`;g.lineWidth=3;
+    g.beginPath();
+    for(let s=-1;s<=1.001;s+=0.05){
+      const off=(noise1(s*9+waveEv.a*7)-0.5)*22;
+      const x=cx+ux*(f+off)+px*s*Rmax*1.2,y=cy+uy*(f+off)+py*s*Rmax*1.2;
+      if(s===-1)g.moveTo(x,y);else g.lineTo(x,y);}
+    g.stroke();
+    g.strokeStyle=`rgba(214,230,224,${(0.3*env).toFixed(3)})`;g.lineWidth=7;
+    g.stroke();
+    g.strokeStyle=`rgba(240,244,236,${(0.16*env).toFixed(3)})`;g.lineWidth=1.2;
+    for(let i=0;i<36;i++){
+      const th=rrnd()*6.28,rr=rB(th)*Math.sqrt(rrnd());
+      const x=cx+Math.cos(th)*rr,y=cy+Math.sin(th)*rr,l=8+rrnd()*18;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+ux*l,y+uy*l);g.stroke();}
+    g.restore();
+  }
+}
+
+// ---- interaction: tap ripple, hold shadow
+function tap(x,y){ripples.push({x,y,t0:T});startleAt(x,y,MN*0.22);plip();}
+let holdId=null,holdT0=0,holdX=0,holdY=0,moved=0;
+cv.addEventListener('pointerdown',e=>{unlockAudio();holdId=e.pointerId;holdT0=performance.now();holdX=e.clientX;holdY=e.clientY;moved=0;});
+cv.addEventListener('pointermove',e=>{
+  if(holdId!==e.pointerId)return;
+  moved+=Math.hypot(e.clientX-holdX,e.clientY-holdY);holdX=e.clientX;holdY=e.clientY;
+  if(performance.now()-holdT0>200&&!shadow)shadow={x:holdX,y:holdY,r:MN*0.16,a:0.2,on:true};
+  else if(shadow){shadow.x=holdX;shadow.y=holdY;}
+});
+window.addEventListener('pointerup',e=>{
+  if(holdId!==e.pointerId)return;holdId=null;
+  const dur=performance.now()-holdT0;
+  if(dur<230&&moved<12)tap(holdX,holdY);
+  if(shadow)shadow.on=false;
+});
+
+// ---- synthesized audio (unlocked on first gesture)
+let AC=null;
+function unlockAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
+function plip(){
+  if(!AC)return;const t=AC.currentTime;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(640,t);o.frequency.exponentialRampToValueAtTime(190,t+0.12);
+  g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.18);
+  const nb=AC.createBuffer(1,Math.floor(AC.sampleRate*0.12),AC.sampleRate),d=nb.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+  const ns=AC.createBufferSource();ns.buffer=nb;
+  const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=900;
+  const ng=AC.createGain();ng.gain.value=0.06;
+  ns.connect(f);f.connect(ng);ng.connect(AC.destination);ns.start(t);
+}
+function surge(){
+  if(!AC)return;const t=AC.currentTime;
+  const nb=AC.createBuffer(1,Math.floor(AC.sampleRate*2.6),AC.sampleRate),d=nb.getChannelData(0);
+  let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=(l+0.02*w)/1.02;d[i]=l*3.5;}
+  const ns=AC.createBufferSource();ns.buffer=nb;
+  const f=AC.createBiquadFilter();f.type='lowpass';
+  f.frequency.setValueAtTime(300,t);f.frequency.linearRampToValueAtTime(1100,t+0.9);
+  f.frequency.linearRampToValueAtTime(240,t+2.5);
+  const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.16,t+0.5);
+  g.gain.linearRampToValueAtTime(0.0001,t+2.55);
+  ns.connect(f);f.connect(g);g.connect(AC.destination);ns.start(t);
+}
+
+// ---------------------------------------------------------------- main loop
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now; T+=dt; frames++;
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(bg,0,0,W,H);
+  drawWaterLife(ctx);
+  updateCreatures(dt);
+  drawSwimmers(ctx);
+  ctx.drawImage(fg,0,0,W,H);
+  drawRockers(ctx);
+  drawSurfaceFx(ctx);
+  // paper grain over everything
+  ctx.save(); ctx.globalAlpha=0.5;
+  const pat=ctx.createPattern(grain,'repeat');
+  ctx.fillStyle=pat; ctx.fillRect(0,0,W,H);
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- DEV hook
+window.__tidepoolqwen4Test={
+  get ready(){return ready;},
+  frames:()=>frames, t:()=>T,
+  view:()=>({W,H,MN,RW}),
+  tapAt(u,v){tap(u*W,v*H);},
+  setHold(on,u,v){
+    if(on)shadow={x:u*W,y:v*H,r:MN*0.16,a:0.2,on:true};
+    else if(shadow)shadow.on=false;
+  },
+  wave(){startWave();},
+  creatures:()=>creatures.map(c=>({type:c.type,
+    state:c.type==='anemone'?(c.open>0.5?'open':'closed'):c.state,
+    x:+(c.x/W).toFixed(3),y:+(c.y/H).toFixed(3),
+    open:c.open!==undefined?+c.open.toFixed(2):undefined})),
+  hiddenCount:()=>creatures.filter(c=>c.state==='hidden').length,
+  reset(){T=0;buildCreatures();},
+};
+let ready=false;
+resize(); buildGrain(); ready=true;
+requestAnimationFrame(frame);
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'TIDE POOL', accent: '#79a89e',
+  issues: [4855], span: '~2 h', shipped: '2026-12-05',
+  assist: 'solo',
+  note: 'Qwen4 rerun of the #3645 brief, built fresh without reading the Inkling tide pool.',
+};
+</script>
+<script src="feedback.js"></script>
+<script src="credits.js"></script>
+</body>
+</html>
