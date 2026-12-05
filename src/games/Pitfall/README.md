@@ -45,9 +45,10 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   harness): mount the nearest surfaced back, drown only when none is up.
   Wider rivers are pure time cost — swim stays the escape at every width.
 
-## The endings (#4894)
+## The endings (#4894, #4930)
 
-The original scored the END at the way out; so do we:
+The original scored the END at the way out; so do we — and now the way out
+has two doors:
 
 - Screen 0 is the home screen — forced plain ground (the original's screen 1
   has no pit beside the exit) with a cream ladder at the left edge and a dark
@@ -56,14 +57,43 @@ The original scored the END at the way out; so do we:
   all 32 treasures → **+20,000**; 10–31 → **+10,000**; fewer than 10 → an
   escape with no bonus. The screen says `ESCAPED!` / `ESCAPED! ALL TREASURE!`
   with the `BONUS +N` line and the treasure count.
+- **The quick-climb (#4930)** — the deep way out, through the Alligator
+  Cavern (below). Same prize law, and `state().route` records which ladder
+  let you out (`'canopy'` / `'cavern'`).
 - Interpretations, recorded: the original routed the all-treasure escape
-  through the alligator cavern's quick-climb; our cavern has no swimmable
-  river, so one canopy ladder carries both tiers. Escaping with fewer than 10
-  treasures finishes the run (score kept, no bonus) — the manual frames the
-  object as escaping with 10 or more.
+  through the alligator cavern's quick-climb; #4930 rebuilt that route in
+  our jungle. Escaping with fewer than 10 treasures still finishes the run
+  (score kept, no bonus) — the manual frames the object as escaping with 10
+  or more.
 - Guards: the canopy is out of jump-reach (apex y≈378 > 140); the attract AI
-  pins Up false so the demo can never win itself; the ladder bottom IS the
-  ground (Down grabs and steps off).
+  pins Up false so the demo can never win itself (on either ladder); the
+  surface ladder's bottom IS the ground (Down grabs and steps off); the
+  quick-climb can only be grabbed from the cave floor — it is an exit, never
+  an entrance.
+
+## The Alligator Cavern (#4930)
+
+Screen 0's UNDERGROUND is the cave the endings implied: a river whose only
+dry ground is gator backs, and the quick-climb home.
+
+- The cave floor is cut open x 240–520 into a pool (waterline 28px below the
+  bank). Three crocs at x 336/380/424 ride the #4915 surfacing clock with a
+  thirdwise stagger (phases 0/60/120); their 44px spacing overlaps the 26px
+  reach zones, so the #4921 mercy law rules the cave exactly as it rules the
+  crowded rivers — mount the nearest surfaced back, drown only when none is
+  up. Sunk backs are fatal to touch; a mount that sinks takes the rider; a
+  cavern death resets the gang to its spawn stagger.
+- The **quick-climb** on the west bank (x=130) climbs at 3px/t against the
+  normal 2 — quick, it is — from the cave floor up through the canopy.
+- **The route in is the jungle's own, not a teleport.** Screen 12 is an
+  LFSR pit+ladder room whose underground wall sits RIGHT of the ladder foot
+  (the ladder lands at x=400, west of the wall at 450), and rooms 9/6/3 are
+  wall-free (sceneBits ≥ 2, scorpions only) — climb down at 12, walk west on
+  the 3-screen shortcut, and the cavern is home. `pitfallcheck` re-derives
+  that chain from the LFSR seed, so if the jungle ever changes and the route
+  closes, the check goes red.
+- From the surface the cavern reads as cross-section theater: pool, crocs and
+  ladder all visible under home.
 
 ## Driving it
 
@@ -88,8 +118,8 @@ The original scored the END at the way out; so do we:
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 39 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 8 planted lies, each must die
+npm run pitfallcheck                     # 53 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 12 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -107,15 +137,20 @@ centers ≥40px, phases staggered), widths span 160..320 and gangs span 1..7,
 every river is hash-fixed (same screens, same layout twice), the mercy verdict
 mounts the dry back beside a sunk one (and only that — a lone sunk back still
 drowns), and the biggest river (320px x 7 crocs) still crosses east alive.
+And the Alligator Cavern (#4930): the LFSR route re-derived from the seed
+(screen 12 opens westbound, rooms 9/6/3 wall-free), the cave pool carries the
+swim/mount/sink/mercy laws at cave depth, the gang resets to its stagger when
+it takes a life, and the quick-climb escapes with the same bonus tiers
+(0 / +10,000 / +20,000) reporting `route: 'cavern'` — while the surface
+ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
 
 ## Honest gaps
 
-- The alligator-cavern route implied on the endings is still not built (see
-  The endings — one canopy ladder carries both tiers). The varied crossings
-  #4921 shipped match the original's shape (widths 160–320px, gangs 1–7,
-  fixed per screen), but the variety is our screen-index hash, not the
-  original's per-level ROM, and our rivers stay wadeable pools rather than
-  the original's screen-wide swim where only gator backs are dry.
+- The varied crossings #4921 shipped match the original's shape (widths
+  160–320px, gangs 1–7, fixed per screen), but the variety is our
+  screen-index hash, not the original's per-level ROM, and our rivers stay
+  wadeable pools rather than the original's screen-wide swim where only gator
+  backs are dry. The cavern (#4930) is the only screen-wide swim we have.
 - The underground is a 3-screen shortcut, not the original's cave map with its
   own ledges and the quick-climb ladder.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
