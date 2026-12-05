@@ -811,8 +811,8 @@ export const GAMES = [
         component: PitfallGame,
         label: 'PITFALL',
         theme: 'light',
-        description: 'Navigate the jungle, jump over pits and crocs, and swing on vines to find the treasure.',
-        controls: ['Arrow Left/Right: Run', 'Space: Jump', 'Arrow Up/Down: Climb Ladder']
+        description: 'Run, swing and dig through 255 jungle screens for 32 treasures — then find the way out: escape the canopy with 10 or more for +10,000, all 32 for +20,000.',
+        controls: ['Arrow Left/Right: Run', 'Space: Jump', 'Arrow Up/Down: Climb Ladder', 'Arrow Up at screen 0\'s WAY OUT: Escape']
     },
     {
         path: '/frogger',

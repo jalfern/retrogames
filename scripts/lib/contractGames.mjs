@@ -63,6 +63,7 @@ const GAMES = [
     { id: 'grind-city', path: '/grind-city' }, // #3106: skate park, one park long lines
     { id: 'skyward', path: '/skyward' }, // #3105: flight school, rung 1
     { id: 'marble-rush', path: '/marble-rush' }, // #3107: sky-shelf marble roller, rung 1
+    { id: 'pitfall', path: '/pitfall' }, // #4894: the jungle joins the spine with its escape endings
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -161,6 +162,10 @@ const PATTERNS = {
     // lane war, occasional thrusts (death by edge is legal; respawn keeps
     // ticks flowing and hashes deterministic, contra-style).
     'r-type': (i) => ({ right: i % 89 < 30, left: i % 89 >= 60 && i % 89 < 72, up: i % 61 < 12, down: i % 61 >= 30 && i % 61 < 42, a: i % 5 < 4, b: i % 97 === 0 }),
+    // #4894: the jungle — wander right with hops, and periodically climb the
+    // screen-0 exit ladder partway; a full escape (done) is pitfallcheck's job,
+    // the smoke pattern just keeps ticks, screens and hashes flowing honestly.
+    'pitfall': (i) => ({ right: i % 240 < 40, left: i % 240 >= 48 && i % 240 < 56, up: i % 240 >= 64 && i % 240 < 128, down: i % 240 >= 128 && i % 240 < 136, a: i % 24 < 3 }),
     stomptown: (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 38, up: i % 67 < 16, down: i % 67 >= 34 && i % 48 < 20, a: i % 7 < 2, b: i % 13 < 2 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
