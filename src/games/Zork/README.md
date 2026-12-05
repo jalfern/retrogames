@@ -86,9 +86,15 @@ same band). Six laws, each proven against the shipped ROM:
   and the return pin falls; steady laws fire every time → the two cellar
   silence pins fall alone.
 - `shadow` (steady, ROOM-keyed, #4941) — Land of Shadow, the nemesis lands of
-  ZORK III: a floor-level sub-bass hum, a breathless noise over it and a faint
-  thin whistle sinking away — the hush of a land that heard you arrive. The
-  room is the trilogy's score-mystery room (its first +1 rides the random
+  ZORK III: a floor-level sub-bass hum, a breathless noise over it, a faint
+  thin whistle sinking away, and (#4946) a SECOND breath an off-beat later
+  with a very quiet heartbeat pulsing under the hum — the hush of a land that
+  heard you arrive and is waiting. The voices live in `voices.js` (#4946:
+  extracted from index.jsx, pure and Node-hearable), so zorkstatuscheck pins
+  the schedule against a spy audio object: hum + whistle stay, the second
+  breath is off-beat, the heartbeat is two beats under the hum's own level,
+  and no voice reaches the grue's dread. The room is the trilogy's
+  score-mystery room (its first +1 rides the random
   figure-appearance event — see Honest gaps), so the law answers the ROOM
   column, not the prose: `take lamp, turn on lamp, s, w, sw` — five commands
   from the first prompt — arrives into the hush, looks and steps across the
@@ -111,7 +117,7 @@ white arrival pins fall.
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law (92 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule (96 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -133,9 +139,14 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   in 4 seeds × 420 lamp-first steps — only its −10 death penalties (#4905).
   #4944 shipped and pinned everything provable: the deterministic arrival and
   the steady hush law on the room; when the figure does show, the #4886 GAIN
-  law rings any point as it always has. Pinning the +1 itself would need a
-  deterministic route to a random event — there is none, so this stays blocked,
-  not unknown.
+  law rings any point as it always has. #4946 added the observation the bell
+  rode trust on: zorkuicheck loops looks at Land of Shadow (best-effort,
+  non-blocking), and the moment the band's score moves it must have gained a
+  ding at the same prompt — observed → hard pin; never shown in budget →
+  recorded and passed. No GlkAdapter hook was needed: the band, the chime log
+  and the send seam expose the encounter from the outside. Pinning the +1
+  itself would need a deterministic route to a random event — there is none,
+  so this stays blocked, not unknown.
 - No other story audio beyond the six laws above: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
   so their laws are unwritten. The room-law machinery landed with the cellar

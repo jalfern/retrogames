@@ -23,8 +23,8 @@
 // reply in hand: per-emit parsing would hear "eaten by a grue" halfway through
 // a line the machine is still printing.
 //
-// Every voice is synthesized in index.jsx (audioController) — this module
-// decides WHEN, never HOW.
+// Every voice is synthesized (audioController) in voices.js (#4946) — this
+// module decides WHEN, never HOW.
 
 // The status band carries the story's own word for where you are, in the room
 // column — rooms, not prose, are what the room-keyed ambience laws below

@@ -351,6 +351,56 @@ sx.invalidate()
 r.check('#4941: after a typed restart the shadows answer the next arrival',
   sx.prompt('', ' Land of Shadow                                               Score: 0  Turns: 0').join(',') === 'shadow')
 
+// #4946 — the hush deepens: voice-schedule pins. storySfx.js decides WHEN the
+// shadows answer; voices.js decides HOW (#4946 extracted the schedule out of
+// index.jsx so it is pure and Node-hearable). A spy audio object records every
+// call: the hum and the sinking whistle stay, a SECOND breath lands off-beat
+// (the drip's asymmetry trick — this land never falls in rhythm), a very quiet
+// heartbeat pulses under the hum (two beats at different times, each under the
+// hum's own level), and the loudness law holds — no shadow voice reaches the
+// grue's dread.
+//
+// Red proofs (the schedule is the pin's whole surface):
+//   • heartbeat deleted → the heartbeat pin falls alone (the hum/breath/
+//     whistle pins never read it);
+//   • second breath on-beat (delay 0) → the asymmetry pin falls (two breaths
+//     at the same start are one breath twice);
+//   • any voice raised to the grue's level → the loudness pin falls alone.
+const { playStorySfx } = await import('../src/games/Zork/voices.js')
+const spyAudio = () => {
+  const calls = []
+  return {
+    calls,
+    playTone: (freq, dur, type, vol, delay) => calls.push({ k: 'tone', freq, dur, vol, delay: delay || 0 }),
+    playNoise: (dur, vol) => calls.push({ k: 'noise', dur, vol, delay: 0 }),
+    playFilteredNoise: (dur, vol, freq, delay) => calls.push({ k: 'fnoise', dur, vol, freq, delay: delay || 0 }),
+    playSweep: (sf, ef, dur, type, vol, pan, delay) => calls.push({ k: 'sweep', sf, ef, dur, vol, delay: delay || 0 }),
+  }
+}
+const grueVoice = spyAudio()
+playStorySfx('grue', grueVoice)
+const shadowVoice = spyAudio()
+playStorySfx('shadow', shadowVoice)
+const sv = shadowVoice.calls
+const grueLoud = Math.max(...grueVoice.calls.map((c) => c.vol))
+r.check('#4946: the hush keeps its floor — the sub-bass hum and the sinking whistle stay',
+  sv.some((c) => c.k === 'tone' && c.freq < 60 && c.dur >= 2) &&
+    sv.some((c) => c.k === 'sweep' && c.sf > 500 && c.ef < c.sf),
+  JSON.stringify(sv))
+const breaths = sv.filter((c) => c.k === 'noise' || c.k === 'fnoise')
+r.check('#4946: a second breath answers an off-beat later — the land never falls in rhythm',
+  breaths.length >= 2 && breaths.some((b) => b.delay > 0) &&
+    new Set(breaths.map((b) => b.delay)).size === breaths.length,
+  JSON.stringify(breaths))
+const heart = sv.filter((c) => c.k === 'sweep' && c.dur <= 0.2 && c.sf < 100)
+r.check('#4946: a very quiet heartbeat pulses under the hum — two beats, not one',
+  heart.length >= 2 && new Set(heart.map((h) => h.delay)).size >= 2 &&
+    heart.every((h) => h.vol < 0.028),
+  JSON.stringify(heart))
+r.check("#4946: the loudness law — no shadow voice reaches the grue's dread",
+  Math.max(...sv.map((c) => c.vol)) < grueLoud,
+  `shadow=${Math.max(...sv.map((c) => c.vol))} grue=${grueLoud}`)
+
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.
 const rs = createStorySfx()
