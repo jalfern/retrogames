@@ -6190,23 +6190,39 @@ the harness gains the doctrine's bite (`npm run grindoverdrive`, 18/18):
 Prove-red: nulling the finishOver-head hand-back guard flips O14 red alone —
 O16 (the other door) correctly stays green; each leg has its own teeth.
 
-## Shadow-crawl motion audit (`npm run shadowcrawl`) — telemetry, honest gap
+## Shadow-crawl motion audit (`npm run shadowcrawl`) — slice 106 verdict
 
-#4659's gap said shadow edge crawl was judged from stills only. This tool
+#4659's gap said shadow edge crawl was judged from stills only. The tool
 audits IN MOTION at the risk tier (`?lite=1`: dpr 1, MSAA off, 512 map): run
-straight downhill, align each drawn frame pair by the horizontal shift that
+a flat lane straight, align each drawn frame pair by the (dx,dy) shift that
 minimizes the residual (ground flow), split that residual by darkness, and
 track the shadow-area share frame to frame.
 
-Measured at the desk (several runs): darkRes 15–18 vs lightRes 1.2–2.2
-(ratio 8–12), area wobble ~0.03. Verdict: **not a usable crawl reading** —
-the dark channel is dominated by the rider's own silhouette, which the camera
-spring bobs vertically every frame, and translation alignment reads that bob as
-change. A clean verdict needs a projected-feet hook (rider screen position to
-mask or lock onto). Shipped as advisory measurement with data-quality laws
-(n≥40 cruise-aligned pairs, zero page errors); the numbers are the record.
+Slice 105's first pass was **not usable**, and its own numbers said why —
+but slice 106's desk work corrected the *why*: the 8–12 dark/light ratio came
+from the drain site at DARK=90, which swept shaded concrete into the dark
+channel, and steep 3-D flow no translation can align (residual 13–35
+everywhere). The audit now runs the flat plaza lane (z=12, x −2→10), DARK=60
+between true shadow (~40–60) and shaded concrete (~70–90), and the game's DEV
+contract carries `feet()` — deck contact, helmet crown and a **lateral** half-
+width (along the rig's side axis; a fixed-world-x offset collapses toward the
+vanishing point on east–west lines, hw 0.056→0.017) projected through the live
+camera. Each frame seats a rider-column mask from it; those pixels leave both
+channels, and every pair is also recorded unmasked.
 
-Honest gaps left: the crawl verdict still needs the projected-feet hook (the
-tool is ready the day the hook lands); the whisper legs drive ONE salvage
-pairing (habits+dwells corpses) — three-name `+N` whispers ride the same code
-but drive only the two-name page.
+Verdict (desk, repeat runs, rider masked): **ratio 2.69–2.86, area wobble
+≤0.014, shadow share ~0.006** — a thin, present, steady shadow field. Laws:
+FH1 the hook seats a plausible rider (≥90% pairs, ≤10% misses at speed>7,
+steady span/hw — red-proved by reverting the lateral axis: hw→0.004, seated
+41%); FH3 the band (ratio ≤4.0, wobble ≤0.05, share ≥0.002 — red-proved by
+masking the shadow away: share→0). FH2 ("column runs cold") was **retired by
+its own proof**: at a flat, texture-poor site everything reads cold wherever
+the mask sits (on the rider 0.42, 60px off it 0.18), so no honest drift can
+flip it — column temperature stays INFO domain telemetry (drain 0.8 vs plaza
+0.42 is what found 105's wrong site).
+
+Honest gaps left: the mask is a column, not a rig silhouette — limbs far out
+of the column (grab poses, handplants) still bleed; the verdict is lite-tier
+and desk-calibrated, so CI never gates it (advisory, rule 6); and the whisper
+legs drive ONE salvage pairing (habits+dwells corpses) — three-name `+N`
+whispers ride the same code but drive only the two-name page.

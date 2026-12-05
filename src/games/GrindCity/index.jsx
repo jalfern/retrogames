@@ -2852,13 +2852,17 @@ const GrindCityGame = () => {
                 // camera-spring bob swamped every unmasked reading). The camera
                 // matrices are the ones the last rendered frame used — the same
                 // frame the readback pixels come from. Stand-offs are world
-                // metres: crown = head centre + 0.16 (helmet), half-width from
-                // a deck +0.50 m x-offset (worst-case board diagonal).
+                // metres: crown = head centre + 0.16 (helmet). The half-width
+                // offset rides the rig's LATERAL axis (−sin/cos of heading —
+                // heading 0 is +x, sim.js), not world +x: a fixed-x offset
+                // points along the travel on east–west lines and its projection
+                // collapses toward the vanishing point (desk: hw decayed
+                // 0.056→0.017 mid-cruise at heading 0).
                 feet: () => {
                     const fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3()
                     rig.deck.getWorldPosition(fa)
                     fb.copy(fa); fb.y += 1.16
-                    fc.copy(fa); fc.x += 0.50
+                    fc.copy(fa); fc.x += -Math.sin(sim.heading) * 0.50; fc.z += Math.cos(sim.heading) * 0.50
                     fa.project(camera); fb.project(camera); fc.project(camera)
                     return { dx: Math.round(fa.x * 1000) / 1000, dy: Math.round(fa.y * 1000) / 1000,
                         cy: Math.round(fb.y * 1000) / 1000, hw: Math.round(Math.abs(fc.x - fa.x) * 1000) / 1000,
