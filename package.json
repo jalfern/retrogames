@@ -38,6 +38,7 @@
     "orrerycheck": "node scripts/orrerycheck.mjs",
     "tidepoolcheck": "node scripts/tidepoolcheck.mjs",
     "tidepoolqwen4check": "node scripts/tidepoolqwen4check.mjs",
+    "pelicanboardwalkcheck": "node scripts/pelicanboardwalkcheck.mjs",
     "lanternrivercheck": "node scripts/lanternrivercheck.mjs",
     "mountainscheck": "node scripts/mountainscheck.mjs",
     "stormcheck": "node scripts/stormcheck.mjs",
