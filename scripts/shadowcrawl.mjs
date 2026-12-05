@@ -106,6 +106,24 @@
 //      seat-MARGIN telemetry (per-frame hw−spread: min 2–6px across seeds —
 //      a ≥1 floor stays INFO; median clause remains the law, observed min is
 //      too near it to legislate without codifying seed luck). README slice 113.
+//  SLICE 114 (#3941, this lane): zoom-MOT FALSIFIED, horizon margin KEPT,
+//      Method stays INFO. Scale-aware MOT (STATE item 1) was BUILT, measured
+//      and REVERTED: bank scMed = 0.000 at every pose frame — the cam zooms
+//      during the pop, settledG measures after it, so per-pair fov deltas never
+//      existed at the measured pairs and a radially-scaled floor never fires
+//      (rule 6 — machinery out, scMed telemetry stays: it is the measurement
+//      that killed the zoom theory). The worst-frame dump named a real domain
+//      leak: warm far-edge structure (fence/roofline) riding the bleed window's
+//      top rows — the stamped horizon sits at canvas-top at the pulled-back
+//      air cam, so slice 110's hyP−2 clip never bit. Fix KEPT: horizon margin
+//      scaled with rider px (max(2, 0.2·pxW) ≈ 25px) starves it and halves
+//      Method's median. But the DG centroid trace re-names the remainder a
+//      fourth time: leak px hug the col EDGE (a leaning arch body outreaches
+//      the feet-derived column half-width) plus col-bottom shadow rows —
+//      stamp-fit, not domain. Method medians post-fix ride 0–16px across hops
+//      (clean vs fence hops) — legislating any ceiling between codifies hop
+//      luck, so INFO stands. Next named: col half-width at leaning poses.
+//      README slice 114.
 //
 // Laws (slice 112 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
@@ -117,8 +135,9 @@
 // measurability (red-proved slice 109: stub feet().fov and every airborne
 // pair askips), FH4 legislated PER NAMED GRAB where the margin exists (Indy/
 // Nosegrab/Melon, ceiling 20px, authorship wrong-count inside; Method honest
-// INFO — spine hypothesis closed, residue re-named knee/boot tuck, named below
-// and in README), FH4R replay-cam coverage+measurability+seating (red-proved:
+// INFO — slice 114 closed zoom-MOT by telemetry, kept the horizon margin, and
+// found the remainder is stamp-fit with hop-bimodal medians), FH4R replay-cam
+// coverage+measurability+seating (red-proved:
 // stub replayView — slice 111; revert the stamp's actor-heading arg with the
 // banked line — slice 112), SC3 zero page errors. FH2 "column runs cold" was
 // retired by its own proof — see its note below; column temperature is INFO.
@@ -200,6 +219,16 @@ const SHIFT = process.env.SC_SHIFT_MASK === '1'
 // above the texel-crawl + parallax noise of static gold features and below
 // the skin-vs-concrete step (~70). SC_MOT for the desk scan.
 const MOT = +(process.env.SC_MOT || 50)
+// slice 114 — horizon clip MARGIN. The worst-frame dump names Method's residue:
+// warm fence/roofline px from the park's far edge, riding the bleed window's
+// TOP rows just below slice 110's hyP−2 clip (and the stamped horizon sits at
+// canvas-top at the pulled-back air cam, so a −2 clip never bit). Structures
+// shrink with camera distance, so the honest margin scales with the rider's own
+// pxW: 0.2·pxW ≈ 25px at the grab pose. Desk scan: margin 2 → Method silMed
+// 19–20px; margin 24/36 → 0px, named grabs and FH4R untouched. SC_HZ_MARGIN
+// scans a px floor; SC_HZ_PXW the fraction.
+const HZ_MARGIN = +(process.env.SC_HZ_MARGIN || 2)
+const HZ_PXW = +(process.env.SC_HZ_PXW || 0.2)
 // ALIGN_MAX — the grab leg's align-fit ceiling, loose by design: the
 // airborne camera changes the view between DRAWN frames (desk: light-only
 // ground fit residual ~80 vs cruise ~14), so only catastrophic frames are
@@ -213,7 +242,7 @@ const RP_T = +(process.env.SC_RP_T || 150)   // slice 111 — kicker-cam leg: li
 const BANK_T = +(process.env.SC_BANK_T || 38)   // slice 112 — kicker-cam leg: ticks of held steer banking the line after the grab lands (~0.55 s ≈ 1.6 rad)
 const LEGS_SEL = process.env.SC_LEGS || ''             // desk knob: comma-list of grabs to drive (empty = all four)   // slice 111 — kicker-cam leg: live ticks (~2.5 s) from the restored spawn to the pop
 
-const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP }) => new Promise((resolve) => {
+const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, HZ_MARGIN, HZ_PXW, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP }) => new Promise((resolve) => {
     // the DEV contract wraps canvas() into frame() (dataURL) — too heavy per
     // frame; the live GL context comes off the page's canvas element instead.
     const c = document.querySelector('canvas')
@@ -232,6 +261,12 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         gl.readPixels(RX, RY0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b)   // GL origin is bottom-left
         return b
     }
+    // slice 114 — per-pair lens scale |1 − s| from the stamped fovs (same lens
+    // math as simAlign). 0 when either stamp is missing/unphysical: no claim
+    // for zoom the harness cannot see (FH4M's principle). Measured ~0 at every
+    // pose frame (bank scMed) — the telemetry that falsified the zoom theory.
+    const pairSc = (fa, fb) => (fa > 1 && fb > 1
+        ? Math.abs(1 - Math.tan(fa * Math.PI / 360) / Math.tan(fb * Math.PI / 360)) : 0)
     const lumOf = (b, i) => 0.2126 * b[i] + 0.7152 * b[i + 1] + 0.0722 * b[i + 2]
     // slice 108 — rider-luma tests. Saturation is the honest discriminator
     // the luma gate alone can't make: sunlit grey concrete can run hot, but
@@ -430,6 +465,13 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         }
         return out.length ? out : null
     }
+    // slice 114 — SCALE MOT built, measured, REVERTED (rule 6): per-pair fov
+    // deltas at the measured pose frames are ~0 (bank scMed 0.000 across every
+    // leg — the cam zooms during the pop, settledG measures after it), so a
+    // radially-scaled floor never fires here. The pair comparison is strictly
+    // translation + luma ratio; the residue it let through was a DOMAIN
+    // problem, fixed at the horizon clip (see HZ_MARGIN). The pairSc/scMed
+    // telemetry stays — it is the measurement that killed the zoom theory.
     const leakOf = (a, b, dx, dy, maskFn, win, r, L) => {
         let n = 0, sx = 0, sy = 0
         let [wx0, wx1, wy0, wy1] = win || [-Infinity, Infinity, -Infinity, Infinity]
@@ -641,7 +683,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     ]
     const newBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: 0, airFrames: 0, jumps: 0,
         bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
-        silDark: [], silLight: [], silShare: [], spread: [], hwPx: [], mrg: [] })
+        silDark: [], silLight: [], silShare: [], spread: [], hwPx: [], mrg: [], sc: [] })
     const BANKS = {}
     const grabLeg = (spec, done) => {
         const want = spec.want, dir = spec.dir
@@ -682,7 +724,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                             // the grab count to ~600px with the rider fully covered).
                             if (Number.isFinite(f.horizon) && f.horizon > -1 && f.horizon < 1) {
                                 const hyP = (f.horizon + 1) / 2 * c.height - RY0
-                                m.win[3] = Math.min(m.win[3], hyP - 2)
+                                m.win[3] = Math.min(m.win[3], hyP - Math.max(HZ_MARGIN, Math.round(HZ_PXW * pxW)))   // slice 114 — px-scaled margin (see HZ_PXW)
                             }
                         }
                         const pair = !!prevB
@@ -697,6 +739,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                             const fitG = m.bodyOn ? silMaskFn(m) : colMaskFn(m)
                             const sim = simAlign(prevB, cur, prevBFov, f.fov, fitG)
                             const pa = sim ? sim.w : prevB
+                            const scB = pairSc(prevBFov, f.fov)   // slice 114 — zoom telemetry (scMed), kept even though the zoom theory died
                             const bx = 0, by = 0, bs = sim ? sim.bs : 1e9
                             G.bs.push(bs)
                             if (bs <= ALIGN_MAX) {
@@ -705,6 +748,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                 const LB = letterPx()
                                 G.leakCol.push(leakOf(pa, cur, bx, by, colMaskFn(m), m.win, rB, LB))
                                 G.leakSil.push(leakOf(pa, cur, bx, by, silMaskFn(m), m.win, rB, LB))
+                                G.sc.push(scB)
                                 if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
                                     dbgLines.push(`LK ${want} n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) colx=${m.col.x.toFixed(0)}±${m.col.hw.toFixed(0)} y=${m.col.y0.toFixed(0)}..${m.col.y1.toFixed(0)} win=[${m.win.map((v) => v.toFixed(0))}] body=${m.bodyOn}`) }
                                 const lsN = G.leakSil[G.leakSil.length - 1].n
@@ -884,7 +928,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                             const pxW = Math.abs(((f.cy + 1) / 2 * c.height - RY0) - ((f.dy + 1) / 2 * c.height - RY0)) / 1.16
                             const m = makeMasks(f, pxW)
                             if (m && Number.isFinite(f.horizon) && f.horizon > -1 && f.horizon < 1) {
-                                m.win[3] = Math.min(m.win[3], (f.horizon + 1) / 2 * c.height - RY0 - 2)
+                                m.win[3] = Math.min(m.win[3], (f.horizon + 1) / 2 * c.height - RY0 - Math.max(HZ_MARGIN, Math.round(HZ_PXW * pxW)))   // slice 114
                             }
                             if (m) {
                                 const pair = !!prevB
@@ -897,8 +941,10 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                     if (bs <= ALIGN_MAX && m.bodyOn) {
                                         const rB = brightR(pa, cur, 0, 0)
                                         const LB = letterPx()
+                                        const scR = pairSc(prevBFov, f.fov)   // slice 114 — zoom telemetry (scMed): kicker pairs too
                                         G.leakCol.push(leakOf(pa, cur, 0, 0, colMaskFn(m), m.win, rB, LB))
                                         G.leakSil.push(leakOf(pa, cur, 0, 0, silMaskFn(m), m.win, rB, LB))
+                                        G.sc.push(scR)
                                         if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
                                             dbgLines.push(`LK RP n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) win=[${m.win.map((v) => v.toFixed(0))}]`) }
                                         const s = ratioSum(pa, cur, 0, 0, silMaskFn(m))
@@ -1007,6 +1053,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                     silDarkMed: med(b.silDark), silLightMed: med(b.silLight), silShareMed: med(b.silShare),
                     spreadMed: med(b.spread), hwPxMed: med(b.hwPx), spreadN: b.spread.length,
                     spreadMinMrg: b.mrg.length ? Math.min(...b.mrg) : -999, spreadMaxMrg: b.mrg.length ? Math.max(...b.mrg) : -999, mrgN: b.mrg.length,
+                    scMed: b.sc.length ? Math.round(med(b.sc) * 1000) / 1000 : 0,
                 })
                 const out = {}
                 for (const k of Object.keys(BANKS)) if (BANKS[k]) out[k] = stats(BANKS[k])
@@ -1015,7 +1062,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         })
     }
     requestAnimationFrame(stepA)
-}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP: process.env.SC_DUMP === '1' })
+}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, HZ_MARGIN, HZ_PXW, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP: process.env.SC_DUMP === '1' })
 
 // SC_DUMP=1 → write the annotated grab-pose frame (red = leak outside the
 // column, green = silhouette-only coverage, blue = column) for desk review.
@@ -1136,29 +1183,30 @@ if (res.err) {
             q.leakSilRaw.length >= 8 && q.leakSilMed <= FH4_MAX && dropExp.length >= 4 && dropMed >= 0.5 && q.wrong === 0,
             `silN=${q.leakSilRaw.length} silMed=${q.leakSilMed}px dropMed=${dropMed < 0 ? 'n/a' : Math.round(dropMed * 100) + '%'} exp=${dropExp.length} wrong=${q.wrong} jumps=${q.jumps}`)
     }
-    // Method — honest INFO since slice 110; slice 112 CLOSED the spine
-    // hypothesis (torso+head extent nodes built, measured inert: 16–19px live
-    // vs 15–19 stubbed) and re-named the residue knee/boot tuck.
+    // Method — honest INFO since slice 110; slice 112 closed the spine
+    // hypothesis, slice 113 the knee/wheel/letter cluster.
     const mq = res.banks.Method || emptyBank()
     const mDropExp = []
     for (let i = 0; i < mq.leakSilRaw.length; i++) if (mq.leakColRaw[i] >= 30) mDropExp.push(1 - mq.leakSilRaw[i] / mq.leakColRaw[i])
     const mDropMed = mDropExp.length ? [...mDropExp].sort((a, b) => a - b)[Math.floor(mDropExp.length / 2)] : -1
-    // Method — honest INFO, slice 113 RE-NAMES the residue a third time.
-    // FALSIFIED this slice, built-and-measured: (1) knee chord-argmax stamps
-    // (STATE item 1) — Method unmoved (18px either way), named grabs WORSE
-    // (Indy 2→5–7px: the argmax lands on shorts flare/heel corners and tilts
-    // the leg capsules); (2) nose/tail radius 0.08→0.12 (dump-justified wheels)
-    // — median unchanged. What the worst-frame dump actually shows: thin strips
-    // at fixed screen positions at the col rim (a ~100px-wide band above the
-    // rider; Indy a vertical strip), rider-ISH by luma but structure — park
-    // edges surviving the translation-only MOT compare while the air cam zooms
-    // (Method pops highest → widest fov pinch → why its band sits 15–20 while
-    // Indy's sits 1–8). Candidate named for the next slice: scale-aware MOT in
-    // leakOf (the aligner already fits similarity; the compare only rides a
-    // global luma ratio). LEGISLATION STANDS OFF until that lands — band
-    // touches the 20px ceiling, and slice 112's verdict (don't codify luck)
-    // holds on new evidence.
-    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: knee-hypothesis falsified (built, measured, reverted); residue re-named = col-rim structure strips under air-cam zoom (README slice 113)`)
+    // Slice 114 RE-NAMES the residue a fourth time, with one hypothesis closed
+    // by measurement. FALSIFIED here: per-pair zoom MOT (STATE item 1) — bank
+    // scMed measures 0.000 at every pose frame (the cam zooms DURING the pop;
+    // settledG measures after it), so the scale machinery never fires and was
+    // reverted (rule 6); the scMed telemetry stays. KEPT: the px-scaled horizon
+    // margin (max(2, 0.2·pxW)) starves the far roofline/fence strips that rode
+    // the window top (worst-frame dump: red at the hyP−2 line) and roughly
+    // halves the median. The DG centroid trace names the REMAINDER: leak px hug
+    // the col EDGE (sil cx lands ~2px past col hw — a leaning arch body
+    // outreaches the feet-derived column half-width) and the col-bottom shadow
+    // rows — stamp-fit, not domain. LEGISLATION STAYS OFF: post-fix medians
+    // ride 0–16px across hops (clean hop → 0, fence-hop → 13–16) vs 19–20
+    // pre-fix; any ceiling between separates by hop luck, and slice 112's
+    // verdict holds. Next named candidate: col half-width at leaning poses
+    // (the hw+6 pad vs the arch lean) — the seam between FH4 col-leak and
+    // silhouette coverage.
+    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: zoom-MOT falsified (scMed≈0 — zoom happens pre-settle); horizon margin halves the median; remainder = col-edge stamp-fit (README slice 114)`)
+    console.log(`  INFO  pose-frame lens-change |1−s| median (slice 114 zoom telemetry — scMed≈0 at every bank: the cam zooms DURING the pop, settledG measures after it; the pair compare is honestly translation-only): ${['Indy', 'Method', 'Nosegrab', 'Melon', 'Replay'].map((k) => `${k}=${res.banks[k] ? res.banks[k].scMed.toFixed(3) : '-'}`).join(' ')}`)
     console.log(`  INFO  grab-pose leak centroid (median frame): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
     // FH4M — AIR-DOMAIN MEASURABILITY (legislated slice 109): the grab-pose
     // pairs must FIT at cruise-level residual. This is load-bearing for the
