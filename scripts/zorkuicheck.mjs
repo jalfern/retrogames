@@ -216,6 +216,36 @@ try {
   r.check('the story log carries no prompt fragments', afterLook.logPrompts === 0,
     `${afterLook.logPrompts} bare prompt lines in the raw log (#2876)`)
 
+  // ── #4886 the Infocom chime, typed by a hand ───────────────────────────────
+  // N N CLIMB GET EGG is the proven +5 route on the shipped zork1.z3 (see
+  // zorkstatuscheck). Typed into the real field, the law must ding exactly
+  // once — on the egg's prompt, not before it, not twice — with zero errors.
+  const dingCount = () => page.evaluate(() => window.__zorkTest.scoreDing().log.length)
+  const dingBand = () => page.evaluate(() => window.__zorkTest.scoreDing().lastBand)
+  r.check('ding: nothing chimed before the egg', (await dingCount()) === 0)
+  for (const cmd of ['n', 'n', 'climb', 'get egg']) {
+    const before = await page.evaluate(() => window.__zorkTest.state().exchanges)
+    await page.click('input[type=text]')
+    await page.keyboard.type(cmd)
+    await page.keyboard.press('Enter')
+    const ok = await until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, before), 30000)
+    r.check(`ding: typed "${cmd}" gets a reply`, ok, 'no exchange within 30 s')
+  }
+  const dinged = await until(async () => (await dingCount()) >= 1, 5000)
+  r.check('ding: the egg chimes once, in the browser', dinged && (await dingCount()) === 1,
+    `dings=${await dingCount()} band=${JSON.stringify(await dingBand())}`)
+  r.check('ding: the band it chimed on carries the five points',
+    /Score: 5/.test((await dingBand()) || ''), JSON.stringify(await dingBand()))
+  // a quiet turn after the chime must not re-chime the same score
+  {
+    const before = await page.evaluate(() => window.__zorkTest.state().exchanges)
+    await page.click('input[type=text]')
+    await page.keyboard.type('look')
+    await page.keyboard.press('Enter')
+    await until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, before), 30000)
+  }
+  r.check('ding: a quiet look does not re-chime', (await dingCount()) === 1, `dings=${await dingCount()}`)
+
   // 1 ─ the affordance itself, in the DOM, clickable by a person.
   const hasButton = await page.evaluate(() => {
     const btns = [...document.querySelectorAll('button')]
