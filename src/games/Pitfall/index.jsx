@@ -930,8 +930,15 @@ const PitfallGame = () => {
                 e.preventDefault()
             }
             if (isAttractMode) {
+                // #4964 — a key starts a FRESH run, not the attract demo's
+                // mid-run: the AI's Harry is wherever the demo left him (the
+                // cavern from tick 1, the clock burning a tick per second), so
+                // joining him is not starting. restartRun() drops a new player
+                // on screen 0, on the surface, with a full clock, and clears
+                // the held keys; the starting keypress still counts as input
+                // below (the demo's own key writes die with the branch).
                 isAttractMode = false
-                Object.keys(keys).forEach(k => keys[k] = false)
+                restartRun()
             }
             if (gameOver) {
                 restartRun()

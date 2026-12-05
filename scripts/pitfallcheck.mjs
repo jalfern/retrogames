@@ -14,7 +14,10 @@
 //     attract-mode AI can never escape (it pins Up false — a self-winning
 //     demo is a broken demo);
 //   * a keypress after the win restarts a clean run, and the state hash is
-//     honest: same script twice → same hash.
+//     honest: same script twice → same hash;
+//   * any key OUT OF THE ATTRACT starts a fresh run, not the demo's mid-run
+//     (#4964: the AI's Harry is underground with the clock burning — joining
+//     him is not starting; every run drops new on screen 0, on the surface).
 //
 // `--mutate` re-plants fourteen load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
@@ -175,6 +178,38 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     const s2 = await page2.evaluate(() => { for (let i = 0; i < 200; i++) window.__game.step({ up: true }); return window.__game.state() })
     r.check('attract mode cannot escape (self-winning demo is a broken demo)', up2 && !s2.escaped && !s2.done, `done=${s2.done}`)
     await page2.close()
+}
+
+{ // #4964 — any key out of the attract starts a FRESH run: the demo leaves
+    // Harry underground with the clock burning, so joining him mid-run is not
+    // starting. Fresh page, drive the attract through the contract (the loop
+    // latch holds it), then a REAL keypress — the human path, not a hook.
+    const page3 = await browser.newPage()
+    await page3.goto(GAME_URL, { waitUntil: 'networkidle' })
+    let up3 = false
+    for (let i = 0; i < 100 && !up3; i++) {
+        try { up3 = await page3.evaluate(() => !!window.__game) } catch { /* booting */ }
+        if (!up3) await sleep(100)
+    }
+    // let the demo play its opening act: the AI drops into the cavern at tick
+    // 1 (#4936) and the clock burns a tick per second of world time.
+    const a = await page3.evaluate(() => { for (let i = 0; i < 150; i++) window.__game.step({}); return window.__game.state() })
+    const premise = up3 && a.tick >= 140 && a.y > 530 && a.timeLeft <= 1198
+    await page3.keyboard.press('Enter')
+    await sleep(50)
+    const s = await page3.evaluate(() => window.__game.state())
+    r.check('#4964 attract premise: the demo leaves Harry underground, clock burning',
+        premise, JSON.stringify({ tick: a.tick, y: a.y, tl: a.timeLeft }))
+    r.check('#4964 any key starts a FRESH run (screen 0, surface y=450, score 2000, lives 3, clock full)',
+        s.screen === 0 && s.y === 450 && s.score === 2000 && s.lives === 3 && s.timeLeft >= 1190 && s.tick < 30 && !s.done,
+        JSON.stringify({ s: s.screen, y: s.y, sc: s.score, lv: s.lives, tl: s.timeLeft, t: s.tick }))
+    // and the started run stays a run: idle Harry plays on the surface, no
+    // teleport back into the cavern theater.
+    const s2 = await page3.evaluate(() => { for (let i = 0; i < 120; i++) window.__game.step({}); return window.__game.state() })
+    r.check('#4964 the started run plays on screen 0 on the surface (no mid-run join)',
+        s2.screen === 0 && s2.y === 450 && s2.score === 2000 && s2.tick >= 120,
+        JSON.stringify({ s: s2.screen, y: s2.y, sc: s2.score, t: s2.tick }))
+    await page3.close()
 }
 
 { // real keypress after the win restarts a clean run (human path, real event)
