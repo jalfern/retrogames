@@ -69,8 +69,23 @@
 //      domain needed one game fix first: feet() now stamps the RENDERED
 //      actor's heading — during replay sim sits frozen in 'over' while the
 //      drawn rider is replaySim.
+//   9. slice 112: the banked replay line + FH4R SEATING. Slice 111's kicker-cam
+//      line ran straight, so frozen-'over' heading ≡ actor heading and a mutant
+//      reverting projectFeet's heading arg survived FH4R (principled-but-
+//      unexercised, STATE slice-112 item 2). The replay leg now banks hard
+//      (≈1.6 rad, ArrowRight) after the grab lands, and FH4R gains a seating
+//      clause: the column half-width must cover the widest rig-endpoint spread
+//      about the board centre +2px, ≥8 pose frames — column and joints are the
+//      same stamp's two views, and the heading fix keeps them aligned (revert
+//      collapses hw 34→8px vs spread ~22 — FH4R reddens ALONE, desk). Second
+//      honest finding: at the kicker cam the replay tint defeats riderish, so
+//      FH4R's colour-leak clauses run vacuous-small there — the endpoints
+//      carry seating. Third: the planned spine-extent nodes (STATE item 1) were
+//      built, measured, and proved inert (Method's band unchanged stubbed vs
+//      live); the Method residual is re-named to the knee/boot tuck cluster
+//      (README slice 112) and the nodes were removed — rule 6.
 //
-// Laws (slice 111 final set): SC1 sample length, FH1 hook sanity (red-proved
+// Laws (slice 112 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
 // point), FH3 shadow-field band (red-proved by masking the shadow away —
 // shareMed hits 0), FH5 ground-domain leak (red-proved by stubbing the
@@ -80,10 +95,11 @@
 // measurability (red-proved slice 109: stub feet().fov and every airborne
 // pair askips), FH4 legislated PER NAMED GRAB where the margin exists (Indy/
 // Nosegrab/Melon, ceiling 20px, authorship wrong-count inside; Method honest
-// INFO — the arch's back sits on the ceiling and the fix is a skinned
-// spine-extent point, named below and in README), FH4R replay-cam
-// coverage+measurability, SC3 zero page errors. FH2 "column runs cold" was retired
-// by its own proof — see its note below; column temperature is INFO.
+// INFO — spine hypothesis closed, residue re-named knee/boot tuck, named below
+// and in README), FH4R replay-cam coverage+measurability+seating (red-proved:
+// stub replayView — slice 111; revert the stamp's actor-heading arg with the
+// banked line — slice 112), SC3 zero page errors. FH2 "column runs cold" was
+// retired by its own proof — see its note below; column temperature is INFO.
 //
 // Advisory by design (rule 6): a measured audit with recorded numbers, run at
 // the desk with `npm run shadowcrawl`. FH3's ceilings are calibrated at the
@@ -107,7 +123,8 @@ if (process.env.SC_DEBUG_G) page.on('console', (m) => console.log('PAGE', m.text
 // reads as zeros, so every law on it goes red honestly, never crashes.
 const emptyBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: -1, airFrames: 0, jumps: 0,
     bsMed: 1e9, bsMax: 0, leakColMed: 0, leakSilMed: -1, leakColRaw: [], leakSilRaw: [], leakSilMax: 0,
-    leakColFrame: { n: 0, cx: -1, cy: -1 }, segDrop: null, silDarkMed: 0, silLightMed: 0, silShareMed: 0 })
+    leakColFrame: { n: 0, cx: -1, cy: -1 }, segDrop: null, silDarkMed: 0, silLightMed: 0, silShareMed: 0,
+    spreadMed: 0, hwPxMed: 0, spreadN: 0 })
 
 // Start a run (real key) and let the rider fall: rAF drives, no contract step.
 await page.keyboard.press('Space')
@@ -171,9 +188,10 @@ const ALIGN_MAX = +(process.env.SC_ALIGN_MAX || 240)
 const DBG = process.env.SC_DEBUG_SEG === '1'
 const DG = process.env.SC_DEBUG_G === '1'
 const RP_T = +(process.env.SC_RP_T || 150)   // slice 111 — kicker-cam leg: live ticks (~2.5 s) from the restored spawn to the pop
+const BANK_T = +(process.env.SC_BANK_T || 38)   // slice 112 — kicker-cam leg: ticks of held steer banking the line after the grab lands (~0.55 s ≈ 1.6 rad)
 const LEGS_SEL = process.env.SC_LEGS || ''             // desk knob: comma-list of grabs to drive (empty = all four)   // slice 111 — kicker-cam leg: live ticks (~2.5 s) from the restored spawn to the pop
 
-const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, LEGS_SEL, SC_DUMP }) => new Promise((resolve) => {
+const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP }) => new Promise((resolve) => {
     // the DEV contract wraps canvas() into frame() (dataURL) — too heavy per
     // frame; the live GL context comes off the page's canvas element instead.
     const c = document.querySelector('canvas')
@@ -259,6 +277,14 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     //     slice 110 — head/hand radii +0.03 m: the dump at the grab pose shows a
     //     2–8px residual exactly at the dome/spike and glove-cuff line, i.e.
     //     inside the generous-body radius the SEGS note already intends.
+    // slice 112 note — the spine-extent segs this slice planned (hip→spineL/R
+    // →chest from skinned torso+head vertex argmaxes) were BUILT and measured at
+    // the desk and proved NOT load-bearing: stubbed, Method's band barely moved
+    // (silMed 15–19px with vs 16–19px live, drop ~75% both ways) — the residual
+    // sits in the knee/boot tuck domain, not the spine line. Rule 6: no code
+    // the harness cannot pin. The OPTIONAL-seg machinery (4th arg + segNames,
+    // skip-don't-kill) stays — it costs nothing and the seat spread below
+    // already reads it.
     const SEGS = [
         ['hip', 'chest', 0.14], ['chest', 'head', 0.11], ['head', 'crown', 0.16],
         ['shL', 'handL', 0.09], ['shR', 'handR', 0.09],
@@ -295,17 +321,22 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         const win = [col.x - (col.hw + 0.35 * pxW), col.x + (col.hw + 0.35 * pxW),
             col.y0 - 0.25 * pxW, col.y1 + 0.10 * pxW]
         const body = window.__grindTest.rigBody()
-        let segs = null
+        let segs = null, segNames = null
         if (body.on && body.pts) {
             segs = []
-            for (const [ka, kb, rr] of SEGS) {
+            segNames = []
+            for (const [ka, kb, rr, opt] of SEGS) {
                 const pa = body.pts[ka], pb = body.pts[kb]
-                if (!pa || !pb) { segs = null; break }
+                if (!pa || !pb) {
+                    if (opt) continue   // slice 112 — optional spine segs: skip, don't kill the body
+                    segs = null; break
+                }
                 const A = n2p(pa), B = n2p(pb)
                 segs.push([A[0], A[1], B[0], B[1], rr * pxW + 2])
+                segNames.push(`${ka}-${kb}`)
             }
         }
-        return { col, segs, win, bodyOn: !!(body.on && segs) }
+        return { col, segs, segNames, win, bodyOn: !!(body.on && segs) }
     }
     const colMaskFn = (m) => colTest(m.col)
     const silMaskFn = (m) => (x, y) => {
@@ -585,7 +616,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     ]
     const newBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: 0, airFrames: 0, jumps: 0,
         bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
-        silDark: [], silLight: [], silShare: [] })
+        silDark: [], silLight: [], silShare: [], spread: [], hwPx: [] })
     const BANKS = {}
     const grabLeg = (spec, done) => {
         const want = spec.want, dir = spec.dir
@@ -698,7 +729,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                         sim: { x: window.__grindTest.state().x, speed: window.__grindTest.state().speed } }
                                 }
                                 if (DBG && G.segDrop) {
-                                    for (let i = 0; i < SEGS.length; i++) {
+                                    for (let i = 0; i < m.segs.length; i++) {
                                         const drop = (x, y) => {
                                             if (colTest(m.col)(x, y)) return true
                                             for (let k = 0; k < m.segs.length; k++) {
@@ -708,7 +739,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                             }
                                             return false
                                         }
-                                        G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] = (G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] || 0) + leakOf(pa, cur, bx, by, drop, m.win, rB, letterPx()).n
+                                        G.segDrop[m.segNames[i]] = (G.segDrop[m.segNames[i]] || 0) + leakOf(pa, cur, bx, by, drop, m.win, rB, letterPx()).n
                                     }
                                 }
                             }
@@ -766,16 +797,34 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
     // actor's heading (game fix, slice 111).
     // ─────────────────────────────────────────────────────────────────────────
     const ROLL = RP_T   // ticks of live roll before the pop (~2.5 s: down the drop-in, on flat plaza)
+    // slice 112 — the BANK + the seating clause. Slice 111's line was straight,
+    // so at every replayed pose frame the frozen-'over' sim heading equalled
+    // the actor heading (both π/2) and a mutant reverting projectFeet's heading
+    // arg survived FH4R — the fix was principled-but-unexercised (STATE
+    // slice-112 item 2). Bank the line HARD (BANK_T ticks ≈ 1.6 rad, ArrowRight)
+    // AFTER the grab lands: pose frames then carry actor heading π/2 while the
+    // frozen sim holds the post-bank one (desk probe: sin 1.00 vs sin 0.03).
+    // Bank alone is NOT enough: the heading enters the column only through its
+    // half-width (an axis-aligned band; a revert just shrinks hw), and the fat
+    // 0.5 m kicker column still covered the drawn rider even collapsed — leak
+    // stayed 0 and the mutant survived. So FH4R gains a SEATING clause: the
+    // column's half-width must cover the widest rig-endpoint projection about
+    // the board centre with ≥2px margin (column and joints are the same
+    // stamp's two views — the heading fix keeps them aligned). Correct
+    // heading: column ~34px vs a thin joint span at the along-line kicker cam
+    // — passes with room. Reverted heading: the banked death heading
+    // collapses the column below the span — FH4R reddens on its own.
     const replayLeg = (done) => {
         const G = newBank()
-        let ticks = 0, arm = -1, armN = 0, jumpTry = 0, stallG = 0, rpFrames = 0, logged66 = false
+        let ticks = 0, arm = -1, armN = 0, bankN = 0, jumpTry = 0, stallG = 0, rpFrames = 0, logged66 = false
         let prevB = null, prevBFov = 0
         const start = () => {
             // slice 111 debug (dg5 trace): press2 is HELD to run-end by design,
             // so Space is still down when an attempt dies in replay — a stuck
             // keysRef bit pins s.aPrev true and swallows every press of the
-            // next attempt. Clear the pad at each attempt boundary.
-            window.__grindTest.release('Space')
+            // next attempt. Clear the pad at each attempt boundary (slice 112:
+            // the bank bit too — a stuck left pins authorship to Nosegrab).
+            window.__grindTest.release('Space'); window.__grindTest.release('ArrowRight')
             const okR = window.__grindTest.restore(SNAP)
             if (DG) dbgLines.push(`RL restore=${okR ? 1 : 0} try=${jumpTry}`)
             ticks = 0; arm = -1; armN = 0; stallG = 0; rpFrames = 0; prevB = null; prevBFov = 0
@@ -785,7 +834,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                 if (DG && arm >= 0 && st.screen !== 'replay') dbgLines.push(`RL ${Math.round(performance.now() - t1)} ${st.screen}/${st.phase} t${ticks} spd${st.speed} air${st.air ? 1 : 0} ${st.airGrab || '-'} vy${Math.round(st.vy * 10) / 10} gr${st.grinding ? 1 : 0}${st.grindName || ''} man${st.manual ? st.manualName : '-'} stall${st.stall ? 1 : 0} inv${st.invuln ? 1 : 0}`)
                 if (st.phase === 'play' && st.speed > 3) ticks++
                 if (st.screen === 'replay') {
-                    if (arm >= 0) { window.__grindTest.release('Space'); arm = -1 }   // the drive is done; do not carry held bits into the replay
+                    if (arm >= 0) { window.__grindTest.release('Space'); window.__grindTest.release('ArrowRight'); arm = -1 }   // the drive is done; do not carry held bits into the replay
                     if (DG && !logged66 && window.__grindTest.snapshot) {
                         logged66 = true
                         const lg = window.__grindTest.snapshot().log
@@ -825,6 +874,17 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                                             dbgLines.push(`LK RP n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) win=[${m.win.map((v) => v.toFixed(0))}]`) }
                                         const s = ratioSum(pa, cur, 0, 0, silMaskFn(m))
                                         G.silDark.push(s.dark); G.silLight.push(s.light); G.silShare.push(s.share)
+                                        // slice 112 — seat spread (see FH4R): the widest
+                                        // rig-endpoint projection about the board centre —
+                                        // game truth through the SAME stamp matrices as the
+                                        // column. (A pixel spread was tried first and died:
+                                        // the replay cam's tint defeats riderish, spread ≡ 0
+                                        // — honest finding: FH4R's colour clauses run
+                                        // vacuous-small at kicker, the endpoints carry it.)
+                                        let spx = 0
+                                        for (const q of m.segs || []) { spx = Math.max(spx, Math.abs(q[0] - m.col.x), Math.abs(q[2] - m.col.x)) }
+                                        G.spread.push(spx); G.hwPx.push(m.col.hw)
+                                        if (DG) dbgLines.push(`SP n=${G.spread.length} spread=${spx.toFixed(0)} hw=${m.col.hw.toFixed(0)} dx=${m.col.x.toFixed(0)}`)
                                     } else if (bs > ALIGN_MAX) G.askip++
                                 }
                                 if (m.bodyOn) G.ok++; else G.bad++
@@ -858,7 +918,8 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                 if (ticks >= ROLL && arm === -1 && !st.air) { window.__grindTest.press('Space'); arm = 0 }
                 else if (arm === 0 && ++armN >= 3) { window.__grindTest.release('Space'); arm = 1 }
                 else if (arm === 1 && st.air && st.vy < 5.5 && st.vy > -6) { window.__grindTest.press('Space'); arm = 2 }
-                else if (arm === 2 && !st.air) { window.__grindTest.teleport({ timeLeft: 0.02 }); arm = 3 }   // land, then end the run: checkEnd → replayWorthy (log ≥120) → startReplay
+                else if (arm === 2 && !st.air) { window.__grindTest.press('ArrowRight'); bankN = 0; arm = 3 }   // slice 112 — land, bank the line right (see BANK_T), then end
+                else if (arm === 3 && ++bankN >= BANK_T) { window.__grindTest.release('ArrowRight'); window.__grindTest.teleport({ timeLeft: 0.02 }); arm = 4 }   // end the run: checkEnd → replayWorthy (log ≥120) → startReplay
                 if (performance.now() - t1 < 15000) requestAnimationFrame(step)
                 else if (G.leakCol.length < NG && jumpTry < 8) { jumpTry++; start() }
                 else { G.jumps = jumpTry + 1; done(G) }
@@ -915,6 +976,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
                     })(),
                     segDrop: b.segDrop ? Object.fromEntries(Object.entries(b.segDrop).map((k) => [k[0], Math.round(k[1] / Math.max(b.airFrames, 1))])) : null,
                     silDarkMed: med(b.silDark), silLightMed: med(b.silLight), silShareMed: med(b.silShare),
+                    spreadMed: med(b.spread), hwPxMed: med(b.hwPx), spreadN: b.spread.length,
                 })
                 const out = {}
                 for (const k of Object.keys(BANKS)) if (BANKS[k]) out[k] = stats(BANKS[k])
@@ -923,7 +985,7 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         })
     }
     requestAnimationFrame(stepA)
-}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, LEGS_SEL, SC_DUMP: process.env.SC_DUMP === '1' })
+}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, BANK_T, LEGS_SEL, SC_DUMP: process.env.SC_DUMP === '1' })
 
 // SC_DUMP=1 → write the annotated grab-pose frame (red = leak outside the
 // column, green = silhouette-only coverage, blue = column) for desk review.
@@ -1027,7 +1089,7 @@ if (res.err) {
     // the silhouette must swallow what the column alone misses. Red-proof for
     // the machinery is slice 110's (stub skinnedTip — Indy's drop falls under
     // 0.5 alone); authorship is red by construction (hold UP and Indy's plain
-    // latches come back wrong-counted — desk-verified this slice).
+    // latches come back wrong-counted — desk-verified slice 111).
     const FH4_MAX = +(process.env.SC_FH4_MAX || 20)
     for (const nm of ['Indy', 'Nosegrab', 'Melon']) {
         const q = res.banks[nm] || emptyBank()
@@ -1041,21 +1103,24 @@ if (res.err) {
             q.leakSilRaw.length >= 8 && q.leakSilMed <= FH4_MAX && dropExp.length >= 4 && dropMed >= 0.5 && q.wrong === 0,
             `silN=${q.leakSilRaw.length} silMed=${q.leakSilMed}px dropMed=${dropMed < 0 ? 'n/a' : Math.round(dropMed * 100) + '%'} exp=${dropExp.length} wrong=${q.wrong} jumps=${q.jumps}`)
     }
-    // Method — honest INFO (slice 108's precedent: measure everything, legislate
-    // only what holds with margin). Desk across 5 runs: leakSil median 17–21px,
-    // drop 65–77%, authoring clean. The named residue: Method is the back-arch
-    // — the drawn shoulders/torso push past the hip→chest→head capsule chain,
-    // whose centre-line cannot follow a curved spine (leak band ~0.2 m over the
-    // upper back, every hop, every seed — pose geometry, not noise). The law
-    // stays ≤20 and Method sits ON it, so legislating it here would be
-    // bending the ceiling, which STATE forbids. Next slice: give projectRigBody
-    // a skinned-bound spine-extent point (the torso's own vertex set, same
-    // trick as slice 110's tips), then Method legislates too.
+    // Method — honest INFO, and slice 112 CLOSES the spine hypothesis. Desk
+    // bands across slices: 17–21px (slice 111, red once at 21), 15–19px
+    // (slice 112, many seeds) — today's band sits under the unbent 20px
+    // ceiling without help, so legislating it would codify luck, not rig.
+    // The named fix was BUILT and falsified: skinned torso+head spine-extent
+    // nodes (screen-space argmax per side of the projected hip→chest line)
+    // moved Method's median not at all (16–19px live vs 15–19px stubbed, drop
+    // ~75% both ways) — the DG LK trace localises the residual to a lower
+    // cluster near the boot tuck (col≈sil frames: pixels outside EVERY capsule,
+    // the folded knee/sole domain), not the spine line. Next named fix: knee
+    // stamps from the leg vertex set (slice-110 tips already cover hands/soles/
+    // crown; knees ride fixed local guesses (0,-0.075,0) that the tuck leaves
+    // far behind).
     const mq = res.banks.Method || emptyBank()
     const mDropExp = []
     for (let i = 0; i < mq.leakSilRaw.length; i++) if (mq.leakColRaw[i] >= 30) mDropExp.push(1 - mq.leakSilRaw[i] / mq.leakColRaw[i])
     const mDropMed = mDropExp.length ? [...mDropExp].sort((a, b) => a - b)[Math.floor(mDropExp.length / 2)] : -1
-    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: arched back pushes past the hip-chest-head chain; fix = skinned spine-extent point (named gap, README 'Rig silhouette')`)
+    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: spine hypothesis closed (nodes built, proved inert); residue named = knee/boot tuck cluster (README slice 112)`)
     console.log(`  INFO  grab-pose leak centroid (median frame): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
     // FH4M — AIR-DOMAIN MEASURABILITY (legislated slice 109): the grab-pose
     // pairs must FIT at cruise-level residual. This is load-bearing for the
@@ -1088,9 +1153,18 @@ if (res.err) {
     // silhouette must swallow ≥50%; where none expose, the column leak itself
     // must stay inside a tight band (desk 0–8px; ceiling 30 = honest margin).
     const rpClean = rpDrop.length >= 4 ? rpDropMed >= 0.5 : rp.leakColMed <= 30
-    r.check(`FH4R replay-cam coverage: replayed-grab pose frames >= 8, askip <= 8, ground residual median <= 30, leakSil <= ${FH4_MAX}px median (n>=8), and limbs-exposed frames drop >= 50% where any exist (else column alone <= 30px)`,
-        rp.ok >= 8 && rp.askip <= 8 && rp.bsMed <= 30 && rp.leakSilRaw.length >= 8 && rp.leakSilMed <= FH4_MAX && rpClean,
-        `n=${rp.ok} bad=${rp.bad} askip=${rp.askip} bsMed=${Number.isFinite(rp.bsMed) ? rp.bsMed.toFixed(0) : '-'} silN=${rp.leakSilRaw.length} silMed=${rp.leakSilMed}px colMed=${rp.leakColMed} exp=${rpDrop.length} dropMed=${rpDropMed < 0 ? 'n/a' : Math.round(rpDropMed * 100) + '%'} jumps=${rp.jumps}`)
+    // slice 112 — SEATING clause (see the BANK note): the column half-width
+    // must cover the widest rig-endpoint projection about the board centre
+    // with ≥2px margin, on ≥8 pose frames. This is what makes the heading
+    // stamp load-bearing — column and joints are the same stamp's two views
+    // of the replayed actor, and the heading fix is what keeps them aligned:
+    // revert projectFeet's actor-heading arg and the banked death heading
+    // collapses the column below the joint span (desk: hw 6px vs span ~S) —
+    // FH4R reddens alone.
+    const rpSeat = rp.spreadN >= 8 && rp.hwPxMed >= rp.spreadMed + 2
+    r.check(`FH4R replay-cam coverage: replayed-grab pose frames >= 8, askip <= 8, ground residual median <= 30, leakSil <= ${FH4_MAX}px median (n>=8), limbs-exposed frames drop >= 50% where any exist (else column alone <= 30px), and column seated (hw >= rig-endpoint spread + 2, n>=8)`,
+        rp.ok >= 8 && rp.askip <= 8 && rp.bsMed <= 30 && rp.leakSilRaw.length >= 8 && rp.leakSilMed <= FH4_MAX && rpClean && rpSeat,
+        `n=${rp.ok} bad=${rp.bad} askip=${rp.askip} bsMed=${Number.isFinite(rp.bsMed) ? rp.bsMed.toFixed(0) : '-'} silN=${rp.leakSilRaw.length} silMed=${rp.leakSilMed}px colMed=${rp.leakColMed} exp=${rpDrop.length} dropMed=${rpDropMed < 0 ? 'n/a' : Math.round(rpDropMed * 100) + '%'} seat=${rp.hwPxMed.toFixed(0)}>=${(rp.spreadMed + 2).toFixed(0)}(n=${rp.spreadN}) jumps=${rp.jumps}`)
     if (DBG && g.segDrop) console.log('  INFO  per-segment removal (mean leak px if segment dropped): ' + JSON.stringify(g.segDrop))
     console.log(`  INFO  grab-pose telemetry under the silhouette (DARK=${DARK}): darkRes=${g.silDarkMed.toFixed(2)} lightRes=${g.silLightMed.toFixed(2)} shareMed=${g.silShareMed.toFixed(4)} — air at grab puts the shadow further below the board, so the share runs below the cruise field (INFO)`)
 }
