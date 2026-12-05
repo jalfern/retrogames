@@ -1525,6 +1525,9 @@ const GrindCityGame = () => {
 
         const startReplay = () => {
             replaySim = makeGame(sim.seed, sim.mode)
+            // slice 115 — fresh lean carrier for the replayed line (dh starts
+            // at the recorded spawn, not at the live run's last heading).
+            delete carveBuf.carv; visCarve = 0
             replaySim.phase = 'play'
             applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
@@ -1634,6 +1637,10 @@ const GrindCityGame = () => {
                 replayAcc -= 1
                 step(replaySim, unpackIn(inputLog[replayIdx++]))
                 replaySim.events.length = 0
+                // slice 115 — the replay leans too: the channel rides recorded
+                // sim ticks (same law, own clock zero), never a frozen tilt from
+                // the live run's last frame.
+                visCarve = carveLean(carveBuf, replaySim, replaySim.tick / 60, carveGate(replaySim))
             }
             if (replayIdx >= inputLog.length) finishOver()
         }

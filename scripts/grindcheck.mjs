@@ -12519,8 +12519,10 @@ const WORDS62 = {
     }
     {
         const cab115 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        ok('#3941 slice 115 the wire: simTick steps the lean ONCE through carveLean(carveBuf, sim, tick/60, carveGate(sim)) — world clock, after step(); the render call forwards visCarve beside visSquash/visPush; the ghost call keeps its byte-exact 3-arg silence (the rival rides upright — an honest gap named in the README); both exposed states carry carve; the waiting line carries visCarve + the carrier heading across resume',
+        ok('#3941 slice 115 the wire: simTick steps the lean ONCE through carveLean(carveBuf, sim, tick/60, carveGate(sim)) — world clock, after step(); stepReplay rides the SAME law on the recorded line (fresh carrier at replay start — never a frozen tilt from the live run); the render call forwards visCarve beside visSquash/visPush; the ghost call keeps its byte-exact 3-arg silence (the rival rides upright — an honest gap named in the README); both exposed states carry carve; the waiting line carries visCarve + the carrier heading across resume',
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
+            && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
+            && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
             && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
