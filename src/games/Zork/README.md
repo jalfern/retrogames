@@ -87,9 +87,14 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 
 - The chime's GAIN route is proven on zork1.z3 only. The trilogy law and the
   signed-status fold are pinned on zork2.z3 by its real −10 death penalty
-  (#4905), but no positive-score route is pinned for zork2/zork3: a fuzz of
-  the shipped zork3.z3 shows its first objective (entering the Land of
-  Shadow) moves 0→1, but no short deterministic route to it is known, and
+  (#4905), but no positive-score route is pinned for zork2/zork3. #4911's
+  route hunt (2026-12-05) made the Land of Shadow reachable on a known
+  deterministic line — `TAKE LAMP, TURN ON LAMP, S, S, SW` (Endless Stair →
+  Junction → Creepy Crawl → Land of Shadow; the west entry `… SW, SE, W`
+  via the Foggy Room reaches it too) — but the score stays 0 on entering
+  from BOTH sides, and waiting there never triggers the "quiet footsteps"
+  event; the fuzz's 0→1 attributed to that entrance does not reproduce, so
+  the +1 lives in a deeper random-walk event and its route is still unknown.
   zork2's first positive route is unpinned as well.
 - No other story audio beyond the three #4889 laws: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
