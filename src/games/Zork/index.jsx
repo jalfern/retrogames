@@ -12,6 +12,8 @@ import { TranscriptSensor } from './sensors/transcript'
 import { effectiveArm, armsForGame, setArm as selectArm, getArm } from '../../ai/arms'
 import { isWatchKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import WatchButton, { WatchToast } from '../../components/WatchButton'
+import { audioController } from '../../utils/AudioController'
+import { createScoreDing, logScoreDing, scoreSfxLog } from './scoreDing'
 
 // Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
 // when amber P3 monochrome tubes were the desk standard — so the final chapter
@@ -43,6 +45,17 @@ const PHOSPHORS = {
     errorStyle: { color: '#0a0600', background: '#ffb61a' },
     loadErrorStyle: { color: '#0a0600', background: '#ffb61a' },
   },
+}
+
+// #4886: the Infocom `ding!`. A bell is three voices at runtime — the bright
+// strike (E6), its fifth shimmer (B6) a breath behind, and the body (E5)
+// ringing underneath. Same house rule as every other sound here: synthesized,
+// no assets, and the AudioContext is already unlocked by the keystrokes that
+// play the game (App.jsx).
+function playScoreChime() {
+  audioController.playTone(659.25, 0.28, 'sine', 0.05)
+  audioController.playTone(1318.51, 0.12, 'triangle', 0.09)
+  audioController.playTone(1975.5, 0.16, 'triangle', 0.07, 0.012)
 }
 
 function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
@@ -79,6 +92,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
 
   const vmRef = useRef(null)
   const inputResolverRef = useRef(null)
+  const dingRef = useRef(createScoreDing()) // #4886 — the chime's anchor lives here
   const historyRef = useRef([])
   const historyIndexRef = useRef(-1)
   const outputRef = useRef(null)
@@ -202,6 +216,15 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
                 text: hintLine(route),
               }])
             }
+            // #4886 — the Infocom chime, decided at the PROMPT boundary.
+            // v3_status has just repainted the band with the score the story
+            // earned on this turn; the original interpreter diffed the same
+            // variables and dinged exactly here. The band must not be diffed
+            // per emit (partial digits) — see scoreDing.js.
+            if (dingRef.current.prompt(statusRef.current)) {
+              playScoreChime()
+              logScoreDing()
+            }
             inputResolverRef.current = callback
             setInputEnabled(true)
           },
@@ -257,6 +280,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   // the AI cannot pass a test the player's own input path would fail.
   const sendCommand = useCallback((command) => {
     const text = String(command ?? '')
+    // #4886: a typed RESTART/RESTORE un-anchors the chime — the score that
+    // repaints next arrives from memory or a fresh machine, and chiming for a
+    // reload would credit the player for points they did not just earn.
+    if (/^\s*(restart|restore)\b/i.test(text)) dingRef.current.invalidate()
     setInputValue('')
     setInputEnabled(false)
 
@@ -601,6 +628,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       aiCommits: () => (brainRef.current ? (brainRef.current.commits || []).slice(-14) : []),
       // #1637 WATCH: watchcheck drives the Y key and grades the same exchanges.
       watching: () => !!loopRef.current?.running,
+      // #4886: the score chime — every ding in order, the band it was scored
+      // from, and the law's current anchor (score/turns it already credited).
+      scoreDing: () => ({ log: scoreSfxLog.slice(), lastBand: statusRef.current, anchor: dingRef.current.peek() }),
       probe: () => api.state(),
       watchSfx: watchSfxLog,
     }
