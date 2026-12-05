@@ -96,6 +96,7 @@ const PitfallGame = () => {
             onLadder: false,
             vine: null,
             rideOn: null, // the croc Harry is riding across the river (#4915)
+            paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
             vineCooldown: 0,
             knockbackCooldown: 0,
             deathTimer: 0,
@@ -115,7 +116,7 @@ const PitfallGame = () => {
             player.rideOn = null
             if (roomType === 'croc_pit') {
                 activeObjects.forEach(o => {
-                    if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false }
+                    if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
                 })
             }
             score = Math.max(0, score - penalty)
@@ -439,12 +440,30 @@ const PitfallGame = () => {
                 "vvvvvvvvvv",
                 " vvvvvvvv "
             ],
-            croc_closed: [
-                "  dddddddddddddd",
-                " dyddddddddddddyd",
-                " ddddddddddddddd ",
-                "  ddddddddddddd  ",
-                "   ddddddddddd   "
+            // #4927 — the gang reads as individuals, not a row of clones: three
+            // original lengths (short/mid/long), each with its own ridge run,
+            // eye and mouth line. All drawn from the era's dark greens ($D0/$D2)
+            // with one bright eye pixel — never a traced sprite.
+            croc_s: [
+                "    dddd      ",
+                "  ddttttdd    ",
+                " ddeeeeeedyd  ",
+                " dbbbbbbbbbd  ",
+                "  dd      dd  "
+            ],
+            croc_m: [
+                "    ddddddd     ",
+                "  ddtttttttdd   ",
+                " ddeeeeeeeeddy  ",
+                " dbbbbbbbbbbbd  ",
+                "  dd       dd   "
+            ],
+            croc_l: [
+                "     dddddddd       ",
+                "  ddttttttttttdd    ",
+                " dddeeeeeeeeeeeddy  ",
+                " dddeeeeeeeeeeeebd  ",
+                "  dd           dd   "
             ],
             // #4915 — the river poses. Swim: waist-deep, arms alternating the
             // stroke; ride: the standing-balance pose on a surfaced croc's back.
@@ -573,12 +592,23 @@ const PitfallGame = () => {
             const crocs = []
             for (let i = 0; i < count; i++) {
                 const phase = Math.round((i * 180) / count) % 180
+                // #4927 — per-index identity: the gang rotates through the three
+                // silhouettes and each back bobs on its own amplitude/speed, so a
+                // crowded river reads as individuals. Wide (>=280px) rivers carry
+                // bigger, slower backs — mass you can see from the bank.
+                const variant = (i + index) % 3
+                const big = width >= 280
                 crocs.push({
                     type: 'croc',
                     x: count > 1 ? Math.round(left + 28 + i * step) : 400,
                     mouthTimer: phase, spawnPhase: phase,
                     sinking: phase >= CROC_SINKING && phase < CROC_SUNK,
                     submerged: phase >= CROC_SUNK,
+                    variant,
+                    scale: big ? 4 : 3,
+                    bobAmp: 1 + ((i * 7 + index) % 3) * 0.75,
+                    bobSpd: (big ? 0.055 : 0.08) + (i % 2) * 0.012,
+                    squash: 0,
                 })
             }
             return { left, right, width, crocs }
@@ -929,11 +959,13 @@ const PitfallGame = () => {
 
             // --- PRE-PASS: Update timers ---
             if (player.knockbackCooldown > 0) player.knockbackCooldown--
+            if (player.paddleT > 0) player.paddleT--
             activeObjects.forEach(obj => {
                 if (obj.type === 'croc') {
                     obj.mouthTimer = (obj.mouthTimer + 1) % 180
                     obj.sinking = obj.mouthTimer >= CROC_SINKING && obj.mouthTimer < CROC_SUNK
                     obj.submerged = obj.mouthTimer >= CROC_SUNK
+                    if (obj.squash > 0) obj.squash--
                 }
                 if (obj.type === 'scorpion' && obj.underground) {
                     obj.x += obj.vx
@@ -988,6 +1020,7 @@ const PitfallGame = () => {
                     player.state = 'ride'
                     player.rideOn = verdict.mount
                     player.onGround = true
+                    verdict.mount.squash = 10 // #4927 — the back takes the weight: a squash on boarding
                     audioController.playTone(240, 0.08, 'square') // hauling out onto the back
                 } else if (verdict.fatal) {
                     killPlayer(100) // pulled down beside a sunk croc
@@ -1007,6 +1040,14 @@ const PitfallGame = () => {
                 }
             }
 
+            // #4927 — the river is never silent: a soft lapping bed runs under
+            // Harry while he is in the water, deeper and fuller on the wide
+            // rivers, lighter on the narrow streams.
+            if (player.state === 'swim' || player.state === 'ride') {
+                const deep = Math.min(1, Math.max(0, (river.width - 160) / 160))
+                if (gameTime % 26 === 0) audioController.playFilteredNoise(0.4, 0.03 + deep * 0.02, 400 - deep * 150)
+            }
+
             // --- PLAYER MOVEMENT ---
             if (player.vineCooldown > 0) player.vineCooldown--
 
@@ -1022,10 +1063,13 @@ const PitfallGame = () => {
             const inWater = player.state === 'swim' || player.state === 'ride'
             if (keys.Space && player.state !== 'climb' &&
                 ((player.onGround && player.y <= GROUND_Y) || inWater)) {
+                const wasRide = player.state === 'ride'
                 player.vy = player.state === 'swim' ? JUMP_FORCE * 0.85 : JUMP_FORCE
                 player.onGround = false
                 player.rideOn = null
                 player.state = 'jump'
+                // #4927 — paddle-off: the strokes that sell leaving a back
+                if (wasRide) player.paddleT = 16
                 audioController.playTone(200, 0.1, 'square')
             }
 
@@ -1072,6 +1116,7 @@ const PitfallGame = () => {
                                 player.x = verdict.mount.x
                                 player.y = GROUND_Y; player.vy = 0; player.onGround = true
                                 player.state = 'ride'; player.rideOn = verdict.mount
+                                verdict.mount.squash = 10 // #4927 — weight lands: the back squashes
                                 audioController.playTone(240, 0.08, 'square')
                                 handled = true
                             } else if (verdict.fatal) {
@@ -1083,7 +1128,12 @@ const PitfallGame = () => {
                             player.rideOn = null
                             player.vy = 0
                             player.onGround = false
-                            audioController.playNoise(0.18, 0.25) // the splash of going in
+                            // #4927 — the splash has a depth: the wide rivers
+                            // take a fuller, lower entry; the streams a quicker,
+                            // brighter one.
+                            const deep = Math.min(1, Math.max(0, (river.width - 160) / 160))
+                            audioController.playNoise(0.12 + deep * 0.14, 0.2 + deep * 0.12)
+                            if (deep > 0.4) audioController.playFilteredNoise(0.3, 0.1 + deep * 0.08, 320 - deep * 120, 0.03)
                         }
                     } else if (player.y >= GROUND_Y && player.onGround) {
                         // Falling into pit — drop to underground
@@ -1591,7 +1641,12 @@ const PitfallGame = () => {
                 // Draw pit with rounded elliptical opening
                 const drawPit = (cx, w) => {
                     const rx = w / 2
-                    const ry = Math.round(w * 0.15)
+                    // #4927 — the lip reads the river: narrow streams get a
+                    // tighter rim (a stream, not a bathtub); wide rivers keep a
+                    // rounder basin lip; non-croc pits keep the old dome.
+                    const ry = Math.round(w * (roomType === 'croc_pit'
+                        ? (w <= 200 ? 0.09 : 0.12)
+                        : 0.15))
                     const topY = 352
                     ctx.fillStyle = holeColor
                     // Elliptical opening at top
@@ -1612,11 +1667,22 @@ const PitfallGame = () => {
                     // #4921 — croc screens draw their own river, bank to bank.
                     drawPit(400, isCrocWater ? river.width : 200)
                     if (isCrocWater) {
-                        // Water wave shimmer
+                        // #4927 — water wave shimmer: streams shimmer fast and
+                        // fine; wide rivers roll slow and broad over a deep band.
+                        const narrow = river.width <= 200
                         ctx.fillStyle = '#4A7CA8'
-                        for (let wx = river.left + 10; wx < river.right - 10; wx += 18) {
-                            const wy = 400 + Math.sin((wx + gameTime * 2) * 0.08) * 3
-                            ctx.fillRect(wx, wy, 12, 2)
+                        for (let wx = river.left + 8; wx < river.right - 8; wx += narrow ? 10 : 18) {
+                            const wy = 400 + Math.sin((wx + gameTime * (narrow ? 3 : 2)) * (narrow ? 0.14 : 0.08)) * (narrow ? 2 : 3)
+                            ctx.fillRect(wx, wy, narrow ? 7 : 12, 2)
+                        }
+                        if (!narrow) {
+                            ctx.fillStyle = '#2C5878'
+                            ctx.fillRect(river.left, 436, river.width, 34)
+                            ctx.fillStyle = '#42709C'
+                            for (let wx = river.left + 16; wx < river.right - 16; wx += 26) {
+                                const wy = 424 + Math.sin((wx + gameTime) * 0.05) * 2
+                                ctx.fillRect(wx, wy, 14, 2)
+                            }
                         }
                     }
                 } else if (holePattern === 'triple') {
@@ -1690,12 +1756,28 @@ const PitfallGame = () => {
                         ctx.ellipse(obj.x, WATER_Y - 14, 34 + wob, 7, 0, 0, Math.PI * 2)
                         ctx.stroke()
                     } else {
+                        // #4927 — each back bobs on its own amplitude and speed;
+                        // the sink slide keeps a wobble so it reads as struggle,
+                        // not a conveyor. Wide rivers carry scale-4 backs.
                         const sink = obj.sinking
                             ? Math.round(((obj.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * 16)
-                            : Math.round(Math.sin(gameTime * 0.08 + obj.spawnPhase) * 1.5)
+                                + Math.round(Math.sin(gameTime * 0.2 + obj.spawnPhase) * 1.5)
+                            : Math.round(Math.sin(gameTime * (obj.bobSpd || 0.08) + obj.spawnPhase) * (obj.bobAmp || 1.5))
+                        const key = obj.variant === 0 ? 'croc_s' : obj.variant === 1 ? 'croc_m' : 'croc_l'
+                        const sc = obj.scale || 3
+                        const cols = SPRITES[key][0].length
+                        ctx.save()
+                        if (obj.squash > 0) {
+                            // the boarding squash: flatten about the waterline
+                            const cy = GROUND_Y - 4 + sink + (SPRITES[key].length * sc) / 2
+                            ctx.translate(obj.x, cy)
+                            ctx.scale(1.12, 0.78)
+                            ctx.translate(-obj.x, -cy)
+                        }
                         // back rides flush with the waterline — a rider's feet
                         // (GROUND_Y) stand ON it, not through it
-                        drawSprite(ctx, 'croc_closed', obj.x - 27, GROUND_Y - 4 + sink, 3)
+                        drawSprite(ctx, key, obj.x - (cols * sc) / 2, GROUND_Y - 4 + sink, sc)
+                        ctx.restore()
                     }
                 }
                 if (obj.type === 'vine') {
@@ -1757,6 +1839,18 @@ const PitfallGame = () => {
                     drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42, 3, false)
                 } else {
                     drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
+                }
+                if (player.state === 'jump' && player.paddleT > 0) {
+                    // #4927 — paddle-off strokes trailing the hop off a back
+                    const k = player.paddleT / 16
+                    ctx.strokeStyle = '#4A7CA8'
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.arc(player.x - 18, player.y - 34, 8 + (1 - k) * 6, Math.PI * 0.6, Math.PI * 1.5)
+                    ctx.stroke()
+                    ctx.beginPath()
+                    ctx.arc(player.x + 18, player.y - 34, 8 + (1 - k) * 6, Math.PI * 1.5, Math.PI * 0.4, true)
+                    ctx.stroke()
                 }
             }
 
@@ -1902,6 +1996,12 @@ const PitfallGame = () => {
             riding: player.state === 'ride',
             crocPhases: activeObjects.filter(o => o.type === 'croc').map(o => o.mouthTimer),
             crocXs: activeObjects.filter(o => o.type === 'croc').map(o => o.x),
+            // #4927 — the gang's identity law and the river's weight cues, so
+            // gates can audit variety, boarding squash and paddle-off.
+            crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
+            crocScales: activeObjects.filter(o => o.type === 'croc').map(o => o.scale),
+            crocSquash: activeObjects.filter(o => o.type === 'croc').map(o => o.squash | 0),
+            paddling: player.paddleT > 0,
             // #4921 — this screen's river, so gates can test the layout law
             // instead of hardcoding the old uniform 200px pool.
             pool: roomType === 'croc_pit' ? { left: river.left, right: river.right, width: river.width } : null,
