@@ -1023,6 +1023,118 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     await sleep(100)
 }
 
+// ------------------------------------------------- #4985 the vine's law ----
+// The late-release law: let go near the bottom of the arc and the swing
+// carries you; let go PAST it — the vine pulling back against your travel —
+// and the grip slips into a tumble, a face-first landing, and half a second
+// of dizziness that takes no input. Pinned behaviorally (the pendulum phase
+// is exposed, so the release is timed off the law, not off tick counts) and
+// off the source (threshold, reach, both landing floors, the demo's window).
+{
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const out = []
+        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
+        const S = () => g.state()
+        const late = (s) => {
+            if (s.vineAngle == null) return false
+            const dir = Math.sign(s.vineVAngle) || Math.sign(s.vineAngle) || 1
+            return Math.sin(s.vineAngle) * dir > 0.19
+        }
+        const wait = (pred, budget, pad = {}) => {
+            for (let t = 0; t < budget; t++) {
+                g.step(pad)
+                const s = S()
+                if (s.pstate === 'dead') return { dead: true, t, s }
+                if (pred(s)) return { done: true, t, s }
+            }
+            return { done: false, t: budget, s: S() }
+        }
+        const fresh = () => { g.reset(0); T.warpScreen(2); T.warpTo(400) }
+        // Grab: stand under the vine in the tar-safe window (tick%300 < 50
+        // keeps the swell under 0.45 through the jump), jump when the tip is
+        // coming home to the bottom of its arc.
+        const grab = () => {
+            for (let attempt = 0; attempt < 30; attempt++) {
+                const r = wait(s => (s.tick % 300) < 50 && s.tarPhase <= 0.45 &&
+                    s.vineAngle != null && Math.abs(s.vineAngle) > 0.08 && Math.abs(s.vineAngle) < 0.3 &&
+                    s.vineAngle * s.vineVAngle < 0, 400)
+                if (!r.done) { fresh(); continue }
+                if (r.dead) { fresh(); continue }
+                g.step({ a: true })
+                g.step({})
+                const r2 = wait(s => s.pstate === 'swing', 35)
+                if (r2.done) return r2.s
+                fresh()
+            }
+            return null
+        }
+
+        fresh()
+        // A — the reach and the clean release
+        const sA = grab()
+        ok('#4985 the vine is grabbable from a standing jump (the 280px tip bottoms out in reach)', !!sA, sA ? '' : 'never grabbed')
+        if (sA) {
+            ok('#4985 the grab pays the swing its 100', sA.score >= 2100, `score=${sA.score}`)
+            const rel = wait(s => s.pstate !== 'swing', 3, { a: true })
+            ok('#4985 a release near the bottom of the arc is clean — it stays a jump',
+                rel.s.pstate === 'jump', `got ${rel.s.pstate}`)
+        }
+
+        // B — the late release, the tumble, the dizzy, the stand-up
+        fresh()
+        const sB = grab()
+        ok('#4985 the vine can be taken a second time (the law does not spend itself)', !!sB, sB ? '' : 'never grabbed')
+        if (sB) {
+            const w = wait(late, 140)
+            ok('#4985 the late phase comes round (the swing does not stall)', w.done && !w.dead, `done=${w.done} dead=${w.dead}`)
+            if (w.done) {
+                const rel = wait(s => s.pstate !== 'swing', 3, { a: true })
+                ok('#4985 a release past the arc\'s bottom slips — the grip gives a spin',
+                    rel.s.pstate === 'spin', `got ${rel.s.pstate}`)
+                const tum = wait(s => s.spinT > 3, 6)
+                ok('#4985 the tumble turns (spinT counts)', tum.s.spinT > 3, `spinT=${tum.s.spinT}`)
+                const land = wait(s => s.pstate === 'stun' || s.pstate === 'dead', 90)
+                ok('#4985 the spin lands on its feet of nobody — face first into a stun',
+                    land.s.pstate === 'stun', `got ${land.s.pstate}`)
+                if (land.s.pstate === 'stun') {
+                    ok('#4985 the dizzy starts at half a second and counts down',
+                        land.s.stunT > 0 && land.s.stunT <= 30, `stunT=${land.s.stunT}`)
+                    const x0 = land.s.x
+                    const lock = wait(s => false, 10, { left: true, a: true })
+                    ok('#4985 the dizzy takes no input — no steering, no hop',
+                        lock.s.pstate === 'stun', `got ${lock.s.pstate}`)
+                    ok('#4985 the dizzy holds its ground', lock.s.x === x0, `${x0} → ${lock.s.x}`)
+                    const rec = wait(s => s.pstate === 'idle', 40)
+                    ok('#4985 the dizzy lifts and Harry stands', rec.done && rec.s.pstate === 'idle', `got ${rec.s.pstate}`)
+                }
+            }
+        }
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // The source side of the law: the threshold, the reach, both landing
+    // floors, the stun's clock, and the demo's own release window (the old
+    // `angle < -0.2 && x > 450` could never be true at once — x IS the tip's
+    // x — and now that the vine is grabbable the reel would hang on it).
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#4985 the release law reads the pendulum off the 0.19 threshold',
+        src.includes('const late = Math.sin(v.angle) * dir > 0.19'))
+    r.check('#4985 the vine hangs to grab height (280px, tip bottoms at y=360)',
+        src.includes('length: 280, angle: Math.PI / 4'))
+    r.check('#4985 both floors take the tumble (surface and cave call spinLand)',
+        (src.match(/=== 'spin'\) spinLand\(\)/g) || []).length === 2)
+    r.check('#4985 the dizzy counts itself out (stunT drains to standing)',
+        src.includes("if (player.state === 'stun' && --player.stunT <= 0) {"))
+    r.check('#4985 spin and stun sit outside the input and jump gates',
+        src.includes("player.state !== 'spin' && player.state !== 'stun') {") &&
+        src.includes("player.state !== 'spin' && player.state !== 'stun' && // #4985"))
+    r.check('#4985 the demo releases in the clean window, never the dead branch',
+        src.includes('v.angle > -0.12 && v.angle < 0.06 && v.vAngle > 0.008') &&
+        !src.includes('player.vine.angle < -0.2 && player.x > 450'))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -1094,6 +1206,26 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const ease = q * q',
             'const ease = 1'],
+        ['#4985 the late window never comes: every release is clean again',
+            GAME_FILE,
+            'const late = Math.sin(v.angle) * dir > 0.19',
+            'const late = Math.sin(v.angle) * dir > 99'],
+        ['#4985 the dizzy leaks steering: the stun gate forgot it takes no input',
+            GAME_FILE,
+            "player.state !== 'spin' && player.state !== 'stun') {",
+            "player.state !== 'spin') {"],
+        ['#4985 the dizzy never lifts: the stand-up clock runs to minus forever',
+            GAME_FILE,
+            '--player.stunT <= 0',
+            '--player.stunT <= -9999'],
+        ['#4985 the vine hangs out of reach again: 170px, tip 123px above the apex',
+            GAME_FILE,
+            'length: 280, angle: Math.PI / 4',
+            'length: 170, angle: Math.PI / 4'],
+        ['#4985 the spin never lands: the cave floor forgets the tumble',
+            GAME_FILE,
+            "if (player.state === 'spin') spinLand() // #4985 — the cave floor takes the tumble too\n                    else player.state = player.vx !== 0 ? 'run' : 'idle'",
+            "player.state = player.vx !== 0 ? 'run' : 'idle'"],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
