@@ -571,6 +571,18 @@ r.check('#4961: one breath — short bright inhale, growl between, long dull exh
 // and the dropped axe, never a living-troll line, so the presence gate needs no
 // corpse exclusion on this ROM (proved, not assumed: every post-kill prompt
 // below must be gate-free AND law-silent).
+//
+// Red proofs (verified per mutant against the final schedule, 2026-12-05):
+//   • hum-in-band (chest hum back to 51.91) → the register-split pin falls alone;
+//   • curl-submerged (growl back to 61.74→41.2) → split + phone-carrier fall,
+//     the direction pair stands (it reads the rasps, not the curl's pitch);
+//   • direction-swap (inhale long+dull, exhale short+bright) → the one-breath
+//     pin falls alone;
+//   • gate-dead (the also clause skipped) → the #4954 presence pair AND both
+//     corpse pins fall (4 total) — the breath answers over the corpse room,
+//     exactly the lie the gate exists to prevent. The leave-prompt is fed to
+//     the law instance so the anchor truly clears: without that, re-entry
+//     silence rides the anchor and the mutant walks free (caught here).
 const YOU_DIE = /you have died|you are dead|removes your head|game over/i
 const TROLL_DIES = /dead troll|troll[^.!|]*\b(dead|lifeless|expires|dies)\b/i
 const SWORD_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'take sword', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']
@@ -601,7 +613,8 @@ outer: for (let tries = 0; tries < 16 && Date.now() - tclock < 75000; tries++) {
       killFired = rd.prompt(rp, tc.st.bands[tc.st.bands.length - 1] || '')
       corpseLook = await sendCap(tc.st, tc.vm, 'look')
       corpseFired = rd.prompt(corpseLook, tc.st.bands[tc.st.bands.length - 1] || '')
-      await sendCap(tc.st, tc.vm, 's') // back to the Cellar
+      const cellarRp = await sendCap(tc.st, tc.vm, 's') // leave: the Cellar band clears the troll anchor
+      rd.prompt(cellarRp, tc.st.bands[tc.st.bands.length - 1] || '')
       reentry = await sendCap(tc.st, tc.vm, 'n') // a NEW arrival at the corpse room
       reentryBand = tc.st.bands[tc.st.bands.length - 1] || ''
       reentryFired = rd.prompt(reentry, reentryBand)
