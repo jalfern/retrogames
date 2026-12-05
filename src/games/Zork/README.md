@@ -53,7 +53,7 @@ ONE emit choke point, so screen, law and checks all read the same number.
 
 The chime answered a NUMBER; `storySfx.js` answers the story's own PROSE at the
 same prompt boundary — and since #4933, its ROOMS too (the room column of the
-same band). Five laws, each proven against the shipped ROM:
+same band). Six laws, each proven against the shipped ROM:
 
 - `hollow` (transient) — "A hollow voice says 'Fool.'": an open hollow fifth,
   slow and breathy. Answers every time the story says it (plugh twice, twice).
@@ -85,8 +85,20 @@ same band). Five laws, each proven against the shipped ROM:
   arrival. Red proofs: dead the room pattern → the drop pin loses drip alone
   and the return pin falls; steady laws fire every time → the two cellar
   silence pins fall alone.
+- `shadow` (steady, ROOM-keyed, #4941) — Land of Shadow, the nemesis lands of
+  ZORK III: a floor-level sub-bass hum, a breathless noise over it and a faint
+  thin whistle sinking away — the hush of a land that heard you arrive. The
+  room is the trilogy's score-mystery room (its first +1 rides the random
+  figure-appearance event — see Honest gaps), so the law answers the ROOM
+  column, not the prose: `take lamp, turn on lamp, s, w, sw` — five commands
+  from the first prompt — arrives into the hush, looks and steps across the
+  shadow's ends stay silent while it holds, and another room's band clears the
+  anchor so return is a new arrival. Red proofs: dead the room pattern → the
+  arrival pin falls alone; steady laws fire every time → both hold pins fall
+  (with the dark-look and cellar siblings); no invalidate → the restart pin
+  falls with the others.
 
-A typed `restart`/`restore` re-anchors all five laws (the chime's belt-and-braces):
+A typed `restart`/`restore` re-anchors all six laws (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
 Red proofs: dead the grue signature → the drop pin falls alone; steady laws
 fire every time → the two dark-look pins fall alone; hollow marked steady →
@@ -99,7 +111,7 @@ white arrival pins fall.
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law (86 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law (92 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -109,22 +121,28 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 
 ## Honest gaps
 
-- The chime's GAIN route is proven on zork1.z3 only. The trilogy law and the
-  signed-status fold are pinned on zork2.z3 by its real −10 death penalty
-  (#4905), but no positive-score route is pinned for zork2/zork3. #4911's
-  route hunt (2026-12-05) made the Land of Shadow reachable on a known
-  deterministic line — `TAKE LAMP, TURN ON LAMP, S, S, SW` (Endless Stair →
-  Junction → Creepy Crawl → Land of Shadow; the west entry `… SW, SE, W`
-  via the Foggy Room reaches it too) — but the score stays 0 on entering
-  from BOTH sides, and waiting there never triggers the "quiet footsteps"
-  event; the fuzz's 0→1 attributed to that entrance does not reproduce, so
-  the +1 lives in a deeper random-walk event and its route is still unknown.
-  zork2's first positive route is unpinned as well.
-- No other story audio beyond the five laws above: the troll's breathing, the
+- The chime's GAIN route is proven on zork1.z3 only — and slot-b's probes
+  (2026-12-05) say that is the ROM's truth, not an unfinished route hunt: on
+  the shipped zork3.z3 the first positive point rides the FIGURE-APPEARANCE
+  event at Land of Shadow ("Through the shadows, a cloaked and hooded figure
+  appears…") and is stochastic per visit — three seeded lamp-first walks earn
+  the +1 at that room, while the identical short arrival (`take lamp, turn on
+  lamp, s, w, sw` — five commands, every boot, pinned by #4941) comes in
+  silent. The old fuzz log's routes were walk fragments (replayed from boot
+  they start mid-walk and wander nowhere), which explains its
+  "does not reproduce". zork2.z3 carries no positive event in 4 seeds × 420
+  lamp-first steps — only its −10 death penalties (#4905). What #4941 did
+  pin: the deterministic five-command route to Land of Shadow and a steady
+  hush law on its room column; when the figure does show, the #4886 GAIN law
+  rings any point as it always has — the sequels' first bell is as provable
+  as a random event gets. Pinning the +1 itself needs the figure to be
+  deterministic; it is not.
+- No other story audio beyond the six laws above: the troll's breathing, the
   leaky torch, the thief's club — routes to those moments are not pinned yet,
   so their laws are unwritten. The room-law machinery landed with the cellar
-  drip (#4933 — room-keyed steady laws on the band's room column); the
-  battery room's hum rides the same shape, but the Battery Room is NOT
+  drip (#4933 — room-keyed steady laws on the band's room column) and has
+  since claimed Land of Shadow for ZORK III (#4941); the battery room's hum
+  rides the same shape, but the Battery Room is NOT
   reachable from the ZORK III opening: lamp-first seeded random walks (300
   steps × 3 seeds, 2026-12-05) cover Endless Stair → Junction → Creepy Crawl
   → Foggy Room → Land of Shadow and the lake/cliff west, and the Battery Room
