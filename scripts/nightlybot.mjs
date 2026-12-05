@@ -114,6 +114,7 @@ export const GAMES = [
     { id: 'tidal-rush', path: '/tidal-rush' }, // #3104 — same miss (#1525)
     { id: 'grind-city', path: '/grind-city' }, // #3106 — same miss (#1525)
     { id: 'skyward', path: '/skyward' }, // #3105 — same miss (#1525)
+    { id: 'pitfall', path: '/pitfall' }, // #4894 grew contractGames; the soak roster missed it — nightly run 47536631036 reddened main (#1525 law: never grow one list without the other)
 ]
 const CAP = 9000
 
