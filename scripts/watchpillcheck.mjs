@@ -81,9 +81,17 @@ rep.check('pin: banner at its 50-char length overflows a 360px viewport unwrappe
 
 // ---- per-game pill + toast ----------------------------------------------------
 // style literal → rem offset + required inset var.
+// #4836: the rail-aware HUD passes (#4822 Excitebike, #4827 MissileBattle) pad
+// viewport pins by a RUNTIME rail offset, rendered as a template literal —
+// `right: \`calc(0.75rem + var(--sar, 0px) + ${rail}px)\``. The interpolated
+// term is always ≥ 0 (railPad / letterbox ox are non-negative), so the pinned
+// base rem stays the CONSERVATIVE lower bound at every collision edge below:
+// pills are never closer to PAUSE/the viewport than this model says. The inset
+// var is demanded in both quote styles — a mutant dropping --sat/--sar still
+// lands in the failed branch, the law keeps its teeth (#1663's lesson).
 const OFF = (s, key) => {
-    const m = s.match(new RegExp(`${key}: 'calc\\(([\\d.]+)rem \\+ var\\(--([a-z]{3}), 0px\\)\\)'`))
-    return m ? { base: parseFloat(m[1]) * REM, has: m[2] } : null
+    const m = s.match(new RegExp(`${key}: (['\`])calc\\(([\\d.]+)rem \\+ var\\(--([a-z]{3}), 0px\\)(?: \\+ \\$\\{[^}]+\\}px)?\\)\\1`))
+    return m ? { base: parseFloat(m[2]) * REM, has: m[3] } : null
 }
 
 // #4048: the filter must catch BOTH renderings — `<WatchButton on={` (the
