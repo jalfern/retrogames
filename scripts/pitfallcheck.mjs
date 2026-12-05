@@ -191,6 +191,105 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('the smoke script itself stays win-free and death-free (ticks flow, lives 3)', a.lives === 3 && !a.done)
 }
 
+{ // ------------------------------------------------ the river (#4915) ----
+    // The timed swim, in real contract ticks: entering the croc scene is a
+    // SWIM (not a cave fall), surfaced backs ride, the sink warns, submersion
+    // takes the rider and the banks release you. Screens 1–2 are pinned away
+    // with the DEV warp — these legs test the crossing law itself.
+    const W = (n) => page.evaluate((w) => { window.__game.reset(0); return window.__pitfallTest.warpScreen(w) }, n)
+    const stepRight = (k, extra = {}) => page.evaluate(({ k, extra }) => {
+        const g = window.__game
+        let s = g.state()
+        for (let i = 0; i < k && s.screen === 3 && s.pstate !== 'dead'; i++) { g.step({ right: true, ...extra }); s = g.state() }
+        return s
+    }, { k, extra })
+    const stepIdle = (k) => page.evaluate((k) => {
+        const g = window.__game
+        for (let i = 0; i < k; i++) g.step({})
+        return g.state()
+    }, k)
+
+    await W(3)
+    const cyc0 = await S()
+    r.check('croc gang staggers on the 180-tick clock (0/60/120)', JSON.stringify(cyc0.crocPhases) === '[0,60,120]', JSON.stringify(cyc0.crocPhases))
+    await stepIdle(145) // stand on the bank — the gang cycles untouched
+    const cyc1 = await S()
+    r.check('the cycle holds: croc0 at the sinking/sunk boundary at t=145', cyc1.crocPhases[0] === 145, JSON.stringify(cyc1.crocPhases))
+    await stepIdle(60)
+    r.check('the cycle wraps: croc0 back at 25 after 205 ticks', (await S()).crocPhases[0] === 25)
+
+    await W(3)
+    const enter = await stepRight(63)
+    r.check('walking into the river puts you in a swim, not the cave', enter.pstate === 'swim' && enter.room === 'croc_pit' && enter.lives === 3, `pstate=${enter.pstate}`)
+
+    // swim back out onto the near bank
+    {
+        const out = await page.evaluate(() => {
+            const g = window.__game
+            let s = g.state()
+            for (let i = 0; i < 60 && s.pstate === 'swim'; i++) { g.step({ left: true }); s = g.state() }
+            return s
+        })
+        r.check('the bank releases a swimmer without harm', out.pstate !== 'swim' && out.x < 300 && out.lives === 3, `pstate=${out.pstate} x=${out.x}`)
+    }
+
+    // ride: board and sit — surfaced backs hold until the sink takes them
+    await W(3)
+    await stepRight(75)
+    const ride = await S()
+    r.check('a surfaced croc carries its rider (ride state holds)', ride.riding && ride.lives === 3 && ride.x === 340, `riding=${ride.riding} x=${ride.x}`)
+    {
+        const sunk = await page.evaluate(() => {
+            const g = window.__game
+            let s = g.state()
+            for (let i = 0; i < 260 && s.lives === 3; i++) { g.step({}); s = g.state() } // never hop
+            return s
+        })
+        r.check('a mount that sinks takes its rider (a life, not a splash)', sunk.lives === 2 && sunk.room === 'croc_pit', `lives=${sunk.lives}`)
+    }
+
+    // a sunk croc is fatal to touch: walk to the brink, hold croc0 under, go in
+    await W(3)
+    {
+        const touched = await page.evaluate(() => {
+            const g = window.__game
+            let s = g.state()
+            for (let i = 0; i < 120 && s.pstate === 'idle'; i++) { g.step({ right: true }); s = g.state() } // to the brink
+            for (let i = 0; i < 80 && s.pstate !== 'dead' && s.lives === 3; i++) {
+                window.__pitfallTest.setCrocPhase(0, 145) // croc0 stays under as we enter
+                g.step({ right: true }); s = g.state()
+            }
+            return s
+        })
+        r.check('swimming into a sunk croc is fatal', touched.pstate === 'dead' || touched.lives === 2, `pstate=${touched.pstate} lives=${touched.lives}`)
+    }
+
+    // the crossing is crossable: hop the gang east on contract ticks
+    {
+        const crossed = await page.evaluate(() => {
+            const g = window.__game
+            g.reset(0)
+            window.__pitfallTest.warpScreen(3)
+            let s = g.state(), n = 0
+            while (n < 500 && s.screen === 3 && s.lives === 3) {
+                if (s.pstate === 'swim') g.step({ right: true })
+                else if (s.pstate === 'ride') {
+                    const cx = Math.round(s.x)
+                    const ph = s.crocPhases.find((p, i) => Math.abs([340, 400, 460][i] - cx) < 2) ?? 0
+                    g.step(ph >= 98 ? { right: true, a: true } : {})
+                } else if (s.x >= 500 && (s.pstate === 'run' || s.pstate === 'idle')) break
+                else g.step({ right: true })
+                s = g.state(); n++
+            }
+            return { ...s, n }
+        })
+        r.check('the swim crosses east: far bank reached alive', crossed.x >= 500 && crossed.lives === 3 && ['run', 'idle'].includes(crossed.pstate), `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate}`)
+    }
+
+    await page.evaluate(() => window.__game.reset(0))
+    await sleep(100)
+}
+
 { // HUD urgency + treasure tiers (#4901) — the clock flashes heat under 1:00,
     // and the count colors by its tier. Pinned via the DEV warp hook; the pixels
     // are sampled through the letterbox math like the ladder checks.
@@ -249,6 +348,12 @@ if (process.argv.includes('--mutate')) {
         ['the climb no longer ends the run',
             'escaped = true\n',
             'escaped = false\n'],
+        ['a sunk mount no longer takes its rider (#4915)',
+            'if (c.submerged) {\n                    killPlayer(100) // your mount went down',
+            'if (false) {\n                    killPlayer(100) // your mount went down'],
+        ['the river is a cave pit again — no swim (#4915)',
+            'if (!handled && player.y >= GROUND_Y) {',
+            'if (false && player.y >= GROUND_Y) {'],
     ]
     let caught = 0
     for (const [name, from, to] of mutants) {
