@@ -815,8 +815,57 @@ function poseKeyOf(s) {
 // grindcheck pins them instead of re-typifying the literals.
 export const GRIND_LEAN = 0.1, STALL_LEAN = 0.12
 
-/** Pose the rig for the sim state (call every rendered frame). */
-export function poseSkater(rig, s, t, sq = 0, push = 0) {
+// #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
+// no pose: the sim charges turn-drag (CARVE, slice 33) and the spray pool
+// kicks, but the rig carved ramrod-straight. A real carve rolls the deck onto
+// its wheel rails through the springy kingpins and the rider leans INTO the
+// turn; the classics sell it at a glance. The lean is measured from the sim's
+// OWN heading rate — the same quantity the sim scrubs speed against — so it
+// needs no new inputs and rides the ghost, replays and attract lines by
+// construction. It is a RAW channel like deckFlip/twist/sway (heading rate is
+// continuous physics, not a pose popping on): the slice-12 wind machinery, the
+// slice-10 hygiene law and the cruise exit-snap all stay untouched, and a
+// fresh rig (every single-call harness drive) renders carve-free at exactly 0.
+// Ground-only by law: grab/manual/grind/stall/tumble already own the body.
+export const CARVE_LEAN = 0.20      // rad at a full carve (~11.5°) — whole-rider tip
+export const CARVE_FULL = 2.35      // rad/s heading rate that pays full lean (TURN's ceiling)
+export const CARVE_EASE = 0.10      // s of tip-in / tip-out (a parked meter never snaps)
+const CARVE_DEAD = 1e-4             // below this the channel is exactly zero (clean exits)
+// The ground-carve gate, exported pure: only the BASE pose (ground cruise)
+// charges; manual, grind, stall, air and tumble already own the body — the
+// air's heading sweep belongs to the spin, not the carve.
+export function carveGate(s) {
+    return !s.air && !s.grind && !s.stall && !s.manual && s.phase === 'play'
+}
+
+/** One eased step of the carve channel: advance the carrier's lean toward the
+ *  current heading rate, return the rendered tilt (0 = upright). `on` is the
+ *  ground-carve gate; when off, the lean eases out instead of charging.
+ *  WORLD CLOCK ONLY — the cabinet steps this once per sim tick (t = tick/60),
+ *  so the lean is a function of the input log, never of frame jitter
+ *  (contractcheck re-runs a seed and demands the JSON byte-equal; squash's
+ *  stamp-determinism doctrine, slice 8). */
+export function carveLean(cv, s, t, on) {
+    if (!cv.carv) { cv.carv = { h: s.heading, t, v: 0 }; return 0 }
+    const v = cv.carv
+    const dt = t - v.t
+    let dh = s.heading - v.h
+    while (dh > Math.PI) dh -= 2 * Math.PI
+    while (dh < -Math.PI) dh += 2 * Math.PI
+    v.t = t; v.h = s.heading
+    // dt-less calls (harness/contract steps) settle in two steps — WIND_STEP's
+    // precedent; a zero-dh idle call just relaxes the channel.
+    const rate = dt > 0 ? dh / dt : dh * 2
+    const want = on ? Math.max(-CARVE_LEAN, Math.min(CARVE_LEAN, (rate / CARVE_FULL) * CARVE_LEAN)) : 0
+    const k = dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5
+    v.v += (want - v.v) * k
+    return Math.abs(v.v) < CARVE_DEAD ? 0 : v.v
+}
+
+/** Pose the rig for the sim state (call every rendered frame). `carve` is
+ *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
+ *  a forwarded presentation value like sq/push, never a wall-clock surprise. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -829,6 +878,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
     // knee lift, twist = spin look-over progress (−1..1), hug = flip arm fold,
     // swing = pitch of the reaching arm, hands = reach bitmask (1 lead, 2 trail).
     let lean = 0, tuck = 0, twist = 0, hug = 0, swing = 0, hands = 0
+    let leanZ = 0   // slice 115 — carve tilt (returned; the cabinet re-exposes it)
     // manuals: normal and 180 read differently — normal stays low and steady,
     // the 180 leans into the steer with wide arms and a wobbly deck.
     if (s.manual) {
@@ -907,6 +957,11 @@ export function poseSkater(rig, s, t, sq = 0, push = 0) {
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4
         armOut = 1.5
     } else g.rotation.x = 0
+    // CARVE LEAN (slice 115): the cabinet stepped this on the world clock;
+    // render it into the group tilt. Manual-180, stall and tumble write
+    // g.rotation.z themselves and keep the axis verbatim.
+    leanZ = carve
+    if (!((s.manual && s.manual.spin) || s.stall || s.phase === 'tumble')) g.rotation.z = leanZ
     // ── slice 12: wind targets. Style channels the ease blends, in order:
     // [deckTilt, deckRoll, crouch+ tuck, torsoLean, armRx0, armRx1, armRz0,
     // armRz1, armPy0, armPy1]. deckFlip/twist/sway stay raw (they ride the

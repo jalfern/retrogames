@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -947,6 +947,11 @@ const GrindCityGame = () => {
         // stamps it at touchdown, the frame loop eases it back to 0). Purely
         // visual: the sim never carries it, pins and save schema untouched.
         let visSquash = 0
+        // #3941 slice 115 — carve lean tell: the last tilt poseSkater rendered
+        // for the player rig (presentation-only, squash's sibling; the exposed
+        // state carries it so the browser drive sees the carve, not just the eye).
+        let visCarve = 0
+        const carveBuf = {}   // slice 115 — heading-rate carrier for carveLean (world-ticked)
         // #4359 — kick-push leg reach (item 4): presentation twin of slice 30's
         // push gate — same flat/slow/grounded/B-held condition, but evaluated
         // every tick instead of only on the sfx cooldown. The sim never hears
@@ -1520,6 +1525,9 @@ const GrindCityGame = () => {
 
         const startReplay = () => {
             replaySim = makeGame(sim.seed, sim.mode)
+            // slice 115 — fresh lean carrier for the replayed line (dh starts
+            // at the recorded spawn, not at the live run's last heading).
+            delete carveBuf.carv; visCarve = 0
             replaySim.phase = 'play'
             applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
@@ -1629,6 +1637,10 @@ const GrindCityGame = () => {
                 replayAcc -= 1
                 step(replaySim, unpackIn(inputLog[replayIdx++]))
                 replaySim.events.length = 0
+                // slice 115 — the replay leans too: the channel rides recorded
+                // sim ticks (same law, own clock zero), never a frozen tilt from
+                // the live run's last frame.
+                visCarve = carveLean(carveBuf, replaySim, replaySim.tick / 60, carveGate(replaySim))
             }
             if (replayIdx >= inputLog.length) finishOver()
         }
@@ -1674,6 +1686,11 @@ const GrindCityGame = () => {
             }
             if (!attractMode && screenRef.current === 'play') inputLog.push(packIn(input))
             step(sim, input)
+            // #3941 slice 115 — carve lean ON THE WORLD CLOCK: one heading
+            // step per sim tick (t = tick/60, dt ≡ 1/60), so the rendered tilt
+            // is a function of the input log — never of frame jitter (the
+            // contract determinism leg re-runs a seed and demands equality).
+            visCarve = carveLean(carveBuf, sim, sim.tick / 60, carveGate(sim))
             // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents
             // accumulates until the rAF frame drains it, so folding the shared
             // array would re-fold earlier ticks on every tick after the first
@@ -2496,7 +2513,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush)
+            poseSkater(rig, actor, clock, visSquash, visPush, visCarve)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -3053,7 +3070,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -3452,7 +3469,7 @@ const GrindCityGame = () => {
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
-                        lastRace: lastRace ? { ...lastRace } : null, visSquash, attractV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, attractV,
                     },
                 }),
                 restore: (p) => {
@@ -3465,11 +3482,14 @@ const GrindCityGame = () => {
                         demoSeen = { ...p.v.demoSeen }; demoLit = { ...p.v.demoLit }
                         demoId = p.v.demoId; demoT = p.v.demoT; demoDoneV = p.v.demoDoneV
                         lastRace = p.v.lastRace ? { ...p.v.lastRace } : null
-                        visSquash = p.v.visSquash; attractV = p.v.attractV
+                        visSquash = p.v.visSquash; visCarve = p.v.visCarve || 0
+                        carveBuf.carv = p.v.carveH === null || p.v.carveH === undefined ? null : { h: p.v.carveH, t: 0, v: p.v.visCarve || 0 }
+                        if (carveBuf.carv === null) delete carveBuf.carv
+                        attractV = p.v.attractV
                     }
                     return stateOf(sim)
                 },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
