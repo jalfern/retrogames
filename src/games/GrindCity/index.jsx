@@ -1812,7 +1812,8 @@ const GrindCityGame = () => {
             const hero = rig.hero
             if (!hero) return null
             if (SKIN.hero === hero) return SKIN.sets
-            const sets = { head: [], 'arm-left': [], 'arm-right': [], 'leg-left': [], 'leg-right': [] }
+            // slice 112 — 'torso' joins for the spine-extent point below.
+            const sets = { head: [], torso: [], 'arm-left': [], 'arm-right': [], 'leg-left': [], 'leg-right': [] }
             hero.model.traverse((o) => {
                 if (!o.isSkinnedMesh || !o.skeleton) return
                 const pos = o.geometry.attributes.position
@@ -1858,6 +1859,18 @@ const GrindCityGame = () => {
             return SKIN.sets
         }
         const TMPK1 = new THREE.Vector3(), TMPK2 = new THREE.Vector3(), TMPK3 = new THREE.Vector3(), TMPK4 = new THREE.Matrix4()
+        // slice 112 — the GPU's exact blend for one cached skinned vertex at
+        // THIS rendered frame; skinnedTip used to inline it, the spine-extent
+        // scan (projectRigBody) reuses it.
+        const skinnedWorld = (it, out) => {
+            if (it.corner) return out.copy(it.corner).applyMatrix4(it.mesh.matrixWorld)
+            out.set(0, 0, 0)
+            for (const jd of it.js) {
+                TMPK2.copy(it.p).applyMatrix4(TMPK4.multiplyMatrices(jd.b.matrixWorld, jd.inv))
+                out.addScaledVector(TMPK2, jd.w)
+            }
+            return out.applyMatrix4(it.mesh.bindMatrixInverse).applyMatrix4(it.mesh.matrixWorld)
+        }
         // farthest skinned vertex of `boneName` from the joint's world origin
         const skinnedTip = (boneName, originW) => {
             const sets = skinSets()
@@ -1865,15 +1878,7 @@ const GrindCityGame = () => {
             if (!L || !L.length) return null
             let best = null, bd = -1
             for (const it of L) {
-                if (it.corner) TMPK1.copy(it.corner).applyMatrix4(it.mesh.matrixWorld)
-                else {
-                    TMPK1.set(0, 0, 0)
-                    for (const jd of it.js) {
-                        TMPK2.copy(it.p).applyMatrix4(TMPK4.multiplyMatrices(jd.b.matrixWorld, jd.inv))
-                        TMPK1.addScaledVector(TMPK2, jd.w)
-                    }
-                    TMPK1.applyMatrix4(it.mesh.bindMatrixInverse).applyMatrix4(it.mesh.matrixWorld)
-                }
+                skinnedWorld(it, TMPK1)
                 const d = TMPK1.distanceToSquared(originW)
                 if (d > bd) { bd = d; best = TMPK1.clone() }
             }
@@ -1900,6 +1905,36 @@ const GrindCityGame = () => {
                 // slice 110 — crown from the skinned bounds too: the GLB hair spikes
                 // reach ~0.36 m past the helmet line (dump rows above the cap).
                 put('crown', skinnedTip('head', headW) || at(b.head, 0, 0.12, 0))
+                // slice 112 — SPINE-EXTENT node (#3941, STATE slice-112 plan):
+                // Method's back arch pushed the drawn torso past the hip→chest→
+                // head centre-line (slice-111 finding: silMed 17–21px, every
+                // hop, every seed — the line cannot follow a curved spine). So
+                // follow the DRAWN body: the skinned torso vertex whose
+                // projection sits farthest from the projected hip→chest segment
+                // becomes `spine`, and the harness grows its torso chain
+                // hip→spine→chest. Screen-space argmax, not world-space: the
+                // side/kicker cams look down the rider's lateral axis, so a
+                // world-space perpendicular argmax lands on a shoulder that
+                // projects back ONTO the spine line and covers nothing. The
+                // fallback midpoint is honest — it adds a capsule that adds
+                // nothing — and the harness keeps hip→chest regardless.
+                if (out.hip && out.chest) {
+                    const W = renderer.domElement.width, H = renderer.domElement.height
+                    const ax = (out.hip[0] + 1) / 2 * W, ay = (out.hip[1] + 1) / 2 * H
+                    const bx = (out.chest[0] + 1) / 2 * W, by = (out.chest[1] + 1) / 2 * H
+                    const svx = bx - ax, svy = by - ay, svv = svx * svx + svy * svy || 1
+                    const TL = (skinSets() || {}).torso
+                    let snx = (out.hip[0] + out.chest[0]) / 2, sny = (out.hip[1] + out.chest[1]) / 2, sbd = -1
+                    for (const it of TL || []) {
+                        skinnedWorld(it, TMPK3).project(camera)
+                        if (!Number.isFinite(TMPK3.x) || !Number.isFinite(TMPK3.y) || TMPK3.z <= -1 || TMPK3.z >= 1) continue
+                        const ppx = (TMPK3.x + 1) / 2 * W, ppy = (TMPK3.y + 1) / 2 * H
+                        const t = Math.max(0, Math.min(1, ((ppx - ax) * svx + (ppy - ay) * svy) / svv))
+                        const d = Math.hypot(ppx - (ax + t * svx), ppy - (ay + t * svy))
+                        if (d > sbd) { sbd = d; snx = TMPK3.x; sny = TMPK3.y }
+                    }
+                    out.spine = [Math.round(snx * 1000) / 1000, Math.round(sny * 1000) / 1000]
+                }
                 const shL = at(b['arm-left']), shR = at(b['arm-right'])
                 put('shL', shL); put('handL', skinnedTip('arm-left', shL) || at(b['arm-left'], 0.135, 0, 0.0024))
                 put('shR', shR); put('handR', skinnedTip('arm-right', shR) || at(b['arm-right'], -0.135, 0, 0.0024))
