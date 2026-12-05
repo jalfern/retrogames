@@ -7,10 +7,18 @@
 <style>
   html,body{margin:0;padding:0;height:100%;background:#211d17;overflow:hidden}
   canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #hud{position:fixed;top:10px;left:12px;z-index:2;pointer-events:none;
+    font:italic clamp(11px,2.6vw,15px)/1.35 Georgia,'Times New Roman',serif;
+    color:rgba(52,45,34,0.78);padding:8px 18px 9px 14px;
+    background:rgba(242,233,211,0.88);
+    border-radius:48% 52% 50% 50%/60% 55% 62% 58%;
+    box-shadow:2px 3px 0 rgba(242,233,211,0.5)}
+  #hud span{font-size:0.82em;color:rgba(52,45,34,0.55)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="hud">Fig. 1 — Tide-pool at low water<br><span>ink &amp; wash · anemones, crabs, blennies</span></div>
 <script>
 'use strict';
 /* TIDE POOL (Qwen4 rerun, #4855) — a rocky tide pool at low tide, rendered as a
@@ -888,31 +896,6 @@ function surge(){
   ns.connect(f);f.connect(g);g.connect(AC.destination);ns.start(t);
 }
 
-// plate caption (top-left, ink on a cream label wash — the plate's hand-lettered label)
-function drawCaption(g){
-  const s=Math.max(11,Math.min(15,MN*0.028));
-  g.save();
-  g.font=`italic ${s}px Georgia,'Times New Roman',serif`;
-  const t1='Fig. 1 — Tide-pool at low water';
-  const w1=g.measureText(t1).width;
-  g.font=`italic ${s*0.82}px Georgia,'Times New Roman',serif`;
-  const t2='ink & wash · anemones, crabs, blennies';
-  const w2=g.measureText(t2).width;
-  const bw=Math.max(w1,w2)+20, bh=s*2.7;
-  g.fillStyle='rgba(242,233,211,0.88)';
-  g.beginPath(); g.ellipse(12+bw/2,10+bh/2,bw/2,bh/2,-0.015,0,6.29); g.fill();
-  g.fillStyle='rgba(242,233,211,0.55)';
-  g.beginPath(); g.ellipse(14+bw/2,13+bh/2,bw/2*0.96,bh/2*0.9,0.02,0,6.29); g.fill();
-  g.textBaseline='top';
-  g.font=`italic ${s}px Georgia,'Times New Roman',serif`;
-  g.fillStyle='rgba(52,45,34,0.78)';
-  g.fillText(t1,14,12);
-  g.font=`italic ${s*0.82}px Georgia,'Times New Roman',serif`;
-  g.fillStyle='rgba(52,45,34,0.55)';
-  g.fillText(t2,14,12+s*1.35);
-  g.restore();
-}
-
 // ---------------------------------------------------------------- main loop
 let last=performance.now();
 function frame(now){
@@ -930,7 +913,6 @@ function frame(now){
   const pat=ctx.createPattern(grain,'repeat');
   ctx.fillStyle=pat; ctx.fillRect(0,0,W,H);
   ctx.restore();
-  drawCaption(ctx);
   requestAnimationFrame(frame);
 }
 
@@ -956,5 +938,15 @@ let ready=false;
 resize(); buildGrain(); ready=true;
 requestAnimationFrame(frame);
 </script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'TIDE POOL', accent: '#79a89e',
+  issues: [4855], span: '~2 h', shipped: '2026-12-05',
+  assist: 'solo',
+  note: 'Qwen4 rerun of the #3645 brief, built fresh without reading the Inkling tide pool.',
+};
+</script>
+<script src="feedback.js"></script>
+<script src="credits.js"></script>
 </body>
 </html>

@@ -36,6 +36,7 @@
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
     "orrerycheck": "node scripts/orrerycheck.mjs",
     "tidepoolcheck": "node scripts/tidepoolcheck.mjs",
+    "tidepoolqwen4check": "node scripts/tidepoolqwen4check.mjs",
     "lanternrivercheck": "node scripts/lanternrivercheck.mjs",
     "mountainscheck": "node scripts/mountainscheck.mjs",
     "stormcheck": "node scripts/stormcheck.mjs",
