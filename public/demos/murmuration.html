@@ -113,19 +113,23 @@
   function buildReeds() {
     reeds.length = 0;
     const rnd = mulberry(4451);
-    // three ink layers: far (thin, hazed), mid, near (bold, dark)
+    // clustered stands, not uniform scatter: 16 centres, each with its reeds
+    const clusters = [];
+    for (let c = 0; c < 16; c++) clusters.push({ x: rnd(), spread: 0.02 + rnd() * 0.05 });
+    // four ink layers: far (thin, hazed) -> near mass at the bottom edge
     for (let layer = 0; layer < 4; layer++) {
-      const count = layer === 0 ? 70 : layer === 1 ? 54 : layer === 2 ? 40 : 34;
+      const count = layer === 0 ? 70 : layer === 1 ? 54 : layer === 2 ? 44 : 46;
       for (let i = 0; i < count; i++) {
-        const x = rnd();
-        const hgt = (layer === 0 ? 0.05 : layer === 1 ? 0.085 : layer === 2 ? 0.13 : 0.075) * (0.6 + rnd() * 0.8);
+        const cl = clusters[(rnd() * clusters.length) | 0];
+        const x = Math.max(0, Math.min(1, cl.x + (rnd() - 0.5) * cl.spread * 2));
+        const hgt = (layer === 0 ? 0.05 : layer === 1 ? 0.085 : layer === 2 ? 0.13 : 0.085) * (0.6 + rnd() * 0.8);
         reeds.push({
           x, layer,
           h: hgt,
           lean: (rnd() - 0.5) * 0.5,
           phase: rnd() * Math.PI * 2,
           sway: 0.6 + rnd() * 0.8,
-          w: layer === 0 ? 1 : layer === 1 ? 1.6 : layer === 2 ? 2.4 : 3.2,
+          w: layer === 0 ? 1 : layer === 1 ? 1.6 : layer === 2 ? 2.4 : 3.4,
           cattail: layer > 0 && rnd() < 0.3,
         });
       }
@@ -207,11 +211,14 @@
     }
     sx.lineTo(W, horizonY + 2);
     sx.closePath(); sx.fill();
-    // marsh water base (dark ink wash)
+    // marsh water: evening water mirrors the sunset — a warm band under the
+    // horizon darkening down, so the reed silhouettes read crisp against it
     const wg = sx.createLinearGradient(0, horizonY, 0, H);
-    wg.addColorStop(0, css(mixc([46, 42, 66], [16, 16, 32], dusk)));
-    wg.addColorStop(0.5, css(mixc([32, 30, 50], [12, 12, 26], dusk)));
-    wg.addColorStop(1, css(mixc([20, 19, 34], [8, 8, 18], dusk)));
+    const refl = mixc(skyColor(0.92), [26, 22, 40], 0.42);
+    wg.addColorStop(0, css(refl));
+    wg.addColorStop(0.35, css(mixc(refl, [30, 26, 46], 0.55)));
+    wg.addColorStop(0.75, css(mixc(refl, [18, 16, 32], 0.85)));
+    wg.addColorStop(1, css(mixc(refl, [10, 10, 22], 0.94)));
     sx.fillStyle = wg;
     sx.fillRect(0, horizonY, W, H - horizonY);
   }
@@ -323,7 +330,7 @@
       // --- forces ---
       let fx = 0, fy = 0;
       let sepX = 0, sepY = 0, aliX = 0, aliY = 0, cohX = 0, cohY = 0, nCount = 0, maxAct = 0;
-      const sepR = 12 * S, sepR2 = sepR * sepR;
+      const sepR = 13 * S, sepR2 = sepR * sepR;
       for (const j of nb) {
         const o = birds[j];
         const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy;
@@ -339,8 +346,8 @@
         fy += (aliY - b.vy) * 0.9;
         // anisotropic cohesion: the flock reads as a wide band, not a ball
         const cxo = cohX / nCount, cyo = cohY / nCount;
-        fx += (cxo - b.x) / 2.6 * 0.5;
-        fy += (cyo - b.y) * 0.45;
+        fx += (cxo - b.x) / 2.6 * 0.38;
+        fy += (cyo - b.y) * 0.34;
         fx += sepX * 1.5; fy += sepY * 1.5;
       }
       // anchor spring + slow swirl around it (the folding)
@@ -348,7 +355,7 @@
       if (splitT > 0) { tgtX = ax + splitSide * W * 0.16 * Math.min(1, splitT); tgtY = ay - H * 0.05; }
       const ddx = tgtX - b.x, ddy = tgtY - b.y;
       const dist = Math.hypot(ddx, ddy) || 1;
-      const anchorW = roosting ? 2.2 : 0.55;
+      const anchorW = roosting ? 2.2 : 0.22;
       fx += (ddx / dist) * Math.min(dist, 260 * S) * 0.012 * anchorW * 60;
       fy += (ddy / dist) * Math.min(dist, 260 * S) * 0.012 * anchorW * 60;
       if (!roosting) {
@@ -526,18 +533,28 @@
   }
 
   function drawWaterLife() {
-    // sky-coloured reflection streaks on the water, slow shimmer
-    const streaks = 7;
+    // dark reflected strokes (the far reeds/treeline in the water) + a sun glitter path
+    const streaks = 8;
     for (let i = 0; i < streaks; i++) {
       const u = i / streaks;
-      const y = horizonY + (H - horizonY) * (0.12 + u * 0.7);
-      const col = skyColor(0.55 + u * 0.4);
+      const y = horizonY + (H - horizonY) * (0.10 + u * 0.62);
       const shim = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 2.1);
-      ctx.globalAlpha = (0.10 + 0.06 * shim) * (1 - dusk * 0.5);
-      ctx.fillStyle = css(mixc(col, [240, 210, 160], 0.3));
+      ctx.globalAlpha = (0.14 + 0.08 * shim) * (1 - dusk * 0.4);
+      ctx.fillStyle = css(mixc(INK, [60, 50, 70], 0.3));
       const wdt = W * (0.10 + 0.16 * ((i * 37) % 10) / 10) * (0.9 + 0.1 * shim);
       ctx.beginPath();
       ctx.ellipse(W * (((i * 53) % 17) / 17) * 0.8 + wdt / 2, y, wdt / 2, (1.1 + u * 1.6) * S, 0, 0, 6.2832);
+      ctx.fill();
+    }
+    // sun glitter: a broken warm column under the sun
+    const gx = W * 0.68;
+    ctx.fillStyle = css(mixc([250, 226, 170], [180, 120, 100], dusk * 0.7), 0.5 - dusk * 0.25);
+    for (let i = 0; i < 6; i++) {
+      const y = horizonY + (H - horizonY) * (0.08 + i * 0.13);
+      const wdt = (26 - i * 3) * S * (0.8 + 0.2 * Math.sin(t * 1.3 + i));
+      ctx.globalAlpha = (0.4 - i * 0.05) * (1 - dusk * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(gx + Math.sin(t * 0.9 + i * 1.7) * 6 * S, y, wdt, 1.6 * S, 0, 0, 6.2832);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
