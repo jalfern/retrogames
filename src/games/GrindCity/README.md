@@ -6563,3 +6563,63 @@ knee stamps remain fixed guesses — the leg vertices are the WRONG sensor for
 them (the tuck that the capsules miss is cam-parallax structure, not legs);
 letter disc footprints overshoot at spin corners (measured inert — fix only
 if a future site puts spinning letters inside a legislated box).
+
+## The zoom theory dies, the horizon margin lands — Method re-named a fourth time (#3941 slice 114)
+
+Slice 113 named the next fix: scale-aware MOT in leakOf — the aligner fits
+similarity (simAlign undoes the pair's fov-scale) while the leak compare
+rides only translation + a global luma ratio, so structure far from the zoom
+centre should misregister and mismatch like a limb. Built at the desk.
+Measured. The premise was wrong at the measured frames.
+
+Falsified, in order:
+
+1. Scale-aware MOT (`mot + MOT_K·rad·|1−s|` in leakOf, rad from the warp's
+   zoom centre, s from the fov stamps): BUILT, wired through cruise, grab and
+   replay legs — then the per-pair telemetry said the whole class is vacuous:
+   bank **scMed = 0.000** at every pose frame in every leg. The air cam zooms
+   (fov 96→106) during the POP — the spring window — and `settledG` gates
+   leak measurement to frames AFTER it, where fov is constant. No per-pair
+   scale, no radial misregistration, no boost. Machinery reverted (rule 6);
+   the scMed line stays — it is the measurement that killed the zoom theory,
+   and the uniform-MOT A/B scan backs it: SC_MOT=110 zeroes Method but kills
+   Indy's limbs-exposed clause (exp 5→0), so no threshold separates rider
+   from residue; only geometry can.
+2. The uniform scan DID name the fix's target: at SC_MOT=65 Indy falls to
+   1px while Method rides 20 — Method's residue takes bigger luma steps than
+   any skin/concrete edge pair, i.e. it is bright far structure, not tuck.
+   The worst-frame dump agreed: a red strip ALONG THE BLEED-WINDOW TOP ROWS,
+   warm roofline/fence px from the park's far edge. Slice 110's horizon clip
+   (win top = hyP−2) never bit at the pulled-back air cam — the stamped
+   horizon sits at canvas-top (hyP ≈ 260 of a 258-row region).
+
+KEPT (harness only):
+
+- Horizon clip margin, scaled with the rider: `win[3] ≤ hyP − max(2,
+  0.2·pxW)` (≈25px at the grab pose; structures shrink with camera distance,
+  so pxW is the honest unit). Desk A/B: Method silMed 19–20 → the strip is
+  gone from the dumps; named grabs and FH4R untouched (Indy 0–3,
+  Nosegrab/Melon 0–2, FH4R silMed 0, seat clause unchanged). SC_HZ_MARGIN
+  (px floor) and SC_HZ_PXW (fraction) are the desk knobs. No law pins the
+  margin alone (the named grabs pass either way — slice 110's clip was
+  already enough for them); the guard is Method's INFO silMed trend plus the
+  dumps.
+- Bank `sc` telemetry (pairSc + scMed per leg, INFO line) — see 1.
+
+Re-named residue (fourth name, first one backed by per-frame centroids):
+post-margin, what still leaks at Method HUGS THE COLUMN EDGE — DG traces put
+sil centroids ~2px past the column half-width, mid-window rows (e.g. sil
+cx=59 at col x 8±49), plus a few col-bottom shadow rows. At the arch the
+body leans outboard and outreaches the feet-derived column half-width
+(hw = f.hw·W/2 + 6): stamp-fit, not domain, not zoom. Method medians post-fix
+ride 0–16px depending on which hop the leg catches (clean hop → 0, fence hop
+→ 13–16) — any ceiling between codifies hop luck, so slice 112's verdict
+stands and Method stays honest INFO. Named next candidate: the col
+half-width's +6 pad at leaning poses (the seam between FH4's col-leak and
+silhouette coverage — widening hw eats into the leakCol limb signal, so it
+needs its own A/B).
+
+Honest gaps (sharpened): Method un-legislated — residue now localized to
+col-edge stamp-fit with a bimodal hop-dependent band; the horizon margin is
+un-pinned by any law (advisory by construction); letter disc footprints and
+fixed knee guesses unchanged from slice 113.
