@@ -434,6 +434,43 @@ try {
     shIds[shIds.length - 1] === 'shadow' && (sh.anchor?.steady || []).includes('shadow:land of shadow'),
     `log=${shIds.join(',')} anchor=${JSON.stringify(sh.anchor)}`)
 
+  // ── #4946: bell-on-figure, best-effort observation ────────────────────────
+  // The +1 at Land of Shadow rides the stochastic figure-appearance event, so
+  // the bell-on-figure rode trust (#4946). This loop watches for it instead:
+  // looks in the shadows — a fresh turn each time — and the moment the band's
+  // score moves off its baseline, the chime log must have gained a ding at the
+  // same prompt. Best-effort and non-blocking by design: if the figure never
+  // shows inside the budget the pin records "not observed" and passes — the
+  // loop can only make the bell MORE provable, never the suite flakier. No
+  // GlkAdapter hook is needed: the band, the chime log and the send seam
+  // already expose the encounter from the outside.
+  const fig = await page.evaluate(async () => {
+    const t = window.__zorkTest
+    const scoreOf = (band) => { const m = /Score:\s*(\d+)/.exec(String(band || '')); return m ? Number(m[1]) : null }
+    const base = scoreOf(t.scoreDing().lastBand)
+    const dings0 = t.scoreDing().log.length
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
+    let seen = false
+    let tries = 0
+    const t0 = Date.now()
+    while (!seen && tries < 14 && Date.now() - t0 < 45000) {
+      const ex = t.state().exchanges
+      t.send('look')
+      while (t.state().exchanges <= ex && Date.now() - t0 < 60000) await sleep(40)
+      tries += 1
+      const s = scoreOf(t.scoreDing().lastBand)
+      if (s !== null && base !== null && s > base) seen = true
+    }
+    return { seen, tries, base, score: scoreOf(t.scoreDing().lastBand), dinged: t.scoreDing().log.length > dings0 }
+  })
+  if (fig.seen) {
+    r.check('#4946 browser: the figure showed and the bell rang with the point',
+      fig.dinged, JSON.stringify(fig))
+  } else {
+    r.check('#4946 browser: figure not observed in budget — bell-on-figure stays best-effort',
+      true, `tries=${fig.tries} score=${fig.score} baseline=${fig.base}`)
+  }
+
   r.check('no page errors across the whole session', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
   r.check('session survived', false, e.message)

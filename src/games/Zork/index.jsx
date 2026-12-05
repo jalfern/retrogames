@@ -15,6 +15,7 @@ import WatchButton, { WatchToast } from '../../components/WatchButton'
 import { audioController } from '../../utils/AudioController'
 import { createScoreDing, logScoreDing, scoreSfxLog } from './scoreDing'
 import { createStorySfx, logStorySfx, storySfxLog } from './storySfx'
+import { playStorySfx } from './voices'
 import { createRoomFlash, logRoomFlash, roomFlashLog } from './roomFlash'
 
 // Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
@@ -60,47 +61,10 @@ function playScoreChime() {
   audioController.playTone(1975.5, 0.16, 'triangle', 0.07, 0.012)
 }
 
-// #4889 item 1: the soundscape beyond the chime. The laws (storySfx.js) decide
-// WHEN the story's own prose is answered; these voices decide HOW — same house
-// rule as the chime: synthesized at runtime, no assets, and the AudioContext
-// is already unlocked by the keystrokes that play the game (App.jsx).
-//   grue   — two low voices a breath apart, creeping up: the beating of a
-//            minor second widening is the oldest dread there is.
-//   hollow — the voice that says "Fool.": an open hollow fifth, slow, breathy.
-//   crash  — the trap door: a noise burst with a low thud underneath.
-function playStorySfx(id) {
-  if (id === 'grue') {
-    audioController.playSweep(48, 96, 2.2, 'sine', 0.06)
-    audioController.playSweep(50.5, 101, 2.2, 'sine', 0.035)
-  } else if (id === 'hollow') {
-    audioController.playTone(98, 0.9, 'sine', 0.06)
-    audioController.playTone(146.83, 0.7, 'sine', 0.028, 0.06)
-  } else if (id === 'crash') {
-    audioController.playNoise(0.32, 0.12)
-    audioController.playTone(58, 0.45, 'sine', 0.09, 0.02)
-  } else if (id === 'mist') {
-    // The afterlife (#4911): a slow minor-third swell at mid-low register,
-    // with a thin crystalline shimmer creeping above it — a crystal room
-    // answering the mist, not the dread.
-    audioController.playTone(196, 2.0, 'sine', 0.045)
-    audioController.playTone(246.94, 2.0, 'sine', 0.03, 0.08)
-    audioController.playSweep(1174.66, 1567.98, 1.6, 'sine', 0.012)
-  } else if (id === 'drip') {
-    // The Cellar (#4933): a low stone-hollow hum with two slow water drops
-    // over it — each drop a quick downward plop, the second lower and an
-    // off-beat later, because cellar water never falls in rhythm.
-    audioController.playTone(61.74, 1.8, 'sine', 0.03)
-    audioController.playSweep(1244.5, 330, 0.05, 'sine', 0.04, null, 0.25)
-    audioController.playSweep(987.77, 246.94, 0.06, 'sine', 0.03, null, 0.95)
-  } else if (id === 'shadow') {
-    // Land of Shadow (#4941): the hush of arrival in the nemesis lands — a
-    // breathless noise over a floor-level sub-bass, and a faint thin whistle
-    // sinking slowly, as if something far off heard you and drew breath.
-    audioController.playTone(43.65, 2.4, 'sine', 0.028)
-    audioController.playNoise(1.1, 0.02)
-    audioController.playSweep(830.61, 587.33, 1.8, 'sine', 0.008, null, 0.35)
-  }
-}
+// #4889 item 1 / #4946: the soundscape beyond the chime. The laws
+// (storySfx.js) decide WHEN the story's own prose is answered; the voices
+// (voices.js) decide HOW — synthesized at runtime, no assets, and pure so a
+// Node check can hear the schedule against a spy audio object.
 
 function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   const ph = PHOSPHORS[phosphor] || PHOSPHORS.green
@@ -275,7 +239,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               // story's own word for where you are, from the same finished
               // status line the chime diffs.
               for (const id of sfxRef.current.prompt(reply, statusRef.current)) {
-                playStorySfx(id)
+                playStorySfx(id, audioController)
                 logStorySfx(id)
               }
             } else if (!bootedRef.current) {
