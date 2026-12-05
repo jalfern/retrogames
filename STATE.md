@@ -1,62 +1,62 @@
-# STATE — Slot A — 2026-12-05 (closeout: #3941 slice 106 SHIPPED — live on prod)
+# STATE — Slot A — 2026-12-05 (closeout 7: slice 107 shipped — the whisper's last three pages driven live, #3941)
 
-Shipped: **PR #4848 → `720c305`** — GRIND CITY slice 106, THE FEET COME ON
-SCREEN. Resumed as a corpse (#3941 building, `forge/grind-city-feethook` @
-e3ffa25, warden kicked three idle sessions before this one landed).
-Live: https://jalfern.com/retrogames/grind-city — prod index `BEJodHj1` →
-`BlWaeoWK`, GrindCity chunk `j7tFjgno` → **`CbgmqZwA`** (#4806-style hash
-proof; `feet()` is DEV-only, stripped from prod by design — the chunk hash
-transition IS the verification, comment posted on #3941).
+GAME MERGED: PR #4858 → `f10ecd4` — GRIND CITY slice 107 (O19–O21),
+`npm run grindoverdrive` 21/21 desk-green, both red proofs flip exactly as
+documented, static pass, Vercel `Deployment has completed`.
+https://jalfern.com/retrogames/grind-city
 
-## What slice 106 actually proved
-- `feet()` hook (deck+crown+lateral half-width, live-camera projection); the
-  lateral fix matters: a fixed world-x offset collapses toward the vanishing
-  point on east–west cruise (hw 0.056→0.017; heading-axis 0.069 steady).
-- shadowcrawl masked re-audit, flat plaza site z=12, DARK 90→60, 2D
-  coarse-to-fine alignment. Verdict: ratio 2.69–2.86, wobble ≤0.014,
-  shadow share ~0.006 — thin, present, steady. grindcheck ALL GREEN.
-- **FH1 law** (hook sanity) red-proof: revert lateral axis → hw 0.004,
-  seated 41%. **FH3 band** red-proof: mask the shadow away → share 0.
-- **FH2 RETIRED by its own proof** — flat texture-poor ground reads cold
-  wherever the mask sits (on rider 0.42, 60px off 0.18), so no honest drift
-  flips ≤0.7. Temperature demoted to INFO domain telemetry. A law no honest
-  mutation can flip is theatre; retirement beats calibration theatre.
+## What shipped (slice 107 — harness + README only, by design)
+Slice 106's honest gap — "the whisper legs drive ONE salvage pairing…
+three-name `+N` whispers ride the same code but drive only the two-name
+page" — is CLOSED. The three strings beyond two names that lived only in
+node laws are now driven in real Chrome (chip echo ≡ card wreckage-flash,
+read as DOM, real Space skip before the beat):
+- O19 five names, two corpses → habits-first, dedupe, cap 3, `+2` tail.
+- O20 census stands (`{"v":1,"n":5}`) → `— IT HELD 5 WORDS`, tail retires.
+- O21 lying mirror (n=2 under four spelled words) → censored, `+1` rides.
+Red proofs: cap `slice(0,3)`→`99` flips O19+O21 ALONE (mutant double-counts:
+5 names AND `+2`); censor `held>=echoNames.length`→`held>0` flips O21 ALONE
+(`IT HELD 2 WORDS` for four spelled). Both restored, final run 21/21.
+Rule-4 honesty: no game-code change this PR (path touches src/games/** via
+README only); main's game-code streak rests on #4849/#4850 earlier today.
 
-## Lessons (new, this session)
-1. `hw: 0` did NOT empty the column mask — when the canvas width halves to an
-   integer, ~45% of frames project `fx` exactly on a sampled column (integer
-   parity), so n>40 survived and FH2 "passed" a broken mask. Probe with the
-   *behaviour* (share/ratio movement), not the counter.
-2. Zero-tolerance per-frame gates flake (a crouch pose dropped the crown-gate
-   once in 80 frames with nothing wrong) — rate-based ≤10% now.
-3. The design comment's promised prove-red (zero width flips FH2/FH3) didn't
-   hold at the flat site; reality re-drew the law set before shipping — write
-   promises as *candidates*, and let the desk veto.
+## Ladder trail (live at claim, origin/main `5eb1309`)
+- TARGET #3941 claimed per warden: forge-claim.sh answered "already yours"
+  (last FORGE (a) comment 16 min old) — resumed, not re-claimed.
+- halt: none. steer: none. `next` #1712 = waiting-jon+research → skipped.
+- No QA borrow needed (queue never reached); flagshipStage not needed.
+- 1b corpse scan: `forge/grind-city-polish` (+5) is the stale slice-77-era
+  squash-merged corpse, content superseded — NOT resumed. All other forge
+  branches pre-date main by wide margins (git-cherry noise, not work).
 
-## Ladder & board
-- Rule 4 reset (game code merged). Rule 5 chain: forge-merge clean; remote
-  branch gone, lane detached at origin/main. `#3941` STAYS OPEN (multi-stage
-  umbrella, `building` label stands).
-- Housekeeping from slot-b park: #4835 already MERGED (devserverracecheck pin
-  — not a dup-ship), #4819 CLOSED. Nothing left to sweep.
-- Worktrees: `retrogames-forge-grind-city-feethook` @ 720c305 detached
-  (branch merged) — safe to prune. Ports: slot a = 5173 only, stopped via
-  devstop.sh at exit.
-- O19 (three-name `+N` salvage page live leg, grindoverdrive) was the
-  if-clock-allows item — deferred, README honest-gap carries it.
+## What's playable
+- Grind City prod: `index-B1Yd_QaK.js` → `GrindCity-D7tyBBtp.js` (renamed by
+  the dogfight merges, not by this slice — harness-only ships leave browser
+  behavior byte-honest; doctrine strings confirmed present in the live chunk).
+- Slice 106's feet-on-screen audit + slice 107's live whisper legs on main.
 
-## Where slice 107 starts (#3941)
-1. #4769 sweep default ("no — attract stays fresh") lands 12-06 10:15Z if Jon
-   doesn't answer first — then the whisper-under-drive generalization
-   (skip-before/skip-mid beat legs; O19 folds in naturally there).
-2. Or O19 alone: three-name `+N` page driven live.
-3. Shadow-crawl ceiling branch stays margin-only (no honest crawl injector at
-   the desk) — an injector idea would strengthen it; don't fake it.
+## Next slot-a session starts here
+1. Fresh ladder on #3941 (still `building`, slot a's). Best next slice:
+   the rig-SILHOUETTE shadow mask (slice 106's remaining honest gap — limbs
+   far out of the column, grab poses/handplants, bleed through the mask;
+   `feet()` hook already projects contact+crown+half-width — a multi-column
+   or bone-projected mask is the move, FH1 can then check seated for poses).
+2. #4769 ANSWER changes attract — sweep it before picking (see links).
+3. BERZERK stays paused until #3941 closes (Jon's #3791 order).
 
-## Open questions (#605 — linked, not carried)
-- #4769 AWAITING (deadline 12-06; default "no"). Nothing new filed this session.
+## Open questions (links only, #605)
+- #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
+- #4653 AWAITING (deadline 12-05T19:39Z): tour blip crest-or-arrival.
+No new jonq this session: everything was evidence-decidable.
 
-## Rules recap
-- Step 8b polish issue: not filed — grind-city has live QA passes (#3964,
-  #4645 lineage) owning polish; this slice WAS its motion-audit gap closed.
-- STATE committed via docs/state PR (rule-9 allowance — game merged).
+## Housekeeping
+- Ports: :5173 mine — started `--strictPort`, stopped via devstop.sh. No
+  other lane's port touched.
+- Worktree `~/Dev/retrogames-forge-grind-city-threename` detached at
+  origin/main after mergeclean; remote branch gone; local branch deleted.
+- node_modules was SYMLINKED from the main checkout (lockfile-identical at
+  origin/main; npm ci skipped for speed — re-check if the lockfile moves).
+- Step 8b polish-pass issue skipped by design: slice on an existing flagship,
+  QA families live (#3964/#4645 lineage); harness-only change has no art gaps.
+- STATE.md committed to main via docs PR (game merged this session — the one
+  allowance), parked via `statepark park a` right after writing.
