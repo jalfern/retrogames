@@ -815,7 +815,12 @@ const LodeRunnerLiteGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-20 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
+                {/* #4872 QA art pass: at cabinet scale (≥1200px) GameChrome's
+                    woodgrain side rails (z-[45], 124px each) sat ON TOP of this
+                    left-packed strip — the vault badge vanished under the left
+                    board. The strip is ~400px; centering it keeps every stat
+                    clear of both rails at every width. */}
+                <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
                     <span ref={setHud('vault')} className="border border-orange-300/60 text-orange-200 px-2 py-0.5 rounded bg-black/40">VAULT 1/3</span>
                     <span ref={setHud('gold')} className="text-yellow-300">GOLD 0/5</span>
                     <span ref={setHud('lives')} className="text-red-300/90">LIVES 3</span>
