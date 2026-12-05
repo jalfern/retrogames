@@ -226,6 +226,9 @@ export const MANUAL_CHECKS = [
   "scripts/missilecmdcheck.mjs",
   "scripts/modelindexcheck.mjs",
   "scripts/mountainscheck.mjs",
+  // #4854: MURMURATION — browser-driven demo gate (Chrome via CDP over
+  // file://, no dev server); advisory from the lane: npm run murmurationcheck.
+  "scripts/murmurationcheck.mjs",
   "scripts/mystviewcheck.mjs",
   "scripts/neonraincheck.mjs",
   // NIGHT MARKET — browser-driven demo gate (needs the dev server);
