@@ -1567,16 +1567,20 @@ const PitfallGame = () => {
             ctx.textAlign = 'left'
             ctx.fillText(`${score.toString().padStart(6, '0')}`, 40, 35)
             ctx.textAlign = 'center'
-            // Timer — MM:SS countdown
+            // Timer — MM:SS countdown; under 1:00 the clock goes red so it bites
             const mins = Math.floor(timeLeft / 60)
             const secs = timeLeft % 60
-            ctx.fillStyle = '#ECECEC'
+            const urgent = timeLeft <= 60
+            ctx.fillStyle = urgent ? '#E05030' : '#ECECEC'
             ctx.font = '20px monospace'
             ctx.fillText(`${mins}:${secs.toString().padStart(2, '0')}`, SCREEN_WIDTH / 2, 30)
 
-            ctx.fillStyle = '#FCFC68' // Atari yellow ($1E)
+            // Treasure counter — tiers the color by the count (the issue asks for it):
+            // <10 yellow, 10–31 amber, all 32 green.
+            const treasureCount = collectedTreasures.size
+            ctx.fillStyle = treasureCount >= TOTAL_TREASURES ? '#74B474' : treasureCount >= 10 ? '#FFB300' : '#FCFC68'
             ctx.font = '12px monospace'
-            ctx.fillText(`${collectedTreasures.size}/${TOTAL_TREASURES}`, SCREEN_WIDTH / 2, 45)
+            ctx.fillText(`${treasureCount}/${TOTAL_TREASURES}`, SCREEN_WIDTH / 2, 45)
             // Room number (subtle)
             ctx.fillStyle = '#404040'
             ctx.font = '10px monospace'
@@ -1727,6 +1731,8 @@ const PitfallGame = () => {
                     }
                     return collectedTreasures.size
                 },
+                // DEV-only: pin the clock for the urgency-tint gate (render-only).
+                warpTime: (t) => { timeLeft = t; return timeLeft },
             }
         }
 
