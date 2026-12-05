@@ -4,6 +4,7 @@
 
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
+import { RIG_SAVE_T } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -880,10 +881,69 @@ export function carveLean(cv, s, t, on) {
     return Math.abs(v.v) < CARVE_DEAD ? 0 : v.v
 }
 
+// ── #3941 slice 118 — THE SLAM TAKES THE BOARD OFF ───────────────────────
+// THPS (PS1, 1999) bails are a signature beat: the deck leaves the feet,
+// turns over, clatters onto concrete and lies there until you get up. Our
+// tumble was the last verb without that beat — the board welded to the
+// tumbling feet for the full 1.15 s. The wreck is a presentation channel
+// beside visCarve (slice-115 doctrine): a pure closed form of the sim's OWN
+// tumble clock, no integrator, zero sim change. A lid-SAVE (bailT never
+// exceeds RIG_SAVE_T) byte-exactly never wrecks — the save keeps the board.
+export const WRECK_T = 1.15          // s — the full tumble the sim bails into
+export const WRECK_LAND = 0.56      // fraction of the tumble the first hop takes
+export const WRECK_FWD = 1.35       // m the deck sails ahead by its first landing
+export const WRECK_H = 0.95         // m apex of the first hop above the ground
+export const WRECK_HOP2 = 0.13      // m the second, smaller clatter-hop rises
+export const WRECK_T2 = 0.17        // s the second hop takes
+export const WRECK_TURNS = 2        // end-over-end turns — a whole number lands flat
+export const WRECK_YAW = 0.7        // rad of loose yaw drift across the flight
+export const WRECK_ROLL = 0.22      // rad chaos roll, sin-profiled: zero at launch & landing
+export const WRECK_REST_Y = 0.152   // m deck centre above ground when resting on wheels
+export const WRECK_REST_TILT = 0.05 // rad of settled lean so the resting deck is not glued flat
+
+/** The wreck stepper (carveLean's sibling): the cabinet calls it once per sim
+ *  tick with the actor. Returns the board's remaining flight time (the sim's
+ *  own bailT) while a FULL slam is in progress — 0 while attached (`cv.full`
+ *  arms only on bailT beyond the save window, and clears when the phase
+ *  leaves the tumble, so every save and every clean run byte-exactly never
+ *  wrecks). State-only: the ghost, replays and attract lines derive the same
+ *  wreck from the same log, and contractcheck re-runs stay byte-equal. */
+export function wreckBoard(cv, s) {
+    if (s.phase !== 'tumble') { cv.full = false; return 0 }
+    if (s.bailT > RIG_SAVE_T) cv.full = true
+    return cv.full ? s.bailT : 0
+}
+
+// The flight pose: elapsed e (s since the slam, from the returned bailT),
+// returned as the deck's LOCAL offset/attitude under the tumbling rig. The
+// rig group rides g.position.y = s.y + 0.3 + |sin(t·6)|·0.4 during a tumble,
+// so the board converts its world height through that exact formula — a
+// resting deck stays glued to the CONCRETE, not to the bouncing rider.
+export function wreckPose(s, t, bailT) {
+    const e = WRECK_T - bailT
+    const pl = WRECK_LAND * WRECK_T
+    const p = Math.min(1, e / pl)
+    const fx = WRECK_FWD * p
+    let h
+    if (e <= pl) h = WRECK_H * 4 * (e / pl) * (1 - e / pl)          // parabola: apex mid-hop
+    else if (e <= pl + WRECK_T2) { const q = (e - pl) / WRECK_T2; h = WRECK_HOP2 * 4 * q * (1 - q) }
+    else h = 0
+    const gy = parkHeight(s.x + fx * Math.cos(s.heading), s.z + fx * Math.sin(s.heading))
+    return {
+        x: fx,
+        y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4),
+        pitch: -WRECK_TURNS * 2 * Math.PI * p,                        // lands exactly flat (2 turns ≡ 0)
+        roll: WRECK_ROLL * Math.sin(Math.PI * p),                        // chaos roll rides the FIRST hop: flat at launch, flat at the clack
+        yaw: WRECK_YAW * p,
+        tilt: WRECK_REST_TILT * Math.max(0, Math.min(1, (e - pl) / WRECK_T2)), // settles onto a slight lean after the clatter
+    }
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
- *  a forwarded presentation value like sq/push, never a wall-clock surprise. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0) {
+ *  a forwarded presentation value like sq/push, never a wall-clock surprise.
+ *  `wreck` (#3941 slice 118) is wreckBoard's remaining-flight time. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1023,6 +1083,25 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0) {
     }
     deck.rotation.z = D[1]
     deck.rotation.y = deckFlip
+    // #3941 slice 118 — THE SLAM TAKES THE BOARD OFF: while a full tumble
+    // runs, the deck flies ahead of the rider, turns over twice, clatters
+    // onto its own ground (parkHeight at the board's position — the never-
+    // sink doctrine, extended to a free board) and rests there until the
+    // rider stands. wreck 0 (every save, every clean line, every fresh rig)
+    // writes position 0 — byte-exact old pose. The wind array is untouched:
+    // the wreck rides raw deck transforms, exactly like deckFlip. A rig
+    // without a position channel (#4315 pose rigs, old test fakes) pays
+    // nothing but the rotations — the guard is free.
+    const wp = wreck > 0 && s.phase === 'tumble' ? wreckPose(s, t, wreck) : null
+    if (deck.position) {
+        deck.position.set(0, 0, 0)
+        if (wp) { deck.position.x = wp.x; deck.position.y = wp.y }
+    }
+    if (wp) {
+        deck.rotation.z += wp.pitch
+        deck.rotation.x += wp.roll + wp.tilt
+        deck.rotation.y += wp.yaw
+    }
     legs[0].scale.y = 1 - D[2] * 0.8; legs[1].scale.y = 1 - D[2] * 0.8
     legs[0].position.y = 0.28 - D[2] * 0.16; legs[1].position.y = 0.28 - D[2] * 0.16
     // slice 17: the ankle nodes undo the squash so shoes hold their height and
