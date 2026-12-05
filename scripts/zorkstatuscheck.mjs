@@ -155,4 +155,73 @@ r.check('ding: the same score never dings twice', chime.prompt(dd.st.bands[dd.st
 r.check('ding: score arriving with rewound time is silent', chime.prompt(' Forest                                                     Score: 0  Turns: 2') === false)
 r.check('ding: after the reload, earned points chime again', chime.prompt(' Forest                                                     Score: 5  Turns: 6') === true)
 
+// #4889 item 1 — the soundscape laws beyond the chime. The story's prose had
+// texture the glass never answered; storySfx.js is the law that listens at the
+// prompt boundary and answers. Driven against the real ROM through the real
+// adapter: the hollow voice ("plugh" → "A hollow voice says 'Fool.'"), the
+// cellar drop ("The trap door crashes shut…" + "It is pitch black. You are
+// likely to be eaten by a grue."), and the steady/transient split — the grue
+// warning answers on ARRIVAL and stays silent while the dark holds, while a
+// transient answers every time the story says it.
+//
+// Red proofs (each pin falls alone on its named mutant):
+//   • dead the grue signature → 'the cellar drop answers…' falls (crash only);
+//   • steady laws fire every time → 'a dark look stays silent' falls (grue
+//     re-answers on every look);
+//   • hollow marked steady → 'a second Fool answers again' falls.
+const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
+
+r.check('sfx: the three laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 3 &&
+  STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
+  'crash:transient,grue:steady,hollow:transient',
+  STORY_SFX_LAWS.map((l) => l.id).join(','))
+
+/** Send one command, return the reply the machine printed for it. */
+const sendCap = async (st, vm, command) => {
+  const mark = st.outputs.length
+  await send(st, vm, command)
+  return st.outputs.slice(mark).join('')
+}
+
+const sf = boot(TALES[0])
+await wait(140)
+const laws = createStorySfx()
+r.check('sfx: the hollow voice answers "Fool."',
+  laws.prompt(await sendCap(sf.st, sf.vm, 'plugh')).join(',') === 'hollow')
+r.check('sfx: a second Fool answers again (transient)',
+  laws.prompt(await sendCap(sf.st, sf.vm, 'plugh')).join(',') === 'hollow')
+r.check('sfx: a quiet move sounds nothing',
+  laws.prompt(await sendCap(sf.st, sf.vm, 'n')).length === 0)
+
+// The cellar drop — eight commands from the first prompt, the same route the
+// proven brain walks: window in, kitchen west, rug moved, trap door open, down.
+const ss = boot(TALES[0])
+await wait(140)
+const drop = createStorySfx()
+for (const cmd of ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door']) {
+  await sendCap(ss.st, ss.vm, cmd)
+}
+const dropReply = await sendCap(ss.st, ss.vm, 'down')
+const dropFired = drop.prompt(dropReply)
+r.check('sfx: the cellar drop answers the crash AND the grue at once',
+  dropFired.includes('crash') && dropFired.includes('grue') && /eaten by a grue/i.test(dropReply),
+  `${dropFired.join('+')} / ${JSON.stringify(dropReply.trim().split('\n')[0])}`)
+r.check('sfx: the grue warning is steady — a dark look stays silent',
+  drop.prompt(await sendCap(ss.st, ss.vm, 'look')).length === 0)
+r.check('sfx: …and stays silent while the dark holds',
+  drop.prompt(await sendCap(ss.st, ss.vm, 'look')).length === 0)
+r.check('sfx: a transient still answers inside a steady dark',
+  drop.prompt(await sendCap(ss.st, ss.vm, 'plugh')).join(',') === 'hollow')
+
+// Reload anchor: a state the machine delivers from memory must not re-answer
+// as if the player just walked into it — same belt-and-braces as the chime.
+const rs = createStorySfx()
+const GRUE = 'It is pitch black. You are likely to be eaten by a grue.'
+rs.prompt(GRUE)
+rs.prompt(GRUE)
+rs.invalidate()
+r.check('sfx: after invalidate the steady law answers the next dark arrival',
+  rs.prompt(GRUE).join(',') === 'grue')
+
 r.exit()

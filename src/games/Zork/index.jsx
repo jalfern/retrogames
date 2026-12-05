@@ -14,6 +14,7 @@ import { isWatchKey, playWatchStart, playWatchStop, watchSfxLog } from '../../ut
 import WatchButton, { WatchToast } from '../../components/WatchButton'
 import { audioController } from '../../utils/AudioController'
 import { createScoreDing, logScoreDing, scoreSfxLog } from './scoreDing'
+import { createStorySfx, logStorySfx, storySfxLog } from './storySfx'
 
 // Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
 // when amber P3 monochrome tubes were the desk standard — so the final chapter
@@ -58,6 +59,27 @@ function playScoreChime() {
   audioController.playTone(1975.5, 0.16, 'triangle', 0.07, 0.012)
 }
 
+// #4889 item 1: the soundscape beyond the chime. The laws (storySfx.js) decide
+// WHEN the story's own prose is answered; these voices decide HOW — same house
+// rule as the chime: synthesized at runtime, no assets, and the AudioContext
+// is already unlocked by the keystrokes that play the game (App.jsx).
+//   grue   — two low voices a breath apart, creeping up: the beating of a
+//            minor second widening is the oldest dread there is.
+//   hollow — the voice that says "Fool.": an open hollow fifth, slow, breathy.
+//   crash  — the trap door: a noise burst with a low thud underneath.
+function playStorySfx(id) {
+  if (id === 'grue') {
+    audioController.playSweep(48, 96, 2.2, 'sine', 0.06)
+    audioController.playSweep(50.5, 101, 2.2, 'sine', 0.035)
+  } else if (id === 'hollow') {
+    audioController.playTone(98, 0.9, 'sine', 0.06)
+    audioController.playTone(146.83, 0.7, 'sine', 0.028, 0.06)
+  } else if (id === 'crash') {
+    audioController.playNoise(0.32, 0.12)
+    audioController.playTone(58, 0.45, 'sine', 0.09, 0.02)
+  }
+}
+
 function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   const ph = PHOSPHORS[phosphor] || PHOSPHORS.green
   // #1637 WATCH — the proven explorer brain on one key. The gate is honest:
@@ -93,6 +115,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   const vmRef = useRef(null)
   const inputResolverRef = useRef(null)
   const dingRef = useRef(createScoreDing()) // #4886 — the chime's anchor lives here
+  const sfxRef = useRef(createStorySfx()) // #4889 — the soundscape laws' anchors live here
   const historyRef = useRef([])
   const historyIndexRef = useRef(-1)
   const outputRef = useRef(null)
@@ -196,6 +219,15 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               const waiter = replyWaiterRef.current
               replyWaiterRef.current = null
               if (waiter) waiter(reply)
+              // #4889 — the soundscape laws listen at the same prompt boundary
+              // as the chime: the reply is whole here, so a law never hears
+              // "eaten by a grue" halfway through the digits of a sentence.
+              // Steady laws (the grue warning) answer on arrival only; the
+              // transient ones (the hollow voice, the crash) answer every time.
+              for (const id of sfxRef.current.prompt(reply)) {
+                playStorySfx(id)
+                logStorySfx(id)
+              }
             } else if (!bootedRef.current) {
               // THE OPENING. Zork prints its banner and the first room description
               // BEFORE it ever asks for a command, and this sensor only learned
@@ -283,7 +315,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
     // #4886: a typed RESTART/RESTORE un-anchors the chime — the score that
     // repaints next arrives from memory or a fresh machine, and chiming for a
     // reload would credit the player for points they did not just earn.
-    if (/^\s*(restart|restore)\b/i.test(text)) dingRef.current.invalidate()
+    if (/^\s*(restart|restore)\b/i.test(text)) {
+      dingRef.current.invalidate()
+      sfxRef.current.invalidate() // #4889 — a reload re-anchors the laws too
+    }
     setInputValue('')
     setInputEnabled(false)
 
@@ -631,6 +666,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       // #4886: the score chime — every ding in order, the band it was scored
       // from, and the law's current anchor (score/turns it already credited).
       scoreDing: () => ({ log: scoreSfxLog.slice(), lastBand: statusRef.current, anchor: dingRef.current.peek() }),
+      // #4889: the soundscape laws — which prose signatures were answered, in
+      // firing order, and the steady anchor the laws currently hold.
+      storySfx: () => ({ log: storySfxLog.slice(), anchor: sfxRef.current.peek() }),
       probe: () => api.state(),
       watchSfx: watchSfxLog,
     }
