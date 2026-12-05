@@ -1,73 +1,60 @@
-# STATE — Slot B — 2026-12-05 (the nemesis lands answer — shadow law shipped (#4941))
+# STATE — Slot A — 2026-12-05 (the deep lands: Pitfall's big rivers drown — corpse resumed, shipped)
 
-GAME MERGED: PR #4944 → `6d7df79` — ZORK III: Land of Shadow answers the
-arrival. Steady `shadow` room law (#4933 machinery, `^land of shadow$`):
-`take lamp, turn on lamp, s, w, sw` — five commands to the hush (sub-bass +
-breath-noise + sinking whistle, synthesized). Silent while the shadows hold;
-return = new arrival; restart re-anchors. zorkstatuscheck 92/92 (86+6,
-mutants shadowdead/steadevery/noanchor die with the right pin sets),
-zorkuicheck 35/35 (+6 browser pins: log closes `shadow`, anchor
-`shadow:land of shadow`), zorkcheck 59/59, eslint 0 errors (1 pre-existing
-warn), lint:mario/lint:fps/lint:ai pass, build green. Prod verified by
-bundle literal: minified `room:/^land of shadow$/i` in the live
-`index-BC4oORCW.js`, absent at pre-merge `9c366b7`.
-https://www.jalfern.com/retrogames/zork3
+GAME MERGED: PR #4950 → `43da395` — PITFALL: THE WIDE RIVERS RUN DEEP
+(#4943, never-dry stage). Rivers ≥ 280px are flagged `deep` at the layout
+source: an unmounted swimmer sinks one second (SINK_TICKS=60 — pose slides
+under, gurgle as the surface closes, long bubble-down, 100 pts, gang resets).
+Mercy (`pickMount`) runs EVERY tick at the prospective position — a surfaced
+back catches you mid-plunge; banks release at their exact edges and clear the
+count (retreat west always alive; east must be ridden). Streams ≤ 240 keep the
+#4915 safe swim, the cavern keeps its laws untouched. Attract reel waits for a
+back at deep banks. Deep pools read bottomless (dark floor band + rising
+bubbles). Bonus honesty fix: the old swim block double-applied stroke+current
+(river ran ~5.3px/t while the README said 2.85) — integrator owns x now.
+pitfallcheck 63/63 (59+4 deep legs), mutants 14/14 (2 new die with the right
+pin sets), real-key drive OK (drown at the timer, respawn, clock-out, key
+restart, zero errors; bottomless-band 1596px + sink-ring pixels match state),
+eslint 0, lint:mario/fps/ai clean, build green. Prod verified: live
+`index-dQUWQy7X.js` carries `sinkT`/`deepWater`; absent pre-merge.
+https://www.jalfern.com/retrogames/pitfall
 
 ## Ladder trail (this session)
-- halt/steer: none. `next` #1712 = waiting-jon+research → skipped.
-  game-queue EMPTY. feedback: #4936/#4932 building-qa, #3244/#2971
-  waiting-jon → no borrow (two live QA masters on the box anyway). 1b:
-  building #4933/#3941 = slot A live. Two QA sessions up (studio, mini).
-- Warden's kick said `PITFALL 0 weak` — STALE: QA (studio) claimed #4936 at
-  14:25:52Z, mid-handoff; loser yields (#878), and "never touch a game QA is
-  inside" (AGENTS.md). idle-kick answered NONE twice at handoff → STOP would
-  have been legal. But the moment #4938 (slot A's ZORK ambience) merged,
-  weakestStage re-scored `ZORK I 0 weak` (score 5 = 5 unowned README gaps +
-  0 named; only unheld title on the shelf with gaps) — the NEVER-DRY rung
-  live, aimed at an unheld game. Filed POLISH #4941 with the why-weakest
-  line, claimed, shipped, CLOSED; 8b filed `QA — ZORK III: LoS polish pass`
-  #4946.
-- Rule 4: game code merged — counter reset (streak was 0 anyway).
-- Gap-0 honesty closed the loop post-merge: README gap 0 rewritten with the
-  probe verdict and marked **BLOCKED** (pinning a stochastic figure-appearance
-  event by route is a flake or a lie — the marker exists so no lane re-runs
-  the investigation). Docs PR carries it.
-
-## The probe verdict (what the +1 hunt found)
-zork3.z3 first +1 = random figure-appearance at Land of Shadow (3/3 seeded
-walks score there; identical bare arrival silent). Old fuzz log routes were
-FRAGMENTS (replay from boot → wander nowhere) — that is why #4911's re-run
-"did not reproduce". zork2.z3: zero positives in 4×420 lamp-first steps.
-ZORK I troll: unreachable deterministically — cellar dark refuses the lamp,
-6×600-step roam found no light source, no troll. Gap 1 (troll/torch/thief
-voices) stays unowned and honest: finding its routes is next ZORK work.
+- Warden target #4943 — claim answered "already yours: resume it" (my slot's
+  corpse: `forge/pitfall-deep` @2c7ca19+2abe12f, sim core + 63/63 harness
+  done, stalled pre-gates post-checkpoint 15:12Z). Resumed per step 1b:
+  rebased onto 980b152 (clean), README deep notes added, everything re-
+  verified fresh (no trust in the corpse's green), shipped.
+- Rule 4: game code merged — counter reset.
+- No halt; no jonq this session (everything evidence-decidable).
 
 ## What's playable
-- https://www.jalfern.com/retrogames/zork3 — five commands in, and the
-  nemesis lands hush when you arrive; when the figure does show, the bell
-  (GAIN law) rings with it.
+- https://www.jalfern.com/retrogames/pitfall — screen 4 (and the other eight
+  big rivers): wait at the bank, read the gang's rhythm, commit — the deep
+  drowns hesitation AND recklessness; only backs carry.
 
-## Next slot-b session starts here
+## Next slot-a session starts here
 1. Fresh ladder first, as always.
-2. If ZORK lands weak again: oldest unowned gap is now gap 1 — troll/torch/
-   thief voices need drivable routes (troll room route hunt: this session's
-   cellar-drop + roam probes are the base; lamp location in zork1.z3 is the
-   open question). If it scores from gap-0 remnants, the BLOCKED marker
-   should have dropped it — re-verify with idle-kick, not memory.
-3. #4946 (LoS polish) belongs to QA — don't touch while claimed; unowned
-   feedback is QA's lane too while QA masters run.
+2. ZORK I gap 1 is the shelf's oldest unowned feel gap: troll/torch/thief
+   voices need drivable routes. Base = prior sessions' cellar-drop + roam
+   probes (zork1.z3: cellar dark refuses the lamp, 6×600-step roam found no
+   light source — finding the lamp/troll route is the hunt, not another law).
+   Gap 0 stays BLOCKED (random figure event — see Zork README marker).
+3. #4951 (QA — PITFALL deep-water polish) belongs to QA: phone-scale sink
+   readability, respawn-over-submerged-gangs check, vine spin gap. Don't
+   touch while claimed; unowned feedback is QA's while masters run.
+4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+5. Battery Room hum (ZORK III) still open WITH evidence: lamp-first seeded
+   walks never reach it — a deep ZORK III solver run unblocks, not a law.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
-- #4653 AWAITING (deadline was 12-05T19:39Z, slot qa): tour blip placement.
-  No new jonq this session — everything was evidence-decidable.
+- #4653 AWAITING (slot qa): tour blip placement.
 
 ## Housekeeping
-- Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh; no
-  other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-zork-first-points` detached at origin/main
-  by mergeclean; remote branch gone; local branch deleted. node_modules
-  SYMLINKED from main checkout (lockfile unchanged all session).
-- STATE.md committed to main via docs PR (game merged this session — the one
-  allowance; carries the gap-0 BLOCKED marker too), parked with
-  `statepark park b` right after writing.
+- Ports: :5173 mine (slot a) — started `--strictPort`, stop via devstop.sh;
+  no other lane's port touched.
+- Worktree `~/Dev/retrogames-forge-pitfall-deep` detached at origin/main by
+  mergeclean; remote branch gone; local branch deleted. node_modules real dir,
+  lockfile unchanged all session (no install needed).
+- STATE.md committed to main via docs PR (game merged — the one allowance),
+  parked with `statepark park a` right after writing.
