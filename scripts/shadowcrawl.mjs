@@ -54,8 +54,23 @@
 //      construction. The grab leg repeats its ollie+grab until 14 leak
 //      samples bank (one hop's post-spring window yields ~2). Result:
 //      leakSil ~395→~1–8px median, exposed-frame coverage drop ~70%.
+//   8. slice 111: the four named grabs + the kicker cam. THPS (PS1, 1999)
+//      authored its grab ladder by direction at the reach (UP=Method,
+//      LEFT=Nosegrab, RIGHT=Melon, plain=Indy — the sim's own grammar since
+//      slice 36); slice 110 legislated Indy alone. The grab leg becomes a
+//      factory and Method, Nosegrab and Melon get legs of their own under
+//      the SAME law — a variant that can't hold the ceiling is a rig/pose
+//      finding, not a threshold to bend, and a latch that comes back with
+//      another name is a wrong-authorship count, not a re-roll to hide.
+//      A new phase drives the replay camera (mode 'replay': back 3.4 m,
+//      side 0.9, lead 2.2 — the view the player never steers): restore a
+//      spawn snapshot, record a compact un-teleported ollie+grab line, end
+//      the run, and measure the replayed grab through replayView(). The
+//      domain needed one game fix first: feet() now stamps the RENDERED
+//      actor's heading — during replay sim sits frozen in 'over' while the
+//      drawn rider is replaySim.
 //
-// Laws (slice 110 final set): SC1 sample length, FH1 hook sanity (red-proved
+// Laws (slice 111 final set): SC1 sample length, FH1 hook sanity (red-proved
 // by reverting the lateral axis in feet() — hw collapses toward the vanishing
 // point), FH3 shadow-field band (red-proved by masking the shadow away —
 // shareMed hits 0), FH5 ground-domain leak (red-proved by stubbing the
@@ -63,7 +78,11 @@
 // FH4 grab-pose coverage (red-proved by stubbing skinnedTip to the old
 // guessed offsets — exposed-frame drop falls to 0%), FH4M air-domain
 // measurability (red-proved slice 109: stub feet().fov and every airborne
-// pair askips), SC3 zero page errors. FH2 "column runs cold" was retired
+// pair askips), FH4 legislated PER NAMED GRAB where the margin exists (Indy/
+// Nosegrab/Melon, ceiling 20px, authorship wrong-count inside; Method honest
+// INFO — the arch's back sits on the ceiling and the fix is a skinned
+// spine-extent point, named below and in README), FH4R replay-cam
+// coverage+measurability, SC3 zero page errors. FH2 "column runs cold" was retired
 // by its own proof — see its note below; column temperature is INFO.
 //
 // Advisory by design (rule 6): a measured audit with recorded numbers, run at
@@ -84,9 +103,19 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 if (process.env.SC_DEBUG_G) page.on('console', (m) => console.log('PAGE', m.text()))
 
+// A bank shape for law lines when its leg never ran (early finish(false)) —
+// reads as zeros, so every law on it goes red honestly, never crashes.
+const emptyBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: -1, airFrames: 0, jumps: 0,
+    bsMed: 1e9, bsMax: 0, leakColMed: 0, leakSilMed: -1, leakColRaw: [], leakSilRaw: [], leakSilMax: 0,
+    leakColFrame: { n: 0, cx: -1, cy: -1 }, segDrop: null, silDarkMed: 0, silLightMed: 0, silShareMed: 0 })
+
 // Start a run (real key) and let the rider fall: rAF drives, no contract step.
 await page.keyboard.press('Space')
 await page.waitForFunction(() => window.__grindTest.state().phase === 'play', null, { timeout: 8000 })
+// #3941 slice 111 — spawn-moment snapshot for the kicker-cam leg: restore()
+// rolls the run back to THIS tick and takes inputLog with it (#3470), so the
+// replay the audit measures replays a no-teleport line recorded from spawn.
+const SNAP = await page.evaluate(() => window.__grindTest.snapshot())
 // SITE (slice 106 correction): the FLAT PLAZA lane z=12 heading +x, x −2→10
 // — one foot of open concrete with every feature clear of the corridor (the
 // south wall ends at x −4, the roof starts at z 14, the trench and secret bowl
@@ -141,8 +170,10 @@ const ALIGN_MAX = +(process.env.SC_ALIGN_MAX || 240)
 // printed, never legislated).
 const DBG = process.env.SC_DEBUG_SEG === '1'
 const DG = process.env.SC_DEBUG_G === '1'
+const RP_T = +(process.env.SC_RP_T || 150)   // slice 111 — kicker-cam leg: live ticks (~2.5 s) from the restored spawn to the pop
+const LEGS_SEL = process.env.SC_LEGS || ''             // desk knob: comma-list of grabs to drive (empty = all four)   // slice 111 — kicker-cam leg: live ticks (~2.5 s) from the restored spawn to the pop
 
-const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SC_DUMP }) => new Promise((resolve) => {
+const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, LEGS_SEL, SC_DUMP }) => new Promise((resolve) => {
     // the DEV contract wraps canvas() into frame() (dataURL) — too heavy per
     // frame; the live GL context comes off the page's canvas element instead.
     const c = document.querySelector('canvas')
@@ -531,24 +562,36 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
         stall = cur ? 0 : stall + 1
         if ((samples.length < N || !masked.length) && stall < 90 && performance.now() - t0 < 20000) requestAnimationFrame(stepA)
         else if (!(samples.length >= 40 && masked.length >= 30)) finish(false)
-        else stepB()
+        else runLegs()
     }
-    // ── phase B: the GRAB leg (slice 108, re-timed by slice 109) — real A
-    // presses on the same flat lane: ollie, then A again at t≈0.2 s latches a
-    // held Indy (the pose the sim itself names; frames gate on state().air &&
-    // state().airGrab). Every grab-pose frame measures leakOut(column) vs
+    // ── phase B: the GRAB legs (slice 108's Indy leg, factory-ised by slice
+    // 111) — real A presses on the same flat lane: ollie, then A again at
+    // t≈0.2 s latches a held grab; the name is authored by direction at the
+    // reach (UP=Method, LEFT=Nosegrab, RIGHT=Melon, plain=Indy — sim.js
+    // slice 36). Every grab-pose frame measures leakOut(column) vs
     // leakOut(silhouette): limbs (and the board ends) outside the column are
-    // the bleed FH4 legislates. Slice 109 WINDOW: speed 7 (not 9) plus a hard
-    // x < 4.4 gate keep the measured span at x ≈ 1.5–4.1 — the station's
-    // floating gold letter (park.js LETTERS A, x 5 z 13) shares the rider
-    // palette and rides the bleed-box corner once the pose gets past x≈4.4,
-    // and no rider mask claims a letter a metre off the lane.
+    // the bleed FH4 legislates, once per named grab. Slice 109 WINDOW: speed
+    // 7 (not 9) plus a hard x < 4.4 gate keep the measured span at x ≈
+    // 1.5–4.1 — the station's floating gold letter (park.js LETTERS A, x 5
+    // z 13) shares the rider palette and rides the bleed-box corner once the
+    // pose gets past x≈4.4, and no rider mask claims a letter a metre off
+    // the lane.
     // ─────────────────────────────────────────────────────────────────────────
-    const G = { n: 0, ok: 0, bad: 0, askip: 0, bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
-        silDark: [], silLight: [], silShare: [] }
-    let settleB = 0, arm = -1, airFrames = 0, jumpTry = 0
-    let prevB = null, prevBFov = 0
-    const stepB = () => {
+    const LEGS = [
+        { want: 'Indy', dir: null },
+        { want: 'Method', dir: 'ArrowUp' },
+        { want: 'Nosegrab', dir: 'ArrowLeft' },
+        { want: 'Melon', dir: 'ArrowRight' },
+    ]
+    const newBank = () => ({ ok: 0, bad: 0, askip: 0, wrong: 0, airFrames: 0, jumps: 0,
+        bs: [], leakCol: [], leakSil: [], segDrop: DBG ? {} : null,
+        silDark: [], silLight: [], silShare: [] })
+    const BANKS = {}
+    const grabLeg = (spec, done) => {
+        const want = spec.want, dir = spec.dir
+        const G = newBank()
+        let settleB = 0, arm = -1, jumpTry = 0
+        let prevB = null, prevBFov = 0, stallG = 0
         window.__grindTest.teleport({ x: -2, z: 12, y: 0, speed: 7, heading: 0, letters: {}, gapDone: false })
         settleB = 0; arm = -1
         let t1 = performance.now()
@@ -558,145 +601,281 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
             if (rolling) settleB++
             if (settleB === 18) { window.__grindTest.press('Space'); arm = 0 }
             else if (arm === 0 && settleB > 20) { window.__grindTest.release('Space'); arm = 1 }
-            else if (arm === 1 && !st.air) { /* waiting for the pop */ }
-            else if (arm === 1 && st.air && st.vy < 5.5) { window.__grindTest.press('Space'); arm = 2 }
-            if (DG && arm >= 1) dbgLines.push(`S ${Math.round(performance.now() - t1)} ${st.phase} x${st.x} air${st.air ? 1 : 0} ${st.airGrab || '-'} grind${st.grinding ? 1 : 0}`)
-            if (st.air && st.airGrab && st.x < 4.4) {
-                const cur = grab()
-                const f = window.__grindTest.feet()
-                const seated = f.on && [f.dx, f.dy, f.cy, f.hw].every(Number.isFinite) && f.cy > f.dy && f.hw > 0
-                if (seated) {
-                    const pxW = Math.abs(((f.cy + 1) / 2 * c.height - RY0) - ((f.dy + 1) / 2 * c.height - RY0)) / 1.16
-                    const m = makeMasks(f, pxW)
-                    if (m) {
-                        // slice 110 — clip the bleed window at the horizon: sky is
-                        // outside the ground domain the leak claim lives in, and
-                        // distant cloud motion does not follow the ground flow the
-                        // pair is aligned by (desk: cloud-edge leak at luma 217 ran
-                        // the grab count to ~600px with the rider fully covered).
-                        if (Number.isFinite(f.horizon) && f.horizon > -1 && f.horizon < 1) {
-                            const hyP = (f.horizon + 1) / 2 * c.height - RY0
-                            m.win[3] = Math.min(m.win[3], hyP - 2)
+            else if (arm === 1 && st.air && st.vy < 5.5) {
+                // direction FIRST so it is held on the tick the aEdge authors
+                // the grab (sim.js: input.up/left/right pick the name at the
+                // reach; the plain-A default stays Indy when dir is null)
+                if (dir) window.__grindTest.press(dir)
+                window.__grindTest.press('Space'); arm = 2
+            }
+            if (DG && arm >= 1) dbgLines.push(`S ${Math.round(performance.now() - t1)} ${want} ${st.phase} x${st.x} air${st.air ? 1 : 0} ${st.airGrab || '-'} grind${st.grinding ? 1 : 0}`)
+            if (st.air && st.airGrab) {
+                if (st.airGrab !== want) G.wrong++   // mis-authored latch: a finding, counted (never silently re-rolled)
+                if (st.airGrab === want && st.x < 4.4) {
+                    const cur = grab()
+                    const f = window.__grindTest.feet()
+                    const seated = f.on && [f.dx, f.dy, f.cy, f.hw].every(Number.isFinite) && f.cy > f.dy && f.hw > 0
+                    if (seated) {
+                        const pxW = Math.abs(((f.cy + 1) / 2 * c.height - RY0) - ((f.dy + 1) / 2 * c.height - RY0)) / 1.16
+                        const m = makeMasks(f, pxW)
+                        if (m) {
+                            // slice 110 — clip the bleed window at the horizon: sky is
+                            // outside the ground domain the leak claim lives in, and
+                            // distant cloud motion does not follow the ground flow the
+                            // pair is aligned by (desk: cloud-edge leak at luma 217 ran
+                            // the grab count to ~600px with the rider fully covered).
+                            if (Number.isFinite(f.horizon) && f.horizon > -1 && f.horizon < 1) {
+                                const hyP = (f.horizon + 1) / 2 * c.height - RY0
+                                m.win[3] = Math.min(m.win[3], hyP - 2)
+                            }
                         }
-                    }
-                    const pair = !!prevB
-                    const settledG = G.ok >= 8   // first ~8 grab frames ride the pop's camera spring — the views are render-anchored now (slice 109), but the spring still swings the whole view tens of px per drawn frame (desk dump), so leak measurement starts once it damps and the align fit has a steady lens.
-                    if (pair && settledG) {
-                        // Fit the pair on ground pixels only (the silhouette
-                        // masked out — an unmasked search can "win" by aligning
-                        // the big static body). Slice 109: the fit runs through
-                        // the similarity warp, so the pullback's fov-scale is
-                        // undone and the residual is a true motion measurement
-                        // again; frames no transform fits still askip.
-                        const fitG = m.bodyOn ? silMaskFn(m) : colMaskFn(m)
-                        const sim = simAlign(prevB, cur, prevBFov, f.fov, fitG)
-                        const pa = sim ? sim.w : prevB
-                        const bx = 0, by = 0, bs = sim ? sim.bs : 1e9
-                        G.bs.push(bs)
-                        if (bs <= ALIGN_MAX) {
-                        if (m.bodyOn) {
-                            const rB = brightR(pa, cur, 0, 0)
-                            const LB = letterPx()
-                            G.leakCol.push(leakOf(pa, cur, bx, by, colMaskFn(m), m.win, rB, LB))
-                            G.leakSil.push(leakOf(pa, cur, bx, by, silMaskFn(m), m.win, rB, LB))
-                            if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
-                                dbgLines.push(`LK n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) colx=${m.col.x.toFixed(0)}±${m.col.hw.toFixed(0)} y=${m.col.y0.toFixed(0)}..${m.col.y1.toFixed(0)} win=[${m.win.map((v) => v.toFixed(0))}] body=${m.bodyOn}`) }
-                            if (SC_DUMP && DUMPIMG === 0) {
-                                DUMPIMG = 1
-                                const cm = colMaskFn(m), sm = silMaskFn(m)
-                                const px = new Uint8Array(W * H * 3)
-                                let rlx = 0, rly = 0, rln = 0, lmax = null, lmin = null
+                        const pair = !!prevB
+                        const settledG = G.ok >= 8   // first ~8 grab frames ride the pop's camera spring — the views are render-anchored now (slice 109), but the spring still swings the whole view tens of px per drawn frame (desk dump), so leak measurement starts once it damps and the align fit has a steady lens.
+                        if (pair && settledG) {
+                            // Fit the pair on ground pixels only (the silhouette
+                            // masked out — an unmasked search can "win" by aligning
+                            // the big static body). Slice 109: the fit runs through
+                            // the similarity warp, so the pullback's fov-scale is
+                            // undone and the residual is a true motion measurement
+                            // again; frames no transform fits still askip.
+                            const fitG = m.bodyOn ? silMaskFn(m) : colMaskFn(m)
+                            const sim = simAlign(prevB, cur, prevBFov, f.fov, fitG)
+                            const pa = sim ? sim.w : prevB
+                            const bx = 0, by = 0, bs = sim ? sim.bs : 1e9
+                            G.bs.push(bs)
+                            if (bs <= ALIGN_MAX) {
+                            if (m.bodyOn) {
+                                const rB = brightR(pa, cur, 0, 0)
                                 const LB = letterPx()
-                                const put = (x, y, R, G, B) => { if (x >= 0 && x < W && y >= 0 && y < H) { const o = ((H - 1 - y) * W + x) * 3; px[o] = R; px[o + 1] = G; px[o + 2] = B } }
-                                for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                                    const i = (y * W + x) * 4
-                                    const L = Math.round(lumOf(cur, i))
-                                    const xb = x - bx, yb = y - by
-                                    const leak = xb >= 0 && xb < W && yb >= 0 && yb < H && !cm(x, y) && x >= m.win[0] && x <= m.win[1] && y >= m.win[2] && y <= m.win[3] &&
-                                        riderish(cur, i) &&
-                                        Math.abs(lumOf(cur, i) - (rB || 1) * lumOf(pa, i)) > MOT
-                                    if (riderish(cur, i)) { rlx += x; rly += y; rln++ }
-                                    if (leak) { if (!lmax || x > lmax.x) lmax = { x, y, L: L | 0 }; if (!lmin || x < lmin.x) lmin = { x, y } }
-                                    put(x, y, leak ? 235 : L, !cm(x, y) && sm(x, y) ? 190 : L, cm(x, y) ? 150 : L)
-                                }
-                                for (let x = Math.max(0, m.win[0]); x <= Math.min(W - 1, m.win[1]); x++) { put(x, m.win[2], 255, 255, 255); put(x, m.win[3], 255, 255, 255) }
-                                for (let y = Math.max(0, m.win[2]); y <= Math.min(H - 1, m.win[3]); y++) { put(m.win[0], y, 255, 255, 255); put(m.win[1], y, 255, 255, 255) }
-                                if (DG) {   // SC_DEBUG_G: draw capsule + column edges wherever they fall
-                                    for (const s of m.segs || []) {
-                                        const steps = 160
-                                        for (let i = 0; i <= steps; i++) {
-                                            const t = i / steps
-                                            const ax = s[0] + (s[2] - s[0]) * t, ay = s[1] + (s[3] - s[1]) * t
-                                            for (const a of [0, 1, 2, 3]) {
-                                                const th = a * Math.PI / 2
-                                                put(Math.round(ax + Math.cos(th) * s[4]), Math.round(ay + Math.sin(th) * s[4]), 0, 255, 255)
+                                G.leakCol.push(leakOf(pa, cur, bx, by, colMaskFn(m), m.win, rB, LB))
+                                G.leakSil.push(leakOf(pa, cur, bx, by, silMaskFn(m), m.win, rB, LB))
+                                if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
+                                    dbgLines.push(`LK ${want} n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) colx=${m.col.x.toFixed(0)}±${m.col.hw.toFixed(0)} y=${m.col.y0.toFixed(0)}..${m.col.y1.toFixed(0)} win=[${m.win.map((v) => v.toFixed(0))}] body=${m.bodyOn}`) }
+                                if (SC_DUMP && DUMPIMG === 0) {
+                                    DUMPIMG = 1
+                                    const cm = colMaskFn(m), sm = silMaskFn(m)
+                                    const px = new Uint8Array(W * H * 3)
+                                    let rlx = 0, rly = 0, rln = 0, lmax = null, lmin = null
+                                    const LB = letterPx()
+                                    const put = (x, y, R, G2, B) => { if (x >= 0 && x < W && y >= 0 && y < H) { const o = ((H - 1 - y) * W + x) * 3; px[o] = R; px[o + 1] = G2; px[o + 2] = B } }
+                                    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                                        const i = (y * W + x) * 4
+                                        const L = Math.round(lumOf(cur, i))
+                                        const xb = x - bx, yb = y - by
+                                        const leak = xb >= 0 && xb < W && yb >= 0 && yb < H && !cm(x, y) && x >= m.win[0] && x <= m.win[1] && y >= m.win[2] && y <= m.win[3] &&
+                                            riderish(cur, i) &&
+                                            Math.abs(lumOf(cur, i) - (rB || 1) * lumOf(pa, i)) > MOT
+                                        if (riderish(cur, i)) { rlx += x; rly += y; rln++ }
+                                        if (leak) { if (!lmax || x > lmax.x) lmax = { x, y, L: L | 0 }; if (!lmin || x < lmin.x) lmin = { x, y } }
+                                        put(x, y, leak ? 235 : L, !cm(x, y) && sm(x, y) ? 190 : L, cm(x, y) ? 150 : L)
+                                    }
+                                    for (let x = Math.max(0, m.win[0]); x <= Math.min(W - 1, m.win[1]); x++) { put(x, m.win[2], 255, 255, 255); put(x, m.win[3], 255, 255, 255) }
+                                    for (let y = Math.max(0, m.win[2]); y <= Math.min(H - 1, m.win[3]); y++) { put(m.win[0], y, 255, 255, 255); put(m.win[1], y, 255, 255, 255) }
+                                    if (DG) {   // SC_DEBUG_G: draw capsule + column edges wherever they fall
+                                        for (const s of m.segs || []) {
+                                            const steps = 160
+                                            for (let i = 0; i <= steps; i++) {
+                                                const t = i / steps
+                                                const ax = s[0] + (s[2] - s[0]) * t, ay = s[1] + (s[3] - s[1]) * t
+                                                for (const a of [0, 1, 2, 3]) {
+                                                    const th = a * Math.PI / 2
+                                                    put(Math.round(ax + Math.cos(th) * s[4]), Math.round(ay + Math.sin(th) * s[4]), 0, 255, 255)
+                                                }
                                             }
                                         }
+                                        put(Math.round(m.col.x), m.col.y0, 255, 0, 255); put(Math.round(m.col.x), m.col.y1, 255, 0, 255)
                                     }
-                                    put(Math.round(m.col.x), m.col.y0, 255, 0, 255); put(Math.round(m.col.x), m.col.y1, 255, 0, 255)
+                                    if (LB) for (const q of LB) for (let a = 0; a < 64; a++) {
+                                        const th = a / 64 * Math.PI * 2
+                                        put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
+                                    }
+                                    dump = { px: Array.from(px), W, H, bx, by,
+                                        cv: { w: c.width, h: c.height }, pxW: Math.round(pxW * 10) / 10, fov: f.fov,
+                                        col: { x: Math.round(m.col.x), hw: Math.round(m.col.hw), y0: Math.round(m.col.y0), y1: Math.round(m.col.y1) },
+                                        riderPx: rln ? { x: Math.round(rlx / rln), y: Math.round(rly / rln), n: rln } : null,
+                                        leakMax: lmax, leakMin: lmin,
+                                        pts: m.segs ? m.segs.map((s) => [s[0] | 0, s[1] | 0, s[2] | 0, s[3] | 0]) : null,
+                                        sim: { x: window.__grindTest.state().x, speed: window.__grindTest.state().speed } }
                                 }
-                                if (LB) for (const q of LB) for (let a = 0; a < 64; a++) {
-                                    const th = a / 64 * Math.PI * 2
-                                    put(Math.round(q[0] + Math.cos(th) * q[2]), Math.round(q[1] + Math.sin(th) * q[2]), 0, 220, 220)
-                                }
-                                dump = { px: Array.from(px), W, H, bx, by,
-                                    cv: { w: c.width, h: c.height }, pxW: Math.round(pxW * 10) / 10, fov: f.fov,
-                                    col: { x: Math.round(m.col.x), hw: Math.round(m.col.hw), y0: Math.round(m.col.y0), y1: Math.round(m.col.y1) },
-                                    riderPx: rln ? { x: Math.round(rlx / rln), y: Math.round(rly / rln), n: rln } : null,
-                                    leakMax: lmax, leakMin: lmin,
-                                    pts: m.segs ? m.segs.map((s) => [s[0] | 0, s[1] | 0, s[2] | 0, s[3] | 0]) : null,
-                                    sim: { x: window.__grindTest.state().x, speed: window.__grindTest.state().speed } }
-                            }
-                            if (DBG && G.segDrop) {
-                                for (let i = 0; i < SEGS.length; i++) {
-                                    const drop = (x, y) => {
-                                        if (colTest(m.col)(x, y)) return true
-                                        for (let k = 0; k < m.segs.length; k++) {
-                                            if (k === i) continue
-                                            const s = m.segs[k]
-                                            if (distSeg(x, y, s[0], s[1], s[2], s[3]) <= s[4]) return true
+                                if (DBG && G.segDrop) {
+                                    for (let i = 0; i < SEGS.length; i++) {
+                                        const drop = (x, y) => {
+                                            if (colTest(m.col)(x, y)) return true
+                                            for (let k = 0; k < m.segs.length; k++) {
+                                                if (k === i) continue
+                                                const s = m.segs[k]
+                                                if (distSeg(x, y, s[0], s[1], s[2], s[3]) <= s[4]) return true
+                                            }
+                                            return false
                                         }
-                                        return false
+                                        G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] = (G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] || 0) + leakOf(pa, cur, bx, by, drop, m.win, rB, letterPx()).n
                                     }
-                                    G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] = (G.segDrop[SEGS[i][0] + '-' + SEGS[i][1]] || 0) + leakOf(pa, cur, bx, by, drop, m.win, rB, letterPx()).n
                                 }
                             }
+                            const s = ratioSum(pa, cur, bx, by, silMaskFn(m))
+                            G.silDark.push(s.dark); G.silLight.push(s.light); G.silShare.push(s.share)
+                            } else G.askip++
                         }
-                        const s = ratioSum(pa, cur, bx, by, silMaskFn(m))
-                        G.silDark.push(s.dark); G.silLight.push(s.light); G.silShare.push(s.share)
-                        } else G.askip++
-                    }
-                    if (m.bodyOn) G.ok++; else G.bad++
-                    prevB = cur
-                    prevBFov = f.fov
-                    airFrames++
-                    if (G.leakCol.length >= NG) { window.__grindTest.release('Space'); finish(true); return }
-                } else G.bad++
-                stall = 0
+                        if (m.bodyOn) G.ok++; else G.bad++
+                        prevB = cur
+                        prevBFov = f.fov
+                        G.airFrames++
+                        if (G.leakCol.length >= NG) {
+                            window.__grindTest.release('Space'); if (dir) window.__grindTest.release(dir)
+                            G.jumps = jumpTry + 1
+                            done(G); return
+                        }
+                    } else G.bad++
+                    stallG = 0
+                } else stallG++
             } else {
                 prevB = null
                 prevBFov = 0
-                if (arm === 2) stall++
-                else stall = 0
+                if (arm === 2) stallG++
+                else stallG = 0
             }
-            if (performance.now() - t1 < 9000 && stall < 60) requestAnimationFrame(step)
+            if (performance.now() - t1 < 9000 && stallG < 60) requestAnimationFrame(step)
             else {
                 // slice 110 — the camera spring eats most of a single hop's grab
                 // window (settledG gates leak push to ok>=8), so one jump yields
                 // ~2 measured frames and NG is unreachable. Repeat the ollie+grab
                 // on the same lane until the sample bank is full (FH4 needs a real
                 // n, not an ok-counter).
-                window.__grindTest.release('Space')
-                if (G.leakCol.length < NG && jumpTry < 5) {
+                window.__grindTest.release('Space'); if (dir) window.__grindTest.release(dir)
+                if (G.leakCol.length < NG && jumpTry < 10) {   // slice 111: variants hold shorter windows than Indy (5 was tight for Method)
                     jumpTry++
-                    t1 = performance.now(); stall = 0
+                    t1 = performance.now(); stallG = 0
                     window.__grindTest.teleport({ x: -2, z: 12, y: 0, speed: 7, heading: 0, letters: {}, gapDone: false })
                     settleB = 0; arm = -1; prevB = null; prevBFov = 0
                     requestAnimationFrame(step)
-                } else finish(airFrames >= 5)
+                } else { G.jumps = jumpTry + 1; done(G) }
             }
         }
         requestAnimationFrame(step)
+    }
+    // ── phase C: the KICKER-CAM leg (slice 111, README honest gap "the
+    // kicker-cam (mode 'replay') view is unmeasured"). The replay replays the
+    // recorded pad log on a fresh sim from the same seed — so to replay OUR
+    // grab the line must be recorded with no teleports: restore the spawn
+    // snapshot (inputLog comes back with it, #3470), roll from the drop-in,
+    // ollie+Indy on live ground, end the run (timeLeft → checkEnd →
+    // replayWorthy ≥120 ✓ → startReplay). replaySim then re-rides the identical
+    // inputs under cam mode 'replay' (back 3.4, side 0.9, lead 2.2, k 0.15),
+    // and the SAME measurement pipeline runs gated on replayView() — the
+    // actor's stamped feet, now honest because the stamp takes the RENDERED
+    // actor's heading (game fix, slice 111).
+    // ─────────────────────────────────────────────────────────────────────────
+    const ROLL = RP_T   // ticks of live roll before the pop (~2.5 s: down the drop-in, on flat plaza)
+    const replayLeg = (done) => {
+        const G = newBank()
+        let ticks = 0, arm = -1, armN = 0, jumpTry = 0, stallG = 0, rpFrames = 0, logged66 = false
+        let prevB = null, prevBFov = 0
+        const start = () => {
+            // slice 111 debug (dg5 trace): press2 is HELD to run-end by design,
+            // so Space is still down when an attempt dies in replay — a stuck
+            // keysRef bit pins s.aPrev true and swallows every press of the
+            // next attempt. Clear the pad at each attempt boundary.
+            window.__grindTest.release('Space')
+            const okR = window.__grindTest.restore(SNAP)
+            if (DG) dbgLines.push(`RL restore=${okR ? 1 : 0} try=${jumpTry}`)
+            ticks = 0; arm = -1; armN = 0; stallG = 0; rpFrames = 0; prevB = null; prevBFov = 0
+            let t1 = performance.now()
+            const step = () => {
+                const st = window.__grindTest.state()
+                if (DG && arm >= 0 && st.screen !== 'replay') dbgLines.push(`RL ${Math.round(performance.now() - t1)} ${st.screen}/${st.phase} t${ticks} spd${st.speed} air${st.air ? 1 : 0} ${st.airGrab || '-'} vy${Math.round(st.vy * 10) / 10} gr${st.grinding ? 1 : 0}${st.grindName || ''} man${st.manual ? st.manualName : '-'} stall${st.stall ? 1 : 0} inv${st.invuln ? 1 : 0}`)
+                if (st.phase === 'play' && st.speed > 3) ticks++
+                if (st.screen === 'replay') {
+                    if (arm >= 0) { window.__grindTest.release('Space'); arm = -1 }   // the drive is done; do not carry held bits into the replay
+                    if (DG && !logged66 && window.__grindTest.snapshot) {
+                        logged66 = true
+                        const lg = window.__grindTest.snapshot().log
+                        const aIdx = []
+                        for (let i = Math.max(0, lg.length - 400); i < lg.length; i++) if (lg[i] & 16) aIdx.push(i - Math.max(0, lg.length - 400))
+                        dbgLines.push(`LOG len=${lg.length} rv.tick=${window.__grindTest.replayView() ? window.__grindTest.replayView().tick : -1} prog=${JSON.stringify(window.__grindTest.state().replay)} aBits(rel400)=${JSON.stringify(aIdx.slice(0, 60))}`)
+                        dbgLines.push(`LOG raw=${JSON.stringify(lg.slice(Math.max(0, lg.length - 60)))}`)
+                    }
+                    // replaying — measure the replayed grab at the kicker cam
+                    const rv = window.__grindTest.replayView()
+                    const camR = window.__grindTest.camPos().mode === 'replay'
+                    if (DG && rv) dbgLines.push(`R ${Math.round(performance.now() - t1)} k${rv.tick} x${rv.x} z${rv.z} air${rv.air ? 1 : 0} ${rv.airGrab || '-'} vy${rv.vy} spd${rv.speed} cam${camR ? 1 : 0}`)
+                    if (rv && rv.air && rv.airGrab === 'Indy' && camR) {
+                        const cur = grab()
+                        const f = window.__grindTest.feet()
+                        const seated = f.on && [f.dx, f.dy, f.cy, f.hw].every(Number.isFinite) && f.cy > f.dy && f.hw > 0
+                        if (seated) {
+                            const pxW = Math.abs(((f.cy + 1) / 2 * c.height - RY0) - ((f.dy + 1) / 2 * c.height - RY0)) / 1.16
+                            const m = makeMasks(f, pxW)
+                            if (m && Number.isFinite(f.horizon) && f.horizon > -1 && f.horizon < 1) {
+                                m.win[3] = Math.min(m.win[3], (f.horizon + 1) / 2 * c.height - RY0 - 2)
+                            }
+                            if (m) {
+                                const pair = !!prevB
+                                if (pair && G.ok >= 8) {
+                                    const fitG = m.bodyOn ? silMaskFn(m) : colMaskFn(m)
+                                    const sim = simAlign(prevB, cur, prevBFov, f.fov, fitG)
+                                    const pa = sim ? sim.w : prevB
+                                    const bs = sim ? sim.bs : 1e9
+                                    G.bs.push(bs)
+                                    if (bs <= ALIGN_MAX && m.bodyOn) {
+                                        const rB = brightR(pa, cur, 0, 0)
+                                        const LB = letterPx()
+                                        G.leakCol.push(leakOf(pa, cur, 0, 0, colMaskFn(m), m.win, rB, LB))
+                                        G.leakSil.push(leakOf(pa, cur, 0, 0, silMaskFn(m), m.win, rB, LB))
+                                        if (DG) { const lc = G.leakCol[G.leakCol.length - 1], ls = G.leakSil[G.leakSil.length - 1]
+                                            dbgLines.push(`LK RP n=${G.leakCol.length} col=${lc.n}@(${lc.cx.toFixed(0)},${lc.cy.toFixed(0)}) sil=${ls.n}@(${ls.cx.toFixed(0)},${ls.cy.toFixed(0)}) win=[${m.win.map((v) => v.toFixed(0))}]`) }
+                                        const s = ratioSum(pa, cur, 0, 0, silMaskFn(m))
+                                        G.silDark.push(s.dark); G.silLight.push(s.light); G.silShare.push(s.share)
+                                    } else if (bs > ALIGN_MAX) G.askip++
+                                }
+                                if (m.bodyOn) G.ok++; else G.bad++
+                                prevB = cur; prevBFov = f.fov; G.airFrames++
+                                rpFrames++
+                                if (G.leakCol.length >= NG) { G.jumps = jumpTry + 1; done(G); return }
+                            }
+                        } else G.bad++
+                        stallG = 0
+                    } else stallG++
+                    // replay patience (#1258 lane-fix): the pop sits at log
+                    // entry ~180 and the airs run half-speed — the replayed grab
+                    // arrives ~4-6 s into the replay. An early stall counter
+                    // (dg5 trace: replays died at 1.5 s, n=0 forever) is the
+                    // wrong clock. Exit only on the replay's own end (progress
+                    // null / over card) or the attempt cap.
+                    const rpq = st.replay
+                    if (rpq === null && rpFrames > 0) { G.jumps = jumpTry + 1; done(G); return }   // replay finished honest-short
+                    if (performance.now() - t1 < 15000) requestAnimationFrame(step)
+                    else if (G.leakCol.length < NG && jumpTry < 8) { jumpTry++; start() }   // replay drowned the pose — drive the line again
+                    else { G.jumps = jumpTry + 1; done(G) }   // ladder spent
+                    return
+                }
+                // live drive to the replay. The pop must edge on GROUND: this
+                // line rides the drop-in, whose lips auto-air the rider (free
+                // fall with no airTrick) — a press eaten mid-drop pops nothing
+                // (desk trace RL: 42 frames of air, grab never authored). So
+                // the arm chain advances only while grounded, and the grab
+                // press waits for a real pop's descent (vy<5.5 ⇒ airTrick
+                // exists and t>0.05, the flat-lane grammar proven by FH4).
+                if (ticks >= ROLL && arm === -1 && !st.air) { window.__grindTest.press('Space'); arm = 0 }
+                else if (arm === 0 && ++armN >= 3) { window.__grindTest.release('Space'); arm = 1 }
+                else if (arm === 1 && st.air && st.vy < 5.5 && st.vy > -6) { window.__grindTest.press('Space'); arm = 2 }
+                else if (arm === 2 && !st.air) { window.__grindTest.teleport({ timeLeft: 0.02 }); arm = 3 }   // land, then end the run: checkEnd → replayWorthy (log ≥120) → startReplay
+                if (performance.now() - t1 < 15000) requestAnimationFrame(step)
+                else if (G.leakCol.length < NG && jumpTry < 8) { jumpTry++; start() }
+                else { G.jumps = jumpTry + 1; done(G) }
+            }
+            requestAnimationFrame(step)
+        }
+        start()
+    }
+    const runLegs = () => {
+        let q = LEGS.slice()
+        if (LEGS_SEL) { const names = LEGS_SEL.split(','); q = q.filter((l) => names.includes(l.want)) }
+        const next = () => {
+            const spec = q.shift()
+            if (spec) grabLeg(spec, (G) => { BANKS[spec.want] = G; next() })
+            else replayLeg((G) => { BANKS.Replay = G; finish() })
+        }
+        next()
     }
     const finish = () => {
         const sorted = samples.map((s) => s.share).sort((a, b) => a - b)
@@ -722,24 +901,29 @@ const res = await page.evaluate(({ N, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, D
             dbg: dbgLines,
             cruiseLeakColMed: med(cruiseLeak.col.map((l) => l.n)), cruiseLeakSilMed: med(cruiseLeak.sil.map((l) => l.n)),
             cruiseLeakSilGMed: med(cruiseLeak.silG), glyphN: cruiseLeak.silG.length,
-            g: {
-                ok: G.ok, bad: G.bad, askip: G.askip, airFrames,
-                bsMed: med(G.bs), bsMax: G.bs.length ? Math.max(...G.bs) : 0,
-                leakColMed: med(G.leakCol.map((l) => l.n)), leakSilMed: med(G.leakSil.map((l) => l.n)),
-                leakColRaw: G.leakCol.map((l) => l.n), leakSilRaw: G.leakSil.map((l) => l.n),
-                leakSilMax: G.leakSil.length ? Math.max(...G.leakSil.map((l) => l.n)) : 0,
-                leakColFrame: (() => {
-                    if (!G.leakCol.length) return { n: 0, cx: -1, cy: -1 }
-                    const s = [...G.leakCol].sort((a, b) => a.n - b.n)
-                    return s[Math.floor(s.length / 2)]
-                })(),
-                segDrop: G.segDrop ? Object.fromEntries(Object.entries(G.segDrop).map((k) => [k[0], Math.round(k[1] / Math.max(airFrames, 1))])) : null,
-                silDarkMed: med(G.silDark), silLightMed: med(G.silLight), silShareMed: med(G.silShare),
-            },
+            banks: (() => {
+                const stats = (b) => ({
+                    ok: b.ok, bad: b.bad, askip: b.askip, wrong: b.wrong, airFrames: b.airFrames, jumps: b.jumps,
+                    bsMed: med(b.bs), bsMax: b.bs.length ? Math.max(...b.bs) : 0,
+                    leakColMed: med(b.leakCol.map((l) => l.n)), leakSilMed: med(b.leakSil.map((l) => l.n)),
+                    leakColRaw: b.leakCol.map((l) => l.n), leakSilRaw: b.leakSil.map((l) => l.n),
+                    leakSilMax: b.leakSil.length ? Math.max(...b.leakSil.map((l) => l.n)) : 0,
+                    leakColFrame: (() => {
+                        if (!b.leakCol.length) return { n: 0, cx: -1, cy: -1 }
+                        const s = [...b.leakCol].sort((a, c) => a.n - c.n)
+                        return s[Math.floor(s.length / 2)]
+                    })(),
+                    segDrop: b.segDrop ? Object.fromEntries(Object.entries(b.segDrop).map((k) => [k[0], Math.round(k[1] / Math.max(b.airFrames, 1))])) : null,
+                    silDarkMed: med(b.silDark), silLightMed: med(b.silLight), silShareMed: med(b.silShare),
+                })
+                const out = {}
+                for (const k of Object.keys(BANKS)) if (BANKS[k]) out[k] = stats(BANKS[k])
+                return out
+            })(),
         })
     }
     requestAnimationFrame(stepA)
-}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SC_DUMP: process.env.SC_DUMP === '1' })
+}), { N: FRAMES, DARK, RH, SH, NG, MOT, ALIGN_MAX, SHIFT, DBG, DG, SNAP, RP_T, LEGS_SEL, SC_DUMP: process.env.SC_DUMP === '1' })
 
 // SC_DUMP=1 → write the annotated grab-pose frame (red = leak outside the
 // column, green = silhouette-only coverage, blue = column) for desk review.
@@ -833,29 +1017,45 @@ if (res.err) {
     r.check('FH5 ground-domain leak: cruise rider-luma <= 4px outside column, <= 2px outside silhouette, and <= 12px while a gold glyph rides the box',
         res.cruiseLeakColMed <= 4 && res.cruiseLeakSilMed <= 2 && res.glyphN >= 1 && res.cruiseLeakSilGMed <= 12,
         `column=${res.cruiseLeakColMed}px silhouette=${res.cruiseLeakSilMed}px glyph-overlap frames=${res.glyphN} glyph leakMed=${res.cruiseLeakSilGMed}px`)
-    const g = res.g
-    // FH4 — silhouette coverage at the grab pose: LEGISLATED in slice 110. The
-    // slice-109 trail closed render-anchoring, scale (fov stamp + similarity
-    // align) and letter subtraction; what remained was NOT limb geometry after
-    // all — full-frame reads named the contaminants: the replay ghost (second
-    // rider, auditNoGhost), the brown bowl wall + painted plates passing the old
-    // saturation gate (warmth clause R−G>45: skin ~50, hoodie ~160, wall ~25,
-    // yellow wheels ~30), distant sky (horizon clip on the window), and the
-    // far bleed annulus where no limb can reach (0.55→0.35 m). With those
-    // closed, the skinned-bounds tips (skater's own vertices + welded-shoe
-    // corners, projectRigBody) sit on the drawn limbs and the leak collapses
-    // ~395→~8px median. Red-proof: stub skinnedTip to the old guessed offsets
-    // and the forearm bleeds back — exposed-frame drop falls under 0.5 alone.
+    const g = res.banks.Indy || emptyBank()
+    // FH4 — silhouette coverage at the grab pose, ONCE PER NAMED GRAB (slice
+    // 111): slice 110 legislated Indy alone; the same ceilings now hold every
+    // authored pose of the THPS ladder (sim.js slice 36: direction at the
+    // reach authors the name). Per grab the claim is three-part — the grab
+    // latches under its OWN grammar (wrong-latch 0), leakSil median ≤ FH4_MAX
+    // over ≥8 samples, and limbs-exposed frames (leakCol ≥ 30px) drop ≥ 50%:
+    // the silhouette must swallow what the column alone misses. Red-proof for
+    // the machinery is slice 110's (stub skinnedTip — Indy's drop falls under
+    // 0.5 alone); authorship is red by construction (hold UP and Indy's plain
+    // latches come back wrong-counted — desk-verified this slice).
     const FH4_MAX = +(process.env.SC_FH4_MAX || 20)
-    const dropExp = []
-    for (let i = 0; i < g.leakSilRaw.length; i++) {
-        const cN = g.leakColRaw[i]
-        if (cN >= 30) dropExp.push(1 - g.leakSilRaw[i] / cN)
+    for (const nm of ['Indy', 'Nosegrab', 'Melon']) {
+        const q = res.banks[nm] || emptyBank()
+        const dropExp = []
+        for (let i = 0; i < q.leakSilRaw.length; i++) {
+            const cN = q.leakColRaw[i]
+            if (cN >= 30) dropExp.push(1 - q.leakSilRaw[i] / cN)
+        }
+        const dropMed = dropExp.length ? [...dropExp].sort((a, b) => a - b)[Math.floor(dropExp.length / 2)] : -1
+        r.check(`FH4 ${nm} grab-pose coverage: leakSil <= ${FH4_MAX}px median (n>=8), limbs-exposed frames (col>=30px) drop >= 50%, ${nm} authored clean (wrong-latch 0)`,
+            q.leakSilRaw.length >= 8 && q.leakSilMed <= FH4_MAX && dropExp.length >= 4 && dropMed >= 0.5 && q.wrong === 0,
+            `silN=${q.leakSilRaw.length} silMed=${q.leakSilMed}px dropMed=${dropMed < 0 ? 'n/a' : Math.round(dropMed * 100) + '%'} exp=${dropExp.length} wrong=${q.wrong} jumps=${q.jumps}`)
     }
-    const dropMed = dropExp.length ? [...dropExp].sort((a, b) => a - b)[Math.floor(dropExp.length / 2)] : -1
-    r.check(`FH4 grab-pose coverage: leakSil <= ${FH4_MAX}px median (n>=8) and limbs-exposed frames (col>=30px) drop >= 50%`,
-        g.leakSilRaw.length >= 8 && g.leakSilMed <= FH4_MAX && dropExp.length >= 4 && dropMed >= 0.5,
-        `silN=${g.leakSilRaw.length} silMed=${g.leakSilMed}px dropMed=${dropMed < 0 ? 'n/a' : Math.round(dropMed * 100) + '%'} exp=${dropExp.length}`)
+    // Method — honest INFO (slice 108's precedent: measure everything, legislate
+    // only what holds with margin). Desk across 5 runs: leakSil median 17–21px,
+    // drop 65–77%, authoring clean. The named residue: Method is the back-arch
+    // — the drawn shoulders/torso push past the hip→chest→head capsule chain,
+    // whose centre-line cannot follow a curved spine (leak band ~0.2 m over the
+    // upper back, every hop, every seed — pose geometry, not noise). The law
+    // stays ≤20 and Method sits ON it, so legislating it here would be
+    // bending the ceiling, which STATE forbids. Next slice: give projectRigBody
+    // a skinned-bound spine-extent point (the torso's own vertex set, same
+    // trick as slice 110's tips), then Method legislates too.
+    const mq = res.banks.Method || emptyBank()
+    const mDropExp = []
+    for (let i = 0; i < mq.leakSilRaw.length; i++) if (mq.leakColRaw[i] >= 30) mDropExp.push(1 - mq.leakSilRaw[i] / mq.leakColRaw[i])
+    const mDropMed = mDropExp.length ? [...mDropExp].sort((a, b) => a - b)[Math.floor(mDropExp.length / 2)] : -1
+    console.log(`  INFO  FH4 Method (arch) measured, not legislated — silMed=${mq.leakSilMed}px (ceiling ${FH4_MAX}) dropMed=${mDropMed < 0 ? 'n/a' : Math.round(mDropMed * 100) + '%'} wrong=${mq.wrong}: arched back pushes past the hip-chest-head chain; fix = skinned spine-extent point (named gap, README 'Rig silhouette')`)
     console.log(`  INFO  grab-pose leak centroid (median frame): col=(${g.leakColFrame.cx.toFixed(0)},${g.leakColFrame.cy.toFixed(0)}) n=${g.leakColFrame.n}`)
     // FH4M — AIR-DOMAIN MEASURABILITY (legislated slice 109): the grab-pose
     // pairs must FIT at cruise-level residual. This is load-bearing for the
@@ -865,6 +1065,32 @@ if (res.err) {
     r.check('FH4M air-domain measurability: grab-pose ground residual median <= 25 (fov-stamp + similarity align live), >= 8 pose frames, askip <= 6',
         g.ok >= 8 && g.askip <= 6 && g.bsMed <= 25,
         `n=${g.ok} askip=${g.askip} bsMed=${g.bsMed.toFixed(0)} bsMax=${g.bsMax.toFixed(0)}`)
+    // FH4R — KICKER-CAM coverage (#3941 slice 111; README honest gap "the
+    // kicker-cam (mode 'replay') view is unmeasured"). The replayed Indy grab
+    // (drive: restore spawn snapshot → roll from the drop-in → ollie+grab →
+    // end run → replay) is gated through replayView() + camPos().mode and
+    // measured by the same pipeline as FH4, at ceilings the desk set with a
+    // margin. Load-bearing game fix: the render-stamp takes the ACTOR'S
+    // heading — during replay `sim` sits frozen in 'over' while replaySim is
+    // drawn; revert projectFeet's heading arg and the rider column tilts off
+    // the replayed board (red-proof, desk).
+    const rp = res.banks.Replay || emptyBank()
+    const rpDrop = []
+    for (let i = 0; i < rp.leakSilRaw.length; i++) {
+        const cN = rp.leakColRaw[i]
+        if (cN >= 30) rpDrop.push(1 - rp.leakSilRaw[i] / cN)
+    }
+    const rpDropMed = rpDrop.length ? [...rpDrop].sort((a, b) => a - b)[Math.floor(rpDrop.length / 2)] : -1
+    // The kicker cam frames the replay tighter-to-ground than the live action
+    // cam ever does — desk truth: silMed 0px and NO limbs-exposed frame at all.
+    // A drop clause demanding ≥4 exposed frames would fail SUCCESS, so the
+    // coverage claim is conditional and equally hard: where limbs expose, the
+    // silhouette must swallow ≥50%; where none expose, the column leak itself
+    // must stay inside a tight band (desk 0–8px; ceiling 30 = honest margin).
+    const rpClean = rpDrop.length >= 4 ? rpDropMed >= 0.5 : rp.leakColMed <= 30
+    r.check(`FH4R replay-cam coverage: replayed-grab pose frames >= 8, askip <= 8, ground residual median <= 30, leakSil <= ${FH4_MAX}px median (n>=8), and limbs-exposed frames drop >= 50% where any exist (else column alone <= 30px)`,
+        rp.ok >= 8 && rp.askip <= 8 && rp.bsMed <= 30 && rp.leakSilRaw.length >= 8 && rp.leakSilMed <= FH4_MAX && rpClean,
+        `n=${rp.ok} bad=${rp.bad} askip=${rp.askip} bsMed=${Number.isFinite(rp.bsMed) ? rp.bsMed.toFixed(0) : '-'} silN=${rp.leakSilRaw.length} silMed=${rp.leakSilMed}px colMed=${rp.leakColMed} exp=${rpDrop.length} dropMed=${rpDropMed < 0 ? 'n/a' : Math.round(rpDropMed * 100) + '%'} jumps=${rp.jumps}`)
     if (DBG && g.segDrop) console.log('  INFO  per-segment removal (mean leak px if segment dropped): ' + JSON.stringify(g.segDrop))
     console.log(`  INFO  grab-pose telemetry under the silhouette (DARK=${DARK}): darkRes=${g.silDarkMed.toFixed(2)} lightRes=${g.silLightMed.toFixed(2)} shareMed=${g.silShareMed.toFixed(4)} — air at grab puts the shadow further below the board, so the share runs below the cruise field (INFO)`)
 }
