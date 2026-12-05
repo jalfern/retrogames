@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>WATCH MOVEMENT — 3D DEMO</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#07090d; }
+  body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #gl { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; touch-action:none; }
+  .hud { position:fixed; left:12px; top:10px; color:#9fb0c0; font-size:11px; letter-spacing:.06em;
+         pointer-events:none; text-shadow:0 1px 2px #000; z-index:5; white-space:pre-line; line-height:1.5; }
+  .hint { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); color:#8494a6; font-size:11px;
+          letter-spacing:.07em; pointer-events:none; text-shadow:0 1px 2px #000; z-index:5; white-space:nowrap;
+          opacity:1; transition:opacity 1.2s; max-width:96vw; overflow:hidden; text-overflow:ellipsis; }
+  /* portrait phones: the credits/feedback pills own the right edge, so the hint
+     wraps at the left instead of being truncated under them */
+  @media (max-width:700px) {
+    .hint { left:12px; transform:none; bottom:12px; max-width:calc(100vw - 168px);
+            white-space:normal; line-height:1.7; overflow:visible; text-overflow:clip; }
+  }
+  .lbl { position:fixed; color:#ecdcb4; font-size:10px; letter-spacing:.14em; pointer-events:none;
+         text-shadow:0 1px 3px #000, 0 0 8px #000; z-index:4; opacity:0; white-space:nowrap; }
+  .lbl::before { content:""; display:inline-block; width:5px; height:5px; border-radius:50%;
+         background:#c22e44; margin-right:6px; vertical-align:1px; box-shadow:0 0 5px #c22e4499; }
+  #fail { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+          color:#c9d4de; font-size:14px; text-align:center; padding:24px; z-index:9; line-height:1.7; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="hud" id="hud"></div>
+<div class="hint" id="hint">drag · orbit&ensp;|&ensp;scroll / pinch · zoom&ensp;|&ensp;tap · explode&ensp;|&ensp;M · sound</div>
+<div id="labels"></div>
+<div id="fail">This demo needs WebGL2.<br>Please open it in a current Chrome, Safari, Edge or Firefox.</div>
+<script>
+'use strict';
+/* ============================================================================
+   WATCH MOVEMENT — a running mechanical wristwatch movement in raw WebGL2.
+   No libraries, no assets: every mesh is generated in code, all sound is
+   synthesized with WebAudio (unlocked on first tap).
+
+   Horology — textbook Swiss lever, 28,800 vph (4 Hz balance, 8 beats/s):
+     barrel 72T -> center pinion 12    barrel ~1 rev / 6 h (mainspring-driven)
+     center 64T -> third pinion 8      third wheel  = 8 rev/h
+     third  60T -> fourth pinion 8     fourth wheel = 1 rev/min  (seconds)
+     fourth 72T -> escape pinion 6     escape wheel = 12 rev/min
+     escape 20T: one half-tooth pitch (PI/20) unlocked per beat, 8 beats/s.
+   Angular signs alternate through each mesh; every angle is analytic in t, so
+   window.__watchmovementTest.sample(t) can verify the train without waiting.
+
+   Z stack (mainplate top = 0): barrel gear 0.43-1.28, center wheel 1.45,
+   third 1.90, fourth 2.35, escape + pallet fork 2.62, balance rim ~3.05,
+   hairspring 3.45, barrel bridge 2.75-3.01, train bridge 2.72-2.96,
+   balance cock 3.58-3.80. Explode view lifts each layer along +Z.
+   ========================================================================= */
+const TAU = Math.PI * 2;
+const DEV = /[?&]dev/.test(location.search);
+const LITE = /[?&]lite/.test(location.search);
+const RATE0 = Math.min(240, Math.max(0.1, parseFloat((location.search.match(/[?&]rate=([\d.]+)/) || [])[1]) || 1));
+const PARAM_EXPLODE = /[?&]explode=1/.test(location.search);
+
+const errors = [];
+window.addEventListener('error', e => errors.push(String(e.message || e)));
+
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+if (!gl) {
+  document.getElementById('fail').style.display = 'flex';
+  throw new Error('no webgl2');
+}
+
+/* ------------------------------ shaders ---------------------------------- */
+const VS_MAIN = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+uniform mat4 uVP, uModel;
+uniform mat3 uNrm;
+out vec3 vW; out vec3 vN;
+void main(){
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vW = w.xyz;
+  vN = uNrm * aNrm;
+  gl_Position = uVP * w;
+}`;
+
+const FS_MAIN = `#version 300 es
+precision highp float;
+in vec3 vW; in vec3 vN;
+uniform vec3 uCam, uColor, uLightDir;
+uniform float uSpec, uShin, uShadowOn;
+uniform int uMat;
+uniform mat4 uLightVP;
+uniform sampler2D uShadow;
+uniform vec2 uShadowTexel;
+out vec4 frag;
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+
+/* procedural surface treatments -> (albedo multiplier, spec multiplier) */
+vec2 surface(vec3 w, vec3 n){
+  if (uMat == 1) {                       /* mainplate perlage: overlapping circles */
+    vec2 gp = w.xy * 15.0;
+    vec2 cell = floor(gp), f = fract(gp) - 0.5;
+    float h = hash(cell);
+    vec2 off = 0.18 * vec2(sin(h * 6.283), cos(h * 6.283));
+    float d = length(f + off);
+    float perl = smoothstep(0.52, 0.02, d);
+    return vec2(0.90 + 0.14 * perl + 0.02 * sin(h * 41.0), 0.8 + 0.5 * perl);
+  }
+  if (uMat == 2) {                       /* gilt bridges: Geneva stripes */
+    float s = w.x * 0.82 + w.y * 0.57;
+    float band = sin(s * 8.0) * 0.5 + 0.5;
+    band = smoothstep(0.12, 0.88, band);
+    /* fine brushed grooves inside each band, per-band phase jitter */
+    float cell = floor(s * 8.0 / 6.28318);
+    float br = sin(s * 62.0 + hash(vec2(cell, 7.0)) * 6.283) * 0.5 + 0.5;
+    return vec2(0.76 + 0.26 * band + 0.06 * br, 0.50 + 0.95 * band + 0.25 * br);
+  }
+  if (uMat == 3) {                       /* fine-grained steel */
+    float g = hash3(floor(w * 110.0));
+    return vec2(0.965 + 0.05 * g, 0.9 + 0.25 * g);
+  }
+  if (uMat == 4) {                       /* ruby: deep red with inner fire */
+    float fr = pow(1.0 - abs(dot(n, normalize(uCam - w))), 2.0);
+    return vec2(0.58 + 0.55 * fr, 1.4);
+  }
+  if (uMat == 5) {                       /* blued steel: polished deep blue */
+    float g = hash3(floor(w * 140.0));
+    return vec2(0.97 + 0.05 * g, 1.15);
+  }
+  return vec2(1.0, 1.0);
+}
+
+float shadowAt(vec3 w, vec3 n, float ndl){
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 lp = uLightVP * vec4(w, 1.0);
+  vec3 p = lp.xyz / lp.w * 0.5 + 0.5;
+  if (p.x < 0.004 || p.x > 0.996 || p.y < 0.004 || p.y > 0.996 || p.z > 0.999) return 1.0;
+  float bias = max(0.0022 * (1.0 - ndl), 0.0006);
+  float s = 0.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      float d = texture(uShadow, p.xy + vec2(float(x), float(y)) * uShadowTexel).r;
+      s += (p.z - bias > d) ? 0.0 : 1.0;
+    }
+  return s / 9.0;
+}
+
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(uCam - vW);
+  vec3 L = normalize(uLightDir);
+  vec2 sm = surface(vW, N);
+  vec3 base = uColor * sm.x;
+
+  float ndl = max(dot(N, L), 0.0);
+  float sh = shadowAt(vW, N, ndl);
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), uShin) * uSpec * sm.y;
+
+  /* studio rig: warm key (shadowed), cool hemisphere fill, soft rim */
+  vec3 key = vec3(1.00, 0.96, 0.88) * (0.07 + 0.90 * ndl * sh);
+  float hemi = 0.5 + 0.5 * N.y;
+  vec3 fill = mix(vec3(0.10, 0.11, 0.14), vec3(0.30, 0.33, 0.38), hemi);
+  vec3 L2 = normalize(vec3(-0.55, 0.18, -0.80));
+  float rim = pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.5;
+  float fr = pow(1.0 - max(dot(N, V), 0.0), 3.5);
+  /* broad softbox sheen: a second wide lobe so metal reads polished as it turns */
+  float spec2 = pow(max(dot(N, H), 0.0), 10.0) * uSpec * 0.22 * sm.y;
+  /* fake studio reflection: cool sky above, warm bench below, fresnel-weighted */
+  vec3 refl = mix(vec3(0.30, 0.24, 0.16), vec3(0.75, 0.82, 0.95), 0.5 + 0.5 * N.y);
+
+  vec3 col = base * key + base * fill * 0.38
+           + vec3(1.0, 0.98, 0.94) * spec * (0.35 + 0.65 * sh)
+           + vec3(1.0, 0.99, 0.96) * spec2 * (0.30 + 0.70 * sh)
+           + vec3(0.62, 0.72, 0.95) * rim * (0.3 + 0.7 * sh)
+           + refl * fr * (0.10 + 0.16 * uSpec);
+  if (uMat == 4) col += uColor * (0.45 + 0.35 * ndl) + vec3(1.0, 0.35, 0.25) * fr * 0.5;   /* ruby inner fire */
+
+  /* filmic-ish tone map + gamma */
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  frag = vec4(pow(clamp(col, 0.0, 1.0), vec3(0.4545)), 1.0);
+}`;
+
+const VS_DEPTH = `#version 300 es
+layout(location=0) in vec3 aPos;
+uniform mat4 uLightVP, uModel;
+void main(){ gl_Position = uLightVP * uModel * vec4(aPos, 1.0); }`;
+const FS_DEPTH = `#version 300 es
+precision highp float;
+out vec4 frag;
+void main(){ frag = vec4(1.0); }`;
+
+const VS_BG = `#version 300 es
+layout(location=0) in vec2 aP;
+out vec2 vP;
+void main(){ vP = aP; gl_Position = vec4(aP, 0.999, 1.0); }`;
+const FS_BG = `#version 300 es
+precision highp float;
+in vec2 vP;
+out vec4 frag;
+uniform vec2 uRes;
+void main(){
+  vec2 p = vP * 0.5 + 0.5;
+  vec3 top = vec3(0.055, 0.065, 0.085);
+  vec3 bot = vec3(0.012, 0.015, 0.024);
+  vec3 col = mix(bot, top, pow(p.y, 1.3));
+  /* warm pool of light behind the movement */
+  vec2 d = (p - vec2(0.5, 0.56)) * vec2(uRes.x / uRes.y, 1.0);
+  col += vec3(0.10, 0.085, 0.06) * exp(-dot(d, d) * 3.2);
+  float vig = 1.0 - 0.55 * dot(p - 0.5, p - 0.5) * 2.2;
+  frag = vec4(col * vig, 1.0);
+}`;
+
+/* depth-of-field post pass (#4955 follow-up): the scene renders into an FBO
+   with a depth attachment; this pass blurs by circle-of-confusion — focus is
+   the orbit target, and the in-focus band narrows as the camera zooms in, so
+   a close look at the escapement melts the rest of the movement away. */
+const FS_POST = `#version 300 es
+precision highp float;
+in vec2 vP;
+out vec4 frag;
+uniform sampler2D uScene, uDepth;
+uniform vec2 uTexel;
+uniform float uFocus, uRange, uMaxR, uNear, uFar;
+void main(){
+  vec2 uv = vP * 0.5 + 0.5;
+  float z = 2.0 * texture(uDepth, uv).r - 1.0;
+  float d = (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+  float coc = clamp(abs(d - uFocus) / uRange, 0.0, 1.0);
+  coc *= coc;                                   /* squared ease: the focus plane stays crisp */
+  vec3 sharp = texture(uScene, uv).rgb;
+  vec3 sum = sharp;
+  float r = coc * uMaxR;
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i);
+    float a = fi * 2.3999632;                   /* golden-angle spiral: even coverage, no ring */
+    float rr = sqrt((fi + 0.5) / 12.0);
+    sum += texture(uScene, uv + vec2(cos(a), sin(a)) * rr * r * uTexel).rgb;
+  }
+  frag = vec4(mix(sharp, sum / 13.0, coc), 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw new Error('shader: ' + gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+    throw new Error('link: ' + gl.getProgramInfoLog(p));
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name);
+  }
+  return { p, u };
+}
+const progMain = program(VS_MAIN, FS_MAIN);
+const progDepth = program(VS_DEPTH, FS_DEPTH);
+const progBG = program(VS_BG, FS_BG);
+const progPost = program(VS_BG, FS_POST);
+
+/* ------------------------------ mat4 / vec -------------------------------- */
+const M = {
+  ident() { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return o;
+  },
+  trans(x, y, z) { const m = M.ident(); m[12] = x; m[13] = y; m[14] = z; return m; },
+  rotZ(a) { const c = Math.cos(a), s = Math.sin(a), m = M.ident(); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; },
+  persp(fov, asp, n, f) {
+    const t = 1 / Math.tan(fov / 2), m = new Float32Array(16);
+    m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f);
+    return m;
+  },
+  ortho(l, r, b, t, n, f) {
+    const m = new Float32Array(16);
+    m[0] = 2 / (r - l); m[5] = 2 / (t - b); m[10] = -2 / (f - n);
+    m[12] = -(r + l) / (r - l); m[13] = -(t + b) / (t - b); m[14] = -(f + n) / (f - n); m[15] = 1;
+    return m;
+  },
+  lookAt(eye, ctr, up) {
+    let zx = eye[0] - ctr[0], zy = eye[1] - ctr[1], zz = eye[2] - ctr[2];
+    let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1]);
+  },
+  normal(m) {  /* cofactor matrix / det = (M^-1)^T of the upper 3x3, as mat3 */
+    const a = m[0], b = m[1], c = m[2], d = m[4], e = m[5], f = m[6], g = m[8], h = m[9], i = m[10];
+    const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g;
+    const det = a * A + b * B + c * C;
+    if (Math.abs(det) < 1e-12) return new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const s = 1 / det;
+    return new Float32Array([
+      A * s, (c * h - b * i) * s, (b * f - c * e) * s,
+      B * s, (a * i - c * g) * s, (c * d - a * f) * s,
+      C * s, (b * g - a * h) * s, (a * e - b * d) * s]);
+  }
+};
+
+/* ---------------------------- geometry helpers ----------------------------
+   Every builder appends triangles {pos, nrm} in world or local coords;
+   normals are always explicit, culling stays off, so winding is cosmetic. */
+function Geo() { this.pos = []; this.nrm = []; this.idx = null; this.count = 0; }
+Geo.prototype.trap = function (a, b, c, n) {
+  const i = this.pos.length / 3;
+  let nx, ny, nz;
+  if (n) { nx = n[0]; ny = n[1]; nz = n[2]; }
+  else {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+  }
+  this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  this.nrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+};
+Geo.prototype.quad = function (a, b, c, d, n) { this.trap(a, b, c, n); this.trap(a, c, d, n); };
+
+/* cylinder, Z axis, from z0 to z1, centered (cx,cy); opt: capTop, capBot,
+   inward (bores), taperTop (rTop/rBottom) */
+function cyl(g, cx, cy, z0, z1, r, seg, opt) {
+  opt = opt || {};
+  const rt = opt.taperTop !== undefined ? r * opt.taperTop : r;
+  const sgn = opt.inward ? -1 : 1;
+  const sl = (r - rt) / (z1 - z0);
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, am = (a0 + a1) / 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const cm = Math.cos(am), sm = Math.sin(am);
+    const A = [cx + c0 * r, cy + s0 * r, z0], B = [cx + c1 * r, cy + s1 * r, z0];
+    const C = [cx + c1 * rt, cy + s1 * rt, z1], D = [cx + c0 * rt, cy + s0 * rt, z1];
+    const l = Math.hypot(1, sl);
+    g.quad(A, B, C, D, [cm / l * sgn, sm / l * sgn, sl / l * sgn]);
+    if (opt.capTop) g.trap([cx, cy, z1], D, C, [0, 0, sgn]);
+    if (opt.capBot) g.trap([cx, cy, z0], B, A, [0, 0, -sgn]);
+  }
+}
+
+/* flat annulus at z between r0 and r1 */
+function ring(g, cx, cy, z, r0, r1, seg, up) {
+  const nz = up ? 1 : -1;
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    g.quad([cx + c0 * r0, cy + s0 * r0, z], [cx + c0 * r1, cy + s0 * r1, z],
+           [cx + c1 * r1, cy + s1 * r1, z], [cx + c1 * r0, cy + s1 * r0, z], [0, 0, nz]);
+  }
+}
+
+function box(g, cx, cy, cz, sx, sy, sz) {
+  const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+  g.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, -1]);
+  g.quad([x0, y0, z1], [x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [0, 0, 1]);
+  g.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+  g.quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0]);
+  g.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+  g.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0]);
+}
+
+/* extrude a CCW 2D loop between z0 and z1; fan caps to centroid (convex loops) */
+function extrudeLoop(g, loop, z0, z1, capTop, capBot) {
+  const n = loop.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const xi = loop[i][0], yi = loop[i][1], xj = loop[j][0], yj = loop[j][1];
+    const dx = xj - xi, dy = yj - yi, l = Math.hypot(dx, dy) || 1;
+    g.quad([xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1], [dy / l, -dx / l, 0]);
+  }
+  if (capTop || capBot) {
+    let cx = 0, cy = 0;
+    for (const p of loop) { cx += p[0]; cy += p[1]; }
+    cx /= n; cy /= n;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (capTop) g.trap([cx, cy, z1], [loop[i][0], loop[i][1], z1], [loop[j][0], loop[j][1], z1], [0, 0, 1]);
+      if (capBot) g.trap([cx, cy, z0], [loop[j][0], loop[j][1], z0], [loop[i][0], loop[i][1], z0], [0, 0, -1]);
+    }
+  }
+}
+
+/* bridge-shaped hull: union of circles -> convex hull -> extruded prism */
+function circlePts(cx, cy, r, seg) {
+  const a = [];
+  for (let i = 0; i < seg; i++) { const t = i / seg * TAU; a.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); }
+  return a;
+}
+function convexHull(pts) {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  const up = [];
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  lo.pop(); up.pop();
+  return lo.concat(up);
+}
+function bridgePrism(g, circles, z0, z1) {
+  let all = [];
+  for (const [cx, cy, r] of circles) all = all.concat(circlePts(cx, cy, r, 28));
+  extrudeLoop(g, convexHull(all), z0, z1, true, true);
+}
+
+/* gear outline: 5 points per tooth (root, root, tip, tip, root), CCW.
+   fracs = tooth-land fractions of the pitch; escape wheels use narrow,
+   leaning teeth (club-tooth look) via o.fracs. */
+function gearLoop(cx, cy, rRoot, rTip, T, phase, fracs) {
+  const f = fracs || [0.18, 0.32, 0.58, 0.72];
+  const pts = [], step = TAU / T;
+  for (let i = 0; i < T; i++) {
+    const a = phase + i * step;
+    const seq = [[a, rRoot], [a + step * f[0], rRoot], [a + step * f[1], rTip], [a + step * f[2], rTip], [a + step * f[3], rRoot]];
+    for (const [ang, r] of seq) pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
+  }
+  return pts;
+}
+/* complete wheel: toothed rim + inner rim wall + hub tube + bore + spokes.
+   Built around (cx,cy) at height z; o = {rRoot,rTip,T,thick,phase,holeR,hubR,rimInner,spokes,spokeW} */
+function buildGear(g, o) {
+  const { cx, cy, z } = o;
+  const outline = gearLoop(cx, cy, o.rRoot, o.rTip, o.T, o.phase, o.fracs);
+  const n = outline.length;
+  const rimIn = o.rimInner !== undefined ? o.rimInner : o.rRoot * 0.78;
+  const inner = outline.map(([x, y]) => {
+    const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1;
+    return [cx + dx / l * rimIn, cy + dy / l * rimIn];
+  });
+  const z0 = z - o.thick / 2, z1 = z + o.thick / 2;
+  for (let i = 0; i < n; i++) {           /* tooth flanks + lands */
+    const j = (i + 1) % n;
+    const [xi, yi] = outline[i], [xj, yj] = outline[j];
+    const dx = xj - xi, dy = yj - yi, l = Math.hypot(dx, dy) || 1;
+    g.quad([xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1], [dy / l, -dx / l, 0]);
+  }
+  for (let i = 0; i < n; i++) {           /* rim inner wall (faces center) */
+    const j = (i + 1) % n;
+    const [xi, yi] = inner[i], [xj, yj] = inner[j];
+    const dx = xj - xi, dy = yj - yi, l = Math.hypot(dx, dy) || 1;
+    g.quad([xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1], [-dy / l, dx / l, 0]);
+  }
+  for (let i = 0; i < n; i++) {           /* rim face annuli */
+    const j = (i + 1) % n;
+    g.quad([outline[i][0], outline[i][1], z1], [outline[j][0], outline[j][1], z1],
+           [inner[j][0], inner[j][1], z1], [inner[i][0], inner[i][1], z1], [0, 0, 1]);
+    g.quad([inner[i][0], inner[i][1], z0], [inner[j][0], inner[j][1], z0],
+           [outline[j][0], outline[j][1], z0], [outline[i][0], outline[i][1], z0], [0, 0, -1]);
+  }
+  const hubR = o.hubR || 0.16, holeR = o.holeR || 0.07;
+  cyl(g, cx, cy, z0, z1, hubR, 20, { capTop: false, capBot: false });
+  cyl(g, cx, cy, z0, z1, holeR, 14, { inward: true });
+  ring(g, cx, cy, z1, holeR, hubR, 22, true);
+  ring(g, cx, cy, z0, holeR, hubR, 22, false);
+  const sp = o.spokes || 0;
+  for (let k = 0; k < sp; k++) {
+    const a = (o.phase || 0) + k / sp * TAU + 0.31;
+    const r0 = hubR * 0.75, r1 = rimIn + 0.015, w = o.spokeW || 0.075, t = o.thick * 0.7;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const pt = (rr, ww) => [cx + ca * rr - sa * ww, cy + sa * rr + ca * ww];
+    extrudeLoop(g, [pt(r0, -w / 2), pt(r1, -w / 2), pt(r1, w / 2), pt(r0, w / 2)], z - t / 2, z + t / 2, true, true);
+  }
+}
+
+/* spiral ribbon (mainspring / hairspring): theta sweeps `turns`, radius
+   r0->r1, band width w, extruded z0->z1. CCW sweep. */
+function spiralBand(g, cx, cy, r0, r1, turns, w, z0, z1, phase, samples) {
+  const N = samples || Math.round(turns * 30);
+  const inner = [], outer = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, th = phase + u * turns * TAU, r = r0 + (r1 - r0) * u;
+    const ri = Math.max(0.012, r - w / 2), ro = r + w / 2;
+    inner.push([cx + Math.cos(th) * ri, cy + Math.sin(th) * ri]);
+    outer.push([cx + Math.cos(th) * ro, cy + Math.sin(th) * ro]);
+  }
+  const wall = (p, q, sgn) => {
+    const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+    g.quad([p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], [sgn * dy / l, -sgn * dx / l, 0]);
+  };
+  for (let i = 0; i < N; i++) {
+    wall(outer[i], outer[i + 1], 1);
+    wall(inner[i], inner[i + 1], -1);
+    g.quad([inner[i][0], inner[i][1], z1], [outer[i][0], outer[i][1], z1],
+           [outer[i + 1][0], outer[i + 1][1], z1], [inner[i + 1][0], inner[i + 1][1], z1], [0, 0, 1]);
+    g.quad([inner[i][0], inner[i][1], z0], [inner[i + 1][0], inner[i + 1][1], z0],
+           [outer[i + 1][0], outer[i + 1][1], z0], [outer[i][0], outer[i][1], z0], [0, 0, -1]);
+  }
+  /* end caps along the local tangent */
+  const tan = (i, sgn) => {
+    const a = i === 0 ? 0 : N - 1, b = i === 0 ? 1 : N;
+    const mx = (inner[a][0] + outer[a][0]) / 2, my = (inner[a][1] + outer[a][1]) / 2;
+    const nx = (inner[b][0] + outer[b][0]) / 2, ny = (inner[b][1] + outer[b][1]) / 2;
+    const dx = (nx - mx) * sgn, dy = (ny - my) * sgn, l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l, 0];
+  };
+  const n0 = tan(0, -1), n1 = tan(N, 1);
+  g.quad([inner[0][0], inner[0][1], z0], [inner[0][0], inner[0][1], z1],
+         [outer[0][0], outer[0][1], z1], [outer[0][0], outer[0][1], z0], n0);
+  g.quad([inner[N][0], inner[N][1], z0], [outer[N][0], outer[N][1], z0],
+         [outer[N][0], outer[N][1], z1], [inner[N][0], inner[N][1], z1], n1);
+}
+
+/* revolve a (r,z) profile around the Z axis at (cx,cy).
+   Profile must run CLOCKWISE in (r,z): up the outside, in across the top,
+   down the inside, out across the bottom — that makes normals point out. */
+function revolve(g, cx, cy, profile, seg) {
+  const n = profile.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const r0 = profile[i][0], z0 = profile[i][1], r1 = profile[j][0], z1 = profile[j][1];
+    const dr = r1 - r0, dz = z1 - z0;
+    for (let s = 0; s < seg; s++) {
+      const a0 = s / seg * TAU, a1 = (s + 1) / seg * TAU, am = (a0 + a1) / 2;
+      const cm = Math.cos(am), sm = Math.sin(am);
+      const A = [cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0, z0];
+      const B = [cx + Math.cos(a1) * r0, cy + Math.sin(a1) * r0, z0];
+      const C = [cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1, z1];
+      const D = [cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1, z1];
+      const l = Math.hypot(dz, dr) || 1;
+      g.quad(A, B, C, D, [cm * dz / l, sm * dz / l, -dr / l]);
+    }
+  }
+}
+
+/* cylinder between two arbitrary points (screws, studs, arms) */
+function cylAxis(g, a, b, r, seg, caps) {
+  let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const L = Math.hypot(ux, uy, uz) || 1; ux /= L; uy /= L; uz /= L;
+  let t1;
+  if (Math.abs(uz) < 0.9) t1 = [uy, -ux, 0]; else t1 = [0, uz, -uy];
+  let l = Math.hypot(t1[0], t1[1], t1[2]); t1 = [t1[0] / l, t1[1] / l, t1[2] / l];
+  const t2 = [uy * t1[2] - uz * t1[1], uz * t1[0] - ux * t1[2], ux * t1[1] - uy * t1[0]];
+  const P = (ang, base) => [
+    base[0] + (t1[0] * Math.cos(ang) + t2[0] * Math.sin(ang)) * r,
+    base[1] + (t1[1] * Math.cos(ang) + t2[1] * Math.sin(ang)) * r,
+    base[2] + (t1[2] * Math.cos(ang) + t2[2] * Math.sin(ang)) * r];
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, am = (a0 + a1) / 2;
+    const cm = Math.cos(am), sm = Math.sin(am);
+    const n = [t1[0] * cm + t2[0] * sm, t1[1] * cm + t2[1] * sm, t1[2] * cm + t2[2] * sm];
+    g.quad(P(a0, a), P(a1, a), P(a1, b), P(a0, b), n);
+    if (caps !== false) {
+      g.trap(b, P(a1, b), P(a0, b), [ux, uy, uz]);
+      g.trap(a, P(a0, a), P(a1, a), [-ux, -uy, -uz]);
+    }
+  }
+}
+
+/* blued screw: domed head sitting on zTop + slot bar (slot goes to `dark` geo) */
+function screwHead(g, x, y, zTop, r) {
+  cyl(g, x, y, zTop - 0.22, zTop + 0.005, r * 0.52, 10, {});          /* shank */
+  cyl(g, x, y, zTop + 0.005, zTop + 0.05, r, 14, { capTop: true, taperTop: 0.82 }); /* head */
+}
+function screwSlot(dark, g2, x, y, zTop, r, ang) {
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const L = r * 0.92, W = r * 0.16, H = 0.016;
+  const pt = (rr, ww) => [x + ca * rr - sa * ww, y + sa * rr + ca * ww];
+  extrudeLoop(dark, [pt(-L, -W), pt(L, -W), pt(L, W), pt(-L, W)], zTop + 0.052, zTop + 0.052 + H, true, true);
+}
+/* ============================== layout ====================================
+   Train geometry (textbook ratios, 28,800 vph). Mesh distances are exact:
+   d = m*(T_driver + T_pinion)/2 for each stage, so tips meet roots cleanly.
+   Phase convention: a driver wheel puts tooth 0 at the driven pinion
+   (phase = alpha, the wheel->pinion direction); the driven pinion puts a
+   gap at the driver (phase = alpha + PI - PI/T_pinion).                    */
+const L = {
+  center:   [0, 0],
+  barrel:   [-0.72, 1.97],     // d 2.100 @110deg  (m1 0.05: 72T@1.80 + 12T@0.30)
+  third:    [1.421, -0.517],   // d 1.512 @-20deg  (m2 0.042: 64T@1.344 + 8T@0.168)
+  fourth:   [1.197, -1.789],   // d 1.292          (m3 0.038: 60T@1.14 + 8T@0.152)
+  escape:   [0.097, -2.189],   // d 1.170          (m4 0.030: 72T@1.08 + 6T@0.09)
+  fork:     [-0.603, -2.189],  // 0.70 from escape, 1.10 from balance staff
+  balance:  [-1.703, -2.189],
+  crown:    [-1.80, 2.59],     // d 1.245 from barrel (ratchet 0.615 + crown 0.63)
+  plateC:   [-0.25, 0.05], plateR: 4.3,
+};
+const dirTo = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+const A1 = dirTo(L.barrel, L.center);                       // barrel -> center
+const A2 = dirTo(L.center, L.third);                        // center -> third
+const A3 = dirTo(L.third, L.fourth);                        // third -> fourth
+const A4 = dirTo(L.fourth, L.escape);                       // fourth -> escape
+const A5 = dirTo(L.barrel, L.crown);                        // ratchet -> crown
+const PH = {
+  barrel: A1, centerPinion: A1 + Math.PI - Math.PI / 12,
+  centerWheel: A2, thirdPinion: A2 + Math.PI - Math.PI / 8,
+  thirdWheel: A3, fourthPinion: A3 + Math.PI - Math.PI / 8,
+  fourthWheel: A4, escapePinion: A4 + Math.PI - Math.PI / 6,
+  escapeWheel: Math.PI,                       // a tooth locks toward the fork at t=0
+  ratchet: A5, crown: A5 + Math.PI - Math.PI / 30,
+};
+const MESH_INFO = [
+  { a: 'barrel', b: 'centerPinion', d: 2.100, rTipA: 1.85, rRootB: 0.2375, rRootA: 1.7375, rTipB: 0.35 },
+  { a: 'centerWheel', b: 'thirdPinion', d: 1.512, rTipA: 1.386, rRootB: 0.1155, rRootA: 1.2915, rTipB: 0.21 },
+  { a: 'thirdWheel', b: 'fourthPinion', d: 1.292, rTipA: 1.178, rRootB: 0.1045, rRootA: 1.0925, rTipB: 0.19 },
+  { a: 'fourthWheel', b: 'escapePinion', d: 1.170, rTipA: 1.11, rRootB: 0.0525, rRootA: 1.0425, rTipB: 0.12 },
+];
+
+/* ============================== materials ================================= */
+const MAT = {
+  plate:  { color: [0.56, 0.59, 0.63], spec: 0.50, shin: 30,  mat: 1 },
+  brass:  { color: [0.74, 0.53, 0.19], spec: 1.00, shin: 80,  mat: 0 },
+  bridge: { color: [0.72, 0.51, 0.17], spec: 1.05, shin: 85,  mat: 2 },
+  steel:  { color: [0.58, 0.61, 0.65], spec: 1.00, shin: 90,  mat: 3 },
+  spring: { color: [0.30, 0.32, 0.36], spec: 0.85, shin: 75,  mat: 0 },
+  blued:  { color: [0.10, 0.22, 0.52], spec: 1.15, shin: 110, mat: 5 },
+  ruby:   { color: [0.60, 0.05, 0.10], spec: 1.25, shin: 150, mat: 4 },
+  gold:   { color: [0.80, 0.58, 0.20], spec: 1.05, shin: 90,  mat: 0 },
+  dark:   { color: [0.09, 0.10, 0.11], spec: 0.30, shin: 20,  mat: 0 },
+};
+
+/* ============================== build the scene ============================ */
+function upload(g, dynamic) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const pb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.pos), dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const nb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.nrm), dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  return { vao, posBuf: pb, nrmBuf: nb, count: g.pos.length / 3, ibo: null, icount: 0 };
+}
+function uploadIndexed(pos, nrm, idx) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const pb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+  gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const nb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+  gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, posBuf: pb, nrmBuf: nb, count: 0, ibo: ib, icount: idx.length, dynamic: true };
+}
+
+const groups = [];   // {name, eZ, spin:{cx,cy,fn}, parts:[{mesh, mt}]}
+function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }); }
+
+/* ---- mainplate + posts (static) ---- */
+{
+  const g = new Geo(), post = new Geo();
+  revolve(g, L.plateC[0], L.plateC[1],   /* chamfered-edge disc: one closed profile, no duplicate wall */
+    [[L.plateR, -0.34], [L.plateR + 0.07, -0.27], [L.plateR + 0.07, -0.07],
+     [L.plateR, 0], [0.001, 0], [0.001, -0.34]], 96);
+  cyl(post, L.fork[0], L.fork[1], 0.02, 2.56, 0.05, 12, { capTop: true });   /* pallet-fork post */
+  cyl(post, L.crown[0], L.crown[1], 0.02, 1.40, 0.055, 12, { capTop: true });/* crown-wheel post */
+  addGroup('plate', 0, null, [
+    { g: upload(g), mt: MAT.plate },
+    { g: upload(post), mt: MAT.steel },
+  ]);
+}
+
+/* ---- barrel bridge (gilt finger over the arbor) + screws ---- */
+{
+  const g = new Geo(), bl = new Geo(), dk = new Geo();
+  bridgePrism(g, [[L.barrel[0], L.barrel[1], 0.58], [0.30, 1.05, 0.42], [-1.85, 2.45, 0.40]], 1.72, 1.98);
+  cyl(g, L.barrel[0], L.barrel[1], 1.72, 2.07, 0.36, 24, { capTop: true });  /* arbor boss */
+  screwHead(bl, 0.30, 1.05, 1.98, 0.085); screwSlot(dk, g, 0.30, 1.05, 1.98, 0.085, 0.5);
+  screwHead(bl, -1.85, 2.45, 1.98, 0.085); screwSlot(dk, g, -1.85, 2.45, 1.98, 0.085, 1.9);
+  addGroup('barrelBridge', 3.55, null, [
+    { g: upload(g), mt: MAT.bridge },
+    { g: upload(bl), mt: MAT.blued },
+    { g: upload(dk), mt: MAT.dark },
+  ]);
+}
+
+/* ---- train bridge (over third / fourth / escape) + jewels + screws ---- */
+function jewelAt(gold, ruby, x, y, zTop) {
+  ring(gold, x, y, zTop + 0.004, 0.075, 0.125, 20, true);
+  cyl(ruby, x, y, zTop, zTop + 0.05, 0.075, 16, { capTop: true, taperTop: 0.7 });
+}
+{
+  const g = new Geo(), au = new Geo(), rb = new Geo(), bl = new Geo(), dk = new Geo();
+  bridgePrism(g, [
+    [L.third[0], L.third[1], 0.40], [L.fourth[0], L.fourth[1], 0.40],
+    [L.escape[0], L.escape[1], 0.36], [0.75, -0.95, 0.42],
+    [1.80, -0.28, 0.24], [0.42, -2.52, 0.24],
+  ], 2.72, 2.96);
+  jewelAt(au, rb, L.third[0], L.third[1], 2.96);
+  jewelAt(au, rb, L.fourth[0], L.fourth[1], 2.96);
+  jewelAt(au, rb, L.escape[0], L.escape[1], 2.96);
+  screwHead(bl, 1.80, -0.28, 2.96, 0.08); screwSlot(dk, g, 1.80, -0.28, 2.96, 0.08, 1.1);
+  screwHead(bl, 0.42, -2.52, 2.96, 0.08); screwSlot(dk, g, 0.42, -2.52, 2.96, 0.08, 2.6);
+  addGroup('trainBridge', 3.90, null, [
+    { g: upload(g), mt: MAT.bridge },
+    { g: upload(au), mt: MAT.gold },
+    { g: upload(rb), mt: MAT.ruby },
+    { g: upload(bl), mt: MAT.blued },
+    { g: upload(dk), mt: MAT.dark },
+  ]);
+}
+
+/* ---- balance cock + stud + screw + jewel ---- */
+{
+  const g = new Geo(), st = new Geo(), rb = new Geo(), bl = new Geo(), dk = new Geo(), au = new Geo();
+  bridgePrism(g, [
+    [L.balance[0], L.balance[1], 0.42], [-0.95, -1.62, 0.30], [-1.42, -2.92, 0.26],
+  ], 3.58, 3.80);
+  cyl(g, L.balance[0], L.balance[1], 3.80, 3.90, 0.30, 24, { capTop: true }); /* staff boss */
+  jewelAt(au, rb, L.balance[0], L.balance[1], 3.90);
+  const studA = 0.6, studR = 0.90;   /* hairspring outer end, fixed to the cock */
+  const sx = L.balance[0] + Math.cos(studA) * studR, sy = L.balance[1] + Math.sin(studA) * studR;
+  cylAxis(st, [sx, sy, 3.42], [sx, sy, 3.68], 0.05, 12);
+  screwHead(bl, -1.42, -2.92, 3.80, 0.08); screwSlot(dk, g, -1.42, -2.92, 3.80, 0.08, 0.2);
+  addGroup('cock', 4.35, null, [
+    { g: upload(g), mt: MAT.bridge },
+    { g: upload(st), mt: MAT.steel },
+    { g: upload(rb), mt: MAT.ruby },
+    { g: upload(au), mt: MAT.gold },
+    { g: upload(bl), mt: MAT.blued },
+    { g: upload(dk), mt: MAT.dark },
+  ]);
+}
+
+/* ---- barrel: body (drum + teeth + arbor + mainspring), lid, ratchet, crown.
+   All spin about the barrel axis at the barrel angle. ---- */
+{
+  const body = new Geo(), arb = new Geo(), ms = new Geo();
+  cyl(body, 0, 0, 0.02, 0.12, 1.72, 72, { capTop: true, capBot: true }); /* drum floor (local — spin group places it) */
+  cyl(body, 0, 0, 0.12, 1.30, 1.72, 72, {});                              /* drum wall */
+  cyl(body, 0, 0, 0.12, 1.30, 1.62, 72, { inward: true });                /* drum bore */
+  buildGear(body, { cx: 0, cy: 0, z: 0.85, rRoot: 1.7375, rTip: 1.85, T: 72,
+    thick: 0.85, phase: PH.barrel, rimInner: 1.60, hubR: 0.30, holeR: 0.205, spokes: 0 });
+  cyl(arb, 0, 0, 0.05, 2.02, 0.20, 16, { capTop: true });                                     /* arbor (local) */
+  spiralBand(ms, 0, 0, 0.26, 1.55, 8, 0.045, 0.18, 1.12, 0.4, 240);                           /* mainspring */
+  const lid = new Geo();
+  cyl(lid, 0, 0, 1.30, 1.38, 1.52, 64, { capTop: true });
+  ring(lid, 0, 0, 1.38, 0.24, 1.52, 48, false);
+  const rat = new Geo();
+  buildGear(rat, { cx: 0, cy: 0, z: 1.46, rRoot: 0.55, rTip: 0.665, T: 30, thick: 0.10,
+    phase: PH.ratchet, rimInner: 0.42, hubR: 0.26, holeR: 0.205, spokes: 0 });
+  const crw = new Geo();
+  buildGear(crw, { cx: 0, cy: 0, z: 1.46, rRoot: 0.57, rTip: 0.68, T: 30, thick: 0.10,
+    phase: PH.crown, rimInner: 0.44, hubR: 0.20, holeR: 0.075, spokes: 0 });
+  addGroup('barrelBody', 0.50, { cx: L.barrel[0], cy: L.barrel[1], key: 'barrel' }, [
+    { g: upload(body), mt: MAT.brass },
+    { g: upload(arb), mt: MAT.steel },
+    { g: upload(ms), mt: MAT.spring },
+  ]);
+  addGroup('barrelLid', 1.05, { cx: L.barrel[0], cy: L.barrel[1], key: 'barrel' }, [
+    { g: upload(lid), mt: MAT.steel },
+  ]);
+  addGroup('ratchet', 1.45, { cx: L.barrel[0], cy: L.barrel[1], key: 'barrel' }, [
+    { g: upload(rat), mt: MAT.steel },
+  ]);
+  addGroup('crown', 1.85, { cx: L.crown[0], cy: L.crown[1], key: 'crown' }, [
+    { g: upload(crw), mt: MAT.steel },
+  ]);
+}
+
+/* ---- going train: center / third / fourth / escape (wheel + pinion + arbor) */
+function wheelGroup(name, eZ, pos, key, wheelO, pinO, arbor, mtWheel) {
+  const wh = new Geo(), pn = new Geo(), ab = new Geo();
+  buildGear(wh, wheelO);
+  if (pinO) buildGear(pn, pinO);
+  if (arbor) cyl(ab, 0, 0, arbor[0], arbor[1], arbor[2], 12, { capTop: true });
+  const parts = [{ g: upload(wh), mt: mtWheel || MAT.brass }];
+  if (pinO) parts.push({ g: upload(pn), mt: MAT.steel });
+  if (arbor) parts.push({ g: upload(ab), mt: MAT.steel });
+  addGroup(name, eZ, { cx: pos[0], cy: pos[1], key }, parts);
+}
+wheelGroup('center', 0.85, L.center, 'center',
+  { cx: 0, cy: 0, z: 1.45, rRoot: 1.2915, rTip: 1.386, T: 64, thick: 0.055, phase: PH.centerWheel,
+    rimInner: 1.02, hubR: 0.22, holeR: 0.09, spokes: 5, spokeW: 0.105 },
+  { cx: 0, cy: 0, z: 0.85, rRoot: 0.2375, rTip: 0.35, T: 12, thick: 0.80, phase: PH.centerPinion,
+    rimInner: 0.16, hubR: 0.13, holeR: 0.078, spokes: 0 },
+  [0.08, 1.58, 0.075]);
+wheelGroup('third', 1.20, L.third, 'third',
+  { cx: 0, cy: 0, z: 1.90, rRoot: 1.0925, rTip: 1.178, T: 60, thick: 0.055, phase: PH.thirdWheel,
+    rimInner: 0.86, hubR: 0.20, holeR: 0.08, spokes: 5, spokeW: 0.095 },
+  { cx: 0, cy: 0, z: 1.45, rRoot: 0.1155, rTip: 0.21, T: 8, thick: 0.50, phase: PH.thirdPinion,
+    rimInner: 0.075, hubR: 0.075, holeR: 0.066, spokes: 0 },
+  [1.10, 2.06, 0.065]);
+wheelGroup('fourth', 1.55, L.fourth, 'fourth',
+  { cx: 0, cy: 0, z: 2.35, rRoot: 1.0425, rTip: 1.11, T: 72, thick: 0.05, phase: PH.fourthWheel,
+    rimInner: 0.82, hubR: 0.18, holeR: 0.07, spokes: 5, spokeW: 0.09 },
+  { cx: 0, cy: 0, z: 1.90, rRoot: 0.1045, rTip: 0.19, T: 8, thick: 0.50, phase: PH.fourthPinion,
+    rimInner: 0.07, hubR: 0.07, holeR: 0.061, spokes: 0 },
+  [1.72, 2.48, 0.06]);
+wheelGroup('escape', 1.90, L.escape, 'escape',
+  { cx: 0, cy: 0, z: 2.62, rRoot: 0.30, rTip: 0.42, T: 20, thick: 0.06, phase: PH.escapeWheel,
+    fracs: [0.06, 0.13, 0.36, 0.44],
+    rimInner: 0.20, hubR: 0.12, holeR: 0.052, spokes: 4, spokeW: 0.05 },
+  { cx: 0, cy: 0, z: 2.35, rRoot: 0.0525, rTip: 0.12, T: 6, thick: 0.45, phase: PH.escapePinion,
+    rimInner: 0.075, hubR: 0.075, holeR: 0.052, spokes: 0 },
+  [2.16, 2.74, 0.05]);
+
+/* ---- pallet fork (steel body + ruby stones), spins about its pivot ---- */
+{
+  const body = new Geo(), ruby = new Geo();
+  const z0 = -0.05, z1 = 0.05;
+  /* lever body */
+  box(body, -0.32, 0, 0, 1.00, 0.15, 0.10);
+  /* fork prongs (slot faces the roller jewel) */
+  box(body, -0.90, 0.058, 0, 0.24, 0.055, 0.09);
+  box(body, -0.90, -0.058, 0, 0.24, 0.055, 0.09);
+  /* pivot boss */
+  cyl(body, 0, 0, z0, z1, 0.085, 16, { capTop: true, capBot: true });
+  /* pallet arms + stones */
+  for (const s of [1, -1]) {
+    const x0 = 0.05, y0 = s * 0.045, x1 = 0.40, y1 = s * 0.245;
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy);
+    const ux = dx / l, uy = dy / l, px = -uy, py = ux;
+    const w = 0.075;
+    extrudeLoop(body, [
+      [x0 - px * w / 2, y0 - py * w / 2], [x1 - px * w / 2, y1 - py * w / 2],
+      [x1 + px * w / 2, y1 + py * w / 2], [x0 + px * w / 2, y0 + py * w / 2],
+    ], z0, z1, true, true);
+    /* ruby pallet stone at the arm tip, angled along the arm */
+    const sw = 0.055, sl = 0.14;
+    const cx = x1 + ux * 0.03, cy = y1 + uy * 0.03;
+    extrudeLoop(ruby, [
+      [cx - ux * sl / 2 - px * sw / 2, cy - uy * sl / 2 - py * sw / 2],
+      [cx + ux * sl / 2 - px * sw / 2, cy + uy * sl / 2 - py * sw / 2],
+      [cx + ux * sl / 2 + px * sw / 2, cy + uy * sl / 2 + py * sw / 2],
+      [cx - ux * sl / 2 + px * sw / 2, cy - uy * sl / 2 + py * sw / 2],
+    ], -0.045, 0.045, true, true);
+  }
+  addGroup('fork', 2.25, { cx: L.fork[0], cy: L.fork[1], key: 'fork' }, [
+    { g: upload(body), mt: MAT.steel },
+    { g: upload(ruby), mt: MAT.ruby },
+  ]);
+}
+
+/* ---- balance: staff, roller + impulse jewel, rim, bar, timing screws, collet */
+{
+  const st = new Geo(), rim = new Geo(), rb = new Geo(), gold = new Geo();
+  cyl(st, 0, 0, 2.45, 3.62, 0.055, 14, { capTop: true });                       /* staff */
+  cyl(st, 0, 0, 2.575, 2.665, 0.17, 20, { capTop: true, capBot: true });        /* roller table */
+  cyl(rb, 0.12, 0, 2.56, 2.70, 0.035, 10, { capTop: true });                    /* impulse jewel */
+  revolve(rim, 0, 0, [[1.16, 3.00], [1.16, 3.14], [1.02, 3.14], [1.02, 3.00]], 72);
+  box(rim, 0, 0, 3.07, 2.12, 0.10, 0.075);                                      /* crossbar */
+  for (let k = 0; k < 8; k++) {                                                 /* timing screws */
+    const a = k / 8 * TAU + 0.22;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    cylAxis(gold, [ca * 1.10, sa * 1.10, 3.07], [ca * 1.245, sa * 1.245, 3.07], 0.034, 10);
+    cylAxis(gold, [ca * 1.245, sa * 1.245, 3.07], [ca * 1.285, sa * 1.285, 3.07], 0.05, 10);
+  }
+  cyl(st, 0, 0, 3.38, 3.52, 0.085, 14, { capTop: true });                       /* hairspring collet */
+  addGroup('balance', 2.70, { cx: L.balance[0], cy: L.balance[1], key: 'balance' }, [
+    { g: upload(st), mt: MAT.steel },
+    { g: upload(rim), mt: MAT.gold },
+    { g: upload(rb), mt: MAT.ruby },
+    { g: upload(gold), mt: MAT.gold },
+  ]);
+}
+
+/* ---- hairspring: dynamic mesh, coils breathe with the balance ---- */
+const HS = { turns: 6.5, r0: 0.14, r1: 0.86, w: 0.022, z0: 3.42, z1: 3.48, N: 190, phase: 0.6 };
+const hair = (() => {
+  const { N, phase, turns, r0, r1 } = HS;
+  const nv = 4 * (N + 1);
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3);
+  const base = [];   // per sample: [u, theta0, r]
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    base.push([u, phase + u * turns * TAU, r0 + (r1 - r0) * u]);
+  }
+  const idx = [];
+  const V = (i, k) => i * 4 + k;   // k: 0=I0 1=I1 2=O0 3=O1
+  for (let i = 0; i < N; i++) {
+    const j = i + 1;
+    idx.push(V(i, 2), V(j, 2), V(j, 3), V(i, 2), V(j, 3), V(i, 3));           /* outer wall */
+    idx.push(V(j, 0), V(i, 0), V(i, 1), V(j, 0), V(i, 1), V(j, 1));           /* inner wall */
+    idx.push(V(i, 1), V(i, 3), V(j, 3), V(i, 1), V(j, 3), V(j, 1));           /* top */
+    idx.push(V(i, 0), V(j, 0), V(j, 2), V(i, 0), V(j, 2), V(i, 2));           /* bottom */
+  }
+  idx.push(V(0, 0), V(0, 2), V(0, 3), V(0, 0), V(0, 3), V(0, 1));             /* ends */
+  idx.push(V(N, 0), V(N, 1), V(N, 3), V(N, 0), V(N, 3), V(N, 2));
+  const mesh = uploadIndexed(pos, nrm, idx);
+  function fill(theta) {
+    for (let i = 0; i <= N; i++) {
+      const [u, th0, r] = base[i];
+      const th = th0 + theta * Math.pow(1 - u, 1.5) * 0.92;   /* winds toward the collet */
+      const c = Math.cos(th), s = Math.sin(th);
+      const ri = Math.max(0.012, r - HS.w / 2), ro = r + HS.w / 2;
+      let o = i * 12;   /* vertex layout: 0=in-bot 1=in-top 2=out-bot 3=out-top */
+      pos[o] = c * ri; pos[o + 1] = s * ri; pos[o + 2] = HS.z0;
+      nrm[o] = -c * 0.707; nrm[o + 1] = -s * 0.707; nrm[o + 2] = -0.707;
+      pos[o + 3] = c * ri; pos[o + 4] = s * ri; pos[o + 5] = HS.z1;
+      nrm[o + 3] = -c * 0.707; nrm[o + 4] = -s * 0.707; nrm[o + 5] = 0.707;
+      pos[o + 6] = c * ro; pos[o + 7] = s * ro; pos[o + 8] = HS.z0;
+      nrm[o + 6] = c * 0.707; nrm[o + 7] = s * 0.707; nrm[o + 8] = -0.707;
+      pos[o + 9] = c * ro; pos[o + 10] = s * ro; pos[o + 11] = HS.z1;
+      nrm[o + 9] = c * 0.707; nrm[o + 10] = s * 0.707; nrm[o + 11] = 0.707;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nrmBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, nrm);
+  }
+  fill(0);
+  return { mesh, fill };
+})();
+/* hair geometry is local to the balance staff; spin cx/cy place it, key:null => no rotation
+   (the fill() winding offset already carries the balance angle into the coils) */
+addGroup('hair', 3.15, { cx: L.balance[0], cy: L.balance[1], key: null }, [{ g: hair.mesh, mt: MAT.blued, dyn: hair.fill }]);
+/* ============================== kinematics =================================
+   Everything is analytic in t so tests can verify the train without waiting.
+   ω0 = 2π/3600 rad/s. Signs alternate through each mesh:
+     barrel −ω0/6 (1 rev/6 h) · center +ω0 (1 rev/h) · third −8ω0 (8 rev/h)
+     fourth +60ω0 (1 rev/min, the seconds wheel) · escape mean −0.4π rad/s
+     (= −720ω0, 12 rev/min) realized as stepped half-pitches, 8 beats/s.   */
+const W0 = TAU / 3600;
+const BAL_AMP = 4.712;          // 270° amplitude
+const BAL_HZ = 4;               // 4 Hz = 28,800 vph
+const BEATS = 8;                // beats per second (2 per oscillation)
+const PITCH = Math.PI / 20;     // half-tooth unlock per beat (20-tooth escape)
+const BANK = 0.075;             // fork banking, rad
+
+function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+function ease(x) { return x * x * (3 - 2 * x); }
+
+function angles(t) {
+  const bal = BAL_AMP * Math.sin(TAU * BAL_HZ * t);
+  const n = Math.floor(t * BEATS), u = t * BEATS - n;
+  /* within a beat: small unlock dip (counter-rotation), eased half-pitch
+     advance in the impulse window, then hold. Net per beat: exactly -PITCH. */
+  const hump = u < 0.15 ? Math.sin(Math.PI * u / 0.15) : 0;
+  const imp = ease(clamp((u - 0.15) / 0.40, 0, 1));
+  return {
+    barrel: -W0 / 6 * t,
+    center: W0 * t,
+    third: -8 * W0 * t,
+    fourth: 60 * W0 * t,
+    escape: -PITCH * (n + imp) + PITCH * 0.10 * hump,
+    crown: W0 / 6 * t,
+    balance: bal,
+    fork: -clamp(6 * bal, -BANK, BANK),
+    beatN: n, beatU: u,
+  };
+}
+const SPIN_ANGLE = { barrel: 'barrel', center: 'center', third: 'third', fourth: 'fourth',
+  escape: 'escape', crown: 'crown', fork: 'fork', balance: 'balance' };
+
+/* ============================== camera / view ============================== */
+const cam = { yaw: 0.35, pitch: 0.92, dist: 9.2, tYaw: 0.35, tPitch: 0.92, tDist: 9.2 };
+let VP = M.ident(), eyeW = [0, 0, 10];
+const FOV = 0.73;
+
+function updateCamera(dt, e) {
+  const k = 1 - Math.exp(-dt * 9);
+  cam.yaw += (cam.tYaw - cam.yaw) * k;
+  cam.pitch += (cam.tPitch - cam.pitch) * k;
+  cam.dist += (cam.tDist - cam.dist) * k;
+  const asp = cv.width / Math.max(1, cv.height);
+  const fit = clamp(0.95 / asp, 1, 2.6);
+  /* portrait phones carry black bands top+bottom if we only back off, so crop
+     like a macro photo instead: the movement's width overflows a little and the
+     tall frame fills (brief: "portrait phone first; no blank areas") */
+  const crop = asp < 0.8 ? clamp(asp / 0.8, 0.62, 1) : 1;
+  const dist = cam.dist * fit * crop + 2.6 * e;
+  /* zooming in drifts the target toward the escapement */
+  const focus = clamp((7.0 - cam.dist) / 3.5, 0, 1) * 0.9;
+  const ex = (L.escape[0] + L.fork[0]) / 2, ey = -2.189;
+  const tx = L.plateC[0] + (ex - L.plateC[0]) * focus;
+  const ty = L.plateC[1] + (ey - L.plateC[1]) * focus;
+  const tz = 1.4 + 0.8 * focus + 1.6 * e;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  eyeW = [tx + dist * cp * Math.sin(cam.yaw), ty - dist * cp * Math.cos(cam.yaw), tz + dist * sp];
+  const view = M.lookAt(eyeW, [tx, ty, tz], [0, 0, 1]);
+  const proj = M.persp(FOV, asp, 0.1, 80);
+  VP = M.mul(proj, view);
+  return { tx, ty, tz };
+}
+
+/* ============================== lights / shadow ============================ */
+const SHADOW_RES = LITE ? 512 : 1024;
+const shadowTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_RES, SHADOW_RES, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const shadowFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+gl.drawBuffers([gl.NONE]);
+gl.readBuffer(gl.NONE);
+const shadowOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+/* --- scene FBO for the DoF post pass; lazily (re)built on resize --- */
+const DOF_MAX_R = 11;                            /* full-CoC blur radius, device px */
+let sceneFbo = null, sceneTex = null, sceneDepthTex = null, dofW = 0, dofH = 0;
+let dofOK = true, dofFocus = 0, dofRange = 0;
+function ensureSceneFbo(w, h) {
+  if (sceneFbo && dofW === w && dofH === h) return true;
+  if (sceneFbo) {
+    gl.deleteFramebuffer(sceneFbo);
+    gl.deleteTexture(sceneTex);
+    gl.deleteTexture(sceneDepthTex);
+  }
+  sceneFbo = gl.createFramebuffer();
+  sceneTex = gl.createTexture();
+  sceneDepthTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sceneDepthTex, 0);
+  dofOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  dofW = w; dofH = h;
+  return dofOK;
+}
+
+let lightVP = M.ident(), lightDir = [0.4, 0.5, 0.8];
+function updateLight(t, tgt) {
+  const la = 0.9 + t * 0.045;                 /* slow orbit = moving highlights */
+  const el = 0.92;
+  const ce = Math.cos(el), se = Math.sin(el);
+  lightDir = [Math.cos(la) * ce, Math.sin(la) * ce, se];
+  const lp = [tgt[0] + lightDir[0] * 16, tgt[1] + lightDir[1] * 16, tgt[2] + lightDir[2] * 16];
+  const view = M.lookAt(lp, [tgt[0], tgt[1], 2.0], [0, 0, 1]);
+  lightVP = M.mul(M.ortho(-6.5, 6.5, -6.5, 6.5, 1, 40), view);
+}
+
+/* background fullscreen triangle */
+const bgVao = gl.createVertexArray();
+gl.bindVertexArray(bgVao);
+{
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+gl.bindVertexArray(null);
+
+/* ============================== audio: the tick ============================
+   Two alternating timbres at 8 beats/s, scheduled ahead against the sim
+   clock. Unlocked on the first pointerdown (autoplay law). M mutes.        */
+let actx = null, master = null, noiseBuf = null, muted = false;
+let anchorSim = 0, anchorAud = 0, nextBeat = 0;
+
+function unlockAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  master = actx.createGain();
+  master.gain.value = muted ? 0 : 0.5;
+  master.connect(actx.destination);
+  noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.03), actx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  anchorSim = simT; anchorAud = actx.currentTime + 0.08;
+  nextBeat = Math.ceil(anchorSim * BEATS);
+}
+function tick(at, tock) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(tock ? 1500 : 2150, at);
+  o.frequency.exponentialRampToValueAtTime(tock ? 700 : 1150, at + 0.014);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(tock ? 0.12 : 0.17, at + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+  o.connect(g); g.connect(master);
+  o.start(at); o.stop(at + 0.05);
+  const ns = actx.createBufferSource(); ns.buffer = noiseBuf;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass';
+  bp.frequency.value = tock ? 2600 : 3700; bp.Q.value = 6;
+  const ng = actx.createGain();
+  ng.gain.setValueAtTime(tock ? 0.09 : 0.13, at);
+  ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
+  ns.connect(bp); bp.connect(ng); ng.connect(master);
+  ns.start(at); ns.stop(at + 0.02);
+}
+function scheduleTicks() {
+  if (!actx || muted) return;
+  const now = actx.currentTime;
+  let guard = 0;
+  while (guard++ < 64) {
+    const at = anchorAud + (nextBeat / BEATS - anchorSim);
+    if (at > now + 0.15) break;
+    if (at >= now - 0.05) tick(at, nextBeat % 2 === 1);
+    nextBeat++;
+  }
+}
+function setMute(v) {
+  muted = v;
+  if (master) master.gain.value = v ? 0 : 0.5;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && actx) {
+    anchorSim = simT; anchorAud = actx.currentTime + 0.05;
+    nextBeat = Math.ceil(anchorSim * BEATS);
+  }
+});
+
+/* ============================== input ====================================== */
+let explodeT = PARAM_EXPLODE ? 1 : 0, explodeTarget = explodeT;
+const ptrs = new Map();
+let gestStart = null, pinchPrev = 0, firstGesture = true, hintFaded = false;
+
+function fadeHint() {
+  if (hintFaded) return;
+  hintFaded = true;
+  document.getElementById('hint').style.opacity = '0';
+}
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  unlockAudio();
+  if (ptrs.size === 1) gestStart = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    pinchPrev = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    gestStart = null;
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId);
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1 && gestStart) {
+    const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    if (Math.hypot(e.clientX - gestStart.x, e.clientY - gestStart.y) > 9) { gestStart.moved = true; fadeHint(); }
+    cam.tYaw += dx * 0.0075;
+    cam.tPitch = clamp(cam.tPitch + dy * 0.006, 0.12, 1.5);
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinchPrev > 0) cam.tDist = clamp(cam.tDist * pinchPrev / Math.max(1, d), 3.4, 17);
+    pinchPrev = d;
+    fadeHint();
+  }
+});
+function endPointer(e) {
+  if (ptrs.has(e.pointerId) && ptrs.size === 1 && gestStart && !gestStart.moved &&
+      performance.now() - gestStart.t < 320) {
+    if (firstGesture) firstGesture = false;          /* first tap only unlocks sound */
+    else { explodeTarget = explodeTarget > 0.5 ? 0 : 1; fadeHint(); }
+  }
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinchPrev = 0;
+  if (ptrs.size === 0) gestStart = null;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.tDist = clamp(cam.tDist * Math.exp(e.deltaY * 0.0012), 3.4, 17);
+  fadeHint();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'm') setMute(!muted);
+  else if (k === 'e') { unlockAudio(); explodeTarget = explodeTarget > 0.5 ? 0 : 1; }
+  else if (k === 'r') { cam.tYaw = 0.35; cam.tPitch = 0.92; cam.tDist = 9.2; }
+});
+
+/* ============================== labels ===================================== */
+const LABELS = [
+  { t: 'MAINPLATE',              p: [-2.95, 0.85],  z: 0.15, g: 'plate' },
+  { t: 'BARREL · MAINSPRING',    p: [-2.10, 1.10],  z: 1.00, g: 'barrelBody' },
+  { t: 'RATCHET',                p: [-0.72, 1.97],  z: 1.55, g: 'ratchet' },
+  { t: 'CROWN WHEEL',            p: [-1.80, 2.59],  z: 1.55, g: 'crown' },
+  { t: 'CENTER WHEEL',           p: [0, 0],         z: 1.55, g: 'center' },
+  { t: 'THIRD WHEEL',            p: [1.421, -0.517], z: 2.00, g: 'third' },
+  { t: 'FOURTH WHEEL · SECONDS', p: [1.197, -1.789], z: 2.45, g: 'fourth' },
+  { t: 'ESCAPE WHEEL',           p: [0.097, -2.189], z: 2.72, g: 'escape' },
+  { t: 'PALLET FORK',            p: [-0.603, -2.189], z: 2.75, g: 'fork' },
+  { t: 'BALANCE · HAIRSPRING',   p: [-1.703, -2.189], z: 3.55, g: 'balance' },
+  { t: 'BARREL BRIDGE',          p: [0.30, 1.05],   z: 3.10, g: 'barrelBridge' },
+  { t: 'TRAIN BRIDGE',           p: [1.80, -0.28],  z: 3.05, g: 'trainBridge' },
+  { t: 'BALANCE COCK',           p: [-0.95, -1.62], z: 3.90, g: 'cock' },
+];
+const groupByName = {};
+for (const g of groups) groupByName[g.name] = g;
+const labelBox = document.getElementById('labels');
+for (const lb of LABELS) {
+  const el = document.createElement('div');
+  el.className = 'lbl';
+  el.textContent = lb.t;
+  labelBox.appendChild(el);
+  lb.el = el; lb.op = -1;
+}
+function projectPoint(x, y, z) {
+  const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12];
+  const cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13];
+  const cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+  if (cw <= 0.01) return null;
+  return [(cx / cw * 0.5 + 0.5) * cv.clientWidth, (1 - (cy / cw * 0.5 + 0.5)) * cv.clientHeight];
+}
+function updateLabels(e) {
+  const op = clamp((e - 0.5) / 0.25, 0, 1);
+  for (const lb of LABELS) {
+    if (op <= 0.01) {
+      if (lb.op !== 0) { lb.el.style.opacity = '0'; lb.op = 0; }
+      continue;
+    }
+    const g = groupByName[lb.g];
+    const p = projectPoint(lb.p[0], lb.p[1], lb.z + g.eZ * e);
+    if (!p) { lb.el.style.opacity = '0'; lb.op = 0; continue; }
+    lb.el.style.opacity = String(op);
+    lb.el.style.left = (p[0] + 8) + 'px';
+    lb.el.style.top = (p[1] - 6) + 'px';
+    lb.op = op;
+  }
+}
+
+/* ============================== render ===================================== */
+gl.disable(gl.CULL_FACE);
+gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LESS);
+gl.clearColor(0.02, 0.025, 0.035, 1);
+
+let simT = 0, last = -1, fps = 60, draws = 0, hudAcc = 0;
+const hudEl = document.getElementById('hud');
+
+function resizeIfNeeded() {
+  const dpr = Math.min(LITE ? 1 : 2, window.devicePixelRatio || 1);
+  const w = Math.max(2, Math.round(cv.clientWidth * dpr));
+  const h = Math.max(2, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+
+function setPartUniforms(u, part, model) {
+  gl.uniformMatrix4fv(u.uModel, false, model);
+  gl.uniformMatrix3fv(u.uNrm, false, M.normal(model));
+  gl.uniform3fv(u.uColor, part.mt.color);
+  gl.uniform1f(u.uSpec, part.mt.spec);
+  gl.uniform1f(u.uShin, part.mt.shin);
+  gl.uniform1i(u.uMat, part.mt.mat);
+}
+
+function render(A, e, tgt) {
+  resizeIfNeeded();
+  updateLight(simT, tgt);
+
+  /* --- shadow pass --- */
+  draws = 0;
+  if (shadowOK) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+    gl.viewport(0, 0, SHADOW_RES, SHADOW_RES);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(progDepth.p);
+    gl.uniformMatrix4fv(progDepth.u.uLightVP, false, lightVP);
+    for (const g of groups) {
+      const model = groupModel(g, A, e);
+      for (const part of g.parts) {
+        gl.uniformMatrix4fv(progDepth.u.uModel, false, model);
+        gl.bindVertexArray(part.g.vao);
+        if (part.g.ibo) gl.drawElements(gl.TRIANGLES, part.g.icount, gl.UNSIGNED_SHORT, 0);
+        else gl.drawArrays(gl.TRIANGLES, 0, part.g.count);
+        draws++;
+      }
+    }
+    gl.bindVertexArray(null);
+  }
+
+  /* --- main pass: into the DoF scene FBO when it is healthy --- */
+  const useFbo = dofOK && ensureSceneFbo(cv.width, cv.height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, useFbo ? sceneFbo : null);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(progBG.p);
+  gl.uniform2f(progBG.u.uRes, cv.width, cv.height);
+  gl.bindVertexArray(bgVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST);
+
+  const u = progMain.u;
+  gl.useProgram(progMain.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP);
+  gl.uniform3fv(u.uCam, eyeW);
+  gl.uniform3fv(u.uLightDir, lightDir);
+  gl.uniformMatrix4fv(u.uLightVP, false, lightVP);
+  gl.uniform1f(u.uShadowOn, shadowOK ? 1 : 0);
+  gl.uniform2f(u.uShadowTexel, 1 / SHADOW_RES, 1 / SHADOW_RES);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.uniform1i(u.uShadow, 0);
+
+  for (const g of groups) {
+    const model = groupModel(g, A, e);
+    for (const part of g.parts) {
+      if (part.dyn) part.dyn(A.balance);
+      setPartUniforms(u, part, model);
+      gl.bindVertexArray(part.g.vao);
+      if (part.g.ibo) gl.drawElements(gl.TRIANGLES, part.g.icount, gl.UNSIGNED_SHORT, 0);
+      else gl.drawArrays(gl.TRIANGLES, 0, part.g.count);
+      draws++;
+    }
+  }
+  gl.bindVertexArray(null);
+
+  /* --- post pass: shallow depth of field, focused on the orbit target --- */
+  if (useFbo) {
+    const fd = Math.hypot(eyeW[0] - tgt.tx, eyeW[1] - tgt.ty, eyeW[2] - tgt.tz);
+    const range = clamp(fd * 0.30, 0.9, 4.5);   /* zoomed in = a shallower band */
+    dofFocus = fd; dofRange = range;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(progPost.p);
+    gl.uniform2f(progPost.u.uTexel, 1 / cv.width, 1 / cv.height);
+    gl.uniform1f(progPost.u.uFocus, fd);
+    gl.uniform1f(progPost.u.uRange, range);
+    gl.uniform1f(progPost.u.uMaxR, DOF_MAX_R);
+    gl.uniform1f(progPost.u.uNear, 0.1);
+    gl.uniform1f(progPost.u.uFar, 80);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(progPost.u.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+    gl.uniform1i(progPost.u.uDepth, 1);
+    gl.bindVertexArray(bgVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
+  }
+}
+
+function groupModel(g, A, e) {
+  const lift = M.trans(0, 0, g.eZ * e);
+  if (!g.spin) return lift;
+  const a = A[SPIN_ANGLE[g.spin.key]] || 0;
+  return M.mul(M.trans(g.spin.cx, g.spin.cy, g.eZ * e), M.rotZ(a));
+}
+
+function updateHud(A, dt) {
+  hudAcc += dt;
+  if (hudAcc < 0.25) return;
+  hudAcc = 0;
+  const sound = actx ? (muted ? 'muted' : 'sound on') : 'tap for sound';
+  hudEl.textContent =
+    'WATCH MOVEMENT · 28,800 vph · 4 Hz\n' +
+    'beat ' + (((A.beatN % 8) + 8) % 8 + 1) + '/8 · ' + sound +
+    (RATE0 !== 1 ? ' · rate ' + RATE0 : '') +
+    (explodeTarget > 0.5 ? ' · exploded' : '');
+}
+
+/* ============================== main loop ================================== */
+function frame(now) {
+  if (last < 0) last = now;
+  const dt = clamp((now - last) / 1000, 0.001, 0.05);
+  last = now;
+  simT += dt * RATE0;
+  fps += (1 / dt - fps) * 0.05;
+  explodeT += (explodeTarget - explodeT) * Math.min(1, dt * 3.2);
+  const e = ease(clamp(explodeT, 0, 1));
+  const A = angles(simT);
+  const tgt = updateCamera(dt, e);
+  scheduleTicks();
+  render(A, e, tgt);
+  updateLabels(e);
+  updateHud(A, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(fadeHint, 9000);
+
+/* ============================== test hook ================================== */
+let totalTris = 0;
+for (const g of groups) for (const p of g.parts) totalTris += (p.g.ibo ? p.g.icount : p.g.count) / 3;
+
+window.__watchmovementTest = {
+  ready: true,
+  /* analytic kinematics at any sim time — the check script verifies ratios here */
+  sample: t => angles(t),
+  info: () => ({
+    layout: L, phases: PH, mesh: MESH_INFO,
+    groups: groups.map(g => g.name),
+    tris: totalTris,
+    beatHz: BEATS, pitch: PITCH, balAmp: BAL_AMP, balHz: BAL_HZ,
+    revPerHour: { barrel: -1 / 6, center: 1, third: -8, fourth: 60, escape: -720 },
+    errors: errors.length,
+  }),
+  state: () => ({
+    simT, fps: Math.round(fps), draws, explodeT, explodeTarget,
+    yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
+    muted, soundOn: !!actx, shadowOK, errors: errors.slice(0, 5),
+    dofOK, dofFocus, dofRange,
+  }),
+  setExplode: v => { explodeTarget = v ? 1 : 0; },
+  setCam: (yaw, pitch, dist) => {
+    cam.tYaw = cam.yaw = yaw; cam.tPitch = cam.pitch = pitch; cam.tDist = cam.dist = dist;
+  },
+  mute: v => setMute(!!v),
+  errors,
+};
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'WATCH MOVEMENT', accent: '#c22e44',
+  builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' },
+  issues: [4955], span: '~1 h', shipped: '2026-12-05',
+  assist: 'guided',
+  note: 'a running mechanical wristwatch movement in raw WebGL2: 28,800 vph train, stepped escape wheel, breathing hairspring — orbit, zoom, tap to explode',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
