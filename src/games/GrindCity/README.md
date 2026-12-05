@@ -6623,3 +6623,48 @@ Honest gaps (sharpened): Method un-legislated — residue now localized to
 col-edge stamp-fit with a bimodal hop-dependent band; the horizon margin is
 un-pinned by any law (advisory by construction); letter disc footprints and
 fixed knee guesses unchanged from slice 113.
+
+## The carve lean — the rig tips INTO the turn (#3941 slice 115)
+
+Steering was the only verb in the game without a pose. The sim has charged
+turn-drag since slice 33 (`CARVE`) and the spray pool has kicked since the
+first build, but the rider carved ramrod-straight — the classic sells a carve
+at a glance (the kingpin trucks roll the deck onto its wheel rails and the
+rider leans INTO the turn). Slice 115 closes that gap at the presentation
+layer: game code, zero sim change.
+
+- **The law** (`carveLean` in `art.js`): the lean is measured from the sim's
+  OWN heading rate — the same quantity the drag tax prices — so no new input
+  exists and the lean rides the ghost, replays and attract lines by
+  construction. Full steer at speed sweeps `TURN` ≈ 2.35 rad/s →
+  `CARVE_LEAN` 0.20 rad (~11.5°) of whole-rider tip; the charge eases in and
+  out over `CARVE_EASE` 0.10 s (a parked meter never snaps), and a heading
+  jump (resume fast-forward) is clamped to the cap. Below `CARVE_DEAD` the
+  channel is exactly zero — exits land clean.
+- **Raw channel, not wind**: heading rate is continuous physics, so the lean
+  rides beside `deckFlip`/`twist`/sway — the slice-12 wind machinery, the
+  slice-10 hygiene law and the cruise exit-snap are untouched, and a fresh rig
+  (every single-call harness drive) renders carve-free at exactly 0.
+- **Ground-only by law**: the channel charges only on `poseKeyOf(s) === BASE`
+  — the air sweep belongs to the spin, not the carve. Off base (air, grind,
+  stall, manual, tumble) it tips OUT monotonically to 0. Manual-180's wobble,
+  the stall's balance lean and the tumble keep `g.rotation.z` verbatim — the
+  carve yields its axis exactly where the older laws live.
+- **The wire**: `poseSkater` returns the rendered tilt; the cabinet stores
+  `visCarve` (the slice-8 `visSquash` sibling) and both exposed states carry
+  `carve` (×1000). The ghost call keeps its byte-exact 3-arg silence — every
+  rig leans through its own cache. `sim.js` never hears the word: RUN_V,
+  `packIn`, waiting lines and both bot pins (19280/21940) are frozen by
+  construction (law + the sim-silence grep).
+- **Harness**: 9 laws (teeth & sane ranges, sim silence, dead-upright cruise,
+  eased charge + settle + clamp, exact left/right mirror with the pinned
+  sign-convention — verified against the rendered chase view, air never
+  carves, cold-air charge refusal, axis owners verbatim, off-base tip-out,
+  cabinet wire). Mutants `carve` (charge→0), `carvesnap` (ease→1 = the pop
+  slice 12 forbids) and `carveleak` (ground gate open — spins would carve) all
+  die red.
+- **Honest gaps**: the deck itself keeps its wheels flat (only the group
+  tips — truck geometry visible from the side cams is a stamp question, not a
+  pose one); no lean in the air even on steered approaches (the gate is the
+  pose key, so a late-carve ollie un-leans over 100 ms — judged correct); the
+  camera does not bank (camrig owns its own law set).

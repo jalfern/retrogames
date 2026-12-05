@@ -76,7 +76,8 @@ if (MUTI > -1 && !MUT) {
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
         'mirlive', 'mirghost', 'mirzero', 'mirfrac', 'mirbig', 'mirlowcount', 'mirprewrite', 'mirstalemirror',
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
-        'drivestall', 'driveflip', 'drivefree', 'drivebeat']
+        'drivestall', 'driveflip', 'drivefree', 'drivebeat',
+        'carve', 'carvesnap', 'carveleak']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -12392,6 +12393,139 @@ const WORDS62 = {
         && ((cab104.match(/const AMNESIA_COPY = \{([\s\S]*?)\n\}/) || [, ''])[1].match(/: '/g) || []).length === 3
     ok('#3941 slice 104 the older doctrine rides byte-exact: slice 102\'s guarded attach line survives VERBATIM exactly once (an echo still never walks without its apology), resetEcho and resetWarn stay cleared EXACTLY twice each (the crane seats whisper names by swap, never by clearing), the prefix occurs once, and AMNESIA_COPY is still ONE map of THREE lines — legacy=' + legacy104,
         legacy104, `legacy=${legacy104}`)
+}
+
+// ── #3941 slice 115: CARVE LEAN — the rig tips INTO the turn ──────────────
+// Steering was the only verb without a pose: the sim has charged turn-drag
+// (CARVE, slice 33) and the spray pool has kicked for years, but the rider
+// carved ramrod-straight. The lean reads the sim's OWN heading rate (the same
+// quantity the drag tax prices), so it needs no new inputs and rides ghost,
+// replay and attract by construction — presentation layer, sim silent, RUN_V
+// and both bot pins frozen by the slice-8/9/10/12 doctrine. Mutants:
+// carve (charge→0), carvesnap (ease→1 = pop), carveleak (ground gate open —
+// air spins would carve) — each must die at its named law.
+{
+    const artRaw115 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artMut115 = MUT === 'carve' ? artRaw115.replace('(rate / CARVE_FULL) * CARVE_LEAN', '0')
+        : MUT === 'carvesnap' ? artRaw115.replace('dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5', '1')
+        : MUT === 'carveleak' ? artRaw115.replace('const carving = poseKeyOf(s) === BASE_KEY', 'const carving = true')
+        : artRaw115
+    const src115 = artMut115
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const AM115 = artMut115 === artRaw115
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(src115).toString('base64'))
+    const LEAN115 = AM115.CARVE_LEAN, FULL115 = AM115.CARVE_FULL, EASE115 = AM115.CARVE_EASE
+    ok('#3941 slice 115 teeth: the constants exist and are sane (lean visible-but-subtle 0.05–0.3 rad; full rate in (1,3] rad/s ≈ TURN\'s ceiling; ease 50–250 ms), the source carries exactly one charge write, one guarded axis write and the return, and poseSkater hands the lean back to the cabinet',
+        /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
+        && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
+        && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
+        && /leanZ = carveLean\(rig, s, t, carving\)/.test(artRaw115)
+        && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)
+        && /return leanZ/.test(artRaw115)
+        && (artRaw115.match(/leanZ = carveLean/g) || []).length === 1)
+    ok('#3941 slice 115 presentation by construction: sim.js never hears carveLean/CARVE_LEAN/visCarve (pins, RUN_V, packIn, waiting lines frozen)',
+        !/carveLean|CARVE_LEAN|visCarve/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')))
+    const rig115 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const ground115 = (heading, o = {}) => ({ x: 0, y: 0, z: 0, heading, speed: 8, vy: 0, phase: 'play', manual: null, grind: null, stall: null, air: false, airTrick: null, sw: false, ...o })
+    // drive n frames at rate rad/s from clock t0; returns every lean returned
+    const steerSeq115 = (r, rate, n, t0 = 0) => {
+        const out = []
+        out.push(AM115.poseSkater(r, ground115(r.__h ?? 0), t0))
+        if (r.__h === undefined) r.__h = 0
+        for (let i = 1; i <= n; i++) {
+            r.__h += rate / 60
+            out.push(AM115.poseSkater(r, ground115(r.__h), t0 + i / 60))
+        }
+        return out
+    }
+    {
+        const r = rig115()
+        const vs = steerSeq115(r, 0, 20)
+        ok('#3941 slice 115 straight cruise stays DEAD upright: 20 base frames with zero heading drift return exactly 0 and write g.rotation.z = 0 (momentum is not a wobble machine)',
+            vs.every(v => v === 0) && r.g.rotation.z === 0)
+    }
+    {
+        const r = rig115()
+        const vs = steerSeq115(r, FULL115, 60)
+        const first = vs[1], last = vs[vs.length - 1]
+        const mono = vs.every((v, i) => i === 0 || v >= vs[i - 1] - 1e-12)
+        // cap: one absurd jump (resume fast-forward shape) may never exceed full lean
+        const rc = rig115(); AM115.poseSkater(rc, ground115(0), 0)
+        const jump = Math.abs(AM115.poseSkater(rc, ground115(Math.PI / 2), 1 / 60))
+        ok('#3941 slice 115 a held carve TIPS IN EASED, not popped: first moving frame is strictly between 0 and half-full, the charge rises monotonically, settles on CARVE_LEAN within 60 frames (<2e-3), the axis carries the same value, and a π/2 heading jump is CLAMPED to the cap (a resumed line never face-plants)',
+            first > 0 && first < LEAN115 * 0.5 && mono && Math.abs(last - LEAN115) < 2e-3
+            && r.g.rotation.z === last && jump <= LEAN115 + 1e-12)
+    }
+    {
+        const rr = rig115(), rl = rig115()
+        const vr = steerSeq115(rr, FULL115, 30)
+        const vl = steerSeq115(rl, -FULL115, 30)
+        ok('#3941 slice 115 steer left is the EXACT mirror of steer right (frame-for-frame negatives — the lean is a sign of the turn, not a side preference), and the convention is pinned: heading INCREASING tips positive (verified against the rendered chase view — the tip falls into the turn)',
+            vl.every((v, i) => v === -vr[i]) && vr[10] > 0)
+    }
+    {
+        const r = rig115()
+        steerSeq115(r, FULL115, 40)                     // charge on the ground
+        const before = r.__h
+        const vs = []
+        for (let i = 1; i <= 60; i++) {                 // then: AIR, heading still sweeping (spin)
+            r.__h = before + FULL115 * i / 60
+            vs.push(AM115.poseSkater(r, ground115(r.__h, { air: true, airTrick: { t: i / 60, grab: 'Indy', flip: 0, flipRot: 0, spin: 360, rot: 30, spinDir: 1 } }), (40 + i) / 60))
+        }
+        ok('#3941 slice 115 the AIR never CARVES: a charged rig launched into a spinning grab tips OUT monotonically to exactly 0 within 60 frames (the spin sweeps heading — the carve never charges off it), and the axis rides the channel home',
+            Math.abs(vs[0]) < LEAN115 && Math.abs(vs[0]) > 0
+            && vs.every((v, i) => i === 0 || Math.abs(v) <= Math.abs(vs[i - 1]) + 1e-9)
+            && vs[vs.length - 1] === 0 && r.g.rotation.z === 0)
+        const rc = rig115()
+        const vcs = []
+        for (let i = 1; i <= 20; i++) vcs.push(AM115.poseSkater(rc, ground115(i * FULL115 / 60, { air: true }), i / 60))
+        ok('#3941 slice 115 cold air steer charges NOTHING (0.000 every frame — the leak mutant charges right here)',
+            vcs.every(v => v === 0) && rc.g.rotation.z === 0)
+    }
+    {
+        const owners = [
+            ['manual180', () => ground115(0, { manual: { t: 0.3, spin: true, steer: 1 } })],
+            ['stall', () => ground115(0, { stall: { bal: 1, side: 0 } })],
+            ['tumble', () => ground115(0, { phase: 'tumble' })],
+        ]
+        let okOwners = true
+        for (const [, mk] of owners) {
+            const r = rig115()
+            steerSeq115(r, FULL115, 40)
+            AM115.poseSkater(r, mk(), 41 / 60)
+            const z = r.g.rotation.z
+            const expect = mk().manual ? Math.sin((41 / 60) * 9) * 0.07 : mk().stall ? 0.22 : undefined
+            if (expect !== undefined && Math.abs(z - expect) > 1e-12) okOwners = false   // carve must NOT write the axis
+            if (mk().stall && z !== 0.22) okOwners = false
+        }
+        ok('#3941 slice 115 the axis owners keep g.rotation.z VERBATIM: manual-180\'s wobble and the stall\'s balance lean render at their own values even straight off a carved approach (carve yields its channel exactly where the older laws live)',
+            okOwners)
+        const r = rig115()
+        steerSeq115(r, FULL115, 40)
+        const decay = []
+        for (let i = 1; i <= 60; i++) decay.push(AM115.poseSkater(r, ground115(r.__h, { grind: { grab: false, side: 0 } }), (40 + i) / 60))
+        ok('#3941 slice 115 off the base pose the lean TIPS OUT: a carved landing on a rail decays to exactly 0 within 60 frames and never grows while off-base (grind owns its own deck lean — the body just un-leans)',
+            decay[decay.length - 1] === 0 && decay.every((v, i) => i === 0 || Math.abs(v) <= Math.abs(decay[i - 1]) + 1e-9))
+    }
+    {
+        const cab115 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+        ok('#3941 slice 115 the wire: the cabinet captures poseSkater\'s return ONCE into visCarve (beside visSquash, the slice-8 sibling), both exposed states carry carve (rounded ×1000), and the ghost call keeps its byte-exact 3-arg silence (ghost lean rides its own rig)',
+            (cab115.match(/visCarve = poseSkater\(rig, actor, clock, visSquash, visPush\)/g) || []).length === 1
+            && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
+            && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115))
+    }
 }
 
 if (MUT) {
