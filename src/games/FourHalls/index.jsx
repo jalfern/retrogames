@@ -295,6 +295,11 @@ const FourHallsGame = () => {
             const px = VW + 12, py = 10, s = 3
             ctx.fillStyle = '#05050c'
             ctx.fillRect(px - 2, py - 2, W * s + 4, H * s + 4)
+            // unexplored cells read as a faint grid of the world, not a void
+            for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+                ctx.fillStyle = '#0d1420'
+                ctx.fillRect(px + c * s, py + r * s, s - 0.6, s - 0.6)
+            }
             ctx.strokeStyle = '#3d4a66'
             ctx.strokeRect(px - 2.5, py - 2.5, W * s + 5, H * s + 5)
             const map = gs.explored[gs.level]
@@ -329,17 +334,17 @@ const FourHallsGame = () => {
             drawMinimap()
             const h = gs.hero
             const hero = HEROES[gs.heroKey]
-            text(hero.name, VW + PW / 2, VH - 68, 8, '#ffd23f', 2)
+            text(hero.name, VW + PW / 2, VH - 82, 8, '#ffd23f', 2)
             const p = SP[PORTRAITS[gs.heroKey]][0]
-            ctx.drawImage(p, VW + PW / 2 - 14, VH - 62, 28, 28)
-            const hy = VH - 30
+            ctx.drawImage(p, VW + PW / 2 - 11, VH - 72, 22, 22)
+            text('HEALTH', VW + PW / 2, VH - 40, 6, '#8fa3d8')
+            const hy = VH - 34
             ctx.fillStyle = '#301010'
-            ctx.fillRect(VW + 10, hy, PW - 20, 6)
+            ctx.fillRect(VW + 10, hy, PW - 20, 5)
             ctx.fillStyle = h.hp > h.maxHp * 0.3 ? '#e83a3a' : (gs.tick >> 2) % 2 ? '#ff8a5d' : '#7d1414'
-            ctx.fillRect(VW + 10, hy, (PW - 20) * Math.max(0, h.hp / h.maxHp), 6)
-            text('HEALTH', VW + PW / 2, hy + 14, 6, '#8fa3d8')
-            text(`KEYS ${gs.keys}`, VW + 16, hy + 22, 7, '#ffd23f', 2, 'left')
-            text(`GOLD ${gs.gold}`, VW + 16, hy + 30, 7, '#c9d4ea', 0, 'left')
+            ctx.fillRect(VW + 10, hy, (PW - 20) * Math.max(0, h.hp / h.maxHp), 5)
+            text(`KEYS ${gs.keys}`, VW + 12, VH - 19, 7, '#ffd23f', 2, 'left')
+            text(`GOLD ${gs.gold}`, VW + 12, VH - 6, 7, '#c9d4ea', 0, 'left')
         }
 
         const draw = () => {
