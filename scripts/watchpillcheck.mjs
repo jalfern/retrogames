@@ -145,9 +145,30 @@ let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {
     const src = read(`../src/games/${g}/index.jsx`)
     if (DOCKED.includes(g)) {
+        // Real containment: the pill must sit INSIDE the strip's `<div className="relative">`
+        // wrapper — walk from the wrapper's open tag to the matching close, counting
+        // nested divs. The old char-distance proxy (#1663, bumped for the strip
+        // rework) broke whenever the wrapper legitimately grew.
+        const open = src.indexOf('<div className="relative">')
+        const pill = src.indexOf('WatchButton on=', open)
+        let close = -1
+        if (open !== -1 && pill !== -1 && pill > open) {
+            let depth = 0, i = open
+            while (i < src.length) {
+                const nextOpen = src.indexOf('<div', i)
+                const nextClose = src.indexOf('</div>', i)
+                if (nextClose === -1) break
+                if (nextOpen !== -1 && nextOpen < nextClose) { depth++; i = nextOpen + 4 }
+                else { depth--; i = nextClose + 6
+                    if (depth === 0) { close = nextClose + 6; break } }
+            }
+        }
         rep.check(`${g}: docked pill sits in the strip wrapper (in-flow, --sar still rides)`,
-            /<div className="relative">[\s\S]{0,1300}WatchButton on=/.test(src)
-            && /right: 'calc\(0\.5rem \+ var\(--sar, 0px\)\)'/.test(src))
+            open !== -1
+            && pill !== -1
+            && close !== -1
+            && pill > open && pill < close
+            && /right: .calc\(0\.5rem \+ var\(--sar, 0px\)\)./.test(src))
         continue
     }
     if (CORRIDOR(src)) {
