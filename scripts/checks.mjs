@@ -283,6 +283,9 @@ export const MANUAL_CHECKS = [
   // #3645: TIDE POOL — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run tidepoolcheck.
   "scripts/tidepoolcheck.mjs",
+  // #4855: TIDE POOL (Qwen4 plate) — browser-driven demo gate (Chrome via CDP
+  // over file://, no dev server); advisory from the lane: npm run tidepoolqwen4check.
+  "scripts/tidepoolqwen4check.mjs",
   // #3646: LANTERN RIVER — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run lanternrivercheck.
   "scripts/lanternrivercheck.mjs",
