@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the seven laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 7 &&
+r.check('sfx: the nine laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 9 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady,curtains:transient,gleam:transient',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -589,6 +589,7 @@ const SWORD_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'take sword',
 const tclock = Date.now()
 let killTried = 0
 let killed = false
+let glowSeen = false
 let winProse = ''
 let killFired = []
 let corpseLook = ''
@@ -599,7 +600,13 @@ let reentryFired = []
 outer: for (let tries = 0; tries < 16 && Date.now() - tclock < 75000; tries++) {
   const tc = boot(TALES[0])
   await wait(140)
-  for (const cmd of SWORD_ROUTE) await sendCap(tc.st, tc.vm, cmd)
+  for (const cmd of SWORD_ROUTE) {
+    const rArr = await sendCap(tc.st, tc.vm, cmd)
+    // #4990 — the blade's alarm rides this same driven walk: the elvish
+    // sword glows the turn you walk in on the troll (sword held, troll home
+    // — the same RNG coin the breath pin already flips).
+    if (cmd === 'n' && /your sword (?:has begun to glow|is glowing)/i.test(rArr)) glowSeen = true
+  }
   for (let i = 0; i < 24 && !tc.vm.quit; i++) {
     killTried++
     const rp = await sendCap(tc.st, tc.vm, 'kill troll')
@@ -627,7 +634,7 @@ r.check('#4961: the fight is drivable — sword + lamp chain kills the troll on 
   killed, `tries=${killTried}`)
 r.check('#4961: corpse honesty — the kill turn and the corpse-room look name no living troll and the breath stays quiet',
   killed && /bloodstains|bloody axe/i.test(corpseLook) &&
-    !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(winProse) && killFired.length === 0 &&
+    !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(winProse) && !killFired.includes('troll') && // #4990: curtains ANSWERS this turn — the breath must stay quiet
     !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(corpseLook) && corpseFired.length === 0,
   `${killFired.join('+')}/${corpseFired.join('+')} / ${corpseLook.replace(/\s*\n\s*/g, ' | ').slice(0, 140)}`)
 r.check('#4961: …and a NEW arrival at the corpse-room answers nothing — the voice followed the creature out',
@@ -635,6 +642,68 @@ r.check('#4961: …and a NEW arrival at the corpse-room answers nothing — the 
     !/nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i.test(reentry) &&
     reentryFired.length === 0,
   `${reentryFired.join('+')} / ${JSON.stringify(reentryBand).slice(0, 40)}`)
+
+// #4990 — the first fight, ENDED, and the blade's alarm. The driven walk
+// above carries both moments on the shipped ROM: the arrival glow (sword
+// held, troll home → glowSeen) and the death itself (winProse). The ROM
+// ends the troll on either of two routes — the bright stroke ("It's curtains
+// for the troll as your sword removes his head.") or a knockout that
+// finishes ("The troll is knocked out! … He dies.") — and BOTH print the
+// fog line naming the troll ("Almost as soon as the troll breathes his last
+// breath, a cloud of sinister black fog envelops him…"), so the driven kill
+// answers curtains on whichever route the draw takes. The score chime rings
+// the point in the same prompt (#4886 diffs the +35); curtains is the
+// creature's half of the moment, the chime the adventurer's.
+r.check('#4990: the driven kill turn answers the curtains — death on either ROM route gets its voice',
+  killed && /it's curtains for the troll|the troll breathes his last breath/i.test(winProse) &&
+    killFired.includes('curtains') && !killFired.includes('troll'),
+  `${killFired.join('+')} / ${winProse.replace(/\s*\n\s*/g, ' | ').slice(0, 140)}`)
+r.check('#4990: the blade gleams at the troll — driven, sword held, troll home',
+  killed && glowSeen, `glowSeen=${glowSeen} tries=${killTried}`)
+// The silence half, synthetic (exact wordings the ROM prints around the two
+// moments that are NOT them): misses and the knockout itself are not deaths;
+// the glow ending is not the glow beginning; and a sequel's fog — ZORK III's
+// killing mist — must not answer, because the alternation names the troll.
+const csx = createStorySfx()
+const csBand = ' The Troll Room                                             Score: 35  Turns: 24'
+r.check('#4990: strokes that miss and knockouts that only stun stay silent — death, not danger',
+  csx.prompt('A good stroke, but it\u2019s too slow; the troll dodges. The troll\u2019s axe barely misses your ear.', csBand).length === 0 &&
+    csx.prompt('The troll is knocked out!', csBand).length === 0)
+r.check("#4990: both death wordings answer curtains — the bright stroke and the fog",
+  csx.prompt("Almost as soon as the troll breathes his last breath, a cloud of sinister black fog envelops him, and when the fog lifts, the carcass has disappeared.", csBand).join(',') === 'curtains' &&
+    csx.prompt("It's curtains for the troll as your sword removes his head.", csBand).join(',') === 'curtains')
+r.check('#4990: the glow ending is not the alarm — no longer glowing is silent, and ZORK III mist never answers',
+  csx.prompt('Your sword is no longer glowing.', csBand).length === 0 &&
+    csx.prompt('A thin mist comes to life and swirls around your ankles, slowly rising.', csBand).length === 0)
+r.check('#4990: the alarm wordings answer gleam',
+  csx.prompt('Your sword has begun to glow very brightly.', csBand).join(',') === 'gleam' &&
+    csx.prompt('Your sword is glowing.', csBand).join(',') === 'gleam')
+// The two voices (#4946 machinery, spy audio). Curtains: the stroke FIRST
+// (a bright noise), a throe whose pitch collapses while staying on the
+// phone carrier (#4961 law: start at 110 Hz or above), the fall to E1 —
+// under the dread band, on the troll's own root-note frequency — and no two
+// voices share a delay (asymmetry law). Gleam: light, not menace — every
+// voice above 900 Hz, under the cellar hum's 0.03, off-beat, shimmer
+// climbing. Both stay under the grue's dread.
+const curtainsVoice = spyAudio()
+playStorySfx('curtains', curtainsVoice)
+const cvc = curtainsVoice.calls
+r.check('#4990: the death-throes schedule — stroke first, a collapsing throe on the carrier, the fall to E1',
+  cvc.some((c) => c.k === 'fnoise' && c.delay === Math.min(...cvc.map((x) => x.delay))) &&
+    cvc.some((c) => c.k === 'sweep' && c.sf > c.ef && c.sf >= 110 && c.ef <= 82) &&
+    cvc.some((c) => c.k === 'tone' && c.freq <= 41.2 && c.delay > 0) &&
+    new Set(cvc.map((c) => c.delay)).size === cvc.length,
+  JSON.stringify(cvc))
+const gleamVoice = spyAudio()
+playStorySfx('gleam', gleamVoice)
+const gvc = gleamVoice.calls
+r.check('#4990: the alarm is a cold high shimmer — two off-beat voices above 900 Hz, under the hum, never the dread',
+  gvc.filter((c) => c.k === 'tone' && c.freq > 900).length >= 2 &&
+    new Set(gvc.map((c) => c.delay)).size === gvc.length &&
+    gvc.some((c) => c.k === 'sweep' && c.ef > c.sf) &&
+    Math.max(...gvc.map((c) => c.vol)) < 0.03 &&
+    Math.max(...cvc.map((c) => c.vol)) < grueLoud,
+  JSON.stringify(gvc))
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.

@@ -87,6 +87,34 @@ export const STORY_SFX_LAWS = [
   // honest: the room answers only while its occupant's line is being printed,
   // so a room whose prose no longer names the living troll stays quiet.
   { id: 'troll', room: /^the troll room$/i, also: /nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i, steady: true, key: m => m[0] },
+  // "It's curtains for the troll as your sword removes his head." — ZORK I's
+  // first fight, ENDED (#4990). #4961 proved the prefix drivable (the sword
+  // above the trophy case, then the lamp chain down to the Troll Room) and
+  // said the victory moment "awaits its law": this is it. The ROM ends the
+  // troll on either of two routes, and the driven run of 2026-12-05 proved
+  // both: a bright stroke ("It's curtains for the troll as your sword
+  // removes his head.") or a knockout that finishes ("The troll is knocked
+  // out! … He dies."). What BOTH prints, the turn the troll falls, is the
+  // fog line — "Almost as soon as the troll breathes his last breath, a
+  // cloud of sinister black fog envelops him…" — so the law keys on the
+  // formula OR the fog, naming the troll in the alternation to keep the
+  // trilogy's other fates (a sequel's fog, a sequel's foe) silent.
+  // Transient — a death is an event, not a state. The breath law (#4954)
+  // falls silent beside it without help: the room's prose stops naming a
+  // living troll, and its `also` gate withholds the anchor — the breath
+  // leaves with the creature.
+  { id: 'curtains', test: /it's curtains for the troll|the troll breathes his last breath/i, steady: false },
+  // "Your sword has begun to glow very brightly." — the elvish blade's
+  // ancient alarm (#4990): it gleams blue when trolls and orcs are near,
+  // ZORK I's signature danger-radar, proven on the driven ROM the moment
+  // the sworded walk walks in on the troll. The ROM keeps the state
+  // machine itself — ONE "begun to glow" line at the transition in, and
+  // "Your sword is no longer glowing." at the transition out — so the law
+  // is transient by design: it answers the beginning, never the state, and
+  // the "no longer" line matches nothing and stays silent (the danger
+  // passing is not an alarm). The `is glowing` twin is kept in the
+  // alternation for re-entry wordings the trilogy may print.
+  { id: 'gleam', test: /your sword (?:has begun to glow|is glowing)/i, steady: false },
 ]
 
 export function createStorySfx() {
