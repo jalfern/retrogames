@@ -3,7 +3,7 @@ import { audioController } from '../../utils/AudioController'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
-import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { exposeFeedbackState, unexposeFeedbackState, exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { attractFrame, DIM } from './attract.js'
 
 const PitfallGame = () => {
@@ -33,6 +33,10 @@ const PitfallGame = () => {
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
         const TOTAL_TREASURES = 32
+        // #4894 — the way out. Screen 0 is the home screen; the original's
+        // screen 1 is plain jungle with the ladder up at its left edge.
+        const ESCAPE_X = 30 // ladder x on screen 0
+        const CANOPY_Y = 140 // top of the escape ladder; reaching it ends the run
 
         // GAME STATE
         let currentScreen = 0
@@ -42,6 +46,9 @@ const PitfallGame = () => {
         let timeLeft = 20 * 60
         let lives = 3
         let gameOver = false
+        let escaped = false // #4894 — run ended by the canopy ladder, not by clock or lives
+        let escapeBonus = 0
+        let contractSeed = 0 // contract honesty: the jungle is fixed, the seed picks the entry screen
         let isAttractMode = true
         let attractTick = 0
         let roomTreeBits = 0
@@ -50,7 +57,6 @@ const PitfallGame = () => {
         let hasUndergroundWall = false
         let tarPitPhase = 0
         let collectedTreasures = new Set()
-        const gameConfig = GAMES.find(g => g.label === 'PITFALL')
 
         // INPUT
         const keys = {
@@ -477,12 +483,6 @@ const PitfallGame = () => {
             return ((byte << 1) & 0xFF) | bit
         }
 
-        const leftLFSR = (byte) => {
-            // b7 = b4 + b5 + b6 + b0
-            const bit = ((byte >> 4) & 1) ^ ((byte >> 5) & 1) ^ ((byte >> 6) & 1) ^ ((byte >> 0) & 1)
-            return (byte >> 1) | (bit << 7)
-        }
-
         // Cache for performance/lookup (optional, but good for debugging)
         const getRoomByte = (index) => {
             let byte = 0xC4 // Start Seed
@@ -608,6 +608,18 @@ const PitfallGame = () => {
                 objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, vx: 2, underground: true })
             }
 
+            // #4894 — screen 0 is the way home. The original's screen 1 is plain
+            // jungle (no pit beside the ladder out), so the LFSR room is overridden
+            // here: no hazard, hazard-object, vine or scorpion next to the escape —
+            // just the canopy ladder at the left edge.
+            if (index === 0) {
+                roomType = 'ground'
+                holePattern = 'none'
+                tarPitPhase = 0
+                hasUndergroundWall = false
+                objects = [{ type: 'escape', x: ESCAPE_X }]
+            }
+
             activeObjects = objects
         }
 
@@ -654,6 +666,36 @@ const PitfallGame = () => {
             ctx.imageSmoothingEnabled = false
         }
 
+        // #4894 — one restart path for every way a run ends or is ordered:
+        // keypress on the game-over screen, the QA contract's reset, and the
+        // DEV hook. Clears the escape flags so the next run can win again.
+        // The jungle is fixed (authentic LFSR, zero Math.random), so a run is
+        // pinned by its entry screen: humans always drop at 0, the contract's
+        // seed picks seed % 255 — that is what makes reset(7) ≠ reset(9)
+        // honestly (the BoulderDash law for fixed worlds: the seed picks the
+        // drop-in, never the layout).
+        const restartRun = (startScreen = 0) => {
+            gameOver = false
+            escaped = false
+            escapeBonus = 0
+            contractSeed = startScreen
+            lives = 3
+            score = 2000
+            timeLeft = 20 * 60
+            gameTime = 0
+            collectedTreasures = new Set()
+            player.x = 50
+            player.y = GROUND_Y
+            player.vy = 0
+            player.vx = 0
+            player.onGround = true
+            player.onLadder = false
+            player.state = 'idle'
+            player.vine = null
+            loadScreen(startScreen)
+            Object.keys(keys).forEach(k => keys[k] = false)
+        }
+
         const handleKeyDown = (e) => {
             if (e.key === '?' || (e.shiftKey && e.key === '/')) {
                 const newState = !pausedRef.current
@@ -671,21 +713,7 @@ const PitfallGame = () => {
                 Object.keys(keys).forEach(k => keys[k] = false)
             }
             if (gameOver) {
-                gameOver = false
-                lives = 3
-                score = 2000
-                timeLeft = 20 * 60
-                gameTime = 0
-                collectedTreasures = new Set()
-                player.x = 50
-                player.y = GROUND_Y
-                player.vy = 0
-                player.vx = 0
-                player.onGround = true
-                player.state = 'idle'
-                player.vine = null
-                loadScreen(0)
-                Object.keys(keys).forEach(k => keys[k] = false)
+                restartRun()
                 return
             }
             if (e.code === 'Space') keys.Space = true
@@ -729,13 +757,6 @@ const PitfallGame = () => {
                 if (timeLeft <= 0) gameOver = true
                 return
             }
-
-            const dpr = window.devicePixelRatio || 1
-            // Physics Scale for implementation simplification
-            // Map 0-800 to canvas width
-            const scaleX = canvas.width / dpr / SCREEN_WIDTH
-            const scaleY = canvas.height / dpr / SCREEN_HEIGHT
-            const scale = Math.min(scaleX, scaleY)
 
             // --- AI LOGIC (ATTRACT MODE) ---
             if (isAttractMode) {
@@ -963,6 +984,56 @@ const PitfallGame = () => {
                 if (obj.type === 'scorpion' && obj.underground) {
                     if (player.y >= UNDERGROUND_Y - 10 && Math.abs(player.x - obj.x) < 15) {
                         killPlayer(100)
+                    }
+                }
+
+                // ESCAPE LADDER (#4894) — screen 0's way out. Climbing to the
+                // canopy ends the run; the bonus rides the treasure count the way
+                // the original's ending screens scored it: all 32 → +20,000
+                // ("all treasure" tier), 10 or more → +10,000, fewer → an escape
+                // with no bonus (a finish, not a win-tier; README records the
+                // reading). The ladder only goes up from the ground; its bottom
+                // IS the ground, so Down just steps off.
+                if (obj.type === 'escape') {
+                    if (Math.abs(player.x - obj.x) < 15 && (keys.ArrowUp || keys.ArrowDown || player.onLadder)) {
+                        player.state = 'climb'
+                        player.onLadder = true
+                        player.onGround = false
+                        player.vx = 0; player.vy = 0
+                        player.x = obj.x
+                        if (keys.ArrowUp) player.y -= 2
+                        if (keys.ArrowDown) player.y += 2
+
+                        // Step off sideways (left can carry Harry off-screen, as walking does)
+                        if (keys.ArrowLeft || keys.ArrowRight) {
+                            const dir = keys.ArrowLeft ? -1 : 1
+                            player.x = obj.x + dir * 50
+                            player.onLadder = false
+                            player.onGround = false
+                            player.state = 'jump'
+                            player.vy = 0
+                        }
+
+                        // Reached the bottom — stand on the surface beside the ladder
+                        if (player.onLadder && player.y >= GROUND_Y) {
+                            player.y = GROUND_Y; player.onLadder = false
+                            player.onGround = true; player.state = 'idle'
+                        }
+
+                        // Reached the canopy — out of the jungle.
+                        if (player.onLadder && player.y <= CANOPY_Y) {
+                            escaped = true
+                            const n = collectedTreasures.size
+                            escapeBonus = n >= TOTAL_TREASURES ? 20000 : n >= 10 ? 10000 : 0
+                            score += escapeBonus
+                            gameOver = true
+                            // Victory fanfare — ascending triad into a high hold,
+                            // the run's own prize sound, no assets.
+                            audioController.playTone(523, 0.12, 'square')
+                            setTimeout(() => audioController.playTone(659, 0.12, 'square'), 120)
+                            setTimeout(() => audioController.playTone(784, 0.12, 'square'), 240)
+                            setTimeout(() => audioController.playTone(1047, 0.3, 'square'), 360)
+                        }
                     }
                 }
 
@@ -1396,6 +1467,24 @@ const PitfallGame = () => {
                         ctx.fillRect(obj.x - 12, ly, 24, 3)
                     }
                 }
+                if (obj.type === 'escape') {
+                    // #4894 — the way out: screen 0's ladder up through the
+                    // canopy, drawn cream to read distinct from pit ladders,
+                    // with a dark opening punched above its top rung.
+                    ctx.fillStyle = '#ECECEC'
+                    ctx.fillRect(obj.x - 12, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
+                    ctx.fillRect(obj.x + 8, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
+                    for (let ly = CANOPY_Y + 8; ly < GROUND_Y; ly += 20) {
+                        ctx.fillRect(obj.x - 12, ly, 24, 3)
+                    }
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
+                    ctx.fillStyle = '#FCFC68'
+                    ctx.font = '10px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillText('WAY OUT', obj.x + 52, CANOPY_Y - 3)
+                    ctx.textAlign = 'left'
+                }
                 if (obj.type === 'fire') {
                     const fireFrame = Math.floor(gameTime / 6) % 2 === 0 ? 'fire' : 'fire_1'
                     drawSprite(ctx, fireFrame, obj.x - 13, GROUND_Y - 33, 3)
@@ -1503,16 +1592,28 @@ const PitfallGame = () => {
             if (gameOver) {
                 ctx.fillStyle = 'rgba(0,0,0,0.75)'
                 ctx.fillRect(0, SCREEN_HEIGHT / 2 - 80, SCREEN_WIDTH, 160)
-                ctx.fillStyle = '#9C2020'
-                ctx.font = 'bold 36px monospace'
                 ctx.textAlign = 'center'
-                ctx.fillText("GAME OVER", SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 30)
+                const bonusLine = escaped && escapeBonus > 0
+                ctx.font = 'bold 36px monospace'
+                if (escaped) {
+                    ctx.fillStyle = '#74B474' // Atari $C8 yellow-green — the way out
+                    ctx.fillText(escapeBonus >= 20000 ? 'ESCAPED! ALL TREASURE!' : 'ESCAPED!',
+                        SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 34)
+                } else {
+                    ctx.fillStyle = '#9C2020'
+                    ctx.fillText("GAME OVER", SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 34)
+                }
+                if (bonusLine) {
+                    ctx.fillStyle = '#FCFC68'
+                    ctx.font = 'bold 20px monospace'
+                    ctx.fillText(`BONUS +${escapeBonus}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 2)
+                }
                 ctx.fillStyle = '#FCFC68'
                 ctx.font = '18px monospace'
-                ctx.fillText(`SCORE: ${score.toString().padStart(6, '0')}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 10)
+                ctx.fillText(`SCORE: ${score.toString().padStart(6, '0')}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + (bonusLine ? 26 : 10))
                 ctx.fillStyle = '#6C9850'
                 ctx.font = '14px monospace'
-                ctx.fillText(`TREASURES: ${collectedTreasures.size} / ${TOTAL_TREASURES}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 35)
+                ctx.fillText(`TREASURES: ${collectedTreasures.size} / ${TOTAL_TREASURES}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + (bonusLine ? 50 : 35))
                 if (Math.floor(gameTime / 30) % 2 === 0) {
                     ctx.fillStyle = '#ECECEC'
                     ctx.font = '14px monospace'
@@ -1551,13 +1652,83 @@ const PitfallGame = () => {
             lastTime = timestamp
             accumulator += frameTime
             while (accumulator >= FIXED_DT) {
-                update()
+                if (!contractHoldsLoop()) update() // #377: the contract owns the clock while stepping
                 accumulator -= FIXED_DT
             }
             draw()
             animationFrameId = requestAnimationFrame(loop)
         }
         init()
+
+        // QA contract (#377): bots, replays and pitfallcheck drive the jungle
+        // the same way every other title does. reset ignores the seed — the
+        // jungle is fixed by design (authentic LFSR, zero Math.random; see the
+        // #1473 note below) — and puts the shell in play by leaving attract.
+        // #4894 contract hash — FNV-1a over the sim's canonical fingerprint.
+        // The jungle is deterministic by design (#1473 note below: zero
+        // Math.random), so equal states hash equal and a nudged world reads
+        // different — the spine's standard proof of "state actually moved".
+        const fnv = (str) => {
+            let h = 0x811c9dc5
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i)
+                h = Math.imul(h, 0x01000193) >>> 0
+            }
+            return h >>> 0
+        }
+        const simState = () => ({
+            tick: gameTime,
+            score: score,
+            done: gameOver,
+            seed: contractSeed,
+            lives: lives,
+            screen: currentScreen,
+            treasures: collectedTreasures.size,
+            escaped: escaped,
+            bonus: escapeBonus,
+            timeLeft: timeLeft,
+            room: roomType,
+            x: Math.round(player.x),
+            y: Math.round(player.y),
+            pstate: player.state,
+            hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
+                escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
+                player.state, gameOver ? 1 : 0].join('|')),
+        })
+        exposeGame({
+            id: 'pitfall',
+            buttons: ['up', 'down', 'left', 'right', 'a'],
+            reset: (seed) => {
+                isAttractMode = false
+                restartRun((seed >>> 0) % 255)
+            },
+            tick: (pad) => {
+                keys.ArrowUp = !!pad.up
+                keys.ArrowDown = !!pad.down
+                keys.ArrowLeft = !!pad.left
+                keys.ArrowRight = !!pad.right
+                keys.Space = !!pad.a
+                update()
+            },
+            state: simState,
+            canvas: () => canvas,
+        })
+
+        // DEV-only test hooks: pin the treasure count without walking every
+        // treasure screen (the bonus tiers are a law about the COUNT, and the
+        // walk to N treasures is a different test). Screens marked here are the
+        // real treasure screens of the fixed LFSR, so "all 32" means 32.
+        if (import.meta.env.DEV) {
+            window.__pitfallTest = {
+                state: simState,
+                collect: (n) => {
+                    for (let i = 1; i < 255 && collectedTreasures.size < n; i++) {
+                        if (((getRoomByte(i) >> 3) & 0x07) === 5) collectedTreasures.add(i)
+                    }
+                    return collectedTreasures.size
+                },
+            }
+        }
 
         // #1473: production-safe feedback state, every build. The jungle is fixed
         // by design — screen layout, screen cycle (fixed-seed LFSR) and treasure
@@ -1566,6 +1737,8 @@ const PitfallGame = () => {
         exposeFeedbackState(() => ({ tick: gameTime, score: score, done: gameOver, lives: lives }))
 
         return () => {
+            unexposeGame()
+            delete window.__pitfallTest
             unexposeFeedbackState()
             window.removeEventListener('keydown', handleKeyDown)
             window.removeEventListener('keyup', handleKeyUp)
