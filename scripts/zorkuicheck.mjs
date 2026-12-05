@@ -411,6 +411,29 @@ try {
   const crept = await page.evaluate(() => window.__zorkTest.aiRunning())
   r.check('it does NOT creep back after being interrupted', !crept, crept ? 'the agent resumed on its own' : '')
 
+  // ── #4941: the hush rides the real browser wiring ──────────────────────────
+  // zorkstatuscheck proves the shadow law against the shipped ROM in Node; this
+  // proves the plumbing in the component: ZORK III loaded in the tube, the proven
+  // five-command route driven through the harness send seam, and the law log must
+  // close on 'shadow' with the engine's steady anchor holding the land. Named
+  // mutant: drop the sfx prompt call-site in index.jsx → this pin falls alone
+  // (no other pin reads the story-sfx log — it is the wiring's only proof).
+  await page.goto(URL.replace(/\/zork$/, '/zork3'), { waitUntil: 'load', timeout: 60000 })
+  await until(() => page.evaluate(() => !!window.__zorkTest?.ready?.()), 60000)
+  await until(() => page.evaluate(() => window.__zorkTest.state().inputEnabled), 60000)
+  let sent = await page.evaluate(() => window.__zorkTest.state().exchanges)
+  for (const cmd of ['take lamp', 'turn on lamp', 's', 'w', 'sw']) {
+    await page.evaluate((c) => window.__zorkTest.send(c), cmd)
+    sent += 1
+    const got = await until(() => page.evaluate((m) => window.__zorkTest.state().exchanges >= m, sent), 30000)
+    r.check(`#4941 browser: "${cmd}" completed`, got, `exchanges=${sent}`)
+  }
+  const sh = await page.evaluate(() => window.__zorkTest.storySfx())
+  const shIds = (sh.log || []).map((e) => e.id)
+  r.check("#4941 browser: Land of Shadow answers the arrival on the glass",
+    shIds[shIds.length - 1] === 'shadow' && (sh.anchor?.steady || []).includes('shadow:land of shadow'),
+    `log=${shIds.join(',')} anchor=${JSON.stringify(sh.anchor)}`)
+
   r.check('no page errors across the whole session', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
   r.check('session survived', false, e.message)

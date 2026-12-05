@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the five laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 5 &&
+r.check('sfx: the six laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 6 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -303,6 +303,53 @@ r.check('#4933: the same room never answers twice un-anchored',
 rz.invalidate()
 r.check('#4933: after a typed restart the room answers the next arrival',
   rz.prompt('', ' Cellar                                                   Score: 0  Turns: 0').join(',') === 'drip')
+
+// #4941 — the nemesis lands: Land of Shadow. ZORK III's score mystery lives
+// here: the trilogy's first positive point on the shipped zork3.z3 rides the
+// FIGURE-APPEARANCE event ("Through the shadows, a cloaked and hooded figure
+// appears…"), which is stochastic per visit — three seeded walks earn the +1
+// at this room, the identical bare arrival without their RNG state does not
+// (slot b probes, 2026-12-05). A random event cannot ride a route, so the LAW
+// answers the ROOM instead: the band's room column names Land of Shadow every
+// visit, and the hush arrives with it — five commands from the first prompt
+// (`take lamp, turn on lamp, s, w, sw`), silent while the shadows hold, a new
+// arrival on return (the drip's anchor semantics), and when the figure does
+// show, the chime law (#4886, title-agnostic) rings the point with it.
+//
+// Red proofs (verified per mutant, 2026-12-05):
+//   • dead the shadow room pattern → the arrival pin falls alone (nothing else
+//     answers this room) and the enumeration pin falls with the law itself;
+//   • steady laws fire every time → the two shadows-hold pins fall (alongside
+//     the existing dark-look/cellar-silence pins);
+//   • no invalidate on reload → this restart pin falls with rz's (the
+//     engine's anchor is shared by every steady law).
+const { roomOfBand: shadowRoom } = await import('../src/games/Zork/roomFlash.js')
+const sk = boot(TALES[2])
+await wait(140)
+const shad = createStorySfx()
+const walkFired = []
+for (const cmd of ['take lamp', 'turn on lamp', 's', 'w']) {
+  walkFired.push(...shad.prompt(await sendCap(sk.st, sk.vm, cmd), sk.st.bands[sk.st.bands.length - 1]))
+}
+const losReply = await sendCap(sk.st, sk.vm, 'sw')
+const losBand2 = sk.st.bands[sk.st.bands.length - 1]
+const losFired = shad.prompt(losReply, losBand2)
+r.check('#4941: the walk to the shadows sounds nothing; the fifth command answers the arrival',
+  walkFired.length === 0 && shadowRoom(losBand2) === 'Land of Shadow' && losFired.join(',') === 'shadow',
+  `${walkFired.join('+')}|${losFired.join('+')} / ${JSON.stringify(losBand2).slice(0, 60)}`)
+r.check('#4941: the hush is steady — a look in the shadows stays silent',
+  shad.prompt(await sendCap(sk.st, sk.vm, 'look'), sk.st.bands[sk.st.bands.length - 1]).length === 0)
+r.check('#4941: …and while the shadows hold across their ends',
+  shad.prompt(await sendCap(sk.st, sk.vm, 'se'), sk.st.bands[sk.st.bands.length - 1]).length === 0)
+r.check("#4941: another room's band clears the hush anchor",
+  shad.prompt('', ' Junction                                                 Score: 0  Turns: 9').length === 0)
+r.check('#4941: walking back into the Land of Shadow answers as a new arrival',
+  shad.prompt('', ' Land of Shadow                                             Score: 0  Turns: 10').join(',') === 'shadow')
+const sx = createStorySfx()
+sx.prompt('', ' Land of Shadow                                               Score: 0  Turns: 4')
+sx.invalidate()
+r.check('#4941: after a typed restart the shadows answer the next arrival',
+  sx.prompt('', ' Land of Shadow                                               Score: 0  Turns: 0').join(',') === 'shadow')
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.
