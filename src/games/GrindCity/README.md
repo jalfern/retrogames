@@ -6753,3 +6753,66 @@ world-ticked `visCarve` channel, spent on the deck's own roll axis.
   `truckflat` (roll → 0) dies red. grindcamcheck, contractcheck 873/873,
   the three lint gates and the build stay green; before/after chase-cam crops
   in the PR show the deck attitude change at peak carve.
+
+## The slam takes the board off — bail wreck deck (#3941 slice 118)
+
+Slices 115–117 sold the carve; the bail was the last verb without its
+signature beat. THPS (PS1, 1999) separates the rider from the deck on a hard
+slam — the board sails ahead, turns over, clatters onto concrete and lies
+there while the rider gets up. Ours tumbled for 1.15 s with the deck welded
+to the feet. Slice 118 flies it: game code, zero sim change.
+
+- **The law** (`wreckBoard(cv, s)` in `art.js` — the save window is the
+  whole discriminator): a tumble whose `bailT` crosses beyond `RIG_SAVE_T`
+  is a FULL slam — the channel arms and rides the sim's own countdown
+  (`wreck = bailT`) down through the whole save window, so the rest after
+  the clatter still belongs to the slam. A lid-save never exceeds the
+  window: byte-exactly no wreck — the wink keeps the board on, exactly
+  as it keeps the feet. Leaving the tumble clears the flag and the wire.
+- **The flight** (`wreckPose(s, t, bailT)` — closed form, no integrator,
+  world clock only): p = elapsed / first-landing (`WRECK_LAND` 0.56 ×
+  1.15 s ≈ 0.64 s); forward `WRECK_FWD` 1.35 m × p along the heading;
+  height = a parabola (`WRECK_H` 0.95 m apex) over `parkHeight` AT THE
+  BOARD'S OWN POSITION — the never-sink doctrine, extended to a free
+  board — plus a 0.13 m second clatter-hop; `WRECK_TURNS` 2 whole
+  end-over-end turns put the deck EXACTLY flat at the clack
+  (pitch ≡ 0 mod 2π — a whole number of turns lands flat by geometry);
+  then rest on its wheels (`WRECK_REST_Y` 0.152) with a slight settled
+  lean. Both touchdowns get a wood-over-knock clack (attract-ducked like
+  every street voice; the replay path never reaches the line — tapes run
+  silent).
+- **Byte-exact attachment** — `wreck` 0 (every save, every clean line,
+  every fresh rig, every attract that doesn't slam) writes position 0;
+  the wind array is untouched — the wreck rides raw deck transforms,
+  exactly like deckFlip. A rig without a position channel (#4315 pose
+  rigs, old test fakes) pays nothing but the rotations — the guard is
+  free. The ghost keeps its byte-exact 3-arg silence: the rival rides
+  upright and keeps its board (slice-115 honesty, now doctrine for
+  wreck too).
+- **The wire** — `visWreck` steps beside visCarve in simTick and in
+  stepReplay; both exposed states carry `wreck`; snapshot/restore carry
+  the channel + flag, so a rewind lands mid-slam with the board still
+  flying. Sim stays silent: `RUN_V`, `hashState`, packIn/packOut and
+  both bot pins are frozen by construction.
+- **Harness** — grindcheck +6 slice-118 laws (teeth against the sim's own
+  1.15 literal; stepper honesty: save arms never, full rides the
+  countdown; the closed-form flight re-derived against parkHeight,
+  flat-by-geometry landing, smaller second hop, dead-zero rest; pose
+  spends the channel and writes dead zero at wreck 0; the REAL sim's
+  short-flip slam arms, the lidded slam never, resume reads zero; two
+  identical drives byte-equal). Mutants `wreckdead` (never arms),
+  `wrecksave` (saves wreck too), `wrecksink` (rest under the wheels),
+  `wreckspin` (lands off-flat) all die red. The slice-115/squash
+  signature pins re-grounded for the 7th arg. New advisory browser drive
+  `npm run grindwreckdrive` (5/5): a real tap starts the run, the full
+  slam arms at 1.15 and decays to exactly zero at resume, the lidded
+  slam never arms, zero page errors — with peak-flight and settled-wreck
+  screenshots for the record. grindcamcheck, contractcheck 873/873 (the
+  `wreck` field is additive across the determinism legs), lint gates and
+  the build stay green.
+- **Honest gaps**: the flight reads the GROUND surface only — a slam
+  taken over the roof stage lets the resting deck sit at ground height
+  under the roof (parkHeight has no rails/roof; the never-sink law is
+  a ground law); the board re-materialises under the feet at resume
+  (the original's respawn snap — spec feature 5, kept as magic); the
+  rival's wreck stays un-driven by doctrine (ghost silence).

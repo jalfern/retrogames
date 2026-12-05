@@ -3169,6 +3169,15 @@ const GrindCityGame = () => {
                 // can claim it. The motion audit has no business measuring it.
                 // DEV-only; production runs always keep their ghost.
                 auditNoGhost: () => { ghostSim = null; ghostRig.g.visible = false },
+                // #3941 slice 118 QA: arm the bail wreck from the page — the
+                // same short-flip slam the grindcheck real-sim leg drives.
+                // save=true lands it on the lid instead (the wink keeps the board).
+                armWreck: (save) => {
+                    if (save) { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) }
+                    else { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) }
+                    sim.air = true; sim.vy = -14
+                    sim.airTrick = { t: 0, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0 }
+                },
                 // #3941 slice 111 — REPLAY view for the kicker-cam audit leg: the
                 // actor the replay is drawing (replaySim) in stateOf() shape, so a
                 // drive leg can gate on the replayed air/airGrab/heading at the
