@@ -1957,8 +1957,8 @@ const PitfallGame = () => {
                             ctx.translate(-obj.x, -cy)
                         }
                         // back rides flush with the waterline — a rider's feet
-                        // (GROUND_Y) stand ON it, not through it
-                        drawSprite(ctx, key, obj.x - (cols * sc) / 2, GROUND_Y - 4 + sink, sc)
+                        // (bank level) stand ON it, not through it
+                        drawSprite(ctx, key, obj.x - (cols * sc) / 2, cBank - 4 + sink, sc)
                         ctx.restore()
                     }
                 }
