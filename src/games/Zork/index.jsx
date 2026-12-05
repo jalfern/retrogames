@@ -700,7 +700,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             onArm={(next) => { selectArm(next); setArmState(getArm()) }}
             onToggle={aiOn ? () => stopAi('you stopped it') : startAi}
             progress={aiStatus?.progress ? { label: 'PROGRESS', value: aiStatus.progress, max: null } : null}
-            detail={aiNote || (aiOn ? 'any key takes the keyboard back' : 'PRESS Y TO WATCH THE PROVEN ROUTE')}
+            // The proven watch lives on ZORK I (canWatch). On the sequels Y is
+            // just a typed letter, so the strip says something honest instead of
+            // inviting a key that does nothing.
+            detail={aiNote || (aiOn ? 'any key takes the keyboard back' : canWatch ? 'PRESS Y TO WATCH THE PROVEN ROUTE' : 'the proven watch lives on ZORK I')}
           />
           {/* #1637 WATCH — the explorer plays ZORK I on its proven brain.
               #1663: the pill docks into the status strip's right margin, not
