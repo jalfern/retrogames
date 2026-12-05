@@ -31,9 +31,13 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   only ripple rings). Boarding a surfaced back mounts you (`ride`); the mount
   sinking under you is fatal, as is touching a submerged croc; banks release you
   at either edge, and Space leaps you off a mount or hops you clear of the
-  water. A river death resets the gang to its spawn phases so respawn (canopy
-  drop, upstream) is never into a half-sunk set. Logs drain 10 pts per 8 ticks
-  while in contact.
+  water. A river death resets the gang — and since #4951 the reset rides
+  the RESPAWN landing tick, not the death tick (90 ticks of death
+  animation otherwise slide the gang back toward the sink that just took
+  the life): the drop (canopy, x=80 — always ≥160px west of every pool
+  by the layout law) lands as the stagger starts from its top, croc 0
+  (the west handhold, x = left+28) fresh-surfaced. Logs drain 10 pts
+  per 8 ticks while in contact.
 - Varied crossings (#4921): no two rivers are alike. A hash of the screen index
   (`crocLayout`, deterministic — the shelf keeps its zero-entropy law) picks
   each pool's width (160–320px in 40px steps) and its gang (1–7 crocs, the
@@ -46,15 +50,28 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
 - The deep tier (#4943): rivers ≥ 280px — the big-back class — run DEEP,
   and the water does not carry you. Swimming a deep pool with no mount in
   reach sinks over one second (SINK_TICKS = 60: the pose slides below the
-  waterline, the surface closes over with a filtered-noise gurgle, then a
-  long bubble-down as the river takes him, 100 pts). The mercy verdict runs
+  waterline, the surface closes over with a gurgle, then a short bubble-down
+  as the river takes him, 100 pts). The mercy verdict runs
   EVERY tick, so a surfaced back catches a sinking swimmer mid-plunge; the
   banks release at their exact edges (no inset) and clear the count — retreat
   west is always alive, east across the deep must be ridden. Streams ≤ 240px
   keep the #4915 safe swim, the cavern keeps its own laws untouched. The
-  attract reel learns it: at a deep bank it waits while every back is down,
-  steps in when one surfaces, rides. Deep pools read bottomless from the
+  attract reel learns it: at a deep bank it takes a half-step back and waits
+  while every back is down (#4951 — a statue at the waterline reads as a
+  stuck frame; a pace back and a step-in reads as a decision), steps in when
+  one surfaces, rides. Deep pools read bottomless from the
   bank — a darker floor band and slow rising bubbles — before Harry tests it.
+- The deep reads at phone scale (#4951). Mid-sink the pose keeps a
+  struggle-bob (purely visual — the physics sink count is untouched), the
+  closing water is drawn OVER it (a dark mouth punched at the surface with a
+  thick light ring and 3px bubbles), sunk crocs leave wide bright ripple
+  rings + rising bubbles, and sinking backs get a surface ring the back
+  slips under — the warning lands before the drop, at 640×426 and on a
+  phone. The drown cue climbs and shortens (a low-passed rumble vanishes on
+  a phone speaker) and its bubble tail starts under the death motif's second
+  note, so DEATH reads instantly and the motif is never masked. Boarding
+  squash eases over its 10 ticks (deepest at the landing, springing back —
+  the old flat frame snapped), with the rider dipping into the submit.
 
 ## The endings (#4894, #4930)
 

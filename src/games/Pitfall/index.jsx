@@ -1021,6 +1021,20 @@ const PitfallGame = () => {
                     player.rideOn = null
                     player.deathFlash = false
                     player.isFalling = false
+                    // #4951 — the gang reset must ride the LANDING, not the death
+                    // (#4915 planted it at kill time): the 90-tick death animation
+                    // advanced the clock, so at the drop the retry faced the spawn
+                    // stagger + 90 — crocs sliding back toward the very sink that
+                    // took the life. Refreshed here, the landing sees the stagger
+                    // from its top: croc 0 (the west handhold, x = left+28) is
+                    // fresh-surfaced, and the drop spot (x=80) sits ≥160px west of
+                    // every pool (pool left ≥ 240 by the layout law) — the respawn
+                    // can never be above a submerged gang.
+                    if (roomType === 'croc_pit' || currentScreen === 0) {
+                        activeObjects.forEach(o => {
+                            if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
+                        })
+                    }
                 }
                 gameTime++
                 if (gameTime % 60 === 0) timeLeft--
@@ -1125,6 +1139,12 @@ const PitfallGame = () => {
                     player.x > river.left - 40 && player.x < river.left + 2 &&
                     !activeObjects.some(o => o.type === 'croc' && !o.sinking && !o.submerged)) {
                     keys.ArrowRight = false
+                    // #4951 — a statue at the waterline reads as a stuck frame on
+                    // crowded deep rivers. The reel takes one pace back from the
+                    // edge and holds there while the gang is down: watching the
+                    // water from a breath's distance, then stepping in, reads as
+                    // a decision — the wait has a shape.
+                    if (player.x > river.left - 26) keys.ArrowLeft = true
                 }
             }
 
@@ -1230,9 +1250,15 @@ const PitfallGame = () => {
                     } else if (w.deepWater) {
                         player.sinkT++
                         player.y = w.bank + (player.sinkT / SINK_TICKS) * (w.deep - w.bank)
-                        if (player.sinkT === SINK_TICKS - 20) audioController.playFilteredNoise(0.35, 0.08, 200, 0.05) // the surface closes over
+                        // #4951 — the drown must read as DEATH at phone volume.
+                        // Low-passed mud vanishes on a phone speaker, so the
+                        // close-over gurgle climbs and shortens, and the bubble
+                        // tail runs brief and starts a beat after the plunge —
+                        // under the death motif's first note instead of masking
+                        // it (the old 0.4s 180→55 rumble swallowed the 440).
+                        if (player.sinkT === SINK_TICKS - 20) audioController.playFilteredNoise(0.28, 0.09, 340, 0.04) // the surface closes over, heard as well as seen
                         if (player.sinkT >= SINK_TICKS) {
-                            audioController.playSweep(180, 55, 0.4, 'sine', 0.12) // under — a long bubble down
+                            audioController.playSweep(200, 70, 0.22, 'sine', 0.09, null, 0.08) // under — a short bubble tail beneath the motif
                             killPlayer(100) // the deep took him: gator backs are the only dry ground
                         }
                     }
@@ -2154,14 +2180,24 @@ const PitfallGame = () => {
                     const cDeep = obj.cave ? CAVE_SWIM_Y : WATER_Y
                     if (obj.submerged) {
                         const wob = (Math.floor(gameTime / 6) % 2) * 5
-                        ctx.strokeStyle = '#4A7CA8'
-                        ctx.lineWidth = 2
+                        // #4951 — the rings are a sunk croc's ONLY read: the old
+                        // 2px mid-blue measured ~4 device px at phone scale,
+                        // where "water moved here" is the difference between a
+                        // beat and a life. Wider, brighter, with rising bubbles.
+                        ctx.strokeStyle = '#6C9CC4'
+                        ctx.lineWidth = 3
                         ctx.beginPath()
                         ctx.ellipse(obj.x, cDeep - 14, 20 + wob, 4, 0, 0, Math.PI * 2)
                         ctx.stroke()
                         ctx.beginPath()
                         ctx.ellipse(obj.x, cDeep - 14, 34 + wob, 7, 0, 0, Math.PI * 2)
                         ctx.stroke()
+                        ctx.lineWidth = 1
+                        ctx.fillStyle = '#9FC4DC'
+                        for (let b = 0; b < 3; b++) {
+                            const bt = (gameTime + obj.spawnPhase + b * 11) % 22
+                            ctx.fillRect(obj.x - 8 + b * 8, cDeep - 18 - bt, 3, 3)
+                        }
                     } else {
                         // #4927 — each back bobs on its own amplitude and speed;
                         // the sink slide keeps a wobble so it reads as struggle,
@@ -2173,12 +2209,37 @@ const PitfallGame = () => {
                         const key = obj.variant === 0 ? 'croc_s' : obj.variant === 1 ? 'croc_m' : 'croc_l'
                         const sc = obj.scale || 3
                         const cols = SPRITES[key][0].length
+                        // #4951 — the slide down gets a surface ring and two
+                        // bubbles at the waterline: the back slipping under them
+                        // is the warning, readable before the drop even at phone
+                        // scale (the struggle-wobble alone was tiny pixels on a
+                        // flat blue field).
+                        if (obj.sinking) {
+                            ctx.strokeStyle = 'rgba(159,196,220,0.8)'
+                            ctx.lineWidth = 2
+                            ctx.beginPath()
+                            ctx.ellipse(obj.x, cBank - 6, 20, 4, 0, 0, Math.PI * 2)
+                            ctx.stroke()
+                            ctx.lineWidth = 1
+                            ctx.fillStyle = '#9FC4DC'
+                            const bt = (gameTime + obj.spawnPhase) % 18
+                            ctx.fillRect(obj.x - 5, cBank - 8 - bt, 3, 3)
+                            ctx.fillRect(obj.x + 4, cBank - 4 - ((bt + 9) % 18), 3, 3)
+                        }
                         ctx.save()
                         if (obj.squash > 0) {
-                            // the boarding squash: flatten about the waterline
+                            // #4951 — the boarding squash, eased: deepest at the
+                            // landing, springing back over the 10 ticks. The old
+                            // code held one flat 1.12×0.78 frame for ten ticks
+                            // and then snapped — the original's back visibly
+                            // submits and recovers; this sells the weight. The
+                            // flatten pivots on the waterline; the rider dips
+                            // with it (draw side, #4951).
+                            const q = obj.squash / 10
+                            const ease = q * q
                             const cy = cBank - 4 + sink + (SPRITES[key].length * sc) / 2
                             ctx.translate(obj.x, cy)
-                            ctx.scale(1.12, 0.78)
+                            ctx.scale(1 + 0.14 * ease, 1 - 0.28 * ease)
                             ctx.translate(-obj.x, -cy)
                         }
                         // back rides flush with the waterline — a rider's feet
@@ -2245,26 +2306,45 @@ const PitfallGame = () => {
                     // swim pose slides lower as the sink counts, a ring and
                     // cold bubbles marking the spot (the cavern's language,
                     // #4930, on the surface).
-                    const sinkOff = riverWater().deepWater
+                    const deepSink = riverWater().deepWater
+                    const sinkOff = deepSink
                         ? Math.round((player.sinkT / SINK_TICKS) * (WATER_Y - GROUND_Y)) : 0
-                    drawSprite(ctx, `harry_swim_${strokeFrame}`, player.x - 12, WATER_Y - 32 + sinkOff, 3, flip)
-                    ctx.fillStyle = '#4A7CA8'
-                    ctx.fillRect(player.x - 33, WATER_Y - 26 + sinkOff, 12, 3)
-                    ctx.fillRect(player.x + 21, WATER_Y - 26 + sinkOff, 12, 3)
+                    // #4951 — at phone scale a pose that merely slides reads as
+                    // a frozen frame. The sink keeps a struggle-bob (visual only:
+                    // the physics sink count is untouched) so the pose moves
+                    // every tick of the plunge, and the water is drawn closing
+                    // OVER it — a dark mouth punched in the surface, a thick
+                    // light ring, and 3px bubbles that still measure at 640×426.
+                    const bob = deepSink && sinkOff > 0 ? Math.round(Math.sin(gameTime * 0.35) * 2.5) : 0
                     if (sinkOff > 0) {
-                        ctx.strokeStyle = sinkOff > 13 ? '#A8C8E0' : '#7FA8C8'
-                        ctx.lineWidth = 1
+                        ctx.fillStyle = 'rgba(16,42,62,0.5)'
                         ctx.beginPath()
-                        ctx.ellipse(player.x, WATER_Y - 2 + sinkOff, 16 + sinkOff, 4 + sinkOff / 2, 0, 0, Math.PI * 2)
+                        ctx.ellipse(player.x, WATER_Y - 4 + sinkOff * 0.5, 14 + sinkOff, 5 + sinkOff * 0.4, 0, 0, Math.PI * 2)
+                        ctx.fill()
+                    }
+                    drawSprite(ctx, `harry_swim_${strokeFrame}`, player.x - 12, WATER_Y - 32 + sinkOff + bob, 3, flip)
+                    ctx.fillStyle = '#4A7CA8'
+                    ctx.fillRect(player.x - 33, WATER_Y - 26 + sinkOff + bob, 12, 3)
+                    ctx.fillRect(player.x + 21, WATER_Y - 26 + sinkOff + bob, 12, 3)
+                    if (sinkOff > 0) {
+                        ctx.strokeStyle = sinkOff > 13 ? '#C8E0F0' : '#9FC4DC'
+                        ctx.lineWidth = 3
+                        ctx.beginPath()
+                        ctx.ellipse(player.x, WATER_Y - 4 + sinkOff * 0.5, 17 + sinkOff, 5 + sinkOff * 0.5, 0, 0, Math.PI * 2)
                         ctx.stroke()
-                        ctx.fillStyle = '#A8C8E0'
-                        for (let b = 0; b < 3; b++) {
-                            const bt = (gameTime + b * 17) % 24
-                            ctx.fillRect(player.x - 8 + b * 8, WATER_Y - 2 - bt, 2, 2)
+                        ctx.lineWidth = 1
+                        ctx.fillStyle = '#C8E0F0'
+                        for (let b = 0; b < 4; b++) {
+                            const bt = (gameTime + b * 13) % 26
+                            ctx.fillRect(player.x - 12 + b * 8, WATER_Y - 4 - bt + sinkOff * 0.5, 3, 3)
                         }
                     }
                 } else if (player.state === 'ride') {
-                    drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42, 3, false)
+                    // #4951 — weight: when the mount took the boarding, its back
+                    // submitted into the eased squash; the rider dips with it.
+                    const sq = player.rideOn && player.rideOn.squash > 0 ? player.rideOn.squash / 10 : 0
+                    const dip = Math.round(3 * sq * sq)
+                    drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42 + dip, 3, false)
                 } else {
                     drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
                 }
