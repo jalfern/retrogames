@@ -776,7 +776,11 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
           )}
           {lines.map((line, i) => (
             <div key={i}
-                 className={line.type === 'command' ? ph.commandClass : line.type === 'error' ? ph.errorClass : line.type === 'system' ? ph.systemClass : ''}
+                 className={[
+                   line.type === 'command' ? ph.commandClass : line.type === 'error' ? ph.errorClass : line.type === 'system' ? ph.systemClass : '',
+                   // #4922: the beam prints a line on mount — a phosphor bloom, then the resting glass.
+                   'motion-safe:animate-[z-line-in_0.22s_ease-out_both]',
+                 ].filter(Boolean).join(' ')}
                  style={line.type === 'command' ? ph.commandStyle : line.type === 'error' ? ph.errorStyle : line.type === 'system' ? ph.systemStyle : undefined}>
               {line.text || '\u00A0'}
             </div>
