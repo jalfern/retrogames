@@ -104,7 +104,26 @@ same band). Six laws, each proven against the shipped ROM:
   (with the dark-look and cellar siblings); no invalidate → the restart pin
   falls with the others.
 
-A typed `restart`/`restore` re-anchors all six laws (the chime's belt-and-braces):
+- `troll` (steady, ROOM-keyed + prose-gated, #4954) — The Troll Room, ZORK I's
+  first fight: a low guttural chest hum, two rasping breaths an off-beat from
+  each other, and a growl curling down underneath (loudness at the cellar hum's
+  level, never near the grue's dread). This law introduces the `also` prose
+  gate: the voice answers the ROOM arrival only while the prose names the
+  LIVING troll — "A nasty-looking troll, brandishing a bloody axe, blocks all
+  passages out of the room." prints at arrival, look and short-form re-entry
+  — so an empty room (or a dead one) is silent, and its arrival does not
+  consume the anchor: the turn the wanderer comes back answers then. The voice
+  follows the creature, not the walk. The route is twelve commands from the
+  first prompt (`s, e, open window, enter window, w, move rug, open trap door,
+  open case, take lamp, turn on lamp, d, n`) — the #4933 lamp chain carried
+  through — and zorkstatuscheck drives it on the shipped zork1.z3, rebooting
+  up to four times because ZORK I monsters move when you do (RESTART asks "Do
+  you wish to restart?" — the `y` is load-bearing). Red proofs: dead the gate →
+  the presence pair falls; dead the room pattern → the four answering pins fall
+  while the two silence pins stand; steady flipped → the enumeration and
+  look-hold pins fall.
+
+A typed `restart`/`restore` re-anchors all seven laws (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
 Red proofs: dead the grue signature → the drop pin falls alone; steady laws
 fire every time → the two dark-look pins fall alone; hollow marked steady →
@@ -117,7 +136,7 @@ white arrival pins fall.
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule (96 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route (107 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -147,17 +166,19 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   and the send seam expose the encounter from the outside. Pinning the +1
   itself would need a deterministic route to a random event — there is none,
   so this stays blocked, not unknown.
-- No other story audio beyond the six laws above: the troll's breathing, the
-  leaky torch, the thief's club — routes to those moments are not pinned yet,
-  so their laws are unwritten. The room-law machinery landed with the cellar
-  drip (#4933 — room-keyed steady laws on the band's room column) and has
-  since claimed Land of Shadow for ZORK III (#4941); the battery room's hum
-  rides the same shape, but the Battery Room is NOT
-  reachable from the ZORK III opening: lamp-first seeded random walks (300
-  steps × 3 seeds, 2026-12-05) cover Endless Stair → Junction → Creepy Crawl
-  → Foggy Room → Land of Shadow and the lake/cliff west, and the Battery Room
-  sits beyond the sealed western dungeon whose route is unpinned. Wiring the
-  `hum` without a drivable route would be dead code, so it stays a named gap.
+- Beyond the seven laws, the leaky torch and the thief's club still have no
+  voice: routes to those moments are not pinned yet, so their laws are
+  unwritten. The troll's breathing IS pinned now (#4954 — twelve commands from
+  the first prompt, driven on the shipped ROM). The room-law machinery landed
+  with the cellar drip (#4933 — room-keyed steady laws on the band's room
+  column) and has since claimed Land of Shadow for ZORK III (#4941) and The
+  Troll Room for ZORK I (#4954); the battery room's hum rides the same shape,
+  but the Battery Room is NOT reachable from the ZORK III opening: lamp-first
+  seeded random walks (300 steps × 3 seeds, 2026-12-05) cover Endless Stair →
+  Junction → Creepy Crawl → Foggy Room → Land of Shadow and the lake/cliff
+  west, and the Battery Room sits beyond the sealed western dungeon whose route
+  is unpinned. Wiring the `hum` without a drivable route would be dead code,
+  so it stays a named gap.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
 - The `mist` law covers the crystal-sphere rooms (red → blue → white) but
   not the afterlife prose beyond the sphere — the corridor of black mist and
