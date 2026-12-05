@@ -28,6 +28,14 @@
 //     again); once consumed, no flight re-arms and the card stays silent;
 //     salvage without a replay line mourns on a flightless first card
 //     (slice-104's honest gap, now a live leg);
+//   - #3941 slice 107, the whisper's last three PAGES under drive: every
+//     slice-105 leg seeded the same two-name salvage, so the strings the merge
+//     code prints beyond two names were node-only. O19 drives the `+N` tail
+//     (five names in two corpses — habits-first order, cross-store dedupe, the
+//     cap of three) and reads the chip's echo and the card's flash as one and
+//     the same string; O20 drives the LAST CENSUS standing — the exact
+//     `IT HELD` count retiring the tail; O21 drives the lie-censor — a mirror
+//     claiming fewer words than the corpse spells goes silent and `+N` rides;
 //   - zero page errors across every ride.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -384,6 +392,81 @@ await waitOver()
         s.screen === 'over' && !v18.includes('flight') && f.on === false &&
         !!w && w.includes('KERRY') && w.includes('TOE') && !!a,
         `visited=${v18.join('>')} wreckage=${JSON.stringify(w)} amnesia=${!!a}`)
+}
+
+// ── Rides 10-12 — #3941 slice 107: the whisper's last three pages, driven ──
+// Slice 105 drove the whisper's five PATHS, but every leg seeded the same
+// two-name salvage (KERRY + TOE), so every string the merge code prints beyond
+// two names was node-only: slice 102's cap of three with its `+N` tail, and
+// slice 103's census — the exact `IT HELD` count when the mirror stands, and
+// the censor that shuts a lying mirror up. These rides read those pages as DOM:
+// the chip's echo mid-flight and the card's flash after a before-beat skip
+// (slice-75 law, real Space) must be the SAME string, characters and all —
+// habits-first order, cross-store dedupe, cap and tail ride that equality.
+const WORDS = 'THE WRECKAGE STILL SAYS: '
+async function seedPage(hab, dw, censusH = null) {
+    await page.evaluate((s) => {
+        window.localStorage.clear()
+        window.localStorage.setItem('grindcity.habit.v2', s.hab)
+        window.localStorage.setItem('grindcity.dwells.v1', s.dw)
+        if (s.censusH !== null) window.localStorage.setItem('grindcity.habit.census.v1', s.censusH)
+    }, { hab, dw, censusH })
+    await page.reload()
+    await waitForHook()
+}
+// Fly a seeded whisper and skip the flight BEFORE its beat so the card
+// inherits; returns the chip's echo string as seen mid-flight (null = missed).
+async function skipBeforeBeat() {
+    const b = await driveThrough('replay')
+    if (b.screen !== 'flight') return { chip: null, ok: false }
+    for (let k = 0; k < 300; k++) {
+        const f = await flight()
+        if (!f.on) break
+        if (!f.said && f.echo !== '' && f.t > 0.25 && f.t < f.totSec - 1.4) {
+            await page.keyboard.press('Space')
+            await waitOver()
+            return { chip: f.echo, ok: true }
+        }
+        await page.evaluate(() => window.__game.step({}, 12))
+    }
+    return { chip: null, ok: false }
+}
+
+// Ride 10 (O19) — five names, two corpses: order, dedupe, cap and `+2`.
+await seedPage('"KERRY":"TOE":"OLGA":', '"TOE":"MILO":"PIKE":')
+const bell19 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+const tail19 = WORDS + 'KERRY, TOE, OLGA+2'
+const r19 = bell19 === 'replay' ? await skipBeforeBeat() : { chip: null, ok: false }
+{
+    const w = await wreckage()
+    r.check('O19 five names in two corpses: habits-first, deduped across stores, capped at three, `+2` for the rest — chip and card speak the identical whisper',
+        bell19 === 'replay' && r19.ok && (await probe()).screen === 'over' && r19.chip === tail19 && w === tail19,
+        `bell=${bell19} chip=${JSON.stringify(r19.chip)} card=${JSON.stringify(w)}`)
+}
+
+// Ride 11 (O20) — the census stands: exact count, `+N` retires.
+await seedPage('"KERRY":"OLGA":', '"TOE":', '{"v":1,"n":5}')
+const bell20 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+const held20 = WORDS + 'KERRY, OLGA, TOE — IT HELD 5 WORDS'
+const r20 = bell20 === 'replay' ? await skipBeforeBeat() : { chip: null, ok: false }
+{
+    const w = await wreckage()
+    r.check('O20 the LAST CENSUS stands live: the mirror names the exact count and `+N` retires (node-only since slice 103)',
+        bell20 === 'replay' && r20.ok && (await probe()).screen === 'over' && r20.chip === held20 && w === held20 && !(w || '').includes('+'),
+        `bell=${bell20} chip=${JSON.stringify(r20.chip)} card=${JSON.stringify(w)}`)
+}
+
+// Ride 12 (O21) — the mirror lies (n=2 for four spelled words): censored,
+// no `IT HELD`, and the tail rides the salvage instead.
+await seedPage('"KERRY":"OLGA":"MILO":', '"PIKE":', '{"v":1,"n":2}')
+const bell21 = await driveToBell(['S', 'K', 'A', 'T', 'E'])
+const lie21 = WORDS + 'KERRY, OLGA, MILO+1'
+const r21 = bell21 === 'replay' ? await skipBeforeBeat() : { chip: null, ok: false }
+{
+    const w = await wreckage()
+    r.check('O21 a mirror claiming fewer words than the corpse spells is censored: no `IT HELD`, the `+N` tail rides instead',
+        bell21 === 'replay' && r21.ok && (await probe()).screen === 'over' && r21.chip === lie21 && w === lie21 && !(w || '').includes('HELD'),
+        `bell=${bell21} chip=${JSON.stringify(r21.chip)} card=${JSON.stringify(w)}`)
 }
 
 r.check('O12 zero page errors across every ride', errors.length === 0, errors.slice(0, 3).join(' | '))
