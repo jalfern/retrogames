@@ -16,6 +16,9 @@
 //   6. LIVE    — boots clean (ready hook, sim time advances, draws, shadow rig OK, zero
 //                page errors), explode opens and closes, setCam moves the rig, mute flips.
 //   7. PHONE   — 390x844 boots clean and the canvas fills the viewport.
+//   8. DOF     — the depth-of-field post pass renders (scene FBO healthy), its
+//                focus tracks the zoom, and the in-focus band narrows when the
+//                camera zooms in (the #4955 follow-up's "shallow when zoomed").
 //
 // Kinematics are analytic in t, so gates 2–5 need no real-time waiting.
 
@@ -190,6 +193,17 @@ try {
     return { yaw: s.yaw, pitch: s.pitch, dist: s.dist }
   })
   ok('cam: setCam moves yaw/pitch/dist', Math.abs(cam.yaw - 1.2) < 1e-6 && Math.abs(cam.pitch - 0.5) < 1e-6 && Math.abs(cam.dist - 6.0) < 1e-6, JSON.stringify(cam))
+
+  // --- DOF: post pass healthy, focus tracks the zoom, band narrows zoomed-in
+  await page.evaluate(() => window.__watchmovementTest.setCam(0.35, 0.92, 9.2))
+  await page.waitForTimeout(300)
+  const dofFar = await page.evaluate(() => window.__watchmovementTest.state())
+  await page.evaluate(() => window.__watchmovementTest.setCam(0.35, 0.92, 3.4))
+  await page.waitForTimeout(300)
+  const dofNear = await page.evaluate(() => window.__watchmovementTest.state())
+  ok('dof: post pass renders (scene FBO healthy)', dofNear.dofOK === true, JSON.stringify({ dofOK: dofNear.dofOK }))
+  ok('dof: focus distance tracks the zoom', dofFar.dofFocus > dofNear.dofFocus * 1.5, `${dofFar.dofFocus.toFixed(2)} vs ${dofNear.dofFocus.toFixed(2)}`)
+  ok('dof: shallow when zoomed in (in-focus band shrinks past 2x)', dofNear.dofRange * 2 < dofFar.dofRange, `${dofFar.dofRange.toFixed(2)} -> ${dofNear.dofRange.toFixed(2)}`)
 
   // --- MUTE
   const muted = await page.evaluate(() => {

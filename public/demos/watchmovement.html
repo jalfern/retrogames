@@ -214,6 +214,35 @@ void main(){
   frag = vec4(col * vig, 1.0);
 }`;
 
+/* depth-of-field post pass (#4955 follow-up): the scene renders into an FBO
+   with a depth attachment; this pass blurs by circle-of-confusion — focus is
+   the orbit target, and the in-focus band narrows as the camera zooms in, so
+   a close look at the escapement melts the rest of the movement away. */
+const FS_POST = `#version 300 es
+precision highp float;
+in vec2 vP;
+out vec4 frag;
+uniform sampler2D uScene, uDepth;
+uniform vec2 uTexel;
+uniform float uFocus, uRange, uMaxR, uNear, uFar;
+void main(){
+  vec2 uv = vP * 0.5 + 0.5;
+  float z = 2.0 * texture(uDepth, uv).r - 1.0;
+  float d = (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+  float coc = clamp(abs(d - uFocus) / uRange, 0.0, 1.0);
+  coc *= coc;                                   /* squared ease: the focus plane stays crisp */
+  vec3 sharp = texture(uScene, uv).rgb;
+  vec3 sum = sharp;
+  float r = coc * uMaxR;
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i);
+    float a = fi * 2.3999632;                   /* golden-angle spiral: even coverage, no ring */
+    float rr = sqrt((fi + 0.5) / 12.0);
+    sum += texture(uScene, uv + vec2(cos(a), sin(a)) * rr * r * uTexel).rgb;
+  }
+  frag = vec4(mix(sharp, sum / 13.0, coc), 1.0);
+}`;
+
 function compile(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src); gl.compileShader(s);
@@ -239,6 +268,7 @@ function program(vs, fs) {
 const progMain = program(VS_MAIN, FS_MAIN);
 const progDepth = program(VS_DEPTH, FS_DEPTH);
 const progBG = program(VS_BG, FS_BG);
+const progPost = program(VS_BG, FS_POST);
 
 /* ------------------------------ mat4 / vec -------------------------------- */
 const M = {
@@ -976,6 +1006,41 @@ gl.readBuffer(gl.NONE);
 const shadowOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+/* --- scene FBO for the DoF post pass; lazily (re)built on resize --- */
+const DOF_MAX_R = 11;                            /* full-CoC blur radius, device px */
+let sceneFbo = null, sceneTex = null, sceneDepthTex = null, dofW = 0, dofH = 0;
+let dofOK = true, dofFocus = 0, dofRange = 0;
+function ensureSceneFbo(w, h) {
+  if (sceneFbo && dofW === w && dofH === h) return true;
+  if (sceneFbo) {
+    gl.deleteFramebuffer(sceneFbo);
+    gl.deleteTexture(sceneTex);
+    gl.deleteTexture(sceneDepthTex);
+  }
+  sceneFbo = gl.createFramebuffer();
+  sceneTex = gl.createTexture();
+  sceneDepthTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sceneDepthTex, 0);
+  dofOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  dofW = w; dofH = h;
+  return dofOK;
+}
+
 let lightVP = M.ident(), lightDir = [0.4, 0.5, 0.8];
 function updateLight(t, tgt) {
   const la = 0.9 + t * 0.045;                 /* slow orbit = moving highlights */
@@ -1221,8 +1286,9 @@ function render(A, e, tgt) {
     gl.bindVertexArray(null);
   }
 
-  /* --- main pass --- */
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  /* --- main pass: into the DoF scene FBO when it is healthy --- */
+  const useFbo = dofOK && ensureSceneFbo(cv.width, cv.height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, useFbo ? sceneFbo : null);
   gl.viewport(0, 0, cv.width, cv.height);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -1257,6 +1323,33 @@ function render(A, e, tgt) {
     }
   }
   gl.bindVertexArray(null);
+
+  /* --- post pass: shallow depth of field, focused on the orbit target --- */
+  if (useFbo) {
+    const fd = Math.hypot(eyeW[0] - tgt.tx, eyeW[1] - tgt.ty, eyeW[2] - tgt.tz);
+    const range = clamp(fd * 0.30, 0.9, 4.5);   /* zoomed in = a shallower band */
+    dofFocus = fd; dofRange = range;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(progPost.p);
+    gl.uniform2f(progPost.u.uTexel, 1 / cv.width, 1 / cv.height);
+    gl.uniform1f(progPost.u.uFocus, fd);
+    gl.uniform1f(progPost.u.uRange, range);
+    gl.uniform1f(progPost.u.uMaxR, DOF_MAX_R);
+    gl.uniform1f(progPost.u.uNear, 0.1);
+    gl.uniform1f(progPost.u.uFar, 80);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(progPost.u.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, sceneDepthTex);
+    gl.uniform1i(progPost.u.uDepth, 1);
+    gl.bindVertexArray(bgVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
+  }
 }
 
 function groupModel(g, A, e) {
@@ -1318,6 +1411,7 @@ window.__watchmovementTest = {
     simT, fps: Math.round(fps), draws, explodeT, explodeTarget,
     yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
     muted, soundOn: !!actx, shadowOK, errors: errors.slice(0, 5),
+    dofOK, dofFocus, dofRange,
   }),
   setExplode: v => { explodeTarget = v ? 1 : 0; },
   setCam: (yaw, pitch, dist) => {
