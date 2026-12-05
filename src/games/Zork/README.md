@@ -104,24 +104,54 @@ same band). Six laws, each proven against the shipped ROM:
   (with the dark-look and cellar siblings); no invalidate → the restart pin
   falls with the others.
 
-- `troll` (steady, ROOM-keyed + prose-gated, #4954) — The Troll Room, ZORK I's
-  first fight: a low guttural chest hum, two rasping breaths an off-beat from
-  each other, and a growl curling down underneath (loudness at the cellar hum's
-  level, never near the grue's dread). This law introduces the `also` prose
-  gate: the voice answers the ROOM arrival only while the prose names the
-  LIVING troll — "A nasty-looking troll, brandishing a bloody axe, blocks all
-  passages out of the room." prints at arrival, look and short-form re-entry
-  — so an empty room (or a dead one) is silent, and its arrival does not
-  consume the anchor: the turn the wanderer comes back answers then. The voice
-  follows the creature, not the walk. The route is twelve commands from the
-  first prompt (`s, e, open window, enter window, w, move rug, open trap door,
-  open case, take lamp, turn on lamp, d, n`) — the #4933 lamp chain carried
+- `troll` (steady, ROOM-keyed + prose-gated, #4954, deepened #4961) — The
+  Troll Room, ZORK I's first fight: a guttural chest hum, two rasping breaths
+  an off-beat from each other, and a growl curling between them (loudness at
+  the cellar hum's level, never near the grue's dread). This law introduces the
+  `also` prose gate: the voice answers the ROOM arrival only while the prose
+  names the LIVING troll — "A nasty-looking troll, brandishing a bloody axe,
+  blocks all passages out of the room." prints at arrival, look and short-form
+  re-entry — so an empty room (or a dead one) is silent, and its arrival does
+  not consume the anchor: the turn the wanderer comes back answers then. The
+  voice follows the creature, not the walk. The route is twelve commands from
+  the first prompt (`s, e, open window, enter window, w, move rug, open trap
+  door, open case, take lamp, turn on lamp, d, n`) — the #4933 lamp chain carried
   through — and zorkstatuscheck drives it on the shipped zork1.z3, rebooting
   up to four times because ZORK I monsters move when you do (RESTART asks "Do
   you wish to restart?" — the `y` is load-bearing). Red proofs: dead the gate →
   the presence pair falls; dead the room pattern → the four answering pins fall
   while the two silence pins stand; steady flipped → the enumeration and
   look-hold pins fall.
+
+  #4961 (the polish pass) deepened the VOICE and settled its open questions on
+  the ROM:
+  • REGISTER SPLIT — the grue's dread owns 48–101 Hz (its twin sweeps, and the
+    cellar drop crams crash+grue+drip in there), so the troll now lives on
+    both sides of that band: chest hum E1 41.2 Hz BELOW, growl curl G3→A2
+    196→110 Hz triangle ABOVE. The dark walk never reaches the room (the grue
+    eats a wanderer one move past the cellar — driven pin), so the live
+    collision is d-then-n timing; with the split, the breath cannot phase into
+    the dread's swell.
+  • PHONE CARRIER — phone speakers roll off below ~150 Hz, and the old
+    sub-60 Hz voice left only its two rasps there: the "two glitches" case the
+    pass suspected. The low-mid curl carries the creature on small speakers,
+    and the schedule reads as ONE breath: short bright inhale, growl between,
+    long dull exhale an off-beat later (direction audible).
+  • CORPSE HONESTY — settled driven, not assumed: the fight is drivable from
+    the first prompt (`take sword` — the elvish blade above the trophy case —
+    inserted before the lamp chain, then `kill troll`; bare hands are refused,
+    the parser insists on the troll's own bloody axe). Win chatter: "The troll
+    takes a fatal blow and slumps to the floor dead." — and the carcass
+    VANISHES in a sinister black fog; the corpse room prints only bloodstains
+    and the dropped axe. No post-kill prose names a troll, the gate stays
+    silent at the kill turn, the look and a fresh re-entry (anchor cleared via
+    the Cellar), and `take axe` takes the bloody axe. No corpse exclusion is
+    needed on this ROM.
+  #4961 red proofs: hum-in-band → split falls alone; curl-submerged → split +
+  carrier fall, the direction pair stands; direction-swap → the one-breath pin
+  falls alone; gate-dead → the presence pair AND both driven corpse pins fall
+  (the leave-prompt must be fed to the law instance or re-entry silence rides
+  the anchor and the mutant walks free — caught here).
 
 A typed `restart`/`restore` re-anchors all seven laws (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
@@ -136,7 +166,7 @@ white arrival pins fall.
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route (107 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty (113 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -169,8 +199,17 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 - Beyond the seven laws, the leaky torch and the thief's club still have no
   voice: routes to those moments are not pinned yet, so their laws are
   unwritten. The troll's breathing IS pinned now (#4954 — twelve commands from
-  the first prompt, driven on the shipped ROM). The room-law machinery landed
-  with the cellar drip (#4933 — room-keyed steady laws on the band's room
+  the first prompt, driven on the shipped ROM), and #4961 added the next
+  route notes: the troll IS killable from the first prompt (`take sword` above
+  the trophy case, inserted before the lamp chain, then `kill troll` — RNG,
+  won within two reboots in the pinning run; the black fog carries the carcass
+  away and `take axe` lifts the bloody axe from the bloodstained room), so a
+  victory moment or the axe itself has a drivable prefix waiting for its law.
+  The thief and its club remain unreached (the thief wanders; a fight route is
+  unprobed) and the leaky torch's room was never located — both want a
+  frontier-explorer run (the hunt1/hunt2 BFS pattern in the git history)
+  before law-writing. The room-law machinery landed with the cellar drip
+  (#4933 — room-keyed steady laws on the band's room
   column) and has since claimed Land of Shadow for ZORK III (#4941) and The
   Troll Room for ZORK I (#4954); the battery room's hum rides the same shape,
   but the Battery Room is NOT reachable from the ZORK III opening: lamp-first

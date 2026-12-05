@@ -43,16 +43,32 @@ export function playStorySfx(id, audio) {
     audio.playSweep(1244.5, 330, 0.05, 'sine', 0.04, null, 0.25)
     audio.playSweep(987.77, 246.94, 0.06, 'sine', 0.03, null, 0.95)
   } else if (id === 'troll') {
-    // The Troll Room (#4954): the breath of the thing that "blocks all
-    // passages" — a low guttural chest hum, a rasp of breath drawn IN, a
-    // growl curling under, and a slower breath OUT an off-beat later (the
-    // drip/shadow asymmetry law: this room never falls in rhythm). Loudness
-    // law: a threat sits at the cellar hum's level and never near the
-    // grue's dread (0.06).
-    audio.playTone(51.91, 1.9, 'sine', 0.03)                          // chest hum
-    audio.playFilteredNoise(0.5, 0.026, 320, 0.08)                     // breath in, low rasp
-    audio.playSweep(61.74, 41.2, 0.6, 'triangle', 0.016, null, 0.55)  // growl curl
-    audio.playFilteredNoise(0.75, 0.02, 240, 0.9)                      // breath out, off-beat
+    // The Troll Room (#4954, deepened #4961): the breath of the thing that
+    // "blocks all passages" — a guttural chest hum, a rasp of breath drawn
+    // IN, a growl curling between the breaths, and a slower breath OUT an
+    // off-beat later (the drip/shadow asymmetry law: this room never falls
+    // in rhythm). Deepened per the polish pass on two registers:
+    //   • REGISTER SPLIT — the grue's dread owns the 48–101 Hz band (its
+    //     twin sweeps land there, and the cellar drop answers crash+grue+drip
+    //     with four voices in that band), so the troll lives on BOTH sides of
+    //     it: chest hum dropped below the band to E1 (the thing is bigger
+    //     than the dread), growl curl lifted above it to a low-mid G3→A2.
+    //     No pitched troll voice sits inside the dread band any more — a fast
+    //     d-then-n walk cannot phase the creature's breath into the grue's
+    //     swell (the dark walk itself never reaches the room: the grue eats
+    //     the wanderer one move in, proven on the shipped ROM).
+    //   • PHONE CARRIER — phone speakers roll off below ~150 Hz, so a
+    //     sub-100 Hz voice left only the two rasps on a phone: "two
+    //     glitches". The curl at 196→110 Hz (triangle, its third harmonic
+    //     buzzing 588→330) carries the creature on small speakers, and the
+    //     schedule reads as ONE breath — short bright inhale, growl between,
+    //     long dull exhale off-beat, the direction of breathing audible.
+    // Loudness law unchanged: a threat sits at the cellar hum's level (0.03)
+    // and never near the grue's dread (0.06).
+    audio.playTone(41.2, 1.9, 'sine', 0.03)                            // chest hum, under the dread band
+    audio.playFilteredNoise(0.5, 0.026, 320, 0.08)                      // breath in — short, bright
+    audio.playSweep(196, 110, 0.6, 'triangle', 0.018, null, 0.55)      // growl curl, above the band, between the breaths
+    audio.playFilteredNoise(0.75, 0.02, 240, 0.9)                       // breath out — longer, duller, off-beat
   } else if (id === 'shadow') {
     // Land of Shadow (#4941, deepened #4946): the hush of arrival in the
     // nemesis lands — a breathless noise over a floor-level sub-bass, a faint
