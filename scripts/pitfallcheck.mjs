@@ -191,6 +191,50 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('the smoke script itself stays win-free and death-free (ticks flow, lives 3)', a.lives === 3 && !a.done)
 }
 
+{ // HUD urgency + treasure tiers (#4901) — the clock flashes heat under 1:00,
+    // and the count colors by its tier. Pinned via the DEV warp hook; the pixels
+    // are sampled through the letterbox math like the ladder checks.
+    const sampleHud = () => page.evaluate(() => {
+        const c = document.querySelector('canvas')
+        const g = c.getContext('2d')
+        const dpr = window.devicePixelRatio || 1
+        const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+        const tx = (c.width / dpr - 800 * sc) / 2
+        const ty = (c.height / dpr - 600 * sc) / 2
+        const scan = (wx0, wy0, wx1, wy1) => {
+            const out = []
+            for (let wx = wx0; wx <= wx1; wx += 2)
+                for (let wy = wy0; wy <= wy1; wy += 2) {
+                    const x = Math.round((tx + wx * sc) * dpr)
+                    const y = Math.round((ty + wy * sc) * dpr)
+                    const p = g.getImageData(x, y, 1, 1).data
+                    out.push([p[0], p[1], p[2]])
+                }
+            return out
+        }
+        return { timer: scan(360, 10, 440, 28), counter: scan(360, 33, 440, 46) }
+    })
+    const red = (px) => px[0] > 200 && px[1] < 120 && px[2] < 110
+    const amber = (px) => px[0] > 220 && px[1] > 120 && px[1] < 210 && px[2] < 60
+    const green = (px) => px[0] > 90 && px[0] < 160 && px[1] > 160 && px[1] < 200 && px[2] > 90 && px[2] < 160
+    await page.evaluate(() => window.__game.reset(0))
+    await page.evaluate(() => window.__pitfallTest.warpTime(45))
+    await sleep(150)
+    const hud = await sampleHud()
+    r.check('timer flashes heat under 1:00', hud.timer.some(red), `${hud.timer.filter(red).length} red px / ${hud.timer.length} scanned`)
+    await page.evaluate(() => window.__pitfallTest.warpTime(1200))
+    await page.evaluate(() => window.__pitfallTest.collect(10))
+    await sleep(150)
+    const hud2 = await sampleHud()
+    r.check('treasure counter tiers amber at 10+', hud2.counter.some(amber), `${hud2.counter.filter(amber).length} amber px / ${hud2.counter.length} scanned`)
+    await page.evaluate(() => window.__pitfallTest.collect(32))
+    await sleep(150)
+    const hud3 = await sampleHud()
+    r.check('treasure counter tiers green at 32', hud3.counter.some(green), `${hud3.counter.filter(green).length} green px / ${hud3.counter.length} scanned`)
+    await page.evaluate(() => window.__game.reset(0))
+    await sleep(100)
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
