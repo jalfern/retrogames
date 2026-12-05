@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- TAP for QA·GPU·3090 (#4821): :8015 -> the 3090's gate through the :18091
+     tunnel, copying streamed tokens to /tmp/forge/stream-gpu3090.log for
+     `watch.sh --live`. Upstream status rides through verbatim (tap.mjs), so a
+     closed GPU gate answers 503 "3090 busy" exactly as a direct call would.
+     KeepAlive restarts it within a second if it ever exits. See scripts/tap.mjs.
+     Install: forge-qa.sh bootstraps this from origin/main (merge = install,
+     the tap-studio pattern). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.jalfern.tap-gpu3090</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/node</string>
+        <string>/Users/jon/Dev/retrogames/scripts/tap.mjs</string>
+        <string>--listen</string>
+        <string>8015</string>
+        <string>--upstream</string>
+        <string>18091</string>
+        <string>--out</string>
+        <string>/tmp/forge/stream-gpu3090.log</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
+    <key>StandardOutPath</key>
+    <string>/tmp/forge/tap-gpu3090.out</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/forge/tap-gpu3090.err</string>
+</dict>
+</plist>
