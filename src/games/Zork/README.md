@@ -7,6 +7,7 @@ src/games/Zork/
   index.jsx      — the React terminal: CRT glass, transcript, prompt, AI strip
   GlkAdapter.js  — minimal Glk over the React terminal (windows, streams, input, files)
   scoreDing.js   — the score-chime law (#4886, pure, Node-importable)
+  storySfx.js    — the soundscape laws (#4889 item 1, pure, Node-importable)
   hints.js       — per-title first-play examples (#3951/#3962 law)
   sensors/       — transcript→Percept arm (docs/AI.md)
   agent/         — ZorkExplorer, the proven ZORK I brain (#1637)
@@ -33,11 +34,33 @@ Original Infocom machines played their `ding!` the instant the score changed.
 Proven against the shipped ROM by `zorkstatuscheck`: `N N CLIMB GET EGG` moves
 global #1 0→5 and the band lands `Score: 5` — one ding, exactly there.
 
+## The soundscape laws (#4889 item 1)
+
+The chime answered a NUMBER; `storySfx.js` answers the story's own PROSE at the
+same prompt boundary. Three laws, each proven against the shipped zork1.z3:
+
+- `hollow` (transient) — "A hollow voice says 'Fool.'": an open hollow fifth,
+  slow and breathy. Answers every time the story says it (plugh twice, twice).
+- `crash` (transient) — "The trap door crashes shut, and you hear someone
+  barring it.": a noise burst with a low thud underneath.
+- `grue` (steady) — "It is pitch black. You are likely to be eaten by a
+  grue.": two low voices a breath apart, creeping up. The warning prints EVERY
+  turn in the dark, so the law answers on ARRIVAL only — the cellar drop (the
+  eight-command route window → kitchen → rug → trap door → down) dreads once,
+  and lingering looks stay silent until you leave the dark and walk back in.
+
+A typed `restart`/`restore` re-anchors both laws (the chime's belt-and-braces):
+a state delivered from memory must not re-answer as if just walked into.
+Red proofs: dead the grue signature → the drop pin falls alone; steady laws
+fire every time → the two dark-look pins fall alone; hollow marked steady →
+the second-Fool pin falls alone.
+
 ## Verify
 
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
-npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law (44 pins)
+npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law
+                          #   + the #4889 soundscape laws (53 pins)
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -49,8 +72,10 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
 
 - The chime is proven on zork1.z3 only; the sequels ride the same component,
   but no early-scoring route is pinned for zork2/zork3.
-- No other story audio: the troll's breathing, the leaky torch, the thief's
-  club — the trilogy's soundscape beyond the chime is unwritten.
+- No other story audio beyond the three #4889 laws: the troll's breathing, the
+  leaky torch, the thief's club — routes to those moments are not pinned yet,
+  so their laws are unwritten. The droplet-hum of the cellar and the battery
+  room's hum want a per-room ambient law, not a prose law.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
 - `SAVE` with a file argument saves by name (`zork1-<name>`); a bare `SAVE`
   goes through the by-prompt fileref, which is one implicit slot per title.
