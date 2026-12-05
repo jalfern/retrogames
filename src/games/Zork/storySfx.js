@@ -77,6 +77,16 @@ export const STORY_SFX_LAWS = [
   // the shipped ROM in zorkstatuscheck); when the figure does show, the chime
   // law (#4886, title-agnostic) rings the point with it.
   { id: 'shadow', room: /^land of shadow$/i, steady: true, key: m => m[0] },
+  // "The Troll Room" — ZORK I's first fight (#4954). Twelve commands from the
+  // first prompt reach it on the shipped zork1.z3 (s, e, open window, enter
+  // window, w, move rug, open trap door, open case, take lamp, turn on lamp,
+  // d, n — pinned in zorkstatuscheck), and while the troll holds the room its
+  // own line is in the reply: "A nasty-looking troll, brandishing a bloody
+  // axe, blocks all passages out of the room." prints at arrival, at every
+  // look and at every short-form re-entry. The `also` gate keeps the breath
+  // honest: the room answers only while its occupant's line is being printed,
+  // so a room whose prose no longer names the living troll stays quiet.
+  { id: 'troll', room: /^the troll room$/i, also: /nasty-looking troll|troll[^.\n]*\b(blocks|is here)\b/i, steady: true, key: m => m[0] },
 ]
 
 export function createStorySfx() {
@@ -108,6 +118,13 @@ export function createStorySfx() {
           m = law.test.exec(text)
         }
         if (!m) continue
+        // #4954 — a law may carry an `also` prose gate: the VOICE answers only
+        // while the prose says so. An unoccupied room — a corpse, a wanderer
+        // gone — is silent, and its arrival does not consume the steady
+        // anchor: when the creature comes back mid-stay and the room prints
+        // its line again, the breath answers then. The voice follows the
+        // creature, not the walk.
+        if (law.also && !law.also.test(text)) continue
         if (law.steady) {
           const a = anchor(law, m)
           nowSteady.add(a)

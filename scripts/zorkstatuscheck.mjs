@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the six laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 6 &&
+r.check('sfx: the seven laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 7 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -400,6 +400,123 @@ r.check('#4946: a very quiet heartbeat pulses under the hum — two beats, not o
 r.check("#4946: the loudness law — no shadow voice reaches the grue's dread",
   Math.max(...sv.map((c) => c.vol)) < grueLoud,
   `shadow=${Math.max(...sv.map((c) => c.vol))} grue=${grueLoud}`)
+
+// #4954 — the first fight: The Troll Room. ZORK I's first monster has lived
+// behind the same three-syllable room name for forty years, and the gap named
+// it first ("the troll's breathing … routes to those moments are not pinned
+// yet"). The route IS drivable — twelve commands from the first prompt on the
+// shipped zork1.z3 (s, e, open window, enter window, w, move rug, open trap
+// door, open case, take lamp, turn on lamp, d, n) — the lamp chain from #4933's
+// cellar drop carried through, and the band's room column names it every visit.
+// The LAW answers the room like the drip and the shadow, with an `also` prose
+// gate: the voice sounds on arrival only while the prose still names the LIVING
+// troll in the room — "A nasty-looking troll, brandishing a bloody axe, blocks
+// all passages out of the room." prints at arrival, at look and at short-form
+// re-entry, so an arrival whose prose has stopped naming it (a dead troll, an
+// empty room) stays quiet. The anchor rides the room: while the room holds,
+// looks and the troll's own axe-chatter are steady state — silence.
+//
+// Red proofs (verified per mutant against the final hoisted gate, 2026-12-05):
+//   • dead the `also` gate → the presence-gate pin and its appears-pair fall
+//     (an empty room breathes when it must not, and the mid-stay appearance
+//     collapses into double-fire) — nothing else;
+//   • dead the troll room pattern → the four pins that must ANSWER fall (the
+//     driven arrival, the synthetic new arrival, the appears pair, the restart
+//     re-answer) and the two silence-pins stand — silence is cheap, the
+//     response is the proof;
+//   • steady flipped false → the enumeration pin falls (kind) and the look
+//     pin falls (every presence reprint answers again).
+// #4954 pin block — see storySfx.js for the law.
+const TROLL_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']
+const TROLL_IN = 'A nasty-looking troll, brandishing a bloody axe, blocks all passages out of the room.'
+const trl = boot(TALES[0])
+await wait(140)
+const trolo = createStorySfx()
+let trollArrive = ''
+let trollBand = ''
+let trollFired = []
+{
+  let reply = ''
+  for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
+  reply = await sendCap(trl.st, trl.vm, 'n')
+  trollArrive = reply
+  trollBand = trl.st.bands[trl.st.bands.length - 1]
+  trollFired = trolo.prompt(reply, trollBand)
+}
+// ZORK I monsters move when you do: on a fresh RNG draw the troll can step
+// out of its room before your twelve-command walk lands, and the presence gate
+// answers that arrival honestly — silence. The pin reboots and re-walks up to
+// four times (RESTART asks "Do you wish to restart? (Y is affordable)" — the
+// y is load-bearing; without it the route walks into a yes/no prompt and
+// every command misaligns, the exact trap probe p4 caught). The route is the
+// proof; the troll being home is a coin the ROM flips.
+for (let tries = 0; tries < 4 && trollFired.join(',') !== 'troll'; tries++) {
+  await sendCap(trl.st, trl.vm, 'restart')
+  await sendCap(trl.st, trl.vm, 'y')
+  await wait(140)
+  trolo.invalidate()
+  for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
+  trollArrive = await sendCap(trl.st, trl.vm, 'n')
+  trollBand = trl.st.bands[trl.st.bands.length - 1]
+  trollFired = trolo.prompt(trollArrive, trollBand)
+}
+r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
+  shadowRoom(trollBand) === 'The Troll Room' && /nasty-looking troll/i.test(trollArrive) && trollFired.join(',') === 'troll',
+  `${trollFired.join('+')} / ${JSON.stringify(trollBand).slice(0, 40)}`)
+// While the room holds, everything else in it is steady state — looks that
+// re-print the presence line, axe-chatter, even a wander. The prose is not
+// load-bearing here; the silence is. (Observed once on a 105/106 run: ZORK I
+// monsters move when you do, and a mid-visit wander must not read as broken —
+// the anchor rides the ROOM, which is exactly what these pins assert.)
+const trollLook2 = await sendCap(trl.st, trl.vm, 'look')
+r.check('#4954: the breath is steady — a look in the room stays silent',
+  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
+    trolo.prompt(trollLook2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+const trollWait2 = await sendCap(trl.st, trl.vm, 'wait')
+r.check("#4954: …and another turn in the troll's company is steady state — silence",
+  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
+    trolo.prompt(trollWait2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+// Leave and return: the anchor rides the ROOM. The Cellar band clears it, and
+// walking back into the troll's presence is a new arrival (the drip's
+// semantics). Synthetic bands, as in the #4933/#4941 siblings — the Troll Room
+// is barred by the trap door's geography, so this pin proves the anchor key,
+// not the walkability.
+r.check("#4954: another room's band clears the breath anchor (and the Cellar re-answers its own drip)",
+  trolo.prompt('', ' Cellar                                                   Score: 35  Turns: 15').join(',') === 'drip')
+r.check('#4954: walking back into the living troll answers as a new arrival',
+  trolo.prompt(TROLL_IN, ' The Troll Room                                             Score: 35  Turns: 16').join(',') === 'troll')
+// The presence gate (the `also` clause): an arrival at the room whose prose
+// names no living troll — an empty room, a dead one — is silent, AND the
+// arrival does not consume the steady anchor: when the wanderer comes back
+// mid-stay and the room prints its line again, the breath answers then. The
+// voice follows the creature, not the walk.
+const trolp = createStorySfx()
+r.check('#4954: an arrival whose prose names no living troll stays quiet — presence gate',
+  trolp.prompt('The Troll Room\nThis is a small room with passages to the east and south and a forbidding hole leading west.',
+    ' The Troll Room                                             Score: 35  Turns: 20').length === 0)
+r.check('#4954: …and the turn the troll itself appears in the prose answers — the voice follows the creature',
+  trolp.prompt(TROLL_IN, ' The Troll Room                                             Score: 35  Turns: 21').join(',') === 'troll')
+// And the restart re-anchor, with the others:
+trolp.invalidate()
+r.check('#4954: after a typed restart the room answers the next living-troll arrival',
+  trolp.prompt(TROLL_IN, ' The Troll Room                                             Score: 0  Turns: 0').join(',') === 'troll')
+// The voice (#4946 machinery, spy audio): the breath of a threat — a chest
+// hum under 60 Hz, two rasping breaths off-beat from each other, and a growl
+// curling down underneath; the loudness law holds — the troll sits at the
+// cellar hum's level, under the grue's dread.
+const trollVoice = spyAudio()
+playStorySfx('troll', trollVoice)
+const tv = trollVoice.calls
+r.check('#4954: the troll breathes — a chest hum under 60 Hz and two off-beat rasps',
+  tv.some((c) => c.k === 'tone' && c.freq < 60) &&
+    tv.filter((c) => c.k === 'fnoise').length === 2 &&
+    new Set(tv.filter((c) => c.k === 'fnoise').map((c) => c.delay)).size === 2,
+  JSON.stringify(tv))
+r.check('#4954: …and a growl curls down under the hum',
+  tv.some((c) => c.k === 'sweep' && c.sf < 100 && c.ef < c.sf), JSON.stringify(tv))
+r.check("#4954: the loudness law — the troll's breath stays under the grue's dread",
+  Math.max(...tv.map((c) => c.vol)) < grueLoud,
+  `troll=${Math.max(...tv.map((c) => c.vol))} grue=${grueLoud}`)
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.

@@ -42,6 +42,17 @@ export function playStorySfx(id, audio) {
     audio.playTone(61.74, 1.8, 'sine', 0.03)
     audio.playSweep(1244.5, 330, 0.05, 'sine', 0.04, null, 0.25)
     audio.playSweep(987.77, 246.94, 0.06, 'sine', 0.03, null, 0.95)
+  } else if (id === 'troll') {
+    // The Troll Room (#4954): the breath of the thing that "blocks all
+    // passages" — a low guttural chest hum, a rasp of breath drawn IN, a
+    // growl curling under, and a slower breath OUT an off-beat later (the
+    // drip/shadow asymmetry law: this room never falls in rhythm). Loudness
+    // law: a threat sits at the cellar hum's level and never near the
+    // grue's dread (0.06).
+    audio.playTone(51.91, 1.9, 'sine', 0.03)                          // chest hum
+    audio.playFilteredNoise(0.5, 0.026, 320, 0.08)                     // breath in, low rasp
+    audio.playSweep(61.74, 41.2, 0.6, 'triangle', 0.016, null, 0.55)  // growl curl
+    audio.playFilteredNoise(0.75, 0.02, 240, 0.9)                      // breath out, off-beat
   } else if (id === 'shadow') {
     // Land of Shadow (#4941, deepened #4946): the hush of arrival in the
     // nemesis lands — a breathless noise over a floor-level sub-bass, a faint
