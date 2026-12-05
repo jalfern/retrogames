@@ -49,7 +49,7 @@ const gestalt_LineInput = 3
 const gestalt_Unicode = 15
 
 class RefStruct {
-  constructor() { this.fields = [0, 0, 0, 0] }
+  constructor() { this.fields = [] }
   push_field(v) { this.fields.push(v) }
   get_field(i) { return this.fields[i] || 0 }
   set_field(i, v) { this.fields[i] = v }
@@ -65,6 +65,9 @@ export function createGlk(terminal, savePrefix) {
   let outputBuffer = ''
   const streams = []
   let currentStream = null
+  // #4889 item 4 — the fileref the VM is blocked on (by-prompt save/restore/
+  // transcript/input streams); the app drains it through takeFref().
+  let pendingFref = null
 
   const inputState = {
     buffer: null,
@@ -224,6 +227,13 @@ export function createGlk(terminal, savePrefix) {
       if (result) { result.set_field(0, str.read_count); result.set_field(1, str.write_count) }
       if (str.fref && (str.fmode === filemode_Write || str.fmode === filemode_ReadWrite)) {
         localStorage.setItem(str.fref.filename, JSON.stringify(str.data))
+        // #4889 item 4 — the honest one-slot label. A bare SAVE just wrote
+        // THE slot: one per title, overwritten every time, and the player has
+        // no other way to see it. It rides the system channel (ours, not the
+        // story's — the #2876 hint's ride), at the moment of the write.
+        if (str.fref.savedGame && terminal.systemNote) {
+          terminal.systemNote(`[saved to ${str.fref.filename} — one bare-SAVE slot per title]`)
+        }
       }
     },
     glk_stream_iterate() { return null },
@@ -339,9 +349,30 @@ export function createGlk(terminal, savePrefix) {
     glk_tick() {},
 
     // File operations
+    // #4889 item 4 — the by-prompt fileref is where ifvms routes bare SAVE /
+    // RESTORE (usage 0x01, the VM's own save file) AND its internal streams:
+    // the input stream (usage 0x103, opened for READ) and the transcript /
+    // command log (usage 0x102). All of them used to land on ONE key, so THE
+    // save slot was also the only thing any by-prompt stream could see — one
+    // implicit slot per title, and an input stream that read the save blob.
+    // The saved-game usage alone owns THE slot; every other by-prompt usage
+    // gets its own key. (ifvms never calls create_by_name — a SAVE with an
+    // argument rides the same by-prompt slot; the README says so now.)
     glk_fileref_create_by_prompt(usage, fmode, rock) {
-      return { rock, usage, fmode, filename: `${savePrefix}-save` }
+      const savedGame = usage === 0x01
+      const fref = {
+        rock, usage, fmode, savedGame,
+        filename: savedGame ? `${savePrefix}-save` : `${savePrefix}-byprompt-${usage.toString(16)}`,
+      }
+      // #4889 item 4 — ifvms's by-prompt fileref is a BLOCKING call: the VM
+      // parks mid-run and expects the app to hand the fileref back through
+      // resume(fref) (zvm.js resume(): event_type === 'fileref_create_by_prompt'
+      // → handle_create_fileref(resumearg)). The app takes it from takeFref()
+      // after the resume that triggered the save/restore returns.
+      pendingFref = fref
+      return fref
     },
+    takeFref() { const f = pendingFref; pendingFref = null; return f },
     glk_fileref_create_by_name(usage, name, rock) {
       return { rock, usage, filename: `${savePrefix}-${name}` }
     },

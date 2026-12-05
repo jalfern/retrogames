@@ -43,14 +43,16 @@ const TALES = [
 /** Boot one tale with the REAL adapter; bands collects every status emit. */
 function boot(tale) {
   const story = new Uint8Array(readFileSync(join(here, '..', 'public', 'games', 'zork', tale.file)))
-  const st = { bands: [], resolver: null, crashed: null, outputs: [] }
+  const st = { bands: [], resolver: null, crashed: null, outputs: [], notes: [] }
   const Glk = createGlk({
     print(t) { if (t) st.outputs.push(t) },
     clear() { st.outputs = []; st.bands = [] },
     statusLine(t) { st.bands.push(t) },
+    systemNote(t) { st.notes.push(t) },
     waitForInput(cb) { st.resolver = cb },
     handleError(m) { st.crashed = String(m) },
   }, tale.file)
+  st.glk = Glk // #4889 item 4 — send() hands a blocked fileref back
   const vm = new ZVM()
   vm.prepare(story, { Glk })
   vm.start()
@@ -63,7 +65,13 @@ async function send(st, vm, command, settle = 90) {
   const cb = st.resolver
   st.resolver = null
   cb(command)
-  if (!vm.quit) vm.resume(command.length)
+  if (!vm.quit) {
+    vm.resume(command.length)
+    // #4889 item 4 — a by-prompt fileref (bare SAVE/RESTORE, TRANSCRIPT, the
+    // input stream) blocks the VM mid-run; hand the fileref back the way the
+    // browser's handleSubmit does, or the machine freezes at the save.
+    if (vm.glk_blocking_call === 'fileref_create_by_prompt') vm.resume(st.glk.takeFref())
+  }
   await wait(settle)
 }
 
@@ -291,5 +299,61 @@ fl2.invalidate()
 r.check('flash: after invalidate a reloaded room is silent, then real',
   fl2.prompt(` West of House${PAD}Score: 0  Turns: 1`) === false &&
   fl2.prompt(` North of House${PAD}Score: 0  Turns: 2`) === true)
+
+// #4889 item 4 — the save-slot law, against the real ROM through the real
+// adapter. ifvms routes bare SAVE / RESTORE through fileref_create_by_prompt
+// (usage 0x01): THE slot is one per title, and the honest label rides the
+// system channel at the write. The by-prompt input stream (usage 0x103) used
+// to share the key and could read the save blob — the isolation pins are the
+// first to fall when a mutant merges everything back onto one key.
+const store = new Map()
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+}
+{
+  const tale = TALES[0] // zork1 — the flagship; boot() passes the file as the prefix
+  const { st, vm } = boot(tale)
+  await wait(140)
+  const key = `${tale.file}-save`
+  await send(st, vm, 'save')
+  const blob = store.get(key)
+  // The blob is a Quetzal image — COMPRESSED, so size is not the proof (the
+  // round-trip below is). The proof here: a real, parseable, non-empty state.
+  let blobN = -1
+  try { blobN = JSON.parse(blob).length } catch { /* stays -1 */ }
+  r.check(`${tale.file}: bare SAVE writes THE slot`, blobN > 100,
+    `keys=${[...store.keys()].join(',') || '(none)'} len=${blob ? blob.length : 'none'} n=${blobN}`)
+  r.check(`${tale.file}: the bare save labels the slot on screen`,
+    st.notes.some(n => n.includes(key)), JSON.stringify(st.notes))
+  // Round trip: walk out of the room, RESTORE, and the band must name the
+  // saved room again — the slot holds a real state, not an empty string.
+  await send(st, vm, tale.move)
+  await send(st, vm, 'restore')
+  await send(st, vm, 'look')
+  const band = (st.bands[st.bands.length - 1] || '')
+  r.check(`${tale.file}: RESTORE round-trips to the saved room`,
+    band.trimStart().startsWith(tale.room), JSON.stringify(band))
+}
+// Isolation, adapter-direct: only the saved-game usage (0x01) owns THE slot;
+// the by-prompt input stream (0x103, opened READ) gets its own key and sees
+// nothing of it.
+{
+  const stub = { print() {}, clear() {}, statusLine() {}, waitForInput() {}, handleError() {} }
+  const Glk = createGlk(stub, 'iso')
+  const saveRef = Glk.glk_fileref_create_by_prompt(0x01, 0x01, 0)
+  const inputRef = Glk.glk_fileref_create_by_prompt(0x103, 0x02, 0)
+  r.check('by-prompt: only the saved-game usage owns THE slot',
+    saveRef.filename === 'iso-save' && inputRef.filename === 'iso-byprompt-103',
+    `${saveRef.filename} / ${inputRef.filename}`)
+  store.set('iso-save', JSON.stringify([1, 2, 3]))
+  const inStr = Glk.glk_stream_open_file(inputRef, 0x02, 0)
+  r.check('by-prompt: the input stream cannot read THE slot',
+    inStr.data.length === 0, JSON.stringify(inStr.data))
+  const saveStr = Glk.glk_stream_open_file(saveRef, 0x02, 0)
+  r.check('by-prompt: the saved-game usage still reads THE slot',
+    saveStr.data.length === 3, JSON.stringify(saveStr.data))
+}
 
 r.exit()

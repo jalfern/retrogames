@@ -119,6 +119,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   const bootedRef = useRef(false)
 
   const vmRef = useRef(null)
+  const glkRef = useRef(null)
   const inputResolverRef = useRef(null)
   const dingRef = useRef(createScoreDing()) // #4886 — the chime's anchor lives here
   const sfxRef = useRef(createStorySfx()) // #4889 — the soundscape laws' anchors live here
@@ -215,6 +216,13 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             statusRef.current = text
             setStatusText(text)
           },
+          systemNote(text) {
+            // #4889 item 4 — the honest one-slot label rides the system colour
+            // so it reads as ours and not the story's, and is deliberately NOT
+            // pushed to logRef: the brain's corpus stays the story's own words
+            // (the #2876 first-play hint's channel, reused).
+            setLines(prev => [...prev, { type: 'system', text }])
+          },
           waitForInput(callback) {
             // The machine has finished replying to the previous command: hand that
             // exchange to the sensor before asking for the next one.
@@ -293,6 +301,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
 
         const savePrefix = label.toLowerCase().replace(/\s+/g, '-')
         const Glk = createGlk(terminal, savePrefix)
+        glkRef.current = Glk // #4889 item 4 — handleSubmit hands blocked filerefs back
 
         if (cancelled) return
 
@@ -364,6 +373,15 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       if (vmRef.current && !vmRef.current.quit) {
         try {
           vmRef.current.resume(text.length)
+          // #4889 item 4 — the by-prompt fileref is a BLOCKING call: a bare
+          // SAVE / RESTORE (and TRANSCRIPT, the input stream) parks the VM
+          // mid-run and waits for the fileref back through resume(fref). Hand
+          // it over — without this the machine freezes at the save with no
+          // "Ok.", no slot written, and the field stays dark until reload.
+          if (vmRef.current.glk_blocking_call === 'fileref_create_by_prompt') {
+            const fref = glkRef.current && glkRef.current.takeFref()
+            if (fref) vmRef.current.resume(fref)
+          }
         } catch (err) {
           console.error('VM resume error:', err)
           setLines(prev => [...prev, { type: 'error', text: `VM Error: ${err.message}` }])
