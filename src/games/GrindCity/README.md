@@ -6390,3 +6390,54 @@ No RUN_V change; 7/7 desk twice. Honest gaps left: the audit still legislates
 Indy only (other grabs ride the same caps but have no leg of their own); the
 kicker-cam (mode 'replay') view is unmeasured; and the horizon clip assumes a
 flat horizon — over the roof stage the clip falls back to the raw window.
+
+## The four named grabs + the kicker cam — FH4 per pose, FH4R (#3941 slice 111)
+
+Slice 110 legislated silhouette coverage at Indy alone; the THPS ladder has
+three more authored poses (sim.js slice 36: UP=Method, LEFT=Nosegrab,
+RIGHT=Melon) and the honest gaps named two unmeasured domains. This slice
+closes the grab ladder and the replay cam.
+
+Game (DEV contract): `projectFeet(h)` takes the heading to rotate its lateral
+half-width point about, and the render stamp passes the ACTOR'S heading —
+during a replay the drawn rider is replaySim while `sim` sits frozen in 'over'
+(the sim heading would tilt the column off the board being drawn). Honest
+scope note: on a straight replay line both headings read π/2, so the fix is
+principled-but-unexercised there — a heading-reverting mutant survives FH4R
+(desk). New view `replayView()`: stateOf(replaySim) while a replay runs, so a
+drive leg can gate on the replayed air/airGrab/heading; FH4R is red-proved by
+stubbing it (FH4R reddens alone, desk).
+
+Harness (`shadowcrawl`): phase B became a parameterised leg factory (one bank
+per grab, same presses, same measurement, hop ladder 5→10 because variant
+windows are shorter than Indy's); Method, Nosegrab and Melon now ride real
+direction+A presses, and a latch that comes back with another name counts
+`wrong` (authorship inside the law). Phase C drives the kicker cam: restore a
+spawn snapshot, roll from the drop-in, ollie+Indy on live ground, end the run,
+measure the replayed grab through replayView() at cam mode 'replay'. Three
+drive traps the desk traces named and fixed: presses must edge on GROUND (the
+drop-in's lips auto-air the rider and eat mid-drop presses), held keys must
+clear at attempt boundaries (a stuck keysRef bit pins `aPrev` true and
+swallows every later press), and replay patience is the REPLAY's clock, not a
+frame counter (the pop sits at log entry ~180 with airs at half speed — an
+early stall killed every replay ~1.5 s in; n was structurally 0).
+
+Laws: FH4 now runs Indy, Nosegrab, Melon — desk silMed 3–17px, exposed-frame
+drop 66–79%, authorship clean (10/10 twice). **Method is honest INFO**:
+leakSil median 17–21px sits ON the 20px ceiling across seeds (red once at 21)
+— the arched back pushes the drawn torso past the hip→chest→head capsule
+chain, whose centre-line cannot follow a curved spine. That is a rig finding;
+per STATE the ceiling doesn't bend, so Method measures without legislating.
+FH4R — replay-cam coverage: pose frames ≥8, askip ≤8, ground residual ≤30,
+leakSil ≤20px, limbs-exposed drop ≥50% where any exist (the kicker cam runs
+so clean on a straight line that column leak is 0 and no frame exposes — a
+vacuous-drop clause would fail success, so the second clause is conditional
+and equally hard). Desk: n=23, silMed 0px, bsMed 5, askip 0; red-proof: stub
+replayView → FH4R red alone.
+
+No RUN_V change; 10/10 desk. Honest gaps left: Method's arch needs a
+skinned-bound spine-extent point in projectRigBody (same vertex-set trick as
+slice 110's tips), then it legislates at the same ceiling; the heading fix
+wants a replayed line that turns (the ghost/attract lines bank headings ≠ the
+death heading) before it is measurably load-bearing; the horizon clip still
+assumes a flat horizon — over the roof stage it falls back to the raw window.
