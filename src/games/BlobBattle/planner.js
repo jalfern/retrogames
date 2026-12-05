@@ -189,6 +189,17 @@ export const TIERS = {
     hard: { depth: 8, miss: 0, jitter: (r) => r * 0.3 },
 }
 
+// #4971 — the attract-screen ladder rung order, and the pure cycle the picker
+// rides: ← steps back, → steps forward, wrapping at both ends. Unknown input
+// lands on `normal` (the phone default), never off the ladder.
+export const TIER_ORDER = ['easy', 'normal', 'hard']
+
+export function cycleTier(cur, dir) {
+    const i = TIER_ORDER.indexOf(cur)
+    if (i < 0) return 'normal'
+    return TIER_ORDER[(i + (dir < 0 ? TIER_ORDER.length - 1 : 1)) % TIER_ORDER.length]
+}
+
 export function makeCpu(seed, tierName = 'normal') {
     const tier = TIERS[tierName] || TIERS.normal
     const rng = mulberry32((seed >>> 0) ^ 0xb0b1e5)

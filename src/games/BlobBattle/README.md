@@ -32,8 +32,9 @@ while incoming rows are queued COUNTERS them. First to 2 rounds wins.
   placement instead) and drops at its own jitter pace — all from the match
   seed, so a given tier is reproducible on every box and recordable/replayable
   like a human's. `normal` is the pre-#863 CPU. In a solo match the player picks
-  the opponent's rung from the title: `1` easy, `3` hard, any other key / tap =
-  normal (phone default).
+  the opponent's rung from the title — desktop keys `1` easy / `3` hard, and
+  since #4971 an on-screen chip (tap) or `←`/`→` cycle all three rungs, with
+  `normal` the default.
 - `net.js` — online semantics on the shared lobby (`src/utils/lobby.js`, #1039)
   and its room layer (`src/utils/room.js`, #845) + lockstep
   (`src/utils/lockstep.js`, #531). Well index == seat index
@@ -76,8 +77,12 @@ while incoming rows are queued COUNTERS them. First to 2 rounds wins.
 
 P1/arrows: ← → slide · ↓ soft drop · ↑/X/SPACE/A rotate · B/C hard drop.
 P2 (local 2P): A/D slide · S soft · W rotate · F hard drop.
-CPU tier (solo, from the title, desktop keyboard): `1` easy · `3` hard ·
-any other key normal.
+CPU tier (solo, from the title): on the attract screen `←` / `→` cycle the
+rung (EASY → NORMAL → HARD, wrapping) and tapping the on-screen CPU chip
+cycles it too — thumb-reachable (#4971). Any other key or tap starts at the
+picked rung; `1` easy / `3` hard quick-pick-and-start, `2` local 2P. The pick
+rides into the match and survives rematches — a phone player finally chooses
+their opponent (default `normal`, the pre-#4971 behaviour).
 
 ### WATCH seat (#1637)
 
@@ -92,7 +97,7 @@ route; `scripts/lib/watchbudget.mjs`, pinned by `npm run watchbudgetcheck`).
 ## Verify
 
 ```
-npm run blobcheck    # Node gate (static tier): 54 assertions — boot, group/chain
+npm run blobcheck    # Node gate (static tier): 73 assertions — boot, group/chain
                       # rules, counters, garbage landing, rounds, determinism
                       # (seed+pads replay hash-equal), the #863 theater block
                       # (next-pair preview legality, draw-at-lock swap, per-seed
@@ -107,14 +112,19 @@ npm run blobcheck    # Node gate (static tier): 54 assertions — boot, group/ch
                       # lockstep + emptied pad mirrors resyncs the pair and holds),
                       # CPU competence, and the #863 CPU tiers block (per-tier
                       # determinism, ladder rungs differ, expert out-chains
-                      # beginner, expert drops faster). Can fail: mutant
+                      # beginner, expert drops faster), and the #4971 picker
+                      # block (TIER_ORDER == TIERS, wrap both ways, unknown rung
+                      # -> normal, every landable rung drives a real CPU, and
+                      # source gates pinning the arrow routing, the chip's
+                      # stopPropagation, and start-at-the-picked-rung). Can fail: mutant
                       # pop-threshold 4->5 reddens it (verified by hand); mutant
                       # reverting DAS_DELAY 8->12 reddens the frame-9 auto-repeat
                       # gate (verified); mutant dropping the re-join lockstep reset
                       # stalls the pair at the first checkpoint (verified); mutant
                       # collapsing all three tiers to `normal` (depth 4 / no miss /
                       # raw jitter) reddens the rungs-differ and drops-faster
-                      # assertions (verified).
+                      # assertions (verified); mutant stepping `dir < 0` by a full
+                      # lap in cycleTier reddens the ←-wrap gate (verified).
 npm run blobdrill    # advisory Chrome drill: real keys/taps, attract, rotate,
                       # slide, hard drop, drawn-pixels==board, defeat, rematch,
                       # pause, phone tap, zero page errors.
@@ -133,7 +143,5 @@ npm run blobnet      # advisory two-Chrome online drill over the local relay
 
 - The relay worker's 4-seat roster is not required here (cap=2), but real
   internet play still depends on the worker redeploy noted in #825/STATE.
-- CPU tier selection is desktop-keyboard (`1`/`3` from the title); the phone
-  default (tap) is `normal`. A thumb-reachable tier picker would be polish.
 - `snapshot`/`restore` intentionally omitted from the game contract: the sim's
   wells hold a live RNG closure that JSON cannot copy (#391 precedent).
