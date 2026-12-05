@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -953,6 +953,12 @@ const GrindCityGame = () => {
         let visCarve = 0
         let visBank = 0     // #3941 slice 116 — camera roll INTO the carve (camrig camBank; visCarve's camera sibling)
         const carveBuf = {}   // slice 115 — heading-rate carrier for carveLean (world-ticked)
+        // #3941 slice 118 — bail WRECK: the board's remaining flight time on a
+        // full slam (0 = attached; a save never arms). visCarve's sibling: the
+        // cabinet steps it on the world clock, poseSkater spends it, the drive
+        // reads it. `wreckBuf.full` remembers the slam across the save window.
+        let visWreck = 0
+        const wreckBuf = {}
         // #4359 — kick-push leg reach (item 4): presentation twin of slice 30's
         // push gate — same flat/slow/grounded/B-held condition, but evaluated
         // every tick instead of only on the sfx cooldown. The sim never hears
@@ -1529,6 +1535,7 @@ const GrindCityGame = () => {
             // slice 115 — fresh lean carrier for the replayed line (dh starts
             // at the recorded spawn, not at the live run's last heading).
             delete carveBuf.carv; visCarve = 0
+            wreckBuf.full = false; visWreck = 0   // #3941 slice 118 — the tape re-runs its slams too, silent
             replaySim.phase = 'play'
             applyRig(replaySim, runRig)   // #3941 slice 20: the tape rode this rig — replay it honest
             replayIdx = Math.max(0, inputLog.length - REPLAY_MAX)
@@ -1642,6 +1649,7 @@ const GrindCityGame = () => {
                 // sim ticks (same law, own clock zero), never a frozen tilt from
                 // the live run's last frame.
                 visCarve = carveLean(carveBuf, replaySim, replaySim.tick / 60, carveGate(replaySim))
+                visWreck = wreckBoard(wreckBuf, replaySim)   // slice 118 — the replay clatters its own wreck, silent
             }
             if (replayIdx >= inputLog.length) finishOver()
         }
@@ -1692,6 +1700,18 @@ const GrindCityGame = () => {
             // is a function of the input log — never of frame jitter (the
             // contract determinism leg re-runs a seed and demands equality).
             visCarve = carveLean(carveBuf, sim, sim.tick / 60, carveGate(sim))
+            // #3941 slice 118 — bail WRECK stepped ON THE WORLD CLOCK (carve's
+            // sibling): the board flies, lands, clatters and rests purely as a
+            // function of the sim's own tumble countdown.
+            const prevWreck = visWreck
+            visWreck = wreckBoard(wreckBuf, sim)
+            // clack: the deck knocks concrete on each of its two hops — a wood
+            // bark (short noise) over a low knock. Attract ducks like every
+            // other street voice; the replay path never reaches this line.
+            const vsW = attractMode ? ATTRACT_SFX : 1
+            const CLACK1 = WRECK_T * (1 - WRECK_LAND), CLACK2 = CLACK1 - WRECK_T2
+            if (visWreck > 0 && prevWreck > CLACK1 && visWreck <= CLACK1) { audioController.playNoise(0.05, 0.16 * vsW); audioController.playTone(190, 0.05, 'square', 0.1 * vsW) }
+            else if (visWreck > 0 && prevWreck > CLACK2 && visWreck <= CLACK2) { audioController.playNoise(0.04, 0.09 * vsW); audioController.playTone(220, 0.04, 'square', 0.055 * vsW) }
             // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents
             // accumulates until the rAF frame drains it, so folding the shared
             // array would re-fold earlier ticks on every tick after the first
@@ -2514,7 +2534,7 @@ const GrindCityGame = () => {
                 o.glint.scale.setScalar(0.55 + breathe * 0.75)
             })
 
-            poseSkater(rig, actor, clock, visSquash, visPush, visCarve)
+            poseSkater(rig, actor, clock, visSquash, visPush, visCarve, visWreck)
 
             // #3941 slice 6 — the rival rides beside the player, live play only:
             // attract skates alone, the replay re-lives the player's line solo,
@@ -3080,7 +3100,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -3149,6 +3169,15 @@ const GrindCityGame = () => {
                 // can claim it. The motion audit has no business measuring it.
                 // DEV-only; production runs always keep their ghost.
                 auditNoGhost: () => { ghostSim = null; ghostRig.g.visible = false },
+                // #3941 slice 118 QA: arm the bail wreck from the page — the
+                // same short-flip slam the grindcheck real-sim leg drives.
+                // save=true lands it on the lid instead (the wink keeps the board).
+                armWreck: (save) => {
+                    if (save) { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) }
+                    else { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) }
+                    sim.air = true; sim.vy = -14
+                    sim.airTrick = { t: 0, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0 }
+                },
                 // #3941 slice 111 — REPLAY view for the kicker-cam audit leg: the
                 // actor the replay is drawing (replaySim) in stateOf() shape, so a
                 // drive leg can gate on the replayed air/airGrab/heading at the
@@ -3439,6 +3468,7 @@ const GrindCityGame = () => {
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
                     visSquash = 0; attractV = style0
+                    visWreck = 0; wreckBuf.full = false   // slice 118 — the lobby never rides a wreck
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
@@ -3479,7 +3509,7 @@ const GrindCityGame = () => {
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
-                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, attractV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, attractV,
                     },
                 }),
                 restore: (p) => {
@@ -3493,13 +3523,14 @@ const GrindCityGame = () => {
                         demoId = p.v.demoId; demoT = p.v.demoT; demoDoneV = p.v.demoDoneV
                         lastRace = p.v.lastRace ? { ...p.v.lastRace } : null
                         visSquash = p.v.visSquash; visCarve = p.v.visCarve || 0
+                        visWreck = p.v.visWreck || 0; wreckBuf.full = !!p.v.wreckFull   // slice 118 — a rewind lands mid-slam with its board still flying
                         carveBuf.carv = p.v.carveH === null || p.v.carveH === undefined ? null : { h: p.v.carveH, t: 0, v: p.v.visCarve || 0 }
                         if (carveBuf.carv === null) delete carveBuf.carv
                         attractV = p.v.attractV
                     }
                     return stateOf(sim)
                 },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
