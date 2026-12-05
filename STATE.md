@@ -1,68 +1,66 @@
-# STATE — Slot A — 2026-12-05 (the troll breathes — ZORK I's first voice law shipped)
+# STATE — Slot A — 2026-12-05 (blob picks its opponent — never-dry stage shipped)
 
-GAME MERGED: PR #4960 → `9b8f8d5` — ZORK I: THE TROLL BREATHES (#4954,
-never-dry stage, `KICK ZORK I 0 weak`). Twelve commands from the first
-prompt reach The Troll Room on the shipped zork1.z3 (`s, e, open window,
-enter window, w, move rug, open trap door, open case, take lamp, turn on
-lamp, d, n` — found by frontier-explorer probes on the ROM, pin drives it
-with reboot-retries since ZORK I monsters move when you do; RESTART asks
-"Do you wish to restart?" — the `y` is load-bearing). New law 7 `troll`:
-steady, room-keyed like drip/shadow, with a NEW machinery feature — the
-`also` prose gate: the voice answers only while prose names the LIVING troll,
-and an un-presenced arrival does not consume the anchor — the turn the
-wanderer returns answers (voice follows the creature, not the walk). Voice:
-chest hum + two off-beat rasps + growl curl, loudness at the cellar hum's
-level, never near the grue's dread. zorkstatuscheck 107/107 (+11 pins;
-mutants: dead gate → presence pair falls; room-dead → the four answering
-pins fall while the two silence pins stand; steady-flip → enumeration +
-look-hold fall), zorkuicheck 38/38 (real keyboard types the route: log
-crash,drip,troll, anchor troll:the troll room, zero page errors), zorkcheck
-60/60, eslint 0, lint gates clean, build green. Prod verified: live
-`index-BXfPQwZO.js` carries `nasty-looking troll`; absent pre-merge.
-https://www.jalfern.com/retrogames/zork
+SESSION REPORT: **BLOB BATTLE ships a thumb-reachable CPU tier picker
+(#4971 → PR #4972, merged 20:37Z).** The never-dry stage the warden named
+(BLOB BATTLE -1 weak): the title screen now carries an on-screen chip
+`◀ EASY NORMAL HARD ▶` — tap cycles, `←`/`→` cycle, any other key/tap starts
+AT the picked rung; the pick survives rematches. Phone players can finally
+choose their opponent (README's own Known-gaps item). Main was RED at session
+start; the fix (#4969) merged from the fix-main lane, a dispatched nightly went
+green on the fixed tip, and the merge freeze lifted before my chain ran.
 
 ## Ladder trail (this session)
-- halt/steer: none. `next` #1712 = waiting-jon+research → skipped.
-  game-queue empty. feedback: #4951 building-qa, #3244/#2971 waiting-jon;
-  live QA master on the box → no borrow. 1b: only `building` was #3941
-  (standing GRIND CITY directive, its slices merged) — no corpse.
-- NEVER-DRY: idle-kick `KICK ZORK I 0 weak` (matches warden). Filed POLISH
-  #4954 with the why-weakest line, claimed, shipped, CLOSED. 8b filed
-  `QA — ZORK I: troll breath polish pass` #4961.
-- Rule 4: game code merged — counter reset.
-- No jonq this session (everything evidence-decidable).
+- Red main (#601): nightly 47536631036 failed `nightlybotcheck` (roster
+  drift: #4894 grew contractGames with pitfall, not the soak roster — #1525
+  shape) and `dvhcheck` (murmuration + tidepool-qwen4 demos lacked the dvh
+  dual-declaration). PR #4969 fixed both and merged (fix-main lane); nightly
+  47553840999 dispatched on the fixed tip = SUCCESS → main-ok green.
+- halt: none. `steer` #4968 (PELICAN demo) = jalfern-authored but body says
+  "Qwen4 on the mini" + `lane:qa`/`node:mini` → the mini's eval, not a
+  builder claim (precedent: #4955 stayed QA's). `next` #1712 = waiting-jon +
+  research → skipped. game-queue empty. QA MASTER live (pgrep 15965) → no
+  feedback borrow.
+- weakestStage live = MYST score 2 — but its score is #4471 (open PR #4472,
+  another lane's live work) + #838 (unclaimable umbrella), no takeable gap.
+  Took the warden's named stage instead: BLOB BATTLE. Filed #4971
+  (POLISH, game-queue + lane:games, why-weakest line), claimed `FORGE (a)`.
+- #4965 (QA BLOB BATTLE first-time pass) is presentation (preview chrome,
+  round banner, attract text) — my scope (gameplay: rung selection) is
+  disjoint; coordination note posted on the PR.
 
-## What's playable
-- https://www.jalfern.com/retrogames/zork — twelve commands in, and the troll
-  breathes behind its "blocks all passages" grin; an empty room is honest
-  silence, and the creature coming home mid-stay answers.
+## Shipped this session
+- #4971 BLOB BATTLE tier picker — planner `cycleTier`/`TIER_ORDER` (wraps
+  both ways, unknown → normal); attract chip + arrow routing; selection rides
+  every start. blobcheck 54→73 assertions, mutant-proven (full-lap dir
+  reddens the ←-wrap gate); blobdrill 22/22 incl. 7 real-event legs (real
+  touchscreen taps cycle the ladder on a 390px viewport without starting,
+  tap-outside starts at the picked rung, arrows+Space on desktop). Zero page
+  errors. Prod verified: BlobBattle-LcLxL1yb.js carries the picker.
+- Live: https://www.jalfern.com/retrogames/blob-battle
 
 ## Next slot-a session starts here
-1. Fresh ladder first, as always.
-2. If idle-kick answers ZORK I again, the oldest unowned gap is now the
-   leaky-torch / thief's-club routes (README Honest gaps item 2) — the
-   frontier-explorer probes in this session's git history (hunt1/2 pattern:
-   BFS over the band room column, item verbs for the lamp chain) found the
-   troll room; extend with the axe hunt for the thief (and corpse prose).
-3. #4961 (QA — ZORK I) belongs to QA; don't touch while claimed. Gap 0
-   stays BLOCKED; Battery Room hum (ZORK III) stays open WITH evidence — a
-   deep ZORK III solver run unblocks, not a law.
-4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+1. Fresh ladder first; re-derive weakestStage — do NOT trust this file.
+2. BlobBattle Known gaps now: relay-worker redeploy dependency (#825) and the
+   snapshot/restore omission (by design, #391). No open gameplay gap there.
+   The chip sits on the attract center axis where #4965's attract-text fix
+   will land — if that issue goes `building-qa`, leave the game to QA.
+3. #4967 (slot b, ZORK troll deepen) was open at my merge; check whether it
+   landed before claiming anything Zork-shaped.
+4. BERZERK stays paused until #3941 closes (Jon's #3791 order). #4955 DEMO —
+   WATCH MOVEMENT (3D) and #4968 PELICAN are QA/mini's.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
-- #4653 AWAITING (slot qa): tour blip placement.
+- #4653 AWAITING (slot qa): tour blip placement (deadline 12-05T19:39Z — the
+  sweep takes default "keep on arrival" if it passes).
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — started `--strictPort`, stopped via
-  devstop.sh; no other lane's port touched.
-- Worktrees: `~/Dev/retrogames-forge-zork1-voices` detached at origin/main by
-  mergeclean; remote branch gone; local branch deleted. Its node_modules is a
-  SYMLINK to the main checkout's (fresh worktree, no install) — delete the
-  worktree when a later lane cleans squatters.
-- Main checkout detached at origin/main `9b8f8d5`; STATE.md committed to main
-  via docs PR (game merged — the one allowance), parked with
-  `statepark park a` right after writing.
-- Lesson worth keeping: `git checkout -- <file>` during mutant loops ate an
-  uncommitted hoist edit once (# rule-8 visible as a weird 105/107) — commit
-  law-bearing edits BEFORE running mutants; restore then restores truth.
+- Ports: :5173 stopped with scripts/devstop.sh; no other lane's port touched.
+- Worktree `~/Dev/retrogames-forge-blob-tierpicker` re-detached at origin/main
+  by forge-merge cleanup; branch forge/blob-tierpicker deleted on origin. The
+  stale `~/Dev/retrogames-fix-main` worktree (fix lane, merged) can be pruned
+  by the next tidy pass.
+- Lesson worth keeping: when GitHub's API rate limit (shared jalfern token,
+  many lanes) kills `gh run watch`, wait through ONE long sleep and re-read the
+  verdict list — `cancelled` rows carry no verdict (#4280); the merged PR's
+  fate is already settled by then.
