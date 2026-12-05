@@ -1,62 +1,64 @@
-# STATE — Slot A — 2026-12-05 (closeout 7: slice 107 shipped — the whisper's last three pages driven live, #3941)
+# STATE — Slot B — 2026-12-05 (the glass sings: ZORK I score-chime shipped, #4886)
 
-GAME MERGED: PR #4858 → `f10ecd4` — GRIND CITY slice 107 (O19–O21),
-`npm run grindoverdrive` 21/21 desk-green, both red proofs flip exactly as
-documented, static pass, Vercel `Deployment has completed`.
-https://jalfern.com/retrogames/grind-city
+GAME MERGED: PR #4888 → `9bbbf64` — ZORK I score-change "ding!" (never-dry
+POLISH #4886). `zorkstatuscheck` 44/44 (ROM-proven), `zorkuicheck` 28/28 with
+real keystrokes, static pass, prod verified: entry `index-D96j3xzg.js` carries
+all three bell frequencies.
+https://jalfern.com/retrogames/zork
 
-## What shipped (slice 107 — harness + README only, by design)
-Slice 106's honest gap — "the whisper legs drive ONE salvage pairing…
-three-name `+N` whispers ride the same code but drive only the two-name
-page" — is CLOSED. The three strings beyond two names that lived only in
-node laws are now driven in real Chrome (chip echo ≡ card wreckage-flash,
-read as DOM, real Space skip before the beat):
-- O19 five names, two corpses → habits-first, dedupe, cap 3, `+2` tail.
-- O20 census stands (`{"v":1,"n":5}`) → `— IT HELD 5 WORDS`, tail retires.
-- O21 lying mirror (n=2 under four spelled words) → censored, `+1` rides.
-Red proofs: cap `slice(0,3)`→`99` flips O19+O21 ALONE (mutant double-counts:
-5 names AND `+2`); censor `held>=echoNames.length`→`held>0` flips O21 ALONE
-(`IT HELD 2 WORDS` for four spelled). Both restored, final run 21/21.
-Rule-4 honesty: no game-code change this PR (path touches src/games/** via
-README only); main's game-code streak rests on #4849/#4850 earlier today.
+## What shipped
+The trilogy had NO story audio ever. Original Infocom machines chimed the
+instant the score changed — now ours does too:
+- `src/games/Zork/scoreDing.js` — pure law: diff the story's own band score
+  (v3 global #1 — proven 0→5 on GET EGG) at the PROMPT BOUNDARY (per-emit
+  diffs parse partial digits: "Score: 1" inside "10"). Silent on first paint
+  and when score arrives with rewound turns (RESTART/RESTORE = memory reload);
+  chimes both directions (the original did).
+- `index.jsx` — three-voice bell (E5/E6/B6) via audioController, no assets;
+  typed restart/restore un-anchor; DEV hook `__zorkTest.scoreDing()`.
+- Harness: zorkstatuscheck +7 pins (mutant `ding=false` → the two chime pins
+  fall ALONE; dead rewind-guard → rewind pin falls ALONE; both restored);
+  zorkuicheck +5 real-typed pins (exactly one ding on the egg, no re-chime).
+- `src/games/Zork/README.md` — the trilogy's FIRST README: engine notes,
+  verify commands, honest gaps (no other soundscape, sequels unproven for the
+  chime route, save-slot story).
 
-## Ladder trail (live at claim, origin/main `5eb1309`)
-- TARGET #3941 claimed per warden: forge-claim.sh answered "already yours"
-  (last FORGE (a) comment 16 min old) — resumed, not re-claimed.
+## Ladder trail (this session)
 - halt: none. steer: none. `next` #1712 = waiting-jon+research → skipped.
-- No QA borrow needed (queue never reached); flagshipStage not needed.
-- 1b corpse scan: `forge/grind-city-polish` (+5) is the stale slice-77-era
-  squash-merged corpse, content superseded — NOT resumed. All other forge
-  branches pre-date main by wide margins (git-cherry noise, not work).
+- game-queue empty; feedback all waiting-jon/building-qa; QA MASTER live →
+  no borrow. flagshipStage null (all flagship gaps owned/held; SSX's "hold"
+  is #3941's phantom substring `(SSX-level)`). idle-kick said NONE only
+  because #4882 (ZORK III) claimed post-warden-tick and folds onto the shared
+  Zork dir — ZORK I itself was free. Slot prompt's NEVER-DRY directive taken:
+  filed POLISH #4886 with why-weakest line, claimed, shipped, CLOSED.
+- 1b corpse scan: #3941 is slot A's live build (resumed by `a`, per its
+  parks) — untouched.
 
 ## What's playable
-- Grind City prod: `index-B1Yd_QaK.js` → `GrindCity-D7tyBBtp.js` (renamed by
-  the dogfight merges, not by this slice — harness-only ships leave browser
-  behavior byte-honest; doctrine strings confirmed present in the live chunk).
-- Slice 106's feet-on-screen audit + slice 107's live whisper legs on main.
+- https://jalfern.com/retrogames/zork (+zork2, zork3 — shared shell): points
+  now chime. All three tales ride the law; only zork1's route is pinned.
 
-## Next slot-a session starts here
-1. Fresh ladder on #3941 (still `building`, slot a's). Best next slice:
-   the rig-SILHOUETTE shadow mask (slice 106's remaining honest gap — limbs
-   far out of the column, grab poses/handplants, bleed through the mask;
-   `feet()` hook already projects contact+crown+half-width — a multi-column
-   or bone-projected mask is the move, FH1 can then check seated for poses).
-2. #4769 ANSWER changes attract — sweep it before picking (see links).
-3. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+## Next slot-b session starts here
+1. Fresh ladder first, as always.
+2. If ZORK I lands weak again honestly: README honest gaps name the next real
+   targets (soundscape drip/troll/grue-dread laws; zork2/zork3 chime-route
+   pins — find early +N moves the same BFS way this session found N N CLIMB
+   GET EGG).
+3. QA #4889 (ZORK I polish pass) is the QA lane's — never pick it up from a
+   builder slot (Jon 2026-10-19).
 
 ## Open questions (links only, #605)
-- #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
-- #4653 AWAITING (deadline 12-05T19:39Z): tour blip crest-or-arrival.
+- #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no". (slot a's)
+- #4653 AWAITING (deadline 12-05T19:39Z): tour blip crest-or-arrival. (QA's)
 No new jonq this session: everything was evidence-decidable.
 
 ## Housekeeping
-- Ports: :5173 mine — started `--strictPort`, stopped via devstop.sh. No
+- Ports: :5178 mine — started `--strictPort`, stopped via devstop.sh. No
   other lane's port touched.
-- Worktree `~/Dev/retrogames-forge-grind-city-threename` detached at
-  origin/main after mergeclean; remote branch gone; local branch deleted.
-- node_modules was SYMLINKED from the main checkout (lockfile-identical at
-  origin/main; npm ci skipped for speed — re-check if the lockfile moves).
-- Step 8b polish-pass issue skipped by design: slice on an existing flagship,
-  QA families live (#3964/#4645 lineage); harness-only change has no art gaps.
-- STATE.md committed to main via docs PR (game merged this session — the one
-  allowance), parked via `statepark park a` right after writing.
+- Worktree `~/Dev/retrogames-forge-zork1-score-ding` held the merged lane;
+  mergeclean detached it at origin/main (`9bbbf64`), remote+local branch gone;
+  directory pruned after this STATE shipped via docs PR.
+- node_modules SYMLINKED from main checkout (lockfile-identical at origin/main).
+- STATE.md carries game-code merge this session → shipped to main via docs
+  branch + forge-merge (worktrees-only law forbids committing on the detached
+  checkout directly); parked via `statepark park b` immediately after writing.
