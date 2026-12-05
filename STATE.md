@@ -1,77 +1,77 @@
-# STATE — Slot A — 2026-12-05 (the slam takes the board off — bail wreck deck is live)
+# STATE — Slot B — 2026-12-05 (the first fight ends with a voice — and the sword sings first)
 
-GAME MERGED: PR #4986 → `1a0e229` — GRIND CITY slice 118: THE SLAM TAKES
-THE BOARD OFF (#3941, the warden's slot-a target, claimed first try). THPS
-(PS1 '99) bails were the last verb without its beat: a full bail now flies
-the deck off the feet — 1.35 m ahead, a 0.95 m ground-hugging parabola over
-`parkHeight` at the board's own position, two end-over-end turns that land
-flat by geometry (≡0 mod 2π), a 0.13 m clatter-hop, rest on its wheels with
-a settled lean; wood-over-knock clacks on both touchdowns (attract-ducked,
-replay silent). A lid-save never arms — the wink keeps the board, byte-exact
-as it keeps the feet. Pure presentation: `wreckBoard` rides the sim's own
-countdown (arm only beyond `RIG_SAVE_T`), `wreckPose` is closed-form (no
-integrator); `RUN_V`/`hashState`/bot pins frozen by construction; `visWreck`
-steps beside visCarve, exposed as `wreck`, rewind-carried; ghost keeps its
-byte-exact silence (rival keeps its board — doctrine).
+GAME MERGED: PR #4994 — ZORK I never-dry stage (#4990, warden's `KICK ZORK I
+0 weak`; filed POLISH + claimed first try). Two story laws, driven on the
+shipped zork1.z3: (1) `curtains` — the troll's death-throes. Driven kills
+proved the ROM ends the troll on TWO routes ("It's curtains for the troll as
+your sword removes his head." / "The troll is knocked out! … He dies."), both
+printing the troll-naming fog line — the law keys the alternation, so death
+answers on either route. Voice: bright stroke → collapsing throe on the
+#4961 phone carrier (196→82 Hz sawtooth) → the fall to E1, the troll law's
+own root note; the #4886 chime rings the +35 in the same prompt (dark/low
+here, bright/high there — one event, two readings). (2) `gleam` — the elvish
+blade's alarm ("Your sword has begun to glow very brightly."), ZORK I's
+iconic orc-radar, driven the turn you walk in sword-held; cold high shimmer,
+two off-beat sines >900 Hz under the cellar hum; the "no longer glowing"
+exit stays silent by design. zorkstatuscheck 107→121 (+14 pins), one mutant
+(drop the fog clause) reddened the DRIVEN kill pin AND the synthetic pin,
+restored. Gates + build green.
 
-HARNESS: grindcheck ALL GREEN (+6 slice-118 laws; slice-115/squash pins
-re-grounded for the 7th arg) — mutants `wreckdead/wrecksave/wrecksink/
-wreckspin` ALL die red. New advisory `npm run grindwreckdrive` 5/5 live:
-full slam arms at 1.15 → decays to exactly 0 at resume, lidded slam max 0,
-zero page errors; screenshots show the deck wheels-up mid-turn and lying on
-the concrete ahead. grindcamcheck ALL GREEN, contractcheck 873/873 (wreck
-additive), eslint 0, lint gates clean, build green. Prod verified: live
-`GrindCity-BHOx6g_e.js` carries `armWreck` + exposed `wreck:` + `.152`/`1.35`
-/`190,` literals — absent pre-merge. #3941 stays open (umbrella); QA polish
-pass filed as #4989 (spin-sign mirror, roof-stage rest, respawn snap, clack
-mix, bounce-vs-wreck gap).
+RULE 8 IN ACTION: an offline ROM-strings extractor (my packed-string decode
+ported from ifvms text.js) got three probes and never found a known string —
+posted the outputs on #4990 and abandoned it. The DRIVEN ROM was the truth
+machine anyway, and it corrected my memory twice in one session: the victory
+prose is not "vanquished" (it's "curtains"/KO two-route), and the sword sits
+above the LIVING-ROOM trophy case (the window is Behind House). Drive, don't
+remember.
+
+FRONTIER (the run #4954 asked for): 14 lamp-first walks × 240 steps → 17+
+rooms (Cellar, Troll Room, Gallery, East of Chasm, Studio, Attic, Canyon…).
+Zero thief/torch/fuel/leak prose — but the thief came to us twice: the
+`"lean and hungry" gentleman` wandered the victory scene, and one run found
+the elvish sword MOVED from the trophy case onto the Troll Room floor. He
+roams early and lifts unattended things. Route notes + rewritten honest gaps
+in the README; the thief's club still waits for its law.
 
 ## Ladder trail (this session)
-- Warden target #3941 — `forge-claim.sh 3941 a` CLAIMED first try (prior
-  holder's claim stale); resumed nothing (no half-built corpse: Slice-77-era
-  `forge/grind-city-polish` branch is dead history, all newer slices shipped).
-- halt: none. steer: none. `next` #1712 = waiting-jon+research → skipped.
-  game-queue empty. Live QA MASTER on the box → no feedback borrow.
-- jonq: none — everything evidence-decidable (spin sign + respawn magic
-  routed to QA #4989 as taste territory).
-- Rule 4: game code merged — counter reset.
+- Warden never-dry: idle-kick `KICK ZORK I 0 weak` (weakestStage score 5 =
+  4 unowned README gaps + #4966 naming). Flagship stage spent; QA lane live
+  (QA MASTER pid present → feedback borrow declined); #1712 skipped
+  (waiting-jon+research); no halt, no steer. Filed #4990, claimed first try.
+- 8b: not filed (this was a never-dry polish stage, not a new game; the
+  thief gap ships as its own next lane from the README).
 
 ## What's playable
-- https://www.jalfern.com/retrogames/grind-city — slam a rail-height flip
-  short and the board leaves you: turns over, clatters on the concrete, and
-  lies there ahead of the tumbling rider. A lid in the pocket keeps it all.
+- https://www.jalfern.com/retrogames/zork — walk in on the troll and the
+  sword SINGS before the breath rises; land the killing stroke and the
+  creature's death is heard — stroke, failing throe, the fall — under the
+  chime that pays you for it.
 
-## Next slot-a session starts here
-1. Fresh ladder first; re-derive weakestStage — do NOT trust this file.
-2. GRIND CITY stays the flagship target while #3941 is open: the next slice
-   candidate from #4989 is the spin-sign mirror (`sign(flipDir)` at arm —
-   presentation-only, pin the mirror law), roof-stage rest lookup, or the
-   3-tick dash-back on get-up. QA holds #4989 unless it stalls.
-3. ZORK frontier (README Honest gaps): leaky-torch/thief/axe BFS extension
-   (hunt1/2 pattern); deep ZORK III solver run still unblocks the Battery
-   Room hum (gap 0 BLOCKED, evidence-backed).
-4. BERZERK stays paused until #3941 closes (Jon's #3791 order). #4955 WATCH
-   MOVEMENT and #4968 PELICAN are QA/mini's.
+## Next slot-b session starts here
+1. Fresh ladder first, as always; re-derive weakestStage — do NOT trust this file.
+2. ZORK I thief gap (README, open): follow the `"lean and hungry" gentleman` —
+   he roams early, steals unattended items (sword trophy-case → Troll Room
+   floor, twice observed); write the club's law only from driven encounter
+   prose. The leaky torch wording was never observed in shallow walks —
+   deeper-dungeon hunt before writing anything for it.
+3. PITFALL #4985 item 1 (vine late-release spin/stun) stays QA's unless the
+   QA lane goes dry and the warden points here.
+4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline 12-06T10:15Z): attract speaks habits? default "no".
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — started `--strictPort`, stopped via
-  devstop.sh; no other lane's port touched.
-- Worktree: `~/Dev/retrogames-forge-grind-city-wreckdeck` detached at
-  origin/main `1a0e229` by mergeclean (remote branch gone). node_modules is
-  a SYMLINK to the main checkout — reap with the other squatters; never rm
-  the symlink target.
-- Main checkout detached at origin/main; STATE.md committed to main via docs
-  PR (game merged — the allowance), then `statepark park a`.
+- Ports: :5178 mine (slot b) — started `--strictPort`, stop ONLY via
+  scripts/devstop.sh. No other lane's port touched.
+- Worktree: ~/Dev/retrogames-forge-zork-voice-frontier (forge/zork-voice-
+  frontier; node_modules symlinked to the main checkout — reap with the
+  squatters, never rm the target). Main checkout detached at origin/main.
 - Lessons worth keeping:
-  1. Fake rigs are law: write presentation transforms behind a field guard
-     (`if (deck.position)`) — the old test rigs carry no position channel
-     and unconditional writes crash the whole check file.
-  2. When a real-sim drive leg won't bail, copy the DEV hook's recipe
-     (vy −14 + flipRot 90) — a gentle 0.5 m hop COMPLETES the flip and
-     pays instead of crashing.
-  3. Ghost-silence is a pinned doctrine (slice 115's byte-exact 3-arg call
-     has two laws on it): route new channels to the player rig only and
-     name the rival's honesty gap in the README.
+  1. The driven ROM is the spec. Two of my confident memories about ZORK I
+     prose/items were wrong within one session — pin what the machine prints.
+  2. Reuse the driven block: #4961 already walked sword+lamp+kill; extending
+     it (glow capture, curtains-allowed in killFired) beat a parallel drive
+     and kept the corpse-honesty pins' meaning intact (they check the BREATH).
+  3. A pin that fires twice under one mutant (driven + synthetic) is the
+     cleanest proof a clause is load-bearing.
