@@ -37,6 +37,15 @@ const PitfallGame = () => {
         // screen 1 is plain jungle with the ladder up at its left edge.
         const ESCAPE_X = 30 // ladder x on screen 0
         const CANOPY_Y = 140 // top of the escape ladder; reaching it ends the run
+        // #4915 — the timed river swim (Activision 1982 law). Crocs cycle on the
+        // existing 180-tick clock: rideable at the surface, visibly SINKING for a
+        // warning window, then submerged (and fatal). In water Harry strokes slow
+        // and the current drags him downstream — the crossing is timing, not speed.
+        const WATER_Y = 476 // feet line while swimming (head stays above the surface)
+        const SWIM_SPEED = 2.5 // ~60% of a run — the river is not a road
+        const CURRENT_DRIFT = 0.35 // downstream pull while in the water
+        const CROC_SINKING = 110 // phase where the back starts to go down (warning)
+        const CROC_SUNK = 140 // phase where the croc is under — riders are taken
 
         // GAME STATE
         let currentScreen = 0
@@ -75,10 +84,11 @@ const PitfallGame = () => {
             h: 32,
             vx: 0,
             vy: 0,
-            state: 'idle', // idle, run, jump, climb, swing, dead
+            state: 'idle', // idle, run, jump, climb, swing, swim, ride, dead
             onGround: true,
             onLadder: false,
             vine: null,
+            rideOn: null, // the croc Harry is riding across the river (#4915)
             vineCooldown: 0,
             knockbackCooldown: 0,
             deathTimer: 0,
@@ -92,6 +102,15 @@ const PitfallGame = () => {
             player.deathTimer = 90
             player.vx = 0
             player.vy = 0
+            // #4915 — the river resets its mounts when it takes a life: a respawn
+            // must never face a half-sunk gang (the drag that killed you could
+            // chain into a second unfair death).
+            player.rideOn = null
+            if (roomType === 'croc_pit') {
+                activeObjects.forEach(o => {
+                    if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false }
+                })
+            }
             score = Math.max(0, score - penalty)
             // Dragnet-style death motif — descending notes
             audioController.playTone(440, 0.15, 'square')
@@ -420,14 +439,45 @@ const PitfallGame = () => {
                 "  ddddddddddddd  ",
                 "   ddddddddddd   "
             ],
-            croc_open: [
-                " ddddddddddddddd ",
-                "dhd d d d d d dhd ",
-                " ddddddddddddddd ",
-                "                  ",
-                " ddddddddddddddd ",
-                "dhd d d d d d dhd ",
-                " ddddddddddddddd "
+            // #4915 — the river poses. Swim: waist-deep, arms alternating the
+            // stroke; ride: the standing-balance pose on a surfaced croc's back.
+            // (croc_open went with the retired bite law — crocs now kill by
+            // sinking, like the 1982 original.)
+            harry_swim_0: [
+                "  tttt  ",
+                " tttttt ",
+                "  ssss  ",
+                " sb  bs ",
+                "  ssss  ",
+                "sggggggs",
+                "sggggggs",
+                " gggggg ",
+            ],
+            harry_swim_1: [
+                "  tttt  ",
+                " tttttt ",
+                "  ssss  ",
+                " sb  bs ",
+                "  ssss  ",
+                " sggggs ",
+                "ssggggss",
+                " gggggg ",
+            ],
+            harry_ride: [
+                "  tttt  ",
+                " tttttt ",
+                "  ssss  ",
+                " sb  bs ",
+                "  ssss  ",
+                "sggggggs",
+                " gggggg ",
+                " gggggg ",
+                "  gggg  ",
+                "  gggg  ",
+                "  wwww  ",
+                " ww  ww ",
+                " ww  ww ",
+                " bb  bb ",
             ],
             harry_head: [
                 "  tttt  ",
@@ -533,12 +583,12 @@ const PitfallGame = () => {
                     holePattern = 'none'
                     tarPitPhase = 0
                     break
-                case 4: // Crocodile pit
+                case 4: // Crocodile river (#4915) — a timed swim, not a wading pit
                     roomType = 'croc_pit'
                     holePattern = 'single'
-                    objects.push({ type: 'croc', x: 340, mouthTimer: 0, mouthOpen: false })
-                    objects.push({ type: 'croc', x: 400, mouthTimer: 60, mouthOpen: false })
-                    objects.push({ type: 'croc', x: 460, mouthTimer: 120, mouthOpen: false })
+                    objects.push({ type: 'croc', x: 340, mouthTimer: 0, spawnPhase: 0, sinking: false, submerged: false })
+                    objects.push({ type: 'croc', x: 400, mouthTimer: 60, spawnPhase: 60, sinking: false, submerged: false })
+                    objects.push({ type: 'croc', x: 460, mouthTimer: 120, spawnPhase: 120, sinking: false, submerged: false })
                     break
                 case 5: { // Treasure screen
                     roomType = 'ground'
@@ -692,6 +742,7 @@ const PitfallGame = () => {
             player.onLadder = false
             player.state = 'idle'
             player.vine = null
+            player.rideOn = null
             loadScreen(startScreen)
             Object.keys(keys).forEach(k => keys[k] = false)
         }
@@ -749,6 +800,7 @@ const PitfallGame = () => {
                     player.onGround = false
                     player.state = 'jump' // Falling state
                     player.vine = null
+                    player.rideOn = null
                     player.deathFlash = false
                     player.isFalling = false
                 }
@@ -823,6 +875,13 @@ const PitfallGame = () => {
                 if (player.state === 'swing' && player.vine) {
                     if (player.vine.angle < -0.2 && player.x > 450) keys.Space = true
                 }
+
+                // #4915 — the attract crossing: stroke for the far bank, and hop
+                // off a mount before it sinks. The demo rides its own timing.
+                if (roomType === 'croc_pit') {
+                    if (player.state === 'swim') keys.ArrowRight = true
+                    if (player.state === 'ride' && player.rideOn && player.rideOn.mouthTimer >= 100) keys.Space = true
+                }
             }
 
             // --- PRE-PASS: Update timers ---
@@ -830,7 +889,8 @@ const PitfallGame = () => {
             activeObjects.forEach(obj => {
                 if (obj.type === 'croc') {
                     obj.mouthTimer = (obj.mouthTimer + 1) % 180
-                    obj.mouthOpen = obj.mouthTimer >= 140
+                    obj.sinking = obj.mouthTimer >= CROC_SINKING && obj.mouthTimer < CROC_SUNK
+                    obj.submerged = obj.mouthTimer >= CROC_SUNK
                 }
                 if (obj.type === 'scorpion' && obj.underground) {
                     obj.x += obj.vx
@@ -847,25 +907,86 @@ const PitfallGame = () => {
                 }
             }
 
+            // --- RIVER: the timed crossing (#4915) — ride, sink, swim ---
+            // A surfaced croc is a moving platform; its sink drags the rider
+            // toward the water as a warning; submersion takes the life. In the
+            // water Harry strokes at ~60% run speed against a downstream current
+            // — the crossing is timing, and the banks are always reachable.
+            if (player.state === 'ride' && player.rideOn) {
+                const c = player.rideOn
+                if (c.submerged) {
+                    killPlayer(100) // your mount went down — the river takes you
+                } else {
+                    player.x = c.x
+                    player.vx = 0
+                    player.vy = 0
+                    if (c.sinking) {
+                        player.onGround = false
+                        player.y = GROUND_Y + ((c.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * (WATER_Y - GROUND_Y)
+                    } else {
+                        player.y = GROUND_Y
+                        player.onGround = true
+                    }
+                }
+            } else if (player.state === 'swim') {
+                const stroke = keys.ArrowLeft ? -SWIM_SPEED : keys.ArrowRight ? SWIM_SPEED : 0
+                player.x += stroke + CURRENT_DRIFT
+                player.y = WATER_Y
+                player.vx = stroke
+                player.vy = 0
+                player.onGround = false
+                for (const c of activeObjects) {
+                    if (c.type !== 'croc' || Math.abs(player.x - c.x) >= 26) continue
+                    if (c.submerged) { killPlayer(100); break } // pulled down beside a sunk croc
+                    if (!c.sinking) { // a surfaced back is a handhold
+                        player.x = c.x
+                        player.y = GROUND_Y
+                        player.state = 'ride'
+                        player.rideOn = c
+                        player.onGround = true
+                        audioController.playTone(240, 0.08, 'square') // hauling out onto the back
+                        break
+                    }
+                }
+                if (player.state === 'swim') {
+                    if (player.x <= 296) { // back on the near bank
+                        player.x = 294
+                        player.y = GROUND_Y
+                        player.onGround = true
+                        player.state = stroke ? 'run' : 'idle'
+                    } else if (player.x >= 504) { // the far bank
+                        player.x = 506
+                        player.y = GROUND_Y
+                        player.onGround = true
+                        player.state = stroke ? 'run' : 'idle'
+                    }
+                }
+            }
+
             // --- PLAYER MOVEMENT ---
             if (player.vineCooldown > 0) player.vineCooldown--
 
-            if (player.state !== 'swing') {
+            if (player.state !== 'swing' && player.state !== 'swim' && player.state !== 'ride') {
                 if (keys.ArrowLeft) player.vx = -PLAYER_SPEED
                 else if (keys.ArrowRight) player.vx = PLAYER_SPEED
                 else player.vx = 0
             }
 
-            // Jump (not allowed underground - must use ladder)
-            if (keys.Space && player.onGround && player.state !== 'climb' && player.y <= GROUND_Y) {
-                player.vy = JUMP_FORCE
+            // Jump (not allowed underground - must use ladder). #4915: the
+            // crossing's escapes — leap off a mount (even a sinking one) or
+            // hop clear of the water from a swim.
+            const inWater = player.state === 'swim' || player.state === 'ride'
+            if (keys.Space && player.state !== 'climb' &&
+                ((player.onGround && player.y <= GROUND_Y) || inWater)) {
+                player.vy = player.state === 'swim' ? JUMP_FORCE * 0.85 : JUMP_FORCE
                 player.onGround = false
+                player.rideOn = null
                 player.state = 'jump'
                 audioController.playTone(200, 0.1, 'square')
             }
 
             // Gravity
-            if (!player.onGround && player.state !== 'climb' && player.state !== 'swing') {
+            if (!player.onGround && player.state !== 'climb' && player.state !== 'swing' && player.state !== 'swim') {
                 player.vy += GRAVITY
             }
 
@@ -889,26 +1010,34 @@ const PitfallGame = () => {
 
             if (!player.onLadder && player.state !== 'climb') {
                 if (groundMissing) {
-                    // Check if standing on a croc head (closed mouth = platform)
-                    let onCrocHead = false
-                    let crocDeath = false
-                    if (roomType === 'croc_pit') {
+                    if (roomType === 'croc_pit' && player.state !== 'ride' &&
+                        player.state !== 'swim' && player.state !== 'dead') {
+                        // #4915 — the river replaces the cave fall: a surfaced croc
+                        // catches a falling player; anything else lands in water.
+                        // (Ride and swim states manage their own croc contact above.)
+                        let handled = false
                         for (const obj of activeObjects) {
-                            if (obj.type === 'croc' && Math.abs(player.x - obj.x) < 25) {
-                                if (Math.abs(player.y - GROUND_Y) < 15) {
-                                    if (obj.mouthOpen) { crocDeath = true; break }
-                                    else { onCrocHead = true }
+                            if (obj.type === 'croc' && Math.abs(player.x - obj.x) < 26 &&
+                                player.y >= GROUND_Y - 12 && player.vy >= 0) {
+                                if (obj.submerged) { killPlayer(100); handled = true; break } // a sunk back mid-air
+                                if (!obj.sinking) {
+                                    player.x = obj.x
+                                    player.y = GROUND_Y; player.vy = 0; player.onGround = true
+                                    player.state = 'ride'; player.rideOn = obj
+                                    audioController.playTone(240, 0.08, 'square')
+                                    handled = true
+                                    break
                                 }
                             }
                         }
-                    }
-
-                    if (crocDeath) {
-                        killPlayer(100)
-                    } else if (onCrocHead && player.vy >= 0 && player.y >= GROUND_Y - 10) {
-                        player.y = GROUND_Y; player.vy = 0; player.onGround = true
-                        player.state = player.vx !== 0 ? 'run' : 'idle'
-                    } else if (!onCrocHead && player.y >= GROUND_Y && player.onGround) {
+                        if (!handled && player.y >= GROUND_Y) {
+                            player.state = 'swim'
+                            player.rideOn = null
+                            player.vy = 0
+                            player.onGround = false
+                            audioController.playNoise(0.18, 0.25) // the splash of going in
+                        }
+                    } else if (player.y >= GROUND_Y && player.onGround) {
                         // Falling into pit — drop to underground
                         player.onGround = false
                         player.isFalling = true
@@ -1498,12 +1627,24 @@ const PitfallGame = () => {
                     const scorpFrame = Math.floor(gameTime / 8) % 2 === 0 ? 'scorpion' : 'scorpion_1'
                     drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.vx < 0)
                 }
-                // Croc heads — sprite-based
+                // Crocs — #4915: surfaced backs bob at the waterline, sink as
+                // the warning, then leave only ripple rings where they went down.
                 if (obj.type === 'croc') {
-                    if (obj.mouthOpen) {
-                        drawSprite(ctx, 'croc_open', obj.x - 27, GROUND_Y - 24, 3)
+                    if (obj.submerged) {
+                        const wob = (Math.floor(gameTime / 6) % 2) * 5
+                        ctx.strokeStyle = '#4A7CA8'
+                        ctx.lineWidth = 2
+                        ctx.beginPath()
+                        ctx.ellipse(obj.x, WATER_Y - 14, 20 + wob, 4, 0, 0, Math.PI * 2)
+                        ctx.stroke()
+                        ctx.beginPath()
+                        ctx.ellipse(obj.x, WATER_Y - 14, 34 + wob, 7, 0, 0, Math.PI * 2)
+                        ctx.stroke()
                     } else {
-                        drawSprite(ctx, 'croc_closed', obj.x - 27, GROUND_Y - 18, 3)
+                        const sink = obj.sinking
+                            ? Math.round(((obj.mouthTimer - CROC_SINKING) / (CROC_SUNK - CROC_SINKING)) * 16)
+                            : Math.round(Math.sin(gameTime * 0.08 + obj.spawnPhase) * 1.5)
+                        drawSprite(ctx, 'croc_closed', obj.x - 27, GROUND_Y - 18 + sink, 3)
                     }
                 }
                 if (obj.type === 'vine') {
@@ -1554,7 +1695,18 @@ const PitfallGame = () => {
                 if (player.state === 'climb') pSprite = 'harry_climb'
                 if (player.state === 'swing') pSprite = 'harry_swing'
 
-                drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
+                if (player.state === 'swim') {
+                    // chest above the blue field, arms stroking, wake each side
+                    const strokeFrame = Math.floor(gameTime / 7) % 2
+                    drawSprite(ctx, `harry_swim_${strokeFrame}`, player.x - 12, WATER_Y - 32, 3, flip)
+                    ctx.fillStyle = '#4A7CA8'
+                    ctx.fillRect(player.x - 33, WATER_Y - 26, 12, 3)
+                    ctx.fillRect(player.x + 21, WATER_Y - 26, 12, 3)
+                } else if (player.state === 'ride') {
+                    drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42, 3, false)
+                } else {
+                    drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
+                }
             }
 
             // --- UI ---
@@ -1695,6 +1847,9 @@ const PitfallGame = () => {
             x: Math.round(player.x),
             y: Math.round(player.y),
             pstate: player.state,
+            swimming: player.state === 'swim',
+            riding: player.state === 'ride',
+            crocPhases: activeObjects.filter(o => o.type === 'croc').map(o => o.mouthTimer),
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0].join('|')),
@@ -1733,6 +1888,26 @@ const PitfallGame = () => {
                 },
                 // DEV-only: pin the clock for the urgency-tint gate (render-only).
                 warpTime: (t) => { timeLeft = t; return timeLeft },
+                // DEV-only: stand Harry at the left edge of screen n (the river
+                // gates test the crossing law, not screens 1–2 platforming).
+                warpScreen: (n) => {
+                    loadScreen(n)
+                    player.x = 50; player.y = GROUND_Y
+                    player.vx = 0; player.vy = 0
+                    player.onGround = true; player.state = 'idle'
+                    player.vine = null; player.rideOn = null
+                    return currentScreen
+                },
+                // DEV-only: pin a croc's phase for the river gates (#4915) — the
+                // crossing law itself stays LFSR-clock deterministic.
+                setCrocPhase: (i, t) => {
+                    const c = activeObjects.filter(o => o.type === 'croc')[i]
+                    if (!c) return -1
+                    c.mouthTimer = t
+                    c.sinking = t >= CROC_SINKING && t < CROC_SUNK
+                    c.submerged = t >= CROC_SUNK
+                    return c.mouthTimer
+                },
             }
         }
 
