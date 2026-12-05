@@ -19,7 +19,7 @@ the park and every trick name are ours.
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
 | `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). |
-| `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. Pure Node+browser; `grindcamcheck` proves it. |
+| `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. `camBank(lean, mode)` is the L6 bank (#3941 slice 116) — the chase lens rolls into the carve off the sim's own `visCarve`. Pure Node+browser; `grindcamcheck` proves it. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay · attract preview tour — all resolved through `camrig.js`), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
 Run: `npm run grindcheck` (Node, no browser — includes the input-log replay
@@ -6666,5 +6666,55 @@ layer: game code, zero sim change.
 - **Honest gaps**: the deck itself keeps its wheels flat (only the group
   tips — truck geometry visible from the side cams is a stamp question, not a
   pose one); no lean in the air even on steered approaches (the gate is the
-  pose key, so a late-carve ollie un-leans over 100 ms — judged correct); the
-  camera does not bank (camrig owns its own law set).
+  pose key, so a late-carve ollie un-leans over 100 ms — judged correct); ~~the
+  camera does not bank (camrig owns its own law set)~~ — **Closed by #3941
+  slice 116:** the chase lens banks into the carve from the same `visCarve`
+  (see "The banked horizon" below); ground-gate inherited, so the air is still
+  level and a late-carve ollie un-rolls the camera with the rig.
+
+## The banked horizon — the chase lens tips into the turn (#3941 slice 116)
+
+Slice 115 leaned the rig onto its rails but left the horizon level, so a hard
+carve read at half the speed it should — the classics sell a carve twice (the rig
+tips AND the camera banks, Tony Hawk / SSX). Slice 116 closes slice 115's last
+named honest gap: the camera now rolls INTO the turn, sourced from the exact
+same quantity the rig leans with.
+
+- **The law** (`camBank(lean, mode)` in `camrig.js` — the camera's SOLE pose
+  home, so the single-source doctrine holds): the roll is `CAM_BANK_GAIN` 0.8 ×
+  the world-ticked `visCarve`, hard-clamped to `CAM_BANK_MAX` 0.16 rad (~9°) and
+  zeroed below `CAM_BANK_DEAD` — the horizon never corkscrews, and a parked or
+  straight board sits exactly level. Full rig lean (CARVE_LEAN 0.20) pays the
+  ceiling; mirror law: full left is the exact negative of full right.
+- **One source, no integrator** — the bank reads `visCarve`, the value slice 115
+  already stamps on the WORLD clock from the sim's own heading rate. No second
+  heading integrator exists, so RUN_V, `packIn`, both bot pins (19280/21940) and
+  the contract determinism are frozen by construction, and the bank rides the
+  ghost, replays, banked/shared lines and attract lines for free.
+- **Mode gate** — only the riding cams roll (chase/action/replay). The crane tour
+  and free-orbit own their framing → bank exactly 0 (proven live: a tour cam never
+  banks in attract).
+- **Air inherits the gate** — `visCarve` tips out off-ground (slice 115's
+  ground-gate), so the horizon eases level the moment the board leaves it; a
+  late-carve ollie un-rolls the camera with the rig. No separate air law needed.
+- **The wire** (index.jsx) — pure orientation: after the solid-body pass has
+  resolved the POSITION, the bank rotates `camera.up` about the forward axis
+  (`camera.up.copy(UPV).applyQuaternion(setFromAxisAngle(look−pos, bank))`) before
+  `lookAt(camLook)`. So L1–L5 (never-under, slide+rise, no snaps, rails solid,
+  eased pin) are untouched — the camera body moves exactly as before, it only
+  tilts. Both exposed states carry `bank` (×1000) so the browser drive sees the
+  roll, not just the eye.
+- **Sign convention** — pinned against the rendered chase view (slice-115 method):
+  a left carve rolls the horizon counter-clockwise (top leans into the turn),
+  verified on the page at peak bank. grindbankdrive enforces bank == clamp(0.8 ×
+  carve) same-sign every carving tick.
+- **Harness** — grindcamcheck +10 L6 laws (ceiling at full lean / clamp both ways
+  / exact mirror / monotone / clean-zero / mode-gate / ceiling-ties-to-CARVE_LEAN
+  / four single-source wire pins), mutants `bankzero` (roll muted) and `bankcap`
+  (clamp removed → corkscrew) both die red. New advisory browser drive
+  `npm run grindbankdrive` (7/7) proves the roll live and correct-signed on the
+  page: tour/orbit never bank, the steered chase banks into every turn by the law,
+  never past the cap, and the horizon returns exactly level on release — with a
+  peak-bank screenshot for the record. 7 checks; grindcamcheck stays green.
+  `grindcheck` ALL GREEN (slice-115 lean laws verbatim, both bot pins frozen),
+  `contractcheck` 873/873 (the new `bank` field is additive across the contract).
