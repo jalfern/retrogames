@@ -112,7 +112,7 @@ const PitfallGame = () => {
             h: 32,
             vx: 0,
             vy: 0,
-            state: 'idle', // idle, run, jump, climb, swing, swim, ride, dead
+            state: 'idle', // idle, run, jump, climb, swing, swim, ride, spin, stun, dead
             onGround: true,
             onLadder: false,
             vine: null,
@@ -120,6 +120,8 @@ const PitfallGame = () => {
             sinkT: 0, // #4943 — ticks spent sinking in deep water (>= DEEP_WIDTH)
             paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
             vineCooldown: 0,
+            spinT: 0, // #4985 — the late-release tumble's rotation clock
+            stunT: 0, // #4985 — ticks of dizziness left after a spin-out landing
             knockbackCooldown: 0,
             deathTimer: 0,
             deathFlash: false,
@@ -136,6 +138,18 @@ const PitfallGame = () => {
             score = score > amount ? score - amount : 0
             scoreFlash = 30
             if (scorePops.length < 8) scorePops.push({ x: px, y: py, text: `-${amount}`, t: 45 })
+        }
+
+        // #4985 — the spin-out's landing, both floors: a late vine release
+        // tumbles Harry into the ground; he stays down dizzy for half a
+        // second (~30 ticks), takes no input, then stands back up.
+        const spinLand = () => {
+            player.state = 'stun'
+            player.stunT = 30
+            player.spinT = 0
+            player.vx = 0
+            audioController.playNoise(0.16, 0.12) // the face-first thud
+            audioController.playTone(90, 0.14, 'square')
         }
 
         // #4964 item 4 — the near-miss invitation's light: a soft column behind
@@ -159,6 +173,8 @@ const PitfallGame = () => {
             // chain into a second unfair death).
             player.rideOn = null
             player.sinkT = 0 // #4943 — the next plunge starts fresh
+            player.spinT = 0 // #4985 — the death takes the tumble and the dizzy with it
+            player.stunT = 0
             if (roomType === 'croc_pit' || currentScreen === 0) { // #4930 — the cavern resets too
                 activeObjects.forEach(o => {
                     if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
@@ -784,10 +800,15 @@ const PitfallGame = () => {
             }
 
             // Vines — scene-based: always for tar (2), quicksand (3), shifting tar (6);
-            // conditional for crocs (4): only if bit 1 of objBits is set
+            // conditional for crocs (4): only if bit 1 of objBits is set.
+            // #4985 — the vine hangs to GRAB height: the tip bottoms out at
+            // y=360, inside the jump apex's reach (≈373), so the swing is a
+            // real route over the hazard and not canopy scenery. At the old
+            // 170 the tip never dropped below y=250 — 123px above the apex,
+            // outside the 60px grab box: canopy scenery you could never take.
             if (sceneBits === 2 || sceneBits === 3 || sceneBits === 6 ||
                 (sceneBits === 4 && (objBits & 0x02))) {
-                objects.push({ type: 'vine', x: 400, pivotX: 400, pivotY: 80, length: 170, angle: Math.PI / 4, vAngle: 0 })
+                objects.push({ type: 'vine', x: 400, pivotX: 400, pivotY: 80, length: 280, angle: Math.PI / 4, vAngle: 0 })
             }
 
             // Underground: rooms WITH ladders (0, 1) get a wall; rooms WITHOUT get a scorpion
@@ -1113,9 +1134,15 @@ const PitfallGame = () => {
                     }
                 }
 
-                // Release from vine past the pit
+                // Release from vine near the bottom of the arc, swinging east:
+                // the clean release throws Harry across the tar. #4985 — the
+                // old `angle < -0.2 && x > 450` could never be true at once
+                // (x IS the tip's x), and now that the vine is grabbable the
+                // reel would hang on it forever; the law's clean window is
+                // the bottom of the swing, so that's where the bot lets go.
                 if (player.state === 'swing' && player.vine) {
-                    if (player.vine.angle < -0.2 && player.x > 450) keys.Space = true
+                    const v = player.vine
+                    if (v.angle > -0.12 && v.angle < 0.06 && v.vAngle > 0.008) keys.Space = true
                 }
 
                 // #4915 — the attract crossing: stroke for the far bank, and hop
@@ -1290,7 +1317,19 @@ const PitfallGame = () => {
             // --- PLAYER MOVEMENT ---
             if (player.vineCooldown > 0) player.vineCooldown--
 
-            if (player.state !== 'swing' && player.state !== 'swim' && player.state !== 'ride') {
+            // #4985 — the spin-out's two clocks: the tumble counts its
+            // rotation, the stun counts its dizziness; when the dizzy runs
+            // out Harry stands back up with a small come-down chirp.
+            if (player.state === 'spin') player.spinT++
+            if (player.state === 'stun' && --player.stunT <= 0) {
+                player.state = 'idle'
+                audioController.playSweep(300, 620, 0.1, 'sine', 0.05)
+            }
+
+            // #4985 — a spin-out has no steering (the arc it was flung on
+            // is the arc it lands on), and a dizzy Harry takes no input.
+            if (player.state !== 'swing' && player.state !== 'swim' && player.state !== 'ride' &&
+                player.state !== 'spin' && player.state !== 'stun') {
                 if (keys.ArrowLeft) player.vx = -PLAYER_SPEED
                 else if (keys.ArrowRight) player.vx = PLAYER_SPEED
                 else player.vx = 0
@@ -1301,6 +1340,7 @@ const PitfallGame = () => {
             // hop clear of the water from a swim.
             const inWater = player.state === 'swim' || player.state === 'ride'
             if (keys.Space && player.state !== 'climb' &&
+                player.state !== 'spin' && player.state !== 'stun' && // #4985 — not mid-tumble, not mid-dizzy
                 ((player.onGround && player.y <= GROUND_Y) || inWater)) {
                 const wasRide = player.state === 'ride'
                 player.vy = player.state === 'swim' ? JUMP_FORCE * 0.85 : JUMP_FORCE
@@ -1401,7 +1441,10 @@ const PitfallGame = () => {
                     // Normal surface ground
                     if (player.y > GROUND_Y && player.y < UNDERGROUND_Y - 10 && player.vy >= 0) {
                         player.y = GROUND_Y; player.vy = 0; player.onGround = true
-                        player.state = player.vx !== 0 ? 'run' : 'idle'
+                        // #4985 — a spin-out lands on its face; everything
+                        // else lands into run or idle as before.
+                        if (player.state === 'spin') spinLand()
+                        else player.state = player.vx !== 0 ? 'run' : 'idle'
                     }
                 }
 
@@ -1413,7 +1456,8 @@ const PitfallGame = () => {
                     player.x > CAVE_POOL.left && player.x < CAVE_POOL.right
                 if (!overCavePool && player.y > UNDERGROUND_Y && player.vy >= 0) {
                     player.y = UNDERGROUND_Y; player.vy = 0; player.onGround = true
-                    player.state = player.vx !== 0 ? 'run' : 'idle'
+                    if (player.state === 'spin') spinLand() // #4985 — the cave floor takes the tumble too
+                    else player.state = player.vx !== 0 ? 'run' : 'idle'
                     player.isFalling = false
                 }
                 if (overCavePool && player.state !== 'ride' && player.state !== 'swim' &&
@@ -1678,8 +1722,19 @@ const PitfallGame = () => {
 
                 // Release vine with Down or Space (like original: joystick down to release)
                 if (keys.ArrowDown || keys.Space) {
-                    player.state = 'jump'
-                    player.vx = player.vine.vAngle * 150
+                    const v = player.vine
+                    // #4985 — the release-timing law (the original's late-release
+                    // spin): let go near the bottom of the arc and the swing
+                    // carries you; let go PAST it — the vine now pulling back
+                    // against your travel — and the grip slips. Late = the tip
+                    // is more than ~0.2 rad past the pivot's vertical, on the
+                    // side Harry is still travelling toward (at the swing's
+                    // apex the direction falls back to the side he's on).
+                    const dir = Math.sign(v.vAngle) || Math.sign(v.angle) || 1
+                    const late = Math.sin(v.angle) * dir > 0.19
+                    player.state = late ? 'spin' : 'jump'
+                    player.spinT = 0
+                    player.vx = v.vAngle * 150
                     if (player.vx > 0 && player.vx < 4) player.vx = 4
                     if (player.vx < 0 && player.vx > -4) player.vx = -4
                     if (player.vx > 8) player.vx = 8
@@ -1687,7 +1742,13 @@ const PitfallGame = () => {
                     player.vy = -6
                     player.vine = null
                     player.vineCooldown = 45
-                    audioController.playTone(200, 0.1, 'square')
+                    if (late) {
+                        // the slip: a falling whistle as the grip lets go
+                        audioController.playSweep(680, 140, 0.3, 'sawtooth', 0.1)
+                        audioController.playNoise(0.08, 0.2)
+                    } else {
+                        audioController.playTone(200, 0.1, 'square')
+                    }
                 }
             }
 
@@ -2345,6 +2406,25 @@ const PitfallGame = () => {
                     const sq = player.rideOn && player.rideOn.squash > 0 ? player.rideOn.squash / 10 : 0
                     const dip = Math.round(3 * sq * sq)
                     drawSprite(ctx, 'harry_ride', player.x - 12, player.y - 42 + dip, 3, false)
+                } else if (player.state === 'spin') {
+                    // #4985 — the spin-out: the late grip whip. Harry tumbles
+                    // end over end — the jump pose rotating about his middle,
+                    // ~2.5 turns across the fall (0.45 rad/tick).
+                    ctx.save()
+                    ctx.translate(player.x, player.y - 30)
+                    ctx.rotate(player.spinT * 0.45)
+                    drawSprite(ctx, 'harry_jump', -12, -30, 3, false)
+                    ctx.restore()
+                } else if (player.state === 'stun') {
+                    // #4985 — dizzy: a slow wobble on the feet and three
+                    // sparks in orbit above the head until the count runs out.
+                    const wob = Math.sin(gameTime * 0.45) * 3
+                    drawSprite(ctx, 'harry_idle', player.x - 12 + wob, player.y - 60, 3, false)
+                    ctx.fillStyle = '#F8D820'
+                    for (let i = 0; i < 3; i++) {
+                        const a = gameTime * 0.22 + i * (Math.PI * 2 / 3)
+                        ctx.fillRect(player.x + Math.cos(a) * 15 - 2, player.y - 68 + Math.sin(a) * 5 - 2, 4, 4)
+                    }
                 } else {
                     drawSprite(ctx, pSprite, player.x - 12, player.y - 60, 3, flip)
                 }
@@ -2550,6 +2630,16 @@ const PitfallGame = () => {
             crocScales: activeObjects.filter(o => o.type === 'croc').map(o => o.scale),
             crocSquash: activeObjects.filter(o => o.type === 'croc').map(o => o.squash | 0),
             paddling: player.paddleT > 0,
+            // #4985 — the swing's live pendulum, read off the vine OBJECT (not
+            // the player's grip), so gates can time both the jump that grabs
+            // and the release that lets go against the law's phases.
+            vineAngle: (() => { const o = activeObjects.find(o => o.type === 'vine'); return o ? o.angle : null })(),
+            vineVAngle: (() => { const o = activeObjects.find(o => o.type === 'vine'); return o ? o.vAngle : null })(),
+            // #4985 — the tar's swell, so a gate can stand under the vine in
+            // the safe half of the cycle instead of dying mid-test.
+            tarPhase: tarPitPhase,
+            spinT: player.spinT, // #4985 — the tumble's rotation clock
+            stunT: player.stunT, // #4985 — the dizziness count left
             // #4921 — this screen's river, so gates can test the layout law
             // instead of hardcoding the old uniform 200px pool. #4930 — in the
             // cavern the pool is the cave trench, and `route` says which ladder

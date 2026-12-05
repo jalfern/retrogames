@@ -189,7 +189,8 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
 - The underground is a 3-screen shortcut, not the original's cave map with its
   own ledges and the quick-climb ladder.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
-  tighter and its late-release spin (stun) is not modelled.
+  tighter. The late-release law is modelled (#4985): let go past the bottom of
+  the arc and Harry slips — a ballistic spin, then a half-second stun on landing.
 - Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
   the 2600's actual cues.
 - Lives end the run at 0 with no extra-life screens; the original kept the
