@@ -321,7 +321,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             window.__pitfallTest.warpScreen(i)
             const s = window.__game.state()
             if (s.room === 'croc_pit' && s.pool) {
-                rows.push({ i, width: s.pool.width, left: s.pool.left, right: s.pool.right, xs: s.crocXs, phases: s.crocPhases })
+                rows.push({ i, width: s.pool.width, left: s.pool.left, right: s.pool.right, xs: s.crocXs, phases: s.crocPhases, variants: s.crocVariants, scales: s.crocScales })
             }
         }
         window.__game.reset(0)
@@ -345,6 +345,44 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check('the shelf really varies: widths span 160..320 and gangs span 1..7',
             widths.has(160) && widths.has(320) && counts.has(1) && counts.has(7),
             `widths=${[...widths].sort((a, b) => a - b)} counts=${[...counts].sort((a, b) => a - b)}`)
+        // #4927 — identity law: the scale follows the river's width (big slow
+        // backs on the wide ones), and a gang of 3+ never repeats one silhouette.
+        let idBad = null
+        for (const row of shelf) {
+            const wantScale = row.width >= 280 ? 4 : 3
+            if (row.scales.some(sc => sc !== wantScale)) idBad = idBad || `scale@${row.i}`
+            if (row.xs.length >= 3 && new Set(row.variants).size < 2) idBad = idBad || `flat@${row.i}`
+        }
+        r.check('#4927 the gang reads as individuals: scale follows width, gangs >= 3 rotate silhouettes', !idBad, idBad || '')
+    }
+
+    // #4927 — weight and escape: boarding squashes the back (and decays), and
+    // hopping a mount paddles off (and decays).
+    {
+        const weight = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            let target = -1
+            for (let i = 0; i < 255; i++) {
+                T.warpScreen(i)
+                if (g.state().room === 'croc_pit') { target = i; break }
+            }
+            T.warpScreen(target)
+            T.setCrocPhase(0, 20) // croc0 up and waiting
+            let s = g.state(), boarded = null
+            for (let i = 0; i < 200 && !boarded; i++) { g.step({ right: true }); s = g.state(); if (s.riding) boarded = s }
+            const squashAtBoard = !!boarded && boarded.crocSquash.some(q => q > 0)
+            for (let i = 0; i < 14; i++) g.step({})
+            const squashGone = g.state().crocSquash.every(q => q === 0)
+            g.step({ a: true })
+            const hop = g.state()
+            const paddled = hop.paddling && hop.pstate === 'jump'
+            for (let i = 0; i < 20; i++) g.step({})
+            const paddleGone = !g.state().paddling
+            window.__game.reset(0)
+            return { target, squashAtBoard, squashGone, paddled, paddleGone }
+        })
+        r.check('#4927 boarding squashes the back and the squash decays', weight.squashAtBoard && weight.squashGone, JSON.stringify(weight))
+        r.check('#4927 hopping a mount paddles off and the strokes decay', weight.paddled && weight.paddleGone, JSON.stringify(weight))
     }
 
     // #4921 — same screen, same river: the layout is hash-fixed, not rolled.
