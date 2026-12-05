@@ -1130,17 +1130,25 @@ const PitfallGame = () => {
             } else if (player.state === 'swim') {
                 const w = riverWater()
                 const stroke = keys.ArrowLeft ? -SWIM_SPEED : keys.ArrowRight ? SWIM_SPEED : 0
-                player.x += stroke + CURRENT_DRIFT
-                player.y = w.deep
-                player.vx = stroke
+                // #4943 honesty fix (found by the deep law): the old block
+                // added stroke + current to x AND set vx for the velocity
+                // integrator — two applications. The river ran at ~5.3px/t,
+                // faster than a run, and the README's 2.5 + 0.35 was a lie.
+                // One application now (the integrator owns x); the verdicts
+                // below read the PROSPECTIVE position nx — the tick's earned
+                // spot — exactly what the old double-add's checks saw.
+                player.vx = stroke + CURRENT_DRIFT
                 player.vy = 0
+                player.y = w.deep
                 player.onGround = false
+                const nx = player.x + player.vx
                 // #4921 mercy law (river.js): crowded gangs overlap their reach
                 // zones — mount the nearest surfaced back, drown only when none
                 // is up. Same function the harness audits.
-                const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), player.x)
+                const verdict = pickMount(activeObjects.filter(o => o.type === 'croc'), nx)
                 if (verdict.mount) { // a surfaced back is a handhold
                     player.x = verdict.mount.x
+                    player.vx = 0 // the back holds: no drift under the haul-out
                     player.y = w.bank
                     player.state = 'ride'
                     player.rideOn = verdict.mount
@@ -1152,26 +1160,26 @@ const PitfallGame = () => {
                     killPlayer(100) // pulled down beside a sunk croc
                 }
                 if (player.state === 'swim') {
-                    if (player.x <= w.left - 4) { // back on the near bank
+                    // #4943 — release thresholds sit ON the bank edges (the hole
+                    // is open for left < x < right): the old -4/+4 inset let the
+                    // ground collision take a swimmer out 4px early, still
+                    // carrying a live sink count. The swim block owns leaving the
+                    // water, and clears the count.
+                    if (nx <= w.left) { // back on the near bank
                         player.x = w.left - 6
+                        player.vx = 0
                         player.y = w.bank
                         player.onGround = true
                         player.sinkT = 0 // #4943 — the bank holds: retreat is always alive
                         player.state = stroke ? 'run' : 'idle'
-                    } else if (player.x >= w.right + 4) { // the far bank
+                    } else if (nx >= w.right) { // the far bank
                         player.x = w.right + 6
+                        player.vx = 0
                         player.y = w.bank
                         player.onGround = true
                         player.sinkT = 0 // #4943 — banked it
                         player.state = stroke ? 'run' : 'idle'
                     } else if (w.deepWater) {
-                        // #4943 — the wide rivers run deep: the water does not
-                        // carry you. Without a back the feet slide under and the
-                        // surface closes over the head — one second is all the
-                        // river gives before it takes the life. A surfaced back
-                        // still catches a sinking swimmer (mercy runs above), and
-                        // either bank still releases, so retreat is free and the
-                        // crossing east must be ridden.
                         player.sinkT++
                         player.y = w.bank + (player.sinkT / SINK_TICKS) * (w.deep - w.bank)
                         if (player.sinkT === SINK_TICKS - 20) audioController.playFilteredNoise(0.35, 0.08, 200, 0.05) // the surface closes over
