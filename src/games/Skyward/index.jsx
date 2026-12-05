@@ -87,6 +87,18 @@ const SkywardGame = () => {
 [data-h=tell]{position:absolute;left:50%;top:92px;transform:translateX(-50%);font-size:13px;letter-spacing:.26em;color:#ff9d4d;opacity:0;transition:opacity .3s;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 [data-h=hint]{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);font-size:11px;letter-spacing:.18em;color:#cfe6ff;opacity:.9;text-align:center}
 [data-h=pilots]{position:absolute;right:34px;top:14px;letter-spacing:.14em;font-size:11px;text-align:right;color:#cfe6ff;display:none}
+/* #4910 item 1 — at ≥1200px the cabinet side rails (124px each, GameChrome)
+   opaque-fill both corners; the default 90/34px readouts sit UNDER them and
+   read as clipped fragments. Push the four corner readouts past the rails
+   (same inward offset the ARCADE/FEEDBACK pills use) while phone queries
+   stay as-is. */
+@media (min-width: 1200px){
+  [data-h=speed]{left:134px}
+  [data-h=alt]{left:134px}
+  [data-h=score]{right:134px}
+  [data-h=chips]{right:134px}
+  [data-h=pilots]{right:134px}
+}
 @media (max-width: 480px){
   /* everything the HUD shows lives in the left column BELOW the corner
      chrome (ARCADE + FEEDBACK reach ~y70); the mute icon owns the top-right
