@@ -301,42 +301,177 @@ const sunHaloTex = () => texFrom(128, 128, (x, w) => {
     x.fillStyle = g; x.fillRect(0, 0, w, w)
 })
 
-function buildBiplane(faction) {
+// Lighten/darken a hex colour by d (canvas + THREE both take '#rrggbb').
+const shadeHex = (hex, d) => {
+    const s = typeof hex === 'string' ? hex : `#${hex.toString(16).padStart(6, '0')}`
+    const n = parseInt(s.slice(1), 16)
+    const c = (v) => Math.max(0, Math.min(255, v + d)).toString(16).padStart(2, '0')
+    return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`
+}
+
+// Doped-fabric wing/tail skin (docs/ART.md MODERN: no flat fills on the
+// airframe). Canvas top = trailing edge, bottom = leading edge (the +y face
+// of a BoxGeometry maps v=1 to -z). Chordwise light (LE catches the sun),
+// spanwise tip shading, one sheen band, rib lines running spanwise with a
+// lit ridge under each, an aileron hinge seam near the TE, wrinkle stipple.
+// marks: 'roundel' = the scout's original insignia per wing half; 'bands' =
+// charcoal tip bands + LE pinstripe on the bandits; 'none' = tail fabric.
+const fabricTex = (faction, keep, { w = 512, h = 128, ribs = 5, marks = 'roundel' } = {}) => {
+    const base = faction === 0 ? '#9c8a54' : '#6e7161'
+    return keep(texFrom(w, h, (x) => {
+        const g = x.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0, shadeHex(base, -20))
+        g.addColorStop(0.55, base)
+        g.addColorStop(1, shadeHex(base, 16))
+        x.fillStyle = g; x.fillRect(0, 0, w, h)
+        const sg = x.createLinearGradient(0, 0, w, 0)
+        sg.addColorStop(0, 'rgba(18,14,8,0.22)')
+        sg.addColorStop(0.16, 'rgba(18,14,8,0)')
+        sg.addColorStop(0.84, 'rgba(18,14,8,0)')
+        sg.addColorStop(1, 'rgba(18,14,8,0.22)')
+        x.fillStyle = sg; x.fillRect(0, 0, w, h)
+        const sh = x.createLinearGradient(0, h * 0.30, 0, h * 0.66)
+        sh.addColorStop(0, 'rgba(255,250,225,0)')
+        sh.addColorStop(0.5, 'rgba(255,250,225,0.13)')
+        sh.addColorStop(1, 'rgba(255,250,225,0)')
+        x.fillStyle = sh; x.fillRect(0, 0, w, h)
+        x.lineWidth = 1.4
+        for (let i = 1; i <= ribs; i++) {
+            const y = (h * i) / (ribs + 1)
+            x.strokeStyle = 'rgba(28,22,12,0.38)'
+            x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke()
+            x.strokeStyle = 'rgba(255,246,214,0.14)'
+            x.beginPath(); x.moveTo(0, y + 1.6); x.lineTo(w, y + 1.6); x.stroke()
+        }
+        x.strokeStyle = 'rgba(28,22,12,0.34)'; x.lineWidth = 2
+        x.beginPath(); x.moveTo(0, h * 0.2); x.lineTo(w, h * 0.2); x.stroke()
+        if (marks === 'roundel') {
+            // Big enough to survive mip minification at chase-cam distance:
+            // dark outline, saturated red ring, thin ivory, red boss.
+            const R = h * 0.42
+            for (const cx of [w * 0.25, w * 0.75]) {
+                x.beginPath(); x.arc(cx, h * 0.5, R, 0, 7); x.fillStyle = 'rgba(22,16,9,0.6)'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.94, 0, 7); x.fillStyle = '#a03126'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.58, 0, 7); x.fillStyle = '#e9e2ca'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.32, 0, 7); x.fillStyle = '#a03126'; x.fill()
+            }
+        } else if (marks === 'bands') {
+            x.fillStyle = 'rgba(26,26,24,0.82)'
+            x.fillRect(0, 0, w * 0.085, h)
+            x.fillRect(w * 0.915, 0, w * 0.085, h)
+            x.fillStyle = 'rgba(20,20,18,0.5)'
+            x.fillRect(0, h - 5, w, 3)
+        }
+        for (let i = 0; i < 320; i++) {
+            const px = groundRand(i, 131 + faction) * w, py = groundRand(i, 149 + faction) * h
+            const light = groundRand(i, 163) > 0.5
+            x.fillStyle = light ? 'rgba(255,248,220,0.10)' : 'rgba(24,18,10,0.12)'
+            x.fillRect(px, py, 1 + groundRand(i, 173), 1)
+        }
+    }))
+}
+
+// Fuselage side skin: shoulder light, belly dark, one sheen band, four frame
+// lines with rivet dots. Canvas left = nose on the +x face (mirrored on -x;
+// the frames read symmetric either way).
+const fuselageTex = (faction, keep) => {
+    const base = faction === 0 ? '#b8a06a' : '#7a7d6b'
+    return keep(texFrom(256, 96, (x, w, h) => {
+        const g = x.createLinearGradient(0, 0, 0, h)
+        g.addColorStop(0, shadeHex(base, 18))
+        g.addColorStop(0.55, base)
+        g.addColorStop(1, shadeHex(base, -30))
+        x.fillStyle = g; x.fillRect(0, 0, w, h)
+        const sh = x.createLinearGradient(0, h * 0.16, 0, h * 0.44)
+        sh.addColorStop(0, 'rgba(255,250,225,0)')
+        sh.addColorStop(0.5, 'rgba(255,250,225,0.12)')
+        sh.addColorStop(1, 'rgba(255,250,225,0)')
+        x.fillStyle = sh; x.fillRect(0, 0, w, h)
+        for (const u of [0.22, 0.42, 0.62, 0.82]) {
+            const px = w * u
+            x.strokeStyle = 'rgba(28,22,12,0.32)'; x.lineWidth = 1.3
+            x.beginPath(); x.moveTo(px, 0); x.lineTo(px, h); x.stroke()
+            x.fillStyle = 'rgba(28,22,12,0.35)'
+            for (let i = 1; i < 6; i++) x.fillRect(px - 1, (h * i) / 6, 2, 2)
+        }
+        for (let i = 0; i < 140; i++) {
+            const px = groundRand(i, 181 + faction) * w, py = groundRand(i, 197 + faction) * h
+            x.fillStyle = groundRand(i, 211) > 0.5 ? 'rgba(255,248,220,0.08)' : 'rgba(24,18,10,0.10)'
+            x.fillRect(px, py, 1, 1)
+        }
+    }))
+}
+
+function buildBiplane(faction, keep) {
     const g = new THREE.Group()
     const body = faction === 0 ? 0xb8a06a : 0x7a7d6b
     const trim = faction === 0 ? 0xa03126 : 0x2b2b2b
     const wood = 0x6b4a26
-    const mat = (c) => new THREE.MeshLambertMaterial({ color: c })
-    const fus = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 3.4), mat(body))
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.7), mat(0x3a3a3a))
+    const wingCol = faction === 0 ? 0x9c8a54 : 0x6e7161
+    // Phong, not Lambert: the airframe must take the key light's specular the
+    // way sky and ground do (docs/ART.md MODERN).
+    const mat = (c, o = {}) => new THREE.MeshPhongMaterial({
+        color: c, shininess: o.shin ?? 12, specular: o.spec ?? 0x14120c,
+        ...(o.map ? { map: o.map } : null), ...(o.extra || null),
+    })
+    const wingSkin = fabricTex(faction, keep, { w: 512, h: 128, ribs: 5, marks: faction === 0 ? 'roundel' : 'bands' })
+    const tailSkin = fabricTex(faction, keep, { w: 256, h: 96, ribs: 3, marks: 'none' })
+    const fusSkin = fuselageTex(faction, keep)
+    const wingTop = mat(0xffffff, { map: wingSkin, shin: 30, spec: 0x2e2a1c })
+    const wingSide = mat(wingCol, { shin: 18 })
+    const wingBot = mat(shadeHex(wingCol, -36), { shin: 8 })
+    const fusSide = mat(0xffffff, { map: fusSkin, shin: 22, spec: 0x26221a })
+    const fus = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 3.4), [
+        fusSide, fusSide, mat(shadeHex(body, 12), { shin: 16 }), mat(shadeHex(body, -32), { shin: 8 }),
+        mat(shadeHex(body, -6)), mat(shadeHex(body, -6)),
+    ])
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a }))
     nose.position.set(0, 0.05, 1.9)
-    const cock = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.6), mat(0x2a2018))
-    cock.position.set(0, 0.36, -0.2)
+    // Cockpit: coaming, glass canopy, windscreen, pilot helmet — no more black
+    // lump on the spine.
+    const coaming = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.66), mat(shadeHex(body, -40), { shin: 10 }))
+    coaming.position.set(0, 0.34, -0.2)
+    const glass = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        mat(0xa8c4d4, { shin: 110, spec: 0xd8ecf4, extra: { transparent: true, opacity: 0.5 } }),
+    )
+    glass.scale.set(1.05, 0.8, 1.6)
+    glass.position.set(0, 0.4, -0.2)
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.2), mat(0xcfe0ea, { shin: 90, spec: 0xe8f4fa }))
+    screen.rotation.x = -0.55
+    screen.position.set(0, 0.44, 0.14)
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat(0x4a3220, { shin: 20 }))
+    helmet.position.set(0, 0.42, -0.26)
     const wing = (y, s) => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(8 * s, 0.14, 1.55 * s), mat(faction === 0 ? 0x9c8a54 : 0x6e7161))
+        const w = new THREE.Mesh(new THREE.BoxGeometry(8 * s, 0.14, 1.55 * s),
+            [wingSide, wingSide, wingTop, wingBot, wingSide, wingSide])
         w.position.set(0, y, 0.2)
         return w
     }
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.8), mat(faction === 0 ? 0x9c8a54 : 0x6e7161))
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.8),
+        [wingSide, wingSide, mat(0xffffff, { map: tailSkin, shin: 26, spec: 0x2a2618 }), wingBot, wingSide, wingSide])
     tail.position.set(0, 0, -1.7)
-    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.8), mat(trim))
+    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.8), mat(trim, { shin: 20 }))
     rudder.position.set(0, 0.3, -1.7)
-    const stab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.7), mat(0x3a3a3a))
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.7), mat(0x3a3a3a, { shin: 30 }))
     stab.position.set(0, 0.1, 1.75)
     const prop = new THREE.Group()
     for (const sgn of [1, -1]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.06), mat(wood))
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.06), mat(wood, { shin: 22, spec: 0x241a0e }))
         b.rotation.z = sgn * Math.PI / 2
         prop.add(b)
     }
     prop.position.set(0, 0.05, 2.35)
-    g.add(fus, nose, cock, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, stab, prop)
+    const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 12), mat(trim, { shin: 40, spec: 0x505050 }))
+    spinner.rotation.x = Math.PI / 2
+    spinner.position.set(0, 0.05, 2.42)
+    g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, stab, prop, spinner)
     for (const sx of [2.6, -2.6]) {
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.08), mat(wood))
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.08), mat(wood, { shin: 14 }))
         strut.position.set(sx, 0.35, 0.2)
         g.add(strut)
     }
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.3), mat(trim))
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.3), mat(trim, { shin: 24 }))
     band.position.set(0, 0.02, -1.1)
     g.add(band)
     g.userData.prop = prop
@@ -419,8 +554,8 @@ const DogfightGame = () => {
             scene.add(s); clouds.push(s)
         }
 
-        const scout = buildBiplane(0)
-        const bandits = [buildBiplane(1), buildBiplane(1), buildBiplane(1)]
+        const scout = buildBiplane(0, keep)
+        const bandits = [buildBiplane(1, keep), buildBiplane(1, keep), buildBiplane(1, keep)]
         scene.add(scout, ...bandits)
 
         // heat lives in the world, not just on the tape: the breech glows as
