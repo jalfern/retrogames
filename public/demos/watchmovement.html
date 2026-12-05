@@ -13,6 +13,12 @@
   .hint { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); color:#8494a6; font-size:11px;
           letter-spacing:.07em; pointer-events:none; text-shadow:0 1px 2px #000; z-index:5; white-space:nowrap;
           opacity:1; transition:opacity 1.2s; max-width:96vw; overflow:hidden; text-overflow:ellipsis; }
+  /* portrait phones: the credits/feedback pills own the right edge, so the hint
+     wraps at the left instead of being truncated under them */
+  @media (max-width:700px) {
+    .hint { left:12px; transform:none; bottom:12px; max-width:calc(100vw - 168px);
+            white-space:normal; line-height:1.7; overflow:visible; text-overflow:clip; }
+  }
   .lbl { position:fixed; color:#ecdcb4; font-size:10px; letter-spacing:.14em; pointer-events:none;
          text-shadow:0 1px 3px #000, 0 0 8px #000; z-index:4; opacity:0; white-space:nowrap; }
   .lbl::before { content:""; display:inline-block; width:5px; height:5px; border-radius:50%;
@@ -105,10 +111,12 @@ vec2 surface(vec3 w, vec3 n){
   }
   if (uMat == 2) {                       /* gilt bridges: Geneva stripes */
     float s = w.x * 0.82 + w.y * 0.57;
-    float band = sin(s * 6.5) * 0.5 + 0.5;
-    band = smoothstep(0.18, 0.82, band);
-    float edge = smoothstep(0.9, 1.0, abs(sin(s * 6.5)));
-    return vec2(0.90 + 0.13 * band, 0.75 + 0.55 * band) ;
+    float band = sin(s * 8.0) * 0.5 + 0.5;
+    band = smoothstep(0.12, 0.88, band);
+    /* fine brushed grooves inside each band, per-band phase jitter */
+    float cell = floor(s * 8.0 / 6.28318);
+    float br = sin(s * 62.0 + hash(vec2(cell, 7.0)) * 6.283) * 0.5 + 0.5;
+    return vec2(0.76 + 0.26 * band + 0.06 * br, 0.50 + 0.95 * band + 0.25 * br);
   }
   if (uMat == 3) {                       /* fine-grained steel */
     float g = hash3(floor(w * 110.0));
@@ -116,7 +124,7 @@ vec2 surface(vec3 w, vec3 n){
   }
   if (uMat == 4) {                       /* ruby: deep red with inner fire */
     float fr = pow(1.0 - abs(dot(n, normalize(uCam - w))), 2.0);
-    return vec2(0.72 + 0.5 * fr, 1.3);
+    return vec2(0.58 + 0.55 * fr, 1.4);
   }
   if (uMat == 5) {                       /* blued steel: polished deep blue */
     float g = hash3(floor(w * 140.0));
@@ -153,18 +161,23 @@ void main(){
   float spec = pow(max(dot(N, H), 0.0), uShin) * uSpec * sm.y;
 
   /* studio rig: warm key (shadowed), cool hemisphere fill, soft rim */
-  vec3 key = vec3(1.00, 0.96, 0.88) * (0.10 + 0.70 * ndl * sh);
+  vec3 key = vec3(1.00, 0.96, 0.88) * (0.07 + 0.90 * ndl * sh);
   float hemi = 0.5 + 0.5 * N.y;
   vec3 fill = mix(vec3(0.10, 0.11, 0.14), vec3(0.30, 0.33, 0.38), hemi);
   vec3 L2 = normalize(vec3(-0.55, 0.18, -0.80));
   float rim = pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.5;
   float fr = pow(1.0 - max(dot(N, V), 0.0), 3.5);
+  /* broad softbox sheen: a second wide lobe so metal reads polished as it turns */
+  float spec2 = pow(max(dot(N, H), 0.0), 10.0) * uSpec * 0.22 * sm.y;
+  /* fake studio reflection: cool sky above, warm bench below, fresnel-weighted */
+  vec3 refl = mix(vec3(0.30, 0.24, 0.16), vec3(0.75, 0.82, 0.95), 0.5 + 0.5 * N.y);
 
-  vec3 col = base * key + base * fill * 0.55
+  vec3 col = base * key + base * fill * 0.38
            + vec3(1.0, 0.98, 0.94) * spec * (0.35 + 0.65 * sh)
+           + vec3(1.0, 0.99, 0.96) * spec2 * (0.30 + 0.70 * sh)
            + vec3(0.62, 0.72, 0.95) * rim * (0.3 + 0.7 * sh)
-           + base * fr * 0.30 * (0.4 + uSpec);
-  if (uMat == 4) col += uColor * (0.30 + 0.25 * ndl);   /* ruby inner fire */
+           + refl * fr * (0.10 + 0.16 * uSpec);
+  if (uMat == 4) col += uColor * (0.45 + 0.35 * ndl) + vec3(1.0, 0.35, 0.25) * fr * 0.5;   /* ruby inner fire */
 
   /* filmic-ish tone map + gamma */
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
@@ -572,13 +585,13 @@ const MESH_INFO = [
 /* ============================== materials ================================= */
 const MAT = {
   plate:  { color: [0.56, 0.59, 0.63], spec: 0.50, shin: 30,  mat: 1 },
-  brass:  { color: [0.74, 0.53, 0.19], spec: 0.85, shin: 55,  mat: 0 },
-  bridge: { color: [0.72, 0.51, 0.17], spec: 0.80, shin: 60,  mat: 2 },
+  brass:  { color: [0.74, 0.53, 0.19], spec: 1.00, shin: 80,  mat: 0 },
+  bridge: { color: [0.72, 0.51, 0.17], spec: 1.05, shin: 85,  mat: 2 },
   steel:  { color: [0.58, 0.61, 0.65], spec: 1.00, shin: 90,  mat: 3 },
   spring: { color: [0.30, 0.32, 0.36], spec: 0.85, shin: 75,  mat: 0 },
   blued:  { color: [0.10, 0.22, 0.52], spec: 1.15, shin: 110, mat: 5 },
-  ruby:   { color: [0.78, 0.16, 0.26], spec: 1.25, shin: 150, mat: 4 },
-  gold:   { color: [0.80, 0.58, 0.20], spec: 0.90, shin: 70,  mat: 0 },
+  ruby:   { color: [0.60, 0.05, 0.10], spec: 1.25, shin: 150, mat: 4 },
+  gold:   { color: [0.80, 0.58, 0.20], spec: 1.05, shin: 90,  mat: 0 },
   dark:   { color: [0.09, 0.10, 0.11], spec: 0.30, shin: 20,  mat: 0 },
 };
 
@@ -926,8 +939,12 @@ function updateCamera(dt, e) {
   cam.pitch += (cam.tPitch - cam.pitch) * k;
   cam.dist += (cam.tDist - cam.dist) * k;
   const asp = cv.width / Math.max(1, cv.height);
-  const fit = clamp(0.95 / asp, 1, 2.6);             /* portrait: back off, movement fills frame */
-  const dist = cam.dist * fit + 2.6 * e;
+  const fit = clamp(0.95 / asp, 1, 2.6);
+  /* portrait phones carry black bands top+bottom if we only back off, so crop
+     like a macro photo instead: the movement's width overflows a little and the
+     tall frame fills (brief: "portrait phone first; no blank areas") */
+  const crop = asp < 0.8 ? clamp(asp / 0.8, 0.62, 1) : 1;
+  const dist = cam.dist * fit * crop + 2.6 * e;
   /* zooming in drifts the target toward the escapement */
   const focus = clamp((7.0 - cam.dist) / 3.5, 0, 1) * 0.9;
   const ex = (L.escape[0] + L.fork[0]) / 2, ey = -2.189;
