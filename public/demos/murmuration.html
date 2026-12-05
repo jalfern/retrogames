@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>MURMURATION — a flock of starlings over a winter marsh</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #14121c; overflow: hidden; }
+  #c { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/* MURMURATION (#4854) — a flock of starlings over a winter marsh at dusk,
+ * painted as a Japanese woodblock evening scene (Hiroshige bokashi skies,
+ * layered ink marsh). Raw Canvas 2D, self-contained, zero libraries, zero
+ * assets. The flock is a topological boid system (~7 nearest neighbours per
+ * bird) with an alarm-activation field that diffuses through the neighbour
+ * graph, so startle waves run through the flock the way real alarm waves do.
+ * Drag = you are the falcon; tap = a startle wave. As dusk deepens the flock
+ * pours down into the reeds to roost. */
+(() => {
+  'use strict';
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d', { alpha: false });
+  const Q = new URLSearchParams(location.search);
+  const LITE = Q.has('lite');
+
+  // ---------- seeded PRNG ----------
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- state ----------
+  let W = 0, H = 0, DPR = 1, S = 1;      // CSS px, device ratio, scale unit
+  let horizonY = 0;                        // top of the marsh band
+  let t = 0, frames = 0, lastTs = 0;
+  let dusk = Q.has('dusk') ? Math.max(0, Math.min(1, parseFloat(Q.get('dusk')) || 0)) : 0.3;
+  let duskPinned = Q.has('dusk');
+  let nightHold = 0;                       // seconds held at full dusk before reset
+  const DUSK_RATE = 1 / 210;               // ~3.5 min full cycle
+  let birds = [];
+  let N = LITE ? 170 : (window.innerWidth < 700 ? 300 : 420);
+  let falcon = null;                       // ambient falcon pass {x,y,vx,vy,flap,phase,t}
+  let falconTimer = 14 + Math.random() * 16;
+  let pointerFalcon = null;                // {x,y} while the user drags
+  let rings = [];                          // visual startle rings
+  let hintAlpha = 1;
+  let interacted = false;
+  let audio = null, muted = false;
+
+  // flock anchor (the shape's wandering heart) + split events
+  const anchor = { x: 0.5, y: 0.4, tx: 0.5, ty: 0.4 }; // normalized
+  let splitT = 0, splitSide = 1;           // >0 while the flock is stretched to two lobes
+  let splitTimer = 18 + Math.random() * 14;
+
+  // ---------- palette (ukiyo-e evening -> night, bokashi bands) ----------
+  // Each stop: [dusk-evening rgb, dusk-night rgb]
+  const SKY_STOPS = [
+    { y: 0.00, a: [46, 48, 84],  b: [16, 17, 34] },
+    { y: 0.22, a: [72, 66, 102], b: [26, 26, 48] },
+    { y: 0.44, a: [122, 92, 106],b: [44, 38, 62] },
+    { y: 0.62, a: [178, 116, 96],b: [74, 54, 66] },
+    { y: 0.76, a: [214, 150, 96],b: [110, 74, 70] },
+    { y: 0.88, a: [232, 186, 122],b:[140, 96, 78] },
+    { y: 1.00, a: [240, 208, 150],b:[158, 112, 86] },
+  ];
+  const INK = [24, 20, 30];                // sumi ink for silhouettes
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const mixc = (A, B, u) => [lerp(A[0], B[0], u), lerp(A[1], B[1], u), lerp(A[2], B[2], u)];
+  const css = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a === undefined ? 1 : a})`;
+  function skyColor(frac) {                // frac 0..1 down the sky
+    const y = frac * 1;
+    for (let i = 0; i < SKY_STOPS.length - 1; i++) {
+      const s0 = SKY_STOPS[i], s1 = SKY_STOPS[i + 1];
+      if (y >= s0.y && y <= s1.y) {
+        const u = (y - s0.y) / (s1.y - s0.y);
+        return mixc(mixc(s0.a, s0.b, dusk), mixc(s1.a, s1.b, dusk), u);
+      }
+    }
+    const s = SKY_STOPS[SKY_STOPS.length - 1];
+    return mixc(s.a, s.b, dusk);
+  }
+
+  // ---------- static layers (cached per quantized dusk / size) ----------
+  let skyCache = null, skyKey = '';
+  let grain = null;
+  const reeds = [];                        // seeded reed clusters (drawn live, sway)
+  let stars = [];
+
+  function buildGrain() {
+    const g = document.createElement('canvas');
+    g.width = 160; g.height = 160;
+    const gx = g.getContext('2d');
+    const rnd = mulberry(9137);
+    const img = gx.createImageData(160, 160);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 110 + rnd() * 90;
+      img.data[i] = v; img.data[i + 1] = v * 0.97; img.data[i + 2] = v * 0.9;
+      img.data[i + 3] = rnd() < 0.5 ? 14 : 6;    // sparse washi tooth
+    }
+    gx.putImageData(img, 0, 0);
+    grain = g;
+  }
+
+  function buildReeds() {
+    reeds.length = 0;
+    const rnd = mulberry(4451);
+    // three ink layers: far (thin, hazed), mid, near (bold, dark)
+    for (let layer = 0; layer < 4; layer++) {
+      const count = layer === 0 ? 70 : layer === 1 ? 54 : layer === 2 ? 40 : 34;
+      for (let i = 0; i < count; i++) {
+        const x = rnd();
+        const hgt = (layer === 0 ? 0.05 : layer === 1 ? 0.085 : layer === 2 ? 0.13 : 0.075) * (0.6 + rnd() * 0.8);
+        reeds.push({
+          x, layer,
+          h: hgt,
+          lean: (rnd() - 0.5) * 0.5,
+          phase: rnd() * Math.PI * 2,
+          sway: 0.6 + rnd() * 0.8,
+          w: layer === 0 ? 1 : layer === 1 ? 1.6 : layer === 2 ? 2.4 : 3.2,
+          cattail: layer > 0 && rnd() < 0.3,
+        });
+      }
+    }
+    reeds.sort((a, b) => a.layer - b.layer);
+    const rs = mulberry(7723);
+    stars = [];
+    for (let i = 0; i < 70; i++) stars.push({ x: rs(), y: rs() * 0.5, r: 0.6 + rs() * 1.1, tw: rs() * 6.28 });
+  }
+
+  function renderSkyCache() {
+    const key = W + 'x' + H + ':' + Math.round(dusk * 18);
+    if (skyCache && key === skyKey) return;
+    skyKey = key;
+    if (!skyCache) skyCache = document.createElement('canvas');
+    skyCache.width = Math.max(2, Math.round(W * DPR));
+    skyCache.height = Math.max(2, Math.round(H * DPR));
+    const sx = skyCache.getContext('2d');
+    sx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    // bokashi sky: one smooth multi-stop gradient (the print's gradation),
+    // then a few flat translucent bands on top for the press's banding feel
+    const sg = sx.createLinearGradient(0, 0, 0, horizonY);
+    for (const st of SKY_STOPS) sg.addColorStop(st.y, css(mixc(st.a, st.b, dusk)));
+    sg.addColorStop(1, css(mixc(SKY_STOPS[SKY_STOPS.length - 1].a, SKY_STOPS[SKY_STOPS.length - 1].b, dusk)));
+    sx.fillStyle = sg;
+    sx.fillRect(0, 0, W, horizonY + 1);
+    for (const [fy, fa] of [[0.30, 0.05], [0.52, 0.06], [0.70, 0.05], [0.84, 0.04]]) {
+      sx.fillStyle = css(skyColor(fy), fa);
+      sx.fillRect(0, horizonY * fy, W, horizonY * 0.06);
+    }
+    // sun: a pale disc low in the sky, dimmer as dusk falls
+    const sunX = W * 0.68, sunY = horizonY * 0.78, sunR = Math.min(W, H) * 0.055;
+    const sunCol = mixc([250, 236, 200], [190, 130, 110], dusk * 0.8);
+    sx.globalAlpha = 0.85 - dusk * 0.45;
+    sx.fillStyle = css(sunCol);
+    sx.beginPath(); sx.arc(sunX, sunY, sunR, 0, 6.2832); sx.fill();
+    sx.globalAlpha = 0.5 - dusk * 0.3;
+    sx.strokeStyle = css(mixc([240, 200, 150], [150, 90, 80], dusk));
+    sx.lineWidth = 1.4;
+    sx.beginPath(); sx.arc(sunX, sunY, sunR + 3.5, 0, 6.2832); sx.stroke();
+    sx.globalAlpha = 1;
+    // flat cloud strips (thin ink-tinged bands, very Hiroshige evening)
+    const cr = mulberry(5581);
+    for (let i = 0; i < 5; i++) {
+      const cy = horizonY * (0.16 + cr() * 0.5);
+      const cw = W * (0.3 + cr() * 0.5), cx = cr() * W - cw * 0.2;
+      const ch = 3 + cr() * 7;
+      const col = mixc(mixc([214, 160, 130], [90, 70, 90], 0.25), [40, 36, 60], dusk * 0.7);
+      sx.globalAlpha = 0.20 + cr() * 0.14;
+      sx.fillStyle = css(col);
+      sx.beginPath();
+      sx.ellipse(cx + cw / 2, cy, cw / 2, ch / 2, 0, 0, 6.2832);
+      sx.fill();
+      sx.globalAlpha = 1;
+    }
+    // stars at high dusk
+    if (dusk > 0.78) {
+      const sa = (dusk - 0.78) / 0.22;
+      sx.fillStyle = css([235, 230, 210], 0.8 * sa);
+      for (const st of stars) {
+        sx.globalAlpha = 0.7 * sa;
+        sx.beginPath(); sx.arc(st.x * W, st.y * H, st.r, 0, 6.2832); sx.fill();
+      }
+      sx.globalAlpha = 1;
+    }
+    // distant treeline: an irregular dark ink ridge on the horizon
+    const tr = mulberry(3119);
+    sx.fillStyle = css(mixc(mixc([52, 44, 62], [30, 26, 44], dusk), INK, 0.35), 0.9);
+    sx.beginPath();
+    sx.moveTo(0, horizonY + 2);
+    let x = 0;
+    while (x < W) {
+      const tuft = tr() < 0.16;                       // occasional taller clump
+      const bump = tuft ? 7 + tr() * 7 : 1.5 + tr() * 4;
+      const seg = 7 + tr() * 30;
+      sx.lineTo(x + seg * 0.4, horizonY - bump);
+      sx.lineTo(x + seg, horizonY - bump * (0.2 + tr() * 0.4));
+      x += seg;
+    }
+    sx.lineTo(W, horizonY + 2);
+    sx.closePath(); sx.fill();
+    // marsh water base (dark ink wash)
+    const wg = sx.createLinearGradient(0, horizonY, 0, H);
+    wg.addColorStop(0, css(mixc([46, 42, 66], [16, 16, 32], dusk)));
+    wg.addColorStop(0.5, css(mixc([32, 30, 50], [12, 12, 26], dusk)));
+    wg.addColorStop(1, css(mixc([20, 19, 34], [8, 8, 18], dusk)));
+    sx.fillStyle = wg;
+    sx.fillRect(0, horizonY, W, H - horizonY);
+  }
+
+  // ---------- birds ----------
+  function spawnBirds() {
+    birds = [];
+    const rnd = mulberry(1000 + frames);
+    for (let i = 0; i < N; i++) {
+      const a = rnd() * 6.2832, r = Math.sqrt(rnd());
+      birds.push({
+        x: (anchor.x + Math.cos(a) * r * 0.22) * W,
+        y: (anchor.y + Math.sin(a) * r * 0.12) * H,
+        vx: (rnd() - 0.5) * 40, vy: (rnd() - 0.5) * 30,
+        size: 2.6 + rnd() * 1.8,
+        phase: rnd() * 6.2832,
+        flap: 7 + rnd() * 4,
+        act: 0,                 // alarm activation 0..1
+        alpha: 1,
+        roosted: false,
+        depth: 0.7 + rnd() * 0.5,
+      });
+    }
+  }
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    horizonY = H * 0.82;
+    S = Math.max(0.8, Math.min(1.6, Math.min(W, H) / 720));
+    skyCache = null; skyKey = '';
+    if (!grain) buildGrain();
+    if (reeds.length === 0) buildReeds();
+    if (birds.length === 0) spawnBirds();
+    else for (const b of birds) { /* keep normalized-ish positions on resize */ }
+  }
+
+  // spatial hash
+  let grid = new Map(), cell = 52;
+  function buildGrid() {
+    cell = 52 * S;
+    grid.clear();
+    for (let i = 0; i < birds.length; i++) {
+      const b = birds[i];
+      if (b.roosted) continue;
+      const k = ((b.x / cell) | 0) * 73856093 ^ ((b.y / cell) | 0) * 19349663;
+      let a = grid.get(k);
+      if (!a) { a = []; grid.set(k, a); }
+      a.push(i);
+    }
+  }
+  function neighbors(b, out) {
+    out.length = 0;
+    const cx = (b.x / cell) | 0, cy = (b.y / cell) | 0;
+    const R2 = cell * cell;
+    let best = [];
+    for (let gx = cx - 1; gx <= cx + 1; gx++)
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        const a = grid.get(gx * 73856093 ^ gy * 19349663);
+        if (!a) continue;
+        for (const j of a) {
+          const o = birds[j];
+          if (o === b) continue;
+          const dx = o.x - b.x, dy = o.y - b.y, d2 = dx * dx + dy * dy;
+          if (d2 < R2) { best.push({ j, d2 }); }
+        }
+      }
+    best.sort((p, q) => p.d2 - q.d2);
+    const n = Math.min(7, best.length);          // topological: ~7 nearest
+    for (let i = 0; i < n; i++) out.push(best[i].j);
+    return out;
+  }
+
+  const nb = [];
+  function stepBirds(dt) {
+    buildGrid();
+    const roosting = dusk >= 0.72;
+    // anchor wander (normalized sky coords)
+    const wanderX = 0.5 + 0.34 * Math.sin(t * 0.043) + 0.09 * Math.sin(t * 0.011 + 2);
+    const wanderY = 0.40 + 0.17 * Math.sin(t * 0.031 + 1.3) + 0.06 * Math.sin(t * 0.017);
+    if (roosting) {
+      anchor.tx = lerp(anchor.tx, 0.5, dt * 0.4);
+      anchor.ty = lerp(anchor.ty, 0.90, dt * 0.55);   // pour down into the reeds
+    } else {
+      anchor.tx = lerp(anchor.tx, wanderX, dt * 0.5);
+      anchor.ty = lerp(anchor.ty, wanderY, dt * 0.5);
+      if (splitT > 0) splitT -= dt;
+      splitTimer -= dt;
+      if (splitTimer <= 0 && splitT <= 0) { splitT = 5 + Math.random() * 4; splitTimer = 20 + Math.random() * 16; splitSide = Math.random() < 0.5 ? -1 : 1; }
+    }
+    anchor.x = lerp(anchor.x, anchor.tx, dt * 0.8);
+    anchor.y = lerp(anchor.y, anchor.ty, dt * 0.8);
+
+    const threats = [];
+    if (falcon) threats.push({ x: falcon.x, y: falcon.y, r: 150 * S, s: 1 });
+    if (pointerFalcon) threats.push({ x: pointerFalcon.x, y: pointerFalcon.y, r: 170 * S, s: 1 });
+    for (const ring of rings) if (ring.t < 0.5) threats.push({ x: ring.x, y: ring.y, r: ring.r + 60 * S * ring.t, s: 0.8 });
+
+    const maxSpeed = 92 * S, panicSpeed = 165 * S;
+    const ax = anchor.x * W, ay = anchor.y * H;
+    for (let i = 0; i < birds.length; i++) {
+      const b = birds[i];
+      if (b.roosted) continue;
+      neighbors(b, nb);
+
+      // --- forces ---
+      let fx = 0, fy = 0;
+      let sepX = 0, sepY = 0, aliX = 0, aliY = 0, cohX = 0, cohY = 0, nCount = 0, maxAct = 0;
+      const sepR = 12 * S, sepR2 = sepR * sepR;
+      for (const j of nb) {
+        const o = birds[j];
+        const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy;
+        if (d2 < sepR2 && d2 > 0.01) { const inv = 1 / d2; sepX += dx * inv * 60; sepY += dy * inv * 60; }
+        aliX += o.vx; aliY += o.vy;
+        cohX += o.x; cohY += o.y;
+        nCount++;
+        if (o.act > maxAct) maxAct = o.act;
+      }
+      if (nCount > 0) {
+        aliX /= nCount; aliY /= nCount;
+        fx += (aliX - b.vx) * 0.9;
+        fy += (aliY - b.vy) * 0.9;
+        // anisotropic cohesion: the flock reads as a wide band, not a ball
+        const cxo = cohX / nCount, cyo = cohY / nCount;
+        fx += (cxo - b.x) / 2.6 * 0.5;
+        fy += (cyo - b.y) * 0.45;
+        fx += sepX * 1.5; fy += sepY * 1.5;
+      }
+      // anchor spring + slow swirl around it (the folding)
+      let tgtX = ax, tgtY = ay;
+      if (splitT > 0) { tgtX = ax + splitSide * W * 0.16 * Math.min(1, splitT); tgtY = ay - H * 0.05; }
+      const ddx = tgtX - b.x, ddy = tgtY - b.y;
+      const dist = Math.hypot(ddx, ddy) || 1;
+      const anchorW = roosting ? 2.2 : 0.55;
+      fx += (ddx / dist) * Math.min(dist, 260 * S) * 0.012 * anchorW * 60;
+      fy += (ddy / dist) * Math.min(dist, 260 * S) * 0.012 * anchorW * 60;
+      if (!roosting) {
+        // tangential swirl
+        fx += (-ddy / dist) * 14 * S;
+        fy += (ddx / dist) * 9 * S;
+      }
+      // soft boundaries inside the sky
+      const mX = W * 0.05, mTop = H * 0.07, mBot = horizonY - 40 * S;
+      if (b.x < mX) fx += (mX - b.x) * 0.9;
+      if (b.x > W - mX) fx -= (b.x - (W - mX)) * 0.9;
+      if (b.y < mTop) fy += (mTop - b.y) * 1.2;
+      if (b.y > mBot && !roosting) fy -= (b.y - mBot) * 1.4;
+
+      // --- alarm activation: threat + diffusion through the neighbour graph ---
+      let a = b.act * Math.exp(-0.75 * dt);            // decay
+      for (const th of threats) {
+        const dx = b.x - th.x, dy = b.y - th.y;
+        if (dx * dx + dy * dy < th.r * th.r) a = Math.max(a, th.s);
+      }
+      a = Math.max(a, maxAct * 0.9);                   // wave runs outward
+      b.act = Math.min(1, a);
+
+      // flee threats
+      if (b.act > 0.05) {
+        for (const th of threats) {
+          const dx = b.x - th.x, dy = b.y - th.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d < th.r * 1.35) {
+            const k = b.act * (1 - d / (th.r * 1.35)) * 340 * S;
+            fx += (dx / d) * k; fy += (dy / d) * k;
+          }
+        }
+      }
+
+      // integrate
+      b.vx += fx * dt; b.vy += fy * dt;
+      const sp = Math.hypot(b.vx, b.vy);
+      const cap = lerp(maxSpeed, panicSpeed, b.act);
+      if (sp > cap) { b.vx = b.vx / sp * cap; b.vy = b.vy / sp * cap; }
+      if (sp < 26 * S) { const k = (26 * S) / (sp || 1); b.vx *= k; b.vy *= k; }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.phase += dt * (b.flap + sp * 0.05 + b.act * 9);
+
+      // roost: fade into the reeds below the waterline
+      if (roosting && b.y > horizonY + 14 * S) {
+        b.alpha -= dt * 1.4;
+        b.vx *= 0.9; b.vy *= 0.9;
+        if (b.alpha <= 0) { b.alpha = 0; b.roosted = true; }
+      } else if (b.alpha < 1 && !roosting) {
+        b.alpha = Math.min(1, b.alpha + dt * 2);
+      }
+    }
+
+    // ambient falcon pass
+    falconTimer -= dt;
+    if (!falcon && falconTimer <= 0 && !roosting) {
+      const fromLeft = Math.random() < 0.5;
+      const fy2 = H * (0.24 + Math.random() * 0.3);
+      falcon = {
+        x: fromLeft ? -60 : W + 60, y: fy2,
+        vx: (fromLeft ? 1 : -1) * (240 + Math.random() * 90) * S,
+        vy: 0, flap: 0, t: 0,
+        arcY: fy2 + (Math.random() - 0.5) * H * 0.18,
+      };
+      cry();
+    }
+    if (falcon) {
+      falcon.t += dt;
+      falcon.x += falcon.vx * dt;
+      falcon.y = lerp(falcon.y, falcon.arcY, dt * 0.7) + Math.sin(falcon.t * 2.2) * 26 * S * dt * 4;
+      falcon.flap += dt * 13;
+      if (falcon.x < -90 || falcon.x > W + 90 || falcon.t > 14) { falcon = null; falconTimer = 26 + Math.random() * 22; }
+    }
+
+    // dusk clock + night hold + reset
+    if (!duskPinned) {
+      if (dusk < 1) dusk = Math.min(1, dusk + DUSK_RATE * dt);
+      else {
+        nightHold += dt;
+        if (nightHold > 9) {
+          nightHold = 0; dusk = 0.1;
+          for (const b of birds) { b.roosted = false; b.alpha = 1; }
+          spawnBirds();
+        }
+      }
+    }
+
+    // rings
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      r.t += dt; r.r += 210 * S * dt;
+      if (r.t > 0.9) rings.splice(i, 1);
+    }
+  }
+
+  // ---------- drawing ----------
+  function drawBird(b) {
+    const s = b.size * S * b.depth;
+    const ang = Math.atan2(b.vy, b.vx);
+    const flap = Math.sin(b.phase);
+    const wingY = flap * s * 0.85;
+    const ink = css(INK, 0.92 * b.alpha);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(ang);
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    // body: a slim dart along velocity
+    ctx.moveTo(s * 1.7, 0);
+    ctx.quadraticCurveTo(-s * 0.3, -s * 0.6, -s * 1.6, 0);
+    ctx.quadraticCurveTo(-s * 0.3, s * 0.6, s * 1.7, 0);
+    ctx.fill();
+    // wings: short swept strokes that beat — at distance the flock reads as darts
+    ctx.beginPath();
+    ctx.moveTo(s * 0.2, 0);
+    ctx.quadraticCurveTo(-s * 0.5, -s * 0.9 - wingY * 0.35, -s * 0.9, -s * 1.35 - wingY);
+    ctx.quadraticCurveTo(-s * 0.1, -s * 0.8 - wingY * 0.3, s * 0.4, -s * 0.05);
+    ctx.moveTo(s * 0.2, 0);
+    ctx.quadraticCurveTo(-s * 0.5, s * 0.9 + wingY * 0.35, -s * 0.9, s * 1.35 + wingY);
+    ctx.quadraticCurveTo(-s * 0.1, s * 0.8 + wingY * 0.3, s * 0.4, s * 0.05);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFalconAt(x, y, flap, scale, alpha) {
+    const s = 9 * S * scale;
+    const wingY = Math.sin(flap) * s * 1.5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = css([30, 22, 26], alpha);
+    ctx.beginPath();
+    // hooked body
+    ctx.moveTo(s * 1.7, 0);
+    ctx.quadraticCurveTo(0, -s * 0.7, -s * 1.6, -s * 0.15);
+    ctx.quadraticCurveTo(-s * 2.1, 0, -s * 1.6, s * 0.15);
+    ctx.quadraticCurveTo(0, s * 0.7, s * 1.7, 0);
+    ctx.fill();
+    // swept pointed wings
+    ctx.beginPath();
+    ctx.moveTo(s * 0.3, 0);
+    ctx.quadraticCurveTo(-s * 0.9, -s * 2.2 - wingY * 0.5, -s * 1.9, -s * 3.1 - wingY);
+    ctx.quadraticCurveTo(-s * 0.4, -s * 1.7 - wingY * 0.4, s * 0.5, -s * 0.2);
+    ctx.moveTo(s * 0.3, 0);
+    ctx.quadraticCurveTo(-s * 0.9, s * 2.2 + wingY * 0.5, -s * 1.9, s * 3.1 + wingY);
+    ctx.quadraticCurveTo(-s * 0.4, s * 1.7 + wingY * 0.4, s * 0.5, s * 0.2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawReeds(layerMax) {
+    for (const r of reeds) {
+      if (r.layer > layerMax) break;
+      const baseY = H + 2;
+      const topY = H - r.h * H;
+      const sway = Math.sin(t * 0.9 + r.phase) * r.sway * (6 + r.h * 40) * S;
+      const alpha = r.layer === 0 ? 0.5 : r.layer === 1 ? 0.75 : r.layer === 2 ? 0.95 : 1;
+      const col = css(mixc(INK, [40, 36, 58], r.layer === 0 ? 0.45 : r.layer === 1 ? 0.2 : r.layer === 2 ? 0.08 : 0), alpha * (0.55 + dusk * 0.45));
+      ctx.strokeStyle = col;
+      ctx.lineWidth = r.w * S;
+      ctx.lineCap = 'round';
+      const bx = r.x * W + sway * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(bx, baseY);
+      ctx.quadraticCurveTo(bx + r.lean * 30 * S + sway * 0.5, (baseY + topY) / 2, bx + r.lean * 60 * S + sway, topY);
+      ctx.stroke();
+      if (r.cattail) {
+        ctx.fillStyle = col;
+        const tx = bx + r.lean * 60 * S + sway, ty = topY;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty + 6 * S, 2.4 * S, 7 * S, r.lean * 0.4, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawWaterLife() {
+    // sky-coloured reflection streaks on the water, slow shimmer
+    const streaks = 7;
+    for (let i = 0; i < streaks; i++) {
+      const u = i / streaks;
+      const y = horizonY + (H - horizonY) * (0.12 + u * 0.7);
+      const col = skyColor(0.55 + u * 0.4);
+      const shim = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 2.1);
+      ctx.globalAlpha = (0.10 + 0.06 * shim) * (1 - dusk * 0.5);
+      ctx.fillStyle = css(mixc(col, [240, 210, 160], 0.3));
+      const wdt = W * (0.10 + 0.16 * ((i * 37) % 10) / 10) * (0.9 + 0.1 * shim);
+      ctx.beginPath();
+      ctx.ellipse(W * (((i * 53) % 17) / 17) * 0.8 + wdt / 2, y, wdt / 2, (1.1 + u * 1.6) * S, 0, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCartouche() {
+    if (hintAlpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = hintAlpha;
+    const pad = 10 * S + 6;
+    const x = 14, y = 14;
+    ctx.font = `600 ${Math.round(13 * S + 4)}px Georgia, 'Times New Roman', serif`;
+    const tw = ctx.measureText('MURMURATION').width;
+    ctx.font = `${Math.round(9 * S + 3)}px Georgia, serif`;
+    const hw = ctx.measureText('drag — you are the falcon · tap — startle wave').width;
+    const bw = Math.max(tw, hw) + pad * 2, bh = 46 * S + 22;
+    // print cartouche: washi panel, vermilion rule
+    ctx.fillStyle = css([238, 228, 205], 0.88);
+    ctx.fillRect(x, y, bw, bh);
+    ctx.strokeStyle = css([178, 62, 40], 0.9);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x + 2.5, y + 2.5, bw - 5, bh - 5);
+    ctx.fillStyle = css([40, 30, 34], 0.95);
+    ctx.font = `600 ${Math.round(13 * S + 4)}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText('MURMURATION', x + pad - 4, y + 20 * S + 8);
+    ctx.fillStyle = css([90, 66, 60], 0.9);
+    ctx.font = `${Math.round(9 * S + 3)}px Georgia, serif`;
+    ctx.fillText('drag — you are the falcon · tap — startle wave', x + pad - 4, y + bh - 12 * S - 4);
+    ctx.restore();
+  }
+
+  function draw() {
+    renderSkyCache();
+    ctx.drawImage(skyCache, 0, 0, W, H);
+    drawWaterLife();
+    // flock (behind the near reeds so roosting birds pour *into* them)
+    for (const b of birds) if (b.alpha > 0.02 && b.y < horizonY + 20 * S) drawBird(b);
+    if (falcon) drawFalconAt(falcon.x, falcon.y, falcon.flap, 1, 0.95);
+    if (pointerFalcon) drawFalconAt(pointerFalcon.x, pointerFalcon.y, t * 15, 0.9, 0.9);
+    // startle rings: thin ink ripples
+    for (const r of rings) {
+      ctx.strokeStyle = css(INK, 0.35 * (1 - r.t / 0.9));
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 6.2832); ctx.stroke();
+    }
+    drawReeds(3);
+    // washi grain over everything — the print's tooth
+    if (grain) {
+      const pat = ctx.createPattern(grain, 'repeat');
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    drawCartouche();
+  }
+
+  // ---------- audio (synth, unlock on first gesture) ----------
+  function initAudio() {
+    if (audio || muted) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC();
+      const master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+      // wind bed: looped filtered noise
+      const len = ac.sampleRate * 2;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      const rnd = mulberry(31);
+      let v = 0;
+      for (let i = 0; i < len; i++) { v = v * 0.97 + (rnd() * 2 - 1) * 0.03; d[i] = v * 3; }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340;
+      const wg = ac.createGain(); wg.gain.value = 0.05;
+      src.connect(lp); lp.connect(wg); wg.connect(master);
+      src.start();
+      audio = { ac, master };
+    } catch { /* audio is optional */ }
+  }
+  function flutter(intensity) {
+    if (!audio || muted) return;
+    try {
+      const { ac, master } = audio;
+      const len = Math.floor(ac.sampleRate * 0.4);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      const rnd = mulberry((Math.random() * 1e9) | 0);
+      for (let i = 0; i < len; i++) d[i] = (rnd() * 2 - 1) * Math.exp(-i / (len * 0.3));
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100;
+      bp.frequency.exponentialRampToValueAtTime(320, ac.currentTime + 0.35);
+      bp.Q.value = 1.4;
+      const g = ac.createGain(); g.gain.value = 0.10 * intensity;
+      src.connect(bp); bp.connect(g); g.connect(master);
+      src.start();
+    } catch {}
+  }
+  function cry() {
+    if (!audio || muted) return;
+    try {
+      const { ac, master } = audio;
+      for (let k = 0; k < 2; k++) {
+        const o = ac.createOscillator(); o.type = 'triangle';
+        const g = ac.createGain();
+        const t0 = ac.currentTime + k * 0.22;
+        o.frequency.setValueAtTime(1250, t0);
+        o.frequency.exponentialRampToValueAtTime(760, t0 + 0.16);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + 0.2);
+      }
+    } catch {}
+  }
+
+  // ---------- input ----------
+  let down = null;
+  function ptPos(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  cv.addEventListener('pointerdown', e => {
+    initAudio();
+    interacted = true;
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    down.moved = Math.max(down.moved, Math.hypot(dx, dy));
+    if (down.moved > 8) {
+      const p = ptPos(e);
+      pointerFalcon = p;
+      down.x = e.clientX; down.y = e.clientY; // rebase so movement stays small
+    }
+  });
+  cv.addEventListener('pointerup', e => {
+    if (!down) return;
+    const dur = performance.now() - down.t;
+    if (down.moved <= 8 && dur < 350) {
+      const p = ptPos(e);
+      startle(p.x, p.y);
+    }
+    pointerFalcon = null;
+    down = null;
+  });
+  cv.addEventListener('pointercancel', () => { pointerFalcon = null; down = null; });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'm' || e.key === 'M') {
+      muted = !muted;
+      if (audio) audio.master.gain.value = muted ? 0 : 0.5;
+    }
+  });
+
+  function startle(x, y) {
+    rings.push({ x, y, r: 6, t: 0 });
+    flutter(1);
+    // direct shock inside ~2 radii; diffusion carries the wave outward
+    const R = 110 * S;
+    for (const b of birds) {
+      if (b.roosted) continue;
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < R * 2.2) b.act = Math.max(b.act, 1 - d / (R * 2.6));
+    }
+  }
+
+  // ---------- main loop ----------
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (!lastTs) lastTs = ts;
+    let dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    dt = Math.min(dt, 0.05);           // fixed-step ceiling; world time, not wall
+    t += dt;
+    if (!interacted) { /* hint stays */ } else hintAlpha = Math.max(0, hintAlpha - dt * 0.8);
+    stepBirds(dt);
+    draw();
+    frames++;
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(frame);
+
+  // ---------- DEV hook ----------
+  window.__murmurationTest = {
+    get ready() { return frames > 2; },
+    get frames() { return frames; },
+    get t() { return t; },
+    get dusk() { return dusk; },
+    setDusk(v) {
+      if (v === null) { duskPinned = false; }
+      else { duskPinned = true; dusk = Math.max(0, Math.min(1, v)); }
+    },
+    tapAt(nx, ny) { startle(nx * W, ny * H); },
+    setFalcon(x, y) { pointerFalcon = { x, y }; },
+    clearFalcon() { pointerFalcon = null; },
+    reset() { dusk = 0.3; duskPinned = false; nightHold = 0; rings = []; spawnBirds(); },
+    flock() {
+      let n = 0, roosted = 0, sx = 0, sy = 0, act = 0;
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (const b of birds) {
+        if (b.roosted) { roosted++; continue; }
+        n++; sx += b.x; sy += b.y; act += b.act;
+        if (b.x < minX) minX = b.x; if (b.x > maxX) maxX = b.x;
+        if (b.y < minY) minY = b.y; if (b.y > maxY) maxY = b.y;
+      }
+      return {
+        n, roosted, act: act / Math.max(1, n),
+        cx: sx / Math.max(1, n), cy: sy / Math.max(1, n),
+        spreadX: maxX - minX, spreadY: maxY - minY, W, H, horizonY,
+      };
+    },
+    birdCount() { return birds.length; },
+  };
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'MURMURATION', accent: '#c8502e',
+  issues: [4854], span: '~4 h', shipped: '2026-12-05',
+  assist: 'guided',
+  note: 'a boids starling flock with diffusing alarm waves, painted as a Hiroshige-style dusk marsh',
+};
+</script>
+<script src="credits.js"></script>
+</body>
+</html>
