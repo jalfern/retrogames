@@ -151,6 +151,66 @@ const BLAST_Y = BOMB_BODY.y + BOMB_BODY.h / 2
 // the deck the chunks slam onto — the unit's bench lip, clear of the HUD strip
 const CHUNK_FLOOR = 322
 
+// ART pass (#5084) — the case was one flat fillRect of C.steel (ART.md rule 3:
+// texture, not flat fills). Brushed-steel plate pre-rendered once from a FIXED
+// seed: the grain is decor, never sim (same contract as chassis()), but pinned
+// so a replay's pixels are stable across loads — chassis() uses Math.random,
+// this one carries its own LCG. Drawn under every control (fuse plate, gauge,
+// arm boxes are opaque and paint over it), so seams may pass behind fittings.
+let caseTexCv = null
+function caseTex() {
+    if (caseTexCv) return caseTexCv
+    const cv = document.createElement('canvas')
+    cv.width = BOMB_BODY.w; cv.height = BOMB_BODY.h
+    const g = cv.getContext('2d')
+    let s = 0xB0B5
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
+    // base: vertical brushed gradient, light top -> dark bottom
+    const grad = g.createLinearGradient(0, 0, 0, BOMB_BODY.h)
+    grad.addColorStop(0, C.steelHi); grad.addColorStop(0.5, C.steel); grad.addColorStop(1, C.steelLo)
+    g.fillStyle = grad; g.fillRect(0, 0, BOMB_BODY.w, BOMB_BODY.h)
+    // brush streaks — long horizontal hairlines, mixed light/dark
+    for (let i = 0; i < 150; i++) {
+        const y = Math.floor(rnd() * BOMB_BODY.h)
+        const x = Math.floor(rnd() * BOMB_BODY.w * 0.7)
+        const w = 30 + rnd() * 170
+        g.fillStyle = rnd() > 0.5
+            ? `rgba(255,255,255,${(0.03 + rnd() * 0.05).toFixed(3)})`
+            : `rgba(0,0,0,${(0.04 + rnd() * 0.06).toFixed(3)})`
+        g.fillRect(x, y, w, 1)
+    }
+    // grain specks
+    for (let i = 0; i < 900; i++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)'
+        g.fillRect(Math.floor(rnd() * BOMB_BODY.w), Math.floor(rnd() * BOMB_BODY.h), 1, 1)
+    }
+    // panel seams — one horizontal above the seat row, one vertical at center;
+    // both pass behind the opaque gauge/fuse plate where they cross them
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 120, BOMB_BODY.w, 1)
+    g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, 121, BOMB_BODY.w, 1)
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(220, 0, 1, BOMB_BODY.h)
+    g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(221, 0, 1, BOMB_BODY.h)
+    // edge wear — short bright scratches near the rim
+    for (let i = 0; i < 10; i++) {
+        const edge = i % 4
+        const x = edge === 0 || edge === 2 ? 6 + rnd() * (BOMB_BODY.w - 40) : (edge === 1 ? BOMB_BODY.w - 14 : 4)
+        const y = edge === 0 ? 5 : edge === 2 ? BOMB_BODY.h - 12 : 20 + rnd() * (BOMB_BODY.h - 60)
+        g.fillStyle = `rgba(255,255,255,${(0.08 + rnd() * 0.08).toFixed(3)})`
+        g.fillRect(Math.floor(x), Math.floor(y), edge === 1 || edge === 3 ? 1 : 8 + rnd() * 14, edge === 1 || edge === 3 ? 8 + rnd() * 14 : 1)
+    }
+    // corner screws — dark socket, bright rim, slot
+    for (const [rx, ry] of [[14, 14], [BOMB_BODY.w - 14, 14], [14, BOMB_BODY.h - 14], [BOMB_BODY.w - 14, BOMB_BODY.h - 14]]) {
+        g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.arc(rx, ry, 5, 0, 7); g.fill()
+        g.fillStyle = C.steelHi; g.beginPath(); g.arc(rx - 1, ry - 1, 3, 0, 7); g.fill()
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.moveTo(rx - 2, ry); g.lineTo(rx + 2, ry); g.stroke()
+    }
+    // inner bevel — light top/left, dark bottom/right
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, 0, BOMB_BODY.w, 1); g.fillRect(0, 0, 1, BOMB_BODY.h)
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, BOMB_BODY.h - 1, BOMB_BODY.w, 1); g.fillRect(BOMB_BODY.w - 1, 0, 1, BOMB_BODY.h)
+    caseTexCv = cv
+    return cv
+}
+
 // #2363: MATERIAL MAP — the case is not one metal. A torn chunk carries the
 // MATERIAL of the region it came off: the steel chassis, the bakelite arm
 // panels, the brass step-dot fittings, the fuse glass. Source rects match the
@@ -214,7 +274,8 @@ function drawBombView(g, gs, now, opts = {}) {
     // the boom spawns its chunks from, so origin gates can trust the geometry)
     g.save()
     g.fillStyle = C.steelLo; g.fillRect(96, 74, 448, 250)
-    g.fillStyle = C.steel; g.fillRect(BOMB_BODY.x, BOMB_BODY.y, BOMB_BODY.w, BOMB_BODY.h)
+    // #5084: brushed-steel plate instead of a flat fill (ART.md rule 3)
+    g.drawImage(caseTex(), BOMB_BODY.x, BOMB_BODY.y)
     g.strokeStyle = C.steelHi; g.lineWidth = 2; g.strokeRect(104, 82, 432, 234)
     g.strokeStyle = C.ink; g.strokeRect(96, 74, 448, 250)
 
@@ -341,6 +402,13 @@ function drawBombView(g, gs, now, opts = {}) {
             const sel = gs.sel[i]
             g.fillStyle = '#14170f'; g.fillRect(ax - 26, 206, 52, 96)
             g.strokeStyle = C.steelHi; g.strokeRect(ax - 26, 206, 52, 96)
+            // #5084: bakelite panel material — bevel + corner rivets (ART.md rule 3)
+            g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(ax - 25, 207, 50, 1)
+            g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(ax - 25, 300, 50, 1)
+            for (const [rvx, rvy] of [[ax - 20, 212], [ax + 20, 212], [ax - 20, 296], [ax + 20, 296]]) {
+                g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(rvx, rvy, 2.5, 0, 7); g.fill()
+                g.fillStyle = '#575e4b'; g.beginPath(); g.arc(rvx - 0.5, rvy - 0.5, 1.2, 0, 7); g.fill()
+            }
             g.fillStyle = C.wire[sel]
             if (gs.armed[i]) { g.shadowColor = WIRE_GLOW[sel]; g.shadowBlur = 12 }
             g.fillRect(ax - 16, 216, 32, 12)

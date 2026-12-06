@@ -1230,12 +1230,33 @@ console.log('\n— attract marquee camera (#1812 item 8) —')
         'the camera EASES toward the shot — cuts move, never teleport')
     ok(/g\.translate\(W \/ 2, H \/ 2\)\s*\n\s*g\.scale\(cam\.z, cam\.z\)\s*\n\s*g\.translate\(-cam\.x, -cam\.y\)/.test(jsx),
         'the demo is drawn THROUGH the camera transform (center→scale→focus)')
-    ok(/0\.66 - 0\.24 \* lift/.test(jsx) && /lift = Math\.min\(1, Math\.max\(0, \(cam\.z - 1\) \/ 1\.1\)\)/.test(jsx),
+    ok(/0\.34 - 0\.14 \* lift/.test(jsx) && /lift = Math\.min\(1, Math\.max\(0, \(cam\.z - 1\) \/ 1\.1\)\)/.test(jsx),
         'the dim lifts while zoomed so the hero shot reads (the tiny-board fix)')
     ok(/camRef\.current = \{ x: 320, y: 200, z: 1 \}/.test(jsx),
         'a new attract loop opens on the establishing wide shot')
     ok(/marquee: \(\) => \(\{ shot: E\.attractCam\(attractRef\.current\), cam: \{ \.\.\.camRef\.current \} \}\)/.test(jsx),
         '__bdTest.marquee exposes the live cut + eased camera for the drive harness')
+}
+
+// ---- #5084 art pass: the case is textured steel, not a flat fill -------------
+{
+    const jsxArt = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
+    ok(jsxArt.includes('g.drawImage(caseTex(), BOMB_BODY.x, BOMB_BODY.y)'),
+        'the steel case paints from the pre-rendered brushed-steel texture')
+    ok(!jsxArt.includes('g.fillStyle = C.steel; g.fillRect(BOMB_BODY.x, BOMB_BODY.y, BOMB_BODY.w, BOMB_BODY.h)'),
+        'the flat C.steel case fill is gone (ART.md rule 3: texture, not flat fills)')
+    const texBody = jsxArt.slice(jsxArt.indexOf('function caseTex'), jsxArt.indexOf('caseTexCv = cv'))
+    ok(texBody.length > 200 && texBody.includes('let s = 0xB0B5'),
+        'caseTex carries its own FIXED seed — the grain is decor, never sim')
+    ok(!texBody.includes('Math.random'),
+        'caseTex never calls Math.random (replay-stable pixels; chassis() may, this may not)')
+    ok(/for \(let i = 0; i < 150; i\+\+\)/.test(texBody) && /for \(let i = 0; i < 900; i\+\+\)/.test(texBody),
+        'the plate has brush streaks AND grain specks — material, not one gradient')
+    ok(jsxArt.includes('g.drawImage(caseTex(), BOMB_BODY.x, BOMB_BODY.y)')
+        && jsxArt.indexOf('g.drawImage(caseTex()') < jsxArt.indexOf('scorchDecals'),
+        'the texture paints BEFORE the scorch decals and controls sit on it')
+    ok(jsxArt.includes('bakelite panel material') && jsxArt.includes('[ax - 20, 212], [ax + 20, 212], [ax - 20, 296], [ax + 20, 296]'),
+        'the cutter-arm boxes carry bevel + corner rivets — no bare slabs')
 }
 
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
