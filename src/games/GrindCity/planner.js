@@ -46,8 +46,13 @@ export const WP = [
 // the gap lane (WP_AIR) with the lip pop ONE tick earlier — 8.66 m/s into the
 // ollie buys the two centimetres the apex quantization withholds from v0's
 // 1.28, so the landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED.
+// v = 11 is the RUNG loop (#3941 slice 131): the manual showcase with its
+// thumb ON the ladder — v2's drain, but steer held while the tail is down, so
+// the sim's ground ladder (slice 38) extends ask-by-ask to its 720° ceiling and
+// the release banks Manual720 — the rung voice the keys leg proved but no
+// attract loop had ever demoed.
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0 }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false }
 }
 
 // #3941 slice 129 — THE BIG route: v0's drain with the drop-in aimed AT the
@@ -204,7 +209,7 @@ function botInner(st, bot) {
     // manual timing: arm on landing, press in the grace window, hold, release.
     // The classic gates (gseq===0 && seq<0) put the gap landing in cooldown, so
     // the witness line never manuals; v2 opens the gates to show the manual chip.
-    const gate = bot.v === 2 ? bot.cool === 0 : bot.cool === 0 && bot.gseq === 0 && bot.seq < 0
+    const gate = (bot.v === 2 || bot.v === 11) ? bot.cool === 0 : bot.cool === 0 && bot.gseq === 0 && bot.seq < 0
     if (bot.wasAir && !st.air && bot.m === 0 && gate) bot.m = 90
     bot.wasAir = st.air
     if (bot.m > 0) {
@@ -218,6 +223,25 @@ function botInner(st, bot) {
     // is on its tail the loop holds its line — spin-free manuals; the variety
     // law still sees its Manual, and v0/v1 keep their byte-stable choreography.
     if (bot.v === 2 && st.manual) { bot.wasAir = st.air; return pad }
+    // #3941 slice 131 — the RUNG loop: the steer-armed manual. v2 rides the
+    // plain bank (slice-33 doctrine keeps its line spin-free); this line asks
+    // the ladder the player asks with a thumb — steer held while the tail is
+    // down — and banks the rung the chip is naming. stateOf's live manualName
+    // is the release tell: when it reads MANUAL 720 the ladder has CLAMPED at
+    // the ceiling (rot === target === 720), so releasing A here pays exactly
+    // the rung demonstrated — read = commit, the page shouts no rung the
+    // ladder never turned. cool=0 gates the arm exactly like v2 (slice-130's
+    // showcase gate); the held A never re-edges (a single press, no ollie).
+    if (bot.v === 11 && st.manual) {
+        if (bot.rungDone || st.manualName === 'MANUAL 720') {
+            if (st.manualName === 'MANUAL 720') bot.rungDone = true   // one rung per loop — the demo, not a sprinkler
+            bot.wasAir = st.air; return pad                            // release: pays Manual720 next tick
+        }
+        pad.a = true
+        pad.right = true; pad.left = false
+        bot.wasAir = st.air
+        return pad
+    }
 
     // far-coping air: big ollie + grab (no flip — the rising wall eats airtime)
     if (bot.seq >= 0) {

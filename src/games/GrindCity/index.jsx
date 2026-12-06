@@ -866,8 +866,11 @@ const GrindCityGame = () => {
         // #3941 slice 126 — and a ninth, SPIN: the QP-nose slam that plants,
         // holds through the half-turn boundary and banks a SPIN 360! shout
         // (planner v8, WP_SPIN) — slice 37's hint finally demonstrated.
-        const STYLE_N = 11
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG']
+        // #3941 slice 131 — and a twelfth, RUNG: the steer-armed manual that
+        // rides the ladder to its ceiling and banks MANUAL 720! at the release
+        // (planner v11) — slice 130's shout finally shown rung-ed on the plate.
+        const STYLE_N = 12
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         // #3941 slice 124 — THE PLAZA OPENS ON A RAIL: a fresh visit's first loop

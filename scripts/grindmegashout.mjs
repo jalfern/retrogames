@@ -45,8 +45,8 @@ while (Date.now() < end) {
 }
 const mega = seq.indexOf('MEGA AIR!')
 const rev = seq.indexOf('REVERT!')
-r.check('the tenth rider rides: ?style=9 origins the rotation on MEGA — the corner chip says LOOP 1/11 · MEGA (#3941 slice 128; slice 129 grew the plate 10→11 with BIG)',
-    style0 === 9 && !!chip && /LOOP 1\/11 · MEGA/.test(chip.txt || '') && chip.op > 0.5,
+r.check('the tenth rider rides: ?style=9 origins the rotation on MEGA — the corner chip says LOOP 1/12 · MEGA (#3941 slice 128; slice 129 grew the plate 10→11 with BIG, slice 131 grew it 11→12 with RUNG)',
+    style0 === 9 && !!chip && /LOOP 1\/12 · MEGA/.test(chip.txt || '') && chip.op > 0.5,
     `style=${style0} chip=${chip ? `"${chip.txt}"@${chip.op}` : 'missing'}`)
 r.check('the tier stands alone live — the steer-free slam plants at the end-wall and the page shouts MEGA AIR! as the landing tick\'s ONLY vocabulary word: no SPIN 360! ever appears (nothing was asked), the silent names (Gap, grab, WallPlant) never reach the callout, and REVERT! speaks only after the tier word burns out at the far-coping Melon landing — zero keys pressed (#3941 slice 128)',
     mega >= 0 && rev > mega && !seq.includes('SPIN 360!') && !seq.includes('MELON!') && !seq.includes('GAP!')
