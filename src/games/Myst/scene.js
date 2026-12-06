@@ -148,6 +148,7 @@ function seaPlane(group, y = 0, size = 1600, tint) {
 function dressSea(group, id, anim) {
   const prof = seaProfile(id)
   if (!prof) return
+  let horizonSea = false, seaY = 0, seaOpacity = 0.95
   group.traverse((o) => {
     if (!o.isMesh || !o.userData.isSea) return
     o.material.color.setRGB(prof.color[0], prof.color[1], prof.color[2])
@@ -158,6 +159,9 @@ function dressSea(group, id, anim) {
     // planes (the cave fall, Channelwood pools) sit inside the coast band and
     // keep the flat Age tint — the law says they are shore water anyway.
     if ((o.geometry.parameters?.width || 0) >= SEA_DEEP.mirror * 2) {
+      horizonSea = true
+      seaY = o.position.y
+      seaOpacity = o.material.opacity
       o.material.vertexColors = true
       o.material.color.setRGB(1, 1, 1)
       const col = new Float32Array(pos.count * 3)
@@ -211,6 +215,32 @@ function dressSea(group, id, anim) {
     anim.push({ o: strip, f: (t) => {
       strip.material.opacity = gl.base * (0.55 + 0.45 * Math.sin(t * gl.rate + gl.rot * 3))
       strip.position.y = prof.water + 0.06 + seaSwell(gl.x, -gl.z, t, id) * 0.5
+    } })
+  }
+  // QA art pass (#5056) — the horizon sea is SEA_EXTENT across on a 24×24
+  // grid: the water the camera stands over is a handful of enormous flat
+  // cells, which is why it read as one matte sheet. Dress a near-field chop
+  // over it — a fine grid centred on the camera pose that heaves with the
+  // same seaSwell and drifts its grain at a faster cadence — so the near
+  // water moves and catches the sun while the horizon keeps the deep ladder.
+  // Draw-side only: every law still lives in sea.js.
+  const cam = NODES[id] && NODES[id].pos
+  if (horizonSea && cam) {
+    const sheet = mesh(new THREE.PlaneGeometry(96, 96, 36, 36),
+      new THREE.MeshStandardMaterial({ map: TX.sea.clone(), transparent: true, opacity: Math.min(0.38, seaOpacity * 0.42), roughness: 0.32, metalness: 0.12, depthWrite: false }),
+      cam[0], seaY + 0.05, cam[2], group)
+    sheet.material.map.repeat.set(13, 13)
+    sheet.material.color.setRGB(prof.color[0], prof.color[1], prof.color[2])
+    sheet.rotation.x = -Math.PI / 2
+    sheet.rotation.z = 0.4 // tilt the grain off the axes so the tile never reads as a grid
+    sheet.userData.noPick = true
+    const sp = sheet.geometry.attributes.position
+    const sb = Float32Array.from(sp.array)
+    anim.push({ o: sheet, f: (t) => {
+      sheet.material.map.offset.x = (t * prof.drift * 2.4) % 1
+      sheet.material.map.offset.y = (t * prof.drift * 0.9) % 1
+      for (let i = 0; i < sp.count; i++) sp.setZ(i, seaSwell(sb[i * 3], -sb[i * 3 + 1], t, id) * 1.5 + farSwell(sb[i * 3], -sb[i * 3 + 1], t, id) * 0.4)
+      sp.needsUpdate = true
     } })
   }
   // #838 item 12 — the hull floats on the very water under it (sea.js
@@ -483,7 +513,47 @@ function pierWashDisks(group) {
     d.rotation.x = -Math.PI / 2
     d.userData.pierWashSeat = pz
     d.userData.noPick = true
+    // QA art pass (#5056) — a foam ring rides the same law one size out, so
+    // the lap reads as a breaking edge around the piling, not a flat glow.
+    const r = mesh(new THREE.TorusGeometry(0.88, 0.05, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xf2f7f2, transparent: true, opacity: 0, depthWrite: false, fog: true }),
+      px, 0.07, pz, group)
+    r.rotation.x = -Math.PI / 2
+    r.userData.pierWashSeat = pz
+    r.userData.noPick = true
   }
+}
+
+// QA art pass (#5056) — the flat plane had nothing to mirror. A soft-edged
+// tinted quad lying on the water reads as the object above it smeared down
+// toward the camera: the island's dark mass in the bay, the lantern's cream.
+// Draw-side only; opacity and sway ride the swell the sea already wears.
+let smearAlphaTexC = null
+function smearAlphaTex() {
+  if (smearAlphaTexC) return smearAlphaTexC
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const x = c.getContext('2d')
+  const gr = x.createRadialGradient(32, 32, 3, 32, 32, 31)
+  gr.addColorStop(0, '#ffffff')
+  gr.addColorStop(0.65, '#9a9a9a')
+  gr.addColorStop(1, '#000000')
+  x.fillStyle = gr
+  x.fillRect(0, 0, 64, 64)
+  smearAlphaTexC = new THREE.CanvasTexture(c)
+  return smearAlphaTexC
+}
+
+function smear(group, view, color, opacity, x, z, w, len) {
+  const q = mesh(new THREE.PlaneGeometry(w, len),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, alphaMap: smearAlphaTex(), depthWrite: false, fog: true }),
+    x, SEA_VIEWS[view].water + 0.07, z, group)
+  q.rotation.x = -Math.PI / 2
+  q.userData.noPick = true
+  q.userData.smear = view
+  q.userData.smearBase = opacity
+  q.userData.smearX = x
+  q.userData.smearPh = x * 1.7 + z * 0.6
 }
 
 // Foam running along the floating hull's flank (stone.js hullWash): quads at
@@ -529,6 +599,10 @@ const BUILDERS = {
     tuft(g, -2.4, groundHeight(-2.4, 37.6, 'dock') + 0.06, 37.6, 1.1); tuft(g, 5.2, groundHeight(5.2, 38.2, 'dock') + 0.06, 38.2, 0.9)
     isleGullBirds(g, 'dock', [0, 1.5, 42]) // #838 item 16 — the bay wheels ahead of the pier
     pierWashDisks(g) // and the swell laps up the six pilings
+    // QA art pass (#5056) — the bay mirrors what stands over it: the island's
+    // dark mass smeared toward the camera, and the pier lantern's cream.
+    smear(g, 'dock', 0x2c4032, 0.20, 0, 36.5, 38, 10)
+    smear(g, 'dock', 0xe8c37a, 0.32, 1.55, 29.2, 1.5, 3.4)
   },
   cliffPath(g) {
     terrainField(g, TX.rock, 'cliffPath')
@@ -1391,6 +1465,8 @@ export function buildWorld(ids) {
       // disc reads the law at its own arrival across the pier) and the tower
       // dial breathes the shared law the skyline wears.
       if (o.userData.pierWashSeat != null) anim.push({ o, f: (t) => { o.material.opacity = 0.04 + 0.5 * pierWash(t - (o.userData.pierWashSeat - 30) * 0.18, 'dock') } })
+      // QA art pass (#5056) — reflections breathe with the water they lie on
+      if (o.userData.smear) anim.push({ o, f: (t) => { const v = o.userData.smear; o.material.opacity = o.userData.smearBase * (0.72 + 0.28 * Math.sin(t * 0.9 + o.userData.smearPh)); o.position.x = o.userData.smearX + seaSwell(o.userData.smearX, o.position.z, t, v) * 3 } })
       if (o.userData.dial) anim.push({ o, f: (t) => { o.material.opacity = dialBreath(t) } })
       if (o.userData.wash) anim.push({ o, f: (t) => { o.material.opacity = 0.06 + 0.55 * hullWash(t, o.userData.wash) * (o.userData.washSeat || 1) } })
       if (o.userData.forgeBounce) anim.push({ o, f: (t) => { const b = forgeBreath(t); o.material.emissive.setRGB(FORGE.bounce[0] * b, FORGE.bounce[1] * b, FORGE.bounce[2] * b) } })
