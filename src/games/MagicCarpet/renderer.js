@@ -487,10 +487,21 @@ void main(){
     float grassT = smoothstep(${SANDL}.0, ${GRASSL - 8}.0, vH);
     float rockT = smoothstep(${GRASSL + 4}.0, ${ROCKL}.0, vH);
     float snowT = smoothstep(${ROCKL + 8}.0, ${ROCKL + 20}.0, vH);
-    vec3 land = mix(uSand, mix(uGrassA, uGrassB, grain), grassT);
-    land = mix(land, uRock, max(rockT, smoothstep(0.24, 0.5, slope)));
+    // ART pass (#5068 gap #1): the ground was one smooth, textureless fill —
+    // a flat gradient with no grain, patches, or slope variation. Three
+    // material layers, all seeded in world space (stable, no swim):
+    //  - broad patches (fbm2 @ 0.055) shift grass hue at mid frequency;
+    //  - fine grain (vnoise @ 2.3) rides near the camera only — distance-
+    //    faded so far terrain never shimmers or aliases;
+    //  - steep slopes get a grainy rock tint instead of a flat uRock fill.
+    // Draw-side only: hAt() still samples the data texture, the sim never sees it.
+    float blotch = fbm2(vWorld.xz * 0.055 + 21.3);
+    float fine = vnoise(vWorld.xz * 2.3 + 9.1);
+    vec3 land = mix(uSand, mix(uGrassA, uGrassB, clamp(grain + (blotch - 0.5) * 0.55, 0.0, 1.0)), grassT);
+    land = mix(land, uRock * (0.78 + 0.44 * grain), max(rockT, smoothstep(0.24, 0.5, slope)));
     land = mix(land, uSnow, snowT);
-    land = land * (0.80 + 0.32 * grain);
+    float tex = 0.80 + 0.32 * grain + (blotch - 0.5) * 0.10 + fine * 0.13 * exp(-vDist * 0.008);
+    land = land * tex;
     vec3 col = land * diff * mix(vec3(1.0), uSunCol, 0.25);
     vec3 V = normalize(uCamPos - vWorld);
     // #1764 item 4 stage 5: SEA FROM BELOW — how far under the surface the
