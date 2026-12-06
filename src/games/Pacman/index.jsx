@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, validMoves, bfsDir, safeMove, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, watchHorizon, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, validMoves, bfsDir, safeMove, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, watchHorizon, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, frighten, makeGhostChain, ghostChainEat, ghostChainReset } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -44,6 +44,10 @@ const PacmanGame = () => {
         const fruitTr = makeFruitTracker() // bonus fruit (#1517)
         // #3677 item 1: tunnel-crawl rumble tracker (pure law in ./move)
         const rumbleTr = makeTunnelRumble()
+        // #5087: escalating ghost-chain tracker (pure arithmetic in ./move) —
+        // 200/400/800/1600 across one energizer, reset by a new pellet (the
+        // power branch below) and by death/restart (resetPositions).
+        const ghostChain = makeGhostChain()
 
         let ghosts = [
             { id: 1, x: 13, y: 11, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0 },
@@ -82,6 +86,10 @@ const PacmanGame = () => {
             ghosts[1].x = 13; ghosts[1].y = 14; ghosts[1].state = 'pen'; ghosts[1].progress = 0; ghosts[1].penTimer = 120;
             ghosts[2].x = 12; ghosts[2].y = 14; ghosts[2].state = 'pen'; ghosts[2].progress = 0; ghosts[2].penTimer = 360;
             ghosts[3].x = 15; ghosts[3].y = 14; ghosts[3].state = 'pen'; ghosts[3].progress = 0; ghosts[3].penTimer = 600;
+            // #5087: death (and restart, and the new-round path through
+            // resetLevel) clears the ghost chain — the arcade counter starts
+            // over with the respawn; only a fresh pellet re-arms the ladder.
+            ghostChainReset(ghostChain)
         }
 
         const resetLevel = () => {
@@ -219,7 +227,12 @@ const PacmanGame = () => {
                 // #3661: from round 14 the pellet scores but nobody frightens —
                 // stepPlayer already left poweredUp false, mirror that here.
                 if (pacman.poweredUp) {
-                    ghosts.forEach(g => { if (g.state === 'chase') g.state = 'scared' })
+                    // #5087: the tables turn INSTANTLY — ./move.frighten flips
+                    // every out-of-pen ghost on the spot (tunnel-locked ghosts
+                    // hold their heading) and colours them scared; the ghost
+                    // chain restarts at 200 with this pellet.
+                    frighten(ghosts)
+                    ghostChainReset(ghostChain)
                     audioController.playSweep(600, 800, 0.5, 'sine', 0.1)
                 }
             }
@@ -253,7 +266,10 @@ const PacmanGame = () => {
             ghosts.forEach(g => {
                 stepGhost(g, gs, rand, {
                     eat: () => {
-                        gs.score += 200
+                        // #5087: the chain doubles the catch — 200, 400, 800,
+                        // 1600 across one energizer (cap on the top rung; the
+                        // pure tracker ./move pins the arithmetic).
+                        gs.score += ghostChainEat(ghostChain)
                         audioController.playTone(800, 0.1, 'square', 0.2)
                     },
                     hit: () => {
@@ -910,6 +926,7 @@ const PacmanGame = () => {
                         dir: { x: pacman.dir.x, y: pacman.dir.y } },
                     attract: isAttractMode,
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
+                    chain: ghostChain.n, // #5087: ghost rung already paid this energizer (0–4)
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
                     phase: phase, phaseT: phaseT, // #3667: the round-lift machine, visible to QA
                     // #4193: dir/progress ride along so QA can locate the DRAWN
@@ -924,7 +941,7 @@ const PacmanGame = () => {
         mountDbg({
             title: 'PAC-MAN',
             getState: () => [
-                `score ${gs.score}  lives ${lives}  power ${pacman.poweredUp ? pacman.powerTimer : '-'}  over ${gameOver}`,
+                `score ${gs.score}  lives ${lives}  power ${pacman.poweredUp ? pacman.powerTimer : '-'}  chain ×${ghostChain.n}  over ${gameOver}`,
                 `pac ${pacman.x},${pacman.y} p${pacman.progress.toFixed(2)} dir ${pacman.dir.x},${pacman.dir.y} spd ${pacman.speed}`,
                 `ghosts ${ghosts.map(g => `${g.type}:${g.x},${g.y}/${g.state}`).join(' ')}`,
                 `fruit ${fruitTr.fruit ? `@${fruitTr.fruit.x},${fruitTr.fruit.y} t${fruitTr.fruit.timer} ${fruitTr.fruit.kind || 'cherry'}` : '-'} pellets ${fruitTr.pellets} dropped ${fruitTr.dropped}`,

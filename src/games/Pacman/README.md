@@ -53,6 +53,22 @@ other axis; a 180 is instant; turns start up to 4px early).
   220 Hz sub-shadow) — a low rumble that reads on phone speakers. The tracker
   never writes ghost state and rolls no dice, so the round-1 identity floor and
   the seeded stream are untouched. Pinned in `pacmancheck §rumble`.
+- **The energizer bites (#5087):** eating a power pellet now flips the board.
+  `frighten(ghosts)` (pure, dice-free, in `move.js`) instant-reverses every
+  out-of-pen ghost the tick the pellet goes — the player's own #472 180 law
+  mirrored (mid-tile the tile ref swaps, progress mirrors, position is
+  preserved, tunnel wrap honoured). Pen, door-funnel and dead ghosts hold their
+  state, and a ghost inside the warp tunnel is direction-locked, the same law
+  its crawl already obeys. Catches ride the escalating chain `ghostChainEat` —
+  200/400/800/1600, capped on the top rung, reset by a fresh pellet and by
+  death/restart (`resetPositions`) — and the house opens BLUE: the `stepGhost`
+  exit transition re-emits scared while the power is live, so one energizer can
+  chain 200+400+800+1600 = 3000, the arcade's classic combination. Laws
+  sourced to Wikipedia "Pac-Man" §Gameplay/§Scoring like the #3661 ladder; the
+  exact values stay this repo's pinned spec. The chain rides `__pacTest.chain`
+  (0–4) and the F1 panel; the attract demo drives the same machine. Whether
+  ghosts reverse at frighten EXPIRY is UNVERIFIED in-repo (nothing in the
+  sourced material states it — we ship only the pickup reversal).
 - Score fidelity: the score is no longer zeroed when the last life is lost —
   it stays on the GAME OVER screen like the arcade and clears only at restart.
 - **Fruit (#1517):** bonus fruit drops at the 70th and 170th pellet (once per
@@ -65,8 +81,8 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 163 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins
-npm run pacmancheck -- --mutate  # 42 mutants, all must die
+npm run pacmancheck            # 183 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws
+npm run pacmancheck -- --mutate  # 47 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run feedbackcheck          # pin law + rollout floor (48)
 ```
@@ -92,9 +108,12 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   drawn wedge pixel-checked against the logical head at both checkpoints
   (mcsaucerdrive convention). Browser-tier stays advisory by design (#472);
   `pacmancheck` remains the proof-bearing Node gate.
-- **The hero's face (#5063 art pass):** one `drawPacEye` bead on the wedge —
+- **CLOSED by #5063 — the hero's face:** one `drawPacEye` bead on the wedge —
   play, brief glyph and life icons share the single stroke language. The bead
   rides 0.62 rad off the mouth axis: right/up/down rotate it with the heading,
   left mirrors it (the sprite set mirrors the left glyph). Draw-side only; the
   sim never sees it. Pinned in `pacmancheck §the hero has a face`; the
-  "loses its face" mutant reddens it.
+  "loses its face" mutant reddens it. (#5087: this bullet sat in Honest gaps
+  without its CLOSED marker and re-kicked free lanes at shipped work —
+  the #3672 class; the `CLOSED by` notation now declines it, and the kick
+  that session shipped for real: the energizer rules above.)
