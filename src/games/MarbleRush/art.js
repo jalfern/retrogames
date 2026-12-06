@@ -117,6 +117,54 @@ export function makeClouds(seed, n) {
     return { group, puffs, mat, tex }
 }
 
+// ---------- satin plate surface ----------
+// One plate cell tiled along the course: a seam groove with a light catch at
+// the tile edge, brushed grain along the road, faint mottle. Multiplied over
+// the vertex colors, so the plate shading (and the start/goal checkers) keep
+// their read; the texture only adds the surface the flat fill was missing.
+// Null outside the browser: rollercheck imports buildStage in Node, which has
+// no canvas — the floor then keeps its vertex colors alone.
+function makePlateTexture() {
+    if (typeof document === 'undefined') return null
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 256
+    const g = c.getContext('2d')
+    g.fillStyle = '#eef0f4'
+    g.fillRect(0, 0, 256, 256)
+    // brushed satin grain along the road (streaks run with v, the s axis)
+    for (let i = 0; i < 90; i++) {
+        const x = (i * 37) % 256
+        const a = 0.028 + ((i * 13) % 5) * 0.008
+        g.fillStyle = i % 2 ? `rgba(255,255,255,${a})` : `rgba(30,36,48,${a})`
+        g.fillRect(x, 0, 1 + (i % 3), 256)
+    }
+    // faint large-scale mottle so a run of plates never reads as one tone
+    for (let i = 0; i < 4; i++) {
+        const mx = (i * 97) % 256
+        const my = (i * 61) % 256
+        const rg = g.createRadialGradient(mx, my, 4, mx, my, 90)
+        rg.addColorStop(0, i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(24,30,42,0.05)')
+        rg.addColorStop(1, 'rgba(0,0,0,0)')
+        g.fillStyle = rg
+        g.fillRect(0, 0, 256, 256)
+    }
+    // seam groove across the tile edge (v = 0), split so tiling is seamless:
+    // dark groove with a bright light-catch just inside it
+    g.fillStyle = 'rgba(16,20,30,0.5)'
+    g.fillRect(0, 0, 256, 4)
+    g.fillRect(0, 252, 256, 4)
+    g.fillStyle = 'rgba(255,255,255,0.30)'
+    g.fillRect(0, 4, 256, 2)
+    g.fillRect(0, 250, 256, 2)
+    const tex = new THREE.CanvasTexture(c)
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    return tex
+}
+
 // ---------- stage floor ----------
 // Build solid ribbon runs between gaps. Vertex colors: plate shading along s
 // (segment stripes + seam darkening), edge falloff, start/goal checkers.
@@ -135,9 +183,13 @@ export function buildStage(course) {
 
     const pos = []
     const col = []
+    const uv = []
     const idx = []
     let vi = 0
-    const put = (p, c) => { pos.push(p.x, p.y, p.z); col.push(c.r, c.g, c.b) }
+    // uv: u across the ribbon, v along it in plate cells (seam every 9 m, the
+    // same period plateColor's seam band uses) so the texture tiles with the
+    // plate rhythm instead of stretching over the whole course
+    const put = (p, c, tu, tv) => { pos.push(p.x, p.y, p.z); col.push(c.r, c.g, c.b); uv.push(tu, tv) }
 
     for (const [a, b] of runs) {
         const cols = 5
@@ -149,7 +201,7 @@ export function buildStage(course) {
             const start = a === 0 && s < 3.2
             for (let ci = 0; ci < cols; ci++) {
                 const u = -w + (2 * w * ci) / (cols - 1)
-                put(course.pointOf(s, u), plateColor(course, hue, s, ci, cols, start, goal))
+                put(course.pointOf(s, u), plateColor(course, hue, s, ci, cols, start, goal), ci / (cols - 1), s / 9)
             }
         }
         for (let ri = 0; ri < rows - 1; ri++) {
@@ -163,11 +215,12 @@ export function buildStage(course) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     geo.setIndex(idx)
     geo.computeVertexNormals()
     const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true, metalness: 0.25, roughness: 0.5,
-        envMapIntensity: 0.6,
+        vertexColors: true, map: makePlateTexture(), metalness: 0.25, roughness: 0.38,
+        envMapIntensity: 0.9,
         side: THREE.DoubleSide,
     })
     const mesh = new THREE.Mesh(geo, mat)
