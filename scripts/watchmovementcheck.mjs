@@ -7,12 +7,20 @@
 //   2. TRAIN   — the wheel ratios measured from sample(t): barrel −ω0/6, center +ω0,
 //                third −8ω0, fourth +60ω0, crown +ω0/6 (ω0 = 2π/3600 rad/s), and the
 //                info() revPerHour declaration agrees with the measured motion.
-//   3. ESCAPE  — the escape wheel steps: exactly −PITCH (half-tooth, π/20) net per beat
-//                at the 8 beat boundaries of a second×2, an unlock counter-rotation
-//                (hump) inside the beat, never more than one pitch per beat, and the
-//                impulse completes within the beat — mean rate −0.4π rad/s = −720·ω0.
+//   3. ESCAPE  — coupled escapement (#5103 stage 1): the wheel dwells LOCKED on
+//                the banking, recoils RECOIL·PITCH in the unlock window, sweeps
+//                exactly one pitch (−PITCH = −π/20, half-tooth) during the fork
+//                flip and relocks — net −PITCH per beat, mean rate −0.4π rad/s
+//                = −720·ω0. The tick is scheduled on the visual relock.
 //   4. BALANCE — 4 Hz at ±270° (28,800 vph): peak/zero/period laws from sample(t).
-//   5. FORK    — the pallet fork stays banked at ±0.075 rad and flips sign with the balance.
+//   5. FORK    — the pallet fork banks at ±0.075 rad (alternating sign), is
+//                pinned on the banking for >=55% of every beat, flips only
+//                inside the balance-zero window (|balance| <= FLIP_WIN), and
+//                the flip completes within 14 ms.
+//   5b. MESH   — slip-free train inheritance: fourth ≡ −escape/12, third ≡
+//                escape/90, center ≡ −escape/720, barrel ≡ escape/4320 — every
+//                wheel is its own uniform rate plus the escape deviation.
+//   5c. TICK   — tickAt(k) lands exactly on the relock of beat k, 1/BEATS apart.
 //   6. LIVE    — boots clean (ready hook, sim time advances, draws, shadow rig OK, zero
 //                page errors), explode opens and closes, setCam moves the rig, mute flips.
 //   7. PHONE   — 390x844 boots clean and the canvas fills the viewport.
@@ -76,7 +84,7 @@ try {
   const kin = await page.evaluate(() => {
     const T = window.__watchmovementTest
     const TAU = Math.PI * 2, W0 = TAU / 3600
-    const PITCH = Math.PI / 20, BEATS = 8, BAL_AMP = 4.712, BANK = 0.075
+    const PITCH = Math.PI / 20, BEATS = 8, BAL_AMP = 4.712
     const s = T.sample
     const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps
 
@@ -104,33 +112,46 @@ try {
     const escMean = (s(nB / BEATS).escape - s(0).escape) / (nB / BEATS)
     const escMeanOk = near(escMean, -BEATS * PITCH, 1e-9) && near(-BEATS * PITCH, -720 * W0, 1e-12)
 
-    // ESCAPE stepping at beat boundaries: escape(n/8) === -PITCH*n exactly, n = 0..16
-    let boundsOk = true, worstBound = 0
-    for (let n = 0; n <= 16; n++) {
-      const e = s(n / BEATS).escape
-      const want = -PITCH * n
-      if (!near(e, want, 1e-9)) { boundsOk = false; worstBound = Math.max(worstBound, Math.abs(e - want)) }
+    // --- coupled escapement (#5103 stage 1). Constants are read from the page
+    // (info().escapement) so the laws test structure, not restated literals.
+    const E = info.escapement // { bank, flipS, flipWin, unlockS, recoil, tickLag }
+    const FLIP_V = E.flipS * BEATS, UNLOCK_V = E.unlockS * BEATS
+    const RW0 = -UNLOCK_V - FLIP_V / 2, RW1 = -FLIP_V / 2 // recoil window, beat phase
+    const nearE = 1e-9
+
+    // relock landings: tickLag after each crossing the wheel sits exactly one
+    // pitch further on — escape(k/8 + tickLag) === -PITCH*(k+1), k = 0..16
+    let relockOk = true, worstRelock = 0
+    for (let k = 0; k <= 16; k++) {
+      const e = s(k / BEATS + E.tickLag).escape
+      const want = -PITCH * (k + 1)
+      if (!near(e, want, nearE)) { relockOk = false; worstRelock = Math.max(worstRelock, Math.abs(e - want)) }
     }
-    // unlock hump: just after a beat the escape counter-rotates (+0.1*PITCH at u=0.075)
-    const u75 = 0.075 / BEATS
-    const humpBase = s(0).escape
-    const humpPeak = s(u75).escape
-    const humpOk = near(humpPeak - humpBase, PITCH * 0.10, 1e-9)
-    // impulse completes inside the beat: at u=0.55 the wheel already sits at -(n+1)*PITCH
-    const u55 = 0.55 / BEATS
-    const impOk = near(s(u55).escape, -PITCH, 1e-9)
-    // never more than one pitch per beat: sweep 4 s at 1/512 s, escape monotone at
-    // beat ends and bounded below by -(n+1)*PITCH - eps inside beat n
-    let overOk = true
-    let prev = s(0).escape
-    for (let i = 1; i <= 4 * 512; i++) {
-      const t = i / 512
-      const e = s(t).escape
-      const n = Math.floor(t * BEATS)
-      if (e > -PITCH * n + PITCH * 0.10 + 1e-9) overOk = false   // hump cap
-      if (e < -PITCH * (n + 1) - 1e-9) overOk = false            // one pitch per beat cap
-      if (e > prev + 1e-9 && t * BEATS % 1 > 0.15 + 1e-9) overOk = false // no reversal after impulse
-      prev = e
+    // recoil: at the top of the unlock hump — halfway between dwell end and
+    // sweep start — the wheel has backed up exactly RECOIL*PITCH
+    let recoilOk = true
+    for (let k = 1; k <= 8; k++) {
+      const tPeak = k / BEATS - (E.unlockS + E.flipS) / 2
+      if (!near(s(tPeak).escape, -PITCH * k + PITCH * E.recoil, nearE)) recoilOk = false
+    }
+    // per-beat phase scan (512 steps per beat): locked dwell constant between
+    // relock and unlock-start, escape monotone except inside the recoil
+    // window, bounded to [-PITCH*(k+1), -PITCH*k + RECOIL*PITCH]
+    let dwellOk = true, monoOk = true, boundsOk = true, worstBound = 0
+    for (let k = 0; k <= 15; k++) {
+      const land = -PITCH * (k + 1)
+      if (!near(s(k / BEATS + E.tickLag).escape, land, nearE)) dwellOk = false
+      if (!near(s((k + 1 + RW0) / BEATS).escape, land, nearE)) dwellOk = false
+      const hi = -PITCH * k + PITCH * E.recoil, lo = -PITCH * (k + 1)
+      let prev = s((k - 0.5) / BEATS).escape
+      for (let i = 0; i <= 512; i++) {
+        const v = -0.5 + i / 512
+        const e = s((k + v) / BEATS).escape
+        worstBound = Math.max(worstBound, e - hi, lo - e)
+        if (e > hi + 1e-9 || e < lo - 1e-9) boundsOk = false
+        if (e > prev + 1e-9 && !(v > RW0 - 1e-9 && v < RW1 + 1e-9)) monoOk = false
+        prev = e
+      }
     }
 
     // BALANCE: 4 Hz, ±270° — peak at 1/16, zero at 1/8, trough at 3/16, period 1/4 s
@@ -143,18 +164,59 @@ try {
       if (v > BAL_AMP + 1e-9) ampOk = false
     }
 
-    // FORK: banked at ±BANK, both signs occur across one oscillation
+    // FORK: banked at ±E.bank (alternating sign), pinned on the banking for
+    // most of every beat, flipping only inside the balance-zero window
     let forkOk = true, forkPos = false, forkNeg = false
-    for (let i = 0; i <= 1000; i++) {
-      const f = s(i / 250).fork
-      if (Math.abs(f) > BANK + 1e-12) forkOk = false
-      if (f > BANK * 0.99) forkPos = true
-      if (f < -BANK * 0.99) forkNeg = true
+    let pinCount = 0, flipWinOk = true
+    for (let i = 0; i <= 4000; i++) {
+      const a = s(i / 1000), f = a.fork
+      if (Math.abs(f) > E.bank + 1e-12) forkOk = false
+      if (f > E.bank * 0.99) forkPos = true
+      if (f < -E.bank * 0.99) forkNeg = true
+      if (Math.abs(Math.abs(f) - E.bank) < 1e-9) pinCount++
+      if (Math.abs(Math.abs(f) - E.bank) >= 1e-9 && Math.abs(a.balance) > E.flipWin + 1e-9) flipWinOk = false
+    }
+    const pinFrac = pinCount / 4001 // >= 0.55 required (actual ~0.92)
+
+    // flip duration: scan a crossing at 0.25 ms resolution; the unpinned span
+    // (fork actually travelling) must be <= 14 ms — acceptance, ~FLIP_S actual
+    let flipDurOk = true, flipDur = 0
+    for (const k of [1, 2, 3, 4]) {
+      let moving = 0
+      for (let i = -80; i <= 80; i++) {
+        const f = s(k / BEATS + i / 4000).fork
+        if (Math.abs(Math.abs(f) - E.bank) > 1e-9) moving++
+      }
+      flipDur = Math.max(flipDur, moving / 4000)
+      if (moving / 4000 > 0.014 + 1e-6) flipDurOk = false
     }
 
+    // MESH: slip-free inheritance — every wheel is its uniform rate plus the
+    // escape deviation, so these identities hold to FP precision
+    let meshOk = true
+    for (let i = 0; i <= 400; i++) {
+      const a = s(i * 0.017)
+      if (!near(a.fourth, -a.escape / 12, 1e-9)) meshOk = false
+      if (!near(a.third, a.escape / 90, 1e-9)) meshOk = false
+      if (!near(a.center, -a.escape / 720, 1e-9)) meshOk = false
+      if (!near(a.barrel, a.escape / 4320, 1e-9)) meshOk = false
+    }
+
+    // TICK: the click is scheduled on the visual relock — tickAt(k) is the
+    // instant the wheel has just slammed home, evenly spaced 1/BEATS apart
+    let tickOk = true
+    for (let k = 0; k <= 16; k++) {
+      const tt = T.tickAt(k)
+      if (!near(tt, k / BEATS + E.tickLag, 1e-12)) tickOk = false
+      if (!near(s(tt).escape, -PITCH * (k + 1), nearE)) tickOk = false
+    }
+    if (!near(T.tickAt(5) - T.tickAt(4), 1 / BEATS, 1e-12)) tickOk = false
+
     return {
-      train, declOk, escMean, escMeanOk, boundsOk, worstBound, humpOk, impOk, overOk,
-      balOk, ampOk, forkOk, forkPos, forkNeg,
+      train, declOk, escMean, escMeanOk,
+      relockOk, worstRelock, recoilOk, dwellOk, monoOk, boundsOk, worstBound,
+      balOk, ampOk, forkOk, forkPos, forkNeg, pinFrac, flipWinOk, flipDurOk, flipDur,
+      meshOk, tickOk,
       info: { tris: info.tris, groups: info.groups.length, beatHz: info.beatHz, pitch: info.pitch, balAmp: info.balAmp, balHz: info.balHz, errors: info.errors, shadowOK: T.state().shadowOK },
     }
   })
@@ -162,13 +224,19 @@ try {
   ok('train: wheel ratios measured from sample(t)', Object.values(kin.train).every(Boolean), JSON.stringify(kin.train))
   ok('train: info() revPerHour declaration agrees', kin.declOk, JSON.stringify(kin.info))
   ok('escape: mean rate is -720*w0 over whole beats', kin.escMeanOk, `${kin.escMean.toFixed(6)} rad/s`)
-  ok('escape: lands on -PITCH*n at every beat boundary', kin.boundsOk, `worst |d| ${kin.worstBound}`)
-  ok('escape: unlock hump counter-rotates +0.1*PITCH', kin.humpOk)
-  ok('escape: impulse completes within the beat', kin.impOk)
-  ok('escape: never exceeds one pitch per beat (4 s sweep)', kin.overOk)
+  ok('escape: relock lands on -PITCH*(k+1), tickLag after each crossing', kin.relockOk, `worst |d| ${kin.worstRelock}`)
+  ok('escape: recoil peaks at +RECOIL*PITCH mid-unlock', kin.recoilOk)
+  ok('escape: locked dwell constant from relock to unlock-start', kin.dwellOk)
+  ok('escape: monotone except inside the recoil window (16-beat phase scan)', kin.monoOk)
+  ok('escape: never exceeds one pitch + recoil per beat', kin.boundsOk, `worst overshoot ${kin.worstBound.toExponential(2)}`)
   ok('balance: 4 Hz at +-270 deg (peak/zero/trough/period)', kin.balOk)
   ok('balance: amplitude never exceeded (1000-point sweep)', kin.ampOk)
-  ok('fork: banked at +-0.075 rad, flips with the balance', kin.forkOk && kin.forkPos && kin.forkNeg, `pos=${kin.forkPos} neg=${kin.forkNeg}`)
+  ok('fork: banked at +-0.075 rad, both signs occur', kin.forkOk && kin.forkPos && kin.forkNeg, `pos=${kin.forkPos} neg=${kin.forkNeg}`)
+  ok('fork: pinned on the banking >=55% of every beat', kin.pinFrac >= 0.55, `${(kin.pinFrac * 100).toFixed(1)}% pinned`)
+  ok('fork: flips only inside the balance-zero window', kin.flipWinOk)
+  ok('fork: flip completes within 14 ms', kin.flipDurOk, `worst span ${(kin.flipDur * 1000).toFixed(2)} ms`)
+  ok('mesh: slip-free identities fourth=-esc/12 third=esc/90 center=-esc/720 barrel=esc/4320', kin.meshOk)
+  ok('tick: click scheduled on the visual relock, 8/s', kin.tickOk)
   ok('boots: geometry + shadow rig declared', kin.info.tris > 0 && kin.info.groups >= 8 && kin.info.shadowOK === true && kin.info.errors === 0, JSON.stringify(kin.info))
 
   // --- LIVE: sim clock advances, zero page errors
