@@ -1676,7 +1676,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
-        && /const w = \(bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM — v0–v5 legs byte-stable inside
+        && /const w = \(bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : bot\.v === 8 \? WP_SPIN : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM; slice 126 for WP_SPIN — v0–v5 legs byte-stable inside
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
@@ -1785,8 +1785,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: eight named loops with HEEL last (#5018 grew the plate), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
-        /const STYLE_N = 8/.test(cab15) && /'SPOT', 'RIM', 'HEEL'/.test(cab15)
+    ok('cabinet wiring: named loops with the plate grown to nine by slice 126 (HEEL eighth, SPIN last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 9/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
@@ -7208,10 +7208,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const names124 = cabRaw124.match(/const STYLE_NAMES = \[([^\]]+)\]/)
     const firstV = origin124 ? Number.parseInt(origin124[1], 10) : -1
     const firstWord = names124 ? names124[1].split(',').map((s) => s.trim().replace(/'/g, ''))[firstV] : null
-    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 8
-        ? new Set(Array.from({ length: 8 }, (_, k) => (firstV + 1 + k) % 8)).size
+    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 9 // slice 126 grew the plate 8→9 with SPIN
+        ? new Set(Array.from({ length: 9 }, (_, k) => (firstV + 1 + k) % 9)).size
         : 0
-    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the 8-loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost',
+    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost — amended by slice 126 for the ninth (SPIN) loop',
         !!origin124 && firstV === 4 && firstWord === 'RAIL'
         && /attractV = \(attractV \+ 1\) % STYLE_N/.test(cabRaw124)
         && /let attractV = style0/.test(cabRaw124)
@@ -7219,7 +7219,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /let attractLoop = 1/.test(cabRaw124)
         && /attractLoop = \(attractLoop % STYLE_N\) \+ 1/.test(cabRaw124)
         && (cabRaw124.match(/LOOP \$\{attractLoop\}\/\$\{STYLE_N\}/g) || []).length === 2
-        && /STYLE_N = 8/.test(cabRaw124) && cycle124 === 8,
+        && /STYLE_N = 9/.test(cabRaw124) && cycle124 === 9,
         `origin=${firstV} name=${firstWord} cycle=${cycle124}`)
 
     // The honesty law: the loop the visitor gets FIRST really grinds and really
@@ -7273,6 +7273,62 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 }
 
+
+// ── THE DEMO SPINS (#3941 slice 126) — the attract slams, plants, and shouts SPIN 360! ──
+{
+    // Slice 37 hung the hint "HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s"
+    // and slice 3 recorded the zero: no bot ever performed it — waypoint steer
+    // always pointed at the next waypoint, never down one spin. v8 answers at
+    // the quarterpipe's east-end nose (the band's 2 m end-wall): the sim's own
+    // WALL PLANT buys the hang (~1.4 s), slice 37's own hold law extends the
+    // ask at the half-turn boundary, release before the second boundary banks
+    // Spin 360 — every mechanism pre-existing, only the LINE is new.
+    const cabRaw126 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const plRaw126 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const spinRe126 = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw126) ? /^Spin( \d+)?$/ : null
+    const spinDrive126 = (seed, mut = MUT) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(8)
+        let t = 0, plant = false, spinWord = '', bail = false, maxRot = 0
+        while (t < 7200 && !s.done) {
+            const p = botPad(stateOf(s), bot)
+            if (mut === 'attractspinoff' && bot.pF && bot.pT === 56) p.right = false   // strip the takeoff steer
+            if (mut === 'attractspinhold' && bot.pF && bot.pT === 3) bot.pT = 60          // never release before boundary two
+            if (mut === 'attractslamoff' && bot.i === 5 && !bot.pF) bot.pF = true       // skip the slam entirely
+            step(s, p)
+            for (const e of s.events.splice(0, s.events.length)) {
+                if (e === 'plant') plant = true
+                const w = e.match(/^trick:([^:]+):/)
+                if (w && spinRe126 && spinRe126.test(w[1])) spinWord = w[1]
+                if (e === 'bail' || e.startsWith('bail:')) bail = true
+            }
+            if (s.air && s.airTrick) maxRot = Math.max(maxRot, Math.abs(s.airTrick.rot))
+            t++
+        }
+        return { win: !!s.won, plant, spinWord, bail, rot: Math.round(maxRot) }
+    }
+    ok('#3941 slice 126 the plate gains its ninth rider — STYLE_N 9, SPIN last in the cabinet OWN name table, routed through makeBot by the untouched selector',
+        /const STYLE_N = 9/.test(cabRaw126) && /'HEEL', 'SPIN'\]/.test(cabRaw126)
+        && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw126))
+    ok('#3941 slice 126 WP_SPIN is the classic line plus one slam — legs 0–3 byte-mirror WP, the pipe legs resume the WP coordinates at their own indices, and only v8 reads the table',
+        /export const WP_SPIN = WP\.slice\(0, 4\)\.concat\(\[/.test(plRaw126)
+        && plRaw126.includes('{ x: -25, z: 4.0, r: 3.5 },') && plRaw126.includes('{ x: -44, z: 0.0, r: 2.4 },')
+        && plRaw126.includes('{ x: -25, z: -2.0, r: 3.0 },')
+        && /bot\.v === 8 \? WP_SPIN : WP\)\[bot\.i\]/.test(plRaw126)
+        && /if \(bot\.v === 8\)/.test(plRaw126))   // the slam block is v8-scoped — v0–v7 never touch it
+    ok('#3941 slice 126 the SPIN loop is driven on the board seed-invariantly — the nose slam plants, the held steer turns a whole revolution, the catch banks Spin 360 through the cabinet OWN shout regex, nobody bails, and the letters still close the win',
+        spinRe126 !== null
+        && [3, 5, 7, 11, 42].every((seed) => { const r = spinDrive126(seed); return r.win && r.plant && r.spinWord === 'Spin 360' && !r.bail && r.rot >= 360 }))
+    ok('#3941 slice 126 honesty twins — the WallPlant pays but never shouts (the spin owns its moment), and the classic line still rides byte-exact at the pinned witness score (the ninth loop changed nothing for the first)',
+        spinRe126 !== null && !spinRe126.test('WallPlant')
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
+    // Named mutants ride the drive above (mut = MUT): attractspinoff strips
+    // the takeoff steer (no spin word at all), attractspinhold never releases
+    // before the second boundary (over-ask → bail), attractslamoff skips the
+    // slam (no plant → no spin). Each reddens exactly the driven law; the
+    // honesty twins are v0/cabinet-source and stay green — the classic line
+    // and the shout whitelist are untouched.
+}
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
 {
@@ -9772,8 +9828,8 @@ const WORDS62 = {
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to eight with HEEL last by #5018), and the loop selector still answers every style 0–7 through makeAttractBot (the rotation itself stays the variety-law regex)',
-        /const STYLE_N = 8/.test(cab78) && /'SPOT', 'RIM', 'HEEL'\]/.test(cab78)
+    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018 and SPIN last by slice 126), and the loop selector still answers every style 0–8 through makeAttractBot (the rotation itself stays the variety-law regex)',
+        /const STYLE_N = 9/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN'\]/.test(cab78)
         && /bot = makeAttractBot\(attractV\)/.test(cab78))
 }
 

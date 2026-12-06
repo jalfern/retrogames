@@ -863,8 +863,11 @@ const GrindCityGame = () => {
         // shifts the rotation origin — the QA drive leg rides v3 at once).
         // #5018 — the rotation gains its eighth loop, HEEL: the slow crest pop
         // that banks the heel-side flick no other line can show (planner v7).
-        const STYLE_N = 8
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL']
+        // #3941 slice 126 — and a ninth, SPIN: the QP-nose slam that plants,
+        // holds through the half-turn boundary and banks a SPIN 360! shout
+        // (planner v8, WP_SPIN) — slice 37's hint finally demonstrated.
+        const STYLE_N = 9
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL', 'SPIN']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         // #3941 slice 124 — THE PLAZA OPENS ON A RAIL: a fresh visit's first loop

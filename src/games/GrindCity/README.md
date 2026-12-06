@@ -7140,10 +7140,15 @@ family; game code (cabinet) only, zero sim change.
   never shout), the manual pays without a word, zero page errors.
   grindflipdrive 15/15 and grindcabdrive 6/6 untouched — the family words all
   still ring.
-- **Honest gaps left**: the attract bot never banks a Spin word, so its line
+- **Honest gaps left**: ~~the attract bot never banks a Spin word, so its line
   never shouts one (slice 3's recorded zero: waypoint steer never commits a
   spin at the pop — the demo shows what it pays, and it pays flips; naming
-  the lesson is #5019's open taste call); the numbered rung beyond 720 needs
+  the lesson is #5019's open taste call)~~ **Closed by slice 126:** a ninth
+  loop (v8, WP_SPIN) slams the quarterpipe nose, plants, holds the steer
+  through the half-turn boundary and banks SPIN 360! — `grindattractspin`
+  proves it on the live page with no keys at all (the #5019 taste call stays
+  Jon's: the chip naming of the flick lesson is untouched by this slice);
+  the numbered rung beyond 720 needs
   plant/transition air (a flat pop's hang can't complete it — slice 37's
   margin law, not a shout gap); and Manual/Revert/Air tiers keep their
   msg-toast voices — unifying ALL naming onto one channel would retime the
@@ -7276,3 +7281,63 @@ Mutants die clean: inverting the travel-signed grab name (`'Crooked' → 'Feeble
 reddens exactly the crooked leg (the hijacked word trips feebleQuiet too);
 dropping `Stall` from the shout pattern reddens exactly the stall leg with
 lock/pop still true.
+
+---
+
+## The demo spins — SPIN 360! on the attract (#3941 slice 126)
+
+**What the player sees.** The ride gains a ninth trick loop, **SPIN**, and it
+is the one the whole hint has been asking for: the skater charges the
+quarterpipe, **plants off its nose** (WALL PLANT — the air style the park's
+board rules already score), **holds the carve through a full 360 while
+airborne** — `SPIN 360!` shouts over the ride and the SPIN chip lights — and
+rips clean out of the transition into loop three. The attract now *demonstrates*
+the verb slice 37's hint teaches: press ollie, **hold direction** mid-air to
+extend 180→360. Slice 122's honest gap ("the demos still ollie and rail; no
+air style plays on the attract") is closed: the loop covers all three —
+grinds, banks, and airborne style.
+
+**Why SPIN (and why 360).** Slice 3's recorded zero: the only airborne style
+nobody lands is spin. Slice 37 shipped the hold-to-spin mechanic and the hint;
+slice 122 gave air style a shout; nothing ever *showed* it. Hold-to-spin is
+the game's core verb — first trick a kid reaches for, the one the HUD hints
+about — and 360 is honest: the hold ask is live for exactly the second half
+turn, so a demo that releases before the boundary two can't fake it.
+
+**Where the plant lives — the quarterpipe nose.** WALL PLANT wants an
+along-heading climb ≥0.70, and the park's only reachable walls are the end
+walls inside the QP band. The probe (`/tmp/forge/spinprobe3.mjs`, 6 seeds ×
+7 z-values) picked **z=13** on the east wall: 2.1 m up, the wall faces
+west-southwest at 1.52 m of grade, and the skater leaves on a 3 m/165° line
+straight down the pipe floor — 5 m of runway before the lip launches them
+into loop 3. The other candidates die on the mechanics: the trench walls sit
+5.5 m of air away (no reachable plant spot, the sim's 0.7 law is strict on
+purpose), the QP nose at z=11 is 0.5 m (the call-out reads off the wall), and
+the trench-gap air is a *drop-away* launch (a spin there reads wrong).
+
+**Engine notes — `v:8` (WP_SPIN, 26 nodes).**
+- Plant: `wpT = 24` fires steer+ollie **at** t=562 (the probe's take-off:
+  6.2 m/s at 1.52 m of grade — every seed plants ≤13 ticks out). Approaches
+  from the pipe floor: the previous escape is the ride-out, `wpT = 24`.
+- Hold: release steer at `pT = 56` — the contact fires ≈428–435, the hold ask
+  dies at rot 180 ≈t450, boundary two (the 360→540 ask) opens ≈t464, so the
+  plan goes straight at the 360 landing on **every** seed.
+- Landing: QP transition carries the board (kicker rule), the ride-out drives
+  z≈18 at ~10 m/s; `escape = loop` (the first pipe-exit with `style2 === 0`
+  advances — loop 2's WP_RAIL plan gates on `style2 === 0 || style2 === 2`,
+  so no re-plant, no stall).
+- Escape rule: `style2 === 2 → wpT = 14` (a bail rolls out, next loop's
+  plant tries again — same habit as loops 5–7).
+- Wiring: `STYLE_N = 8 → 9` (`SPIN` joins the chip bar), the seq law's v8
+  clause, and the slice-124 cycle law now says `/9`. Loop 1 v0 is bit-exact
+  at its witness (19530 @ t1035).
+
+**Harness notes:** new alias `grindattractspin` (v8 browser leg, 4/4 green:
+LOOP 1/9 · SPIN chip, real `SPIN 360!`, zero errors, loop 2 follows with
+CHIP=CLASSIC); grindcheck **921 → 925** (four slice-126 laws; four old laws
+stretched 8→9 honestly — the WP_RAIL selector regex, the cabinet-wiring
+plate, the slice-124 cycle, the slice-78 plate). Mutants `attractspinoff`
+(no plant — the loop never reaches WP_SPIN), `attractspinhold` (steer held
+through boundary two — SPIN 540! is not the taught ask) and `attractslamoff`
+(no escape — the ride sits on the coping) each die on exactly one law.
+See **WP_SPIN** and `loopPlan`'s `v===8` branch in `planner.js`.
