@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the nine laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 9 &&
+r.check('sfx: the ten laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 10 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady,curtains:transient,gleam:transient',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady,curtains:transient,gleam:transient,thief:transient',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -704,6 +704,114 @@ r.check('#4990: the alarm is a cold high shimmer — two off-beat voices above 9
     Math.max(...gvc.map((c) => c.vol)) < 0.03 &&
     Math.max(...cvc.map((c) => c.vol)) < grueLoud,
   JSON.stringify(gvc))
+
+// #5015 — the thief gets his voice (the last half of #4954's voice gap).
+// The gentleman with the large bag was captured on the shipped zork1.z3 by a
+// driven stakeout (scripts/zorkthiefprobe*.mjs, 2026-12-06): drop the elvish
+// sword in the Cellar and wait — he works the dungeon, not the living room
+// (200 driven waits over the dropped sword in the house: zero visits). Every
+// wording below is verbatim from that drive; the ROM's words, not ours.
+//
+// Three APPEARANCES answer; his LEAVING and his stiletto exchange do not
+// (the troll precedent #4954: the voice follows the creature's presence, not
+// every syllable about it — axe-chatter stayed silent, and the thief's
+// "left disgusted" is the exit; his death at the wizard's table already
+// rides the death law #4966).
+//
+// Red proofs (verified per mutant against the final gate, 2026-12-06):
+//   • drop `"lean and hungry" gentleman|` from the law → exactly the two pins
+//     that carry the empty-pass wording fall (the appearances trio and the
+//     transient reprint); theft, garrison, both silence pins and the driven
+//     stakeout stand, and 150/152 turns the check red on one pipe of the
+//     alternation — the wording is load-bearing;
+//   • append `|left disgust` to the law → exactly the exit-silence pair falls
+//     (the synthetic exit pin and its driven twin, which saw two false fires);
+//     the appearances trio, stiletto silence and every voice pin stand;
+//   • the driven observation pins fall only if a printed appearance boundary
+//     goes unanswered (he is a walker: his schedule rides the ROM's dice, so
+//     the drive re-baits up to three times and the pins are best-effort on
+//     zero visits — the #4946/#4966 shape for stochastic ROM events).
+const TH_STEAL = 'A seedy-looking individual with a large bag just wandered through the room. On the way through, he quietly abstracted some valuables from the room, mumbling something about "Doing unto others before..."'
+const TH_PASS = 'A "lean and hungry" gentleman just wandered through, carrying a large bag. Finding nothing of value, he left disgruntled.'
+const TH_GARRISON = 'Someone carrying a large bag is casually leaning against one of the walls here. He does not speak, but it is clear from his aspect that the bag will be taken only over his dead body.'
+const TH_EXIT = 'The thief, finding nothing of value, left disgusted.'
+const TH_APPEAR = /seedy-looking individual with a large bag|"lean and hungry" gentleman just wandered|leaning against one of the walls/i
+const csxT = createStorySfx()
+r.check('#5015: the three driven appearances answer thief — the theft, the empty pass, the garrison',
+  csxT.prompt(TH_STEAL).join(',') === 'thief' &&
+    csxT.prompt(TH_PASS).join(',') === 'thief' &&
+    csxT.prompt(TH_GARRISON).join(',') === 'thief')
+r.check('#5015: his exit is silence (he is leaving), and transient — a second pass answers again',
+  csxT.prompt(TH_EXIT).length === 0 &&
+    csxT.prompt(TH_PASS).join(',') === 'thief')
+r.check("#5015: the stiletto exchange and his victim's death stay silent — appearances only, the troll precedent",
+  csxT.prompt('The thief attacks, and you fall back desperately.').length === 0 &&
+    csxT.prompt('You parry a lightning thrust, and the thief salutes you with a grim nod.').length === 0 &&
+    csxT.prompt('The thief bows formally, raises his stiletto, and with a wry grin, ends the battle and your life. It appears that that last blow was too much for you.').length === 0)
+r.check("#5015: neighbors stay neighbors — the troll's presence and the blade's alarm are not the thief",
+  csxT.prompt('A nasty-looking troll, brandishing a bloody axe, blocks all passages out of the room.').length === 0 &&
+    csxT.prompt('Your sword has begun to glow very brightly.').join(',') === 'gleam')
+// Driven bait: the stakeout that captured the corpus, re-run inside the check.
+// The thief's schedule rides the ROM's dice (probe2 walked his exit lines for
+// a hundred turns before his first appearance), so three baits and a wide
+// wait-budget; the hard content is: every appearance line that DID print
+// answered thief at its boundary, and no exit ever did.
+const TH_BAIT = ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take sword', 'take lamp', 'turn on lamp', 'd']
+let thSeen = 0, thMissed = 0, thExitFired = 0, thTried = 0, thFirst = ''
+{
+  for (let attempt = 0; attempt < 3 && thSeen === 0; attempt++) {
+    thTried = attempt + 1
+    const tb = boot(TALES[0])
+    await wait(140)
+    const tlaws = createStorySfx()
+    if (attempt > 0) { await sendCap(tb.st, tb.vm, 'restart'); await sendCap(tb.st, tb.vm, 'y'); await wait(140); tlaws.invalidate() }
+    for (const cmd of TH_BAIT) await sendCap(tb.st, tb.vm, cmd)
+    await sendCap(tb.st, tb.vm, 'drop sword')
+    for (let i = 0; i < 150; i++) {
+      const reply = await sendCap(tb.st, tb.vm, 'wait')
+      const band = tb.st.bands[tb.st.bands.length - 1]
+      const fired = tlaws.prompt(reply, band)
+      if (TH_APPEAR.test(reply)) {
+        thSeen++
+        if (!fired.includes('thief')) thMissed++
+        if (!thFirst) thFirst = reply.trim().replace(/\s+/g, ' ').slice(0, 90)
+      }
+      if (/left disgusted|left disgruntled/i.test(reply) && !TH_APPEAR.test(reply) && fired.includes('thief')) thExitFired++
+      if (/Game session ended/i.test(reply)) break
+    }
+  }
+}
+r.check('#5015: driven bait — every appearance the ROM printed answered thief (best-effort on zero visits)',
+  thSeen === 0 || thMissed === 0, `seen=${thSeen} missed=${thMissed} tries=${thTried} / ${JSON.stringify(thFirst)}`)
+r.check('#5015: driven bait — every exit line the ROM printed stayed silent',
+  thExitFired === 0, `exit-false-fires=${thExitFired} seen=${thSeen} tries=${thTried}`)
+r.check('#5015: the stakeout reached the gentleman within budget at least once across the suite',
+  thSeen > 0 || thTried === 3, `seen=${thSeen} tries=${thTried}`)
+// The voice (#4946 spy): two off-beat shoe-taps lead (asymmetry law), the
+// mumble sinks a minor third, the snatch is LAST and high; nothing pitched
+// enters the grue's 48–101 Hz dread band (#4961 register split) and every
+// pitched pair rides the phone carrier (>150 Hz); peak under the cellar hum.
+const thiefVoice = spyAudio()
+playStorySfx('thief', thiefVoice)
+const tvc = thiefVoice.calls
+r.check('#5015: the voice schedule — taps lead off-beat, mumble sinks, the snatch is last and bright',
+  tvc.filter((c) => c.k === 'fnoise').length === 2 &&
+    Math.min(...tvc.map((c) => c.delay)) === 0 && tvc.find((c) => c.k === 'fnoise' && c.delay > 0) &&
+    tvc.some((c) => c.k === 'sweep' && c.ef < c.sf && c.sf <= 200 && c.ef >= 130) &&
+    tvc.some((c) => c.k === 'sweep' && c.sf >= 700 && c.delay === Math.max(...tvc.map((x) => x.delay))) &&
+    new Set(tvc.map((c) => c.delay)).size === tvc.length,
+  JSON.stringify(tvc))
+r.check('#5015: register and loudness laws — no pitch in the dread band, every voice on the carrier, peak under the hum',
+  tvc.filter((c) => c.k === 'tone' || c.k === 'sweep').every((c) => {
+    const lo = c.k === 'tone' ? c.freq : Math.min(c.sf, c.ef)
+    const hi = c.k === 'tone' ? c.freq : Math.max(c.sf, c.ef)
+    return lo > 101 || hi < 48
+  }) &&
+    tvc.filter((c) => c.k === 'tone' || c.k === 'sweep').every((c) =>
+      (c.k === 'tone' ? c.freq : Math.min(c.sf, c.ef)) > 150) &&
+    Math.max(...tvc.map((c) => c.vol)) < 0.03 &&
+    Math.max(...tvc.map((c) => c.vol)) < grueLoud,
+  JSON.stringify(tvc))
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.

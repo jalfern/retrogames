@@ -110,5 +110,22 @@ export function playStorySfx(id, audio) {
     audio.playTone(987.77, 1.1, 'sine', 0.018)                          // B5 — the first light
     audio.playTone(1318.51, 1.3, 'sine', 0.012, 0.15)                   // E6 — a fifth above, off-beat
     audio.playSweep(987.77, 1567.98, 1.4, 'sine', 0.008, null, 0.3)    // the shimmer climbing
+  } else if (id === 'thief') {
+    // The gentleman with the large bag (#5015): the club rings when he shows
+    // himself in the ROM's own words — two soft shoe-taps on stone as he
+    // wanders in (filtered noise, the second duller and an off-beat later,
+    // the house asymmetry law: he never enters in rhythm), a low-mid mumbling
+    // curl that sinks a minor third while he "mumbles something about doing
+    // unto others", and the snatch LAST — a quick bright glide down a fifth,
+    // valuables leaving the room. Register law (#4961): nothing pitched sits
+    // in the grue's 48–101 Hz dread band — the mumble rides just above it
+    // (G3→E3, 196→165 Hz, staying on the phone carrier), the snatch lives
+    // high where the coin would glint.
+    // Loudness law: peak 0.018, far under the grue's dread (0.06) and under
+    // the cellar hum (0.03) — a prowler is noticed at the edge of the room.
+    audio.playFilteredNoise(0.05, 0.012, 900)                            // shoe-tap on stone
+    audio.playFilteredNoise(0.07, 0.014, 700, 0.34)                      // second tap — duller, off-beat
+    audio.playSweep(196, 164.81, 0.32, 'triangle', 0.014, null, 0.58)    // the mumble, a sinking minor third
+    audio.playSweep(784, 523.25, 0.2, 'sine', 0.018, null, 0.92)        // the snatch — down a fifth, last
   }
 }
