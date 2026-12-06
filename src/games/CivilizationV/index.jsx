@@ -1200,7 +1200,7 @@ const CivilizationVGame = () => {
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
     const play = screen === 'play'
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0" />
 
             {/* #2085: chrome must sit ABOVE vpad's z-40 stick layer (shell

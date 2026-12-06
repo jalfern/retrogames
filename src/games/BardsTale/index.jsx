@@ -373,7 +373,7 @@ const BardsTaleGame = () => {
     const BC = short ? 'font-mono text-[9px] px-2 py-0.5 rounded border' : 'font-mono text-[10px] px-2 py-1 rounded border'
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {/* #5012: the HUD mounts only while playing. The opacity-0 wrapper

@@ -651,7 +651,7 @@ const MarbleRushGame = () => {
     return (
         <div
             className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
-            style={{ touchAction: 'none' }}
+            style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}
             onPointerDown={() => {
                 if (pausedRef.current) return
                 if (screenRef.current === 'attract') startStageRef.current && startStageRef.current(selRef.current)

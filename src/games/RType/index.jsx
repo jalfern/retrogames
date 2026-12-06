@@ -718,7 +718,7 @@ export default function RType() {
     const handleResume = () => { pausedRef.current = false; setPaused(false) }
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none">
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'R-TYPE')} onResume={handleResume} />}
             {/* #2931 the thumb gets the throw too: VirtualControls' third verb
                 (established by Double Dragon/PoP/Excitebike — still ONE pad, Jon's

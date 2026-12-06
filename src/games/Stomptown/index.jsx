@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { fitFill } from '../../utils/fitCanvas'
+
 import { W, H, GROUND, FIXED_DT, MONSTERS, MONSTER_KEYS, HP_MAX, cityName, buildingsLeft, makeGame, step, stateHash, damagePlayer, windowRect } from './sim.js'
 import { plan } from './planner.js'
 import { MESSAGES, PRESS } from './attract.js'
@@ -410,11 +410,21 @@ const StomptownGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const s = fitFill(W, H, r.width - 8, r.height - 60)
+            // #5170: fitFill clamps at 1x, so once the rails publish --rail-w
+            // and the stage is narrower than the 1280-wide source, the canvas
+            // overflowed into the rails. Scale proportionally (downscale
+            // allowed) so the whole scene stays inside the stage. Above 1x this
+            // is identical to fitFill; below it, the scene shrinks instead of
+            // spilling under the rails.
+            const s = Math.min((r.width - 8) / W, (r.height - 60) / H)
             canvas.style.width = `${W * s}px`
             canvas.style.height = `${H * s}px`
         }
-        window.addEventListener('resize', resize)
+        // #5170: the stage shrinks when the rails publish --rail-w after mount,
+        // so a one-shot window-resize listener left the canvas at its stale
+        // full-width size. Observe the stage itself and re-fit on any change.
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         resize()
         raf = requestAnimationFrame(frame)
 
@@ -501,7 +511,7 @@ const StomptownGame = () => {
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('pointerdown', onPointer)
-            window.removeEventListener('resize', resize)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             audioController.stopMusic()
             canvas.remove()
@@ -512,7 +522,7 @@ const StomptownGame = () => {
     const play = screen === 'play'
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {screen === 'attract' && (

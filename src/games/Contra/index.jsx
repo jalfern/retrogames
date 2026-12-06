@@ -1605,7 +1605,7 @@ export default function ContraGame () {
     }, [])
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ paddingTop: 'calc(76px + var(--sat, 0px))' }}>
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ paddingTop: 'calc(76px + var(--sat, 0px))', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'CONTRA')} onResume={handleResume} />}
             <VirtualControls visible={(mode === 'play' || mode === 'attract' || (mode === 'over' && signUI)) && !paused} secondAction={mode === 'attract' ? { label: 'B', code: 'KeyB' } : mode === 'over' ? { label: 'NEXT', code: 'KeyX' } : { label: 'FIRE', code: 'KeyX' }} />
         </div>
