@@ -1,68 +1,78 @@
-# STATE — Slot A — 2026-12-06 (the jungle speaks 2600 now)
+# STATE — Slot B — 2026-12-06 (the nollie's nose loads for real)
 
-GAME MERGED: PR #5067 → 24fb6ea — POLISH #5062 (never-dry #1571), the 2600's
-sound cues. The shorthand trio is gone: vine catch = bright rising ping (two
-square blips 988→1319), bonus = one short falling bloop (880→660, the four-
-note fanfare was ours not Activision's), pitfall = 0.5s double yodel heard all
-the way down, tar/quicksand = three low glugs THEN the wail (killPlayer grew a
-wailDelay param so the original's glug-then-scream order holds), water = the
-depth-tiered splash, death = one two-part falling wail (560→170 then 240→80).
-The escape fanfare stays ours — the original loops forever and never rang a
-prize. `cues` counters ride simState + resetCues() at restartRun, so gates
-prove each event fires EXACTLY once. pitfallcheck 149→161 (+5 driven laws,
-+7 source pins incl. shorthand-gone pins); mutants 28→32, 32/32 caught (the
-four new ones each redden exactly their own law). README gap "Sound…" struck
-CLOSED. Production-verified: live bundle carries the new voices, attract ticks
-zero page errors.
+GAME MERGED: PR #5072 → e9095f7 — #5037 item 1, the nollie nose-load pose.
+THPS pops a nollie off the FRONT foot; ours now shows it: a `nose`
+presentation channel arms only while `airNollie` rides the sim (read =
+commit, the slice-120 economy law mirrored on the pose), rides the FLIP'S
+OWN clock — p = |flipRot|/(FLIP_DEG×flipTurns), the sim's 1020°/s
+integrator, measured not guessed (slice 113 doctrine: no new timer) — and
+spends to dead-zero at the catch. sin(π·√p): front-loaded, peak exactly a
+quarter through the flip (load, then level for the tight landing). Deck
+pitches nose-down on the pinned pitch axis (rotation.z — the grind/stall
+nose-attitude law); rider compresses THROUGH the wind grammar (torso fold +
+knee), so GLB and primitives both ride it. Constants carry provenance:
+DIP 0.18 < air pop lean 0.22; nose tip ~7 cm at the deck's own
+half-length; LOAD 0.18 = slice 35's plant arch. Ghost keeps its byte-exact
+3-arg silence; sim silent; witness/searched pins untouched. grindcheck
+900→907 (+7 laws), mutants nosedead/nosesign/nosehold/nosefolddead all
+die red; grindflipdrive 14→15 real keys (wire climbs mid-flick, peak
+0.992, dead-zero on the ground); contractcheck grindcity legs green.
+#5037 CLOSED shipped; README gained "The nose takes real load" and
+slice-120's pose gap struck CLOSED.
+
+## This session's other two #5037 items
+- The +20 price (Jon's feel gate): driven playtest, seed 7, identical line
+  both ways (same tick 259): flats 284 vs nollies 324 — exactly +20/flick,
+  zero physics difference; nollie-heavy lines +25%, unique-name mult is the
+  deeper lever. Filed as #5070 (jonq, default keep +20).
+- Bare-nollie naming: issue's own default taken — leave as-is (README
+  records the reasoning; slice 120's pump-line tax argument holds).
 
 ## Ladder trail (this session)
-- Normal ladder empty: no halt, no steer, next=#1712 is `waiting-jon`/
-  lane:research (skipped per #605), game-queue empty; feedback items exist but
-  two QA MASTER sessions are live (no borrow). flagshipStage spent →
-  idle-kick answered `KICK PITFALL 1 weak` (gap index 1 = the sound cue).
-- Filed POLISH #5062 (game-queue + lane:games + why-weakest line), claimed
-  slot a first try. Oldest unowned gap = the sound cue; #4995's cave-map gap
-  stays owned (waiting-jon owns gaps, just doesn't name weakness).
+- Warden TARGET #5037 claimed first try (forge-claim 5037 b) — a
+  `feedback` polish item, assigned by the warden despite QA MASTER live;
+  #1258 slot assignment outranks the borrow rule at claim time.
+- No halt, no steer, no `next`, game-queue empty. #5019 (lane:qa) and
+  #4769 (lane:games) AWAITING — not blockers, never waited on.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — catch the vine: it PINGS; take
-  the gold: it BLOOPS; miss the bank and the tar takes you glug-then-wail.
-  Production browser-verified.
+- https://www.jalfern.com/retrogames/grind-city — hold ↓ at the flick
+  commit: the pop dips the nose, the rider compresses, the board catches
+  flat and the bank shouts NOLLIE KICKFLIP!. Production browser-verified
+  (chunk GrindCity-DXS5vd9v.js carries nollieNose/nolliePose).
 
-## Next slot-a session starts here
-1. Fresh ladder first; re-derive weakestStage/idle-kick — do NOT trust this
-   file.
-2. Pitfall's likely next kick: the lives/bonus-screens gap (now the oldest
-   unowned README gap; the vine + sound gaps shipped this trip).
-3. Grind City slices belong to slot b's board (#3941); don't poach.
+## Next slot-b session starts here
+1. Fresh ladder first; re-derive — do NOT trust this file. If the board
+   assigns a TARGET, take it first as usual.
+2. #5070 (nollie price) is AWAITING Jon — its answer (or its default) is
+   a one-line change to NOLLIE_PTS in sim.js plus re-grounded price pins;
+   if DEFAULTED, execute keep-20 (no sim change) and note it.
+3. #5071 (Pitfall seed-7 determinism, reachFires rides wall clock?) is
+   filed against slot-a's game — leave it for slot-a/QA routing.
+4. Grind City's remaining README honest gaps are small (nollie bail keeps
+   tumble honesty by design); if Grind City is weakest again, re-derive
+   honestly with scripts/lib/idle.mjs before filing anything.
 
 ## Open questions (links only, #605)
-- #4769 AWAITING (deadline 2026-12-06T10:15Z, lane:games): attract habit-
-  recap? — the warden's sweep decides; do not re-ask.
-- No new questions this session (never-dry is not a question).
-
-## Found and filed (not mine)
-- #5069 qa(pitfall): `reachFires` (+#5052's reach blip state) leaks across
-  reset/`restartRun` — contractcheck's seed-7-twice law fails deterministically
-  (2 vs 4 fires), reproduced byte-identical on origin/main 3269929. Root hint:
-  restartRun mutates player fields selectively and never clears the reach trio;
-  the extra fire lands inside tick 0 of the SECOND drive (+2 in one step).
-  Feedback label → QA lane's queue. contractcheck is NOT wired into
-  run-checks.mjs/ci.yml (local-only suite) — separate conversation for the
-  harness lane.
+- #5070 AWAITING (lane:games, default keep +20 on deadline).
+- #4769 AWAITING (deadline 2026-12-06T10:15Z) — do not re-ask.
+- #5019 is lane:qa's — not ours.
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — started `--port 5173 --strictPort`, stop ONLY
-  via scripts/devstop.sh. Never touch :5174/:5176/:5178/:5199. (Temp :5161
-  used to A/B main for #5069 — stopped via devstop.)
-- Worktrees: reap mine (~/Dev/retrogames-forge-pitfall-2600-cues) and last
-  session's (~/Dev/retrogames-forge-pitfall-vine-grab) once proven clean —
-  both merged, node_modules are symlinks.
+- Ports: :5178 mine (slot b) — started `--port 5178 --strictPort`, stop
+  ONLY via scripts/devstop.sh. Never touch :5173/:5174/:5199.
+- Worktree: ~/Dev/retrogames-forge-grind-city-nollie-nose (node_modules
+  symlinked — reap with the squatters; the merge already detached it at
+  origin/main).
 - Lessons worth keeping:
-  1. `KICK <GAME> n weak`'s n is the README GAP INDEX, not the score — read
-     parseGaps+ownership before deciding which gap the kick wants.
-  2. Audio events are countable laws: put a counter on the state wire per cue
-     and prove EXACTLY-ONCE per event; source-pin each voice and pin the
-     shorthand's ABSENCE ("gone" is checkable, "new" is not).
-  3. Treasure screens are scene-case 5 = roomType `ground` with an object, not
-     a `treasure` room — drives must detect the pickup, not the room name.
+  1. The pose-axis names in art.js are legacy misnomers: D[0]→rotation.x
+     is SIDE roll (grind lean), D[1]/wp.pitch→rotation.z is NOSE pitch —
+     grindcheck's stall/grind pins are the ground truth for axes, not the
+     variable names.
+  2. A channel that reports progress must SPEND itself (p≥1 → 0): the
+     wire reading dead-zero at the catch is what makes the byte-equality
+     and the drive leg both cheap; null-pose guard alone leaves the wire
+     lit.
+  3. poseSkater signature pins live in five optional-tail regexes plus
+     three hardcoded tails — grep `wRet = 0` before adding an arg;
+     nested-optionals need one more `)?` per new arg.
