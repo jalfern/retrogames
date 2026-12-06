@@ -682,6 +682,19 @@ console.log('pellets: period peach, not cold white')
     ok(!/Dots[\s\S]{0,60}?fillStyle = '#ffffff'/.test(src), 'pellets are not cold white (#4194)')
 }
 
+// #5063 (art pass, gap 1): the wedge gets its face — ONE bead helper across
+// the whole stroke language, so the hero can never regress to a bare wedge.
+console.log('the hero has a face (#5063)')
+{
+    const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/const drawPacEye = \(ctx, px, py, angle, r\)/.test(src), 'the bead helper exists (one stroke language)')
+    ok((src.match(/drawPacEye\(ctx,/g) || []).length === 3,
+        'play wedge, brief glyph and life icons all wear the bead', `${(src.match(/drawPacEye\(ctx,/g) || []).length} calls`)
+    ok(/drawPacEye\(ctx, px, py, angle, pacRadius\)/.test(src), 'the play wedge wears its bead at the drawn radius')
+    ok(/const ea = angle === Math\.PI \? angle \+ 0\.62 : angle - 0\.62/.test(src),
+        'the bead rotates with the heading and mirrors on the left face')
+}
+
 console.log(`\n${passes} passed, ${fails} failed`)
 
 // ----------------------------------------------------------------------- mutants ----
@@ -826,6 +839,9 @@ if (process.argv.includes('--mutate')) {
         ['#3679: the panic horizon stays at 8 while ghosts climb', 'src/games/Pacman/move.js',
             `return 8 + 2 * (stage || 0)`,
             `return 8`],
+        ['the hero loses its face again (#5063)', 'src/games/Pacman/index.jsx',
+            `drawPacEye(ctx, px, py, angle, pacRadius)`,
+            ``],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
