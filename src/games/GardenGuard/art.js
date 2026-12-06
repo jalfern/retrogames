@@ -13,7 +13,7 @@ const C = {
     sun: '#fff2c2', sunGlow: '#ffd27a',
     roof: '#9c3b2e', roofDark: '#7a2c22', wall: '#d8b98c', wallDark: '#b8956a',
     door: '#6b4326', doorDark: '#4c2f1a',
-    grassA: '#6fa63a', grassB: '#7cb042', grassEdge: '#5c8a2f',
+    grassA: '#659a33', grassB: '#84ba4b', grassEdge: '#5c8a2f',
     trayWood: '#6b4a2a', trayWoodHi: '#875f38', trayWoodDark: '#4a3219',
     ink: '#2b1d12', cream: '#fff3d6',
     acorn: '#9a6a34', acornDark: '#6f4a22', acornCap: '#c98a4b',
@@ -93,14 +93,21 @@ export function drawLawn(ctx, _g) {
             const base = (r + c) % 2 ? C.grassA : C.grassB
             ctx.fillStyle = base
             ctx.fillRect(x, y, CW, CH)
-            // grain flecks (static per tile, deterministic)
-            ctx.fillStyle = 'rgba(0,0,0,0.06)'
-            for (let k = 0; k < 7; k++) {
-                const fx = x + rnd(c * 9 + k, r) * CW
-                const fy = y + rnd(c, r * 7 + k) * CH
-                ctx.fillRect(fx, fy, 2, 1)
+            // mow stripe: a soft lighter band down each tile's centre column, so rows
+            // read as cut grass even where the checker contrast is subtle (deterministic)
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'
+            ctx.fillRect(x + CW * 0.28, y, CW * 0.44, CH)
+            // grain: dark specks + light blades, two-tone so the ground reads at play
+            // scale (static per tile, deterministic — attract replays stay byte-identical)
+            for (let k = 0; k < 9; k++) {
+                const fx = x + 1 + rnd(c * 9 + k, r) * (CW - 4)
+                const fy = y + 3 + rnd(c, r * 7 + k) * (CH - 5)
+                ctx.fillStyle = 'rgba(38,58,20,0.30)'   // dark speck
+                ctx.fillRect(fx, fy, 2, 2)
+                ctx.fillStyle = 'rgba(214,238,150,0.35)' // light blade tip
+                ctx.fillRect(fx + 1, fy - 2, 1, 3)
             }
-            ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 1
+            ctx.strokeStyle = 'rgba(40,60,22,0.22)'; ctx.lineWidth = 1
             ctx.strokeRect(x + 0.5, y + 0.5, CW - 1, CH - 1)
         }
     }
