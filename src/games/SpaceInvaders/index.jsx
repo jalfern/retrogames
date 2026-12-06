@@ -672,7 +672,15 @@ const SpaceInvadersGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4">
-            <div ref={containerRef} className="relative w-full max-w-[600px] aspect-[7/8] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+            <div ref={containerRef} className="relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black"
+                /* #5010: the 7/8 stage must fit the viewport's HEIGHT too, not just
+                   its width. At phone-landscape (844x390) the old w-full/max-w-600
+                   stage was 600x686 — it overflowed the shell top AND bottom, and
+                   the letterbox-riding WATCH band (#4454) landed at y 451..468,
+                   entirely below the fold. Pong's law: min(100%, 600px, height-fit);
+                   the integer viewScale in resize() then letterboxes inside the
+                   fitted box like every other viewport. */
+                style={{ width: 'min(100%, 600px, calc((100dvh - 2rem) * 0.875))', aspectRatio: '7 / 8' }}>
                 <canvas ref={canvasRef} className="block w-full h-full" style={{ background: 'black' }} />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'SPACE INVADERS')} onResume={handleResume} />}
                 {/* #1654: the discoverable WATCH line, before the first Y press.

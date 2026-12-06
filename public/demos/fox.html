@@ -13,7 +13,12 @@
     position: fixed; left: 14px; top: 12px;
     font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px;
     letter-spacing: .28em; color: #f5e3c8; text-shadow: 0 1px 6px #000;
-    opacity: .9; pointer-events: none; white-space: nowrap;
+    opacity: .9; pointer-events: none;
+    /* #5010: the caption is one nowrap line ~630px wide — at phone-portrait
+       (390) it ran past the right edge and failed the demo sweep's HUD-INSIDE
+       audit. Wrap inside the viewport instead (koi/bonsai law): max-width
+       leaves 14px of air on both sides. */
+    max-width: calc(100vw - 28px); line-height: 1.6;
   }
   #hud b { color: #ffd9a0; letter-spacing: .34em; }
 </style>
