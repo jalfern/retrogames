@@ -1341,11 +1341,34 @@ export default function TalkMeDown() {
 
     return (
         <div className="min-h-[var(--shell-h)] bg-black flex items-center justify-center relative select-none">
+            {/* #5121: the attract copy stack is bound to the CANVAS box, not the
+                viewport — the rulebook page and the bottom letterbox stay free
+                (ART.md rule 6). The play-screen WATCH pill stays root-level: it
+                docks on the chrome band by design (#3950). */}
+            <div className="relative shrink-0">
             <canvas
                 ref={canvasRef}
                 className="max-w-full max-h-[var(--shell-h)]"
                 style={{ imageRendering: 'pixelated', aspectRatio: `${ART.W} / ${ART.H}`, width: 'min(100vw, calc(var(--shell-h) * 16 / 9))' }}
             />
+            {/* #4564 — ONE message layer at attract: the copy stack rides the
+                flow (pb-24 on the overlay, no % float) so the pill can never
+                cross the copy at any viewport; the overlay passes taps through,
+                the pill stays interactive on its own. The canvas blink is gone
+                (one layer). #1637 WATCH */}
+            {screen === 'attract' && !netUi && (
+                <div className="absolute inset-0 z-[70] flex items-end justify-center pb-24 pointer-events-none">
+                    {/* rounded backdrop chip — the one attract message layer, in
+                        the clear band over the dimmed demo (#4564) */}
+                    <div className="flex flex-col items-center rounded-xl border border-white/15 bg-black/60 px-4 py-2 shadow-xl backdrop-blur-md">
+                        <span className="font-mono text-[12px] font-bold tracking-widest text-white animate-pulse">ANY KEY / TAP</span>
+                        <span className="mt-0.5 font-mono text-[10px] tracking-widest text-emerald-200/80">{WATCH_ATTRACT_HINT}</span>
+                        {/* #4564 watch-in-flow */}
+                        {screen === 'attract' && !netUi && <AttractWatchButton className="mt-1" />}
+                    </div>
+                </div>
+            )}
+            </div>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'TALK ME DOWN')} onResume={() => setPaused(false)} />}
             {/* #1880 — ONE join flow, the shared waiting room: the host opens
                 a 4-letter code (QR included), the friend takes the manual. */}
@@ -1365,19 +1388,6 @@ export default function TalkMeDown() {
                 boot (#1656's own note): Space lands in a run from SELECT, so Y
                 banks a pending seat at attract/select and startPlay seats it —
                 one tap still starts the run AND watches the proven route. */}
-            {/* #4564 — ONE message layer at attract: the copy stack rides the
-                flow (pb-24 on the overlay, no % float) so the pill can never
-                cross the copy at any viewport; the overlay passes taps through,
-                the pill stays interactive on its own. The canvas blink is gone
-                (one layer). #1637 WATCH */}
-            {screen === 'attract' && !netUi && (
-                <div className="absolute inset-0 z-[70] flex flex-col items-center justify-end pb-24 pointer-events-none">
-                    <span className="font-mono text-sm font-bold tracking-widest text-white animate-pulse">ANY KEY / TAP</span>
-                    <span className="mt-1 font-mono text-xs tracking-widest text-emerald-200/70">{WATCH_ATTRACT_HINT}</span>
-                    {/* #4564 watch-in-flow */}
-                    {screen === 'attract' && !netUi && <AttractWatchButton className="mt-1.5" />}
-                </div>
-            )}
             {/* #3950: the old viewport offset (bottom 12.5rem, left .75rem — the
                 pad-seat pattern) parked ▶ WATCH ON the module's lower-left: it hid
                 wire 1's lower run and the aim dash under it. The pill now docks
