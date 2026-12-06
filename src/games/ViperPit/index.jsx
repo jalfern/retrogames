@@ -1556,7 +1556,7 @@ const ViperPitGame = () => {
 
     const entry = GAMES.find((g) => g.label === 'VIPER PIT')
     return (
-        <div className="relative h-full w-full bg-[#08080e]" style={{ minHeight: '100%' }}>
+        <div className="absolute inset-0 bg-[#08080e]" style={{ minHeight: '100%', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={wrapRef} className="absolute inset-0" />
             <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'K', code: 'KeyZ' }} />
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}

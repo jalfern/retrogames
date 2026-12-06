@@ -1572,7 +1572,7 @@ const BritanniaGame = () => {
 
     const play = screen === 'play'
     return (
-        <div ref={stageRef} className="relative w-full h-full bg-black">
+        <div ref={stageRef} className="absolute inset-0 bg-black" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             {/* the pad chrome bar is pointer-events-auto across the full width; on a
                 phone its footprint covers the moongate menu rows, so taps meant for a
                 destination died on the bar. Scope-transparent here (never in the shared
