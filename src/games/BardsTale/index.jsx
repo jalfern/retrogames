@@ -36,6 +36,10 @@ const BardsTaleGame = () => {
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [ui, setUi] = useState({})
+    // #5012: a short viewport (phone landscape) leaves no room for the centred
+    // action column between the top chrome stack and the pad — switch to the
+    // compact below-chrome band (see the column class below).
+    const [short, setShort] = useState(() => window.innerHeight <= 480)
     const screenRef = useRef('attract')
     const [watching, setWatching] = useState(false) // #1637 WATCH: the solver replays the proven dive
     const watchingRef = useRef(false)
@@ -342,6 +346,11 @@ const BardsTaleGame = () => {
     }, [setMode])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
+    useEffect(() => {
+        const onR = () => setShort(window.innerHeight <= 480)
+        window.addEventListener('resize', onR)
+        return () => window.removeEventListener('resize', onR)
+    }, [])
     const play = screen === 'play'
     const doCmd = (c) => { if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } if (!paused && screenRef.current === 'play') actRef.current(c) } // #1637 a button press is you driving
     const gs = gsRef.current
@@ -352,12 +361,21 @@ const BardsTaleGame = () => {
         board: [{ cmd: 'm1', label: 'BOOST HP' }, { cmd: 'm2', label: 'BOOST MP' }, { cmd: 'm3', label: 'BOOST ATK' }, { cmd: 'm4', label: 'BOOST DEF' }, { cmd: 'm5', label: 'ADVANCE MAGE' }],
         guild: [{ cmd: 'm1', label: 'LISTEN' }],
     })[gs.menu.kind] || []) : null
+    // Shared action-button skin — compact on short viewports (#5012). Full
+    // class literals so Tailwind's scanner sees both variants.
+    const BC = short ? 'font-mono text-[9px] px-2 py-0.5 rounded border' : 'font-mono text-[10px] px-2 py-1 rounded border'
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
+            {/* #5012: the HUD mounts only while playing. The opacity-0 wrapper
+                hid it from the eye but not from hit-testing — invisible buttons
+                swallowed taps meant for the chrome (and the textfit audit read
+                the hidden children as live text over the phone chrome stack). */}
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
+                {play && (
+                    <>
                 <div className="absolute top-2 left-2 right-2 flex items-center gap-2 text-white font-mono text-[11px]">
                     <span ref={setHud('floor')} className="border border-amber-500/50 text-amber-200 px-2 py-0.5 rounded bg-black/50">SKARA BRAE</span>
                     <span className="text-yellow-300">GOLD <b ref={setHud('gold')}>75</b></span>
@@ -399,8 +417,14 @@ const BardsTaleGame = () => {
                     ))}
                 </div>
 
-                {/* action bar: menus, else combat, else explore */}
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex flex-col gap-1 pointer-events-auto max-w-[10rem]">
+                {/* action bar: menus, else combat, else explore. #5012: on a
+                    short viewport the centred column ran through the top-right
+                    chrome stack (mute/PADS) and the WATCH dock — there the band
+                    sits below the chrome (7.25rem) above the pad (8rem), in a
+                    compact two-column grid. */}
+                <div className={`absolute right-2 pointer-events-auto ${short
+                    ? 'top-[7.25rem] bottom-[8rem] max-w-[16.5rem] grid grid-cols-2 content-center gap-0.5'
+                    : 'top-1/2 -translate-y-1/2 max-w-[10rem] flex flex-col gap-1'}`}>
                     {menuOpts && (
                         <>
                             <div className="text-[9px] font-mono text-amber-300 text-center leading-tight px-1">
@@ -410,36 +434,38 @@ const BardsTaleGame = () => {
                             </div>
                             {menuOpts.map((o) => (
                                 <button key={o.cmd} onClick={() => doCmd(o.cmd)} disabled={o.off}
-                                    className={`text-[10px] font-mono px-2 py-1 rounded border text-left ${o.off ? 'opacity-40 border-white/10 text-white/50' : 'border-amber-400/50 bg-amber-900/40 text-amber-100 active:bg-amber-700/60'}`}>{o.label}</button>
+                                    className={`${BC} text-left ${o.off ? 'opacity-40 border-white/10 text-white/50' : 'border-amber-400/50 bg-amber-900/40 text-amber-100 active:bg-amber-700/60'}`}>{o.label}</button>
                             ))}
-                            <button onClick={() => doCmd('m0')} className="text-[10px] font-mono px-2 py-1 rounded border border-white/30 bg-black/50 text-white/80">LEAVE</button>
+                            <button onClick={() => doCmd('m0')} className={`${BC} border-white/30 bg-black/50 text-white/80`}>LEAVE</button>
                         </>
                     )}
                     {!menuOpts && ui.mode === 'combat' && (
                         <>
-                            <button onClick={() => doCmd('attack')} className="text-[10px] font-mono px-2 py-1 rounded border border-red-400/50 bg-red-900/40 text-red-100">ATTACK</button>
-                            <button onClick={() => doCmd('advance')} className="text-[10px] font-mono px-2 py-1 rounded border border-white/30 bg-black/50 text-white">ADVANCE</button>
-                            <button onClick={() => doCmd('retreat')} className="text-[10px] font-mono px-2 py-1 rounded border border-white/30 bg-black/50 text-white">RETREAT</button>
+                            <button onClick={() => doCmd('attack')} className={`${BC} border-red-400/50 bg-red-900/40 text-red-100`}>ATTACK</button>
+                            <button onClick={() => doCmd('advance')} className={`${BC} border-white/30 bg-black/50 text-white`}>ADVANCE</button>
+                            <button onClick={() => doCmd('retreat')} className={`${BC} border-white/30 bg-black/50 text-white`}>RETREAT</button>
                             {(ui.known || []).map((c) => (
-                                <button key={c} onClick={() => doCmd('cast:' + c)} className="text-[10px] font-mono px-2 py-1 rounded border border-violet-400/50 bg-violet-900/40 text-violet-100">{SPELLS[c]?.name || c}</button>
+                                <button key={c} onClick={() => doCmd('cast:' + c)} className={`${BC} border-violet-400/50 bg-violet-900/40 text-violet-100`}>{SPELLS[c]?.name || c}</button>
                             ))}
-                            <button onClick={() => doCmd('song:canto')} className="text-[10px] font-mono px-2 py-1 rounded border border-sky-400/50 bg-sky-900/40 text-sky-100">♪ CANTO</button>
-                            <button onClick={() => doCmd('potion')} className="text-[10px] font-mono px-2 py-1 rounded border border-rose-400/50 bg-rose-900/40 text-rose-100">POTION</button>
-                            <button onClick={() => doCmd('flee')} className="text-[10px] font-mono px-2 py-1 rounded border border-white/30 bg-black/50 text-white/80">FLEE</button>
+                            <button onClick={() => doCmd('song:canto')} className={`${BC} border-sky-400/50 bg-sky-900/40 text-sky-100`}>♪ CANTO</button>
+                            <button onClick={() => doCmd('potion')} className={`${BC} border-rose-400/50 bg-rose-900/40 text-rose-100`}>POTION</button>
+                            <button onClick={() => doCmd('flee')} className={`${BC} border-white/30 bg-black/50 text-white/80`}>FLEE</button>
                         </>
                     )}
                     {!menuOpts && ui.mode !== 'combat' && (
                         <>
                             {(ui.known || []).map((c) => (
-                                <button key={c} onClick={() => doCmd('cast:' + c)} className="text-[10px] font-mono px-2 py-1 rounded border border-violet-400/40 bg-violet-900/30 text-violet-100">{SPELLS[c]?.code || c} {SPELLS[c]?.name}</button>
+                                <button key={c} onClick={() => doCmd('cast:' + c)} className={`${BC} border-violet-400/40 bg-violet-900/30 text-violet-100`}>{SPELLS[c]?.code || c} {SPELLS[c]?.name}</button>
                             ))}
                             {SONGS.map((s) => (
-                                <button key={s.id} onClick={() => doCmd('song:' + s.id)} className="text-[10px] font-mono px-2 py-1 rounded border border-sky-400/40 bg-sky-900/30 text-sky-100">♪ {s.name.split(' ')[0]}</button>
+                                <button key={s.id} onClick={() => doCmd('song:' + s.id)} className={`${BC} border-sky-400/40 bg-sky-900/30 text-sky-100`}>♪ {s.name.split(' ')[0]}</button>
                             ))}
-                            <button onClick={() => doCmd('potion')} className="text-[10px] font-mono px-2 py-1 rounded border border-rose-400/40 bg-rose-900/30 text-rose-100">POTION</button>
+                            <button onClick={() => doCmd('potion')} className={`${BC} border-rose-400/40 bg-rose-900/30 text-rose-100`}>POTION</button>
                         </>
                     )}
                 </div>
+                    </>
+                )}
             </div>
 
             {screen === 'attract' && (

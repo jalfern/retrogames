@@ -135,6 +135,17 @@ for (const g of ['FireCrew', 'MetroidLite', 'RobotLab']) {
         /useRotateHint/.test(src) && /!rotHint/.test(src))
 }
 
+// #5012: /bards-tale @phone-landscape reported `ARFI MAGIC ARROW over chrome
+// button` — the attract screen's opacity-0 play-HUD wrapper hid the action bar
+// from the eye but not from hit-testing (invisible buttons swallowed taps meant
+// for the chrome stack, and the audit read the hidden children as live text).
+// Two wiring laws: the HUD mounts only for play, and on short viewports the
+// action grid docks below the chrome stack instead of centring into it.
+const btSrc = readFileSync(resolve(ROOT, 'src/games/BardsTale/index.jsx'), 'utf8')
+ok("bards-tale: play HUD mounts only for play (#5012)", /\{play && \(/.test(btSrc))
+ok('bards-tale: short viewport docks the action grid below the chrome (#5012)',
+    /innerHeight <= 480/.test(btSrc) && /top-\[7\.25rem\]/.test(btSrc))
+
 // ---- games list ------------------------------------------------------------
 
 const reg = readFileSync(resolve(ROOT, 'src/config/games.js'), 'utf8')

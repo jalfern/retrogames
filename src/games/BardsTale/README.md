@@ -46,6 +46,18 @@ floors is proven (`floorsDone[0..4]`). The gate to Mangar's tower refuses
 everyone else. Between dives the town heals/raises (Temple), arms (Garth's),
 supplies ale (Tavern), and spends skill points (Board).
 
+## Phones (#5012)
+
+The play HUD **mounts only while playing** — the old opacity-0 wrapper hid the
+action bar from the eye but not from hit-testing, so invisible spell buttons
+swallowed taps meant for the chrome stack (the fit audit caught
+`ARFI MAGIC ARROW` sitting over the PADS button). On short viewports
+(`innerHeight <= 480`, phone landscape) the centred column ran through the
+top-right chrome anyway, so there the action buttons dock below it in a compact
+two-column grid (`7.25rem` top — under mute/PADS; `8rem` bottom — above the
+pad). `textfitcheck` pins both wirings and audits the attract screen live; the
+in-play geometry was probe-verified at 844×390 (column 136..242px).
+
 ## Commands
 
 `left right fwd back use wait potion` · `song:<id>` · `cast:<CODE>` · combat
@@ -64,3 +76,13 @@ npm run bardsplay       # advisory browser smoke (needs `npm run dev`)
 **with the slack rule**: one fewer starting ale, one fewer starting potion, and
 both reduced together still reach Mangar and thaw Skara Brae. Two identical runs
 produce identical `stateHash`.
+
+## Honest gaps
+
+- The live text-fit audit runs on the attract screen only; the in-play
+  chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
+  `textfitcheck`) and was probe-verified at 844×390, but no gate replays the
+  geometry mid-run.
+- On short viewports the party bar (`bottom-2`) sits under the virtual-pad
+  clusters — it is `pointer-events-none`, so input is unaffected; the crowding
+  is cosmetic and not yet gated.
