@@ -67,5 +67,41 @@ r.check('one word at the pop — the tier rides UNCOMPANIED on the board: the ri
     seen.has('BIG AIR!') && !seen.has('SPIN 360!') && !seen.has('MEGA AIR!') && !seen.has('BOARDSLIDE!') && !seen.has('MANUAL!'),
     `seen=${[...seen].join('|') || 'nothing'}`)
 
+// ── RECAP CARD WITNESS — a finished live run, the card on screen ──
+// The recap card only exists on a finished LIVE run: the attract never folds
+// it (checkEnd returns the attract loop before the card is built), so a
+// teleport-driven live run is the honest witness. Fire a REAL live run
+// (a proper run, never an attract ride) and end it by running the clock
+// out — that is a finished run — then sample the card: the tape line and
+// the BIGGEST AIR line must be on the DOM, honestly no-tricks shape
+// ("THE TAPE — NO LINES BANKED" / "BIGGEST AIR — NOT YET" — the run banked
+// nothing: no parked letters, no tricks, no bigair event). A finished run
+// can never pay a BIG AIR! into this card: the tier rides the attract only
+// (the live run always rides the Classic v0) — the tier content is pinned
+// synthetically by the bigair folds in grindcheck (slice 129). This leg is
+// STRUCTURAL — it proves the card renders on a finished run, not that a
+// v10 ride pays a BIG AIR! into it.
+const cw = await page.evaluate(async () => {
+    window.__grindTest.start()
+    for (let i = 0; i < 80; i++) {
+        const s = window.__grindTest.state()
+        if (s.phase === 'play') break
+        await new Promise(r => setTimeout(r, 50))
+    }
+    window.__grindTest.teleport({ timeLeft: 0.02 })
+    for (let i = 0; i < 250; i++) {
+        await new Promise(r => setTimeout(r, 100))
+        const s = window.__grindTest.state()
+        if (s.screen === 'over') {
+            await new Promise(r => setTimeout(r, 180))   // settle, like a settled-card probe
+            return { screen: s.screen, text: document.body.textContent }
+        }
+    }
+    return { screen: window.__grindTest.state().screen, text: document.body.textContent }
+})
+r.check('the recap card renders on a finished run — THE TAPE line and the BIGGEST AIR line are on the card, the honest no-tricks shape (a finished run banks nothing; the v10 tier content is pinned synthetically, not live) (#5164 recap witness, structural)',
+    cw && /THE TAPE — NO LINES BANKED/.test(cw.text || '') && /BIGGEST AIR — NOT YET/.test(cw.text || '') && !/BEST LINE/.test(cw.text || '') && !/BIG AIR!/.test(cw.text || ''),
+    `screen=${cw ? cw.screen : 'n/a'} text=${cw ? cw.text.replace(/\s+/g, ' ').slice(0, 240) : 'n/a'}`)
+
 for (const e of errors) r.fail(`page error: ${e}`)
 r.exit(browser)
