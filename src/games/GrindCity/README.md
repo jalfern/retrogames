@@ -7618,3 +7618,83 @@ bank, not at the commit — THPS prints the name as the manual lands; here the c
 does that job (it renamed live since slice 38) and the shout punctuates the pay,
 a deliberate two-voice split. Big Air's mid-band line and human reachability stay
 with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
+
+## The ladder gets its rider — a RUNGED manual on the plate (#3941 slice 131)
+
+**What the player sees.** The plate grows a twelfth style, `RUNG` (v11): the
+manual showcase with its thumb ON the ladder. The rider pops the trench gap,
+rolls the landing manual out long, and steers held into the tail — the board
+spins ON its tail while the chip climbs `MANUAL → MANUAL 180 → … → MANUAL
+720`; the release banks Manual720 and the cabinet shouts **MANUAL 720!** —
+then the loop rides on and Revert!s at the far coping as every revert does.
+The corner chip says `LOOP 1/12 · RUNG`; every twelfth idle loop visits it
+(?style=11 origins it directly).
+
+**Why no loop ever turned a rung.** Slice 130 gave the manual family its voice
+and pinned the remaining gap in its own words: "the attract never banks a
+RUNGED manual (v2 rolls plain — the 720 voice is proven by keys in the leg and
+by the sim laws, but no loop demos it; a steer-armed v-line is the natural
+follow)". Slice-33's doctrine had explicitly frozen v2 spin-free (an accidental
+Manual180 reversed its heading past recovery), so the honest move was a NEW
+style, not a v2 edit — the slice-124/126/128/129 pattern.
+
+**The donut and its recovery (the measurement that shaped the slice).** The
+sim's steer input does two jobs at once while a manual is live: it feeds the
+ladder (400°/s) AND carves the travel heading (line 1207 runs regardless of
+`s.manual`). Holding one direction through four half-turns (~2.2 s) therefore
+draws a donut: travel radius ≈ v/ω ≈ 2.4 m, exit heading = start + ladder net
+(720° ≡ 0) + carve drift (~70° measured). The waypoint steering recovers —
+v11 rides WP verbatim (no new table; the selector chain never names v11) and
+wins **t=1582**, ~550 ticks behind v2's drain: still far inside 2:00, no bail,
+letters and the rail-free drain intact. A full circle is what makes this safe:
+any rung that is NOT a whole multiple of 360 would leave the line pointing off
+the park the way slice 33 found — the ceiling rung is also the recoverable one.
+
+**Engine notes.** Zero sim change: RUN_V 11, v0/v9/v10 witnesses byte-exact
+(19530@t1035 / 23040 / 20890@t1024, zero manual words), and v2 still banks its
+plain Manual ALONE at t=366 winning 20250@t1231 — the manual gate
+(`bot.v === 2 ? …`) growing to answer `v === 2 || v === 11` is the only shared
+line this slice touches, and it is additive. The v11 block holds A from the
+grace-window press (one edge, no ollie), holds ONE steer direction (armed well
+inside the 0.6 s window; continuous through the boundary-crossings, per the
+slice-38 hold law), and releases A when `stateOf().manualName` reads
+`MANUAL 720` — the release fires at the ladder's OWN clamp, so the page shouts
+no rung the ladder never turned (read = commit at the bank, slice-130's rule
+pointed at the demo). One rung per loop (`bot.rungDone` single-shot — a demo,
+not a sprinkler); the later, un-steered bank off the mound still pays its plain
+Manual the way v2's does. The ask lives entirely in held thumb inputs — the
+block never presses B and never writes a sim field.
+
+**Harness.** `grindcheck` **942 → 946** laws, all green: *structure* (STYLE_N
+12, `RUNG` last in the cabinet's OWN name table, selector untouched, fresh
+plaza still opens on RAIL); *discipline* (the gate answers v2 OR v11 — nobody
+else —, block v11-scoped, steers one direction, releases on the live chip name,
+one-shot, never asks B, never touches a sim field, rides the default WP, and
+slice-33's v2 hold-line line survives verbatim); *driven* — seeds 3/5/7/11/42
+the twelfth loop banks Manual720 ALONE at t=461, shouts exactly MANUAL 720! |
+MANUAL! | REVERT! (whitelist + chip-vocabulary rebuilt from the cabinet's own
+clauses — slice-126 doctrine), no Spin/Tier/Flip word ever banks, no bail, win
+20652@t1582, replay byte-identical; *honesty* — v0/v9/v10/v2 byte-exact at
+their pins, zero sim bytes, WP_AIR still aims 4.6. Old laws amended honestly
+per the 120→121/123→127 precedent (slice 15/78/124/126/128/129 plate laws now
+read the grown plate). Mutants `rungmute` (thumb off the ladder — no ask, no
+rung, the bank word dies on the driven law) and `rungearly` (released one rung
+short — Manual540 instead of Manual720) each die with EXACTLY one red.
+Browser legs: **`npm run grindrunghout`** (new, 4/4 — chip `LOOP 1/12 · RUNG`,
+callouts MANUAL 720! then REVERT!, no spin/tier/boardslide word on the ride,
+and the live rung identity observed climbing 180/360/540 mid-turn; the ceiling
+rung stands one tick by the clamp-release, its witness being the bank word
+itself); the /11→/12 chip amend of grindmegashout/grindbigshout/grindattractspin/
+grindattractrail — all green. Side fix found on this slice: `grindbigshout`
+polled `s.airborne`, a property the hook never exposed (`stateOf` says `air`) —
+its early-stop never fired, and it passed only because nothing after BIG used to
+shout inside its window; with RUNG following BIG the bleed became visible. The
+read now says `air` and the leg isolates its own loop again.
+
+**Honest gaps left.** The RUNG donut costs the line ~550 ticks — safe at
+t=1582, but a tighter rung-demo line (pop earlier, steer later) is a real
+follow-up if anyone wants the rung inside the first 15 s of the loop. A
+shout-era coach chip for the runged manual (the `manspin` chip teaches the spin
+ladder; the manual ladder has no voice of its own in the coach) remains the
+natural pairing, unbuilt. Human reachability of the ceiling rung and Big Air's
+mid-band stay with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.

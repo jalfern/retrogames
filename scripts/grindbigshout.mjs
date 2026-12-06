@@ -3,7 +3,7 @@
 // 129). The sim leg drives the tier and its tier() law pins the words; this leg
 // proves the words reach the PLAYER: it opens the page as a visitor does —
 // ?seed=7&style=10 — and watches the real attract ride with real sound running.
-// The corner chip must name LOOP 1/11 · BIG, the board must OLLIE, and the shout
+// The corner chip must name LOOP 1/12 · BIG, the board must OLLIE, and the shout
 // must be the tier's OWN words — "BIG AIR!" — on the callout, verbatim (plus
 // Revert! at landing). The words must not be the spin's (Spin 360!) nor the
 // mega's (MEGA AIR!) — the tier family's middle word is spoken here and nowhere
@@ -38,8 +38,8 @@ for (let k = 0; k < 16 && !(chip0 && chip0.op > 0.5 && style0 === 10); k++) {
     style0 = s.attractStyle
     chip0 = await chip()
 }
-r.check('the eleventh rider rides: ?style=10 origins the rotation on BIG — the corner chip says LOOP 1/11 · BIG (#3941 slice 129)',
-    style0 === 10 && !!chip0 && /LOOP 1\/11 · BIG/.test(chip0.txt || '') && chip0.op > 0.5,
+r.check('the eleventh rider rides: ?style=10 origins the rotation on BIG — the corner chip says LOOP 1/12 · BIG (#3941 slice 129)',
+    style0 === 10 && !!chip0 && /LOOP 1\/12 · BIG/.test(chip0.txt || '') && chip0.op > 0.5,
     `style=${style0} chip=${chip0 ? `"${chip0.txt}"@${chip0.op}` : 'missing'}`)
 
 // The ride — sample through it and collect every word the shout speaks. The
@@ -50,10 +50,14 @@ let everAir = false
 const deadline = Date.now() + 45_000
 while (Date.now() < deadline) {
     const s = await st()
-    if (s.airborne) everAir = true
+    if (s.air) everAir = true
     const c = await callout()
     if (c !== null) seen.add(c)
-    if (everAir && !s.airborne && !s.grinding && !s.manual && !s.wallPlant && seen.has('REVERT!')) break
+    // #3941 slice 131 fix: this hook exposes `air` (stateOf), not `airborne` —
+    // the stale read kept everAir false, so the loop ran the whole window and
+    // could catch a following loop's shouts once the plate grew past BIG. Read
+    // the real flag so the ride stops after its own landing.
+    if (everAir && !s.air && !s.grinding && !s.manual && !s.wallPlant && seen.has('REVERT!')) break
     await page.waitForTimeout(50)
 }
 r.check('the shout on the cabinet is the BIG AIR tier, verbatim — the callout speaks BIG AIR! (the tier family\'s middle word at rise 1.30, driven by the gap pop at the line) and Revert! at landing (#3941 slice 129)',

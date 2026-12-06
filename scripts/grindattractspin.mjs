@@ -47,8 +47,8 @@ for (let k = 0; k < 24 && !(chip1 && chip1.op > 0.5 && style0 === 8); k++) {
     style0 = s.attractStyle
     chip1 = await chip()
 }
-r.check('the ninth rider rides: ?style=8 origins the rotation on SPIN — the board behind the title is the slam line and the corner chip says LOOP 1/11 · SPIN (#3941 slice 126; slice 128 grew the plate 9→10, slice 129 grew it 10→11 with BIG)',
-    style0 === 8 && !!chip1 && /LOOP 1\/11 · SPIN/.test(chip1.txt || '') && chip1.op > 0.5,
+r.check('the ninth rider rides: ?style=8 origins the rotation on SPIN — the board behind the title is the slam line and the corner chip says LOOP 1/12 · SPIN (#3941 slice 126; slice 128 grew the plate 9→10, slice 129 grew it 10→11 with BIG, slice 131 grew it 11→12 with RUNG)',
+    style0 === 8 && !!chip1 && /LOOP 1\/12 · SPIN/.test(chip1.txt || '') && chip1.op > 0.5,
     `style=${style0} chip=${chip1 ? `"${chip1.txt}"@${chip1.op}` : 'missing'}`)
 
 // ── 2) the spin is demonstrated, not promised — sampled through the leg ─────
