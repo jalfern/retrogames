@@ -6843,3 +6843,55 @@ to the feet. Slice 118 flies it: game code, zero sim change.
   mirror) dies red. `grindwreckdrive` gained the dir=-1 mirror leg —
   the channel arms/decays identically, and the mid-hop shots land for
   the side-cam record.
+
+## The flick gets its name — Kickflip/Heelflip (#3941 slice 119)
+
+THPS (PS1, 1999) never lands a generic FLIP — the board spinning
+toeside-away is a KICKFLIP, toward the rider a HEELFLIP, and the game
+always says so ("The game prints it"). The flip was the last trick family
+without its name (grabs got names+prices slice 41, manual spins slice 38).
+The sim already carried the sign — `at.flipDir` stamped at the commit edge
+(`speed > 5 ? 1 : -1`), slice 118's bail mirror reading the same stamp, the
+art mirroring `flipRot` across it — only the NAME was generic.
+
+- **The law** (`flipName(n, dir)`): dir > 0 → Kickflip, dir < 0 → Heelflip,
+  n ≥ 2 prefixes Double. BOTH pay chokes — `land()` and `tryLatch()` — pass
+  the commit's own `at.flipDir`. A dir that is not finite (pose rigs, old
+  test fakes — slice 118's guard shape) pays the legacy name byte-exactly,
+  so every stored/old-shaped rig keeps its exact trick string.
+- **Naming, NOT pricing:** both names keep `flipPts` (80 × n). Direction
+  here is a byproduct of board speed at the commit, not a reach CHOICE like
+  slice 41's grabs — pricing by name would tax momentum, and momentum pays
+  (slice 1). The demo bots' pinned scores (witness 19530/t1035, searched
+  33594/t2894, five seeds) hold byte-exact; v1 flip lines bank
+  `Double Kickflip` at the same 160.
+- **What the rename does move, honestly:** the chain mult counts unique
+  NAMES, so a line that lands a Kickflip AND a Heelflip now stands two deep
+  where the generic `Flip` stood one — the original's combo counter counts
+  them as distinct tricks too, so this is the more-faithful reading, but it
+  is a visible economy consequence of naming and is documented here, not
+  hidden. Player lines only; the bots' lines never bank both names in one
+  chain (byte pins above).
+- **Chips retire on the named banks:** the cabinet's flip/dflip beats retire
+  on Kickflip/Heelflip and their doubles AS WELL AS the legacy strings
+  (plant:paid doctrine; no held `grindcity.hints.v1` chip can strand on the
+  rename).
+- **Harness:** grindcheck +3 slice-119 laws — the name table (all four
+  named outputs, zero/NaN/undefined keep the legacy bytes), the economy
+  byte-proof (flipPts rides TRICK_PTS.Flip; the pinned demo scores are the
+  driven leg), and the sign reaching BOTH names on the board (the same
+  driven pop banks `trick:Kickflip:` at speed 6 and `trick:Heelflip:` at
+  speed 4, clean, one name each). Prior pins re-grounded on the named
+  events: the flip line (Double Kickflip), the searched line (named-flick
+  regex), the latch regex (accepts only the named families — a choke that
+  drops dir dies here), the catch/hold/margin/release drives, the ask-pays
+  drives, and both chip-retire source strings + mutants. Failing proof:
+  dropping `, at.flipDir` from the land() choke reddens the driven
+  Kickflip/Double-Kickflip pins (and the slice-43 catch pins), restored.
+- **Honest gaps:** the name lives on the wire (events, chain, state) — no
+  on-screen callout SAYS "KICKFLIP!" yet (grabs say their name at the
+  press; the flick is the remaining family silent on the msg channel —
+  filed for QA); the coach chips still teach the family verb (`TAP B IN
+  AIR — FLIP`) rather than the two named verbs — naming the lesson is a
+  taste call for the feel gate; the legacy `Flip` name stays reachable only
+  through non-finite dirs, never through live play.
