@@ -276,6 +276,12 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
         let prevHeld = null
         let whineT = 0
         const fall = { crate: null, can: null }
+        // #5142 prop-side juice: drawer slide rumble + latch clunks, with
+        // fire-counters the harness/QA can read through __robotTest.propFx.
+        let prevDrawerZ = null
+        let prevClosed = { drawer: null, door: null }
+        let rumbleT = 0
+        const propFx = { rumble: 0, drawerClunk: 0, doorClunk: 0 }
         let runSeed = 1
         const startRun = (seed) => {
             runSeed = seed >>> 0
@@ -286,6 +292,8 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
             shake = 0
             prevHeld = null
             fall.crate = null; fall.can = null
+            prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
+            propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0
             watchingRef.current = false; setWatching(false) // #1637 a new bench starts in your hands
             noGuideRef.current = false; setNoGuide(false)
         }
@@ -382,6 +390,44 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                             const e = Math.max(Math.abs(st.torque.yaw), Math.abs(st.torque.phi1), Math.abs(st.torque.phi2), Math.abs(st.torque.gamw))
                             if (e > 12) audioController.playTone(150 + e * 8.5, 0.085, 'sawtooth', 0.03 + e * 0.0005)
                         }
+                        // #5142 prop-side juice (README gap 2): the arm made noise
+                        // since stage 4a; the drawer and cabinet complete the bench.
+                        // A speed-pitched rumble rides the slide (blips every 3rd
+                        // tick read as continuous friction under the servo whine),
+                        // and each prop gets its own clunk when it latches home —
+                        // the drawer a heavy muffled thud, the door a springier
+                        // knock+ping so the two never read like the grip click.
+                        if (prevDrawerZ !== null) {
+                            const v = Math.abs(st.drawerZ - prevDrawerZ) * 60
+                            // 0.08 m/s + 6-tick spin-up: the drawer's spawn drop
+                            // onto its rails settles at ≤0.077 and decays, so it
+                            // never sounds; every real servo pull holds above the
+                            // line for 17+ ticks (measured seeds 1..17).
+                            if (v > 0.08) {
+                                rumbleT++
+                                if (rumbleT > 6 && rumbleT % 3 === 0) {
+                                    const vol = Math.min(0.10, 0.02 + v * 0.28)
+                                    audioController.playNoise(0.045, vol)
+                                    audioController.playTone(52 + v * 90, 0.05, 'sine', vol * 0.8)
+                                    propFx.rumble++
+                                }
+                            } else rumbleT = 0
+                        }
+                        prevDrawerZ = st.drawerZ
+                        const closedNow = { drawer: sim.drawer.closed(), door: sim.cabinet.closed() }
+                        if (prevClosed.drawer === false && closedNow.drawer) {
+                            audioController.playTone(70, 0.12, 'sine', 0.28)
+                            audioController.playNoise(0.05, 0.14)
+                            audioController.playTone(220, 0.03, 'square', 0.08, 0.01)
+                            propFx.drawerClunk++
+                        }
+                        if (prevClosed.door === false && closedNow.door) {
+                            audioController.playTone(160, 0.07, 'triangle', 0.18)
+                            audioController.playTone(940, 0.06, 'square', 0.05, 0.02)
+                            audioController.playNoise(0.03, 0.08)
+                            propFx.doorClunk++
+                        }
+                        prevClosed = closedNow
                         for (const [name, body] of [['crate', sim.crate], ['can', sim.can]]) {
                             const vy = (body.position.y - (fall[name] ?? body.position.y)) * 60
                             if ((fall[`${name}V`] ?? 0) < -1.4 && vy > -0.5 && st.held !== name) {
@@ -472,6 +518,8 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                     ep = createEpisode({ gameId: 'robot-lab', method: 'stick', seed, players: 1, task: 'crate-in-drawer + can-in-cabinet', assets: MANIFEST_REV })
                     lastSlips = 0; shake = 0
                     prevHeld = null; fall.crate = null; fall.can = null
+                    prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
+                    propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0
                     phaseRef.current = 'play'; setPhase('play')
                     return sim.state()
                 },
@@ -497,6 +545,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                     return { tick: sim.tick, score: st.score, held: st.held, goals: { ...st.goals }, hand: [...st.hand], done: st.done, timeout: st.timeout }
                 },
                 watchSfx: watchSfxLog,
+                propFx: () => ({ ...propFx }),
             }
         }
 
