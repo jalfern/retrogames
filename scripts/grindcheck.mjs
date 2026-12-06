@@ -78,7 +78,8 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
-        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff']
+        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
+        'nosedead', 'nosesign', 'nosehold', 'nosefolddead']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -647,9 +648,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0)?)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -856,7 +857,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -12731,7 +12732,7 @@ const WORDS62 = {
         /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
         && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0)?)?)?\)/.test(artRaw115)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0)?)?)?)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
         && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
@@ -12831,7 +12832,7 @@ const WORDS62 = {
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
             && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
             && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
-            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0)?)?)?\)/.test(cab115)
+            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
@@ -12973,7 +12974,7 @@ const WORDS62 = {
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
         && /export function wreckBoard\(cv, s\)/.test(artRaw118)
         && /export function wreckPose\(s, t, bailT, spin = 0\)/.test(artRaw118)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0\)/.test(artRaw118)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0\)/.test(artRaw118)
         && (artRaw118.match(/if \(deck\.position\) \{/g) || []).length === 1
         && (artRaw118.match(/deck\.position\.set\(0, 0, 0\)/g) || []).length === 1
         && (artRaw118.match(/wreck > 0 && s\.phase === 'tumble'/g) || []).length === 1)
@@ -13130,7 +13131,7 @@ const WORDS62 = {
         const liveCap = /const preFlipDir = sim\.airTrick && sim\.airTrick\.flip \? \(Math\.sign\(sim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const repCap = /const preFlipDir = replaySim\.airTrick && replaySim\.airTrick\.flip \? \(Math\.sign\(replaySim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const stampCount = (cabRaw4989.match(/if \(prev(?:Wreck|W) === 0 && visWreck > 0\) wreckBuf\.spinSign = preFlipDir/g) || []).length
-        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0\)/.test(cabRaw4989)
+        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose\)/.test(cabRaw4989)
         const carried = /spinSign: wreckBuf\.spinSign \|\| 0/.test(cabRaw4989) && /wreckBuf\.spinSign = p\.v\.spinSign \|\| 0/.test(cabRaw4989)
         const resetCount = (cabRaw4989.match(/wreckBuf\.spinSign = 0/g) || []).length
         ok('#4989 the mirror wiring is honest: both tick paths capture the pre-step flip sign, the stamp fires exactly twice (once per arm edge, never mid-tumble), the pose call spends it, the rewind sidecar carries it, and the two channel resets clear it',
@@ -13187,7 +13188,7 @@ const WORDS62 = {
             && Math.abs((r3D.deck.rotation.y - r0D.deck.rotation.y) - AM118.WRECK_YAW) < 1e-12
             && Math.abs((r3D.deck.rotation.x - r0D.deck.rotation.x) - AM118.WRECK_REST_TILT) < 1e-12
         const cabD = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0\)/.test(cabD)
+        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose\)/.test(cabD)
         const resetWd = (cabD.match(/wreckBuf\.ret = 0/g) || []).length === 2
         const carriedWd = /ret: wreckBuf\.ret \|\| 0/.test(cabD) && /wreckBuf\.ret = p\.v\.ret \|\| 0/.test(cabD)
         const hookWd = /wreckRet: \(\) => wreckBuf\.ret \|\| 0/.test(cabD)
@@ -13248,8 +13249,141 @@ const WORDS62 = {
             && /visWreck, wreckFull: !!wreckBuf\.full/.test(cab118)
             && /visWreck = p\.v\.visWreck \|\| 0; wreckBuf\.full = !!p\.v\.wreckFull/.test(cab118)
             && !/WRECK|wreck/.test(simRaw118)
-            && /import \{ RIG_SAVE_T \} from '\.\/sim\.js'/.test(artRaw118))
+            && /import \{ RIG_SAVE_T, FLIP_DEG \} from '\.\/sim\.js'/.test(artRaw118))   // re-grounded #5037: the same line now also carries FLIP_DEG, the nollie's measured clock
     }
+}
+// ── THE NOSE LOADS (#5037) — the nollie's presentation channel ──
+{
+    // THPS (PS1, 1999): a nollie pops off the FRONT foot — the nose dips at
+    // the flick, the rider compresses over it, and the board levels for the
+    // tight landing. Slice 120 proved the verb (stamp, name, price); this is
+    // its honest expression, shaped on slice 118's wreck: a channel that arms
+    // ONLY while the sim carries the nollie stamp, rides the flip's OWN clock
+    // (measured, not guessed — slice 113's falsification lesson), spends to
+    // dead-zero at the catch, keeps the ghost byte-exact and the sim silent.
+    // Mutants: nosedead (never arms), nosesign (the nose lifts instead of
+    // dipping), nosehold (the catch never spends the load), nosefolddead
+    // (the rider stops compressing).
+    const artRaw5037 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw5037 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cab5037 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const rewrites5037 = (src) => src
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
+    const artMut5037 = MUT === 'nosedead' ? artRaw5037.replace('if (!(s.air && s.airTrick && s.airTrick.nollie && s.airTrick.flip)) return 0', 'if (true) return 0')
+        : MUT === 'nosesign' ? artRaw5037.replace('pitch: -NOLLIE_DIP * k', 'pitch: NOLLIE_DIP * k')
+        : MUT === 'nosehold' ? artRaw5037.replace('return p >= 1 ? 0 : p', 'return p')
+        : MUT === 'nosefolddead' ? artRaw5037.replace('if (np) lean += np.lean', 'if (np) lean += 0')
+        : artRaw5037
+    const AM5037 = artMut5037 === artRaw5037
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(rewrites5037(artMut5037)).toString('base64'))
+    const DIP5 = AM5037.NOLLIE_DIP, LD5 = AM5037.NOLLIE_LOAD, CR5 = AM5037.NOLLIE_CROUCH
+    ok('#5037 teeth: the nose constants are sane — DIP above zero, under the air grammar\u2019s own pop lean (0.22 rad) so the load never out-shouts the jump, and swinging the nose tip 4–10 cm at the deck\u2019s own half-length (~0.41 m); LOAD equals slice 35\u2019s plant arch magnitude (the 0.18 literal); CROUCH a modest fold; the clock and pose export pure behind an air+stamp+flip gate; poseSkater takes nose as a 10th arg; the deck spend is exactly ONE raw add on the pitch axis, belt-gated on the air',
+        DIP5 > 0 && DIP5 <= 0.22 && DIP5 * 0.41 > 0.04 && DIP5 * 0.41 < 0.10
+        && LD5 === 0.18 && /lean = -0\.18/.test(artRaw5037)
+        && CR5 > 0 && CR5 <= 0.15
+        && /s\.airTrick\.nollie && s\.airTrick\.flip/.test(artRaw5037)
+        && /export function nollieNose\(s\)/.test(artRaw5037)
+        && /export function nolliePose\(p\)/.test(artRaw5037)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0\)/.test(artRaw5037)
+        && (artRaw5037.match(/deck\.rotation\.z \+= np\.pitch/g) || []).length === 1
+        && (artRaw5037.match(/nose > 0 && s\.air \? nolliePose\(nose\) : null/g) || []).length === 1)
+    {
+        const armed = AM5037.nollieNose({ air: true, airTrick: { nollie: 1, flip: 1, flipRot: 180, flipTurns: 1 } })
+        const dbl = AM5037.nollieNose({ air: true, airTrick: { nollie: 1, flip: 1, flipRot: 360, flipTurns: 2 } })
+        const caught = AM5037.nollieNose({ air: true, airTrick: { nollie: 1, flip: 1, flipRot: 360, flipTurns: 1 } })
+        const flat5 = AM5037.nollieNose({ air: true, airTrick: { nollie: 0, flip: 1, flipRot: 180 } })
+        const pop5 = AM5037.nollieNose({ air: true, airTrick: { nollie: 1 } })
+        const gnd5 = AM5037.nollieNose({ air: false, airTrick: null })
+        ok('#5037 the clock is MEASURED: the channel reads the flip\u2019s OWN progress off the sim — |flipRot| / (FLIP_DEG × flipTurns), the 1020°/s integrator, no new timer — mid-flick it is exactly half, a Double rides its extended cap (360 of 720 reads half too), and the completed rotation SPENDS it (dead-zero from the catch); and it never arms where the economy stays silent: a flat flick, a stampless pop and the ground all read zero',
+            armed === 0.5 && dbl === 0.5 && caught === 0 && flat5 === 0 && pop5 === 0 && gnd5 === 0)
+    }
+    {
+        const P = (p) => AM5037.nolliePose(p)
+        const peak = P(0.25)
+        let rise = true, fall = true, capped = true
+        let prev = -1
+        for (let i = 1; i < 60; i++) {
+            const v = -P(i * 0.25 / 60).pitch / DIP5
+            if (v <= prev + 1e-12) rise = false
+            if (v > 1 + 1e-9) capped = false
+            prev = v
+        }
+        prev = Infinity
+        for (let i = 1; i < 60; i++) {
+            const v = -P(0.25 + i * 0.75 / 60).pitch / DIP5
+            if (v >= prev - 1e-12) fall = false
+            prev = v
+        }
+        ok('#5037 the profile is honest: sin(π·√p) — null at the commit AND at the catch and beyond (the byte-exact flat pose where the board is level under the rider), front-loaded so the peak lands EXACTLY a quarter through the flip — just after the pop, before the apex, the original\u2019s sequence — monotone down through the load, monotone back to flat through the recovery, amplitude capped at DIP and nearly flat (|pitch| < DIP/20) a tick before the catch',
+            P(0) === null && P(1) === null && P(1.02) === null
+            && peak && Math.abs(peak.pitch + DIP5) < 1e-12 && Math.abs(peak.lean - LD5) < 1e-12 && Math.abs(peak.crouch - CR5) === 0
+            && rise && fall && capped && Math.abs(P(0.98).pitch) < DIP5 * 0.05)
+    }
+    {
+        const PK5 = await import('../src/games/GrindCity/park.js')
+        const rigOf5 = () => ({
+            g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+            deck: { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z } }, rotation: { x: 0, y: 0, z: 0 } },
+            torso: { rotation: { x: 0, y: 0, z: 0 } }, head: { rotation: { x: 0, y: 0, z: 0 } },
+            capTop: { rotation: { x: 0, y: 0, z: 0 } }, brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+            legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+            arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0 } }],
+            wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+        })
+        const airS5 = { x: 6, z: -31.5, y: PK5.parkHeight(6, -31.5), heading: 0.6, speed: 6, vy: 3, phase: 'play', bailT: 0, manual: null, grind: null, stall: null, air: true, airTrick: { t: 0.12, grab: null, flip: 1, flipDir: 1, flipRot: 180, flipTurns: 1, spin: 0, rot: 0, nollie: 1 }, sw: false }
+        const sig5 = (r) => JSON.stringify([r.g.rotation, r.deck.rotation, r.deck.position, r.torso.rotation, r.head.rotation.y, r.brim.position,
+            r.arms.map((a) => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
+            r.legs.map((l) => [l.scale.y, l.position.y]), r.wheels.map((w) => w.rotation.y)])
+        const rLoad = rigOf5(); AM5037.poseSkater(rLoad, airS5, 3.7, 0, 0, 0, 0, 0, 0, 0.25)
+        const rFlat = rigOf5(); AM5037.poseSkater(rFlat, { ...airS5, airTrick: { ...airS5.airTrick, nollie: 0 } }, 3.7, 0, 0, 0, 0, 0, 0)
+        const rCatch = rigOf5(); AM5037.poseSkater(rCatch, airS5, 3.7, 0, 0, 0, 0, 0, 0, 0)
+        ok('#5037 the pose spends the channel: at the peak the deck dips nose-down ON THE PINNED PITCH AXIS (rotation.z = −DIP — the same axis the grind/stall nose-attitude laws hold), the torso folds forward OVER THE FRONT FOOT (rotation.x = +LOAD) and the legs compress tighter than the flat flip; a spent channel — the caught flick, every flat flick, every save and every legacy call — is the byte-exact pre-#5037 pose',
+            Math.abs(rLoad.deck.rotation.z + DIP5) < 1e-9
+            && Math.abs(rLoad.torso.rotation.x - LD5) < 1e-9
+            && rLoad.legs[0].scale.y < rFlat.legs[0].scale.y
+            && rLoad.legs[1].scale.y < rFlat.legs[1].scale.y
+            && sig5(rFlat) === sig5(rCatch))
+    }
+    {
+        const PK5 = await import('../src/games/GrindCity/park.js')
+        const noseDrive = (spd, withDown) => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            s.x = 6; s.z = -31.5; s.y = PK5.parkHeight(6, -31.5); s.heading = 0; s.speed = spd
+            const tk = (p) => { step(s, p); return s.events.splice(0) }
+            tk({ a: true }); s.vy = 5.5
+            let k = 0; const ev = []; const tr = []; let wireArmed = 0
+            while (k++ < 240) {
+                const wasAir = s.air
+                ev.push(...tk({ b: k === 2, down: withDown }))
+                if (s.air && s.airTrick && s.airTrick.flip) { tr.push(AM5037.nollieNose(s)); if (stateOf(s).airNollie) wireArmed++ }
+                if (wasAir && !s.air) break
+            }
+            return { ev: ev.join(' '), tr, wireArmed, phase: s.phase }
+        }
+        const n5 = noseDrive(6, true), f5 = noseDrive(6, false)
+        ok('#5037 driven on the board: the held-down flick arms the nose mid-FLIP (the trace is the flip\u2019s own progress — samples through the quarter-peak, the wire\u2019s airNollie lit on every flip tick before any pay — the pose arms exactly where the economy pays), the catch spends it to dead-zero (the last flip tick reads exactly 0 and once spent it stays spent, long before the bank), and the bank still pays the Nollie word; a flat flick\u2019s whole air is byte-zero',
+            n5.phase === 'play' && /trick:Nollie Kickflip:\d+/.test(n5.ev)
+            && n5.tr.length > 8 && n5.tr.some((v) => v >= 0.2 && v <= 0.3)
+            && n5.tr[n5.tr.length - 1] === 0
+            && n5.tr.slice(n5.tr.findIndex((v) => v === 0)).every((v) => v === 0)
+            && n5.wireArmed === n5.tr.length
+            && f5.tr.every((v) => v === 0))
+        ok('#5037 determinism: two identical nollie drives trace a byte-equal nose curve (the replay and the attract lines inherit it by construction — same log, same curve)',
+            JSON.stringify(noseDrive(6, true)) === JSON.stringify(noseDrive(6, true)))
+    }
+    ok('#5037 the wire: both exposed states carry `nose` beside `wreck`; the cabinet steps the channel in simTick AND in the replay; snapshot/restore carry it through a rewind (a bare legacy pack lands flat); every reset that zeroes the wreck zeroes the nose; the ghost call keeps its byte-exact 3-arg silence — the rival never loads; and the sim stays silent about the channel',
+        (cab5037.match(/nose: Math\.round\(visNose \* 1000\) \/ 1000/g) || []).length === 2
+        && (cab5037.match(/visNose = nollieNose\(sim\)/g) || []).length === 1
+        && (cab5037.match(/visNose = nollieNose\(replaySim\)/g) || []).length === 1
+        && (cab5037.match(/, visNose\)/g) || []).length === 1
+        && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab5037) && !/nollieNose\(ghost/i.test(cab5037)
+        && /ret: wreckBuf\.ret \|\| 0, visNose,/.test(cab5037)
+        && /visNose = p\.v\.visNose \|\| 0/.test(cab5037)
+        && (cab5037.match(/visNose = 0 /g) || []).length === 2
+        && !/nollieNose|NOLLIE_DIP|NOLLIE_LOAD|NOLLIE_CROUCH|visNose/.test(simRaw5037))
 }
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }

@@ -1022,11 +1022,14 @@ export const NOLLIE_LOAD = 0.18     // rad of forward torso fold at the peak —
 export const NOLLIE_CROUCH = 0.10   // knee-fold share at the peak — the compression
 
 /** The nollie's progress clock, pure: 0 unless the AIR carries the slice-120
- *  stamp on a committed flick; else the flip's own completion progress 0..1. */
+ *  stamp on a committed flick; else the flip's own completion progress 0..1 —
+ *  and 0 once the rotation COMPLETES: the catch itself SPENDS the load, so
+ *  the channel is dead-zero from the catch on (the board is flat under the
+ *  rider long before the bank). */
 export function nollieNose(s) {
     if (!(s.air && s.airTrick && s.airTrick.nollie && s.airTrick.flip)) return 0
-    const cap = FLIP_DEG * (s.airTrick.flipTurns || 1)
-    return Math.min(1, Math.abs(s.airTrick.flipRot || 0) / cap)
+    const p = Math.min(1, Math.abs(s.airTrick.flipRot || 0) / (FLIP_DEG * (s.airTrick.flipTurns || 1)))
+    return p >= 1 ? 0 : p
 }
 
 /** The load pose, pure: null when spent (dead-zero — the byte-exact pre-5037
