@@ -923,7 +923,14 @@ function dungeonWall(ctx, c0) {
             const x = c * T + off - T
             const seed = c * 61 + r * 17
             const j = hash(seed), j2 = hash(seed + 1)
-            ctx.fillStyle = `rgba(${(46 + j * 14) | 0},${(45 + j2 * 11) | 0},${(82 + j * 18) | 0},0.58)`
+            // shade-table pick: every brick lands on one of four steps — dark,
+            // shade, light, bright — so the coursing reads at play scale as
+            // masonry with lit and unlit faces instead of one monotone plane
+            // (ART.md: texture with structure). Each step survives the 0.58
+            // veil at ~9/255, enough to break the field at arm's length.
+            const tone = hash(seed * 1.31)
+            const dr = tone < 0.2 ? -16 : tone < 0.45 ? -8 : tone < 0.72 ? 6 : 13
+            ctx.fillStyle = `rgba(${(46 + j * 14 + dr) | 0},${(45 + j2 * 11 + dr * 0.8 | 0)},${(82 + j * 18 + dr * 1.2 | 0)},0.58)`
             ctx.fillRect(x, y, T - 1, BH - 1)
             // a hair of key along each bed joint so the coursing reads even unlit;
             // the joints themselves stay the darkest thing on the wall
@@ -959,6 +966,14 @@ function dungeonWall(ctx, c0) {
     // the wall stands on something and reads grounded instead of floating
     // over the pit. Drawn tightly under the ground row's own top edge.
     const baseY = GROUND * T - 2
+    // damp rise / contact shade where the wall meets the floor: a soft dark
+    // gradient creeping up from the foot-course, so the junction reads as a
+    // shadowed seam the floor stands against, not a hard butt line
+    const ao = ctx.createLinearGradient(0, baseY - 14, 0, baseY - 1)
+    ao.addColorStop(0, 'rgba(0,0,0,0)')
+    ao.addColorStop(1, 'rgba(0,0,0,0.32)')
+    ctx.fillStyle = ao
+    ctx.fillRect(c0 * T - 1, baseY - 14, RW * T + 2, 13)
     ctx.fillStyle = 'rgba(5,5,12,0.55)'
     ctx.fillRect(c0 * T - 1, baseY - 1, RW * T + 2, 2)
     ctx.fillStyle = 'rgba(255,236,200,0.13)'
@@ -969,6 +984,49 @@ function dungeonWall(ctx, c0) {
         ctx.fillStyle = 'rgba(190,190,225,0.07)'
         ctx.fillRect(tx + 1, baseY - 6, 19, 1)
     }
+    // a string course every four tiles: masonry bands the plane with horizontal
+    // rhythm at play scale, so the field is not one undifferentiated plane
+    for (let r = 8; r * BH < baseY - 10; r += 8) {
+        const y = r * BH
+        ctx.fillStyle = 'rgba(5,5,12,0.52)'
+        ctx.fillRect(c0 * T - 1, y, RW * T + 2, 1)
+        ctx.fillStyle = 'rgba(190,190,220,0.13)'
+        ctx.fillRect(c0 * T - 1, y - 1, RW * T + 2, 1)
+    }
+}
+
+// Soot and smoke stain above each torch bracket: the flame has burned the wall
+// over it for a century, so the light source leaves a mark on its surface —
+// a dark halo hugging the bracket and two seeded streaks climbing into it.
+// Deterministic (hash-pinned), clipped below the HUD band like the pools.
+// Render only; the sim never sees it.
+function wallSoot(ctx, lvl, c0, c1) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(c0 * T - 1, HUD_LINE, (c1 - c0) * T + 2, VH - HUD_LINE)
+    ctx.clip()
+    for (let r = 0; r < H; r++) {
+        for (let c = c0; c < c1; c++) {
+            if (lvl.grid[r * lvl.W + c] !== TORCH) continue
+            const x = c * T + T / 2, y = r * T + 10
+            const s = hash(c * 91 + r * 37)
+            const halo = ctx.createRadialGradient(x, y - 8, 2, x, y - 8, 24 + s * 8)
+            halo.addColorStop(0, 'rgba(6,6,10,0.42)')
+            halo.addColorStop(1, 'rgba(6,6,10,0)')
+            ctx.fillStyle = halo
+            ctx.fillRect(x - 32, y - 40, 64, 50)
+            for (let i = 0; i < 2; i++) {
+                const dx = -5 + i * 8 + (((hash(c * 13 + r * 7 + i) - 0.5) * 4) | 0)
+                const h = 10 + ((hash(c * 29 + i * 11 + r) * 12) | 0)
+                const gr = ctx.createLinearGradient(0, y - 10, 0, y - 10 - h)
+                gr.addColorStop(0, 'rgba(8,8,14,0.30)')
+                gr.addColorStop(1, 'rgba(8,8,14,0)')
+                ctx.fillStyle = gr
+                ctx.fillRect(x + dx, y - 12 - h, hash(c + i * 3 + r) > 0.6 ? 2 : 1, h)
+            }
+        }
+    }
+    ctx.restore()
 }
 
 // a torch's warm bloom, added over the (already darkened) scene: a hot core and a
@@ -1519,6 +1577,7 @@ export function drawScene(ctx, g, opts = {}) {
 
     if (lvl.theme === 'palace') palaceWall(ctx, g.room * RW, lvl.deco.slice(g.room, g.room + 1), tick)
     else dungeonWall(ctx, g.room * RW)
+    if (lvl.theme !== 'palace') wallSoot(ctx, lvl, g.room * RW, g.room * RW + RW)
 
     const c0 = g.room * RW, c1 = c0 + RW
     for (let r = 0; r < H; r++) for (let c = c0; c < c1; c++) {
