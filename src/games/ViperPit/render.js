@@ -111,16 +111,17 @@ export function buildFighter(def) {
     if (b.gear === 'chain') {
         const chain = new THREE.Mesh(BOX, accent); chain.scale.set(0.5 * B, 0.04, 0.05); chain.position.set(0, 0.1 * H, 0.22 * B); torso.add(chain)
     }
-    // Signature accent belt/harness around the torso — one per fighter, so
-    // each carries one readable accent color instead of a plain silhouette.
-    // Built from a separate matte material (not the chain's metal accent) so
-    // the strap reads as a colored strap under the key light, never a white
-    // specular glint. Reads from any angle and in the select-card portraits.
+    // Signature accent belt around the waist — one per fighter, so each
+    // carries one readable accent color instead of a plain silhouette. Built
+    // from a separate matte material (not the chain's metal accent) so the
+    // strap reads as a colored band under the key light, never a white
+    // specular glint. Sits at the waist where the hips (0.2*B) are narrower
+    // than the strap, so it reads from any angle and in the portraits.
     // Draw-side only.
-    const harnessMat = std(c.accent, { rough: 0.78, metal: 0.05, emissive: c.accent, ei: 0.28 })
-    const harness = limb(CYL, 0.28 * B, 0.09 * H, harnessMat)
+    const harnessMat = std(c.accent, { rough: 0.78, metal: 0.05, emissive: c.accent, ei: 0.3 })
+    const harness = limb(CYL, 0.27 * B, 0.11 * H, harnessMat)
     harness.rotation.z = Math.PI / 2
-    harness.position.set(0, 0.28 * H, 0)
+    harness.position.set(0, 0.09 * H, 0)
     torso.add(harness)
     const head = new THREE.Group(); head.position.y = 0.58 * H; torso.add(head)
     const skull = new THREE.Mesh(SPH, skin); skull.scale.set(0.26 * B, 0.3, 0.26 * B); skull.position.y = 0.12; head.add(skull)
