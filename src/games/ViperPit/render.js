@@ -90,9 +90,9 @@ function fenceTex() {
 export function buildFighter(def) {
     const c = def.color, b = def.build
     const H = b.h, B = b.bulk
-    const skin = std(c.skin, { rough: 0.55 }), top = std(c.top, { rough: 0.8 })
-    const pants = std(c.pants, { rough: 0.85 }), hair = std(c.hair)
-    const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15 })
+    const skin = std(c.skin, { rough: 0.55, emissive: 0x140c06, ei: 0.55 }), top = std(c.top, { rough: 0.8, emissive: 0x090a12, ei: 0.5 })
+    const pants = std(c.pants, { rough: 0.85, emissive: 0x08070c, ei: 0.5 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.5 })
+    const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15, emissive: c.accent, ei: 0.38 })
     const dark = std(0x14161c, { rough: 0.9 })
 
     const root = new THREE.Group()
@@ -111,6 +111,14 @@ export function buildFighter(def) {
     if (b.gear === 'chain') {
         const chain = new THREE.Mesh(BOX, accent); chain.scale.set(0.5 * B, 0.04, 0.05); chain.position.set(0, 0.1 * H, 0.22 * B); torso.add(chain)
     }
+    // Signature accent belt/harness around the torso — one per fighter, built
+    // from the same accent material as the chain/collar so each fighter carries
+    // one readable accent color instead of a plain silhouette. Reads from any
+    // camera angle and in the select-card portraits. Draw-side only.
+    const harness = limb(CYL, 0.28 * B, 0.09 * H, accent)
+    harness.rotation.z = Math.PI / 2
+    harness.position.set(0, 0.28 * H, 0)
+    torso.add(harness)
     const head = new THREE.Group(); head.position.y = 0.58 * H; torso.add(head)
     const skull = new THREE.Mesh(SPH, skin); skull.scale.set(0.26 * B, 0.3, 0.26 * B); skull.position.y = 0.12; head.add(skull)
     const jaw = new THREE.Mesh(BOX, skin); jaw.scale.set(0.16 * B, 0.09, 0.16 * B); jaw.position.set(0, 0.0, 0.08); head.add(jaw)
@@ -694,6 +702,11 @@ export function createScene(canvas) {
     cam.position.set(0, 2.4, 13)
 
     scene.add(new THREE.HemisphereLight(0x3a4258, 0x161009, 1.35))
+    // Camera-side soft fill — lifts the fighters' front faces out of the dark
+    // so they read as objects, not silhouettes. Draw-side only.
+    const fill = new THREE.DirectionalLight(0xd6ecff, 0.55)
+    fill.position.set(0, 2.6, 9)
+    scene.add(fill)
 
     const sparks = []
     const sparkGeo = new THREE.SphereGeometry(0.12, 6, 5)
