@@ -153,6 +153,12 @@ const imports = [...reg.matchAll(/import\s+(\w+)\s+from\s+'\.\.\/games\/(\w+)'/g
     .map(([, comp, dir]) => [comp, dir])
     .concat([...reg.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\.\/games\/(\w+)'/g)]
         .flatMap(([, names, dir]) => names.split(',').map((n) => [n.trim().split(/\s+as\s+/).pop(), dir])))
+    // #5009: `lazy(() => import('../games/X'))` is the third shape a route
+    // component takes — BRITANNIA (an emulator arm) rides it, so the
+    // component->dir map must know that shape or the emulator filter misses
+    // it and the sweep tries to fit-test an emulator shell.
+    .concat([...reg.matchAll(/const\s+(\w+)\s*=\s*lazy\(\(\)\s*=>\s*import\('\.\.\/games\/(\w+)'\)\)/g)]
+        .map(([, comp, dir]) => [comp, dir]))
 const compDir = Object.fromEntries(imports)
 const emuDirs = new Set(
     readdirSync(resolve(ROOT, 'src/games')).filter((d) => {
@@ -162,12 +168,36 @@ const emuDirs = new Set(
         return /\.jsdos|ifvms|zvm|DosGame|bundleUrl|js-dos|storyFile|\.z3|zorkvm/i.test(s)
     }),
 )
-const games = [...reg.matchAll(/path:\s*'([^']+)'[\s\S]{0,400}?component:\s*(\w+)/g)]
-    .map(([, path, comp]) => ({ path, dir: compDir[comp] || comp }))
+// #5009: parse the registry structurally. Every GAMES entry is a `    {`
+// object whose keys sit at the 8-space key position; pad blocks, comments and
+// flags may sit between `path:` and `component:` with no bound, and the Ultima
+// arms quote their path with double quotes. The old proximity regex
+// (`component:` within 400 chars of `path:`) silently skipped 40 titles whose
+// entries carry a pad/comment block and never matched the Ultima paths at all
+// — 50 of 90 titles swept, the other half never checked at any viewport.
+const body = reg.slice(reg.indexOf('export const GAMES = ['))
+const cuts = [...body.matchAll(/^ {4}\{$/gm)].map((m) => m.index).concat(body.length)
+const entries = []
+for (let i = 0; i < cuts.length - 1; i++) {
+    const chunk = body.slice(cuts[i], cuts[i + 1])
+    const path = (chunk.match(/^ {8}path:\s*['"]([^'"]+)['"]/m) || [])[1]
+    const comp = (chunk.match(/^ {8}component:\s*(\w+)/m) || [])[1]
+    if (path && comp) entries.push({ path, dir: compDir[comp] || comp })
+}
+const games = entries
     .filter((g) => !emuDirs.has(g.dir))
     .filter((g) => !ONLY.length || ONLY.includes(g.path.replace(/^\//, '')))
 
-if (!ONLY.length) ok('sweep covers every non-emulator title', games.length >= 60, `${games.length} games (${emuDirs.size} emulator arms skipped)`)
+// The gate is exact now, not a floor: every registry path is either swept or
+// a declared emulator arm. A proximity-style parse that drops titles fails
+// here instead of silently shrinking the sweep (#5009).
+if (!ONLY.length) {
+    const pathKeys = (reg.match(/^ {8}path:\s*['"]/gm) || []).length
+    const emuEntries = entries.filter((g) => emuDirs.has(g.dir)).length
+    ok('sweep covers every non-emulator title',
+        games.length === pathKeys - emuEntries && games.length >= 60,
+        `${games.length} games (${emuDirs.size} emulator arms skipped, ${pathKeys} registry paths)`)
+}
 
 // ---- browser layer ----------------------------------------------------------
 
