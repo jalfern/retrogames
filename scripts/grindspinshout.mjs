@@ -135,7 +135,7 @@ const cBefore = await st()
 const a4 = await roundTrip('ArrowRight', { flick: true })
 const flipWins = await shout('KICKFLIP!')
 const spinQuiet = !await shout('SPIN!', 500)   // the losing word never gets the slot
-r.check('when spin and flip pay the SAME bank the composed line is spoken by the deeper verb — the callout ends on KICKFLIP! (spin pays first, flip takes the single slot) while the spin banks its own 40 and stands in the chain apart. This lip bank can stack its own amplitude tier/revert beside them — those words ride the msg toast, NOT the shout: the callout never says them, which is the family rule working from the other side',
+r.check('when spin and flip pay the SAME bank the composed line is spoken by the deeper verb — the callout ends on KICKFLIP! (spin pays first, flip takes the single slot) while the spin banks its own 40 and stands in the chain apart. This lip bank can stack its own amplitude tier/revert beside them — at THIS bank those words ride the msg toast, NOT the shout: the slot is hot and slice 127\'s landing family never overwrites a word already lit, which is the family rule working from the other side',
     a4.dark && flipWins && spinQuiet && a4.land
     && a4.land.chain - cBefore.chain >= 2 && a4.land.chainPts - cBefore.chainPts >= 140
     && !await shout('BIG AIR!', 300) && !await shout('MEGA AIR!', 300) && !await shout('REVERT!', 300),

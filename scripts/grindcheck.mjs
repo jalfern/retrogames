@@ -7089,9 +7089,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !railShoutRe.test('Stalls') && !railShoutRe.test('STALL')
         && !railShoutRe.test('Crooked!') && !railShoutRe.test('50-50Boardslide'))
 
-    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking)',
-        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)\) \{/.test(cabRaw123)
-        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*if \(!onRoof\) \{/.test(cabRaw123)
+    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail',
+        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'))*\) \{/.test(cabRaw123)
+        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*const landWord =[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw123)
         && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
         && RAILS.some((r) => r.id === 'roof'))
@@ -7328,6 +7328,125 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // slam (no plant → no spin). Each reddens exactly the driven law; the
     // honesty twins are v0/cabinet-source and stay green — the classic line
     // and the shout whitelist are untouched.
+}
+
+// ── THE LANDING FAMILY SPEAKS (#3941 slice 127) — REVERT! / BIG AIR! / MEGA AIR! ──
+{
+    // THPS (PS1, 1999) prints the name of every paid trick, and three of them
+    // are paid AT touchdown: the amplitude tiers (`amp.tier`, BIG_RISE 1.30 /
+    // MEGA_RISE 1.90) and the glue verb (landedTrick && isTransition(lastSlope)).
+    // The naming family (119 flicks, 120 nollie, 121 halfcab, 122 spins, 123
+    // rails) spoke pop/latch/exit words and left these three on the msg toast —
+    // slice 122's note said the tiers "pay mid-roll", but the code says
+    // otherwise: land() pays grab → spin → flip → Gap → tier → plant → Revert in
+    // ONE tick, exactly the moment the callout already owns. That is the same
+    // admission rule slice 123 used for the rails, so the words join the SAME
+    // whitelist tail and no HUD is retimed. FIRST-PAID SPEAKS: the payment order
+    // IS the priority, so these three never overwrite a word lit this tick (the
+    // landWord guard) — a Spin landing with revert is spoken by the spin, the
+    // tier outranks the glue, and a landing whose only name is Revert shouts
+    // REVERT!. Gap stays toast (the original names tricks; a gap bonus is not a
+    // trick name), and so does the Manual family (its exit pays mid-roll).
+    // Zero sim change: RUN_V, hashState, the witness/searched pins and every
+    // stored bank byte-exact — the sim already spoke these words at landing.
+    const cabRaw127in = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabRaw127 = MUT === 'landwordquiet'
+        ? cabRaw127in.replace("|| fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'", '')
+        : MUT === 'firstpays127'
+            ? cabRaw127in.replace('!(landWord && flickCalloutT > 0)', 'true')
+            : cabRaw127in
+    const simRaw127 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const landSrc127 = cabRaw127.match(/const landWord = fname === '([^']+)' \|\| fname === '([^']+)' \|\| fname === '([^']+)'/)
+    const landWords127 = landSrc127 ? [...new Set([landSrc127[1], landSrc127[2], landSrc127[3]])] : null
+    const tierWords127 = Object.keys(TRICK_PTS).filter((k) => / Air$/.test(k))
+
+    ok('#3941 slice 127 the shout speaks the landing family and nothing else — the guard\'s own name list (extracted from the cabinet) is exactly the three words, and both sides are read from the sim: the tier literals ARE the / Air$/ keys of TRICK_PTS and Revert is the paid glue literal — while the two names the original never prints as tricks (Gap, WallPlant) and every other family (rail, spin ladder, flick/halfcab/nollie, grabs, manual) stay out',
+        !!landWords127 && [...landWords127].sort().join('|') === 'Big Air|Mega Air|Revert'
+        && [...tierWords127].sort().join('|') === 'Big Air|Mega Air'
+        && /addTrick\(s, amp\.tier, amp\.pts\)/.test(simRaw127)
+        && /addTrick\(s, 'Revert', TRICK_PTS\.Revert\)/.test(simRaw127)
+        && !landWords127.includes('Gap') && !landWords127.includes('WallPlant')
+        && !landWords127.includes('Manual') && !landWords127.includes('Stall')
+        && !landWords127.includes('Big Airs') && !landWords127.includes('revert'))
+
+    ok('#3941 slice 127 the cabinet keeps its discipline — the landing family rides the SAME whitelist tail (right after the rail pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard still wraps the site, the fire-site count is STILL exactly ONE, and the three words carry the first-paid guard so they can never overwrite a word already lit this tick',
+        /\/\/ #3941 slice 127[\s\S]*?\|\| fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'\) \{/.test(cabRaw127)
+        && /const landWord = fname === 'Revert'[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw127)
+        && (cabRaw127.match(/flickCalloutT = 1\.1/g) || []).length === 1)
+
+    ok('#3941 slice 127 FIRST-PAID SPEAKS is the sim\'s own payment order — land() cashes grab → spin → flip → Gap → tier → plant → Revert, so the earlier word is the bigger trick and the priority needs no new arithmetic (tier outranks the glue, and the whole landing sits behind the tricks it rode)',
+        (() => {
+            const at = (re) => simRaw127.search(re)
+            const o = [
+                at(/if \(at\.grab\) \{ const paid = addTrick\(s, at\.grab, grabPts/),
+                at(/if \(Math\.abs\(at\.spin\) > 0\) addTrick\(s, landSpinName/),
+                at(/if \(at\.flip !== 0\) addTrick\(s, flipName/),
+                at(/addTrick\(s, 'Gap', TRICK_PTS\.Gap\)/),
+                at(/addTrick\(s, amp\.tier, amp\.pts\)/),
+                at(/addTrick\(s, 'WallPlant', at\.plantPts\)/),
+                at(/addTrick\(s, 'Revert', TRICK_PTS\.Revert\)/),
+            ]
+            return o.every((v) => v >= 0) && o.every((v, i) => i === 0 || v > o[i - 1])
+        })())
+
+    ok('#3941 slice 127 the landing words are on the wire where the shout reads them, driven seed-invariantly — the classic line pays Revert beside a grab at the same touchdown (no trick word competes, so REVERT! owns the moment) and the SPIN loop\'s slam pays Spin 360 → Mega Air → WallPlant → Revert in one tick (the spin takes the slot, the tier rides second, the glue lands last)',
+        (() => {
+            const drive = (v, seed, until) => {
+                const s = makeGame(seed, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, words = null, bail = false
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    const tick = []
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const w = e.match(/^trick:([^:]+):/)
+                        if (w) tick.push(w[1])
+                        if (e === 'bail' || e.startsWith('bail:')) bail = true
+                    }
+                    if (tick.includes('Revert')) { words = { tick, t }; break }
+                    if (t > until) break
+                    t++
+                }
+                return { bail, words }
+            }
+            const flat = [3, 5, 7, 11, 42].every((seed) => {
+                const r = drive(0, seed, 745)
+                return !r.bail && !!r.words && r.words.tick.join('|') === 'Melon|Revert'
+            })
+            const slam = [3, 5, 7, 11, 42].every((seed) => {
+                const r = drive(8, seed, 515)
+                return !r.bail && !!r.words && r.words.tick.join('|') === 'Spin 360|Mega Air|WallPlant|Revert'
+            })
+            return flat && slam
+        })())
+
+    ok('#3941 slice 127 determinism: two identical classic drives bank a byte-equal landing word list and the classic line still rides byte-exact at the pinned witness score (three words learned to speak and nothing about the lines changed)',
+        (() => {
+            const w = () => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(0)
+                let t = 0
+                const list = []
+                while (t < 1400 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const k = e.match(/^trick:([^:]+):/)
+                        if (k) list.push(t + ':' + k[1])
+                    }
+                    t++
+                }
+                return list.join('|')
+            }
+            return w() === w() && w().includes('742:Revert')
+        })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
+
+    // Named mutants ride the cabinet read above: `landwordquiet` deletes the
+    // three names from the tail (the words go back to being toast — the two
+    // cabinet laws die and nothing else moves), `firstpays127` drops the
+    // no-overwrite guard (the landing family would shout over a trick word that
+    // already owns the slot, dying on the discipline law alone). Both leave the
+    // sim untouched, so the priority, drive and determinism laws stand green.
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──

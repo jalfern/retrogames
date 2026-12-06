@@ -2209,10 +2209,27 @@ const GrindCityGame = () => {
                         // still banks apart); the roof is no plaza rail — #3233 gave
                         // the roof line its own voice, so a word paid WHILE RIDING
                         // the roof stays quiet and ROOF GRIND! owns the moment.
-                        || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)) {
+                        || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)
+                        // #3941 slice 127 — the LANDING family joins the tail: THPS
+                        // prints the name of every paid trick, and Revert / Big Air /
+                        // Mega Air are paid names in the original's trick list — yet
+                        // the page kept them on the msg toast. They ride the SAME
+                        // whitelist tail for the reason slice 123 let the rails in:
+                        // land() pays them AT the callout moment (grab → spin → flip
+                        // → Gap → tier → plant → Revert, one tick), so no HUD is
+                        // retimed. FIRST-PAID SPEAKS: land()'s payment order IS the
+                        // priority — a word already lit this tick owns the slot and
+                        // these three never overwrite (the landWord guard below), so
+                        // a Spin landing with revert is spoken by the spin and the
+                        // REVERT rides the toast, while a landing whose only name is
+                        // Revert shouts REVERT!. Gap stays toast (the original names
+                        // tricks; a gap bonus is not a trick name) and so does the
+                        // Manual family (its exit pays mid-roll — slice-122 law).
+                        || fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air') {
                         const onRoof = !!(actor.grind && RAILS[actor.grind.ri]
                             && RAILS[actor.grind.ri].id === 'roof')
-                        if (!onRoof) {
+                        const landWord = fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'
+                        if (!onRoof && !(landWord && flickCalloutT > 0)) {
                             flickCalloutName = `${fname.toUpperCase()}!`
                             flickCalloutT = 1.1
                         }
