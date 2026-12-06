@@ -36,12 +36,12 @@ function mk(w, h) {
 }
 
 // deterministic speckle so tiles look identical across builds
-function speckle(g, w, h, n, colors, salt = 0) {
+function speckle(g, w, h, n, colors, salt = 0, maxW = 2, maxH = 1) {
     let s = (salt + 1) * 0x9e3779b9
     const rnd = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ (Math.imul(s ^ (s >>> 13), 3266489909))) >>> 0; return (s >>> 8) / 16777216 }
     for (let i = 0; i < n; i++) {
         g.fillStyle = colors[Math.floor(rnd() * colors.length)]
-        g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1 + Math.floor(rnd() * 2), 1)
+        g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1 + Math.floor(rnd() * maxW), Math.max(1, maxH))
     }
 }
 
@@ -55,14 +55,24 @@ export function sprites() {
 function build() {
     const S = {}
 
-    // --- dirt ground, two alternating tiles with ruts -------------------------
+    // --- dirt ground: one uniform packed-gravel base, dense seeded clast grain --
+    // (no checkerboard quilt — the yard is one continuous gravel bed; ruts and
+    // faint seeded patches are the only features). Two salts so adjacent tiles
+    // never read as copies; both share the same base tone.
     S.dirt = []
     for (let i = 0; i < 2; i++) {
         const [c, g] = mk(TILE, TILE)
-        g.fillStyle = i ? PAL.dirtB : PAL.dirtA
+        g.fillStyle = PAL.dirtA
         g.fillRect(0, 0, TILE, TILE)
-        speckle(g, TILE, TILE, 26, [PAL.speck, PAL.speckLo], i * 3 + 1)
-        if (i) { // tire rut
+        // faint seeded patches break the flat base without quilting it
+        speckle(g, TILE, TILE, 7, ['rgba(175,126,82,0.30)'], i * 91 + 5, 6, 4)
+        speckle(g, TILE, TILE, 5, ['rgba(216,168,120,0.22)'], i * 91 + 23, 5, 3)
+        // clast grain: gravel body, warm amber catch (golden hour), light specks
+        speckle(g, TILE, TILE, 64, [PAL.gravel, PAL.gravelHi, PAL.speck], i * 57 + 7)
+        // coarse grit + shadowed hollows
+        speckle(g, TILE, TILE, 18, [PAL.speckLo], i * 57 + 3)
+        speckle(g, TILE, TILE, 9, [PAL.gravelLo], i * 57 + 11)
+        if (i) { // tire rut — compressed tracks over the grain, kept rare
             g.fillStyle = PAL.rut
             g.fillRect(0, 12, TILE, 3)
             g.fillRect(0, 20, TILE, 2)
