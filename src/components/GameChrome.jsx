@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GAMES } from '../config/games'
 import { dispatchPause } from '../utils/pauseEvent'
@@ -62,6 +62,21 @@ const btn = (theme, recede = false) =>
 const RAIL_MQ = '(min-width: 1200px)'
 const RAIL_W = 124
 
+// #5160 — the rails covered the playfield edge of full-bleed titles: a canvas
+// stretched to the viewport loses its outer wall columns under a z-[45] board,
+// and an edge-pinned HUD lands on the wood. The shell now PUBLISHES the width
+// it paints, `--rail-w` (124px while the boards show, 0px otherwise), so any
+// game can inset canvas or HUD with `calc(x + var(--rail-w, 0px))` instead of
+// mirroring the number by hand (the #4822 rails.js way still works — it just
+// reads the same source railcheck audits). Published on the document root:
+// CSS variables inherit down the DOM regardless of position/containing block,
+// so a game whose stage is `fixed inset-0` (Boulder Dash) inherits it too.
+// useLayoutEffect, not useEffect: publishing must land BEFORE a game's passive
+// mount effect measures its container — games that size their canvas from
+// clientWidth at mount must see the inset box (a plain effect runs after the
+// game siblings', and the canvas would bake the full viewport width).
+export { RAIL_MQ, RAIL_W }
+
 const SideRails = ({ theme = 'dark' }) => {
     const [wide, setWide] = useState(() =>
         typeof window !== 'undefined' && !!window.matchMedia?.(RAIL_MQ)?.matches)
@@ -72,6 +87,15 @@ const SideRails = ({ theme = 'dark' }) => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // The boards live only on game routes (GameChrome gates before mounting
+    // this), so mount/unmount is the route scoping; the mq listener keeps
+    // `wide` honest across the breakpoint. Cleanup deletes the property —
+    // the :root default (index.css) answers 0px for every other surface.
+    useLayoutEffect(() => {
+        const root = document.documentElement
+        root.style.setProperty('--rail-w', wide ? `${RAIL_W}px` : '0px')
+        return () => root.style.removeProperty('--rail-w')
+    }, [wide])
     if (!wide) return null
     const dark = theme === 'dark'
     const rails = [false, true].map((right) => (

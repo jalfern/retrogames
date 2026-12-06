@@ -218,6 +218,9 @@ npm run dashplay              # 49 real-key checks: attract→play→win→resta
                               # + GOSSAMER HOLLOW, waves expiring on their own
                               # clocks, butterfly flapping live, zero page errors
 DEV_PORT=<p> npm run watchcheck -- --only boulder-dash  # 182: seat pilot + pins
+DEV_PORT=<p> npm run railcheck # 21: shell-rail geometry (#5160) — boards up at
+                              # ≥1200px with --rail-w published, the stage and
+                              # HUD fully between them, edge-free below, plays
 ```
 `dashplay` paces the vault shoves at WORLD ticks: a 55 ms key loop can shove a
 bolt past its pit between two gravity evaluations, which made the vault a
@@ -296,3 +299,17 @@ newcomer. All four live in `index.jsx`; watchphonecheck now pins the geometry
   since attract paints the same block, the demo teaches the door too.
 - **Time bar**: it shrank unlabeled. It now reads `TIME` with a live seconds
   countdown beside the bar (`meta.timeTicks / caHz`, synced with the HUD).
+
+## The rails (#5160 — woodgrain boards that ate the cave wall)
+
+GameChrome's SideRails (#4688) paint 124px boards at z-[45] over
+viewport-wide content at ≥1200px: the shell now publishes the width it paints
+as `--rail-w` (GameChrome.jsx; 0px default in index.css). This title's stage
+is `fixed inset-0` — it escapes ancestor padding — so its root pins
+`left/right: var(--rail-w, 0px)` directly; the wall columns and the level-name
+strip sit between the boards, and phones (<1200px) keep the byte-identical
+edge-free frame. The canvas re-fits via a **ResizeObserver on the stage**, not
+just the window `resize` event: crossing the breakpoint fires `resize` *before*
+React commits the var, so a window-only listener bakes the stale width and the
+rails clip the walls back in — the stage box reflows when the var changes, so
+observing it catches both causes (railcheck's re-widen pass pins this).
