@@ -8,6 +8,12 @@
   --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
+  /* #5160 — width the desktop SideRails boards cover at each edge. GameChrome's
+     SideRails owns the number and overwrites this on game routes (124px while
+     the boards show, 0px below the breakpoint); games inset against it:
+     `left: calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))`. Off game
+     routes nothing publishes, so the 0px default answers everywhere else. */
+  --rail-w: 0px;
 }
 
 html,

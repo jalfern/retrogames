@@ -715,6 +715,14 @@ const DashGame = () => {
             canvas.style.width = `${CW * sc}px`
             canvas.style.height = `${CH * sc}px`
         }
+        // #5160: observe the STAGE, not the window. The root now insets against
+        // --rail-w at the 1200px line, and the boards' var lands on a React
+        // commit AFTER the window resize event fires — a window-only listener
+        // re-fits the canvas to the stale width across the breakpoint and the
+        // rails clip the wall columns back in. The stage box reflows when the
+        // var changes, so watching it catches both causes in one hook.
+        const stageRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null
+        stageRO?.observe(wrap)
         window.addEventListener('resize', resize)
         resize()
         raf = requestAnimationFrame(frame)
@@ -846,6 +854,7 @@ const DashGame = () => {
             window.removeEventListener('blur', onBlur)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            stageRO?.disconnect()
             cancelAnimationFrame(raf)
             canvas.remove()
         }
@@ -858,7 +867,12 @@ const DashGame = () => {
 
     const play = screen === 'play'
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        // #5160 — the stage was viewport-wide, so SideRails (#4688) painted over
+        // the cave's outer wall columns and the level-name strip at ≥1200px
+        // ("FIRST CUT" shipped as "IRST CUT"). A `fixed` root escapes ancestor
+        // padding, so it insets against the published rail width itself; the
+        // stage/resize fit (wrap clientWidth) then lands between the boards.
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
