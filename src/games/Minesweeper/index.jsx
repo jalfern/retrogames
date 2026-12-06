@@ -227,6 +227,14 @@ const MinesweeperGame = () => {
         // can flatten it while the button is down.
         let press = null // { x, y, cx, cy, inside, preview: Set<number> } | null
         const clearPress = () => { press = null }
+        // #5180 death juice — presentation only, the referee never sees any of
+        // it: the shake clock, the exploded cell, the flash clock and the
+        // debris field. All four ride the fixed sim step and reset with the
+        // board (newBoard) and with clearPresentation (attract/demo).
+        let shakeT = 0
+        let flashT = 0
+        let boomAt = -1
+        let debris = [] // { x, y, vx, vy, life, col } in canvas pixels
 
         // The play board and the attract demo share one canvas and one cell
         // painter — the demo must never inherit a play board's flags, press,
@@ -237,6 +245,7 @@ const MinesweeperGame = () => {
             cascade = []; cascTotal = 0; cascWait = 0; cascDone = false
             stagger.clear(); need.clear()
             press = null
+            shakeT = 0; flashT = 0; boomAt = -1; debris = [] // #5180
         }
 
         const toAttract = () => { clearPresentation(); setSc('attract') }
@@ -272,6 +281,7 @@ const MinesweeperGame = () => {
             cascade = []; cascTotal = 0; cascWait = 0; cascDone = false
             stagger.clear(); need.clear()
             press = null // #3032: a new board holds nothing down
+            shakeT = 0; flashT = 0; boomAt = -1; debris = [] // #5180: and holds no blast
             lastRec = null; pendingRecord = false // #3026: a new board is a clean sheet at the hall
         }
 
@@ -313,7 +323,28 @@ const MinesweeperGame = () => {
                     audioController.playTone(110, 0.06, 'sawtooth', 0.045)
                     if (e.deficit > 0) need.set(idx(s, e.x, e.y), 48)
                 }
-                else if (e.t === 'boom') audioController.playNoise(0.5, 0.16)
+                else if (e.t === 'boom') {
+                    audioController.playNoise(0.5, 0.16)
+                    // #5180: the boom finally looks like one. Shake, flash and
+                    // debris are shell-side clocks — minefield.js still only
+                    // ever emits { t:'boom', x, y }.
+                    boomAt = idx(s, e.x, e.y)
+                    shakeT = 20
+                    flashT = 10
+                    const bx = e.x * s.cell + s.cell / 2
+                    const by = e.y * s.cell + s.cell / 2
+                    for (let k = 0; k < 12; k++) {
+                        const ang = (Math.PI * 2 * k) / 12 + Math.random() * 0.5
+                        const spd = 1.1 + Math.random() * 2.1
+                        debris.push({
+                            x: bx, y: by,
+                            vx: Math.cos(ang) * spd,
+                            vy: Math.sin(ang) * spd - 1.1,
+                            life: 22 + ((Math.random() * 10) | 0),
+                            col: k % 3 === 0 ? '#ffb04a' : k % 3 === 1 ? '#ff5d6c' : '#8a93b8',
+                        })
+                    }
+                }
                 else if (e.t === 'win') audioController.playSweep(320, 980, 0.6, 'square', 0.08)
             }
             if (floods) audioController.playSweep(300 + (floods === 1 ? floodDug : Math.min(floodDug, 40)) * 6, 640, 0.12, 'triangle', floods > 1 ? 0.055 : 0.045)
@@ -480,6 +511,15 @@ const MinesweeperGame = () => {
                 ctx.strokeStyle = '#1c2440'
                 ctx.strokeRect(px + .5, py + .5, c - 1, c - 1)
                 if (s.mines[i]) {
+                    if (i === boomAt) {
+                        // #5180: the stepped-on mine wears the blast — white-hot
+                        // for the first flashes (the flash clock, not s.tick:
+                        // the sim stops stepping once dead), then a red wash
+                        // under the glyph so it reads as THE mine, not one
+                        // more revealed mine.
+                        ctx.fillStyle = flashT > 0 ? (flashT % 4 < 2 ? '#ffe9a8' : '#ff5d6c') : 'rgba(255,60,80,0.30)'
+                        ctx.fillRect(px, py, c, c)
+                    }
                     ctx.fillStyle = '#ff5d6c'
                     ctx.beginPath(); ctx.arc(px + c / 2, py + c / 2, c * 0.32, 0, 7); ctx.fill()
                     ctx.fillStyle = '#000'
@@ -573,6 +613,14 @@ const MinesweeperGame = () => {
                 ctx.strokeRect(gs.cursor.x * c + 1, gs.cursor.y * c + 1, c - 2, c - 2)
                 ctx.lineWidth = 1
             }
+            // #5180: boom debris drawn last — tiles kicked out of the
+            // stepped-on mine fly over the board. Squares, no assets.
+            for (let k = 0; k < debris.length; k++) {
+                const p = debris[k]
+                ctx.fillStyle = p.col
+                const sz = p.life > 12 ? 3 : 2 // shrink as they die
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz)
+            }
             void d
         }
 
@@ -661,6 +709,19 @@ const MinesweeperGame = () => {
                 // these states — this only paces what the eye gets).
                 for (const [j, n] of stagger) { if (n <= 1) stagger.delete(j); else stagger.set(j, n - 1) }
                 for (const [j, n] of need) { if (n <= 1) need.delete(j); else need.set(j, n - 1) }
+                // #5180 death juice clocks: the engine stops stepping the
+                // moment `end` latches, so the blast finishes on shell time —
+                // shake, flash and debris run out while the board waits out
+                // overDelay. Presentation only; the referee sees none of it.
+                if (sc === 'play') {
+                    if (shakeT > 0) shakeT--
+                    if (flashT > 0) flashT--
+                    for (let k = debris.length - 1; k >= 0; k--) {
+                        const p = debris[k]
+                        p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life--
+                        if (p.life <= 0) debris.splice(k, 1)
+                    }
+                }
                 if (cascade.length && sc === 'play' && --cascWait <= 0) {
                     cascade.shift()
                     audioController.playTone(560, 0.05, 'square', 0.05) // the shared flag blip
@@ -672,6 +733,13 @@ const MinesweeperGame = () => {
             }
             if (sc === 'attract') paintDemo()
             else paint()
+            // #5180: the shake rides the canvas CSS transform — the pixel
+            // grid, bevels and flat fills stay untouched, and the offset
+            // clears the instant the clock runs out.
+            if (canvas && shakeT > 0 && sc === 'play') {
+                const amp = shakeT > 13 ? 3 : shakeT > 6 ? 2 : 1
+                canvas.style.transform = 'translate(' + ((Math.random() * 2 - 1) * amp).toFixed(1) + 'px,' + ((Math.random() * 2 - 1) * amp).toFixed(1) + 'px)'
+            } else if (canvas && canvas.style.transform) canvas.style.transform = ''
             syncHud()
         }
 
@@ -949,6 +1017,9 @@ const MinesweeperGame = () => {
                 openCells: () => Array.from(gs.open).reduce((a, v, i) => (v ? (a.push(i), a) : a), []),
                 flagCells: () => Array.from(gs.flag).reduce((a, v, i) => (v ? (a.push(i), a) : a), []),
                 mineCells: () => Array.from(gs.mines).reduce((a, v, i) => (v ? (a.push(i), a) : a), []),
+                // #5180: the death-juice clocks, so a browser leg can prove
+                // the blast actually played (shake/flash ticked, debris flew).
+                juice: () => ({ shake: shakeT, flash: flashT, boomAt, debris: debris.length }),
             }
             mountDbg({
                 title: 'MINESWEEPER',
