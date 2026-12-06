@@ -174,6 +174,21 @@ end.
 - `state()` carries `ledges` (this screen's shelves) and `riser` (the live
   climb, else null); `warpTo` clears any mid-climb.
 
+## The trip speed-ramp (#5035)
+
+Activision's jungle raises the pace every trip around it. Ours: every 26
+DISTINCT screens under Harry's boots is one trip around the original's circuit,
+and each trip steps the world clock up — `pace = 1 + 0.125 × min(trip, 4)`,
+so the jungle runs at up to 1.5×: logs roll faster, gators snap faster (the
+whole 180-tick cycle compresses), and the screen fuse burns faster — the
+crossing pays against a timer that tightens every lap, exactly the original's
+"the deeper you go, the faster you must run". The cap is deliberate: a rhythm
+learned on trip 1 stays learnable forever, just quicker. Trip counts from
+`screensPaid` (the #4995 visited set), so ping-ponging a border farms nothing;
+the ramp is a pure function of the walk, so determinism and the same-screen
+laws (#4921/#5027) hold untouched — the ramp scales clocks, never layouts. A
+rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
+
 ## Driving it
 
 - Keyboard: Arrows run/climb, Space jumps / releases a vine. `?` pauses.
@@ -198,8 +213,8 @@ end.
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 53 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 12 planted lies, each must die
+npm run pitfallcheck                     # 138 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 25 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -242,9 +257,14 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
   The wadeable-pool half of this gap closed with #4943: wide rivers (≥ 280px)
   now run deep — only gator backs are dry, as on the original's screen-wide
   swim.
-- The original raises the pace every trip through the jungle — logs and gators
+- ~~The original raises the pace every trip through the jungle — logs and gators
   run faster, the bonus timer tightens. Our cycle keeps one fixed clock: the
-  trip speed-ramp is open.
+  trip speed-ramp is open.~~ CLOSED by #5035: 26 DISTINCT screens = one trip
+  around the original's circuit, and each trip steps the world clock up 12.5%
+  to a cap of 1.5× (trip 4 and beyond hold). Logs roll, gators snap and the
+  fuse burns at the multiplier; a rising sweep rings on every pace step. Trip
+  derives from screensPaid, so border ping-pong can't farm the ramp (#4995
+  family). Screen fixes stay untouched — the ramp scales clocks, never layouts.
 - The underground is still a 3-screen shortcut: #4995 gave every screen cave
   shelves and riser climbs, but the original's cave map is a connected
   network of screens under the jungle — ours are per-screen ledges over the

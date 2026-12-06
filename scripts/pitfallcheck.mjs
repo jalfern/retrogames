@@ -29,14 +29,20 @@
 //     crossing its border pays secsLeft × 10, and the law is FIRST-VISIT-ONLY —
 //     the paid set makes the border ping-pong unfarmable; death does not refund
 //     a screen, only a fresh run does; the burn bar under the lives reads it);
+//   * the jungle raises its pace every trip (#5035: 26 distinct screens = one
+//     trip around the original's circuit, and each trip steps the world clock
+//     up 12.5% to a cap of 1.5× — logs roll faster, gators snap faster, the
+//     fuse burns faster and pays less; derived from the paid set, so border
+//     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants twenty-two load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants twenty-five load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
 // both ways; #4943 — and the death-reset at the landing and the eased
 // squash; #4951 — the vine/spin laws; #4985 — and the screen fuse's
-// first-visit law; #4995);
+// first-visit law; #4995; #5035 — farmable trip counting and the opened
+// pace cap);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -417,6 +423,145 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         return { crossBonus: s.crossBonus, score: s.score }
     })
     r.check('a fresh run re-pays (restartRun clears the visited set)', farm.crossBonus > 0 && farm.score > 2000, JSON.stringify(farm))
+}
+
+{ // --------------------------------- the trip speed-ramp (#5035) ----
+    // The original raises the pace every trip around the jungle: logs roll
+    // faster, gators snap faster, the bonus timer tightens. Ours: 26 DISTINCT
+    // screens = one trip; pace = 1 + 0.125 × min(trip, 4). The walk uses the
+    // bank warps (same allowance the river gates use) but crosses every border
+    // for real — payCrossing, loadScreen and bumpTrip all run — so trip, fuse
+    // burn and snap cycle are measured, never faked. 1.125/1.25/1.375/1.5 are
+    // exact binary fractions, so every phase and fuse expectation below is an
+    // exact integer, no fuzz.
+    const walk = await page.evaluate((TRIP) => {
+        const g = window.__game, T = window.__pitfallTest
+        const marks = {}
+        g.reset(0)
+        let s = g.state()
+        const borders = (n, dir) => {
+            let done = 0
+            for (let c = 0; c < n; c++) {
+                const before = s.screen
+                for (let i = 0; i < 40 && s.screen === before; i++) {
+                    if (dir === 'e') T.warpTo(797)
+                    else T.warpTo(3)
+                    g.step(dir === 'e' ? { right: true } : { left: true })
+                    s = g.state()
+                    if (s.screen === before && i > 3) T.warpTo(dir === 'e' ? 790 : 10) // knockback recovery
+                }
+                done++
+            }
+            return done
+        }
+        let dead = 0
+        for (const c of [TRIP, TRIP * 2, TRIP * 3, TRIP * 4, TRIP * 5]) {
+            borders(TRIP, 'e')
+            marks[`at${c}`] = { trip: s.trip, pace: s.pace, crossings: s.crossings, lives: s.lives, screen: s.screen }
+            if (s.lives < 3) dead++
+        }
+        return { marks, dead, alive: s.lives }
+    }, 26)
+    r.check('#5035 one trip lands at 26 distinct screens (trip 1, pace 1)',
+        walk.marks.at26.trip === 1 && walk.marks.at26.pace === 1 && walk.marks.at26.crossings === 26 && walk.marks.at26.lives === 3,
+        JSON.stringify(walk.marks.at26))
+    r.check('#5035 the ramp climbs trip by trip: pace 2/3/4 at trips 2/3/4',
+        walk.marks.at52.trip === 2 && walk.marks.at52.pace === 2 &&
+        walk.marks.at78.trip === 3 && walk.marks.at78.pace === 3 &&
+        walk.marks.at104.trip === 4 && walk.marks.at104.pace === 4,
+        JSON.stringify([walk.marks.at52, walk.marks.at78, walk.marks.at104]))
+    r.check('#5035 the pace is capped: trip 5 still runs pace level 4 (1.5×)',
+        walk.marks.at130.trip === 5 && walk.marks.at130.pace === 4,
+        JSON.stringify(walk.marks.at130))
+
+    // Walk back home (paid screens — revisits advance neither trip nor pace),
+    // and measure the ramps the player feels: snap cycle and fuse burn.
+    const meas = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        let s = g.state()
+        for (let c = 0; c < 130; c++) {
+            const before = s.screen
+            for (let i = 0; i < 40 && s.screen === before; i++) {
+                T.warpTo(3)
+                g.step({ left: true })
+                s = g.state()
+                if (s.screen === before && i > 3) T.warpTo(10)
+            }
+        }
+        const home = { screen: s.screen, trip: s.trip, pace: s.pace, lives: s.lives }
+        const ph0 = s.crocPhases.slice()
+        const fuse0 = s.fuseSecs
+        for (let i = 0; i < 48; i++) { g.step({}); s = g.state() }
+        const ph1 = s.crocPhases.slice()
+        for (let i = 0; i < 592; i++) { g.step({}); s = g.state() } // total 640 ticks
+        return { home, ph0, fuse0, ph1, fuse640: s.fuseSecs, lives: s.lives, t: s.tick }
+    })
+    r.check('#5035 the walk home revisits: trip holds at 5 all the way back',
+        meas.home.screen === 0 && meas.home.trip === 5 && meas.home.pace === 4 && meas.home.lives === 3 && meas.lives === 3,
+        JSON.stringify(meas.home))
+    r.check('#5035 gators snap 1.5× at the cap: 48 ticks carry the stagger by exactly 72',
+        JSON.stringify(meas.ph0) === JSON.stringify([0, 60, 120]) &&
+        JSON.stringify(meas.ph1) === JSON.stringify([72, 132, 12]),
+        JSON.stringify({ ph0: meas.ph0, ph1: meas.ph1 }))
+    r.check('#5035 the fuse burns 1.5× at the cap: 640 ticks = 960 fuse-ticks, 16s gone',
+        meas.fuse0 === 30 && meas.fuse640 === 14,
+        JSON.stringify({ fuse0: meas.fuse0, fuse640: meas.fuse640 }))
+
+    // Farm-proof: ping-pong one border 40 times — screensPaid never grows, so
+    // the trip never moves (the #4995 unfarmable family, now guarding pace too).
+    const farm5035 = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        let s = g.state()
+        const ping = () => {
+            for (let i = 0; i < 40 && s.screen === 0; i++) { T.warpTo(797); g.step({ right: true }); s = g.state() }
+            for (let i = 0; i < 40 && s.screen === 1; i++) { T.warpTo(3); g.step({ left: true }); s = g.state() }
+        }
+        for (let k = 0; k < 40; k++) ping()
+        return { trip: s.trip, crossings: s.crossings, screen: s.screen, lives: s.lives }
+    })
+    r.check('#5035 the ramp is unfarmable: 40 border ping-pongs add 80 crossings, zero trips',
+        farm5035.trip === 5 && farm5035.crossings === 340 && farm5035.lives === 3,
+        JSON.stringify(farm5035))
+
+    // A fresh run resets the jungle's clock, and the ramp rides determinism:
+    // same script twice → same trip count and hash.
+    const clean = await page.evaluate(() => {
+        const g = window.__game
+        g.reset(0)
+        const s = g.state()
+        return { trip: s.trip, crossings: s.crossings, pace: s.pace }
+    })
+    r.check('#5035 a fresh run starts at trip 0, pace 1 (the ramp resets with the run)',
+        clean.trip === 0 && clean.crossings === 0 && clean.pace === 0,
+        JSON.stringify(clean))
+    const rampDet = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const script = () => {
+            g.reset(0)
+            let s = g.state()
+            for (let c = 0; c < 30; c++) {
+                const before = s.screen
+                for (let i = 0; i < 40 && s.screen === before; i++) {
+                    T.warpTo(797); g.step({ right: true }); s = g.state()
+                    if (s.screen === before && i > 3) T.warpTo(790)
+                }
+            }
+            return { trip: s.trip, crossings: s.crossings, hash: s.hash }
+        }
+        const a = script(); const b = script()
+        return { a, b }
+    })
+    r.check('#5035 same walk twice → same trip, crossings and hash (the ramp is deterministic)',
+        rampDet.a.trip === rampDet.b.trip && rampDet.a.crossings === rampDet.b.crossings && rampDet.a.hash === rampDet.b.hash,
+        JSON.stringify(rampDet))
+
+    // Source gates: the ramp must sit on the three clocks it promises, and only
+    // on distinct screens — one grep catches a clock quietly dropped.
+    const SRC = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5035 the ramp scales the log roll too (source)',
+        SRC.includes('obj.x += obj.vx * paceMul()'), '')
+    r.check('#5035 trip derives from distinct screens, not raw borders (source)',
+        SRC.includes('(screensPaid.size - 1) / TRIP_CROSSINGS'), '')
 }
 
 { // ------------------------------------------------ the river (#4915/#4921) ----
@@ -1467,6 +1612,14 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'if (screensPaid.has(dest)) return',
             'if (false) return'],
+        ['#5035 the ramp becomes farmable: raw borders count the trip, not distinct screens',
+            GAME_FILE,
+            '(screensPaid.size - 1) / TRIP_CROSSINGS',
+            'crossings / TRIP_CROSSINGS'],
+        ['#5035 the pace cap opens: the jungle never promises a ceiling it keeps',
+            GAME_FILE,
+            'const paceLevel = () => Math.min(trip, PACE_MAX_LEVEL)',
+            'const paceLevel = () => Math.min(trip, PACE_MAX_LEVEL + 4)'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

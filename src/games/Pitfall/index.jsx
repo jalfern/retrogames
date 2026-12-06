@@ -70,6 +70,17 @@ const PitfallGame = () => {
         // once per screen — first visit only, so pacing back and forth over a
         // border can never farm the fuse.
         const SCREEN_FUSE_TICKS = 30 * 60
+        // #5035 — the trip speed-ramp (Activision 1982 law): the original's
+        // jungle is a 26-screen circuit, and every trip around it raises the
+        // pace — logs roll faster, gators snap faster, the bonus timer
+        // tightens. Ours: every 26 DISTINCT screens walked is a trip, and the
+        // pace steps up 12.5% per trip to a cap of 1.5×. Capped on purpose:
+        // a rhythm the player learned on trip 1 stays learnable on trip 9 —
+        // faster, but the same game. Screen fixes (#4921/#5027) are untouched:
+        // the ramp scales clocks, never layouts.
+        const TRIP_CROSSINGS = 26 // the original's circuit length, in screens
+        const PACE_MAX_LEVEL = 4 // 1 + 4 × 0.125 = 1.5× — the cap
+        const PACE_STEP = 0.125
 
         // GAME STATE
         let currentScreen = 0
@@ -107,6 +118,8 @@ const PitfallGame = () => {
         // after the crossing, before the next one overwrites it).
         let screenTicks = 0
         let screensPaid = new Set()
+        let crossings = 0 // #5035 — borders crossed this run; TRIP_CROSSINGS make a trip
+        let trip = 0 // #5035 — completed trips around the jungle; drives the pace ramp
         let crossBonus = 0
 
         // INPUT
@@ -153,6 +166,29 @@ const PitfallGame = () => {
             score = score > amount ? score - amount : 0
             scoreFlash = 30
             if (scorePops.length < 8) scorePops.push({ x: px, y: py, text: `-${amount}`, t: 45 })
+        }
+
+        // #5035 — the pace the jungle runs at: one step up per completed trip
+        // (#TRIP_CROSSINGS borders), capped. Every moving clock reads this:
+        // croc snap, log roll, and the fuse burn (a faster fuse pays less —
+        // the original's tightening bonus timer). Pure function of crossings,
+        // so the ramp is deterministic: same script, same pace history.
+        const paceLevel = () => Math.min(trip, PACE_MAX_LEVEL)
+        const paceMul = () => 1 + PACE_STEP * paceLevel()
+        // #5035 — every TRIP_CROSSINGS DISTINCT screens under your boots is a
+        // trip around the jungle and the pace steps up (capped). Derived from
+        // screensPaid, not raw borders: ping-ponging one border can't farm the
+        // ramp any more than it can farm the fuse (#4995 honesty). A rising
+        // sweep marks the bump — the player hears the jungle speed up on the
+        // trip it happens.
+        const bumpTrip = () => {
+            crossings++
+            const t = Math.floor((screensPaid.size - 1) / TRIP_CROSSINGS)
+            if (t <= trip) return
+            trip = t
+            // the sweep rings only when the pace actually stepped — past the
+            // cap the jungle keeps its word, and promises silence, not lies
+            if (trip <= PACE_MAX_LEVEL) audioController.playSweep(420, 980, 0.18, 'triangle', 0.05)
         }
 
         // #4995 — the per-screen fuse: every screen is a 30-second countdown,
@@ -1075,6 +1111,8 @@ const PitfallGame = () => {
             // readout clears with the rest of the score.
             screensPaid = new Set([((startScreen % 255) + 255) % 255])
             crossBonus = 0
+            crossings = 0 // #5035 — a fresh run walks the jungle at its own pace again
+            trip = 0
             player.x = 50
             player.y = GROUND_Y
             player.vy = 0
@@ -1303,7 +1341,7 @@ const PitfallGame = () => {
             if (player.paddleT > 0) player.paddleT--
             activeObjects.forEach(obj => {
                 if (obj.type === 'croc') {
-                    obj.mouthTimer = (obj.mouthTimer + 1) % 180
+                    obj.mouthTimer = (obj.mouthTimer + paceMul()) % 180 // #5035 — the jungle's clock, pace-scaled
                     obj.sinking = obj.mouthTimer >= CROC_SINKING && obj.mouthTimer < CROC_SUNK
                     obj.submerged = obj.mouthTimer >= CROC_SUNK
                     if (obj.squash > 0) obj.squash--
@@ -1680,7 +1718,7 @@ const PitfallGame = () => {
                 // LOGS — rolling or stationary, knockback on collision
                 if (obj.type === 'log') {
                     if (obj.rolling) {
-                        obj.x += obj.vx
+                        obj.x += obj.vx * paceMul() // #5035 — the trip ramp rolls the logs faster
                         if (obj.x < -20) obj.x = SCREEN_WIDTH + 20
                     }
                     // Continuous contact damage like original — drain points while touching
@@ -1998,7 +2036,7 @@ const PitfallGame = () => {
             }
 
             // Screen Switching
-            screenTicks++ // #4995 — the fuse burns one tick per frame
+            screenTicks += paceMul() // #4995 fuse burns one tick per frame — #5035: faster each trip
             if (player.x > SCREEN_WIDTH) {
                 // Going Right
                 let step = 1
@@ -2006,6 +2044,7 @@ const PitfallGame = () => {
                 payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen + step)
                 player.x = 10
+                bumpTrip() // #5035 — a border crossed
             } else if (player.x < 0) {
                 // Going Left
                 let step = 1
@@ -2013,6 +2052,7 @@ const PitfallGame = () => {
                 payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen - step)
                 player.x = SCREEN_WIDTH - 10
+                bumpTrip() // #5035 — a border crossed
             }
 
             gameTime++
@@ -2905,6 +2945,9 @@ const PitfallGame = () => {
             // countdown, and the bonus the last border crossing paid (0 when a
             // crossing paid nothing). Gates audit the pay law off these.
             fuseSecs: Math.max(0, Math.floor((SCREEN_FUSE_TICKS - screenTicks) / 60)),
+            // #5035 — the trip ramp: borders crossed, trips completed, and the
+            // pace level the jungle runs at right now (0–4).
+            crossings, trip, pace: paceLevel(),
             crossBonus: crossBonus,
             room: roomType,
             x: Math.round(player.x),
@@ -2946,7 +2989,8 @@ const PitfallGame = () => {
             riser: player.climbRiser ? { x: player.climbRiser.x, topY: player.climbRiser.topY, botY: player.climbRiser.botY } : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
-                player.state, gameOver ? 1 : 0].join('|')),
+                player.state, gameOver ? 1 : 0, crossings, trip // #5035 — the ramp rides determinism too
+            ].join('|')),
         })
         exposeGame({
             id: 'pitfall',
