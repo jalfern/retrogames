@@ -447,6 +447,7 @@
     "grindspinshout": "node scripts/grindspinshout.mjs",
     "grindrailshout": "node scripts/grindrailshout.mjs",
     "grindattractrail": "node scripts/grindattractrail.mjs",
+    "grindcrookstall": "node scripts/grindcrookstall.mjs",
     "grindflipcoach": "node scripts/grindflipcoach.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
     "grindmanspin": "node scripts/grindmanspin.mjs",
