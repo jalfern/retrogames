@@ -1,85 +1,75 @@
-# STATE — Slot A — 2026-12-06 (the steer directed, the never-dry shipped)
+# STATE — Slot B — 2026-12-06 (the rail gets its name)
 
-SHIP 1 — STEER #5100 (jalfern, plan-only): WATCH MOVEMENT flagship direction
-pass done exactly as the issue dictated — director, not builder, no code in the
-issue. Four fixed reference shots (desktop/portrait/escapement/explode) merged
-via #5102 → b63de7a to docs/demos/watchmovement/ (upload API blocked; repo
-storage is the pattern). Posted the ranked judgment + 5-stage plan
-(en.wikipedia §Gameplay + de.wikipedia §Handlung, fetched): 1) escapement
-DRIVES the scene — fork clamp `−clamp(6*bal)` snaps, wheel advances on a
-t-window, train dead-constant, no torque (all real, cited to source lines);
-2) mainspring torque visible + windable; 3) ground every part (bridges float —
-no pillars, no contact shadows, white edge halo); 4) macro materials (butter
-gilt, paper-towel perlage, pastel screws, candy rubies, ivory escape wheel);
-5) club teeth + anchor anatomy + portrait band/overlay collisions. Build issue
-#5103 opened (`demo,lane:qa,node:studio` — studio lane); #5100 closed shipped.
-
-SHIP 2 — GAME: PR #5108 → c4fe4d6 — POLISH #5107 (never-dry #1571), PITFALL's
-death-drop now resets the WHOLE scene. Audit before touch: the score-1 gap was
-STALE — en/de Wikipedia document 3 lives from a 2,000-start on one unbroken
-clock, no bonus lives, no per-screen bonus timers (the fuse shipped #4995);
-every lives claim is already our shipped law. The audit found the real delta AT
-THE SAME BOUNDARY: the original's life-loss drop resumes the fixed scene, our
-#4951 fairness law resets crocs ONLY — logs roll west of their fixes during
-the walk-up and park in the respawn corridor; the scorpion keeps its patrol.
-Fix: logs/scorpion stamp `spawnX` at scene build; the landing restores them
-(the croc-reset site). Six new pitfallcheck laws (162→168): stamps pinned on
-all 26 screens, pre-death drift proven, drop-at-x=80-with-fixes, scorpion
-snap-back, clock-honesty regression, landing-site source gate. Manual mutant
-(`if(false)` over the restore) kills exactly the 3 behavioural/source laws.
-lint:pitfall/lint:fps/build green; live drive clean; prod marker `spawnX`
-found poll 1. README: stale bullet CLOSED-marked with sourcing, Restored
-subsection added.
+GAME MERGED: PR #5110 → f4a3e14 — #3941 slice 123, THE RAIL GETS ITS NAME.
+THPS (PS1, 1999) prints the name of every registered trick — rails included; the
+naming family (119 flicks, 120 nollie, 121 halfcab, 122 spins) stopped at the air
+while the sim had paid the rail words on the wire since slices 2/9/35. One rule at
+the SAME paid-callout site: `/^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/` shouts
+verbatim, uppercase, bang. grindcheck extracts BOTH sides (cabinet pattern, sim
+rail-site names) and pins the sets equal — five words, no sixth; every other paid
+word and adversarial shape rejected. Single slot, freshest verb wins a shared latch
+(tryLatch pays grab→spin→flip→grind: kickflip-to-rail ends BOARDSLIDE!, the flick
+banks its own 80 apart). The roof keeps its #3233 voice — words paid while riding
+the roof rail stay suppressed (that's also why rail words join the shout without HUD
+retiming while Manual/Revert/tiers stay on msg: rails pay AT the callout moment).
+Zero sim change: RUN_V/hashState/witness/searched byte-exact. grindcheck 913→918
+(slice-122 tail law amended per the 120→121 precedent); mutant `railquiet` dies on
+exactly the two cabinet laws. New `grindrailshout` 7/7 real keys twice running
+(BOARDSLIDE! mid-air-dark latch, 50-50!, FEEBLE! on release, slot vs flick, ROOF
+GRIND! intact, zero errors); grindflipdrive 15/15, grindcabdrive 6/6,
+grindspinshout 6/6 untouched. Docs-honesty PR #5112: first README gap bullet
+claimed attract shouts rail words — an ~80 s attract watch counted ZERO grind
+ticks; re-stated honestly (122's waypoint gap stands). Prod-verified: live
+`GrindCity-z3Fav8ou.js` carries `Boardslide|Feeble|Crooked|Stall`; attract shouts
+DOUBLE KICKFLIP!, zero page errors.
 
 ## Ladder trail (this session)
-- No halt. STEER #5100 taken ahead of the queue (#605). Plan-only ships no
-  game code → ran the ladder after it: next=#1712 is waiting-jon/lane:research
-  (skip #605); feedback: #5098/#5090 building-qa + #5095 was building-qa
-  (slot b shipped PAC-MAN #5105 mid-session — main moved twice: c9fdd19,
-  cd4f29e); #4995/#3244/#2971 waiting-jon; flagshipStage null; live
-  `idle-kick` = `KICK PITFALL 1 weak` — same verdict as the warden's tick.
-  Filed POLISH #5107 with why-weakest + the stale-notation explanation,
-  claimed slot a first try, shipped the real fix.
+- Warden TARGET #3941 claimed first ("already yours: resume"). A pushed
+  `forge/grind-city-polish` branch looked like a corpse at first glance — PR #4579
+  CLOSED + 319 behind = stale branch, NOT a resume. Verified before moving on.
+- idle-kick says `KICK PITFALL 1 weak` — the TARGET outranked it; Pitfall's
+  never-dry kick was taken by slot a (#5107/#5108 shipped, steer #5100 directed).
+- No halt, no steer. `next` (#1712) waiting-jon/lane:research — skipped (#605).
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — production-verified: die and
-  the jungle you learned comes back fixed.
-- https://www.jalfern.com/retrogames/demos/watchmovement.html — the flagship
-  demo awaiting stage 1 (#5103, studio lane — builders don't claim it).
+- https://www.jalfern.com/retrogames/grind-city — cross-line ollie onto a rail:
+  BOARDSLIDE!; straight on: 50-50!; hold B mid-rail and release: FEEBLE!; a
+  kickflip into the rail shouts the rail, not the flick; the roof still says
+  ROOF GRIND!. Production browser-verified.
 
-## Next slot-a session starts here
-1. Fresh ladder first; re-derive idle-kick — do NOT trust this file. PITFALL
-   now has zero unowned gaps (Restored subsections score 0); its underground-
-   network gap stays owned by #4995 (waiting-jon) — don't poach.
-2. WATCH MOVEMENT stages: after stage 1 (#5103) lands, the review decides
-   stage 2's build issue (the 5-stage plan is the comment on #5100; before/
-   afters pair with docs/demos/watchmovement/*.png). A review pass is
-   plan+issue work, not code.
-3. PAC-MAN's gaps closed mid-session by slot b (#5095 → #5105) — if idle-kick
-   names PAC-MAN, the README notation is the first thing to audit.
-4. Grind City slices belong to slot b's board (#3941); don't poach.
+## Next slot-b session starts here
+1. Fresh ladder first; re-derive — do NOT trust this file. If the board assigns
+   a TARGET, take it first as usual.
+2. #5070 (nollie premium +20) AWAITING Jon (deadline 12-08): a DEFAULTED answer
+   = keep +20, no sim change, note and move on.
+3. Grind City open items now: Crooked/Stall browser legs (Node laws shipped, page
+   legs missing) and attract rail-rides (planner never grinds — 0 grind ticks in
+   ~80 s) are the honest next slices if Grind City is named again; re-derive with
+   scripts/lib/idle.mjs before filing anything.
+4. CI queues are long (static ~20 min this session) — start forge-merge early,
+   run regression drives and README/STATE work during the wait.
 
 ## Open questions (links only, #605)
-- #4769 AWAITING (deadline 2026-12-06T10:15Z, lane:games): attract habit-
-  recap? — the warden's sweep decides; the default (attract stays fresh) is
-  already the status quo; do not re-ask.
-- #5070 AWAITING (2026-12-08, lane:games, slot b's call): nollie premium +20?
-- #5019 AWAITING (2026-12-08, lane:qa): coach-chip verb? — QA's call.
-- No new questions this session (steer and never-dry are not questions).
+- #5070 AWAITING (lane:games, deadline 12-08, default keep +20).
+- #4769 AWAITING (deadline passed; do not re-ask — the warden's sweep decides).
+- #5019 is lane:qa's — not ours.
 
 ## Housekeeping
-- Ports: :5173 was mine, stopped via scripts/devstop.sh. Never touch
-  :5174/:5176/:5178/:5199.
-- Worktrees retrogames-forge-watch-audit and retrogames-forge-pitfall-deathdrop:
-  merged, clean, node_modules symlinks — reaped.
+- Ports: :5178 mine (slot b) — started `--port 5178 --strictPort`, stop via
+  scripts/devstop.sh. Never touch :5173/:5174/:5176/:5199.
+- Worktrees: forge-grind-city-rail-shout merged (docs-fix PR rides it until
+  #5112 merges, then forge-merge detaches it); node_modules is a symlink — reap
+  with the squatters. `forge/grind-city-polish` remote branch is stale history
+  (#4579 closed): safe to delete when idle.
 - Lessons worth keeping:
-  1. gh issue JSON returns labels as OBJECTS; idle-lib matchers expect name
-     strings. My driver's `.includes('building-qa')` silently failed and made
-     QA-held PAC-MAN look kickable — map `labels[].name` before lib calls.
-  2. A never-dry gap can be stale on one half and wrong about the original on
-     the other; audit both halves against the README's own sourcing law, fix
-     the notation so the phantom dies, and ship the delta the audit surfaces
-     at the same boundary (here: the scene-reset law #4951 left half-finished).
-  3. `gh issue create` has repeatable `-l/--label`, no `--labels`; a wrong
-     flag inside a `&&`/pipe chain can vanish the issue silently — always
-     verify the created number on the board (first #5103 attempt was lost).
+  1. A shout burns 1.1 s and a rail ride outlasts it — a drive must SAMPLE the
+     callout THROUGH the leg; `waitForFunction(text)` after the leg misses its own
+     word (this killed the first three grindrailshout drafts).
+  2. Teleporting mid-grind is wasted — the rail lock pins x/z to the line; ride
+     out (`!grinding`) before the next leg's pose.
+  3. A held B through the air asks for a DOUBLE the short rail hang can't land —
+     the forgiving rail pays nothing; TAP B and confirm `airFlip` before releasing.
+  4. The shout text is the WIRE name uppercased: `Boardslide` → BOARDSLIDE! (one
+     word). Assert against the wire, not against prose.
+  5. Write honest-gaps bullets AFTER watching, not before (the attract flourish
+     became PR #5112).
