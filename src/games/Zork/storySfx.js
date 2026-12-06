@@ -115,6 +115,29 @@ export const STORY_SFX_LAWS = [
   // passing is not an alarm). The `is glowing` twin is kept in the
   // alternation for re-entry wordings the trilogy may print.
   { id: 'gleam', test: /your sword (?:has begun to glow|is glowing)/i, steady: false },
+  // The thief (#5015, the last half of #4954's voice gap): the "lean and
+  // hungry" gentleman who roams the dungeon lifting unattended things. The
+  // alternation is THREE wordings, every one captured from the shipped
+  // zork1.z3 by a driven stakeout (drop the elvish sword in the Cellar and
+  // wait; 2026-12-06) — the gap's own law, "write his prose only from a
+  // driven encounter", and the living-room floor is NOT his beat (200 driven
+  // waits there: nothing):
+  //   • passing AND stealing — "A seedy-looking individual with a large bag
+  //     just wandered through the room. On the way through, he quietly
+  //     abstracted some valuables…"
+  //   • passing with nothing — "A "lean and hungry" gentleman just wandered
+  //     through, carrying a large bag. Finding nothing of value, he left
+  //     disgruntled."
+  //   • garrisoned with loot — "Someone carrying a large bag is casually
+  //     leaning against one of the walls here. … the bag will be taken only
+  //     over his dead body."
+  // Transient, and deliberately SILENT on his other lines: the pure exit
+  // ("The thief, finding nothing of value, left disgusted." names no presence
+  // — he is LEAVING) and the stiletto exchange ("The thief attacks…", "You
+  // parry a lightning thrust…") per the troll precedent (#4954: axe-chatter
+  // stays quiet — the voice follows the man's APPEARANCES; his death rides
+  // the death law, #4966).
+  { id: 'thief', test: /seedy-looking individual with a large bag|"lean and hungry" gentleman|leaning against one of the walls/i, steady: false },
 ]
 
 export function createStorySfx() {

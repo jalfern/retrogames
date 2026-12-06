@@ -53,7 +53,7 @@ ONE emit choke point, so screen, law and checks all read the same number.
 
 The chime answered a NUMBER; `storySfx.js` answers the story's own PROSE at the
 same prompt boundary — and since #4933, its ROOMS too (the room column of the
-same band). Six laws, each proven against the shipped ROM:
+same band). One law per signature, each proven against the shipped ROM:
 
 - `hollow` (transient) — "A hollow voice says 'Fool.'": an open hollow fifth,
   slow and breathy. Answers every time the story says it (plugh twice, twice).
@@ -153,7 +153,36 @@ same band). Six laws, each proven against the shipped ROM:
   (the leave-prompt must be fed to the law instance or re-entry silence rides
   the anchor and the mutant walks free — caught here).
 
-A typed `restart`/`restore` re-anchors all seven laws (the chime's belt-and-braces):
+- `thief` (transient, prose-keyed, #5015) — the "lean and hungry" gentleman,
+  ZORK I's roaming pickpocket, the last half of #4954's voice gap (#4990
+  shipped curtains + gleam, before it). His wordings are driven-only — the
+  gap's own instruction — captured 2026-12-06 by a stakeout bait: take the
+  elvish sword down into the Cellar, drop it, wait (the sword he once moved to
+  the Troll Room floor is the same habit). Three APPEARANCES answer, verbatim
+  from zork1.z3: the steal-passage ("A seedy-looking individual with a large
+  bag just wandered through the room. On the way through, he quietly
+  abstracted some valuables…"), the empty pass ("A \"lean and hungry\"
+  gentleman just wandered through, carrying a large bag. Finding nothing of
+  value, he left disgruntled.") and the garrison with loot ("Someone carrying
+  a large bag is casually leaning against one of the walls here. … the bag
+  will be taken only over his dead body."). His pure exit ("The thief,
+  finding nothing of value, left disgusted.") and the stiletto exchange
+  ("The thief attacks…", "You parry a lightning thrust…") stay SILENT — the
+  troll precedent: the voice follows the creature's appearances, not every
+  syllable about it, and his victim's death already rides the death law
+  (#4966). Living-room floors are NOT his beat: 200 driven waits over the
+  dropped sword in the house, zero visits — the dungeon is. The voice: two
+  off-beat shoe-taps on stone, a low-mid mumble sinking a minor third
+  (his mumbling), the snatch last — a bright glide down a fifth; register
+  split and carrier law per #4961 (nothing pitched in the grue's 48–101 Hz,
+  all above 150 Hz), peak 0.018, under the cellar hum. His schedule rides the
+  ROM's dice, so the driven pins are the #4946 shape: every appearance the
+  ROM actually printed must answer, best-effort on zero visits, three baits.
+  Red proofs: drop the empty-pass alternation → exactly the two pins carrying
+  that wording fall; append the exit wording → exactly the exit-silence pair
+  falls (synthetic + driven, two false fires seen).
+
+A typed `restart`/`restore` re-anchors every law (the chime's belt-and-braces):
 a state delivered from memory must not re-answer as if just walked into.
 Red proofs: dead the grue signature → the drop pin falls alone; steady laws
 fire every time → the two dark-look pins fall alone; hollow marked steady →
@@ -194,7 +223,7 @@ All three fixed on the shared trilogy component, from driven prose:
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty + #4966 deathFx law & driven grue route & help door + wiring source pins
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty + #4966 deathFx law & driven grue route & help door + #5015 thief law & driven stakeout bait + wiring source pins
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -232,25 +261,21 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   west, and the Battery Room sits beyond the sealed western dungeon whose route
   is unpinned. Wiring the `hum` without a drivable route would be dead code,
   so it stays blocked, not open.
-- The thief still has no voice. #4990 wrote the other half of #4954's voice
-  gap: the first fight now ENDS with a voice (`curtains` — the death-throes,
-  keyed on both death wordings the shipped ROM prints, the bright stroke
-  "It's curtains for the troll as your sword removes his head." and the
-  knockout's fog line "…the troll breathes his last breath…", both driven and
-  pinned on the sword+lamp route), and the elvish blade's alarm has one
-  (`gleam` — "Your sword has begun to glow very brightly.", driven on the
-  same walk). What the frontier did NOT reach: fourteen lamp-first walks
-  (240 steps each, 2026-12-05, into Cellar, Troll Room, Gallery, East of
-  Chasm, Studio, Attic, Canyon and back) produced zero hits on
-  thief/torch/fuel/leak/sputter/burn prose — the leaky torch's wording was
-  never observed anywhere these walks went, and may live only in the deeper
-  dungeon the shallow routes don't open. But the thief found US twice: the
-  `"lean and hungry" gentleman, carrying a large bag`, wandered through rooms
-  at the victory scene, and on one driven route the elvish sword had been
-  moved off the trophy case and left lying on the Troll Room floor — he
-  roams early, lifts unattended things and drops them elsewhere. Route note
-  for the next lane: follow the gentleman, and write his prose only from a
-  driven encounter — the club must ring from the ROM's words, not ours.
+- The leaky torch still has no wording. #5015 closed the thief half of #4954's
+  voice gap (below, and shipped); what remains of the original is the torch:
+  fourteen lamp-first walks (240 steps each, 2026-12-05) and the 2026-12-06
+  stakeout drives produced zero hits on torch/fuel/leak/sputter/burn prose —
+  the leaky torch's wording was never observed anywhere these walks went, and
+  may live only in the deeper dungeon the shallow routes don't open (the
+  Battery Room corridor above, unrouteable). The law for it stays blocked on
+  observation, exactly as its sibling laws were: a voice keyed to wording we
+  have not heard the ROM print would be ours, not the story's.
+- The thief now HAS a voice (#5015, driven and pinned): the gentleman with the
+  large bag answers his three ROM appearances — steal-passage, empty pass,
+  garrison — and stays silent on his exits and his stiletto. The law, the
+  driven corpus and the stakeout bait route live in the `thief` bullet of the
+  soundscape laws above and the #5015 block in `zorkstatuscheck`; #4990's
+  curtains/gleam half of the gap shipped before it.
 - The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
 - The `mist` law covers the crystal-sphere rooms (red → blue → white) but
   not the afterlife prose beyond the sphere — the corridor of black mist and
