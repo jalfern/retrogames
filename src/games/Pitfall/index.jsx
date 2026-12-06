@@ -1196,6 +1196,10 @@ const PitfallGame = () => {
             player.rideOn = null
             player.climbRiser = null // #4995 — a fresh run never starts on a riser
             player.sinkT = 0 // #4943 — new run, dry feet
+            player.reachT = 0 // #5069 — fresh run, arms down (a stale pose could
+            //                        outlive the reset and flash on the first jump)
+            player.reachBlip = true // #5069 — the new run's first near-miss may speak
+            player.reachFires = 0 // #5069 — the counter belongs to the run
             loadScreen(startScreen)
             Object.keys(keys).forEach(k => keys[k] = false)
         }

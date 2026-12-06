@@ -118,6 +118,27 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('reset is clean (score 2000, lives 3, screen 0, tick 0)', s0.tick === 0 && s0.score === 2000 && s0.lives === 3 && s0.screen === 0 && !s0.done)
 }
 
+{ // #5069 — the reach trio belongs to the run. The contract's seed-7 drive
+  //   fires a near-miss cue at tick 60; restartRun used to leave
+  //   reachT/reachBlip/reachFires behind, so a second reset(7) on one page
+  //   started with a stale counter (contractcheck's two-runs law went
+  //   non-deterministic: reachFires 2 vs 4). Drive to a fire, reset, demand zero.
+    const fired = await page.evaluate(() => {
+        const g = window.__game
+        // the contract's own seed-7 drive pattern (scripts/lib/contractGames.mjs)
+        const pad = (i) => ({ right: i % 240 < 40, left: i % 240 >= 48 && i % 240 < 56,
+            up: i % 240 >= 64 && i % 240 < 128, down: i % 240 >= 128 && i % 240 < 136,
+            a: i % 24 < 3 })
+        g.reset(7)
+        for (let i = 0; i < 100; i++) g.step(pad(i))
+        return g.state().reachFires
+    })
+    const fresh = await page.evaluate(() => window.__game.reset(7))
+    r.check('#5069 reset clears the reach trio after a near-miss fired',
+        fired >= 1 && fresh.reachT === 0 && fresh.reachFires === 0,
+        `fired=${fired} reachT=${fresh.reachT} reachFires=${fresh.reachFires}`)
+}
+
 { // the ladder is DRAWN — cream rungs on screen 0, dark canopy hole above.
     // The canvas letterboxes the 800x600 world at scale*0.9 with trans offsets
     // (draw()'s own math) — reproduce it exactly, then sample a rung (24px of
