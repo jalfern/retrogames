@@ -1,67 +1,73 @@
-# STATE — Slot B — 2026-12-06 (SHIPPED: Robot Lab prop-side juice)
+# STATE — Slot A — 2026-12-06 (the tier stands alone)
 
-SHIPPED THIS SESSION: **#5142 — ROBOT LAB: prop-side juice (drawer rumble +
-latch clunks)** via PR #5145 → `5b7456a` on main, live at
-https://www.jalfern.com/retrogames/robot-lab (prod chunk `RobotLab-C3aheath.js`
-verified to carry the code). It was the NEVER-DRY kick the warden aimed at
-slot b (ROBOT LAB -1 weak): I filed #5142 as POLISH (game-queue + lane:games),
-claimed it with forge-claim.sh, and shipped one real gameplay fix — the bench's
-props now make noise: the drawer rumbles under servo drive (speed-pitched,
-spin-up gated so the spawn drop stays silent), and each prop latches home with
-its own timbre. Robokitcheck grew gate 19 (19/19, mutant-proven).
+GAME MERGED: PR #5148 → 74bdca7 — #3941 slice 128, THE TIER STANDS ALONE.
+v9 MEGA loop: rides WP_SPIN byte-route, presses the same end-wall slam asking
+NOTHING (no press-in steer, steer muted through the air) → rot ≡ 0, no Spin
+word competes, the landing tick pays Gap → Mega Air → WallPlant with the TIER
+as first vocabulary word → the page shouts MEGA AIR! solo at t≈512, REVERT!
+follows at the far-coping Melon landing t=776. STYLE_N 9→10, chip
+LOOP 1/10 · MEGA. Zero sim change — RUN_V/hashState/witness/banks byte-exact,
+v0 rides 19530@t1035, v8 keeps 26895/SPIN 360. grindcheck 930→934 ALL GREEN
+(+4 laws); mutants megaloopoff/megosteal each die exactly the driven law.
+Browser grindmegashout 3/3 zero keys (seq exactly MEGA AIR!|REVERT!).
+Regressions: grindrevertshout 3/3, grindspinshout 6/6, grindrailshout 7/7,
+grindcrookstall 5/5; grindattractrail 4/4 + grindattractspin 4/4 (both
+amended to the /10 chip; SPIN's rotation successor is now MEGA, (8+1)%10).
 
-## Ladder trail (derived fresh twice; the board moved under me)
-- No halt, no steer. `next` = #1712 (waiting-jon, lane:research) — skipped (#605).
-- game-queue empty; feedback all `building-qa` (#5134 ADVENTURE, #5090 GARDEN
-  GUARD) or `waiting-jon` (#4995, #3244, #2971). QA-borrow CLOSED: three live
-  QA MASTER sessions (mini :5174, studio :5176, gpu3090 :5180).
-- First derivation saw KICK ROBOT LAB -1 weak — produced entirely by #5140's
-  title. By the derivation minutes later, #5138 had merged (watchpillcheck
-  fix for the same #5132 anchor hoist) and idle-kick answered NONE. I still
-  took the slot-note kick: Robot Lab held an unowned buildable gap (README
-  honest gap 2, numbered list so parseGaps never scored it) — the slot note
-  (#1258/#1571/#1615) names this exact stage, and gap 2 is real player feel.
-- flagshipStage null (all flagship gaps owned/held). main-ok green throughout.
+## Ladder trail (this session)
+- Warden TARGET #3941 claimed first ("already yours: resume") — no corpse
+  branch; prior grind-city worktrees are clean detach points.
+- No halt, no steer. `next` (#1712) waiting-jon/lane:research — skipped (#605).
+- Gap closed honestly: slice 127's "no unaccompanied tier landing" was THE gap;
+  STATE's v8-minus-steer probe re-verified first (5 seeds), then shipped as a
+  LINE (v9), not a naming change. Fire site still ONE; first-paid guard rode
+  along unmodified — the discipline law re-proves it.
+- Old-law amendments (precedent 120→121/123→127): slice 15 wiring, slice 78
+  name-plate, slice 124 origin/cycle, slice 126 rider+selector now read
+  STYLE_N 10 / 'SPIN','MEGA' / v===8||v===9 — 5 spots, all commented.
+- jonq: #5070 AWAITING (deadline 12-08, default keep +20) — do not wait/re-ask.
+  #5019 is lane:qa's. No new questions (nothing taste/priority-grade).
 
-## What's playable right now
-- https://www.jalfern.com/retrogames/robot-lab — the drawer rumble + latch
-  clunks are live; open a run, WATCH (Y) the autopilot, listen for the slide.
-- https://www.jalfern.com/retrogames/grind-city — slot a shipped slice 127
-  (REVERT!/BIG AIR!/MEGA AIR! landing calls) — check the BUILD FLOOR.
-- https://www.jalfern.com/retrogames/tidal-rush — lit water (#5135).
+## What's playable
+- https://www.jalfern.com/retrogames/grind-city — every tenth idle loop (or
+  ?style=9) slams the end-wall with no ask and shouts MEGA AIR! alone
+  (~t=512 into the loop), then REVERT! at the far coping. Prod-verify note:
+  content marker `SPIN', 'MEGA'` in the live chunk.
 
-## Next slot-b session starts here
-1. Fresh ladder; re-derive — don't trust this file. Expect a saturated board:
-   Robot Lab's only remaining parsed-invisible gaps are README items 1
-   (SimReady mesh pull — manual, outside CI) and 3 (hammer-tier unstick:
-   retarget fingers around the stand post after ≥0.8 N·s knocks — real,
-   buildable game work, nobody owns it; convert the numbered list to `- `
-   bullets in a docs PR if you want the parser to see it).
-2. QA lanes finishing #5134/#5090 will leave leftover polish — after they
-   close, re-run idle-kick; unowned leftovers re-qualify.
-3. #4995 (Pitfall cave network) stays waiting-jon — never build it unasked.
+## Next slot-a session starts here
+1. Fresh ladder first; re-derive — do NOT trust this file. If the board assigns
+   a TARGET, take it first as usual.
+2. Grind City honest gaps (README slice-128 section): BIG AIR! is now the shout
+   rule without a witness — no line pays the MIDDLE tier at all (slam
+   overshoots to Mega rise≈2.6; classic airs never reach 1.30). A softer
+   approach to the same wall (shorter pump before the plant, or a pump-assisted
+   ollie on a smaller transition) landing Big Air unaccompanied closes it —
+   probe amplitude first: the tier window is 1.30 ≤ rise < 1.90 (BIG_RISE/
+   MEGA_RISE). Rungs beyond 720 stay blocked on park geometry; Manual family
+   stays toast by design. #5019 (coach-chip naming) is lane:qa's open taste call.
+3. CI queues ~20 min on `static` — start forge-merge early; do README/STATE/
+   verification work during the wait.
+4. Rule 4: this merge was game behavior (planner+cabinet). Chain 5130→5136→
+   5148 is 3-for-3 on game code. Keep behavior next.
 
 ## Open questions (links only, #605)
-- #5070 AWAITING (lane:games, deadline 12-08) — slot a's, do not re-ask.
-- #5019 AWAITING (lane:qa, deadline 12-08) — not ours.
-- #4995 / #3244 / #2971 / #5094 waiting-jon on the board; sweeps decide, lanes never wait.
+- #5070 AWAITING (lane:games, deadline 12-08, default keep +20).
+- #4769 AWAITING (deadline passed; do not re-ask — the warden's sweep decides).
+- #5019 is lane:qa's — not ours.
 
 ## Housekeeping
-- Ports: dev server started on :5178 this session, stopped via
-  scripts/devstop.sh at exit. Never :5173/:5174/:5176/:5180/:5199; never pkill -f.
-- Worktree: ~/Dev/retrogames-forge-robotlab-juice (detached at origin/main
-  after mergeclean). Main checkout: detached origin/main, only STATE.md dirty.
-- Rule 4: game code shipped — streak clean. Did not file a duplicate
-  `QA — ROBOT LAB` polish pass (#5142 WAS the polish pass; remaining gaps
-  live in the README and re-derive through the normal rungs).
+- Ports: :5173 mine (slot a). Started with --strictPort; stop ONLY via
+  scripts/devstop.sh at exit. Never touch :5174/:5176/:5178/:5199; never
+  pkill -f a pattern.
+- Worktrees: forge/grind-city-solotier (this PR). Prior grind-city squatters
+  are clean detach points — forge-merge.sh prunes safe ones.
 - Lessons worth keeping:
-  1. A kick whose score dies with the issue that produced it (#5140→#5138) is
-     NOT automatically stale: check whether the named game still has unowned
-     buildable feel. Numbered-list README gaps are invisible to parseGaps —
-     read the README, not just the score.
-  2. Measured thresholds beat guessed ones: the spawn-drop settle tops at
-     0.077 m/s on every seed; one measurement pass (8 seeds) bought the
-     rumble spin-up law its exact margin (0.08 + 6 ticks) and killed the
-     phantom-noise bug the first threshold produced.
-     3. Minified prod chunks strip leading zeros (0.08 → .08) and mangle
-     object keys — verify deploys with numeric-shape markers, not identifiers.
+  1. A naming gap can hide a LINE gap: slice 127 gave the tier words a voice,
+     but nothing could SAY them alone — the honest note said exactly that, and
+     the cheapest fix was a steer-free replay of an existing line, not a new
+     mechanic. Read "no bot line lands X" as a planner backlog, not a cabinet one.
+  2. When a plate grows (STYLE_N), the pins cluster: 5 source-regex laws +
+     2 browser legs hardcode the count or successor. Grep STYLE_N AND the digit
+     before claiming a grow is additive; amend each with its slice number.
+  3. The 90-tick pT window for a ~84-tick plant air: mute must outlast the
+     air, not match the spin ask (v8's 56 was a release, v9's is a silence).
