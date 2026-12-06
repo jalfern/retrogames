@@ -23,6 +23,29 @@ export function hexA(hex, a) {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 
+// Volume-shading helpers for the monster cast (#5064): the MODERN bar asks for
+// materials and light, so bodies get a dusk key (radial, upper-back) and a
+// street-side ambient occlusion — all mixed from the monster's own three
+// colors, original and generated in code.
+export function mixHex(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+    const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t)
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`
+}
+function bodyGrad(ctx, cx, cy, rx, ry, m) {
+    const g = ctx.createRadialGradient(cx - rx * 0.45, cy - ry * 0.55, rx * 0.15, cx, cy, rx * 1.55)
+    g.addColorStop(0, mixHex(m.ac, m.glow, 0.55))
+    g.addColorStop(0.45, m.ac)
+    g.addColorStop(1, mixHex(m.ac, m.dark, 0.75))
+    return g
+}
+function bodyAO(ctx, cx, cy, rx, ry, m) {
+    const g = ctx.createRadialGradient(cx, cy + ry * 0.3, ry * 0.25, cx, cy + ry * 0.5, ry * 1.2)
+    g.addColorStop(0, 'rgba(0,0,0,0)')
+    g.addColorStop(1, hexA(m.dark, 0.55))
+    return g
+}
+
 // decorative skyline rows (builder takes an rng so this module stays pure)
 export function buildSkyline(rng, minH, maxH) {
     const arr = []
@@ -490,22 +513,58 @@ export function drawMonster(ctx, gs, t) {
         ctx.moveTo(-8, -38); ctx.lineTo(-8 + lp * 0.5, -2)
         ctx.moveTo(10, -38); ctx.lineTo(10 - lp * 0.5, -2)
         ctx.stroke()
-        ctx.fillStyle = m.ac
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.35); ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.moveTo(-9, -37); ctx.lineTo(-9 + lp * 0.5, -4)
+        ctx.moveTo(9, -37); ctx.lineTo(9 - lp * 0.5, -4)
+        ctx.stroke()
+        ctx.fillStyle = bodyGrad(ctx, 0, -66, 34, 38, m)
         ctx.beginPath(); ctx.ellipse(0, -66, 34, 38, 0, 0, 6.28); ctx.fill()
-        ctx.fillStyle = hexA(m.glow, 0.25)
-        ctx.beginPath(); ctx.ellipse(-6, -56, 18, 24, 0, 0, 6.28); ctx.fill()
-        ctx.strokeStyle = hexA(m.glow, 0.55); ctx.lineWidth = 3; ctx.lineCap = 'round'
+        ctx.fillStyle = bodyAO(ctx, 0, -66, 34, 38, m)
+        ctx.beginPath(); ctx.ellipse(0, -66, 34, 38, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = hexA(m.glow, 0.16)
+        ctx.beginPath(); ctx.ellipse(-9, -78, 13, 17, -0.3, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = hexA(m.glow, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.ellipse(0, -66, 31, 35, 0, Math.PI * 0.55, Math.PI * 1.25); ctx.stroke()
         ctx.strokeStyle = m.dark; ctx.lineWidth = 13
         ctx.beginPath(); ctx.moveTo(-22, -84); ctx.lineTo(-34 - Math.sin(p.walk * 2) * 6, -30); ctx.stroke()
         const reach = punching ? 62 : 26
         const ax = 22 + Math.cos(a) * reach, ay = -84 + Math.sin(a) * reach
         ctx.beginPath(); ctx.moveTo(22, -84); ctx.lineTo(ax, ay); ctx.stroke()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.arc(ax + Math.cos(a) * 6, ay + Math.sin(a) * 6, 12, 0, 6.28); ctx.fill()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.ellipse(0, -112, 17, 15, 0, 0, 6.28); ctx.fill()
-        ctx.fillStyle = m.dark; ctx.fillRect(-16, -116, 32, 8)
-        ctx.fillStyle = m.glow; ctx.fillRect(-8, -114, 6, 5); ctx.fillRect(3, -114, 6, 5)
-        ctx.fillStyle = '#fff'; ctx.fillRect(-6, -113, 2, 3); ctx.fillRect(5, -113, 2, 3)
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.3); ctx.lineWidth = 5
+        ctx.beginPath(); ctx.moveTo(21, -85); ctx.lineTo(ax - Math.cos(a) * 2, ay - Math.sin(a) * 2); ctx.stroke()
+        const fx = ax + Math.cos(a) * 6, fy = ay + Math.sin(a) * 6
+        ctx.fillStyle = mixHex(m.ac, m.glow, 0.25)
+        ctx.beginPath(); ctx.arc(fx, fy, 12, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, fx, fy, 12, 12, m)
+        ctx.beginPath(); ctx.arc(fx, fy, 12, 0, 6.28); ctx.fill()
+        ctx.fillStyle = mixHex(m.dark, m.ac, 0.2)
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(fx + i * 5, fy - 6, 1.8, 0, 6.28); ctx.fill() }
+        ctx.strokeStyle = hexA(m.glow, 0.7); ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(fx, fy, 10, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke()
+        ctx.fillStyle = bodyGrad(ctx, 0, -112, 17, 15, m)
+        ctx.beginPath(); ctx.ellipse(0, -112, 17, 15, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = m.dark
+        ctx.beginPath(); ctx.ellipse(-16, -113, 4, 5, 0, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(16, -113, 4, 5, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = mixHex(m.ac, m.dark, 0.4)
+        ctx.beginPath(); ctx.ellipse(3, -103, 10, 7, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = m.dark
+        ctx.beginPath(); ctx.arc(1, -105, 1.3, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.arc(6, -105, 1.3, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = m.dark; ctx.lineWidth = 2
+        ctx.beginPath(); ctx.arc(3, -101, 6, 0.25, Math.PI - 0.25); ctx.stroke()
+        ctx.fillStyle = m.dark
+        ctx.beginPath(); ctx.ellipse(-6, -113, 4.6, 3.6, 0, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(7, -113, 4.6, 3.6, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = m.glow
+        ctx.beginPath(); ctx.arc(-5, -113, 2.2, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.arc(8, -113, 2.2, 0, 6.28); ctx.fill()
+        ctx.fillStyle = '#fff'
+        ctx.beginPath(); ctx.arc(-4.2, -114, 0.9, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.arc(8.8, -114, 0.9, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = mixHex(m.dark, m.glow, 0.2); ctx.lineWidth = 2.5; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(-11, -118); ctx.lineTo(-2, -117); ctx.moveTo(3, -117); ctx.lineTo(12, -118); ctx.stroke()
     } else if (m.body === 'reptile') {
         ctx.strokeStyle = m.dark; ctx.lineWidth = 12; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.moveTo(-18, -34); ctx.quadraticCurveTo(-52, -28, -78, -44 + Math.sin(p.walk * 3) * 8); ctx.stroke()
@@ -514,46 +573,104 @@ export function drawMonster(ctx, gs, t) {
         ctx.strokeStyle = m.dark; ctx.lineWidth = 11; ctx.lineCap = 'round'
         const lp = Math.sin(p.walk * 2) * 10
         ctx.beginPath(); ctx.moveTo(-8, -34); ctx.lineTo(-8 + lp * 0.5, -2); ctx.moveTo(10, -34); ctx.lineTo(10 - lp * 0.5, -2); ctx.stroke()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.ellipse(0, -52, 30, 26, 0, 0, 6.28); ctx.fill()
-        ctx.fillStyle = hexA(m.glow, 0.25); ctx.beginPath(); ctx.ellipse(-4, -44, 17, 15, 0, 0, 6.28); ctx.fill()
-        ctx.strokeStyle = hexA(m.glow, 0.55); ctx.lineWidth = 3; ctx.lineCap = 'round'
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.35); ctx.lineWidth = 4
+        ctx.beginPath(); ctx.moveTo(-9, -33); ctx.lineTo(-9 + lp * 0.5, -4); ctx.moveTo(9, -33); ctx.lineTo(9 - lp * 0.5, -4); ctx.stroke()
+        ctx.fillStyle = bodyGrad(ctx, 0, -52, 30, 26, m)
+        ctx.beginPath(); ctx.ellipse(0, -52, 30, 26, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, 0, -52, 30, 26, m)
+        ctx.beginPath(); ctx.ellipse(0, -52, 30, 26, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = hexA(m.glow, 0.16)
+        ctx.beginPath(); ctx.ellipse(-8, -60, 13, 11, -0.3, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = hexA(m.glow, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.ellipse(0, -52, 27, 23, 0, Math.PI * 0.55, Math.PI * 1.25); ctx.stroke()
         ctx.strokeStyle = hexA(m.dark, 0.6); ctx.lineWidth = 3
         for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-2, -48 + i * 8, 14, 6, 0, 0.15, Math.PI - 0.15); ctx.stroke() }
         ctx.strokeStyle = m.ac; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(8, -68); ctx.lineTo(26, -102); ctx.stroke()
+        ctx.strokeStyle = mixHex(m.ac, m.glow, 0.45); ctx.lineWidth = 6
+        ctx.beginPath(); ctx.moveTo(7, -70); ctx.lineTo(24, -102); ctx.stroke()
         ctx.fillStyle = m.dark
         for (let i = 0; i < 3; i++) { const nx = 10 + i * 6, ny = -74 - i * 10; ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx - 7, ny - 13); ctx.lineTo(nx - 1, ny + 4); ctx.closePath(); ctx.fill() }
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.ellipse(30, -108, 15, 11, 0.3, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyGrad(ctx, 30, -108, 15, 11, m)
+        ctx.beginPath(); ctx.ellipse(30, -108, 15, 11, 0.3, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, 30, -108, 15, 11, m)
+        ctx.beginPath(); ctx.ellipse(30, -108, 15, 11, 0.3, 0, 6.28); ctx.fill()
+        ctx.fillStyle = mixHex(m.ac, m.dark, 0.25)
+        ctx.beginPath(); ctx.ellipse(41, -105, 6, 4.5, 0.3, 0, 6.28); ctx.fill()
+        ctx.fillStyle = m.dark
+        ctx.beginPath(); ctx.arc(42, -108, 1.2, 0, 6.28); ctx.fill()
         ctx.fillStyle = m.dark; ctx.fillRect(28, -104, 18, 5)
+        ctx.fillStyle = '#e8f6f2'
+        for (let i = 0; i < 3; i++) { const tx2 = 31 + i * 5; ctx.beginPath(); ctx.moveTo(tx2, -104); ctx.lineTo(tx2 + 3, -104); ctx.lineTo(tx2 + 1.5, -99.5); ctx.closePath(); ctx.fill() }
         ctx.fillStyle = m.glow; ctx.beginPath(); ctx.arc(34, -112, 3.4, 0, 6.28); ctx.fill()
         ctx.fillStyle = '#0b0714'; ctx.beginPath(); ctx.arc(34, -112, 1.6, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = mixHex(m.dark, m.glow, 0.25); ctx.lineWidth = 2.5; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(29, -116); ctx.lineTo(38, -115); ctx.stroke()
         ctx.fillStyle = m.glow; ctx.beginPath(); ctx.moveTo(22, -118); ctx.lineTo(30, -132); ctx.lineTo(36, -118); ctx.closePath(); ctx.fill()
         const reach = punching ? 56 : 20
         const ax = 12 + Math.cos(a) * reach, ay = -60 + Math.sin(a) * reach
         ctx.strokeStyle = m.dark; ctx.lineWidth = 10
         ctx.beginPath(); ctx.moveTo(12, -60); ctx.lineTo(ax, ay); ctx.stroke()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.arc(ax + Math.cos(a) * 5, ay + Math.sin(a) * 5, 9, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.3); ctx.lineWidth = 4
+        ctx.beginPath(); ctx.moveTo(11, -61); ctx.lineTo(ax - Math.cos(a) * 2, ay - Math.sin(a) * 2); ctx.stroke()
+        const fx = ax + Math.cos(a) * 5, fy = ay + Math.sin(a) * 5
+        ctx.fillStyle = mixHex(m.ac, m.glow, 0.25)
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, fx, fy, 9, 9, m)
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill()
+        ctx.fillStyle = mixHex(m.dark, m.ac, 0.2)
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(fx + i * 4, fy - 4.5, 1.4, 0, 6.28); ctx.fill() }
     } else {
         ctx.strokeStyle = m.dark; ctx.lineWidth = 9; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.moveTo(-14, -30); ctx.lineTo(-26, -6 + Math.sin(p.walk * 2.4) * 5); ctx.moveTo(2, -30); ctx.lineTo(6, -2); ctx.moveTo(12, -32); ctx.lineTo(18, -4); ctx.stroke()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.ellipse(0, -62, 24, 30, -0.25, 0, 6.28); ctx.fill()
-        ctx.fillStyle = hexA(m.glow, 0.25); ctx.beginPath(); ctx.ellipse(-3, -56, 12, 20, -0.25, 0, 6.28); ctx.fill()
-        ctx.strokeStyle = hexA(m.glow, 0.5); ctx.lineWidth = 3; ctx.lineCap = 'round'
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.35); ctx.lineWidth = 3.5
+        ctx.beginPath(); ctx.moveTo(-15, -29); ctx.lineTo(-26, -8 + Math.sin(p.walk * 2.4) * 5); ctx.moveTo(1, -29); ctx.lineTo(5, -4); ctx.moveTo(11, -31); ctx.lineTo(17, -6); ctx.stroke()
+        ctx.fillStyle = bodyGrad(ctx, 0, -62, 24, 30, m)
+        ctx.beginPath(); ctx.ellipse(0, -62, 24, 30, -0.25, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, 0, -62, 24, 30, m)
+        ctx.beginPath(); ctx.ellipse(0, -62, 24, 30, -0.25, 0, 6.28); ctx.fill()
+        ctx.fillStyle = hexA(m.glow, 0.16)
+        ctx.beginPath(); ctx.ellipse(-7, -72, 9, 15, -0.25, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = hexA(m.glow, 0.75); ctx.lineWidth = 3; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.ellipse(0, -62, 21, 27, -0.25, Math.PI * 0.55, Math.PI * 1.2); ctx.stroke()
         ctx.fillStyle = m.dark
         for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(-16 + i * 8, -84 - Math.sin(i) * 4); ctx.lineTo(-12 + i * 8, -100 - Math.sin(i * 1.7) * 6); ctx.lineTo(-8 + i * 8, -84); ctx.closePath(); ctx.fill() }
         ctx.fillStyle = hexA(m.dark, 0.9)
         for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(2 + i * 6, -84 - Math.sin(i) * 3); ctx.lineTo(4 + i * 6, -98 - Math.sin(i * 2) * 5); ctx.lineTo(9 + i * 6, -82); ctx.closePath(); ctx.fill() }
+        ctx.fillStyle = mixHex(m.ac, m.glow, 0.35)
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(14 - i * 5, -70 + i * 9); ctx.lineTo(24 - i * 5, -62 + i * 9); ctx.lineTo(12 - i * 5, -58 + i * 9); ctx.closePath(); ctx.fill() }
         const reach = punching ? 54 : 22
         const ax = 10 + Math.cos(a) * reach, ay = -74 + Math.sin(a) * reach
         ctx.strokeStyle = m.dark; ctx.lineWidth = 9
         ctx.beginPath(); ctx.moveTo(10, -74); ctx.lineTo(ax, ay); ctx.stroke()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.arc(ax + Math.cos(a) * 5, ay + Math.sin(a) * 5, 9, 0, 6.28); ctx.fill()
-        ctx.fillStyle = m.ac; ctx.beginPath(); ctx.ellipse(18, -100, 13, 12, 0.2, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = mixHex(m.dark, m.ac, 0.3); ctx.lineWidth = 3.5
+        ctx.beginPath(); ctx.moveTo(9, -75); ctx.lineTo(ax - Math.cos(a) * 2, ay - Math.sin(a) * 2); ctx.stroke()
+        const fx = ax + Math.cos(a) * 5, fy = ay + Math.sin(a) * 5
+        ctx.fillStyle = mixHex(m.ac, m.glow, 0.25)
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, fx, fy, 9, 9, m)
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, 6.28); ctx.fill()
+        ctx.fillStyle = mixHex(m.dark, m.ac, 0.2)
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(fx + i * 4, fy - 4.5, 1.4, 0, 6.28); ctx.fill() }
+        ctx.fillStyle = bodyGrad(ctx, 18, -100, 13, 12, m)
+        ctx.beginPath(); ctx.ellipse(18, -100, 13, 12, 0.2, 0, 6.28); ctx.fill()
+        ctx.fillStyle = bodyAO(ctx, 18, -100, 13, 12, m)
+        ctx.beginPath(); ctx.ellipse(18, -100, 13, 12, 0.2, 0, 6.28); ctx.fill()
+        ctx.fillStyle = m.ac
         ctx.beginPath(); ctx.moveTo(10, -110); ctx.lineTo(12, -126); ctx.lineTo(19, -112); ctx.closePath(); ctx.fill()
         ctx.beginPath(); ctx.moveTo(22, -112); ctx.lineTo(28, -126); ctx.lineTo(31, -110); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = mixHex(m.dark, m.ac, 0.25)
+        ctx.beginPath(); ctx.moveTo(12.5, -112); ctx.lineTo(13.5, -122); ctx.lineTo(17.5, -113); ctx.closePath(); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(24, -113); ctx.lineTo(27.5, -122); ctx.lineTo(29, -112); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = mixHex(m.ac, m.dark, 0.25)
+        ctx.beginPath(); ctx.moveTo(26, -102); ctx.lineTo(38, -97); ctx.lineTo(36, -90); ctx.lineTo(24, -92); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = m.dark
+        ctx.beginPath(); ctx.arc(36.5, -96, 1.7, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = m.dark; ctx.lineWidth = 1.6
+        ctx.beginPath(); ctx.moveTo(28, -92.5); ctx.lineTo(36, -91.5); ctx.stroke()
         ctx.fillStyle = m.glow; ctx.beginPath(); ctx.arc(23, -103, 3, 0, 6.28); ctx.fill()
         ctx.fillStyle = '#0b0714'; ctx.beginPath(); ctx.arc(23, -103, 1.5, 0, 6.28); ctx.fill()
+        ctx.strokeStyle = mixHex(m.dark, m.glow, 0.25); ctx.lineWidth = 2.2; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(18, -108); ctx.lineTo(27, -106); ctx.stroke()
     }
     if (p.eatT > 0) {
         const prog = Math.sin(Math.min(1, (24 - p.eatT) / 24) * Math.PI)
