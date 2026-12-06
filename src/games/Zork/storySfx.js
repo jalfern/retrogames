@@ -138,6 +138,22 @@ export const STORY_SFX_LAWS = [
   // stays quiet — the voice follows the man's APPEARANCES; his death rides
   // the death law, #4966).
   { id: 'thief', test: /seedy-looking individual with a large bag|"lean and hungry" gentleman|leaning against one of the walls/i, steady: false },
+  // The face in the black mist (#5026): the afterlife beyond the crystal
+  // spheres. Walking west through red → blue → white mist and on into the black
+  // reaches a black-walled spherical room where the tale's imprisoned keeper
+  // shows itself — "You follow a corridor of black mist into a black walled
+  // spherical room. As you enter, a huge and horrible face materializes out of
+  // the mist. … 'What brings you here to trouble my imprisonment, wanderer?' it
+  // asks." Every wording verbatim from the shipped zork2.z3, driven: s, s, jump
+  // (the ravine death) → w (red) → w (blue) → w (white) → w (the black-mist
+  // face), the same deterministic seam #4911's mist law already rides. This is
+  // the second half of the mist law's honest gap — the colour rooms answered,
+  // the afterlife beyond the sphere did not. Transient, and keyed to the
+  // APPEARANCE only: the keeper's parting ("The face vanishes and the mist
+  // begins to swirl…") and the return to Inside the Barrow are its LEAVING, so
+  // they stay silent — the thief/#4954 precedent (the voice follows the
+  // creature showing itself, not every syllable about it).
+  { id: 'face', test: /corridor of black mist|face materializes out of the mist|what brings you here to trouble my imprisonment/i, steady: false },
 ]
 
 export function createStorySfx() {

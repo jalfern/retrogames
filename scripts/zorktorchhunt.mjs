@@ -119,20 +119,43 @@ async function harvest(room) {
 async function dfs(room, path) {
   visited.add(room)
   roomPaths.set(room, path)
-  for (const dir of [...Object.keys(DIRS), ...EXTRA]) {
+  const trollHere = /troll/i.test(room || '')
+  const order = [...Object.keys(DIRS), ...EXTRA]
+  if (trollHere) order.splice(0, order.length, 'e', 'w', 's', 'n') // leave first: every turn here is an axe swing
+  for (const dir of order) {
     if (cmds >= MAXCMD) return
     const before = roomOf()
-    const txt = await sendCap(dir)
+    let txt = await sendCap(dir)
     note(before, dir, txt)
     if (deadNow()) throw new Error('died')
+    // load-blocked climbs: the ROM wants hands free — drop the sword, retry
+    if (/can'?t get up there with what you'?re carrying|hands full/i.test(txt)) {
+      note(before, 'drop sword', await sendCap('drop sword'))
+      txt = await sendCap(dir)
+      note(before, dir + ' (retry)', txt)
+      if (deadNow()) throw new Error('died')
+    }
+    // troll holds its exits while home: retreat is fine, but give its dice a
+    // few turns — it wanders, and the east/west ways open while it is out.
+    if (trollHere && /fends you off|blocks (all )?passages/i.test(txt)) {
+      for (let w = 0; w < 6 && cmds < MAXCMD; w++) {
+        const t2 = await sendCap('wait')
+        note(before, 'wait', t2)
+        if (deadNow()) throw new Error('died')
+        if (/just wandered through|left the room|no longer|isn'?t here/i.test(t2) || !/troll/i.test(await sendCap('look'))) break
+      }
+      txt = await sendCap(dir)
+      note(before, dir + ' (after waits)', txt)
+      if (deadNow()) throw new Error('died')
+    }
     const now = roomOf()
     if (!now || now === room) continue
-    if (visited.has(now)) { await sendCap(DIRS[dir] || ''); continue }
-    if (!await harvest(now)) {
-      // died deep: caller aborts too — outer attempt re-runs with lessons
-      // (roomPaths survives; the troll route is known)
-      throw new Error('died')
+    if (visited.has(now)) {
+      if (trollHere) continue // stepping out and back is a free hit — only ever leave
+      await sendCap(DIRS[dir] || '')
+      continue
     }
+    if (!await harvest(now)) throw new Error('died')
     await dfs(now, [...path, dir])
     const back = DIRS[dir]
     let ok = false
@@ -164,7 +187,7 @@ const hitReplies = replies.filter((r) => KEY.test(r.text))
 writeFileSync('/tmp/forge/torchhunt-replies.json', JSON.stringify(replies, null, 1))
 console.log(`hunt done: ${cmds} cmds, ${visited.size} rooms, ${replies.length} unique replies, error=${lastError || 'clean-complete'}`)
 console.log('ROOMS:')
-;[...visited].sort().forEach((r) => console.log('  ' + r))
+;[...visited].sort().forEach((r) => console.log('  ' + r + '  «' + (roomPaths.get(r) || []).join(' ') + '»'))
 console.log(`TORCH-FAMILY HITS: ${hitReplies.length}`)
 hitReplies.forEach((r) => console.log(`  [${r.room}] (${r.cmd}) ${JSON.stringify(r.text.slice(0, 300))}`))
 console.log('lamp-low/oil prose seen:')
