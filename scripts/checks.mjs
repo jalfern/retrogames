@@ -269,6 +269,10 @@ export const MANUAL_CHECKS = [
   "scripts/reefcheck.mjs",
   // #1711: consent + session-store gate; pure Node with a loopback stub store,
   // driven from the lane (npm run recordcheck), deterministic.
+  // #5160: browser-driven shell-geometry gate (needs the dev server + a real
+  // page to measure SideRails/--rail-w against); advisory from the lane:
+  // npm run railcheck.
+  "scripts/railcheck.mjs",
   "scripts/recordcheck.mjs",
   // #1711 S5: runs the PRODUCTION worker.js in Node (cfworkers shim + faithful
   // R2 mock) and grades the store's HTTP surface; --mutate strips the consent
