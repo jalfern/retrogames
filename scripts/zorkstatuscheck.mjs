@@ -213,10 +213,10 @@ r.check('zork2: a gain after the loss still rings',
 //   • hollow marked steady → 'a second Fool answers again' falls.
 const { createStorySfx, STORY_SFX_LAWS } = await import('../src/games/Zork/storySfx.js')
 
-r.check('sfx: the ten laws carry their signatures and kinds',
-  STORY_SFX_LAWS.length === 10 &&
+r.check('sfx: the eleven laws carry their signatures and kinds',
+  STORY_SFX_LAWS.length === 11 &&
   STORY_SFX_LAWS.map((l) => `${l.id}:${l.steady ? 'steady' : 'transient'}`).join(',') ===
-  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady,curtains:transient,gleam:transient,thief:transient',
+  'crash:transient,grue:steady,hollow:transient,mist:steady,drip:steady,shadow:steady,troll:steady,curtains:transient,gleam:transient,thief:transient,face:transient',
   STORY_SFX_LAWS.map((l) => l.id).join(','))
 
 /** Send one command, return the reply the machine printed for it. */
@@ -812,6 +812,95 @@ r.check('#5015: register and loudness laws — no pitch in the dread band, every
     Math.max(...tvc.map((c) => c.vol)) < 0.03 &&
     Math.max(...tvc.map((c) => c.vol)) < grueLoud,
   JSON.stringify(tvc))
+
+// #5026 — the afterlife BEYOND the sphere gets its own voice (the second half
+// of the mist law's honest gap, #4911). The colour rooms answered; the corridor
+// of black mist and the face materializing in it did not. Every wording below
+// is verbatim from the shipped zork2.z3, driven on the deterministic seam
+// #4911 already pins: s, s, jump (ravine death) → w red → w blue → w white →
+// w BLACK — the corridor, the face, and the keeper's word.
+//
+// Silence law per the thief/#4954 precedent: appearances only. The keeper's
+// parting ("The face vanishes…") and the return to Inside the Barrow name no
+// showing and stay quiet.
+//
+// Red proofs (verify per mutant against the final gate):
+//   • drop `face materializes out of the mist|` from the law → exactly the
+//     face-only synthetic pin falls (the corridor and word pins ride the
+//     surviving pipes, the driven seam still answers via corridor+word —
+//     defense in depth is named, not assumed);
+//   • append `|vanishes` to the law → exactly the leaving-silence pair falls
+//     (the parting line and its neighbour guard);
+//   • transient flipped steady → the reprint pin falls (a re-pressed seam
+//     must answer again — the ROM prints it on every arrival).
+const FA_CORRIDOR = 'You follow a corridor of black mist into a black walled spherical room. As you enter, a huge and horrible face materializes out of the mist.'
+const FA_WORD = '"What brings you here to trouble my imprisonment, wanderer?" it asks. Hearing no immediate answer, it studies you for a moment.'
+const FA_FACEONLY = 'As you enter, a huge and horrible face materializes out of the mist.'
+const FA_LEAVE = 'The face vanishes and the mist begins to swirl. When it clears you are returned to the world of life.'
+const FA_BARROW = 'Inside the Barrow\nYou are inside an ancient barrow hidden deep within a dark forest. The barrow opens into a narrow tunnel at its southern end. You can see a faint glow at the far end.'
+const csxF = createStorySfx()
+r.check('#5026: the driven appearances answer face — the corridor, the materializing face, the keeper\'s word',
+  csxF.prompt(FA_CORRIDOR).join(',') === 'face' &&
+    csxF.prompt(FA_WORD).join(',') === 'face' &&
+    csxF.prompt(FA_FACEONLY).join(',') === 'face')
+r.check('#5026: transient — the seam answers again every time the ROM prints it',
+  csxF.prompt(FA_CORRIDOR).join(',') === 'face')
+r.check('#5026: the keeper leaving is silence, and the world of life is not the black mist',
+  csxF.prompt(FA_LEAVE).length === 0 && csxF.prompt(FA_BARROW).length === 0)
+r.check('#5026: neighbours stay neighbours — the spheres answer mist, not face',
+  csxF.prompt('Room of White Mist\nYou are inside a huge crystalline sphere filled with thin white mist. The mist becomes black to the west.').join(',') === 'mist')
+// Driven seam: the deterministic afterlife walk, INSIDE the check. The face
+// boundary must answer exactly once at its prompt; the colour rooms on the way
+// must never fire it.
+{
+  const fb = boot(TALES[1])
+  await wait(140)
+  const fl = createStorySfx()
+  let faceFired = 0, faceMissed = 0, seamText = '', mistSaw = 0, faceEarly = 0
+  for (const cmd of ['s', 's', 'jump', 'w', 'w', 'w', 'w']) {
+    const reply = await sendCap(fb.st, fb.vm, cmd)
+    const band = fb.st.bands[fb.st.bands.length - 1]
+    const fired = fl.prompt(reply, band)
+    if (/corridor of black mist|face materializes/i.test(reply)) {
+      seamText = reply.trim().replace(/\s+/g, ' ').slice(0, 80)
+      if (fired.includes('face')) faceFired++
+      else faceMissed++
+      if (fired.filter((x) => x === 'face').length !== 1) faceEarly++
+    }
+    if (/crystalline sphere filled with thin/i.test(reply)) {
+      mistSaw++
+      if (fired.includes('face')) faceEarly++
+    }
+  }
+  r.check('#5026: driven seam — black-mist arrivals answer face exactly once, the colour rooms never',
+    faceMissed === 0 && faceEarly === 0 && seamText !== '',
+    `fired=${faceFired} missed=${faceMissed} early=${faceEarly} / ${JSON.stringify(seamText)}`)
+  r.check('#5026: the drive walked the whole colour corridor before the black room',
+    mistSaw >= 3, `colour rooms=${mistSaw}`)
+}
+// The voice (#4946 spy): mass first, curl leans in, the word forms LAST and
+// sinks; nothing pitched inside the grue's 48–101 Hz dread band (#4961), the
+// carried voices on the phone (>150 Hz), peak under the grue's dread.
+const faceVoice = spyAudio()
+playStorySfx('face', faceVoice)
+const fvc = faceVoice.calls
+r.check('#5026: the voice schedule — the mass opens at zero, the word is last and sinks, no two onsets in rhythm',
+  fvc.length === 4 &&
+    fvc.some((c) => c.k === 'sweep' && c.delay === 0 && c.sf < 48) &&
+    fvc.some((c) => c.k === 'sweep' && c.delay === Math.max(...fvc.map((x) => x.delay)) && c.ef < c.sf && c.ef >= 145 && c.sf >= 150) &&
+    new Set(fvc.map((c) => c.delay)).size === fvc.length,
+  JSON.stringify(fvc))
+r.check('#5026: register and loudness laws — no pitch in the dread band, the word on the carrier, peak under the grue',
+  fvc.filter((c) => c.k === 'tone' || c.k === 'sweep').every((c) => {
+    const lo = c.k === 'tone' ? c.freq : Math.min(c.sf, c.ef)
+    const hi = c.k === 'tone' ? c.freq : Math.max(c.sf, c.ef)
+    return lo > 101 || hi < 48
+  }) &&
+    fvc.filter((c) => c.k === 'tone' || c.k === 'sweep').filter((c) => (c.k === 'tone' ? c.freq : Math.max(c.sf, c.ef)) > 48)
+      .every((c) => (c.k === 'tone' ? c.freq : Math.min(c.sf, c.ef)) >= 150) &&
+    Math.max(...fvc.map((c) => c.vol)) <= 0.04 &&
+    Math.max(...fvc.map((c) => c.vol)) < grueLoud,
+  JSON.stringify(fvc))
 
 // Reload anchor: a state the machine delivers from memory must not re-answer
 // as if the player just walked into it — same belt-and-braces as the chime.

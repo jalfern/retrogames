@@ -223,7 +223,7 @@ All three fixed on the shared trilogy component, from driven prose:
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty + #4966 deathFx law & driven grue route & help door + #5015 thief law & driven stakeout bait + wiring source pins
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty + #4966 deathFx law & driven grue route & help door + #5015 thief law & driven stakeout bait + #5026 face law & driven black-mist seam + wiring source pins
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```
@@ -261,27 +261,35 @@ dead the turns-rewind guard → the reload-silence pin falls alone.
   west, and the Battery Room sits beyond the sealed western dungeon whose route
   is unpinned. Wiring the `hum` without a drivable route would be dead code,
   so it stays blocked, not open.
-- The leaky torch still has no wording. #5015 closed the thief half of #4954's
-  voice gap (below, and shipped); what remains of the original is the torch:
-  fourteen lamp-first walks (240 steps each, 2026-12-05) and the 2026-12-06
-  stakeout drives produced zero hits on torch/fuel/leak/sputter/burn prose —
-  the leaky torch's wording was never observed anywhere these walks went, and
-  may live only in the deeper dungeon the shallow routes don't open (the
-  Battery Room corridor above, unrouteable). The law for it stays blocked on
-  observation, exactly as its sibling laws were: a voice keyed to wording we
-  have not heard the ROM print would be ours, not the story's.
-- The thief now HAS a voice (#5015, driven and pinned): the gentleman with the
+- **BLOCKED** — the leaky torch still has no wording, and this session proved
+  why it is unreachable, not merely unobserved. The ROM DOES hold the words
+  (decoded offline from zork1.z3's static memory with ifvms's own text
+  unpacker: "Sitting on the pedestal is a flaming torch, made of ivory." /
+  "The torch is burning." and the room "...In the center of the room sits a
+  white marble pedestal." — the deep hall of the mountain king). But a full
+  driven room-graph hunt from the opening (`scripts/zorktorchhunt.mjs`:
+  lamp-lit DFS, troll bypassed by fleeing east, the Studio fire-chimney found
+  and climbed to the Kitchen and Attic) maps every reachable room — Cellar,
+  Troll Room, East of Chasm, Gallery, Studio, Kitchen, Attic — and the
+  pedestal hall is NOT among them: it needs the endgame (cross the chasm,
+  best the cyclops). A voice keyed to wording no drivable route prints would
+  be ours, not the story's, so it stays blocked, exactly as its sibling laws
+  were. What WAS reachable and unvoiced — the afterlife past the spheres —
+  now has its voice (`face`, #5026, shipped; below).
+- **CLOSED by #5015** — the thief now HAS a voice (driven and pinned): the gentleman with the
   large bag answers his three ROM appearances — steal-passage, empty pass,
   garrison — and stays silent on his exits and his stiletto. The law, the
   driven corpus and the stakeout bait route live in the `thief` bullet of the
   soundscape laws above and the #5015 block in `zorkstatuscheck`; #4990's
   curtains/gleam half of the gap shipped before it.
-- The proven WATCH route lives on ZORK I only (#1637); the sequels say so.
-- The `mist` law covers the crystal-sphere rooms (red → blue → white) but
-  not the afterlife prose beyond the sphere — the corridor of black mist and
-  the face materializing in it get no sound yet (they are prose states, not
-  colour states, and the face is the tale's own beat).
-- The save story is honest now (#4889 item 4): ifvms never calls
+- **DISCLAIMER** — the proven WATCH route lives on ZORK I only (#1637); the sequels say so.
+- The `mist` law now answers the whole afterlife, not just the colour rooms:
+  **CLOSED by #5026** — the corridor of black mist, the huge and horrible face
+  materializing in it, and the keeper's word get their own voice (`face`),
+  driven and pinned verbatim on the zork2.z3 seam (`s, s, jump, w, w, w`).
+  The keeper's parting and the return to the Barrow stay silent — appearances
+  only, the thief precedent.
+- **CLOSED by #4889 (item 4)** — the save story is honest now: ifvms never calls
   `fileref_create_by_name`, so `SAVE` — bare or with an argument — rides ONE
   slot per title (`zork-i-save` in localStorage for ZORK I), and the bare-save
   moment labels it on screen in the system channel. By-prompt streams other

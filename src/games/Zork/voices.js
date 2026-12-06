@@ -127,5 +127,29 @@ export function playStorySfx(id, audio) {
     audio.playFilteredNoise(0.07, 0.014, 700, 0.34)                      // second tap — duller, off-beat
     audio.playSweep(196, 164.81, 0.32, 'triangle', 0.014, null, 0.58)    // the mumble, a sinking minor third
     audio.playSweep(784, 523.25, 0.2, 'sine', 0.018, null, 0.92)        // the snatch — down a fifth, last
+  } else if (id === 'face') {
+    // The keeper of the black mist (#5026): the thing that shows its "huge and
+    // horrible face" beyond the crystal spheres and asks, out of its
+    // imprisonment, what the wanderer wants. The mist's own voice (#4911) is a
+    // crystalline minor-third swell — this is what lives BEHIND the glass, so it
+    // answers on the mass, not the shimmer.
+    //   • REGISTER SPLIT (#4961) — no pitched voice sits in the grue's 48–101 Hz
+    //     dread band: the body is a sub-bass floor below it (40→30 Hz, the mass
+    //     that fills the black room), while the menace curl and the spoken
+    //     syllables live above it (B3→B2 lean-in, then the word), so a walk into
+    //     the face can never phase into the grue's swell.
+    //   • PHONE CARRIER — the carried voice (the curl and the word) starts well
+    //     above the ~150 Hz phone roll-off, so the dread reads on a small speaker
+    //     even though the sub only be felt; the two syllables are the keeper
+    //     SPEAKING ("wanderer") — the only law in the family with a voice that
+    //     forms words. The curl sinks B3→F3 and stops at the carrier floor.
+    //   • ASYMMETRY law — four onsets none in rhythm (0, 0.12, 0.6, 1.0), and the
+    //     last is the word sinking away as the mist swirls shut.
+    // Loudness law: peak 0.04, under the grue's dread (0.06); a bound thing is
+    // huge, but it is not the dark itself.
+    audio.playSweep(40, 30, 2.6, 'sine', 0.04)                          // the black mass, under the dread band
+    audio.playSweep(246.94, 174.61, 1.6, 'triangle', 0.024, null, 0.12)  // menace curl — B3→F3 lean-in, above the band, on the carrier
+    audio.playTone(196, 0.45, 'sawtooth', 0.02, 0.6)                    // first syllable of the word (carrier G3)
+    audio.playSweep(180, 150, 0.55, 'sawtooth', 0.018, null, 1.0)       // second syllable sinks — "…wanderer", last
   }
 }
