@@ -811,7 +811,7 @@ const FroggerGame = () => {
                 {/* #1637 b25 — the planner crosses the roads and river; any key, pad push or tap takes over. */}
                 {!attractUi && watching && <WatchToast className="fixed z-50" />}
                 {!attractUi && !paused && (
-                    <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                         <WatchButton on={watching} />
                     </div>
                 )}

@@ -1582,7 +1582,7 @@ const SSXGame = () => {
                 // #3960 compact — dock the full-pad bottom-centre corridor.
                 <div className="fixed z-50 pointer-events-auto" style={compact /* watch-wrapper-corridor */
                     ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
-                    : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
