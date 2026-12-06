@@ -79,10 +79,19 @@ produce identical `stateHash`.
 
 ## Honest gaps
 
-- The live text-fit audit runs on the attract screen only; the in-play
+- ~~The live text-fit audit runs on the attract screen only; the in-play
   chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
   `textfitcheck`) and was probe-verified at 844×390, but no gate replays the
-  geometry mid-run.
-- On short viewports the party bar (`bottom-2`) sits under the virtual-pad
+  geometry mid-run.~~ **CLOSED by #5082:** `textfitcheck` gained an in-play
+  leg — it drives into play on touch contexts at all three audit viewports and
+  replays the geometry law against live pads/chrome (HUD blocks in-viewport,
+  no text leaf >10% over a control, six hero cells ≥52px, bar height ≤90px);
+  proven red by reverting the dock line.
+- ~~On short viewports the party bar (`bottom-2`) sits under the virtual-pad
   clusters — it is `pointer-events-none`, so input is unaffected; the crowding
-  is cosmetic and not yet gated.
+  is cosmetic and not yet gated.~~ **CLOSED by #5082:** measured worse than
+  filed — the pad mounts at every size here, so portrait buried heroes 1–3,
+  landscape 1–2 and 6, desktop hero 1. The bar docks under the top HUD row
+  (six across on wide/landscape, two rows of three in portrait; 81/114/207px
+  cells), the status row reserves the chrome corners, and the legend/combat
+  readouts follow each bar. The in-play leg above now gates it.
