@@ -6895,3 +6895,65 @@ art mirroring `flipRot` across it — only the NAME was generic.
   AIR — FLIP`) rather than the two named verbs — naming the lesson is a
   taste call for the feel gate; the legacy `Flip` name stays reachable only
   through non-finite dirs, never through live play.
+
+## The nose takes the load — NOLLIE (#3941 slice 120)
+
+THPS (PS1, 1999) lets you ASK for the off-nose pop: hold the modifier, flick,
+and the game prints the whole word — *Nollie Kickflip*. The flip was named two
+slices ago (119) but only by its byproduct direction; the stance itself was
+still generic. Slice 120 makes the stance a verb — game code and economy, one
+new stamp.
+
+- **The law** — hold ↓ (the crouch) at the flip commit edge (slice 43's B-press
+  choke) and the flick commits off the nose: `at.nollie` stamps beside
+  `at.flipDir`. Read = commit like every ask in the game (slice 36 grabs,
+  slice 37 holds): releasing the crouch mid-air never un-pays the word, and
+  never being crouched at the press never fakes one. The stamp rides
+  `airTrick` exactly like the slice-35 plant — RUN_V, `packIn` and the replay
+  wire frozen; old input logs never held down mid-flip, so the witness/
+  searched pins (19530/t1035, 33594/t2894, five seeds) hold byte-exact —
+  and they did, untouched.
+- **The name** composes on slice 119: `Nollie Kickflip`/`Nollie Heelflip`,
+  doubles `Nollie Double *` — the street order, stance in front. A dir that
+  is not finite (pose rigs, old fakes) IGNORES the modifier: legacy bytes,
+  slice 118/119's guard shape. The paid callout (#5020 doctrine) reads the
+  wire, so the page shouts `NOLLIE KICKFLIP!` verbatim at the bank — one
+  fire site, silent before the pay.
+- **A choice prices** — the counter-face of slice 119. Direction there was a
+  byproduct of speed (naming, NOT pricing); the held crouch here is a reach
+  CHOICE, so it prices like slice 41's authored grabs: `NOLLIE_PTS` 20 rides
+  on top of `flipPts` (80 × n), below the trick base it modifies. The flats
+  pay 80/160 byte-exactly; every stored bank, ghost line and pinned score is
+  unchanged. The unique-chain counts the composed word as its own trick —
+  Kickflip then Nollie Kickflip stands two deep, and the original counts them
+  apart too.
+- **The coach** — the flip/dflip chips retire on the five-name banks (the
+  nollie words added, legacy strings still accepted so no held chip strands):
+  the beat is the paid flip whichever foot took the load. Teaching the nollie
+  verb on the chip itself is the same taste call #5019 already holds open —
+  not duplicated here.
+- **Harness** — grindcheck +6 slice-120 laws: the name table (composition,
+  falsy-modifier byte-fixity, non-finite guard), the choice-price (exactly
+  NOLLIE_PTS on top, flats 80/160), the commit-edge stamp driven on the board
+  (sim stamp + `airNollie` on the state wire, Kick side fast, Heel side slow,
+  flat drive pays slice-119 bytes with the wire dark), read = commit
+  persistence with the crouch released mid-air + chain uniqueness, determinism
+  (two identical nollie drives byte-equal), and the cabinet source pins
+  (whitelist ten, retire keys, ONE fire site). Named mutant `land()` dropping
+  `at.nollie` → exactly the two driven laws die; restored green.
+  grindcheck 892 ALL GREEN. Browser: `grindflipdrive` 14/14 real keys —
+  ArrowDown+Space+KeyB arms `airNollie` mid-air before any pay, the ask
+  stays silent, and the callout shouts `NOLLIE KICKFLIP!` at the bank; zero
+  page errors.
+- **Honest gaps**: the pop still RIDES the flat ollie physics — THPS's nollie
+  dips the nose and lands tighter. Our honest expression of that is the crouch
+  the player is already holding (slice 8's cruise crouch reads the same ↓),
+  and a fake nose-pitch with no sim side is slice-113 falsification bait —
+  a real nose-load needs the pop to earn or pay for it (an `nollie` presentation
+  channel with its own law, filed to the polish pass). Bare nollie ollies stay
+  unnamed and free: THPS prints NOLLIE for the modifier+ollie alone, but our
+  ground grammar already spends ↓+A at coping lips (stall) and the ollie
+  family pays nothing — naming the flat pop would tax the pump line; flip-only
+  is the honest floor. The +20 price is a first call, not gospel: Jon is the
+  feel gate for the number, the LAW (choice prices, flat byte-exact) is the
+  part this slice proves.

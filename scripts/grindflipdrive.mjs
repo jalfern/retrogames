@@ -132,6 +132,37 @@ await page.evaluate(() => window.__grindTest.start())
 const fresh = await st()
 r.check('restart lands a fresh run (clock back to 2:00)', Math.abs(fresh.timeLeft - 120) < 1, `t=${fresh.timeLeft}`)
 
+// ── 3b) NOLLIE (#3941 slice 120) — hold the crouch, flick: the pop comes
+//        off the nose. The wire carries the stamp mid-air (read = commit —
+//        before any pay), the air lands clean, and the bank shouts the
+//        composed name. Real keys: ArrowDown is the crouch, KeyB the flick.
+await grounded()
+await page.evaluate((p) => window.__grindTest.teleport(p), FLAT)
+await page.waitForTimeout(400)
+await page.keyboard.down('ArrowDown')   // the held crouch — the nollie modifier
+await page.keyboard.down('Space')
+await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 })
+await page.keyboard.up('Space')
+await page.keyboard.down('KeyB')
+let nollieArmed = false
+try { await page.waitForFunction(() => window.__grindTest.state().airNollie === true, null, { timeout: 1200 }); nollieArmed = true } catch { /* recorded below */ }
+await page.keyboard.up('KeyB')
+// the ask stays silent — the word fires at the PAY, never the press (#5020).
+const armedSilent = await page.evaluate(() => {
+    const el = document.querySelector('[data-q="callout"]')
+    return !el || !(el.textContent === 'NOLLIE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0)
+})
+await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
+const shoutedN = await page.waitForFunction(() => {
+    const el = document.querySelector('[data-q="callout"]')
+    return !!el && el.textContent === 'NOLLIE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
+}, null, { timeout: 1500 }).then(() => true).catch(() => false)
+await page.keyboard.up('ArrowDown')
+const nPhase = (await st()).phase
+r.check('crouch + flick is a NOLLIE — the wire carries the stamp mid-air (read = commit, before any pay), the ask stayed silent before the bank, and the air lands clean',
+    nollieArmed && nPhase === 'play' && armedSilent, `armed=${nollieArmed} phase=${nPhase} armedSilent=${armedSilent}`)
+r.check('the banked nollie shouts its composed name — NOLLIE KICKFLIP! on the callout the moment the wire pays it (#3941 slice 120)', shoutedN)
+
 // ── 4) THE HEEL DEMO — ?style=7, NO KEYS (#5018): the teaching attract must
 //        SHOW the name it banks. A fresh context on purpose: the run above may
 //        have banked a line, and a banked re-ride is the player's own — silent
