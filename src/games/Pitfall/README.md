@@ -133,6 +133,43 @@ dry ground is gator backs, and the quick-climb home.
 - From the surface the cavern reads as cross-section theater: pool, crocs and
   ladder all visible under home.
 
+## The cave map (#4995)
+
+Every screen except screen 0 and the croc rooms carries cave shelves:
+deterministic one-way rock ledges with a riser — a climbable column — at one
+end.
+
+- **Two tiers, both scorpion-safe.** Shelves sit at y = 490 / 510
+  (UNDERGROUND_Y − 60 / − 40). The scorpion kill check needs
+  `player.y >= 540`, so a shelf stander is out of reach whatever the scorpions
+  wander on the cave floor.
+- **Layouts are hashed, not random.** Non-wall rooms pick from six hand-built
+  layouts by `(index + 1) · 2654435761 mod 6` — the same hash family as
+  `crocLayout`. Wall rooms (sceneBits 0/1) compute ranges from the wall side:
+  the single hole (300–500) leaves west [100,250] / east [560,700] free; the
+  triple holes (180–300 / 340–460 / 500–620) push the shelves to the edges,
+  west [40,160] / east [640,760]. The ±12 landing reach keeps every shelf
+  clear of the hole zones, the wall band (wallX±20) and the pit ladder
+  (x=400±15) — a shelf stander is never over a hole (which would re-trigger
+  the fall and its 100-point toll), and a falling player always reaches the
+  cave floor.
+- **Screen 0 and the croc rooms carry none.** The Alligator Cavern keeps its
+  own laws (#4930), and a croc room's river fall zone can span 240–560 — a
+  shelf over water would hand the swim law a player standing on rock.
+- **The riser is terrain, not an object.** A climb column at one shelf end
+  (direction hashed), cave floor to shelf top. Up from the cave floor
+  (y ≥ 546, onGround, |x − riserX| < 15) grabs it; Down from a shelf drops
+  it; 2px/tick, x-locked; Left/Right steps off (state='jump'); arrival at
+  either end lands onGround, state='idle'. `state='climb'` rides the same
+  gravity/collision gates the ladders use.
+- **One-way landings, then support.** A shelf catches a crossing fall (prevY
+  above the line, y at or below it, within reach) — walking under a shelf is
+  never blocked. Step past the edge and the support check drops you: gravity
+  takes the fall to the cave floor. The `inCaveLayer` guard keeps the
+  cave-layer landing law from teleporting a shelf stander to the surface.
+- `state()` carries `ledges` (this screen's shelves) and `riser` (the live
+  climb, else null); `warpTo` clears any mid-climb.
+
 ## Driving it
 
 - Keyboard: Arrows run/climb, Space jumps / releases a vine. `?` pauses.
@@ -150,7 +187,8 @@ dry ground is gator backs, and the quick-climb home.
   answers the river.js verdict at world-x for the live gang (`{mountX,
   fatal}`) — the same function the sim runs (#4921). `state()` also carries
   `crocPhases, crocXs, pool {left,right,width}` so gates read each screen's
-  river instead of hardcoding it.
+  river instead of hardcoding it, plus `ledges, riser` (#4995) so gates
+  read the cave map's geometry and live climb instead of walking it.
 
 ## Verify
 
@@ -195,8 +233,10 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
   screen-index hash, not the original's per-level ROM. The wadeable-pool
   half of this gap closed with #4943: wide rivers (≥ 280px) now run deep —
   only gator backs are dry, as on the original's screen-wide swim.
-- The underground is a 3-screen shortcut, not the original's cave map with its
-  own ledges and the quick-climb ladder.
+- The underground is still a 3-screen shortcut: #4995 gave every screen cave
+  shelves and riser climbs, but the original's cave map is a connected
+  network of screens under the jungle — ours are per-screen ledges over the
+  same shortcut.
 - Vine swing is our pendulum with a generous grab box; the original's grab is
   tighter. The late-release law is modelled (#4985): let go past the bottom of
   the arc and Harry slips — a ballistic spin, then a half-second stun on landing.
