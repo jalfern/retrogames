@@ -273,18 +273,27 @@ const AdventureGame = () => {
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
-            // Seeded speckle on the floor — grain, never random. The dark
-            // flecks stay inside the room's own hue (darker bg) so the wall
-            // and floor read as one material with depth, not two flat fills.
-            for (let gy = 0; gy < GH; gy += 12) {
-                for (let gx = 0; gx < GW; gx += 12) {
+            // Seeded speckle on the floor — grain, never random. A finer
+            // 8px grid with two flecks per cell band: dark crenels stay inside
+            // the room's own hue (darker bg) so the wall and floor read as one
+            // material with depth, not two flat fills — the sparse 2x1 flecks
+            // of the first polish left the field reading as bare parchment.
+            for (let gy = 0; gy < GH; gy += 8) {
+                for (let gx = 0; gx < GW; gx += 8) {
                     const h = speckleHash(room.id, gx, gy)
-                    if (h < 0.12) {
-                        ctx.fillStyle = room.bg === COLORS.black ? '#1a1a1a' : darken(room.bg, 28)
-                        ctx.fillRect(gx + ((h * 67) | 0) % 9 + 2, gy + ((h * 113) | 0) % 9 + 2, 2, 1)
-                    } else if (h > 0.82 && h < 0.9) {
-                        ctx.fillStyle = room.bg === COLORS.black ? '#3d3d3d' : lighten(room.bg, 30)
-                        ctx.fillRect(gx + ((h * 43) | 0) % 8 + 3, gy + ((h * 83) | 0) % 8 + 3, 2, 1)
+                    const dark = room.bg === COLORS.black ? '#1a1a1a' : darken(room.bg, 28)
+                    const light = room.bg === COLORS.black ? '#3d3d3d' : lighten(room.bg, 30)
+                    if (h < 0.30) {
+                        ctx.fillStyle = dark
+                        ctx.fillRect(gx + ((h * 61) | 0) % 6 + 1, gy + ((h * 107) | 0) % 6 + 1, 2, 1)
+                    } else if (h > 0.64) {
+                        ctx.fillStyle = light
+                        ctx.fillRect(gx + ((h * 53) | 0) % 6 + 1, gy + ((h * 97) | 0) % 6 + 1, 2, 1)
+                    }
+                    // Occasional single lit pin — sparse, decorative, stable.
+                    if (h > 0.985) {
+                        ctx.fillStyle = light
+                        ctx.fillRect(gx + ((h * 29) | 0) % 7 + 1, gy + ((h * 47) | 0) % 7 + 1, 1, 1)
                     }
                 }
             }
@@ -312,6 +321,19 @@ const AdventureGame = () => {
                         ctx.fillRect(wall.x + wall.w - 1, wall.y, 1, wall.h)
                     } else if (wall.x >= GW - wall.w - 1) {
                         ctx.fillRect(wall.x, wall.y, 1, wall.h)
+                    }
+                }
+                // Masonry — block divisions every 16 px along the wall face.
+                // A single dark 1-px line reads the wall as stacked stone
+                // (the #1572 polish pass's bricks were flat bands).
+                ctx.fillStyle = room.bg === COLORS.black ? '#242424' : darken(room.bg, 68)
+                if (wall.w >= wall.h) {
+                    for (let mx = wall.x + 8; mx < wall.x + wall.w - 1; mx += 16) {
+                        ctx.fillRect(mx, wall.y, 1, wall.h)
+                    }
+                } else {
+                    for (let my = wall.y + 8; my < wall.y + wall.h - 1; my += 16) {
+                        ctx.fillRect(wall.x, my, wall.w, 1)
                     }
                 }
             }
