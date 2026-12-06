@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -795,6 +795,185 @@ console.log('the energizer bites: instant reversal, 200→1600 chain, blue re-em
         `${(ix.match(/ghostChainReset\(ghostChain\)/g) || []).length} resets`)
 }
 
+console.log('scatter waves: the arcade alternation, per-ghost corners (#5095)')
+{
+    // the pinned table alternates scatter and chase, opening with the
+    // arcade's 7-second scatter (level-1 pattern; durations = repo spec)
+    const modes = WAVE_TABLE.map(w => w.mode)
+    ok(modes.join(',') === 'scatter,chase,scatter,chase,scatter,chase,scatter',
+        'the wave table alternates scatter and chase', modes.join(','))
+    const ticks = WAVE_TABLE.map(w => w.ticks)
+    ok(ticks.join(',') === '420,1200,420,1200,300,1200,300',
+        'the pinned durations are the 7s/20s openings', ticks.join(','))
+
+    // the clock is dice-free and flips on exact boundaries
+    const w1 = makeWaveTimer(), w2 = makeWaveTimer()
+    let flips = 0, prev = waveMode(w1)
+    for (let t = 0; t < 5200; t++) { // the table totals 5040 ticks
+        stepWave(w1); stepWave(w2)
+        const m = waveMode(w1)
+        if (m !== prev) { flips++; prev = m }
+    }
+    ok(waveMode(w2) === prev, 'two wave clocks stay byte-identical (no dice)')
+    ok(flips === 7, 'the table flips seven times — the last into the endless chase', `${flips}`)
+    ok(w1.i === WAVE_TABLE.length && waveMode(w1) === 'chase', 'after the table the chase never ends', `i=${w1.i}`)
+    const w3 = makeWaveTimer()
+    for (let t = 0; t < 419; t++) stepWave(w3)
+    ok(waveMode(w3) === 'scatter', 'tick 419 is still the opening scatter', waveMode(w3))
+    stepWave(w3)
+    ok(waveMode(w3) === 'chase', 'tick 420 flips to chase', waveMode(w3))
+    resetWave(w3)
+    ok(w3.i === 0 && w3.t === 0 && waveMode(w3) === 'scatter', 'resetWave restarts from the opening scatter (the death law)')
+
+    // the four corners: the arcade's assignment, on open, reachable ground
+    ok(SCATTER_CORNERS.blinky.x === COLS - 2 && SCATTER_CORNERS.blinky.y === 1 &&
+        SCATTER_CORNERS.pinky.x === 1 && SCATTER_CORNERS.pinky.y === 1 &&
+        SCATTER_CORNERS.inky.x === COLS - 2 && SCATTER_CORNERS.inky.y === ROWS - 2 &&
+        SCATTER_CORNERS.clyde.x === 1 && SCATTER_CORNERS.clyde.y === ROWS - 2,
+        'Blinky TR, Pinky TL, Inky BR, Clyde BL — the arcade corners')
+    const cmap = cloneMap()
+    let open = 0, reachable = 0
+    for (const c of Object.values(SCATTER_CORNERS)) {
+        if (cmap[c.y][c.x] !== 1) open++
+        if (bfsDir(cmap, 13, 11, 'pos', c)) reachable++
+    }
+    ok(open === 4, 'every corner tile is open ground', `${open}/4`)
+    ok(reachable === 4, 'every corner is BFS-reachable from the house door', `${reachable}/4`)
+
+    // scatter behaviour: a chase-state ghost closes on its OWN corner
+    // (600t = 48 tiles at the stage-1 base — enough for the far corners)
+    const cornerRun = (type, wave) => {
+        const g = { id: 1, x: 13, y: 8, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type, penTimer: 0, nextDir: null }
+        const gs = { map: cloneMap(), pacman: { x: 1, y: 20, dir: { x: 1, y: 0 }, progress: 0 }, score: 0, waveTr: wave }
+        const rand = seedRng(5095)
+        for (let t = 0; t < 600; t++) stepGhost(g, gs, rand, {})
+        return Math.abs(g.x - SCATTER_CORNERS[type].x) + Math.abs(g.y - SCATTER_CORNERS[type].y)
+    }
+    const scatterWave = makeWaveTimer() // phase 0 = scatter, and the clock is not stepped here
+    let closed = 0
+    for (const type of ['blinky', 'pinky', 'inky', 'clyde']) if (cornerRun(type, scatterWave) < 2) closed++
+    ok(closed === 4, 'every scatter-wave ghost reaches its corner (600t each)', `${closed}/4`)
+
+    // inside chase waves the brain is byte-identical to the pre-#5095 one
+    const trace = (wave) => {
+        const g = { id: 1, x: 13, y: 8, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0, nextDir: null }
+        const gs = { map: cloneMap(), pacman: { x: 1, y: 20, dir: { x: 1, y: 0 }, progress: 0 }, score: 0, waveTr: wave }
+        const rand = seedRng(77)
+        const out = []
+        for (let t = 0; t < 200; t++) { stepGhost(g, gs, rand, {}); out.push(`${g.x},${g.y},${g.progress.toFixed(6)}`) }
+        return out.join('|')
+    }
+    ok(trace({ i: 1, t: 0 }) === trace(undefined), 'in chase waves the ghost brain is byte-identical to pre-#5095')
+    // the fright wander ignores the wave clock entirely
+    const scaredTrace = (wave) => {
+        const g = { id: 1, x: 13, y: 8, color: '#00ffff', path: [], progress: 0, speed: 0.08, state: 'scared', type: 'inky', penTimer: 0, nextDir: null }
+        const gs = { map: cloneMap(), pacman: { x: 1, y: 20, dir: { x: 1, y: 0 }, progress: 0 }, score: 0, waveTr: wave }
+        const rand = seedRng(78)
+        const out = []
+        for (let t = 0; t < 120; t++) { stepGhost(g, gs, rand, {}); out.push(`${g.x},${g.y},${g.progress.toFixed(6)}`) }
+        return out.join('|')
+    }
+    ok(scaredTrace(makeWaveTimer()) === scaredTrace(undefined), 'the fright wander ignores the wave clock')
+    // component wiring: the clock advances once per tick, capture resets it
+    const ixw = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/stepWave\(waveTr\)/.test(ixw), 'the component advances the wave clock once per world tick')
+    ok(/resetWave\(waveTr\)/.test(ixw), 'a capture restarts the wave pattern (resetPositions)')
+}
+
+console.log('the kill tone climbs with the chain (#5095)')
+{
+    ok(GHOST_EAT_TONES.length === GHOST_CHAIN.length, 'every chain rung has its own pitch', `${GHOST_EAT_TONES.length} tones / ${GHOST_CHAIN.length} rungs`)
+    ok(GHOST_EAT_TONES.every((v, i) => i === 0 || v > GHOST_EAT_TONES[i - 1]), 'the rung tones rise monotonically', GHOST_EAT_TONES.join(','))
+    ok(ghostEatTone(0) === 800, 'the first bite keeps the classic 800 Hz', `${ghostEatTone(0)}`)
+    ok(ghostEatTone(99) === GHOST_EAT_TONES[GHOST_EAT_TONES.length - 1] && ghostEatTone(-3) === GHOST_EAT_TONES[0],
+        'the capped rung holds the top tone; nothing sounds below the first')
+    const ix = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/ghostEatTone\(ghostChain\.n - 1\)/.test(ix), 'the catch hook asks for the live rung tone')
+    ok(!/playTone\(800, 0\.1, 'square'/.test(ix), 'the flat 800 Hz catch tone is gone')
+}
+
+console.log('the attract demo still gets caught: the dare-window handicap (#5095)')
+{
+    // The shipped loop, mirrored exactly: attractStep drives pac, stepPlayer
+    // eats, stepWave advances the clock once per tick, stepGhost runs the
+    // brain, and a capture resets the ride (positions + wave + driver) like
+    // resetPositions in index.jsx. Score rides the chain so the stage lifts
+    // like the component's.
+    const initGhosts = () => [
+        { id: 1, x: 13, y: 11, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0 },
+        { id: 2, x: 13, y: 14, color: '#ffb8ff', path: [], progress: 0, speed: 0.075, state: 'pen', type: 'pinky', penTimer: 120 },
+        { id: 3, x: 12, y: 14, color: '#00ffff', path: [], progress: 0, speed: 0.07, state: 'pen', type: 'inky', penTimer: 360 },
+        { id: 4, x: 15, y: 14, color: '#ffb852', path: [], progress: 0, speed: 0.06, state: 'pen', type: 'clyde', penTimer: 600 },
+    ]
+    const attractRun = (seed, ticks, dare = true) => {
+        const rand = seedRng(seed)
+        const map = cloneMap()
+        const pacman = makePacman()
+        const waveTr = makeWaveTimer()
+        const driver = makeAttractDriver()
+        const chain = makeGhostChain()
+        const gs = { map, pacman, score: 0, waveTr }
+        const ghosts = initGhosts()
+        let deaths = 0
+        for (let t = 0; t < ticks; t++) {
+            if (pacman.poweredUp) {
+                pacman.powerTimer--
+                if (pacman.powerTimer <= 0) {
+                    pacman.poweredUp = false
+                    ghosts.forEach(g => { if (g.state === 'scared') g.state = 'chase' })
+                }
+            }
+            if (pacman.progress === 0) {
+                const dir = attractStep(gs, ghosts, driver, rand)
+                if (dir) pacman.nextDir = dir
+                pacman.dir = pacman.nextDir || pacman.dir
+            }
+            const eaten = stepPlayer(gs, [])
+            if (eaten === 'dot') { if (dare) driver.dots++ }
+            else if (eaten === 'power' && pacman.poweredUp) { frighten(ghosts); ghostChainReset(chain) }
+            stepWave(waveTr)
+            ghosts.forEach(g => stepGhost(g, gs, rand, {
+                eat: () => { gs.score += ghostChainEat(chain) },
+                hit: () => {
+                    deaths++
+                    Object.assign(pacman, makePacman())
+                    ghosts[0].x = 13; ghosts[0].y = 11; ghosts[0].state = 'chase'; ghosts[0].progress = 0; ghosts[0].penTimer = 0;
+                    ghosts[1].x = 13; ghosts[1].y = 14; ghosts[1].state = 'pen'; ghosts[1].progress = 0; ghosts[1].penTimer = 120;
+                    ghosts[2].x = 12; ghosts[2].y = 14; ghosts[2].state = 'pen'; ghosts[2].progress = 0; ghosts[2].penTimer = 360;
+                    ghosts[3].x = 15; ghosts[3].y = 14; ghosts[3].state = 'pen'; ghosts[3].progress = 0; ghosts[3].penTimer = 600;
+                    ghostChainReset(chain); resetWave(waveTr); resetAttractDriver(driver)
+                },
+            }))
+            if (mazeCleared(map)) break
+        }
+        return deaths
+    }
+    const RUNG = 1200 // 20 s per seed — the issue measured 120 s windows
+    const perSeed = []
+    for (let s = 1; s <= 8; s++) perSeed.push(attractRun(s * 104729, RUNG))
+    const total = perSeed.reduce((a, b) => a + b, 0)
+    ok(total >= 8, 'the handicapped attract gets caught across seeds (pre-#5095: 0 across 24 × 120 s)', perSeed.join(','))
+    ok(perSeed.every(d => d >= 1), 'every seed\'s ride shows the capture + respawn beat', perSeed.join(','))
+    ok(attractRun(4242, RUNG) === attractRun(4242, RUNG), 'the attract world replays from its seed (no new dice)')
+    // the dare is what bites: the same loop with dot-counting off (the driver
+    // never arms) must stay near the pre-#5095 immortal baseline
+    const noDare = []
+    for (let s = 1; s <= 8; s++) noDare.push(attractRun(s * 104729, RUNG, false))
+    const noDareTotal = noDare.reduce((a, b) => a + b, 0)
+    ok(noDareTotal < total, 'the dare window is what produces the captures', `dare ${total} vs no-dare ${noDareTotal}`)
+    // driver purity: the decision never writes ghost state — sim untouched
+    const gsP = { map: cloneMap(), pacman: makePacman(), score: 0, waveTr: makeWaveTimer() }
+    const ghostsP = initGhosts()
+    const snapP = JSON.stringify(ghostsP)
+    attractStep(gsP, ghostsP, makeAttractDriver(), seedRng(5))
+    ok(JSON.stringify(ghostsP) === snapP, 'attractStep never writes ghost state (the handicap is driver-side only)')
+    ok(DARE_EVERY > 0 && DARE_TICKS > 0, 'the dare constants are real windows', `${DARE_EVERY} dots / ${DARE_TICKS} ticks`)
+    const ixd = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/attractStep\(gs, ghosts, attractTr, rand\)/.test(ixd), 'the component drives the demo through the pure attractStep')
+    ok(/if \(isAttractMode\) attractTr\.dots\+\+/.test(ixd), 'the ride\'s dot count feeds the dare arming')
+    ok(/resetAttractDriver\(attractTr\)/.test(ixd), 'a capture re-arms the driver (resetPositions)')
+}
+
 console.log(`\n${passes} passed, ${fails} failed`)
 
 // ----------------------------------------------------------------------- mutants ----
@@ -958,6 +1137,19 @@ if (process.argv.includes('--mutate')) {
         ['pen ghosts flip too (#5087)', F,
             `        if (g.state === 'pen' || g.state === 'exiting' || g.state === 'dead') continue`,
             `        if (g.state === 'dead') continue`],
+        // #5095 — the wave alternation, the corner law, the tone ladder, the dare
+        ['the waves stop alternating — scatter forever (#5095)', F,
+            `return tr.i >= WAVE_TABLE.length ? 'chase' : WAVE_TABLE[tr.i].mode`,
+            `return 'scatter'`],
+        ['scatter ghosts chase the pellet instead (#5095)', F,
+            `move = bfsDir(map, rx, ry, 'pos', SCATTER_CORNERS[g.type], pacPos)`,
+            `move = bfsDir(map, rx, ry, 'pacman', null, pacPos)`],
+        ['the kill tone goes flat 800 again (#5095)', F,
+            `return GHOST_EAT_TONES[Math.max(0, Math.min(rung, GHOST_EAT_TONES.length - 1))]`,
+            `return 800`],
+        ['the attract driver never dares again (#5095)', F,
+            `if (armedAt > driver.armed) { driver.armed = armedAt; driver.dare = DARE_TICKS }`,
+            ``],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
