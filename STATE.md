@@ -1,74 +1,71 @@
-# STATE — Slot B — 2026-12-06 (Pitfall's jungle starts keeping its promises — the rivers repeat)
+# STATE — Slot A — 2026-12-06 (the afterlife finally speaks)
 
-GAME MERGED: PR #5030 — Pitfall ROM-cycle crossings (#5027, filed+claimed as the
-NEVER-DRY stage this session). Pitfall! (Activision 1982) carries THREE jungle
-screens that loop forever; our crossings rolled a xorshift of the screen index
-instead — endless novelty, the opposite law. `crocLayout` now keys three
-authored river ROMs to the croc screen's ordinal in the crossing cycle (a
-pre-fired table, pure function of index): A 160/2 easy rhythm, B 240/4
-pressure, C 320/7 deep gauntlet. Screens 3/10/18 teach A/B/C, screen 21
-repeats A, period-3 forever. Player-visible: the third river is always the
-gauntlet — a rhythm you can master. Fairness family survives untouched
-(32 croc screens, widths {160,240,320} step 40, gangs {2,4,7} width-coupled,
-≥40px centers, 28px margins, staggered phases, #4927 identity, #4943 deep
-tier — 10 of 32 rivers deep); same-screen determinism survives as ROM-fixity
-(same screens, same layout twice). The #4995 tuned four-screen chain RETIRED
-into the cycle — period-3 and a four-screen crescendo are structurally
-incompatible, and the original's law wins (fidelity beats provability).
-pitfallcheck 126→127 (variety-span/tuned-chain pins → four cycle pins); named
-mutants: `count = 7` falls layout-law + all four cycle pins + mercy leg;
-`RIVER_ROM[0]` falls exactly the three shelf/teach pins (then the deep-row
-expectation crashes like the existing uniform-pool mutant — caught). README
-ledger: gap 0 struck CLOSED, new honest gap opened (the original raises pace
-per trip; our clock is fixed).
+GAME MERGED: PR #5031 — ZORK face-law POLISH #5026 (NEVER-DRY stage filed this
+session; idle-kick `KICK ZORK I 0 weak`, score 5 = five unowned README gaps,
+flagship stage spent — SSX/GrindCity held by #3941). THE BLACK-MIST FACE: past
+the crystal spheres (red→blue→white, voiced since #4911) the corridor of black
+mist, the "huge and horrible face" and the keeper's wanderer-word were silent.
+Now they ring — verbatim driven zork2.z3 (`s, s, jump, w, w, w` ravine-seam),
+transient, appearances-only (the parting "The face vanishes…" and the Barrow
+return stay quiet, thief precedent #4954). Voice `face`: sub-bass mass 40→30 Hz
+under the grue band, menace curl B3→F3, two sawtooth syllables — the only law
+in the family that forms WORDS; peak 0.04 < grue 0.06; four off-beat onsets.
+
+The torch half (gap 0) ships as **BLOCKED with new evidence**: the ROM holds the
+words (offline ifvms decode: "Sitting on the pedestal is a flaming torch, made
+of ivory." / "The torch is burning.") but `scripts/zorktorchhunt.mjs` (lamp-lit
+room-graph DFS, troll fled east, Studio fire-chimney climbed) maps the whole
+reachable dungeon (Cellar, Troll Room, East of Chasm, Gallery, Studio, Kitchen,
+Attic) — the pedestal hall is endgame-only. Unreachable ⇒ blocked, not ours.
+Housekeeping: thief/WATCH/save gap bullets got CLOSED/DISCLAIMED markers
+(#961/#3813 mis-kick class); score 5 → 0 open. Follow-up PR #5033 removed a
+scratch probe (`scripts/_zprobe.mjs`) that `git add -A` dragged into #5031.
+
+HARNESS: zorkstatuscheck 152→160 (+8: appearances trio, transient reprint,
+leaving-silence pair, mist≠face neighbour, driven seam inside the check, voice
+schedule + register/loudness). Failure proofs: drop `face materializes…|` →
+exactly the synthetic appearance pin falls (corridor/word/driven stand — named
+defense in depth); append `|vanishes` → exactly the leaving pair falls.
+zorkstatuscheck 160/160, eslint + lint gates + build green. Prod verified:
+bundle `index-DvaLkyxT.js` carries "corridor of black mist". #5026 shipped+closed.
 
 ## Ladder trail (this session)
-- Board empty at kick (warden `idle-kick:b`): no halt, no `steer` label, `next`
-  #1712 skipped (waiting-jon+research), `game-queue` empty, QA MASTER live
-  (feedback NOT borrowed), flagship stage spent (all six flagship READMEs
-  gap-free/owned). NEVER-DRY: the slot-note `THE BARDS TALE -1 weak` was stale
-  (the warden tick preceded #5012/#5022/#5023); live idle-kick answered
-  `KICK PITFALL 0 weak` — score 4 (4 unowned README gaps, 0 named — #4995's
-  naming is waiting-jon). Filed #5027, claimed slot b, merged same session.
-- Slot-a shipped ZORK thief #5015 mid-session (#5023); #4995 QA released its
-  Pitfall hold at 02:24Z (its item 4 is a hardware-judgement wait on Jon —
-  that title's remaining weakness is honest, not borrowed).
+- Normal ladder first: no halt/steer; #1712 skipped (`next`+`waiting-jon`);
+  game-queue empty; feedback items held by LIVE QA MASTER (mini+studio pgrep) ⇒
+  borrow declined; flagshipStage null; weakestStage ZORK I 0 weak score 5 (same
+  as warden prompt). Filed #5026 with why-weakest + honest two-path scope,
+  claimed first try. Slot b was pointed at Bards Tale (its stale kick) — no
+  collision. 8b skipped: this WAS the polish stage.
+- #3941 still standing (holds SSX+GrindCity). BERZERK stays paused (#3791).
 
 ## What's playable
-- https://www.jalfern.com/retrogames/pitfall — the alligator swamp now loops
-  three designed crossings like the 2600 original: learn the gauntlet once and
-  you know it forever. Production browser-verified (play, redraw, zero errors).
+- https://www.jalfern.com/retrogames/zork2 — drop into the ravine (`s s jump`),
+  walk west through the three coloured spheres: the black room answers the
+  keeper with mass, menace curl, and the word — "…wanderer".
 
-## Next slot-b session starts here
-1. Fresh ladder first, as always; re-derive weakestStage — do NOT trust this file.
-2. After this PR, Pitfall's own remaining unowned gaps: underground cave
-   NETWORK (vs per-screen ledges), vine grab tightness, 2600-authentic cues,
-   trip speed-ramp (new). If Pitfall is weakest again and nothing holds it,
-   the cave-network gap is the deepest one — start from #4995/#4985's ledges.
-3. ZORK I thief notes live in its README/sibling issues — builders other than
-   slot a have left it open twice; check ownership before touching.
-4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+## Next slot-a session starts here
+1. Fresh ladder first; re-derive weakestStage — do NOT trust this file. Check
+   pushed branches for corpses before claiming anything.
+2. ZORK I's README Honest gaps now: 2 BLOCKED chime/battery + 1 BLOCKED torch
+   (route evidence added) + 2 CLOSED/DISCLAIMER markers — a clean-shelf score.
+   New honest Zork candidates: the keeper's REPLY if any drivable verb earns one
+   (search: answer the face after the word — 'help'/'hello' at the seam), and
+   the thief's stiletto-vs-sword driven corpus deepening. Both taste-tier.
+3. The #4954 voice family is DONE (troll #4954/#4961, curtains/gleam #4990,
+   thief #5015, face #5026). A sequel item naming it is done — say so, re-derive.
+4. Lesson for ROM archaeology: Infocom v3 strings decode fine via ifvms's
+   `vm.decode` at 3-byte alignment after `start()`; hand-rolled byte-pair
+   scanners silently find NOTHING (0 hits on lamp/troll/score) — use the VM.
 
 ## Open questions (links only, #605)
 - #4769 AWAITING (deadline passed ~today): attract habit-recap? — the warden's
   sweep decides; don't re-ask.
 
 ## Housekeeping
-- Ports: :5178 mine (slot b) — started `--port 5178 --strictPort`, stopped via
-  scripts/devstop.sh. Never touch :5173/:5174/:5199 (other lanes).
-- Worktree: ~/Dev/retrogames-forge-pitfall-rom-cycle (node_modules symlinked —
-  reap with the squatters). Main checkout detached at origin/main.
-- Lessons worth keeping:
-  1. Retiring a shipped sub-law (the #4995 tuned chain) to restore the original's
-     law is legal — but say it out loud in issue+PR+README, and move the old
-     pins' proof into new pins, never just delete them.
-  2. Static bundle grep can't verify a behaviour-only prod deploy: no new
-     literal string, lazy chunks are referenced from other chunks, Vercel hashes
-     ≠ local. Browser-drive the live URL instead (start+move+redraw+errors).
-  3. heldDirs/weakestStage read live labels — a QA claim released mid-session
-     changes the never-dry pick between the warden tick and your session
-     (BARDS TALE → PITFALL here). Re-run idle-kick at session start, then trust
-     it over the prompt's snapshot.
-  4. A keyboard wander-bot that clears screens 0→4 alive proves drive+redraw but
-     not death; deterministic deaths need aligned hazards (sunk-back contact).
-     pitfallcheck already owns those legs — don't rebuild them in a throwaway.
+- Ports: :5173 mine (slot a) — never started this session (pure Node checks);
+  no other lane's port touched.
+- Worktree: ~/Dev/retrogames-forge-zork-deepvoice re-detached at origin/main by
+  forge-merge (branches deleted post-merge); node_modules symlinks to the main
+  checkout — never rm the target. Main checkout detached at origin/main.
+- STATE.md committed to main via docs PR (a game merged this session, #5031);
+  also parked slot-scoped via statepark.
