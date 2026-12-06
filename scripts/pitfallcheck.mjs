@@ -429,12 +429,6 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // from state — and the shelf-wide legs below prove the variety is real,
     // deterministic, and always fair enough to cross.
     const W = (n) => page.evaluate((w) => { window.__game.reset(0); return window.__pitfallTest.warpScreen(w) }, n)
-    const stepRight = (k, extra = {}) => page.evaluate(({ k, extra }) => {
-        const g = window.__game
-        let s = g.state()
-        for (let i = 0; i < k && s.screen === 3 && s.pstate !== 'dead'; i++) { g.step({ right: true, ...extra }); s = g.state() }
-        return s
-    }, { k, extra })
     const stepIdle = (k) => page.evaluate((k) => {
         const g = window.__game
         for (let i = 0; i < k; i++) g.step({})
@@ -472,10 +466,18 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     await stepIdle(60)
     r.check('the cycle wraps: croc0 back at 25 after 205 ticks', (await S()).crocPhases[0] === 25)
 
+    // #4995 — river-agnostic walk-in: step right until the water takes him.
+    // The tuned screen 3 is a narrow pool, so a hardcoded tick count would
+    // strand this check on the bank; walk until the state changes instead.
     await W(3)
-    const enter = await stepRight(63)
+    const enter = await page.evaluate(() => {
+        const g = window.__game
+        let s = g.state(), n = 0
+        while (n < 150 && s.screen === 3 && s.lives === 3 && s.pstate !== 'swim' && s.pstate !== 'ride') { g.step({ right: true }); s = g.state(); n++ }
+        return { ...s, n }
+    })
     r.check('walking into the river puts you in water, not the cave',
-        ['swim', 'ride'].includes(enter.pstate) && enter.room === 'croc_pit' && enter.lives === 3, `pstate=${enter.pstate}`)
+        ['swim', 'ride'].includes(enter.pstate) && enter.room === 'croc_pit' && enter.lives === 3, `pstate=${enter.pstate} ticks=${enter.n}`)
 
     // swim back out onto the near bank: walk in, and the moment the water
     // takes him stroke west — the near bank releases a swimmer unharmed.
@@ -499,9 +501,16 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             `pstate=${out.pstate} x=${out.x} swam=${out.swam}`)
     }
 
-    // ride: board and sit — surfaced backs hold until the sink takes them
+    // ride: board and sit — surfaced backs hold until the sink takes them.
+    // #4995 — adaptive too: walk until a surfaced back takes the rider (the
+    // tuned chain moved screen 3's crocs; a fixed tick count lands anywhere).
     await W(3)
-    await stepRight(75)
+    await page.evaluate(() => {
+        const g = window.__game
+        let s = g.state(), n = 0
+        while (n < 150 && s.screen === 3 && s.lives === 3 && !s.riding) { g.step({ right: true }); s = g.state(); n++ }
+        return s
+    })
     const ride = await S()
     r.check('a surfaced croc carries its rider (ride state holds)',
         ride.riding && ride.lives === 3 && ride.x === geo.crocXs[0], `riding=${ride.riding} x=${ride.x}`)
@@ -579,6 +588,27 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             if (row.xs.length >= 3 && new Set(row.variants).size < 2) idBad = idBad || `flat@${row.i}`
         }
         r.check('#4927 the gang reads as individuals: scale follows width, gangs >= 3 rotate silhouettes', !idBad, idBad || '')
+    }
+
+    // #4995 item 2 — the hand-tuned first-river chain: the LFSR's first four
+    // scene-4 bytes (screens 3, 10, 18, 21) stop hashing and carry a designed
+    // crescendo — one lesson per crossing. The exact values pin the override
+    // is live (the hash gives all four different shapes); the escalation pin
+    // proves the cadence itself. Every OTHER screen keeps the hash law.
+    {
+        const want = [[3, 160, 2, false], [10, 240, 4, false], [18, 280, 5, true], [21, 320, 7, true]]
+        const rows = []
+        for (const [i] of want) {
+            await W(i)
+            const s = await S()
+            rows.push({ i, width: s.pool.width, count: s.crocXs.length, deep: s.pool.deep })
+        }
+        r.check('the first four crossings are hand-tuned: 160/2, 240/4, 280/5 deep, 320/7 deep',
+            rows.every((row, k) => row.width === want[k][1] && row.count === want[k][2] && row.deep === want[k][3]),
+            JSON.stringify(rows))
+        r.check('the chain escalates: width and gang grow with every crossing',
+            rows.every((row, k) => k === 0 || (row.width > rows[k - 1].width && row.count > rows[k - 1].count)),
+            JSON.stringify(rows))
     }
 
     // #4927 — weight and escape: boarding squashes the back (and decays), and
@@ -677,29 +707,33 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check(`#4943 the depth tier is the width tier — deep iff >= 280px, across ${shelf.length} screens`,
             depthLaw && deepN > 0 && shallowN > 0, `deep=${deepN} shallow=${shallowN}`)
 
-        // open-water drown: both backs pinned sinking (never a mount, never a
-        // fatal — the verdict cannot rule here), enter screen 3's 320px deep
-        // and watch the timer alone take the life, one second after the swim.
-        const drown = await page.evaluate(() => {
+        // #4995 — the deep tier lives on a screen the shelf names, not a
+        // hardcoded one: the tuned chain moved screen 3 off the deep tier, so
+        // these legs take the first deep row the sweep found.
+        const deepRow = shelf.find(row => row.deep)
+
+        // open-water drown: every back pinned sinking (never a mount, never a
+        // fatal — the verdict cannot rule here), enter a DEEP pool and watch
+        // the timer alone take the life, one second after the swim.
+        const drown = await page.evaluate(({ i }) => {
             const g = window.__game, T = window.__pitfallTest
             g.reset(0)
-            T.warpScreen(3)
+            T.warpScreen(i)
             let s = g.state()
             const deepPool = !!(s.pool && s.pool.deep)
             let swamAt = -1, deadAt = -1, sinkMax = 0
-            for (let i = 0; i < 400; i++) {
-                T.setCrocPhase(0, 120) // sinking forever: no mount, no fatal — open water
-                T.setCrocPhase(1, 120)
+            for (let n = 0; n < 400; n++) {
+                for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 120) // sinking forever: no mount, no fatal — open water
                 g.step({ right: true })
                 s = g.state()
-                if (swamAt < 0 && s.pstate === 'swim') swamAt = i
+                if (swamAt < 0 && s.pstate === 'swim') swamAt = n
                 if (s.pstate === 'swim') sinkMax = Math.max(sinkMax, s.sinkT)
-                if (deadAt < 0 && (s.lives === 2 || s.pstate === 'dead')) { deadAt = i; break }
+                if (deadAt < 0 && (s.lives === 2 || s.pstate === 'dead')) { deadAt = n; break }
             }
             // the life is paid when the death anim finishes — step it home.
-            for (let i = 0; i < 150 && s.lives === 3; i++) { g.step({}); s = g.state() }
+            for (let n = 0; n < 150 && s.lives === 3; n++) { g.step({}); s = g.state() }
             return { deepPool, swamAt, deadAt, sinkMax, lives: s.lives }
-        })
+        }, { i: deepRow.i })
         r.check('#4943 deep water drowns a swimmer no back can reach — one second, then the river takes him',
             drown.deepPool && drown.swamAt >= 0 && drown.deadAt - drown.swamAt >= 55 && drown.deadAt - drown.swamAt <= 65 &&
             drown.sinkMax >= 55 && drown.sinkMax <= 60 && drown.lives === 2,
@@ -709,21 +743,22 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         // pinned sinking so only the timer rules), stroke west onto the near
         // bank alive with the count cleared, step back in — the sink starts
         // again from zero, not from where it left off.
-        const retreat = await page.evaluate(() => {
+        const retreat = await page.evaluate(({ i }) => {
             const g = window.__game, T = window.__pitfallTest
             g.reset(0)
-            T.warpScreen(3)
+            T.warpScreen(i)
             let s = g.state()
+            const pinSinking = () => { for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 120) }
             let sankTo = 0
-            for (let i = 0; i < 200 && s.pstate !== 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state() }
-            for (let i = 0; i < 20 && s.pstate === 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state(); sankTo = Math.max(sankTo, s.sinkT) }
+            for (let n = 0; n < 200 && s.pstate !== 'swim'; n++) { pinSinking(); g.step({ right: true }); s = g.state() }
+            for (let n = 0; n < 20 && s.pstate === 'swim'; n++) { pinSinking(); g.step({ right: true }); s = g.state(); sankTo = Math.max(sankTo, s.sinkT) }
             let outAt = -1
-            for (let i = 0; i < 80 && s.pstate === 'swim'; i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ left: true }); s = g.state(); if (s.pstate === 'run' || s.pstate === 'idle') { outAt = i; break } }
+            for (let n = 0; n < 80 && s.pstate === 'swim'; n++) { pinSinking(); g.step({ left: true }); s = g.state(); if (s.pstate === 'run' || s.pstate === 'idle') { outAt = n; break } }
             const cleared = s.sinkT === 0 && s.lives === 3
             let re = -1
-            for (let i = 0; i < 120 && !(re >= 0); i++) { T.setCrocPhase(0, 120); T.setCrocPhase(1, 120); g.step({ right: true }); s = g.state(); if (s.pstate === 'swim') re = s.sinkT }
+            for (let n = 0; n < 120 && !(re >= 0); n++) { pinSinking(); g.step({ right: true }); s = g.state(); if (s.pstate === 'swim') re = s.sinkT }
             return { sankTo, outAt, cleared, re, lives: s.lives }
-        })
+        }, { i: deepRow.i })
         r.check('#4943 the bank holds a retreater alive and the next plunge counts fresh',
             retreat.sankTo >= 15 && retreat.outAt >= 0 && retreat.cleared && retreat.re >= 0 && retreat.re <= 2 && retreat.lives === 3,
             JSON.stringify(retreat))
@@ -760,25 +795,25 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         // plants at the death tick is frozen across the flash and still fresh
         // at the landing, west handhold surfaced. The mutant (reset off) makes
         // the drop read the stale sinking phases.
-        const land = await page.evaluate(() => {
+        const land = await page.evaluate(({ i }) => {
             const g = window.__game, T = window.__pitfallTest
             g.reset(0)
-            T.warpScreen(3)
+            T.warpScreen(i)
             let s = g.state()
             const left = s.pool.left
             let deadSeen = false
-            for (let i = 0; i < 400; i++) {
-                T.setCrocPhase(0, 120); T.setCrocPhase(1, 120) // drown in open water
+            for (let n = 0; n < 400; n++) {
+                for (let k = 0; k < s.crocXs.length; k++) T.setCrocPhase(k, 120) // drown in open water: sinking backs only
                 g.step({ right: true }); s = g.state()
                 if (s.pstate === 'dead') { deadSeen = true; break }
             }
             let drop = null
-            for (let i = 0; i < 150 && !drop; i++) {
+            for (let n = 0; n < 150 && !drop; n++) {
                 g.step({}); s = g.state()
                 if (s.pstate === 'jump') drop = { x: s.x, y: s.y, phases: s.crocPhases.slice() }
             }
             return { deadSeen, left, drop }
-        })
+        }, { i: deepRow.i })
         const spawnStag = land.drop ? land.drop.phases.map((_, k) => Math.round((k * 180) / land.drop.phases.length) % 180) : null
         r.check('#4951 respawn lands upstream on the bank — the drop sits >=160px west of the pool line',
             land.deadSeen && !!land.drop && land.drop.x === 80 && land.left - land.drop.x >= 160,

@@ -688,7 +688,25 @@ const PitfallGame = () => {
         // 28px bank margin, so a narrow stream never strands its banks behind
         // an unavoidable wall of thrashing backs. Phases stay on the #4915
         // 180-tick surfacing clock, staggered i·(180/count).
+        // #4995 item 2 — the hand-tuned first-river chain. The LFSR's first
+        // four scene-4 bytes (screens 3, 10, 18, 21 — the crossings every
+        // runner meets first) stop hashing and carry a designed crescendo,
+        // one lesson per crossing: 160/2 is the easy rhythm; 240/4 is that
+        // rhythm under pressure; 280/5 is the first DEEP river, where the big
+        // slow backs teach the #4943 tier; 320/7 is the gauntlet — the widest
+        // water and the full gang. The tuned values sit inside the #4921
+        // family (width step 40, count coupled to width, deep ≥ 280, staggered
+        // phases), so every fairness pin holds screen for screen — and every
+        // OTHER screen keeps the hash law untouched.
+        const RIVER_CHAIN = {
+            3: { width: 160, count: 2 },
+            10: { width: 240, count: 4 },
+            18: { width: 280, count: 5 },
+            21: { width: 320, count: 7 },
+        }
+
         const crocLayout = (index) => {
+            const tuned = RIVER_CHAIN[index]
             let h = (index * 2654435761 + 1013904223) >>> 0
             const rand = () => {
                 h ^= h << 13; h >>>= 0
@@ -696,9 +714,9 @@ const PitfallGame = () => {
                 h ^= h << 5; h >>>= 0
                 return h / 4294967296
             }
-            const width = 160 + Math.floor(rand() * 5) * 40 // 160–320 px
+            const width = tuned ? tuned.width : 160 + Math.floor(rand() * 5) * 40 // 160–320 px
             const maxCount = 1 + Math.floor((width - 56) / 40) // step ≥ 40px
-            const count = 1 + Math.floor(rand() * Math.min(7, maxCount))
+            const count = tuned ? Math.min(tuned.count, 7, maxCount) : 1 + Math.floor(rand() * Math.min(7, maxCount))
             const left = 400 - width / 2
             const right = 400 + width / 2
             // #4943 — the depth tier: big rivers run deep. Player math says every

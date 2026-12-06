@@ -48,6 +48,15 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   26px reach zones, so the verdict is taken over ALL backs in reach
   (`river.js pickMount`, shared by the swim block, the air-catch and the
   harness): mount the nearest surfaced back, drown only when none is up.
+- The hand-tuned first chain (#4995 item 2): the LFSR's first four scene-4
+  bytes — screens 3, 10, 18, 21, the crossings every runner meets first —
+  stop hashing and carry a designed crescendo, one lesson per crossing:
+  160/2 is the easy rhythm; 240/4 is that rhythm under pressure; 280/5 is
+  the first DEEP river, where the big slow backs teach the #4943 tier;
+  320/7 is the gauntlet — the widest water and the full gang. The tuned
+  values sit inside the #4921 family (width step 40, counts coupled to
+  width, deep ≥ 280, staggered phases), so every fairness pin holds screen
+  for screen — and every OTHER screen keeps the hash law untouched.
 - The deep tier (#4943): rivers ≥ 280px — the big-back class — run DEEP,
   and the water does not carry you. Swimming a deep pool with no mount in
   reach sinks over one second (SINK_TICKS = 60: the pose slides below the
