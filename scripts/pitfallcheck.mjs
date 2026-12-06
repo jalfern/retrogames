@@ -1272,6 +1272,9 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const deep = width >= DEEP_WIDTH',
             'const deep = width >= 0'],
+        // #4995 — the anchor names BOTH reset sites (killPlayer's plant and the
+        // landing's re-plant, #4983); the driver mutates every occurrence, so
+        // the drop reads the stale phases and the #4951 pin goes red.
         ['#4951 the sink that kills you is still there at the drop: no spawn-stagger reset on death',
             GAME_FILE,
             "if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }",
@@ -1308,7 +1311,11 @@ if (process.argv.includes('--mutate')) {
     let caught = 0
     for (const [name, file, from, to] of mutants) {
         if (!originals[file].includes(from)) { console.log(`FAIL mutant anchor: ${name}`); continue }
-        plant(file, originals[file].replace(from, to))
+        // Every occurrence, not just the first: an anchor can name a law that
+        // lives at more than one site (#4995 — the stagger reset sits at both
+        // the kill and the landing; replace() mutated only the kill site and
+        // the landing's re-plant masked it, so the mutant survived a dead law).
+        plant(file, originals[file].split(from).join(to))
         try {
             const child = spawnSync(process.execPath, [new URL(import.meta.url).pathname], { encoding: 'utf8' })
             const died = child.status !== 0
