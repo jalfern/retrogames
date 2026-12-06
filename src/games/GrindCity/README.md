@@ -7199,7 +7199,8 @@ them on the msg toast. Game code (cabinet) only, zero sim change.
   drive SAMPLES the callout through each leg instead of waiting on it after.
 - **Honest gaps left**: Crooked and Stall get their Node laws but no browser leg
   (Crooked needs the fakie coping line, Stall a crouch+A at the lip — both proven on
-  the wire in grindcheck, unproven on the page); and the attract bot still pays its
-  rail words without shouting them… or does it — the bot's own line latches plaza
-  rails, so per #5018 its teaching attract now shouts BOARDSLIDE! where it pays it
-  (a banked re-ride and the replay stay silent, like every family word before).
+  the wire in grindcheck, unproven on the page); and the attract bot still pays no
+  rail words at all — its loops ride flats and shout their flips (KICKFLIP!/DOUBLE
+  KICKFLIP!), and an ~80 s drive watch counted ZERO grind ticks, so the teaching
+  attract shows what the bot actually pays and it does not yet ride rails
+  (slice 122's waypoint-steer gap, unchanged and re-confirmed the honest way).
