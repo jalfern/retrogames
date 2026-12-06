@@ -13,6 +13,8 @@
 // push, servo recovers, reactions reach the base) incl. the knock-recovery
 // assertion (#1570 tail: 0.3 N·s both ways + 1.0 N·s hammer must come home),
 // and base reaction (fixed-base strain, mobile-base slide/tip, determinism).
+// Gate 19 (#5142 prop-side juice): the rumble/clunk conditions fire in real
+// wins and the sound wiring + harness-visible counters ship in the game.
 
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -521,4 +523,46 @@ function armDrop(sim) {
 }
 
 console.log(failures === 0 ? 'robokitcheck: OK' : `robokitcheck: ${failures} FAILED`)
+// 19. Prop-side juice (#5142, README gap 2): the noise conditions are reached
+//     in real wins — the drawer slides faster than the rumble threshold and
+//     both props latch closed (rising edges of drawer.closed()/cabinet.closed())
+//     — and the game ships the wiring: speed-pitched rumble, distinct drawer/
+//     door clunks, and harness-visible fire counters that reset clears.
+//     Invisible work is undone work (gate-13 law); mutants: rip out a clunk
+//     call or the propFx exposure and this goes red.
+{
+    const problems = []
+    const game = readFileSync(join(ROOT, 'src', 'games', 'RobotLab', 'index.jsx'), 'utf8')
+    if (!/propFx = \{ rumble: 0, drawerClunk: 0, doorClunk: 0 \}/.test(game)) problems.push('propFx fire counters missing')
+    if (!/propFx: \(\) =>/.test(game)) problems.push('propFx not exposed via __robotTest')
+    if (!/propFx\.rumble = 0; propFx\.drawerClunk = 0; propFx\.doorClunk = 0/.test(game)) problems.push('reset does not clear propFx')
+    if (!/playNoise\(0\.045, vol\)/.test(game)) problems.push('drawer slide rumble not wired')
+    if (!/playTone\(70, 0\.12, 'sine', 0\.28\)/.test(game)) problems.push('drawer latch clunk thud not wired')
+    if (!/playTone\(940, 0\.06, 'square', 0\.05/.test(game)) problems.push('door latch spring ping not wired')
+    let bestHold = 0, drawerEdges = 0, doorEdges = 0
+    for (const seed of [1, 5, 9]) {
+        const sim = createRobotSim(seed)
+        const ap = createAutopilot(sim)
+        let prevZ = sim.state().drawerZ
+        let hold = 0
+        let prev = { drawer: sim.drawer.closed(), door: sim.cabinet.closed() }
+        for (let i = 0; i < WIN_TICKS; i++) {
+            const s = sim.step({ pad: ap() })
+            // spin-up law (matches the game): 0.08 m/s held past 6 ticks — the
+            // spawn drop onto the rails settles at ≤0.077 and must stay silent
+            if (Math.abs(s.drawerZ - prevZ) * 60 > 0.08) { hold++; bestHold = Math.max(bestHold, hold) } else hold = 0
+            const now = { drawer: sim.drawer.closed(), door: sim.cabinet.closed() }
+            if (prev.drawer === false && now.drawer) drawerEdges++
+            if (prev.door === false && now.door) doorEdges++
+            prevZ = s.drawerZ
+            prev = now
+            if (s.done) break
+        }
+    }
+    if (bestHold <= 6) problems.push(`no sustained drawer slide (longest >0.08 m/s hold ${bestHold} ticks, needs >6)`)
+    if (drawerEdges < 1) problems.push('drawer.closed() never rising-edge')
+    if (doorEdges < 1) problems.push('cabinet.closed() never rising-edge')
+    check('prop-side juice (#5142): rumble/clunk conditions reached in wins + wiring ships', problems.length === 0, problems.join('; '))
+}
+
 process.exit(failures === 0 ? 0 : 1)

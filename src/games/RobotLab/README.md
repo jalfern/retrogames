@@ -89,6 +89,25 @@ physics the USD layer holds (mass/friction/collider) + provenance.
   max win 2647 ticks. Mutants proven: prox-reaction removal reddens 5 gates;
   HUD strain-text removal reddens gate 13.
 
+## Prop-side juice (#5142)
+The bench props now sound like objects (README gap 2): while the drawer is
+under servo drive a speed-pitched rumble rides the slide — noise blips every
+3rd tick (read as continuous friction), volume `min(0.10, 0.02 + v·0.28)` and
+hum pitch `52 + v·90` Hz both track the rail speed so a yank and a gentle
+pull sound different. The noise obeys a spin-up law: 0.08 m/s held past 6
+ticks — the drawer's spawn drop onto its rails settles at ≤0.077 m/s decaying
+(silent), every real servo pull holds 17+ ticks (measured seeds 1..17).
+Latching is an edge, not a level: each prop gets its own timbre at the moment
+`drawer.closed()` / `cabinet.closed()` rise — the drawer
+a heavy muffled thud (70 Hz sine + noise grind + 220 Hz latch tick), the
+door a springier knock + metallic ping (160 Hz triangle + delayed 940 Hz
+square + short noise) so neither ever reads like the arm's grip click. Fire
+counters (`rumble / drawerClunk / doorClunk`) ride `window.__robotTest.propFx`
+(DEV) and reset clears them; robokitcheck gate 19 proves the conditions are
+reached in autopilot wins (slide speed + both closed edges, seeds 1/5/9) and
+the wiring ships. All synthesized, behind the play-phase gate like the other
+stage-4a juice — nothing fires before the AudioContext unlock.
+
 ## Win condition
 Two tasks, all six subgoals: drawerOpen · crateIn · drawerClosed ·
 doorOpen · canIn · doorClosed (score 50/100/50/50/100/50 = 400).
@@ -102,7 +121,7 @@ The drawer **refuses to close** when the crate sits on the rail track
   point-while-holding = carry and drop there.
 
 ## Verify commands
-- `npm run robokitcheck` — eighteen gates, all green: determinism (seed+pads =
+- `npm run robokitcheck` — nineteen gates, all green: determinism (seed+pads =
   identical hashes across processes), analytic servo round-trip (worst |Δ|
   ≤ 50 mm; the near-column dead zone is documented, not hidden), empty-grip
   refusal, stand-clear mechanism (Rail blockFn freezes a slide into an
@@ -177,8 +196,10 @@ The drawer **refuses to close** when the crate sits on the rail track
 1. SimReady mesh pulls: USD→GLB conversion + exact USD-side friction/mass
    transcription is the manual step (outside CI); until pulled, records are
    published-spec estimates and the game renders its own meshes.
-2. Modem-level juice: drawer rumble, latch clunks on the prop side (the arm
-   side landed in stage 4a: sparks/dust/whine/click/shake).
+2. ~~Modem-level juice: drawer rumble, latch clunks on the prop side (the arm
+   side landed in stage 4a: sparks/dust/whine/click/shake).~~ **CLOSED by #5142**:
+   the drawer rumbles under servo drive (pitch/volume track slide speed) and
+   each prop latches with its own clunk — see "Prop-side juice" below.
 3. Hammer-tier wedges (post-#1570-tail residual): the classic basin-flip is
    closed — the kit keeps TRUE hinge twist inside the joint box, and the
    documented 0.3 N·s knock (both directions) returns home every seed
