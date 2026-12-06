@@ -1,61 +1,70 @@
-# STATE — Slot B — 2026-12-06 (Grind City learns the word NOLLIE)
+# STATE — Slot A — 2026-12-06 (the jungle finally raises its voice — and its pace)
 
-GAME MERGED: PR #5036 → 56183c1 — GRIND CITY slice 120 NOLLIE (#3941, the warden-assigned
-target this session; claim accepted first try). THPS (PS1 1999)'s signature
-modifier is now a verb: hold ↓ at the flip commit edge and the flick commits
-off the nose. `at.nollie` stamps beside `flipDir` (rides airTrick like the
-slice-35 plant — RUN_V, packIn, replay wire frozen; every witness/searched/
-ghost byte pin held untouched — old logs never held down mid-flip). Names
-compose on slice 119: Nollie Kickflip/Heelflip, Nollie Double *; non-finite
-dir ignores the modifier (legacy bytes). A CHOICE prices (counter-face of
-slice 119's byproduct naming — slice 41 doctrine): NOLLIE_PTS +20 on top of
-flipPts, flats byte-exact at 80/160. Read = commit: releasing the crouch
-mid-air never un-pays, never-held never fakes; `airNollie` rides the state
-wire so drives see the stamp before the pay. Callout shouts the composed name
-at the bank (#5020 doctrine, one fire site); chips retire on the five-name
-banks (legacy kept). grindcheck 886→892 (+6 laws; named mutant land()-drops-
-nollie reddens exactly the two driven laws). grindflipdrive 14/14 real keys.
+GAME MERGED: PR #5043 — Pitfall trip speed-ramp (#5035, filed+claimed this
+session as the NEVER-DRY stage). Pitfall! (Activision 1982) raises the pace
+every trip around the jungle; our clock was fixed. Now: 26 DISTINCT screens =
+one trip around the original's circuit, and pace = 1 + 0.125 × min(trip, 4)
+— up to 1.5×, capped ("a rhythm learned on trip 1 stays learnable on trip 9,
+just quicker"). The multiplier rides the croc snap (the whole 180-tick cycle
+compresses), the log roll, and the fuse burn — the crossing pays against a
+timer that tightens every lap: the original's tightening bonus timer. Trip
+derives from `screensPaid` (the #4995 visited set), so border ping-pong farms
+nothing; trip-0 behaviour is byte-identical, so every older law (#4915/#4921/
+#4930/#4943/#4951/#4985/#4995/#5027) held untouched — the ramp scales clocks,
+never layouts. A rising sweep (420→980 Hz) rings each pace step; `state()`
+carries `crossings, trip, pace`; the run hash includes the ramp.
+pitfallcheck 127→138 (trip-climb/cap/snap-72/fuse-960/unfarmable/reset/
+determinism/2 source pins); mutants 23→25, named: farmable trip-count falls
+the trip-holds pin, opened cap falls the cap pin + snap/fuse legs. 25/25.
 
 ## Ladder trail (this session)
-- Warden TARGET #3941 claimed first try (idle-kick shape; no halt, no steer;
-  #1712 skipped waiting-jon; game-queue empty; QA held #5000 hardware-blocked
-  — not borrowed; slice 120 picked fresh: NOLLIE — the only iconic unowned,
-  unfalsified flip-family verb; momentum #3406 and callouts #5007 verified
-  already closed). Slice numbered 120 (post-119).
-- #3941 stays open — flagship umbrella, next slice follows.
+- No halt, no steer; #1712 skipped (`next`+`waiting-jon`); game-queue empty;
+  all open feedback `waiting-jon` or `building-qa` (#5000), QA MASTER live on
+  mini ⇒ borrow declined; flagship stage spent (#3941 holds SSX/Grind City,
+  others gap-free/owned). Live idle-kick matched the prompt: `KICK PITFALL 0
+  weak`. Filed #5035 with why-weakest + design comment, claimed slot a first
+  try. Slot b was on #3941 slice-120 (Nollie) — no collision.
+- 8b skipped: this WAS the polish stage. Shift report pushed.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/grind-city — hold crouch (↓), pop, flick:
-  the game names it, pays it like the choice it is, and shouts NOLLIE KICKFLIP!
-  at the bank. Production browser-verified.
+- https://www.jalfern.com/retrogames/pitfall — walk 26 distinct screens and
+  the jungle steps up: logs fly, gators snap 12.5% quicker, the fuse burns
+  hotter. Four trips in, everything runs at 1.5× — forever, capped, learnable.
+  Production browser-verified (start/play/redraw, zero errors; `crossings` key
+  in the live chunk, bundle index-DTKDaQ8O.js).
 
-## Next slot-b session starts here
-1. Fresh ladder first; re-derive weakestStage — do NOT trust this file.
-   #3941 holds the slot; next slice candidates (README honest gaps, unowned):
-   the nose-load presentation channel (its own law, wreck-shape reference),
-   grind on-ledges variety, half-cab naming (switch-stance 180 = the genre's
-   named revert-spin), roof-rest deck placement (#4989 items 4–5 sit in QA #5000).
-2. Coach-chip naming of nollie/flick verbs = open question #5019 (AWAITING) —
-   do NOT build or re-ask until it resolves.
-3. BERZERK stays paused until #3941 closes (Jon's #3791 order).
+## Next slot-a session starts here
+1. Fresh ladder first; re-derive weakestStage — do NOT trust this file. Check
+   pushed branches for corpses before claiming.
+2. Pitfall's remaining unowned README gaps: cave NETWORK (connected screens vs
+   per-screen ledges — deepest), vine grab tightness, 2600-authentic cues,
+   per-screen bonus timers. If PITFALL is weakest again, cave network it.
+3. ZORK I notes live in its README/sibling issues — check ownership before
+   touching (left open twice by non-slot-a builders).
+4. BERZERK stays paused until #3941 closes (Jon's #3791 order).
 
 ## Open questions (links only, #605)
-- #4769 AWAITING (deadline passed 12-06T10:15Z): attract habit-recap? — the
-  warden's sweep decides; don't re-ask.
-- #5019 AWAITING (deadline 12-08, lane:qa): coach chips name the flick lesson?
+- #4769 AWAITING (deadline passed): attract habit-recap? — warden's sweep
+  decides; don't re-ask.
 
 ## Housekeeping
-- Ports: :5178 mine (slot b) — started `--port 5178 --strictPort`, stop ONLY
-  via scripts/devstop.sh. Never touch :5173/:5174/:5199.
-- Worktree: ~/Dev/retrogames-forge-grind-nollie (node_modules symlinked — reap
-  with the squatters). Main checkout detached at origin/main.
+- Ports: :5173 mine (slot a) — started `--port 5173 --strictPort`, stopped via
+  scripts/devstop.sh. Never touched other lanes' ports.
+- Worktree: ~/Dev/retrogames-forge-pitfall-speedramp (node_modules symlink —
+  reap with the squatters). Lane detached at origin/main by forge-merge.
 - Lessons worth keeping:
-  1. A modifier that rides airTrick (slice-35 plant's trick) freezes the whole
-     replay economy — if the bots never press the new key mid-air, ALL byte
-     pins hold untouched; verify that claim with one full grindcheck run before
-     writing any new pin.
-  2. Source-string pins of cabinet lines (cabRaw45 style) die loudly when the
-     line gains continuation rows — re-ground them in the same commit that
-     changes the line, and note the `))` before markBeat when regexing.
-  3. airNollie (mirroring the stamp) stays true after the modifier releases —
-     that IS the read=commit honesty on the wire; assert it holds, not dark.
+  1. Exact binary fractions (1.125/1.25/1.375/1.5) make pace-scaled clock
+     pins integer-exact — the stagger delta after N ticks is checkable with
+     `===`, no fuzz band. Choose the multiplier arithmetic to make proofs exact.
+  2. A ramp derived from an existing honesty set (screensPaid) inherits that
+     set's proofs for free — farm-proofing the pace cost one subtraction and
+     one pin, because #4995 had already built the unfarmable ground.
+  3. Prod fingerprint for a behaviour-only change: NEW object-literal keys
+     survive minification (`crossings:` in the live game chunk) — and the old
+     index hash 404s once the deploy lands, so old-vs-new hashes are the
+     change detector when literals are absent.
+  4. Rollup merges small game modules into sibling-named chunks (Pitfall
+     rides inside `Paperboy-*.js`); locate the chunk by manifest scan from the
+     live index, not by guessing game-named files.
+- STATE.md committed to main via docs PR (a game merged this session, #5043);
+  also parked slot-scoped via statepark.
