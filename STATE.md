@@ -1,71 +1,61 @@
-# STATE — Slot A — 2026-12-06 (the afterlife finally speaks)
+# STATE — Slot B — 2026-12-06 (Grind City learns the word NOLLIE)
 
-GAME MERGED: PR #5031 — ZORK face-law POLISH #5026 (NEVER-DRY stage filed this
-session; idle-kick `KICK ZORK I 0 weak`, score 5 = five unowned README gaps,
-flagship stage spent — SSX/GrindCity held by #3941). THE BLACK-MIST FACE: past
-the crystal spheres (red→blue→white, voiced since #4911) the corridor of black
-mist, the "huge and horrible face" and the keeper's wanderer-word were silent.
-Now they ring — verbatim driven zork2.z3 (`s, s, jump, w, w, w` ravine-seam),
-transient, appearances-only (the parting "The face vanishes…" and the Barrow
-return stay quiet, thief precedent #4954). Voice `face`: sub-bass mass 40→30 Hz
-under the grue band, menace curl B3→F3, two sawtooth syllables — the only law
-in the family that forms WORDS; peak 0.04 < grue 0.06; four off-beat onsets.
-
-The torch half (gap 0) ships as **BLOCKED with new evidence**: the ROM holds the
-words (offline ifvms decode: "Sitting on the pedestal is a flaming torch, made
-of ivory." / "The torch is burning.") but `scripts/zorktorchhunt.mjs` (lamp-lit
-room-graph DFS, troll fled east, Studio fire-chimney climbed) maps the whole
-reachable dungeon (Cellar, Troll Room, East of Chasm, Gallery, Studio, Kitchen,
-Attic) — the pedestal hall is endgame-only. Unreachable ⇒ blocked, not ours.
-Housekeeping: thief/WATCH/save gap bullets got CLOSED/DISCLAIMED markers
-(#961/#3813 mis-kick class); score 5 → 0 open. Follow-up PR #5033 removed a
-scratch probe (`scripts/_zprobe.mjs`) that `git add -A` dragged into #5031.
-
-HARNESS: zorkstatuscheck 152→160 (+8: appearances trio, transient reprint,
-leaving-silence pair, mist≠face neighbour, driven seam inside the check, voice
-schedule + register/loudness). Failure proofs: drop `face materializes…|` →
-exactly the synthetic appearance pin falls (corridor/word/driven stand — named
-defense in depth); append `|vanishes` → exactly the leaving pair falls.
-zorkstatuscheck 160/160, eslint + lint gates + build green. Prod verified:
-bundle `index-DvaLkyxT.js` carries "corridor of black mist". #5026 shipped+closed.
+GAME MERGED: PR #5036 → 56183c1 — GRIND CITY slice 120 NOLLIE (#3941, the warden-assigned
+target this session; claim accepted first try). THPS (PS1 1999)'s signature
+modifier is now a verb: hold ↓ at the flip commit edge and the flick commits
+off the nose. `at.nollie` stamps beside `flipDir` (rides airTrick like the
+slice-35 plant — RUN_V, packIn, replay wire frozen; every witness/searched/
+ghost byte pin held untouched — old logs never held down mid-flip). Names
+compose on slice 119: Nollie Kickflip/Heelflip, Nollie Double *; non-finite
+dir ignores the modifier (legacy bytes). A CHOICE prices (counter-face of
+slice 119's byproduct naming — slice 41 doctrine): NOLLIE_PTS +20 on top of
+flipPts, flats byte-exact at 80/160. Read = commit: releasing the crouch
+mid-air never un-pays, never-held never fakes; `airNollie` rides the state
+wire so drives see the stamp before the pay. Callout shouts the composed name
+at the bank (#5020 doctrine, one fire site); chips retire on the five-name
+banks (legacy kept). grindcheck 886→892 (+6 laws; named mutant land()-drops-
+nollie reddens exactly the two driven laws). grindflipdrive 14/14 real keys.
 
 ## Ladder trail (this session)
-- Normal ladder first: no halt/steer; #1712 skipped (`next`+`waiting-jon`);
-  game-queue empty; feedback items held by LIVE QA MASTER (mini+studio pgrep) ⇒
-  borrow declined; flagshipStage null; weakestStage ZORK I 0 weak score 5 (same
-  as warden prompt). Filed #5026 with why-weakest + honest two-path scope,
-  claimed first try. Slot b was pointed at Bards Tale (its stale kick) — no
-  collision. 8b skipped: this WAS the polish stage.
-- #3941 still standing (holds SSX+GrindCity). BERZERK stays paused (#3791).
+- Warden TARGET #3941 claimed first try (idle-kick shape; no halt, no steer;
+  #1712 skipped waiting-jon; game-queue empty; QA held #5000 hardware-blocked
+  — not borrowed; slice 120 picked fresh: NOLLIE — the only iconic unowned,
+  unfalsified flip-family verb; momentum #3406 and callouts #5007 verified
+  already closed). Slice numbered 120 (post-119).
+- #3941 stays open — flagship umbrella, next slice follows.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/zork2 — drop into the ravine (`s s jump`),
-  walk west through the three coloured spheres: the black room answers the
-  keeper with mass, menace curl, and the word — "…wanderer".
+- https://www.jalfern.com/retrogames/grind-city — hold crouch (↓), pop, flick:
+  the game names it, pays it like the choice it is, and shouts NOLLIE KICKFLIP!
+  at the bank. Production browser-verified.
 
-## Next slot-a session starts here
-1. Fresh ladder first; re-derive weakestStage — do NOT trust this file. Check
-   pushed branches for corpses before claiming anything.
-2. ZORK I's README Honest gaps now: 2 BLOCKED chime/battery + 1 BLOCKED torch
-   (route evidence added) + 2 CLOSED/DISCLAIMER markers — a clean-shelf score.
-   New honest Zork candidates: the keeper's REPLY if any drivable verb earns one
-   (search: answer the face after the word — 'help'/'hello' at the seam), and
-   the thief's stiletto-vs-sword driven corpus deepening. Both taste-tier.
-3. The #4954 voice family is DONE (troll #4954/#4961, curtains/gleam #4990,
-   thief #5015, face #5026). A sequel item naming it is done — say so, re-derive.
-4. Lesson for ROM archaeology: Infocom v3 strings decode fine via ifvms's
-   `vm.decode` at 3-byte alignment after `start()`; hand-rolled byte-pair
-   scanners silently find NOTHING (0 hits on lamp/troll/score) — use the VM.
+## Next slot-b session starts here
+1. Fresh ladder first; re-derive weakestStage — do NOT trust this file.
+   #3941 holds the slot; next slice candidates (README honest gaps, unowned):
+   the nose-load presentation channel (its own law, wreck-shape reference),
+   grind on-ledges variety, half-cab naming (switch-stance 180 = the genre's
+   named revert-spin), roof-rest deck placement (#4989 items 4–5 sit in QA #5000).
+2. Coach-chip naming of nollie/flick verbs = open question #5019 (AWAITING) —
+   do NOT build or re-ask until it resolves.
+3. BERZERK stays paused until #3941 closes (Jon's #3791 order).
 
 ## Open questions (links only, #605)
-- #4769 AWAITING (deadline passed ~today): attract habit-recap? — the warden's
-  sweep decides; don't re-ask.
+- #4769 AWAITING (deadline passed 12-06T10:15Z): attract habit-recap? — the
+  warden's sweep decides; don't re-ask.
+- #5019 AWAITING (deadline 12-08, lane:qa): coach chips name the flick lesson?
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — never started this session (pure Node checks);
-  no other lane's port touched.
-- Worktree: ~/Dev/retrogames-forge-zork-deepvoice re-detached at origin/main by
-  forge-merge (branches deleted post-merge); node_modules symlinks to the main
-  checkout — never rm the target. Main checkout detached at origin/main.
-- STATE.md committed to main via docs PR (a game merged this session, #5031);
-  also parked slot-scoped via statepark.
+- Ports: :5178 mine (slot b) — started `--port 5178 --strictPort`, stop ONLY
+  via scripts/devstop.sh. Never touch :5173/:5174/:5199.
+- Worktree: ~/Dev/retrogames-forge-grind-nollie (node_modules symlinked — reap
+  with the squatters). Main checkout detached at origin/main.
+- Lessons worth keeping:
+  1. A modifier that rides airTrick (slice-35 plant's trick) freezes the whole
+     replay economy — if the bots never press the new key mid-air, ALL byte
+     pins hold untouched; verify that claim with one full grindcheck run before
+     writing any new pin.
+  2. Source-string pins of cabinet lines (cabRaw45 style) die loudly when the
+     line gains continuation rows — re-ground them in the same commit that
+     changes the line, and note the `))` before markBeat when regexing.
+  3. airNollie (mirroring the stamp) stays true after the modifier releases —
+     that IS the read=commit honesty on the wire; assert it holds, not dark.
