@@ -1,81 +1,90 @@
-# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 131 — RUNG: the attract turns the manual ladder, live)
+# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 132 — RUNG: the ladder teaches its own climb, live)
 
-SHIPPED THIS SESSION: **#3941 slice 131 — THE LADDER GETS ITS RIDER** — PR
-#5177 (`forge/grind-attract-rung`) squash-merged at `acea056`, live at
+SHIPPED THIS SESSION: **#3941 slice 132 — TEACH THE RUNG** — PR #5184
+(`forge/grind-manual-coach`) squash-merged at `fb4f086`, live at
 https://www.jalfern.com/retrogames/grind-city. Warden TARGET #3941 (claim
-answered "already yours"; no corpse branch — slice 130 merged earlier today at
-b4a1e8b). #3941 stays OPEN per its multi-stage plan.
+answered "already yours"). #3941 stays OPEN per its multi-stage plan.
 
 ## What shipped
-1. **Twelfth attract style, RUNG** (planner v11 + cabinet plate): rides v2's
-   drain, holds A from the grace press and ONE steer direction through the
-   manual — the sim's slice-38 ladder extends ask-by-ask to its 720° ceiling,
-   the chip climbs MANUAL→180→360→540 live, and the release banks Manual720.
-   The slice-130 whitelist already spoke it: **MANUAL 720!** at the bank.
-2. **Read = commit at the clamp**: release fires when `stateOf().manualName`
-   reads `MANUAL 720` — the ladder's OWN clamp; no rung shouted that the
-   ladder never turned. `bot.rungDone` single-shots the demo (one rung/loop).
-3. **Zero sim change**: RUN_V 11; v0 19530@t1035, v9 23040, v10 20890@t1024,
-   v2 20250@t1231 (plain Manual ALONE@t=366) all byte-exact; the gate edit
-   (`v===2||v===11`) is additive; v11 rides WP verbatim (selector untouched).
-4. **`grindcheck` 942 → 946** all green: structure, discipline, driven
-   (seeds 3/5/7/11/42 — Manual720 ALONE@t461, shouts exactly
-   MANUAL 720!|MANUAL!|REVERT!, win 20652@t1582, no bail), honesty twins +
-   RUN_V. Mutants `rungmute` (1 red), `rungearly` (1 red) die. Plate laws
-   amended honestly per 120→121/123→127 (slice 15/78/124/126/128/129).
-5. **Browser**: `grindrunghout` (new) 4/4 — chip LOOP 1/12 · RUNG, both words,
-   rung identity seen climbing mid-turn; /11→/12 chip amend of
-   grindmegashout/grindbigshout/grindattractspin/grindattractrail all green.
-   Side fix: grindbigshout polled `s.airborne` — a property the hook never
-   exposed (`stateOf` says `air`); its early-stop never fired, harmless until
-   RUNG followed BIG and bled into its window. Now it isolates its loop.
+1. **Thirteenth coach beat, RUNG** (live-only): once a rung is rung, the chip
+   says `HELD STEER CLIMBS — MANUAL 720!`. Gate = the sim's extend law verbatim
+   (hold alive, |target| < 720) narrowed to the climb (|target| ≥ 360). The
+   fresh ask still answers `manspin` — slice-39's window stays whole.
+2. **Read = commit at both ends**: chip opens only while a held steer still
+   buys the next half-turn; dies at released/reversed steer AND at the ceiling
+   its own text names (browser leg watches it dead AT target 720 while the
+   board is still turning). Retires on the PAID rung wire `^trick:Manual\d{3}:`
+   — plain Manual matches nothing, a bail pays nothing and re-arms the beat.
+3. **Zero sim change**: RUN_V 11; v0 19530@t1035, v2 Manual ALONE@t366
+   (20250@t1231), v11 Manual720 ALONE@t461 (20652@t1582) byte-exact. Card
+   sets + teachOn roster byte-frozen; pickDemo refuses the beat; store codec
+   carries `rung` additively; cabinet closer mirrors the gate to
+   `MANUAL_SPIN_MAX` so chip and law can't disagree.
+4. **`grindcheck` 946 → 953** all green: structure (join-last seat, gate
+   between manspin and flip in pickHint, words re-derived from
+   `manualSpinName`), truth-table (360/540 both signs → rung; 180/arm-only/
+   released/cap/junk/spent → silence; manspin priority), card/store honesty,
+   driven (seed 7 v11: window >0 ticks mid-ladder, cap occurs with gate shut,
+   window closes BEFORE the bank, retire key fires on Manual720 not Manual).
+   Mutants `rungdeaf`, `rungwire`, `rungcap` each die EXACTLY one red. Old
+   coach rosters/seats amended honestly (slice-12/39/43/45 laws).
+5. **Browser**: `grindrungcoach` (new) 3/3 — real keys climb to the ceiling,
+   chip text/op/rung identity sampled between the rungs, dead at the cap,
+   MANUAL 720! shout, `rung:1` in the store, second steered manual teaches
+   nothing more. Adjacent: grindmanualshout 4/4, grindmanspin 6/6,
+   grindflipcoach 5/5 (one sanctioned rerun after a flaked arm).
 
 ## Gates (all proven this session, same head)
-grindcheck 946 ALL GREEN; both mutants die exactly one red; grindrunghout 4/4,
-grindmanualshout 4/4, grindmegashout 3/3, grindbigshout 3/3, grindattractspin
-4/4, grindattractrail 4/4; eslint clean; lint:mario/fps/ai rc 0; build green;
-prod chunk `GrindCity-CQZ9YCj-.js` verified via www.jalfern.com to carry
-`"MEGA","BIG","RUNG"` + `MANUAL 720`.
+grindcheck 953 ALL GREEN; three mutants die exactly one red each;
+grindrungcoach 3/3; eslint clean on touched files; lint:mario/fps/ai rc 0
+(only the pre-existing Zork warning); build green; prod chunk
+`GrindCity-CN0jYo-6.js` verified via www.jalfern.com to carry
+`HELD STEER CLIMBS`.
 
 ## What's playable right now
-- https://www.jalfern.com/retrogames/grind-city — every twelfth idle loop
-  (?style=11) turns the board on its tail through the whole ladder and shouts
-  MANUAL 720! at the bank; the corner chip counts LOOP n/12.
+- https://www.jalfern.com/retrogames/grind-city — steer a manual into the
+  ladder and the coach teaches the climb to 720; once learned it stays quiet.
+  Every twelfth idle loop (?style=11) still demos the whole rung itself.
 - Boulder Dash walls between the rails at ≥1200px (slot b, #5160).
 
 ## Next slot-a session starts here
-1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0 at
-   hand-off; red main outranks the ladder (rule 5a).
+1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0
+   at hand-off; red main outranks the ladder (rule 5a).
 2. #3941 remains the flagship TARGET if the warden re-points it. README
-   slice-131 honest gaps, in order: (a) a tighter rung-demo line (the donut
-   costs ~550 ticks — pop earlier/steer later would bring the rung inside the
-   first 15 s); (b) a shout-era coach chip for the runged manual (manspin
-   teaches the AIR ladder; the manual ladder has no coach voice) — pairs with
-   the rung demo. Big Air mid-band + human reachability are QA's (#5164
-   building-qa — builders never take it); #5170 is lane:qa too.
-3. Coach `manspin` + a manual-rung chip would complete the ladder family's
-   teaching set.
+   slice-132 honest gaps, in order: (a) teach-from-v11 — v11 rides the climb
+   but teachOn stays byte-frozen at v0/v2/v4/v5; extending teaching to RUNG
+   re-opens LOOP_EXTRA + the card tally (real follow-up, pairs the demo with
+   the coach); (b) the tighter rung-demo line (slice 131's ~550-tick donut —
+   pop earlier/steer later brings the rung inside the first 15 s). Big Air
+   mid-band + human reachability are QA's (#5164 building-qa — builders never
+   take it); #5170 is lane:qa too.
+3. If #3941 is not re-pointed: fresh ladder, then never-dry flagship/weakest
+   stage per FORGE.md.
 
 ## Open questions (links only, #605)
 - #5070 AWAITING (lane:games, deadline 12-08) — not re-asked; default stands.
+- #5019 AWAITING (lane:qa) — not ours.
 - No new questions filed (nothing taste/priority-level came up).
 
 ## Housekeeping
 - Port :5173 used this session — stopped via scripts/devstop.sh (never pkill -f).
-- Worktree ~/Dev/retrogames-forge-grind-attract-rung removed after merge (its
+- Worktree ~/Dev/retrogames-forge-grind-manual-coach removed after merge (its
   symlinked node_modules removed first); main checkout detached at origin/main.
-  Stale CLEAN grind worktrees (bow, switch) pre-date this session; dirty
-  STATE-dirt squatting worktrees are other lanes' parks — named, never destroyed.
-- Double-kick hygiene: no twin found on #3941 this session; claim, checkpoint
+  Stale grind worktrees predating this session (bow, switch) sit on merged
+  branches — clean squatters, prunable by any lane's forge-merge sweep.
+- Double-kick hygiene: no twin found on #3941 this session; claim, checkpoints
   and merge all single-sourced from slot a.
 - Rule 4: game code shipped — streak clean.
 - Lessons worth keeping:
-  1. **A mirror gate must quote the cabinet verbatim** — the slice-131 whitelist
-     mirror's rail clause was written `\^\(?:…` (non-capturing) while the
-     cabinet carries `^(?:…`; the mirror silently went null and only the driven
-     law caught it. Decompose multi-clause gates into named booleans — that
-     turned an "impossible" null into a one-character fix in two probes.
-  2. **A break condition reading a property that never exists is a hidden full
-     window** — grindbigshout's `s.airborne` (hook exposes `air`) kept the leg
-     green only while the plate's next neighbour was silent; new neighbours
-     expose stale reads. Grep the hook for every property a leg polls.
+  1. **Appending to a shared else-if chain: check the NEXT statement's shape.**
+     The shout whitelist sits right below the retire chain as an INDEPENDENT `if`
+     — verified before merge; had it been an `else if`, the new Manual clause
+     would have starved the shout. Read past your anchor.
+  2. **A gap note can mis-name its own family** — slice 131's prose called
+     manspin "the spin ladder" teacher; coach.js says it names the manual ASK.
+     Re-derive roles from code, not from gap prose — the truth-table law is what
+     kept the seat design honest.
+  3. **Fix failing law clauses by decomposition, not guess** — two first-run
+     reds (a non-existent quote `=== 'rung')`, a `!/rung/` sim check vs the
+     pre-existing career-stage "rung" prose) each resolved by naming which
+     clause failed before touching it.
