@@ -21,14 +21,19 @@ const calloutIn = () => page.evaluate(() => {
 })
 const chipIn = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
-    return el ? el.textContent : null
+    return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
 })
 
 // ── the MEGA loop speaks its tier, alone — no keys ────────────────────────────
 const page = await openGame(browser, { url: BASE + '?seed=7&style=9', hook: '__grindTest', wait: 500 })
 const errs = []
 page.on('pageerror', (e) => { errs.push(String(e)) })
-const chip = await chipIn()
+let chip = null, style0 = -1
+for (let k = 0; k < 24 && !(chip && chip.op > 0.5 && style0 === 9); k++) {
+    await page.waitForTimeout(500)
+    style0 = await page.evaluate(() => window.__grindTest.state().attractStyle)
+    chip = await chipIn()
+}
 const seq = []
 let last = null
 const end = Date.now() + 60_000
@@ -40,8 +45,9 @@ while (Date.now() < end) {
 }
 const mega = seq.indexOf('MEGA AIR!')
 const rev = seq.indexOf('REVERT!')
-r.check('the corner chip names the tenth rider — LOOP 1/10 · MEGA behind the title (?style=9 origins the rotation on the steer-free slam)',
-    /LOOP 1\/10 · MEGA/.test(chip || ''), `chip=${chip || 'none'}`)
+r.check('the tenth rider rides: ?style=9 origins the rotation on MEGA — the corner chip says LOOP 1/10 · MEGA (#3941 slice 128)',
+    style0 === 9 && !!chip && /LOOP 1\/10 · MEGA/.test(chip.txt || '') && chip.op > 0.5,
+    `style=${style0} chip=${chip ? `"${chip.txt}"@${chip.op}` : 'missing'}`)
 r.check('the tier stands alone live — the steer-free slam plants at the end-wall and the page shouts MEGA AIR! as the landing tick\'s ONLY vocabulary word: no SPIN 360! ever appears (nothing was asked), the silent names (Gap, grab, WallPlant) never reach the callout, and REVERT! speaks only after the tier word burns out at the far-coping Melon landing — zero keys pressed (#3941 slice 128)',
     mega >= 0 && rev > mega && !seq.includes('SPIN 360!') && !seq.includes('MELON!') && !seq.includes('GAP!')
     && !seq.includes('WALL PLANT!') && !seq.includes('INDY!'),

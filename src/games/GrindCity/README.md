@@ -7403,3 +7403,64 @@ beside a trick word, so what the demo really prints is the trick, not the tier);
 Manual family stays on the toast until its exit pays at a callout moment; Gap and
 WallPlant stay quiet by design, and the naming channels are now: air + rail + landing on
 the big callout, manual/gap/plant on the toast.
+
+## The tier stands alone — MEGA AIR! unaccompanied (#3941 slice 128)
+
+**What the player sees.** A tenth attract rider slams the same end-wall the SPIN
+loop slams — but asks for nothing. No steer at takeoff, no hold through the air,
+and the landing shouts **MEGA AIR!** alone: the tier word, unaccompanied, exactly
+as THPS (PS1, 1999) prints it when you land a monster. The loop then REVERT!s at
+the far-coping Melon landing, so the ride speaks both of the original's signature
+callouts, tier first. The corner chip says `LOOP 1/10 · MEGA`; every tenth idle
+loop visits it (?style=9 origins it directly).
+
+**Why nobody shouted it before.** Slice 127 put Revert / Big Air / Mega Air on the
+cabinet tail with the first-paid rule (land()'s payment order IS the priority),
+and the honest note stayed: no bot line lands a tier UNACCOMPANIED. The v8 slam IS
+a mega line (rise pays Mega Air 830 at the plant landing, t=511) — it just asks
+for a spin on the way in, and Spin 360 outranks the tier. The fix is not a naming
+change but a LINE: v9 rides WP_SPIN byte-for-byte and presses the same slam at the
+same gate with NO steer asked. rot stays 0, no spin word exists to compete, and the
+landing tick pays Gap → Mega Air → WallPlant — Gap and WallPlant are off the
+whitelist by design (slice 127), so the TIER is the tick's first vocabulary word.
+
+**Engine notes.** Zero sim change — RUN_V, hashState, packIn/packOut, the witness,
+the searched pins and every stored bank byte-exact; v0 still rides 19530@t1035 and
+v8 keeps its 26895/SPIN 360 cadence. The planner grows three ways, all additive:
+the WP selector and the SPIN pipe-exit advance answer `v === 8 || v === 9`; the
+far-coping pop arm (`i === 7 && x <= -41.5`) answers both slam loops so v9's loop
+closes with the Melon+Revert landing at t=776, behind the tier-word burn; and a new
+v9 block presses A at v8's own plant gate (slope ≥ 0.70, speed ≥ 4.5-line, same
+abandon doctrine) and zeroes steer at the press and through the air — its pT window
+(90 ticks, longer than the ~84-tick plant air) exists only to mute waypoint steer
+over the jump, never to ask for rotation. cool=90 at the press keeps the manual out
+of the landing (slice-119 doctrine). The cabinet's fire site is STILL one.
+
+**Harness notes.** `grindcheck` **930 → 934** (four slice-128 laws: plate/selector
+structure; discipline — the v9 block text carries no `pad.right = true` anywhere and
+the fire-site count holds at one; the driven law — seeds 3/5/7/11/42 plant with
+rot ≡ 0, no Spin word ever paid, the landing tick's ONLY whitelisted word (rebuilt
+from the cabinet's own clauses) is Mega Air, shouts MEGA AIR!@<560 then REVERT!
+after the burn, no bail, win; honesty twins — v0 19530@t1035, v8 spin-first 26895,
+v9 determinism by final hash). Old laws amended honestly, per the 120→121 /
+123→127 precedent: the slice 15 cabinet-wiring law, the slice 78 name-plate law,
+the slice 124 origin/cycle law and the slice 126 rider+selector laws all now read
+the grown plate (STYLE_N 10, `'SPIN', 'MEGA']`, `v === 8 || v === 9`). Mutants
+`megaloopoff` (plant gate pushed out of reach — no plant, no tier) and `megosteal`
+(the takeoff steer restored — Spin 360 outranks the tier again) each die EXACTLY
+the driven law; every other law stands green, both leave the sim untouched.
+New browser leg `npm run grindmegashout` (0 keys): `?seed=7&style=9` origins the
+rotation on MEGA, the chip reads `LOOP 1/10 · MEGA`, and the callout sequence is
+exactly `MEGA AIR! | REVERT!` — SPIN 360! never appears, and MELON!/GAP! stay
+toast. grindrevertshout/grindspinshout/grindrailshout/grindcrookstall unchanged;
+grindattractspin/grindattractrail amend to the /10 chip.
+
+**Honest gaps left.** The middle tier stays unproven live: **Big Air** (rise
+1.30–1.90) has no line that pays it at all — the slam overshoots to Mega and the
+classic airs never reach 1.30, so the BIG AIR! shout rule exists but the page has
+never printed it; an intermediate-amplitude line (a softer pump into the same wall)
+would close it, and is the natural slice 129. MEGA AIR! solo now has a driven law
+and a live witness; whether a human line reaches it is another matter — the plant
+is park doctrine (slice 35), not a THPS reward. The Manual family stays on the
+toast until its exit pays at a callout moment; Gap and WallPlant stay quiet by
+design.
