@@ -45,17 +45,23 @@ const C = {
     coin: '#fcd800',
     coinDark: '#b07800',
     goomba: '#9c5a1c',
+    goombaLight: '#b8742c',
+    goombaShade: '#7a4210',
     goombaFoot: '#5c2e00',
     koopa: '#00a800',
     koopaShell: '#10a010',
     koopaShellDark: '#006000',
     koopaSkin: '#f8d878',
+    koopaSkinShade: '#d8b050',
     shroom: '#e02020',
     shroomSpot: '#ffffff',
     shroomStem: '#f8d8b0',
     marioRed: '#e02020',
+    marioRedDark: '#a01818',
     marioSkin: '#f8b888',
+    marioSkinShade: '#d89060',
     marioBlue: '#3030e0',
+    marioBlueDark: '#1818a0',
     marioShoe: '#6a2800',
     white: '#ffffff',
     black: '#000000',
@@ -747,18 +753,25 @@ const SuperMarioGame = () => {
             ctx.translate(-w / 2, 0)
             const skin = C.marioSkin, red = C.marioRed, blue = C.marioBlue, shoe = C.marioShoe
             if (big) {
-                // hat
+                // hat — crown, brim, and the brim's underside shadow on the brow
                 ctx.fillStyle = red; ctx.fillRect(2, 0, 11, 4); ctx.fillRect(0, 3, 13, 2)
-                // face
+                ctx.fillStyle = C.marioRedDark; ctx.fillRect(0, 4, 13, 1)
+                // face — skin, shade column at the back, eye, sideburn, moustache
                 ctx.fillStyle = skin; ctx.fillRect(2, 5, 9, 5)
+                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(2, 6, 2, 3)
                 ctx.fillStyle = C.black; ctx.fillRect(8, 6, 1, 2) // eye
                 ctx.fillStyle = red; ctx.fillRect(0, 6, 2, 3) // sideburn
-                // shirt/arms
+                ctx.fillStyle = shoe; ctx.fillRect(5, 8, 5, 1) // moustache
+                // shirt — body red, hem and side shadow
                 ctx.fillStyle = red; ctx.fillRect(1, 10, 12, 8)
-                // overalls
+                ctx.fillStyle = C.marioRedDark; ctx.fillRect(1, 16, 12, 2); ctx.fillRect(1, 10, 1, 2); ctx.fillRect(12, 10, 1, 2)
+                // overalls — blue, hem shadow, strap buttons
                 ctx.fillStyle = blue; ctx.fillRect(3, 14, 8, 8); ctx.fillRect(2, 12, 3, 4); ctx.fillRect(9, 12, 3, 4)
-                // arms
+                ctx.fillStyle = C.marioBlueDark; ctx.fillRect(3, 20, 8, 2)
+                ctx.fillStyle = C.coin; ctx.fillRect(3, 12, 1, 1); ctx.fillRect(10, 12, 1, 1)
+                // arms — skin with cuff shade
                 ctx.fillStyle = skin; ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 12, 2, 6)
+                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(0, 16, 2, 2); ctx.fillRect(12, 16, 2, 2)
                 // legs
                 ctx.fillStyle = blue
                 if (jumping) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
@@ -772,13 +785,19 @@ const SuperMarioGame = () => {
                 else if (frame === 2) { ctx.fillRect(0, 23, 6, 3); ctx.fillRect(8, 25, 7, 3) }
                 else { ctx.fillRect(2, 25, 5, 3); ctx.fillRect(7, 25, 5, 3) }
             } else {
-                // small mario
+                // small mario — same shading + face language as the big sprite
                 ctx.fillStyle = red; ctx.fillRect(2, 0, 8, 3); ctx.fillRect(0, 2, 11, 2) // hat
+                ctx.fillStyle = C.marioRedDark; ctx.fillRect(0, 3, 11, 1) // brim shadow
                 ctx.fillStyle = skin; ctx.fillRect(2, 4, 7, 4) // face
+                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(2, 5, 1, 3)
                 ctx.fillStyle = C.black; ctx.fillRect(6, 5, 1, 1) // eye
+                ctx.fillStyle = shoe; ctx.fillRect(4, 6, 4, 1) // moustache
                 ctx.fillStyle = red; ctx.fillRect(1, 8, 9, 4) // shirt
+                ctx.fillStyle = C.marioRedDark; ctx.fillRect(1, 10, 9, 1) // shirt hem shadow
                 ctx.fillStyle = blue; ctx.fillRect(2, 11, 7, 3) // shorts
+                ctx.fillStyle = C.marioBlueDark; ctx.fillRect(2, 13, 7, 1)
                 ctx.fillStyle = skin; ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 9, 1, 3) // arms
+                ctx.fillStyle = C.marioSkinShade; ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1)
                 ctx.fillStyle = shoe
                 if (jumping) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
                 else if (frame === 1) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) }
@@ -792,14 +811,19 @@ const SuperMarioGame = () => {
             const x = px(e.x), y = px(e.y)
             if (e.squash > 0) {
                 ctx.fillStyle = C.goomba; ctx.fillRect(x, y + 10, 14, 6)
+                ctx.fillStyle = C.goombaShade; ctx.fillRect(x, y + 14, 14, 2)
                 return
             }
             const step = Math.floor(e.anim / 8) % 2
             ctx.fillStyle = C.goomba
             ctx.fillRect(x + 1, y, 12, 9)      // head
+            ctx.fillStyle = C.goombaLight; ctx.fillRect(x + 2, y, 10, 1) // crown light
+            ctx.fillStyle = C.goomba
             ctx.fillRect(x, y + 6, 14, 4)      // body
-            // eyes
+            ctx.fillStyle = C.goombaShade; ctx.fillRect(x, y + 8, 14, 2) // underside shade
+            // eyes — whites with an angry brow riding the top row
             ctx.fillStyle = C.white; ctx.fillRect(x + 2, y + 3, 3, 4); ctx.fillRect(x + 9, y + 3, 3, 4)
+            ctx.fillStyle = C.goombaFoot; ctx.fillRect(x + 2, y + 3, 3, 1); ctx.fillRect(x + 9, y + 3, 3, 1)
             ctx.fillStyle = C.black; ctx.fillRect(x + 3, y + 4, 1, 2); ctx.fillRect(x + 10, y + 4, 1, 2)
             // feet
             ctx.fillStyle = C.goombaFoot
@@ -813,6 +837,7 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = C.koopaShell; ctx.fillRect(x + 1, y + 2, 13, 10)
                 ctx.fillStyle = C.koopaShellDark; ctx.fillRect(x + 2, y + 2, 11, 2); ctx.fillRect(x + 1, y + 10, 13, 2)
                 ctx.fillStyle = C.koopaSkin; ctx.fillRect(x + 3, y + 5, 8, 4)
+                ctx.fillStyle = C.koopaSkinShade; ctx.fillRect(x + 3, y + 7, 8, 2) // belly shade
                 ctx.fillStyle = C.koopaShellDark; ctx.fillRect(x + 6, y + 5, 1, 4)
                 return
             }
@@ -821,16 +846,22 @@ const SuperMarioGame = () => {
             ctx.save(); ctx.translate(x + 7, y); ctx.scale(face, 1); ctx.translate(-7, 0)
             // shell
             ctx.fillStyle = C.koopaShell; ctx.fillRect(1, 8, 12, 10)
-            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(2, 8, 10, 2)
+            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(2, 8, 10, 2); ctx.fillRect(1, 16, 12, 2) // top rim + bottom lip
             ctx.fillStyle = C.koopaSkin; ctx.fillRect(4, 11, 6, 4)
+            ctx.fillStyle = C.koopaSkinShade; ctx.fillRect(4, 13, 6, 2) // belly shade
             // head
             ctx.fillStyle = C.koopaSkin; ctx.fillRect(8, 0, 6, 7)
-            ctx.fillStyle = C.black; ctx.fillRect(11, 2, 1, 2) // eye
+            ctx.fillStyle = C.white; ctx.fillRect(10, 2, 2, 2) // eye white
+            ctx.fillStyle = C.black; ctx.fillRect(11, 2, 1, 2) // pupil
+            ctx.fillStyle = C.koopaShellDark; ctx.fillRect(12, 4, 2, 1) // mouth
             ctx.fillStyle = C.koopaShellDark; ctx.fillRect(8, 6, 4, 1)
             // feet
             ctx.fillStyle = C.koopaSkin
-            if (step === 0) { ctx.fillRect(1, 18, 5, 3); ctx.fillRect(8, 18, 5, 3) }
-            else { ctx.fillRect(2, 18, 5, 3); ctx.fillRect(7, 18, 5, 3) }
+            if (step === 0) { ctx.fillRect(1, 18, 5, 2); ctx.fillRect(8, 18, 5, 2) }
+            else { ctx.fillRect(2, 18, 5, 2); ctx.fillRect(7, 18, 5, 2) }
+            ctx.fillStyle = C.koopaSkinShade
+            if (step === 0) { ctx.fillRect(1, 20, 5, 1); ctx.fillRect(8, 20, 5, 1) }
+            else { ctx.fillRect(2, 20, 5, 1); ctx.fillRect(7, 20, 5, 1) }
             ctx.restore()
         }
 
