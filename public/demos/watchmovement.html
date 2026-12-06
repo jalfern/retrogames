@@ -49,6 +49,16 @@
    Angular signs alternate through each mesh; every angle is analytic in t, so
    window.__watchmovementTest.sample(t) can verify the train without waiting.
 
+   The escapement is COUPLED, not scripted (#5103 stage 1): the pallet fork
+   dwells on its banking while the balance swings free, is swept bank-to-bank
+   by the impulse jewel only through the balance's zero-crossing window (~10 ms),
+   and the escape wheel stays locked through the dwell, takes its unlock recoil
+   just before the crossing, then advances exactly one pitch while — and exactly
+   as — the fork travels. The going train inherits the step slip-free (fourth =
+   -escape_step/12 and so on up the chain), so every wheel ticks with a small
+   speed ripple per beat; the synthesized tick fires on the visual relock, not
+   on a parallel beat counter.
+
    Z stack (mainplate top = 0): barrel gear 0.43-1.28, center wheel 1.45,
    third 1.90, fourth 2.35, escape + pallet fork 2.62, balance rim ~3.05,
    hairspring 3.45, barrel bridge 2.75-3.01, train bridge 2.72-2.96,
@@ -933,26 +943,58 @@ const BEATS = 8;                // beats per second (2 per oscillation)
 const PITCH = Math.PI / 20;     // half-tooth unlock per beat (20-tooth escape)
 const BANK = 0.075;             // fork banking, rad
 
+/* coupled-escapement constants (#5103 stage 1): FLIP_S is the fork sweep time
+   centred on each balance zero-crossing; FLIP_WIN the balance-zero window
+   (|balance| <= FLIP_WIN rad) the sweep is confined to; UNLOCK_S the recoil
+   window immediately BEFORE the sweep; RECOIL its size as a fraction of a
+   pitch. The synthesized tick fires on the visual relock: TICK_LAG after the
+   crossing, when the fork has finished its sweep. */
+const FLIP_S = 0.010;           // fork sweep, centred on the crossing (s) — 8-12 ms
+const FLIP_WIN = 0.6;           // balance-zero window, rad (~34 deg at 270 deg / 4 Hz)
+const UNLOCK_S = 0.008;         // unlock recoil window before the sweep (s)
+const RECOIL = 0.10;            // recoil dip, fraction of a pitch
+const TICK_LAG = FLIP_S / 2;    // relock = crossing + FLIP_S/2
+const FLIP_V = FLIP_S * BEATS;  // flip window in beat-phase units
+const UNLOCK_V = UNLOCK_S * BEATS;
+/* banking after crossing m: alternates sign at every zero-crossing */
+function bankOf(m) { return (((m % 2) + 2) % 2) === 0 ? -BANK : BANK; }
+
 function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
 function ease(x) { return x * x * (3 - 2 * x); }
 
 function angles(t) {
   const bal = BAL_AMP * Math.sin(TAU * BAL_HZ * t);
-  const n = Math.floor(t * BEATS), u = t * BEATS - n;
-  /* within a beat: small unlock dip (counter-rotation), eased half-pitch
-     advance in the impulse window, then hold. Net per beat: exactly -PITCH. */
-  const hump = u < 0.15 ? Math.sin(Math.PI * u / 0.15) : 0;
-  const imp = ease(clamp((u - 0.15) / 0.40, 0, 1));
+  const c = t * BEATS;                    // beat phase: integer c = balance zero-crossing
+  const k = Math.round(c), v = c - k;     // v = 0 exactly at crossing k
+  /* the fork sweeps once per beat, centred on the crossing: from the previous
+     banking to this one, eased over the FLIP_S window centred on v = 0.
+     Outside that window it rests hard against a banking pin (>= 92% of the beat). */
+  const p = clamp((v + FLIP_V / 2) / FLIP_V, 0, 1);
+  const bPrev = bankOf(k - 1), bNext = bankOf(k);
+  const fork = bPrev + (bNext - bPrev) * ease(p);
+  /* the wheel is derived FROM the fork travel, never from t: sFork is the
+     fraction of the sweep completed; dip is the recoil hump over the unlock
+     window, which ends exactly where the sweep begins. Net per beat: exactly
+     -PITCH, landing -PITCH*(k+1) at the relock (v = FLIP_V/2) — where the
+     tick is heard. */
+  const sFork = (bPrev - fork) / (bPrev - bNext);
+  const dip = v > -UNLOCK_V - FLIP_V / 2 && v < -FLIP_V / 2
+    ? Math.sin(Math.PI * (v + UNLOCK_V + FLIP_V / 2) / UNLOCK_V) : 0;
+  const escape = -PITCH * k + PITCH * (RECOIL * dip - sFork);
+  /* slip-free train inheritance: every wheel is its own uniform rate plus the
+     escape deviation, so the mesh identities hold exactly (fourth = -escape/12,
+     third = escape/90, center = -escape/720, barrel = escape/4320). */
+  const dev = escape + 720 * W0 * t;
   return {
-    barrel: -W0 / 6 * t,
-    center: W0 * t,
-    third: -8 * W0 * t,
-    fourth: 60 * W0 * t,
-    escape: -PITCH * (n + imp) + PITCH * 0.10 * hump,
+    barrel: -W0 / 6 * t + dev / 4320,
+    center: W0 * t - dev / 720,
+    third: -8 * W0 * t + dev / 90,
+    fourth: 60 * W0 * t - dev / 12,
+    escape,
     crown: W0 / 6 * t,
     balance: bal,
-    fork: -clamp(6 * bal, -BANK, BANK),
-    beatN: n, beatU: u,
+    fork,
+    beatN: Math.floor(c), beatU: c - Math.floor(c),
   };
 }
 const SPIN_ANGLE = { barrel: 'barrel', center: 'center', third: 'third', fourth: 'fourth',
@@ -1065,7 +1107,9 @@ gl.bindVertexArray(null);
 
 /* ============================== audio: the tick ============================
    Two alternating timbres at 8 beats/s, scheduled ahead against the sim
-   clock. Unlocked on the first pointerdown (autoplay law). M mutes.        */
+   clock. The click lands on the visual relock: TICK_LAG after each balance
+   zero-crossing, when the fork has finished its sweep and the wheel slams
+   home. Unlocked on the first pointerdown (autoplay law). M mutes.        */
 let actx = null, master = null, noiseBuf = null, muted = false;
 let anchorSim = 0, anchorAud = 0, nextBeat = 0;
 
@@ -1081,7 +1125,7 @@ function unlockAudio() {
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   anchorSim = simT; anchorAud = actx.currentTime + 0.08;
-  nextBeat = Math.ceil(anchorSim * BEATS);
+  nextBeat = Math.ceil((anchorSim - TICK_LAG) * BEATS);
 }
 function tick(at, tock) {
   const o = actx.createOscillator(), g = actx.createGain();
@@ -1107,7 +1151,7 @@ function scheduleTicks() {
   const now = actx.currentTime;
   let guard = 0;
   while (guard++ < 64) {
-    const at = anchorAud + (nextBeat / BEATS - anchorSim);
+    const at = anchorAud + (nextBeat / BEATS + TICK_LAG - anchorSim);
     if (at > now + 0.15) break;
     if (at >= now - 0.05) tick(at, nextBeat % 2 === 1);
     nextBeat++;
@@ -1120,7 +1164,7 @@ function setMute(v) {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && actx) {
     anchorSim = simT; anchorAud = actx.currentTime + 0.05;
-    nextBeat = Math.ceil(anchorSim * BEATS);
+    nextBeat = Math.ceil((anchorSim - TICK_LAG) * BEATS);
   }
 });
 
@@ -1399,11 +1443,17 @@ window.__watchmovementTest = {
   ready: true,
   /* analytic kinematics at any sim time — the check script verifies ratios here */
   sample: t => angles(t),
+  /* when beat k's tick is heard: the relock, TICK_LAG after the crossing */
+  tickAt: k => k / BEATS + TICK_LAG,
   info: () => ({
     layout: L, phases: PH, mesh: MESH_INFO,
     groups: groups.map(g => g.name),
     tris: totalTris,
     beatHz: BEATS, pitch: PITCH, balAmp: BAL_AMP, balHz: BAL_HZ,
+    escapement: {
+      bank: BANK, flipS: FLIP_S, flipWin: FLIP_WIN,
+      unlockS: UNLOCK_S, recoil: RECOIL, tickLag: TICK_LAG,
+    },
     revPerHour: { barrel: -1 / 6, center: 1, third: -8, fourth: 60, escape: -720 },
     errors: errors.length,
   }),
@@ -1425,7 +1475,7 @@ window.__watchmovementTest = {
 window.DEMO_CREDITS = {
   name: 'WATCH MOVEMENT', accent: '#c22e44',
   builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' },
-  issues: [4955], span: '~1 h', shipped: '2026-12-05',
+  issues: [4955, 5103], span: '~1 h', shipped: '2026-12-05',
   assist: 'guided',
   note: 'a running mechanical wristwatch movement in raw WebGL2: 28,800 vph train, stepped escape wheel, breathing hairspring — orbit, zoom, tap to explode',
 };
