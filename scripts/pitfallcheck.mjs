@@ -35,7 +35,7 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants twenty-eight load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants thirty-two load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
@@ -43,7 +43,8 @@
 // squash; #4951 — the vine/spin laws; #4985 — and the screen fuse's
 // first-visit law; #4995; #5035 — farmable trip counting and the opened
 // pace cap; #5052 — the reopened grab net, the silenced near-miss and the
-// blinded reel);
+// blinded reel; #5062 — the wail, the ping, the glug and the yodel, each
+// deafened in its own event);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -1611,6 +1612,145 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes('player.reachBlip = true // #5052'))
 }
 
+// ------------------------------------------- #5062 the 2600's cues ----
+// The shorthand trio (Tarzan yell, treasure fanfare, Dragnet death) is gone:
+// the jungle speaks the original's onomatopoeia — ping (vine caught), bloop
+// (bonus taken), yodel (into the pit), glug (into the tar), splash (into the
+// water) and one two-part falling wail for every death. Live, each cue fires
+// EXACTLY ONCE for its event (the counters ride the state wire — headless
+// ears count cues, not hertz); in the source, every cue's voice is pinned
+// and the shorthand lines are proven gone.
+{
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const out = []
+        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
+        const S = () => g.state()
+        const wait = (pred, budget, pad = {}) => {
+            for (let t = 0; t < budget; t++) {
+                g.step(typeof pad === 'function' ? pad(t) : pad)
+                const s = S()
+                if (pred(s)) return { done: true, t, s }
+            }
+            return { done: false, t: budget, s: S() }
+        }
+        const fresh = (screen, x) => {
+            g.reset(0); T.warpScreen(screen)
+            if (x !== undefined) T.warpTo(x)
+            return S()
+        }
+
+        // A — the tar's swell takes you: glug, then the wail. Screen 2 is
+        // the tar-and-vine screen the #5052 laws drive; standing at x=350,
+        // the pit expands (phase > 0.5) and killPlayer(100, 0.24) speaks.
+        let tar = null
+        for (let attempt = 0; attempt < 12 && !tar; attempt++) {
+            fresh(2, 350)
+            const w = wait(s => s.pstate === 'dead', 300)
+            if (!w.done) continue
+            const s = w.s
+            tar = { glug: s.cues.glug, wail: s.cues.wail, lives: s.lives, others: s.cues.ping + s.cues.yodel + s.cues.bloop + s.cues.splash }
+        }
+        ok('#5062 the tar takes its man with a glug then one wail (and nothing else)',
+            !!tar && tar.glug === 1 && tar.wail === 1 && tar.others === 0, JSON.stringify(tar))
+
+        // B — the timed bank catch (the #5052 lead window) pings ONCE and
+        // nothing else: the catch is the ping, and the vine is silent air
+        // no more.
+        let caught = null
+        for (let attempt = 0; attempt < 25 && !caught; attempt++) {
+            fresh(2, 296)
+            const w = wait(s => s.pstate === 'idle' && s.tarPhase <= 0.45 &&
+                s.vineAngle > 0.09 && s.vineAngle < 0.39 && s.vineVAngle < 0, 300)
+            if (!w.done) continue
+            g.step({ a: true, right: true })
+            const w2 = wait(s => s.pstate === 'swing', 40, { right: true })
+            if (!w2.done) continue
+            const s = w2.s
+            caught = { ping: s.cues.ping, rest: s.cues.yodel + s.cues.bloop + s.cues.splash + s.cues.wail, paid: s.score - (w.s.score + 100) }
+        }
+        ok('#5062 the catch fires its ping exactly once and nothing else',
+            !!caught && caught.ping === 1 && caught.rest === 0, JSON.stringify(caught))
+
+        // C — the plunge splashes: find a live croc river, walk in between
+        // the backs, and the swim entry speaks once. (Boarding a back is the
+        // ride's own voice, not a splash — those attempts retry.)
+        let plunge = null
+        for (let attempt = 0; attempt < 40 && !plunge; attempt++) {
+            const n = 1 + (attempt % 20)
+            fresh(n)
+            if (S().room !== 'croc_pit') continue
+            const w = wait(s => s.swimming, 260, { right: true })
+            if (!w.done) continue
+            plunge = { splash: w.s.cues.splash, lives: w.s.lives }
+        }
+        ok('#5062 the plunge into the river splashes exactly once',
+            !!plunge && plunge.splash === 1 && plunge.lives === 3, JSON.stringify(plunge))
+
+        // D — the pit yodels the whole way down (the toll, not the death):
+        // find a pit screen, walk into the hole, count the whistle, and the
+        // life stays in your pocket.
+        let yodel = null
+        for (let attempt = 0; attempt < 40 && !yodel; attempt++) {
+            const n = 1 + (attempt % 20)
+            fresh(n)
+            if (S().room !== 'pit') continue
+            const w = wait(s => s.cues.yodel > 0, 260, { right: true })
+            if (!w.done) continue
+            yodel = { yodel: w.s.cues.yodel, lives: w.s.lives, wail: w.s.cues.wail }
+        }
+        ok('#5062 the pitfall yodels once on the drop — a toll, not a death',
+            !!yodel && yodel.yodel === 1 && yodel.lives === 3 && yodel.wail === 0, JSON.stringify(yodel))
+
+        // E — the bonus bloop: the take is one short blip (no fanfare).
+        // Treasure screens are `ground` rooms with an object on them (case 5
+        // of the authentic scene map), so the drive walks the shelf with
+        // hops until a collection actually lands, then counts its voice.
+        let bloop = null
+        for (let n = 1; n <= 60 && !bloop; n++) {
+            fresh(n)
+            const w = wait(s => s.treasures > 0 || s.pstate === 'dead', 260,
+                (t) => ({ right: true, a: t % 18 < 3 }))
+            if (!w.done || w.s.pstate === 'dead') continue
+            bloop = { bloop: w.s.cues.bloop, n, x: w.s.x }
+        }
+        ok('#5062 a taken treasure bloops exactly once — the fanfare is gone',
+            !!bloop && bloop.bloop === 1, JSON.stringify(bloop))
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // The source side: every cue's voice is pinned (a deafened cue can only
+    // hide by EDITING the file — and then this section reddens), and every
+    // shorthand voice is proven gone.
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5062 the catch pings on two rising square blips (988→1319)',
+        src.includes("playTone(988, 0.05, 'square', 0.08)") &&
+        src.includes("playTone(1319, 0.09, 'square', 0.07, 0.07)"))
+    r.check('#5062 the bonus blips down once (880→660, no fanfare)',
+        src.includes("playTone(880, 0.05, 'square', 0.08)") &&
+        src.includes("playTone(660, 0.08, 'square', 0.08, 0.06)"))
+    r.check('#5062 the pitfall is a 0.5s double yodel (880→110 saw + 440→60 tri)',
+        src.includes("playSweep(880, 110, 0.5, 'sawtooth', 0.08)") &&
+        src.includes("playSweep(440, 60, 0.5, 'triangle', 0.05)"))
+    r.check('#5062 the tar glugs three rising blips (300/230/170)',
+        src.includes("playTone(300, 0.07, 'square', 0.10)") &&
+        src.includes("playTone(230, 0.07, 'square', 0.09, 0.09)") &&
+        src.includes("playTone(170, 0.10, 'square', 0.08, 0.18)"))
+    r.check('#5062 the death wails in two falling saw stages, tar delaying it past the glugs',
+        src.includes("playSweep(560, 170, 0.34, 'sawtooth', 0.09, null, delay)") &&
+        src.includes('playSweep(240, 80, 0.32, \'sawtooth\', 0.08, null, delay + 0.3)') &&
+        src.includes('cueWail(wailDelay)') &&
+        src.includes('cueGlug()\n                    killPlayer(100, 0.24)'))
+    r.check('#5062 the shorthand is gone (no Tarzan yell, no Dragnet descent, no pickup fanfare)',
+        !src.includes("playSweep(200, 600, 0.15, 'sawtooth')") &&
+        !src.includes("playTone(440, 0.15, 'square')") &&
+        !src.includes("playTone(262, 0.3, 'square')") &&
+        !src.includes("playTone(523, 0.08, 'square')"))
+    r.check('#5062 the counters ride the wire and restart silent',
+        src.includes('cues: { ...cues }') && src.includes('resetCues()'))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -1733,6 +1873,22 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'vtx - player.x > VINE_LEAD_LO && vtx - player.x < VINE_LEAD_HI',
             'player.x > 250 && player.x < 350'],
+        ['#5062 death goes silent: the wail leaves killPlayer',
+            GAME_FILE,
+            'cueWail(wailDelay)',
+            'cues.wail += 0 // mutant: silent death'],
+        ['#5062 the catch pays nothing: the vine is silent air again',
+            GAME_FILE,
+            'cuePing()',
+            'cues.ping += 0 // mutant: mute the ping'],
+        ['#5062 the swell takes Harry without a word: the tar forgets its glugs',
+            GAME_FILE,
+            'cueGlug()',
+            'cues.glug += 0 // mutant: mute the tar'],
+        ['#5062 the fall stubs its whistle: back to saying nothing on the way down',
+            GAME_FILE,
+            'cueYodel()',
+            'cues.yodel += 0 // mutant: mute the yodel'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

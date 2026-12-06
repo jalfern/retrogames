@@ -209,12 +209,40 @@ rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
   river instead of hardcoding it, plus `ledges, riser` (#4995) so gates
   read the cave map's geometry and live climb instead of walking it.
 
+## Sound (#5062)
+
+The 2600's cues, approximated on `audioController` primitives — one voice per
+event, no assets, and each firing exactly once (the countable proof is the
+law). A silent hazard is a hazard a player can't hear coming:
+
+- **Vine caught** — the bright rising ping: two square blips, 988→1319 Hz.
+- **Bonus taken** — one short falling bloop, 880→660 Hz (the old four-note
+  fanfare was ours, not the original's).
+- **Into a pit** — the 0.5 s double yodel (880→110 saw + 440→60 tri), heard
+  the whole way down. A toll, not a death: no wail rides with it.
+- **Into the tar/quicksand** — three low rising glugs (300/230/170 Hz), then
+  the death wail, `killPlayer(100, 0.24)` delaying the cry past the blips so
+  the original's glug-then-scream order holds.
+- **Into water** — a noise splash, fuller and lower on the deep rivers (#4943
+  depth tier), brighter on the streams.
+- **Death** — one two-part falling wail (560→170 then 240→80 sawtooth),
+  replacing the Dragnet-style descending shorthand. Any death, one wail.
+
+The escape fanfare is deliberately ours: the 1982 original loops forever and
+never rang a prize; ours ends the run, so it earns its own triad.
+
+The `cues` counters ride `simState.cues` (`ping/yodel/glug/bloop/splash/wail`),
+reset by `resetCues()` at every `restartRun`, so a gate drives a hazard and
+reads the voice it owed — headless Chrome can't hear a hertz, but it can count
+a cue that fired. The four new mutants each mute exactly one event (wail, ping,
+glug, yodel) and die on their own law.
+
 ## Verify
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 149 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 28 planted lies, each must die
+npm run pitfallcheck                     # 161 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 32 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -287,7 +315,9 @@ hole-mouth hop retired, and the reel wired to the arc.
   miss reads as a miss. The reel crosses by the same law: bank wait, lead
   take-off, release at the speed crest, flying ~524–560 clear of the tar.
   The late-release spin/stun (#4985) stands untouched.
-- Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
-  the 2600's actual cues.
+- ~~Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
+  the 2600's actual cues.~~ CLOSED by #5062: the jungle now speaks the
+  original's onomatopoeia, one voice per event (synthesized, no assets — see
+  "Sound" below). The escape fanfare stays ours: the original had no win.
 - Lives end the run at 0 with no extra-life screens; the original kept the
   clock honest the same way but tracked bonus timers per screen we ignore.
