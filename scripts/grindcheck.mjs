@@ -7179,6 +7179,100 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 }
 
+// ── THE PLAZA OPENS ON A RAIL (#3941 slice 124) — the demo shows it first ────
+{
+    // THPS (PS1, 1999) attract modes lead with the money shot: the board
+    // snapping onto a rail and its name printing, within seconds, every loop.
+    // Slice 123 gave the rails their voices, but #5112's honesty note recorded
+    // the fresh plaza counting ZERO grind ticks in ~80 s — the RAIL loop sat at
+    // loop 5 of the eight-loop rotation, ~8 min behind a visitor. One decision
+    // at the rotation's ORIGIN: style0 defaults to 4 (RAIL). WP_RAIL is the
+    // classic line PLUS the catch — legs 0–6 are WP's own waypoints (drop-in,
+    // trench gap, K off the lip, letter A, the pipe run), then the seed-invariant
+    // latch (#4080 slice 15), the feeble hold, the slice-123 shout words, letter
+    // E, the win. So the visitor keeps every beat the classic demo showed and
+    // gains a paid, shouted rail inside the first minute; CLASSIC still rides the
+    // rotation (loop 5). The rotation arithmetic itself is byte-identical — the
+    // #3233 variety law and its `variety` mutant hold by construction — and
+    // ?style=n still origins the ladder for every drive that pins a rider.
+    const cabRaw124 = MUT === 'railfirst'
+        ? readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            .replace('styleQ >= 0 && styleQ < STYLE_N ? styleQ : 4', 'styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0')
+        : readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+
+    // Extract the choice, don't trust it: parse the origin default and the name
+    // table out of the cabinet; the first loop a visitor gets must BE the rail
+    // loop by the cabinet's own words, the rotation arithmetic must be untouched,
+    // and the origin must still visit every rider — classic is deferred, not lost.
+    const origin124 = cabRaw124.match(/const style0 = Number\.isInteger\(styleQ\) && styleQ >= 0 && styleQ < STYLE_N \? styleQ : (\d+)/)
+    const names124 = cabRaw124.match(/const STYLE_NAMES = \[([^\]]+)\]/)
+    const firstV = origin124 ? Number.parseInt(origin124[1], 10) : -1
+    const firstWord = names124 ? names124[1].split(',').map((s) => s.trim().replace(/'/g, ''))[firstV] : null
+    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 8
+        ? new Set(Array.from({ length: 8 }, (_, k) => (firstV + 1 + k) % 8)).size
+        : 0
+    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the 8-loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost',
+        !!origin124 && firstV === 4 && firstWord === 'RAIL'
+        && /attractV = \(attractV \+ 1\) % STYLE_N/.test(cabRaw124)
+        && /let attractV = style0/.test(cabRaw124)
+        && /visSquash = 0; attractV = style0; attractLoop = 1/.test(cabRaw124)
+        && /let attractLoop = 1/.test(cabRaw124)
+        && /attractLoop = \(attractLoop % STYLE_N\) \+ 1/.test(cabRaw124)
+        && (cabRaw124.match(/LOOP \$\{attractLoop\}\/\$\{STYLE_N\}/g) || []).length === 2
+        && /STYLE_N = 8/.test(cabRaw124) && cycle124 === 8,
+        `origin=${firstV} name=${firstWord} cycle=${cycle124}`)
+
+    // The honesty law: the loop the visitor gets FIRST really grinds and really
+    // pays a word the cabinet\'s own shout can speak. Drive the loop the cabinet
+    // just picked (firstV, parsed above — not a literal 4) seed-invariantly: the
+    // latch holds ~2 s, the feeble commits, both words ride the wire, the word
+    // set the shout accepts (re-extracted from the SAME read) covers them, the
+    // word still closes and nobody bails. If the origin ever moves again, this
+    // law moves with it — the demo cannot claim a rail the first loop doesn\'t ride.
+    const railRe124 = (() => {
+        const m = cabRaw124.match(/(\/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+        return m ? new RegExp(m[1].slice(1, -1)) : null
+    })()
+    const firstRide124 = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(firstV)
+        let t = 0, grind = 0, bail = false, latchWord = '', commitWord = ''
+        while (t < 4200 && !s.done) {
+            step(s, botPad(stateOf(s), bot))
+            for (const e of s.events.splice(0, s.events.length)) {
+                const w = e.match(/^trick:([^:]+):/)
+                if (w && railRe124 && railRe124.test(w[1])) {
+                    if (!latchWord && (w[1] === '50-50' || w[1] === 'Boardslide')) latchWord = w[1]
+                    if (w[1] === 'Feeble' || w[1] === 'Crooked') commitWord = w[1]
+                }
+            }
+            const st = stateOf(s)
+            if (st.grinding) grind++
+            if (st.phase === 'tumble') bail = true
+            t++
+        }
+        return { grind, bail, won: !!s.won, letters: Object.keys(s.letters).length, latchWord, commitWord }
+    }
+    const rides124 = [3, 5, 7, 11, 42].map(firstRide124)
+    ok('#3941 slice 124 the loop the visitor sees first really rides the rail and really speaks — driven from the cabinet-picked origin, seed-invariant: the latch holds ~2 s and pays its crossing word (50-50/Boardslide), the held-B lip verb commits (Feeble), every paid word passes the cabinet\'s OWN shout regex (extracted from the same read — the demo can only promise words the callout can say), the word closes after the rail and nobody bails',
+        !!railRe124 && rides124.every((r) => r.grind >= 120 && !r.bail && r.won && r.letters === 5
+            && ['50-50', 'Boardslide'].includes(r.latchWord) && r.commitWord === 'Feeble'
+            && railRe124.test(r.latchWord) && railRe124.test(r.commitWord)),
+        JSON.stringify(rides124.map((r) => `${r.grind}t/${r.latchWord}+${r.commitWord}${r.bail ? '!bail' : ''}`).join(' ')))
+
+    // The classic twin: opening on the rail moved the DEMO, not the GAME. v0 is
+    // still the graded witness line — and honest to its #4080 finding: it passes
+    // the rail waypoint without ever latching (its pop gate stays owned by v4).
+    ok('#3941 slice 124 honesty twin: CLASSIC stays grind-free — the origin moved the first loop, not the lines; driven at seed 7, v0 rides its witness shape with ZERO grind ticks, wins, and banks the byte-stable witness score',
+        (() => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const bot = makeBot(0)
+            let t = 0, grind = 0
+            while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), bot)); if (stateOf(s).grinding) grind++; t++ }
+            return grind === 0 && !!s.won && s.score === 19530
+        })())
+}
+
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
 {
