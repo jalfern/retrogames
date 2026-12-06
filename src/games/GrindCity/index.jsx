@@ -2162,7 +2162,20 @@ const GrindCityGame = () => {
                         || fname === 'Halfcab Kickflip' || fname === 'Halfcab Heelflip'
                         || fname === 'Halfcab Double Kickflip' || fname === 'Halfcab Double Heelflip'
                         || fname === 'Halfcab Nollie Kickflip' || fname === 'Halfcab Nollie Heelflip'
-                        || fname === 'Halfcab Nollie Double Kickflip' || fname === 'Halfcab Nollie Double Heelflip') {
+                        || fname === 'Halfcab Nollie Double Kickflip' || fname === 'Halfcab Nollie Double Heelflip'
+                        // #3941 slice 122 — the spin ladder shouts too: THPS prints
+                        // the rotation word for every paid turn (bare for one, then
+                        // numbered — Spin 360 and up), and the shout says the WIRE
+                        // name verbatim. The pattern IS spinName's vocabulary: `Spin`
+                        // at one turn, `Spin ${n*180}` beyond it (sim.js owns both),
+                        // so it can shout nothing the ladder never pays — and a
+                        // non-finite spin never pays at all (abs(NaN) > 0 is false),
+                        // the legacy-pose bytes can't reach this word. Halfcab is its
+                        // own name (slice 121) and never matches; when spin AND flip
+                        // pay the SAME bank the events arrive spin-first, so the
+                        // flick word takes the single shout slot — the composed line
+                        // is spoken by the deeper verb, pinned, not a surprise.
+                        || /^Spin( \d+)?$/.test(fname)) {
                         flickCalloutName = `${fname.toUpperCase()}!`
                         flickCalloutT = 1.1
                     }

@@ -7009,9 +7009,10 @@ the way OUT.
   driven laws; noflipearn/nodflipearn/spinname/flickname still caught.
   Browser `grindcabdrive` 6/6 real keys: SWITCH in, HALFCAB! shouted at the
   bank, HALFCAB KICKFLIP! composed, sub-floor exit quiet, zero page errors.
-- **Honest gaps**: the bare `Halfcab` is now SHOUTED but the rest of the spin
+- **Honest gaps**: ~~the bare `Halfcab` is now SHOUTED but the rest of the spin
   family (Spin/Spin 360) stays silent on the msg channel — that gap belongs to
-  QA (#5037 named the nollie side); naming the exit as a REVERT-flavored word
+  QA (#5037 named the nollie side)~~ **Closed by slice 122** — the spin ladder
+  shouts too (see "The spin gets its shout"); naming the exit as a REVERT-flavored word
   is not needed — a straightening 180 on a transition pays Revert (slice 2)
   AND banks Halfcab beside it, the two verbs stacking exactly like the original
   scores them apart; switch 180s CAUGHT BY A RAIL keep the generic name —
@@ -7091,3 +7092,59 @@ slice 118's honesty, unchanged); the rival never loads its nose (ghost
 silence by doctrine); and the landing itself is byte-exact the flat ollie's
 — "lands tighter" is sold by the level-at-catch profile, not by new landing
 physics the sim never asked for.
+
+## The spin gets its shout — SPIN! / SPIN 360! (#3941 slice 122)
+
+THPS (PS1, 1999) prints the rotation word for every paid turn — bare at one,
+numbered beyond — and the naming family (119 flicks, 120 nollie, 121 halfcab)
+stopped short of it: the sim has paid `Spin`/`Spin 360`/`Spin 540`… since slice
+3, but the callout only ever learned Halfcab. This is the last silent air
+family; game code (cabinet) only, zero sim change.
+
+- **The rule** (`index.jsx`, the SAME paid-callout site as #5007/slice 121):
+  when the paid wire name is a spin-ladder word — `Spin`, or `Spin N` for whole
+  turns past one — the callout shouts it verbatim, uppercased, bang. The
+  pattern `/^Spin( \d+)?$/` IS spinName's vocabulary (sim.js composes both
+  halves), so the shout can say nothing the ladder never pays; grindcheck
+  EXTRACTS the pattern from source and feeds it the sim's own composer
+  (half-turns 1–8 all accepted, every other `TRICK_PTS` name, the flip/halfcab
+  stack, the manual family and adversarial shapes all rejected). A non-finite
+  spin can't reach it either way: `abs(NaN) > 0` is false at both pay chokes,
+  so legacy pose-rig bytes never pay a Spin word the regex would accept the
+  shape of.
+- **The single slot takes the flick word**: land() pays spin before flip
+  (sim.js's own order), so when both commit one bank the events arrive
+  spin-first and KICKFLIP! owns the callout at the pay — the spin still banks
+  its own 40 and stands in the chain apart. Pinned in Node (event order on a
+  driven spin+flip) and in the browser (the callout ends on KICKFLIP!, SPIN!
+  never gets the slot).
+- **The gates are untouched** (#5007/#5020 doctrine, re-pinned): the shout
+  fires only from the paid `trick:` event, on live play AND the bot-led
+  teaching attract, mid-air stays silent (read = commit), replay and banked
+  re-rides stay silent, and the fire-site count is still exactly ONE.
+  Words outside the air-naming family (Revert, Big/Mega Air, Manual) ride the
+  msg toast and NEVER the shout — driven both ways.
+- **Zero sim change**: RUN_V, hashState, packIn/packOut, the witness/searched
+  pins and every stored bank are byte-exact by construction — the sim already
+  spoke these words on the wire; only the cabinet learned them.
+- **Harness**: grindcheck 907→913 (+6 slice-122 laws: the extracted vocabulary
+  (accepts the whole ladder, rejects every other paid word + shapes), the
+  cabinet discipline pin (same tail, same gate, ONE fire site), the ladder
+  words driven on the wire (Spin:40 bare / Spin 360:80, no flip beside them),
+  the spin-first event order on a shared bank, non-finite honesty,
+  determinism). Named mutant `spinquiet` (the pattern → `false`) dies red on
+  exactly the two cabinet laws; the 913-pass rest untouched. Browser
+  `grindspinshout` 6/6 real keys: SPIN! at a spin-only bank (mid-air dark),
+  SPIN 360! off slice 37's proven plant route (grown on the wire, landed
+  clean), KICKFLIP! takes the slot against its spin (and BIG/MEGA AIR!/REVERT!
+  never shout), the manual pays without a word, zero page errors.
+  grindflipdrive 15/15 and grindcabdrive 6/6 untouched — the family words all
+  still ring.
+- **Honest gaps left**: the attract bot never banks a Spin word, so its line
+  never shouts one (slice 3's recorded zero: waypoint steer never commits a
+  spin at the pop — the demo shows what it pays, and it pays flips; naming
+  the lesson is #5019's open taste call); the numbered rung beyond 720 needs
+  plant/transition air (a flat pop's hang can't complete it — slice 37's
+  margin law, not a shout gap); and Manual/Revert/Air tiers keep their
+  msg-toast voices — unifying ALL naming onto one channel would retime the
+  whole HUD and is a bigger polish than one shout.
