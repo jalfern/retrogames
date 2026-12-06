@@ -787,7 +787,6 @@ const PitfallGame = () => {
                 // landing reach included, so a falling player always reaches
                 // the cave floor and a shelf-standing player is never over a
                 // hole (which would re-trigger the fall and its toll).
-                const leftWall = (roomByte & 0x80) === 0
                 const west = sceneBits === 0 ? [100, 250] : [40, 160]
                 const east = sceneBits === 0 ? [560, 700] : [640, 760]
                 push(west[0], west[1] - west[0], h & 1, (h >> 2) & 1 ? 'e' : 'w')
@@ -2633,7 +2632,11 @@ const PitfallGame = () => {
                     // every tick of the plunge, and the water is drawn closing
                     // OVER it — a dark mouth punched in the surface, a thick
                     // light ring, and 3px bubbles that still measure at 640×426.
-                    const bob = deepSink && sinkOff > 0 ? Math.round(Math.sin(gameTime * 0.35) * 2.5) : 0
+                    // #4995 — amplitude sized to read at phone-portrait scale
+                    // (canvas ~0.43): ±5 logical px ≈ ±2 CSS px there, and the
+                    // flail stays under the sink rate's pull (5×0.35 < the
+                    // 26px/60-tick descent plus the ring's steady advance).
+                    const bob = deepSink && sinkOff > 0 ? Math.round(Math.sin(gameTime * 0.35) * 5) : 0
                     if (sinkOff > 0) {
                         ctx.fillStyle = 'rgba(16,42,62,0.5)'
                         ctx.beginPath()
