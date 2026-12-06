@@ -82,7 +82,8 @@ if (MUTI > -1 && !MUT) {
         'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet',
         'bigairlate', 'bigairob',
         'manshutup', 'manualmute',
-        'rungmute', 'rungearly']
+        'rungmute', 'rungearly',
+        'rungdeaf', 'rungwire', 'rungcap']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1229,8 +1230,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly twelve beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue; slice 45 the flip and its double)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip'
+    ok('the coach teaches exactly thirteen beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue; slice 45 the flip and its double; slice 132 the rung climb)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -5954,7 +5955,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 39 the ask has a beat and honest words — manspin joins the roster NINTH, phone-brief, naming the full verb: steer commits, the hold grows it, and 360! is the HUD\'s own answer (slice-38 vocabulary)',
         C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'STEER + HOLD IN A MANUAL — 360!' && h.text.length <= 34)
-        && C39.HINTS.at(-3).id === 'manspin')   // slice 45 grew the tail (flip, dflip) — manspin keeps its ninth seat
+        && C39.HINTS.at(-4).id === 'manspin')   // slice 45 grew the tail (flip, dflip), slice 132 appended rung — manspin keeps its ninth seat in lesson order
 
     ok('#3941 slice 39 gate truth-table — the arm window (steer can still commit) and the hold-alive window under the cap (steer still buys the next half-turn) name manspin; a released steer, the 720 cap, no manual, junk inputs and a spent beat all stay silent',
         C39.pickHint(armed, SPENT) === 'manspin'
@@ -5968,7 +5969,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 39 earned-quiet — the beat retires when the ladder actually grew: eatBeat(manspin) blocks every gate shape, and the store codec carries the key additively (old stores stay honest stores: never demonstrated)',
         (() => {
             const f = C39.eatBeat({ started: 1 }, 'manspin')
-            return f.manspin === 1 && C39.pickHint(armed, { ...SPENT, ...f }) === null && C39.pickHint(live(360), { ...SPENT, ...f }) === null
+            return f.manspin === 1 && C39.pickHint(armed, { ...SPENT, ...f }) === null
+                && C39.pickHint(live(360), { ...SPENT, ...f, rung: 1 }) === null   // rung:1 because slice 132's CLIMB gate now legitimately answers this shape — the manspin beat is dead, and the rung beat (the only other manual-climb voice) is spent here too
                 && C39.validFlags({ v: 1, manspin: 1 }).manspin === 1
                 && JSON.stringify(C39.validFlags({ v: 1, manspin: 'x' })) === '{}'
                 && JSON.stringify(C39.validFlags({ v: 2, manspin: 1 })) === '{}'
@@ -6330,7 +6332,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 43 the glue has a beat and honest words — revert joins the roster TENTH (right after the plant it connects), phone-brief, naming the connective verb the HUD answers; the card still speaks only its seven (#4291)',
         C43.HINTS.some((h) => h.id === 'revert' && h.text === 'PLANT OFF THE WALL — REVERT' && h.text.length <= 34)
-        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip')   // slice 45 grew the tail after the glue; revert keeps its tenth seat
+        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung')   // slice 45 grew the tail after the glue, slice 132 appended rung; revert keeps its tenth seat
 
     ok('#3941 slice 43 gate truth-table — the plant-earned climb (slice-35\'s own numbers: slope ≥ 0.70, speed ≥ 3, rolling) and the plant arc (airPlant) name revert; the first wall still teaches PLANT, and a slow/shallow climb, a plain air, junk flags, the lobby and a spent beat all stay silent',
         C43.pickHint(climb43, SPENT43) === 'revert'
@@ -6601,7 +6603,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 45 the flip has its beats and honest words — flip and dflip join the roster ELEVENTH + TWELFTH, phone-brief, naming the verb and the hold: TAP B IN AIR — FLIP, HOLD B — DOUBLE FLIP',
         C45.HINTS.some((h) => h.id === 'flip' && h.text === 'TAP B IN AIR — FLIP' && h.text.length <= 34)
         && C45.HINTS.some((h) => h.id === 'dflip' && h.text === 'HOLD B — DOUBLE FLIP' && h.text.length <= 34)
-        && C45.HINTS.at(-2).id === 'flip' && C45.HINTS.at(-1).id === 'dflip')
+        && C45.HINTS.at(-3).id === 'flip' && C45.HINTS.at(-2).id === 'dflip')   // slice 132 appended rung — the flip pair keeps its order at the tail
 
     ok('#3941 slice 45 gate truth-table — the un-pressed ask names flip, the live hold names dflip; the asked single (hold dead) stays silent on the double, spent beats never return, and junk on the wire teaches nothing',
         C45.pickHint({ phase: 'play', air: true, flipAsk: true, dflipAsk: false }, { started: 1, pump: 1, ollie: 1 }) === 'flip'
