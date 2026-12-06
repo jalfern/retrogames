@@ -7148,3 +7148,58 @@ family; game code (cabinet) only, zero sim change.
   margin law, not a shout gap); and Manual/Revert/Air tiers keep their
   msg-toast voices — unifying ALL naming onto one channel would retime the
   whole HUD and is a bigger polish than one shout.
+
+## The rail gets its name — BOARDSLIDE! / 50-50! / FEEBLE! (#3941 slice 123)
+
+THPS (PS1, 1999) prints the name of every registered trick — rails included: catch
+a rail and the page says *Boardslide*, hold the lip grab and it says *Feeble*. The
+naming family (119 flicks, 120 nollie, 121 halfcab, 122 spins) stopped at the air;
+the rail family is the last paid family whose words never reached the callout. The
+sim has spoken them on the wire since slices 2/9/35 (`trick:50-50`/`trick:Boardslide`
+at the latch — the angle ternary; `trick:Feeble`/`trick:Crooked` at the held-B
+commit, travel-signed; `trick:Stall` at the coping pop) — the cabinet only ever said
+them on the msg toast. Game code (cabinet) only, zero sim change.
+
+- **The rule** (`index.jsx`, the SAME paid-callout site): a wire name matching the
+  rail ladder — `/^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/` — shouts verbatim,
+  uppercase, bang. grindcheck extracts the pattern from the cabinet AND the five
+  names from the sim's own rail sites (latch ternary, grab ternary, stall literal)
+  and pins the sets equal — five names, no sixth — while every other paid word
+  (spin ladder, flick/halfcab/nollie stack, grabs, manual family, tiers, Gap) and
+  adversarial shapes (caps, plural, dash games) are rejected.
+- **Single slot, rail word wins a shared latch**: tryLatch pays grab → spin → flip →
+  grind, so the freshest verb (the board is sliding NOW) owns the shout — a
+  kickflip into the rail ends on BOARDSLIDE!, KICKFLIP! never gets the slot, and the
+  flick banks its own 80 beside the grind. Same last-event discipline slice 122
+  pinned on concrete, applied to the rail, pinned in Node (event order) and in the
+  browser (the sampler sees only BOARDSLIDE!).
+- **The roof keeps its voice** (#3233): the roof line has its own callout moment, so
+  a rail word paid WHILE RIDING the roof rail is suppressed — an ollie onto the roof
+  coping pays trick:50-50 on the wire yet the page reads ROOF GRIND!, never a trick
+  word. This is why the rail family can join the shout without HUD retiming while
+  Manual/Revert/tiers stay on msg: rail words arrive AT the paid-callout moment
+  (latch/exit), exactly like land's, so the existing single-slot law settles every
+  collision; the msg families pay mid-roll, mid-line, and unifying them remains the
+  bigger polish slice 122 named.
+- **Zero sim change**: RUN_V, hashState, packIn/packOut, the witness/searched pins
+  and every stored bank are byte-exact by construction — the sim already spoke these
+  words; only the cabinet learned them.
+- **Harness**: grindcheck 913→918 (+5 slice-123 laws: both-sides-extracted
+  vocabulary equality + rejections, cabinet discipline incl. the roof guard and the
+  ONE fire-site count, the five words driven on the wire (50-50 parallel, Boardslide
+  cross-line, Feeble forward, Crooked fakie, Stall pop), the grab→spin→flip→grind
+  slot order on a shared latch, determinism). Slice-122's tail-discipline law was
+  amended per the 120→121 precedent: the whitelist tail grew, and slice 123's own
+  laws pin the new tail. Named mutant `railquiet` (pattern → `false`) dies red on
+  exactly the two cabinet laws. Browser `grindrailshout` 7/7 real keys: BOARDSLIDE!
+  at the cross-line latch (mid-air dark — read = commit), 50-50! parallel, FEEBLE!
+  on the held-B release, BOARDSLIDE! owning the slot against its flick (KICKFLIP!
+  never seen; the bank gains both), ROOF GRIND! untouched by the roof's own 50-50
+  word, zero page errors. The shout burns 1.1 s and a rail ride outlasts it — the
+  drive SAMPLES the callout through each leg instead of waiting on it after.
+- **Honest gaps left**: Crooked and Stall get their Node laws but no browser leg
+  (Crooked needs the fakie coping line, Stall a crouch+A at the lip — both proven on
+  the wire in grindcheck, unproven on the page); and the attract bot still pays its
+  rail words without shouting them… or does it — the bot's own line latches plaza
+  rails, so per #5018 its teaching attract now shouts BOARDSLIDE! where it pays it
+  (a banked re-ride and the replay stay silent, like every family word before).

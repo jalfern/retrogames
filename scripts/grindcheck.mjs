@@ -79,7 +79,7 @@ if (MUTI > -1 && !MUT) {
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
         'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
-        'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet']
+        'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -6971,8 +6971,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !spinShoutRe.test('Spin ') && !spinShoutRe.test('SPIN')
         && !spinShoutRe.test('Spin 360x'))
 
-    ok('#3941 slice 122 the cabinet keeps its discipline — the spin rule rides the SAME whitelist tail (right after the Halfcab stack, inside the paid `trick:` gate, live play + bot-led attract only), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking)',
-        /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'\s*\/\/ #3941 slice 122[\s\S]*?\|\| \/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)\) \{/.test(cabRaw122)
+    ok('#3941 slice 122 the cabinet keeps its discipline — the spin rule rides the SAME whitelist tail (right after the Halfcab stack, inside the paid `trick:` gate, live play + bot-led attract only), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking; slice 123 grows the family past this tail and its own laws pin the new tail)',
+        /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'\s*\/\/ #3941 slice 122[\s\S]*?\|\| \/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw122)
         && (cabRaw122.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && cabRaw122.includes('flickCalloutName = `${fname.toUpperCase()}!`')
         && /=== 'play'\s*\|\| \(screenRef\.current === 'attract' && attractMode && lastInputByBot\)/.test(cabRaw122))
@@ -7026,6 +7026,159 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 122 determinism: two identical spin+flip drives bank a byte-equal wire (names, order and points together — the replay and the ghost inherit it by construction)',
         JSON.stringify(spinAir(360, true)) === JSON.stringify(spinAir(360, true)))
 }
+
+// ── THE RAIL GETS ITS NAME (#3941 slice 123) — the ground family speaks ─────
+{
+    // THPS (PS1, 1999) prints the name of every registered trick — rails
+    // included: catch a rail and the page says Boardslide, hold the lip grab
+    // and it says Feeble. The naming family (119 flicks, 120 nollie, 121
+    // halfcab, 122 spins) stopped at the air — the rail family is the last
+    // paid family whose words never reach the callout: tryLatch pays
+    // `trick:50-50`/`trick:Boardslide` (the angle ternary), commitGrindGrab
+    // pays the travel-signed `trick:Feeble`/`trick:Crooked`, the stall exit
+    // pays `trick:Stall` — all five rode past the whitelist silent (say() on
+    // the msg toast only). ONE rule at the SAME fire site: a paid wire name
+    // that is one of the five shouts verbatim. The pattern is the vocabulary
+    // the sim's OWN rail sites compose — grindcheck extracts both sides from
+    // source and pins the sets equal, so the shout can say nothing the rails
+    // never pay and stays silent on no rail word the sim speaks. Single slot,
+    // rail word wins a shared latch: tryLatch pays grab → spin → flip → grind,
+    // so the freshest verb (the board is sliding NOW) owns the slot while the
+    // approach trick banks its own points and stands in the chain apart — the
+    // same last-event discipline slice 122 pinned on concrete, applied to the
+    // rail. The roof is no plaza rail: #3233 gave the roof line its own voice
+    // (ROOF GRIND!), so a rail word paid WHILE RIDING the roof rail is
+    // suppressed and the roof keeps its moment. Zero sim change: RUN_V,
+    // hashState, the witness/searched pins and every stored bank are
+    // byte-exact by construction — the sim already spoke these words.
+    const cabRaw123 = MUT === 'railquiet'
+        ? readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            .replace('/^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)', 'false')
+        : readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+
+    // The vocabulary law, EXTRACTED on BOTH sides: pull the shout's rail
+    // pattern out of the cabinet, pull the five names out of the sim's own
+    // rail sites (the latch ternary, the travel-signed grab ternary, the
+    // stall literal), and pin the sets equal.
+    const railShoutSrc = cabRaw123.match(/(\/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+    const railShoutRe = railShoutSrc ? new RegExp(railShoutSrc[1].slice(1, -1)) : null
+    const simRaw123 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const latch123 = simRaw123.match(/name: ang < 18 \? \(r\.kind === 'coping' \? '([^']+)' : '([^']+)'\) : '([^']+)'/)
+    const grab123 = simRaw123.match(/s\.grind\.grab = s\.grind\.travel > 0 \? '([^']+)' : '([^']+)'/)
+    const stall123 = simRaw123.match(/addTrick\(s, '([^']+)', TRICK_PTS\.Stall/)
+    const railWords = [...new Set([
+        latch123 && latch123[1], latch123 && latch123[2], latch123 && latch123[3],
+        grab123 && grab123[1], grab123 && grab123[2], stall123 && stall123[1],
+    ])]
+
+    ok('#3941 slice 123 the shout speaks the whole rail family and nothing else — the cabinet pattern (extracted from source) accepts every word the sim\'s own rail sites compose (the latch ternary, the travel-signed grab ternary, the stall literal — five names, no sixth), and rejects every other paid word on the board: every other TRICK_PTS name, every GRAB_PTS name, the spin ladder, the flip/halfcab/nollie stack, the manual family, and adversarial shapes (trailing-space, caps, s-plural, dash games)',
+        !!railShoutRe && !!latch123 && !!grab123 && !!stall123
+        && railWords.length === 5
+        && railWords.every((w) => railShoutRe.test(w))
+        && Object.keys(TRICK_PTS).filter((k) => !railWords.includes(k))
+            .every((k) => !railShoutRe.test(k))
+        && Object.keys(GRAB_PTS).every((k) => !railShoutRe.test(k))
+        && Array.from({ length: 8 }, (_, i) => spinName(180 * (i + 1)))
+            .every((n) => !railShoutRe.test(n))
+        && !railShoutRe.test(CAB_SPIN) && !railShoutRe.test(flipName(2, 1, 1, true))
+        && !railShoutRe.test('Halfcab') && !railShoutRe.test(manualSpinName(2))
+        && !railShoutRe.test('Manual') && !railShoutRe.test('Boardslide ')
+        && !railShoutRe.test('boardslide') && !railShoutRe.test('Boardslides')
+        && !railShoutRe.test('50-500') && !railShoutRe.test('50-5') && !railShoutRe.test('50—50')
+        && !railShoutRe.test('FEEBLE') && !railShoutRe.test('Feeblee')
+        && !railShoutRe.test('Stalls') && !railShoutRe.test('STALL')
+        && !railShoutRe.test('Crooked!') && !railShoutRe.test('50-50Boardslide'))
+
+    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking)',
+        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)\) \{/.test(cabRaw123)
+        && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*if \(!onRoof\) \{/.test(cabRaw123)
+        && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
+        && RAILS.some((r) => r.id === 'roof'))
+
+    // Wire drives: the five words where the shout reads them.
+    const mkRail123 = (x, z, hd, seed) => {
+        const s = makeGame(seed || 5, 'run'); s.phase = 'play'
+        s.x = x; s.z = z; s.y = parkHeight(x, z); s.heading = hd; s.speed = 6
+        step(s, { a: true })
+        const ev = s.events.splice(0)
+        let n = 0
+        while (!s.grind && n++ < 160) { step(s, {}); ev.push(...s.events.splice(0)) }
+        if (s.grind) s.grind.drift = 0
+        return { s, ev }
+    }
+    const straight123 = mkRail123(-13, -5.2, Math.atan2(8, 10))
+    const angled123 = mkRail123(-12, -2, 0)
+    const feeble123 = mkRail123(-12, -2, 0)
+    if (feeble123.s.grind) {
+        step(feeble123.s, { b: true }); feeble123.ev.push(...feeble123.s.events.splice(0))
+        let t = 0
+        while (t++ < 30 && feeble123.s.grind && feeble123.s.grind.grab) {
+            step(feeble123.s, { b: true }); feeble123.ev.push(...feeble123.s.events.splice(0))
+        }
+        step(feeble123.s, {}); feeble123.ev.push(...feeble123.s.events.splice(0))
+    }
+    const crooked123 = mkRail123(-24.6, 5, -Math.PI / 2)
+    if (crooked123.s.grind) {
+        step(crooked123.s, { b: true }); crooked123.ev.push(...crooked123.s.events.splice(0))
+        let t = 0
+        while (t++ < 30 && crooked123.s.grind && crooked123.s.grind.grab) {
+            step(crooked123.s, { b: true }); crooked123.ev.push(...crooked123.s.events.splice(0))
+        }
+        step(crooked123.s, {}); crooked123.ev.push(...crooked123.s.events.splice(0))
+    }
+    const stall123g = makeGame(5, 'run'); stall123g.phase = 'play'
+    stall123g.x = -24.6; stall123g.z = 0; stall123g.y = parkHeight(-24.6, 0)
+    stall123g.heading = Math.PI; stall123g.speed = 2
+    step(stall123g, { a: true, down: true })
+    const stallEv = stall123g.events.splice(0)
+    if (stall123g.stall) {
+        stall123g.stall.drift = 0
+        let held = 0
+        while (stall123g.stall && held++ < 60) {
+            step(stall123g, { left: stall123g.stall.bal > 0, right: stall123g.stall.bal < 0 })
+            stallEv.push(...stall123g.events.splice(0))
+        }
+        step(stall123g, { a: false }); stallEv.push(...stall123g.events.splice(0))
+        step(stall123g, { a: true }); stallEv.push(...stall123g.events.splice(0))
+    }
+    const stallWire = stallEv.join(' ')
+
+    ok('#3941 slice 123 the rail words are on the wire where the shout reads them — a parallel approach latches the plaza rail and pays trick:50-50, a cross-line approach pays trick:Boardslide, a held-B commit pays trick:Feeble, a fakie hold on the pipe coping pays trick:Crooked, and the coping stall pops with trick:Stall — five drives, five names, zero bails',
+        straight123.s.grind && straight123.ev.join(' ').includes('trick:50-50:')
+        && angled123.s.grind && angled123.ev.join(' ').includes('trick:Boardslide:')
+        && feeble123.ev.join(' ').includes('trick:Feeble:') && feeble123.s.phase === 'play'
+        && crooked123.ev.join(' ').includes('trick:Crooked:') && crooked123.s.phase === 'play'
+        && stallWire.includes('trick:Stall:') && stall123g.phase === 'play',
+        `${straight123.ev.join(' ')} | ${angled123.ev.join(' ')} | ${stallWire.slice(0, 160)}`)
+
+    ok('#3941 slice 123 the single slot takes the rail word at a shared latch — tryLatch pays grab → spin → flip → grind, so a kickflip into the rail banks its flick BEFORE the grind name and the freshest verb (the board slides NOW) owns the shout; the flick still banks its own points and stands in the chain apart',
+        (() => {
+            const s = makeGame(5, 'run'); s.phase = 'play'
+            s.x = -12; s.z = -2; s.y = parkHeight(-12, -2); s.heading = 0; s.speed = 6
+            step(s, { a: true })
+            const ev = s.events.splice(0)
+            let n = 0
+            while (!s.grind && n++ < 160) {
+                if (s.airTrick) { s.airTrick.flip = 1; s.airTrick.flipDir = 1; s.airTrick.flipRot = Math.max(s.airTrick.flipRot, 300) }
+                step(s, {}); ev.push(...s.events.splice(0))
+            }
+            const wire = ev.join(' ')
+            return s.grind && wire.includes('trick:Kickflip:') && wire.includes('trick:Boardslide:')
+                && wire.indexOf('trick:Kickflip:') < wire.indexOf('trick:Boardslide:')
+                && s.chain.includes('Kickflip') && s.chain.includes('Boardslide')
+        })())
+
+    ok('#3941 slice 123 determinism: two identical rail drives bank a byte-equal wire (names, order and points together — the replay and the ghost inherit it by construction)',
+        (() => {
+            const w = () => {
+                const { s, ev } = mkRail123(-13, -5.2, Math.atan2(8, 10))
+                return { grind: !!s.grind, wire: ev.join(' ') }
+            }
+            return JSON.stringify(w()) === JSON.stringify(w()) && w().grind
+        })())
+}
+
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
 {
