@@ -12,6 +12,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import Lobby from '../../components/Lobby'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
+import { useRotateHint } from '../../components/useRotateHint'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -62,6 +63,11 @@ const saveTier = (t) => { try { localStorage.setItem(TIER_KEY, t) } catch { /* m
 const BlobBattleGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
+    // #5010 (#2187 rule): the rotate card's dismiss button is chrome — the
+    // centered attract column ("TAP CPU · ARROWS PICK THE OPPONENT") landed on
+    // it at phone-portrait and failed the #1099 sweep. Attract copy gets out
+    // of the card's way while the hint is published.
+    const rotHint = useRotateHint()
     const [paused, setPaused] = useState(false)
     const [netUi, setNetUi] = useState(null)
     const [desync, setDesync] = useState(false)
@@ -875,7 +881,7 @@ const BlobBattleGame = () => {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            {screen === 'attract' && !netUi && (
+            {screen === 'attract' && !netUi && !rotHint && (
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-pink-200/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-pink-300">PRESS ANY KEY</p>
