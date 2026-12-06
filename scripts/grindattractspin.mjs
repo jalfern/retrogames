@@ -12,7 +12,8 @@
 // chip says LOOP 1/9 · SPIN (the plate grew 8→9), the board plants the nose
 // and the shout speaks the wire word verbatim. No key is ever pressed — this is
 // what the attract really shows. Then the rotation proves it turns: the loop
-// after SPIN is CLASSIC ((8+1)%9 by the untouched #3233 arithmetic), so the
+// after SPIN is MEGA ((8+1)%10 by the untouched #3233 arithmetic — slice 128
+// grew the plate 9→10; before that the successor was CLASSIC), so the
 // ninth rider is a start line, not a freeze.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -46,8 +47,8 @@ for (let k = 0; k < 24 && !(chip1 && chip1.op > 0.5 && style0 === 8); k++) {
     style0 = s.attractStyle
     chip1 = await chip()
 }
-r.check('the ninth rider rides: ?style=8 origins the rotation on SPIN — the board behind the title is the slam line and the corner chip says LOOP 1/9 · SPIN (#3941 slice 126)',
-    style0 === 8 && !!chip1 && /LOOP 1\/9 · SPIN/.test(chip1.txt || '') && chip1.op > 0.5,
+r.check('the ninth rider rides: ?style=8 origins the rotation on SPIN — the board behind the title is the slam line and the corner chip says LOOP 1/10 · SPIN (#3941 slice 126; slice 128 grew the plate 9→10 with MEGA)',
+    style0 === 8 && !!chip1 && /LOOP 1\/10 · SPIN/.test(chip1.txt || '') && chip1.op > 0.5,
     `style=${style0} chip=${chip1 ? `"${chip1.txt}"@${chip1.op}` : 'missing'}`)
 
 // ── 2) the spin is demonstrated, not promised — sampled through the leg ─────
@@ -69,15 +70,15 @@ r.check('the demo really plants and really shouts SPIN 360! — the nose slam pl
     sawPlant && seen.has('SPIN 360!'),
     `plant=${sawPlant} seen=${[...seen].join('|')}`)
 
-// ── 3) the rotation still turns — SPIN first, CLASSIC next ───────────────────
+// ── 3) the rotation still turns — SPIN first, MEGA next ─────────────────────
 let style2 = style0
 const deadline3 = Date.now() + 60_000
 while (Date.now() < deadline3 && style2 === 8) {
     await page.waitForTimeout(500)
     try { style2 = (await st()).attractStyle } catch { /* card transition */ }
 }
-r.check('originating on SPIN is a start line, not a freeze — the next idle loop rides CLASSIC ((8+1)%9 by the untouched #3233 rotation): the plate grew to nine and every rider still visits',
-    style2 === 0, `style2=${style2}`)
+r.check('originating on SPIN is a start line, not a freeze — the next idle loop rides MEGA ((8+1)%10 by the untouched #3233 rotation): the plate grew to ten by slice 128 and every rider still visits',
+    style2 === 9, `style2=${style2}`)
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)

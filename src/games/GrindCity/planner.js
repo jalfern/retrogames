@@ -212,7 +212,7 @@ function botInner(st, bot) {
         if (bot.seq >= 14 && bot.seq < 28) pad.a = true
         if (bot.seq >= 34) { bot.seq = -1; bot.cool = 40 }
     } else if (((bot.v !== 6 && bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)
-        || (bot.v === 8 && bot.i === 7 && st.x <= -41.5)) && st.speed > 4 && !st.air) {
+        || ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x <= -41.5)) && st.speed > 4 && !st.air) {
         bot.seq = 0
     }
 
@@ -312,12 +312,13 @@ function botInner(st, bot) {
     }
     if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
     // #3941 slice 126 — the SPIN line's pipe-exit advance (its exit leg sits
-    // at index 8; the generic gate above is WP-shaped and never sees it)
-    if (bot.v === 8 && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
+    // at index 8; the generic gate above is WP-shaped and never sees it).
+    // Slice 128: the MEGA loop rides the SAME table, so it shares the advance.
+    if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
-    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 ? WP_SPIN : WP).length) {
-        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 ? WP_SPIN : WP)[bot.i]
+    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
+        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
@@ -389,6 +390,34 @@ function botInner(st, bot) {
         // the wall was never caught at driving speed, abandon the spin and
         // resume the classic run (RIM doctrine: never a stuck bot, never a
         // promised word that was not banked).
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
+    }
+
+    // #3941 slice 128 — the MEGA loop (#3941): the same nose slam, ASKED WITH
+    // NOTHING. Slice 126's SPIN loop pays Spin 360 before the tier, so first-paid
+    // hands its landing to the spin and MEGA AIR! has never stood on the callout
+    // alone. v9 rides WP_SPIN byte-for-byte and presses A at the same gate, but
+    // never steers: no press-in steer, no hold through the air (slice 37's ask
+    // simply isn't made), so rot stays 0, no spin word is banked — and land()
+    // pays Gap → Mega Air → WallPlant → Revert in one tick with the TIER as the
+    // first vocabulary word. The pT window (90 ticks, longer than the ~84-tick
+    // plant air) exists only to mute the waypoint steer while the board is
+    // airborne; on the ground it is dead weight the legs never notice.
+    // cool=90 at the press keeps the manual out of the landing (slice-119
+    // doctrine), and Revert rides the toast behind its own tier word — the
+    // first-paid guard slice 127 added, exercised, not extended.
+    if (bot.v === 9) {
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
+            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.pF = true; bot.pT = 90; bot.cool = 90
+            pad.a = true
+            pad.right = false; pad.left = false   // the press is steer-free — the plant captures nothing
+        } else if (bot.pT > 0) {
+            bot.pT--
+            if (st.air) { pad.right = false; pad.left = false }   // steer-free air: no rotation, no spin word
+        }
+        // stalled short of the plant: same abandon doctrine as v8 — the slam is
+        // the line's only detour; resume the classic run rather than idle.
         if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
     }
     return pad
