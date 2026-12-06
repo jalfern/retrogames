@@ -7698,3 +7698,70 @@ shout-era coach chip for the runged manual (the `manspin` chip teaches the spin
 ladder; the manual ladder has no voice of its own in the coach) remains the
 natural pairing, unbuilt. Human reachability of the ceiling rung and Big Air's
 mid-band stay with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
+
+## Teach the rung — the climb gets its coach chip (#3941 slice 132)
+
+**What the player sees.** Ride a manual and steer into the ladder: the instant
+a rung is rung — the chip has just renamed itself `MANUAL 360` — a thirteenth
+lesson chip lights: **HELD STEER CLIMBS — MANUAL 720!** It stands exactly while
+the held steer still buys the next half-turn, and vanishes the tick the board
+reaches the ceiling the text names, with the callout `MANUAL 720!` following
+when the bank pays. Do it once and the chip never returns.
+
+**Why the family was half-taught.** Slice 39 named the ASK (`manspin`: steer
+commits, the hold grows it, `360!` is the HUD's answer) and retired it on the
+first paid extension. But from there on the rider was on their own: the chip
+renamed live (slice 38), the bank shouted rungs (slice 130), the plate loop
+demonstrated the whole climb (slice 131) — yet no lesson ever said the ladder
+runs to 720. Slice 131's own words left this as the natural pairing; that gap
+is what this chip closes.
+
+**The gate is the law, narrowed.** `rung` mirrors `sim.js`'s extend law verbatim
+(hold alive, |target| < 720) restricted to the CLIMB (|target| ≥ 360 — one rung
+already banked-able): the arm and the first half-turn stay manspin's (seat
+above, slice-39's window stays whole). Read = commit at both ends — the chip
+opens only while the named ask moves the board, closes at the released steer,
+the reversed steer and the ceiling alike (the browser leg watches it die AT the
+cap while the board is still turning), and retires on the paid rung wire
+`trick:Manual\d{3}:` — the plain Manual matches nothing (no rung, nothing
+learned), and a bail pays nothing, so it leaves the beat armed for the next
+climb. Live-only like plant/revert/manspin: the card still speaks its seven,
+no attract loop promises the beat (teachOn's roster is byte-frozen; RUNG v11
+demonstrates on the plate, not in the coach), and the cabinet closer mirrors the
+gate down to the sim's own `MANUAL_SPIN_MAX` so chip and law can't disagree.
+
+**Engine notes.** Zero sim change: RUN_V 11, v0 19530@t1035, v2's plain Manual
+ALONE@t366 (win 20250@t1231), v11's Manual720 ALONE@t461 (win 20652@t1582) all
+byte-exact; the coach is a cabinet eye on wires the shout already reads.
+
+**Harness.** `grindcheck` **946 → 953** laws, all green: *structure* (thirteenth
+seat last — join-last precedent; the gate sits between manspin's and flip's in
+pickHint; the words 720/`MANUAL 720` are the chip's and the shout's own,
+re-derived from `manualSpinName`); *discipline* (truth-table: 360/540 either
+side answer rung while manspin is spent, the fresh ask still answers manspin,
+target 180 / the arm alone / released / cap / junk / spent all silent); *honesty*
+(card byte-frozen, pickDemo refuses it, store codec carries `rung` additively,
+zero sim bytes); *driven* (seed 7 v11: the gate's wire shape stands >0 ticks
+mid-ladder, the cap state occurs with the gate closed, the window closes BEFORE
+the bank, and the retire key fires on Manual720 but not on the plain Manual the
+mound banks later). Mutants `rungdeaf` (gate muted — the truth-table goes red),
+`rungwire` (retire key cut — the cabinet law goes red) and `rungcap` (ceiling
+raised past the sim's — the cap-silence arm goes red) each die with EXACTLY one
+red. Old laws amended honestly per the join-last precedent (slice-12 coach roster,
+slice-39 seat + earned-quiet fixture, slice-43 roster, slice-45 flip-pair seats).
+Browser leg **`npm run grindrungcoach`** 3/3 — real keys climb to the ceiling:
+chip up between the rungs with the live chip naming 360/540, chip dead AT the
+720 target, `MANUAL 720!` shout at the bank, `rung:1` in the store, and a
+second steered manual teaches nothing more. Adjacent legs grindmanualshout 4/4,
+grindmanspin 6/6, grindflipcoach 5/5 (first pass flaked one arm, passed clean
+on the single sanctioned rerun).
+
+**Honest gaps left.** The chip names the CEILING (720) while it stands from 360
+up — a rider who releases at 360 banks `MANUAL 360!` while the lesson named the
+top; the live chip still prints the current rung, so the two-voice split (chip
+= now, chip+shout = paid) absorbs this deliberately. The lesson is live-only:
+v11 demonstrates the climb on the plate but the teaching-loop roster (v0/v2/v4/v5)
+was left byte-frozen — teaching from v11 would re-open LOOP_EXTRA and the card
+tally and is a real follow-up. The tighter rung-demo line (slice 131's ~550-tick
+donut) stays open, and human reachability of the ceiling rung plus Big Air's
+mid-band stay with QA (#5164, lane:qa).
