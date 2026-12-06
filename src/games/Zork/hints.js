@@ -10,3 +10,12 @@ export const HINT_EXAMPLES = {
 
 export const hintLine = (route) =>
   `type commands like ${HINT_EXAMPLES[route] || 'LOOK, N, INVENTORY'} — press ? for controls`
+
+// #4966 item 3 — `help` is a dead end: driven on all three shipped .z3s it
+// answers I don't know the word "help". (and `?` / `h` fare no better). That
+// stays faithful; what was missing is the SITE's own door. When one of these
+// help-ish commands returns to the prompt, the terminal prints this note in
+// the opening hint's italic system style — the player's first question gets
+// an answer on this site even when the story has never heard the word.
+export const HELP_NOTE = 'press ? for controls'
+export const isHelpCommand = (cmd) => /^(help|h|\?)$/.test(String(cmd ?? '').trim())
