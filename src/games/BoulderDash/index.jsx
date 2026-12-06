@@ -378,27 +378,37 @@ const DashGame = () => {
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const t = gs.grid[y * W + x]
-                    if (t === 0) continue
                     const px = x * TS, py = y * TS
-                    if (t === DIRT) {
-                        // #4220 QA: carved-shaft depth — the dirt is stratified
-                        // by depth (banded tones, darker toward the floor) and a
-                        // cliff rim catches a shadow at the bottom of any cell
-                        // sitting over open air, so a pocket reads as relief
-                        // instead of a flat field. Renderer only — the sim, the
-                        // rules and the levels are untouched.
-                        const band = Math.floor(y / 4) % 3
-                        const base = band === 0 ? '#9a5a28' : band === 1 ? '#8d5024' : '#7a4520'
-                        const alt  = band === 0 ? '#7e4522' : band === 1 ? '#754122' : '#683c1d'
-                        ctx.fillStyle = speck(x, y) > 0.5 ? base : alt
-                        ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = '#6d3c18'
-                        ctx.fillRect(px + 2, py + 3, 2, 2); ctx.fillRect(px + 10, py + 9, 3, 2)
-                        const shaftShade = Math.min(0.32, y / H * 0.40)   // darkening into the floor
-                        if (shaftShade > 0.05) {
-                            ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
-                            ctx.fillRect(px, py, TS, TS)
+                    if (t === 0) {
+                        // #5159 art pass: a cave is not a dead void — a faint
+                        // deterministic rock grain keeps dug chambers reading as
+                        // caverns while the dirt/cave contrast stays absolute.
+                        if (speck(x, y) > 0.72) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.10)'
+                            ctx.fillRect(px + ((x * 5 + y * 3) % 10) + 2, py + ((x * 3 + y * 7) % 10) + 2, 2, 2)
                         }
+                        continue
+                    }
+                    if (t === DIRT) {
+                        // #5159 art pass: the original earth is ONE uniform tone
+                        // with a fine dither — the old stratified bands plus a
+                        // random two-tone per cell read as camo noise. Now one
+                        // earth tone, a parity-flipped dither lattice (the tile
+                        // grid reads as discrete blocks, no stripes), a smooth
+                        // depth falloff, and the cliff rim over open air.
+                        // Renderer only — the sim, the rules and the levels are
+                        // untouched.
+                        ctx.fillStyle = '#8d5024'
+                        ctx.fillRect(px, py, TS, TS)
+                        ctx.fillStyle = '#7c4620'
+                        const m = (x + y) & 1
+                        ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
+                        ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+                        ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
+                        ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
+                        const shaftShade = 0.04 + (y / H) * 0.20   // smooth darkening into the floor
+                        ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
+                        ctx.fillRect(px, py, TS, TS)
                         if (y + 1 < H && gs.grid[(y + 1) * W + x] === EMPTY) {
                             ctx.fillStyle = 'rgba(20,9,3,0.50)'   // cliff rim: the floor starts here
                             ctx.fillRect(px, py + TS - 2, TS, 2)
@@ -440,8 +450,16 @@ const DashGame = () => {
                         ctx.fillStyle = '#6f7d8a'; ctx.beginPath(); ctx.arc(px + 8, py + 8, 7, 0, Math.PI * 2); ctx.fill()
                         ctx.fillStyle = '#8a99a6'; ctx.beginPath(); ctx.arc(px + 6, py + 6, 2, 0, Math.PI * 2); ctx.fill()
                     } else if (t === DIAMOND) {
-                        ctx.fillStyle = '#3a5a6a'; ctx.fillRect(px, py, TS, TS)
-                        const g = ctx; g.fillStyle = gs.tick % 20 < 10 ? '#7fe7ff' : '#bff6ff'
+                        // #5159 art pass: a gem sits EMBEDDED in the earth like
+                        // the original — the same soil fill + dither as a dirt
+                        // cell, then the stone. The twinkle phase is per-cell so
+                        // a row shimmers instead of blinking in unison.
+                        ctx.fillStyle = '#8d5024'; ctx.fillRect(px, py, TS, TS)
+                        ctx.fillStyle = '#7c4620'
+                        const m = (x + y) & 1
+                        ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
+                        ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+                        const g = ctx; g.fillStyle = (gs.tick + (x * 7 + y * 13) % 20) < 10 ? '#7fe7ff' : '#bff6ff'
                         g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 13, py + 8); g.lineTo(px + 8, py + 14); g.lineTo(px + 3, py + 8); g.closePath(); g.fill()
                         g.fillStyle = '#ffffff'; g.fillRect(px + 7, py + 6, 2, 2)
                     } else if (t === FIRE) {
@@ -881,18 +899,27 @@ const DashGame = () => {
                     The HUD now starts clear of the chrome cluster (ARCADE ends
                     ≈4.25rem; PAUSE+mute end ≈7.75rem) so no button ever lands
                     on HUD text at any aspect ratio. */}
-                <div className="absolute top-2 flex items-center gap-3 text-amber-50 font-mono text-xs" style={{ left: 'calc(5.5rem + var(--sal, 0px))', right: 'calc(8.25rem + var(--sar, 0px))' }}>
-                    <span id="dash-lvl" ref={setHud('lvl')} className="font-bold tracking-widest text-sm" />
-                    <span className="font-bold tracking-widest text-[10px] opacity-80">TIME</span>
-                    <div className="w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50">
+                {/* #5159: the HUD was one wrapping flex line — at laptop widths
+                    the cave name folded to three lines into the FEEDBACK pill and
+                    the score slid under PAUSE. Now one nowrap dock: every item
+                    shrink-0, the two expendable labels hide below sm, and the
+                    score keeps ml-auto so it never meets the chrome cluster. */}
+                {/* #5159: at >=1200px the shell's SideRails (#4688, 124px woodgrain
+                    boards at z-45) ride over the canvas edge; the 5.5rem inset put
+                    the cave name under the left board. The right inset (8.25rem)
+                    already clears the right one. */}
+                <div className="absolute top-2 left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] flex flex-nowrap items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap" style={{ right: 'calc(8.25rem + var(--sar, 0px))' }}>
+                    <span id="dash-lvl" ref={setHud('lvl')} className="shrink-0 font-bold tracking-widest text-sm" />
+                    <span className="hidden sm:inline shrink-0 font-bold tracking-widest text-[10px] opacity-80">TIME</span>
+                    <div className="w-16 sm:w-28 h-2.5 shrink-0 bg-black/50 rounded overflow-hidden border border-black/50">
                         <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#59e05e,#ffd83d,#e23b3b)', width: '100%' }} />
                     </div>
                     {/* #2875: the bar had no label and no number — a newcomer
                         couldn't tell it was a countdown until it ran out. */}
-                    <span ref={setHud('timeSec')} className="font-bold tabular-nums -ml-1" />
-                    <span>GEMS <span ref={setHud('gems')} className="font-bold text-cyan-300" /></span>
-                    <span ref={setHud('exit')}>EXIT</span>
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                    <span ref={setHud('timeSec')} className="shrink-0 font-bold tabular-nums -ml-1" />
+                    <span className="shrink-0">GEMS <span ref={setHud('gems')} className="font-bold text-cyan-300" /></span>
+                    <span ref={setHud('exit')} className="hidden sm:inline shrink-0">EXIT</span>
+                    <span className="ml-auto shrink-0 text-lg sm:text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
                         <span ref={setHud('score')}>000000</span>
                     </span>
                 </div>
