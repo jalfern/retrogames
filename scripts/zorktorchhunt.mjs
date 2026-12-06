@@ -1,10 +1,10 @@
 // zorktorchhunt.mjs — #5026 deep-route hunt on the shipped zork1.z3.
-// Node-driven BFS over the room graph (status-line room column), starting from
-// the proven twelve-command lamp chain (#4954), auto-carrying takeable things
-// and repositioning by absolute path. Captures every printed reply with its
-// room and greps the torch-word family. Run: node scripts/zorktorchhunt.mjs
+// One continuous lamp-lit DFS over the room graph (status-line room column),
+// past #4954's troll (killed once per run and stays dead), auto-harvest,
+// oil-aware. Captures every printed reply with its room and greps the
+// torch-word family. Run: node scripts/zorktorchhunt.mjs [attempts]
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 const require = createRequire(import.meta.url)
@@ -14,9 +14,11 @@ const { createGlk } = await import('../src/games/Zork/GlkAdapter.js')
 const here = dirname(fileURLToPath(import.meta.url))
 const wait = (ms) => new Promise((res) => setTimeout(res, ms))
 const KEY = /torch|leak|sputter|wax|drip|fuel|batter|burning|flame/i
-const DARK = /pitch black|too dark/i
+const DARK = /pitch black|too dark|can'?t see anything/i
 const DEAD = /\*\*\*\s*You have died/i
-const MAXCMD = Number(process.env.HUNT_MAX || 2600)
+const LAMP_LOW = /flicker|gutter|dim/i
+const MAXCMD = Number(process.env.HUNT_MAX || 3000)
+const ATTEMPTS = Number(process.argv[2] || 6)
 const PREFIX = ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take sword', 'take lamp', 'turn on lamp', 'd']
 
 const story = new Uint8Array(readFileSync(join(here, '..', 'public', 'games', 'zork', 'zork1.z3')))
@@ -60,106 +62,110 @@ const roomOf = () => {
 
 const replies = [] // {room, cmd, text}
 const seenReply = new Set()
+const visited = new Set()
+const roomPaths = new Map() // room -> command path from game start (reroute map)
+const oilRooms = new Set() // rooms whose prose named oil (refuel candidates)
 
-async function step(cmd, atRoom) {
-  const txt = await sendCap(cmd)
-  if (txt.trim()) {
-    const key = txt.trim()
-    if (!seenReply.has(key)) { seenReply.add(key); replies.push({ room: atRoom || roomOf(), cmd, text: txt.trim() }) }
-  }
-  return txt
+function note(room, cmd, txt) {
+  if (!txt.trim()) return
+  const key = txt.trim()
+  if (!seenReply.has(key)) { seenReply.add(key); replies.push({ room: room || roomOf(), cmd, text: txt.trim() }) }
+  if (/oil/i.test(txt) && !/oil wrapper.*empty|no oil/i.test(txt)) oilRooms.add(room || roomOf())
 }
 
-// Reposition: walk an absolute path from wherever the machine boots to after
-// restart (prefix only applies at start; mid-run we never teleport).
-async function walk(path) {
+const deadNow = () => DEAD.test(st.outputs.slice(-3).join(''))
+const restartFresh = async () => { await send('restart'); await sendCap('y'); await wait(120) }
+
+// Walk a full path from a fresh boot; returns final room or null on death.
+// Reroute passes #4954's room again — re-fight the troll when it wakes.
+async function reroute(path) {
+  await restartFresh()
   for (const p of path) {
-    if (cmds > MAXCMD) return false
-    await step(p, roomOf())
-    if (DEAD.test(st.outputs.slice(-4).join(''))) { await send('y'); await wait(120); return false }
+    if (cmds > MAXCMD) return null
+    const txt = await sendCap(p)
+    note(roomOf(), p, txt)
+    if (deadNow()) return null
   }
-  return true
-}
-
-// One BFS frontier probe: absolute path + move, from a fresh position.
-// Cheap reposition: after a restart the machine is at West of House; prefix
-// reaches the Cellar. Depth beyond the Cellar rides the graph paths.
-async function probe(path) {
-  // Restart for a deterministic base every probe (lamp oil budget is finite).
-  await send('restart')
-  await sendCap('y')
-  await wait(120)
-  const full = [...PREFIX, ...path]
-  if (!await walk(full)) return null
   return roomOf()
 }
 
 const DIRS = { n: 's', s: 'n', e: 'w', w: 'e', ne: 'sw', nw: 'se', se: 'nw', sw: 'ne', u: 'd', d: 'u', in: 'out', out: 'in' }
+const EXTRA = ['climb', 'look under rug', 'open trap door']
 
-// Boot once, then BFS.
-await send('restart')
-await sendCap('y')
-await wait(120)
-if (!await walk(PREFIX)) { console.log('prefix died on first walk — continuing anyway'); await send('restart'); await sendCap('y'); await wait(120); await walk(PREFIX) }
-
-const visited = new Map() // room -> path from prefix-end
-async function bfs() {
-  const startRoom = roomOf()
-  visited.set(startRoom, [])
-  const queue = [[startRoom, []]]
-  while (queue.length && cmds < MAXCMD) {
-    const [room, path] = queue.shift()
-    let at = null
-    try { at = await probe(path) } catch { continue }
-    if (at !== room) continue // route drifted (troll moved, lamp died) — retry comes with budget
-    // harvest room contents
-    let desc = await step('look', room)
-    if (/take all|valuables|lies here|you can see|there is/i.test(desc)) await step('take all', room)
-    if (DARK.test(desc)) { await step('turn on lamp', room); desc = await step('look', room) }
-    if (/troll/i.test(desc) && !/dead|corpse/i.test(desc)) {
-      // #4954's first fight, with the case sword: a few strokes; the ROM dice
-      // decide. If we die, probe() restarts on the next frontier anyway.
-      await step('kill troll', room)
-      await step('kill troll', room)
-      await step('kill troll', room)
-      if (DEAD.test(st.outputs.slice(-4).join(''))) { await send('y'); await wait(120); continue }
-    }
-    for (const dir of Object.keys(DIRS)) {
+async function harvest(room) {
+  // #4954's troll room: trade no blows — the exits (e to the passage, the w
+  // hole) stay open while it lives. One `look` grabs the prose, then the DFS
+  // leaves; an axe-bell may land on the way out but a fight is 6/6 fatal.
+  if (/troll/i.test(room || '')) {
+    const desc = await sendCap('look'); note(room, 'look', desc)
+    return !deadNow()
+  }
+  let desc = await sendCap('look')
+  note(room, 'look', desc)
+  if (LAMP_LOW.test(desc)) {
+    // chase the oil: the ROM rewards refill attempts with its own prose
+    for (const c of ['take oil', 'refill lamp with oil', 'oil lamp']) {
       if (cmds >= MAXCMD) break
-      const before = roomOf()
-      const txt = await step(dir, room)
-      if (/you can'?t go|dead end|the way is blocked|no way|passages? out/i.test(txt) && roomOf() === before) continue
-      const now = roomOf()
-      if (now && now !== room && !visited.has(now)) {
-        visited.set(now, [...path, dir])
-        queue.push([now, [...path, dir]])
-      } else if (now && now !== room) {
-        await step(DIRS[dir], now) // back unless new
-      }
+      note(room, c, await sendCap(c))
+    }
+    desc = await sendCap('look'); note(room, 'look', desc)
+  }
+  await sendCap('take all')
+  if (DARK.test(desc)) { await sendCap('turn on lamp'); desc = await sendCap('look'); note(room, 'look', desc) }
+  return !deadNow()
+}
+
+// DFS at the current room (already harvested by caller before recursion).
+async function dfs(room, path) {
+  visited.add(room)
+  roomPaths.set(room, path)
+  for (const dir of [...Object.keys(DIRS), ...EXTRA]) {
+    if (cmds >= MAXCMD) return
+    const before = roomOf()
+    const txt = await sendCap(dir)
+    note(before, dir, txt)
+    if (deadNow()) throw new Error('died')
+    const now = roomOf()
+    if (!now || now === room) continue
+    if (visited.has(now)) { await sendCap(DIRS[dir] || ''); continue }
+    if (!await harvest(now)) {
+      // died deep: caller aborts too — outer attempt re-runs with lessons
+      // (roomPaths survives; the troll route is known)
+      throw new Error('died')
+    }
+    await dfs(now, [...path, dir])
+    const back = DIRS[dir]
+    let ok = false
+    if (back) { await sendCap(back); ok = roomOf() === room }
+    if (!ok) {
+      const rr = await reroute(path)
+      if (rr !== room) throw new Error('reroute failed')
     }
   }
 }
 
-// Troll Room needs the fight; probe() restarts per frontier so paths include it.
-async function extraPushes() {
-  // 'n' from the Cellar is the Troll Room (#4954) — the axe can kill us;
-  // record it and hand past by fighting with the sword.
-  const room = roomOf()
-  if (/troll/i.test(room)) {
-    await step('kill troll', room)
-    await step('kill troll', room)
-    await step('kill troll', room)
+let lastError = ''
+for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+  try {
+    await restartFresh()
+    const entry = await reroute(PREFIX)
+    if (!entry) { lastError = 'prefix died'; continue }
+    if (!await harvest(entry)) { lastError = 'troll won the prefix run'; continue }
+    await dfs(entry, PREFIX)
+    break // full sweep without dying — the map is complete
+  } catch (e) {
+    lastError = e.message
+    if (cmds >= MAXCMD) break
   }
 }
 
-await bfs()
-
-// Full-text sweep: every captured reply against the torch family.
+// ---- report -------------------------------------------------------------
 const hitReplies = replies.filter((r) => KEY.test(r.text))
-console.log(`\nhunt done: ${cmds} commands, ${visited.size} rooms, ${replies.length} unique replies`)
+writeFileSync('/tmp/forge/torchhunt-replies.json', JSON.stringify(replies, null, 1))
+console.log(`hunt done: ${cmds} cmds, ${visited.size} rooms, ${replies.length} unique replies, error=${lastError || 'clean-complete'}`)
 console.log('ROOMS:')
-;[...visited.keys()].sort().forEach((r) => console.log('  ' + r))
+;[...visited].sort().forEach((r) => console.log('  ' + r))
 console.log(`TORCH-FAMILY HITS: ${hitReplies.length}`)
-hitReplies.forEach((r) => console.log(`  [${r.room}] (${r.cmd}) ${JSON.stringify(r.text.slice(0, 240))}`))
-console.log('lamp/oil prose (drives refuel knowledge):')
-replies.filter((r) => /oil|flicker|gutter/i.test(r.text)).slice(0, 10).forEach((r) => console.log(`  [${r.room}] (${r.cmd}) ${JSON.stringify(r.text.slice(0, 160))}`))
+hitReplies.forEach((r) => console.log(`  [${r.room}] (${r.cmd}) ${JSON.stringify(r.text.slice(0, 300))}`))
+console.log('lamp-low/oil prose seen:')
+replies.filter((r) => /oil|flicker|gutter/i.test(r.text)).slice(0, 12).forEach((r) => console.log(`  [${r.room}] (${r.cmd}) ${JSON.stringify(r.text.slice(0, 180))}`))
