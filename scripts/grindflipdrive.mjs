@@ -36,12 +36,27 @@ await page.keyboard.up('Space')
 await page.keyboard.down('KeyB')
 await page.waitForFunction(() => window.__grindTest.state().airFlip, null, { timeout: 1200 })
 await page.keyboard.up('KeyB')
+// the ask is silent — read = commit (#5007 item 1): mid-air, before the pay,
+// the callout must NOT speak the name; the press never earns a word.
+await page.waitForTimeout(150)
+const askSilent = await page.evaluate(() => {
+    const el = document.querySelector('[data-q="callout"]')
+    return !el || !(el.textContent === 'KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0)
+})
 let tapGrew = false
 try { await page.waitForFunction(() => window.__grindTest.state().airFlipTurns >= 2, null, { timeout: 900 }); tapGrew = true } catch { /* expected */ }
 await page.waitForFunction(() => !window.__grindTest.state().air, null, { timeout: 4000 })
+// THE NAME — the wire paid trick:Kickflip: at speed 6 (the flipDir stamp,
+// slice 119); the callout must SHOUT it while it burns (#5007 item 1).
+const shouted = await page.waitForFunction(() => {
+    const el = document.querySelector('[data-q="callout"]')
+    return !!el && el.textContent === 'KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
+}, null, { timeout: 1500 }).then(() => true).catch(() => false)
 const tapPhase = (await st()).phase
 r.check('tap flips once — a released B never grows the demand past one turn and the landing stays clean',
     !tapGrew && tapPhase === 'play', `grew=${tapGrew} phase=${tapPhase}`)
+r.check('the paid flick shouts its name — the callout says KICKFLIP! the moment the wire pays it, and the ask stayed silent before the pay (read = commit, never the press)',
+    shouted && askSilent, `shouted=${shouted} askSilent=${askSilent}`)
 
 // ── 2) HOLD — B continuous from the kick: the wire grows 1→2 at the catch,
 //        the HUD says 720! while the air still holds, and the pop is long
@@ -64,6 +79,12 @@ try {
     voiced = true
 } catch { /* recorded below */ }
 await page.waitForFunction(() => !window.__grindTest.state().air || window.__grindTest.state().phase !== 'play', null, { timeout: 4000 })
+// THE DOUBLE'S NAME — the held pop at speed 6 stamps flipDir:1, flipName
+// prefixes Double; the callout shouts it at the pay (#5007 item 1).
+const shoutedD = await page.waitForFunction(() => {
+    const el = document.querySelector('[data-q="callout"]')
+    return !!el && el.textContent === 'DOUBLE KICKFLIP!' && parseFloat(el.style.opacity || '0') > 0
+}, null, { timeout: 1500 }).then(() => true).catch(() => false)
 await page.keyboard.up('KeyB')
 // the chain banks on its clock (chainClean + ~0.6 s), not at touchdown —
 // wait for the money to reach the wire before judging.
@@ -78,6 +99,7 @@ r.check('hold asks — the demand grows 1→2 mid-air and the HUD says 720! whil
 r.check('the double lands — same flat pop rides clean (phase play) and banks its money on the wire',
     landed.phase === 'play' && banked && landed.score > before.score + 100,
     `phase=${landed.phase} score=${before.score}->${landed.score} banked=${banked}`)
+r.check('the paid double shouts its name — DOUBLE KICKFLIP! on the callout the moment the wire pays it', shoutedD)
 
 // ── 3) RELEASE-KILL — let B up before the catch, press it again mid-second:
 //        the ask died with the release (slice 38's kill law at flip

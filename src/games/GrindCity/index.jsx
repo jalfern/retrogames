@@ -1408,6 +1408,13 @@ const GrindCityGame = () => {
         let prevGemBits = 0   // gem-sparkle burst edge detector (#3233)
         let prevRoofGrind = false   // roof-grind callout edge detector (#3233 tail)
         let roofCalloutT = 0
+        // #5007 item 1: the named flick gets its own callout moment — THPS
+        // shouts the name at the landing. Read = commit: the timer is set ONLY
+        // from the paid `trick:<Name>:<pts>` event (the wire already carries the
+        // name), never from the press/ask (slice-13 honesty). The bank line
+        // keeps its +pts xN say — this is the trick's voice, the bank is the line's.
+        let flickCalloutT = 0
+        let flickCalloutName = ''
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
@@ -2106,6 +2113,21 @@ const GrindCityGame = () => {
                 // law stands).
                 else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')
                 else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')
+                // #5007 item 1: the paid flick SHOUTS its name — fired from the
+                // event, never the press (read = commit; the wire name IS the
+                // paid name, legacy strings included — the callout says what the
+                // bank was paid, byte for byte). The whitelist is the six flick
+                // names the retire keys above already key on; grabs and the rest
+                // keep their own msg-channel voices. Live play only (screenRef
+                // 'play'), like the roof callout — the replay stays silent.
+                if (e.startsWith('trick:') && screenRef.current === 'play') {
+                    const fname = e.slice(6, e.lastIndexOf(':'))
+                    if (fname === 'Kickflip' || fname === 'Heelflip' || fname === 'Flip'
+                        || fname === 'Double Kickflip' || fname === 'Double Heelflip' || fname === 'Double Flip') {
+                        flickCalloutName = `${fname.toUpperCase()}!`
+                        flickCalloutT = 1.1
+                    }
+                }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -2499,12 +2521,16 @@ const GrindCityGame = () => {
                 const isRoofGrind = !!(g && RAILS[g.ri] && RAILS[g.ri].id === 'roof')
                 if (isRoofGrind && !prevRoofGrind) roofCalloutT = 1.1
                 prevRoofGrind = isRoofGrind
+                if (roofCalloutT > 0) roofCalloutT -= pdt84
+                if (flickCalloutT > 0) flickCalloutT -= pdt84
                 if (hud.callout.current) {
-                    if (roofCalloutT > 0) {
-                        roofCalloutT -= pdt84
-                        hud.callout.current.textContent = 'ROOF GRIND!'
-                        hud.callout.current.style.opacity = Math.min(1, roofCalloutT * 2.6).toFixed(3)
-                        hud.callout.current.style.transform = `translate(-50%,0) scale(${1 + Math.max(0, roofCalloutT - 0.78) * 0.7})`
+                    // #5007 item 1: the paid flick's name owns the callout while
+                    // it burns; the roof grind keeps its own moment underneath.
+                    const ct = flickCalloutT > 0 ? flickCalloutT : roofCalloutT
+                    if (ct > 0) {
+                        hud.callout.current.textContent = flickCalloutT > 0 ? flickCalloutName : 'ROOF GRIND!'
+                        hud.callout.current.style.opacity = Math.min(1, ct * 2.6).toFixed(3)
+                        hud.callout.current.style.transform = `translate(-50%,0) scale(${1 + Math.max(0, ct - 0.78) * 0.7})`
                     } else hud.callout.current.style.opacity = 0
                 }
             }
@@ -3645,7 +3671,7 @@ const GrindCityGame = () => {
                             never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}
                         <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-40 text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
                         {/* the coach chip hoisted above the screens (slice 13) */}
-                        <div ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
+                        <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                     </>
                 )}
                 {/* #3941 slice 72 — tour chip: the preview flight names

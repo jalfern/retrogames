@@ -78,7 +78,7 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
-        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap']
+        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'flickname']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -6714,6 +6714,36 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return /trick:Kickflip:\d+/.test(fast.ev) && !/Heelflip/.test(fast.ev) && fast.phase === 'play'
                 && /trick:Heelflip:\d+/.test(slow.ev) && !/Kickflip/.test(slow.ev) && slow.phase === 'play'
         })())
+}
+
+// ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
+{
+    // #5007 item 1: slice 119 named the flick on the wire and in the chain,
+    // but nothing spoke it mid-game — THPS shouts the name at the landing.
+    // Read = commit: the callout fires ONLY from the paid `trick:<Name>:`
+    // event (the whitelist is the six flick names the retire keys already key
+    // on), only on live play (the replay stays silent — roof-callout
+    // doctrine), and the bank line keeps its +pts xN say untouched. ONE fire
+    // site in the cabinet: a second one on the press side would be the ask
+    // speaking — slice-13 honesty — and dies here. grindflipdrive proves the
+    // live shape: KICKFLIP!/DOUBLE KICKFLIP! on the callout at the pay, and
+    // silence mid-air before it.
+    const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabF = MUT === 'flickname'
+        ? cabRawF.replace('flickCalloutName = `${fname.toUpperCase()}!`', 'void 0')
+        : cabRawF
+    const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    ok('#5007 the paid flick shouts its name — the callout fires from the PAID trick event (the six flick names, whitelist), only on live play, says the wire name verbatim, the bank line is untouched, one fire site, and the DOM hook the drive reads is on the callout itself',
+        cabF.includes("if (e.startsWith('trick:') && screenRef.current === 'play') {")
+        && cabF.includes('flickCalloutName = `${fname.toUpperCase()}!`')
+        && cabF.includes('flickCalloutT = 1.1')
+        && (cabRawF.match(/flickCalloutT = 1\.1/g) || []).length === 1   // one fire site — the press never speaks
+        && /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'[\s\S]*?fname === 'Double Flip'/.test(cabF)
+        && /data-q="callout"/.test(cabF)
+        && /flickCalloutT > 0 \? flickCalloutName : 'ROOF GRIND!'/.test(cabF)
+        && /roofCalloutT -= pdt84/.test(cabF)   // the roof moment survives under the flick's
+        // the bank line rides the sim's msg channel, untouched by the callout
+        && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
 }
 
 // ── TEACH THE PLANT (#3941 slice 46) — the attract plants for real ────────
