@@ -1340,7 +1340,10 @@ export default function TalkMeDown() {
     }, [paused, screen])
 
     return (
-        <div className="min-h-[var(--shell-h)] bg-black flex items-center justify-center relative select-none">
+        <div
+            className="absolute inset-0 bg-black flex items-center justify-center select-none"
+            style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}
+        >
             {/* #5121: the attract copy stack is bound to the CANVAS box, not the
                 viewport — the rulebook page and the bottom letterbox stay free
                 (ART.md rule 6). The play-screen WATCH pill stays root-level: it
@@ -1349,7 +1352,7 @@ export default function TalkMeDown() {
             <canvas
                 ref={canvasRef}
                 className="max-w-full max-h-[var(--shell-h)]"
-                style={{ imageRendering: 'pixelated', aspectRatio: `${ART.W} / ${ART.H}`, width: 'min(100vw, calc(var(--shell-h) * 16 / 9))' }}
+                style={{ imageRendering: 'pixelated', aspectRatio: `${ART.W} / ${ART.H}`, width: 'min(calc(100vw - 2 * var(--rail-w, 0px)), calc(var(--shell-h) * 16 / 9))' }}
             />
             {/* #4564 — ONE message layer at attract: the copy stack rides the
                 flow (pb-24 on the overlay, no % float) so the pill can never

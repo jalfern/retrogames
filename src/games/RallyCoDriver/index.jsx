@@ -1553,7 +1553,8 @@ export default function RallyCoDriver() {
     return (
         <div
             ref={wrapRef}
-            className="relative w-full h-full flex items-center justify-center bg-black"
+            className="absolute inset-0 flex items-center justify-center bg-black"
+            style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}
             onPointerDown={(e) => { if (wrapTapRef.current) wrapTapRef.current(e) }}
         >
             {screen === 'play' && !paused && (

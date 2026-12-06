@@ -570,7 +570,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
 
     const entry = GAMES.find((x) => x.label === 'ROBOT LAB')
     return (
-        <div className="relative h-full w-full overflow-hidden bg-[#10151f]">
+        <div className="absolute inset-0 overflow-hidden bg-[#10151f]" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={mountRef} className="absolute inset-0">
                 <canvas ref={canvasRef} className="h-full w-full" />
             </div>

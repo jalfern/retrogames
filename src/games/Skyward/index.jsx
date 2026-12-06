@@ -1093,7 +1093,7 @@ const SkywardGame = () => {
 
     const play = screen === 'play'
     return (
-        <div className="relative w-full h-full bg-[#0e2233] overflow-hidden">
+        <div className="absolute inset-0 bg-[#0e2233] overflow-hidden" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0" />
             {screen === 'attract' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

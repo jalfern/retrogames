@@ -998,7 +998,7 @@ const IronRingGame = () => {
 
     const entry = GAMES.find((g) => g.label === 'IRON RING')
     return (
-        <div className="relative h-full w-full bg-[#0a0a12]" style={{ minHeight: '100%' }}>
+        <div className="absolute inset-0 bg-[#0a0a12]" style={{ minHeight: '100%', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={wrapRef} className="absolute inset-0" />
             <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'K', code: 'KeyZ' }} />
             {/* #1624 WATCH — seat 1 fights the ladder on its own proven CPU tier. */}

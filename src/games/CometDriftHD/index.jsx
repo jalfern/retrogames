@@ -1939,7 +1939,8 @@ export default function CometDriftHD() {
 
     return (
         <div
-            className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none"
+            className="absolute inset-0 flex flex-col items-center justify-center bg-black select-none"
+            style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}
             onPointerDown={(e) => tapRef.current && tapRef.current(e)}
         >
             <canvas ref={glRef} className="block absolute inset-0 w-full h-full" style={{ touchAction: 'none' }} />

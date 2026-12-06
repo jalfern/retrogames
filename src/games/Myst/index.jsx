@@ -787,7 +787,7 @@ const MystGame = () => {
   const heldBy = (c) => AGE_LIST.filter((a) => hud.pages?.[`${c}:${a}`])
 
   return (
-    <div className="relative w-full h-full bg-black overflow-hidden font-mono select-none">
+    <div className="absolute inset-0 bg-black overflow-hidden font-mono select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
       <div ref={stageRef} className="absolute inset-0" />
 
       {/* #1031 — the linking-book starfield: the page cover rushes up, the
