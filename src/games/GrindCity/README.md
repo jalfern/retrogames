@@ -6945,18 +6945,19 @@ new stamp.
   ArrowDown+Space+KeyB arms `airNollie` mid-air before any pay, the ask
   stays silent, and the callout shouts `NOLLIE KICKFLIP!` at the bank; zero
   page errors.
-- **Honest gaps**: the pop still RIDES the flat ollie physics — THPS's nollie
+- **Honest gaps**: ~~the pop still RIDES the flat ollie physics — THPS's nollie
   dips the nose and lands tighter. Our honest expression of that is the crouch
   the player is already holding (slice 8's cruise crouch reads the same ↓),
   and a fake nose-pitch with no sim side is slice-113 falsification bait —
   a real nose-load needs the pop to earn or pay for it (an `nollie` presentation
-  channel with its own law, filed to the polish pass). Bare nollie ollies stay
+  channel with its own law, filed to the polish pass).~~ **Closed by #5037** —
+  the nose-load channel (see "The nose takes real load"). Bare nollie ollies stay
   unnamed and free: THPS prints NOLLIE for the modifier+ollie alone, but our
   ground grammar already spends ↓+A at coping lips (stall) and the ollie
   family pays nothing — naming the flat pop would tax the pump line; flip-only
   is the honest floor. The +20 price is a first call, not gospel: Jon is the
   feel gate for the number, the LAW (choice prices, flat byte-exact) is the
-  part this slice proves.
+  part this slice proves — #5037's playtest put the number to him (#5070).
 
 ## The stance gets its word — HALFCAB (#3941 slice 121)
 
@@ -7018,3 +7019,75 @@ the way OUT.
   pinned). The stance-entry word (regular→switch) is THPS's frontside/backside
   180 — our board does not track front/back, so the entry keeps its generic
   name; inventing a sign the sim doesn't carry is slice-113 falsification bait.
+
+## The nose takes real load — the nollie's pose (#5037)
+
+THPS (PS1, 1999) pops a nollie off the FRONT foot: the nose dips at the
+flick, the rider compresses over it, and the board levels for a tighter
+landing. Slice 120 proved the verb (stamp, name, price) but left the pop
+riding the flat ollie's body — the honest stand-in was the cruise crouch.
+This is the real thing: a presentation channel shaped on slice 118's wreck,
+game code, zero sim change.
+
+- **The law** (`nollieNose(s)` in `art.js`) — the channel ARMS only while
+  the sim carries the slice-120 stamp on a committed flick (`air && nollie &&
+  flip`): read = commit, the economy law mirrored on the pose — releasing ↓
+  mid-air never un-loads it, never being crouched at the press never fakes
+  it. It rides the FLIP'S OWN clock: p = |flipRot| / (FLIP_DEG × flipTurns),
+  the sim's 1020°/s integrator, world-second and input-logged — measured,
+  not guessed (slice 113's falsification lesson: no new timer, no free
+  number). A double rides its extended cap, so a Nollie Double holds the
+  load through both turns, and the completed rotation SPENDS the channel:
+  dead-zero from the catch, long before the bank.
+- **The profile** (`nolliePose(p)`) — sin(π·√p): zero at the commit,
+  dead-zero at the catch (null: the byte-exact pre-#5037 pose — every flat
+  flip, save, ghost and clean line is untouched), front-loaded so the dip
+  peaks EXACTLY a quarter through the flip — just after the pop, before the
+  apex, the original's sequence: load, then level for the tight landing.
+- **The expression** — the deck pitches nose-down on the PINNED pitch axis
+  (`deck.rotation.z` — the axis the grind/stall nose-attitude laws hold),
+  raw like deckFlip and wreck; the rider compresses THROUGH the existing
+  wind grammar (forward torso fold + knee fold), so the GLB hero and the
+  primitives both ride it without new plumbing. Constants carry provenance:
+  NOLLIE_DIP 0.18 rad sits under the air grammar's own pop lean (0.22) so
+  the load never out-shouts the jump, and at the deck's own half-length
+  (0.41 m) swings the nose tip ~7 cm — visible over a half-metre board,
+  never through the ground (dead while grounded); NOLLIE_LOAD 0.18 equals
+  slice 35's plant arch magnitude — the deepest named moment in the pose.
+- **The wire** — `visNose` steps beside visWreck in simTick AND in the
+  replay (same law, same log); both exposed states carry `nose` (rounded);
+  snapshot/restore carry it through a rewind (a bare legacy pack lands
+  flat); every reset that zeroes the wreck zeroes the nose. The ghost keeps
+  its byte-exact 3-arg silence — the rival rides upright, never loaded.
+  Sim stays silent: RUN_V, hashState, packIn/packOut, the witness/searched
+  pins and every stored bank are untouched by construction.
+- **Harness** — grindcheck 900→907 (+7 slice-#5037 laws: teeth with the
+  measured constants, the measured clock (half mid-flick, cap × turns, catch
+  spends, never arms where the economy stays silent), the sin(π·√p) profile
+  (null ends, exact quarter peak, monotone both ways, amplitude cap), pose
+  spend on the pinned axis with byte-equal spent channel, driven on the
+  board (trace through the quarter-peak, one-spent-stays-spent, airNollie
+  parity, bank pays), determinism, and the wire/source pins). Mutants
+  `nosedead` (never arms), `nosesign` (nose lifts), `nosehold` (catch never
+  spends), `nosefolddead` (rider never compresses) all die red. The
+  slice-115/118/#4989 poseSkater signature pins re-grounded for the 10th
+  arg. Browser `grindflipdrive` 14→15 real keys: the wire climbs off zero
+  mid-flick (peak 0.992 of progress) and is dead-zero again once the run
+  rolls on; zero page errors; the mid-pop art-rung capture reads honest.
+- **#5037's other two items.** (2) The +20 price: driven playtest, seed 7,
+  the identical line both ways (same trajectory, same tick 259) — flats bank
+  284, nollies bank 324, exactly +20 per flick, zero physics difference;
+  nollie-heavy lines earn +25%, and the deeper lever is already the
+  unique-name mult (alternating Kickflip/Nollie Kickflip stands two deep
+  where one name stands one). The number is Jon's feel gate — filed as
+  #5070 with the data; default keep +20. (3) Bare-nollie naming: the
+  issue's own default is taken — LEAVE AS-IS (slice 120's reasoning holds:
+  ↓+A is stall grammar at lips, the ollie family pays nothing, and naming
+  the flat pop would tax the pump line).
+
+Still honest gaps: the dip rides the flick's progress, so a nollie that
+bails mid-flip loses the pose with the trick (the tumble owns the body —
+slice 118's honesty, unchanged); the rival never loads its nose (ghost
+silence by doctrine); and the landing itself is byte-exact the flat ollie's
+— "lands tighter" is sold by the level-at-catch profile, not by new landing
+physics the sim never asked for.
