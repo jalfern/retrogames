@@ -35,14 +35,15 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants twenty-five load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants twenty-eight load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
 // both ways; #4943 — and the death-reset at the landing and the eased
 // squash; #4951 — the vine/spin laws; #4985 — and the screen fuse's
 // first-visit law; #4995; #5035 — farmable trip counting and the opened
-// pace cap);
+// pace cap; #5052 — the reopened grab net, the silenced near-miss and the
+// blinded reel);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -1506,8 +1507,108 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes("player.state !== 'spin' && player.state !== 'stun') {") &&
         src.includes("player.state !== 'spin' && player.state !== 'stun' && // #4985"))
     r.check('#4985 the demo releases in the clean window, never the dead branch',
-        src.includes('v.angle > -0.12 && v.angle < 0.06 && v.vAngle > 0.008') &&
+        src.includes('v.angle > 0.04 && v.angle < 0.18 && v.vAngle > 0.02') && // #5052 — crest window
         !src.includes('player.vine.angle < -0.2 && player.x > 450'))
+}
+
+// --------------------------------------------- #5052 the honest grab ----
+// The 40×60 net is gone: the vine is CAUGHT, not netted (box 20×40). Pinned
+// live — a timed bank catch flies the whole tar crossing and lands clean; an
+// overpass 45px above the hand is refused (the old net took it) while the
+// reach throws the arms and blips exactly once — and pinned in the source
+// (constants, the reel's lead law, the crest window, the reach pose). Three
+// mutants: open the net, deafen the cue, blind the reel.
+{
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const out = []
+        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
+        const S = () => g.state()
+        const wait = (pred, budget, pad = {}) => {
+            for (let t = 0; t < budget; t++) {
+                g.step(pad)
+                const s = S()
+                if (s.pstate === 'dead') return { dead: true, t, s }
+                if (pred(s)) return { done: true, t, s }
+            }
+            return { done: false, t: budget, s: S() }
+        }
+        const fresh = (x) => { g.reset(0); T.warpScreen(2); T.warpTo(x) }
+
+        // A — the DENY at x=515 (east of the kill zone): jump so the eastbound
+        // tip passes at its eastern height, ~45px over the hand. The old net
+        // caught this; the honest box refuses. The reach must throw the arms
+        // and blip EXACTLY ONCE for the pass.
+        fresh(515)
+        let denied = true, sawReach = false, blipOnce = false
+        for (let attempt = 0; attempt < 25 && denied; attempt++) {
+            const w = wait(s => s.pstate === 'idle' && s.tarPhase <= 0.45 &&
+                s.vineAngle > 0.0 && s.vineAngle < 0.12 && s.vineVAngle > 0, 300)
+            if (!w.done) { fresh(515); continue }
+            const pre = S().reachFires
+            g.step({ a: true })
+            let swung = false, reach = false, fires = 0
+            for (let t = 0; t < 40; t++) {
+                g.step({})
+                const s = S()
+                if (s.reachT > 0) reach = true
+                if (s.pstate === 'swing') { swung = true; break }
+                if (s.pstate === 'dead') break
+            }
+            fires = S().reachFires - pre
+            fresh(515)
+            if (swung) { denied = false; break }
+            if (reach) { sawReach = true; blipOnce = fires === 1; break }
+        }
+        ok('#5052 the honest box DENIES a tip 45px over the hand (the 40x60 net took it)', denied)
+        ok('#5052 the near-miss throws the arms — the miss is legible', sawReach)
+        ok('#5052 the blip fires exactly once per jump, not per tick', blipOnce)
+
+        // B — the timed catch from the bank pays, and the crest release throws
+        // the whole crossing: lands east of the tar (x > 500) with its life.
+        let grabbed = false, flew = false, paid = 0
+        for (let attempt = 0; attempt < 25 && !flew; attempt++) {
+            const w = wait(s => s.pstate === 'idle' && s.tarPhase <= 0.45 &&
+                s.vineAngle > 0.09 && s.vineAngle < 0.39 && s.vineVAngle < 0, 300)
+            if (!w.done) { fresh(296); continue }
+            const preScore = w.s.score
+            g.step({ a: true, right: true }) // the reel jumps running: Space + Right together
+            const w2 = wait(s => s.pstate === 'swing', 40, { right: true }) // the reel's jump is a running jump
+            if (!w2.done) { fresh(296); continue }
+            grabbed = true
+            paid = S().score - preScore
+            // The reel holds Right through the whole flight (attract default),
+            // and the game's air steering overwrites vx with it — the crossing
+            // is a RUN, from the bank hop to the landing stride.
+            const w3 = wait(s => s.vineAngle > 0.04 && s.vineAngle < 0.18 && s.vineVAngle > 0.02, 200, { right: true })
+            if (!w3.done) { fresh(296); continue }
+            g.step({ a: true, right: true }) // the crest release
+            const w4 = wait(s => s.pstate === 'idle' || s.pstate === 'run', 70, { right: true })
+            if (!w4.dead && w4.done && w4.s.x > 500) { flew = true; break }
+            fresh(296)
+        }
+        ok('#5052 a bank jump timed to the lead catches the vine and pays its 100', grabbed && paid >= 100, `paid=${paid}`)
+        ok('#5052 the crest release carries Harry clean over the tar — the vine is a route', flew)
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // The source side: the box is named and tight, the net and the blind hop
+    // are gone, the reel reads the arc, the reach is drawn, the wink is wired.
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5052 the grab box is contact size, named (20x40)',
+        src.includes('const VINE_GRAB_DX = 20, VINE_GRAB_DY = 40'))
+    r.check('#5052 the 40x60 net is gone from the grab law',
+        !src.includes('< 40 && Math.abs(player.y - tipY) < 60'))
+    r.check('#5052 the blind bank hop is gone (the reel reads the arc)',
+        !src.includes('player.x > 250 && player.x < 350') &&
+        src.includes('vtx - player.x > VINE_LEAD_LO && vtx - player.x < VINE_LEAD_HI'))
+    r.check('#5052 the reach pose is drawn when the near-miss fires',
+        src.includes("pSprite = 'harry_reach'"))
+    r.check('#5052 the bank gets its offer wink (the take-off is taught)',
+        src.includes('tipX - player.x > VINE_LEAD_LO && tipX - player.x < VINE_LEAD_HI'))
+    r.check('#5052 a fresh jump re-arms the blip (one reach per episode)',
+        src.includes('player.reachBlip = true // #5052'))
 }
 
 // --------------------------------------------------------------- mutants ----
@@ -1620,6 +1721,18 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const paceLevel = () => Math.min(trip, PACE_MAX_LEVEL)',
             'const paceLevel = () => Math.min(trip, PACE_MAX_LEVEL + 4)'],
+        ['#5052 the net opens again: a 40x60 catch makes timing a rumor',
+            GAME_FILE,
+            'const VINE_GRAB_DX = 20, VINE_GRAB_DY = 40',
+            'const VINE_GRAB_DX = 40, VINE_GRAB_DY = 60'],
+        ['#5052 the near-miss goes silent: a missed catch is invisible air again',
+            GAME_FILE,
+            'player.reachT = 6',
+            'player.reachT = 0'],
+        ['#5052 the reel goes blind again: it hops at the hole mouth, not at the arc',
+            GAME_FILE,
+            'vtx - player.x > VINE_LEAD_LO && vtx - player.x < VINE_LEAD_HI',
+            'player.x > 250 && player.x < 350'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

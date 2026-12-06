@@ -1332,7 +1332,10 @@ const PitfallGame = () => {
                         // leaned on the 40×60 net; with the honest box it whiffs.
                         // (Croc rivers keep their swim law — the vine over water is
                         // a human bonus route, not the reel's road.)
-                        if (hasVine && roomType !== 'croc_pit' && player.vineCooldown <= 0) {
+                        if (hasVine && roomType !== 'croc_pit' && player.vineCooldown <= 0 &&
+                            player.x < VINE_BANK_X + 8) { // #5052 — governs the approach only;
+                            // past the hole's west edge the reel runs on (a rule that
+                            // can never be satisfied there would freeze it mid-screen)
                             const v = activeObjects.find(o => o.type === 'vine')
                             if (v) {
                                 const vtx = v.pivotX + Math.sin(v.angle) * v.length
@@ -1352,13 +1355,14 @@ const PitfallGame = () => {
                 // (x IS the tip's x), and now that the vine is grabbable the
                 // reel would hang on it forever; the law's clean window is
                 // the bottom of the swing, so that's where the bot lets go.
-                // #5052 — the window moved later (a -0.04..0.15, fast eastward):
-                // released at the west edge of the bottom the flight died ~15px
-                // short of the far bank; at the speed crest the carry clears it.
-                // Still inside the #4985 clean branch (|sin a| ≤ 0.19 law).
+                // #5052 — the window moved to the speed crest east of the bottom
+                // (a 0.04..0.18, fast eastward): released west of the bottom the
+                // flight died ~15px short of the far bank; here it lands ~540-580
+                // whatever the catch phase was. Still inside the #4985 clean
+                // branch — sin(0.18)=0.18 < the law's 0.19.
                 if (player.state === 'swing' && player.vine) {
                     const v = player.vine
-                    if (v.angle > -0.04 && v.angle < 0.15 && v.vAngle > 0.02) keys.Space = true
+                    if (v.angle > 0.04 && v.angle < 0.18 && v.vAngle > 0.02) keys.Space = true
                 }
 
                 // #4915 — the attract crossing: stroke for the far bank, and hop
