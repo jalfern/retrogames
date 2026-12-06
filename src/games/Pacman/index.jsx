@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, validMoves, bfsDir, safeMove, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, watchHorizon, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, frighten, makeGhostChain, ghostChainEat, ghostChainReset } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -48,6 +48,11 @@ const PacmanGame = () => {
         // 200/400/800/1600 across one energizer, reset by a new pellet (the
         // power branch below) and by death/restart (resetPositions).
         const ghostChain = makeGhostChain()
+        // #5095: scatter/chase wave clock + the handicapped attract driver —
+        // both pure in ./move; the wave rides gs so stepGhost sees the mode.
+        const waveTr = makeWaveTimer()
+        const attractTr = makeAttractDriver()
+        gs.waveTr = waveTr // stepGhost reads the wave mode off gs (pure in ./move)
 
         let ghosts = [
             { id: 1, x: 13, y: 11, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0 },
@@ -90,6 +95,10 @@ const PacmanGame = () => {
             // resetLevel) clears the ghost chain — the arcade counter starts
             // over with the respawn; only a fresh pellet re-arms the ladder.
             ghostChainReset(ghostChain)
+            // #5095: the arcade restarts the wave pattern when Pac is caught,
+            // and the attract driver re-arms its dare with the fresh ride.
+            resetWave(waveTr)
+            resetAttractDriver(attractTr)
         }
 
         const resetLevel = () => {
@@ -185,27 +194,12 @@ const PacmanGame = () => {
                 }
             }
 
-            // PACMAN AI (attract) — the human path is the arcade input rules in ./move
+            // PACMAN AI (attract) — the human path is the arcade input rules in ./move;
+            // the demo's brain is the pure attractStep in ./move (#5095 item 3:
+            // dare-window handicap so the capture + respawn beat keeps showing).
             if (isAttractMode && pacman.progress === 0) {
-                const mapX = Math.round(pacman.x)
-                const mapY = Math.round(pacman.y)
-                const horizon = watchHorizon(speedStage(gs.score)) // #3679 — panic earlier as the ladder climbs
-                let dangerGhost = ghosts.find(g => g.state === 'chase' && Math.sqrt(Math.pow(g.x - mapX, 2) + Math.pow(g.y - mapY, 2)) < horizon)
-                if (dangerGhost) {
-                    pacman.nextDir = safeMove(map, pacman, ghosts, mapX, mapY)
-                } else {
-                    const nearbyPower = bfsDir(map, mapX, mapY, 'power')
-                    if (nearbyPower && !pacman.poweredUp) {
-                        pacman.nextDir = nearbyPower
-                    } else {
-                        const nextDot = bfsDir(map, mapX, mapY, 'dot')
-                        if (nextDot) pacman.nextDir = nextDot
-                        else {
-                            const moves = validMoves(map, mapX, mapY)
-                            if (moves.length > 0) pacman.nextDir = moves[Math.floor(rand() * moves.length)]
-                        }
-                    }
-                }
+                const dir = attractStep(gs, ghosts, attractTr, rand)
+                if (dir) pacman.nextDir = dir
                 pacman.dir = pacman.nextDir || pacman.dir
             }
 
@@ -223,6 +217,9 @@ const PacmanGame = () => {
             const eaten = stepPlayer(gs, held)
             if (eaten === 'dot') {
                 audioController.playTone(300 + rand() * 200, 0.05, 'triangle', 0.1)
+                // #5095: the attract driver's dare windows arm on the ride's
+                // dot count — driver-side bookkeeping, the sim never sees it.
+                if (isAttractMode) attractTr.dots++
             } else if (eaten === 'power') {
                 // #3661: from round 14 the pellet scores but nobody frightens —
                 // stepPlayer already left poweredUp false, mirror that here.
@@ -263,14 +260,20 @@ const PacmanGame = () => {
             // GHOST AI — pure per-ghost step from ./move (seeded stream; see
             // move.js). Scoring, lives and the respawn stay here at the door.
             // gs (not a fresh literal) so the ghosts read the live score stage.
+            // #5095: the wave clock advances ONCE per world tick (never per
+            // ghost), so the scatter/chase phase is exact.
+            stepWave(waveTr)
             ghosts.forEach(g => {
                 stepGhost(g, gs, rand, {
                     eat: () => {
                         // #5087: the chain doubles the catch — 200, 400, 800,
                         // 1600 across one energizer (cap on the top rung; the
                         // pure tracker ./move pins the arithmetic).
+                        // #5095 item 2: the tone climbs with the rung — the
+                        // chain is audible, not just scoreable (n is already
+                        // post-increment, so the rung is n-1, capped).
                         gs.score += ghostChainEat(ghostChain)
-                        audioController.playTone(800, 0.1, 'square', 0.2)
+                        audioController.playTone(ghostEatTone(ghostChain.n - 1), 0.1, 'square', 0.2)
                     },
                     hit: () => {
                         deaths++
@@ -927,6 +930,8 @@ const PacmanGame = () => {
                     attract: isAttractMode,
                     power: pacman.poweredUp ? pacman.powerTimer : 0,
                     chain: ghostChain.n, // #5087: ghost rung already paid this energizer (0–4)
+                    wave: waveMode(waveTr), // #5095: scatter | chase — the wave clock is visible to QA
+                    dare: attractTr.dare > 0 ? 1 : 0, // #5095: the attract driver is in a risk window
                     fruit: fruitTr.fruit ? { x: fruitTr.fruit.x, y: fruitTr.fruit.y, kind: fruitTr.fruit.kind || 'cherry' } : null,
                     phase: phase, phaseT: phaseT, // #3667: the round-lift machine, visible to QA
                     // #4193: dir/progress ride along so QA can locate the DRAWN

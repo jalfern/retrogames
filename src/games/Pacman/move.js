@@ -197,6 +197,17 @@ export function ghostChainEat(tr) {
 }
 export function ghostChainReset(tr) { tr.n = 0 }
 
+// #5095 item 2: the kill tone climbs with the chain. The arcade raises the
+// pitch with each ghost eaten inside one frighten window; FRUIT_TONES above is
+// the in-repo precedent for value-keyed audio. Rung 1 keeps the classic 800 Hz
+// first bite (the pre-#5095 tone), each rung has its own pitch, and the cap
+// rung keeps the top tone — the fifth ghost sounds like the fourth. Pure: the
+// component asks for a pitch, the sim never sees audio.
+export const GHOST_EAT_TONES = [800, 1000, 1250, 1600]
+export function ghostEatTone(rung) {
+    return GHOST_EAT_TONES[Math.max(0, Math.min(rung, GHOST_EAT_TONES.length - 1))]
+}
+
 // ---------------------------------------------------------------------------
 // FRUIT (#1517, stage-keyed #3661) — the arcade drops bonus fruit twice per
 // stage: it appears the moment Pac-Man eats the 70th and 170th pellet (of 240),
@@ -476,6 +487,49 @@ export function stepPlayer(gs, held) {
 }
 
 // ---------------------------------------------------------------------------
+// SCATTER / CHASE WAVES (#5095 item 1) — the arcade does not chase forever:
+// ghosts alternate scatter waves (each ghost paths to its OWN corner of the
+// maze) and chase waves (the per-ghost behaviours below). The alternation is
+// the sourced law (Wikipedia "Pac-Man" §Gameplay; the level-1 opening pattern
+// is the commonly published arcade table); the exact tick table is THIS REPO's
+// pinned spec, in the #3661 tradition — dice-free WORLD ticks, so the seed
+// stream stays intact and `?seed=N` replay holds. After the table the chase
+// never ends (the arcade's level-1 final chase runs to the maze clear).
+// ---------------------------------------------------------------------------
+export const WAVE_TABLE = [
+    { mode: 'scatter', ticks: 420 },   // 7 s
+    { mode: 'chase', ticks: 1200 },    // 20 s
+    { mode: 'scatter', ticks: 420 },   // 7 s
+    { mode: 'chase', ticks: 1200 },    // 20 s
+    { mode: 'scatter', ticks: 300 },   // 5 s
+    { mode: 'chase', ticks: 1200 },    // 20 s
+    { mode: 'scatter', ticks: 300 },   // 5 s
+]
+export function makeWaveTimer() { return { i: 0, t: 0 } }
+export function waveMode(tr) {
+    return tr.i >= WAVE_TABLE.length ? 'chase' : WAVE_TABLE[tr.i].mode
+}
+// advance ONE world tick's worth of wave — the component calls this once per
+// tick (never per ghost), so the phase clock is exact.
+export function stepWave(tr) {
+    if (tr.i >= WAVE_TABLE.length) return
+    tr.t++
+    if (tr.t >= WAVE_TABLE[tr.i].ticks) { tr.i++; tr.t = 0 }
+}
+// the arcade restarts the wave pattern when Pac is caught — resetPositions
+// calls this next to the chain reset.
+export function resetWave(tr) { tr.i = 0; tr.t = 0 }
+// per-ghost scatter corners (the arcade's four): Blinky top-right, Pinky
+// top-left, Inky bottom-right, Clyde bottom-left. Each is an open pellet tile
+// of our own maze, reachable by BFS from anywhere on the board.
+export const SCATTER_CORNERS = {
+    blinky: { x: COLS - 2, y: 1 },
+    pinky: { x: 1, y: 1 },
+    inky: { x: COLS - 2, y: ROWS - 2 },
+    clyde: { x: 1, y: ROWS - 2 },
+}
+
+// ---------------------------------------------------------------------------
 // GHOST AI — #1473 seedpin batch 15. The whole ghost brain lives here as pure
 // functions: the map, pacman and the ghosts arrive through gs, every die roll
 // comes from the injected rand (seedRng(seed) upstream). stepGhost is exactly
@@ -549,6 +603,65 @@ export function safeMove(map, pacman, ghosts, x, y) {
     return bestMove
 }
 
+// ---------------------------------------------------------------------------
+// ATTRACT AUTOPILOT (#5095 item 3) — the demo must keep showing the capture +
+// respawn beat like the arcade's attract; since #5087 the board-flip made the
+// old inline driver near-immortal (0 captures across 24 seeds × 120 s at
+// stage 1). The handicap lives ENTIRELY in the driver — the sim (stepPlayer,
+// stepGhost) never sees it, and no new dice are drawn: the dare is a tick
+// window, not a roll. Every DARE_EVERY dots of a ride, the driver spends a
+// DARE_TICKS window walking TOWARD the nearest hunting ghost — the deliberate
+// risk (pac is the faster body, so ignoring the flee branch alone would never
+// be caught). A capture resets the ride (resetAttractDriver beside
+// resetPositions), re-arming the next dare, so the demo shows the beat again
+// and again.
+// ---------------------------------------------------------------------------
+export const DARE_EVERY = 40   // dots of a ride between dare windows
+export const DARE_TICKS = 180  // ~3 s of deliberate risk
+export function makeAttractDriver() { return { dots: 0, armed: 0, dare: 0 } }
+export function resetAttractDriver(tr) { tr.dots = 0; tr.armed = 0; tr.dare = 0 }
+// one decision for one tick (the component gates it on the tile centre, as
+// before). Pure read of the world + the driver's own window state; the only
+// rand draw is the pre-existing dead-end fallback.
+export function attractStep(gs, ghosts, driver, rand) {
+    const { map, pacman } = gs
+    const mapX = Math.round(pacman.x)
+    const mapY = Math.round(pacman.y)
+    // arm a dare when the dot count crosses a DARE_EVERY boundary
+    const armedAt = Math.floor(driver.dots / DARE_EVERY)
+    if (armedAt > driver.armed) { driver.armed = armedAt; driver.dare = DARE_TICKS }
+    const daring = driver.dare > 0
+    if (daring) driver.dare--
+    if (daring) {
+        // The deliberate risk: walk TOWARD the nearest hunting ghost. Pac is
+        // the faster body (0.15 vs 0.075–0.08), so ignoring the flee branch
+        // alone would never be caught — the dare has to close the gap on
+        // purpose. A scared/dead/pen ghost is not a hunter; with no hunter the
+        // window simply falls through to normal pathing (still no flee).
+        let best = null, bestD = Infinity
+        for (const g of ghosts) {
+            if (g.state !== 'chase') continue
+            const d = (g.x - mapX) * (g.x - mapX) + (g.y - mapY) * (g.y - mapY)
+            if (d < bestD) { bestD = d; best = g }
+        }
+        if (best) {
+            const toward = bfsDir(map, mapX, mapY, 'pacman', null, { x: Math.round(best.x), y: Math.round(best.y) })
+            if (toward) return toward
+        }
+    }
+    const horizon = watchHorizon(speedStage(gs.score)) // #3679 — panic earlier as the ladder climbs
+    const dangerGhost = !daring && ghosts.find(g => g.state === 'chase' &&
+        Math.sqrt(Math.pow(g.x - mapX, 2) + Math.pow(g.y - mapY, 2)) < horizon)
+    if (dangerGhost) return safeMove(map, pacman, ghosts, mapX, mapY)
+    const nearbyPower = bfsDir(map, mapX, mapY, 'power')
+    if (nearbyPower && !pacman.poweredUp) return nearbyPower
+    const nextDot = bfsDir(map, mapX, mapY, 'dot')
+    if (nextDot) return nextDot
+    const moves = validMoves(map, mapX, mapY)
+    if (moves.length > 0) return moves[Math.floor(rand() * moves.length)]
+    return null
+}
+
 // one ghost, one tick: pen timers, exit path, per-tile decision (all rand
 // draws), grid movement, tunnel wrap, and the touch predicate — in the same
 // order, with the same rand consumption as before the extraction (scared rolls
@@ -613,6 +726,12 @@ export function stepGhost(g, gs, rand, hooks = {}) {
         } else if (g.state === 'scared') {
             const moves = validMoves(map, rx, ry)
             move = moves[Math.floor(rand() * moves.length)]
+        } else if (gs.waveTr && waveMode(gs.waveTr) === 'scatter' && SCATTER_CORNERS[g.type]) {
+            // #5095 item 1: scatter wave — the ghost paths to its OWN corner
+            // instead of chasing. Scared/dead are handled above (the wave never
+            // touches them); with no waveTr on gs the chase behaviours below are
+            // the whole law, byte-identical to the pre-#5095 brain.
+            move = bfsDir(map, rx, ry, 'pos', SCATTER_CORNERS[g.type], pacPos)
         } else if (g.type === 'blinky') {
             move = bfsDir(map, rx, ry, 'pacman', null, pacPos)
         } else if (g.type === 'pinky') {

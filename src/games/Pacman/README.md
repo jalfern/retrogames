@@ -66,9 +66,38 @@ other axis; a 180 is instant; turns start up to 4px early).
   chain 200+400+800+1600 = 3000, the arcade's classic combination. Laws
   sourced to Wikipedia "Pac-Man" §Gameplay/§Scoring like the #3661 ladder; the
   exact values stay this repo's pinned spec. The chain rides `__pacTest.chain`
-  (0–4) and the F1 panel; the attract demo drives the same machine. Whether
-  ghosts reverse at frighten EXPIRY is UNVERIFIED in-repo (nothing in the
-  sourced material states it — we ship only the pickup reversal).
+  (0–4) and the F1 panel; the attract demo drives the same machine.
+  **Expiry reversal: DECLINED (#5095, verified).** Re-checked against the
+  sourced material: the reversal is attributed to the pickup only ("the ghosts
+  turn blue … and reverse direction"), while expiry is described as a flash
+  back to normal with no direction change (Wikipedia "Pac-Man" §Gameplay; the
+  Pac-Man Dossier likewise ties the forced 180 to the energizer, not the
+  timer). No sourced evidence states an expiry reversal, so we keep shipping
+  only the pickup reversal — adding one would be inventing a rule.
+- **Scatter waves (#5095):** the arcade's wave clock is back. `WAVE_TABLE`
+  pins level 1's sourced alternation — scatter 420 / chase 1200 / scatter 420
+  / chase 1200 / scatter 300 / chase 1200 / scatter 300 ticks, then chase
+  forever (the table is this repo's pinned spec; the arcade runs per-level
+  tables, which the round ladder does not model). A scatter wave BFS-targets
+  each ghost at its own home corner — Blinky TR, Pinky TL, Inky BR, Clyde BL —
+  while chase waves keep the full personality brain; nothing else changes.
+  The wave timer (`stepWave`) advances once per world tick and resets with
+  positions on death/restart. It lives on `gs.waveTr`, which only the
+  component sets — replay traces that build `gs` by hand see no waves, so the
+  pre-#5095 chase brain stays byte-identical (identity pinned).
+- **Kill-tone ladder (#5095):** eating ghosts now sings. `GHOST_EAT_TONES`
+  = 800/1000/1250/1600 Hz, one step per chain rung (`ghostEatTone`), the
+  FRUIT_TONES precedent applied to the eat chain; the component plays the
+  rung AFTER the chain increments, so the first ghost sings 800 like the old
+  flat tone and 2–4 climb.
+- **Attract dare (#5095):** the demo driver is mortal again. `attractStep`
+  (pure, in `move.js`) gives the autopilot a handicap ONLY — never the sim:
+  every `DARE_EVERY` (40) dots it arms a `DARE_TICKS` (180) window where it
+  BFS-paths TOWARD the nearest chasing ghost instead of away (a deliberate
+  risk each ride). No hunters in range → normal pathing. Measured: 12/12
+  seeds × 1200t capture exactly once with the dare; 0 without it (the
+  pre-dare immortality arm, pinned). `pacmancheck §attract dare` holds both
+  floors (≥8 captures over 8 seeds, every seed ≥1).
 - Score fidelity: the score is no longer zeroed when the last life is lost —
   it stays on the GAME OVER screen like the arcade and clears only at restart.
 - **Fruit (#1517):** bonus fruit drops at the 70th and 170th pellet (once per
@@ -81,8 +110,8 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 183 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws
-npm run pacmancheck -- --mutate  # 47 mutants, all must die
+npm run pacmancheck            # 214 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare
+npm run pacmancheck -- --mutate  # 51 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run feedbackcheck          # pin law + rollout floor (48)
 ```
@@ -117,16 +146,18 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   without its CLOSED marker and re-kicked free lanes at shipped work —
   the #3672 class; the `CLOSED by` notation now declines it, and the kick
   that session shipped for real: the energizer rules above.)
-- Scatter waves missing — ghosts always chase or coin-flip; the arcade
-  alternates scatter and chase waves (~7 s each) with per-ghost corner targets.
-  Owned by #5095.
-- Kill tone is one flat 800 Hz at every chain rung; the arcade raises the
-  pitch with each ghost eaten (FRUIT_TONES is the in-repo precedent for
-  rung-keyed audio). Owned by #5095.
-- Attract autopilot is near-immortal since #5087 (measured 0 captures across
-  24 seeds x 120 s at stage 1; pre-#5087 5–13 per board) — the demo rarely
-  shows capture + respawn now. Any handicap belongs to the attract DRIVER,
-  never the sim. Owned by #5095.
-- Frighten-expiry reversal unverified; ROM evidence still missing — the arcade
-  may flip ghosts back when the fright ends; we ship only the sourced pickup
-  reversal (#5087 README note). Owned by #5095.
+- ~~Scatter waves missing — ghosts always chase or coin-flip; the arcade
+  alternates scatter and chase waves (~7 s each) with per-ghost corner targets.~~
+  Shipped by #5095: `WAVE_TABLE` pins level 1's alternation, scatter waves
+  BFS-target each ghost's home corner, chase waves keep the personality brain,
+  the timer resets on death. Deeper levels' tables and mid-level wave resets
+  (dot-count driven) stay UNVERIFIED in-repo.
+- ~~Kill tone is one flat 800 Hz at every chain rung~~ — shipped by #5095:
+  `GHOST_EAT_TONES` 800/1000/1250/1600 Hz, one step per chain rung. The exact
+  arcade pitches stay UNVERIFIED in-repo (the ladder is pinned spec).
+- ~~Attract autopilot is near-immortal since #5087~~ — shipped by #5095: the
+  driver's dare (approach the nearest hunter every 40 dots, 180t window)
+  restores one capture per ride (12/12 seeds measured); the sim is untouched.
+- ~~Frighten-expiry reversal unverified~~ — DECLINED by #5095 after re-check:
+  sourced material attributes the reversal to the pickup only; expiry is a
+  flash back to normal with no direction change. See the #5087 engine note.
