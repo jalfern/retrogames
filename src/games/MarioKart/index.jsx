@@ -86,7 +86,10 @@ export default function MarioKart() {
         let frame = null
         let px = null
         const relayout = () => {
-            const r = host.getBoundingClientRect()
+            // #5040: measure the CANVAS box (the wrapper's content box), not
+            // the host's border box — the wrapper carries the rail padding
+            // (#5040 below), and the host rect would include it.
+            const r = canvas.getBoundingClientRect()
             const aspect = r.width / Math.max(1, r.height)
             if (aspect >= 1) {
                 H = LAND_H
@@ -104,7 +107,22 @@ export default function MarioKart() {
             frame = ctx.createImageData(W, PLAY_H)
             px = new Uint32Array(frame.data.buffer)
         }
-        relayout()
+        // #5040 — THE CABINET HAS SIDES: GameChrome (#4688) paints 124px
+        // woodgrain side-rails OVER the stage at viewport >= 1200px, and this
+        // canvas is full-bleed, so the edge-pinned HUD (lap panel, item slot,
+        // place readout) was half-eaten at desktop width — the gauges read as
+        // fragments. The papers-please/excitebike precedent (#4750/#4822):
+        // mirror the rail numbers inside the game and fit the machine BETWEEN
+        // the boards. Phones keep the edge-free frame (pad 0, byte-identical).
+        const RAIL_MQ = '(min-width: 1200px)'
+        const applyRails = () => {
+            const pad = window.matchMedia?.(RAIL_MQ)?.matches ? 124 : 0
+            host.style.paddingLeft = host.style.paddingRight = pad ? `${pad}px` : ''
+            relayout()
+        }
+        applyRails()
+        const onMq = () => applyRails()
+        window.matchMedia?.(RAIL_MQ)?.addEventListener?.('change', onMq)
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => relayout()) : null
         if (ro) ro.observe(host)
         const onWinResize = () => relayout()
@@ -650,6 +668,7 @@ export default function MarioKart() {
         return () => {
             cancelAnimationFrame(raf)
             if (ro) ro.disconnect()
+            window.matchMedia?.(RAIL_MQ)?.removeEventListener?.('change', onMq)
             window.removeEventListener('resize', onWinResize)
             window.removeEventListener('keydown', kd)
             window.removeEventListener('keyup', ku)
