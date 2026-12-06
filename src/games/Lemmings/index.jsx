@@ -556,6 +556,18 @@ const LemGame = () => {
             }
             cloud(86, 54, 1); cloud(214, 84, 1.25); cloud(300, 96, 0.9)
 
+            // #5077 VOLUME: per-column surface row, so a dirt tile knows how
+            // deep it sits. The interior darkens with depth (light dies in
+            // soil) while the silhouette stays lit — the mass cue the flat
+            // fill lacked. One O(W*H) scan per frame, pure function of the
+            // grid: replays and lite captures paint identically.
+            const surfY = new Array(W).fill(-1)
+            for (let x = 0; x < W; x++) {
+                for (let y = 0; y < H; y++) {
+                    if (gs.grid[y * W + x] !== 0) { surfY[x] = y; break }
+                }
+            }
+
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const t = gs.grid[y * W + x]
@@ -647,6 +659,24 @@ const LemGame = () => {
                         const q = (v, n) => ((v % n) + n) % n
                         const r = x * 7349 + y * 8453
                         const s = x * 15731 + y * 9151
+                        // #5077 STRATA + silhouette: #4485's per-tile specks fixed
+                        // the dot-grid but left the face a flat fill at 1x — two
+                        // horizontal bands keyed on the ROW ONLY run unbroken across
+                        // a whole flank (geology, not wallpaper), and the exposed
+                        // sides/bottom get a 1px dark rim so a slope's outline reads
+                        // against sky or water. Pure function of (x, y, grid):
+                        // replays and lite captures paint identically.
+                        if (q(y * 31 + 5, 9) < 2) { ctx.fillStyle = '#5f3818'; ctx.fillRect(px, py + 4, TS, 2) }
+                        if (q(y * 17 + 11, 13) < 2) { ctx.fillStyle = '#96662f'; ctx.fillRect(px, py + 1, TS, 1) }
+                        const dep = y - surfY[x]
+                        if (dep > 1) {
+                            ctx.fillStyle = `rgba(24,12,4,${Math.min(0.3, (dep - 1) * 0.04).toFixed(2)})`
+                            ctx.fillRect(px, py, TS, TS)
+                        }
+                        const airAt = (gx, gy) => gx >= 0 && gx < W && gy >= 0 && gy < H && gs.grid[gy * W + gx] === 0
+                        if (airAt(x - 1, y)) { ctx.fillStyle = '#54300f'; ctx.fillRect(px, py, 2, TS) }
+                        if (airAt(x + 1, y)) { ctx.fillStyle = '#54300f'; ctx.fillRect(px + TS - 2, py, 2, TS) }
+                        if (airAt(x, y + 1)) { ctx.fillStyle = '#47280e'; ctx.fillRect(px, py + TS - 2, TS, 2) }
                         ctx.fillStyle = q(r, 2) ? '#8d5a2c' : '#68391a'
                         ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
                         ctx.fillStyle = q(s, 2) ? '#68391a' : '#8d5a2c'
