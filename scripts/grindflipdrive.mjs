@@ -147,6 +147,19 @@ await page.keyboard.down('KeyB')
 let nollieArmed = false
 try { await page.waitForFunction(() => window.__grindTest.state().airNollie === true, null, { timeout: 1200 }); nollieArmed = true } catch { /* recorded below */ }
 await page.keyboard.up('KeyB')
+// #5037 — the NOSE LOADS: while the nollie flip races, the presentation
+// channel rides the flip's own progress — sample the wire: it must climb off
+// zero (the nose is dipping through the pop) and be visibly loaded (peak ≈ a
+// quarter through the flip) before the catch. This is the honest expression
+// the slice-120 gap named; the pose spends it at the catch, checked below.
+let nosePeak = 0
+const noseT0 = Date.now()
+while (Date.now() - noseT0 < 500) {
+    const s = await st()
+    if (!s.air) break
+    if (s.nose > nosePeak) nosePeak = s.nose
+    await page.waitForTimeout(16)
+}
 // the ask stays silent — the word fires at the PAY, never the press (#5020).
 const armedSilent = await page.evaluate(() => {
     const el = document.querySelector('[data-q="callout"]')
@@ -162,6 +175,8 @@ const nPhase = (await st()).phase
 r.check('crouch + flick is a NOLLIE — the wire carries the stamp mid-air (read = commit, before any pay), the ask stayed silent before the bank, and the air lands clean',
     nollieArmed && nPhase === 'play' && armedSilent, `armed=${nollieArmed} phase=${nPhase} armedSilent=${armedSilent}`)
 r.check('the banked nollie shouts its composed name — NOLLIE KICKFLIP! on the callout the moment the wire pays it (#3941 slice 120)', shoutedN)
+r.check('the nose LOADS on the page (#5037) — the nose channel climbs off zero while the flip races (the board is visibly dipped through the pop, riding the flip clock), and the wire is dead-zero again once the run rolls on',
+    nosePeak >= 0.12 && (await st()).nose === 0, `nosePeak=${nosePeak.toFixed(3)} noseGround=${(await st()).nose}`)
 
 // ── 4) THE HEEL DEMO — ?style=7, NO KEYS (#5018): the teaching attract must
 //        SHOW the name it banks. A fresh context on purpose: the run above may
