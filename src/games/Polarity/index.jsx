@@ -273,13 +273,40 @@ const PolarityGame = () => {
                 if (e.kind === 'weaver') drawWeaver(e.x, e.y, e.color, tk)
                 else drawDart(e.x, e.y, e.color, tk)
             }
+            // #5183 art pass: bolts and orbs were flat fillRects, so the polarity
+            // color — the whole mechanic — was unreadable in bullet form. Layered
+            // fills, era style: soft halo, a fading trail along the travel axis,
+            // and a hot tip/center. Same core geometry as before, so every
+            // hitbox is untouched (the sim never sees the renderer).
+            const orbPulse = (0.16 + 0.08 * Math.sin(tk * 0.3)).toFixed(3)
             for (const b of gs.shots) {
-                ctx.fillStyle = b.color === 'L' ? '#dff4ff' : '#f08aff'
-                ctx.fillRect(b.x - 1, b.y - 5, 2, 7)
+                const L = b.color === 'L'
+                ctx.fillStyle = L ? 'rgba(120,200,255,0.20)' : 'rgba(235,130,255,0.20)'
+                ctx.fillRect(b.x - 3, b.y - 8, 6, 16) // halo
+                ctx.fillStyle = L ? 'rgba(150,215,255,0.45)' : 'rgba(240,150,255,0.45)'
+                ctx.fillRect(b.x - 1, b.y + 2, 2, 7) // trail — bolts fly up
+                ctx.fillStyle = L ? '#dff4ff' : '#f08aff'
+                ctx.fillRect(b.x - 1, b.y - 5, 2, 7) // body (unchanged geometry)
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(b.x - 1, b.y - 5, 2, 3) // hot tip
             }
             for (const b of gs.enemyShots) {
-                ctx.fillStyle = b.color === 'L' ? '#aee0ff' : '#ff83e8'
-                ctx.fillRect(b.x - 2, b.y - 2, 4, 4)
+                const L = b.color === 'L'
+                const sp = Math.hypot(b.vx, b.vy) || 1
+                const ux = b.vx / sp, uy = b.vy / sp
+                const col = L ? '#aee0ff' : '#ff83e8'
+                for (let i = 1; i <= 3; i++) { // trail along the travel axis, fading back
+                    ctx.globalAlpha = 0.34 - i * 0.09
+                    ctx.fillStyle = col
+                    ctx.fillRect(b.x - ux * i * 3 - 1, b.y - uy * i * 3 - 1, 2, 2)
+                }
+                ctx.globalAlpha = 1
+                ctx.fillStyle = L ? `rgba(150,210,255,${orbPulse})` : `rgba(240,140,255,${orbPulse})`
+                ctx.fillRect(b.x - 4, b.y - 4, 8, 8) // pulsing halo
+                ctx.fillStyle = col
+                ctx.fillRect(b.x - 2, b.y - 2, 4, 4) // orb (unchanged geometry)
+                ctx.fillStyle = L ? '#eaf8ff' : '#ffd9fb'
+                ctx.fillRect(b.x - 1, b.y - 1, 2, 2) // hot center
             }
             const p = gs.player
             if (p.state === 'alive' && !(p.invuln > 0 && tk % 8 < 3)) drawPlayer(p.x, p.y, p.pol, tk)
