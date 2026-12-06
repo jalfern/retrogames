@@ -161,12 +161,40 @@ the second-Fool pin falls alone; dead the mist signature → the three
 colour-arrival pins fall; anchor keyed on the law id only → the blue and
 white arrival pins fall.
 
+## The first-timer surface (#4966)
+
+QA played zork3.z3 as a newcomer and the glass answered three questions badly.
+All three fixed on the shared trilogy component, from driven prose:
+
+- **death's beat** (`deathFx.js`) — the driven ROM prints `    ****  You have
+  died  ****` per death and `*** Game session ended ***` on the third quick
+  grue (both verbatim from the seam; resurrection prose rides the SAME reply,
+  which is why the line alone was invisible under the scroll). Law keys the
+  starred banners — bare prose ("dead end", "stairs are endless") is silent,
+  pinned. Those lines paint per phosphor: hot red + glow on green P1 (the
+  error family pushed bright), dark-on-cream reverse video on amber P3 (one
+  ink family — brightness carries what colour tubes call red), plus one hard
+  0.46 s full-screen wash at the prompt boundary (`z-death-flash`).
+- **help's door** (`hints.js`) — driven on ALL THREE tales: `help`, `h`, `?`
+  all answer `I don't know the word "…"`. That stays faithful; when one of
+  these returns to the prompt, the site prints `press ? for controls` as its
+  own italic system line (the opening hint scrolls away long before help is
+  typed — the door must sit at the question).
+- **the idle strip speaks player words** — outside DEV, with no brain running,
+  "▶ AI / SENSING: TRANSCRIPT" is plumbing about a machine that isn't doing
+  anything. Production idle gets one bar in player words: ZORK I — "press Y
+  (or the WATCH button) — the computer walks the proven route"; the sequels —
+  a real ▶ WATCH button + "let the computer explore — the proven route lives
+  on ZORK I" (honest: the brain runs here, but the proven route is ZORK I's).
+  The AiBadge renders where it is true: DEV (zorkuicheck's SENSING honesty
+  keeps its teeth) or while a brain actually drives.
+
 ## Verify
 
 ```
 npm run zorkcheck          # the AI gate: story booted in Node, brain seams (no browser)
 npm run zorkstatuscheck    # status-line law + hint truth + the #4886 chime law + #4905 sequel pins
-                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty (113 pins)
+                          #   + the #4889 soundscape laws + #4911 afterlife law + #4933 room laws + #4941 shadow law + #4946 voice schedule + #4954 troll law & route + #4961 troll voice deepening & driven corpse-honesty + #4966 deathFx law & driven grue route & help door + wiring source pins
 npm run zorkuicheck        # the browser surface (needs `npm run dev`)
 npm run zorkpulse          # (dev) terminal liveness
 ```

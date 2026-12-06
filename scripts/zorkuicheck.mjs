@@ -480,10 +480,17 @@ try {
   await page.keyboard.press('Enter')
   const gotHelp = await until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, exBefore), 30000)
   r.check('#4966 browser: typed help gets a reply', gotHelp, 'no exchange within 30 s')
-  const helpScreen = await page.evaluate(() => document.body.innerText)
-  r.check('#4966 browser: help keeps the ROM refusal AND the site prints its door',
-    /don'?t know the word/i.test(helpScreen) && /press \? for controls/i.test(helpScreen),
-    'refusal or "press ? for controls" note missing from the screen')
+  const helpScreen = await page.evaluate(() => ({
+    all: document.body.innerText,
+    // The opening hint already ends with "press ? for controls", so a body-text
+    // match proves nothing. The note is the note only when it stands as its
+    // OWN transcript line under the refusal.
+    exact: [...document.querySelectorAll('[data-testid=zork-transcript] div')]
+      .filter((d) => d.textContent.trim() === 'press ? for controls').length,
+  }))
+  r.check('#4966 browser: help keeps the ROM refusal AND the site prints its own door line',
+    /don'?t know the word/i.test(helpScreen.all) && helpScreen.exact === 1,
+    `refusal=${/don'?t know the word/i.test(helpScreen.all)} own-line-note=${helpScreen.exact}`)
 
   // 2) death's beat, best-effort (#4946 shape): the grue is a coin the ROM
   //    flips per dark move. Lamp down, south, roam; when a death lands, the
