@@ -347,12 +347,34 @@ const DigDugGame = () => {
                 text(`${gs.kills}/${ROUNDS[gs.round].goal}`, W - 16, H - 4, 8, '#5dff8f', 3)
             }
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
-            // score popups: float up from the kill/pickup point and fade
+            // score popups: float up from the kill/pickup point and fade.
+            // Clamped below the HUD band and inside the frame (ART.md rule 6):
+            // a kill in the air rows must never write +points over SCORE/HI/round.
+            // Same-band popups (a veggie + a kill landing together) slide sideways
+            // apart so two messages never print on top of each other.
+            const taken = []
             for (const q of pops) {
                 q.t++
                 if (q.t < 70) {
                     ctx.globalAlpha = q.t > 40 ? (70 - q.t) / 30 : 1
-                    text(q.msg, q.x, q.y - 10 - q.t * 0.35, 8, '#ffd23f', 2)
+                    const py = Math.max(q.y - 10 - q.t * 0.35, FIELD_Y0 + 8)
+                    ctx.font = 'bold 8px monospace'
+                    const half = (ctx.measureText(q.msg).width + 6) / 2
+                    const free = (cx) => cx - half >= 24 && cx + half <= W - 24 &&
+                        !taken.some((s) => Math.abs(s.py - py) < 10 && cx - half < s.b && cx + half > s.a)
+                    const home = Math.min(Math.max(q.x, 24), W - 24)
+                    // first free slot near the kill point — scan right then left,
+                    // never ping-pong (bouncing between two taken slots can end
+                    // the scan on top of a neighbour)
+                    let px = null
+                    for (let k = 0; k <= 12 && px === null; k++) {
+                        for (const o of (k === 0 ? [0] : [k * 2 * half + 2, -k * 2 * half - 2])) {
+                            if (free(home + o)) { px = home + o; break }
+                        }
+                    }
+                    if (px === null) px = home // band fully packed: fade in place
+                    taken.push({ a: px - half, b: px + half, py })
+                    text(q.msg, px, py, 8, '#ffd23f', 2)
                     ctx.globalAlpha = 1
                 }
             }
