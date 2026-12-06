@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -528,9 +528,9 @@ console.log('watch: panic horizon scales with the ladder (#3679)')
         const moves = validMoves(map, mapX, mapY)
         return moves.length ? moves[Math.floor(rand() * moves.length)] : { x: 0, y: 0 }
     }
-    // 60 s of attract on a stage-4 board (score pinned at 5000): returns captures
-    const attractRide = (seed, ticks, hznOf) => {
-        const map = cloneMap()
+    // 120 s of attract on a stage-4 board (score pinned at 5000): returns captures
+    const attractRide = (seed, ticks, hznOf, board) => {
+        const map = board()
         const pacman = makePacman()
         const gs = { map, pacman, score: 5000 }
         const ghosts = ghostsAt()
@@ -546,7 +546,9 @@ console.log('watch: panic horizon scales with the ladder (#3679)')
                 pacman.dir = pacman.nextDir || pacman.dir
             }
             const eaten = stepPlayer(gs, [])
-            if (eaten === 'power' && pacman.poweredUp) ghosts.forEach(g => { if (g.state === 'chase') g.state = 'scared' })
+            // #5087: the mirror rides the shipping pellet branch — instant
+            // reversal + colour, not just a recolour.
+            if (eaten === 'power' && pacman.poweredUp) frighten(ghosts)
             if (mazeCleared(map)) {
                 for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) map[r][c] = MAP[r][c]
                 resetPos(pacman, ghosts)
@@ -557,13 +559,28 @@ console.log('watch: panic horizon scales with the ladder (#3679)')
         return hits
     }
     const seeds = [3679, 12, 77, 505, 101, 202, 303, 404, 5050, 616, 727, 7]
+    // #5087 RECALIBRATION (harness-only): the energizer cascade — instant
+    // reversal plus the house re-opening blue — gives a good driver practical
+    // immunity on full boards. Measured 2026-12-06: on these twelve seeds BOTH
+    // horizon arms now ride 120 s with zero captures (pre-#5087 the same ride
+    // died 5–13 per board), so the horizon differential cannot be measured
+    // where the cascade rules. The sweep therefore runs on CLEAN boards — the
+    // lab map only, energizers swept out; the game's own MAP is untouched,
+    // stepGhost still rides #5087's blue re-emerge, and frighten simply never
+    // fires because no pellet sits on the board. Measured: tuned 44 vs
+    // fixed-8 124 (margin 80, was >= 3 pre-#5087).
+    const stripPower = () => {
+        const m = cloneMap()
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (m[r][c] === 3) m[r][c] = 0
+        return m
+    }
     let tunedHits = 0, fixedHits = 0
     for (const s of seeds) {
-        tunedHits += attractRide(s, 3600, (st) => watchHorizon(st))
-        fixedHits += attractRide(s, 3600, () => 8)
+        tunedHits += attractRide(s, 7200, (st) => watchHorizon(st), stripPower)
+        fixedHits += attractRide(s, 7200, () => 8, stripPower)
     }
-    ok(tunedHits <= fixedHits - 3, 'matched dice: the wider horizon saves lives on the twelve-board sweep', `tuned ${tunedHits} vs fixed-8 ${fixedHits}`)
-    ok(tunedHits <= 8, 'the autopilot still gets caught sometimes (a coward horizon is not the fix)', `${tunedHits}/12 boards`)
+    ok(tunedHits <= fixedHits - 20, 'matched dice: the wider horizon saves lives on the twelve-board sweep', `tuned ${tunedHits} vs fixed-8 ${fixedHits}`)
+    ok(tunedHits >= 1 && tunedHits <= 60, 'the autopilot still gets caught, and rarely (a coward horizon is not the fix)', `${tunedHits}/12 boards × 120 s`)
 }
 
 // --------------------------------------------- tunnel-crawl rumble (#3677) ----
@@ -693,6 +710,89 @@ console.log('the hero has a face (#5063)')
     ok(/drawPacEye\(ctx, px, py, angle, pacRadius\)/.test(src), 'the play wedge wears its bead at the drawn radius')
     ok(/const ea = angle === Math\.PI \? angle \+ 0\.62 : angle - 0\.62/.test(src),
         'the bead rotates with the heading and mirrors on the left face')
+}
+
+// --------------------------------------------------- the energizer bites (#5087) ----
+// The arcade turns the tables INSTANTLY: eating an energizer flips every
+// out-of-pen ghost (the player's #472 180 law mirrored), catches escalate
+// 200/400/800/1600 across one frighten window, and the house re-opens BLUE
+// while the power is live — the arcade's 3000-point combination. Laws
+// sourced (Wikipedia "Pac-Man" §Gameplay/§Scoring) like #3661; the values
+// are this repo's pinned spec.
+console.log('the energizer bites: instant reversal, 200→1600 chain, blue re-emerge (#5087)')
+{
+    const mkG = (x, y, dir, p, state) => ({
+        id: 1, x, y, color: '#ff0000', path: [], progress: p, speed: 0.08,
+        state, type: 'blinky', penTimer: 0, nextDir: dir ? { ...dir } : null,
+    })
+    // mid-tile flip mirrors the player's instant-180 position law
+    const g = mkG(13, 5, V.right, 0.4, 'chase')
+    const posBefore = g.x + g.nextDir.x * g.progress
+    frighten([g])
+    ok(g.state === 'scared', 'frighten colours a chasing ghost')
+    ok(g.nextDir.x === -1 && g.nextDir.y === 0, 'an out-of-pen ghost reverses ON THE SPOT')
+    ok(Math.abs(g.progress - 0.6) < 1e-9 && Math.abs((g.x + g.nextDir.x * g.progress) - posBefore) < 1e-9,
+        'mid-tile reversal preserves position (tile ref advances, progress mirrors)', `x=${g.x} p=${g.progress}`)
+    // at the tile centre the flip is a pure direction swap
+    const g2 = mkG(13, 5, V.down, 0, 'chase')
+    frighten([g2])
+    ok(g2.x === 13 && g2.y === 5 && g2.progress === 0 && g2.nextDir.y === -1,
+        'at the tile centre the flip keeps tile and progress')
+    // tunnel law: a crawling ghost holds its heading (but still turns scared)
+    const g3 = mkG(4, TUNNEL_ROW, V.left, 0.3, 'chase')
+    frighten([g3])
+    ok(g3.state === 'scared' && g3.nextDir.x === -1 && g3.x === 4 && Math.abs(g3.progress - 0.3) < 1e-9,
+        'a ghost in the warp tunnel is direction-locked — it holds its heading')
+    // state discipline: pen, funnel and dead ghosts are untouched
+    const gPen = mkG(13, 14, V.up, 0, 'pen')
+    const gExit = mkG(13, 12, V.up, 0, 'exiting')
+    const gDead = mkG(8, 8, V.right, 0.5, 'dead')
+    frighten([gPen, gExit, gDead])
+    ok(gPen.state === 'pen' && gPen.nextDir.x === 0 && gPen.nextDir.y === -1,
+        'a penned ghost holds its state AND its bounce heading')
+    ok(gExit.state === 'exiting', 'a ghost in the door funnel holds')
+    ok(gDead.state === 'dead' && gDead.nextDir.x === 1, 'dead eyes keep racing home, unfazed')
+    // a ghost not yet committed to a heading still turns blue, unharmed
+    const g4 = mkG(13, 5, null, 0, 'chase')
+    frighten([g4])
+    ok(g4.state === 'scared' && g4.nextDir === null && g4.x === 13,
+        'a ghost with no heading yet just takes the colour, not a flip')
+    // dice-free law: the reversal rolls nothing and reads no clock
+    const mvSrc = readFileSync('src/games/Pacman/move.js', 'utf8')
+    const fnText = mvSrc.slice(mvSrc.indexOf('export function frighten'), mvSrc.indexOf('export const GHOST_CHAIN'))
+    ok(!/\brand\(/.test(fnText) && !/Date\.now/.test(fnText),
+        'frighten is dice-free and clock-free — the seed stream rides through')
+    // the escalating chain, pure arithmetic
+    ok(GHOST_CHAIN.join(',') === '200,400,800,1600', 'the pinned ladder is 200/400/800/1600')
+    const tr = makeGhostChain()
+    ok(ghostChainEat(tr) === 200 && ghostChainEat(tr) === 400 && ghostChainEat(tr) === 800 && ghostChainEat(tr) === 1600,
+        'one frighten window pays 200, 400, 800, 1600')
+    ok(ghostChainEat(tr) === 1600, 'the chain caps on the top rung')
+    ghostChainReset(tr)
+    ok(ghostChainEat(tr) === 200, 'a reset (fresh pellet, death) restarts the chain at 200')
+    const tr2 = makeGhostChain()
+    ok(ghostChainEat(tr2) + ghostChainEat(tr2) + ghostChainEat(tr2) + ghostChainEat(tr2) === 3000,
+        'one energizer tops out at the arcade 3000')
+    // the house opens BLUE: an exiting ghost re-emits scared while the power
+    // is live — and byte-identical 'chase' when it is not (identity)
+    const mkE = () => mkG(13, 12, null, 0, 'exiting')
+    const pacOn = { x: 1, y: 5, dir: { x: 1, y: 0 }, progress: 0, poweredUp: true }
+    const pacOff = { x: 1, y: 5, dir: { x: 1, y: 0 }, progress: 0, poweredUp: false }
+    let ge = mkE(); let t = 0
+    while (ge.state === 'exiting' && t < 200) { stepGhost(ge, { map: cloneMap(), pacman: pacOn }, seedRng(5087), {}); t++ }
+    ok(ge.state === 'scared', 'a ghost walking out of the door mid-fright re-emits scared (edible)', `state=${ge.state} t=${t}`)
+    ge = mkE(); t = 0
+    while (ge.state === 'exiting' && t < 200) { stepGhost(ge, { map: cloneMap(), pacman: pacOff }, seedRng(5087), {}); t++ }
+    ok(ge.state === 'chase', 'with no power live the door still re-emits chase (identity floor)', `state=${ge.state} t=${t}`)
+    // component wiring: the pellet branch runs the law; catches pay the chain;
+    // resets ride the pellet and respawn
+    const ix = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/frighten\(ghosts\)/.test(ix), 'the pellet branch runs the reversal law')
+    ok(/gs\.score \+= ghostChainEat\(ghostChain\)/.test(ix) && !/gs\.score \+= 200\b/.test(ix),
+        'catches pay the escalating chain — the flat 200 is gone')
+    ok((ix.match(/ghostChainReset\(ghostChain\)/g) || []).length === 2,
+        'the chain resets on a fresh pellet AND in resetPositions (death/restart)',
+        `${(ix.match(/ghostChainReset\(ghostChain\)/g) || []).length} resets`)
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)
@@ -842,6 +942,22 @@ if (process.argv.includes('--mutate')) {
         ['the hero loses its face again (#5063)', 'src/games/Pacman/index.jsx',
             `drawPacEye(ctx, px, py, angle, pacRadius)`,
             ``],
+        // #5087 — the energizer laws
+        ['the pellet colours but never flips (#5087 reversal)', F,
+            `g.nextDir = { x: -d.x, y: -d.y }`,
+            `g.nextDir = { x: d.x, y: d.y }`],
+        ['the chain pays flat 200 again (#5087)', F,
+            `const pts = GHOST_CHAIN[Math.min(tr.n, GHOST_CHAIN.length - 1)]`,
+            `const pts = GHOST_CHAIN[0]`],
+        ['the house re-opens chasing mid-fright (#5087)', F,
+            `if (gy <= 11) g.state = pacman.poweredUp ? 'scared' : 'chase'`,
+            `if (gy <= 11) g.state = 'chase'`],
+        ['a tunnel ghost breaks the lock and flips (#5087)', F,
+            `        if (ghostSlowsAt(Math.round(g.x), Math.round(g.y))) continue // locked in the tunnel`,
+            ``],
+        ['pen ghosts flip too (#5087)', F,
+            `        if (g.state === 'pen' || g.state === 'exiting' || g.state === 'dead') continue`,
+            `        if (g.state === 'dead') continue`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

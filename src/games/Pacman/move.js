@@ -154,6 +154,49 @@ export function energizerTicks(round) {
     return Math.max(120, POWER_TICKS - (r - 1) * 100) // 600, 500, 400, 320…
 }
 
+// #5087 — THE ENERGIZER BITES. In the arcade, eating an energizer turns the
+// tables instantly: every ghost already on the board flips on the spot (it
+// mirrors the player's own instant-180 law #472 — swap the tile reference when
+// mid-tile, mirror the progress, position preserved, tunnel wrap honoured).
+// Ghosts still in the pen, in the door funnel, or already dead are untouched,
+// and a ghost inside the warp tunnel is direction-locked — the tunnel law
+// ./move already applies to its crawl: a crawling ghost keeps its heading
+// until it leaves the tunnel. Every other outside ghost turns scared (blue,
+// edible). Pure and dice-free: the seed stream and the round-1 identity pins
+// are untouched; the component calls this the tick the pellet is eaten.
+export function frighten(ghosts) {
+    for (const g of ghosts) {
+        if (g.state === 'pen' || g.state === 'exiting' || g.state === 'dead') continue
+        g.state = 'scared'
+        const d = g.nextDir
+        if (!d || (d.x === 0 && d.y === 0)) continue // not committed to a heading yet
+        if (ghostSlowsAt(Math.round(g.x), Math.round(g.y))) continue // locked in the tunnel
+        if (g.progress > 0) {
+            g.x += d.x
+            g.y += d.y
+            g.progress = 1 - g.progress
+        }
+        if (g.x <= -1) g.x = COLS - 1
+        else if (g.x >= COLS) g.x = 0
+        g.nextDir = { x: -d.x, y: -d.y }
+    }
+}
+
+// #5087: the escalating ghost chain. The arcade pays 200/400/800/1600 for
+// ghosts eaten in one frighten window — double the last ghost, capped at the
+// top rung — and the counter lives with the energizer: a fresh pellet and a
+// death reset it (wired in index.jsx, the arithmetic pinned here). The chain
+// is what makes the arcade's 3000-point energizer combination add up; rule
+// three of #5087 (the house opens blue, in stepGhost) makes it reachable.
+export const GHOST_CHAIN = [200, 400, 800, 1600]
+export function makeGhostChain() { return { n: 0 } }
+export function ghostChainEat(tr) {
+    const pts = GHOST_CHAIN[Math.min(tr.n, GHOST_CHAIN.length - 1)]
+    tr.n++
+    return pts
+}
+export function ghostChainReset(tr) { tr.n = 0 }
+
 // ---------------------------------------------------------------------------
 // FRUIT (#1517, stage-keyed #3661) — the arcade drops bonus fruit twice per
 // stage: it appears the moment Pac-Man eats the 70th and 170th pellet (of 240),
@@ -538,7 +581,11 @@ export function stepGhost(g, gs, rand, hooks = {}) {
         if (g.progress === 0) {
             const gx = Math.round(g.x)
             const gy = Math.round(g.y)
-            if (gy <= 11) g.state = 'chase'
+            // #5087: the house opens BLUE — a ghost walking out of the door
+            // while the energizer is still live re-emits scared (blue, edible),
+            // not chasing. This is what makes one energizer worth the arcade's
+            // 200+400+800+1600 = 3000: sent-home ghosts come back vulnerable.
+            if (gy <= 11) g.state = pacman.poweredUp ? 'scared' : 'chase'
             else if (gx < 13) g.nextDir = { x: 1, y: 0 }
             else if (gx > 13) g.nextDir = { x: -1, y: 0 }
             else g.nextDir = { x: 0, y: -1 }
