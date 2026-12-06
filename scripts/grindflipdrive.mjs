@@ -132,5 +132,31 @@ await page.evaluate(() => window.__grindTest.start())
 const fresh = await st()
 r.check('restart lands a fresh run (clock back to 2:00)', Math.abs(fresh.timeLeft - 120) < 1, `t=${fresh.timeLeft}`)
 
+// ── 4) THE HEEL DEMO — ?style=7, NO KEYS (#5018): the teaching attract must
+//        SHOW the name it banks. A fresh context on purpose: the run above may
+//        have banked a line, and a banked re-ride is the player's own — silent
+//        by law. Here the bot's OWN v7 line rides: it pops the plaza→pipe
+//        crest and lands the Heelflip, and the hoisted callout shouts
+//        HEELFLIP! over the title while the screen stays 'attract' — the old
+//        in-fragment div never mounted here, which is the bug this closes.
+const demoCtx = await browser.newContext()
+const demo = await demoCtx.newPage()
+demo.setDefaultTimeout(60000)
+const demoErrors = []
+demo.on('pageerror', (e) => demoErrors.push(String(e)))
+await demo.goto(BASE + '?seed=7&style=7', { waitUntil: 'load' })
+await demo.waitForFunction(() => !!window.__grindTest, null, { timeout: 15000 })
+const demoShout = await demo.waitForFunction(() => {
+    const s = window.__grindTest.state()
+    if (s.screen !== 'attract') return false
+    const el = document.querySelector('[data-q="callout"]')
+    return !!el && el.textContent === 'HEELFLIP!' && parseFloat(el.style.opacity || '0') > 0
+}, null, { timeout: 60000 }).then(() => true).catch(() => false)
+const demoScreen = await demo.evaluate(() => window.__grindTest.state().screen)
+r.check('the heel demo shouts over the title — ?style=7 rides with no key pressed and the callout says HEELFLIP! while the screen is still attract (#5018)',
+    demoShout && demoScreen === 'attract', `shout=${demoShout} screen=${demoScreen}`)
+r.check('the demo page is error-free too', demoErrors.length === 0, demoErrors.slice(0, 2).join(' | '))
+await demoCtx.close()
+
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)

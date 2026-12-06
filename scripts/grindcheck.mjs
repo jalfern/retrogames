@@ -399,6 +399,8 @@ function drive(seed) {
     ok('variety v1/v2 ride different lines than v0',
         driveV(7, 1) !== driveV(7, 0) && driveV(7, 2) !== driveV(7, 0))
     ok('variety variants are deterministic', driveV(7, 1) === driveV(7, 1) && driveV(7, 2) === driveV(7, 2))
+    ok('variety v7 rides a different line than v0 and is deterministic (#5018)',
+        driveV(7, 7) !== driveV(7, 0) && driveV(7, 7) === driveV(7, 7))
 
     // wiring: the cabinet must actually rotate the style per attract loop.
     // MUT=variety freezes the rotation to v0 — the pin must see red.
@@ -416,7 +418,7 @@ function drive(seed) {
             const p = botPad(stateOf(s), bot)
             // MUT=variety makes the flip/manual presses no-ops — all variants
             // collapse to v0 and the difference + trick pins must see red.
-            if (MUT === 'variety') { if (p.b && bot.v === 1 && bot.flipF) p.b = false; if (p.a && bot.v === 2 && bot.m > 0) { p.a = false; bot.m = 0 } }
+            if (MUT === 'variety') { if (p.b && bot.v === 1 && bot.flipF) p.b = false; if (p.a && bot.v === 2 && bot.m > 0) { p.a = false; bot.m = 0 } if (p.b && bot.v === 7 && bot.hFlip) p.b = false }
             step(s, p)
             for (const e of s.events) {
                 if (e === 'bail') bails++
@@ -435,7 +437,22 @@ function drive(seed) {
         ok(`seed ${seed}: manual line lands a Manual, never bails, still wins`,
             m.bails === 0 && m.tricks.some(e => e.startsWith('trick:Manual')) && m.won,
             `bails=${m.bails} tricks=${JSON.stringify(m.tricks)}`)
+        const h = runV(seed, 7)
+        ok(`seed ${seed}: heel line pops the crest, lands the Heelflip at the frozen price, never bails, still wins`,
+            h.bails === 0 && h.tricks.some(e => e.startsWith('trick:Heelflip:80')) && h.won,
+            `bails=${h.bails} tricks=${JSON.stringify(h.tricks)}`)
     }
+    // #5018 both-names law: one rotation, two sides of the same spin. The
+    // kick-side line (v1) pays Double Kickflip; the heel-side line (v7) pays
+    // Heelflip — and across the whole rotation NO other style pays either
+    // name, so each name has exactly one honest home on the wire.
+    const allTricks = {}
+    for (let v = 0; v < 8; v++) allTricks[v] = runV(7, v).tricks
+    const kickHomes = Object.keys(allTricks).filter((v) => allTricks[v].some(e => e.startsWith('trick:Double Kickflip:')))
+    const heelHomes = Object.keys(allTricks).filter((v) => allTricks[v].some(e => e.startsWith('trick:Heelflip:')))
+    ok('#5018 the demo pays both names of the spin: kick-side Double Kickflip on v1, heel-side Heelflip on v7, and no other style in the rotation pays either name',
+        kickHomes.length === 1 && kickHomes[0] === '1' && heelHomes.length === 1 && heelHomes[0] === '7',
+        `kick=[${kickHomes}] heel=[${heelHomes}]`)
 }
 
 // ── the thinking bot (#3394): searchable autopilot ────────────────────────
@@ -1767,8 +1784,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: seven named loops with RIM last, grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
-        /const STYLE_N = 7/.test(cab15) && /'THINKING', 'RAIL', 'SPOT', 'RIM'/.test(cab15)
+    ok('cabinet wiring: eight named loops with HEEL last (#5018 grew the plate), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 8/.test(cab15) && /'SPOT', 'RIM', 'HEEL'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
@@ -6722,19 +6739,23 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // but nothing spoke it mid-game — THPS shouts the name at the landing.
     // Read = commit: the callout fires ONLY from the paid `trick:<Name>:`
     // event (the whitelist is the six flick names the retire keys already key
-    // on), only on live play (the replay stays silent — roof-callout
-    // doctrine), and the bank line keeps its +pts xN say untouched. ONE fire
-    // site in the cabinet: a second one on the press side would be the ask
-    // speaking — slice-13 honesty — and dies here. grindflipdrive proves the
-    // live shape: KICKFLIP!/DOUBLE KICKFLIP! on the callout at the pay, and
-    // silence mid-air before it.
+    // on), on live play AND on the teaching attract — the bot's OWN line
+    // (lastInputByBot): a demo must show what it pays (#5018, the Heelflip
+    // loop must shout the heel name it banks) — while a banked re-ride and
+    // the replay stay silent (roof-callout doctrine), and the bank line keeps
+    // its +pts xN say untouched. ONE fire site in the cabinet: a second one
+    // on the press side would be the ask speaking — slice-13 honesty — and
+    // dies here. grindflipdrive proves both shapes: KICKFLIP!/DOUBLE
+    // KICKFLIP! on the callout at the pay (live), HEELFLIP! over the title
+    // while the screen is still attract (demo), silence mid-air before it.
     const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabF = MUT === 'flickname'
         ? cabRawF.replace('flickCalloutName = `${fname.toUpperCase()}!`', 'void 0')
         : cabRawF
     const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    ok('#5007 the paid flick shouts its name — the callout fires from the PAID trick event (the six flick names, whitelist), only on live play, says the wire name verbatim, the bank line is untouched, one fire site, and the DOM hook the drive reads is on the callout itself',
-        cabF.includes("if (e.startsWith('trick:') && screenRef.current === 'play') {")
+    ok('#5007 the paid flick shouts its name — the callout fires from the PAID trick event (the six flick names, whitelist), on live play and the bot-led teaching attract (#5018), says the wire name verbatim, the bank line is untouched, one fire site, and the DOM hook the drive reads is on the callout itself',
+        cabF.includes("if (e.startsWith('trick:') && (screenRef.current === 'play'")
+        && /=== 'play'\s*\|\| \(screenRef\.current === 'attract' && attractMode && lastInputByBot\)/.test(cabF)
         && cabF.includes('flickCalloutName = `${fname.toUpperCase()}!`')
         && cabF.includes('flickCalloutT = 1.1')
         && (cabRawF.match(/flickCalloutT = 1\.1/g) || []).length === 1   // one fire site — the press never speaks
@@ -6742,6 +6763,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /data-q="callout"/.test(cabF)
         && /flickCalloutT > 0 \? flickCalloutName : 'ROOF GRIND!'/.test(cabF)
         && /roofCalloutT -= pdt84/.test(cabF)   // the roof moment survives under the flick's
+        // #5018: the callout is hoisted above the screens, so a screen that
+        // isn't narrating clears it outright — opacity AND both timers, or a
+        // shout mid-burn bleeds into the replay, the recap flight, or the
+        // next play (the un-mounted div used to do this for free).
+        && /hud\.callout\.current\.style\.opacity = 0\s*\n\s*flickCalloutT = 0\s*\n\s*roofCalloutT = 0/.test(cabF)
         // the bank line rides the sim's msg channel, untouched by the callout
         && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
 }
@@ -9205,8 +9231,8 @@ const WORDS62 = {
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 78 the seventh loop rides the rotation: STYLE_N is seven with RIM last in the name plate, and the loop selector still answers every style 0–6 through makeAttractBot (the rotation itself stays the variety-law regex)',
-        /const STYLE_N = 7/.test(cab78) && /'SPOT', 'RIM'\]/.test(cab78)
+    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to eight with HEEL last by #5018), and the loop selector still answers every style 0–7 through makeAttractBot (the rotation itself stays the variety-law regex)',
+        /const STYLE_N = 8/.test(cab78) && /'SPOT', 'RIM', 'HEEL'\]/.test(cab78)
         && /bot = makeAttractBot\(attractV\)/.test(cab78))
 }
 
