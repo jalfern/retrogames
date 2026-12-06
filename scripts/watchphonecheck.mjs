@@ -167,10 +167,16 @@ ok(mounted === entries.length - Object.keys(SKIP_ATTRACT).length,
 // mute end ≈7.75rem), the in-play pill hides while a human drives (it used to
 // sit on the spawn chamber for the whole run), and an open exit door FLASHES
 // on the CA's own beat instead of staying a dark square with one green pixel.
+// #5159: the left inset moved from an inline style to a Tailwind class and
+// gained a >=1200px override — the shell's SideRails (#4688, 124px boards at
+// z-45) ride over the canvas edge at that width, so the HUD must clear them.
 {
     const src = read('src/games/BoulderDash/index.jsx')
-    ok(/left: 'calc\(5\.5rem \+ var\(--sal, 0px\)\)', right: 'calc\(8\.25rem \+ var\(--sar, 0px\)\)'/.test(src),
+    ok(/left-\[calc\(5\.5rem[_+]+var\(--sal,0px\)\)\]/.test(src)
+        && /right: 'calc\(8\.25rem \+ var\(--sar, 0px\)\)'/.test(src),
         'bd: HUD strip is inset clear of the ARCADE / PAUSE+mute chrome cluster')
+    ok(/min-\[1200px\]:left-\[8\.5rem\]/.test(src),
+        'bd: HUD clears the >=1200px SideRails (#5159 — the left board used to sit on the cave name)')
     ok(/>TIME</.test(src) && /hud\.timeSec/.test(src),
         'bd: the time bar carries a TIME label and a live seconds readout')
     ok(/screen === 'play' && !paused && watching &&/.test(src),
