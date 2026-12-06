@@ -79,7 +79,7 @@ if (MUTI > -1 && !MUT) {
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
         'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
-        'nosedead', 'nosesign', 'nosehold', 'nosefolddead']
+        'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -6930,6 +6930,101 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 121 determinism: two identical round trips bank a byte-equal wire (names, points, stance and events together — the replay and the ghost inherit it by construction)',
         JSON.stringify(cabDrive({ flick: true })) === JSON.stringify(cabDrive({ flick: true })))
+}
+
+// ── THE SPIN GETS ITS SHOUT (#3941 slice 122) — the last silent air family speaks ──
+{
+    // THPS (PS1, 1999) prints the rotation word for every paid turn — bare at
+    // one, numbered beyond — and the naming family (slices 119–121) stopped
+    // short of it: the wire pays `Spin`/`Spin 360`/… (slice 3's ladder, slice
+    // 37's hold) but only Halfcab ever reached the callout. This slice appends
+    // ONE rule to the SAME fire site: a paid wire name that is a spin-ladder
+    // word shouts verbatim. The pattern is the shape spinName composes in
+    // sim.js, so the shout can say nothing the ladder never pays — and a
+    // non-finite spin never pays at all (abs(NaN) > 0 is false at BOTH pay
+    // chokes), so legacy-pose bytes cannot reach the word. Where spin AND flip
+    // bank together the events arrive spin-first (land()'s own order) and the
+    // flick word takes the single shout slot: the composed line is spoken by
+    // the deeper verb, pinned here, not a surprise. Zero sim change: the
+    // witness/searched pins and every stored bank are byte-exact by
+    // construction, and the live proof is `grindspindrive`.
+    const cabRaw122 = MUT === 'spinquiet'
+        ? readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            .replace('/^Spin( \\d+)?$/.test(fname)', 'false')
+        : readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+
+    // The vocabulary law, EXTRACTED not retyped: pull the shout's spin pattern
+    // out of the cabinet source and let sim.js's own name composer feed it.
+    const shoutSrc = cabRaw122.match(/(\/\^Spin\( \\d\+\)\?\$\/)\.test\(fname\)/)
+    const spinShoutRe = shoutSrc ? new RegExp(shoutSrc[1].slice(1, -1)) : null
+    ok('#3941 slice 122 the shout speaks the whole ladder and nothing else — the cabinet pattern (extracted from source) accepts EVERY name spinName composes from one half-turn to eight (bare `Spin` up through `Spin 1440`), and rejects every other paid word on the board: every other TRICK_PTS table name, the whole flip/halfcab stack, the manual family, and adversarial shapes (no-space, trailing-space, caps, prefixes)',
+        !!spinShoutRe
+        && Array.from({ length: 8 }, (_, i) => spinName(180 * (i + 1)))
+            .every((n) => spinShoutRe.test(n))
+        && spinName(180) === 'Spin' && spinName(720) === 'Spin 720'
+        && Object.keys(TRICK_PTS).filter((k) => k !== 'Spin')
+            .every((k) => !spinShoutRe.test(k))
+        && !spinShoutRe.test(CAB_SPIN) && !spinShoutRe.test('Halfcab Kickflip')
+        && !spinShoutRe.test(flipName(2, 1, 1, true))
+        && !spinShoutRe.test(manualSpinName(2)) && !spinShoutRe.test('Manual')
+        && !spinShoutRe.test('Spinboard') && !spinShoutRe.test(' Spin')
+        && !spinShoutRe.test('Spin ') && !spinShoutRe.test('SPIN')
+        && !spinShoutRe.test('Spin 360x'))
+
+    ok('#3941 slice 122 the cabinet keeps its discipline — the spin rule rides the SAME whitelist tail (right after the Halfcab stack, inside the paid `trick:` gate, live play + bot-led attract only), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking)',
+        /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'\s*\/\/ #3941 slice 122[\s\S]*?\|\| \/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)\) \{/.test(cabRaw122)
+        && (cabRaw122.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && cabRaw122.includes('flickCalloutName = `${fname.toUpperCase()}!`')
+        && /=== 'play'\s*\|\| \(screenRef\.current === 'attract' && attractMode && lastInputByBot\)/.test(cabRaw122))
+
+    // Synthetic air on the flat lane (slice 37/121's own shape), spin target
+    // pre-committed, hold OFF so the target stays frozen at exactly what was
+    // asked — the shout words the ladder actually pays.
+    const spinAir = (spin, flick) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        s.x = gx; s.z = gz; s.y = parkHeight(gx, gz) + 0.01; s.vy = 8.5
+        s.speed = 6; s.heading = 0; s.air = true
+        s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin, hold: false }
+        const out = []
+        const tk = () => { step(s, {}); return s.events.splice(0) }
+        out.push(...tk())
+        let k = 1
+        while (k++ < 300) {
+            const wasAir = s.air
+            if (flick && k === 2) { s.airTrick.flip = 1; s.airTrick.flipDir = 1 }
+            out.push(...tk())
+            if (wasAir && !s.air) break
+        }
+        return { ev: out.join(' '), phase: s.phase, chain: s.chain.slice() }
+    }
+    ok('#3941 slice 122 the ladder words are on the wire where the shout reads them — a spin-only bank pays the bare word at one turn (trick:Spin at 40 raw, slice-3 bytes) and the numbered word past it (trick:Spin 360 at 80), with NO flip name beside them and the phase still live',
+        (() => {
+            const one = spinAir(180, false)
+            const two = spinAir(360, false)
+            return one.phase === 'play' && /trick:Spin:40\b/.test(one.ev) && !/trick:Spin \d/.test(one.ev)
+                && two.phase === 'play' && /trick:Spin 360:80\b/.test(two.ev) && !/Kickflip|Flip|Halfcab/.test(two.ev)
+                && one.chain.includes('Spin') && two.chain.includes('Spin 360')
+        })())
+
+    ok('#3941 slice 122 the single slot takes the flick word — when a spin AND a flip commit the SAME bank, land() pays spin first then flip (the events arrive in that order on the drive), so the shout is spoken by the composed verb while the spin still banks and counts in the chain apart',
+        (() => {
+            const r = spinAir(360, true)
+            const iSpin = r.ev.indexOf('trick:Spin 360:')
+            const iFlip = r.ev.indexOf('trick:Kickflip:')
+            return r.phase === 'play' && iSpin > -1 && iFlip > iSpin
+                && r.chain.includes('Spin 360') && r.chain.includes('Kickflip')
+        })())
+
+    ok('#3941 slice 122 the legacy bytes stay out of the word — a spin that is not finite pays NOTHING at either choke (abs(NaN) > 0 is false), so no pose-rig fake can ever hand the shout a word; the pattern accepting the SHAPE is moot because the wire never carries it',
+        (() => {
+            const r = spinAir(NaN, false)
+            return r.phase === 'play' && !/trick:Spin/.test(r.ev)
+                && !/trick:Kickflip|trick:Flip/.test(r.ev)
+        })())
+
+    ok('#3941 slice 122 determinism: two identical spin+flip drives bank a byte-equal wire (names, order and points together — the replay and the ghost inherit it by construction)',
+        JSON.stringify(spinAir(360, true)) === JSON.stringify(spinAir(360, true)))
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
