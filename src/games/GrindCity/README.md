@@ -7197,9 +7197,11 @@ them on the msg toast. Game code (cabinet) only, zero sim change.
   never seen; the bank gains both), ROOF GRIND! untouched by the roof's own 50-50
   word, zero page errors. The shout burns 1.1 s and a rail ride outlasts it — the
   drive SAMPLES the callout through each leg instead of waiting on it after.
-- **Honest gaps left**: Crooked and Stall get their Node laws but no browser leg
+- **Honest gaps left**: ~~Crooked and Stall get their Node laws but no browser leg
   (Crooked needs the fakie coping line, Stall a crouch+A at the lip — both proven on
-  the wire in grindcheck, unproven on the page). ~~and the attract bot still pays no
+  the wire in grindcheck, unproven on the page)~~ **Closed by slice 125:**
+  `grindcrookstall` rides both with real keys — CROOKED! from a fakie held-B on the
+  pipe coping, STALL! from the lip lock and pop, plus the no-lip plain-ollie twin. ~~and the attract bot still pays no
   rail words at all — its loops ride flats and shout their flips (KICKFLIP!/DOUBLE
   KICKFLIP!), and an ~80 s drive watch counted ZERO grind ticks, so the teaching
   attract shows what the bot actually pays and it does not yet ride rails
@@ -7241,3 +7243,36 @@ laws; the honesty twin stays green under it. Browser `grindattractrail` 4/4 with
 keys pressed at all: fresh plaza chip `LOOP 1/8 · RAIL`, grind ticks observed,
 BOARDSLIDE! and FEEBLE! sampled through the ride, next loop rides SPOT (rotation
 turns), zero page errors.
+
+## The last two rail words speak live — CROOKED! / STALL! (#3941 slice 125)
+
+Slice 123 gave the cabinet its five rail words, but two of them had only ever been
+heard through Node: Crooked and Stall drove the sim in grindcheck while the page
+kept them silent. This slice adds the browser leg — no sim, cabinet or wire change
+(RUN_V/hashState/witness untouched; grindcheck stays at 921) — and in riding them
+it earned two timing laws worth writing down:
+
+- **A fresh grind's cooldown outruns a lean settle.** `grindCd` (0.4 s) is not on
+  the state wire, and the honest settle chain (callout dark → grind gone → wheels
+  down) can finish while it still bleeds: the Node twin of the full sequence
+  measures grindCd ≈ −0.02 s at press — a coin flip against frame timing. A drive
+  that presses crouch+A right after the pose loses the stall branch and gets the
+  ollie instead. Hold the crouch and let the cooldown decay mid-approach.
+- **Downhill crawl overshoots the lip; climb into it.** A 0.5 s no-input crawl
+  from the deck side accelerates down the transition (measured 4.5 m/s) and arrives
+  at d 1.15 — past the lip's 0.9 m reach. Approaching from INSIDE the pipe
+  (x −25.5, heading +x, speed 1.2) the grade brakes, the whole hold sits within
+  reach, and the lock lands mid-transition at d ≈ 0.3 — the same lock grindcheck's
+  pose takes at d 0.4.
+
+Browser `grindcrookstall` (npm alias, needs `npm run dev`) 5/5 real keys, twice
+running: fakie latch on pipe-near takes the held-B wire as `Crooked` (travel sign
+decides, slice-91 law) and the release past the commit floor shouts CROOKED! with
+FEEBLE! never seen; crouch+A at the lip locks (`stall:true` on the wire), the pop
+past the 0.30 s floor pays with the chain alive and shouts STALL!; the same
+crouch+A on open plaza stays a plain ollie — stall never locks, STALL! never
+speaks (#3289's no-dead-combo guard proven on the page); zero page errors.
+Mutants die clean: inverting the travel-signed grab name (`'Crooked' → 'Feeble'`)
+reddens exactly the crooked leg (the hijacked word trips feebleQuiet too);
+dropping `Stall` from the shout pattern reddens exactly the stall leg with
+lock/pop still true.
