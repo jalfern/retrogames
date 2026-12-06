@@ -75,6 +75,99 @@ const bgSet = (zone, layer, count, seed) => {
     return (bgCache[key] = out)
 }
 
+// Baked facade textures (ART bar 3: texture, not flat fills). One offscreen
+// canvas per building, generated once and seeded: vertical shade gradient,
+// recessed windows with sills, lit floors clustered in seeded bands, roof
+// catch-light, moon-side rim and speck grain. Deterministic — same seed every
+// frame, no draw-time RNG, no flicker — and it replaces the old per-frame
+// window loop, so the skyline costs one drawImage per tower instead of
+// hundreds of fillRects. Never uses the HERO cyan: the paint-check contract
+// (body painted where the physics reports it) stays provable.
+const texCache = {}
+const facade = (zone, layer, i, w, h, P) => {
+    const key = `${zone}:${layer}:${i}:${w}x${h}`
+    if (texCache[key]) return texCache[key]
+    const cv = document.createElement('canvas')
+    cv.width = w; cv.height = h
+    const g = cv.getContext('2d')
+    const rnd = srand(zone * 104729 + i * 7919 + (layer === 'far' ? 3 : layer === 'mid' ? 5 : 7))
+    if (layer === 'far') {
+        // distant slabs: sky-lit from above, a few lit floors as dots at range
+        const fg = g.createLinearGradient(0, 0, 0, h)
+        fg.addColorStop(0, 'rgba(152,186,226,0.50)')
+        fg.addColorStop(1, 'rgba(112,148,194,0.26)')
+        g.fillStyle = fg; g.fillRect(0, 0, w, h)
+        const n = 2 + Math.floor(rnd() * 4)
+        for (let k = 0; k < n; k++) {
+            g.fillStyle = P.window; g.globalAlpha = 0.16 + rnd() * 0.22
+            g.fillRect(1 + Math.floor(rnd() * Math.max(1, w - 3)), 3 + Math.floor(rnd() * Math.max(1, h - 6)), 2, 2)
+        }
+        g.globalAlpha = 1
+        g.fillStyle = 'rgba(190,220,250,0.35)'; g.fillRect(0, 0, w, 1)
+    } else if (layer === 'mid') {
+        // neon towers: shaded facade, recessed+silled windows in lit bands,
+        // neon signage strip on the shade side, grain so it is not a flat field
+        const mg = g.createLinearGradient(0, 0, 0, h)
+        mg.addColorStop(0, P.panel0); mg.addColorStop(1, P.panel1)
+        g.fillStyle = mg; g.fillRect(0, 0, w, h)
+        // moon sits upper-right: right edge catches its light, left stays shade
+        g.fillStyle = 'rgba(190,225,255,0.16)'; g.fillRect(w - 1, 0, 1, h)
+        g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(0, 0, 2, h)
+        const rows = Math.max(1, Math.floor((h - 11) / 12))
+        const bandA = 1 + Math.floor(rnd() * (rows - 2))
+        const bandB = bandA + 2 + Math.floor(rnd() * Math.max(1, rows - bandA - 2))
+        for (let wy = 6; wy < h - 5; wy += 12) {
+            const row = (wy - 6) / 12
+            const inBand = row === bandA || row === bandA + 1 || row === bandB || row === bandB + 1
+            for (let wx = 5; wx < w - 6; wx += 11) {
+                const r = rnd()
+                if (r < (inBand ? 0.62 : 0.16)) {           // lit: glow + hot core
+                    g.fillStyle = P.window
+                    g.globalAlpha = 0.45 + rnd() * 0.45
+                    g.fillRect(wx, wy, 4, 5)
+                    g.globalAlpha = 1
+                    g.fillStyle = 'rgba(234,255,255,0.8)'
+                    g.fillRect(wx + 1, wy + 1, 2, 2)
+                } else if (r < (inBand ? 0.8 : 0.5)) {      // dark recess + sill
+                    g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(wx, wy, 4, 5)
+                    g.fillStyle = 'rgba(160,200,235,0.10)'; g.fillRect(wx, wy + 5, 4, 1)
+                }
+            }
+        }
+        for (let k = 0; k < 26; k++) {
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.10)'
+            g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1)
+        }
+        g.fillStyle = P.glow + '0.5)'; g.fillRect(0, 0, 2, h)
+        g.fillStyle = 'rgba(180,235,255,0.18)'; g.fillRect(2, 0, w - 2, 3)
+    } else {
+        // near silhouettes: close towers get bigger, sparser windows and a
+        // roof rim + right seam so they read as structure, not holes
+        const ng = g.createLinearGradient(0, 0, 0, h)
+        ng.addColorStop(0, 'rgba(6,11,28,0.94)')
+        ng.addColorStop(1, 'rgba(3,6,18,0.88)')
+        g.fillStyle = ng; g.fillRect(0, 0, w, h)
+        for (let wy = 10; wy < h - 8; wy += 16)
+            for (let wx = 7; wx < w - 8; wx += 14) {
+                const r = rnd()
+                if (r < 0.30) {
+                    g.fillStyle = P.window; g.globalAlpha = 0.16 + rnd() * 0.26
+                    g.fillRect(wx, wy, 5, 6)
+                    g.globalAlpha = 1
+                } else if (r < 0.55) {
+                    g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(wx, wy, 5, 6)
+                }
+            }
+        g.fillStyle = 'rgba(150,185,235,0.28)'; g.fillRect(0, 0, w, 2)
+        g.fillStyle = 'rgba(120,160,215,0.13)'; g.fillRect(w - 1, 2, 1, h - 2)
+        for (let k = 0; k < 30; k++) {
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)'
+            g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1)
+        }
+    }
+    return (texCache[key] = cv)
+}
+
 // zone-specific deep parallax: far -> mid -> near, each anchored to a horizon
 // that drifts with the camera; animated bits (traffic, sparks, pulses) run off
 // the sim tick so the attract demo stays deterministic
@@ -112,43 +205,34 @@ const paintBack = (ctx, c, P, tick, zone) => {
         skylineGlow.addColorStop(1, 'rgba(120,160,205,0.20)')
         ctx.fillStyle = skylineGlow
         ctx.fillRect(0, horizon(0.14, VIEW_H * 0.8) - 70, VIEW_W, 70)
-        ctx.fillStyle = 'rgba(140,175,215,0.44)'
-        for (const b of bgSet(zone, 'far', 26, 11)) {
-            const sx = b.x - c.x * 0.14; if (sx < -60 || sx > VIEW_W + 60) continue
-            const h = 30 + b.h * 90
-            ctx.fillRect(sx, horizon(0.14, VIEW_H * 0.8) - h, 14 + b.w * 22, h)
-        }
-        // mid: neon towers with lit window grids and edge strips
-        for (const b of bgSet(zone, 'mid', 14, 23)) {
-            const sx = b.x - c.x * 0.3; if (sx < -70 || sx > VIEW_W + 70) continue
-            const w = 26 + b.w * 44, h = 60 + b.h * 150
-            const top = horizon(0.3, VIEW_H * 0.86) - h
-            ctx.fillStyle = P.panel1; ctx.fillRect(sx, top, w, h)
-            // lit-window grid + a top sheen — lifts the mid layer off the void
-            ctx.fillStyle = P.window; ctx.globalAlpha = 0.82
-            for (let wy = top + 8; wy < top + h - 6; wy += 12)
-                for (let wx = sx + 5; wx < sx + w - 5; wx += 11)
-                    if (((wx * 7 + wy * 13) | 0) % 5 < 2) ctx.fillRect(wx, wy, 4, 5)
-            ctx.globalAlpha = 1
-            ctx.fillStyle = P.glow + '0.5)'
-            ctx.fillRect(sx, top, 2, h)
-            ctx.fillStyle = 'rgba(180,235,255,0.18)'
-            ctx.fillRect(sx + 2, top, w - 2, 3)
-        }
-        // near: dark edges + sky traffic streaming past. The top rim light +
-        // right-edge seam give each silhouette structure instead of a hole.
-        for (const b of bgSet(zone, 'near', 8, 37)) {
-            const sx = b.x - c.x * 0.55; if (sx < -90 || sx > VIEW_W + 90) continue
-            const h = 90 + b.h * 160
-            const y = horizon(0.55, VIEW_H * 0.9) - h
-            const w = 60 + b.w * 80
-            ctx.fillStyle = P.sky0; ctx.globalAlpha = 0.88
-            ctx.fillRect(sx, y, w, h)
-            ctx.globalAlpha = 1
-            ctx.strokeStyle = 'rgba(150,185,235,0.28)'; ctx.lineWidth = 1.5
-            ctx.beginPath(); ctx.moveTo(sx, y + 0.5); ctx.lineTo(sx + w, y + 0.5); ctx.stroke()
-            ctx.strokeStyle = 'rgba(120,160,215,0.13)'; ctx.lineWidth = 1
-            ctx.beginPath(); ctx.moveTo(sx + w - 0.5, y + 2); ctx.lineTo(sx + w - 0.5, y + h); ctx.stroke()
+        for (const [layer, count, seed, par, cw, ch, bw0, bh0] of [
+            ['far', 26, 11, 0.14, 22, 90, 14, 30],
+            ['mid', 14, 23, 0.30, 44, 150, 26, 60],
+            ['near', 8, 37, 0.55, 80, 160, 60, 90],
+        ]) {
+            const set = bgSet(zone, layer, count, seed)
+            set.forEach((b, i) => {
+                const sx = b.x - c.x * par
+                const bw = bw0 + b.w * cw, bh = bh0 + b.h * ch
+                if (sx < -bw - 40 || sx > VIEW_W + 40) return
+                const top = horizon(par, VIEW_H * (layer === 'far' ? 0.8 : layer === 'mid' ? 0.86 : 0.9)) - bh
+                // one baked texture per tower instead of a flat fill + per-frame
+                // window loop (ART bar 3: texture, not flat fills)
+                ctx.drawImage(facade(zone, layer, i, Math.round(bw), Math.round(bh), P), Math.round(sx), Math.round(top))
+                // tall near towers carry an antenna with a tick-blinking beacon —
+                // deterministic (attract-safe), never the HERO cyan
+                if (layer === 'near' && bh > 170) {
+                    const ax = Math.round(sx + bw * 0.5)
+                    ctx.fillStyle = '#101a2e'
+                    ctx.fillRect(ax - 1, Math.round(top) - 20, 2, 20)
+                    if ((tick + (b.x | 0)) % 90 < 45) {
+                        ctx.fillStyle = P.accent
+                        ctx.fillRect(ax - 2, Math.round(top) - 25, 5, 5)
+                        ctx.fillStyle = 'rgba(61,255,162,0.22)'
+                        ctx.fillRect(ax - 5, Math.round(top) - 28, 11, 11)
+                    }
+                }
+            })
         }
         for (let i = 0; i < 5; i++) {
             const vx = ((tick * (0.9 + i * 0.23) + i * 340) % (VIEW_W + 160)) - 80
