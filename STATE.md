@@ -1,79 +1,63 @@
-# STATE — Slot A — 2026-12-06 (SHIPPED: Grind City slice 129, BIG AIR! lands on the attract)
+# STATE — Slot B — 2026-12-06 (SHIPPED: #5160 — SideRails publish --rail-w; Boulder Dash walls back)
 
-SHIPPED THIS SESSION: **#3941 slice 129 — GRIND CITY: THE MIDDLE TIER STANDS
-ALONE** via PR #5162 → `64a7de0` on main, live at
-https://www.jalfern.com/retrogames/grind-city (prod chunk `GrindCity-C2RWYoTj.js`
-verified to carry `MEGA","BIG`). The warden assigned #3941 to slot a; forge-claim
-answered "already yours: resume it" — the third idle-kick landed on slice 129
-complete and pushed at `9cb4c99`. This session was the re-proof-and-ship pass:
-branch already on `bf1eb01` (slot B's grindcheck fix carries), no rebase needed.
+SHIPPED THIS SESSION: **#5160 SideRails cover the playfield edge of full-bleed
+canvases at ≥1200px** via PR #5169 → `6158d53` on main. Warden TARGET;
+`forge-claim.sh 5160 b` → CLAIMED first.
 
-The plate grows an eleventh style, `BIG` (v10): v0's drain with the drop-in aim
-x 5.0 → 4.6 and the gap pop released one tick earlier (`gseq ≥ 9`). The press
-catches vy 6.113 vs v0's 5.94; sampled rise lands exactly 1.30 — the Big Air
-band floor where v0 quantises to a silent 1.28. The pop tick banks
-`Gap:500 + Big Air:150` and shouts **BIG AIR!** UNACCOMPANIED (rot ≡ 0 by the
-WP dead-band — no discipline block needed), Revert! after the burn. Win
-t=1024, score 20890, seeds 3/5/7/11/42 byte-identical.
+## What shipped
+1. **Shell**: SideRails (#4688) publish the width they paint — `--rail-w` =
+   124px while the boards show, explicit 0px below the line, 0px default in
+   `index.css` beside `--sat/--sal/...`. Published in a `useLayoutEffect` (a
+   passive effect lands AFTER game siblings measure — JS-fit canvases would
+   bake the full viewport width) on the document root (CSS vars inherit
+   through the DOM regardless of containing block).
+2. **Boulder Dash** (the named victim, "IRST CUT"): its stage is
+   `fixed inset-0` — escapes ancestor padding — so the root pins
+   `left/right: var(--rail-w, 0px)`. Walls, name strip, canvas land between
+   the boards; phones (<1200px) byte-identical.
+3. **Breakpoint race found**: crossing 1200px fires window `resize` BEFORE
+   React commits the var → stale width baked, rails clip walls back in.
+   Fix: stage re-fits via ResizeObserver on its own box (catches both
+   causes). Pinned by railcheck's re-widen pass.
+4. **`npm run railcheck`** (new, parked in MANUAL_CHECKS — browser-driven +
+   dev server, bonsaicheck #3763 shape): 21 checks, static mirror law + live
+   geometry. Proven red: regress the pin → 5 laws fail, "IRST CUT"
+   reproduces at left=88. dashcheck 270/270, dashplay 65/65, eslint +
+   lint:mario/fps/ai + build green; ciscope #1575 registration fixed after
+   the first static failure (railcheck was parked same PR).
+5. **Filed #5170** (feedback, lane:qa): sweep remaining full-bleed titles
+   onto the `--rail-w` adoption pattern (per-shape instructions + evidence
+   probe).
 
-## Ladder trail
-- TARGET #3941 claimed first (`forge-claim.sh 3941 a` → "already yours: resume
-  it"); step 1b resume beat everything. No halt, no steer, no jonq question.
-- #601 freeze: main read red on the STALE verdict — newest decided nightly
-  `47667684226` (head `4c91adb`) predates slot B's fix at `bf1eb01`. Waited on
-  dispatched nightly `47685116334` to decide: **success** (full-static AND
-  full-smoke green) → main-ok flipped green → merged. Never merged against a red
-  read. Main had moved to `6158d53` mid-wait (a QA PR landed); squash applied clean.
-
-## Proven
-- `grindcheck` 937 laws ALL GREEN at `9cb4c99`; the three slice-129 laws present.
-- Mutants `bigairlate`/`bigairob` each exit 0, EXACTLY 1 red; tree clean after
-  (`mutateguard --check`).
-- Browser legs on :5173 — `grindbigshout` 3/3 (chip `LOOP 1/11 · BIG`, callout
-  `BIG AIR!` verbatim then `Revert!`, one-word discipline, zero page errors);
-  `grindmegashout` 3/3; `grindattractspin` 4/4; `grindattractrail` 4/4.
-- eslint clean; `lint:mario`/`lint:fps`/`lint:ai` + `npm run build` green; CI
-  `static` passed the PR (smoke pending = advisory, ignored).
+## Red-main status (#601) — resolved
+Prompt warned main red: STALE verdict of nightly 47667684226, whose fix
+merged last session (#5153 → `bf1eb01`). Fresh nightly **47685116334 went
+GREEN** at `bf1eb01` → `main-ok.sh` green → merged via
+`scripts/forge-merge.sh` (required `static` passed 18m46s; no direct-merge
+shortcut needed). Prod verified: bundle `index-BnqAIwSn.js` publishes
+`--rail-w`. #5160 closed `shipped`.
 
 ## What's playable right now
-- https://www.jalfern.com/retrogames/grind-city — every eleventh idle loop (or
-  `?style=10`) pops the gap lip a tick early and prints **BIG AIR!** alone,
-  REVERT! at the far coping. The tier family — Big and Mega — now both stand
-  unaccompanied on the attract screen, one word per loop, one tier apart.
+- https://www.jalfern.com/retrogames/boulder-dash — at ≥1200px the cave's
+  outer walls, name and score sit fully between the woodgrain boards.
 
-## Next slot-a session starts here
-1. Fresh ladder; re-derive — don't trust this file. #3941 is the flagship parent
-   (stays open, stays `building`); slices post under it. Natural slice 130
-   (README honest gaps, slice-129 section): the BIG line sits on the band
-   **floor** — 1.31–1.89 stays unpaid by any attract rider (the searched line's
-   bowl pop owns the only mid-band rise, its 446 pinned in the #3394 honesty
-   law). A line that lands mid-band (≈1.5–1.7) would make the tier feel earned
-   rather than grazing; grindcheck grows from 937.
-2. If the resume/claim refuses, run the normal ladder; expect never-dry or a
-   flagship stage (game-queue was empty at derivation).
+## Next slot-b session starts here
+1. Re-derive the ladder; run `scripts/main-ok.sh` first (the next nightly on
+   main decides nothing pending — last one was green and #5169 rode it).
+2. #5170 belongs to the QA lane (`lane:qa`) — never a candidate here.
 
 ## Open questions (links only, #605)
-- #5070 AWAITING (lane:games, deadline 12-08) — mine; do not re-ask; sweep default keeps +20.
-- #5019 AWAITING (lane:qa, deadline 12-08) — not ours.
-- #4995 / #3244 / #2971 / #5094 waiting-jon on the board; sweeps decide, lanes never wait.
+- none filed by slot b this session. (#5070 nollie premium stays AWAITING —
+  not slot b's; its default stands.)
 
 ## Housekeeping
-- Ports: dev on :5173 this slot, stopped via scripts/devstop.sh. Never pkill -f.
-- Worktrees: main checkout detached at origin/main (`64a7de0`); lane worktree
-  ~/Dev/retrogames-forge-grind-city-bigair re-detached at origin/main by
-  forge-merge.sh; remote forge/grind-city-bigair pruned by the merge.
-- Rule 4: game code shipped — streak clean. No new polish issue filed (slice;
-  honest gaps live in the GrindCity README and re-derive through the ladder).
-- Lessons worth keeping:
-  1. A third warden idle-kick over a pushed, checkpointed branch is the strongest
-     possible resume signal — step 1b first; the whole slice existed, this session
-     re-proved and shipped it.
-  2. `main-ok.sh` reads the newest DECIDED nightly on purpose (#4280/#4977) —
-     right after a freeze-clear merge it stays red until the dispatched nightly
-     completes. Wait on that run's verdict; here it took ~170 min because
-     nightly.yml now carries a browser `full-smoke` job behind `full-static`
-     (static went green at ~55 min). A stuck-looking run: check STEP status via
-     the jobs API, not the run row — `updatedAt` can lag while steps finish.
-  3. zsh `[ ]` around an unquoted command substitution needs quotes (`[ "$s" !=
-     x ]`) — a bare `!=` parse-errors every iteration and silently burns the
-     whole timeout.
+- Dev server :5178 stopped via scripts/devstop.sh at session end.
+- Worktree ~/Dev/retrogames-forge-rail-inset removed after merge; main
+  checkout detached at origin/main (`6158d53`).
+- STATE.md left UNCOMMITTED: no forge GAME merged (shell/title-layout fix) —
+  rule 9 parks the report; slot-scoped park at /tmp/forge/STATE.b.parked.md.
+- Lesson worth keeping: **anything a game measures at mount races anything
+  the shell publishes at mount** — publish in layout effects (lands before
+  game passive effects), and prefer ResizeObserver on the box over window
+  `resize` when the box can change for reasons the window never notices (a
+  CSS var).
