@@ -21,7 +21,7 @@ page.on('pageerror', (e) => { errors.push(String(e)) })
 
 const st = () => page.evaluate(() => window.__grindTest.state())
 const grounded = () => page.waitForFunction(() => { const s = window.__grindTest.state(); return s.phase === 'play' && !s.air }, null, { timeout: 8000 })
-const FLAT = { x: 5, z: -10, y: 0, heading: 0, speed: 6, vy: 0 }
+const FLAT = { x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, vy: 0 }
 const shout = (text, ms = 4000) => page.waitForFunction((t) => {
     const el = document.querySelector('[data-q="callout"]')
     return !!el && el.textContent === t && parseFloat(el.style.opacity || '0') > 0
@@ -31,24 +31,34 @@ const calloutDark = () => page.evaluate(() => {
     return !el || !(parseFloat(el.style.opacity || '0') > 0)
 })
 
-// steer-held 180: steer + pop, release the steer before the half-turn boundary
-// (release freezes the committed 180 — holding through the boundary extends to
-// 360), ride out the air. `flick` taps B at the flip window; `nol` holds the
-// crouch through the press (slice 120's modifier).
-const roundTrip = async (dir, { flick = false, nol = false } = {}) => {
+// The genre's round trip, real keys: the slice-3 proven launch — teleported to
+// the plaza lane at speed 10, steer held through the pop tick (spin commits
+// steer·180 at takeoff) and released the moment the board is airborne (before
+// the half-turn boundary — slice 37's hold-extension would grow a full
+// caballerial, not half). `flick` taps B in the air; land rolling.
+const roundTrip = async (dir, { flick = false, speed = 10 } = {}) => {
     await grounded()
-    await page.evaluate((p) => window.__grindTest.teleport(p), FLAT)
-    if (nol) await page.keyboard.down('ArrowDown')
-    await page.keyboard.down(dir)
-    await page.keyboard.press('Space')
+    // the landing arms the 0.22 s manual grace (sim.js line 1166) — pressing A
+    // inside it starts a manual, not an ollie. Wait the window out (world-wire
+    // read, not a blind sleep) before the next pop.
+    await page.waitForFunction(() => window.__grindTest.state().manualT <= 0, null, { timeout: 3000 }).catch(() => {})
+    await page.evaluate((p) => window.__grindTest.teleport(p), { ...FLAT, speed })
+    await page.waitForTimeout(400)   // let the teleport settle (grindflipdrive pattern)
     let dark = true
+    await page.keyboard.down(dir)
+    await page.keyboard.down('Space')
     try {
         await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 })
+        await page.keyboard.up('Space')
         if (!await calloutDark()) dark = false
-        if (flick) await page.waitForFunction(() => window.__grindTest.state().airFlip, null, { timeout: 1200 }).catch(() => {})
-        await page.keyboard.up(dir)              // release before 180° — freeze the half turn
-        if (nol) await page.keyboard.up('ArrowDown')
+        await page.keyboard.up(dir)
+        if (flick) {
+            await page.keyboard.down('KeyB')
+            await page.waitForFunction(() => window.__grindTest.state().airFlip, null, { timeout: 1200 }).catch(() => {})
+            await page.keyboard.up('KeyB')
+        }
     } catch { /* recorded below as a dead air */ }
+    await page.keyboard.up('Space').catch(() => {})
     const land = await grounded().then(() => st()).catch(() => null)
     return { dark, land }
 }
@@ -76,26 +86,18 @@ const a3 = await roundTrip('ArrowRight')                        // back into swi
 const a4 = await roundTrip('ArrowRight', { flick: true })       // flick on the exit
 const shoutedComp = await shout('HALFCAB KICKFLIP!')
 const outRegular = a4.land && a4.land.stance === 'regular'
-r.check('a flick on the straightening 180 composes ONE word — speed 6 kicks, so the bank pays Halfcab Kickflip and the page shouts HALFCAB KICKFLIP! (slice 120\'s stance-order, one name per trick)',
+r.check('a flick on the straightening 180 composes ONE word — cruising speed kicks it, so the bank pays Halfcab Kickflip and the page shouts HALFCAB KICKFLIP! (slice 120\'s stance-order, one name per trick)',
     a3.land && a3.land.stance === 'switch' && outRegular && shoutedComp,
     `into=${a3.land && a3.land.stance} out=${a4.land && a4.land.stance} shout=${shoutedComp}`)
 
 // ── 4) too slow to straighten is too slow to name — the drive never lies:
-// park (speed below the 3.5 m/s rolling floor) into the exit air and the word
-// stays home with the stance.
-await grounded()
-await page.evaluate((p) => window.__grindTest.teleport(p), { ...FLAT, speed: 3.2 })
-const slow = await (async () => {
-    await page.keyboard.down('ArrowRight')
-    await page.keyboard.press('Space')
-    await page.waitForFunction(() => window.__grindTest.state().air, null, { timeout: 2500 }).catch(() => {})
-    await page.keyboard.up('ArrowRight')
-    const land = await grounded().then(() => st()).catch(() => null)
-    return land
-})()
+// enter switch, then park (speed below the 3.5 m/s rolling floor) into the
+// exit air and the word stays home with the stance.
+await roundTrip('ArrowRight')                                   // into switch
+const slow = await roundTrip('ArrowRight', { speed: 3.0 })     // completed turn, under the floor
 const quietSlow = !await shout('HALFCAB!', 600)
-r.check('a sub-floor switch 180 neither straightens nor claims the word — teleport to speed 3.2 (under SWITCH_SPEED 3.5), land the completed turn: stance holds switch and no HALFCAB! fires (name = commitment, never effort)',
-    slow && slow.stance === 'switch' && quietSlow, `stance=${slow && slow.stance} quiet=${quietSlow}`)
+r.check('a sub-floor switch 180 neither straightens nor claims the word — speed 3.0 (under SWITCH_SPEED 3.5), land the completed turn: stance holds switch and no HALFCAB! fires (name = commitment, never effort)',
+    slow.land && slow.land.stance === 'switch' && quietSlow, `stance=${slow.land && slow.land.stance} quiet=${quietSlow}`)
 
 await page.screenshot({ path: `${process.env.OUT_DIR || '.'}/cab-live.png` })
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

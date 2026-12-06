@@ -6957,3 +6957,64 @@ new stamp.
   is the honest floor. The +20 price is a first call, not gospel: Jon is the
   feel gate for the number, the LAW (choice prices, flat byte-exact) is the
   part this slice proves.
+
+## The stance gets its word — HALFCAB (#3941 slice 121)
+
+THPS (PS1, 1999) never exits fakie silently: the completed 180 that straightens
+the board is a HALFCAB — half of a caballerial, one turn by definition — and the
+game prints it. The stance has been switch since slice 3, but the exit was just a
+generic `Spin`; the naming family (slice 119 flicks, slice 120 nollie) was missing
+the way OUT.
+
+- **The law** (`sim.js`, land()'s pay block): `cab = s.sw && landsSwitch(at.spin,
+  at.rot, landSpeed)` where `landSpeed` re-computes the exact post-landing
+  conversion the stance toggle reads three lines later (`max(speed·0.94,
+  |airVXZ|)` — nothing touches `s.speed` in between). Read = commit: the word
+  fires exactly where the stance straightens and NOWHERE else — a completed
+  switch 180 landing under `SWITCH_SPEED` 3.5 neither exits fakie nor claims
+  the name (driven + browser-proved). The named spin is `Halfcab` (replacing
+  `Spin`; `landSpinName` keeps the one-turn rule: landsSwitch already forces
+  |spin|===180, and a loosened constant can never name a 360 a half-cab), and
+  the flick composes the prefix in front of the whole slice-120 stack —
+  Halfcab Kickflip / Heelflip, Halfcab Double *, Halfcab Nollie *.
+- **Naming, NOT pricing** (slice 119 doctrine): the stance is a byproduct earned
+  one trick earlier, and it ALREADY pays `SWITCH_BONUS` ×1.25 on every switch
+  commit — the exit word rides the same price. Halfcab pays round(40×1.25)=50
+  on the board, Halfcab Kickflip pays flipPts (100; Nollie 125). Prices are
+  byte-exact and the pinned demo scores hold untouched: the bots never complete
+  a steered 180 at speed (slice 3's recorded zero), so no witness/searched line
+  ever enters the family — verified with a FULL grindcheck green BEFORE the new
+  pins were written. Chain economy: the unique-name mult counts `Halfcab` as its
+  own trick — Spin then Halfcab stands two deep, and the original's counter
+  counts them apart too (visible, documented, bots unaffected).
+- **The cabinet** (#5020 doctrine): the paid-family shout gains the Halfcab
+  words — the page shouts HALFCAB! for the bare exit and HALFCAB KICKFLIP! for
+  the composed bank, ONE fire site, still only from the paid `trick:` event
+  (silent mid-air); the flip/dflip chips retire on the halfcab banks too
+  (plant:paid doctrine — the beat is the paid flip, whichever way the board was
+  facing; legacy strings stay accepted so no held chip strands).
+- **Harness**: grindcheck 893→900 (+7 slice-121 laws — the name table incl. the
+  one-turn belt and the non-finite guard ignoring cab; the driven round trip
+  (Spin:40+switch in, Halfcab out, never both words for one rotation);
+  pricing-through-pay() (50/100/125 through the stance bonus, no price on the
+  name); chain uniqueness + the sub-floor honesty drive (no straighten, no
+  word); the gate-source law (cab reads landsSwitch at land()'s own speed; the
+  rail choke keeps `spinName` verbatim — a latch is not a landing, slice 3's
+  law); the cabinet whitelist/retire tails; determinism). Re-grounded in this
+  commit: the slice-37 one-pair-of-helpers pin (concrete names through
+  landSpinName, the price helper still shared verbatim), and the slice-45 +
+  slice-120 retire-key pins (the chains grew Halfcab tails). Named mutant
+  `caboff` (land()'s `s.sw` dropped from the gate) dies on exactly the three
+  driven laws; noflipearn/nodflipearn/spinname/flickname still caught.
+  Browser `grindcabdrive` 6/6 real keys: SWITCH in, HALFCAB! shouted at the
+  bank, HALFCAB KICKFLIP! composed, sub-floor exit quiet, zero page errors.
+- **Honest gaps**: the bare `Halfcab` is now SHOUTED but the rest of the spin
+  family (Spin/Spin 360) stays silent on the msg channel — that gap belongs to
+  QA (#5037 named the nollie side); naming the exit as a REVERT-flavored word
+  is not needed — a straightening 180 on a transition pays Revert (slice 2)
+  AND banks Halfcab beside it, the two verbs stacking exactly like the original
+  scores them apart; switch 180s CAUGHT BY A RAIL keep the generic name —
+  a latch is not a landing, so the stance never commits there (slice 3's law,
+  pinned). The stance-entry word (regular→switch) is THPS's frontside/backside
+  180 — our board does not track front/back, so the entry keeps its generic
+  name; inventing a sign the sim doesn't carry is slice-113 falsification bait.
