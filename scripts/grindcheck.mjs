@@ -14400,6 +14400,117 @@ const WORDS62 = {
         })())
 }
 
+// ── TEACH THE RUNG (#3941 slice 132) — the coach rides the manual ladder ──
+{
+    const coRaw132 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut132 = coRaw132
+    if (MUT === 'rungdeaf') coMut132 = coRaw132.replace("return 'rung'", 'return null')
+    if (MUT === 'rungcap') coMut132 = coRaw132.replace('>= 360 && Math.abs(st.manualTarget) < 720', '>= 360 && Math.abs(st.manualTarget) < 900')
+    const C132 = coMut132 === coRaw132 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut132).toString('base64'))
+
+    const cabRaw132 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut132 = MUT === 'rungwire'
+        ? cabRaw132.replace("else if (/^trick:Manual\\d{3}:/.test(e)) markBeat('rung')", ';')
+        : cabRaw132
+    const simRaw132 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+
+    const SPENT132 = { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1, plant: 1, revert: 1, manspin: 1, flip: 1, dflip: 1 }
+    const noMS = (() => { const o = { ...SPENT132 }; delete o.manspin; return o })()
+    const live132 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
+
+    ok('#3941 slice 132 the climb has its beat and honest words — rung joins the roster THIRTEENTH (last, slice-45 join-last precedent), phone-brief, and its two numbers ARE the chip\'s and the shout\'s: manualSpinName(4) pays Manual720, the live chip prints MANUAL 720 off manualHalfTurns, and slice 130\'s mapping shouts MANUAL 720! — the lesson can name no rung the vocabulary lacks',
+        C132.HINTS.length === 13 && C132.HINTS.at(-1).id === 'rung'
+        && C132.HINTS.at(-1).text === 'HELD STEER CLIMBS — MANUAL 720!' && C132.HINTS.at(-1).text.length <= 34
+        && manualSpinName(4) === 'Manual720' && manualHalfTurns(720) === 4
+        && coRaw132.indexOf('return \'manspin\'') < coRaw132.indexOf('return \'rung\'')
+        && coRaw132.indexOf('return \'rung\'') < coRaw132.indexOf('return \'flip\''))   // the climb inherits the ask — gate seat between them
+
+    ok('#3941 slice 132 gate truth-table — the CLIMB names rung (hold alive, a rung already rung, under the ceiling): 360/540 either side answer rung while manspin is spent, but the fresh ask still belongs to manspin (seat above, slice-39 keeps its window whole); the plain first half-turn (target 180), the arm-without-hold, the released steer, the 720 ceiling the text itself names, no manual, junk on the wire and a spent beat all stay silent (read = commit — the teach never exceeds the law)',
+        C132.pickHint(live132(360), SPENT132) === 'rung'
+        && C132.pickHint(live132(540), SPENT132) === 'rung' && C132.pickHint(live132(-540), SPENT132) === 'rung'
+        && C132.pickHint(live132(540), noMS) === 'manspin' && C132.pickHint(live132(360), noMS) === 'manspin'
+        && C132.pickHint(live132(180), SPENT132) === null && C132.pickHint(live132(-180), SPENT132) === null
+        && C132.pickHint(live132(720), SPENT132) === null && C132.pickHint(live132(-720), SPENT132) === null
+        && C132.pickHint({ phase: 'play', manual: true, manualHold: false, manualTarget: 540 }, SPENT132) === null
+        && C132.pickHint({ phase: 'play', manual: true, manualHold: true, manualTarget: NaN }, SPENT132) === null
+        && C132.pickHint({ phase: 'play', manual: true, manualHold: 'y', manualTarget: 540 }, SPENT132) === null
+        && C132.pickHint({ phase: 'play', manual: false, manualHold: true, manualTarget: 540 }, SPENT132) === null
+        && C132.pickHint(live132(540), { ...SPENT132, rung: 1 }) === null)
+
+    ok('#3941 slice 132 earned-quiet and an honest store — eatBeat(rung) blocks the climb forever, and the store codec carries the key additively: v1 stores without rung stay honest stores (never demonstrated), junk and foreign versions drop',
+        (() => {
+            const f = C132.eatBeat({ started: 1 }, 'rung')
+            return f.rung === 1 && C132.pickHint(live132(540), { ...SPENT132, ...f }) === null
+                && C132.validFlags({ v: 1, rung: 1 }).rung === 1
+                && JSON.stringify(C132.validFlags({ v: 1, rung: 'x' })) === '{}'
+                && JSON.stringify(C132.validFlags({ v: 2, rung: 1 })) === '{}'
+                && JSON.stringify(C132.validFlags({ v: 1, manspin: 1, started: 1 })) === '{"manspin":1,"started":1}'
+        })())
+
+    ok('#3941 slice 132 the card never speaks it and no loop promises it (slice-13 honesty, slice-39 live-only doctrine) — DEMO_BASE, LOOP_EXTRA, DEMO_BEATS and the seven-word card are byte-frozen at their pre-slice-132 shape, pickDemo refuses the beat even inside the MANUAL loop at a live climb, and the cabinet teach-gate keeps its exact loop roster — RUNG (v11) is a plate rider, not a teaching loop, and the cabinet never demoMarks it',
+        C132.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
+        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && C132.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
+        && C132.pickDemo(live132(540), { manspin: 1 }, ['manual']) === null
+        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5/.test(cabRaw132)
+        && !/demoMark\('rung'\)/.test(cabRaw132))
+
+    ok('#3941 slice 132 the cabinet wires the lesson honestly — the beat retires ONLY on the paid rung wire, and the wire pattern IS the rung vocabulary: every name manualSpinName pays (Manual180…Manual720) matches the retire key, the plain Manual (no rung, nothing learned) matches nothing, the markBeat sits on that key, and the live closer mirrors the coach gate down to the sim\'s own MANUAL_SPIN_MAX so chip and law can never disagree (a bail pays nothing and leaves the beat armed for the next climb)',
+        ['Manual180', 'Manual360', 'Manual540', 'Manual720'].every((n) => /^trick:Manual\d{3}:/.test(`trick:${n}:420`))
+        && !/^trick:Manual\d{3}:/.test('trick:Manual:420')
+        && /test\(e\)\) markBeat\('rung'\)/.test(cabMut132)
+        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabRaw132)
+        && !/^import /m.test(coRaw132))   // the coach stays presentation-pure: it imports no sim
+
+    ok('#3941 slice 132 driven — the window opens on a REAL climb (seed 7, plate loop v11): the exact wire shape the gate reads stands for positive ticks mid-ladder, dies no later than the ceiling the text names (zero ticks at target 720 see the gate), the whole window closes BEFORE the bank (the chip is gone while the word is still owed — teach and shout never share a tick), the retire key fires on the bank wire Manual720, and the plain Manual the mound bank pays later matches the retire key not at all',
+        (() => {
+            const retire = /^trick:Manual\d{3}:/
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const b = makeBot(11)
+            let t = 0, openTicks = 0, lastOpen = -1, bankTick = -1, capTicks = 0, capWhileOpen = 0
+            const rungWires = []
+            while (t < 7200 && !s.done) {
+                step(s, botPad(stateOf(s), b))
+                const w = stateOf(s)
+                const gate = w.manual && w.manualHold === true
+                    && Math.abs(w.manualTarget) >= 360 && Math.abs(w.manualTarget) < MANUAL_SPIN_MAX
+                if (gate) { openTicks++; lastOpen = t }
+                if (w.manual && Math.abs(w.manualTarget) >= MANUAL_SPIN_MAX) { capTicks++; if (gate) capWhileOpen++ }
+                for (const e of s.events.splice(0, s.events.length)) {
+                    const m = e.match(/^trick:(Manual\d*)/)
+                    if (m) { rungWires.push(m[1]); if (bankTick < 0) bankTick = t }
+                }
+                t++
+            }
+            return openTicks > 0 && capTicks > 0 && capWhileOpen === 0 && bankTick > 0 && lastOpen < bankTick
+                && rungWires.includes('Manual720') && retire.test('trick:Manual720:560')
+                && rungWires.includes('Manual') && !retire.test('trick:Manual:420')
+        })())
+
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11, zero sim change — the coach is a cabinet eye on the same wires the shout already reads), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231, v11 Manual720 ALONE at t461 winning 20652@t1582',
+        RUN_V === 11 && !/slice 132/.test(simRaw132)
+        && (() => {
+            const drive = (v) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, bankTick = -1, bankWord = null
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const m = e.match(/^trick:(Manual\d*)/)
+                        if (m && bankTick < 0) { bankTick = t; bankWord = m[1] }
+                    }
+                    t++
+                }
+                return { sc: s.score, t, bankTick, bankWord }
+            }
+            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
+                && r11.sc === 20652 && r11.t === 1582 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
+        })())
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
