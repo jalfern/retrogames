@@ -71,24 +71,56 @@ function shade(hex, k) {
 }
 
 // one iso cube: diamond top + two side faces. Keyed by look, cached.
+// ART.md bar 3 (texture, not flat fills) inside the 1982 palette: each side
+// face carries a three-band shade ramp lit from above — bright at the top edge
+// where the diamond catches the light, dark at the base — and the band seams
+// are dithered with checker pixels (the era's dithering, not a gradient). The
+// top diamond gets a two-step dithered sheen toward its back vertex. Geometry
+// is untouched (CUBE_SIDE / sideMargin stay as pinned): paint only.
+const SIDE_BANDS = [1.14, 1, 0.8]
 export function cubeSprite(topCol, darkCol) {
     const key = `cube-${topCol}-${darkCol}`
     return sprite(key, HW * 2, HH * 2 + CUBE_SIDE, (g) => {
-        // sides (CUBE_SIDE deep: they must reach the front top edge, see above)
-        g.fillStyle = PAL.side1
-        g.beginPath()
-        g.moveTo(0, HH); g.lineTo(HW, HH * 2); g.lineTo(HW, HH * 2 + CUBE_SIDE); g.lineTo(0, HH + CUBE_SIDE)
-        g.closePath(); g.fill()
-        g.fillStyle = PAL.side2
-        g.beginPath()
-        g.moveTo(HW * 2, HH); g.lineTo(HW, HH * 2); g.lineTo(HW, HH * 2 + CUBE_SIDE); g.lineTo(HW * 2, HH + CUBE_SIDE)
-        g.closePath(); g.fill()
+        // sides (CUBE_SIDE deep: they must reach the front top edge, see above).
+        // The face's top edge slopes with the diamond edge (edgeY), so each band
+        // is a parallelogram parallel to the face, not a horizontal slice.
+        const edgeY = (x, dir) => (dir < 0 ? HH + (x / HW) * HH : HH * 2 - ((x - HW) / HW) * HH)
+        for (const dir of [-1, 1]) {
+            const base = dir < 0 ? PAL.side1 : PAL.side2
+            const xa = dir < 0 ? 0 : HW
+            for (let b = 0; b < 3; b++) {
+                const t0 = b / 3, t1 = (b + 1) / 3
+                g.fillStyle = shade(base, SIDE_BANDS[b])
+                g.beginPath()
+                if (dir < 0) {
+                    g.moveTo(0, HH + t0 * CUBE_SIDE); g.lineTo(HW, HH * 2 + t0 * CUBE_SIDE)
+                    g.lineTo(HW, HH * 2 + t1 * CUBE_SIDE); g.lineTo(0, HH + t1 * CUBE_SIDE)
+                } else {
+                    g.moveTo(HW * 2, HH + t0 * CUBE_SIDE); g.lineTo(HW, HH * 2 + t0 * CUBE_SIDE)
+                    g.lineTo(HW, HH * 2 + t1 * CUBE_SIDE); g.lineTo(HW * 2, HH + t1 * CUBE_SIDE)
+                }
+                g.closePath(); g.fill()
+                // dithered seam: checker pixels of the band above biting one px
+                // into this band's top edge, along the slope
+                if (b > 0) {
+                    for (let x = xa; x < xa + HW; x += 2) {
+                        px(g, x, Math.round(edgeY(x, dir) + t0 * CUBE_SIDE) - 1, 1, 1, shade(base, SIDE_BANDS[b - 1]))
+                    }
+                }
+            }
+        }
         px(g, HW - 1, HH * 2, 1, CUBE_SIDE, shade(PAL.side2, 0.75))
-        // top diamond
+        // top diamond: flat base + a two-step dithered sheen on the back half
         g.fillStyle = topCol
         g.beginPath()
         g.moveTo(HW, 0); g.lineTo(HW * 2, HH); g.lineTo(HW, HH * 2); g.lineTo(0, HH)
         g.closePath(); g.fill()
+        for (let y = 1; y <= 5; y++) {
+            const sheen = shade(topCol, y <= 2 ? 1.22 : 1.1)
+            const xl = Math.ceil(HW - (y / HH) * HW) + (y % 2)
+            const xr = HW + (y / HH) * HW
+            for (let x = xl; x < xr; x += 2) px(g, x, y, 1, 1, sheen)
+        }
         px(g, HW - 6, HH - 2, 8, 1, shade(topCol, 1.35))
         // rim
         g.strokeStyle = PAL.rim
