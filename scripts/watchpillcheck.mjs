@@ -89,9 +89,30 @@ rep.check('pin: banner at its 50-char length overflows a 360px viewport unwrappe
 // pills are never closer to PAUSE/the viewport than this model says. The inset
 // var is demanded in both quote styles — a mutant dropping --sat/--sar still
 // lands in the failed branch, the law keeps its teeth (#1663's lesson).
-const OFF = (s, key) => {
+const OFF = (s, key, src = '') => {
     const m = s.match(new RegExp(`${key}: (['\`])calc\\(([\\d.]+)rem \\+ var\\(--([a-z]{3}), 0px\\)(?: \\+ \\$\\{[^}]+\\}px)?\\)\\1`))
-    return m ? { base: parseFloat(m[2]) * REM, has: m[3] } : null
+    if (m) return { base: parseFloat(m[2]) * REM, has: m[3] }
+    // #4688: a rail-inset pill holds its viewport pin in a CONST, so the wrapper
+    // line reads `right: pillRight`. Resolve the const against the full game
+    // source and pin every calc() in its assignment — the interpolated term is
+    // always >= 0 (railInset is a non-negative rail pad), so the MIN pinned base
+    // stays the conservative worst case across branches (the same argument #4836
+    // makes for the inline template-literal form). A calc() that does not match
+    // the law, or branches disagreeing on the inset var, returns null — NEVER a
+    // silent pass: an unparseable edge must land in the failed branch.
+    const id = s.match(new RegExp(`${key}:\\s*([A-Za-z_$][\\w$]*)`))
+    if (!id || !src) return null
+    const decl = src.match(new RegExp(`const\\s+${id[1]}\\s*=\\s*([^\\n]+)`))
+    if (!decl) return null
+    const bodies = [...decl[1].matchAll(/calc\(((?:[^()]|\([^()]*\))*)\)/g)].map((x) => x[1])
+    if (!bodies.length) return null
+    const parsed = bodies.map((body) => {
+        const m = body.match(/^([\d.]+)rem \+ var\(--([a-z]{3}),\s*0px\)(?:\s*\+\s*\$\{[^}]+\}px)?$/)
+        return m ? { base: parseFloat(m[1]) * REM, has: m[2] } : null
+    })
+    if (parsed.some((p) => !p)) return null
+    if (!parsed.every((p) => p.has === parsed[0].has)) return null
+    return { base: Math.min(...parsed.map((p) => p.base)), has: parsed[0].has }
 }
 
 // #4048: the filter must catch BOTH renderings — `<WatchButton on={` (the
@@ -180,8 +201,8 @@ for (const g of games) {
     const i = src.search(PILL_USE)
     const before = src.slice(Math.max(0, i - 600), i).split('\n')
     const wrapper = before.reverse().find((l) => l.includes('style={{')) || ''
-    const top = OFF(wrapper, 'top'), bottom = OFF(wrapper, 'bottom')
-    const right = OFF(wrapper, 'right'), left = OFF(wrapper, 'left')
+    const top = OFF(wrapper, 'top', src), bottom = OFF(wrapper, 'bottom', src)
+    const right = OFF(wrapper, 'right', src), left = OFF(wrapper, 'left', src)
     if (!rep.check(`${g}: pill wrapper has a parsed edge style`, wrapper.includes('style={{'))) continue
     // #3982 SYMMETRIC top-centre pill: left:50% + translateX(-50%) needs no
     // horizontal inset (edges ride 50% ± PILL_W/2). Pinned positively — the
@@ -279,7 +300,7 @@ for (const g of games) {
     // the game's own pill, for toast-vs-pill clearance
     const pi = src.search(PILL_USE)
     const pw = pi >= 0 ? src.slice(Math.max(0, pi - 600), pi).split('\n').reverse().find((l) => l.includes('style={{')) || '' : ''
-    const pTop = OFF(pw, 'top'), pBottom = OFF(pw, 'bottom')
+    const pTop = OFF(pw, 'top', src), pBottom = OFF(pw, 'bottom', src)
     for (const vp of VPS) {
         const y = (clsTop || styTop ? parseFloat((clsTop || styTop)[1]) * REM : 8 * REM) + vp.sat
         const bandW = Math.min(toastTextW, vp.w * 0.94)
@@ -304,7 +325,7 @@ for (const g of games) {
 const llIdx = read('../src/games/LunarLander/index.jsx')
 const llSim = read('../src/games/LunarLander/sim.js')
 const llWrap = llIdx.slice(0, llIdx.indexOf('WatchButton on=')).split('\n').reverse().find((l) => l.includes('style={{')) || ''
-const llPillTop = (OFF(llWrap, 'top') || { base: 3.5 * REM }).base
+const llPillTop = (OFF(llWrap, 'top', llIdx) || { base: 3.5 * REM }).base
 // #3566 — the gauges moved from the corners (the FEEDBACK/PADS chrome covered
 // them at every viewport) to one centred token row at y≈46, play-screen only.
 // The pin keeps the row where the check below measures it, and keeps the stage.
@@ -366,7 +387,7 @@ rep.info('landscape note', 'LL/Kart margins are 4–14px in landscape by this mo
 const scIdx = read('../src/games/SimCityMin/index.jsx')
 const scCfg = read('../src/config/games.js')
 const scHud = scIdx.split('\n').find((l) => l.includes('text-white font-mono text-xs') && l.includes('style={{')) || ''
-const scTop = OFF(scHud, 'top')
+const scTop = OFF(scHud, 'top', scIdx)
 rep.check('pin: SimCity HUD wrapper rides --sat/--sal/--sar (#3882)',
     Boolean(scTop) && scTop.has === 'sat' && scHud.includes('var(--sal, 0px)') && scHud.includes('var(--sar, 0px)'),
     scHud.trim().slice(0, 110))
@@ -398,7 +419,7 @@ rep.check("pin: /pick-rush keeps footer:'none' — the marquee owns the bottom b
 // Pins: the dock + the score lane identity; clearance re-derived at every viewport.
 const bzIdx = read('../src/games/Beezee/index.jsx')
 const bzHud = bzIdx.split('\n').find((l) => l.includes('left-4 right-4 flex items-center') && l.includes('style={{')) || ''
-const bzTop = OFF(bzHud, 'top')
+const bzTop = OFF(bzHud, 'top', bzIdx)
 rep.check('pin: BeeZee HUD row docks ≥8rem below --sat with the ml-auto score (#4408)',
     Boolean(bzTop) && bzTop.base >= 8 * REM && bzTop.has === 'sat' &&
     bzIdx.includes('ml-auto text-2xl font-bold') && bzIdx.includes('id="bee-score"'),
