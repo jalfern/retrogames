@@ -32,8 +32,8 @@ function hexPrismGeometry(size) {
     const p = []; const top = []; const bot = []
     for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i); const vx = size * Math.cos(a), vz = size * Math.sin(a); top.push([vx, 1, vz]); bot.push([vx, 0, vz]) }
     const tri = (a, b, c) => p.push(...a, ...b, ...c)
-    for (let i = 1; i < 5; i++) tri(top[0], top[i], top[i + 1])             // top fan
-    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; tri(top[i], bot[i], bot[j]); tri(top[i], bot[j], top[j]) } // walls
+    for (let i = 1; i < 5; i++) tri(top[0], top[i + 1], top[i])             // top fan (normals up)
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; tri(top[i], bot[j], bot[i]); tri(top[i], top[j], bot[j]) } // walls (normals outward)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
     g.computeVertexNormals()
