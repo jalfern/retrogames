@@ -45,6 +45,10 @@ die EXACTLY 1 red, re-proven on the rebased head before merge.
 
 ## Housekeeping
 - Ports: dev on :5173 this session, stopped via scripts/devstop.sh. Never pkill -f.
+- Double-kick note: main carries TWO slot-a docs(state) commits today (ec6ae5c
+  then bee045b) — a parallel slot-a session (likely the gpu3090 box) verified the
+  same deploy independently and pushed its own report; its claims agree on the
+  merge. Sighting posted on #3110. Newest STATE.md wins; next session re-derives.
 - Worktrees: main checkout detached at origin/main (74bdca7); lane worktree
   ~/Dev/retrogames-forge-grind-city-solotier re-detached at origin/main; remote
   forge/grind-city-solotier pruned by the merge.
