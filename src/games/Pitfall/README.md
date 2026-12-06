@@ -319,5 +319,26 @@ hole-mouth hop retired, and the reel wired to the arc.
   the 2600's actual cues.~~ CLOSED by #5062: the jungle now speaks the
   original's onomatopoeia, one voice per event (synthesized, no assets — see
   "Sound" below). The escape fanfare stays ours: the original had no win.
-- Lives end the run at 0 with no extra-life screens; the original kept the
-  clock honest the same way but tracked bonus timers per screen we ignore.
+- ~~Lives end the run at 0 with no extra-life screens; the original kept the
+  clock honest the same way but tracked bonus timers per screen we ignore.~~
+  CLOSED by #5107 — the bullet was stale on both halves, and it was the whole
+  of PITFALL's never-dry weakness score (`KICK PITFALL 1 weak`). Audit, sourced
+  against Wikipedia (en §Gameplay, de §Handlung, 2026-12-06): the original runs
+  3 lives from a 2,000-point start on one unbroken 20:00 clock — it documents
+  no bonus lives and no per-screen bonus timers. Here the start score lives at
+  `score = 2000`, the clock burns through the dying, the drop lands at the left
+  edge (x=80), and the per-screen fuse/payout shipped #4995 — all pinned in
+  pitfallcheck. Both claims were shipped work or not the original's rules at
+  all; the notation is fixed so the phantom never re-kicks.
+
+### Restored in the #5107 pass
+
+- Restored: the death-drop resets the WHOLE scene. The original's life-loss
+  drop resumes the fixed screen (de.WP: the left-edge drop "so the scene is
+  easier to run afterwards"); #4951 wrote that law for the croc gang only.
+  Every rolling log and the scorpion now stamps its spawn at scene build
+  (`spawnX`), and the landing restores them — the walk-up can no longer park
+  a log in the respawn corridor or leave the patrol mid-screen for the retry.
+  Costs and clocks untouched: the drain economy (#4964), fuse burn-through
+  (#4995) and the pace ramp (#5035) ride on; six pitfallcheck laws pin it,
+  and the landing-restore mutant dies red.
