@@ -301,6 +301,21 @@ export function drawGate(ctx, _t) {
 }
 
 // ------------------------------------------------------------ furniture ----
+// #5049: one stroke language for the solids. The room's planks and walls are
+// seamed with 1px strokes, so every solid piece wears the same treatment: a
+// 1px dark outline, a south face band (the piece's own front, in its darkest
+// tone) and a north edge highlight (its lightest) — the piece then stands IN
+// the room instead of sticking to the floor. Draw-side only: no geometry, no
+// sim bytes, palette per piece.
+const solidFace = (ctx, x, y, w, h, dark, lite, face = true) => {
+    ctx.strokeStyle = dark
+    ctx.lineWidth = 1
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1)
+    if (face) { ctx.fillStyle = dark; ctx.fillRect(x + 1, y + h - 3, w - 2, 2) }
+    ctx.fillStyle = lite
+    ctx.fillRect(x + 1, y + 1, w - 2, 1)
+}
+
 export function drawItemAt(ctx, id, x, y, t, night = 0) {
     switch (id) {
         case 'petkit': {
@@ -348,9 +363,12 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
         case 'bed': {
             ctx.fillStyle = '#7a4a28'; ctx.fillRect(x + 2, y + 2, 28, 28)
             ctx.fillStyle = '#d8e6f0'; ctx.fillRect(x + 5, y + 5, 22, 8)
+            ctx.fillStyle = '#f6fcff'; ctx.fillRect(x + 6, y + 5, 20, 1)   // #5049: pillow crown light
             ctx.fillStyle = '#4f7fc4'; ctx.fillRect(x + 5, y + 13, 22, 16)
             ctx.fillStyle = '#5d8fd6'; ctx.fillRect(x + 5, y + 13, 22, 3)
             ctx.fillStyle = '#3c5f92'; ctx.fillRect(x + 5, y + 24, 22, 2)
+            ctx.fillStyle = '#2c4a76'; ctx.fillRect(x + 5, y + 27, 22, 2)  // #5049: quilt south face
+            solidFace(ctx, x + 2, y + 2, 28, 28, '#4f2f18', '#a8794a', false)
             break
         }
         case 'canopy': {
@@ -371,24 +389,34 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
         }
         case 'fridge': {
             ctx.fillStyle = '#e8eef2'; ctx.fillRect(x + 6, y + 3, 20, 26)
+            ctx.fillStyle = '#d2dce3'; ctx.fillRect(x + 23, y + 4, 2, 22)   // #5049: east side in shade
             ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 6, y + 12, 20, 2)
+            ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 9, y + 22, 10, 1); ctx.fillRect(x + 9, y + 24, 10, 1)  // #5049: vent grille
             ctx.fillStyle = '#8a99a8'; ctx.fillRect(x + 20, y + 6, 2, 5); ctx.fillRect(x + 20, y + 16, 2, 5)
+            solidFace(ctx, x + 6, y + 3, 20, 26, '#8494a2', '#ffffff')
             break
         }
         case 'stove': {
             ctx.fillStyle = '#c9cdd4'; ctx.fillRect(x + 5, y + 5, 22, 22)
+            ctx.fillStyle = '#b7bcc6'; ctx.fillRect(x + 24, y + 6, 2, 18)   // #5049: east side in shade
             ctx.fillStyle = '#5c626c'
             ctx.beginPath(); ctx.arc(x + 11, y + 11, 3.4, 0, 7); ctx.fill()
             ctx.beginPath(); ctx.arc(x + 21, y + 11, 3.4, 0, 7); ctx.fill()
             ctx.fillStyle = '#8f96a2'; ctx.fillRect(x + 8, y + 19, 16, 6)
+            ctx.fillStyle = '#dfe3e8'; ctx.fillRect(x + 9, y + 20, 14, 1)   // #5049: oven-door handle
             if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#ff8a3a'; ctx.fillRect(x + 10, y + 20, 3, 3) }
+            solidFace(ctx, x + 5, y + 5, 22, 22, '#6a707a', '#e6e9ee', false)
             break
         }
         case 'toilet': {
             ctx.fillStyle = '#f0f4f7'; ctx.fillRect(x + 9, y + 4, 14, 10)
+            ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 9, y + 12, 14, 2)   // #5049: tank casts on the bowl
             ctx.beginPath(); ctx.ellipse(x + 16, y + 20, 8, 8, 0, 0, 7); ctx.fillStyle = '#f0f4f7'; ctx.fill()
             ctx.fillStyle = '#c2cdd6'
             ctx.beginPath(); ctx.ellipse(x + 16, y + 20, 5, 5, 0, 0, 7); ctx.fill()
+            ctx.strokeStyle = '#aeb9c4'; ctx.lineWidth = 1                  // #5049: bowl rim
+            ctx.beginPath(); ctx.arc(x + 16, y + 20, 8, 0, 7); ctx.stroke()
+            solidFace(ctx, x + 9, y + 4, 14, 10, '#aeb9c4', '#ffffff', false)
             break
         }
         case 'tv': {
@@ -396,8 +424,10 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             const flick = Math.floor(t * 6) % 3
             ctx.fillStyle = ['#3f6ad1', '#57a0d8', '#7fc6e8'][flick]
             ctx.fillRect(x + 6, y + 9, 20, 12)
+            ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x + 6, y + 9, 20, 1)  // #5049: glass sheen
             ctx.fillStyle = '#d8ecf8'; ctx.fillRect(x + 8 + flick * 5, y + 11, 4, 3)
             ctx.fillStyle = '#2c2115'; ctx.fillRect(x + 12, y + 26, 8, 3)
+            solidFace(ctx, x + 3, y + 6, 26, 20, '#241a0e', '#6b543a')
             break
         }
         case 'radio': {
@@ -406,6 +436,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             for (let i = 0; i < 3; i++) { ctx.fillStyle = '#d8c79a'; ctx.fillRect(x + 19, y + 12 + i * 4, 4, 2) }
             const w = Math.floor(t * 8) % 3
             ctx.fillStyle = '#ffd24a'; ctx.fillRect(x + 19, y + 12 + w * 4, 4, 2)
+            solidFace(ctx, x + 6, y + 8, 20, 16, '#4a2f18', '#a8794a')
             break
         }
         case 'phone': {
@@ -413,6 +444,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             ctx.fillStyle = '#b04048'; ctx.fillRect(x + 11, y + 16, 10, 4)
             ctx.strokeStyle = '#5f3c22'; ctx.lineWidth = 1
             ctx.beginPath(); ctx.moveTo(x + 16, y + 20); ctx.quadraticCurveTo(x + 22, y + 24, x + 20, y + 28); ctx.stroke()
+            solidFace(ctx, x + 9, y + 6, 14, 14, '#7e2c34', '#e88890', false)
             break
         }
         case 'shower': {
@@ -420,6 +452,9 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             ctx.fillStyle = '#a8c8dc'; ctx.fillRect(x + 4, y + 4, 24, 3)
             ctx.fillStyle = '#7fb2cc'
             for (let i = 0; i < 4; i++) ctx.fillRect(x + 7 + i * 5, y + 9, 2, 6 + (i % 2) * 3)
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1    // #5049: glass sheen
+            ctx.beginPath(); ctx.moveTo(x + 9, y + 24); ctx.lineTo(x + 16, y + 10); ctx.stroke()
+            solidFace(ctx, x + 4, y + 4, 24, 24, '#8fb4c8', '#eaf6fc')
             break
         }
         case 'sofa': {
@@ -427,10 +462,14 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             ctx.fillStyle = '#a8628a'; ctx.fillRect(x + 6, y + 8, 20, 14)
             ctx.fillStyle = '#7a3f5e'; ctx.fillRect(x + 3, y + 4, 26, 5)
             ctx.fillStyle = '#c47aa6'; ctx.fillRect(x + 8, y + 11, 6, 8); ctx.fillRect(x + 18, y + 11, 6, 8)
+            ctx.fillStyle = '#7a3f5e'; ctx.fillRect(x + 16, y + 9, 1, 12)   // #5049: cushion seam
+            solidFace(ctx, x + 3, y + 4, 26, 24, '#5e3049', '#c47aa6')
             break
         }
         case 'plant': {
             ctx.fillStyle = '#a05c36'; ctx.fillRect(x + 11, y + 19, 10, 9)
+            ctx.fillStyle = '#8a4a28'; ctx.fillRect(x + 10, y + 19, 12, 2)  // #5049: pot rim
+            solidFace(ctx, x + 11, y + 19, 10, 9, '#6e3c20', '#c47a4a')
             ctx.fillStyle = '#3f7d38'
             for (let i = 0; i < 5; i++) {
                 const a = -1.57 + (i - 2) * 0.5 + Math.sin(t * 1.2 + i) * 0.04
@@ -453,8 +492,11 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
         }
         case 'lamp': {
             ctx.fillStyle = '#5d4426'; ctx.fillRect(x + 15, y + 10, 3, 18)
+            ctx.fillStyle = '#4a3520'; ctx.fillRect(x + 17, y + 10, 1, 17)   // #5049: pole in shade
+            ctx.fillStyle = '#4a3520'; ctx.fillRect(x + 13, y + 27, 7, 2)    // #5049: foot
             ctx.fillStyle = '#d8c79a'; ctx.fillRect(x + 10, y + 4, 12, 8)
             ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x + 12, y + 8, 8, 3)
+            solidFace(ctx, x + 10, y + 4, 12, 8, '#a89468', '#f4e8c8', false)
             break
         }
         case 'mail': {
@@ -462,6 +504,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             ctx.fillStyle = '#3f7fd1'; ctx.fillRect(x + 8, y + 4, 16, 11)
             ctx.fillStyle = '#2c5aa0'; ctx.fillRect(x + 8, y + 4, 16, 3)
             ctx.fillStyle = '#e8eef2'; ctx.fillRect(x + 21, y + 7, 2, 4)
+            solidFace(ctx, x + 8, y + 4, 16, 11, '#24487e', '#6aa4e8')
             break
         }
         case 'paper': {
@@ -523,6 +566,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             ctx.fillRect(x + 18, y + 25, 4, 3)
             ctx.fillStyle = '#57472f'
             ctx.fillRect(x + 6, y + 8, 2, 8)            // handle side
+            solidFace(ctx, x + 8, y + 8, 16, 17, '#173a22', '#4a8a58')
             break
         }
         case 'yarn': {
