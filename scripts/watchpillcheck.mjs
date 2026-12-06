@@ -180,8 +180,34 @@ for (const g of games) {
     const i = src.search(PILL_USE)
     const before = src.slice(Math.max(0, i - 600), i).split('\n')
     const wrapper = before.reverse().find((l) => l.includes('style={{')) || ''
-    const top = OFF(wrapper, 'top'), bottom = OFF(wrapper, 'bottom')
-    const right = OFF(wrapper, 'right'), left = OFF(wrapper, 'left')
+    // #5132 wrote RobotLab's anchor as a hoisted `const pillRight = a ? calc…
+    // : calc…`, off the wrapper line the law scans. The wrapper became a plain
+    // identifier, the parser saw no horizontal edge, and the gate went red on a
+    // chrome change that never dropped an inset. Resolve the identifier against
+    // its own declaration in the same file, and accept it ONLY when every
+    // branch rides the edge's required inset. Teeth hold: the resolved {base,
+    // has} still feeds the same fit and PAUSE-clear checks, a const that drops
+    // --sar (or hides a plain rem) resolves to null and lands the FAIL branch,
+    // and branches that disagree on the base stay unresolvable by design.
+    const OFFH = (s, key) => {
+        const lit = OFF(s, key)
+        if (lit) return lit
+        const m = s.match(new RegExp(`${key}:\\s*([A-Za-z_$][\\w$]*)`))
+        if (!m) return null
+        const decl = src.match(new RegExp(`(?:const|let)\\s+${m[1]}\\s*=\\s*([^;\\n]+)`))
+        if (!decl) return null
+        // grammar mirrors OFF() (rem base + var(--s??, 0px) + optional extra
+        // px), applied to EVERY quoted literal in the declaration — a hoisted
+        // ternary passes only if all its branches ride the edge's inset.
+        const lits = [...decl[1].matchAll(/(['"`])calc\(([\d.]+)rem \+ var\(--([a-z]{3}), 0px\)(?: \+ \$\{[^}]+\}px)?\)\1/g)]
+        if (!lits.length) return null
+        const offs = lits.map((x) => ({ base: parseFloat(x[2]) * REM, has: x[3] }))
+        if (offs.some((o) => o.has !== REQUIRED_INSET[key])) return null
+        if (new Set(offs.map((o) => o.base)).size !== 1) return null
+        return offs[0]
+    }
+    const top = OFFH(wrapper, 'top'), bottom = OFFH(wrapper, 'bottom')
+    const right = OFFH(wrapper, 'right'), left = OFFH(wrapper, 'left')
     if (!rep.check(`${g}: pill wrapper has a parsed edge style`, wrapper.includes('style={{'))) continue
     // #3982 SYMMETRIC top-centre pill: left:50% + translateX(-50%) needs no
     // horizontal inset (edges ride 50% ± PILL_W/2). Pinned positively — the
