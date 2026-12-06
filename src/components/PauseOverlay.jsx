@@ -212,6 +212,16 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
         ? (groups[Math.min(page, groups.length - 1)] || []).map((i) => blocks[i])
         : blocks
 
+    // #4984: the pager (and its hint) mount only once groups exceed one page —
+    // i.e. AFTER measure() packed the pages against the PRE-pager body height.
+    // Re-measure when the pager appears so every page packs against the height
+    // the body will actually have; the pager eats ~60px of it, and a page packed
+    // to the old avail overflowed by exactly that much (landscape HELP CLIPPED).
+    const paged = pages > 1
+    useEffect(() => {
+        if (paged) measure()
+    }, [paged, measure])
+
     useEffect(() => {
         if (pages <= 1) return undefined
         const onKey = (e) => {
@@ -251,7 +261,16 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
             // ink drawn under it — attract titles, JALFERN.COM — still read at
             // 20% and collided with the card copy. At /95 the frozen game is a
             // whisper of presence; nothing underneath competes with the sheet.
-            className="absolute inset-0 bg-black/95 flex flex-col items-center text-white z-50 p-6 font-mono overflow-hidden"
+            //
+            // #4984: FIXED, not absolute. Titles that mount this inside their
+            // letterboxed 4:3 stage (Pitfall, MissileCommand, Pacman, …) were
+            // crushed on phone-portrait — the stage is only ~268px tall there,
+            // so pager + RESUME + hint left the help body a 26px sliver and
+            // every page overflowed (HELP CLIPPED). Fixed resolves against the
+            // viewport, escaping any container; for root-mounted titles the box
+            // is identical (their root is fixed inset-0), so the sheet reads
+            // the same everywhere.
+            className="fixed inset-0 bg-black/95 flex flex-col items-center text-white z-50 p-6 font-mono overflow-hidden"
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
         >

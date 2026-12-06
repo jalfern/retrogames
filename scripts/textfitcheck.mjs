@@ -274,7 +274,13 @@ async function auditView(pages) {
                 // overlays mount only once play has begun: start first, then '?'
                 await page.keyboard.press('Space').catch(() => {})
                 await page.waitForTimeout(500)
-                await page.keyboard.press('Slash', { modifiers: ['Shift'] }).catch(() => {})
+                // #4984: the games' handler is `e.key === '?'` (or shift+'/');
+                // press('Slash', {modifiers:['Shift']}) delivers key='/'
+                // shift=false on this Chrome build, so the overlay never
+                // opened and every help/ctl gate silently skipped. The key the
+                // handler listens for is the CHARACTER — press it directly
+                // (shot.mjs --steps already does).
+                await page.keyboard.press('?').catch(() => {})
                 await page.waitForTimeout(350)
                 {
                     const b = await page.evaluate(FIT_AUDIT)
@@ -299,7 +305,13 @@ async function auditView(pages) {
                         }
                     }
                 }
-                await page.keyboard.press('Slash', { modifiers: ['Shift'] }).catch(() => {})
+                // #4984: the games' handler is `e.key === '?'` (or shift+'/');
+                // press('Slash', {modifiers:['Shift']}) delivers key='/'
+                // shift=false on this Chrome build, so the overlay never
+                // opened and every help/ctl gate silently skipped. The key the
+                // handler listens for is the CHARACTER — press it directly
+                // (shot.mjs --steps already does).
+                await page.keyboard.press('?').catch(() => {})
                 const badHelp = help && help.clipped
                 ok(`${label}: text fits viewport, clear of pad+chrome`,
                     a.clip.out.length === 0 && a.clip.cover.length === 0 && localErrs.length === 0 && !badHelp,
