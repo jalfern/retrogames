@@ -824,7 +824,7 @@ export default function DoubleDragon() {
     const handleResume = () => { pausedRef.current = false; setPaused(false) }
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none">
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'DOUBLE DRAGON')} onResume={handleResume} />}
             <VirtualControls
                 visible={mode === 'play' && !paused}

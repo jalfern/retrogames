@@ -1439,7 +1439,7 @@ const LemGame = () => {
         }
     }, [play])
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             {/* #422 item 3 / #3132: the skill panel is DOCKED, not floated — but
                 at the TOP edge now: the bottom edge is the VirtualControls pad
                 zone (SSX #894 law), so the stage reserves its height up top and

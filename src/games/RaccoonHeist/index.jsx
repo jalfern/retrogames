@@ -765,7 +765,7 @@ const RaccoonHeistGame = () => {
 
     // --------------------------------------------------------------- 7. shell --
     return (
-        <div ref={stageRef} className="fixed inset-0 bg-black overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div ref={stageRef} className="fixed inset-0 bg-black overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
 
             {/* HUD rail clearance: the shared corner chrome pins a 124px side rail at
                 >=1200px (GameChrome RAIL_W) that covers the left/right HUD anchors
