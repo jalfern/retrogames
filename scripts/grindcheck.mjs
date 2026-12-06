@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
@@ -78,7 +78,7 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
-        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname']
+        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -5704,8 +5704,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return r.s.sw === false && r.chain.includes('Spin 360')
         })())
 
-    ok('#3941 slice 37 naming and price read from ONE pair of helpers at BOTH pay sites — concrete and rail share spinName/spinPts verbatim (rail-pays-concrete stays one law)',
-        (simRaw37.match(/addTrick\(s, spinName\(at\.spin\), spinPts\(at\.spin\)\)/g) || []).length === 2
+    ok('#3941 slice 37 naming and price read from ONE pair of helpers at BOTH pay sites — concrete and rail share spinName/spinPts verbatim (rail-pays-concrete stays one law). Slice-121 re-ground: concrete may wrap the NAME in landSpinName (the Halfcab gate — a pure pass-through of spinName whenever the stance does not commit); the price helper stays the shared literal at both sites',
+        (simRaw37.match(/addTrick\(s, spinName\(at\.spin\), spinPts\(at\.spin\)\)/g) || []).length === 1
+        && (simRaw37.match(/spinPts\(at\.spin\)\)/g) || []).length === 2
+        && /addTrick\(s, landSpinName\(at\.spin, cab\), spinPts\(at\.spin\)\)/.test(simRaw37)
+        && /export const landSpinName = \(spin, cab\) => \(cab && spinHalfTurns\(spin\) === 1 \? CAB_SPIN : spinName\(spin\)\)/.test(simRaw37)
         && !/addTrick\(s, 'Spin', TRICK_PTS\.Spin\)/.test(simRaw37))
 
     ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 19530/t1035 and searched 33594/t2894 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11',
@@ -6560,9 +6563,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut45 = MUT === 'noflipearn'
-        ? cabRaw45.replace("|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')", "|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) void 0")
+        ? cabRaw45.replace("|| e.startsWith('trick:Halfcab Nollie Kickflip:') || e.startsWith('trick:Halfcab Nollie Heelflip:')) markBeat('flip')", "|| e.startsWith('trick:Halfcab Nollie Kickflip:') || e.startsWith('trick:Halfcab Nollie Heelflip:')) void 0")
         : MUT === 'nodflipearn'
-            ? cabRaw45.replace("|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')", "|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) void 0")
+            ? cabRaw45.replace("|| e.startsWith('trick:Halfcab Nollie Double Kickflip:') || e.startsWith('trick:Halfcab Nollie Double Heelflip:')) markBeat('dflip')", "|| e.startsWith('trick:Halfcab Nollie Double Kickflip:') || e.startsWith('trick:Halfcab Nollie Double Heelflip:')) void 0")
             : cabRaw45
 
     // one popped air at a chosen pop, riding a pad script; drains events and
@@ -6667,7 +6670,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && !/Double/.test(r.ev) && /trick:Kickflip:\d/.test(r.ev) && r.phase === 'play'
         })())
 
-    ok('#3941 slice 45 earned-quiet at the BANK, not the press — eatBeat(flip/dflip) shuts the gates, the store codec carries both keys additively (old stores stay honest stores), and the cabinet retires the beats on the PAID named-flick events (slice 119: Kickflip/Heelflip and their doubles, legacy strings still accepted so no held chip strands) — never on the flip press or flip:extend',
+    ok('#3941 slice 45 earned-quiet at the BANK, not the press — eatBeat(flip/dflip) shuts the gates, the store codec carries both keys additively (old stores stay honest stores), and the cabinet retires the beats on the PAID named-flick events (slice 119: Kickflip/Heelflip and their doubles, slice 121: the Halfcab banks ride the same lesson — whichever way the board was facing, legacy strings still accepted so no held chip strands) — never on the flip press or flip:extend',
         (() => {
             const f = C45.eatBeat({ started: 1 }, 'flip')
             const g = C45.eatBeat(f, 'dflip')
@@ -6678,8 +6681,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).dflip === 1
                 && JSON.stringify(C45.validFlags({ v: 1, flip: 'x', dflip: 'y' })) === '{}'
                 && JSON.stringify(C45.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
-                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')\n                    || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')")
-                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')\n                    || e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')\n                    || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')\n                    || e.startsWith('trick:Halfcab Kickflip:') || e.startsWith('trick:Halfcab Heelflip:')\n                    || e.startsWith('trick:Halfcab Nollie Kickflip:') || e.startsWith('trick:Halfcab Nollie Heelflip:')) markBeat('flip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')\n                    || e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')\n                    || e.startsWith('trick:Halfcab Double Kickflip:') || e.startsWith('trick:Halfcab Double Heelflip:')\n                    || e.startsWith('trick:Halfcab Nollie Double Kickflip:') || e.startsWith('trick:Halfcab Nollie Double Heelflip:')) markBeat('dflip')")
                 && !cabMut45.includes("e === 'flip') markBeat") && !cabMut45.includes("e === 'flip:extend') markBeat")
         })())
 }
@@ -6805,12 +6808,127 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // a named mutant: drop the whitelist word and the shout dies (the drive
     // leg below never reaches the page; grindflipdrive owns the live proof).
     const cabRawN = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 120 the cabinet carries the word — the callout whitelist is the ten flick names (four nollie banks added, shout still fires from the PAID event only, ONE fire site), and the coach chips retire the flip/dflip lesson on the nollie banks too (legacy strings still accepted so no held chip strands)',
+    ok('#3941 slice 120 the cabinet carries the word — the callout whitelist is the ten flick names (four nollie banks added, shout still fires from the PAID event only, ONE fire site; slice 121 grows the family and its own laws pin its tails), and the coach chips retire the flip/dflip lesson on the nollie banks too (legacy strings still accepted so no held chip strands)',
         /fname === 'Nollie Kickflip' \|\| fname === 'Nollie Heelflip'/.test(cabRawN)
         && /fname === 'Nollie Double Kickflip' \|\| fname === 'Nollie Double Heelflip'/.test(cabRawN)
         && (cabRawN.match(/flickCalloutT = 1\.1/g) || []).length === 1
-        && /trick:Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Heelflip:'\)\) markBeat\('flip'\)/.test(cabRawN)
-        && /trick:Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Double Heelflip:'\)\) markBeat\('dflip'\)/.test(cabRawN))
+        && /trick:Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Heelflip:'\)/.test(cabRawN)
+        && /trick:Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Double Heelflip:'\)/.test(cabRawN))
+}
+
+// ── THE STANCE GETS ITS WORD (#3941 slice 121) — HALFCAB: the straightening 180 names itself ──
+{
+    // THPS (PS1, 1999) never exits fakie silently: the completed 180 that
+    // straightens the stance is a HALFCAB (half of a caballerial — one turn,
+    // by definition) and the game PRINTS it. The word rides the naming
+    // helpers (landSpinName / flipName's new cab arg) and land() gates it on
+    // the stance commitment itself — s.sw && landsSwitch at its own landing
+    // speed — so name and straighten commit or skip together (read = commit).
+    // NAMING, NOT PRICING (slice 119 doctrine): the stance was earned one
+    // trick earlier and already pays SWITCH_BONUS on every switch commit; the
+    // exit word rides the same price. The bots never complete a steered 180
+    // at speed (slice 3's recorded zero), so every pinned demo score above
+    // held byte-exact — the witness/searched pins passing untouched right
+    // here is the block's opening line.
+    const simRaw121 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simMut121 = MUT === 'caboff'
+        ? simRaw121.replace('const cab = s.sw && landsSwitch(at.spin, at.rot, landSpeed)', 'const cab = false && landsSwitch(at.spin, at.rot, landSpeed)')
+        : simRaw121
+    const S121 = simMut121 === simRaw121
+        ? { makeGame, step }
+        : await import('data:text/javascript;base64,' + Buffer.from(simMut121
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    ok('#3941 slice 121 the name table — a committed exit names the spin Halfcab where Spin stood, and ONLY one turn (a 360 keeps its ladder word — a cab is HALF a caballerial); the flick composes Halfcab in front of the full slice-120 stack (Halfcab Nollie Double *), a falsy cab keeps the slice-119/120 bytes exactly, and a dir that is not finite IGNORES the cab (legacy name — the slice-118/119/120 guard shape)',
+        CAB_SPIN === 'Halfcab'
+        && landSpinName(180, true) === 'Halfcab' && landSpinName(-180, true) === 'Halfcab'
+        && landSpinName(180, false) === 'Spin' && landSpinName(360, true) === 'Spin 360'
+        && landSpinName(-180, undefined) === 'Spin'
+        && flipName(1, 1, 0, true) === 'Halfcab Kickflip' && flipName(1, -1, 0, true) === 'Halfcab Heelflip'
+        && flipName(2, 1, 0, true) === 'Halfcab Double Kickflip' && flipName(2, -1, 1, true) === 'Halfcab Nollie Double Heelflip'
+        && flipName(1, 1, 1, false) === 'Nollie Kickflip' && flipName(1, 1, undefined, undefined) === 'Kickflip'
+        && flipName(1, 0, 1, true) === 'Flip' && flipName(2, NaN, 1, true) === 'Double Flip')
+
+    // Round trip on the board, synthetic air like slice 37's own spinAir (the
+    // flat (0,−10) lane — no pop rail to latch): spin pre-committed 180, steer
+    // held 20 ticks then released before the half-turn boundary (slice 37's
+    // extension would grow a full caballerial, not half). Optional flick (and
+    // the slice-120 crouch) on the exit air; slowExit parks under the floor.
+    const cabDrive = ({ flick = false, nol = false, slowExit = false } = {}) => {
+        const s = S121.makeGame(7, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        const air = (spd) => {
+            s.x = gx; s.z = gz; s.y = parkHeight(gx, gz) + 0.01; s.vy = 8.5
+            s.speed = spd; s.heading = 0; s.air = true
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 180, hold: true }
+            const out = []
+            const tk = (p) => { S121.step(s, p); return s.events.splice(0) }
+            out.push(...tk({ right: true }))
+            let k = 1
+            while (k++ < 300) {
+                const wasAir = s.air
+                out.push(...tk({ right: k <= 20, b: flick && k === 2, down: nol && k === 2 }))
+                if (wasAir && !s.air) break
+            }
+            return out.join(' ')
+        }
+        const into = air(6)
+        const swAfter = s.sw
+        const exit = air(slowExit ? 3.0 : 6)
+        return { into, exit, swAfter, swEnd: s.sw, phase: s.phase, chain: s.chain.slice() }
+    }
+    ok('#3941 slice 121 the round trip on the board — the steered 180 lands fakie (trick:Spin at 40 raw plus the switch event, slice-3 bytes), and the SAME-steer 180 that straightens banks trick:Halfcab INSTEAD of Spin, ends regular, and says straighten — the exit never pays the generic word beside its own',
+        (() => {
+            const r = cabDrive()
+            return r.swAfter === true && /trick:Spin:40/.test(r.into) && r.into.includes('switch')
+                && r.swEnd === false && r.phase === 'play'
+                && /trick:Halfcab:\d+/.test(r.exit) && !/trick:Spin:/.test(r.exit)
+                && r.exit.includes('straighten')
+        })())
+
+    ok('#3941 slice 121 naming, not pricing — the Halfcab pays the Spin price through the SAME pay() choke (the exit lands while the stance bonus still rides: round(40 × 1.25) = 50), the composed flick pays flipPts exactly (100, and 125 with the nose) — the names carry NO extra point, and the pinned witness/searched demo scores are the byte proof above',
+        (() => {
+            const spin = cabDrive()
+            const kick = cabDrive({ flick: true })
+            const nol = cabDrive({ flick: true, nol: true })
+            const pm = (ev, n) => { const m = ev.match(new RegExp(`trick:${n}:(\\d+)`)); return m ? m[1] : null }
+            return pm(spin.exit, 'Halfcab') === '50'
+                && pm(kick.exit, 'Halfcab Kickflip') === '100' && /trick:Halfcab:50/.test(kick.exit)
+                && pm(nol.exit, 'Halfcab Nollie Kickflip') === '125'
+                && spin.phase === 'play' && kick.phase === 'play' && nol.phase === 'play'
+        })())
+
+    ok('#3941 slice 121 the chain counts the exit as its own trick (Spin then Halfcab stand two deep — THPS counts the halfcab apart too), and the word is a commitment, not effort: park the board under SWITCH_SPEED 3.5 before the exit air and the completed turn pays Spin with the stance still switch — no straighten event, no Halfcab word, the name never fires without the stance commit',
+        (() => {
+            const r = cabDrive()
+            const slow = cabDrive({ slowExit: true })
+            return r.chain.includes('Spin') && r.chain.includes('Halfcab')
+                && r.chain.indexOf('Halfcab') > r.chain.indexOf('Spin')
+                && r.chain.filter((x) => x === 'Halfcab').length === 1
+                && r.chain.filter((x) => x === 'Spin').length === 1
+                && slow.swAfter === true && slow.swEnd === true
+                && /trick:Spin:\d+/.test(slow.exit) && !/Halfcab/.test(slow.exit)
+                && !slow.exit.includes('straighten')
+        })())
+
+    ok('#3941 slice 121 the gate is the commitment — land() computes cab from s.sw AND landsSwitch at its own post-landing speed (the exact value the straighten toggle reads below, so word and stance commit together); the rail choke keeps spinName verbatim (a latch is not a landing — slice 3\'s law) and shares the price helper verbatim',
+        /const cab = s\.sw && landsSwitch\(at\.spin, at\.rot, landSpeed\)/.test(simRaw121)
+        && /const landSpeed = Math\.max\(s\.speed \* 0\.94, Math\.abs\(s\.airVXZ \|\| s\.speed\)\)/.test(simRaw121)
+        && (simRaw121.match(/addTrick\(s, spinName\(at\.spin\), spinPts\(at\.spin\)\)/g) || []).length === 1
+        && !/addTrick\(s, landSpinName[^)]*\), flipPts/.test(simRaw121))
+
+    const cabRaw121 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 121 the cabinet carries the word — the shout whitelist gains the bare Halfcab plus the composed flick banks (still ONE fire site, still only the paid event speaks), and the retire keys take the halfcab banks into the flip/dflip lessons (legacy strings kept so no held chip strands)',
+        /fname === 'Halfcab'/.test(cabRaw121)
+        && /fname === 'Halfcab Kickflip' \|\| fname === 'Halfcab Heelflip'/.test(cabRaw121)
+        && /fname === 'Halfcab Nollie Double Kickflip' \|\| fname === 'Halfcab Nollie Double Heelflip'/.test(cabRaw121)
+        && (cabRaw121.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && /trick:Halfcab Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Halfcab Nollie Heelflip:'\)\) markBeat\('flip'\)/.test(cabRaw121)
+        && /trick:Halfcab Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Halfcab Nollie Double Heelflip:'\)\) markBeat\('dflip'\)/.test(cabRaw121))
+
+    ok('#3941 slice 121 determinism: two identical round trips bank a byte-equal wire (names, points, stance and events together — the replay and the ghost inherit it by construction)',
+        JSON.stringify(cabDrive({ flick: true })) === JSON.stringify(cabDrive({ flick: true })))
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──

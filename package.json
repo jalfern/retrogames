@@ -443,6 +443,7 @@
     "grindbankdrive": "node scripts/grindbankdrive.mjs",
     "grindwreckdrive": "node scripts/grindwreckdrive.mjs",
     "grindflipdrive": "node scripts/grindflipdrive.mjs",
+    "grindcabdrive": "node scripts/grindcabdrive.mjs",
     "grindflipcoach": "node scripts/grindflipcoach.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
     "grindmanspin": "node scripts/grindmanspin.mjs",

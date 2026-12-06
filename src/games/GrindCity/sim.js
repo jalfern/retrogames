@@ -277,10 +277,25 @@ export const FLIP_MAX_TURNS = 2
 // Kickflip. A non-finite dir (pose rigs, old fakes — slice 118/119's guard)
 // ignores the modifier and pays the legacy bytes exactly.
 export const NOLLIE_PTS = 20
-export const flipName = (n, dir, nol) => {
+// THE STANCE GETS ITS WORD (#3941 slice 121): THPS (PS1, 1999) never exits
+// fakie silently — the completed 180 that straightens the board is a HALFCAB
+// (half of a caballerial: one turn, by definition), and the word composes in
+// front like every other stance word (slice 120's street order): Halfcab
+// Kickflip, Halfcab Nollie Double Heelflip. The CALLER computes `cab` from the
+// stance commitment itself (s.sw && landsSwitch at land()'s own landing speed),
+// so the name can only fire where the stance actually straightens — read =
+// commit. NAMING, NOT PRICING (slice 119 doctrine): the stance is a byproduct
+// the player earned one trick earlier and it already pays +25% on every switch
+// commit (SWITCH_BONUS) — the exit word rides the same price, byte-exact.
+// Legacy bytes hold: a non-finite dir (pose rigs, old fakes — the slice
+// 118/119/120 guard shape) ignores cab just as it ignores nollie, and a
+// spin beyond one turn keeps its ladder word (a cab is HALF a caballerial).
+export const CAB_SPIN = 'Halfcab'
+export const landSpinName = (spin, cab) => (cab && spinHalfTurns(spin) === 1 ? CAB_SPIN : spinName(spin))
+export const flipName = (n, dir, nol, cab) => {
     const flick = Number.isFinite(dir) && dir !== 0 ? (dir > 0 ? 'Kickflip' : 'Heelflip') : null
     if (flick === null) return n >= 2 ? 'Double Flip' : 'Flip'
-    return (nol ? 'Nollie ' : '') + (n >= 2 ? 'Double ' : '') + flick
+    return (cab ? 'Halfcab ' : '') + (nol ? 'Nollie ' : '') + (n >= 2 ? 'Double ' : '') + flick
 }
 export const flipPts = (n, nol) => TRICK_PTS.Flip * n + (nol ? NOLLIE_PTS : 0)
 
@@ -678,9 +693,17 @@ function land(s) {
         if (!bailedAir) {
             // #3941 slice 41 — the name the rider authored sets the price; the
             // paid toast speaks it at the moment it banks (read = commit).
+            // HALFCAB (#3941 slice 121): `cab` is the STRAIGHTENING commitment
+            // — the stance is switch AND this very landing satisfies landsSwitch.
+            // The speed here is the EXACT post-landing conversion the stance flip
+            // reads below (`max(speed·0.94, |airVXZ|)`; nothing touches s.speed
+            // between these lines), so the word can only fire where the stance
+            // actually commits — too slow to straighten is too slow to name.
+            const landSpeed = Math.max(s.speed * 0.94, Math.abs(s.airVXZ || s.speed))
+            const cab = s.sw && landsSwitch(at.spin, at.rot, landSpeed)
             if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
-            if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie), flipPts(at.flipTurns || 1, at.nollie))
+            if (Math.abs(at.spin) > 0) addTrick(s, landSpinName(at.spin, cab), spinPts(at.spin))
+            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie, cab), flipPts(at.flipTurns || 1, at.nollie))
         }
         s.airTrick = null
     }
@@ -766,6 +789,8 @@ function land(s) {
     // rolling 180 straightens it. The toggle lands AFTER this landing's own
     // payouts: the trick that flipped is paid raw; +25% starts next trick.
     // Rail latches never pass through land(), so a latch is not a landing.
+    // #3941 slice 121: the STRAIGHTENING branch is the HALFCAB commitment —
+    // pay() read the same landsSwitch at the same speed and named the tricks.
     if (at && landsSwitch(at.spin, at.rot, s.speed)) {
         s.sw = !s.sw
         if (s.sw) { say(s, 'SWITCH! TRICKS +25%', 2); ev(s, 'switch') }
