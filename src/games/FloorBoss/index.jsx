@@ -1248,8 +1248,13 @@ const FloorBossGame = () => {
         }
 
         const paintOrders = () => {
+            // #5115: a slate plate + amber divider so the rail reads at a glance —
+            // the cards sit under it like a real board edge, not floating on the floor.
+            ctx.fillStyle = 'rgba(11,18,27,0.85)'
+            ctx.fillRect(695, 42, 103, 394)
+            ctx.fillStyle = '#ffd23f'; ctx.fillRect(695, 41, 103, 1.5)
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 10px monospace'
-            ctx.fillText('ORDERS', 694, 38)
+            ctx.fillText('ORDERS', 697, 36)
             const open = gs.orders.slice(0, 5)
             open.forEach((o, i) => {
                 const r = orderRect(i)
@@ -1271,7 +1276,7 @@ const FloorBossGame = () => {
                 ctx.fillStyle = late ? '#ff5a4f' : '#3d9fd8'
                 ctx.fillRect(rx + 6, r.y + r.h - 14, (r.w - 12) * frac, 5)
                 ctx.fillStyle = o.prio ? '#ffd23f' : '#cfe6f5'
-                ctx.font = 'bold 8px monospace'
+                ctx.font = 'bold 9px monospace'
                 ctx.fillText(o.prio ? 'PRIORITY' : `#${o.id}`, rx + 6, r.y + r.h - 4)
             })
             if (orderEnter.size > 40) for (const id of [...orderEnter.keys()]) if (!gs.orders.some((o) => o.id === id)) orderEnter.delete(id)
