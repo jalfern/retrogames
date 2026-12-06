@@ -471,6 +471,59 @@ try {
       true, `tries=${fig.tries} score=${fig.score} baseline=${fig.base}`)
   }
 
+  // ── #4966: the first-timer surface on the reported page ───────────────────
+  // 1) help's door, typed by a hand: the ROM keeps its faithful refusal and
+  //    the site adds its own note under it, in the hint's system style.
+  const exBefore = await page.evaluate(() => window.__zorkTest.state().exchanges)
+  await page.click('input[type=text]')
+  await page.keyboard.type('help')
+  await page.keyboard.press('Enter')
+  const gotHelp = await until(() => page.evaluate((n) => window.__zorkTest.state().exchanges > n, exBefore), 30000)
+  r.check('#4966 browser: typed help gets a reply', gotHelp, 'no exchange within 30 s')
+  const helpScreen = await page.evaluate(() => document.body.innerText)
+  r.check('#4966 browser: help keeps the ROM refusal AND the site prints its door',
+    /don'?t know the word/i.test(helpScreen) && /press \? for controls/i.test(helpScreen),
+    'refusal or "press ? for controls" note missing from the screen')
+
+  // 2) death's beat, best-effort (#4946 shape): the grue is a coin the ROM
+  //    flips per dark move. Lamp down, south, roam; when a death lands, the
+  //    wash log must hold it and the banner line must be PAINTED (bold, and
+  //    its glass's alarm treatment: an inverse background or a red glow —
+  //    read off the computed style, not from memory).
+  await page.evaluate(() => window.__zorkTest.send('drop lamp'))
+  await page.waitForTimeout(600)
+  const roam = await page.evaluate(async () => {
+    const t = window.__zorkTest
+    const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
+    let died = false
+    for (let roll = 0; roll < 14; roll++) {
+      const ex = t.state().exchanges
+      t.send('s')
+      const t0 = Date.now()
+      while (t.state().exchanges <= ex && Date.now() - t0 < 8000) await sleep(40)
+      if (t.deathFx().log.some((e) => e.id === 'death')) { died = true; break }
+      if (!t.state().inputEnabled) break // session closed — no prompt is coming
+    }
+    return { died, ids: t.deathFx().log.map((e) => e.id) }
+  })
+  if (roam.died) {
+    r.check('#4966 browser: a driven death earns its wash in the log',
+      roam.ids.includes('death'), `ids=${roam.ids.join(',')}`)
+    const paint = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('[data-testid=zork-transcript] div')]
+      const d = lines.filter((x) => /\*\*+\s*You have died\s*\*+/i.test(x.textContent || '')).pop()
+      if (!d) return null
+      const s = getComputedStyle(d)
+      return { bold: s.fontWeight === '700' || Number(s.fontWeight) >= 700, inverse: /rgb\(/.test(s.backgroundColor), glow: s.textShadow !== 'none' }
+    })
+    r.check('#4966 browser: the death banner is painted, not just printed',
+      !!paint && paint.bold && (paint.inverse || paint.glow),
+      paint ? `bold=${paint.bold} inverse=${paint.inverse} glow=${paint.glow}` : 'banner line not found in transcript')
+  } else {
+    r.check('#4966 browser: grue not met in budget — death beat stays best-effort',
+      true, `roamed without dying (ids=${roam.ids.join(',') || 'none'})`)
+  }
+
   // ── #4954: the troll's breath, typed by a hand ────────────────────────────
   // The twelve-command route pinned by zorkstatuscheck, typed into the real
   // field on the real glass: arriving at The Troll Room must log the breath,

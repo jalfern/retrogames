@@ -18,4 +18,4 @@ export const hintLine = (route) =>
 // the opening hint's italic system style — the player's first question gets
 // an answer on this site even when the story has never heard the word.
 export const HELP_NOTE = 'press ? for controls'
-export const isHelpCommand = (cmd) => /^(help|h|\?)$/.test(String(cmd ?? '').trim())
+export const isHelpCommand = (cmd) => /^(help|h|\?)$/i.test(String(cmd ?? '').trim())
