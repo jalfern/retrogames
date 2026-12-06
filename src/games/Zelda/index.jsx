@@ -21,8 +21,9 @@ const PLAY_H = 176
 const H = 240
 const HUD = H - PLAY_H
 
-const SAND = '#c89858'
-const SAND_D = '#a87038'
+const GRASS = '#60b050'
+const GRASS_D = '#388838'
+const GRASS_L = '#7cc864'
 const DK_BG = '#301010'
 
 function tileColor(ch, kind, t, c, r) {
@@ -38,9 +39,20 @@ const NES = {
 
 function drawTile(ctx, ch, x, y, kind, t, c, r) {
     const over = kind === 'over'
-    ctx.fillStyle = over ? (SAND) : (kind === 'shop' ? '#382008' : DK_BG)
+    ctx.fillStyle = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillRect(x, y, TILE, TILE)
-    if (over && (c + r * COLS) % 3 === 0) { ctx.fillStyle = SAND_D; ctx.fillRect(x + 2, y + 2, 3, 3) }
+    // grass texture: deterministic per-tile dash pair (dark) + one light speck —
+    // texture, not a flat fill, and no grid seam between tiles
+    if (over) {
+        const h = (c * 7 + r * 13) & 3
+        ctx.fillStyle = GRASS_D
+        if (h === 0) { ctx.fillRect(x + 3, y + 4, 2, 2); ctx.fillRect(x + 10, y + 9, 2, 2) }
+        else if (h === 1) { ctx.fillRect(x + 9, y + 3, 2, 2); ctx.fillRect(x + 4, y + 10, 2, 2) }
+        else if (h === 2) { ctx.fillRect(x + 5, y + 7, 2, 2); ctx.fillRect(x + 11, y + 12, 2, 2) }
+        else { ctx.fillRect(x + 2, y + 11, 2, 2); ctx.fillRect(x + 8, y + 5, 2, 2) }
+        ctx.fillStyle = GRASS_L
+        ctx.fillRect(x + (h & 1 ? 6 : 12), y + (h & 2 ? 4 : 12), 2, 2)
+    }
     const w = NES[ch]
     if (w) {
         ctx.fillStyle = w[0]; ctx.fillRect(x, y, TILE, TILE)
