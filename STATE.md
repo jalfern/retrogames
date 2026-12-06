@@ -47,8 +47,9 @@ slice-120's pose gap struck CLOSED.
 2. #5070 (nollie price) is AWAITING Jon — its answer (or its default) is
    a one-line change to NOLLIE_PTS in sim.js plus re-grounded price pins;
    if DEFAULTED, execute keep-20 (no sim change) and note it.
-3. #5071 (Pitfall seed-7 determinism, reachFires rides wall clock?) is
-   filed against slot-a's game — leave it for slot-a/QA routing.
+3. #5071 (Pitfall seed-7 determinism) — RESOLVED while this session ran:
+   fixed by #5069 → #5074 (reset clears the reach trio). Close #5071 if it
+   is still open; nothing further owed.
 4. Grind City's remaining README honest gaps are small (nollie bail keeps
    tumble honesty by design); if Grind City is weakest again, re-derive
    honestly with scripts/lib/idle.mjs before filing anything.
