@@ -767,6 +767,19 @@ const RaccoonHeistGame = () => {
     return (
         <div ref={stageRef} className="fixed inset-0 bg-black overflow-hidden select-none" style={{ touchAction: 'none' }}>
 
+            {/* HUD rail clearance: the shared corner chrome pins a 124px side rail at
+                >=1200px (GameChrome RAIL_W) that covers the left/right HUD anchors
+                0.75rem into the screen — clear it or the job line, objective and
+                crew chips render under the coal woodgrain. Paint-only, no logic. */}
+            <style>{`
+                .heist-hud-left { left: calc(0.75rem + var(--sal, 0px)); }
+                .heist-hud-right { right: calc(0.75rem + var(--sar, 0px)); }
+                @media (min-width: 1200px) {
+                    .heist-hud-left { left: calc(8.5rem + var(--sal, 0px)); }
+                    .heist-hud-right { right: calc(8.5rem + var(--sar, 0px)); }
+                }
+            `}</style>
+
             {/* vignette + scrim: the two cheapest things that make a 3D night look graded */}
             <div
                 className="absolute inset-0 pointer-events-none"
@@ -814,7 +827,7 @@ function Hud({ hud, level, onSwap }) {
     const ss = String(secs % 60).padStart(2, '0')
     return (
         <>
-            <div className="absolute font-mono pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
+            <div className="heist-hud-left absolute font-mono pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                 <p className="text-[8px] sm:text-[10px] tracking-[0.3em] text-cyan-200/55">{level.sub}</p>
                 <p className="text-[11px] sm:text-base font-black tracking-[0.16em] text-[#ffb45c]">{hud.objective}</p>
                 <p className="text-[9px] sm:text-[11px] tracking-[0.2em] text-cyan-100/60 mt-1">
@@ -847,7 +860,7 @@ function Hud({ hud, level, onSwap }) {
             )}
 
             {/* crew chips: tap one to become that raccoon */}
-            <div className="absolute space-y-1 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+            <div className="heist-hud-right absolute space-y-1 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                 {hud.crew.map((c) => (
                     <button
                         key={c.name}
