@@ -76,8 +76,12 @@ case "$NODE" in
     # warden's kick_slot witness reads a driven :5178 as "slot b is live", which
     # would starve the builder every time this lane drives a browser). 5180 is
     # the first port no lane or check owns.
-    gpu3090) MODEL="gpu3090/qwen3.8-27b-lane"; PORT=18091; TAG="gpu3090-"; DEV=5180
-             EXTRA=" Node gpu3090: the 3090 box, idle-time only — training always wins the GPU. Your model's context is 40K, so keep reads lean (AGENTS rule 9): grep before reading, ranges over whole files, tail long output. Pick only an item you can finish in one short session. If the model server answers 503 \"3090 busy\", the GPU has been claimed: rewrite STATE.md honestly and exit cleanly right away — never retry the model or churn the issue." ;;
+    # 2026-12-05 (Jon): the 3090 lane runs Qwen4-35B-A3B (Unsloth UD-IQ4_XS) on llama.cpp instead of ollama's Qwen3.8 27B.
+    # Same box: decode 99-108 vs 51-66 tok/s, prefill ~3.5K vs ~1.5K tok/s, 64K context fits (21.5 GB). Server: user
+    # service qwen4-lane behind the same gate (~/Dev/infra/forge-gpu). Roll back: MODEL="gpu3090/qwen3.8-27b-lane" and
+    # 40K in EXTRA, then on the box `systemctl --user disable --now qwen4-lane` and GATE_UPSTREAM=http://127.0.0.1:11434.
+    gpu3090) MODEL="gpu3090/qwen4-35b-a3b-lane"; PORT=18091; TAG="gpu3090-"; DEV=5180
+             EXTRA=" Node gpu3090: the 3090 box, idle-time only — training always wins the GPU. Your model's context is 64K, so keep reads lean (AGENTS rule 9): grep before reading, ranges over whole files, tail long output. Pick only an item you can finish in one short session. If the model server answers 503 \"3090 busy\", the GPU has been claimed: rewrite STATE.md honestly and exit cleanly right away — never retry the model or churn the issue." ;;
 esac
 # Jon 2026-11-23: the WORK a QA lane takes follows its MODEL, not its node. Every QA lane
 # (not the builder spill slot, not the browserless mbp) gets the art & fidelity rung when its
