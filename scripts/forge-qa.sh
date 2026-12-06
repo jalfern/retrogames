@@ -53,7 +53,10 @@ case "$NODE" in
     # 64 GB). Studio QA trial 12-04/05: ~60 tok/s in lane work vs Flash-Next ~42, 9/9 clean sessions overnight.
     # Context capped at 96K for the mini's memory (opencode.json). While no lane runs Inkling, `reimagine` and
     # plain `demo` issues wait. Roll back: put "omlxmini/Inkling-2-Mini-oQ4e-mtp" back on both lines.
-    mini)    MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
+    # 2026-12-06 (Jon): keep a second model's point of view on taste: slot mini goes back to Inkling, mini2 stays
+    # on Qwen4. Both fit side by side with Qwen4's PLE offload on (Qwen4 ~22 GB + Inkling ~16 GB of 64 GB).
+    # This slot again takes `reimagine` and plain `demo` issues (the Inkling rules below).
+    mini)    MODEL="omlxmini/Inkling-2-Mini-oQ4e-mtp"; PORT=18000; TAG="";         DEV=5174 ;;
     mini2)   MODEL="omlxmini/Qwen4-35B-A3B-oQ4e-mtp"; PORT=18000; TAG="mini2-";   DEV=5179
              # #2280: the mini's second QA slot — same model stream as mini (Jon
              # accepted shared inference for the two; back off to one slot in
