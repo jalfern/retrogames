@@ -24,8 +24,28 @@ function shade(hex, f) {
     return `rgb(${r},${g},${b})`
 }
 
+// #5143: multiplicative brightening keeps a hue's saturation where the hue has
+// a non-zero second channel, but a zero-channel primary (#f80000, #0000f8)
+// cannot brighten multiplicatively — its "highlight" came back identical to
+// the base, so red and blue carried half a bevel while the rest of the frame
+// read crisply. Those get a tint fallback: every colour now carries the same
+// visible chamfer, and the saturated ones keep their punch.
+function bevelTone(hex, mul, tint) {
+    const n = parseInt(hex.slice(1), 16)
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    const out = ch.map((v) => Math.min(255, Math.round(v * mul)))
+    // only fall back when the multiply moved nothing VISIBLE (a zero-channel
+    // primary's top channel is already at the clamp: Δ of a few is noise)
+    if (out.some((v, i) => Math.abs(v - ch[i]) > 12)) return `rgb(${out[0]},${out[1]},${out[2]})`
+    const t = ch.map((v) => Math.round(v + (255 - v) * tint))
+    return `rgb(${t[0]},${t[1]},${t[2]})`
+}
+
 // One NES block: bevelled tile with the inner square, drawn once per colour
-// into an offscreen canvas and blitted per cell.
+// into an offscreen canvas and blitted per cell. Crisp 1px chamfer — light
+// top-left, dark bottom-right — over the base face, with the era's sheen
+// square centred. The chamfer also draws the stack grid: a tile's dark edge
+// meets the next tile's light edge, one pixel each way.
 export function blockTile(id) {
     if (TILES.has(id)) return TILES.get(id)
     const base = NES[id]
@@ -35,13 +55,11 @@ export function blockTile(id) {
     const g = c.getContext('2d')
     g.fillStyle = base
     g.fillRect(0, 0, 8, 8)
-    g.fillStyle = shade(base, 1.55)
+    g.fillStyle = bevelTone(base, 1.55, 0.5)
     g.fillRect(0, 0, 8, 1); g.fillRect(0, 0, 1, 8)
-    g.fillRect(1, 1, 6, 1); g.fillRect(1, 1, 1, 6)
-    g.fillStyle = shade(base, 0.45)
+    g.fillStyle = shade(base, 0.5)
     g.fillRect(0, 7, 8, 1); g.fillRect(7, 0, 1, 8)
-    g.fillRect(1, 6, 6, 1); g.fillRect(6, 1, 1, 6)
-    g.fillStyle = shade(base, 1.25)
+    g.fillStyle = bevelTone(base, 1.25, 0.25)
     g.fillRect(3, 3, 3, 3)
     TILES.set(id, c)
     return c
