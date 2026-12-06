@@ -2111,10 +2111,15 @@ const GrindCityGame = () => {
                 // Slice 119 named the flick — the retire keys ride the new names
                 // (Kickflip/Heelflip and their doubles) as well as the legacy
                 // strings, so no held chip can strand on a renamed bank.
+                // Slice 120 adds the nollie banks: the same flick, asked off
+                // the nose, still retires the same lesson — the beat is the
+                // paid flip, whichever foot took the load.
                 // No demoMark: the attract never asks twice (slice 13's honesty
                 // law stands).
-                else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')
-                else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')
+                else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')
+                    || e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')
+                else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')
+                    || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')
                 // #5007 item 1: the paid flick SHOUTS its name — fired from the
                 // event, never the press (read = commit; the wire name IS the
                 // paid name, legacy strings included — the callout says what the
@@ -2129,7 +2134,9 @@ const GrindCityGame = () => {
                     || (screenRef.current === 'attract' && attractMode && lastInputByBot))) {
                     const fname = e.slice(6, e.lastIndexOf(':'))
                     if (fname === 'Kickflip' || fname === 'Heelflip' || fname === 'Flip'
-                        || fname === 'Double Kickflip' || fname === 'Double Heelflip' || fname === 'Double Flip') {
+                        || fname === 'Double Kickflip' || fname === 'Double Heelflip' || fname === 'Double Flip'
+                        || fname === 'Nollie Kickflip' || fname === 'Nollie Heelflip'
+                        || fname === 'Nollie Double Kickflip' || fname === 'Nollie Double Heelflip') {
                         flickCalloutName = `${fname.toUpperCase()}!`
                         flickCalloutT = 1.1
                     }

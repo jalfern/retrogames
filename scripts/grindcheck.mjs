@@ -6560,9 +6560,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut45 = MUT === 'noflipearn'
-        ? cabRaw45.replace("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')", "else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) void 0")
+        ? cabRaw45.replace("|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')", "|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) void 0")
         : MUT === 'nodflipearn'
-            ? cabRaw45.replace("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')", "else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) void 0")
+            ? cabRaw45.replace("|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')", "|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) void 0")
             : cabRaw45
 
     // one popped air at a chosen pop, riding a pad script; drains events and
@@ -6678,8 +6678,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).dflip === 1
                 && JSON.stringify(C45.validFlags({ v: 1, flip: 'x', dflip: 'y' })) === '{}'
                 && JSON.stringify(C45.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
-                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')")
-                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')\n                    || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')\n                    || e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')")
                 && !cabMut45.includes("e === 'flip') markBeat") && !cabMut45.includes("e === 'flip:extend') markBeat")
         })())
 }

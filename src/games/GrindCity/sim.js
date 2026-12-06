@@ -267,12 +267,22 @@ export const FLIP_MAX_TURNS = 2
 // because direction here is a byproduct of board speed at the commit, not a
 // reach CHOICE like slice 41's grabs — pricing by name would tax momentum, and
 // momentum pays (slice 1).
-export const flipName = (n, dir) => {
+// THE NOSE TAKES THE LOAD (#3941 slice 120): THPS (PS1, 1999) lets you ASK
+// for the off-nose pop — hold the modifier and the flick becomes a NOLLIE,
+// and the game prints the whole word: "Nollie Kickflip". Unlike slice 119's
+// direction (a byproduct of board speed at the commit — naming, not pricing),
+// the held crouch at the commit edge IS a choice, so it prices like slice 41's
+// authored grabs: NOLLIE_PTS rides on top of the flick's own price. The word
+// order follows the street idiom — the stance rides in front: Nollie Double
+// Kickflip. A non-finite dir (pose rigs, old fakes — slice 118/119's guard)
+// ignores the modifier and pays the legacy bytes exactly.
+export const NOLLIE_PTS = 20
+export const flipName = (n, dir, nol) => {
     const flick = Number.isFinite(dir) && dir !== 0 ? (dir > 0 ? 'Kickflip' : 'Heelflip') : null
     if (flick === null) return n >= 2 ? 'Double Flip' : 'Flip'
-    return (n >= 2 ? 'Double ' : '') + flick
+    return (nol ? 'Nollie ' : '') + (n >= 2 ? 'Double ' : '') + flick
 }
-export const flipPts = (n) => TRICK_PTS.Flip * n
+export const flipPts = (n, nol) => TRICK_PTS.Flip * n + (nol ? NOLLIE_PTS : 0)
 
 // SPECIAL meter (#3941 slice 4 — the flagship payday, THPS4's special): every
 // clean trick commit deposits charge (a Revert, the flow verb, deposits 2) and
@@ -670,7 +680,7 @@ function land(s) {
             // paid toast speaks it at the moment it banks (read = commit).
             if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
             if (Math.abs(at.spin) > 0) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir), flipPts(at.flipTurns || 1))
+            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie), flipPts(at.flipTurns || 1, at.nollie))
         }
         s.airTrick = null
     }
@@ -831,7 +841,7 @@ function tryLatch(s) {
             const padDeg = s.rig.land * RIG_LAND
             if (at.grab) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
             if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
-            if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1, at.flipDir), flipPts(at.flipTurns || 1))
+            if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie), flipPts(at.flipTurns || 1, at.nollie))
         }
         s.airTrick = null
         s.stats.grinds++
@@ -987,6 +997,13 @@ export function step(s, input, dt = 1 / 60) {
             if (bEdge && at.flip === 0) {
                 at.flip = 1; at.flipDir = s.speed > 5 ? 1 : -1
                 at.flipTurns = 1; at.flipHold = true
+                // #3941 slice 120 — the nollie stamp: the crouch HELD at the
+                // commit edge asks for the off-nose flick. Read = commit: the
+                // modifier lives or dies with the press, like the slice-36 grab
+                // name and the slice-37 hold. Rides airTrick exactly like the
+                // slice-35 plant — RUN_V, packIn and the replay wire frozen;
+                // old input logs never held down mid-flip, byte pins stand.
+                at.nollie = input.down ? 1 : 0
                 ev(s, 'flip')
             }
             if (at.flip !== 0) {
@@ -1306,6 +1323,12 @@ export function stateOf(s) {
     // flip tell (#3233 item 4): read-only — hashState hashes the sim, not this
     airFlip: !!(s.air && s.airTrick && s.airTrick.flip),
     airFlipTurns: s.air && s.airTrick && s.airTrick.flip ? (s.airTrick.flipTurns || 1) : 0,
+    // #3941 slice 120 — the nollie stamp on the wire (read = commit): QA legs
+    // see the modifier was held AT the press, mid-air, before the bank pays
+    // the composed name. Presentation-channel additive like airFlip above —
+    // hashState hashes the raw sim, so RUN_V, pins and the replay wire stay
+    // frozen.
+    airNollie: !!(s.air && s.airTrick && s.airTrick.nollie),
         // manual identity (#3233 tail): the live name + the value it WOULD pay
         // if released this tick — the same law the commit uses, so the chip can
         // never over-promise. Additive; packIn and the replay wire untouched.
