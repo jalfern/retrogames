@@ -901,6 +901,7 @@ export const WRECK_ROLL = 0.22      // rad chaos roll, sin-profiled: zero at lau
 export const WRECK_REST_Y = 0.152   // m deck centre above ground when resting on wheels
 export const WRECK_REST_TILT = 0.05 // rad of settled lean so the resting deck is not glued flat
 export const WRECK_RET_TICKS = 3    // #4989 — the dash-back: ticks the deck eases from its rest to the welded pose once the rider is up
+export const WRECK_BOUNCE = 0.4     // m the tumble bob's amplitude — the literal the flight formula has always used (#5000 item 5)
 
 /** The wreck stepper (carveLean's sibling): the cabinet calls it once per sim
  *  tick with the actor. Returns the board's remaining flight time (the sim's
@@ -926,11 +927,32 @@ export function wreckBoard(cv, s) {
     return cv.full ? s.bailT : 0
 }
 
+// #5000 item 5 — THE SETTLE ENVELOPE: the tumble bob (|sin(t·6)|·WRECK_BOUNCE
+// on the absolute clock) is slam energy, but the raw sin keeps full amplitude
+// after the deck has clattered to rest on the concrete — the rider then
+// hovers over the settled board, which reads as drift, not tumble. The
+// envelope is a PURE function of the flight clock e: full amplitude through
+// the first hop (e ≤ WRECK_LAND·WRECK_T), a half-cosine ease across the
+// second clatter-hop, dead zero at rest — so the rider comes to rest on the
+// same ground the board landed on. Ghosts, replays and contract re-runs
+// derive the same e from the same logged bailT, so the curve stays byte-
+// stable; the first hop (env 1) is byte-exact the legacy formula. Saves
+// never arm the wreck channel, so they ride the legacy full bob untouched.
+export function wreckSettle(e) {
+    const pl = WRECK_LAND * WRECK_T
+    if (e <= pl) return 1
+    const q = (e - pl) / WRECK_T2
+    if (q >= 1) return 0
+    return 0.5 * (1 + Math.cos(Math.PI * q))
+}
+
 // The flight pose: elapsed e (s since the slam, from the returned bailT),
 // returned as the deck's LOCAL offset/attitude under the tumbling rig. The
-// rig group rides g.position.y = s.y + 0.3 + |sin(t·6)|·0.4 during a tumble,
-// so the board converts its world height through that exact formula — a
-// resting deck stays glued to the CONCRETE, not to the bouncing rider.
+// rig group rides g.position.y = s.y + 0.3 + |sin(t·6)|·WRECK_BOUNCE·
+// wreckSettle(e) during a full slam (#5000 item 5 — the bob settles with the
+// deck; a save rides the legacy full bounce), so the board converts its world
+// height through that exact formula — a resting deck stays glued to the
+// CONCRETE, not to the bouncing rider.
 // #4989: `spin` is the sign the failed flip carried (the cabinet stamps it
 // at the arm edge from the pre-step airTrick — bail() nulls it in the same
 // tick). spin > 0 mirrors the end-over-end tumble to the flip's direction;
@@ -949,7 +971,7 @@ export function wreckPose(s, t, bailT, spin = 0) {
     const gy = parkHeight(s.x + fx * Math.cos(s.heading), s.z + fx * Math.sin(s.heading))
     return {
         x: fx,
-        y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4),
+        y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * WRECK_BOUNCE * wreckSettle(e)),
         pitch: (spin > 0 ? 1 : -1) * WRECK_TURNS * 2 * Math.PI * p,   // lands exactly flat (2 turns ≡ 0); #4989 — spin>0 mirrors to the flip's sign, the rest keeps the legacy tumble
         roll: WRECK_ROLL * Math.sin(Math.PI * p),                        // chaos roll rides the FIRST hop: flat at launch, flat at the clack
         yaw: WRECK_YAW * p,
@@ -1066,7 +1088,13 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     }
     if (s.phase === 'tumble') {
         g.rotation.x = t * 9
-        g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4
+        // #5000 item 5 — the bob settles with the slam: full 6 Hz energy
+        // through the hops, eased to dead zero once the deck rests, so the
+        // rider lands ON the concrete the board settled on instead of
+        // hovering. wreck 0 (every save — saves never arm the channel)
+        // keeps the legacy full bounce, byte-exact.
+        const bob = wreck > 0 ? WRECK_BOUNCE * wreckSettle(WRECK_T - s.bailT) : WRECK_BOUNCE
+        g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * bob
         armOut = 1.5
     } else g.rotation.x = 0
     // CARVE LEAN (slice 115): the cabinet stepped this on the world clock;

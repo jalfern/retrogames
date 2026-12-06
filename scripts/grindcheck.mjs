@@ -78,7 +78,7 @@ if (MUTI > -1 && !MUT) {
         'echodouble', 'echostranded', 'chipsilent', 'whispercheap', 'sayslie', 'beatfree',
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
-        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'flickname']
+        'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -12823,7 +12823,8 @@ const WORDS62 = {
 // Mutants: wreckdead (never arms), wrecksave (saves wreck too),
 // wrecksink (rest sinks under the wheels), wreckspin (lands off-flat),
 // wreckmirror (#4989 — the tumble loses its mirror: every flip bails alike),
-// wrecksnap (#4989 — the dash-back never arms: resume teleports again).
+// wrecksnap (#4989 — the dash-back never arms: resume teleports again),
+// settleflat (#5000 item 5 — the envelope never eases: the hover returns).
 {
     const artRaw118 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const rewrites118 = (src) => src
@@ -12836,6 +12837,7 @@ const WORDS62 = {
         : MUT === 'wreckspin' ? artRaw118.replace('export const WRECK_TURNS = 2', 'export const WRECK_TURNS = 1.5')
         : MUT === 'wreckmirror' ? artRaw118.replace('(spin > 0 ? 1 : -1)', '-1')
         : MUT === 'wrecksnap' ? artRaw118.replace('if (cv.full) { cv.ret = WRECK_RET_TICKS; cv.full = false }', 'if (cv.full) { cv.full = false }')
+        : MUT === 'settleflat' ? artRaw118.replace('return 0.5 * (1 + Math.cos(Math.PI * q))', 'return 1')
         : artRaw118
     const AM118 = artMut118 === artRaw118
         ? await import('../src/games/GrindCity/art.js')
@@ -12874,7 +12876,8 @@ const WORDS62 = {
         const sA = { x: 6, z: -31.5, y: PK118.parkHeight(6, -31.5), heading: 0.6 }
         const tFix = 3.25
         const gyAt = (fx) => PK118.parkHeight(sA.x + fx * Math.cos(sA.heading), sA.z + fx * Math.sin(sA.heading))
-        const rigY = (t) => sA.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4
+        const envD = (e) => e <= PL118 ? 1 : e >= PL118 + T2118 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (e - PL118) / T2118))
+        const rigY = (t, e) => sA.y + 0.3 + Math.abs(Math.sin(t * 6)) * 0.4 * envD(e)
         const sample = (e) => AM118.wreckPose(sA, tFix, T118 - e)
         const flight = (e) => {
             const wp = sample(e)
@@ -12883,13 +12886,13 @@ const WORDS62 = {
                 : e <= PL118 + T2118 ? H2118 * 4 * ((e - PL118) / T2118) * (1 - (e - PL118) / T2118) : 0
             return {
                 okShape: Math.abs(wp.x - FW118 * p) < 1e-12
-                    && Math.abs(wp.y - (gyAt(wp.x) + RY118 + hExp - rigY(tFix))) < 1e-9
+                    && Math.abs(wp.y - (gyAt(wp.x) + RY118 + hExp - rigY(tFix, e))) < 1e-9
                     && Math.abs(wp.pitch + TRN118 * 2 * Math.PI * p) < 1e-9
                     && Math.abs(wp.yaw - AM118.WRECK_YAW * p) < 1e-12,
             }
         }
         const eMid = PL118 / 2, eMid2 = PL118 + T2118 / 2
-        const hOf = (e) => { const wp = sample(e); return wp.y - (gyAt(wp.x) + RY118 - rigY(tFix)) }
+        const hOf = (e) => { const wp = sample(e); return wp.y - (gyAt(wp.x) + RY118 - rigY(tFix, e)) }
         const landFlat = sample(PL118)
         const flatMod = ((landFlat.pitch % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
         const rest = sample(PL118 + T2118 + 0.2)
@@ -12904,6 +12907,31 @@ const WORDS62 = {
             && Math.abs(rest.x - FW118) < 1e-12 && Math.abs(rest.yaw - AM118.WRECK_YAW) < 1e-12)
     }
     {
+        // #5000 item 5 — THE SETTLE ENVELOPE: the tumble bob is slam energy,
+        // and slam energy dies with the slam. A PURE function of the flight
+        // clock e: full amplitude through the first hop (byte-exact the legacy
+        // bob), a half-cosine ease across the second clatter-hop, dead zero
+        // from the clatter on — so the rider comes to rest ON the concrete the
+        // deck landed on instead of hovering over it (drift). Ghosts, replays
+        // and contract re-runs derive the same e from the same logged bailT,
+        // so the curve is byte-stable by construction. Mutant: settleflat (the
+        // envelope never eases — the hover returns).
+        const envM = (e) => e <= PL118 ? 1 : e >= PL118 + T2118 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (e - PL118) / T2118))
+        let shapeOk = true, monoOk = true, prev = Infinity
+        for (let i = 0; i <= 90; i++) {
+            const e = (T118 + 0.3) * i / 90
+            const v = AM118.wreckSettle(e)
+            if (Math.abs(v - envM(e)) > 1e-12) shapeOk = false
+            if (v > prev + 1e-12) monoOk = false
+            prev = v
+        }
+        const ends = AM118.wreckSettle(0) === 1 && AM118.wreckSettle(PL118) === 1
+            && AM118.wreckSettle(PL118 + T2118) === 0 && AM118.wreckSettle(T118) === 0 && AM118.wreckSettle(T118 + 0.5) === 0
+        const mid = AM118.wreckSettle(PL118 + T2118 / 2)
+        ok('#5000 item 5 the settle envelope is honest: a pure function of the flight clock — full amplitude through the first hop (the legacy bob, byte-exact), a monotone half-cosine ease across the second clatter-hop (midpoint 0.5), dead zero from the clatter on and beyond the tumble; the amplitude is the literal 0.4 m the flight formula has always used',
+            shapeOk && monoOk && ends && mid > 0.4999 && mid < 0.5001 && AM118.WRECK_BOUNCE === 0.4)
+    }
+    {
         const rigOf = () => ({
             g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
             deck: { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z } }, rotation: { x: 0, y: 0, z: 0 } },
@@ -12916,9 +12944,21 @@ const WORDS62 = {
         const tumbleS = { x: 6, z: -31.5, y: PK118.parkHeight(6, -31.5), heading: 0.3, speed: 0, vy: 0, phase: 'tumble', bailT: 0.8, manual: null, grind: null, stall: null, air: false, airTrick: null, sw: false }
         const rFly = rigOf(); AM118.poseSkater(rFly, tumbleS, 3.7, 0, 0, 0, 0.8)
         const rAtt = rigOf(); AM118.poseSkater(rAtt, { ...tumbleS, bailT: 0.45 }, 3.7, 0, 0, 0, 0)
-        ok('#3941 slice 118 the pose spends the channel: a wrecked tumble puts the deck ahead of the rig (x>0), off the bouncing origin and turning over (negative pitch under the sign convention); the same tumble at wreck 0 (every save, every old line) writes position dead-zero — the byte-exact pre-slice pose',
+        // #5000 item 5 — the bob settles with the slam: full amplitude on the
+        // first hop (e = 0.35 ≤ pl — byte-exact the legacy formula), half at
+        // the clatter-hop midpoint, dead zero once the deck rests — the rider
+        // stands ON the concrete. A save (wreck 0) keeps the legacy full bob,
+        // byte-exact.
+        const rRamp = rigOf(); AM118.poseSkater(rRamp, { ...tumbleS, bailT: T118 - (PL118 + T2118 / 2) }, 3.7, 0, 0, 0, 0.8)
+        const rRest = rigOf(); AM118.poseSkater(rRest, { ...tumbleS, bailT: 0.2 }, 3.7, 0, 0, 0, 0.8)
+        const bobFly = tumbleS.y + 0.3 + Math.abs(Math.sin(3.7 * 6)) * 0.4
+        ok('#3941 slice 118 the pose spends the channel: a wrecked tumble puts the deck ahead of the rig (x>0), off the bouncing origin and turning over (negative pitch under the sign convention); the same tumble at wreck 0 (every save, every old line) writes position dead-zero — the byte-exact pre-slice pose; #5000 item 5 — the rider\u2019s bob rides the settle envelope: full on the first hop and for every save (both byte-exact the legacy formula), half at the clatter-hop midpoint, dead zero once the deck rests (the rider lands ON the concrete, never hovers)',
             rFly.deck.position.x > 0.2 && Number.isFinite(rFly.deck.position.y) && rFly.deck.rotation.z < -0.1
-            && rAtt.deck.position.x === 0 && rAtt.deck.position.y === 0 && rAtt.deck.position.z === 0 && rAtt.deck.rotation.z === 0)
+            && rAtt.deck.position.x === 0 && rAtt.deck.position.y === 0 && rAtt.deck.position.z === 0 && rAtt.deck.rotation.z === 0
+            && Math.abs(rFly.g.position.y - bobFly) < 1e-12
+            && Math.abs(rAtt.g.position.y - bobFly) < 1e-12
+            && Math.abs(rRamp.g.position.y - (tumbleS.y + 0.3 + Math.abs(Math.sin(3.7 * 6)) * 0.4 * 0.5)) < 1e-9
+            && rRest.g.position.y === tumbleS.y + 0.3)
     }
     {
         // #4989 — THE MIRROR LAW: a flip bail's tumble inherits the flip's sign.
