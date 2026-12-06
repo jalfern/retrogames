@@ -330,17 +330,37 @@ const FroggerGame = () => {
         // female frog") is our own original pink sprite, not a recolour of an
         // original asset: same construction language as the player's frog.
         const drawFrog = (x, y, s, body = '#5adb5a', shade = '#2f9e3f') => {
-            ctx.fillStyle = body
-            ctx.fillRect(x - 6 * s, y - 4 * s, 12 * s, 8 * s)
+            // contact shadow — plants the frog on its row
+            ctx.fillStyle = 'rgba(0,0,0,0.35)'
+            ctx.fillRect(x - 7 * s, y + 5 * s, 14 * s, 2 * s)
+            // hind legs splayed to the sides, feet tipped outward
             ctx.fillStyle = shade
-            ctx.fillRect(x - 8 * s, y - 2 * s, 2 * s, 5 * s)
-            ctx.fillRect(x + 6 * s, y - 2 * s, 2 * s, 5 * s)
+            ctx.fillRect(x - 9 * s, y - 1 * s, 3 * s, 6 * s)
+            ctx.fillRect(x + 6 * s, y - 1 * s, 3 * s, 6 * s)
+            ctx.fillRect(x - 10 * s, y + 4 * s, 5 * s, 2 * s)
+            ctx.fillRect(x + 5 * s, y + 4 * s, 5 * s, 2 * s)
+            // body — taller and wider than the pre-#5149 blob so the frog
+            // reads as a frog at a glance (#5149 art pass)
+            ctx.fillStyle = body
+            ctx.fillRect(x - 7 * s, y - 4 * s, 14 * s, 10 * s)
+            // top sheen + belly + lower shade band = the round body read
+            ctx.fillStyle = 'rgba(255,255,255,0.32)'
+            ctx.fillRect(x - 7 * s, y - 4 * s, 14 * s, 2 * s)
+            ctx.fillRect(x - 5 * s, y + 1 * s, 10 * s, 2 * s)
+            ctx.fillStyle = 'rgba(0,0,0,0.15)'
+            ctx.fillRect(x - 7 * s, y + 3 * s, 14 * s, 2 * s)
+            // raised head band with eyes on stalks
+            ctx.fillStyle = body
+            ctx.fillRect(x - 6 * s, y - 6 * s, 12 * s, 3 * s)
             ctx.fillStyle = '#ffffff'
-            ctx.fillRect(x - 4 * s, y - 6 * s, 3 * s, 3 * s)
-            ctx.fillRect(x + 1 * s, y - 6 * s, 3 * s, 3 * s)
+            ctx.fillRect(x - 6 * s, y - 9 * s, 4 * s, 4 * s)
+            ctx.fillRect(x + 2 * s, y - 9 * s, 4 * s, 4 * s)
             ctx.fillStyle = '#000000'
-            ctx.fillRect(x - 3 * s, y - 5 * s, s + 1, s + 1)
-            ctx.fillRect(x + 2 * s, y - 5 * s, s + 1, s + 1)
+            ctx.fillRect(x - 5 * s, y - 8 * s, 2 * s, 2 * s)
+            ctx.fillRect(x + 3 * s, y - 8 * s, 2 * s, 2 * s)
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(x - 4.5 * s, y - 8 * s, s, s)
+            ctx.fillRect(x + 3.5 * s, y - 8 * s, s, s)
         }
 
         // #4642 art pass: the original's cars carry a shaded-body language.
