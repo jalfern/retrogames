@@ -5,7 +5,8 @@
 // Shown at the moment they apply and never repeated once demonstrated (slice 35
 // adds the eighth: the plant; slice 39 the ninth: the manual's spin ask; slice 43 the tenth:
 // the revert, live-only; slice 45 the eleventh + twelfth: the flip and its
-// double, live-only). Pure module: decides
+// double, live-only; slice 132 the thirteenth: the rung climb, live-only).
+// Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
 // counter, exposed on stateOf), total over junk, no DOM.
@@ -48,6 +49,16 @@ export const HINTS = [
     // law). Live-only like revert and manspin — the attract never asks twice.
     { id: 'flip', text: 'TAP B IN AIR — FLIP' },
     { id: 'dflip', text: 'HOLD B — DOUBLE FLIP' },
+    // #3941 slice 132 — TEACH THE RUNG, in the shout's own vocabulary. Slice 39's
+    // manspin names the ask; once a rung is rung, the CLIMB is the lesson: every
+    // held half-turn adds a rung the chip prints live (slice 38) and the bank
+    // shouts (slices 127–131). The gate mirrors the sim's extend law (hold alive,
+    // target under the 720 cap) narrowed to the climb — a rung already banked-able
+    // (|target| ≥ 360) — so the chip stands exactly while the held steer still
+    // buys a rung and dies at the ceiling where the ask goes dead (read = commit:
+    // no chip outlives the law it names). Live-only like manspin — the attract
+    // never asks twice; the RUNG plate loop (slice 131) rides the move itself.
+    { id: 'rung', text: 'HELD STEER CLIMBS — MANUAL 720!' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -132,6 +143,16 @@ export function pickHint(st, flags) {
     // slice-30 doctrine — the live manual is a moment no older beat owns.
     if (!f.manspin && st.manual && (st.manualArm === true
         || (st.manualHold === true && fin(st.manualTarget) && Math.abs(st.manualTarget) < 720))) return 'manspin'
+    // #3941 slice 132 — TEACH THE RUNG: once one rung is rung and the hold is
+    // alive, the ladder still has rungs to buy. The gate mirrors sim.js's extend
+    // law verbatim (hold && |target| < 720) narrowed to the CLIMB (|target| ≥ 360
+    // — the arm and the first half-turn stay manspin's, slice 39 keeps its seat
+    // above). Read = commit at both ends: the chip opens the tick a held steer
+    // still buys the next half-turn, and closes the tick the ask dies (released,
+    // reversed, or the ceiling the text itself names). Placed directly behind
+    // manspin — the ask is taught first, the climb inherits it.
+    if (!f.rung && st.manual && st.manualHold === true && fin(st.manualTarget)
+        && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < 720) return 'rung'
     // #3941 slice 45 — TEACH THE FLIP at its two honest windows: the gates
     // read the sim's own ask flags, which sit at the CATCH threshold while
     // the pay margins ride below them (read = commit — the teach never
@@ -229,6 +250,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'flip', 'dflip', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'rung', 'flip', 'dflip', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

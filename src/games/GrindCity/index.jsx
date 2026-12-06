@@ -2161,6 +2161,13 @@ const GrindCityGame = () => {
                     || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')
                     || e.startsWith('trick:Halfcab Kickflip:') || e.startsWith('trick:Halfcab Heelflip:')
                     || e.startsWith('trick:Halfcab Nollie Kickflip:') || e.startsWith('trick:Halfcab Nollie Heelflip:')) markBeat('flip')
+                // #3941 slice 132 — the rung lesson retires on the PAID rung: the
+                // wire name IS the banked rung name (read = commit — Manual180…720
+                // pay; the plain Manual carries no rung, so it teaches nothing and
+                // retires nothing; a bail nulls the manual silently and the beat
+                // re-arms at the next climb). No demoMark: live-only — the RUNG
+                // plate loop signs the move on the plate, not on the card.
+                else if (/^trick:Manual\d{3}:/.test(e)) markBeat('rung')
                 // #5007 item 1: the paid flick SHOUTS its name — fired from the
                 // event, never the press (read = commit; the wire name IS the
                 // paid name, legacy strings included — the callout says what the
@@ -2341,6 +2348,12 @@ const GrindCityGame = () => {
                 // unburned and re-arm at the next armed manual (slice 13 grammar).
                 if (coachId === 'manspin' && !(st.manual && (st.manualArm === true
                     || (st.manualHold === true && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)))) coachId = null
+                // #3941 slice 132 — the rung chip obeys its own mirror too: the
+                // climb closes the tick the ask dies (manual over, steer released or
+                // reversed, or the ceiling the text itself names — the sim's own
+                // MANUAL_SPIN_MAX, so chip and law can never disagree).
+                if (coachId === 'rung' && !(st.manual && st.manualHold === true
+                    && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)) coachId = null
                 // #3941 slice 43 (#4291): the revert chip obeys its own two
                 // moments (slice-39 closer shape) — the arc closes the tick the
                 // plant flag does, the climb closes when the wall ask dies.
