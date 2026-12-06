@@ -46,6 +46,8 @@ const OIL_SHEEN = ['#2c2c50', '#233a5c', '#3d2c55', '#1e4a4a']
 
 const SpyHunterGame = () => {
     const stageRef = useRef(null)
+    const rootRef = useRef(null)
+    const hudBoxRef = useRef(null)
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
@@ -471,6 +473,17 @@ const SpyHunterGame = () => {
             const sc = Math.min(r.width / W, r.height / H)
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
+            // the HUD box is drawn over the canvas, not the page chrome
+            const box = hudBoxRef.current
+            const root = rootRef.current
+            if (box && root) {
+                const c = canvas.getBoundingClientRect()
+                const rr = root.getBoundingClientRect()
+                box.style.left = `${c.left - rr.left}px`
+                box.style.top = `${c.top - rr.top}px`
+                box.style.width = `${c.width}px`
+                box.style.height = `${c.height}px`
+            }
         }
         window.addEventListener('resize', resize)
         resize()
@@ -597,18 +610,18 @@ const SpyHunterGame = () => {
 
     const play = screen === 'play'
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        <div ref={rootRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center gap-3 text-white font-mono text-xs">
-                    <span ref={setHud('stage')} className="border border-yellow-300/60 text-yellow-200 px-2 py-0.5 rounded bg-black/40">1</span>
-                    <span className="text-red-300 text-sm"><span ref={setHud('lives')}>🚗🚗</span></span>
-                    <span ref={setHud('msl')} className="text-cyan-200 font-bold">MSL 0</span>
-                    <span className="hidden sm:inline text-orange-300/90">HEAT<span className="inline-block w-16 h-2 ml-1 border border-orange-300/60 align-middle"><span ref={setHud('heat')} className="block h-full bg-orange-400" style={{ width: '0%' }} /></span></span>
-                    <span ref={setHud('lock')} className="text-red-400 font-bold transition-opacity" style={{ opacity: 0 }}>OVERHEAT!</span>
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
-                    <span className="text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
+            <div ref={hudBoxRef} className={`absolute pointer-events-none overflow-hidden transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
+                <div className="absolute inset-x-0 top-0 flex items-center gap-2 sm:gap-3 text-white font-mono text-[10px] sm:text-xs px-2 pt-1">
+                    <span ref={setHud('stage')} className="border border-yellow-300/60 text-yellow-200 px-1 sm:px-2 py-0.5 rounded bg-black/40 shrink-0">1</span>
+                    <span className="text-red-300 text-[10px] sm:text-sm shrink-0"><span ref={setHud('lives')}>🚗🚗</span></span>
+                    <span ref={setHud('msl')} className="text-cyan-200 font-bold shrink-0">MSL 0</span>
+                    <span className="hidden sm:inline text-orange-300/90 shrink-0">HEAT<span className="inline-block w-16 h-2 ml-1 border border-orange-300/60 align-middle"><span ref={setHud('heat')} className="block h-full bg-orange-400" style={{ width: '0%' }} /></span></span>
+                    <span ref={setHud('lock')} className="text-red-400 font-bold transition-opacity shrink-0" style={{ opacity: 0 }}>OVERHEAT!</span>
+                    <span className="ml-auto text-base sm:text-xl font-bold shrink-0" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
+                    <span className="text-yellow-200/70 shrink-0"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #a60' }} />
             </div>
