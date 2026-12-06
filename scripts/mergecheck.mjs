@@ -29,6 +29,10 @@
 //                    the log names the fallback as the source of the verdict.
 //   J API red        — same silence, failure conclusion at the API: refuse,
 //                    merge never fires (a verdict from the fallback can block).
+//   L transport red (#4977) — `gh run list` exits 1 (rate-limit 403): main-ok
+//                    fails CLOSED (MAIN UNKNOWN, exit 1) after one retry, the
+//                    advisory read warns "verdict unreadable" instead of
+//                    wedging, and forge-merge refuses before any merge traffic.
 //npm run mergecheck
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,7 +85,24 @@ case "$1" in
     # #4280 - FAKE_RUNS drives gh run list so a test can prove main-ok.sh reads
     # the last DECIDED verdict: a newest cancelled row must not mask an older
     # failure, and must never read as green on its own. Default stays the old [].
+    # #4977 - runs_error / heist_error: the gh API transport fails (exit 1, message
+    # on stderr, no stdout — what a rate-limit 403 looks like). main-ok.sh must
+    # fail CLOSED on that, not read the silence as "nightly has not run yet".
+    # Only these tokens log 'runs' lines to FAKE_LOG (retry-count proof for
+    # section L); the verdict tokens stay silent so sections F/K log shapes hold.
+    wf=""
+    for ((i=1; i<=$#args; i++)); do [[ "\${args[$i]}" == "--workflow" ]] && wf="\${args[$((i+1))]}"
+    done
     case "\${FAKE_RUNS:-empty}" in
+      runs_error)
+        [[ -n "$FAKE_LOG" ]] && print -r -- runs >> "$FAKE_LOG"
+        echo "gh: HTTP 403: rate limit exceeded" >&2; exit 1 ;;
+      heist_error)
+        if [[ "$wf" == "heist-nightly.yml" ]]; then
+          [[ -n "$FAKE_LOG" ]] && print -r -- runs >> "$FAKE_LOG"
+          echo "gh: HTTP 403: rate limit exceeded" >&2; exit 1
+        fi
+        emit '[]' ;;
       cancel_then_fail)    emit '[{"conclusion":"cancelled","url":"c1"},{"conclusion":"failure","url":"f1"}]' ;;
       fail_then_cancel)    emit '[{"conclusion":"failure","url":"f1"},{"conclusion":"cancelled","url":"c1"}]' ;;
       green_after_cancel)  emit '[{"conclusion":"cancelled","url":"c1"},{"conclusion":"success","url":"s1"}]' ;;
@@ -411,6 +432,35 @@ say('K — #4280 main-ok.sh reads the last DECIDED nightly verdict, not the newe
        `a real green clears the freeze despite a newer cancelled row (#1358; got ${r.status})`);
     r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'all_cancelled' });
     ok(r.status === 0, `cancelled/skipped-only never wedges merges (#1358; got ${r.status})`);
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+say('L — #4977 gh transport error fails the freeze CLOSED (a 403 must not lift it)');
+{
+    // The live bite, replayed: the gh API rate-limited (HTTP 403), `gh run list`
+    // exited 1 printing nothing, and the old `2>/dev/null | jq` pipeline read the
+    // silence as "nightly has not run yet" — rc 0, freeze lifted over a red main.
+    const s = buildSandbox('runserror', { withSquat: false });
+    const mainokp = path.join(s.lane, 'scripts', 'main-ok.sh');
+    const env = { ...s.env, FAKE_RUNS: 'runs_error', MAIN_OK_RETRY_DELAY: '0' };
+    let r = run('/bin/zsh', [mainokp], s.lane, env);
+    ok(r.status === 1 && (r.stdout + r.stderr).includes('MAIN UNKNOWN'),
+       `gh read failure exits 1 as MAIN UNKNOWN — the freeze is not lifted (#4977; got ${r.status})`);
+    const runs = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n').filter(l => l === 'runs');
+    ok(runs.length === 2, `one retry then fail closed — exactly 2 nightly reads logged (got ${runs.length})`);
+    // the merge path inherits the hole: forge-merge calls main-ok first, so the
+    // unknown verdict must stop it before any gh merge traffic.
+    r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, env);
+    const log = fs.readFileSync(s.env.FAKE_LOG, 'utf8').trim().split('\n');
+    ok(r.status !== 0, `forge-merge refuses on the unreadable verdict (got ${r.status})`);
+    ok(!log.includes('merge'), 'gh pr merge never fired');
+    ok(remoteHeads(s).includes('forge/testfix'), 'remote branch untouched');
+    // the advisory read fails closed as a WARNING, not a wedge: nightly clean-
+    // empty, heist transport-fails → "never ran" + "verdict unreadable", exit 0.
+    r = run('/bin/zsh', [mainokp], s.lane, { ...s.env, FAKE_RUNS: 'heist_error', MAIN_OK_RETRY_DELAY: '0' });
+    ok(r.status === 0 && r.stdout.includes('verdict unreadable'),
+       `unreadable advisory warns instead of wedging the merge (got ${r.status})`);
+    ok(r.stdout.includes('has not run yet'), 'nightly empty + exit 0 still reads "never ran" — the retry invents no verdict');
     fs.rmSync(s.root, { recursive: true, force: true });
 }
 
