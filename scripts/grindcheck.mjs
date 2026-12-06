@@ -80,7 +80,8 @@ if (MUTI > -1 && !MUT) {
         'carve', 'carvesnap', 'carveleak', 'truckflat',
         'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
         'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet',
-        'bigairlate', 'bigairob']
+        'bigairlate', 'bigairob',
+        'manshutup', 'manualmute']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -7090,8 +7091,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !railShoutRe.test('Stalls') && !railShoutRe.test('STALL')
         && !railShoutRe.test('Crooked!') && !railShoutRe.test('50-50Boardslide'))
 
-    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail',
-        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'))*\) \{/.test(cabRaw123)
+    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged',
+        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
         && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*const landWord =[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw123)
         && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
@@ -7361,14 +7362,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const landWords127 = landSrc127 ? [...new Set([landSrc127[1], landSrc127[2], landSrc127[3]])] : null
     const tierWords127 = Object.keys(TRICK_PTS).filter((k) => / Air$/.test(k))
 
-    ok('#3941 slice 127 the shout speaks the landing family and nothing else — the whitelist tail\'s own name list (extracted from the cabinet) is exactly the three words, and both sides are read from the sim: the tier literals ARE the / Air$/ keys of TRICK_PTS and Revert is the paid glue literal — while the two names the original never prints as tricks (Gap, WallPlant) and every other family (rail, spin ladder, flick/halfcab/nollie, grabs, manual) stay out',
+    ok('#3941 slice 127 the shout speaks the landing family and nothing else — the whitelist tail\'s own name list (extracted from the cabinet) is exactly the three words, and both sides are read from the sim: the tier literals ARE the / Air$/ keys of TRICK_PTS and Revert is the paid glue literal — while the two names the original never prints as tricks (Gap, WallPlant) and every other family (rail, spin ladder, flick/halfcab/nollie, grabs) stay out — manual joined later by slice 130\'s own clause below the rails',
         !!landWords127 && [...landWords127].sort().join('|') === 'Big Air|Mega Air|Revert'
         && [...tierWords127].sort().join('|') === 'Big Air|Mega Air'
         && /addTrick\(s, amp\.tier, amp\.pts\)/.test(simRaw127)
         && /addTrick\(s, 'Revert', TRICK_PTS\.Revert\)/.test(simRaw127)
         && !landWords127.includes('Gap') && !landWords127.includes('WallPlant')
-        && !landWords127.includes('Manual') && !landWords127.includes('Stall')
-        && !landWords127.includes('Big Airs') && !landWords127.includes('revert'))
+        && !landWords127.includes('Stall')
+        && !landWords127.includes('Big Airs') && !landWords127.includes('revert')) // amended slice 130: the Manual family joined the tail BELOW the rails, so the landing clause itself still extracts exactly the three words; the slice-130 block pins the manual tail
 
     ok('#3941 slice 127 the cabinet keeps its discipline — the landing family rides the SAME whitelist tail (right after the rail pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard still wraps the site, the fire-site count is STILL exactly ONE, and the three words carry the first-paid guard so they can never overwrite a word already lit this tick',
         /\/\/ #3941 slice 127[\s\S]*?\|\| fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'\) \{/.test(cabRaw127)
@@ -7476,6 +7477,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const shoutRe128 = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw128)
         && /fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'/.test(cabRaw128)
         && /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'/.test(cabRaw128)
+        && /fname === 'Manual'/.test(cabRaw128)
         ? (() => {
             const flip = ['Kickflip', 'Heelflip', 'Flip', 'Double Kickflip', 'Double Heelflip', 'Double Flip',
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
@@ -7483,6 +7485,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
             return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
+                || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
         : null
     const megaDrive = (seed, mut = MUT) => {
@@ -7590,6 +7593,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const shoutRe129 = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw129)
         && /fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'/.test(cabRaw129)
         && /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'/.test(cabRaw129)
+        && /fname === 'Manual'/.test(cabRaw129)
         ? (() => {
             const flip = ['Kickflip', 'Heelflip', 'Flip', 'Double Kickflip', 'Double Heelflip', 'Double Flip',
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
@@ -7597,6 +7601,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
             return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
+                || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
         : null
     const bigDrive = (seed, mut = MUT) => {
@@ -14133,6 +14138,127 @@ const WORDS62 = {
         && (cab5037.match(/visNose = 0 /g) || []).length === 2
         && !/nollieNose|NOLLIE_DIP|NOLLIE_LOAD|NOLLIE_CROUCH|visNose/.test(simRaw5037))
 }
+// ── THE MANUAL GETS ITS SHOUT (#3941 slice 130) — the paid bank speaks the chip's word ──
+{
+    // THPS (PS1, 1999) prints the name of every named trick when it scores —
+    // and Manual / Manual 180 … Manual 720 ARE named tricks on its list. The
+    // page pays them through one choke (slice 38) and the live chip already
+    // prints `MANUAL 360 +pts` while the board rolls (#3233's honest tell),
+    // yet the shout family stopped at the landing words: slice 127 left the
+    // manual on the toast ("its exit pays mid-roll"). Mid-roll IS the bank:
+    // the exit pays through the SAME trick: wire every shout reads. The
+    // cabinet grows a manual tail (Manual + rung) and one text rule — the
+    // rung speaks the CHIP's vocabulary (space included); Manual itself is
+    // already that word. Zero sim change: RUN_V, witnesses, searched pins
+    // byte-exact — the sim always paid these words, the page just never said them.
+    const cabRaw130in = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw130 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const RUNG130 = '`MANUAL ${fname.slice(6)}!`'
+    const RUNGSITE130 = "if (/^Manual\\d{3}$/.test(fname)) flickCalloutName = " + RUNG130
+    const CLAUSE130 = "|| fname === 'Manual' || /^Manual\\d{3}$/.test(fname)"
+    const cabRaw130 = MUT === 'manshutup'
+        ? cabRaw130in.replace(RUNG130, '`MANUAL${fname.slice(6)}!`')
+        : MUT === 'manualmute'
+            ? cabRaw130in.replace(CLAUSE130 + '\n                        ', '')
+            : cabRaw130in
+    // shout-text mirror, gated on the cabinet's OWN rung line (slice-126
+    // doctrine: edit the site and the mirror goes blind — the laws go red).
+    const shoutMap130 = cabRaw130.includes(RUNGSITE130)
+        ? (f) => (f === 'Manual' ? 'MANUAL!' : /^Manual\d{3}$/.test(f) ? `MANUAL ${f.slice(6)}!` : `${f.toUpperCase()}!`)
+        : null
+    // the whitelist membership itself, gated on the cabinet's OWN tail clause
+    // (same doctrine — cut the tail from the cabinet and every driven law
+    // that reads it goes blind, not green).
+    const shoutRe130 = /\/\/ #3941 slice 130[\s\S]*\|\| fname === 'Manual' \|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)/.test(cabRaw130)
+        ? (f) => f === 'Manual' || /^Manual\d{3}$/.test(f)
+        : null
+
+    ok('#3941 slice 130 the whitelist grows its manual tail between the rails and the landing family — Manual + the rung regex sit inside the paid trick: gate, the slice-127 landing clause extracts EXACTLY its three words still (the manual tail sits above it, not inside it), the roof and first-paid guards are untouched, the fire-site count is STILL exactly ONE, and the rung line speaks the chip\'s vocabulary verbatim',
+        /\/\/ #3941 slice 130[\s\S]*\|\| fname === 'Manual' \|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)\n\s*\/\/ #3941 slice 127/.test(cabRaw130)
+        && /\/\/ #3941 slice 127[\s\S]*?\|\| fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'\) \{/.test(cabRaw130in)
+        && (cabRaw130in.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && cabRaw130.includes(RUNG130))
+
+    ok('#3941 slice 130 discipline — the words arrive ONLY through the paid wire: the fire site still sits inside the `trick:` gate (live play + bot-led attract only), the landing trio is still the ONLY landWord set (a manual word is not landing glue and must not join the first-paid guard), and the sim pays manuals through EXACTLY one addTrick choke (slice 38), so no word exists outside a bank',
+        /if \(e\.startsWith\('trick:'\) && \(screenRef\.current === 'play'/.test(cabRaw130in)
+        && cabRaw130in.includes("const landWord = fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'")
+        && !/const landWord = [^\n]*Manual/.test(cabRaw130in)
+        && (simRaw130.match(/addTrick\(s, manualSpinName/g) || []).length === 1)
+
+    ok('#3941 slice 130 driven — seeds 3/5/7/11/42 the second rider banks a plain Manual at t=366, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1231 scoring 20250, and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled',
+        [3, 5, 7, 11, 42].every((seed) => {
+            const s = makeGame(seed, 'run'); s.phase = 'play'
+            const b = makeBot(2)
+            let t = 0, bail = false, banks = 0, bankTick = -1, bankWords = ''
+            while (t < 7200 && !s.done) {
+                step(s, botPad(stateOf(s), b))
+                const tick = []
+                for (const e of s.events.splice(0, s.events.length)) {
+                    const w = e.match(/^trick:([^:]+):/)
+                    if (w) tick.push(w[1])
+                    if (e === 'bail' || e.startsWith('bail:')) bail = true
+                }
+                if (tick.some((w) => w === 'Manual' || /^Manual\d{3}$/.test(w))) { banks++; if (bankTick < 0) { bankTick = t; bankWords = tick.join('|') } }
+                t++
+            }
+            return !bail && banks === 1 && bankTick === 366 && bankWords === 'Manual'
+                && !!s.won && s.score === 20250 && shoutRe130 && shoutRe130('Manual')
+                && shoutMap130 && shoutMap130('Manual') === 'MANUAL!'
+        }))
+
+    ok('#3941 slice 130 the ladder rungs all speak, mapped by the cabinet\'s own rule — the slice-38 burn rows produce Manual, Manual180 and Manual720, and the shout texts are the rung names in the chip\'s vocabulary: MANUAL!, MANUAL 180!, MANUAL 720! (the digits ARE the paid half-turns, so the page can shout no rung the ladder never banked)',
+        (() => {
+            const manualRun130 = ({ dir = 'right', steerOf = () => 1, stopAfter = null } = {}) => {
+                const s = makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+                const tickP = (pad) => { step(s, pad); return s.events.splice(0) }
+                let t = 0
+                tickP({ a: true })
+                while (t++ < 40 && !s.air) tickP({ a: true })
+                while (t++ < 200 && s.air) tickP({ a: true })
+                tickP({ a: false })
+                tickP({ a: true })
+                let k = 0, paid = null
+                while (s.manual && k++ < 400) {
+                    const sd = steerOf(k)
+                    const pad = (stopAfter !== null && k >= stopAfter) ? {}
+                        : { a: true, ...(sd === 1 ? { [dir]: true } : sd === -1 ? { [dir === 'right' ? 'left' : 'right']: true } : {}) }
+                    const ev = tickP(pad)
+                    if (!s.manual) { const pe = ev.find((e) => e.startsWith('trick:')); if (pe) { const p = pe.split(':'); paid = { name: p.slice(1, -1).join(':'), pts: Number(p.at(-1)) } } }
+                }
+                return paid
+            }
+            const tap = manualRun130({ steerOf: (k) => (k <= 40 ? 1 : 0) })
+            const hold = manualRun130({})
+            const shorty = manualRun130({ steerOf: (k) => (k <= 25 ? 1 : 0), stopAfter: 25 })
+            return !!shoutMap130
+                && tap?.name === 'Manual180' && shoutMap130(tap.name) === 'MANUAL 180!'
+                && hold?.name === 'Manual720' && shoutMap130(hold.name) === 'MANUAL 720!'
+                && shorty?.name === 'Manual' && shoutMap130(shorty.name) === 'MANUAL!'
+        })())
+
+    ok('#3941 slice 130 honesty — the manual word changes NOTHING for the loops that never manual: v0 rides byte-exact at the pinned witness (19530 at t=1035, zero manual words), v9 keeps its solo MEGA (23040, zero manual words), v10 keeps its solo BIG (20890 at t=1024, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 11), and v2\'s finish hash repeats deterministically',
+        RUN_V === 11 && !/slice 130/.test(simRaw130)
+        && (() => {
+            const drive = (v) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, manualAny = false
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:(Manual\d*)/); if (w) manualAny = true }
+                    t++
+                }
+                return { sc: s.score, t, manualAny, hash: hashState(s) }
+            }
+            const r0 = drive(0), r9 = drive(9), r10 = drive(10), v2a = drive(2), v2b = drive(2)
+            return r0.sc === 19530 && r0.t === 1035 && !r0.manualAny
+                && r9.sc === 23040 && !r9.manualAny
+                && r10.sc === 20890 && r10.t === 1024 && !r10.manualAny
+                && v2a.hash === v2b.hash
+        })())
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)

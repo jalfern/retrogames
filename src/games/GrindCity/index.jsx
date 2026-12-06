@@ -2210,6 +2210,19 @@ const GrindCityGame = () => {
                         // the roof line its own voice, so a word paid WHILE RIDING
                         // the roof stays quiet and ROOF GRIND! owns the moment.
                         || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)
+                        // #3941 slice 130 — the MANUAL family joins the tail: THPS
+                        // lists Manual / Manual 180 … Manual 720 among its named tricks,
+                        // and the page pays them (slice 38's ladder) — yet slice 127's
+                        // honest gap left them on the toast: "its exit pays mid-roll."
+                        // Mid-roll IS the manual's bank: the exit pays through the SAME
+                        // `trick:` wire every shout already reads, at the tick the score
+                        // moves. Read = commit holds: the fire site is the paid event,
+                        // never a press — a rail catch or a slam kills the manual
+                        // WITHOUT paying (commitGrind/bail null it silently), so an
+                        // unfinished manual gets no word. #5018 completes the circle:
+                        // the bot's own line shouts what its own line pays — v2's
+                        // attract ride banks a plain Manual and now says MANUAL!.
+                        || fname === 'Manual' || /^Manual\d{3}$/.test(fname)
                         // #3941 slice 127 — the LANDING family joins the tail: THPS
                         // prints the name of every paid trick, and Revert / Big Air /
                         // Mega Air are paid names in the original's trick list — yet
@@ -2231,6 +2244,12 @@ const GrindCityGame = () => {
                         const landWord = fname === 'Revert' || fname === 'Big Air' || fname === 'Mega Air'
                         if (!onRoof && !(landWord && flickCalloutT > 0)) {
                             flickCalloutName = `${fname.toUpperCase()}!`
+                            // #3941 slice 130 — the rung speaks the CHIP's vocabulary
+                            // (#3233's live tell prints `MANUAL 360 +pts`): the shout
+                            // adds the space the page already prints, digits still the
+                            // exact half-turns the ladder paid. Manual itself needs no
+                            // transform — MANUAL! is already the chip's bare word.
+                            if (/^Manual\d{3}$/.test(fname)) flickCalloutName = `MANUAL ${fname.slice(6)}!`
                             flickCalloutT = 1.1
                         }
                     }

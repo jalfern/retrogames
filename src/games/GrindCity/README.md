@@ -7552,3 +7552,69 @@ with thumb timing is open — a press one tick earlier than v10's still reads
 1.30 on the plateau, but two ticks early and the face clips the launch (rise
 0.19). The Manual family stays on the toast; Gap and WallPlant stay quiet by
 design.
+
+## The manual gets its shout — MANUAL! / MANUAL 720! at the bank (#3941 slice 130)
+
+**What the player sees.** The glue verb finally speaks. Ride out a landing on the
+board's tail and the chip ticks `MANUAL +pts` while the wheels hum (slice #3233's
+honest tell); when you release, the board now also **shouts** — `MANUAL!` for the
+plain bank, `MANUAL 180! … MANUAL 720!` for the ladder rungs (slice 38). The
+attract shows it unprompted: the second rider (LOOP 2, the manual showcase) banks
+its gap-landing manual at t=366 and the page says MANUAL! mid-roll — #5018's rule
+that a bot line shouts what its own line pays.
+
+**Why it was silent.** Slice 127 admitted the landing family (Revert/Big/Mega) to
+the shout whitelist and pinned what stayed toast: the Gap bonus (not a trick name)
+and "the Manual family (its exit pays mid-roll)". But mid-roll IS the manual's
+bank: the exit pays through the SAME `trick:` wire every shout already reads, on
+the tick the score moves — and THPS (PS1, 1999) lists Manual / Manual 180 … among
+its named tricks, printing the name when it scores. The gate that keeps the
+doctrine honest isn't the tick, it's the PAYMENT: read = commit means the fire
+site is the paid event, never the press — a rail catch or a slam kills the manual
+WITHOUT paying (`commitGrind`/bail null it silently), so an unfinished manual gets
+no word. The sim pays manuals through exactly one `addTrick(s, manualSpinName…)`
+choke (slice 38), so no manual word can exist outside a bank.
+
+**The word is the chip's word.** `Manual` pays bare; the rungs pay wire names
+`Manual180 … Manual720` — names deeply pinned by slice 38's laws, not renamed
+here. The shout maps them onto the live chip's vocabulary (#3233): the rung line
+`Manual720 → MANUAL 720!` adds the space the page already prints; `Manual` is
+already `MANUAL!`. The digits ARE the paid half-turns (`manualHalfTurns`), so the
+page can shout no rung the ladder never banked. Manual words are NOT landing
+glue — they do not join the first-paid `landWord` guard; a manual bank owns its
+own mid-roll moment, and the fire-site count stays exactly one.
+
+**Engine notes.** Zero sim change: RUN_V 11, hashState, the witness (v0
+19530@t1035), the searched pins and every stored bank byte-exact — the sim always
+paid these words; the page just never said them. The cabinet's whitelist grows one
+tail (`fname === 'Manual' || /^Manual\d{3}$/`) between the rail pattern and the
+slice-127 landing clause, so the landing trio still extracts exactly its three
+words. v0/v9/v10 drive zero manual words (cool=90 doctrine keeps the tier loops
+clean), so every solo-word law from slices 127–129 stands untouched.
+
+**Harness.** `grindcheck` 937 → **942** laws, all green: *structure* (tail
+position, landing clause extract-unchanged, fire-site one, rung line verbatim);
+*discipline* (paid-wire gate only, landWord set excludes manuals, single sim
+choke); *driven* — seeds 3/5/7/11/42 the v2 line banks `Manual` ALONE at t=366,
+wins 20250@t=1231, no bail, determinism; the slice-38 burn rows (shorty/tap/hold)
+produce Manual/Manual180/Manual720 and the cabinet's own mapped texts are
+`MANUAL!`, `MANUAL 180!`, `MANUAL 720!`; *honesty* — v0/v9/v10 byte-exact at
+their pins with zero manual words, `!/slice 130/.test(sim)` (zero sim change),
+RUN_V 11. Mutants `manshutup` (rung text loses the space — the page says
+MANUAL180!, dead on the structure/mirror laws) and `manualmute` (the tail is cut
+from the whitelist — the driven bank law goes blind and red). Old laws amended
+honestly, per the 120→121 / 123→127 precedent: the slice-127 whitelist law now
+names manual as joined-by-130 (its three-word landing extract unchanged), and the
+slice-128/129 rebuild mirrors grew the same gated tail (gate fragment `fname ===
+'Manual'` — edit the cabinet clause and both mirrors go blind together). Browser
+leg `npm run grindmanualshout`: attract `?seed=7&style=2` hears MANUAL! with no
+rung/tier/spin words on the ride, live play real-keys a tap-steered manual and
+catches `MANUAL 180!` on the callout; zero page errors.
+
+**Honest gaps left.** The attract never banks a RUNGED manual (v2 rolls plain —
+the 720 voice is proven by keys in the leg and by the sim laws, but no loop
+demos it; a steer-armed v-line is the natural follow). The shout fires at the
+bank, not at the commit — THPS prints the name as the manual lands; here the chip
+does that job (it renamed live since slice 38) and the shout punctuates the pay,
+a deliberate two-voice split. Big Air's mid-band line and human reachability stay
+with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
