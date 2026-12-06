@@ -467,6 +467,25 @@ const PacmanGame = () => {
             }
         }
 
+        // #5063 (art pass, gap 1): the wedge gets its face. ONE dark bead on
+        // the head side of the mouth axis, rotated with the heading the way a
+        // rotated sprite set rotates (the bead sits 0.62 rad back from the
+        // mouth axis), so the hero reads as a character at a glance and the
+        // mouth is no longer the only tell. Original code art — our own bead,
+        // nothing traced. One helper, one stroke language: play wedge, life
+        // icons, brief glyph. Draw-side only; the sim never sees it.
+        const drawPacEye = (ctx, px, py, angle, r) => {
+            // The bead sits 0.62 rad off the mouth axis. Right/up/down rotate
+            // the bead with the heading; LEFT MIRRORS it (the sprite set
+            // mirrors the left-facing glyph instead of rotating it), so the
+            // bead stays on the head side in all four directions.
+            const ea = angle === Math.PI ? angle + 0.62 : angle - 0.62
+            ctx.fillStyle = '#000000'
+            ctx.beginPath()
+            ctx.arc(px + Math.cos(ea) * r * 0.52, py + Math.sin(ea) * r * 0.52, r * 0.2, 0, Math.PI * 2)
+            ctx.fill()
+        }
+
         const drawGhost = (ctx, x, y, color, state, dir, powerTimer) => {
             ctx.save()
             ctx.translate(x + CELL_SIZE / 2, y + CELL_SIZE / 2)
@@ -638,6 +657,7 @@ const PacmanGame = () => {
             ctx.arc(f.pacX * w, roadY - 14 - f.hop * 30, CELL_SIZE / 2 + 6, mo, Math.PI * 2 - mo)
             ctx.lineTo(f.pacX * w, roadY - 14 - f.hop * 30)
             ctx.fill()
+            drawPacEye(ctx, f.pacX * w, roadY - 14 - f.hop * 30, 0, CELL_SIZE / 2 + 6)
             ctx.save()
             ctx.translate(bx, roadY - 10 - (f.blinkyTilt ? 3 : 0))
             if (f.blinkyTilt) ctx.rotate(Math.PI / 2.4) // tripped — tumbling sideways
@@ -722,6 +742,7 @@ const PacmanGame = () => {
             ctx.arc(px, py, pacRadius, angle + mouthOpen, angle + 2 * Math.PI - mouthOpen)
             ctx.lineTo(px, py)
             ctx.fill()
+            drawPacEye(ctx, px, py, angle, pacRadius)
 
             ghosts.forEach(g => {
                 const gx = (g.x + (g.nextDir?.x || 0) * g.progress) * CELL_SIZE
@@ -780,6 +801,7 @@ const PacmanGame = () => {
                     ctx.arc(hudRight - 10 - i * 18, hudY - 10, 6, 0.3, Math.PI * 2 - 0.3)
                     ctx.lineTo(hudRight - 10 - i * 18, hudY - 10)
                     ctx.fill()
+                    drawPacEye(ctx, hudRight - 10 - i * 18, hudY - 10, 0, 6)
                 }
                 // #3661: the arcade marks the round with the fruit at the bottom —
                 // the icon of the kind this round will drop.

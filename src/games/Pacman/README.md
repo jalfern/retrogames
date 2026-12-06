@@ -65,8 +65,8 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 128 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell
-npm run pacmancheck -- --mutate  # 36 mutants, all must die
+npm run pacmancheck            # 163 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins
+npm run pacmancheck -- --mutate  # 42 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
 npm run feedbackcheck          # pin law + rollout floor (48)
 ```
@@ -92,3 +92,9 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   drawn wedge pixel-checked against the logical head at both checkpoints
   (mcsaucerdrive convention). Browser-tier stays advisory by design (#472);
   `pacmancheck` remains the proof-bearing Node gate.
+- **The hero's face (#5063 art pass):** one `drawPacEye` bead on the wedge —
+  play, brief glyph and life icons share the single stroke language. The bead
+  rides 0.62 rad off the mouth axis: right/up/down rotate it with the heading,
+  left mirrors it (the sprite set mirrors the left glyph). Draw-side only; the
+  sim never sees it. Pinned in `pacmancheck §the hero has a face`; the
+  "loses its face" mutant reddens it.
