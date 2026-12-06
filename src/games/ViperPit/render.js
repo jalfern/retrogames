@@ -704,12 +704,17 @@ export function createScene(canvas) {
     const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 120)
     cam.position.set(0, 2.4, 13)
 
-    scene.add(new THREE.HemisphereLight(0x3a4258, 0x161009, 1.35))
-    // Camera-side soft fill — lifts the fighters' front faces out of the dark
-    // so they read as objects, not silhouettes. Draw-side only.
-    const fill = new THREE.DirectionalLight(0xd6ecff, 0.55)
+    scene.add(new THREE.HemisphereLight(0x4a5468, 0x1a1408, 1.55))
+    // Camera-side soft fill — lifts the camera-side faces (the backs we see)
+    // out of the dark so the fighters read as objects, not silhouettes.
+    const fill = new THREE.DirectionalLight(0xd6ecff, 0.75)
     fill.position.set(0, 2.6, 9)
     scene.add(fill)
+    // Rim edge from behind — separates the fighters' backs off the dark pit.
+    // Draw-side only.
+    const rim = new THREE.DirectionalLight(0x9fd8e8, 0.8)
+    rim.position.set(-2.8, 2.1, -4)
+    scene.add(rim)
 
     const sparks = []
     const sparkGeo = new THREE.SphereGeometry(0.12, 6, 5)
