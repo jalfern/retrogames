@@ -689,15 +689,20 @@ function buildTextures() {
     }, 9)
 
     T.floor = texCanvas((g) => {
-        g.fillStyle = '#20222b'; g.fillRect(0, 0, TEX, TEX)
+        // Beveled slabs: a lit top edge and a dark foot so near-camera tiles read as
+        // shaped stone, not a flat sheet — the old 14px-solid tiles read as a
+        // near-black void against the ceiling (#5118, ART.md bar 3).
+        g.fillStyle = '#242833'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(61)
         for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-            const t = 0.72 + r() * 0.4
-            g.fillStyle = `rgb(${64 * t | 0},${64 * t | 0},${74 * t | 0})`
+            const t = 0.62 + r() * 0.6
+            g.fillStyle = `rgb(${78 * t | 0},${80 * t | 0},${98 * t | 0})`
             g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14)
-            g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x * 16 + 1, y * 16 + 12, 14, 3)
+            g.fillStyle = 'rgba(215,225,250,0.16)'; g.fillRect(x * 16 + 1, y * 16 + 1, 14, 1)
+            g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x * 16 + 1, y * 16 + 13, 14, 2)
+            g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x * 16 + 14, y * 16 + 1, 1, 14)
         }
-        noise(g, 67, 900, ['rgba(0,0,0,0.35)', 'rgba(180,190,210,0.07)', 'rgba(90,110,80,0.06)'])
+        noise(g, 67, 1200, ['rgba(0,0,0,0.30)', 'rgba(190,200,225,0.15)', 'rgba(100,120,75,0.12)'])
     }, 10)
 
     // Stone cross-vault (#3305 art pass). The old bake was a near-black flat fill —
