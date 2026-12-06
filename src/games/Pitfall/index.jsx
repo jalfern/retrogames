@@ -94,10 +94,11 @@ const PitfallGame = () => {
         let hasUndergroundWall = false
         let tarPitPhase = 0
         // #4921 — the river of THIS screen: varied crossings (Activision 1982
-        // law). The original changed the pool's width and its croc count (1–7)
-        // from screen to screen; here the layout is a hash of the screen index
-        // — same screen, same river, every run. Default matches the old
-        // uniform 200px pool so non-croc screens are unaffected.
+        // law). The original changed the pool's width and its croc count from
+        // screen to screen; here the layout is a designed river ROM keyed by
+        // the screen's place in the 3-screen crossing cycle (#5027) — same
+        // screen, same river, every run. Default matches the old uniform 200px
+        // pool so non-croc screens are unaffected.
         let river = { left: 300, right: 500, width: 200, deep: false }
         let collectedTreasures = new Set()
         // #4995 — the fuse state: ticks spent on the current screen, the
@@ -683,41 +684,47 @@ const PitfallGame = () => {
         }
 
         // #4921 — varied crossings (Activision 1982 law): the original varied
-        // each river's width and its crocodile count (1–7). Deterministic per
-        // screen (hash of the index — no Math.random on the shelf), and the
-        // count is COUPLED to the width: backs keep centers ≥40px apart with a
-        // 28px bank margin, so a narrow stream never strands its banks behind
-        // an unavoidable wall of thrashing backs. Phases stay on the #4915
-        // 180-tick surfacing clock, staggered i·(180/count).
-        // #4995 item 2 — the hand-tuned first-river chain. The LFSR's first
-        // four scene-4 bytes (screens 3, 10, 18, 21 — the crossings every
-        // runner meets first) stop hashing and carry a designed crescendo,
-        // one lesson per crossing: 160/2 is the easy rhythm; 240/4 is that
-        // rhythm under pressure; 280/5 is the first DEEP river, where the big
-        // slow backs teach the #4943 tier; 320/7 is the gauntlet — the widest
-        // water and the full gang. The tuned values sit inside the #4921
-        // family (width step 40, count coupled to width, deep ≥ 280, staggered
-        // phases), so every fairness pin holds screen for screen — and every
-        // OTHER screen keeps the hash law untouched.
-        const RIVER_CHAIN = {
-            3: { width: 160, count: 2 },
-            10: { width: 240, count: 4 },
-            18: { width: 280, count: 5 },
-            21: { width: 320, count: 7 },
-        }
+        // each river's width and its crocodile count. Deterministic per screen
+        // (no Math.random on the shelf), and the count is COUPLED to the width:
+        // backs keep centers ≥40px apart with a 28px bank margin, so a narrow
+        // stream never strands its banks behind an unavoidable wall of thrashing
+        // backs. Phases stay on the #4915 180-tick surfacing clock, staggered
+        // i·(180/count).
+        // #5027 — the variety is now the original's per-level ROM. Pitfall!
+        // carries THREE jungle screens that loop forever: every third river is
+        // the same designed crossing — authored data, learned once and known
+        // always — never a roll of the screen index. Three river ROMs cycle
+        // period-3 over the shelf's crocodile screens, keyed by the river's
+        // ordinal in the crossing cycle: A teaches the easy rhythm, B puts it
+        // under pressure, C is the deep gauntlet; the fourth river repeats the
+        // first, forever. (The #4995 tuned four-screen chain retires into the
+        // cycle — its crescendo is now the cycle's own first lap.) The ROM
+        // values sit in the #4921 family (width step 40, counts coupled to
+        // width, deep ≥ 280, staggered phases), so every fairness pin holds
+        // screen for screen — and determinism survives untouched: the ordinal
+        // is a pure function of the index, so the same screen carries the same
+        // river on every lap the LFSR takes it back to.
+        const RIVER_ROM = [
+            { width: 160, count: 2 }, // A — the easy rhythm (#4915 safe-swim class)
+            { width: 240, count: 4 }, // B — that rhythm under pressure (still wadeable)
+            { width: 320, count: 7 }, // C — the deep gauntlet (#4943 tier, full gang)
+        ]
+        // The crossing cycle, pre-fired: each scene-4 screen's ordinal
+        // (1-based) in the shelf's visit order — one walk of the LFSR shelf.
+        const CROC_ORDINAL = (() => {
+            const ord = new Array(255).fill(0)
+            let k = 0
+            for (let i = 0; i < 255; i++) {
+                if (((getRoomByte(i) >> 3) & 0x07) === 4) ord[i] = ++k
+            }
+            return ord
+        })()
 
         const crocLayout = (index) => {
-            const tuned = RIVER_CHAIN[index]
-            let h = (index * 2654435761 + 1013904223) >>> 0
-            const rand = () => {
-                h ^= h << 13; h >>>= 0
-                h ^= h >>> 17
-                h ^= h << 5; h >>>= 0
-                return h / 4294967296
-            }
-            const width = tuned ? tuned.width : 160 + Math.floor(rand() * 5) * 40 // 160–320 px
+            const rom = RIVER_ROM[(CROC_ORDINAL[index] - 1 + 3) % 3]
+            const width = rom.width // authored, not rolled — 160/240/320 px
             const maxCount = 1 + Math.floor((width - 56) / 40) // step ≥ 40px
-            const count = tuned ? Math.min(tuned.count, 7, maxCount) : 1 + Math.floor(rand() * Math.min(7, maxCount))
+            const count = Math.min(rom.count, 7, maxCount)
             const left = 400 - width / 2
             const right = 400 + width / 2
             // #4943 — the depth tier: big rivers run deep. Player math says every
@@ -755,8 +762,9 @@ const PitfallGame = () => {
         // #4995 — cave shelves: one-way rock ledges cut into the cave at two
         // tiers, 60px and 40px above the cave floor. Both tiers sit above the
         // scorpion kill line (which needs y >= 540), so a shelf is always a
-        // safe perch. Deterministic per screen — the same hash family as
-        // crocLayout — so the same room always carries the same shelves.
+        // safe perch. Deterministic per screen — the same no-dice discipline as
+        // the river ROM lookup (#5027) — so the same room always carries the
+        // same shelves.
         // Screen 0 keeps its own laws (#4930), and croc rooms stay floor-flat:
         // the river's fall zone owns the mid-screen there, and a shelf over
         // water would hand the swim law a player standing on rock.

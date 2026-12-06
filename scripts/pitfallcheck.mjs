@@ -424,9 +424,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // water, not a cave fall; surfaced backs ride, the sink warns, submersion
     // takes the rider; the banks release you. Screens 1–2 are pinned away with
     // the DEV warp — these legs test the crossing law itself. #4921 removed
-    // the uniform pool: every croc screen hashes its own width (160–320) and
-    // gang (1–7 crocs), so these legs read pool, croc positions and phases
-    // from state — and the shelf-wide legs below prove the variety is real,
+    // the uniform pool; #5027 replaced its hash with three authored river ROMs
+    // cycling period-3, so these legs read pool, croc positions and phases
+    // from state — and the shelf-wide legs below prove the cycle is real,
     // deterministic, and always fair enough to cross.
     const W = (n) => page.evaluate((w) => { window.__game.reset(0); return window.__pitfallTest.warpScreen(w) }, n)
     const stepIdle = (k) => page.evaluate((k) => {
@@ -548,7 +548,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             `x=${crossed.x} lives=${crossed.lives} pstate=${crossed.pstate}`)
     }
 
-    // #4921 — the shelf-wide layout law: hash-fixed, width-coupled, staggered.
+    // #4921 — the shelf-wide layout law: ROM-fixed, width-coupled, staggered.
     const shelf = await page.evaluate(() => {
         const rows = []
         for (let i = 0; i < 255; i++) {
@@ -576,9 +576,17 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             if (JSON.stringify(row.phases) !== JSON.stringify(exp)) bad = bad || `phase@${row.i}`
         }
         r.check(`all ${shelf.length} croc screens obey the layout law (width 160-320 step 40, gangs 1-7 coupled, step >= 40, phases staggered)`, !bad, bad || '')
-        r.check('the shelf really varies: widths span 160..320 and gangs span 1..7',
-            widths.has(160) && widths.has(320) && counts.has(1) && counts.has(7),
+        // #5027 — the original's per-level ROM: three designed crossings,
+        // cycling period-3 over the shelf. Not variety for its own sake — the
+        // jungle's law is that every third river is the same crossing.
+        const ROM_W = [160, 240, 320], ROM_N = [2, 4, 7]
+        r.check('#5027 the shelf carries exactly the three river ROMs: 160/2, 240/4, 320/7',
+            widths.size === 3 && counts.size === 3
+            && ROM_W.every((w) => widths.has(w)) && ROM_N.every((n) => counts.has(n)),
             `widths=${[...widths].sort((a, b) => a - b)} counts=${[...counts].sort((a, b) => a - b)}`)
+        r.check('#5027 the crossings cycle period-3 along the shelf: A,B,C,A,B,C in visit order',
+            shelf.every((row, k) => row.width === ROM_W[k % 3] && row.xs.length === ROM_N[k % 3]),
+            JSON.stringify(shelf.slice(0, 5).map((row) => `${row.i}:${row.width}/${row.xs.length}`)))
         // #4927 — identity law: the scale follows the river's width (big slow
         // backs on the wide ones), and a gang of 3+ never repeats one silhouette.
         let idBad = null
@@ -590,24 +598,27 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check('#4927 the gang reads as individuals: scale follows width, gangs >= 3 rotate silhouettes', !idBad, idBad || '')
     }
 
-    // #4995 item 2 — the hand-tuned first-river chain: the LFSR's first four
-    // scene-4 bytes (screens 3, 10, 18, 21) stop hashing and carry a designed
-    // crescendo — one lesson per crossing. The exact values pin the override
-    // is live (the hash gives all four different shapes); the escalation pin
-    // proves the cadence itself. Every OTHER screen keeps the hash law.
+    // #5027 — the original's law at the road's opening: three designed
+    // crossings teach, then the jungle loops. The LFSR's first three scene-4
+    // screens (3, 10, 18) carry ROM A (160/2 — the easy rhythm), B (240/4 —
+    // that rhythm under pressure) and C (320/7 — the deep gauntlet, #4943
+    // class); the fourth crossing (screen 21) repeats the first, forever. The
+    // #4995 four-screen crescendo retires into the cycle: repeat, not fresh
+    // variety, is what the runner takes east.
     {
-        const want = [[3, 160, 2, false], [10, 240, 4, false], [18, 280, 5, true], [21, 320, 7, true]]
+        const want = [[3, 160, 2, false], [10, 240, 4, false], [18, 320, 7, true], [21, 160, 2, false]]
         const rows = []
         for (const [i] of want) {
             await W(i)
             const s = await S()
             rows.push({ i, width: s.pool.width, count: s.crocXs.length, deep: s.pool.deep })
         }
-        r.check('the first four crossings are hand-tuned: 160/2, 240/4, 280/5 deep, 320/7 deep',
-            rows.every((row, k) => row.width === want[k][1] && row.count === want[k][2] && row.deep === want[k][3]),
+        r.check('#5027 the first three rivers teach the three lessons: 160/2, 240/4, 320/7 deep',
+            rows.slice(0, 3).every((row, k) => row.width === want[k][1] && row.count === want[k][2] && row.deep === want[k][3]),
             JSON.stringify(rows))
-        r.check('the chain escalates: width and gang grow with every crossing',
-            rows.every((row, k) => k === 0 || (row.width > rows[k - 1].width && row.count > rows[k - 1].count)),
+        r.check('#5027 the fourth river repeats the first: the cycle is the law, not new variety',
+            rows[3].width === rows[0].width && rows[3].count === rows[0].count && rows[3].deep === rows[0].deep
+            && rows[3].width === want[3][1] && rows[3].count === want[3][2] && rows[3].deep === want[3][3],
             JSON.stringify(rows))
     }
 
@@ -640,7 +651,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check('#4927 hopping a mount paddles off and the strokes decay', weight.paddled && weight.paddleGone, JSON.stringify(weight))
     }
 
-    // #4921 — same screen, same river: the layout is hash-fixed, not rolled.
+    // #4921 — same screen, same river: the layout is ROM-fixed, not rolled.
     {
         const twice = await page.evaluate(() => {
             const screens = []
@@ -657,7 +668,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             window.__game.reset(0)
             return { a, b }
         })
-        r.check('the river is hash-fixed: the same screens lay out identically twice', twice.a === twice.b, twice.a.slice(0, 60))
+        r.check('the river is ROM-fixed: the same screens lay out identically twice', twice.a === twice.b, twice.a.slice(0, 60))
     }
 
     // #4921 — the mercy law: straddling a sunk back beside a dry one mounts
@@ -1381,11 +1392,15 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'if (!handled && player.y >= GROUND_Y) {',
             'if (false && player.y >= GROUND_Y) {'],
-        ['the croc count ignores the width (#4921: 7 crocs into a 160px stream)',
+        ['the croc count ignores the ROM and width (#5027: 7 crocs into a 160px stream)',
             GAME_FILE,
-            'rand() * Math.min(7, maxCount)',
-            'rand() * 7'],
-        ['the river stops varying: every screen rebuilds the old uniform pool (#4921)',
+            'count = Math.min(rom.count, 7, maxCount)',
+            'count = 7'],
+        ['#5027 the cycle freezes: every river is ROM A and the jungle stops looping its designs',
+            GAME_FILE,
+            'const rom = RIVER_ROM[(CROC_ORDINAL[index] - 1 + 3) % 3]',
+            'const rom = RIVER_ROM[0]'],
+        ['the river leaves the ROM cycle: every screen rebuilds the old uniform pool (#4921/#5027)',
             GAME_FILE,
             'river = crocLayout(index)',
             'river = { left: 300, right: 500, width: 200, crocs: crocLayout(index).crocs.slice(0, 3) }'],

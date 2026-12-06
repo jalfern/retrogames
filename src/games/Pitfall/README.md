@@ -39,24 +39,28 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   x=80) sits ≥160px west of every pool (pool left ≥ 240), so the respawn
   can never be above a submerged gang. Logs drain 10 pts per 8 ticks
   while in contact.
-- Varied crossings (#4921): no two rivers are alike. A hash of the screen index
-  (`crocLayout`, deterministic — the shelf keeps its zero-entropy law) picks
-  each pool's width (160–320px in 40px steps) and its gang (1–7 crocs, the
-  original's range). Count is COUPLED to width — centers stay ≥40px apart with
-  a 28px bank margin — so a narrow stream never walls its banks behind an
-  unavoidable thrash; phases stagger i·(180/count). Crowded gangs overlap their
-  26px reach zones, so the verdict is taken over ALL backs in reach
-  (`river.js pickMount`, shared by the swim block, the air-catch and the
-  harness): mount the nearest surfaced back, drown only when none is up.
-- The hand-tuned first chain (#4995 item 2): the LFSR's first four scene-4
-  bytes — screens 3, 10, 18, 21, the crossings every runner meets first —
-  stop hashing and carry a designed crescendo, one lesson per crossing:
-  160/2 is the easy rhythm; 240/4 is that rhythm under pressure; 280/5 is
-  the first DEEP river, where the big slow backs teach the #4943 tier;
-  320/7 is the gauntlet — the widest water and the full gang. The tuned
-  values sit inside the #4921 family (width step 40, counts coupled to
+- Varied crossings (#4921 law, #5027 data): the river is authored, not rolled.
+  Pitfall! carries three jungle screens that loop forever — every third river is
+  the same designed crossing, learned once and known always — so `crocLayout`
+  keys each pool to that cycle. Three river ROMs — A 160px/2 crocs (the easy
+  rhythm), B 240px/4 (that rhythm under pressure), C 320px/7 (the deep
+  gauntlet, the #4943 class) — cycle period-3 over the shelf's 32 croc screens
+  by crossing ordinal: screens 3, 10, 18 teach A, B, C; screen 21 repeats A,
+  forever. Determinism survives untouched — the ordinal is a pure function of
+  the index, so same screen, same river, every lap. Count stays COUPLED to
+  width — centers ≥40px apart with a 28px bank margin — so a narrow stream
+  never walls its banks behind an unavoidable thrash; phases stagger
+  i·(180/count). Crowded gangs overlap their 26px reach zones, so the verdict
+  is taken over ALL backs in reach (`river.js pickMount`, shared by the swim
+  block, the air-catch and the harness): mount the nearest surfaced back,
+  drown only when none is up.
+- ~~The hand-tuned first chain (#4995 item 2): screens 3, 10, 18, 21 stopped
+  hashing and carried a four-screen crescendo (160/2, 240/4, 280/5 deep,
+  320/7 deep)~~ retired by #5027: the ROM cycle teaches the same three
+  lessons by the original's own law — and then repeats instead of inventing.
+  Every value stays inside the #4921 family (width step 40, counts coupled to
   width, deep ≥ 280, staggered phases), so every fairness pin holds screen
-  for screen — and every OTHER screen keeps the hash law untouched.
+  for screen.
 - The deep tier (#4943): rivers ≥ 280px — the big-back class — run DEEP,
   and the water does not carry you. Swimming a deep pool with no mount in
   reach sinks over one second (SINK_TICKS = 60: the pose slides below the
@@ -207,12 +211,14 @@ restart, deterministic hashes — and the river law (#4915): entering the croc
 scene is water (not the cave), banks release harmlessly, a surfaced croc
 carries, its sink takes the rider's life, a sunk croc is fatal to touch, the
 crossing goes east alive on contract ticks, gangs stagger i·(180/count) on the
-180-tick clock and wrap — and the varied crossings (#4921): all 32 croc
-screens obey the layout law (width 160–320 step 40, gangs 1–7 coupled to it,
-centers ≥40px, phases staggered), widths span 160..320 and gangs span 1..7,
-every river is hash-fixed (same screens, same layout twice), the mercy verdict
-mounts the dry back beside a sunk one (and only that — a lone sunk back still
-drowns), and the biggest river (320px x 7 crocs) still crosses east alive.
+180-tick clock and wrap — and the crossings run the original's ROM cycle
+(#4921 law, #5027 data): all 32 croc screens land on one of three authored
+river ROMs (160/2, 240/4, 320/7), the shelf cycles A,B,C in visit order and
+the first three crossings teach while the fourth repeats the first, every
+river is ROM-fixed (same screens, same layout twice), counts stay coupled to
+width (centers ≥40px, phases staggered), the mercy verdict mounts the dry
+back beside a sunk one (and only that — a lone sunk back still drowns), and
+the gauntlet (320px x 7 crocs) still crosses east alive.
 And the deep tier (#4943): the depth flag is the width tier on all 32
 screens (deep iff ≥ 280px, both tiers present), deep water drowns a pinned
 no-back swimmer at one second (deadAt − swamAt within 55–65, sinkMax 55–60,
@@ -228,11 +234,17 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
 
 ## Honest gaps
 
-- The varied crossings #4921 shipped match the original's shape (widths
+- ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
-  screen-index hash, not the original's per-level ROM. The wadeable-pool
-  half of this gap closed with #4943: wide rivers (≥ 280px) now run deep —
-  only gator backs are dry, as on the original's screen-wide swim.
+  screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:
+  three authored river ROMs (A 160/2, B 240/4, C 320/7) cycle period-3 over
+  the croc shelf — the original's 3-screen loop, learned once, known always.
+  The wadeable-pool half of this gap closed with #4943: wide rivers (≥ 280px)
+  now run deep — only gator backs are dry, as on the original's screen-wide
+  swim.
+- The original raises the pace every trip through the jungle — logs and gators
+  run faster, the bonus timer tightens. Our cycle keeps one fixed clock: the
+  trip speed-ramp is open.
 - The underground is still a 3-screen shortcut: #4995 gave every screen cave
   shelves and riser climbs, but the original's cave map is a connected
   network of screens under the jungle — ours are per-screen ledges over the
