@@ -42,9 +42,23 @@ export const WP = [
 // Heelflip law — no brake. The crest's downhill switches pump AND push off, so
 // B is free for a true rising edge on the first airborne tick; cool swallows
 // the landing manual. The showcase banks the heel flick it shows (slice 119).
+// v = 10 is the BIG loop (#3941 slice 129): v0's drain aimed straighter into
+// the gap lane (WP_AIR) with the lip pop ONE tick earlier — 8.66 m/s into the
+// ollie buys the two centimetres the apex quantization withholds from v0's
+// 1.28, so the landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED.
 export function makeBot(v = 0) {
     return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0 }
 }
+
+// #3941 slice 129 — THE BIG route: v0's drain with the drop-in aimed AT the
+// gap lane instead of at the plaza edge it later curves to. The straighter
+// line carries ~0.17 m/s more into the kicker lip (8.66 vs 8.49), and combined
+// with the one-earlier press (see botInner) that buys the ollie the two
+// centimetres the apex quantization withholds from v0's 1.28 — rise 1.30, the
+// Big Air band. Legs 1–9 are WP verbatim, so every letter, the trench, the
+// pipe and the far-coping pop ride exactly where v0 rides them; only leg 0
+// moved, and only 0.4 m inward. v0–v9 never read this table: pins hold.
+export const WP_AIR = [{ x: 4.6, z: -16, r: 3.0 }].concat(WP.slice(1))
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
 // is the last letter, and the pipe-exit letter sits ~30 ticks BEFORE the rail
@@ -230,7 +244,13 @@ function botInner(st, bot) {
         if (bot.gseq === 1) pad.a = true
         if (bot.v === 1 && st.air && !bot.flipF && !bot.bWas) { pad.b = true; bot.flipF = true }
         else if (bot.v === 1 && st.air && bot.flipF && (st.airFlipTurns || 1) < 2) pad.b = true
-        if (bot.gseq >= 10 && st.z < 8.2) pad.a = true
+        // #3941 slice 129 — v10 pops ONE TICK EARLIER (9 where the classic
+        // waits for 10): lower on the face the line has not yet bled into the
+        // lip, so 8.66 m/s instead of 8.49 rides into the ollie. The face is
+        // the razor — two ticks early and the climbing surface outruns the
+        // board (measured: rise collapses to 0.19); WP_AIR's straighter aim
+        // buys the margin. See the WP_AIR header and botInner's slice note.
+        if (bot.gseq >= (bot.v === 10 ? 9 : 10) && st.z < 8.2) pad.a = true
         if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
     } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {
         bot.gseq = 1
@@ -317,8 +337,8 @@ function botInner(st, bot) {
     if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
-    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
-        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
+    if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
+        const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
@@ -420,5 +440,30 @@ function botInner(st, bot) {
         // the line's only detour; resume the classic run rather than idle.
         if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
     }
+
+    // #3941 slice 129 — the BIG loop (#3941): the middle tier closes. The
+    // tier family jumps from no paid air straight to Mega: v0's gap pop lands
+    // rise 1.28 (two centimetres under BIG_RISE — the sim samples the apex at
+    // tick granularity, so the true parabola shaves ~vy·dt/2) and the slam
+    // lands ~4.4 m; the band in between has never stood on the callout. v10
+    // rides v0's drain and pops the SAME kicker lip ONE TICK EARLIER (the
+    // press law in the gap block answers 9 instead of 10 for v10): lower on
+    // the face the line has not yet bled, so more speed rides into the ollie
+    // (vy = 4.6 + 0.16·speed) and the sampled rise lands inside 1.30–1.90.
+    // One tick earlier presses lower on the face — two ticks clip into it (the
+    // climbing face outruns the board), so the squeeze is real: WP_AIR runs
+    // the lane STRAIGHTER (the drop-in aims at the gap lane instead of
+    // curving into it) to carry the extra ~0.06 m/s the quantization asks
+    // for. The press never steers — v0's lane arrives under the WP dead-band
+    // (that is why v0 pays no Spin word either), rot stays 0, no spin word
+    // exists to compete, and land() pays Gap → Big Air in one tick with Gap
+    // off the whitelist by design (slice 127): the TIER is the tick's first
+    // vocabulary word, so BIG AIR! stands unaccompanied exactly as the
+    // original prints it. The far-coping Melon + Revert follows behind its
+    // own burn — the loop speaks BIG AIR! first and REVERT! last, mirroring
+    // v9's MEGA cadence one tier down. Zero new bot fields and no v10-pad
+    // block: the discipline lives in the two touched lines (press delay +
+    // WP_AIR), which is exactly what the slice's laws grade.
     return pad
 }
+

@@ -7464,3 +7464,91 @@ and a live witness; whether a human line reaches it is another matter — the pl
 is park doctrine (slice 35), not a THPS reward. The Manual family stays on the
 toast until its exit pays at a callout moment; Gap and WallPlant stay quiet by
 design.
+
+## The middle tier lands — BIG AIR! unaccompanied, on the attract (#3941 slice 129)
+
+**The tier family's middle word now rides the plaza by itself.** Slice 127 built
+the shout, slice 128 proved the ceiling (MEGA solo) and Big Air — rise 1.30–1.90
+— had been paid before (the #3941 searched line's secret-bowl pop banks one,
+slice 48) but **never on the attract**: no rider on the plate reached the band,
+so no visitor ever heard it. This slice closes that: the plate grows an
+eleventh style, `BIG` (v10), whose gap pop lands **on the band** at rise 1.30:
+the lip that used to launch v0's silent 1.28 now launches a shoutable tier, and
+the ride is otherwise v0's drain (rail, grind, revert, no spin).
+
+**Why a wall line is the wrong tool (the measurement that shaped the slice).**
+The slice-128 note suggested "a softer pump into the same wall", and the first
+probe did the arithmetic against the plant law and it does not close:
+- a plant's launch pop is `vy = clamp(4.6 + climb·0.9, 4.6, 9.0)` **plus** the
+  slam bonus `+5.0·clamp(slamT/26, 0, 1)` when the approach was a slam — and
+  every wall-ride crosses the slam speed gate first (min plant-climb ~2.1 ⇒
+  rise ≥ 2.5 m even unslammed: past the band into Mega territory, never in
+  it);
+- the only brake is the back-foot slash, and it bleeds ~0.02 m/s per tick — a
+  200-tick slash would be required mid-air; there is no room between coping and
+  wall;
+- an ollie off the rising face clips: two ticks before the lip (z≈2.76) the
+  face eats the launch (rise collapses 1.28 → 0.19). So the middle tier is out
+  of the wall family's reach *by the laws on the books* — honest, and it moved
+  the search to the one pop whose height is a dial: the gap ollie.
+
+**The lip quantisation (the real finding).** v0's pop reaches **1.28**, two
+centimetres under the band — and the rise here is what the game SAMPLES, not the
+arc's true top: land() pays `airTop − launchY`, both measured at tick passes, so
+the apex can be missed by up to half a tick of climb (`vy·dt/2`). The gap lip is
+a stair of sampled values (1.17 / 1.28 / …) and no press-slide on v0's stance
+lands in 1.30–1.90: one tick later the face eats the launch entirely (z≈2.76
+clips it, rise collapses to 0.19). The fix is not a new verb — it is catching
+the pop one tick earlier, while the approach still has its speed.
+
+**The v10 line (WP_AIR=0 with a slower aim and a hair-earlier pop).** v0's drain
+with leg 0 moved: entry aim x 5.0 → **4.6** (a shallower line into the lane) and
+the pop releases at `gseq ≥ 9` (v0 and the rest of the plate still wait for 10;
+`bot.v === 10 ? 9 : 10`):
+- the press arrives at z≈2.91 — the moment `z ≥ 2.85` holds and the delay is
+  gone — and the pop launches at **vy 6.113** against v0's 5.94: the earlier
+  press catches the terminal speed the later one has already bled;
+- launch y ≈ 0.46 (the lip), sampled apex y ≈ **1.7603** ⇒ rise **1.30** —
+  exactly on the band floor, tier pays, shout fires;
+- an aim sweep (x∈[4.55, 4.80]) shows a broad plateau at 1.30, so the line is
+  not balanced on a single tick;
+- everything else inherits v0: rot ≡ **0** (the press still lands inside WP's
+  dead-band — v10 needs **no discipline block**; spin 0 is mechanic, not
+  policy), the board latches the plaza rail, lip and far-coping toasts pay,
+  Revert! lands. Win at **t=1024**, score **20890** — the pop tick now banks
+  `Gap:500 + Big Air:150` where v0's 1.28 landed with the gap alone — across
+  seeds 3/5/7/11/42, all byte-identical.
+
+**Honesty: the shout stays ONE word.** The band pays at the same landing tick
+as Gap (silent) and the far-side grind (WP dead-band, no Spin word) — so the
+callout at 328 speaks `BIG AIR!` alone, then Revert! at 732 as every revert
+does. The style is named **BIG**, not BIG AIR, so the trick chip never competes
+with the tier for the board (`STYLE_NAMES` tail: `MEGA`, `BIG`).
+
+**Harness.** grindcheck 934 → **937** laws, all green:
+- *plate-structure*: STYLE_N 11, the `BIG` tail with the slice-128 MEGA clause
+  kept, WP_AIR at 4 entries with the 0-branch grown to `9|10`, the selector
+  prefix `0|1|2|3|4|5|9|10`, and v0/v2–v9 keeping their dead-band legs;
+- *slice 129 driven*: across seeds 3/5/7/11/42 — finish@1024, tier word exactly
+  `BIG AIR!` then `Revert!`, rot ≡ 0, no bail, no manual/plant, and the same
+  hash all five seeds (determinism);
+- *honesty twins*: v0's rise pinned at **1.28** (the band floor is real — if a
+  future line starts paying Big Air from v0's stance, that is a rule change and
+  this law says so), plus the two mutants:
+  `bigairlate` (suppress the press at gseq 9 — the pop falls back to v0's
+  silent 1.28 lip, the tier word dies) and `bigairob` (steer at the press tick
+  — Spin 360! outranks the tier and the word dies). Both exit 0, exactly one
+  red each. Browser legs: **grindbigshout** (new; `?seed=7&style=10` — chip
+  `LOOP 1/11 · BIG`, callout BIG AIR! verbatim then Revert!, no Spin 360! /
+  MEGA AIR! / boardslide words on the ride, zero page errors) and the /10→/11
+  plate amend of grindmegashout/grindattractspin/grindattractrail — all four
+  green on the cabinet.
+
+**Honest gaps left.** The Big Air line sits on the band **floor**, not in its
+middle — the 1.31–1.90 span stays unpaid by any attract rider (the searched
+line's bowl pop still owns the only mid-band rise on the board, its 446
+pinned in the #3394 honesty law). Whether a human line reaches 1.30 at all
+with thumb timing is open — a press one tick earlier than v10's still reads
+1.30 on the plateau, but two ticks early and the face clips the launch (rise
+0.19). The Manual family stays on the toast; Gap and WallPlant stay quiet by
+design.
