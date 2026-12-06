@@ -138,26 +138,24 @@ const GalagaGame = () => {
         }
 
         // ---------------------------------------------------------------- paint ----
-        // Original insect enemy (invented, era palette, integer pixels): a striped
+        // Original insect enemy (invented, era palette, integer pixels): a banded
         // body with an antennae'd head flanked by a pair of tapered, sheened wings
-        // that FLAP between two frames. The silhouette is thin and tall — 4px body,
-        // 5px wings, 2px badge — so the swarm reads as winged ships, not gold bricks
-        // (docs/ART.md bars #1 and #3).
+        // that FLAP between two frames — wide/tall, then tucked/short. The silhouette
+        // is thin and tall — 4px body, tapered wings — so the swarm reads as winged
+        // ships, not gold bricks (docs/ART.md bars #1 and #3).
         const drawBee = (x, y, f) => {
             const flap = f % 14 < 7 ? 0 : 1
             const reach = flap ? 3 : 4          // wing span: wide, then tucked
             const wy = y - 4 + flap * 2
-            // Dark silhouette behind the body first — the bee holds its edge against the night sky.
-            ctx.fillStyle = '#0e0a06'
-            ctx.fillRect(x - 2, y - 6, 4, 10)
-            // Wings — each a flat, 5px-tall plate abutting the badge on both sides: rim on top,
-            // a pale sheen row, gold face; the outer 2 columns drop to 3 rows (tapered tip).
-            // Short and thick — the swarm reads as insect wings, not a brick (docs/ART.md bar #1).
+            // Wings — tapered plates of deep-gold rim + gold face (probed) + pale
+            // sheen row; flap 1 tucks the wings short and raised instead of flipping
+            // a wide plate, so the swarm actually beats (docs/ART.md bar #1).
             for (const s of [-1, 1]) {
                 const ox = s < 0 ? x - 3 - reach : x + 2
                 for (let i = 0; i <= reach; i++) {
-                    const tall = i >= reach - 1 ? 3 : 5
-                    const cy = wy + (i >= reach - 1 ? 1 : 0)
+                    const taper = i >= reach - 1
+                    const tall = taper ? 3 : (flap ? 3 : 5)
+                    const cy = wy + (taper ? 1 : 0)
                     const cx = ox + i
                     ctx.fillStyle = '#8a6a1a'                    // deep-gold rim
                     ctx.fillRect(cx, cy, 1, tall)
@@ -167,23 +165,26 @@ const GalagaGame = () => {
                     ctx.fillRect(cx, cy + 1, 1, 1)
                 }
             }
-            // Antennae posts + tips (2px above the head)
-            ctx.fillStyle = '#241208'
+            // Antennae posts + bright gold tips (2px above the head). The tips are the one
+            // bright accent on the silhouette — dark posts used to read as nothing.
+            ctx.fillStyle = '#3a2018'
             ctx.fillRect(x - 2, y - 8, 1, 2); ctx.fillRect(x + 1, y - 8, 1, 2)
-            ctx.fillStyle = '#3a2008'
+            ctx.fillStyle = '#ffd23f'
             ctx.fillRect(x - 2, y - 9, 1, 1); ctx.fillRect(x + 1, y - 9, 1, 1)
-            // Head (4px) with two eye dots
+            // Head — dark rim with two glowing eyes
             ctx.fillStyle = '#1a0e05'
             ctx.fillRect(x - 2, y - 6, 4, 2)
             ctx.fillStyle = '#ffd23f'
             ctx.fillRect(x - 1, y - 5, 1, 1); ctx.fillRect(x, y - 5, 1, 1)
-            // Thorax (distinct from wing gold)
-            ctx.fillStyle = '#ff8f1f'
+            // Thorax — dark rim with a bright orange face inset
+            ctx.fillStyle = '#3a2018'
             ctx.fillRect(x - 2, y - 4, 4, 2)
-            // Abdomen — orange bands with dark gaps, then a tail tip
+            ctx.fillStyle = '#ff8f1f'
+            ctx.fillRect(x - 1, y - 4, 2, 2)
+            // Abdomen — alternating gold bands and dark gaps, then a tail tip
             ctx.fillStyle = '#ffb347'
             ctx.fillRect(x - 2, y - 2, 4, 1); ctx.fillRect(x - 2, y, 4, 1)
-            ctx.fillStyle = '#2a1508'
+            ctx.fillStyle = '#241208'
             ctx.fillRect(x - 2, y - 1, 4, 1); ctx.fillRect(x - 2, y + 1, 4, 1)
             ctx.fillRect(x - 1, y + 2, 2, 1)
         }
