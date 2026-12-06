@@ -40,6 +40,10 @@ const BardsTaleGame = () => {
     // action column between the top chrome stack and the pad — switch to the
     // compact below-chrome band (see the column class below).
     const [short, setShort] = useState(() => window.innerHeight <= 480)
+    // #5078: on any phone viewport (portrait or landscape) the pad clusters own
+    // the bottom band, so the party bar docks under the top HUD row instead —
+    // same chrome rule textfitcheck uses (max(w,h) < 1000).
+    const [phone, setPhone] = useState(() => Math.max(window.innerWidth, window.innerHeight) < 1000)
     const screenRef = useRef('attract')
     const [watching, setWatching] = useState(false) // #1637 WATCH: the solver replays the proven dive
     const watchingRef = useRef(false)
@@ -347,7 +351,10 @@ const BardsTaleGame = () => {
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
     useEffect(() => {
-        const onR = () => setShort(window.innerHeight <= 480)
+        const onR = () => {
+            setShort(window.innerHeight <= 480)
+            setPhone(Math.max(window.innerWidth, window.innerHeight) < 1000)
+        }
         window.addEventListener('resize', onR)
         return () => window.removeEventListener('resize', onR)
     }, [])
@@ -376,7 +383,11 @@ const BardsTaleGame = () => {
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {play && (
                     <>
-                <div className="absolute top-2 left-2 right-2 flex items-center gap-2 text-white font-mono text-[11px]">
+                {/* #5078: on phones the chrome stack owns both top corners
+                    (arcade left; mute/PAUSE right), so the status row docks
+                    between them and wraps — portrait's two lines push the
+                    party bar to 3.6rem, the legend follows each bar. */}
+                <div data-hud="top" className={`absolute top-2 flex items-center gap-2 text-white font-mono text-[11px] ${phone ? 'left-[4.5rem] right-[8.25rem] flex-wrap' : 'left-2 right-2'}`}>
                     <span ref={setHud('floor')} className="border border-amber-500/50 text-amber-200 px-2 py-0.5 rounded bg-black/50">SKARA BRAE</span>
                     <span className="text-yellow-300">GOLD <b ref={setHud('gold')}>75</b></span>
                     <span className="text-rose-300">POT <b ref={setHud('potions')}>2</b></span>
@@ -384,11 +395,11 @@ const BardsTaleGame = () => {
                     <span className="text-cyan-200">FACE <b ref={setHud('dir')}>NORTH</b></span>
                     <span className="text-violet-300 truncate">♪ <span ref={setHud('song')}>—</span></span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-[28%] text-center text-amber-100 font-mono font-bold text-lg transition-opacity duration-500 px-4" style={{ opacity: 0, textShadow: '0 0 12px #a04' }} />
+                <div ref={setHud('toast')} data-hud="toast" className="absolute inset-x-0 top-[28%] text-center text-amber-100 font-mono font-bold text-lg transition-opacity duration-500 px-4" style={{ opacity: 0, textShadow: '0 0 12px #a04' }} />
 
                 {/* town legend (#423): letters on the map are doorway places */}
                 {ui.fi < 0 && (
-                    <div className="absolute top-9 left-2 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[60%] font-mono text-[8px] text-amber-100/90 bg-black/45 rounded px-1.5 py-1">
+                    <div data-hud="legend" className={`absolute left-2 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[60%] font-mono text-[8px] text-amber-100/90 bg-black/45 rounded px-1.5 py-1 ${phone && !short ? 'top-[8.4rem]' : 'top-[4.75rem]'}`}>
                         {Object.entries(TOWN_SPECIALS).map(([ch, sp]) => (
                             <span key={ch}><b className="text-amber-300">{ch.toUpperCase()}</b> {sp.name}</span>
                         ))}
@@ -397,7 +408,7 @@ const BardsTaleGame = () => {
 
                 {/* combat readout (#423): who/where/how much */}
                 {ui.mode === 'combat' && ui.target && (
-                    <div className="absolute inset-x-0 top-[16%] flex flex-col items-center gap-1 pointer-events-none">
+                    <div data-hud="combat" className={`absolute inset-x-0 flex flex-col items-center gap-1 pointer-events-none ${phone ? (short ? 'top-[24%]' : 'top-[15.5%]') : 'top-[16%]'}`}>
                         <div className="font-mono text-[11px] text-red-200 bg-black/55 rounded px-2 py-0.5">
                             <b>{ui.target.name}</b> · {ui.target.band <= 1 ? 'MELEE' : `${BANDS[ui.target.band - 1]} FT`}
                             <span className="text-white/70"> · {ui.target.hp}/{ui.target.maxHp}</span>
@@ -406,8 +417,16 @@ const BardsTaleGame = () => {
                     </div>
                 )}
 
-                {/* party bar */}
-                <div className="absolute bottom-2 left-2 right-2 grid grid-cols-6 gap-1 font-mono text-[9px] text-white">
+                {/* party bar. #5078: the bottom band belongs to the pad this
+                    game mounts at every size (visible={play}) — portrait buried
+                    heroes 1–3 under the dpad, landscape 1–2 and 6, desktop hero
+                    1. The bar docks under the top HUD row instead: one row of
+                    six on wide/landscape screens, two rows of three in phone
+                    portrait, right-[8.25rem] reserving the chrome stack on
+                    phones (where a text row under a button is a fit failure). */}
+                <div data-hud="party" className={`absolute left-2 top-[2.4rem] grid gap-1 font-mono text-[9px] text-white ${phone
+                    ? `right-[8.25rem] ${short ? 'grid-cols-6' : 'top-[3.6rem] grid-cols-3'}`
+                    : 'right-2 grid-cols-6'}`}>
                     {(ui.party || []).map((h) => (
                         <div key={h.name} className={`rounded px-1 py-0.5 border ${h.alive ? 'bg-black/50 border-white/15' : 'bg-red-950/50 border-red-500/30 line-through opacity-70'}`}>
                             <div className="flex items-center justify-between gap-1"><span className="truncate">{h.name}</span><span className="text-red-300 tabular-nums">{h.hp}/{h.maxHp}</span></div>
@@ -422,7 +441,7 @@ const BardsTaleGame = () => {
                     chrome stack (mute/PADS) and the WATCH dock — there the band
                     sits below the chrome (7.25rem) above the pad (8rem), in a
                     compact two-column grid. */}
-                <div className={`absolute right-2 pointer-events-auto ${short
+                <div data-hud="actions" className={`absolute right-2 pointer-events-auto ${short
                     ? 'top-[7.25rem] bottom-[8rem] max-w-[16.5rem] grid grid-cols-2 content-center gap-0.5'
                     : 'top-1/2 -translate-y-1/2 max-w-[10rem] flex flex-col gap-1'}`}>
                     {menuOpts && (

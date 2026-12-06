@@ -299,6 +299,87 @@ const HELP_CTL_AUDIT = () => {
     }
 }
 
+// ---- in-play leg (#5078) ----------------------------------------------------
+// The sweep above reads attract screens; THE BARD'S TALE's crowding lived
+// mid-run — its party bar sat in the band the pad clusters own (portrait
+// buried heroes 1–3 under the dpad, landscape 1–2 and 6, desktop hero 1:
+// this title mounts the pad at every size). Drive into play on touch
+// contexts and replay the geometry law against LIVE controls: every game
+// HUD block inside the viewport, no HUD text leaf >10% over a pad (or over
+// the corner chrome on phones, same phone-only chrome rule as FIT_AUDIT),
+// and all six hero cells still readable (≥52px — the readout is the game).
+const INPLAY_LAWS = () => {
+    const vw = window.innerWidth, vh = window.innerHeight
+    const phoneMode = Math.max(vw, vh) < 1000
+    const R = (el) => el.getBoundingClientRect()
+    const vis = (el) => {
+        const s = getComputedStyle(el)
+        const r = R(el)
+        return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && r.width > 2 && r.height > 2
+    }
+    const obstacles = [...document.querySelectorAll('[data-vc="dpad"], [data-vc="dpadgate"], [data-vc="diag"], [data-vc="fixedstick"], [data-vc] button, [data-nav], [data-watch-toggle]')]
+        .filter((el) => vis(el) && !el.closest('[data-hud]'))
+        .map((el) => ({ r: R(el), pad: el.hasAttribute('data-vc') }))
+        .filter((o) => o.pad || phoneMode)
+        .map((o) => o.r)
+    const cov = (a, p) => {
+        const w = Math.min(a.right, p.right) - Math.max(a.left, p.left)
+        const h = Math.min(a.bottom, p.bottom) - Math.max(a.top, p.top)
+        return w > 0 && h > 0 ? w * h : 0
+    }
+    const bad = []
+    for (const el of document.querySelectorAll('[data-hud]')) {
+        if (!vis(el)) continue
+        const k = el.getAttribute('data-hud')
+        if (k === 'toast') continue // transient message text, not a docked block
+        const r = R(el)
+        if (r.top < -2 || r.left < -2 || r.bottom > vh + 2 || r.right > vw + 2) bad.push(`${k} outside viewport`)
+        for (const lf of [...el.querySelectorAll('*')].filter((c) => !c.querySelector('*') && (c.textContent || '').trim().length > 0)) {
+            const lr = R(lf)
+            const la = (lr.right - lr.left) * (lr.bottom - lr.top)
+            if (la <= 0) continue
+            if (obstacles.some((p) => cov(lr, p) > 0.1 * la)) {
+                bad.push(`${k} "${(lf.textContent || '').trim().slice(0, 14)}" over a control`)
+                break
+            }
+        }
+    }
+    const bar = document.querySelector('[data-hud="party"]')
+    const cells = bar ? [...bar.children].map((c) => Math.round(R(c).width)) : []
+    // top-docked: never stretch to the bottom band again (top+bottom both set
+    // stretches the element — a dock regression looks like a full-screen bar).
+    if (bar && R(bar).height > 90) bad.push(`party bar stretched ${Math.round(R(bar).height)}px`)
+    return { bad, heroes: bar ? bar.children.length : 0, minCell: cells.length ? Math.min(...cells) : 0, obs: obstacles.length }
+}
+
+async function inPlayLeg(browser) {
+    if (ONLY.length && !ONLY.some((s) => s.includes('bards-tale'))) return
+    for (const vp of VIEWPORTS) {
+        const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: vp.name !== 'desktop' })
+        const page = await ctx.newPage()
+        const errs = []
+        const onErr = (e) => { if (!relayNoise(e.text?.() || String(e), null)) errs.push(String(e).slice(0, 80)) }
+        page.on('pageerror', onErr)
+        try {
+            await page.goto(`${BASE}/bards-tale`, { waitUntil: 'domcontentloaded', timeout: 20000 })
+            await page.waitForFunction('!!window.__bardsTest', null, { timeout: 30000 })
+            await page.evaluate(() => window.__bardsTest.start())
+            await page.waitForTimeout(700)
+            const r = await page.evaluate(INPLAY_LAWS)
+            ok(`bards-tale in-play @${vp.name}: HUD clear of live pads/chrome`,
+                r.bad.length === 0 && errs.length === 0,
+                r.bad.concat(errs).slice(0, 3).join(' | ') || `minCell=${r.minCell}, ${r.obs} live controls`)
+            ok(`bards-tale in-play @${vp.name}: six hero cells stay readable (#5078)`,
+                r.heroes === 6 && r.minCell >= 52,
+                `heroes=${r.heroes} minCell=${r.minCell}`)
+        } catch (e) {
+            ok(`bards-tale in-play @${vp.name}`, false, String(e).slice(0, 60))
+        }
+        page.off('pageerror', onErr)
+        await ctx.close()
+    }
+}
+
 async function auditView(pages) {
     const paged = []
     const ctlAudits = []
@@ -418,6 +499,8 @@ try {
             paged.some((r) => r.label.includes('phone-landscape')),
             paged.map((r) => r.label).slice(0, 3).join(', ') || 'nothing paged anywhere')
     }
+
+    await inPlayLeg(browser)
 
     for (const d of DEMOS) {
         const perView = await Promise.all(pages.map(async ({ page, vp }) => {
