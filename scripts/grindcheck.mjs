@@ -79,7 +79,8 @@ if (MUTI > -1 && !MUT) {
         'drivestall', 'driveflip', 'drivefree', 'drivebeat',
         'carve', 'carvesnap', 'carveleak', 'truckflat',
         'wreckdead', 'wrecksave', 'wrecksink', 'wreckspin', 'wreckmirror', 'wrecksnap', 'settleflat', 'flickname', 'caboff',
-        'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet']
+        'nosedead', 'nosesign', 'nosehold', 'nosefolddead', 'spinquiet', 'railquiet',
+        'bigairlate', 'bigairob']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1676,7 +1677,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('WP_RAIL leaves the pinned lines alone: v0–v3 steer WP, the old (dead) witness gate refuses v4, and the witness pin is byte-stable',
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
-        && /const w = \(bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM; slice 126 for WP_SPIN; slice 128 lets v9 share the slam table — v0–v5 legs byte-stable inside
+        && /const w = \(bot\.v === 10 \? WP_AIR : bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM; slice 126 for WP_SPIN; slice 128 lets v9 share the slam table; slice 129 adds WP_AIR for v10 — v0–v5 legs byte-stable inside
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
@@ -1785,8 +1786,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: named loops with the plate grown to nine by slice 126 and ten by slice 128 (HEEL eighth, SPIN ninth, MEGA last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
-        /const STYLE_N = 10/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
+    ok('cabinet wiring: named loops with the plate grown to nine by slice 126, ten by slice 128 and eleven by slice 129 (HEEL eighth, SPIN ninth, MEGA tenth, BIG last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 11/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
@@ -7208,10 +7209,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const names124 = cabRaw124.match(/const STYLE_NAMES = \[([^\]]+)\]/)
     const firstV = origin124 ? Number.parseInt(origin124[1], 10) : -1
     const firstWord = names124 ? names124[1].split(',').map((s) => s.trim().replace(/'/g, ''))[firstV] : null
-    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 10 // slice 126 grew the plate 8→9 with SPIN, slice 128 to 10 with MEGA
-        ? new Set(Array.from({ length: 10 }, (_, k) => (firstV + 1 + k) % 10)).size
+    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 11 // slice 126 grew the plate 8→9 with SPIN, slice 128 to 10 with MEGA, slice 129 to 11 with BIG
+        ? new Set(Array.from({ length: 11 }, (_, k) => (firstV + 1 + k) % 11)).size
         : 0
-    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost — amended by slice 126 for the ninth (SPIN) loop and by slice 128 for the tenth (MEGA)',
+    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost — amended by slice 126 for the ninth (SPIN) loop, by slice 128 for the tenth (MEGA) and by slice 129 for the eleventh (BIG)',
         !!origin124 && firstV === 4 && firstWord === 'RAIL'
         && /attractV = \(attractV \+ 1\) % STYLE_N/.test(cabRaw124)
         && /let attractV = style0/.test(cabRaw124)
@@ -7219,7 +7220,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /let attractLoop = 1/.test(cabRaw124)
         && /attractLoop = \(attractLoop % STYLE_N\) \+ 1/.test(cabRaw124)
         && (cabRaw124.match(/LOOP \$\{attractLoop\}\/\$\{STYLE_N\}/g) || []).length === 2
-        && /STYLE_N = 10/.test(cabRaw124) && cycle124 === 10,
+        && /STYLE_N = 11/.test(cabRaw124) && cycle124 === 11,
         `origin=${firstV} name=${firstWord} cycle=${cycle124}`)
 
     // The honesty law: the loop the visitor gets FIRST really grinds and really
@@ -7307,8 +7308,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { win: !!s.won, plant, spinWord, bail, rot: Math.round(maxRot) }
     }
-    ok('#3941 slice 126 the plate gains its ninth rider — SPIN ninth and MEGA last by slice 128 in the cabinet OWN name table (STYLE_N 10), routed through makeBot by the untouched selector',
-        /const STYLE_N = 10/.test(cabRaw126) && /'HEEL', 'SPIN', 'MEGA'\]/.test(cabRaw126)
+    ok('#3941 slice 126 the plate gains its ninth rider — SPIN ninth, MEGA tenth by slice 128 and BIG last by slice 129 in the cabinet OWN name table (STYLE_N 11), routed through makeBot by the untouched selector',
+        /const STYLE_N = 11/.test(cabRaw126) && /'HEEL', 'SPIN', 'MEGA', 'BIG'\]/.test(cabRaw126)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw126))
     ok('#3941 slice 126 WP_SPIN is the classic line plus one slam — legs 0–3 byte-mirror WP, the pipe legs resume the WP coordinates at their own indices, and only v8 reads the table',
         /export const WP_SPIN = WP\.slice\(0, 4\)\.concat\(\[/.test(plRaw126)
@@ -7524,8 +7525,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { win: !!s.won, plant, bail, rot: Math.round(maxRot), score: s.score, shouts, solo }
     }
-    ok('#3941 slice 128 the plate gains its tenth rider — STYLE_N 10, MEGA last in the name table (amending slice 78/126/124), v9 routed through makeBot by the untouched selector, WP_SPIN shared and its pipe-exit advance grown to v8||v9, and the far-coping pop arm now answers for both slam loops',
-        /const STYLE_N = 10/.test(cabRaw128) && /'SPIN', 'MEGA'\]/.test(cabRaw128)
+    ok('#3941 slice 128 the plate gains its tenth rider — STYLE_N 10 when it shipped (amending slice 78/126/124; slice 129 grew the plate to 11 with BIG last, MEGA stays tenth), MEGA tenth in the name table, v9 routed through makeBot by the untouched selector, WP_SPIN shared and its pipe-exit advance grown to v8||v9, and the far-coping pop arm now answers for both slam loops',
+        /const STYLE_N = 11/.test(cabRaw128) && /'SPIN', 'MEGA', 'BIG'\]/.test(cabRaw128)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw128)
         && /\(bot\.v === 8 \|\| bot\.v === 9\) && bot\.i === 7 && st\.x < -30/.test(plRaw128)
         && /bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\.length/.test(plRaw128)
@@ -7563,6 +7564,120 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // takeoff steer back — the spin word is banked and outranks the tier again
     // (slice-126 behavior), so the solo law dies: it is precisely the property
     // this slice is about. Both leave the sim untouched — v0 stays 19530.
+}
+
+// ── THE MIDDLE TIER STANDS ALONE (#3941 slice 129) — BIG AIR! lands, solo on the callout ──
+{
+    // Slice 128 closed the tower at the top — MEGA AIR! unaccompanied — and its
+    // honest note stayed: BIG AIR (rise 1.30–1.90) had no line at all. The gap
+    // pop lands 1.28 (the apex is SAMPLED at tick granularity — the true
+    // parabola loses ~vy·dt/2, so vy 5.94 reads 1.28 and the band's door at
+    // 1.30 sits exactly one quantization step away), and the slam lands ~4.4 m.
+    // v10 rides v0's drain with the drop-in aimed AT the gap lane (WP_AIR: only
+    // leg 0 moves, 5.0→4.6) and pops the lip ONE TICK EARLIER (the shared pop
+    // law answers 9 for v10, still 10 for the classic): lower on the face the
+    // line has not yet bled, 8.66 m/s rides into the ollie, vy 5.99 — and the
+    // sampled rise 1.30 stands INSIDE the band. Nothing else is asked: no steer
+    // at the press (the lane arrives under the WP dead-band, v0's own silence),
+    // so rot stays 0, and land() pays Gap → Big Air in one tick with Gap off
+    // the whitelist (slice 127): BIG AIR! speaks alone, REVERT! follows at the
+    // far coping behind the burn, and the tier family — Big and Mega — now both
+    // stand unaccompanied on the attract screen, one word per loop, one tier
+    // apart. Zero sim change: RUN_V, hashState, pins and banks byte-exact; v0
+    // rides 19530@t1035, v8 26895 spin-first, v9 23040 Mega-solo.
+    const cabRaw129 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const plRaw129 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const shoutRe129 = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw129)
+        && /fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'/.test(cabRaw129)
+        && /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'/.test(cabRaw129)
+        ? (() => {
+            const flip = ['Kickflip', 'Heelflip', 'Flip', 'Double Kickflip', 'Double Heelflip', 'Double Flip',
+                'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
+                'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
+                'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
+                || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
+        })()
+        : null
+    const bigDrive = (seed, mut = MUT) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(10)
+        let t = 0, bail = false, maxRot = 0, rise = 0
+        const tickWords = new Map()
+        let spinAny = false, flipAny = false, megaAny = false, manualAny = false
+        while (t < 7200 && !s.done) {
+            const p = botPad(stateOf(s), bot)
+            // press tick: grounded, the pop line fires — the two named mutants
+            // live right here (slice-128 runtime doctrine)
+            if (p.a && !s.air && bot.gseq >= 9 && !s.grinding && !s.manual) {
+                if (mut === 'bigairlate') p.a = false                                  // the earlier tick denied: back to v0's 10, the classic 1.28, no tier
+                if (mut === 'bigairob') { p.right = true; p.left = false }            // steer captured at takeoff: Spin 180 outranks the tier again
+            }
+            const before = { air: s.air, launchY: s.launchY, airTop: s.airTop }
+            step(s, p)
+            for (const e of s.events.splice(0, s.events.length)) {
+                if (e === 'bail' || e.startsWith('bail:')) bail = true
+                const w = e.match(/^trick:([^:]+):/)
+                if (w) {
+                    if (!tickWords.has(t)) tickWords.set(t, [])
+                    tickWords.get(t).push(w[1])
+                    if (/^Spin( \d+)?$/.test(w[1])) spinAny = true
+                    if (w[1] === 'Mega Air') megaAny = true
+                    if (w[1] === 'Manual' || w[1] === 'Manual180') manualAny = true
+                    if (/Flip/.test(w[1])) flipAny = true
+                    if (w[1] === 'Big Air' && before.air) rise = Math.round((before.airTop - before.launchY) * 100) / 100
+                }
+            }
+            if (s.air && s.airTrick) maxRot = Math.max(maxRot, Math.abs(s.airTrick.rot))
+            t++
+        }
+        // replay the cabinet's first-paid arithmetic tick by tick (slice-128 shape)
+        const shouts = []
+        let burn = 0, solo = false
+        for (let tk = 0; tk <= t; tk++) {
+            if (burn > 0) burn--
+            const ws = tickWords.get(tk) || []
+            if (ws.includes('Big Air')) {
+                solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Big Air'
+            }
+            for (const w of ws) {
+                const landWord = w === 'Revert' || w === 'Big Air' || w === 'Mega Air'
+                if (shoutRe129 && shoutRe129(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w }); burn = 66 }
+            }
+        }
+        return { win: !!s.won, bail, rot: Math.round(maxRot), rise, solo, score: s.score,
+            shouts: shouts.map((s) => s.w).join('|'), shoutT: shouts.map((s) => s.t).join('|'),
+            spinAny, flipAny, megaAny, manualAny, hash: hashState(s) }
+    }
+    ok('#3941 slice 129 the plate gains its eleventh rider — STYLE_N 11, BIG last (amending slice 78/126/128/124/cabinet-wiring), v10 routed through makeBot by the untouched selector, WP_AIR aiming the drop-in at the gap lane (4.6) with legs 1–9 WP verbatim, and the shared pop law answering 9 for v10 where the classic waits for 10',
+        /const STYLE_N = 11/.test(cabRaw129) && /'MEGA', 'BIG'\]/.test(cabRaw129)
+        && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw129)
+        && /export const WP_AIR = \[\{ x: 4\.6, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw129)
+        && /bot\.v === 10 \? WP_AIR :/.test(plRaw129)
+        && /bot\.gseq >= \(bot\.v === 10 \? 9 : 10\) && st\.z < 8\.2/.test(plRaw129)
+        && /export const WP = \[\s*\{ x: 5, z: -16, r: 3\.0 \},/.test(plRaw129))
+    ok('#3941 slice 129 driven — seeds 3/5/7/11/42 the eleventh loop pays BIG AIR at rise 1.30 (inside the band, below mega), UNACCOMPANIED: rot ≡ 0, no Spin/Flip/Manual/Mega word ever banks, the tier tick\'s only whitelisted word (rebuilt from the cabinet\'s own clauses) is Big Air, the shout sequence is exactly BIG AIR! then REVERT! behind the burn, no bail, win, and the whole ride lands at t=1024 scoring 20890',
+        [3, 5, 7, 11, 42].every((seed) => {
+            const r = bigDrive(seed)
+            return r.win && !r.bail && r.rot === 0 && r.rise === 1.30 && r.solo
+                && !r.spinAny && !r.flipAny && !r.megaAny && !r.manualAny
+                && r.shouts === 'Big Air|Revert' && Number(r.shoutT.split('|')[0]) < 400
+                && r.score === 20890
+        })
+        && (() => { const a = bigDrive(7); const b = bigDrive(7); return a.hash === b.hash })())
+    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1035), v8 keeps its spin-owned slam (Spin 360 the first word, 26895), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23040), and v0\'s gap air still reads exactly 1.28 — the band it misses by one quantization step is the whole reason v10 exists',
+        (() => {
+            const r0 = (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return { sc: s.score, t } })()
+            return r0.sc === 19530 && r0.t === 1035
+        })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 26895 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 23040 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0, v0rise = 0; while (t < 7200 && !s.done) { const p = botPad(stateOf(s), b); const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }; step(s, p); if (bf.air && !s.air) v0rise = Math.max(v0rise, Math.round((bf.airTop - bf.launchY) * 100) / 100); t++ } return v0rise === 1.28 })())
+    // Named mutants (runtime, slice-128 doctrine): `bigairlate` denies the earlier
+    // press tick — the pop returns to v0's timing, rise 1.28, the tier never pays
+    // and the driven law dies; `bigairob` steers at the press — Spin 180 is
+    // captured and outranks the tier again, so the solo/shout property dies. Both
+    // leave the sim untouched — the honesty twins stand green under either name.
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
@@ -10063,8 +10178,8 @@ const WORDS62 = {
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018 and SPIN ninth by slice 126, MEGA last by slice 128), and the loop selector still answers every style 0–9 through makeAttractBot (the rotation itself stays the variety-law regex)',
-        /const STYLE_N = 10/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA'\]/.test(cab78)
+    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018, SPIN ninth by slice 126, MEGA tenth by slice 128, BIG last by slice 129), and the loop selector still answers every style 0–10 through makeAttractBot (the rotation itself stays the variety-law regex)',
+        /const STYLE_N = 11/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG'\]/.test(cab78)
         && /bot = makeAttractBot\(attractV\)/.test(cab78))
 }
 
