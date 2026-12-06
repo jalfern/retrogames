@@ -1072,6 +1072,65 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             src4951.includes('if (player.x > river.left - 26) keys.ArrowLeft = true'), 'source')
     }
 
+    // #5107 — the death-drop resets the WHOLE scene (never-dry audit of the
+    // stale "lives" gap). The original's law is that the retry resumes the
+    // fixed screen (de.WP §Handlung: the life-loss drop sits at the left edge
+    // "so the scene is easier to run afterwards"); #4951 wrote that law for
+    // the gang — these gates extend it to the logs and the scorpion, and pin
+    // the stamps the landing restores from.
+    {
+        const fixes = await page.evaluate(() => {
+            const g = window.__game, T = window.__pitfallTest
+            const out = []
+            for (let i = 0; i < 26; i++) {
+                g.reset(0); T.warpScreen(i)
+                const s = g.state()
+                out.push({
+                    i, room: s.room,
+                    logs: s.logXs.length,
+                    roll: s.logRoll.join(''),
+                    fresh: s.logXs.every((x, k) => x === s.logSpawnXs[k] && x !== undefined) &&
+                         s.scorpXs.every((x, k) => x === s.scorpSpawnXs[k]),
+                    sp: s.scorpXs.length,
+                })
+            }
+            return out
+        })
+        const bad = fixes.filter(f => !f.fresh)
+        r.check('#5107 every log and scorpion stamps its spawn at scene build — a fresh screen reads at its fixes',
+            bad.length === 0, JSON.stringify(bad.slice(0, 3)))
+
+        const killable = fixes.find(f => f.roll.includes('1') && ['quicksand', 'tar_pit'].includes(f.room) && f.sp > 0)
+        const drop = await page.evaluate(({ i }) => {
+            const g = window.__game, T = window.__pitfallTest
+            g.reset(0); T.warpScreen(i)
+            let s = g.state(), deadAt = null, land = null, t0 = s.timeLeft, tDead = null
+            for (let n = 0; n < 500; n++) {
+                g.step({ right: true }); s = g.state()
+                if (s.pstate === 'dead') { deadAt = { logs: s.logXs.slice(), spawns: s.logSpawnXs.slice(), scorp: s.scorpXs.slice(), sSpawns: s.scorpSpawnXs.slice() }; tDead = s.timeLeft; break }
+            }
+            if (!deadAt) return { i, fail: 'never died', room: s.room }
+            for (let n = 0; n < 150 && !land; n++) {
+                g.step({}); s = g.state()
+                if (s.pstate !== 'dead' && s.pstate !== 'idle') land = { pstate: s.pstate, x: s.x, logs: s.logXs.slice(), spawns: s.logSpawnXs.slice(), scorp: s.scorpXs.slice(), sSpawns: s.scorpSpawnXs.slice() }
+            }
+            return { i, deadAt, land, clockHonest: tDead !== null && tDead < t0 }
+        }, { i: killable.i })
+        r.check('#5107 the walk-up rolls the logs west of their fixes before the death (the drift the retry used to inherit)',
+            !!drop.deadAt && drop.deadAt.logs.some((x, k) => x !== drop.deadAt.spawns[k]) &&
+            drop.deadAt.scorp.every((x, k) => x !== drop.deadAt.sSpawns[k]), JSON.stringify(drop.deadAt))
+        r.check('#5107 the drop lands at x=80 and the logs sit back at their fixes — the whole scene resumes fixed',
+            !!drop.land && drop.land.x === 80 && drop.land.logs.every((x, k) => x === drop.land.spawns[k]), JSON.stringify(drop.land))
+        r.check('#5107 the scorpion snaps back to its patrol anchor at the landing too',
+            !!drop.land && drop.land.scorp.every((x, k) => x === drop.land.sSpawns[k]), JSON.stringify(drop.land && drop.land.scorp))
+        r.check('#5107 death stays clock-honest — the 20:00 clock burns through the dying (the #4995 law rides on)',
+            drop.clockHonest === true, JSON.stringify(drop.clockHonest))
+
+        const src5107 = readFileSync(GAME_FILE, 'utf8')
+        r.check('#5107 the restore rides the landing (not the death tick) and covers logs AND scorpions',
+            src5107.includes("(o.type === 'log' || o.type === 'scorpion') && o.spawnX !== undefined"), 'source')
+    }
+
     await page.evaluate(() => window.__game.reset(0))
     await sleep(100)
 }

@@ -995,27 +995,16 @@ const PitfallGame = () => {
 
             // Ground objects (bits 2-0) — suppressed for croc (4) and treasure (5) scenes
             if (sceneBits !== 4 && sceneBits !== 5) {
+                // #5107 — every log stamps its fixed spawn, so the death-drop
+                // can restore the scene the retry resumes (see the landing).
+                const logAt = (x, roll) => objects.push({ type: 'log', x, spawnX: x, vx: roll ? -3 : 0, rolling: roll })
                 switch (objBits) {
-                    case 0: objects.push({ type: 'log', x: 600, vx: -3, rolling: true }); break
-                    case 1:
-                        objects.push({ type: 'log', x: 500, vx: -3, rolling: true })
-                        objects.push({ type: 'log', x: 580, vx: -3, rolling: true })
-                        break
-                    case 2:
-                        objects.push({ type: 'log', x: 350, vx: -3, rolling: true })
-                        objects.push({ type: 'log', x: 650, vx: -3, rolling: true })
-                        break
-                    case 3:
-                        objects.push({ type: 'log', x: 300, vx: -3, rolling: true })
-                        objects.push({ type: 'log', x: 500, vx: -3, rolling: true })
-                        objects.push({ type: 'log', x: 700, vx: -3, rolling: true })
-                        break
-                    case 4: objects.push({ type: 'log', x: 500, vx: 0, rolling: false }); break
-                    case 5:
-                        objects.push({ type: 'log', x: 300, vx: 0, rolling: false })
-                        objects.push({ type: 'log', x: 500, vx: 0, rolling: false })
-                        objects.push({ type: 'log', x: 700, vx: 0, rolling: false })
-                        break
+                    case 0: logAt(600, true); break
+                    case 1: logAt(500, true); logAt(580, true); break
+                    case 2: logAt(350, true); logAt(650, true); break
+                    case 3: logAt(300, true); logAt(500, true); logAt(700, true); break
+                    case 4: logAt(500, false); break
+                    case 5: logAt(300, false); logAt(500, false); logAt(700, false); break
                     case 6: objects.push({ type: 'fire', x: 500 }); break
                     case 7: objects.push({ type: 'snake', x: 450 }); break
                 }
@@ -1035,7 +1024,9 @@ const PitfallGame = () => {
 
             // Underground: rooms WITH ladders (0, 1) get a wall; rooms WITHOUT get a scorpion
             if (sceneBits >= 2) {
-                objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, vx: 2, underground: true })
+                // #5107 — the scorpion stamps its patrol anchor too: the
+                // death-drop restores the whole scene, not just the gang.
+                objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, spawnX: 200 + (index % 4) * 120, vx: 2, underground: true })
             }
 
             // #4894 — screen 0 is the way home. The original's screen 1 is plain
@@ -1293,6 +1284,17 @@ const PitfallGame = () => {
                             if (o.type === 'croc') { o.mouthTimer = o.spawnPhase; o.sinking = false; o.submerged = false; o.squash = 0 }
                         })
                     }
+                    // #5107 — the whole scene resumes fixed, not just the gang:
+                    // rolling logs and the scorpion's patrol return to their
+                    // stamped spawns at the landing. The death freezes the
+                    // physics but the walk-up had already rolled the logs west
+                    // of their fixes, and #4951's law — the retry must not face
+                    // the drag that took the life, the scene reads as it was
+                    // first learned (de.WP: the drop "so the scene is easier to
+                    // run afterwards") — belongs to every hazard, not crocs only.
+                    activeObjects.forEach(o => {
+                        if ((o.type === 'log' || o.type === 'scorpion') && o.spawnX !== undefined) o.x = o.spawnX
+                    })
                 }
                 gameTime++
                 if (gameTime % 60 === 0) timeLeft--
@@ -3085,6 +3087,13 @@ const PitfallGame = () => {
             riding: player.state === 'ride',
             crocPhases: activeObjects.filter(o => o.type === 'croc').map(o => o.mouthTimer),
             crocXs: activeObjects.filter(o => o.type === 'croc').map(o => o.x),
+            // #5107 — the fixed-scene retry law: current vs stamped spawns for
+            // the objects the landing restores besides the gang.
+            logXs: activeObjects.filter(o => o.type === 'log').map(o => o.x),
+            logSpawnXs: activeObjects.filter(o => o.type === 'log').map(o => o.spawnX),
+            logRoll: activeObjects.filter(o => o.type === 'log').map(o => (o.rolling ? 1 : 0)),
+            scorpXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.x),
+            scorpSpawnXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.spawnX),
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
