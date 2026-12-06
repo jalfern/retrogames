@@ -7356,11 +7356,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             ? cabRaw127in.replace('!(landWord && flickCalloutT > 0)', 'true')
             : cabRaw127in
     const simRaw127 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const landSrc127 = cabRaw127.match(/const landWord = fname === '([^']+)' \|\| fname === '([^']+)' \|\| fname === '([^']+)'/)
+    const landSrc127 = cabRaw127.match(/\|\| fname === '([^']+)' \|\| fname === '([^']+)' \|\| fname === '([^']+)'\) \{/)
     const landWords127 = landSrc127 ? [...new Set([landSrc127[1], landSrc127[2], landSrc127[3]])] : null
     const tierWords127 = Object.keys(TRICK_PTS).filter((k) => / Air$/.test(k))
 
-    ok('#3941 slice 127 the shout speaks the landing family and nothing else — the guard\'s own name list (extracted from the cabinet) is exactly the three words, and both sides are read from the sim: the tier literals ARE the / Air$/ keys of TRICK_PTS and Revert is the paid glue literal — while the two names the original never prints as tricks (Gap, WallPlant) and every other family (rail, spin ladder, flick/halfcab/nollie, grabs, manual) stay out',
+    ok('#3941 slice 127 the shout speaks the landing family and nothing else — the whitelist tail\'s own name list (extracted from the cabinet) is exactly the three words, and both sides are read from the sim: the tier literals ARE the / Air$/ keys of TRICK_PTS and Revert is the paid glue literal — while the two names the original never prints as tricks (Gap, WallPlant) and every other family (rail, spin ladder, flick/halfcab/nollie, grabs, manual) stay out',
         !!landWords127 && [...landWords127].sort().join('|') === 'Big Air|Mega Air|Revert'
         && [...tierWords127].sort().join('|') === 'Big Air|Mega Air'
         && /addTrick\(s, amp\.tier, amp\.pts\)/.test(simRaw127)
@@ -7442,11 +7442,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
 
     // Named mutants ride the cabinet read above: `landwordquiet` deletes the
-    // three names from the tail (the words go back to being toast — the two
-    // cabinet laws die and nothing else moves), `firstpays127` drops the
-    // no-overwrite guard (the landing family would shout over a trick word that
-    // already owns the slot, dying on the discipline law alone). Both leave the
-    // sim untouched, so the priority, drive and determinism laws stand green.
+    // three names from the tail (the words go back to being toast — both cabinet
+    // laws die and nothing else moves), `firstpays127` drops the no-overwrite
+    // guard (the landing family would shout over a trick word that already owns
+    // the slot, dying on the discipline law alone). Both leave the sim
+    // untouched, so the priority, drive and determinism laws stand green.
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
