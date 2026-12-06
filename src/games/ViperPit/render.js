@@ -90,9 +90,9 @@ function fenceTex() {
 export function buildFighter(def) {
     const c = def.color, b = def.build
     const H = b.h, B = b.bulk
-    const skin = std(c.skin, { rough: 0.55 }), top = std(c.top, { rough: 0.8 })
-    const pants = std(c.pants, { rough: 0.85 }), hair = std(c.hair)
-    const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15 })
+    const skin = std(c.skin, { rough: 0.55, emissive: 0x140c06, ei: 0.55 }), top = std(c.top, { rough: 0.8, emissive: 0x090a12, ei: 0.5 })
+    const pants = std(c.pants, { rough: 0.85, emissive: 0x08070c, ei: 0.5 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.5 })
+    const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15, emissive: c.accent, ei: 0.38 })
     const dark = std(0x14161c, { rough: 0.9 })
 
     const root = new THREE.Group()
@@ -111,6 +111,18 @@ export function buildFighter(def) {
     if (b.gear === 'chain') {
         const chain = new THREE.Mesh(BOX, accent); chain.scale.set(0.5 * B, 0.04, 0.05); chain.position.set(0, 0.1 * H, 0.22 * B); torso.add(chain)
     }
+    // Signature accent belt around the waist — one per fighter, so each
+    // carries one readable accent color instead of a plain silhouette. Built
+    // from a separate matte material (not the chain's metal accent) so the
+    // strap reads as a colored band under the key light, never a white
+    // specular glint. Sits at the waist where the hips (0.2*B) are narrower
+    // than the strap, so it reads from any angle and in the portraits.
+    // Draw-side only.
+    const harnessMat = std(c.accent, { rough: 0.78, metal: 0.05, emissive: c.accent, ei: 0.3 })
+    const harness = limb(CYL, 0.27 * B, 0.11 * H, harnessMat)
+    harness.rotation.z = Math.PI / 2
+    harness.position.set(0, 0.09 * H, 0)
+    torso.add(harness)
     const head = new THREE.Group(); head.position.y = 0.58 * H; torso.add(head)
     const skull = new THREE.Mesh(SPH, skin); skull.scale.set(0.26 * B, 0.3, 0.26 * B); skull.position.y = 0.12; head.add(skull)
     const jaw = new THREE.Mesh(BOX, skin); jaw.scale.set(0.16 * B, 0.09, 0.16 * B); jaw.position.set(0, 0.0, 0.08); head.add(jaw)
@@ -693,7 +705,17 @@ export function createScene(canvas) {
     const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 120)
     cam.position.set(0, 2.4, 13)
 
-    scene.add(new THREE.HemisphereLight(0x3a4258, 0x161009, 1.35))
+    scene.add(new THREE.HemisphereLight(0x4a5468, 0x1a1408, 1.55))
+    // Camera-side soft fill — lifts the camera-side faces (the backs we see)
+    // out of the dark so the fighters read as objects, not silhouettes.
+    const fill = new THREE.DirectionalLight(0xd6ecff, 0.75)
+    fill.position.set(0, 2.6, 9)
+    scene.add(fill)
+    // Rim edge from behind — separates the fighters' backs off the dark pit.
+    // Draw-side only.
+    const rim = new THREE.DirectionalLight(0x9fd8e8, 0.8)
+    rim.position.set(-2.8, 2.1, -4)
+    scene.add(rim)
 
     const sparks = []
     const sparkGeo = new THREE.SphereGeometry(0.12, 6, 5)
