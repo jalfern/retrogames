@@ -35,7 +35,7 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants twenty-four load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants twenty-five load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier

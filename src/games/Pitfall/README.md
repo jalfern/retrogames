@@ -214,7 +214,7 @@ rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
 npm run pitfallcheck                     # 138 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 24 planted lies, each must die
+npm run pitfallcheck -- --mutate       # 25 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
