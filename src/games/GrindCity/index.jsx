@@ -861,8 +861,10 @@ const GrindCityGame = () => {
         // #3394 style v3 = THE THINKER: planner's recited line gains a fourth
         // rider that searches the real sim at every trick decision (?style=n
         // shifts the rotation origin — the QA drive leg rides v3 at once).
-        const STYLE_N = 7
-        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM']
+        // #5018 — the rotation gains its eighth loop, HEEL: the slow crest pop
+        // that banks the heel-side flick no other line can show (planner v7).
+        const STYLE_N = 8
+        const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
         const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0
@@ -2118,9 +2120,13 @@ const GrindCityGame = () => {
                 // paid name, legacy strings included — the callout says what the
                 // bank was paid, byte for byte). The whitelist is the six flick
                 // names the retire keys above already key on; grabs and the rest
-                // keep their own msg-channel voices. Live play only (screenRef
-                // 'play'), like the roof callout — the replay stays silent.
-                if (e.startsWith('trick:') && screenRef.current === 'play') {
+                // keep their own msg-channel voices. Live play AND the teaching
+                // attract — the bot's OWN line (lastInputByBot): a demo must show
+                // what it pays (#5018), so the Heelflip loop shouts its heel name
+                // over the title. A banked re-ride is the player's own (silent),
+                // and the replay stays silent, like the roof callout.
+                if (e.startsWith('trick:') && (screenRef.current === 'play'
+                    || (screenRef.current === 'attract' && attractMode && lastInputByBot))) {
                     const fname = e.slice(6, e.lastIndexOf(':'))
                     if (fname === 'Kickflip' || fname === 'Heelflip' || fname === 'Flip'
                         || fname === 'Double Kickflip' || fname === 'Double Heelflip' || fname === 'Double Flip') {
@@ -2514,13 +2520,20 @@ const GrindCityGame = () => {
 
             // ── roof-grind callout (#3233 tail) ─────────────────────────────
             // The roof coping grind fires the same generic trick HUD text as
-            // every other rail — mark the roof line with its own moment. Live
-            // play only; the replay is silent and is not narrated.
-            if (screenRef.current === 'play') {
-                const g = actor.grind
-                const isRoofGrind = !!(g && RAILS[g.ri] && RAILS[g.ri].id === 'roof')
-                if (isRoofGrind && !prevRoofGrind) roofCalloutT = 1.1
-                prevRoofGrind = isRoofGrind
+            // every other rail — mark the roof line with its own moment. The
+            // roof's own voice stays live-play only; the replay is silent and
+            // is not narrated. #5018 extends the FLICK arm to the teaching
+            // attract: the Heelflip demo must SHOW the heel name it banks, so
+            // the bot's own line narrates the paid flick over the title (a
+            // banked re-ride is the player's own — silent; lastInputByBot).
+            const demoNarrate = screenRef.current === 'attract' && attractMode && lastInputByBot
+            if (screenRef.current === 'play' || demoNarrate) {
+                if (screenRef.current === 'play') {
+                    const g = actor.grind
+                    const isRoofGrind = !!(g && RAILS[g.ri] && RAILS[g.ri].id === 'roof')
+                    if (isRoofGrind && !prevRoofGrind) roofCalloutT = 1.1
+                    prevRoofGrind = isRoofGrind
+                }
                 if (roofCalloutT > 0) roofCalloutT -= pdt84
                 if (flickCalloutT > 0) flickCalloutT -= pdt84
                 if (hud.callout.current) {
@@ -2532,7 +2545,20 @@ const GrindCityGame = () => {
                         hud.callout.current.style.opacity = Math.min(1, ct * 2.6).toFixed(3)
                         hud.callout.current.style.transform = `translate(-50%,0) scale(${1 + Math.max(0, ct - 0.78) * 0.7})`
                     } else hud.callout.current.style.opacity = 0
+                    // #5018 — the demo callout takes the clear top-centre slot
+                    // (the attract title column owns the middle of the screen);
+                    // live play keeps its class slot (top-[46%] / sm:top-[32%]).
+                    hud.callout.current.style.top = demoNarrate ? '6%' : ''
                 }
+            } else if (hud.callout.current) {
+                // the callout is hoisted above the screens (#5018) — a screen
+                // that isn't narrating clears it outright: opacity AND both
+                // timers, so a flick mid-shout can't bleed into the replay, the
+                // recap flight, or the next play (the un-mounted div used to do
+                // this for free).
+                hud.callout.current.style.opacity = 0
+                flickCalloutT = 0
+                roofCalloutT = 0
             }
 
             // secret-bowl foreshadowing (#3233 tail): slow, faint shimmer at the
@@ -3611,6 +3637,14 @@ const GrindCityGame = () => {
                     speaks in live play (slice 11) AND over the teaching attract
                     (slice 13); the loop owns its opacity. */}
                 <div ref={hud.coach} data-q="coach" className="pointer-events-none absolute left-1/2 bottom-16 max-w-[92vw] -translate-x-1/2 truncate rounded border border-[#7dffb0]/40 bg-black/45 px-3 py-1 text-center text-[11px] font-black italic tracking-[0.14em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                {/* #5018 — the paid-flick callout, hoisted above the screens
+                    (coach-chip precedent, slice 13): it shouts in live play AND
+                    over the teaching attract, where the HEEL loop banks the
+                    heel-side flick it shows — a demo that can't display its own
+                    name was the bug. The loop owns its opacity + top slot (the
+                    demo sits in the clear top-centre slot; the title column owns
+                    the middle; a screen that isn't narrating clears it). */}
+                <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                 {screen === 'play' && (
                     <>
                         <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)]" />
@@ -3670,8 +3704,6 @@ const GrindCityGame = () => {
                         {/* Goal/trick banner: below the checklist + inset on phones so it
                             never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}
                         <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-40 text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
-                        {/* the coach chip hoisted above the screens (slice 13) */}
-                        <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                     </>
                 )}
                 {/* #3941 slice 72 — tour chip: the preview flight names

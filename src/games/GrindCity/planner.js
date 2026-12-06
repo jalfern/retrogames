@@ -37,8 +37,13 @@ export const WP = [
 // Showcase only — the graded win line, letters and every bail law are untouched.
 // v = 4 is the RAIL loop (#4080 slice 15) — see WP_RAIL: it rides the plaza
 // rail with a feeble hold, so the grind is demonstrated for real.
+// v = 7 is the HEEL loop (#5018): it pops at the plaza→pipe mound crest, where
+// the route's own climb has already bled the speed under the flip's 5 m/s
+// Heelflip law — no brake. The crest's downhill switches pump AND push off, so
+// B is free for a true rising edge on the first airborne tick; cool swallows
+// the landing manual. The showcase banks the heel flick it shows (slice 119).
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false }
 }
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
@@ -299,5 +304,30 @@ function botInner(st, bot) {
     if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
 
     if (bot.cool > 0) bot.cool--
+
+    // #5018 — the HEEL loop: the one side no other attract line can show.
+    // Every other pop in the tour launches at ~8 m/s, and the sim's flip law
+    // (speed > 5 ⇒ kick side) means those are always kick flips — a Heelflip
+    // callout could only ever lie. The route pops at the
+    // plaza → pipe mound crest (i === 4) instead: the climb has already bled
+    // the speed under the Heelflip's 5 m/s law — no brake, the route's own
+    // geometry pays for it — and the crest's downhill switches pump AND push
+    // off, so B is free for a true rising edge on the first airborne tick.
+    // Release before the catch (the 360° target freezes mid-air) and the
+    // landing settles clean; the 90-tick cool then covers the rail just past
+    // the pipe and holds the landing Manual out of the picture, so the paid
+    // names of the loop are exactly the four the HUD tells you about. The
+    // showcase banks the heel flick it shows (slice 119 honesty). Purely
+    // additive: every other style's plan is untouched.
+    if (bot.v === 7) {
+        if (!bot.hFired && bot.i === 4 && !st.air && !st.grinding && !st.manual && bot.seq < 0 &&
+            bot.gseq === 0 && st.speed <= 4.7 && st.speed >= 3 && st.slope < -0.18 && st.slope > -0.45) {
+            bot.hFired = true; bot.hpulse = 2; bot.cool = 90
+        }
+        if (bot.hpulse > 0) { bot.hpulse--; pad.a = true }
+        if (bot.hFired && st.air && !bot.hFlip && !bot.bWas && st.speed <= 5) {
+            bot.hFlip = true; pad.b = true   // the commit edge: mid-air, slow, single press
+        }
+    }
     return pad
 }
