@@ -213,8 +213,8 @@ rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 138 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 25 planted lies, each must die
+npm run pitfallcheck                     # 149 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 28 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -246,6 +246,13 @@ swim/mount/sink/mercy laws at cave depth, the gang resets to its stagger when
 it takes a life, and the quick-climb escapes with the same bonus tiers
 (0 / +10,000 / +20,000) reporting `route: 'cavern'` — while the surface
 ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
+And the honest vine (#5052): the catch box is 20×40 at the swinging tip — a
+tip 45px over the hand at apex height is DENIED (the old 40×60 net took it),
+the near-miss throws Harry's arms and blips exactly once per jump (reachT/
+reachFires counted off the state wire), a bank jump timed to the lead catches
+and pays its 100, and the crest release carries the crossing east of the tar
+(x > 500) alive — pinned with the constants named, the net and the blind
+hole-mouth hop retired, and the reel wired to the arc.
 
 ## Honest gaps
 
@@ -269,9 +276,17 @@ ladder reports `'canopy'` and the quick-climb cannot be grabbed from above.
   shelves and riser climbs, but the original's cave map is a connected
   network of screens under the jungle — ours are per-screen ledges over the
   same shortcut.
-- Vine swing is our pendulum with a generous grab box; the original's grab is
+- ~~Vine swing is our pendulum with a generous grab box; the original's grab is
   tighter. The late-release law is modelled (#4985): let go past the bottom of
-  the arc and Harry slips — a ballistic spin, then a half-second stun on landing.
+  the arc and Harry slips — a ballistic spin, then a half-second stun on landing.~~
+  CLOSED by #5052: the catch is contact-honest — a 20×40 box at the swinging
+  tip (was 40×60 of thin air), so a crossing must MEET the vine: run to the
+  bank, watch the arc, jump as the inbound tip reaches its lead (the knot
+  winks white when that take-off is live — #4964's invitation habit). A
+  near-miss inside 64×80 throws Harry's arms up and blips once per jump, so a
+  miss reads as a miss. The reel crosses by the same law: bank wait, lead
+  take-off, release at the speed crest, flying ~524–560 clear of the tar.
+  The late-release spin/stun (#4985) stands untouched.
 - Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
   the 2600's actual cues.
 - Lives end the run at 0 with no extra-life screens; the original kept the

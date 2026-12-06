@@ -33,6 +33,17 @@ const PitfallGame = () => {
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
+        // #5052 — the honest vine grab. The box is a hand's reach at the tip
+        // (was 40×60 of thin air), so a crossing must MEET the vine: run to
+        // the bank, watch the swing, jump as it comes to you. VINE_REACH_* is
+        // the wider near-miss window that draws the arms-up pose and blips
+        // once — close-but-missed must read as a miss, not as silent air.
+        // VINE_LEAD_* is how far east (px) an inbound tip sits when a bank
+        // jump will meet it at the apex; the reel and the offer wink share it.
+        const VINE_GRAB_DX = 20, VINE_GRAB_DY = 40
+        const VINE_REACH_DX = 64, VINE_REACH_DY = 80
+        const VINE_LEAD_LO = 130, VINE_LEAD_HI = 210, VINE_OFFER_Y = 315
+        const VINE_BANK_X = 292 // solid ground west of the hole (hole starts at 300)
         const TOTAL_TREASURES = 32
         // #4894 — the way out. Screen 0 is the home screen; the original's
         // screen 1 is plain jungle with the ladder up at its left edge.
@@ -148,6 +159,9 @@ const PitfallGame = () => {
             sinkT: 0, // #4943 — ticks spent sinking in deep water (>= DEEP_WIDTH)
             paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
             vineCooldown: 0,
+            reachT: 0, // #5052 — ticks left of the arms-up reach pose (near-miss)
+            reachBlip: true, // #5052 — one blip per airborne episode: armed on the jump
+            reachFires: 0, // #5052 — near-miss cues fired (harness counts them)
             spinT: 0, // #4985 — the late-release tumble's rotation clock
             stunT: 0, // #4985 — ticks of dizziness left after a spin-out landing
             knockbackCooldown: 0,
@@ -287,6 +301,29 @@ const PitfallGame = () => {
         }
 
         const SPRITES = {
+            harry_reach: [ // #5052 — arms-up near-miss: fists thrown, vine just out of the box
+                "s      s",
+                " s    s ",
+                "  tttt  ",
+                " tttttt ",
+                "  ssss  ",
+                " sb  bs ",
+                "  ssss  ",
+                "  gggg  ",
+                " gggggg ",
+                "sggggggs",
+                "sggggggs",
+                " gggggg ",
+                "  gggg  ",
+                "  gggg  ",
+                "  wwww  ",
+                " ww  ww ",
+                " ww  ww ",
+                " ww  ww ",
+                " bb  bb ",
+                " bb  bb ",
+                "bb    bb"
+            ],
             harry_idle: [
                 "  tttt  ",
                 " tttttt ",
@@ -1265,7 +1302,8 @@ const PitfallGame = () => {
                     })
                 } else {
                     // Surface: jump hazards, grab vines, navigate forward
-                    const hasPit = ['pit', 'croc_pit', 'tar_pit', 'quicksand'].includes(roomType)
+                    // (hasPit retired with #5052 — the blind hop is gone; rooms
+                    // with no vine keep running right by default and fall through)
                     const hasVine = activeObjects.some(o => o.type === 'vine')
 
                     // If near a pit with no vine, just run right and fall through
@@ -1288,9 +1326,25 @@ const PitfallGame = () => {
                         // Jump over surface hazards
                         if (hazard && hazardDist < 80) keys.Space = true
 
-                        // Jump to grab vine when approaching pits with vine
-                        if (hasPit && hasVine && player.x > 250 && player.x < 350) {
-                            keys.Space = true
+                        // #5052 — the reel learns the vine: stop at the bank, watch
+                        // the swing, jump when an inbound tip is at the lead that
+                        // meets Harry at his apex. The old blind hop at x 250–350
+                        // leaned on the 40×60 net; with the honest box it whiffs.
+                        // (Croc rivers keep their swim law — the vine over water is
+                        // a human bonus route, not the reel's road.)
+                        if (hasVine && roomType !== 'croc_pit' && player.vineCooldown <= 0 &&
+                            player.x < VINE_BANK_X + 8) { // #5052 — governs the approach only;
+                            // past the hole's west edge the reel runs on (a rule that
+                            // can never be satisfied there would freeze it mid-screen)
+                            const v = activeObjects.find(o => o.type === 'vine')
+                            if (v) {
+                                const vtx = v.pivotX + Math.sin(v.angle) * v.length
+                                const vty = v.pivotY + Math.cos(v.angle) * v.length
+                                if (player.x >= VINE_BANK_X &&
+                                    vtx - player.x > VINE_LEAD_LO && vtx - player.x < VINE_LEAD_HI &&
+                                    vty > VINE_OFFER_Y && v.vAngle < 0) keys.Space = true
+                                else if (player.x >= VINE_BANK_X) keys.ArrowRight = false
+                            }
                         }
                     }
                 }
@@ -1301,9 +1355,14 @@ const PitfallGame = () => {
                 // (x IS the tip's x), and now that the vine is grabbable the
                 // reel would hang on it forever; the law's clean window is
                 // the bottom of the swing, so that's where the bot lets go.
+                // #5052 — the window moved to the speed crest east of the bottom
+                // (a 0.04..0.18, fast eastward): released west of the bottom the
+                // flight died ~15px short of the far bank; here it lands ~540-580
+                // whatever the catch phase was. Still inside the #4985 clean
+                // branch — sin(0.18)=0.18 < the law's 0.19.
                 if (player.state === 'swing' && player.vine) {
                     const v = player.vine
-                    if (v.angle > -0.12 && v.angle < 0.06 && v.vAngle > 0.008) keys.Space = true
+                    if (v.angle > 0.04 && v.angle < 0.18 && v.vAngle > 0.02) keys.Space = true
                 }
 
                 // #4915 — the attract crossing: stroke for the far bank, and hop
@@ -1477,6 +1536,7 @@ const PitfallGame = () => {
 
             // --- PLAYER MOVEMENT ---
             if (player.vineCooldown > 0) player.vineCooldown--
+            if (player.reachT > 0) player.reachT-- // #5052 — the reach pose fades on its own
 
             // #4985 — the spin-out's two clocks: the tumble counts its
             // rotation, the stun counts its dizziness; when the dizzy runs
@@ -1508,6 +1568,7 @@ const PitfallGame = () => {
                 player.onGround = false
                 player.rideOn = null
                 player.state = 'jump'
+                player.reachBlip = true // #5052 — a new airborne episode may reach once
                 // #4927 — paddle-off: the strokes that sell leaving a back
                 if (wasRide) player.paddleT = 16
                 audioController.playTone(200, 0.1, 'square')
@@ -1886,13 +1947,25 @@ const PitfallGame = () => {
                     const tipY = obj.pivotY + Math.cos(obj.angle) * L
 
                     if (player.state !== 'swing' && player.vineCooldown <= 0) {
-                        if (Math.abs(player.x - tipX) < 40 && Math.abs(player.y - tipY) < 60 && !player.onGround) {
+                        // #5052 — the honest grab: contact size, not a 40×60 net
+                        if (Math.abs(player.x - tipX) < VINE_GRAB_DX && Math.abs(player.y - tipY) < VINE_GRAB_DY && !player.onGround) {
                             player.state = 'swing'; player.vine = obj
                             player.onGround = false; player.vy = 0; score += 100
+                            player.reachT = 0 // #5052 — the catch owns the moment; no reach pose
                             // Tarzan yell — ascending warble
                             audioController.playSweep(200, 600, 0.15, 'sawtooth')
                             setTimeout(() => audioController.playSweep(400, 800, 0.12, 'sawtooth'), 150)
                             setTimeout(() => audioController.playSweep(300, 700, 0.1, 'sawtooth'), 300)
+                        } else if (Math.abs(player.x - tipX) < VINE_REACH_DX && Math.abs(player.y - tipY) < VINE_REACH_DY && !player.onGround) {
+                            // #5052 — near-miss, made legible: arms up, one soft blip
+                            // per jump. The wider window only ever draws a reach —
+                            // it can never catch, that is the point of the tight box.
+                            player.reachT = 6
+                            if (player.reachBlip) {
+                                player.reachBlip = false
+                                player.reachFires++
+                                audioController.playTone(880, 0.05, 'triangle', 0.05)
+                            }
                         }
                     }
                 }
@@ -2643,6 +2716,16 @@ const PitfallGame = () => {
                     ctx.beginPath()
                     ctx.arc(tipX, tipY, 5, 0, Math.PI * 2)
                     ctx.fill()
+                    // #5052 — the offer wink: from the bank, a jump NOW meets the
+                    // tip at the apex (the reel's own lead law, shown to the eye).
+                    // Only a grounded Harry gets the wink — it teaches the take-off,
+                    // not the catch.
+                    if (player.state !== 'swing' && player.vineCooldown <= 0 && player.onGround &&
+                        tipX - player.x > VINE_LEAD_LO && tipX - player.x < VINE_LEAD_HI &&
+                        tipY > VINE_OFFER_Y && obj.vAngle < 0 && (gameTime % 8) < 4) {
+                        ctx.fillStyle = '#FFFFFF'
+                        ctx.fillRect(tipX - 3, tipY + 5, 6, 2)
+                    }
                 }
             })
 
@@ -2661,6 +2744,7 @@ const PitfallGame = () => {
                     pSprite = `harry_run_${frame}`
                 }
                 if (player.state === 'jump') pSprite = 'harry_jump'
+                if (player.state === 'jump' && player.reachT > 0) pSprite = 'harry_reach' // #5052 — the missed catch, thrown
                 if (player.state === 'climb') pSprite = 'harry_climb'
                 if (player.state === 'swing') pSprite = 'harry_swing'
 
@@ -2971,6 +3055,9 @@ const PitfallGame = () => {
             // #4985 — the tar's swell, so a gate can stand under the vine in
             // the safe half of the cycle instead of dying mid-test.
             tarPhase: tarPitPhase,
+            // #5052 — the honest-grab state: reach pose ticks + near-miss count
+            reachT: player.reachT,
+            reachFires: player.reachFires,
             spinT: player.spinT, // #4985 — the tumble's rotation clock
             stunT: player.stunT, // #4985 — the dizziness count left
             // #4921 — this screen's river, so gates can test the layout law
