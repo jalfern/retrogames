@@ -274,12 +274,25 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
         >
-            <div ref={mirrorRef} aria-hidden className="invisible absolute top-0 left-1/2 -translate-x-1/2 flex w-full max-w-2xl flex-col items-center gap-2">
-                {blocks}
-            </div>
+            {/* #5003: the mirror must measure at the BODY's width, not the
+                viewport's. An absolute w-full mirror resolved against the root's
+                PADDING box (the whole viewport), while the in-flow body is the
+                viewport minus p-6 — on a 390px phone the mirror measured text
+                48px wider than it rendered: fewer wrapped lines, a total that
+                fit one page ("single"), and a body that clipped anyway
+                (IRONKEEP @phone-portrait HELP CLIPPED). A relative wrapper
+                around both makes the mirror's containing block the body's own
+                box, so the widths match by construction on every viewport;
+                the mirror stays the body's previousElementSibling, which is
+                how the #4964.5 gate reads the CONTROLS section. */}
+            <div className="relative flex-1 min-h-0 w-full">
+                <div ref={mirrorRef} aria-hidden className="invisible absolute top-0 left-0 flex w-full flex-col items-center gap-2">
+                    {blocks}
+                </div>
 
-            <div data-help-body="" ref={bodyRef} className="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-2 overflow-hidden">
-                {visible}
+                <div data-help-body="" ref={bodyRef} className="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden">
+                    {visible}
+                </div>
             </div>
 
             {pages > 1 && (
