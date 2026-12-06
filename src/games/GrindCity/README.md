@@ -7150,9 +7150,13 @@ family; game code (cabinet) only, zero sim change.
   Jon's: the chip naming of the flick lesson is untouched by this slice);
   the numbered rung beyond 720 needs
   plant/transition air (a flat pop's hang can't complete it — slice 37's
-  margin law, not a shout gap); and Manual/Revert/Air tiers keep their
+  margin law, not a shout gap); and ~~Manual/Revert/Air tiers keep their
   msg-toast voices — unifying ALL naming onto one channel would retime the
-  whole HUD and is a bigger polish than one shout.
+  whole HUD and is a bigger polish than one shout~~ **Partly closed by slice
+  127** — and the diagnosis here was wrong: Revert and the Big/Mega Air tiers
+  do NOT pay mid-roll, they are paid inside `land()` itself, at the moment the
+  callout already owns, so they joined the shout with no HUD retime at all
+  (only the Manual family still pays at its exit, so it stays on the toast).
 
 ## The rail gets its name — BOARDSLIDE! / 50-50! / FEEBLE! (#3941 slice 123)
 
@@ -7341,3 +7345,61 @@ plate, the slice-124 cycle, the slice-78 plate). Mutants `attractspinoff`
 through boundary two — SPIN 540! is not the taught ask) and `attractslamoff`
 (no escape — the ride sits on the coping) each die on exactly one law.
 See **WP_SPIN** and `loopPlan`'s `v===8` branch in `planner.js`.
+
+---
+
+## The landing family speaks — REVERT! / BIG AIR! / MEGA AIR! (#3941 slice 127)
+
+**What the player sees.** Touchdown now says its name. Land back on a transition
+with a trick under you and the callout prints **REVERT!**; ride a launch big enough
+and it prints **BIG AIR!** or **MEGA AIR!**. Where two land at once the bigger trick
+keeps the slot: the SPIN loop's nose slam pays Spin 360 + Mega Air + WallPlant +
+Revert in a single tick and the page says **SPIN 360!** alone, with the tier and the
+glue riding the toast behind it.
+
+**The correction this slice paid for.** Slice 122 left the honest note "Manual/Revert/Air
+tiers keep their msg-toast voices — unifying ALL naming onto one channel would retime the
+whole HUD". That was wrong about two of the three. `land()` pays in one tick, in this
+order: grab → spin → flip → Gap → tier → plant → Revert. The tiers and the glue are
+therefore paid AT the moment the callout already owns, which is exactly the test slice
+123 used to let the rail family in — no HUD retime, no new channel, no priority
+arithmetic: the sim's payment order IS the priority, so the new words simply never
+overwrite a word lit the same tick. The Manual family really does pay at its exit
+mid-roll (`manual` closes on the ground, not at a landing), so it stays on the toast,
+and so do the two names THPS never prints as tricks: Gap (a bonus, not a trick) and
+WallPlant (slice 35's own invention, paid beside the spin that earned it).
+
+**Engine notes.** ONE fire site still (`flickCalloutT = 1.1` occurs once in
+`index.jsx`); the landing family rides the SAME whitelist tail, immediately after the
+slice-123 rail pattern, inside the paid `trick:` gate (live play + bot-led attract
+only). A `landWord` const names the three words and the fire condition is
+`!onRoof && !(landWord && flickCalloutT > 0)` — so the roof keeps its voice (slice
+123's #3233 guard) and the first-paid rule needs no bookkeeping beyond the burn timer
+that already existed. Zero sim change: `RUN_V`, `hashState`, `packIn`/`packOut`, the
+witness and searched pins and every stored bank are byte-exact by construction — the
+sim has spoken `trick:Revert` since slice 2 and `trick:<tier>` since slice 1.
+
+**Harness notes.** `grindcheck` **925 → 930** (five slice-127 laws: the tail's own name
+list vs the sim's `/ Air$` TRICK_PTS keys and the paid-Revert literal, with Gap /
+WallPlant / Manual / every other family rejected; discipline — same tail position, same
+gate, roof guard intact, fire-site count STILL one, no-overwrite guard present; the
+payment order read straight out of `sim.js` as seven increasing offsets; the two words
+driven seed-invariantly on 3/5/7/11/42; determinism + the pinned v0 witness).
+Old laws amended honestly, per the 120→121 / 122→123 precedent: slice 123's tail and
+roof-guard regexes now see the grown tail. Mutants `landwordquiet` (three names deleted
+from the tail — dies on exactly the two cabinet laws, the sim-side laws stand) and
+`firstpays127` (no-overwrite guard dropped — dies on exactly the discipline law).
+New browser leg `npm run grindrevertshout` drives both shapes with **no keys at all**:
+the classic line's glue landing (Melon + Revert, t=742, the only vocabulary word the
+tick pays) shouts REVERT! and never MELON!; the SPIN loop's slam says SPIN 360! with
+MEGA AIR! never on the callout, then REVERT! after the spin word burns out.
+`grindspinshout` still 6/6 with its shared-bank law sharpened (the stacked tier/revert
+ride the toast because the slot is hot) and `grindrailshout` 7/7, `grindcrookstall`
+5/5 unchanged.
+
+**Honest gaps left.** The tier words have Node laws and a live suppression witness but no
+browser leg that lands a tier UNaccompanied (the classic line's biggest airs always pay
+beside a trick word, so what the demo really prints is the trick, not the tier); the
+Manual family stays on the toast until its exit pays at a callout moment; Gap and
+WallPlant stay quiet by design, and the naming channels are now: air + rail + landing on
+the big callout, manual/gap/plant on the toast.
