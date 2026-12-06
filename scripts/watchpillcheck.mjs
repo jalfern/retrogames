@@ -90,7 +90,7 @@ rep.check('pin: banner at its 50-char length overflows a 360px viewport unwrappe
 // var is demanded in both quote styles — a mutant dropping --sat/--sar still
 // lands in the failed branch, the law keeps its teeth (#1663's lesson).
 const OFF = (s, key) => {
-    const m = s.match(new RegExp(`${key}: (['\`])calc\\(([\\d.]+)rem \\+ var\\(--([a-z]{3}), 0px\\)(?: \\+ \\$\\{[^}]+\\}px)?\\)\\1`))
+    const m = s.match(new RegExp(`${key}: (['\`])calc\\(([\\d.]+)rem \\+ var\\(--([a-z]{3}), 0px\\)(?: \\+ (?:\\$\\{[^}]+\\}px|var\\(--rail-w, 0px\\)))?\\)\\1`))
     return m ? { base: parseFloat(m[2]) * REM, has: m[3] } : null
 }
 
