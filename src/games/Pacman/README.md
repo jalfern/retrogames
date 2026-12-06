@@ -117,3 +117,16 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   without its CLOSED marker and re-kicked free lanes at shipped work —
   the #3672 class; the `CLOSED by` notation now declines it, and the kick
   that session shipped for real: the energizer rules above.)
+- Scatter waves missing — ghosts always chase or coin-flip; the arcade
+  alternates scatter and chase waves (~7 s each) with per-ghost corner targets.
+  Owned by #5095.
+- Kill tone is one flat 800 Hz at every chain rung; the arcade raises the
+  pitch with each ghost eaten (FRUIT_TONES is the in-repo precedent for
+  rung-keyed audio). Owned by #5095.
+- Attract autopilot is near-immortal since #5087 (measured 0 captures across
+  24 seeds x 120 s at stage 1; pre-#5087 5–13 per board) — the demo rarely
+  shows capture + respawn now. Any handicap belongs to the attract DRIVER,
+  never the sim. Owned by #5095.
+- Frighten-expiry reversal unverified; ROM evidence still missing — the arcade
+  may flip ghosts back when the fright ends; we ship only the sourced pickup
+  reversal (#5087 README note). Owned by #5095.
