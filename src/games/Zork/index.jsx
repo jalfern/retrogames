@@ -6,7 +6,7 @@ import AiBadge from '../../components/AiBadge'
 import { AgentLoop } from '../../ai/loop'
 import { ZorkExplorer } from './agent/explorer'
 import { GAMES } from '../../config/games'
-import { hintLine } from './hints'
+import { hintLine, HELP_NOTE, isHelpCommand } from './hints'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { TranscriptSensor } from './sensors/transcript'
 import { effectiveArm, armsForGame, setArm as selectArm, getArm } from '../../ai/arms'
@@ -17,6 +17,7 @@ import { createScoreDing, logScoreDing, scoreSfxLog } from './scoreDing'
 import { createStorySfx, logStorySfx, storySfxLog } from './storySfx'
 import { playStorySfx } from './voices'
 import { createRoomFlash, logRoomFlash, roomFlashLog } from './roomFlash'
+import { deathIds, isDeathLine, logDeathFx, deathFxLog } from './deathFx'
 
 // Art pass (#4429): the trilogy ages the hardware. ZORK III shipped in 1982,
 // when amber P3 monochrome tubes were the desk standard — so the final chapter
@@ -36,6 +37,11 @@ const PHOSPHORS = {
     errorClass: 'text-red-400',
     errorStyle: undefined,
     loadErrorStyle: { color: '#ff3333' },
+    // #4966 item 2: the death banner. A green P1 splits its alarm across hues
+    // — the error red, pushed hot with a glow so the banner outranks the page.
+    deathClass: 'font-bold',
+    deathStyle: { color: '#ff2d2d', textShadow: '0 0 9px rgba(255, 45, 45, 0.65)' },
+    deathRgb: '255, 45, 45',
   },
   amber: {
     core: '#ffb61a',
@@ -47,6 +53,12 @@ const PHOSPHORS = {
     errorClass: '',
     errorStyle: { color: '#0a0600', background: '#ffb61a' },
     loadErrorStyle: { color: '#0a0600', background: '#ffb61a' },
+    // #4966 item 2: the death banner on amber glass. One ink family — the
+    // alarm is REVERSE VIDEO at the brightest cream (above the error's amber,
+    // the way brightness carries what a colour tube would call red).
+    deathClass: 'font-bold',
+    deathStyle: { color: '#0a0600', background: '#ffe9a8', padding: '0 4px' },
+    deathRgb: '255, 233, 168',
   },
 }
 
@@ -88,6 +100,12 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   // the timer ref lets a second room change re-arm the same window.
   const [bandFlash, setBandFlash] = useState(false)
   const flashTimerRef = useRef(null)
+  // #4966 item 2: the death wash — one hard full-screen flash that fades out,
+  // the same cut-not-glow gesture as the band blink. QA died on turn 5 and the
+  // banner read like every other line; a wash the whole glass feels makes the
+  // dying land before the resurrection prose scrolls it away.
+  const [deathFlash, setDeathFlash] = useState(false)
+  const deathFlashTimerRef = useRef(null)
   // ── STAGE 5a: the first face ────────────────────────────────────────────────
   // The brain has lived in Node since it was written; this is the first time a
   // visitor can press it. `aiOn` is the truth of who owns the keyboard, and
@@ -140,7 +158,16 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
     flashTimerRef.current = setTimeout(() => setBandFlash(false), 520)
   }, [])
 
+  // #4966 item 2 — re-arming keeps two quick deaths (the grue is generous at
+  // the Endless Stair) reading as two beats, never one long wash.
+  const triggerDeathFlash = useCallback(() => {
+    setDeathFlash(true)
+    clearTimeout(deathFlashTimerRef.current)
+    deathFlashTimerRef.current = setTimeout(() => setDeathFlash(false), 460)
+  }, [])
+
   useEffect(() => () => clearTimeout(flashTimerRef.current), [])
+  useEffect(() => () => clearTimeout(deathFlashTimerRef.current), [])
 
   useEffect(scrollToBottom, [lines, scrollToBottom])
 
@@ -183,12 +210,16 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               parts.forEach((part, i) => {
                 if (i === 0 && newLines.length > 0 && newLines[newLines.length - 1].type === 'output') {
                   // Append to last output line if it didn't end with newline
+                  const merged = newLines[newLines.length - 1].text + part
+                  // #4966 item 2: a merged line that carries the death banner
+                  // still paints as the beat — classification follows the text,
+                  // not the chunk boundary.
                   newLines[newLines.length - 1] = {
-                    type: 'output',
-                    text: newLines[newLines.length - 1].text + part
+                    type: isDeathLine(merged) ? 'death' : 'output',
+                    text: merged
                   }
                 } else {
-                  newLines.push({ type: 'output', text: part })
+                  newLines.push({ type: isDeathLine(part) ? 'death' : 'output', text: part })
                 }
               })
               return newLines
@@ -242,6 +273,19 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
                 playStorySfx(id, audioController)
                 logStorySfx(id)
               }
+              // #4966 item 2 — the death wash answers at the same prompt
+              // boundary: the reply is whole here, so a banner split across
+              // print chunks is never missed. One re-armed flash per reply —
+              // two ids in one death (dying AND ending) still read as one beat.
+              for (const id of deathIds(reply)) {
+                triggerDeathFlash()
+                logDeathFx(id)
+              }
+              // #4966 item 3 — `help` is a dead end in the ROM (driven on all
+              // three tales: I don't know the word "help".). The story stays
+              // faithful; the SITE prints its own door under the refusal, in
+              // the opening hint's system channel (ours, not the story's).
+              if (isHelpCommand(pending.cmd)) systemLine(HELP_NOTE)
             } else if (!bootedRef.current) {
               // THE OPENING. Zork prints its banner and the first room description
               // BEFORE it ever asks for a command, and this sensor only learned
@@ -705,6 +749,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
       // #4889 item 3: the band flash — every room-change blink in order and
       // the room anchor the law currently holds.
       roomFlash: () => ({ log: roomFlashLog.slice(), anchor: flashRef.current.peek() }),
+      // #4966 item 2: the death beat — every wash in firing order ('death'
+      // per dying banner, 'end' for the session close).
+      deathFx: () => ({ log: deathFxLog.slice() }),
       probe: () => api.state(),
       watchSfx: watchSfxLog,
     }
@@ -765,11 +812,11 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
           {lines.map((line, i) => (
             <div key={i}
                  className={[
-                   line.type === 'command' ? ph.commandClass : line.type === 'error' ? ph.errorClass : line.type === 'system' ? ph.systemClass : '',
+                   line.type === 'death' ? ph.deathClass : line.type === 'command' ? ph.commandClass : line.type === 'error' ? ph.errorClass : line.type === 'system' ? ph.systemClass : '',
                    // #4922: the beam prints a line on mount — a phosphor bloom, then the resting glass.
                    'motion-safe:animate-[z-line-in_0.22s_ease-out_both]',
                  ].filter(Boolean).join(' ')}
-                 style={line.type === 'command' ? ph.commandStyle : line.type === 'error' ? ph.errorStyle : line.type === 'system' ? ph.systemStyle : undefined}>
+                 style={line.type === 'death' ? ph.deathStyle : line.type === 'command' ? ph.commandStyle : line.type === 'error' ? ph.errorStyle : line.type === 'system' ? ph.systemStyle : undefined}>
               {line.text || '\u00A0'}
             </div>
           ))}
@@ -805,20 +852,59 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             which until stage 5a meant "never" on this page. */}
         {game && (
           <div className="relative">
-          <AiBadge
-            status={aiStatus}
-            running={aiOn}
-            arm={effectiveArm(game)}
-            arms={armsForGame(game)}
-            tone={phosphor}
-            onArm={(next) => { selectArm(next); setArmState(getArm()) }}
-            onToggle={aiOn ? () => stopAi('you stopped it') : startAi}
-            progress={aiStatus?.progress ? { label: 'PROGRESS', value: aiStatus.progress, max: null } : null}
-            // The proven watch lives on ZORK I (canWatch). On the sequels Y is
-            // just a typed letter, so the strip says something honest instead of
-            // inviting a key that does nothing.
-            detail={aiNote || (aiOn ? 'any key takes the keyboard back' : canWatch ? 'PRESS Y TO WATCH THE PROVEN ROUTE' : 'the proven watch lives on ZORK I')}
-          />
+          {/* #4966 item 1: the strip speaks plumbing — "▶ AI", "SENSING:
+              TRANSCRIPT" — and a first-timer could read none of it, while in
+              production idle no brain is running to be honest about. So it
+              renders where it is TRUE: under DEV (zorkuicheck's SENSING law
+              keeps its teeth where the harness watches) or while a brain is
+              actually driving (the watch being watched still prints its
+              sensor — the AiBadge's non-negotiable job). Everything else gets
+              one line in player words. */}
+          {import.meta.env.DEV || aiOn ? (
+            <AiBadge
+              status={aiStatus}
+              running={aiOn}
+              arm={effectiveArm(game)}
+              arms={armsForGame(game)}
+              tone={phosphor}
+              onArm={(next) => { selectArm(next); setArmState(getArm()) }}
+              onToggle={aiOn ? () => stopAi('you stopped it') : startAi}
+              progress={aiStatus?.progress ? { label: 'PROGRESS', value: aiStatus.progress, max: null } : null}
+              // The proven watch lives on ZORK I (canWatch). On the sequels Y is
+              // just a typed letter, so the strip says something honest instead of
+              // inviting a key that does nothing.
+              detail={aiNote || (aiOn ? 'any key takes the keyboard back' : canWatch ? 'PRESS Y TO WATCH THE PROVEN ROUTE' : 'the proven watch lives on ZORK I')}
+            />
+          ) : (
+            <div style={{
+              flexShrink: 0,
+              display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+              padding: '4px 12px',
+              background: `rgba(${ph.rgb},0.04)`,
+              borderTop: `1px solid rgba(${ph.rgb},0.25)`,
+              fontFamily: 'monospace', fontSize: 11, lineHeight: 1.4,
+            }}>
+              {!canWatch && (
+                /* The sequels have no Y-guide and no pill — the bar IS the
+                   touch affordance. Honest words: it explores, it is not the
+                   proven route. */
+                <button
+                  onClick={startAi}
+                  style={{
+                    fontFamily: 'monospace', fontSize: 11, cursor: 'pointer',
+                    background: 'transparent', border: `1px solid ${ph.core}`,
+                    color: ph.core, borderRadius: 6, padding: '3px 9px',
+                  }}>
+                  ▶ WATCH
+                </button>
+              )}
+              <span style={{ color: `rgba(${ph.rgb},0.72)` }}>
+                {canWatch
+                  ? 'press Y (or the WATCH button) — the computer walks the proven route'
+                  : 'let the computer explore — the proven route lives on ZORK I'}
+              </span>
+            </div>
+          )}
           {/* #1637 WATCH — the explorer plays ZORK I on its proven brain.
               #1663: the pill docks into the status strip's right margin, not
               floating over the terminal — a story line or the prompt caret can
@@ -873,6 +959,16 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
              style={{
                background: 'linear-gradient(178deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.014) 11%, transparent 28%)'
              }} />
+        {/* #4966 item 2: the death wash — one hard full-screen phosphor flash
+            that fades in under half a second, cut-not-glow like the band
+            blink. Rides the alarm colour of its own glass (hot red on green
+            P1, bright cream inverse on amber P3). Above the text, below the
+            watch chrome; motion-safe, so a reduced-motion visitor keeps the
+            styled banner without the wash. */}
+        {deathFlash && (
+          <div data-death-flash="1" className="absolute inset-0 pointer-events-none z-20 opacity-0 motion-safe:animate-[z-death-flash_0.46s_ease-out_both]"
+               style={{ background: `rgba(${ph.deathRgb},0.28)` }} />
+        )}
 
         {paused && game && <PauseOverlay game={game} onResume={handleResume} />}
       </div>

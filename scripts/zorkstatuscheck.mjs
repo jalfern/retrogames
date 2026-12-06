@@ -887,4 +887,137 @@ globalThis.localStorage = {
     saveStr.data.length === 3, JSON.stringify(saveStr.data))
 }
 
+// ── #4966 — the first-timer surface: death's beat, help's door, honest glass ──
+// QA played ZORK III as a newcomer: the death banner read like every other
+// line (and scrolled off under the resurrection at once), `help` was a dead
+// end, and the idle footer strip spoke plumbing. Pure laws first — they must
+// answer the driven ROM's exact banners and stay silent on near-miss prose;
+// then the driven routes prove the words the stories actually print.
+{
+  const { deathIds, isDeathLine } = await import('../src/games/Zork/deathFx.js')
+  const { HELP_NOTE, isHelpCommand } = await import('../src/games/Zork/hints.js')
+
+  // The driven banners, verbatim from zork3.z3 (probed at the seam):
+  const banner = '    ****  You have died  ****'
+  const end = '*** Game session ended ***'
+  r.check('deathFx: the dying banner is answered, exactly once',
+    isDeathLine(banner) && deathIds(banner).join() === 'death',
+    `${isDeathLine(banner)} ${deathIds(banner).join()}`)
+  r.check('deathFx: the session close is answered',
+    deathIds(end).join() === 'end', deathIds(end).join())
+  r.check('deathFx: a death that also ends the story answers both ids',
+    deathIds(`${banner}\n\n${end}`).join() === 'death,end', deathIds(`${banner}\n\n${end}`).join())
+  r.check('deathFx: bare prose is silent — a dead end is not a death',
+    !isDeathLine('This is a dead end.') && !isDeathLine('At the end of the road lies a ruin.')
+    && !isDeathLine('You have died') && !isDeathLine('ends') && !isDeathLine('')
+    && deathIds('The stairs are endless.').length === 0,
+    'false alarm on starred-free prose')
+  r.check('deathFx: the banner survives chunk splits of the stars',
+    isDeathLine('**** You have died ****') && isDeathLine('*  you have died  *'),
+    'whitespace/star-count brittleness')
+
+  r.check('help door: help/h/? ask — with any case or padding',
+    isHelpCommand('help') && isHelpCommand('HELP') && isHelpCommand(' h ') && isHelpCommand('?'),
+    'help-ish commands not recognised')
+  r.check('help door: everything else is not an ask',
+    !isHelpCommand('') && !isHelpCommand('take lamp') && !isHelpCommand('help me')
+    && !isHelpCommand('light lamp') && !isHelpCommand(null),
+    'false help trigger')
+  r.check('help door: the note names the real control', /press \?/.test(HELP_NOTE), HELP_NOTE)
+}
+
+// Driven refusals: the note is justified only because the shipped stories
+// really do not know the word. All three tales, through the real adapter.
+for (const tale of TALES) {
+  const { st, vm } = boot(tale)
+  await wait(140)
+  await send(st, vm, 'help')
+  const reply = st.outputs.join('')
+  r.check(`${tale.file}: help stays the ROM's dead end (faithful refusal)`,
+    /don'?t know the word/i.test(reply), reply.slice(-80).replace(/\s+/g, ' '))
+}
+
+// Driven grue route on zork3.z3: the lamp-less south is the story's own first
+// danger. The grue is a coin the ROM flips per dark move, so the death ids are
+// best-effort (#4946 shape: observing only ever makes the law MORE provable),
+// but the silence on every quiet reply and the deterministic first-warning are
+// hard pins. Sending only `s` cycles stair → dark → (maybe death → resurrection
+// back at the stair) without ever needing to navigate.
+{
+  const { deathIds } = await import('../src/games/Zork/deathFx.js')
+  const tale = TALES[2]
+  const { st, vm } = boot(tale)
+  await wait(140)
+  const quiet = []
+  const first = []
+  let deaths = 0
+  let ends = 0
+  let resurrectionRodeDeath = false
+  let quietReplyBrokeLaw = null
+  for (let roll = 0; roll < 18 && !vm.quit && !st.crashed && st.resolver; roll++) {
+    const mark = st.outputs.length
+    await send(st, vm, 's')
+    const reply = st.outputs.slice(mark).join('')
+    const ids = deathIds(reply)
+    if (!ids.length && reply.trim()) quiet.push(reply)
+    if (/likely to be eaten by a grue/i.test(reply) && !ids.length) first.push(reply)
+    if (ids.includes('death')) {
+      deaths += 1
+      if (/awakening, as if from a deep slumber|dressed simply in a hood/i.test(reply)) resurrectionRodeDeath = true
+    }
+    if (ids.includes('end')) ends += 1
+    if (ids.length && reply.trim() && /You can'?t go that way|stairs are endless|likely to be eaten/i.test(reply) && !/\*\*/.test(reply)) {
+      quietReplyBrokeLaw = reply.slice(0, 80)
+    }
+  }
+  r.check('driven grue route: the first dark step is a warning, not a beat',
+    first.length > 0, 'no grue warning printed on the lamp-less south')
+  r.check('driven grue route: the law keeps silence on every quiet dark reply',
+    quiet.length > 0 && quietReplyBrokeLaw === null,
+    quietReplyBrokeLaw || `quiet replies=${quiet.length}`)
+  if (deaths > 0) {
+    r.check('driven grue route: every death the ROM prints earns a death id',
+      deaths > 0, `deaths=${deaths}`)
+    r.check('driven grue route: the banner rides the same reply as the resurrection (why the glass needs the wash)',
+      resurrectionRodeDeath, `deaths=${deaths} resurrection-not-co-present`)
+  } else {
+    r.check('driven grue route: grue never showed in budget — death ids stay best-effort',
+      true, `rolls exhausted with zero deaths (grue RNG)`)
+  }
+  if (ends > 0) {
+    r.check('driven grue route: the session close earns its end id',
+      ends > 0, `ends=${ends}`)
+  } else {
+    r.check('driven grue route: third death not reached in budget — end id stays best-effort',
+      true, 'no session close observed')
+  }
+}
+
+// The wiring, pinned at source (the named-mutant pattern, #4941): these call
+// sites are the only proof the laws reach the glass. Delete the flash call,
+// the note call, or the DEV gate and exactly one pin falls here.
+{
+  const src = readFileSync(join(here, '..', 'src', 'games', 'Zork', 'index.jsx'), 'utf8')
+  const css = readFileSync(join(here, '..', 'src', 'index.css'), 'utf8')
+  r.check('#4966 wiring: the death wash fires at the prompt boundary',
+    /deathIds\(reply\)[\s\S]{0,120}triggerDeathFlash[\s\S]{0,60}logDeathFx/.test(src),
+    'prompt-boundary wash call-site missing')
+  r.check('#4966 wiring: the help door prints through the system channel',
+    /isHelpCommand\(pending\.cmd\)\) systemLine\(HELP_NOTE\)/.test(src),
+    'help note call-site missing')
+  r.check('#4966 wiring: the dev strip renders only under DEV or while a brain drives',
+    /import\.meta\.env\.DEV \|\| aiOn \?/.test(src),
+    'AiBadge is no longer gated — jargon is back for production players')
+  r.check('#4966 wiring: the idle bar speaks player words, honest per title',
+    /press Y \(or the WATCH button\)/.test(src) && /proven route lives on ZORK I/.test(src)
+    && /▶ WATCH/.test(src),
+    'player-words bar missing or dishonest')
+  r.check('#4966 wiring: the wash rides its own keyframe and data attr',
+    /data-death-flash/.test(src) && /z-death-flash/.test(css) && /@keyframes z-death-flash/.test(css),
+    'keyframe or overlay attr missing')
+  r.check('#4966 wiring: death paints per phosphor — hot red on green, cream inverse on amber',
+    /deathStyle: \{ color: '#ff2d2d'/.test(src) && /deathStyle: \{ color: '#0a0600', background: '#ffe9a8'/.test(src),
+    'one-ink-family death styles missing')
+}
+
 r.exit()

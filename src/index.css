@@ -335,6 +335,23 @@ select,
   }
 }
 
+/* #4966 (ZORK first-timer pass, item 2): the death wash — the glass takes one
+   hard hit of its alarm phosphor and fades, the terminal's own "read this
+   now" gesture. Cut in, fade out; motion-safe (the shared pattern). */
+@keyframes z-death-flash {
+  0% {
+    opacity: 1;
+  }
+
+  55% {
+    opacity: 0.45;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes z-crt-flicker {
   0%,
   100% {
