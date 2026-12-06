@@ -281,7 +281,11 @@ const SonarGame = () => {
                     const sp2 = speck(y + 11, x + 7)
                     const sp3 = speck(x * 7 + 3, y * 2 + 1)
                     ctx.fillStyle = `rgba(20,${60 + Math.floor(inten * 60 + fr * 30 - sp * 8)},${90 + Math.floor(inten * 70 + fr * 40 - sp * 10)},${(0.16 + inten * 0.4 + fr * 0.15).toFixed(3)})`
-                    ctx.fillRect(px + 1, py + 1, TS - 2, TS - 2)
+                    // #5171 fix #1: fill the full cell — a 2px frame of pure
+                    // black around every known-water cell tiled the lit cave like
+                    // a dungeon board. Rock cells already fill the full cell; the
+                    // water field should read as one continuous membrane.
+                    ctx.fillRect(px, py, TS, TS)
                     ctx.fillStyle = `rgba(0,6,14,${(0.14 + sp * 0.12).toFixed(3)})`
                     ctx.fillRect(px + 2 + Math.floor(sp2 * (TS - 7)), py + 2 + Math.floor(sp3 * (TS - 7)), 3, 2)
                     ctx.fillStyle = `rgba(0,11,20,${(0.14 + sp * 0.12).toFixed(3)})`
