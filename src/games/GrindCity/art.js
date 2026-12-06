@@ -4,7 +4,7 @@
 
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
-import { RIG_SAVE_T } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble
+import { RIG_SAVE_T, FLIP_DEG } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -992,14 +992,61 @@ export function wreckRetPose(s) {
     return { x: WRECK_FWD, y: gy + WRECK_REST_Y - (s.y + 0.12), yaw: WRECK_YAW, tilt: WRECK_REST_TILT }
 }
 
+// ── #5037 — THE NOSE LOADS: the nollie's presentation channel ─────────────
+// THPS (PS1, 1999) pops a nollie off the front foot: the nose dips at the
+// flick and the rider compresses over it, then the board levels for a tight
+// landing. Slice 120 proved the verb (stamp, name, price); this is its honest
+// expression — game code, zero sim change, shaped on slice 118's wreck: the
+// channel ARMS only while the sim carries the nollie stamp (`airNollie` —
+// read = commit, the economy law mirrored on the pose: releasing ↓ mid-air
+// never un-loads it, never being crouched at the press never fakes it),
+// rides the sim's OWN flip clock, and SPENDS to dead-zero — the board is
+// exactly flat at the catch (p = 1) and the channel is 0 on the ground, so
+// every landing, save, ghost and clean line poses byte-exact as before.
+// MEASURED, not guessed (slice 113's falsification lesson): the clock is the
+// flip's own progress p = |flipRot| / (FLIP_DEG × flipTurns) — the sim's
+// 1020°/s integrator, world-second and input-logged, never a new timer;
+// doubles ride their extended cap, so a Nollie Double holds the load through
+// both turns and still catches flat. The profile sin(π·√p) is zero at the
+// commit and dead-zero at the catch, front-loaded: the dip peaks a quarter
+// through the flip — just after the pop, before the apex — the original's
+// sequence, load then level. NOLLIE_DIP stays under the air grammar's own
+// pop lean (|deckTilt| 0.22 rising) so the load never out-shouts the jump,
+// and at the deck's own half-length (0.41 m) it swings the nose tip ~7 cm —
+// visible over a half-metre board, never through the ground (dead when
+// grounded). The rider compresses through the existing wind grammar
+// (forward torso fold + knee fold), so the GLB hero and the primitives both
+// ride it; NOLLIE_LOAD matches slice 35's plant arch magnitude (0.18).
+export const NOLLIE_DIP = 0.18      // rad of nose-down at the load peak (~10°)
+export const NOLLIE_LOAD = 0.18     // rad of forward torso fold at the peak — the plant-arch magnitude
+export const NOLLIE_CROUCH = 0.10   // knee-fold share at the peak — the compression
+
+/** The nollie's progress clock, pure: 0 unless the AIR carries the slice-120
+ *  stamp on a committed flick; else the flip's own completion progress 0..1. */
+export function nollieNose(s) {
+    if (!(s.air && s.airTrick && s.airTrick.nollie && s.airTrick.flip)) return 0
+    const cap = FLIP_DEG * (s.airTrick.flipTurns || 1)
+    return Math.min(1, Math.abs(s.airTrick.flipRot || 0) / cap)
+}
+
+/** The load pose, pure: null when spent (dead-zero — the byte-exact pre-5037
+ *  pose), else the deck's nose pitch (the pinned rotation.z pitch channel,
+ *  negative = nose down) and the rider's compression (fold + knees). */
+export function nolliePose(p) {
+    if (!(p > 0) || p >= 1) return null
+    const k = Math.sin(Math.PI * Math.sqrt(p))
+    return { pitch: -NOLLIE_DIP * k, lean: NOLLIE_LOAD * k, crouch: NOLLIE_CROUCH * k }
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
  *  `wreck` (#3941 slice 118) is wreckBoard's remaining-flight time; `wSpin`
  *  (#4989) is the failed flip's mirror sign; `wRet` (#4989) is the dash-back
  *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
- *  byte-exact. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0) {
+ *  byte-exact. `nose` (#5037) is nollieNose's flip progress while the air
+ *  carries the nollie stamp — 0 keeps every old pose byte-exact. */
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1102,6 +1149,12 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // g.rotation.z themselves and keep the axis verbatim.
     leanZ = carve
     if (!((s.manual && s.manual.spin) || s.stall || s.phase === 'tumble')) g.rotation.z = leanZ
+    // #5037 — THE NOSE LOADS: the nollie's compression rides this tick (air +
+    // flip + stamp — the channel itself never arms grounded; this belt keeps a
+    // fake rig honest). The fold and knee ride the wind targets so BOTH rigs
+    // express it; the deck pitch writes raw, exactly like deckFlip and wreck.
+    const np = nose > 0 && s.air ? nolliePose(nose) : null
+    if (np) lean += np.lean
     // ── slice 12: wind targets. Style channels the ease blends, in order:
     // [deckTilt, deckRoll, crouch+ tuck, torsoLean, armRx0, armRx1, armRz0,
     // armRz1, armPy0, armPy1]. deckFlip/twist/sway stay raw (they ride the
@@ -1113,7 +1166,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     if (hug) { rx[lead] = -0.55; rx[trail] = -0.55 }    // flips pull the arms over the knees
     if (hands & 1) { rz[lead] = 2.1; py[lead] = 0.42; if (swing) rx[lead] = swing }
     if (hands & 2) { rz[trail] = 2.1; py[trail] = 0.42; if (swing) rx[trail] = swing }
-    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck   // grabs and flips lift the knees (slice 10)
+    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them
     const T = [deckTilt, deckRoll, c, lean, rx[0], rx[1], rz[0], rz[1], py[0], py[1]]
     const key = poseKeyOf(s)
     let pw = rig.pw
@@ -1144,6 +1197,11 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         }
     }
     deck.rotation.z = D[1]
+    // #5037 — the nose-dip rides the pinned pitch channel (negative = nose
+    // down; the stall/grind nose-attitude law's axis), raw like deckFlip.
+    // np null (every flat flip, every save, the ground) writes nothing: the
+    // byte-exact pre-5037 pose. Dead-zero at the catch — it lands flat.
+    if (np) deck.rotation.z += np.pitch
     deck.rotation.y = deckFlip
     // #3941 slice 118 — THE SLAM TAKES THE BOARD OFF: while a full tumble
     // runs, the deck flies ahead of the rider, turns over twice, clatters
