@@ -601,7 +601,7 @@ const QBertGame = () => {
                     onClick={() => skinToggleRef.current()}
                     className="fixed z-50 pointer-events-auto font-mono text-[10px] font-bold tracking-wider px-2 py-1 rounded-full border"
                     style={{
-                        top: 'calc(5.5rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))',
+                        top: 'calc(5.5rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))',
                         color: skinUi === 'reimagined' ? '#f2c46b' : '#d9fff0',
                         background: skinUi === 'reimagined' ? 'rgba(36,21,51,0.78)' : 'rgba(5,20,14,0.72)',
                         borderColor: skinUi === 'reimagined' ? '#d8a7ff' : '#3dff9e',
@@ -612,7 +612,7 @@ const QBertGame = () => {
                 </button>
             )}
             {play && !paused && (
-                <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="fixed z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

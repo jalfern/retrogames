@@ -1119,8 +1119,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 data-skin={skinId}
                 data-portrait={stackFull ? 'stack' : undefined}
                 data-full={!stackFull && tFull ? '1' : undefined}
-                className={`fixed left-0 right-0 flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-auto select-none`}
-                style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
+                className={`fixed flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-auto select-none`}
+                style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
                 ref={padRef}
             >
                 {/* #3939 portrait full pad: Sony rows (shoulders / circles /

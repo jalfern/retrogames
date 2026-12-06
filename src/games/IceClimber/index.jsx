@@ -666,12 +666,12 @@ const IceGame = () => {
                 is well right of the massif (measured pill-over-climber at
                 390×667). */}
             {screen === 'attract' && (
-                <div className="absolute z-[70] right-3 bottom-3 pointer-events-none">
+                <div className="absolute z-[70] bottom-3 pointer-events-none" style={{ right: 'calc(0.75rem + var(--rail-w, 0px))' }}>
                     <AttractWatchButton />
                 </div>
             )}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
