@@ -246,15 +246,26 @@ export function classifyStale(prePid, chain, pgid, rec, mutate) {
 //   2. the listener's own argv is our launch signature — `node <repo>/node_modules/
 //      .bin/vite --port <PORT> --strictPort`, emitted only by this bot's spawn path
 //      (lanes live on 5173/5178/…, never 5199),
-//   3. the process-group leader is DEAD: whoever launched it is gone, so no live
-//      session owns it — a stranger hosted by a still-running session stays a
-//      squatter and the run aborts and pings a human, exactly as before.
+//   3. whoever launched it is GONE, so no live session owns it. There are two ways
+//      that shows up: the group leader is DEAD (#2344), or — #5117 — the leader is
+//      ALIVE but reparented to init (ppid 1). A `detached` spawn makes the npm
+//      wrapper its own group leader; while the launching nightly lives, that leader's
+//      parent is the bot's pid (never 1), and on a clean stop its group-kill frees
+//      the port. When the bot instead exits without its group-kill landing (watchdog
+//      SIGKILL, or a stop that removed the pidfile before the reap completed), the
+//      leader survives but is reparented to launchd — a live process, but abandoned:
+//      no session owns it. Both shapes are our own wreckage on OUR port under OUR
+//      signature; reclaim them. A leader still hosted by a live session (ppid ≠ 1)
+//      is a stranger a running session owns — it stays a squatter and the run aborts
+//      and pings a human, exactly as before.
 // A wrong reap still cannot file bogus per-game issues: the #1355 stage-2 ancestry
 // proof must pass before any game is played, and a reap whose rebind fails aborts
 // like any squatter night.
-export function classifyOrphan(prePid, listenerArgv, pgid, leaderAlive, port, mutate) {
+export function classifyOrphan(prePid, listenerArgv, pgid, leaderAlive, leaderOrphaned, port, mutate) {
     if (mutate === 'squatter') return { state: 'port-ok', pid: null }
-    if (pgid == null || leaderAlive) return { state: 'squatted', pid: prePid }
+    if (pgid == null) return { state: 'squatted', pid: prePid }
+    // alive under a live session → stranger; dead OR reparented-to-init → abandoned.
+    if (leaderAlive && !leaderOrphaned) return { state: 'squatted', pid: prePid }
     const sig = new RegExp(`^node [^ ]*node_modules/\\.bin/vite --port ${port} --strictPort\\b`)
     if (!sig.test(listenerArgv || '')) return { state: 'squatted', pid: prePid }
     return { state: 'reclaim-orphan', pid: prePid, pgid }
@@ -372,22 +383,31 @@ function selftest() {
     ok(classifyStale(4242, [4242, 1], 900, { leader: 900 }, 'squatter').state === 'port-ok',
         'mutant squatter swallows the reclaim verdict too — the bot would play against its own leak')
     // #2344 — orphan reclaim verdicts, pure: our signature with a dead launcher.
-    ok(classifyOrphan(4242, 'node /repo/retrogames/node_modules/.bin/vite --port 5199 --strictPort', 4200, false, 5199).state === 'reclaim-orphan',
+    ok(classifyOrphan(4242, 'node /repo/retrogames/node_modules/.bin/vite --port 5199 --strictPort', 4200, false, false, 5199).state === 'reclaim-orphan',
         'orphan-check: our launch signature on our port with a dead group leader is abandoned wreckage')
-    ok(classifyOrphan(4242, 'node /repo/retrogames/node_modules/.bin/vite --port 5199 --strictPort', 4200, true, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, 'node /repo/retrogames/node_modules/.bin/vite --port 5199 --strictPort', 4200, true, false, 5199).state === 'squatted',
         'orphan-check: the same server under a LIVE group leader belongs to a live session — still a squatter')
-    ok(classifyOrphan(4242, 'node /somewhere/else/server.js --port 5199 --strictPort', 4200, false, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, 'node /somewhere/else/server.js --port 5199 --strictPort', 4200, false, false, 5199).state === 'squatted',
         'orphan-check: dead leader but foreign argv stays a squatter (#1312 untouched)')
-    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 8080 --strictPort', 4200, false, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 8080 --strictPort', 4200, false, false, 5199).state === 'squatted',
         'orphan-check: our vite on a different port is someone else still working')
-    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199', 4200, false, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199', 4200, false, false, 5199).state === 'squatted',
         'orphan-check: argv without strictPort is not our launch signature')
-    ok(classifyOrphan(4242, null, null, false, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, null, null, false, false, 5199).state === 'squatted',
         'orphan-check: no argv, no pgid — no proof, stay a squatter')
-    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4242, true, 5199).state === 'squatted',
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4242, true, false, 5199).state === 'squatted',
         'orphan-check: a listener that IS its group leader is alive by definition — the stranger case')
-    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4200, false, 5199, 'squatter').state === 'port-ok',
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4200, false, false, 5199, 'squatter').state === 'port-ok',
         'mutant squatter swallows the orphan verdict too — the gate is load-bearing')
+    // #5117 — the leader is alive but reparented to init (ppid 1): the nightly that
+    // spawned it exited without its group-kill landing, leaving an abandoned detached
+    // group on our port. That is our own wreckage, not a live session's server.
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4200, true, true, 5199).state === 'reclaim-orphan',
+        'orphan-check #5117: our signature on our port whose live leader was reparented to init is abandoned wreckage — reclaim')
+    ok(classifyOrphan(4242, 'node /somewhere/else/server.js --port 5199 --strictPort', 4200, true, true, 5199).state === 'squatted',
+        'orphan-check #5117: an orphaned group with foreign argv stays a squatter — the signature gate is load-bearing')
+    ok(classifyOrphan(4242, 'node /repo/node_modules/.bin/vite --port 5199 --strictPort', 4242, true, true, 5199).state === 'reclaim-orphan',
+        'orphan-check #5117: a reparented leader that is its own group head still counts as abandoned on our port')
     ok(planSquatterCloses([{ number: 2344, title: 'nightly-bot: :5199 is squatted by pid 91316' }]).join() === '2344',
         'heal-check: a port we just proved ours closes its stale squat alarm')
     ok(planSquatterCloses([{ number: 1040, title: 'SOAK: nightly bot end-to-end' },
@@ -511,6 +531,13 @@ function pidAlive(pid) {
     if (pid == null) return false
     try { execFileSync('ps', ['-p', String(pid)]); return true } catch { return false }
 }
+// #5117 — a detached group leader reparented to init (ppid 1) has lost the session
+// that launched it; that, not just a dead leader, marks abandoned own-signature
+// wreckage. launchd is pid 1 on macOS; init is pid 1 on the CI runners.
+function procPpid(pid) {
+    if (pid == null) return null
+    try { return parseInt(execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim(), 10) || null } catch { return null }
+}
 
 async function waitPortFree(port, tries) {
     for (let i = 0; i < tries; i++) {
@@ -527,11 +554,12 @@ async function startDev(mutate) {
     let pre = portListenerPid(PORT)
     const early = classifyStale(pre, pre == null ? [] : ancestorChain(pre), portPgid(pre), readPidfile(), mutate)
     if (early.state === 'squatted') {
-        // No pidfile proof — but if it is OUR launch signature on OUR port under a
-        // DEAD group leader, it is abandoned wreckage from a vanished session and
-        // we heal instead of wedging nightly until a human shows up (#2344).
+        // No pidfile proof — but if it is OUR launch signature on OUR port and the
+        // launching session is gone (leader DEAD, or #5117 alive-but-reparented to
+        // init), it is abandoned wreckage from a vanished run and we heal instead of
+        // wedging nightly until a human shows up (#2344, #5117).
         const pgid = portPgid(pre)
-        const orph = classifyOrphan(pre, procArgv(pre), pgid, pidAlive(pgid), PORT, mutate)
+        const orph = classifyOrphan(pre, procArgv(pre), pgid, pidAlive(pgid), procPpid(pgid) === 1, PORT, mutate)
         if (orph.state !== 'reclaim-orphan') throw squatterError(PORT, early.pid, early.state, [])
         try { process.kill(-pgid, 'SIGKILL') } catch { /* group already gone */ }
         if (!(await waitPortFree(PORT, 20))) throw squatterError(PORT, early.pid, 'reclaim-orphan-stuck', [])

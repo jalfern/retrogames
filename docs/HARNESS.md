@@ -403,11 +403,13 @@ and files ONE `nightly-bot: :5199 is squatted by pid N` infra issue (digit-maske
 per-game ones (#1312 filed 37 in 48 s against an orphan vite). The abort self-heals when the wreckage is
 provably ours: a pidfile leader matching the listener's pgid/chain reclaims a crashed run's own leak
 (#1799), and since #2344 a listener that is our *own launch signature* (`node <repo>/node_modules/.bin/
-vite --port 5199 --strictPort`) under a **dead process-group leader** is abandoned wreckage — the bot
-kills the group, rebinds and plays, and any completed non-mutated run closes open squatter alarms
-(`classifyOrphan`/`planSquatterCloses`; a live group leader is still a squatter — the #1312 gate holds).
+vite --port 5199 --strictPort`) under a **gone process-group leader** — dead, or (#5117) alive but
+reparented to init (ppid 1, the nightly that spawned it exited without its group-kill landing) — is
+abandoned wreckage: the bot kills the group, rebinds and plays, and any completed non-mutated run closes
+open squatter alarms (`classifyOrphan`/`planSquatterCloses`; a leader still hosted by a live session,
+ppid ≠ 1, is still a squatter — the #1312 gate holds).
 `npm run nightlybotcheck` (pure
-selftest, 50 checks: policy purity, verdicts incl. endurance-vs-stuck, filing dedup, squatter states
+selftest, 54 checks: policy purity, verdicts incl. endurance-vs-stuck, filing dedup, squatter states
 incl. chain membership + infra dedupe + orphan reclaim/heal, streaks, roster pinned against
 contractcheck's GAMES) runs in `static`; `NIGHTLY_MUTATE=stuck` proves the softlock gate is
 load-bearing (it goes silent and a frozen run flips red→green); `NIGHTLY_MUTATE=squatter` does the
