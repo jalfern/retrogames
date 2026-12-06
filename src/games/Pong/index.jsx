@@ -104,6 +104,9 @@ const PongGame = () => {
         let tickN = 0
         let hitN = 0
         let serveFlash = 0 // #3536 — net-dash ring ticks left on the served ball
+        // #5157-art — the ball's fading motion trail: the speck the eye follows
+        // on the fast table. Pure dressing — never physics, never gameplay.
+        let ballTrail = []
         // #3576 — the cap beat: on a winning point the table holds the dead ball
         // one blink on the conceded edge (net-dash motif) BEFORE the card comes
         // up. flashSide = the edge the match conceded (winner 1 → right, 2 → left).
@@ -314,16 +317,40 @@ const PongGame = () => {
             // random serve position lands it ON the title chrome (word-mark,
             // dial bank, PRESS line), a stray block on the text. The paddles
             // and net stay — the cabinet reads lit, never a dead void.
-            if (!isAttractMode) ctx.fillRect(state.ball.x, state.ball.y, 8, 8)
+            if (!isAttractMode) {
+                const bx = state.ball.x + 4
+                const by = state.ball.y + 4
+                // A teleport (fresh serve, reset, match restart) must never
+                // smear a line across the table — drop the trail, redraw it.
+                const last = ballTrail[ballTrail.length - 1]
+                if (!last || Math.hypot(bx - last.x, by - last.y) > 30) ballTrail = []
+                ballTrail.push({ x: bx, y: by })
+                if (ballTrail.length > 12) ballTrail.shift()
+                for (let i = 0; i < ballTrail.length - 1; i++) {
+                    const p = ballTrail[i]
+                    const t = (i + 1) / ballTrail.length
+                    ctx.fillStyle = `rgba(255, 255, 255, ${(t * 0.28).toFixed(3)})`
+                    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3)
+                }
+                // A soft halo behind the speck — the ball reads alive, not a dot.
+                const glow = ctx.createRadialGradient(bx, by, 1, bx, by, 16)
+                glow.addColorStop(0, 'rgba(255, 255, 255, 0.32)')
+                glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
+                ctx.fillStyle = glow
+                ctx.fillRect(bx - 16, by - 16, 32, 32)
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(state.ball.x, state.ball.y, 8, 8)
+            }
 
             // Draw Net (Optional dashed line) — brighter than the old #333 so
             // the mid-table read survive the vignette.
             ctx.save()
             ctx.beginPath()
             ctx.setLineDash([10, 15])
+            ctx.lineWidth = 2
             ctx.moveTo(state.width / 2, 0)
             ctx.lineTo(state.width / 2, state.height)
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.17)'
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)'
             ctx.stroke()
             ctx.restore()
 
@@ -381,8 +408,8 @@ const PongGame = () => {
                 // #3536 — the machine's seven-segment face: scores as block
                 // numerals, kept on screen through the quit card like the
                 // table kept showing them.
-                drawBlockScore(ctx, state.width / 4, 10, state.left.score, 46, 'rgba(255, 255, 255, 0.42)')
-                drawBlockScore(ctx, 3 * state.width / 4, 10, state.right.score, 46, 'rgba(255, 255, 255, 0.42)')
+                drawBlockScore(ctx, state.width / 4, 10, state.left.score, 46, 'rgba(255, 255, 255, 0.85)')
+                drawBlockScore(ctx, 3 * state.width / 4, 10, state.right.score, 46, 'rgba(255, 255, 255, 0.85)')
                 // #3576 — the target, on the table for the whole match (not only on the
                 // over card): a small label + the block-face digit, top-center under the
                 // numeral band. The 1972 table had none of this chrome; this is QA honesty
@@ -421,10 +448,10 @@ const PongGame = () => {
                     ctx.save()
                     ctx.globalAlpha = Math.min(1, serveFlash / 30)
                     ctx.setLineDash([4, 6])
-                    ctx.lineWidth = 2
+                    ctx.lineWidth = 3
                     ctx.strokeStyle = '#ffffff'
                     ctx.beginPath()
-                    ctx.arc(state.ball.x + BALL_SIZE / 2, state.ball.y + BALL_SIZE / 2, 16, 0, Math.PI * 2)
+                    ctx.arc(state.ball.x + BALL_SIZE / 2, state.ball.y + BALL_SIZE / 2, 20, 0, Math.PI * 2)
                     ctx.stroke()
                     ctx.restore()
                 }
