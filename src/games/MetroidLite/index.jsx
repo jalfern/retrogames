@@ -225,12 +225,49 @@ const MetroidGame = () => {
                 if (t === EMPTY) continue
                 const px = tx * TS - c.x, py = ty * TS - c.y
                 if (t === ROCK) {
-                    const sp = speck(tx, ty)
-                    ctx.fillStyle = sp > 0.66 ? '#232f47' : sp > 0.33 ? '#1b2538' : '#161f30'
+                    // Coherent rock material: one mid base, mortar seams only
+                    // between rock tiles, a lit top edge where rock faces open
+                    // air, a dark outline on air-facing sides, sparse grain.
+                    // (was: per-tile random base -> checkerboard noise, seams
+                    // on every tile edge regardless of neighbours)
+                    const grid = gs.world.grid
+                    const openTop = tileAt(grid, tx, ty - 1) !== ROCK
+                    const openBot = tileAt(grid, tx, ty + 1) !== ROCK
+                    const openL = tileAt(grid, tx - 1, ty) !== ROCK
+                    const openR = tileAt(grid, tx + 1, ty) !== ROCK
+                    ctx.fillStyle = '#1e2a42'
                     ctx.fillRect(px, py, TS, TS)
-                    ctx.fillStyle = 'rgba(9,12,20,0.9)'
-                    ctx.fillRect(px, py + TS - 2, TS, 1); ctx.fillRect(px + TS - 1, py, 1, TS)
-                    if (sp > 0.82) { ctx.fillStyle = '#2c3a58'; ctx.fillRect(px + 3, py + 4, 3, 2) }
+                    // sparse deterministic grain: dark pits + light grit
+                    const h = speck(tx, ty) * 997
+                    for (let k = 0; k < 4; k++) {
+                        const gx = ((h * 7 + k * 37) | 0) % 14
+                        const gy = ((h * 13 + k * 53) | 0) % 13
+                        ctx.fillStyle = k % 2 ? '#16203a' : '#2a3854'
+                        ctx.fillRect(px + 1 + gx, py + 1 + gy, k % 2 ? 2 : 1, 1)
+                    }
+                    // rare hairline crack
+                    if (speck(tx + 5, ty + 2) > 0.85) {
+                        ctx.fillStyle = '#121a2e'
+                        ctx.fillRect(px + 4, py + 3, 1, 4)
+                        ctx.fillRect(px + 5, py + 7, 1, 3)
+                        ctx.fillRect(px + 6, py + 10, 1, 3)
+                    }
+                    // lit top edge where the tile faces open air (platform read)
+                    if (openTop) {
+                        ctx.fillStyle = '#31405e'
+                        ctx.fillRect(px, py, TS, 2)
+                        ctx.fillStyle = '#26334e'
+                        ctx.fillRect(px, py + 2, TS, 1)
+                    }
+                    // dark outline on air-facing sides; shadow under ledges
+                    ctx.fillStyle = '#101828'
+                    if (openBot) ctx.fillRect(px, py + TS - 2, TS, 2)
+                    if (openL) ctx.fillRect(px, py, 1, TS)
+                    if (openR) ctx.fillRect(px + TS - 1, py, 1, TS)
+                    // mortar seams only between rock tiles (brick language)
+                    ctx.fillStyle = '#141d31'
+                    if (!openR) ctx.fillRect(px + TS - 1, py, 1, TS)
+                    if (!openBot) ctx.fillRect(px, py + TS - 1, TS, 1)
                 } else if (t === SPIKE) {
                     ctx.fillStyle = '#38111a'
                     ctx.fillRect(px, py + TS - 5, TS, 5)
