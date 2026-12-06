@@ -428,8 +428,8 @@ function drive(seed) {
     }
     for (const seed of [7, 3, 42, 101, 999]) {
         const f = runV(seed, 1)
-        ok(`seed ${seed}: flip line holds B and lands the Double Flip, never bails, still wins`,
-            f.bails === 0 && f.tricks.some(e => e.startsWith('trick:Double Flip:')) && f.won,
+        ok(`seed ${seed}: flip line holds B and lands the Double Kickflip, never bails, still wins`,
+            f.bails === 0 && f.tricks.some(e => e.startsWith('trick:Double Kickflip:')) && f.won,
             `bails=${f.bails} tricks=${JSON.stringify(f.tricks)}`)
         const m = runV(seed, 2)
         ok(`seed ${seed}: manual line lands a Manual, never bails, still wins`,
@@ -487,8 +487,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok(`#3394 seed ${seed}: the searched line wins, zero bails, all letters + the gap`,
             st.won === true && bails === 0 && Object.keys(st.letters).length === 5 && st.gapDone && st.score >= SCORE_GOAL + 10000,
             `score=${st.score} t=${(120 - st.timeLeft) | 0}s bails=${bails} tricks=${[...new Set(tricks)].join(',')}`)
-        ok(`#3394 seed ${seed}: deeper than the witness — searched air banks a Flip and a manual the script never throws`,
-            tricks.some(x => x.startsWith('Flip:')) && tricks.some(x => x.startsWith('Manual')))
+        ok(`#3394 seed ${seed}: deeper than the witness — searched air banks a named flick and a manual the script never throws`,
+            tricks.some(x => /^(Double )?(Kick|Heel)flip:/.test(x)) && tricks.some(x => x.startsWith('Manual')))
     }
 
     // Wiring laws read from source: rollouts clone before mutating (MUT=clone
@@ -4269,7 +4269,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const evs = s.events.splice(0, s.events.length)
             for (const e of evs) {
                 if (typeof e !== 'string') continue
-                if (e.startsWith('trick:Flip:')) sawFlip = true
+                if (/^trick:(Double )?(Kick|Heel)flip:/.test(e)) sawFlip = true
                 else if (e.startsWith('trick:Spin:')) sawSpin = true
             }
         }
@@ -4277,7 +4277,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         return { grind: !!s.grind, sawFlip, sawSpin, latchAt }
     }
     const fl = intoLatch('flip'), sp = intoLatch('spin'), sh = intoLatch('short'), br = intoLatch('bare')
-    ok('#3941 slice 26 FLIP INTO THE LATCH: a kickflip that finishes before the board catches the rail banks a Flip AND starts the grind — the rail pays a finished flip exactly as concrete does',
+    ok('#3941 slice 26 FLIP INTO THE LATCH: a kickflip that finishes before the board catches the rail banks its named flick AND starts the grind — the rail pays a finished flip exactly as concrete does (slice 119 named the sign this leg forces)',
         fl.grind && fl.sawFlip, JSON.stringify(fl))
     ok('#3941 slice 26 360 TO THE LATCH: a completed spin into the rail banks a Spin AND starts the grind',
         sp.grind && sp.sawSpin, JSON.stringify(sp))
@@ -6448,21 +6448,21 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     // the completion law: a tapped flip rotates ONE turn and stops flat — the
     // board never over-rotates past the trick it gets paid for.
-    ok('#3941 slice 43 THE CATCH — a tapped flip clamps ON 360° and freezes flat for the rest of the air (no over-rotation), then pays Flip exactly as before',
+    ok('#3941 slice 43 THE CATCH — a tapped flip clamps ON 360° and freezes flat for the rest of the air (no over-rotation), then pays its Kickflip exactly as before (slice 119 named it; points unchanged)',
         (() => {
             const r = flipRun((t) => t === 0)
             return r.maxRot === 360 && r.ext === 0 && r.phase === 'play'
-                && /trick:Flip:/.test(r.ev) && !/Double/.test(r.ev)
+                && /trick:Kickflip:/.test(r.ev) && !/Double/.test(r.ev)
         })())
 
     // the hold idiom (slice 37 at 360° granularity): B continuous from the kick
     // asks again at the catch — exactly once, and the double pays its own rung.
-    ok('#3941 slice 43 hold through the catch — B continuous from the kick extends the flip exactly once (one flip:extend, the 720! announce lands), clamps ON 720, and banks Double Flip 160-raw (trick:Double Flip:1xx..2xx), clean landing',
+    ok('#3941 slice 43 hold through the catch — B continuous from the kick extends the flip exactly once (one flip:extend, the 720! announce lands), clamps ON 720, and banks Double Kickflip 160-raw (trick:Double Kickflip:1xx..2xx), clean landing',
         (() => {
             const r = flipRun((t) => t <= 60)
-            const m = r.ev.match(/trick:Double Flip:(\d+)/)
+            const m = r.ev.match(/trick:Double Kickflip:(\d+)/)
             return r.maxRot === 720 && r.ext === 1 && r.says.has('720!') && r.phase === 'play'
-                && !!m && +m[1] >= 160 && !/trick:Flip:\d/.test(r.ev.replace(m[0], ''))
+                && !!m && +m[1] >= 160 && !/trick:Kickflip:\d/.test(r.ev.replace(m[0], ''))
         })())
 
     // the cap: two turns is the whole ask (slice 38 ceiling doctrine) — holding
@@ -6476,20 +6476,20 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // releasing before the catch kills the ask for the whole air — re-pressing
     // later is dead (slice 38 kill law at flip granularity), the flip stays a
     // paid single.
-    ok('#3941 slice 43 release kills the hold — let B up before the catch, press it again mid-second, and the air still catches at 360 paying a plain Flip (re-press is dead)',
+    ok('#3941 slice 43 release kills the hold — let B up before the catch, press it again mid-second, and the air still catches at 360 paying its Kickflip (re-press is dead; the name per slice 119, points unchanged)',
         (() => {
             const r = flipRun((t) => (t >= 0 && t <= 4) || t >= 20)
-            return r.maxRot === 360 && r.ext === 0 && r.phase === 'play' && /trick:Flip:/.test(r.ev)
+            return r.maxRot === 360 && r.ext === 0 && r.phase === 'play' && /trick:Kickflip:/.test(r.ev)
         })())
 
     // the bail margin RIDES the turns: mid-second concrete is a bail, and the
     // double keeps the same 60° slack at its own boundary (660 − pad).
-    ok('#3941 slice 43 the margin rides the turns — landing a demanded double at 500° eats it (BAILED, all-or-nothing like the single), while 680° rides clean on the same 60° slack and banks Double Flip',
+    ok('#3941 slice 43 the margin rides the turns — landing a demanded double at 500° eats it (BAILED, all-or-nothing like the single), while 680° rides clean on the same 60° slack and banks its Double Kickflip (the stamp flipDir:1 names it, slice 119)',
         (() => {
             const short = landDouble(500)
             const clean = landDouble(680)
             return short.tumbled && !short.ev.includes('trick:Double')
-                && !clean.tumbled && clean.ev.includes('trick:Double Flip:')
+                && !clean.tumbled && clean.ev.includes('trick:Double Kickflip:')
         })())
 
     // the state tell (read = commit for HUD/sensors): live turn count, additive.
@@ -6543,9 +6543,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut45 = MUT === 'noflipearn'
-        ? cabRaw45.replace("else if (e.startsWith('trick:Flip:')) markBeat('flip')", "else if (e.startsWith('trick:Flip:')) void 0")
+        ? cabRaw45.replace("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')", "else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) void 0")
         : MUT === 'nodflipearn'
-            ? cabRaw45.replace("else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')", "else if (e.startsWith('trick:Double Flip:')) void 0")
+            ? cabRaw45.replace("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')", "else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) void 0")
             : cabRaw45
 
     // one popped air at a chosen pop, riding a pad script; drains events and
@@ -6620,17 +6620,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return true
         })())
 
-    ok('#3941 slice 45 the ask pays what it names — press-and-release at the LAST lit tick of the single ask at every pop height (4.14…6.5) and the air banks a Flip clean; hold from the kick at every pop where the double ask ever lights and the air banks Double Flip clean — the chip never names a commit the landing refuses',
+    ok('#3941 slice 45 the ask pays what it names — press-and-release at the LAST lit tick of the single ask at every pop height (4.14…6.5) and the air banks its Kickflip clean; hold from the kick at every pop where the double ask ever lights and the air banks Double Kickflip clean — the chip never names a commit the landing refuses (names per slice 119; points unchanged)',
         [4.14, 4.6, 5.0, 5.5, 6.0, 6.5].every((vy) => {
             const probe = airRun(vy, () => ({}))
             const lastAsk = probe.wires.map((w) => w.ask).lastIndexOf(true)
             if (lastAsk < 0) return false
             const r = airRun(vy, (k) => ({ b: k === lastAsk + 2 }))   // wires[0] is air tick 1; press at the last lit view + its step
-            return /trick:Flip:\d/.test(r.ev) && !/Double/.test(r.ev) && r.phase === 'play'
+            return /trick:Kickflip:\d/.test(r.ev) && !/Double/.test(r.ev) && r.phase === 'play'
         })
         && [5.0, 5.5, 6.0, 6.5].every((vy) => {
             const r = airRun(vy, holdPad)
-            return r.wires.some((w) => w.dask) && /trick:Double Flip:\d/.test(r.ev) && r.phase === 'play'
+            return r.wires.some((w) => w.dask) && /trick:Double Kickflip:\d/.test(r.ev) && r.phase === 'play'
         }))
 
     ok('#3941 slice 45 the short air never PROMISES a double — at bare-pop heights (4.14, 4.5) dflipAsk stays dark across the WHOLE air while the single ask still lights. The held bare pop is the border case slice 43 made dangerous (committing blind can complete on downhill luck or eat it mid-second-turn) — that is exactly the commit the chip refuses to bless: dark ask, no extend announced from a promise, the ask NEVER over',
@@ -6641,16 +6641,16 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && (h.phase === 'play' || h.phase === 'tumble')
         }))
 
-    ok('#3941 slice 45 release kills the ask on the wire — let B up mid-first-turn and dflipAsk goes dark from the next tick to the ground even if the board is re-pressed (slice-43 kill law, taught in real time: the chip dying is the release lesson); the air still catches clean and banks its Flip',
+    ok('#3941 slice 45 release kills the ask on the wire — let B up mid-first-turn and dflipAsk goes dark from the next tick to the ground even if the board is re-pressed (slice-43 kill law, taught in real time: the chip dying is the release lesson); the air still catches clean and banks its Kickflip',
         (() => {
             const r = airRun(5.5, (k) => ({ b: k === 2 || k === 3 || (k >= 20 && k <= 40) }))
             const darks = r.wires.map((w) => w.dask)
             const relI = 3   // index of the last wire view that could read the hold
             return darks.some(Boolean) && darks.slice(relI + 1).every((d) => d === false)
-                && !/Double/.test(r.ev) && /trick:Flip:\d/.test(r.ev) && r.phase === 'play'
+                && !/Double/.test(r.ev) && /trick:Kickflip:\d/.test(r.ev) && r.phase === 'play'
         })())
 
-    ok('#3941 slice 45 earned-quiet at the BANK, not the press — eatBeat(flip/dflip) shuts the gates, the store codec carries both keys additively (old stores stay honest stores), and the cabinet retires the beats on the PAID events trick:Flip: / trick:Double Flip: — never on the flip press or flip:extend',
+    ok('#3941 slice 45 earned-quiet at the BANK, not the press — eatBeat(flip/dflip) shuts the gates, the store codec carries both keys additively (old stores stay honest stores), and the cabinet retires the beats on the PAID named-flick events (slice 119: Kickflip/Heelflip and their doubles, legacy strings still accepted so no held chip strands) — never on the flip press or flip:extend',
         (() => {
             const f = C45.eatBeat({ started: 1 }, 'flip')
             const g = C45.eatBeat(f, 'dflip')
@@ -6661,9 +6661,58 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).dflip === 1
                 && JSON.stringify(C45.validFlags({ v: 1, flip: 'x', dflip: 'y' })) === '{}'
                 && JSON.stringify(C45.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
-                && cabMut45.includes("else if (e.startsWith('trick:Flip:')) markBeat('flip')")
-                && cabMut45.includes("else if (e.startsWith('trick:Double Flip:')) markBeat('dflip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')")
                 && !cabMut45.includes("e === 'flip') markBeat") && !cabMut45.includes("e === 'flip:extend') markBeat")
+        })())
+}
+
+// ── THE FLICK GETS ITS NAME (#3941 slice 119) — Kickflip/Heelflip, never generic FLIP ──
+{
+    // THPS (PS1, 1999) never lands a generic FLIP — the board spinning one
+    // way is a Kickflip, the other a Heelflip, and the game says so. The sim
+    // stamps the sign at the commit edge (at.flipDir = speed > 5 ? 1 : -1)
+    // and slice 119 routes that stamp through flipName at BOTH pay chokes —
+    // land() and tryLatch() (the slice-26/43 pins above re-grounded on the
+    // named events prove the two chokes carry dir; the intoLatch regex only
+    // accepts the named families, so a choke that drops dir dies red there).
+    // NAMING, NOT PRICING: the name moves no point (flipPts stays 80 × n and
+    // the witness/searched demo pins hold byte-exact). What the rename does
+    // change is chain variety: the mult counts unique NAMES, so a line that
+    // lands a Kickflip AND a Heelflip stands two deep where the generic name
+    // stood one — the original's counter counts them as distinct tricks too
+    // (the more-faithful side of the rename; honest, documented here).
+    ok('#3941 slice 119 the name table — dir > 0 names Kickflip, dir < 0 Heelflip, n ≥ 2 prefixes Double, and a dir that is not finite or zero pays the legacy name byte-exactly (pose rigs, old fakes — slice 118\'s guard shape)',
+        flipName(1, 1) === 'Kickflip' && flipName(1, -1) === 'Heelflip'
+        && flipName(2, 1) === 'Double Kickflip' && flipName(2, -1) === 'Double Heelflip'
+        && flipName(1, 0) === 'Flip' && flipName(2, 0) === 'Double Flip'
+        && flipName(1, undefined) === 'Flip' && flipName(2, NaN) === 'Double Flip')
+
+    ok('#3941 slice 119 naming, not pricing — both names price off flipPts exactly as the generic Flip did (80 × n); the pinned demo scores above are the byte proof',
+        flipPts(1) === TRICK_PTS.Flip && flipPts(2) === TRICK_PTS.Flip * 2 && TRICK_PTS.Flip === 80)
+
+    // Both names are REACHABLE on the board: the stamp is live speed at the
+    // commit, so the same driven pop pays Kickflip fast and Heelflip slow.
+    // (Every drive above runs speed 6 — they prove the kick; this proves the
+    // heel and the sign split, clean landings both sides.)
+    ok('#3941 slice 119 the sign reaches BOTH names on the board — one driven pop banks trick:Kickflip fast (speed 6) and trick:Heelflip slow (speed 4), clean landings, only one name each',
+        (() => {
+            const flick = (spd) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                s.x = 6; s.z = -31.5; s.y = parkHeight(6, -31.5); s.heading = 0; s.speed = spd
+                const tk = (p) => { step(s, p); return s.events.splice(0) }
+                tk({ a: true }); s.vy = 5.5
+                let k = 0; const ev = []
+                while (k++ < 240) {
+                    const wasAir = s.air
+                    ev.push(...tk({ b: k === 2 }))
+                    if (wasAir && !s.air) break
+                }
+                return { ev: ev.join(' '), phase: s.phase }
+            }
+            const fast = flick(6), slow = flick(4)
+            return /trick:Kickflip:\d+/.test(fast.ev) && !/Heelflip/.test(fast.ev) && fast.phase === 'play'
+                && /trick:Heelflip:\d+/.test(slow.ev) && !/Kickflip/.test(slow.ev) && slow.phase === 'play'
         })())
 }
 

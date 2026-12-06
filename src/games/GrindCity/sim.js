@@ -259,7 +259,7 @@ export const FLIP_MAX_TURNS = 2
 // THPS (PS1, 1999) never lands a generic FLIP — the board spinning one way is
 // a Kickflip, the other a Heelflip, and the game prints it. The sim already
 // carries the sign (at.flipDir set at the commit edge, speed > 5 flicks the
-// fast-board way; slice 118's wreck mirror reads the same stamp) and the art
+// fast-board way; slice 118's bail-flight mirror reads the same stamp) and the
 // already mirrors flipRot across it — only the NAME was generic. dir > 0 is
 // named Kickflip, dir < 0 Heelflip, n ≥ 2 doubles the word. A dir that is not
 // finite (pose rigs, old test fakes — slice 118's guard shape) pays the legacy
