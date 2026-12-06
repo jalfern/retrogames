@@ -788,6 +788,15 @@ export const GAMES = [
         path: '/centipede',
         tapStart: true,
         pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #5163 — the canvas paints its own CENTIPEDE/SCORE marquee strip at the
+        // top (y<32) and the lives dots + zapper band at the bottom (y≈height-12),
+        // exactly where the fixed corner pills and the JALFERN.COM footer land:
+        // at cabinet scale the ARCADE/FEEDBACK pills sit on the marquee text and
+        // the footer paints over the zapper band. The game owns both bands the
+        // way Galaga (#4940) and PrinceOfPersia (#4875) do; the shell recedes
+        // the pills to ghosts and opts out of the footer on this route.
+        footer: 'none',
+        topHud: true,
         builtBy: 'claude',
         added: '2026-02-26',
         component: CentipedeGame,
