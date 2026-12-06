@@ -43,7 +43,7 @@ export const WP = [
 // B is free for a true rising edge on the first airborne tick; cool swallows
 // the landing manual. The showcase banks the heel flick it shows (slice 119).
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0 }
 }
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
@@ -129,6 +129,35 @@ export const WP_RIM = WP.slice(0, 4).concat([
     { x: -2, z: 12, r: 5.0 },        // cruise tail
 ])
 
+// #3941 slice 126 — the SPIN route: the attract's answer to slice 37's
+// hold-to-spin hint ("HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s"), which
+// no bot had ever performed (slice 3's recorded zero — their steer always
+// pointed at the next waypoint, never down one spin). The detour slots IN the
+// classic line, not after it: the win can fire the moment the last letter
+// banks, so anything the demo owes the visitor must happen BEFORE the letters
+// finish. Legs 0–3 mirror WP (drop-in → gap → letter A); leg 4 swings west
+// across the north landing onto the quarterpipe's east-end nose — the band's
+// 2 m fade from plaza to wall top (grade ~1.3 westbound at z ≈ 11) — and the
+// sim's own WALL PLANT converts the slam into a vy the air can spend. Steer
+// held RIGHT from the press through the first half-turn extends the ask
+// 180→360 at the boundary (slice 37's law, not a new one); release at tick
+// 55 — before the second boundary — freezes Spin 360, and the board lands the
+// word whole on the wall's shoulder. Legs 6–11 are the classic pipe run, so
+// T and E bank exactly where v0 banks them and the win rides the same drain;
+// if the slam stalls short (no plant, crawl speed) the line abandons the spin
+// and resumes honest — RIM's self-correcting doctrine, never a stuck bot.
+// v0–v7 never read this table: the pins and every prior law hold.
+export const WP_SPIN = WP.slice(0, 4).concat([
+    { x: -4, z: 13.0, r: 1.6 },    // north landing — line up east of the QP nose at full height
+    { x: -11, z: 13.0, r: 1.6 },   // the slam — westbound into the QP end-wall (plant fires here)
+    { x: -25, z: 4.0, r: 3.5 },    // resume — pipe mouth (WP leg 4)
+    { x: -44, z: 0.0, r: 2.4 },    // far coping (WP leg 5)
+    { x: -25, z: -2.0, r: 3.0 },   // exit east (WP leg 6)
+    { x: -9, z: -2.0, r: 1.9 },    // diagonal rail leg (WP leg 7)
+    { x: -2, z: 12, r: 5.0 },      // cruise tail
+    { x: -2, z: 16, r: 7.0 },      // coast
+])
+
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
 /** pad for one tick given the sim's JSON state */
@@ -182,7 +211,8 @@ function botInner(st, bot) {
         if (bot.seq === 1) pad.a = true
         if (bot.seq >= 14 && bot.seq < 28) pad.a = true
         if (bot.seq >= 34) { bot.seq = -1; bot.cool = 40 }
-    } else if (((bot.v !== 6 && bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)) && st.speed > 4 && !st.air) {
+    } else if (((bot.v !== 6 && bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)
+        || (bot.v === 8 && bot.i === 7 && st.x <= -41.5)) && st.speed > 4 && !st.air) {
         bot.seq = 0
     }
 
@@ -281,10 +311,13 @@ function botInner(st, bot) {
         return pad
     }
     if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
+    // #3941 slice 126 — the SPIN line's pipe-exit advance (its exit leg sits
+    // at index 8; the generic gate above is WP-shaped and never sees it)
+    if (bot.v === 8 && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
-    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : WP).length) {
-        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : WP)[bot.i]
+    if (bot.i < (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 ? WP_SPIN : WP).length) {
+        const w = (bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 ? WP_SPIN : WP)[bot.i]
         if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
         const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
@@ -328,6 +361,35 @@ function botInner(st, bot) {
         if (bot.hFired && st.air && !bot.hFlip && !bot.bWas && st.speed <= 5) {
             bot.hFlip = true; pad.b = true   // the commit edge: mid-air, slow, single press
         }
+    }
+
+    // #3941 slice 126 — the SPIN loop (#3941): slam K2's steep south face
+    // northbound (WP_SPIN leg 8) and the sim's WALL PLANT converts the climb
+    // into a vy the air can spend. Steer is held RIGHT from the press through
+    // the first half-turn (slice 37's hold law extends the ask 180→360 at the
+    // boundary) and released at tick 55 — before the second boundary — so the
+    // target freezes at Spin 360 and the board lands the word whole
+    // (|rot| 360 ≥ 360−35−pad), shouted SPIN 360! by the slice-122 cabinet.
+    // Gate mirrors the sim's own plant law (slope ≥ 0.70) so the press is
+    // never a promise the wall won't keep; speed ≥ 4.5 buys the hang.
+    // cool=90 at the press covers the landing (slice-119 precedent) — the
+    // catch must not arm a manual into the tail of the spin.
+    if (bot.v === 8) {
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
+            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.pF = true; bot.pT = 56; bot.cool = 90
+            pad.a = true
+            pad.right = true; pad.left = false   // steer AT the takeoff tick — the plant
+            // captures spin from the press-in steer, so the ask starts with the pop
+        } else if (bot.pT > 0) {
+            bot.pT--
+            if (bot.pT > 0 && st.air) { pad.right = true; pad.left = false }
+        }
+        // stalled short of the plant: the slam is the line's only detour — if
+        // the wall was never caught at driving speed, abandon the spin and
+        // resume the classic run (RIM doctrine: never a stuck bot, never a
+        // promised word that was not banked).
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
     }
     return pad
 }
