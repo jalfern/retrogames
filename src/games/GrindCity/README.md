@@ -7199,8 +7199,45 @@ them on the msg toast. Game code (cabinet) only, zero sim change.
   drive SAMPLES the callout through each leg instead of waiting on it after.
 - **Honest gaps left**: Crooked and Stall get their Node laws but no browser leg
   (Crooked needs the fakie coping line, Stall a crouch+A at the lip — both proven on
-  the wire in grindcheck, unproven on the page); and the attract bot still pays no
+  the wire in grindcheck, unproven on the page). ~~and the attract bot still pays no
   rail words at all — its loops ride flats and shout their flips (KICKFLIP!/DOUBLE
   KICKFLIP!), and an ~80 s drive watch counted ZERO grind ticks, so the teaching
   attract shows what the bot actually pays and it does not yet ride rails
-  (slice 122's waypoint-steer gap, unchanged and re-confirmed the honest way).
+  (slice 122's waypoint-steer gap, unchanged and re-confirmed the honest way)~~
+  **Closed by slice 124:** the fresh plaza opens its loop rotation on RAIL, so the
+  first minute of an untouched visit rides the rail and shouts BOARDSLIDE!/FEEBLE!
+  (`grindattractrail` proves it with no keys at all).
+
+## The plaza opens on a rail (#3941 slice 124): the demo leads with the money shot
+
+THPS (PS1, 1999) attract modes open on the genre's money shot — the board snapping
+onto a rail and its name printing — within seconds, every loop. Slice 123 gave the
+rails their voices, yet #5112's honesty note recorded the fresh plaza counting ZERO
+grind ticks in ~80 s: the RAIL loop sat at loop 5 of the eight-loop rotation, ~8
+minutes behind a visitor. The fix is one decision at the rotation's ORIGIN —
+`style0` defaults to 4 (RAIL) instead of 0. WP_RAIL is the classic line PLUS the
+catch: legs 0–6 are WP's own waypoints (drop-in speed, trench gap, K off the lip,
+letter A, the pipe run), then the seed-invariant latch (#4080 slice 15 — g0 1048,
+135 grind ticks across seeds 3/5/7/11/42), the feeble hold, letter E, the win. So
+the visitor keeps every beat the classic demo ever showed and gains a paid, SHOUTED
+rail — BOARDSLIDE! at the latch, FEEBLE! on the release — inside the first minute.
+CLASSIC still rides every cycle (loop 5 now); the #3233 rotation arithmetic is
+byte-identical (its law and `variety` mutant hold); `?style=n` still origins the
+ladder, so every existing drive is untouched; v0–v7 lines: zero change — the
+witness score rides on byte-exact (19530, pinned by slice 124's honesty twin).
+
+A re-origin split one old identity: `attractV + 1` used to equal the visitor's loop
+number only because the origin was v0. The corner chip now counts LOOPS with its own
+counter (`attractLoop`, 1→8, reset with the plaza), and `STYLE_NAMES[attractV]`
+names the rider — loop 1 reads `LOOP 1/8 · RAIL`, not `LOOP 5/8`.
+
+Harness: `npm run grindcheck` +3 laws (cabinet origin extracted from source +
+byte-identical rotation + loop-counter wiring + full-cycle visit; the cabinet-picked
+origin driven seed-invariantly — grind ≥ 120 t, latch word 50-50/Boardslide, Feeble
+commit, both words passing the cabinet's OWN extracted shout regex, word closes, win,
+zero bails; CLASSIC honesty twin: v0 rides grind-free at the pinned witness score).
+Named mutant `railfirst` (origin → 0) dies red on exactly the two slice-124 cabinet
+laws; the honesty twin stays green under it. Browser `grindattractrail` 4/4 with NO
+keys pressed at all: fresh plaza chip `LOOP 1/8 · RAIL`, grind ticks observed,
+BOARDSLIDE! and FEEBLE! sampled through the ride, next loop rides SPOT (rotation
+turns), zero page errors.

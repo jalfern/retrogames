@@ -867,7 +867,19 @@ const GrindCityGame = () => {
         const STYLE_NAMES = ['CLASSIC', 'FLIP', 'GRAB', 'THINKING', 'RAIL', 'SPOT', 'RIM', 'HEEL']
         const makeAttractBot = (v) => (v === 3 ? makeSearchBot() : makeBot(v))
         const styleQ = parseInt(new URLSearchParams(window.location.search).get('style'), 10)
-        const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 0
+        // #3941 slice 124 — THE PLAZA OPENS ON A RAIL: a fresh visit's first loop
+        // rides RAIL (v4), not CLASSIC. THPS attracts lead with the money shot —
+        // the board snapping onto a rail and its name printing — and slice 123 gave
+        // the rails their voices, yet #5112's honesty note recorded a fresh plaza
+        // counting ZERO grind ticks (~80 s): the rail loop sat at loop 5 of the
+        // eight-loop rotation, ~8 min behind a visitor. WP_RAIL is the classic line
+        // PLUS the catch — legs 0–6 are WP's own (drop-in, trench gap, K off the
+        // lip, letter A, the pipe run), then the seed-invariant latch, the feeble
+        // hold, BOARDSLIDE! and FEEBLE! on the shout, letter E, the win. Opening
+        // on it loses nothing the classic demo showed and buys the rail + its words
+        // inside the first minute. CLASSIC still rides every cycle (loop 5); the
+        // rotation arithmetic below is untouched; ?style=n still origins the ladder.
+        const style0 = Number.isInteger(styleQ) && styleQ >= 0 && styleQ < STYLE_N ? styleQ : 4
         // #4080 item 6 — DEV capture knob (?windx=2..10): slows only the
         // presentation wind-in so the pixel sensor can see it on a slow box.
         // Absent/default = 1 = shipped timing; prod never reads it.
@@ -878,7 +890,12 @@ const GrindCityGame = () => {
             setPosePop(new URLSearchParams(window.location.search).get('windpop'))
         }
         let bot = makeAttractBot(style0)
-        let attractV = style0           // style rotation (#3233 item 4): classic → flip → grab → think
+        let attractV = style0           // style rotation (#3233 item 4): every loop a different rider; slice 124 origins the ladder on RAIL
+        // #3941 slice 124 — the chip counts LOOPS, not style ids: with the origin
+        // re-based to RAIL (v4) the two diverged (the first loop is style 5 by id
+        // but loop 1 by experience). The corner tells the visitor the truth about
+        // where they are in the cycle; STYLE_NAMES[attractV] still names the rider.
+        let attractLoop = 1
         let attractMode = true
         let tickEvents = []
         let pumpCd = 0
@@ -1156,6 +1173,7 @@ const GrindCityGame = () => {
             sim.phase = 'play'
             armTour(sim.seed)   // #3941 slice 72: every return to the plaza re-flies the park
             attractV = (attractV + 1) % STYLE_N   // each idle loop rides a different style
+            attractLoop = (attractLoop % STYLE_N) + 1   // slice 124: the chip counts the visitor's loops
             bot = makeAttractBot(attractV)
             loopSeen = {}; loopSealT = 0   // slice 25: every loop gets a fresh seal card
             stylePrevCommit = 0; styleFlashT = 0
@@ -3163,8 +3181,8 @@ const GrindCityGame = () => {
                 } else {
                     const lit = styleFlashT > 0
                     hud.styleChip.current.textContent = lit
-                        ? `LOOP ${attractV + 1}/${STYLE_N} · \u2713 COMMIT`
-                        : `LOOP ${attractV + 1}/${STYLE_N} · ${STYLE_NAMES[attractV]}`
+                        ? `LOOP ${attractLoop}/${STYLE_N} · \u2713 COMMIT`
+                        : `LOOP ${attractLoop}/${STYLE_N} · ${STYLE_NAMES[attractV]}`
                     hud.styleChip.current.className = `absolute left-3 bottom-3 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${
                         bot.thinks
                             ? lit ? 'border-[#7dffb0] bg-[#7dffb0]/20 text-[#7dffb0]' : 'border-[#7dffb0]/40 text-[#7dffb0]/90 animate-pulse'
@@ -3603,7 +3621,7 @@ const GrindCityGame = () => {
                     setDemoV({ seen: {}, done: false, sealed: 0 })
                     setCoachCard(false)   // the harness drops in on the deck, not the card
                     lastRace = null
-                    visSquash = 0; attractV = style0
+                    visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
                     sim.phase = 'play'
