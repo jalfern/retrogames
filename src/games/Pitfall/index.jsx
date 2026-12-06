@@ -129,6 +129,7 @@ const PitfallGame = () => {
             onGround: true,
             onLadder: false,
             vine: null,
+            climbRiser: null, // #4995 — the cave riser Harry is climbing (terrain, not an object)
             rideOn: null, // the croc Harry is riding across the river (#4915)
             sinkT: 0, // #4943 — ticks spent sinking in deep water (>= DEEP_WIDTH)
             paddleT: 0, // #4927 — paddle-off strokes right after hopping a mount
@@ -751,8 +752,57 @@ const PitfallGame = () => {
             return { left, right, width, deep, crocs }
         }
 
+        // #4995 — cave shelves: one-way rock ledges cut into the cave at two
+        // tiers, 60px and 40px above the cave floor. Both tiers sit above the
+        // scorpion kill line (which needs y >= 540), so a shelf is always a
+        // safe perch. Deterministic per screen — the same hash family as
+        // crocLayout — so the same room always carries the same shelves.
+        // Screen 0 keeps its own laws (#4930), and croc rooms stay floor-flat:
+        // the river's fall zone owns the mid-screen there, and a shelf over
+        // water would hand the swim law a player standing on rock.
+        const CAVE_LEDGE_TIERS = [UNDERGROUND_Y - 60, UNDERGROUND_Y - 40] // 490 / 510
+        // Non-wall rooms: hand-built layouts, every span clear of the screen
+        // edges and of each other. Wall rooms compute theirs from the wall
+        // side so no shelf ever spans the wall band, a fall hole or the ladder.
+        const CAVE_LEDGE_LAYOUTS = [
+            [{ x: 80, w: 130, tier: 0 }],
+            [{ x: 590, w: 130, tier: 1 }],
+            [{ x: 100, w: 110, tier: 1 }, { x: 560, w: 120, tier: 0 }],
+            [{ x: 200, w: 150, tier: 0 }],
+            [{ x: 520, w: 160, tier: 0 }, { x: 120, w: 100, tier: 1 }],
+            [{ x: 60, w: 120, tier: 0 }, { x: 620, w: 110, tier: 1 }],
+        ]
+        const caveLedges = (index) => {
+            if (index === 0) return [] // the Alligator Cavern keeps its own laws (#4930)
+            const roomByte = getRoomByte(index)
+            const sceneBits = (roomByte >> 3) & 0x07
+            if (sceneBits === 4) return [] // croc rooms: the river's fall zone owns the mid-screen
+            const h = (Math.imul(index + 1, 2654435761) >>> 0)
+            const ledges = []
+            const push = (x, w, tier, riser) => ledges.push({ x, w, y: CAVE_LEDGE_TIERS[tier], tier, riser })
+            if (sceneBits === 0 || sceneBits === 1) {
+                // Wall rooms. The single hole (300–500) leaves the mid-screen
+                // free; the triple holes (180–300 / 340–460 / 500–620) push
+                // the shelves to the edges, outside every fall zone — the ±12
+                // landing reach included, so a falling player always reaches
+                // the cave floor and a shelf-standing player is never over a
+                // hole (which would re-trigger the fall and its toll).
+                const leftWall = (roomByte & 0x80) === 0
+                const west = sceneBits === 0 ? [100, 250] : [40, 160]
+                const east = sceneBits === 0 ? [560, 700] : [640, 760]
+                push(west[0], west[1] - west[0], h & 1, (h >> 2) & 1 ? 'e' : 'w')
+                if (h & 2) push(east[0], east[1] - east[0], (h >> 1) & 1, (h >> 3) & 1 ? 'e' : 'w')
+            } else {
+                const layout = CAVE_LEDGE_LAYOUTS[h % CAVE_LEDGE_LAYOUTS.length]
+                layout.forEach((l, i) => push(l.x, l.w, l.tier, ((h >> (4 + i)) & 1) ? 'e' : 'w'))
+            }
+            ledges.sort((a, b) => a.y - b.y)
+            return ledges
+        }
+
         // ENTITIES (Active per screen)
         let activeObjects = []
+        let caveLedgesArr = [] // #4995 — this screen's cave shelves (empty on screen 0 and croc rooms)
 
         const loadScreen = (index) => {
             // Wrap around 255-screen LFSR cycle
@@ -915,6 +965,8 @@ const PitfallGame = () => {
                 }))
             }
 
+            caveLedgesArr = caveLedges(index) // #4995 — the new screen's shelves
+            player.climbRiser = null // #4995 — a riser never carries across screens
             activeObjects = objects
         }
 
@@ -1025,6 +1077,7 @@ const PitfallGame = () => {
             player.state = 'idle'
             player.vine = null
             player.rideOn = null
+            player.climbRiser = null // #4995 — a fresh run never starts on a riser
             player.sinkT = 0 // #4943 — new run, dry feet
             loadScreen(startScreen)
             Object.keys(keys).forEach(k => keys[k] = false)
@@ -1421,6 +1474,7 @@ const PitfallGame = () => {
             }
 
             // Apply Velocity
+            const prevY = player.y // #4995 — the shelf-crossing test needs the pre-move line
             player.x += player.vx
             player.y += player.vy
 
@@ -1502,12 +1556,50 @@ const PitfallGame = () => {
                     killPlayer(100)
                 } else {
                     // Normal surface ground
-                    if (player.y > GROUND_Y && player.y < UNDERGROUND_Y - 10 && player.vy >= 0) {
+                    // #4995 — a player standing on a cave shelf (490/510) sits
+                    // inside this landing band; the cave layer must not teleport
+                    // them to the surface. Swimmers and riders keep the old
+                    // pop-to-bank law (the surface river's swim line, 476, is
+                    // inside the band by design) — hence the state exclusions.
+                    const inCaveLayer = currentScreen !== 0 && player.y > GROUND_Y + 20 &&
+                        player.y < UNDERGROUND_Y && player.state !== 'swim' && player.state !== 'ride'
+                    if (player.y > GROUND_Y && player.y < UNDERGROUND_Y - 10 && player.vy >= 0 && !inCaveLayer) {
                         player.y = GROUND_Y; player.vy = 0; player.onGround = true
                         // #4985 — a spin-out lands on its face; everything
                         // else lands into run or idle as before.
                         if (player.state === 'spin') spinLand()
                         else player.state = player.vx !== 0 ? 'run' : 'idle'
+                    }
+
+                    // #4995 — cave shelves: one-way rock ledges. Only outside
+                    // hole zones (this branch), and only a crossing counts —
+                    // prevY above the shelf line, y at or below it — so walking
+                    // under a shelf is never blocked and standing on one never
+                    // re-triggers. Sorted y-ascending: the highest shelf crossed
+                    // wins, then break.
+                    if (player.vy >= 0 && player.y > GROUND_Y + 20 && currentScreen !== 0) {
+                        for (const l of caveLedgesArr) {
+                            if (l.y > player.y) break
+                            if (prevY < l.y && player.y >= l.y &&
+                                player.x > l.x - 12 && player.x < l.x + l.w + 12) {
+                                player.y = l.y; player.vy = 0; player.onGround = true
+                                player.isFalling = false
+                                if (player.state === 'spin') spinLand()
+                                else player.state = player.vx !== 0 ? 'run' : 'idle'
+                                break
+                            }
+                        }
+                    }
+
+                    // #4995 — shelf support: standing on a shelf, the rock must
+                    // still be under your feet. Step past the edge and gravity
+                    // takes the fall down to the cave floor. The 548 ceiling
+                    // keeps cave-floor standers (550) out of the test.
+                    if (player.onGround && player.y > 470 && player.y < 548 && currentScreen !== 0) {
+                        const supported = caveLedgesArr.some(l =>
+                            Math.abs(player.y - l.y) < 3 &&
+                            player.x > l.x - 12 && player.x < l.x + l.w + 12)
+                        if (!supported) { player.onGround = false; player.vy = 0 }
                     }
                 }
 
@@ -1774,6 +1866,80 @@ const PitfallGame = () => {
                     }
                 }
             })
+
+            // #4995 — CAVE RISERS: the quick-climb columns cut into the shelf
+            // ends. Terrain, not objects — Up from the cave floor grabs a foot,
+            // Down from a shelf drops one, Left/Right steps off into a fall.
+            // The climb is 2px/tick with x locked, and state='climb' keeps the
+            // gravity and collision blocks gated exactly like the ladders do.
+            if (player.climbRiser) {
+                const r = player.climbRiser
+                if (keys.ArrowLeft || keys.ArrowRight) {
+                    // Step off: the riser lets go, gravity does the rest
+                    player.climbRiser = null
+                    player.onGround = false
+                    player.state = 'jump'
+                    player.vx = 0; player.vy = 0
+                } else if (keys.ArrowUp && player.y > r.topY) {
+                    player.x = r.x
+                    player.y -= 2
+                    if (player.y <= r.topY) {
+                        // Reached the shelf top — stand up on the rock
+                        player.y = r.topY
+                        player.climbRiser = null
+                        player.onGround = true
+                        player.state = 'idle'
+                    }
+                } else if (keys.ArrowDown && player.y < r.botY) {
+                    player.x = r.x
+                    player.y += 2
+                    if (player.y >= r.botY) {
+                        player.y = r.botY
+                        player.climbRiser = null
+                        player.onGround = true
+                        player.state = 'idle'
+                    }
+                }
+            } else if (currentScreen !== 0 && player.onGround && !player.onLadder &&
+                player.state !== 'climb' && player.state !== 'swim' && player.state !== 'ride' &&
+                player.state !== 'spin' && player.state !== 'stun' && player.state !== 'dead') {
+                if (keys.ArrowUp && player.y >= UNDERGROUND_Y - 4) {
+                    // Up from the cave floor: grab a riser's foot
+                    for (const l of caveLedgesArr) {
+                        const rx = l.riser === 'w' ? l.x : l.x + l.w
+                        if (Math.abs(player.x - rx) < 15) {
+                            player.climbRiser = { x: rx, topY: l.y, botY: UNDERGROUND_Y, dir: l.riser }
+                            player.state = 'climb'
+                            player.onGround = false
+                            player.vx = 0; player.vy = 0
+                            player.x = rx
+                            break
+                        }
+                    }
+                } else if (keys.ArrowDown) {
+                    // Down from a shelf: drop the riser at your feet
+                    for (const l of caveLedgesArr) {
+                        if (Math.abs(player.y - l.y) < 4) {
+                            const rx = l.riser === 'w' ? l.x : l.x + l.w
+                            if (Math.abs(player.x - rx) < 15) {
+                                player.climbRiser = { x: rx, topY: l.y, botY: UNDERGROUND_Y, dir: l.riser }
+                                player.state = 'climb'
+                                player.onGround = false
+                                player.vx = 0; player.vy = 0
+                                player.x = rx
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+
+            // #4995 hygiene: a climb with neither ladder nor riser is orphaned —
+            // drop back to idle rather than freeze (every loadScreen path clears
+            // the riser, so this can only ever catch a stale state).
+            if (player.state === 'climb' && !player.onLadder && !player.climbRiser) {
+                player.state = 'idle'
+            }
 
             // Swinging State
             if (player.state === 'swing' && player.vine) {
@@ -2065,6 +2231,31 @@ const PitfallGame = () => {
                     const wy = 478 + wi * 12
                     ctx.fillRect(wallX - 18, wy, 36, 5)
                 }
+            }
+
+            // #4995 — cave shelves and risers: one-way rock ledges with a
+            // climbable end column. Terrain in the cut-away, drawn like the
+            // wall's rock: pale slab, lit top edge, dark underside, rung
+            // shadows down the riser, a cap where the climb ends.
+            for (const l of caveLedgesArr) {
+                const rx = l.riser === 'w' ? l.x : l.x + l.w
+                // riser column — cave floor to shelf top
+                ctx.fillStyle = '#646410'
+                ctx.fillRect(rx - 5, l.y, 10, UNDERGROUND_Y - l.y)
+                ctx.fillStyle = '#404040'
+                for (let ry = l.y + 6; ry < UNDERGROUND_Y - 2; ry += 8) {
+                    ctx.fillRect(rx - 4, ry, 8, 2) // rung shadows
+                }
+                // slab
+                ctx.fillStyle = '#808080'
+                ctx.fillRect(l.x - 4, l.y, l.w + 8, 6)
+                ctx.fillStyle = '#A0A0A0'
+                ctx.fillRect(l.x - 4, l.y, l.w + 8, 2) // top light
+                ctx.fillStyle = '#404040'
+                ctx.fillRect(l.x - 4, l.y + 6, l.w + 8, 2) // underside shadow
+                // riser cap — the perch the climb ends on
+                ctx.fillStyle = '#909090'
+                ctx.fillRect(rx - 6, l.y - 2, 12, 4)
             }
 
             // #4930 — the Alligator Cavern under screen 0, in cross-section:
@@ -2738,6 +2929,10 @@ const PitfallGame = () => {
             sinkT: player.sinkT, // #4943 — the deep's count, so gates can watch the sink
             cavern: caverMode(),
             route: escaped ? escapeRoute : null,
+            // #4995 — this screen's cave shelves, and the riser Harry is on, so
+            // gates can audit the geometry law and the climb without walking.
+            ledges: caveLedgesArr.map(l => ({ x: l.x, w: l.w, y: l.y, tier: l.tier, riser: l.riser })),
+            riser: player.climbRiser ? { x: player.climbRiser.x, topY: player.climbRiser.topY, botY: player.climbRiser.botY } : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0].join('|')),
@@ -2817,6 +3012,7 @@ const PitfallGame = () => {
                     player.vx = 0; player.vy = 0
                     player.onGround = true; player.state = 'idle'
                     player.onLadder = false
+                    player.climbRiser = null // #4995 — a warp never leaves Harry mid-climb
                     return { x: player.x, y: player.y }
                 },
                 // DEV-only: pin a croc's phase for the river gates (#4915) — the

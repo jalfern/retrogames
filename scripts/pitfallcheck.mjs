@@ -1084,6 +1084,114 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             && !src.includes("ctx.fillText('QUICK-CLIMB', obj.x + 70, UNDERGROUND_Y - 14)"), 'source')
     }
 
+    { // #4995 — the cave map: deterministic one-way shelves on two scorpion-safe
+      // tiers, a riser at each shelf end, and the climb law that drives them.
+      // Geometry is read off state across the screen shelf; the climb is driven
+      // through the DEV warps; the render/simState/warpTo laws are source pins.
+        const geo = await page.evaluate(() => {
+            const g = window.__game
+            g.reset(0)
+            const read = () => {
+                const out = []
+                for (let n = 0; n <= 15; n++) {
+                    window.__pitfallTest.warpScreen(n)
+                    const s = g.state()
+                    out.push({ n, room: s.room, ledges: s.ledges, again: JSON.stringify(s.ledges) })
+                }
+                return out
+            }
+            const pass1 = read()
+            const pass2 = read() // determinism: the same screens, re-read
+            return { pass1, stable: pass1.every((e, i) => JSON.stringify(e.ledges) === pass2[i].again) }
+        })
+        const screens = geo.pass1
+        const s0 = screens.find(e => e.n === 0)
+        r.check('#4995 screen 0 keeps its own laws — no shelves over the Alligator Cavern',
+            s0.ledges.length === 0, JSON.stringify(s0.ledges))
+        const crocRooms = screens.filter(e => e.room === 'croc_pit')
+        r.check('#4995 croc rooms carry no shelves — the river fall zone stays water',
+            crocRooms.every(e => e.ledges.length === 0),
+            JSON.stringify(crocRooms.map(e => [e.n, e.ledges.length])))
+        const shelfRooms = screens.filter(e => e.n !== 0 && e.room !== 'croc_pit')
+        r.check('#4995 every other screen carries shelves, deterministically',
+            geo.stable && shelfRooms.length > 0 && shelfRooms.every(e => e.ledges.length > 0),
+            JSON.stringify(shelfRooms.map(e => [e.n, e.ledges.length])))
+        const allLedges = shelfRooms.flatMap(e => e.ledges)
+        r.check('#4995 the tiers are the two scorpion-safe lines (490 / 510)',
+            allLedges.every(l => l.y === 490 || l.y === 510),
+            JSON.stringify([...new Set(allLedges.map(l => l.y))]))
+        const pitRisers = screens.filter(e => e.room === 'pit' && e.n !== 0)
+            .flatMap(e => e.ledges).map(l => (l.riser === 'w' ? l.x : l.x + l.w))
+        r.check('#4995 pit-room risers stay clear of the wall band and the ladder',
+            pitRisers.length > 0 && pitRisers.every(rx =>
+                !(rx > 280 && rx < 320) && !(rx > 480 && rx < 520) && !(rx > 380 && rx < 420)),
+            JSON.stringify(pitRisers))
+        // the riser's foot stands on solid cave floor: pit rooms are the only
+        // screens with holes, and no foot may sit in one (the toll would fire
+        // every tick — #4995's own geometry keeps it clear).
+        const footDrain = await page.evaluate(() => {
+            const g = window.__game
+            let worst = 0
+            for (let n = 1; n <= 15; n++) {
+                window.__pitfallTest.warpScreen(n)
+                const s = g.state()
+                if (s.room !== 'pit' || n === 0) continue
+                for (const l of s.ledges) {
+                    const rx = l.riser === 'w' ? l.x : l.x + l.w
+                    const score0 = g.state().score
+                    window.__pitfallTest.warpTo(rx, 550)
+                    for (let i = 0; i < 10; i++) g.step({})
+                    worst = Math.max(worst, score0 - g.state().score)
+                }
+            }
+            return worst
+        })
+        r.check('#4995 no riser foot stands over a hole — the climb never pays the pit toll',
+            footDrain === 0, `worst drain=${footDrain}`)
+        // the climb law, driven: up from the cave floor to the shelf top, step
+        // off the edge and fall to the floor, then down the riser and back.
+        const climb = await page.evaluate(() => {
+            const g = window.__game
+            let target = null
+            for (let n = 1; n <= 15 && !target; n++) {
+                window.__pitfallTest.warpScreen(n)
+                const s = g.state()
+                if (s.ledges.length > 0) target = { n, l: s.ledges[0] }
+            }
+            if (!target) return { found: false }
+            const l = target.l
+            const rx = l.riser === 'w' ? l.x : l.x + l.w
+            window.__pitfallTest.warpScreen(target.n)
+            window.__pitfallTest.warpTo(rx, 550)
+            let s = g.state()
+            for (let i = 0; i < 60; i++) { g.step({ up: true }); s = g.state(); if (s.pstate === 'idle' && s.y === l.y) break }
+            const up = { y: s.y, pstate: s.pstate, lives: s.lives }
+            for (let i = 0; i < 120 && s.y < 550; i++) { g.step({ right: true }); s = g.state() }
+            const off = { y: s.y, lives: s.lives }
+            window.__pitfallTest.warpTo(rx, l.y)
+            let d = g.state()
+            for (let i = 0; i < 60; i++) { g.step({ down: true }); d = g.state(); if (d.pstate === 'idle' && d.y === 550) break }
+            return { found: true, n: target.n, shelfY: l.y, up, off, down: { y: d.y, pstate: d.pstate, riser: d.riser } }
+        })
+        r.check('#4995 Up from the cave floor climbs the riser to the shelf top',
+            climb.found && climb.up.y === climb.shelfY && climb.up.pstate === 'idle' && climb.up.lives === 3,
+            JSON.stringify(climb))
+        r.check('#4995 stepping past the shelf edge falls to the cave floor',
+            climb.found && climb.off.y === 550 && climb.off.lives === 3, JSON.stringify(climb.off))
+        r.check('#4995 Down from the shelf climbs back to the floor and lets go',
+            climb.found && climb.down.y === 550 && climb.down.pstate === 'idle' && climb.down.riser === null,
+            JSON.stringify(climb.down))
+        const src4995 = readFileSync(GAME_FILE, 'utf8')
+        r.check('#4995 the shelves render as rock: slab, riser column, rung shadows',
+            src4995.includes('ctx.fillRect(rx - 5, l.y, 10, UNDERGROUND_Y - l.y)')
+            && src4995.includes("ctx.fillStyle = '#808080'"), 'source')
+        r.check('#4995 simState exposes the shelves and the live riser',
+            src4995.includes('ledges: caveLedgesArr.map') && src4995.includes('riser: player.climbRiser ?'), 'source')
+        r.check('#4995 a warp never leaves Harry mid-climb',
+            src4995.includes('player.climbRiser = null // #4995 — a warp never leaves Harry mid-climb'), 'source')
+        await page.evaluate(() => window.__game.reset(0))
+    }
+
     await page.evaluate(() => window.__game.reset(0))
     await sleep(100)
 }
@@ -1232,8 +1340,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes('const late = Math.sin(v.angle) * dir > 0.19'))
     r.check('#4985 the vine hangs to grab height (280px, tip bottoms at y=360)',
         src.includes('length: 280, angle: Math.PI / 4'))
-    r.check('#4985 both floors take the tumble (surface and cave call spinLand)',
-        (src.match(/=== 'spin'\) spinLand\(\)/g) || []).length === 2)
+    // #4995 — the shelf landing is a third tumble floor: surface, cave floor
+    // and shelf rock all call spinLand.
+    r.check('#4995 all three landing floors take the tumble (surface, cave floor and shelf call spinLand)',
+        (src.match(/=== 'spin'\) spinLand\(\)/g) || []).length === 3)
     r.check('#4985 the dizzy counts itself out (stunT drains to standing)',
         src.includes("if (player.state === 'stun' && --player.stunT <= 0) {"))
     r.check('#4985 spin and stun sit outside the input and jump gates',
