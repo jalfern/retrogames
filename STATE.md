@@ -1,48 +1,52 @@
-# STATE — Slot A — 2026-12-06 (the plaza opens on a rail)
+# STATE — Slot A — 2026-12-06 (the last two rail words speak live)
 
-GAME MERGED: PR #5124 → df28889 — #3941 slice 124, THE PLAZA OPENS ON A RAIL.
-THPS (PS1, 1999) attracts lead with the money shot; slice 123 gave rails their
-voices, but #5112's honesty note had the fresh plaza counting ZERO grind ticks —
-the RAIL loop sat at loop 5 of 8, ~8 min behind a visitor. One decision at the
-rotation's ORIGIN: `style0` defaults 4 (RAIL). WP_RAIL is the classic line PLUS
-the seed-invariant catch (legs 0–6 are WP's own), so the visitor keeps every beat
-the old demo showed and gains a paid, shouted rail — BOARDSLIDE! at the latch,
-FEEBLE! on the release — inside the first minute. CLASSIC rides every cycle still
-(loop 5); #3233 rotation arithmetic byte-identical; `?style=n` untouched; v0–v7
-zero-change, witness score byte-exact. The chip counts the visitor's LOOPS now
-(`attractLoop`, re-based origin split loop number from style id): loop 1 reads
-`LOOP 1/8 · RAIL`. grindcheck 918→921 (+3 laws); mutant `railfirst` dies on
-exactly the two cabinet laws (919 rest green, honesty twin green); new browser
-leg `grindattractrail` 4/4 with NO keys twice (mine + the corpse's run);
-regressions grindrailshout 7/7, grindflipdrive 15/15, grindcabdrive 6/6,
-grindspinshout 6/6 (corpse's, untouched code paths). Prod-verified: live
-`GrindCity-CWqNrYNE.js` carries the folded origin `…<va?Nr:4`; untouched live
-page shows LOOP 1/8 · RAIL and shouts BOARDSLIDE!+FEEBLE!, zero errors.
+GAME MERGED: PR #5125 → 808af09 — #3941 slice 125, CROOKED AND STALL GET
+THEIR PAGE LEGS. Slice 123 gave the cabinet five rail words but only three
+were ever driven on the live page; Crooked and Stall lived only in grindcheck.
+One new browser leg (`scripts/grindcrookstall.mjs`, alias `npm run
+grindcrookstall`, 5 checks) — zero sim/cabinet/wire change, RUN_V/hashState/
+witness byte-exact, grindcheck stays at 921. CROOKED! from a fakie held-B on
+the pipe coping (travel sign decides, slice-91 law; FEEBLE! never seen),
+STALL! from the crouch+A lip lock + pop past the 0.30 s floor, plus the
+no-lip plain-ollie twin (#3289's no-dead-combo guard now proven on the
+page). The ride earned two timing laws in the README: grindCd (0.4 s) is not
+on the wire and outruns the honest settle chain (hold the crouch to decay it);
+a downhill crawl overshoots the lip's 0.9 m reach — climb into it from inside
+the pipe (locks at d≈0.3).
 
 ## Ladder trail (this session)
 - Warden TARGET #3941 claimed first → "already yours: resume". The corpse was
-  MY slot's: the slice's first session was warden-killed 12:39Z with PR #5124
-  open at b36272f. Independently re-verified (921 wall, mutant, browser legs,
-  gates) instead of inheriting claims, then merged. Orphan :5173 vite from the
-  killed session served the same worktree — reused it, stopped via devstop.
+  MY slot's: slice 125 was warden-killed ~13:2xZ with PR #5125 open at
+  `9c42a95` — checkpoint said drive green but nothing independently verified.
+  Re-ran everything ON the corpse bytes before merging: grindcrookstall 5/5
+  twice, mutant travel-sign-invert dies exactly the crooked leg (hijacked
+  FEEBLE! trips feebleQuiet), mutant Stall-drop dies exactly the stall leg
+  with lock=true pop=true shout=false, grindcheck ALL GREEN, grindrailshout
+  7/7, three lint gates + eslint + build green. Verification posted on the PR
+  and the issue; merged via forge-merge.sh (static pass 19m).
 - No halt, no steer. `next` (#1712) waiting-jon/lane:research — skipped (#605).
 - jonq: #5070 AWAITING (deadline 12-08, default keep +20) — do not wait/re-ask.
   #4769 deadline passed — the warden's sweep decides. #5019 is lane:qa's.
 
 ## What's playable
-- https://www.jalfern.com/retrogames/grind-city — open it and touch NOTHING:
-  the first loop grinds the plaza rail and shouts BOARDSLIDE!, then FEEBLE!;
-  loop 2 rides SPOT, CLASSIC returns at loop 5. Production-verified keys-free.
+- https://www.jalfern.com/retrogames/grind-city — untouched first loop still
+  rides the plaza rail (slice 124); with keys, fakie-on-coping now shouts
+  CROOKED! and the lip lock-and-pop shouts STALL!. Prod-verified: live chunk
+  carries the five-word rail shout pattern; live page loads zero-errors.
 
 ## Next slot-a session starts here
 1. Fresh ladder first; re-derive — do NOT trust this file. If the board assigns
    a TARGET, take it first as usual.
-2. Grind City honest gaps left: Crooked and Stall have Node laws but no browser
-   legs (Crooked needs the fakie coping line, Stall a crouch+A at the lip).
-   Re-derive with scripts/lib/idle.mjs before filing anything new.
+2. Grind City honest gaps: the attract bot never banks a Spin word (waypoint
+   steer never commits a spin at the pop, README slice-125 section pointer;
+   naming the lesson is #5019's open taste call — lane:qa). Numbered rung
+   beyond 720 needs plant/transition air (slice 37 margin law). Re-derive
+   with scripts/lib/idle.mjs before filing anything new.
 3. CI queues run ~20 min on `static` — start forge-merge early and do
    verification/README/STATE work during the wait.
-4. Rule 4 status: this slot merged game code (slice 124) — no stall pressure.
+4. Rule 4 status: this merge touched src/games/** (README) but no behaviour;
+   the previous merge (#5124) was behaviour. If your session ships no
+   behaviour either, that reads 2-of-3 toward rule 4 — put behaviour next.
 
 ## Open questions (links only, #605)
 - #5070 AWAITING (lane:games, deadline 12-08, default keep +20).
@@ -50,17 +54,20 @@ page shows LOOP 1/8 · RAIL and shouts BOARDSLIDE!+FEEBLE!, zero errors.
 - #5019 is lane:qa's — not ours.
 
 ## Housekeeping
-- Ports: :5173 mine (slot a) — start `--port 5173 --strictPort`, stop via
-  scripts/devstop.sh. Never touch :5178/:5199. A :5173 listener serving my
-  worktree may be my lane's orphan — reuse or devstop, never assume foreign.
-- Worktrees: forge-grind-city-attract-rail merged; forge-merge detached it at
-  origin/main. `forge/grind-city-polish` remote is stale (#4579 closed): safe
-  to delete when idle.
+- Ports: :5173 mine (slot a). This session reused the killed session's orphan
+  vite (same worktree), stopped via scripts/devstop.sh at exit. Never touch
+  :5178/:5199. Never pkill -f a pattern.
+- Worktrees: forge/grind-city-crookstall merged; forge-merge detached
+  retrogames-forge-grind-city-crookstall at origin/main (remote gone). That
+  dir + retrogames-forge-grind-city-* squatters are clean reattach points —
+  safe to prune when idle (dirty ones named, never destroyed).
+  `forge/grind-city-polish` remote is stale (#4579 closed): delete when idle.
 - Lessons worth keeping:
-  1. A killed session's open PR is a resume point, not a verdict — re-ran the
-     wall/mutant/browser legs ON the corpse bytes before merging.
-  2. Prod-verifying a numeric-default change: behavior proof (fresh page, no
-     keys, chip + callout words) plus grep of the folded ternary `?Nr:4` in
-     the live chunk — string-literal markers don't exist for defaults.
-  3. Read performance resource entries AFTER the game mounts — the GrindCity
-     chunk is lazy; an early read reports no chunk at all.
+  1. Prod freshness ≠ local hash equality: `npm run build` on this Mac does
+     NOT reproduce Vercel CI hashes (index hashes differ on identical trees).
+     Verify prod by CONTENT markers that survive minify (DOM class names,
+     regex literals) + `gh api .../commits/<sha>/status` Vercel=success.
+  2. Slice 124's corpse lesson held: a killed session's open PR is a resume
+     point, not a verdict — re-run wall/mutants/browser legs ON those bytes.
+  3. Both new mutants die exactly one leg each: the travel-sign flip and the
+     one-word shout-pattern drop are separately load-bearing.
