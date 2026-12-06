@@ -102,15 +102,26 @@ void main() {
   vec3 n = normalize(vNormalW);
   vec3 v = normalize(uCam - vWorld);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + 0.34, 0.0, 1.0));
+  // #5133 — the ridden bay reads as water: flat water sits mid-jewel-tone,
+  // not in the near-black deep end (the old 0.34 offset left calm water at
+  // raw uDeep, and with no diffuse term below the playfield was the darkest
+  // region of the frame while the horizon band carried all the light).
+  vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + 0.66, 0.0, 1.0));
   base = mix(base, vec3(0.13, 0.20, 0.24), uStorm * 0.55); // storm flattens the jewel tones
   vec3 sky = mix(uFogCol, vec3(0.62, 0.78, 0.92), clamp(n.y, 0.0, 1.0));
   vec3 col = mix(base, sky, fres * 0.72);
+  // #5133 — sunlit water: a broad diffuse lobe on the analytic normal, so
+  // swells get lit and shaded faces and the sea the hull rides catches the
+  // sun instead of sitting in flat albedo. Storm keeps its bruise.
+  float ndl = max(dot(n, uSun), 0.0);
+  col += base * (ndl * 0.62 + 0.38) * (1.0 - uStorm * 0.6);
   // sun glitter: tight highlight + a wide sheen so the bay sparkles at speed
+  // (#5133: sheen widened 14→9 and lifted so the glitter reaches the
+  // playfield, not only the grazing horizon band)
   vec3 hv = normalize(v + uSun);
   float spec = pow(max(dot(n, hv), 0.0), 180.0);
-  float sheen = pow(max(dot(n, hv), 0.0), 14.0);
-  col += uSunCol * (spec * 1.6 + sheen * 0.20) * (1.0 - uStorm * 0.8);
+  float sheen = pow(max(dot(n, hv), 0.0), 9.0);
+  col += uSunCol * (spec * 1.6 + sheen * 0.30) * (1.0 - uStorm * 0.8);
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
   float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH);
