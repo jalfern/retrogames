@@ -253,7 +253,43 @@ const PitfallGame = () => {
             ctx.fillRect(x - 16, topY, 32, height)
         }
 
-        const killPlayer = (penalty = 100) => {
+        // #5062 — the 2600's cues. The shorthand set (Tarzan yell, treasure
+        // fanfare, Dragnet death) is replaced by recreations of Activision's
+        // Pitfall! (Atari 2600, 1982) voices on our synth primitives: tone
+        // shapes are approximations from memory of the originals — no assets,
+        // same as everything else here. The counters ride the state wire so
+        // gates can PROVE each named event speaks: headless ears count cues,
+        // not hertz. A cue that fires silently is a cue that never happened.
+        const cues = { ping: 0, yodel: 0, glug: 0, bloop: 0, splash: 0, wail: 0 }
+        const resetCues = () => { for (const k in cues) cues[k] = 0 }
+        const cuePing = () => { // vine caught: the bright rising ping
+            cues.ping++
+            audioController.playTone(988, 0.05, 'square', 0.08)
+            audioController.playTone(1319, 0.09, 'square', 0.07, 0.07)
+        }
+        const cueBloop = () => { // bonus item: the short falling blip
+            cues.bloop++
+            audioController.playTone(880, 0.05, 'square', 0.08)
+            audioController.playTone(660, 0.08, 'square', 0.08, 0.06)
+        }
+        const cueYodel = () => { // into the pit: the long falling whistle
+            cues.yodel++
+            audioController.playSweep(880, 110, 0.5, 'sawtooth', 0.08)
+            audioController.playSweep(440, 60, 0.5, 'triangle', 0.05)
+        }
+        const cueGlug = () => { // into the tar: three low rising blips
+            cues.glug++
+            audioController.playTone(300, 0.07, 'square', 0.10)
+            audioController.playTone(230, 0.07, 'square', 0.09, 0.09)
+            audioController.playTone(170, 0.10, 'square', 0.08, 0.18)
+        }
+        const cueWail = (delay = 0) => { // the death: the two-part falling wail
+            cues.wail++
+            audioController.playSweep(560, 170, 0.34, 'sawtooth', 0.09, null, delay)
+            audioController.playSweep(240, 80, 0.32, 'sawtooth', 0.08, null, delay + 0.3)
+        }
+
+        const killPlayer = (penalty = 100, wailDelay = 0) => {
             if (player.state === 'dead') return
             player.state = 'dead'
             player.deathTimer = 90
@@ -272,12 +308,10 @@ const PitfallGame = () => {
                 })
             }
             drainScore(penalty, player.x, player.y - 40) // #4964 — the death's cost, seen
-            // Dragnet-style death motif — descending notes
-            audioController.playTone(440, 0.15, 'square')
-            setTimeout(() => audioController.playTone(415, 0.15, 'square'), 180)
-            setTimeout(() => audioController.playTone(370, 0.15, 'square'), 360)
-            setTimeout(() => audioController.playTone(330, 0.2, 'square'), 540)
-            setTimeout(() => audioController.playTone(262, 0.3, 'square'), 750)
+            // #5062 — the original's dying wail: a two-part falling glide,
+            // replacing the Dragnet-style descending shorthand. wailDelay lets
+            // the tar's glug finish before the cry (the original's order).
+            cueWail(wailDelay)
         }
 
         // PALETTE — Atari 2600 TIA NTSC colors
@@ -1130,6 +1164,7 @@ const PitfallGame = () => {
         // honestly (the BoulderDash law for fixed worlds: the seed picks the
         // drop-in, never the layout).
         const restartRun = (startScreen = 0) => {
+            resetCues() // #5062 — a fresh run starts silent: gates count from zero
             gameOver = false
             escaped = false
             escapeBonus = 0
@@ -1635,6 +1670,7 @@ const PitfallGame = () => {
                             // take a fuller, lower entry; the streams a quicker,
                             // brighter one.
                             const deep = Math.min(1, Math.max(0, (river.width - 160) / 160))
+                            cues.splash++ // #5062 — the plunge is one of the shelf's five voices
                             audioController.playNoise(0.12 + deep * 0.14, 0.2 + deep * 0.12)
                             if (deep > 0.4) audioController.playFilteredNoise(0.3, 0.1 + deep * 0.08, 320 - deep * 120, 0.03)
                             if (river.deep) audioController.playSweep(200, 90, 0.3, 'triangle', 0.12) // #4943 — deep water swallows the entry whole
@@ -1646,20 +1682,25 @@ const PitfallGame = () => {
                         player.vx = 0
                         player.vy = 2
                         drainScore(100, player.x, player.y - 20) // #4964 — the pit's toll, floated
-                        audioController.playSweep(300, 80, 0.2, 'sawtooth')
+                        // #5062 — the original's pitfall whistle: long, falling,
+                        // heard the whole way down (was a 0.2s stub).
+                        cueYodel()
                     }
                 } else if (roomType === 'tar_pit' && tarPitPhase > 0.5 &&
                            player.x > 300 && player.x < 500 &&
                            Math.abs(player.y - GROUND_Y) < 10 &&
                            player.state !== 'jump' && player.state !== 'swing') {
-                    // Tar pit kills when expanded
-                    killPlayer(100)
+                    // Tar pit kills when expanded. #5062 — the glug-glug first,
+                    // the wail after the blips finish: the original's order.
+                    cueGlug()
+                    killPlayer(100, 0.24)
                 } else if (roomType === 'quicksand' && tarPitPhase > 0.5 &&
                            player.x > 330 && player.x < 470 &&
                            Math.abs(player.y - GROUND_Y) < 10 &&
                            player.state !== 'jump' && player.state !== 'swing') {
-                    // Quicksand kills when expanded
-                    killPlayer(100)
+                    // Quicksand kills when expanded (#5062 — same glug/wail order)
+                    cueGlug()
+                    killPlayer(100, 0.24)
                 } else {
                     // Normal surface ground
                     // #4995 — a player standing on a cave shelf (490/510) sits
@@ -1745,6 +1786,7 @@ const PitfallGame = () => {
                         player.sinkT = 0 // #4943 — the cavern keeps its safe swim: no sink, but a fresh entry hygiene all the same
                         player.y = CAVE_SWIM_Y
                         audioController.playNoise(0.2, 0.26) // the cavern takes its landings whole
+                        cues.splash++ // #5062 — the cave pool splash counts too
                         audioController.playFilteredNoise(0.3, 0.14, 260, 0.03)
                     } else if (!handled) {
                         player.vy = Math.max(player.vy, 0.5)
@@ -1952,10 +1994,9 @@ const PitfallGame = () => {
                             player.state = 'swing'; player.vine = obj
                             player.onGround = false; player.vy = 0; score += 100
                             player.reachT = 0 // #5052 — the catch owns the moment; no reach pose
-                            // Tarzan yell — ascending warble
-                            audioController.playSweep(200, 600, 0.15, 'sawtooth')
-                            setTimeout(() => audioController.playSweep(400, 800, 0.12, 'sawtooth'), 150)
-                            setTimeout(() => audioController.playSweep(300, 700, 0.1, 'sawtooth'), 300)
+                            // #5062 — the catch speaks the original's way: the
+                            // bright rising ping (was our Tarzan-yell shorthand).
+                            cuePing()
                         } else if (Math.abs(player.x - tipX) < VINE_REACH_DX && Math.abs(player.y - tipY) < VINE_REACH_DY && !player.onGround) {
                             // #5052 — near-miss, made legible: arms up, one soft blip
                             // per jump. The wider window only ever draws a reach —
@@ -1976,11 +2017,10 @@ const PitfallGame = () => {
                         obj.collected = true
                         collectedTreasures.add(currentScreen)
                         score += obj.value
-                        // Treasure fanfare — ascending notes
-                        audioController.playTone(523, 0.08, 'square')
-                        setTimeout(() => audioController.playTone(659, 0.08, 'square'), 80)
-                        setTimeout(() => audioController.playTone(784, 0.08, 'square'), 160)
-                        setTimeout(() => audioController.playTone(1047, 0.15, 'square'), 240)
+                        // #5062 — the original's bonus voice: one short blip,
+                        // replacing the four-note fanfare shorthand. The run's
+                        // own escape fanfare stays — that prize is ours.
+                        cueBloop()
                     }
                 }
             })
@@ -3058,6 +3098,9 @@ const PitfallGame = () => {
             // #5052 — the honest-grab state: reach pose ticks + near-miss count
             reachT: player.reachT,
             reachFires: player.reachFires,
+            // #5062 — the 2600's five cues + the death wail, counted since the
+            // run began so gates can prove each named hazard/score speaks.
+            cues: { ...cues },
             spinT: player.spinT, // #4985 — the tumble's rotation clock
             stunT: player.stunT, // #4985 — the dizziness count left
             // #4921 — this screen's river, so gates can test the layout law
