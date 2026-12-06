@@ -27,6 +27,13 @@ const TOUCH = typeof window !== 'undefined' && window.matchMedia && window.match
 const LITE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('lite')
 
         const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Space: 'a', ShiftLeft: 'b', KeyB: 'b' }
+        // #4688 — GameChrome paints 124px woodgrain side rails at viewport >=
+        // 1200px (fixed, full-height, z-45). This title pinned every overlay
+        // to the raw stage edges, so the rails ate the HUD. Mirror the rail
+        // numbers (MarioKart/CometDrift precedent) and dock everything inside
+        // the boards. Phones keep the edge-free frame.
+        const RAIL_MQ = '(min-width: 1200px)'
+        const RAIL_W = 124
 
         const ASSEMBLY = manifestSummary()
         const GATE_COLOR = { ship: 'text-emerald-300', credit: 'text-sky-300', review: 'text-amber-300', never: 'text-rose-400' }
@@ -50,6 +57,27 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
             const watchingRef = useRef(false)
             const [noGuide, setNoGuide] = useState(false) // #1637 honesty: off the proven line, Y declines
             const noGuideRef = useRef(false)
+            // #4688 — rail inset, mirrored from the chrome (state for the JSX,
+            // ref for the loop, which can't see React state).
+            const [railInset, setRailInset] = useState(() =>
+                typeof window !== 'undefined' && !!window.matchMedia?.(RAIL_MQ)?.matches ? RAIL_W : 0)
+            const railInsetRef = useRef(railInset)
+            // #4688 — the pill rides the rail too; short wrapper text (the
+            // watchphonecheck strip needs the #1656 block reachable in the
+            // window before the pill element), so the offset lives in a const.
+            const pillRight = railInset > 0 ? `calc(0.75rem + var(--sar, 0px) + ${railInset}px)` : 'calc(0.75rem + var(--sar, 0px))'
+            useEffect(() => {
+                if (typeof window === 'undefined' || !window.matchMedia) return undefined
+                const mq = window.matchMedia(RAIL_MQ)
+                const on = (e) => {
+                    railInsetRef.current = e.matches ? RAIL_W : 0
+                    setRailInset(railInsetRef.current)
+                }
+                railInsetRef.current = mq.matches ? RAIL_W : 0
+                on({ matches: mq.matches })
+                mq.addEventListener('change', on)
+                return () => mq.removeEventListener('change', on)
+            }, [])
             useEffect(() => { phaseRef.current = phase }, [phase])
             useEffect(() => { pausedRef.current = paused }, [paused])
 
@@ -406,7 +434,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 wcam.lookAt(hp.x + wd.x * 0.28, hp.y + wd.y * 0.28, hp.z + wd.z * 0.28)
                 const pw = Math.max(120, Math.round(W() * 0.28))
                 const ph = Math.round(pw * 0.75)
-                const px = W() - pw - 8
+                const px = W() - pw - 8 - railInsetRef.current
                 // Keep the canvas PIP exactly where the JSX border is: docked below the shell chrome band.
                 const satPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0
                 const py = H() - 116 - satPx - ph
@@ -498,17 +526,19 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 <canvas ref={canvasRef} className="h-full w-full" />
             </div>
             {/* #4639 art pass: the title strip docks below the shell chrome band
-                (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right — measured y12-100).
-                In attract the center overlay owns the moment — no duplicate text. */}
+                (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right — measured y12-100),
+                and #5131 docks it (and the other overlays) past the 124px
+                side rails at viewport >= 1200px. In attract the center
+                overlay owns the moment — no duplicate text. */}
             {phase !== 'attract' && (
-                <div className="pointer-events-none absolute left-3 select-none font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', maxWidth: 'calc(100% - max(120px, 28%) - 2rem)' }}>
+                <div className="pointer-events-none absolute select-none font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12, maxWidth: railInset ? `calc(100% - max(120px, 28%) - 2rem - ${railInset}px)` : 'calc(100% - max(120px, 28%) - 2rem)' }}>
                     <div>ROBOT LAB</div>
                     <div>PUT THE CRATE IN THE DRAWER · STOW THE CAN · CLOSE UP</div>
                     <div className="text-slate-500">EPISODES {runs.saved} SAVED · {runs.won} WON</div>
                 </div>
             )}
             {phase !== 'attract' && (
-                <div className="pointer-events-none absolute bottom-2 left-3 select-none font-mono text-[9px] leading-[13px] text-slate-400">
+                <div className="pointer-events-none absolute bottom-2 select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ left: railInset ? railInset + 12 : 12 }}>
                     <div className="text-slate-500">ASSEMBLY · {MANIFEST_REV} · SIMREADY LINK-LIST, NOTHING MIRRORED</div>
                     {ASSEMBLY.map((a) => (
                         <div key={a.slot}>
@@ -519,7 +549,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase !== 'attract' && tq && (
-                <div className="pointer-events-none absolute left-3 select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(12.25rem + var(--sat, 0px))' }}>
+                <div className="pointer-events-none absolute select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(12.25rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12 }}>
                     <div className="text-slate-500">JOINT TORQUE · τ/τmax · C=WRIST-CAM</div>
                     {JOINT_ROWS.map(([k, lbl]) => {
                         const v = tq.t[k]
@@ -549,7 +579,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase !== 'attract' && wristOn && (
-                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: 8, top: 'calc(7.25rem + var(--sat, 0px))', width: 'max(120px, 28%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
+                <div className="pointer-events-none absolute font-mono text-[8px] text-emerald-300/70" style={{ right: railInset ? railInset + 8 : 8, top: 'calc(7.25rem + var(--sat, 0px))', width: 'max(120px, 28%)', aspectRatio: '4 / 3', border: '1px solid rgba(53,224,200,0.35)' }}>
                     <span className="absolute left-1 top-0.5">WRIST-CAM</span>
                     <span className="absolute left-1/2 top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
                     <span className="absolute left-1/2 top-1/2 h-px w-2 -translate-x-1/2 -translate-y-1/2 bg-emerald-300/40" />
@@ -594,7 +624,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
                 </div>
             )}
             {phase === 'play' && !paused && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: pillRight }}>
                     <WatchButton on={watching} />
                 </div>
             )}
