@@ -12,7 +12,12 @@
 //                exactly one pitch (−PITCH = −π/20, half-tooth) during the fork
 //                flip and relocks — net −PITCH per beat, mean rate −0.4π rad/s
 //                = −720·ω0. The tick is scheduled on the visual relock.
-//   4. BALANCE — 4 Hz at ±270° (28,800 vph): peak/zero/period laws from sample(t).
+//   4. BALANCE — 4 Hz (28,800 vph): peak/zero/period laws from sample(t), and
+//                the amplitude is the sample's own balAmp (mainspring torque).
+//   4b. MAINSPRING (#5156) — the reserve drains with sim time; W winds it back;
+//                the balance amplitude and tick loudness follow the reserve
+//                (run down < 65% of full, wound ≈ 270°); holding the barrel on
+//                the phone leg winds too, and the whole feature frames in view.
 //   5. FORK    — the pallet fork banks at ±0.075 rad (alternating sign), is
 //                pinned on the banking for >=55% of every beat, flips only
 //                inside the balance-zero window (|balance| <= FLIP_WIN), and
@@ -84,7 +89,7 @@ try {
   const kin = await page.evaluate(() => {
     const T = window.__watchmovementTest
     const TAU = Math.PI * 2, W0 = TAU / 3600
-    const PITCH = Math.PI / 20, BEATS = 8, BAL_AMP = 4.712
+    const PITCH = Math.PI / 20, BEATS = 8
     const s = T.sample
     const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps
 
@@ -154,14 +159,19 @@ try {
       }
     }
 
-    // BALANCE: 4 Hz, ±270° — peak at 1/16, zero at 1/8, trough at 3/16, period 1/4 s
+    // BALANCE: 4 Hz — peak at 1/16, zero at 1/8, trough at 3/16, period 1/4 s.
+    // The amplitude is the mainspring's torque (#5156), so peaks are measured
+    // against each sample's own balAmp, and balAmp must sit inside the declared
+    // [ampMin, ampFull] window.
     const bal = k => s(k).balance
-    const balOk = near(bal(1 / 16), BAL_AMP, 1e-9) && near(bal(1 / 8), 0, 1e-9)
-      && near(bal(3 / 16), -BAL_AMP, 1e-9) && near(bal(0.30), bal(0.05), 1e-9)
-    let ampOk = true
+    const balOk = near(bal(1 / 16), s(1 / 16).balAmp, 1e-9) && near(bal(1 / 8), 0, 1e-9)
+      && near(bal(3 / 16), -s(3 / 16).balAmp, 1e-9) && near(bal(0.30), bal(0.05), 1e-9)
+    let ampOk = true, ampWinOk = true
+    const MS = info.mainspring
     for (let i = 0; i <= 1000; i++) {
-      const v = Math.abs(s(i / 1000).balance)
-      if (v > BAL_AMP + 1e-9) ampOk = false
+      const a = s(i / 1000)
+      if (Math.abs(a.balance) > a.balAmp + 1e-9) ampOk = false
+      if (a.balAmp < MS.ampMin - 1e-9 || a.balAmp > MS.ampFull + 1e-9) ampWinOk = false
     }
 
     // FORK: banked at ±E.bank (alternating sign), pinned on the banking for
@@ -215,7 +225,7 @@ try {
     return {
       train, declOk, escMean, escMeanOk,
       relockOk, worstRelock, recoilOk, dwellOk, monoOk, boundsOk, worstBound,
-      balOk, ampOk, forkOk, forkPos, forkNeg, pinFrac, flipWinOk, flipDurOk, flipDur,
+      balOk, ampOk, ampWinOk, forkOk, forkPos, forkNeg, pinFrac, flipWinOk, flipDurOk, flipDur,
       meshOk, tickOk,
       info: { tris: info.tris, groups: info.groups.length, beatHz: info.beatHz, pitch: info.pitch, balAmp: info.balAmp, balHz: info.balHz, errors: info.errors, shadowOK: T.state().shadowOK },
     }
@@ -229,8 +239,9 @@ try {
   ok('escape: locked dwell constant from relock to unlock-start', kin.dwellOk)
   ok('escape: monotone except inside the recoil window (16-beat phase scan)', kin.monoOk)
   ok('escape: never exceeds one pitch + recoil per beat', kin.boundsOk, `worst overshoot ${kin.worstBound.toExponential(2)}`)
-  ok('balance: 4 Hz at +-270 deg (peak/zero/trough/period)', kin.balOk)
+  ok('balance: 4 Hz, amplitude = sample balAmp (peak/zero/trough/period)', kin.balOk)
   ok('balance: amplitude never exceeded (1000-point sweep)', kin.ampOk)
+  ok('balance: amplitude inside the declared torque window', kin.ampWinOk)
   ok('fork: banked at +-0.075 rad, both signs occur', kin.forkOk && kin.forkPos && kin.forkNeg, `pos=${kin.forkPos} neg=${kin.forkNeg}`)
   ok('fork: pinned on the banking >=55% of every beat', kin.pinFrac >= 0.55, `${(kin.pinFrac * 100).toFixed(1)}% pinned`)
   ok('fork: flips only inside the balance-zero window', kin.flipWinOk)
@@ -281,6 +292,36 @@ try {
     return { on, off }
   })
   ok('mute: flag flips both ways', muted.on === true && muted.off === false, JSON.stringify(muted))
+
+  // --- MAINSPRING (#5156): reserve drains, W winds it back, amplitude + tick
+  // loudness follow the torque. Real-time leg: the amplitude eases on SIN_TAU.
+  const ms = await page.evaluate(async () => {
+    const T = window.__watchmovementTest
+    const sleep = m => new Promise(r => setTimeout(r, m))
+    const r0 = T.state().reserve
+    await sleep(1200)
+    const drained = T.state().reserve
+    T.setReserve(0.05)
+    await sleep(2300)
+    const low = T.sample(0), lowState = T.state()
+    for (let i = 0; i < 16; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }))
+    await sleep(2300)
+    const wound = T.sample(0), woundState = T.state()
+    T.setReserve(1)
+    await sleep(2300)
+    const full = T.sample(0)
+    return { r0, drained, low, lowState, wound, woundState, full }
+  })
+  ok('mainspring: reserve drains with sim time', ms.r0 > ms.drained && ms.r0 - ms.drained > 0.002,
+    `${ms.r0.toFixed(4)} -> ${ms.drained.toFixed(4)}`)
+  ok('mainspring: run down shrinks the swing (<65% of full)', ms.low.balAmp < 0.65 * 4.712,
+    `balAmp ${ms.low.balAmp.toFixed(3)} vs 4.712 full`)
+  ok('mainspring: W winds — amplitude blooms back', ms.woundState.reserve > ms.lowState.reserve + 0.4 && ms.wound.balAmp > 3.4,
+    `reserve ${ms.lowState.reserve.toFixed(3)} -> ${ms.woundState.reserve.toFixed(3)}, balAmp ${ms.wound.balAmp.toFixed(3)}`)
+  ok('mainspring: tick loudness follows amplitude', ms.low.tickLoud < 0.85 && ms.full.tickLoud > 0.99,
+    `loud ${ms.low.tickLoud.toFixed(3)} -> ${ms.full.tickLoud.toFixed(3)}`)
+  ok('mainspring: fully wound restores 270°', ms.full.balAmp > 4.6 && ms.full.balAmp <= 4.712 + 1e-9,
+    `balAmp ${ms.full.balAmp.toFixed(3)}`)
   await page.close()
 
   // --- PHONE leg
@@ -296,6 +337,25 @@ try {
     return r.width >= 388 && r.height >= 842
   })
   ok('phone: canvas fills viewport', fills)
+  // framing (#5156 stage 2): the whole feature — balance, barrel, bridges, crown —
+  // projects inside the 390x844 viewport; nothing cropped, no letterbox bands
+  const pts = await ph.evaluate(() => window.__watchmovementTest.screenPoints())
+  const inFrame = Object.values(pts).every(p => p && p[0] > 10 && p[0] < 380 && p[1] > 10 && p[1] < 834)
+  ok('phone: whole feature framed in view', inFrame, JSON.stringify(pts))
+  // holding the barrel winds the mainspring (pointer-hold path, real time)
+  const hold = await ph.evaluate(() => {
+    const T = window.__watchmovementTest
+    T.setReserve(0.2)
+    const p = T.screenPoints().barrel
+    return { before: T.state().reserve, x: p[0], y: p[1] }
+  })
+  await ph.mouse.move(hold.x, hold.y)
+  await ph.mouse.down()
+  await ph.waitForTimeout(900)
+  const held = await ph.evaluate(() => window.__watchmovementTest.state())
+  await ph.mouse.up()
+  ok('phone: holding the barrel winds', held.barrelHold === true && held.reserve > hold.before + 0.06,
+    `reserve ${hold.before.toFixed(3)} -> ${held.reserve.toFixed(3)}`)
   ok('phone: zero page errors', perr.length === 0, perr.join(' | '))
   await ph.close()
 } finally {

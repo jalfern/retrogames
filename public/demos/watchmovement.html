@@ -16,7 +16,9 @@
   /* portrait phones: the credits/feedback pills own the right edge, so the hint
      wraps at the left instead of being truncated under them */
   @media (max-width:700px) {
-    .hint { left:12px; transform:none; bottom:12px; max-width:calc(100vw - 168px);
+    /* the credits/feedback pills stack bottom-right up to ~80px tall: the hint
+       rides ABOVE that button row, full width, so it can never cross them */
+    .hint { left:12px; right:12px; transform:none; bottom:88px; max-width:none;
             white-space:normal; line-height:1.7; overflow:visible; text-overflow:clip; }
   }
   .lbl { position:fixed; color:#ecdcb4; font-size:10px; letter-spacing:.14em; pointer-events:none;
@@ -30,7 +32,7 @@
 <body>
 <canvas id="gl"></canvas>
 <div class="hud" id="hud"></div>
-<div class="hint" id="hint">drag · orbit&ensp;|&ensp;scroll / pinch · zoom&ensp;|&ensp;tap · explode&ensp;|&ensp;M · sound</div>
+<div class="hint" id="hint">drag · orbit&ensp;|&ensp;scroll / pinch · zoom&ensp;|&ensp;W or hold the barrel · wind&ensp;|&ensp;tap · explode&ensp;|&ensp;M · sound</div>
 <div id="labels"></div>
 <div id="fail">This demo needs WebGL2.<br>Please open it in a current Chrome, Safari, Edge or Firefox.</div>
 <script>
@@ -214,13 +216,15 @@ out vec4 frag;
 uniform vec2 uRes;
 void main(){
   vec2 p = vP * 0.5 + 0.5;
-  vec3 top = vec3(0.055, 0.065, 0.085);
-  vec3 bot = vec3(0.012, 0.015, 0.024);
-  vec3 col = mix(bot, top, pow(p.y, 1.3));
+  /* studio backdrop card, not a void: warm charcoal above, deeper umber below,
+     so a portrait frame never reads a black band over the movement */
+  vec3 top = vec3(0.105, 0.088, 0.074);
+  vec3 bot = vec3(0.030, 0.024, 0.020);
+  vec3 col = mix(bot, top, pow(p.y, 1.15));
   /* warm pool of light behind the movement */
-  vec2 d = (p - vec2(0.5, 0.56)) * vec2(uRes.x / uRes.y, 1.0);
-  col += vec3(0.10, 0.085, 0.06) * exp(-dot(d, d) * 3.2);
-  float vig = 1.0 - 0.55 * dot(p - 0.5, p - 0.5) * 2.2;
+  vec2 d = (p - vec2(0.5, 0.54)) * vec2(uRes.x / uRes.y, 1.0);
+  col += vec3(0.13, 0.105, 0.072) * exp(-dot(d, d) * 2.6);
+  float vig = 1.0 - 0.42 * dot(p - 0.5, p - 0.5) * 2.2;
   frag = vec4(col * vig, 1.0);
 }`;
 
@@ -633,6 +637,7 @@ const MAT = {
   ruby:   { color: [0.60, 0.05, 0.10], spec: 1.25, shin: 150, mat: 4 },
   gold:   { color: [0.80, 0.58, 0.20], spec: 1.05, shin: 90,  mat: 0 },
   dark:   { color: [0.09, 0.10, 0.11], spec: 0.30, shin: 20,  mat: 0 },
+  bench:  { color: [0.034, 0.026, 0.020], spec: 0.08, shin: 10, mat: 0 },
 };
 
 /* ============================== build the scene ============================ */
@@ -683,6 +688,15 @@ function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }
     { g: upload(g), mt: MAT.plate },
     { g: upload(post), mt: MAT.steel },
   ]);
+}
+
+/* ---- watchmaker's bench: a warm dark slab under the plate. It grounds the
+   movement (the plate casts onto it) and fills the frame in portrait, where
+   the old black bands used to letterbox the scene (#5156 stage 2). ---- */
+{
+  const b = new Geo();
+  box(b, L.plateC[0], L.plateC[1], -0.52, 46, 46, 0.32);   /* top face at -0.36 */
+  addGroup('bench', 0, null, [{ g: upload(b), mt: MAT.bench }]);
 }
 
 /* ---- barrel bridge (gilt finger over the arbor) + screws ---- */
@@ -758,9 +772,25 @@ function jewelAt(gold, ruby, x, y, zTop) {
     thick: 0.85, phase: PH.barrel, rimInner: 1.60, hubR: 0.30, holeR: 0.205, spokes: 0 });
   cyl(arb, 0, 0, 0.05, 2.02, 0.20, 16, { capTop: true });                                     /* arbor (local) */
   spiralBand(ms, 0, 0, 0.26, 1.55, 8, 0.045, 0.18, 1.12, 0.4, 240);                           /* mainspring */
+  /* openwork lid: rim ring + 5 spokes + hub, so the mainspring coils show
+     through the gaps (#5156 stage 2 — the spring you can wind must be seen) */
   const lid = new Geo();
-  cyl(lid, 0, 0, 1.30, 1.38, 1.52, 64, { capTop: true });
-  ring(lid, 0, 0, 1.38, 0.24, 1.52, 48, false);
+  ring(lid, 0, 0, 1.38, 1.18, 1.52, 64, true);    /* rim top face */
+  ring(lid, 0, 0, 1.26, 1.18, 1.52, 64, false);   /* rim bottom face */
+  cyl(lid, 0, 0, 1.26, 1.38, 1.52, 64, {});       /* rim outer wall */
+  cyl(lid, 0, 0, 1.26, 1.38, 1.18, 64, { inward: true }); /* rim inner wall */
+  for (let k = 0; k < 5; k++) {                   /* spokes, hub → rim */
+    const a = k / 5 * TAU + 0.3, ca = Math.cos(a), sa = Math.sin(a);
+    const px = -sa, py = ca, w = 0.085, r0 = 0.30, r1 = 1.30;
+    extrudeLoop(lid, [
+      [ca * r0 - px * w, sa * r0 - py * w], [ca * r1 - px * w, sa * r1 - py * w],
+      [ca * r1 + px * w, sa * r1 + py * w], [ca * r0 + px * w, sa * r0 + py * w],
+    ], 1.26, 1.38, true, true);
+  }
+  ring(lid, 0, 0, 1.42, 0.21, 0.42, 24, true);    /* hub top */
+  ring(lid, 0, 0, 1.26, 0.21, 0.42, 24, false);   /* hub bottom */
+  cyl(lid, 0, 0, 1.26, 1.42, 0.42, 24, {});       /* hub outer wall */
+  cyl(lid, 0, 0, 1.26, 1.42, 0.21, 24, { inward: true }); /* hub bore (arbor) */
   const rat = new Geo();
   buildGear(rat, { cx: 0, cy: 0, z: 1.46, rRoot: 0.55, rTip: 0.665, T: 30, thick: 0.10,
     phase: PH.ratchet, rimInner: 0.42, hubR: 0.26, holeR: 0.205, spokes: 0 });
@@ -937,11 +967,28 @@ addGroup('hair', 3.15, { cx: L.balance[0], cy: L.balance[1], key: null }, [{ g: 
      fourth +60ω0 (1 rev/min, the seconds wheel) · escape mean −0.4π rad/s
      (= −720ω0, 12 rev/min) realized as stepped half-pitches, 8 beats/s.   */
 const W0 = TAU / 3600;
-const BAL_AMP = 4.712;          // 270° amplitude
+const BAL_AMP = 4.712;          // 270° amplitude, fully wound
 const BAL_HZ = 4;               // 4 Hz = 28,800 vph
 const BEATS = 8;                // beats per second (2 per oscillation)
 const PITCH = Math.PI / 20;     // half-tooth unlock per beat (20-tooth escape)
 const BANK = 0.075;             // fork banking, rad
+
+/* The mainspring is the story of this demo (#5156 stage 2): its torque is the
+ * balance's amplitude. Fully wound the balance swings 270°; run down, 140°.
+ * The reserve drains over RESERVE_TAU of sim time and winding (W, or holding
+ * the barrel) puts it back. The gear train stays analytic — only the balance's
+ * amplitude follows the reserve, and it EASES on SIN_TAU so winding reads as
+ * the amplitude blooming, never as a jump. */
+const AMP_FULL = BAL_AMP;                     // 270° wound
+const AMP_MIN = 2.443;                        // 140° run down
+const RESERVE_TAU = 240;                      // 4 min fully wound → empty
+const SIN_TAU = 0.7;                          // amplitude easing time constant (s)
+const WIND_PER = 0.035;                       // reserve per KeyW press
+const WIND_HOLD_PER_S = 0.12;                 // reserve per second holding the barrel
+let reserve = 1;                              // starts fully wound, then drains
+let sinAmp = AMP_FULL;                        // eased amplitude actually rendered
+let tickLoud = 1;                             // tick gain scales with amplitude
+let barrelHold = false;                       // pointer is holding the barrel
 
 /* coupled-escapement constants (#5103 stage 1): FLIP_S is the fork sweep time
    centred on each balance zero-crossing; FLIP_WIN the balance-zero window
@@ -963,7 +1010,9 @@ function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
 function ease(x) { return x * x * (3 - 2 * x); }
 
 function angles(t) {
-  const bal = BAL_AMP * Math.sin(TAU * BAL_HZ * t);
+  /* the balance amplitude is the mainspring's torque, eased (see above); the
+     train rates below are reserve-independent, so the train laws stay analytic */
+  const bal = sinAmp * Math.sin(TAU * BAL_HZ * t);
   const c = t * BEATS;                    // beat phase: integer c = balance zero-crossing
   const k = Math.round(c), v = c - k;     // v = 0 exactly at crossing k
   /* the fork sweeps once per beat, centred on the crossing: from the previous
@@ -993,6 +1042,7 @@ function angles(t) {
     escape,
     crown: W0 / 6 * t,
     balance: bal,
+    balAmp: sinAmp, tickLoud,
     fork,
     beatN: Math.floor(c), beatU: c - Math.floor(c),
   };
@@ -1012,15 +1062,17 @@ function updateCamera(dt, e) {
   cam.dist += (cam.tDist - cam.dist) * k;
   const asp = cv.width / Math.max(1, cv.height);
   const fit = clamp(0.95 / asp, 1, 2.6);
-  /* portrait phones carry black bands top+bottom if we only back off, so crop
-     like a macro photo instead: the movement's width overflows a little and the
-     tall frame fills (brief: "portrait phone first; no blank areas") */
-  const crop = asp < 0.8 ? clamp(asp / 0.8, 0.62, 1) : 1;
-  const dist = cam.dist * fit * crop + 2.6 * e;
+  /* portrait phones frame the WHOLE feature — balance + hairspring on one side,
+     bridges on the other (x ≈ -2.9..2.7 around the target) — at 2.2x with the
+     target nudged toward the balance end, so the rim never crops and the bench
+     slab fills what the movement doesn't: no black bands (#5156 stage 2).
+     Landscape keeps the stage-1 fit. */
+  const port = asp < 0.8;
+  const dist = cam.dist * (port ? 2.2 : fit) + 2.6 * e;
   /* zooming in drifts the target toward the escapement */
   const focus = clamp((7.0 - cam.dist) / 3.5, 0, 1) * 0.9;
   const ex = (L.escape[0] + L.fork[0]) / 2, ey = -2.189;
-  const tx = L.plateC[0] + (ex - L.plateC[0]) * focus;
+  const tx = L.plateC[0] + (ex - L.plateC[0]) * focus - (port ? 0.35 : 0);
   const ty = L.plateC[1] + (ey - L.plateC[1]) * focus;
   const tz = 1.4 + 0.8 * focus + 1.6 * e;
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -1133,7 +1185,7 @@ function tick(at, tock) {
   o.frequency.setValueAtTime(tock ? 1500 : 2150, at);
   o.frequency.exponentialRampToValueAtTime(tock ? 700 : 1150, at + 0.014);
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(tock ? 0.12 : 0.17, at + 0.002);
+  g.gain.exponentialRampToValueAtTime((tock ? 0.12 : 0.17) * tickLoud, at + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
   o.connect(g); g.connect(master);
   o.start(at); o.stop(at + 0.05);
@@ -1141,7 +1193,7 @@ function tick(at, tock) {
   const bp = actx.createBiquadFilter(); bp.type = 'bandpass';
   bp.frequency.value = tock ? 2600 : 3700; bp.Q.value = 6;
   const ng = actx.createGain();
-  ng.gain.setValueAtTime(tock ? 0.09 : 0.13, at);
+  ng.gain.setValueAtTime((tock ? 0.09 : 0.13) * tickLoud, at);
   ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
   ns.connect(bp); bp.connect(ng); ng.connect(master);
   ns.start(at); ns.stop(at + 0.02);
@@ -1178,11 +1230,26 @@ function fadeHint() {
   hintFaded = true;
   document.getElementById('hint').style.opacity = '0';
 }
+/* winding the mainspring: W (or holding the barrel) puts reserve back; the
+   amplitude blooms on SIN_TAU in frame() — see the constants up top */
+function windMain(v) {
+  reserve = clamp(reserve + v, 0, 1);
+  fadeHint();
+}
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   unlockAudio();
-  if (ptrs.size === 1) gestStart = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+  if (ptrs.size === 1) {
+    /* a press on the barrel (its screen position) winds while held, and does
+       not start an orbit gesture or the tap-to-explode */
+    const pb = projectPoint(L.barrel[0], L.barrel[1], 1.4);
+    if (pb && Math.hypot(e.clientX - pb[0], e.clientY - pb[1]) < 44) {
+      barrelHold = true; gestStart = null; fadeHint();
+    } else {
+      gestStart = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    }
+  }
   if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
     pinchPrev = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -1214,7 +1281,7 @@ function endPointer(e) {
   }
   ptrs.delete(e.pointerId);
   if (ptrs.size < 2) pinchPrev = 0;
-  if (ptrs.size === 0) gestStart = null;
+  if (ptrs.size === 0) { gestStart = null; barrelHold = false; }
 }
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
@@ -1228,6 +1295,7 @@ window.addEventListener('keydown', e => {
   if (k === 'm') setMute(!muted);
   else if (k === 'e') { unlockAudio(); explodeTarget = explodeTarget > 0.5 ? 0 : 1; }
   else if (k === 'r') { cam.tYaw = 0.35; cam.tPitch = 0.92; cam.tDist = 9.2; }
+  else if (k === 'w') windMain(e.repeat ? WIND_PER * 0.35 : WIND_PER);
 });
 
 /* ============================== labels ===================================== */
@@ -1410,7 +1478,8 @@ function updateHud(A, dt) {
   const sound = actx ? (muted ? 'muted' : 'sound on') : 'tap for sound';
   hudEl.textContent =
     'WATCH MOVEMENT · 28,800 vph · 4 Hz\n' +
-    'beat ' + (((A.beatN % 8) + 8) % 8 + 1) + '/8 · ' + sound +
+    'beat ' + (((A.beatN % 8) + 8) % 8 + 1) + '/8 · ' + sound + ' · reserve ' +
+    Math.round(reserve * 100) + '%' +
     (RATE0 !== 1 ? ' · rate ' + RATE0 : '') +
     (explodeTarget > 0.5 ? ' · exploded' : '');
 }
@@ -1421,6 +1490,12 @@ function frame(now) {
   const dt = clamp((now - last) / 1000, 0.001, 0.05);
   last = now;
   simT += dt * RATE0;
+  /* mainspring: the reserve drains with sim time; holding the barrel winds it
+     back; the rendered amplitude eases toward what the reserve allows */
+  reserve = clamp(reserve - dt * RATE0 / RESERVE_TAU, 0, 1);
+  if (barrelHold && ptrs.size === 1) reserve = clamp(reserve + WIND_HOLD_PER_S * dt * RATE0, 0, 1);
+  sinAmp += (AMP_MIN + (AMP_FULL - AMP_MIN) * reserve - sinAmp) * (1 - Math.exp(-dt * RATE0 / SIN_TAU));
+  tickLoud = 0.55 + 0.45 * sinAmp / AMP_FULL;
   fps += (1 / dt - fps) * 0.05;
   explodeT += (explodeTarget - explodeT) * Math.min(1, dt * 3.2);
   const e = ease(clamp(explodeT, 0, 1));
@@ -1450,6 +1525,10 @@ window.__watchmovementTest = {
     groups: groups.map(g => g.name),
     tris: totalTris,
     beatHz: BEATS, pitch: PITCH, balAmp: BAL_AMP, balHz: BAL_HZ,
+    mainspring: {
+      ampFull: AMP_FULL, ampMin: AMP_MIN, reserveTau: RESERVE_TAU, sinTau: SIN_TAU,
+      windPer: WIND_PER, windHoldPerS: WIND_HOLD_PER_S,
+    },
     escapement: {
       bank: BANK, flipS: FLIP_S, flipWin: FLIP_WIN,
       unlockS: UNLOCK_S, recoil: RECOIL, tickLag: TICK_LAG,
@@ -1462,6 +1541,16 @@ window.__watchmovementTest = {
     yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
     muted, soundOn: !!actx, shadowOK, errors: errors.slice(0, 5),
     dofOK, dofFocus, dofRange,
+    reserve, sinAmp, tickLoud, barrelHold,
+  }),
+  /* mainspring (#5156): set the reserve directly, and the screen positions the
+     framing gates + the barrel-hold test project against */
+  setReserve: v => { reserve = clamp(+v || 0, 0, 1); },
+  screenPoints: () => ({
+    balance: projectPoint(L.balance[0], L.balance[1], 3.1),
+    barrel: projectPoint(L.barrel[0], L.barrel[1], 1.4),
+    bridgeR: projectPoint(1.80, -0.28, 3.05),
+    crown: projectPoint(L.crown[0], L.crown[1], 1.55),
   }),
   setExplode: v => { explodeTarget = v ? 1 : 0; },
   setCam: (yaw, pitch, dist) => {
@@ -1475,9 +1564,9 @@ window.__watchmovementTest = {
 window.DEMO_CREDITS = {
   name: 'WATCH MOVEMENT', accent: '#c22e44',
   builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' },
-  issues: [4955, 5103], span: '~1 h', shipped: '2026-12-05',
+  issues: [4955, 5103, 5156], span: '~2 h', shipped: '2026-12-06',
   assist: 'guided',
-  note: 'a running mechanical wristwatch movement in raw WebGL2: 28,800 vph train, stepped escape wheel, breathing hairspring — orbit, zoom, tap to explode',
+  note: 'a running mechanical wristwatch movement in raw WebGL2: 28,800 vph train, stepped escape wheel, breathing hairspring — wind it (W or hold the barrel) and watch the reserve drain and the balance amplitude bloom; orbit, zoom, tap to explode',
 };
 </script>
 <script src="credits.js"></script>
