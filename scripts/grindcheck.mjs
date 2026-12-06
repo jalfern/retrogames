@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
@@ -6560,9 +6560,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     const cabRaw45 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut45 = MUT === 'noflipearn'
-        ? cabRaw45.replace("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')", "else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) void 0")
+        ? cabRaw45.replace("|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')", "|| e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) void 0")
         : MUT === 'nodflipearn'
-            ? cabRaw45.replace("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')", "else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) void 0")
+            ? cabRaw45.replace("|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')", "|| e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) void 0")
             : cabRaw45
 
     // one popped air at a chosen pop, riding a pad script; drains events and
@@ -6678,8 +6678,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && C45.validFlags({ v: 1, flip: 1, dflip: 1 }).dflip === 1
                 && JSON.stringify(C45.validFlags({ v: 1, flip: 'x', dflip: 'y' })) === '{}'
                 && JSON.stringify(C45.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}'
-                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')) markBeat('flip')")
-                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')) markBeat('dflip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Kickflip:') || e.startsWith('trick:Heelflip:') || e.startsWith('trick:Flip:')\n                    || e.startsWith('trick:Nollie Kickflip:') || e.startsWith('trick:Nollie Heelflip:')) markBeat('flip')")
+                && cabMut45.includes("else if (e.startsWith('trick:Double Kickflip:') || e.startsWith('trick:Double Heelflip:') || e.startsWith('trick:Double Flip:')\n                    || e.startsWith('trick:Nollie Double Kickflip:') || e.startsWith('trick:Nollie Double Heelflip:')) markBeat('dflip')")
                 && !cabMut45.includes("e === 'flip') markBeat") && !cabMut45.includes("e === 'flip:extend') markBeat")
         })())
 }
@@ -6731,6 +6731,86 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return /trick:Kickflip:\d+/.test(fast.ev) && !/Heelflip/.test(fast.ev) && fast.phase === 'play'
                 && /trick:Heelflip:\d+/.test(slow.ev) && !/Kickflip/.test(slow.ev) && slow.phase === 'play'
         })())
+}
+
+// ── THE NOSE TAKES THE LOAD (#3941 slice 120) — NOLLIE: the held-crouch flick ──
+{
+    // THPS (PS1, 1999): hold the modifier and flick — the pop comes off the
+    // NOSE and the game prints the whole word. Where slice 119's dir was a
+    // byproduct of board speed (naming, not pricing), the crouch HELD at the
+    // commit edge is a CHOICE — so it prices like slice 41's authored grabs:
+    // NOLLIE_PTS rides on top of the flick's own price. Street word order:
+    // the stance rides in front (Nollie Double Kickflip). The stamp rides
+    // airTrick exactly like the slice-35 plant — RUN_V, packIn and the replay
+    // wire frozen; old input logs never held down mid-flip, so every pinned
+    // demo score above holds byte-exact (they just passed).
+    ok('#3941 slice 120 the nollie table — the held crouch composes Nollie onto BOTH flick names and doubles read Nollie Double *; a falsy modifier keeps the slice-119 bytes exactly, and a dir that is not finite IGNORES the nollie (legacy name — the slice-118/119 guard shape)',
+        flipName(1, 1, 1) === 'Nollie Kickflip' && flipName(1, -1, 1) === 'Nollie Heelflip'
+        && flipName(2, 1, 1) === 'Nollie Double Kickflip' && flipName(2, -1, 1) === 'Nollie Double Heelflip'
+        && flipName(1, 1, 0) === 'Kickflip' && flipName(2, -1, undefined) === 'Double Heelflip'
+        && flipName(1, 0, 1) === 'Flip' && flipName(2, NaN, 1) === 'Double Flip')
+
+    ok('#3941 slice 120 a CHOICE prices (slice 41 doctrine, the counter-face of slice 119) — the modifier adds exactly NOLLIE_PTS to the flick’s own price, the flats stay byte-exact at 80 × n, and the modifier sits below the trick base it modifies',
+        NOLLIE_PTS === 20 && flipPts(1, 1) === TRICK_PTS.Flip + NOLLIE_PTS
+        && flipPts(2, 1) === TRICK_PTS.Flip * 2 + NOLLIE_PTS
+        && flipPts(1, 0) === 80 && flipPts(2, undefined) === 160 && NOLLIE_PTS < TRICK_PTS.Flip)
+
+    // The commit-edge stamp, driven on the board: down HELD at the press arms
+    // the word (and the wire carries it mid-air, before any pay — read =
+    // commit); down never held pays the flat bytes; down RELEASED mid-air
+    // still banks the name, because the modifier lived at the press, not at
+    // the landing (the slice-36 grab / slice-37 hold doctrine).
+    const nolleDrive = (spd, releaseAt) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        s.x = 6; s.z = -31.5; s.y = parkHeight(6, -31.5); s.heading = 0; s.speed = spd
+        const tk = (p) => { step(s, p); return s.events.splice(0) }
+        tk({ a: true }); s.vy = 5.5
+        let k = 0; const ev = []
+        let airStamp = null, airWire = null, lateStamp = null, lateWire = null
+        while (k++ < 240) {
+            const wasAir = s.air
+            const holdDown = releaseAt === undefined ? true : k < releaseAt
+            ev.push(...tk({ b: k === 2, down: holdDown }))
+            if (s.air && s.airTrick && s.airTrick.flip) {
+                if (airStamp === null) { airStamp = s.airTrick.nollie || 0; airWire = stateOf(s).airNollie }
+                if (releaseAt !== undefined && k === releaseAt + 2) { lateStamp = s.airTrick.nollie || 0; lateWire = stateOf(s).airNollie }
+            }
+            if (wasAir && !s.air) break
+        }
+        return { ev: ev.join(' '), phase: s.phase, airStamp, airWire, lateStamp, lateWire, chain: s.chain.slice() }
+    }
+    ok('#3941 slice 120 the stamp is the PRESS, not the landing — down held at the B commit arms the nollie mid-air (sim stamp AND airNollie on the state wire, before any pay), and the bank composes it: trick:Nollie Kickflip at speed 6, trick:Nollie Heelflip at speed 4, clean landings, the flat word never paid beside it; down never held pays slice-119’s flat bytes with the wire dark',
+        (() => {
+            const kick = nolleDrive(6), heel = nolleDrive(4), flat = nolleDrive(6, 1)
+            return kick.airStamp === 1 && kick.airWire === true && kick.phase === 'play'
+                && /trick:Nollie Kickflip:\d+/.test(kick.ev) && !/trick:Kickflip:/.test(kick.ev)
+                && heel.airStamp === 1 && heel.phase === 'play'
+                && /trick:Nollie Heelflip:\d+/.test(heel.ev) && !/trick:Heelflip:/.test(heel.ev)
+                && flat.airStamp === 0 && flat.airWire === false && flat.phase === 'play'
+                && /trick:Kickflip:\d+/.test(flat.ev) && !/Nollie/.test(flat.ev)
+        })())
+
+    ok('#3941 slice 120 read = commit — release the crouch mid-air and the word still banks (the modifier lived at the press, like the slice-36 grab name): the stamp and its wire hold for the whole air even with the key up, and the unique-chain counts the composed word as its own trick',
+        (() => {
+            const r = nolleDrive(6, 8)
+            return r.airStamp === 1 && r.lateStamp === 1 && r.lateWire === true
+                && r.phase === 'play' && /trick:Nollie Kickflip:\d+/.test(r.ev)
+                && r.chain.includes('Nollie Kickflip') && !r.chain.includes('Kickflip')
+        })())
+
+    ok('#3941 slice 120 determinism: two identical nollie drives bank a byte-equal wire (names, points and stamps together — the replay and the ghost inherit it by construction)',
+        JSON.stringify(nolleDrive(6)) === JSON.stringify(nolleDrive(6)))
+
+    // The cabinet speaks and retires the composed name — source-visible, with
+    // a named mutant: drop the whitelist word and the shout dies (the drive
+    // leg below never reaches the page; grindflipdrive owns the live proof).
+    const cabRawN = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#3941 slice 120 the cabinet carries the word — the callout whitelist is the ten flick names (four nollie banks added, shout still fires from the PAID event only, ONE fire site), and the coach chips retire the flip/dflip lesson on the nollie banks too (legacy strings still accepted so no held chip strands)',
+        /fname === 'Nollie Kickflip' \|\| fname === 'Nollie Heelflip'/.test(cabRawN)
+        && /fname === 'Nollie Double Kickflip' \|\| fname === 'Nollie Double Heelflip'/.test(cabRawN)
+        && (cabRawN.match(/flickCalloutT = 1\.1/g) || []).length === 1
+        && /trick:Nollie Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Heelflip:'\)\) markBeat\('flip'\)/.test(cabRawN)
+        && /trick:Nollie Double Kickflip:'\) \|\| e\.startsWith\('trick:Nollie Double Heelflip:'\)\) markBeat\('dflip'\)/.test(cabRawN))
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
