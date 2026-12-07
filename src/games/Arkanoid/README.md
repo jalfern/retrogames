@@ -21,7 +21,10 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
   the attract mode replays that proven run through the real `step()`.
 - `index.jsx` — the shell: fixed timestep with a 250 ms catch-up cap (the
   heist law), attract/play/pause/over, VirtualControls, DEV hook
-  `window.__arkTest`.
+  `window.__arkTest`. Bricks draw as molded tiles, not flat fills: a cached
+  `shade(hex, f)` per palette row, a bevel (lit top/left, shadowed
+  bottom/right), the hp-tier scratches on silver, the gloss streak + rivets
+  on gold (#5248).
 
 ## Rules that are load-bearing
 
