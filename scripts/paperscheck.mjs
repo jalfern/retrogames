@@ -1316,6 +1316,17 @@ section('THE PAY ECONOMY (#1966) — pay law, bills, eviction, two-night deaths 
         ok(s && s.pay === 40 && s.rent === rentDue(3) && s.soup === CFG.SOUP && s.heat === CFG.HEAT
             && s.balance === 50 - rentDue(3) - CFG.SOUP - CFG.HEAT, `slip arithmetic lies: ${JSON.stringify(s)}`)
     }
+    // #5358 the bounty is itemized, not folded: a hit night prints wages and
+    // the arrest reward as separate rows, and the stack still sums to the purse
+    {
+        const g = newRun(0)
+        g.day = 3; g.credits = 60; g.paidToday = 40; g.bountyToday = 10
+        settle(g)
+        const s = g.slip
+        ok(s && s.pay === 30 && s.bounty === 10 && s.pay + s.bounty === 40
+            && s.rent === rentDue(3) && s.soup === CFG.SOUP && s.heat === CFG.HEAT
+            && s.balance === 60 - rentDue(3) - CFG.SOUP - CFG.HEAT, `the bounty split lies: ${JSON.stringify(s)}`)
+    }
     // the dawdler dies by money too: stamp nobody, and night two is the wall
     // (soup+heat with no income) — the economy catches what the quota missed
     {
@@ -1354,10 +1365,11 @@ section('THE PAY ECONOMY (#1966) — pay law, bills, eviction, two-night deaths 
     ok(SLIP.y >= 296 + 6, 'the slip crowds the stamp witness line')
     // #1968 PHONE LEGIBILITY — the slip rows are a size LAW, not a taste:
     // at 390px the canvas scales ~0.57, so 10px rows land near 6px. The
-    // five-row stack (PAY/RENT/SOUP/HEAT/BALANCE) must ride >=11px on a
-    // >=13px pitch and still end inside the paper (ink ~3px past baseline).
+    // six-row stack (PAY/BOUNTY/RENT/SOUP/HEAT/BALANCE — #5358 itemized the
+    // bounty into its own row) must ride >=11px on a >=13px pitch and still
+    // end inside the paper (ink ~3px past baseline), bounty night or not.
     ok(SLIP.size >= 11 && SLIP.pitch >= 13, `slip rows ${SLIP.size}px/${SLIP.pitch} are below the #1968 phone law (11/13)`)
-    ok(SLIP.row0 + 4 * SLIP.pitch + 3 <= SLIP.h, `five-row stack ends ${SLIP.row0 + 4 * SLIP.pitch + 3} — past the slip height ${SLIP.h}`)
+    ok(SLIP.row0 + 5 * SLIP.pitch + 3 <= SLIP.h, `six-row stack ends ${SLIP.row0 + 5 * SLIP.pitch + 3} — past the slip height ${SLIP.h}`)
     // the hungry/cold markers name their own row and cannot crowd the value
     // column: key + longest value must fit between the 10px margins.
     {

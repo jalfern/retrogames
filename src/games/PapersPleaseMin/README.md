@@ -1258,8 +1258,22 @@ calls the guards. This port shipped only the stamps; this pass ships the button.
   m66 detain-strikes, m67 autopilot-learns-the-button — all caught.
   `npm run papersplay` +6 live checks: plate ink at rest, real `s` key, real
   tap on the plate, DETAINED red pixels, no-strike/no-credit on day 1.
-- **Honest gaps left:** the guards are never seen — the taken head simply
-  vanishes behind the DETAINED mark instead of being walked off; there is no
-  bounty line on the deduction slip (the bounty rides PAY); and the coach
-  never explains the button (no morning rule wakes for it — the plate prints
-  its own key and the registry controls carry the law).
+- **Detain follow-through (#5358):** the taken head now leaves — a 20-tick
+  slide-out (−30px, fading by tick 22) from the DETAINED mark, the guard
+  call's visible consequence. There is deliberately no walking guard
+  silhouette: the NOTICE bulletin and the card stands own every free corner
+  of the scene, so the head itself walking off is the beat the booth has
+  room for. The night slip itemizes the purse — `PAY` prints wages only and
+  a gold `BOUNTY +10` row prints beneath it when a hit landed (`slip.pay` +
+  `slip.bounty` sum to what PAY used to carry; rows still sum
+  pay + bounty − rent − soup − heat = balance, credits arithmetic untouched).
+  `bountyToday` is deliberately NOT in `stateHash` (explicit field list;
+  autopilot never detains, so every PINNED hash stays byte-stable). And the
+  coach wakes once for the plate: on day 4's morning banner, a gold accent —
+  "THE STATE PAYS FOR NAMES — THE PLATE" — above the rules (a GATE CLOSED
+  morning replaces the banner, so that morning skips the line; one shot,
+  never repeated).
+- **Honest gaps left:** the plate's legibility at phone scale (640×426 Lite)
+  is unmeasured (#2080 family — measurement, not a code change); and the
+  guards are still never SEEN as figures — the slide-out is the head's exit,
+  not an escort walk.

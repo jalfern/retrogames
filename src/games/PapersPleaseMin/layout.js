@@ -142,7 +142,7 @@ export const SEIZE = { x: STAMP.x + 4, y: 154, size: 10, tone: 147 }
 // beside the papers; here it is an enamel plate on the wall right of the
 // counter. Clearances are law (paperscheck re-pins): below the passport's
 // home bottom (188), right of the ID card's home edge (546), above the slip
-// top (304), inside the canvas margin, and clear of the strip. Its press sound
+// top (302), inside the canvas margin, and clear of the strip. Its press sound
 // is a SWEEP, never a fixed tone — the booth's tone ladder (SEIZE 147 below
 // every literal) stays untouched.
 export const DETAIN = { x: 556, y: 196, w: 112, h: 52, field: '#8f1712', edge: '#5c0e0a', hi: '#d84a3d', ink: '#ffd9d0', key: 'S' }
@@ -159,7 +159,7 @@ export const DETAIN = { x: 556, y: 196, w: 112, h: 52, field: '#8f1712', edge: '
 // CORRECT/MISTAKE note starts by x≈613, and the strip floor is y=440. The
 // zone below stays clear of the strike boxes (x<90), the score/CR line
 // (x 100..230) and — because the strip begins at y=400 — of the speech
-// bubble (bottom ≤349) and the deduction slip (bottom ≤392). The evidence
+// bubble (bottom ≤349) and the deduction slip (bottom ≤400). The evidence
 // wraps at wrap chars so 54*9px*CHAR = 291px centered on cx spans
 // 268..560. paperscheck re-pins all of these numbers.
 export const EVID = { cx: 414, y: 414, line: 12, size: 9, wrap: 54 }
@@ -214,11 +214,13 @@ export const QUOTE = { hold: 132 }
 // #1966 THE PAY ECONOMY — the end-of-day deduction slip, pinned under the
 // ID card: below the stamp's witness line (y=296 baseline), above the strip,
 // clear of the right margin. paperscheck's WALL section re-pins all three.
-// #1968 PHONE LEGIBILITY: the five-row stack (PAY/RENT/SOUP/HEAT/BALANCE)
+// #1968 PHONE LEGIBILITY: the row stack (PAY/BOUNTY/RENT/SOUP/HEAT/BALANCE)
 // grows to 11px rows on a 13px pitch — at a 390px phone the canvas scales to
-// ~0.57, which put the old 10px/12 rows near 6px. The stack still ends inside
-// the paper: worst baseline y=row0+4*pitch=388, ink bottom 391 <= 392.
-export const SLIP = { x: 452, y: 304, w: 202, h: 88, head: 13, dash: 18, row0: 32, pitch: 13, size: 11 }
+// ~0.57, which put the old 10px/12 rows near 6px. #5358 grew the stack one
+// row (the itemized bounty): the paper lifts to y=302 h=98 and row0 to 30 so
+// the worst baseline y=row0+5*pitch=95 stays inside — ink bottom 98 <= 98,
+// on bounty AND non-bounty nights alike (constant geometry).
+export const SLIP = { x: 452, y: 302, w: 202, h: 98, head: 13, dash: 18, row0: 30, pitch: 13, size: 11 }
 // #1968 RENT AHEAD — the night's biggest bill printed on the wall while the
 // booth can still act on it (the original shows the schedule in the apartment;
 // we have no apartment). Hangs in the corridor under the SCALE box: baseline
