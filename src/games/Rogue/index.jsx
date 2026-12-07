@@ -145,7 +145,53 @@ const CRT_CSS = `
   animation: rogueWinBloom 0.5s ease-out 1 both;
 }
 @media (prefers-reduced-motion: reduce) { .rogue-win-bloom { animation: none; opacity: 0.22 } }
+/* #5275 item 2 — material body: walls read as cut stone (a chisel shadow on
+   the face the segment runs along + a faint masonry mass), floors carry a
+   faint grain (two deterministic variants so the field is not one flat
+   texture), doors a wood double-glow. Draw-side dressing only — the cell
+   stays {char,color}; these classes only layer shadows/tints. */
+.rogue-crt .m-wall-h {
+  text-shadow: 0 0 5px currentColor, 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.08);
+  background: rgba(160,160,160,.05);
+}
+.rogue-crt .m-wall-v {
+  text-shadow: 0 0 5px currentColor, 1px 0 0 rgba(0,0,0,.5), -1px 0 0 rgba(255,255,255,.08);
+  background: rgba(160,160,160,.05);
+}
+.rogue-crt .m-floor { text-shadow: 0 0 4px currentColor }
+.rogue-crt .m-floor-b { text-shadow: 0 0 4px currentColor, 0 1px 0 rgba(90,160,90,.18) }
+.rogue-crt .m-corridor { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(150,150,150,.4) }
+.rogue-crt .m-door {
+  text-shadow: 0 0 6px currentColor, 0 0 2px rgba(255,190,90,.45), 0 1px 0 rgba(0,0,0,.4);
+  background: rgba(204,136,51,.06);
+}
+.rogue-crt .m-door-open { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(170,119,68,.4) }
+/* #5275 item 3 — idle motion: the stairs breathe (the dungeon's standing
+   invitation) and the message caret blinks, re-armed on every turn (the view
+   keys it off state.turn — a turn-bound cue, not a timer). */
+.rogue-crt .m-stairs { animation: rogueStairPulse 2.6s ease-in-out infinite }
+@keyframes rogueStairPulse { 0%,100% { opacity: 1 } 50% { opacity: .7 } }
+.rogue-caret { animation: rogueCaretBlink 1.1s step-end infinite; margin-left: 1px }
+@keyframes rogueCaretBlink { 0%,55% { opacity: 1 } 56%,100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .rogue-crt .m-stairs, .rogue-caret { animation: none }
+}
 `
+
+// ── #5275 item 2 — material lookup (draw side only) ───────────────────────────
+// The material is derived from the glyph the cell already carries, so the
+// sim's {char,color} contract (roguecheck fingerprints buildGrid) is untouched.
+// The floor variant hash is deterministic per cell — no RNG, no state.
+function materialClass(ch, x, y) {
+  if (ch === '-') return 'm-wall-h'
+  if (ch === '|') return 'm-wall-v'
+  if (ch === '.') return (x * 7 + y * 13) % 4 === 0 ? 'm-floor m-floor-b' : 'm-floor'
+  if (ch === '#') return 'm-corridor'
+  if (ch === '+') return 'm-door'
+  if (ch === "'") return 'm-door-open'
+  if (ch === '%') return 'm-stairs'
+  return undefined
+}
 
 // ── Mobile d-pad ──────────────────────────────────────────────────────────────
 function DPad({ onAction }) {
@@ -774,6 +820,9 @@ export default function RogueGame() {
         overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
       }}>
         {lastMsg || '\u00A0'}
+        {/* #5275 item 3 — the terminal caret: blinks while idle, re-arms on
+            every turn (key = turn), the machine's "awaiting input". */}
+        <span key={state.turn} className="rogue-caret" aria-hidden="true">{'▌'}</span>
       </div>
 
       {/* Map — full-screen terminal: the grid is scaled to the viewport and
@@ -800,7 +849,7 @@ export default function RogueGame() {
           {grid.map((row, y) => (
             <div key={y} style={{ height: charH, display: 'flex', justifyContent: 'center' }}>
               {row.map((cell, x) => (
-                <span key={x} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
+                <span key={x} className={materialClass(cell.char, x, y)} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
                   {cell.char}
                 </span>
               ))}

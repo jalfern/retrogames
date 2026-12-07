@@ -1455,5 +1455,29 @@ console.log('\namulet (#3592)')
     ok('the watch brain hunts the Amulet and wins (seed 7, ≤600 turns)', guided.won === true, `turn ${guided.turn}`)
 }
 
+// ── N. material body + idle motion (#5275) — draw-side dressing, sim untouched ──
+console.log('art: material body + idle motion (#5275)')
+{
+    const idxSrc = readFileSync(fileURLToPath(new URL('../src/games/Rogue/index.jsx', import.meta.url)), 'utf8')
+    const simSrc2 = readFileSync(fileURLToPath(new URL('../src/games/Rogue/sim.js', import.meta.url)), 'utf8')
+    // The material is dressing: the sim's cell contract must not have moved.
+    ok('buildGrid still emits {char,color} cells — material is draw-side only',
+        /cols\.push\(\{ char, color \}\)/.test(simSrc2))
+    // Every terrain family the critique named carries a class, and the class
+    // is derived from the drawn glyph (never from a second source of truth).
+    ok('walls/floors/corridors/doors/stairs all carry material classes',
+        /m-wall-h/.test(idxSrc) && /m-wall-v/.test(idxSrc) && /m-floor/.test(idxSrc)
+        && /m-corridor/.test(idxSrc) && /m-door/.test(idxSrc) && /m-door-open/.test(idxSrc)
+        && /m-stairs/.test(idxSrc))
+    ok('the grid paints materialClass(cell.char, …) onto every cell span',
+        /className=\{materialClass\(cell\.char, x, y\)\}/.test(idxSrc))
+    // Idle motion: caret re-armed per turn + stairs pulse; both reduced-motion-guarded.
+    ok('idle motion: turn-keyed caret + stairs pulse exist in the view',
+        /key=\{state\.turn\} className="rogue-caret"/.test(idxSrc) && /rogueStairPulse/.test(idxSrc))
+    const guard = idxSrc.split('@media (prefers-reduced-motion: reduce)').slice(1).join('}')
+    ok('both new idle animations are silenced under prefers-reduced-motion',
+        /rogue-caret/.test(guard) && /m-stairs/.test(guard))
+}
+
 console.log(`\nroguecheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
