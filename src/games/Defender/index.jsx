@@ -320,6 +320,9 @@ const DefenderGame = () => {
             ctx.lineWidth = 1
             ctx.beginPath()
             ctx.arc(0, -5, 2, 0, Math.PI * 2)
+            // #5211: solid head — a stick figure reads as a dot from afar.
+            ctx.fillStyle = '#ffd23f'
+            ctx.fill()
             ctx.moveTo(0, -3); ctx.lineTo(0, 2)
             ctx.moveTo(-3, -1); ctx.lineTo(3, -1)
             // 2-frame walk (original humanoid shuffles; legs kick when carried).
@@ -385,6 +388,19 @@ const DefenderGame = () => {
                 ctx.stroke()
                 ctx.strokeStyle = '#cccccc'
             }
+            // #5211: solid hull under the stroke — the cabinet's ships were
+            // filled bodies; a dark tone of the identity colour keeps the
+            // wireframe read while the shell stops reading as an outline.
+            ctx.fillStyle = e.type === 'mutant'
+                ? (sim.speedMode ? '#4a3608' : '#3d1212')
+                : '#26292e'
+            ctx.beginPath()
+            if (e.type === 'mutant') {
+                ctx.moveTo(0, -10); ctx.lineTo(12, 0); ctx.lineTo(0, 10); ctx.lineTo(-12, 0); ctx.closePath()
+            } else {
+                ctx.rect(-10, -10, 20, 20)
+            }
+            ctx.fill()
             ctx.beginPath()
             if (e.type === 'mutant') {
                 // Diamond with wings — the mutated shell, meaner silhouette.
@@ -399,6 +415,21 @@ const DefenderGame = () => {
                 if (e.carry !== null) { ctx.moveTo(-6, 12); ctx.lineTo(6, 12) }
             }
             ctx.stroke()
+            // #5211 interior detail: cockpit glass / inner shell seams, so a
+            // hull reads as a machine at one glance (ART.md bar 3).
+            if (e.type === 'mutant') {
+                ctx.strokeStyle = sim.speedMode && (tickN >> 2) % 2 === 0 ? '#ffd23c' : '#ff8a8a'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(0, -5); ctx.lineTo(6, 0); ctx.lineTo(0, 5); ctx.lineTo(-6, 0); ctx.closePath()
+                ctx.stroke()
+            } else {
+                ctx.fillStyle = '#8fb6cf'
+                ctx.fillRect(-6, -7, 12, 3)
+                ctx.fillStyle = '#5a5f66'
+                ctx.fillRect(-11, 4, 2, 3)
+                ctx.fillRect(9, 4, 2, 3)
+            }
             ctx.restore()
         }
 
@@ -493,8 +524,20 @@ const DefenderGame = () => {
                     ctx.beginPath()
                     ctx.moveTo(-7, -2); ctx.lineTo(-3, -6); ctx.lineTo(3, -5); ctx.lineTo(7, -1)
                     ctx.lineTo(5, 5); ctx.lineTo(-2, 7); ctx.lineTo(-7, 3); ctx.closePath()
+                    // #5211: ice body under the outline + facet seams.
+                    ctx.fillStyle = '#152430'
+                    ctx.fill()
+                    ctx.strokeStyle = '#9ad8ff'
+                    ctx.beginPath()
+                    ctx.moveTo(-7, -2); ctx.lineTo(-3, -6); ctx.lineTo(3, -5); ctx.lineTo(7, -1)
+                    ctx.lineTo(5, 5); ctx.lineTo(-2, 7); ctx.lineTo(-7, 3); ctx.closePath()
                     ctx.moveTo(8, -3); ctx.lineTo(16, -4)
                     ctx.moveTo(7, 2); ctx.lineTo(14, 3)
+                    ctx.stroke()
+                    ctx.strokeStyle = '#3f6c8c'
+                    ctx.beginPath()
+                    ctx.moveTo(-3, -6); ctx.lineTo(0, 2); ctx.lineTo(7, -1)
+                    ctx.moveTo(0, 2); ctx.lineTo(-2, 7)
                     ctx.stroke()
                     ctx.restore()
                 })
@@ -551,11 +594,22 @@ const DefenderGame = () => {
                 ctx.save()
                 ctx.translate(p.x, p.y)
                 ctx.scale(p.facing, 1)
+                // #5211: solid hull + cockpit glass so the fighter reads as a
+                // ship at a glance, not an arrow outline.
+                ctx.fillStyle = '#242b38'
+                ctx.beginPath()
+                ctx.moveTo(14, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.closePath()
+                ctx.moveTo(-12, -6); ctx.lineTo(-18, 0); ctx.lineTo(-12, 6); ctx.closePath()
+                ctx.fill()
                 ctx.beginPath()
                 ctx.moveTo(14, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.lineTo(14, 0)
                 ctx.moveTo(-12, -6); ctx.lineTo(-18, 0); ctx.lineTo(-12, 6)
                 ctx.moveTo(2, -4); ctx.lineTo(2, -10)
                 ctx.stroke()
+                ctx.fillStyle = '#78dcff'
+                ctx.beginPath()
+                ctx.arc(3, 0, 2, 0, Math.PI * 2)
+                ctx.fill()
                 if (thrustFacing === p.facing && thrustFacing !== 0) {
                     ctx.beginPath()
                     ctx.moveTo(-18, 0)
