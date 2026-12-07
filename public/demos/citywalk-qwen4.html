@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CITY WALK — a dusk stroll in line art</title>
+<style>
+  html, body { margin:0; padding:0; overflow:hidden; background:#f3edde; }
+  body { height:100vh; height:100dvh; width:100vw; touch-action:none;
+         -webkit-user-select:none; user-select:none; }
+  #c { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; display:block; }
+  /* paper vignette + grain sit under the HUD, over the canvas edges */
+  #vig { position:fixed; inset:0; pointer-events:none; z-index:2;
+         background:radial-gradient(120% 90% at 50% 42%, rgba(0,0,0,0) 58%, rgba(74,60,38,.16) 100%); }
+  #hud { position:fixed; top:max(14px, env(safe-area-inset-top)); left:0; right:0; z-index:3;
+         pointer-events:none; text-align:center; transition:opacity 1.4s ease;
+         padding:0 64px; }
+  #hud.gone { opacity:0; }
+  #title { font:600 15px/1 Georgia, 'Times New Roman', serif; letter-spacing:.62em;
+           text-indent:.62em; color:#2c2b35; text-transform:uppercase; }
+  #rule { width:120px; height:1px; margin:9px auto 8px; background:#2c2b35; opacity:.55; }
+  #hint { font:9px/1.9 ui-monospace, Menlo, monospace; letter-spacing:.24em; text-indent:.24em;
+          color:#2c2b35; opacity:.62; text-transform:uppercase; }
+  #snd { position:fixed; z-index:4; top:max(12px, env(safe-area-inset-top));
+         right:max(12px, env(safe-area-inset-right)); width:34px; height:34px;
+         border-radius:50%; border:1px solid rgba(44,43,53,.55); background:rgba(243,237,222,.82);
+         color:#2c2b35; font:14px/1 Georgia, serif; cursor:pointer; padding:0;
+         -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+  #snd.off { opacity:.45; text-decoration:line-through; }
+  @media (prefers-reduced-motion: reduce) { #hud { transition:none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="hud">
+  <div id="title">City Walk</div>
+  <div id="rule"></div>
+  <div id="hint">hold to stop &middot; drag to look &middot; tap for the pigeons</div>
+</div>
+<button id="snd" aria-label="toggle sound">&#9834;</button>
+<script>
+'use strict';
+/* ============================================================
+   CITY WALK — a dusk stroll through a European old town, drawn
+   entirely as pen-and-ink line art on paper. No fills except
+   paper-white occlusion (the printmaker's white-out), no assets,
+   no libraries. Every stroke is jittered by hand-noise and
+   "boils" at 6 Hz like hand-drawn animation.
+   ============================================================ */
+
+var INK = '#2c2b35';      // blue-black structure ink
+var WARM = '#96866c';     // warm sepia ink: sky hatch, lamp glow
+var PAPER = '#f3edde';    // the sheet
+
+var cv = document.getElementById('c');
+var ctx = cv.getContext('2d');
+var W = 0, H = 0, CX = 0, CY = 0, F = 600, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  CX = W / 2; CY = H / 2;
+  // focal: consistent street framing across aspects
+  F = 1.12 * Math.min(W, H * 1.2);
+  makeGrain();
+}
+
+/* ---------- deterministic noise ---------- */
+function h1(n) { var s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function h2(a, b) { return h1(a * 57.31 + b * 113.97); }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+/* ---------- paper grain tile ---------- */
+var grain = null;
+function makeGrain() {
+  var g = document.createElement('canvas');
+  g.width = 160; g.height = 160;
+  var gc = g.getContext('2d');
+  var img = gc.createImageData(160, 160);
+  for (var i = 0; i < img.data.length; i += 4) {
+    var v = 210 + Math.floor(h1(i * 0.731) * 45);
+    img.data[i] = v; img.data[i + 1] = v - 6; img.data[i + 2] = v - 18;
+    img.data[i + 3] = Math.floor(h1(i * 1.13) * 26);
+  }
+  gc.putImageData(img, 0, 0);
+  grain = g;
+}
+
+/* ---------- camera & state ---------- */
+var S = {
+  t: 0, dist: 6, speed: 0, speedT: 0, started: false,
+  yaw: 0, yawT: 0, pitch: 0, pitchT: 0,
+  bob: 0, roll: 0, step: 0, hold: false,
+  eyeH: 1.62
+};
+var Cam = { x: 0, y: S.eyeH, z: S.dist, yaw: 0, pitch: 0 };
+
+var NEAR = 0.24;
+function proj(x, y, z) {
+  var dx = x - Cam.x, dy = y - Cam.y, dz = z - Cam.z;
+  var cy = Math.cos(Cam.yaw), sy = Math.sin(Cam.yaw);
+  var rx = dx * cy - dz * sy, rz = dx * sy + dz * cy;
+  var cp = Math.cos(Cam.pitch), sp = Math.sin(Cam.pitch);
+  var ry = dy * cp - rz * sp, rz2 = dy * sp + rz * cp;
+  if (rz2 < NEAR) return null;
+  return { x: CX + F * rx / rz2, y: CY - F * ry / rz2, s: F / rz2, z: rz2 };
+}
+
+/* ---------- ink stroke batcher ---------- */
+/* classes: 0 near-strong, 1 mid, 2 fine, 3 far-light, 4 warm hatch,
+   5 warm faint, 6 foreground strong */
+var CLS = [
+  { ink: INK,  w: 2.4,  a: 0.9  },
+  { ink: INK,  w: 1.55, a: 0.82 },
+  { ink: INK,  w: 1.0,  a: 0.66 },
+  { ink: INK,  w: 0.62, a: 0.44 },
+  { ink: WARM, w: 0.95, a: 0.5  },
+  { ink: WARM, w: 0.62, a: 0.3  },
+  { ink: INK,  w: 3.0,  a: 0.95 }
+];
+var batch = [];
+function bOpen() { batch = []; for (var i = 0; i < CLS.length; i++) batch[i] = null; }
+function put(ci, pts) {
+  var p = batch[ci];
+  if (!p) { p = batch[ci] = new Path2D(); }
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (var i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+}
+function bFlush() {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (var i = 0; i < CLS.length; i++) {
+    var p = batch[i];
+    if (!p) continue;
+    ctx.strokeStyle = CLS[i].ink;
+    ctx.lineWidth = CLS[i].w;
+    ctx.globalAlpha = CLS[i].a;
+    ctx.stroke(p);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* hand jitter: every point is displaced by seeded noise; BOIL re-seeds
+   at 6 Hz so the whole drawing shimmers like live ink */
+var BOIL = 0;
+function jx(id, x, y, amp) {
+  var n1 = h2(id * 13.7 + BOIL * 7.13, 3.31) - 0.5;
+  var n2 = h2(id * 17.31 + BOIL * 5.77, 9.17) - 0.5;
+  return [x + n1 * amp * 2, y + n2 * amp * 2];
+}
+/* depth dz -> class index */
+function dClass(dz, warm) {
+  if (warm) return dz < 14 ? 4 : 5;
+  if (dz < 5.5) return 6;
+  if (dz < 11) return 0;
+  if (dz < 19) return 1;
+  if (dz < 27) return 2;
+  return 3;
+}
+/* world-space line: project ends, subdivide ~26px, jitter, emit */
+function L3(id, ci, ax, ay, az, bx, by, bz, ampScale) {
+  var a = proj(ax, ay, az), b = proj(bx, by, bz);
+  if (!a || !b) return;
+  var dx = b.x - a.x, dy = b.y - a.y;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  var n = clamp(Math.ceil(len / 26), 1, 10);
+  var amp = (0.42 + CLS[ci].w * 0.2) * (ampScale == null ? 1 : ampScale);
+  var pts = [];
+  for (var i = 0; i <= n; i++) {
+    var t = i / n;
+    var edge = (i === 0 || i === n) ? 0.45 : 1;
+    pts.push(jx(id + i * 3.7, a.x + dx * t, a.y + dy * t, amp * edge));
+  }
+  put(ci, pts);
+}
+/* world-space polyline (array of [x,y,z]) */
+function PL3(id, ci, pts3, close, ampScale) {
+  var out = [];
+  for (var i = 0; i < pts3.length; i++) {
+    var p = proj(pts3[i][0], pts3[i][1], pts3[i][2]);
+    if (!p) return;
+    out.push([p.x, p.y]);
+  }
+  if (close) out.push(out[0]);
+  // subdivide long edges
+  var fine = [];
+  for (i = 0; i < out.length - 1; i++) {
+    var ax = out[i][0], ay = out[i][1], bx = out[i + 1][0], by = out[i + 1][1];
+    var len = Math.hypot(bx - ax, by - ay);
+    var n = clamp(Math.ceil(len / 26), 1, 8);
+    for (var k = 0; k < n; k++) fine.push([lerp(ax, bx, k / n), lerp(ay, by, k / n)]);
+  }
+  fine.push(out[out.length - 1]);
+  var amp = (0.42 + CLS[ci].w * 0.2) * (ampScale == null ? 1 : ampScale);
+  var jp = [];
+  for (i = 0; i < fine.length; i++) jp.push(jx(id + i * 5.13, fine[i][0], fine[i][1], amp));
+  put(ci, jp);
+}
+/* screen-space line (sky, glow arcs) */
+function LS(id, ci, ax, ay, bx, by, ampScale) {
+  var dx = bx - ax, dy = by - ay;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  var n = clamp(Math.ceil(len / 26), 1, 8);
+  var amp = (0.42 + CLS[ci].w * 0.2) * (ampScale == null ? 1 : ampScale);
+  var pts = [];
+  for (var i = 0; i <= n; i++) {
+    var t = i / n;
+    var edge = (i === 0 || i === n) ? 0.45 : 1;
+    pts.push(jx(id + i * 2.9, ax + dx * t, ay + dy * t, amp * edge));
+  }
+  put(ci, pts);
+}
+/* screen-space arc via center/radius/angles */
+function LA(id, ci, cx, cy, r, a0, a1, ampScale) {
+  var n = clamp(Math.ceil(Math.abs(a1 - a0) * r / 22), 3, 22);
+  var amp = (0.42 + CLS[ci].w * 0.2) * (ampScale == null ? 1 : ampScale);
+  var pts = [];
+  for (var i = 0; i <= n; i++) {
+    var a = lerp(a0, a1, i / n);
+    pts.push(jx(id + i * 4.17, cx + Math.cos(a) * r, cy + Math.sin(a) * r, amp));
+  }
+  put(ci, pts);
+}
+/* ============================================================
+   WORLD — the old town is a chain of 7 m segments, seeded per
+   (segment, side). Every 17th segment opens into a small plaza
+   (set-back buildings, trees, a fountain). Every 19th segment
+   carries a church tower landmark that stays ahead of the walk.
+   ============================================================ */
+var SEG = 7;                 // segment length (m)
+var ROAD_HW = 2.9;           // road half-width
+var WALK_X = 4.6;            // facade plane |x|
+var DRAW = 34;               // draw distance (m)
+var specCache = {};
+
+function isPlaza(k) { var m = ((k % 17) + 17) % 17; return m === 0 || m === 1 || m === 2; }
+function towerZ(kBase) { return (kBase + 9) * SEG; }
+function nextTower(fromZ) {
+  var k = Math.ceil(fromZ / SEG);
+  while (towerZ(Math.floor(k / 19) * 19) < fromZ) k += 19;
+  return towerZ(Math.floor(k / 19) * 19);
+}
+
+function spec(k, side) {
+  var key = side + ':' + k;
+  var sp = specCache[key];
+  if (sp) return sp;
+  var r = function (n) { return h2(k * 3.71 + side * 91.3 + n * 13.77, 5.53 + n); };
+  var plaza = isPlaza(k);
+  sp = {
+    plaza: plaza,
+    H: plaza ? 6.5 + r(1) * 3 : 9.5 + r(0) * 6.5,
+    floors: 0, fh: 2.9 + r(2) * 0.5,
+    wins: [],            // per floor: [{z0,z1,y0,y1,lit}]
+    shop: r(3) < 0.72,   // ground floor shopfront vs door
+    doorZ: 0, awning: r(4) < 0.66, awningW: 2.2 + r(5) * 1.2,
+    sign: r(6) < 0.34, signPh: r(7) * 6.28,
+    chim: r(8) < 0.6, chimZ: 1 + r(9) * 4,
+    dormer: r(10) < 0.3,
+    ivy: r(11) < 0.26, ivyZ: r(12) < 0.5 ? 0.6 : SEG - 0.6,
+    trees: plaza && r(13) < 0.75, treeZ: 1.5 + r(14) * 4,
+    setBack: plaza ? 2.9 : 0
+  };
+  sp.floors = Math.max(2, Math.round((sp.H - 3.1) / sp.fh));
+  for (var f = 0; f < sp.floors; f++) {
+    var row = [];
+    var n = 2 + Math.floor(r(20 + f) * 3);           // 2-4 windows
+    var span = (SEG - 1.6) / n;
+    for (var j = 0; j < n; j++) {
+      var zw = 0.9 + r(40 + f * 7 + j) * 0.7;        // window width
+      var zc = 0.8 + span * (j + 0.5) + (r(60 + f * 7 + j) - 0.5) * 0.5;
+      var y0 = 3.15 + f * sp.fh + (sp.fh - 1.75) * 0.42;
+      row.push({ z0: zc - zw / 2, z1: zc + zw / 2, y0: y0, y1: y0 + 1.55,
+                 lit: h2(k * 11.3 + side * 5.7 + f * 3.1 + j * 17.9, 2.2) < 0.4 });
+    }
+    sp.wins.push(row);
+  }
+  specCache[key] = sp;
+  return sp;
+}
+function litNow(w, id) {
+  // dusk deepens: a window's state flips every ~19 s of its own clock
+  var bucket = Math.floor(S.t / 19 + id * 0.37);
+  return h2(id * 7.7, bucket * 3.1) < 0.42 ? w.lit : !w.lit;
+}
+
+/* ---------- sky: hatch bands, clouds, moon, birds ---------- */
+function vpY() {
+  var p = proj(0, S.eyeH, S.dist + 400);
+  return p ? p.y : CY;
+}
+function drawSky() {
+  var vy = vpY();
+  var id = 1000;
+  // horizontal hatch rows, denser toward the horizon
+  for (var i = 0; i < 34; i++) {
+    var y = vy - 5 - i * 2.8 - i * i * 0.5;
+    if (y < -20) break;
+    var segs = 2 + Math.floor(h1(id + i) * 3);
+    var x = -30 + h1(id * 3.1 + i) * W * 0.3;
+    for (var s2 = 0; s2 < segs; s2++) {
+      var len = W * (0.22 + h1(id * 5.7 + i * 3 + s2) * 0.4);
+      var yy = y + (h1(id * 7.3 + i + s2) - 0.5) * 5;
+      LS(id++, i < 16 ? 3 : 5, x, yy, x + len, yy + (h1(id) - 0.5) * 3, 1.2);
+      x += len + W * (0.06 + h1(id * 1.7) * 0.22);
+      if (x > W + 40) break;
+    }
+  }
+  // clouds: long shallow scribbles, high and slow
+  for (var c = 0; c < 3; c++) {
+    var cw = 90 + h1(c * 31.7) * 120;
+    var cxp = ((h1(c * 17.3) * (W + 300) + S.t * (2 + c)) % (W + 300)) - 150;
+    var cyp = vy - 90 - c * 55 - h1(c * 7.7) * 30;
+    var pts = [];
+    for (var q = 0; q <= 7; q++) {
+      pts.push([cxp + cw * q / 7, cyp + Math.sin(q * 1.7 + c) * 4 - (q > 1 && q < 6 ? 5 : 0)]);
+    }
+    var jp = pts.map(function (p, qi) { return jx(2000 + c * 40 + qi, p[0], p[1], 1.4); });
+    put(5, jp);
+  }
+  // crescent moon, far ahead-left
+  var m = proj(-70, 46, S.dist + 240);
+  if (m && m.y > -40) {
+    var mr = 17;
+    LA(3000, 4, m.x, m.y, mr, -1.9, 1.9, 0.8);           // outer arc
+    LA(3010, 4, m.x + 6.5, m.y - 2, mr * 0.82, -1.5, 1.6, 0.8); // inner arc
+    // a few halo ticks
+    for (var g = 0; g < 5; g++) {
+      var ga = -1.2 + g * 0.6;
+      LS(3020 + g, 5, m.x + Math.cos(ga) * (mr + 5), m.y + Math.sin(ga) * (mr + 5),
+         m.x + Math.cos(ga) * (mr + 9), m.y + Math.sin(ga) * (mr + 9), 0.7);
+    }
+  }
+  // birds: gull wings drifting across the high sky
+  for (var b = 0; b < 4; b++) {
+    var bp = proj(-40 + b * 26 + Math.sin(S.t * 0.13 + b * 2.2) * 8,
+                  15 + b * 2.4 + Math.sin(S.t * 0.21 + b) * 1.2,
+                  S.dist + 90 + b * 34);
+    if (!bp || bp.y < 4 || bp.y > vy - 20) continue;
+    var fl = Math.sin(S.t * 3.1 + b * 1.9);
+    var bw = 7 + b;
+    var pts = [
+      [bp.x - bw, bp.y + fl * 2.4], [bp.x - bw * 0.4, bp.y - fl * 1.6],
+      [bp.x, bp.y + 0.6], [bp.x + bw * 0.4, bp.y - fl * 1.6], [bp.x + bw, bp.y + fl * 2.4]
+    ];
+    put(3, pts.map(function (p, qi) { return jx(4000 + b * 20 + qi, p[0], p[1], 0.5); }));
+  }
+}
+
+/* ---------- church tower landmark (drawn before buildings; they
+   white-out its base, so it reads as standing beyond the street) --- */
+function drawTower() {
+  var tz = nextTower(S.dist + 6);
+  if (tz > S.dist + DRAW + 90) return;
+  var side = (Math.floor(tz / SEG / 19) % 2) ? 1 : -1;
+  var x = side * 7.5, Ht = 34 + h1(tz) * 8;
+  var id = 5000 + Math.floor(tz);
+  var b0 = proj(x - 2.6, 0, tz), b1 = proj(x + 2.6, 0, tz);
+  var t0 = proj(x - 2.6, Ht, tz), t1 = proj(x + 2.6, Ht, tz);
+  if (!b0 || !b1 || !t0 || !t1) return;
+  var dz = tz - S.dist;
+  var ci = dz > 60 ? 3 : 2;
+  // white-out the tower body so hatch doesn't show through
+  ctx.fillStyle = PAPER;
+  ctx.beginPath();
+  ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b0.x, b0.y);
+  ctx.closePath(); ctx.fill();
+  L3(id, ci, x - 2.6, 0, tz, x - 2.6, Ht, tz);
+  L3(id + 1, ci, x + 2.6, 0, tz, x + 2.6, Ht, tz);
+  L3(id + 2, ci, x - 2.6, Ht, tz, x + 2.6, Ht, tz);
+  // belfry: louvre lines + arched openings
+  for (var lv = 0; lv < 4; lv++) {
+    var ly = Ht - 1.4 - lv * 1.1;
+    L3(id + 10 + lv, ci, x - 1.7, ly, tz, x + 1.7, ly, tz, 0.8);
+  }
+  L3(id + 20, ci, x - 1.7, Ht - 0.4, tz, x - 1.7, Ht - 5.4, tz, 0.8);
+  L3(id + 21, ci, x + 1.7, Ht - 0.4, tz, x + 1.7, Ht - 5.4, tz, 0.8);
+  // clock face
+  var cproj = proj(x, Ht - 8.5, tz);
+  if (cproj) {
+    var cr = Math.abs(cproj.s) * 1.15;
+    LA(id + 30, ci, cproj.x, cproj.y, cr, 0, 6.283, 0.7);
+    LS(id + 31, ci, cproj.x, cproj.y, cproj.x, cproj.y - cr * 0.7, 0.5);
+    LS(id + 32, ci, cproj.x, cproj.y, cproj.x + cr * 0.5, cproj.y + cr * 0.2, 0.5);
+  }
+  // spire + cross
+  var s0 = proj(x - 2.9, Ht, tz), s1 = proj(x + 2.9, Ht, tz), tp = proj(x, Ht + 9, tz);
+  if (s0 && s1 && tp) {
+    var fpts = [[s0.x, s0.y], [tp.x, tp.y], [s1.x, s1.y]];
+    put(ci, fpts.map(function (p, qi) { return jx(id + 40 + qi, p[0], p[1], 0.8); }));
+    LS(id + 42, ci, tp.x, tp.y - 6, tp.x, tp.y - 14, 0.6);
+    LS(id + 43, ci, tp.x - 3.4, tp.y - 10.5, tp.x + 3.4, tp.y - 10.5, 0.6);
+  }
+}
+
+/* ---------- the street: cobbled courses, curbs, sidewalk joints --- */
+function drawGround() {
+  var z0 = Math.ceil((S.dist + 0.6) / 0.85) * 0.85;
+  var id = 7000;
+  for (var z = z0; z < S.dist + 26; z += 0.85) {
+    var dz = z - S.dist;
+    var ci = dz < 8 ? 2 : dz < 16 ? 3 : 5;
+    var la = proj(-ROAD_HW, 0, z), lb = proj(ROAD_HW, 0, z);
+    if (la && lb) {
+      var row = Math.round(z / 0.85);
+      LS(id++, ci, la.x, la.y, lb.x, lb.y, 0.8);
+      // staggered stone ticks, near rows only
+      if (dz < 11) {
+        var off = (row % 2) * 0.28;
+        for (var x = -ROAD_HW + 0.3 + off; x < ROAD_HW; x += 0.62) {
+          var p1 = proj(x, 0, z), p2 = proj(x + 0.1, 0, z + 0.85);
+          if (p1 && p2) LS(id++, 3, p1.x, p1.y, p2.x, p2.y, 0.6);
+        }
+      }
+    }
+    // curbs + sidewalk joints
+    if (dz < 22) {
+      var ca = proj(-ROAD_HW, 0, z), cb = proj(-ROAD_HW, 0.14, z);
+      var da = proj(ROAD_HW, 0, z), db = proj(ROAD_HW, 0.14, z);
+      if (ca && cb) LS(id++, 3, ca.x, ca.y, ca.x, cb.y, 0.7);
+      if (da && db) LS(id++, 3, da.x, da.y, da.x, db.y, 0.7);
+    }
+    if (rowJoint(z)) {
+      var sa = proj(-ROAD_HW - 0.05, 0.14, z), sb = proj(-WALK_X, 0.14, z);
+      var sc = proj(ROAD_HW + 0.05, 0.14, z), sd = proj(WALK_X, 0.14, z);
+      if (sa && sb) LS(id++, 3, sa.x, sa.y, sb.x, sb.y, 0.7);
+      if (sc && sd) LS(id++, 3, sc.x, sc.y, sd.x, sd.y, 0.7);
+    }
+  }
+}
+function rowJoint(z) { return Math.abs((z % 1.7) - 0.85) < 0.43; }
+/* ---------- one building segment ---------- */
+function drawBuilding(k, side) {
+  var sp = spec(k, side);
+  var z0 = k * SEG, z1 = z0 + SEG;
+  var X = side * (WALK_X + sp.setBack);
+  var id = (k * 197 + side * 53) * 31;
+  var dz = z0 + SEG / 2 - S.dist;
+  var ci = dz < 11 ? 0 : dz < 19 ? 1 : dz < 27 ? 2 : 3;
+  var far = dz > 26;
+
+  var q = [proj(X, 0, z0), proj(X, 0, z1), proj(X, sp.H, z1), proj(X, sp.H, z0)];
+  if (q[0] && q[1] && q[2] && q[3]) {
+    // white-out: paper fill occludes sky hatch behind the facade
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y);
+    ctx.lineTo(q[2].x, q[2].y); ctx.lineTo(q[3].x, q[3].y);
+    ctx.closePath(); ctx.fill();
+  }
+  // party walls + roofline + base
+  L3(id, ci, X, 0, z0, X, sp.H, z0);
+  L3(id + 1, ci, X, 0, z1, X, sp.H, z1);
+  L3(id + 2, ci, X, sp.H, z0, X, sp.H, z1);
+  L3(id + 3, ci, X, 0.02, z0, X, 0.02, z1, 0.8);
+  // floor cornices
+  if (!far) for (var f = 1; f <= sp.floors; f++) {
+    var fy = 3.05 + (f - 1) * sp.fh + (f === sp.floors ? (sp.H - 3.05 - (f - 1) * sp.fh) * 0.5 : sp.fh);
+    if (fy > sp.H - 0.3) break;
+    L3(id + 10 + f, 2, X, fy, z0 + 0.15, X, fy, z1 - 0.15, 0.7);
+  }
+  // string course above the shopfronts
+  L3(id + 8, ci, X, 3.0, z0, X, 3.0, z1, 0.7);
+
+  // ground floor: shopfront or arched door
+  if (sp.shop) {
+    var gz0 = z0 + 0.7, gz1 = z1 - 0.7;
+    L3(id + 50, ci, X, 0.15, gz0, X, 2.7, gz0, 0.7);
+    L3(id + 51, ci, X, 0.15, gz1, X, 2.7, gz1, 0.7);
+    L3(id + 52, ci, X, 2.7, gz0, X, 2.7, gz1, 0.7);
+    if (!far) {
+      // glazing bars
+      for (var gb = 1; gb <= 2; gb++) {
+        var gx = lerp(gz0, gz1, gb / 3);
+        L3(id + 53 + gb, 2, X, 0.3, gx, X, 2.55, gx, 0.6);
+      }
+      L3(id + 56, 3, X, 1.5, gz0, X, 1.5, gz1, 0.6);
+      // recess hatch under the lintel
+      for (var hh = 0; hh < 6; hh++) {
+        var hx = lerp(gz0, gz1, hh / 6 + 0.04);
+        L3(id + 60 + hh, 3, X, 2.68, hx, X, 2.42, hx + 0.22, 0.5);
+      }
+    }
+    if (sp.awning && !far) {
+      // striped awning: quad off the wall, hatch stripes along its slope
+      var ax0 = gz0 + 0.1, ax1 = gz1 - 0.1;
+      var ayW = 2.72, ayO = 2.28, axOut = X - side * sp.awningW * 0.55;
+      var aw = [proj(X, ayW, ax0), proj(X, ayW, ax1), proj(axOut, ayO, ax1), proj(axOut, ayO, ax0)];
+      if (aw[0] && aw[1] && aw[2] && aw[3]) {
+        ctx.fillStyle = PAPER;
+        ctx.beginPath();
+        ctx.moveTo(aw[0].x, aw[0].y); ctx.lineTo(aw[1].x, aw[1].y);
+        ctx.lineTo(aw[2].x, aw[2].y); ctx.lineTo(aw[3].x, aw[3].y);
+        ctx.closePath(); ctx.fill();
+        put(1, [[aw[0].x, aw[0].y], [aw[3].x, aw[3].y], [aw[2].x, aw[2].y], [aw[1].x, aw[1].y], [aw[0].x, aw[0].y]]
+          .map(function (p, qi) { return jx(id + 70 + qi, p[0], p[1], 0.7); }));
+        // stripes across the slope
+        for (var st = 1; st < 7; st++) {
+          var tt = st / 7;
+          var pA = [lerp(aw[0].x, aw[3].x, tt), lerp(aw[0].y, aw[3].y, tt)];
+          var pB = [lerp(aw[1].x, aw[2].x, tt), lerp(aw[1].y, aw[2].y, tt)];
+          LS(id + 80 + st, 2, pA[0], pA[1], pB[0], pB[1], 0.6);
+        }
+        // valance scallops
+        var vA = proj(axOut, ayO - 0.22, ax0), vB = proj(axOut, ayO - 0.22, ax1);
+        if (vA && vB) {
+          LS(id + 90, 1, vA.x, vA.y, vB.x, vB.y, 0.6);
+          for (var sc2 = 0; sc2 < 5; sc2++) {
+            var sx = lerp(vA.x, vB.x, (sc2 + 0.5) / 5);
+            LA(id + 91 + sc2, 2, sx, vA.y + (vB.y - vA.y) * (sc2 + 0.5) / 5, 4, 0.2, 2.9, 0.5);
+          }
+        }
+      }
+    }
+  } else {
+    // arched doorway
+    var dz0 = z0 + SEG / 2 - 0.65, dz1 = z0 + SEG / 2 + 0.65;
+    L3(id + 50, ci, X, 0, dz0, X, 2.2, dz0, 0.7);
+    L3(id + 51, ci, X, 0, dz1, X, 2.2, dz1, 0.7);
+    var ac = proj(X, 2.2, (dz0 + dz1) / 2);
+    if (ac) LA(id + 52, ci, ac.x, ac.y, Math.abs(ac.s) * 0.65, Math.PI, 2 * Math.PI, 0.6);
+    if (!far) {
+      for (var ph = 0; ph < 4; ph++) {
+        var pz = lerp(dz0 + 0.12, dz1 - 0.12, ph / 3);
+        L3(id + 55 + ph, 3, X, 0.15, pz, X, 2.1, pz, 0.5);
+      }
+      // steps
+      L3(id + 59, 2, X - side * 0.3, 0, dz0 - 0.15, X - side * 0.3, 0.16, dz1 + 0.15, 0.6);
+    }
+  }
+
+  // hanging sign: bracket + swaying board
+  if (sp.sign && !far) {
+    var sy = 3.5, sz = z0 + SEG * 0.5;
+    var sw = Math.sin(S.t * 0.9 + sp.signPh) * 0.07;
+    var eX = X - side * 1.05;
+    L3(id + 100, 1, X, sy + 0.35, sz, eX, sy + 0.35, sz, 0.6);          // arm
+    L3(id + 101, 2, X, sy + 0.35, sz, eX, sy - 0.1, sz, 0.6);           // brace
+    var bTop = proj(eX, sy - 0.05 + sw * 0.4, sz);
+    var bBL = proj(eX - side * 0 + sw * 1.4, sy - 0.75, sz - 0.42);
+    var bBR = proj(eX + sw * 1.4, sy - 0.75, sz + 0.42);
+    if (bTop && bBL && bBR) {
+      put(1, [[bTop.x, bTop.y], [bBL.x, bBL.y], [bBR.x, bBR.y], [bTop.x, bTop.y]]
+        .map(function (p, qi) { return jx(id + 102 + qi, p[0], p[1], 0.6); }));
+      // a laurel wreath-ish mark on the board
+      var mid = [(bTop.x + bBL.x + bBR.x) / 3, (bTop.y + bBL.y + bBR.y) / 3];
+      LA(id + 105, 2, mid[0], mid[1], Math.max(3, Math.abs(bBR.x - bBL.x) * 0.22), 0, 6.28, 0.5);
+    }
+  }
+
+  // upper-floor windows
+  if (!far) {
+    for (f = 0; f < sp.floors; f++) {
+      var row = sp.wins[f];
+      for (var j = 0; j < row.length; j++) {
+        var w = row[j];
+        var wid = id + 200 + f * 13 + j * 7;
+        var c0 = proj(X, w.y0, z0 + w.z0), c1 = proj(X, w.y0, z0 + w.z1),
+            c2 = proj(X, w.y1, z0 + w.z1), c3 = proj(X, w.y1, z0 + w.z0);
+        if (!c0 || !c1 || !c2 || !c3) continue;
+        var nearWin = dz < 18;
+        var wr = [[c0.x, c0.y], [c1.x, c1.y], [c2.x, c2.y], [c3.x, c3.y], [c0.x, c0.y]];
+        put(nearWin ? 1 : 2, wr.map(function (p, qi) { return jx(wid + qi, p[0], p[1], 0.55); }));
+        if (nearWin) {
+          // sill + mullion + recess hatch
+          LS(wid + 5, 2, c0.x - 1.5, c0.y + 1.5, c1.x + 1.5, c1.y + 1.5, 0.5);
+          var mx = (c0.x + c1.x) / 2, my0 = (c0.y + c2.y) / 2, my1 = (c0.y + c3.y) / 2;
+          LS(wid + 6, 2, mx, my0, mx, my1, 0.5);
+          LS(wid + 7, 3, (c0.x + c3.x) / 2, (c0.y + c3.y) / 2, (c1.x + c2.x) / 2, (c1.y + c2.y) / 2, 0.5);
+          for (var wh = 0; wh < 3; wh++) {
+            var wy = lerp(c3.y, c0.y, 0.18 + wh * 0.3);
+            LS(wid + 8 + wh, 3, c3.x + 2, wy, c0.x - 1, wy + 2.5, 0.45);
+          }
+          if (litNow(w, wid)) {
+            // lit: denser interior hatch + rays escaping the frame
+            for (var lh = 0; lh < 4; lh++) {
+              var lt = 0.2 + lh * 0.2;
+              LS(wid + 20 + lh, 2,
+                 lerp(c0.x, c3.x, lt * 0.4), lerp(c0.y, c3.y, 0.25 + lt * 0.5),
+                 lerp(c1.x, c2.x, 0.6 + lt * 0.3), lerp(c1.y, c2.y, 0.2 + lt * 0.55), 0.4);
+            }
+            var ccx = (c0.x + c2.x) / 2, ccy = (c0.y + c2.y) / 2;
+            for (var ry2 = 0; ry2 < 6; ry2++) {
+              var ra = ry2 * 1.047 + 0.3;
+              LS(wid + 30 + ry2, 4, ccx + Math.cos(ra) * 9, ccy + Math.sin(ra) * 9,
+                 ccx + Math.cos(ra) * 15, ccy + Math.sin(ra) * 15, 0.5);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // roof furniture
+  if (!far) {
+    if (sp.chim) {
+      var cz = z0 + sp.chimZ;
+      L3(id + 300, 2, X, sp.H, cz, X, sp.H + 1.15, cz, 0.6);
+      L3(id + 301, 2, X, sp.H + 1.15, cz - 0.3, X, sp.H + 1.15, cz + 0.3, 0.6);
+      L3(id + 302, 3, X, sp.H + 0.5, cz - 0.22, X, sp.H + 0.5, cz + 0.22, 0.5);
+    }
+    if (sp.dormer) {
+      var dz2 = z0 + SEG * 0.62, dy = sp.H - 1.5;
+      L3(id + 310, 2, X, dy, dz2 - 0.55, X, dy + 1.0, dz2, 0.6);
+      L3(id + 311, 2, X, dy + 1.0, dz2, X, dy + 1.0, dz2 + 0.55, 0.6);
+      L3(id + 312, 2, X, dy + 1.0, dz2 + 0.55, X, dy, dz2 + 1.1, 0.6);
+      L3(id + 313, 3, X, dy + 0.15, dz2 + 0.1, X, dy + 0.75, dz2 + 0.45, 0.5);
+    }
+    if (sp.ivy) {
+      // loose scribble climbing the party wall
+      var iz = sp.ivyZ, pts = [];
+      for (var iv = 0; iv <= 9; iv++) {
+        var iy = 0.3 + iv * (sp.H * 0.55) / 9;
+        pts.push(proj(X - side * 0.06, iy, iz + Math.sin(iv * 2.3 + k) * 0.5));
+      }
+      var jp2 = [];
+      for (iv = 0; iv < pts.length; iv++) if (pts[iv]) jp2.push([pts[iv].x, pts[iv].y]);
+      if (jp2.length > 3) put(2, jp2.map(function (p, qi) { return jx(id + 320 + qi, p[0], p[1], 2.2); }));
+      for (iv = 0; iv < 5; iv++) {
+        var lp = proj(X - side * 0.06, 1 + iv * 1.6, iz + (h1(id + iv) - 0.5));
+        if (lp) LA(id + 330 + iv, 3, lp.x, lp.y, 3 + h1(id * 2 + iv) * 4, 0, 5.4, 0.8);
+      }
+    }
+  }
+}
+
+/* ---------- street lamp (cast iron, radial glow) ---------- */
+function drawLamp(x, z) {
+  var id = 9000 + Math.round(z * 7 + x * 13);
+  var dz = z - S.dist;
+  if (dz < -1 || dz > DRAW) return;
+  var ci = dz < 10 ? 0 : dz < 20 ? 1 : 2;
+  var toward = x > 0 ? -1 : 1;                 // arm reaches over the road
+  L3(id, ci, x, 0, z, x, 3.5, z);              // post
+  L3(id + 1, ci, x - 0.09, 0, z, x + 0.09, 0, z, 0.6);
+  L3(id + 2, 1, x, 0.5, z - 0.07, x, 0.5, z + 0.07, 0.5); // collar
+  // curl arm
+  var a0 = proj(x, 3.5, z), a1 = proj(x + toward * 0.55, 3.85, z), a2 = proj(x + toward * 0.75, 3.55, z);
+  if (a0 && a1 && a2) put(1, [[a0.x, a0.y], [a1.x, a1.y], [a2.x, a2.y]]
+    .map(function (p, qi) { return jx(id + 3 + qi, p[0], p[1], 0.6); }));
+  // lantern
+  var lx = x + toward * 0.75, ly = 3.5;
+  var l0 = proj(lx - 0.16, ly, z), l1 = proj(lx + 0.16, ly, z),
+      l2 = proj(lx + 0.11, ly + 0.5, z), l3 = proj(lx - 0.11, ly + 0.5, z);
+  if (l0 && l1 && l2 && l3) {
+    put(ci, [[l0.x, l0.y], [l1.x, l1.y], [l2.x, l2.y], [l3.x, l3.y], [l0.x, l0.y]]
+      .map(function (p, qi) { return jx(id + 10 + qi, p[0], p[1], 0.5); }));
+    LS(id + 14, 2, l0.x, (l0.y + l3.y) / 2, l1.x, (l1.y + l2.y) / 2, 0.5);
+    LS(id + 15, 2, (l0.x + l2.x) / 2, l0.y, (l1.x + l3.x) / 2, l3.y, 0.5);
+    L3(id + 16, ci, lx, ly + 0.5, z, lx, ly + 0.72, z, 0.5);   // finial
+  }
+  // glow: broken concentric arcs + radial ticks (warm ink)
+  var gc = proj(lx, ly + 0.25, z);
+  if (gc && dz < 26) {
+    var flick = 1 + Math.sin(S.t * 2.3 + id) * 0.06;
+    var base = Math.abs(gc.s) * 0.5 * flick;
+    for (var ring = 0; ring < 2; ring++) {
+      var rr = base * (1 + ring * 0.7);
+      var a_off = h1(id + ring) * 6.28;
+      for (var seg2 = 0; seg2 < 4; seg2++) {
+        var s0 = a_off + seg2 * 1.571 + 0.3, s1 = s0 + 1.0;
+        LA(id + 20 + ring * 8 + seg2, 4, gc.x, gc.y, rr, s0, s1, 0.7);
+      }
+    }
+    for (var tk = 0; tk < 6; tk++) {
+      var ta = tk * 1.047 + h1(id * 3 + tk) * 0.4;
+      var r0 = base * 1.2, r1 = base * (1.45 + h1(id + tk * 7) * 0.35);
+      LS(id + 50 + tk, 4, gc.x + Math.cos(ta) * r0, gc.y + Math.sin(ta) * r0,
+         gc.x + Math.cos(ta) * r1, gc.y + Math.sin(ta) * r1, 0.5);
+    }
+  }
+}
+
+/* ---------- plaza tree + fountain ---------- */
+function drawTree(x, z) {
+  var id = 11000 + Math.round(z * 11 + x * 5);
+  var dz = z - S.dist;
+  if (dz < -1 || dz > DRAW) return;
+  var ci = dz < 12 ? 1 : 2;
+  var sway = Math.sin(S.t * 0.7 + id) * 0.05;
+  // trunk: two curving lines
+  var t0 = proj(x, 0, z), t1 = proj(x + sway, 2.7, z);
+  if (t0 && t1) {
+    LS(id, ci, t0.x - 2, t0.y, t1.x - 1, t1.y, 0.8);
+    LS(id + 1, ci, t0.x + 2, t0.y, t1.x + 1.4, t1.y, 0.8);
+  }
+  // canopy: loose scribble circles
+  for (var c = 0; c < 4; c++) {
+    var cc = proj(x + sway + (h1(id + c) - 0.5) * 1.5, 3.3 + c * 0.42 + h1(id * 3 + c) * 0.5, z + (h1(id * 5 + c) - 0.5) * 0.8);
+    if (!cc) continue;
+    var rr = Math.abs(cc.s) * (0.75 + h1(id * 7 + c) * 0.5);
+    var pts = [];
+    for (var q = 0; q <= 11; q++) {
+      var a = q / 11 * 6.283;
+      var rad = rr * (0.82 + h1(id + c * 13 + q) * 0.4);
+      pts.push(jx(id + 20 + c * 13 + q, cc.x + Math.cos(a) * rad, cc.y + Math.sin(a) * rad * 0.88, 1.6));
+    }
+    put(ci, pts);
+  }
+}
+function drawFountain(x, z) {
+  var id = 12000 + Math.round(z * 3);
+  var dz = z - S.dist;
+  if (dz < -2 || dz > DRAW) return;
+  var ci = dz < 12 ? 0 : dz < 22 ? 1 : 2;
+  var R = 1.5;
+  // round basin: rim ring, inner water ring, front skirt to the ground
+  var rim = [], rim2 = [], skirt = [];
+  for (var i = 0; i < 14; i++) {
+    var a = i / 14 * 6.283 + 0.22;
+    rim.push(proj(x + Math.cos(a) * R, 0.62, z + Math.sin(a) * R));
+    rim2.push(proj(x + Math.cos(a) * R * 0.82, 0.6, z + Math.sin(a) * R * 0.82));
+    skirt.push(proj(x + Math.cos(a) * R * 0.94, 0.05, z + Math.sin(a) * R * 0.94));
+  }
+  if (rim[0]) {
+    ctx.fillStyle = PAPER;
+    ctx.beginPath(); ctx.moveTo(rim[0].x, rim[0].y);
+    for (i = 1; i < 14; i++) if (rim[i]) ctx.lineTo(rim[i].x, rim[i].y);
+    ctx.closePath(); ctx.fill();
+  }
+  for (i = 0; i < 14; i++) {
+    if (!rim[i] || !rim[(i + 1) % 14]) continue;
+    LS(id + i, ci, rim[i].x, rim[i].y, rim[(i + 1) % 14].x, rim[(i + 1) % 14].y, 0.6);
+    if (rim2[i] && rim2[(i + 1) % 14]) LS(id + 20 + i, 2, rim2[i].x, rim2[i].y, rim2[(i + 1) % 14].x, rim2[(i + 1) % 14].y, 0.5);
+    if (skirt[i] && skirt[(i + 1) % 14] && Math.sin(i / 14 * 6.283) > -0.2) {
+      LS(id + 80 + i, 2, rim[i].x, rim[i].y, skirt[i].x, skirt[i].y, 0.5);
+    }
+  }
+  // water: short dashes inside the inner rim
+  for (i = 0; i < 7; i++) {
+    var wa = h1(id + i) * 6.283, wr = R * 0.7 * Math.sqrt(h1(id * 3 + i));
+    var wp = proj(x + Math.cos(wa) * wr, 0.58, z + Math.sin(wa) * wr);
+    if (wp) LS(id + 40 + i, 3, wp.x - 4, wp.y, wp.x + 4, wp.y, 0.5);
+  }
+  // pedestal + upper bowl + jet
+  var p0 = proj(x, 0.62, z), p1 = proj(x, 1.5, z);
+  if (p0 && p1) {
+    LS(id + 60, ci, p0.x - 2, p0.y, p1.x - 1.2, p1.y, 0.6);
+    LS(id + 61, ci, p0.x + 2, p0.y, p1.x + 1.2, p1.y, 0.6);
+    var brx = Math.abs(p1.s) * 0.5, bry = brx * 0.42, bpts2 = [];
+    for (i = 0; i <= 12; i++) {
+      var ba2 = i / 12 * 6.283;
+      bpts2.push(jx(id + 62 + i, p1.x + Math.cos(ba2) * brx, p1.y + Math.sin(ba2) * bry, 0.4));
+    }
+    put(ci, bpts2);
+    var j0 = proj(x, 1.62, z), j1 = proj(x + Math.sin(S.t * 2.2) * 0.06, 2.35, z);
+    if (j0 && j1) LS(id + 63, 2, j0.x, j0.y, j1.x, j1.y, 0.9);
+    for (i = 0; i < 5; i++) {
+      var da = i * 1.256 + S.t * 1.4;
+      var dp = proj(x + Math.cos(da) * 0.3, 1.9 + Math.sin(da * 2) * 0.12, z + Math.sin(da) * 0.3);
+      if (dp) LS(id + 70 + i, 3, dp.x, dp.y, dp.x + 1, dp.y + 2, 0.4);
+    }
+  }
+}
+/* ============================================================
+   LIFE — pigeons (perch → alarm → flight), passers-by, audio
+   ============================================================ */
+var PIG = [], PEDS = [];
+function spawnPig(zAhead) {
+  return {
+    x: (h1(PIG.length * 5.1) < 0.5 ? -1 : 1) * (ROAD_HW * 0.55 + h1(S.dist * 3.1 + PIG.length * 7.7) * 1.0),
+    y: 0, z: S.dist + (zAhead == null ? 4 + h1(S.dist + PIG.length * 13.3) * 17 : zAhead),
+    st: 'perch', t: 0, vx: 0, vy: 0, vz: 0, ph: h1(PIG.length * 31.7) * 6.28,
+    hop: 0, respawn: 0
+  };
+}
+function initLife() {
+  PIG = []; PEDS = [];
+  for (var i = 0; i < 7; i++) PIG.push(spawnPig());
+  for (i = 0; i < 7; i++) PEDS.push(spawnPed(true));
+}
+function spawnPed(anywhere) {
+  var side = h1(S.dist * 1.7 + PEDS.length * 23.3 + (anywhere ? 5 : 0)) < 0.5 ? 1 : -1;
+  var toward = h1(S.dist * 2.3 + PEDS.length * 11.1) < 0.5;
+  return {
+    side: side, x: side * (3.55 + h1(PEDS.length * 17.9) * 0.5),
+    z: S.dist + (anywhere ? 4 + h1(PEDS.length * 7.1) * 26 : (toward ? 26 : -2)),
+    v: (toward ? -1 : 1) * (0.85 + h1(PEDS.length * 5.3) * 0.5),
+    ph: h1(PEDS.length * 29.7) * 6.28,
+    coat: 0.95 + h1(PEDS.length * 3.1) * 0.35,
+    hat: h1(PEDS.length * 13.7) < 0.42,
+    bag: h1(PEDS.length * 19.3) < 0.3,
+    stride: 0.5 + h1(PEDS.length * 2.9) * 0.18
+  };
+}
+function scatterPigeons() {
+  var n = 0;
+  for (var i = 0; i < PIG.length; i++) {
+    var p = PIG[i];
+    if (p.st === 'perch' && p.z - S.dist < 13 && p.z > S.dist - 1) {
+      p.st = 'fly'; p.t = 0; n++;
+      p.vx = (h1(i * 7.7 + S.t) - 0.5) * 2.4;
+      p.vy = 2.1 + h1(i * 3.1) * 1.1;
+      p.vz = 1.6 + h1(i * 5.9) * 1.6;
+    }
+  }
+  if (n) { flutter(); }
+  return n;
+}
+function updateLife(dt) {
+  var i, p;
+  for (i = 0; i < PIG.length; i++) {
+    p = PIG[i];
+    p.t += dt;
+    if (p.st === 'perch') {
+      // occasional hop / waddle; alarm when a passer-by comes close
+      p.hop = Math.max(0, p.hop - dt * 3);
+      if (h1(Math.floor(S.t * 2) + i * 17.3) < 0.02) p.hop = 1;
+      for (var q = 0; q < PEDS.length; q++) {
+        var pd = PEDS[q];
+        if (Math.abs(pd.z - p.z) < 1.4 && Math.abs(pd.x - p.x) < 1.1 && pd.side === Math.sign(p.x || 1)) {
+          p.st = 'fly'; p.t = 0;
+          p.vx = (h1(i * 3.3 + S.t) - 0.5) * 2; p.vy = 1.9; p.vz = 1.4 + h1(i) * 1.2;
+          flutter(); break;
+        }
+      }
+      if (p.z < S.dist - 2 || p.z > S.dist + 26) { PIG[i] = spawnPig(); }
+    } else if (p.st === 'fly') {
+      p.vy -= 1.1 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vx *= 1 + 0.4 * dt;
+      if (p.y > 7.5 || p.z > S.dist + 30 || p.t > 6) {
+        PIG[i] = spawnPig(8 + h1(i * 9.1 + S.t) * 14);
+        PIG[i].respawn = 1;
+      }
+    }
+  }
+  for (i = 0; i < PEDS.length; i++) {
+    p = PEDS[i];
+    p.z += p.v * dt;
+    p.ph += Math.abs(p.v) / p.stride * dt * 3.14159;
+    if (p.z < S.dist - 6 || p.z > S.dist + 34) PEDS[i] = spawnPed(false);
+  }
+}
+
+function drawPig(p) {
+  var dz = p.z - S.dist;
+  if (dz < -1.5 || dz > 24) return;
+  var ci = dz < 7 ? 0 : dz < 14 ? 1 : 2;
+  var g = proj(p.x, p.y, p.z);
+  if (!g) return;
+  var s = Math.min(Math.abs(g.s) * 0.16, 11);  // body scale in px, capped
+  if (s < 1.2) return;
+  var id = 13000 + Math.round(p.ph * 100);
+  if (p.st === 'perch') {
+    var bob = p.hop > 0.4 ? -s * 1.2 * p.hop : Math.max(0, Math.sin(S.t * 1.3 + p.ph)) * s * 0.12;
+    var hopY = g.y - bob;
+    // body: one closed teardrop; head dot; beak + tail ticks; two legs
+    var bw = s * 1.15, bh = s * 0.8, bpts = [];
+    for (var bq = 0; bq <= 10; bq++) {
+      var ba = bq / 10 * 6.283;
+      bpts.push(jx(id + bq, g.x + Math.cos(ba) * bw,
+                   hopY - bh * 0.6 + Math.sin(ba) * bh * (0.75 - 0.25 * Math.cos(ba)), 0.35));
+    }
+    put(ci, bpts);
+    // folded wing: one arc along the flank
+    LA(id + 11, 2, g.x - bw * 0.1, hopY - bh * 0.62, bw * 0.62, 0.5, 2.6, 0.35);
+    var hx = g.x + bw * 0.75, hy = hopY - bh * 1.5;
+    LA(id + 12, ci, hx, hy, s * 0.34, 0, 6.28, 0.35);
+    LS(id + 13, ci, hx + s * 0.3, hy, hx + s * 0.72, hy + s * 0.12, 0.35);
+    LS(id + 14, 2, g.x - bw * 0.9, hopY - bh * 0.7, g.x - bw * 1.6, hopY - bh * 0.35, 0.35);
+    LS(id + 15, 2, g.x - s * 0.15, hopY - bh * 0.1, g.x - s * 0.2, g.y, 0.35);
+    LS(id + 16, 2, g.x + s * 0.25, hopY - bh * 0.1, g.x + s * 0.3, g.y, 0.35);
+  } else {
+    // flight: wings up-stroke arcs, body angled away
+    var fl = Math.sin(p.t * 21 + p.ph);
+    var tilt = clamp(-p.vy * 0.12, -0.5, 0.5);
+    var bx = g.x, by = g.y;
+    LS(id, ci, bx - s * 2.6 * Math.cos(tilt), by - s * 2.6 * fl * 0.9 - s, bx, by, 0.6);
+    LS(id + 1, ci, bx + s * 2.6 * Math.cos(tilt), by + s * 2.6 * fl * 0.9 - s, bx, by, 0.6);
+    LA(id + 2, ci, bx, by, s * 0.8, 0, 6.28, 0.5);
+    LS(id + 3, 2, bx, by, bx + s * 0.4, by + s * 1.6, 0.4);   // tail
+  }
+}
+function drawPed(p) {
+  var dz = p.z - S.dist;
+  if (dz < -1 || dz > 26) return;
+  var g = proj(p.x, 0, p.z);
+  if (!g) return;
+  var H2 = Math.abs(g.s) * 1.72;               // figure height px
+  if (H2 < 6) return;
+  var ci = dz < 9 ? 0 : dz < 17 ? 1 : 2;
+  var id = 14000 + Math.round(p.ph * 37);
+  var sw = Math.sin(p.ph), sw2 = Math.sin(p.ph + 3.14159);
+  var hipY = g.y - H2 * 0.52, shY = g.y - H2 * 0.82, headY = g.y - H2 * 0.93;
+  var xw = H2 * 0.085;
+  // legs: stride swing
+  LS(id, ci, p.x > 0 ? g.x - xw * 0.4 : g.x + xw * 0.4, hipY, g.x + sw * xw * 1.6, g.y, 0.6);
+  LS(id + 1, ci, p.x > 0 ? g.x + xw * 0.4 : g.x - xw * 0.4, hipY, g.x + sw2 * xw * 1.6, g.y, 0.6);
+  // coat: tapered torso with sway
+  var coatBot = g.y - H2 * (1 - p.coat) * 0.55;
+  var sway = sw * xw * 0.35;
+  var cpts = [
+    [g.x - xw * 1.15 + sway, shY], [g.x + xw * 1.15 + sway, shY],
+    [g.x + xw * 1.5, coatBot], [g.x - xw * 1.5, coatBot], [g.x - xw * 1.15 + sway, shY]
+  ];
+  put(ci, cpts.map(function (q, qi) { return jx(id + 10 + qi, q[0], q[1], 0.6); }));
+  // coat center line + arms
+  LS(id + 15, 2, g.x + sway, shY + H2 * 0.04, g.x, coatBot, 0.5);
+  LS(id + 16, 1, g.x - xw * 1.1 + sway, shY + H2 * 0.03, g.x - xw * 1.3 + sw2 * xw, hipY + H2 * 0.06, 0.5);
+  LS(id + 17, 1, g.x + xw * 1.1 + sway, shY + H2 * 0.03, g.x + xw * 1.3 + sw * xw, hipY + H2 * 0.06, 0.5);
+  if (p.bag) {
+    var bxp = g.x + xw * 1.5 + sw * xw, byp = hipY + H2 * 0.1;
+    put(2, [[bxp - xw * 0.5, byp], [bxp + xw * 0.5, byp], [bxp + xw * 0.5, byp + H2 * 0.12],
+            [bxp - xw * 0.5, byp + H2 * 0.12], [bxp - xw * 0.5, byp]]
+      .map(function (q, qi) { return jx(id + 20 + qi, q[0], q[1], 0.5); }));
+  }
+  // head + hat
+  LA(id + 25, ci, g.x + sway * 1.2, headY, H2 * 0.075, 0, 6.28, 0.5);
+  if (p.hat) {
+    LS(id + 26, ci, g.x + sway * 1.2 - H2 * 0.12, headY - H2 * 0.06, g.x + sway * 1.2 + H2 * 0.12, headY - H2 * 0.06, 0.5);
+    LS(id + 27, 1, g.x + sway * 1.2 - H2 * 0.06, headY - H2 * 0.06, g.x + sway * 1.2 - H2 * 0.05, headY - H2 * 0.15, 0.4);
+    LS(id + 28, 1, g.x + sway * 1.2 + H2 * 0.06, headY - H2 * 0.06, g.x + sway * 1.2 + H2 * 0.05, headY - H2 * 0.15, 0.4);
+  }
+}
+
+/* ---------- audio: synthesized, unlocked on first gesture ---------- */
+var AC = null, master = null, muted = false, noiseBuf = null;
+var lastStep = -1, bellAt = 24;
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+    var len = Math.floor(AC.sampleRate * 0.5);
+    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+}
+function noiseBurst(freq, q, gain, dur, hp) {
+  if (!AC || muted) return;
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var f = AC.createBiquadFilter(); f.type = hp ? 'highpass' : 'bandpass';
+  f.frequency.value = freq; f.Q.value = q;
+  var g = AC.createGain();
+  var t = AC.currentTime;
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t); src.stop(t + dur + 0.02);
+}
+function footstep(alt) { noiseBurst(alt ? 340 : 295, 1.1, 0.05, 0.09, false); }
+function flutter() { noiseBurst(1500, 0.7, 0.035, 0.4, true); }
+function bell() {
+  if (!AC || muted) return;
+  var t = AC.currentTime;
+  var parts = [196, 392.4, 588.7], gains = [0.05, 0.022, 0.01];
+  var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 950;
+  lp.connect(master);
+  for (var i = 0; i < parts.length; i++) {
+    var o = AC.createOscillator(); o.type = 'sine';
+    o.frequency.value = parts[i] * (1 + (h1(i * 7.7) - 0.5) * 0.004);
+    var g = AC.createGain();
+    g.gain.setValueAtTime(gains[i], t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.6 - i * 0.7);
+    o.connect(g); g.connect(lp);
+    o.start(t); o.stop(t + 3.7);
+  }
+}
+
+/* ============================================================
+   FRAME
+   ============================================================ */
+var frameN = 0, ready = false, lastT = 0;
+
+function render() {
+  // paper
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
+  if (grain) {
+    ctx.globalAlpha = 0.5;
+    var pat = ctx.createPattern(grain, 'repeat');
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  // camera roll (subtle weight shift)
+  ctx.save();
+  ctx.translate(CX, CY); ctx.rotate(S.roll); ctx.translate(-CX, -CY);
+
+  bOpen();
+  drawSky();
+  drawTower();
+  bFlush();
+
+  bOpen();
+  drawGround();
+  bFlush();
+
+  // entities far -> near, one pass
+  var ents = [];
+  var k0 = Math.floor((S.dist - 2) / SEG), k1 = Math.floor((S.dist + DRAW) / SEG);
+  for (var k = k1; k >= k0; k--) {
+    if (!isPlaza(k)) {
+      ents.push({ z: k * SEG + SEG / 2, f: function (kk) { return function () { drawBuilding(kk, -1); drawBuilding(kk, 1); }; }(k) });
+    } else {
+      ents.push({ z: k * SEG + 1, f: function (kk) { return function () {
+        drawBuilding(kk, -1); drawBuilding(kk, 1);
+        var spL = spec(kk, -1), spR = spec(kk, 1);
+        if (spL.trees) drawTree(-(WALK_X + spL.setBack) - 1.6, kk * SEG + spL.treeZ);
+        if (spR.trees) drawTree(WALK_X + spR.setBack + 1.6, kk * SEG + spR.treeZ);
+        if (((kk % 17) + 17) % 17 === 1) drawFountain(2.0, kk * SEG + SEG * 1.5);
+      }; }(k) });
+    }
+  }
+  // lamps every ~21 m, alternating sides
+  var lampK0 = Math.floor((S.dist - 2) / 21), lampK1 = Math.floor((S.dist + DRAW) / 21);
+  for (var lk = lampK1; lk >= lampK0; lk--) {
+    (function (lkk) {
+      var lz = lkk * 21 + 10.5;
+      var lx = (lkk % 2) ? 3.35 : -3.35;
+      ents.push({ z: lz, f: function () { drawLamp(lx, lz); } });
+    })(lk);
+  }
+  for (var pi = 0; pi < PIG.length; pi++) (function (p) { ents.push({ z: p.z, f: function () { drawPig(p); } }); })(PIG[pi]);
+  for (pi = 0; pi < PEDS.length; pi++) (function (p) { ents.push({ z: p.z, f: function () { drawPed(p); } }); })(PEDS[pi]);
+  ents.sort(function (a, b) { return b.z - a.z; });
+  for (var e = 0; e < ents.length; e++) {
+    bOpen();
+    ents[e].f();
+    bFlush();
+  }
+
+  ctx.restore();
+}
+
+function step(dt) {
+  S.t += dt;
+  BOIL = Math.floor(S.t * 6);
+  // speed: attract drifts; hold stops; else stroll
+  if (!S.started) S.speedT = 0.55;
+  else if (S.hold) S.speedT = 0;
+  S.speed += (S.speedT - S.speed) * clamp(dt * 3.2, 0, 1);
+  S.dist += S.speed * dt;
+  // gait: bob, roll, sway, footsteps
+  var cad = S.speed / 0.68;
+  S.step += cad * dt;
+  var ph = S.step;
+  S.bob = 0.03 * Math.abs(Math.sin(Math.PI * ph)) * clamp(S.speed / 1.2, 0, 1);
+  S.roll = 0.008 * Math.sin(Math.PI * ph + 1.2) * clamp(S.speed / 1.2, 0, 1);
+  var stepIdx = Math.floor(ph);
+  if (stepIdx !== lastStep && S.speed > 0.25) { lastStep = stepIdx; footstep(stepIdx % 2); }
+  // look easing
+  S.yaw += (S.yawT - S.yaw) * clamp(dt * 7, 0, 1);
+  S.pitch += (S.pitchT - S.pitch) * clamp(dt * 7, 0, 1);
+  if (!S.started) S.yawT = Math.sin(S.t * 0.11) * 0.1;
+  Cam.x = 0.02 * Math.sin(Math.PI * ph + 2.4) * clamp(S.speed / 1.2, 0, 1);
+  Cam.y = S.eyeH + S.bob;
+  Cam.z = S.dist;
+  Cam.yaw = S.yaw; Cam.pitch = S.pitch;
+  // bell from the far church, every ~47 s once walking
+  if (S.started && S.t > bellAt) { bell(); bellAt = S.t + 40 + h1(Math.floor(S.t)) * 18; }
+  updateLife(dt);
+}
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!lastT) lastT = ts;
+  var dt = clamp((ts - lastT) / 1000, 0.001, 0.05);
+  lastT = ts;
+  frameN++;
+  step(dt);
+  render();
+  if (!ready && frameN > 2) ready = true;
+}
+
+/* ============================================================
+   INPUT — hold to stop, drag to look, tap to scatter pigeons
+   ============================================================ */
+var hud = document.getElementById('hud');
+var sndBtn = document.getElementById('snd');
+var ptr = { id: null, x0: 0, y0: 0, moved: false, downT: 0, holding: false };
+
+function begin() {
+  if (S.started) return;
+  S.started = true;
+  S.speedT = 1.35;
+  hud.classList.add('gone');
+}
+function onDown(e) {
+  audioInit();
+  begin();
+  if (ptr.id != null) return;
+  ptr.id = e.pointerId; ptr.x0 = e.clientX; ptr.y0 = e.clientY;
+  ptr.moved = false; ptr.downT = S.t; ptr.holding = false;
+  cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+  // hold-to-stop after 220 ms without movement (checked in loop)
+  ptr.holdTimer = setTimeout(function () {
+    if (ptr.id != null && !ptr.moved) { ptr.holding = true; S.hold = true; }
+  }, 220);
+}
+function onMove(e) {
+  if (e.pointerId !== ptr.id) return;
+  var dx = e.clientX - ptr.x0, dy = e.clientY - ptr.y0;
+  if (!ptr.moved && Math.hypot(dx, dy) > 9) {
+    ptr.moved = true;
+    if (ptr.holdTimer) { clearTimeout(ptr.holdTimer); ptr.holdTimer = null; }
+    ptr.holding = false; S.hold = false;
+  }
+  if (ptr.moved) {
+    S.yawT = clamp(S.yawT - dx * 0.0016, -0.5, 0.5);
+    S.pitchT = clamp(S.pitchT - dy * 0.0012, -0.22, 0.3);
+    ptr.x0 = e.clientX; ptr.y0 = e.clientY;
+  }
+}
+function onUp(e) {
+  if (e.pointerId !== ptr.id) return;
+  if (ptr.holdTimer) { clearTimeout(ptr.holdTimer); ptr.holdTimer = null; }
+  var quick = (S.t - ptr.downT) < 0.24 && !ptr.moved;
+  if (quick) scatterPigeons();
+  ptr.id = null; ptr.holding = false; S.hold = false;
+}
+cv.addEventListener('pointerdown', onDown);
+cv.addEventListener('pointermove', onMove);
+cv.addEventListener('pointerup', onUp);
+cv.addEventListener('pointercancel', onUp);
+
+var keys = {};
+window.addEventListener('keydown', function (e) {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) {
+    e.preventDefault(); audioInit(); begin(); keys[e.code] = 1;
+    if (e.code === 'Space') scatterPigeons();
+  }
+});
+window.addEventListener('keyup', function (e) { keys[e.code] = 0; });
+// keyboard look/speed in the loop
+var keyTick = setInterval(function () {
+  if (keys.ArrowLeft) S.yawT = clamp(S.yawT + 0.06, -0.5, 0.5);
+  if (keys.ArrowRight) S.yawT = clamp(S.yawT - 0.06, -0.5, 0.5);
+  if (keys.ArrowUp) S.speedT = clamp(S.speedT + 0.25, 0, 3);
+  if (keys.ArrowDown) S.speedT = clamp(S.speedT - 0.25, 0, 3);
+}, 90);
+
+sndBtn.addEventListener('click', function (e) {
+  e.stopPropagation();
+  audioInit();
+  muted = !muted;
+  sndBtn.classList.toggle('off', muted);
+  if (master) master.gain.value = muted ? 0 : 0.9;
+});
+
+window.addEventListener('resize', resize);
+
+/* ============================================================
+   DEV hooks — the harness senses the walk through these
+   ============================================================ */
+window.__citywalkTest = {
+  get ready() { return ready; },
+  frames() { return frameN; },
+  start() { audioInit(); begin(); },
+  pose() {
+    return { dist: +S.dist.toFixed(3), speed: +S.speed.toFixed(3), yaw: +S.yaw.toFixed(3),
+             pitch: +S.pitch.toFixed(3), t: +S.t.toFixed(2), started: S.started,
+             step: +S.step.toFixed(2), bob: +S.bob.toFixed(4) };
+  },
+  setPose(o) {
+    o = o || {};
+    if (o.dist != null) S.dist = o.dist;
+    if (o.yaw != null) { S.yaw = S.yawT = o.yaw; }
+    if (o.pitch != null) { S.pitch = S.pitchT = o.pitch; }
+    if (o.speed != null) { S.speed = S.speedT = o.speed; }
+    if (o.t != null) S.t = o.t;
+  },
+  setSpeed(v) { S.speedT = clamp(+v, 0, 3); },
+  hold(v) { S.hold = !!v; if (v) S.speedT = 0; },
+  look(yaw, pitch) { S.yawT = clamp(+yaw, -0.5, 0.5); S.pitchT = clamp(+pitch, -0.22, 0.3); },
+  tap() { audioInit(); begin(); return scatterPigeons(); },
+  pigeons() { return PIG.map(function (p) { return { st: p.st, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }; }); },
+  peds() { return PEDS.length; },
+  mute(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : 0.9; sndBtn.classList.toggle('off', muted); },
+  ink() { // dark-pixel fraction, for pixel gates
+    var d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    var dark = 0, n = 0;
+    for (var i = 0; i < d.length; i += 16) { n++; if (d[i] < 150 && d[i + 1] < 150) dark++; }
+    return +(dark / n).toFixed(4);
+  }
+};
+
+resize();
+initLife();
+requestAnimationFrame(loop);
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CITY WALK', accent: '#d9a441',
+  issues: [5277], span: '~1 h', shipped: '2026-12-07',
+  assist: 'solo',
+  note: 'the whole brief was one line — the city, the ink and the pace are the builder\'s',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+
+</body>
+</html>

@@ -120,6 +120,10 @@ peaks then rests, flake drift.
 - `aurora.html` — AURORA, volumetric northern lights over a frozen lake with
   reflected curtains, etched skaters' trails, and tap-to-ripple geomagnetic light
   waves in WebGL2 (guest Gemini 4 Neon build), below.
+- `citywalk-qwen4.html` — CITY WALK, first-person dusk stroll through a European
+  old town in boiling pen-and-ink line art on paper: hatched sky, lit windows,
+  lamp halos, plaza fountains, a church tower ahead the whole walk, scatter-on-tap
+  pigeons and synthesized footsteps (Qwen4 model-trial build), below.
 - `cranes.html` — ORIZURU, interactive 3D origami crane workshop with living
   fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
 - `koi-neon.html` — NISHIKIGOI, living Shin-Hanga woodblock koi pond with 2D wave PDE
@@ -594,3 +598,21 @@ tail splash, bamboo clack, frog croak, soft trickle) unlocks on first gesture.
 `setTheme(name)`, `tap(nx, ny)`, `rippleCount()`, `activeRipples()`, `waveEnergy()`,
 `koi()`, `lilies()`, `visitors()`, and `spawnVisitor(kind)`. Verified by
 `npm run koineoncheck`.
+
+## citywalk-qwen4.html engine notes (#5277 — CITY WALK)
+
+One self-contained canvas-2D file, zero libraries. The world is a chain of 7 m
+street segments seeded per (segment, side): facade height, floor and window rows,
+shopfront or arched door, awning, hanging sign, chimney, dormer, ivy; every 17th
+segment opens a small plaza (set-back buildings, trees, fountain); every 19th
+segment carries a church tower landmark placed beyond the block so it reads above
+the rooftops and through the cross-streets. Projection is a single pinhole
+`proj()` with yaw/pitch and a near clip; strokes go through a batcher with seven
+ink classes (near-strong through far-light, plus warm hatch for lamplight and lit
+windows) and a 6 Hz hand-jitter + boil so every line quivers like live pen work.
+Paper-white fills occlude (facades, tower body, awnings, fountain basin) so the
+hatch never shows through geometry. Life: pigeons perch at the kerb, alarm when a
+passer-by nears, scatter on tap; passers-by stride on both pavements; audio is
+synthesized (footsteps, wing flutter, distant bell) and unlocks on the first
+gesture. DEV hooks: `window.__citywalkTest` — pose/setPose, setSpeed, hold, look,
+tap, pigeons, peds, ink, mute.
