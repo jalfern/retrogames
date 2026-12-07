@@ -7813,7 +7813,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return !s.secretFound && stateOf(s).gems === 1 && minR3 > 5
         }))
 
-    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-K-A-T-E is untouched by the rides\' physics (#3941 slice 59 relabel: the drain now spells the word — A lands before the bowl plants, T sits between the big-bowl press and the quarterpipe, E closes last); five seeds identical. Slice 135 re-ground: the rung-kicked arrival lands the bowl pop BACK inside the rim (r² 0.02 on flat 0.02 at the pay tick, not on the apron shoulder) — the crest still pays plant + MEGA (apex 1.46 ≥ 1) but the apron Revert left the line (revCount 3 → 2, told in the slice-135 honesty law); presses #2/#3 and the letter order stand, five seeds',
+    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-K-A-T-E is untouched by the rides\' physics (#3941 slice 59 relabel: the drain now spells the word — A lands before the bowl plants, T sits between the big-bowl press and the quarterpipe, E closes last); five seeds identical. Slice 135 re-ground: the rung-kicked arrival carries the bowl pop FURTHER — it still crests (apex 1.46 ≥ 1) and still cashes PAST the rim (r² 1.69), but it lands on flat concrete beyond the apron\'s shoulder, so the transition never meets it and the apron Revert left the line (revCount 3 → 2, told in the slice-135 honesty law); presses #2/#3 and the letter order stand, five seeds',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pays = 0
@@ -7824,11 +7824,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                     if (e === 'plant') sites.push({ x: s.x, z: s.z, r3: r3of(s.x, s.z) })
                     if (e === 'plant:paid') {
                         pays++
-                        // slice 48: the pop CRESTS — apex ≥ 1 m. Slice 135: the kicked line
-                        // lands the pay back INSIDE the rim on flat concrete (the apron
-                        // shoulder is over-answered by the exit speed — see slice-135 honesty).
+                        // slice 48: the pop CRESTS — apex ≥ 1 m, cashing PAST the rim (r² > 1).
+                        // Slice 135: the kicked line now lands that pay on FLAT concrete past
+                        // the rim — the apron shoulder is over-answered by the exit speed, so
+                        // the transition meets no rider (the apron Revert left the line).
                         if (pays === 1 && !(sites[0] && sites[0].r3 < 1 && Math.hypot(sites[0].x - 29.5, sites[0].z - 4.6) < 1.2
-                            && s.airTop >= 1.0 && r3of(s.x, s.z) < 1 && !isTransition(s.lastSlope))) return false
+                            && s.airTop >= 1.0 && r3of(s.x, s.z) > 1 && !isTransition(s.lastSlope))) return false
                     }
                     if (e.startsWith('letter:')) lt[e.slice(7)] = t
                 }
@@ -7937,7 +7938,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { dip: Math.min(...dip), mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, rev }
     }
-    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.51), leg ground mean ≥ 5.55 (measured 6.07 since the rung-kick carried the line onto the grade; 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 206 — slice 135: the rung exit feeds the leg and the coping commit lands at t866), and the run pays TWO Reverts (slice 135 re-ground: the kicked bowl pop lands back inside the rim, so v3 meets the apron shoulder no longer — the grade stands in the park and pays every rider that lands on it; v0\'s single revert rides its own line, the honest witness); apron zeroes the bank and this row goes red',
+    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.51), leg ground mean ≥ 5.55 (measured 6.07 since the rung-kick carried the line onto the grade; 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 206 — slice 135: the rung exit feeds the leg and the coping commit lands at t866), and the run pays TWO Reverts (slice 135 re-ground: the kicked bowl pop lands flat beyond the apron\'s shoulder, so v3 meets the transition no longer — the grade stands in the park and pays every rider that lands on it; v0\'s single revert rides its own line, the honest witness); apron zeroes the bank and this row goes red',
         /export const APRON_H = 1\.1/.test(apronSrc)
         && /if \(r3 > 1\.02\) h \+= APRON_H/.test(apronSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
