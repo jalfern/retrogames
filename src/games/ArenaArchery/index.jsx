@@ -380,7 +380,12 @@ const ArenaArcheryGame = () => {
             c.restore()
         }
 
-        const drawArcher = (c, p, color, sq) => {
+        // #5303 art pass — the archer wears a body, not two blocks: one shade
+        // tone per seat colour (legs, far-side column, bow arm), a shared dark
+        // for visor and belt, leather for the quiver. Original code art only.
+        const ARCHER_DARK = '#141a2e'
+        const ARCHER_SHADE = { '#ff5d6c': '#93323f', '#4ad7ff': '#2a7d9d' }
+        const drawArcher = (c, p, color, sq, tick = 0) => {
             if (!p.alive) return
             if (p.invuln > 0 && Math.floor(p.invuln / 4) % 2) return
             // #2314 squash on land, stretch on take-off — around the FEET, so
@@ -391,24 +396,73 @@ const ArenaArcheryGame = () => {
             c.save()
             c.translate(p.x, p.y + 8)
             c.scale(sx, sy)
+            const face = p.face >= 0 ? 1 : -1
+            const shade = ARCHER_SHADE[color] || ARCHER_DARK
+            // Walk cycle: four phases off the SIM tick — stride, pass, stride,
+            // pass — deterministic, so a paused arena freezes the legs with the
+            // stone (the ember law). Stride SPLITS the legs (a sliding merged
+            // column read as one leg); pass draws them together under the body.
+            // Airborne tucks them instead: front leg up, rear leg trailing.
+            const ph = p.grounded && Math.abs(p.vx) > 0.2 ? Math.floor(tick / 4) % 4 : -1
+            c.fillStyle = shade
+            if (!p.grounded) {
+                c.fillRect(1, -5, 3, 5)
+                c.fillRect(-4, -4, 3, 4)
+            } else if (ph === 1 || ph === 3) {
+                c.fillRect(-2, -5, 4, 5)
+            } else {
+                const s = ph === 0 ? 2 : -2
+                c.fillRect(s - 4, -5, 3, 5)
+                c.fillRect(s + 1, -5, 3, 5)
+            }
+            // torso + far-side shade column + belt
             c.fillStyle = color
-            c.fillRect(-6, -12, 12, 12)
-            c.fillRect(-4, -20, 8, 7)
-            c.strokeStyle = '#f2f5ff'
-            c.lineWidth = 2
+            c.fillRect(-5, -14, 10, 9)
+            c.fillStyle = shade
+            c.fillRect(face > 0 ? 2 : -5, -14, 3, 9)
+            c.fillRect(-5, -7, 10, 2)
+            // head, visor slit on the facing side, glint at its front edge
+            c.fillStyle = color
+            c.fillRect(-4, -21, 8, 7)
+            c.fillStyle = ARCHER_DARK
+            c.fillRect(face > 0 ? 0 : -4, -19, 4, 2)
+            c.fillStyle = '#f2f5ff'
+            c.fillRect(face > 0 ? 3 : -3, -19, 1, 1)
+            // back quiver (opposite the facing) with owner-coloured fletching
+            const qx = face > 0 ? -8 : 5
+            c.fillStyle = '#6d4a2c'
+            c.fillRect(qx, -13, 3, 7)
+            c.strokeStyle = color
+            c.lineWidth = 1
+            c.beginPath(); c.moveTo(qx + 1, -13); c.lineTo(qx + 1 - face * 2, -17); c.stroke()
+            c.beginPath(); c.moveTo(qx + 1, -13); c.lineTo(qx + 1 - face, -18); c.stroke()
+            // curved bow: limbs bulge toward the aim, string nocks back with
+            // charge; bow arm to the grip, string arm to the nock while drawn
             const m = Math.hypot(p.aimX, p.aimY) || 1
             const ax = p.aimX / m, ay = p.aimY / m
+            const bx = ax * 9, by = ay * 9 - 9
+            const tx = -ay * 6, ty = ax * 6
+            c.strokeStyle = '#c9905a'
+            c.lineWidth = 2
             c.beginPath()
-            c.moveTo(ax * 10 - ay * 7, ay * 10 + ax * 7 - 8)
-            c.lineTo(ax * 10 + ay * 7, ay * 10 - ax * 7 - 8)
+            c.moveTo(bx + tx, by + ty)
+            c.quadraticCurveTo(bx + ax * 4, by + ay * 4, bx - tx, by - ty)
             c.stroke()
+            const pull = p.firing && p.charge > 0.02 ? p.charge * 7 : 0
+            c.strokeStyle = '#f2f5ff'
+            c.lineWidth = 1
+            c.beginPath()
+            c.moveTo(bx + tx, by + ty)
+            if (pull) c.lineTo(bx - ax * pull, by - ay * pull)
+            c.lineTo(bx - tx, by - ty)
+            c.stroke()
+            c.strokeStyle = shade
+            c.lineWidth = 2
+            c.beginPath(); c.moveTo(face * 2, -11); c.lineTo(bx, by); c.stroke()
+            if (pull) {
+                c.beginPath(); c.moveTo(-face * 2, -11); c.lineTo(bx - ax * pull, by - ay * pull); c.stroke()
+            }
             if (p.firing && p.charge > 0.02) {
-                c.strokeStyle = '#ffd23e'
-                c.beginPath()
-                c.moveTo(ax * 10 - ay * 7, ay * 10 + ax * 7 - 8)
-                c.lineTo(ax * (10 - p.charge * 8), ay * (10 - p.charge * 8) - 8)
-                c.lineTo(ax * 10 + ay * 7, ay * 10 - ax * 7 - 8)
-                c.stroke()
                 c.fillStyle = '#ffd23e'
                 c.fillRect(-10, -28, Math.max(2, p.charge * 20), 3)
             }
@@ -492,12 +546,12 @@ const ArenaArcheryGame = () => {
                 if (ar.state === 'stuck') continue
                 drawArrowShape(ctx, ar.x, ar.y, Math.atan2(ar.vy, ar.vx), ar.state === 'fall', false, g.tick, ar.owner)
             }
-            drawArcher(ctx, g.p[0], '#ff5d6c', play ? squash[0] : 0)
-            drawArcher(ctx, g.p[1], '#4ad7ff', play ? squash[1] : 0)
+            drawArcher(ctx, g.p[0], '#ff5d6c', play ? squash[0] : 0, g.tick)
+            drawArcher(ctx, g.p[1], '#4ad7ff', play ? squash[1] : 0, g.tick)
             // #2565 item 3 — the ceremony painted: the seat chips name each
             // archer in their own colour (red/cyan, like the quiver bars and
             // fletching), and DRAW! crosses the board when the beat lands.
-            // Above the bodies (head top is p.y−12); the centre strip holds no
+            // Above the bodies (head top is p.y−13); the centre strip holds no
             // gameplay ink while the board is held at spawn.
             if (play && ceremony > 0 && mode === '2p') {
                 ctx.textAlign = 'center'
