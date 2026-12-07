@@ -1,45 +1,41 @@
-# STATE — Slot A — 2026-12-07 (Slice 144: every steel dyes its own sparks, live)
+# STATE — Slot A — 2026-12-07 (Slice 145: high lips pay for the drop)
 
-**TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim answered `already yours:
-resume it`, port 5173. Slice 144 shipped and merged at `8a2793c` (PR #5398). #3941
-stays OPEN (multi-stage). Prod poll was still rolling at report time — verify the
-served GrindCity chunk contains `probeSteel` before trusting the live claim.
+**TARGET #3941** (GRIND CITY flagship, slot-a-held): claim answered `already yours:
+resume it`, port 5173. Slice 145 shipped and merged at `3ec4a61` (PR #5405).
+#3941 stays OPEN (multi-stage).
 
-## What this session built — slice 144: EVERY STEEL DYES ITS OWN SPARKS, LIVE (#3941, PR #5398)
+## What this session built — slice 145: HIGH LIPS PAY FOR THE DROP (#3941, PR #5405)
 
-Presentation-only slice: sim.js untouched, RUN_V stays 12, no new wire key.
+Spark trickle is priced by the drop. `LIP_PAY_FLOOR 1.2` / `LIP_PAY_K 3.0` /
+`LIP_PAY_MAX 1.0` + exported `lipPay(y)` (sim.js, one table) spent at BOTH trickle
+sites: grind `round((12|6)·lipPay(s.y))`, stall `round(8·lipPay(s.y))` — the
+board's own height at the tick the spark flies. Plaza/stair/pipe/dropin-foot pay
+old numbers BYTE-EXACT; ledge ×1.217, roof ×1.667, deckedge ×1.900, cap 2. Byte
+`spark:<pct>` + additive wire `grindRisk` (read = commit). RUN_V stays 12
+(economy, no state shape — slice-142 precedent). Cabinet: spark voice scales with
+the byte, `pw=(1.3+4·jr)·(1+0.5·rk145)` (plaza byte-identical), PTS line wears
+`RISK ×1.9` while the premium pays.
 
-1. **Signed probe** (`index.jsx`) — `sparkProbe` returns `steel: probeSteel` beside
-   the hue means, through the SAME exported `steelOf(RAILS[sim.grind.ri])` physics
-   spends at the bite; hue + name in one page-side call (no cross-call race),
-   empty off-rail.
-2. **The steel hunt** (`grindstomp.mjs`) — phase A latches pipe coping (crown
-   0.06 m over flat plaza; stage z=5.5 just inside the span's south end →
-   1.4–4.1 s rides), phase B wp-hunts THE SPOT (bank foot, locked climb, deck
-   diagonal, lip ollie into the lip-flag reach 0.42+0.30 ≥ 0.65; 6/6 in Node
-   replay). Probes >0.5 s into rides (decay kills stale pipe amber), grouped by
-   the probe's own name.
-3. **Live per-steel law** — coping mean (0.999,0.887,0.644) vs expected
-   (1.000,0.888,0.644) byte-near white-hot; deck (0.424,0.528,0.746) vs
-   (0.423,0.527,0.745); blueness strict rail<coping<deck; deck inverts b>r;
-   amber band now restricted to steel-named rail probes. grindstomp 10/10 live.
-4. **Harness** — grindcheck ALL GREEN +3 laws (N1 source&site for the signature;
-   N2 real-THREE function witness: live-slot mean saturates per steel, decays,
-   and the pool FORGETS a dead steel; N3 hunt-geometry census incl. stage
-   flatness); 3 new mutants `probeblind`/`probewire`/`copingamber` each proven
-   red individually; lint mario/fps/ai rc 0; build green; main-ok green.
+1. **Bank stands — the proof**: every searched pin unmoved (32560/t2913, witness
+   19530/t1035, five seeds) — the banked line rides sub-floor steel; the premium
+   is daredevil money, priced not aimed.
+2. **Gate**: grindcheck ALL GREEN +4 laws (source&site incl. atomic-probe keys;
+   ladder by value; driven witness 6/7/10/11 per spark, grabbed 12/20/23, stalls
+   8/15; read=commit wire-vs-money exact + off-steel silence) +4 mutants caught
+   (lipflat/lipinvert/lipfloorless/railsparkflat re-anchored). lint mario/fps/ai
+   rc 0; build green; main-ok green at open and merge.
+3. **Live leg** grindstomp +4e: signed probes now carry risk AND PTS-line text in
+   ONE page-side call; a run caught deck@risk22 + `RISK ×1.2` atomically; wire-vs-y
+   consistency held every run (bad 0/~80).
 
-## Harness lesson worth keeping (release the keys you used to arrive)
+## Harness lessons worth keeping (pin what you mount, and probe atomically)
 
-The first hunt versions latched and then washed out the grind in <0.7 s: the
-steer keys were still held at the bite, and held counter-steer walks the grind
-balance past |bal|>1 at 1.5/s. Any driver that wants to KEEP a latch must
-release steer+push at the latch. Two more traps got pinned as laws: the south
-QP wall rises exactly where the pipe's north opening fades (a lane that reads
-flat at z=−16/5/−6 was mid-wall at z=14 — stage points belong in the census,
-not in comments), and a saturating test must respect pool capacity (80 emits ×
-3 particles overflowed the 220-slot pool and mixed steels; time-decay between
-saturations like the real ride does).
+- The gold `speed-chip` element mounts on the REPLAY screen ONLY — first draft's
+  pill wrote a dead element in play (the live leg caught it; wire was right, DOM
+  was empty). The slice-136 rung-flash writes the same element behind a play-gate
+  — **flag for QA: that tell likely never renders either.**
+- Poll-latency (~300 ms) misses short grinds; the fix is widening the existing
+  page-side probe (hue+steel already atomic — add risk+chip), not faster polling.
 
 ## Board / next slot-a session starts here
 
@@ -47,34 +43,31 @@ saturations like the real ride does).
    first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
    names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
    to stop.
-2. #5398 SHIPPED (8a2793c) — nothing to resume; the `docs(state)` PR behind this
+2. #5405 SHIPPED (3ec4a61) — nothing to resume; the `docs(state)` PR behind this
    one carries this file.
-3. GrindCity #3941 remains slot-a-held — continue slicing. Slice-144 honest gaps:
-   **high-lip risk premium** (roof vs deckedge share the polish constant though
-   one is 2.5 m up — recommend next: real economics, Node-provable, no taste),
-   coping live leg rides pipe-near only (deckedge/roof stay attract-only for the
-   live witness — deck at 3.2 m is out of driver climbing range), deck witness
-   n=1 per seed (probe window ~1.1 s on a ~1.2 s ride), spark brightness-by-steel
-   (taste-adjacent), per-rail compress window (taste-adjacent), rail pose vs flat
-   tuck channel, linear fade → perfect-timing SPIKE (TASTE — ask before pricing).
-4. Full `grindcheck --mutate` sweep (432 now) belongs to nightly per the
-   slice-142 precedent; all 3 slice-144 mutants proven individually, and clean
-   grindcheck re-passes every older law (all pre-existing plants still apply —
-   sparkflat/sparkinvert/… untouched).
+3. GrindCity #3941 remains slot-a-held — slice-145 honest gaps (README): premium
+   is economy NOT mechanics (high lips bail on the flat drift window — asymmetric
+   bail window is the natural next slice, mechanical, provable in Node); the
+   searched line never rides a premium lip (deckedge 91/roof 67 stay Node-proven —
+   a climb-capable hunt would close it); verify the slice-136 rung-flash renders at
+   all (see lesson above — QA-worthy either way); spark brightness-by-steel and
+   per-rail compress window stay taste-adjacent; linear→SPIKE fade is TASTE (ask).
+4. grindstomp 4d/4e share a flake: the hunt's deck-latch spark-pool probe misses
+   its ~0.6 s window on unlucky runs (deck n=0 while latches=1). One rerun clears
+   it; if it hardens into a pattern, widen huntProbe (small, harness-only fix).
 
 ## Open questions (links only, #605)
 
 - **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep six +
   re-ladder.
-- **#5233** AWAITING (deadline 12-09) — GrindCity rung-kick magnitude; default keep
-  shipped 1.2/0.5/2.2.
+- **#5233** AWAITING (deadline 12-09) — GrindCity rung-kick magnitude; default keep shipped 1.2/0.5/2.2.
 - **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default leave.
 
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Worktree `~/Dev/retrogames-forge-grind-huewitness` was swept clean by
-  forge-merge's mergeclean after the squash (its work is in 8a2793c).
+- Worktree `~/Dev/retrogames-forge-grind-riskpremium` swept by forge-merge's
+  mergeclean after the squash (its work is in 3ec4a61).
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR
   (slice merged this session, so this file commits).
 
