@@ -138,6 +138,14 @@ export function noticeRect(day, ruleTexts) {
 // darker thunk of the stamp on a friend — below every fixed tone the booth
 // owns (stamps 300/190 and up), so the ear knows this deny weighs more.
 export const SEIZE = { x: STAMP.x + 4, y: 154, size: 10, tone: 147 }
+// DETAIN — THE GUARD PLATE. The original screws a red button into the booth
+// beside the papers; here it is an enamel plate on the wall right of the
+// counter. Clearances are law (paperscheck re-pins): below the passport's
+// home bottom (188), right of the ID card's home edge (546), above the slip
+// top (304), inside the canvas margin, and clear of the strip. Its press sound
+// is a SWEEP, never a fixed tone — the booth's tone ladder (SEIZE 147 below
+// every literal) stays untouched.
+export const DETAIN = { x: 556, y: 196, w: 112, h: 52, field: '#8f1712', edge: '#5c0e0a', hi: '#d84a3d', ink: '#ffd9d0', key: 'S' }
 // #1988 arc polish: the line rides the free corridor between the rotated
 // stamp's lowest stroke (y≈147 at the x≈425 corner) and the slip top edge.
 // Measured live (seed 0, arc deny): baseline 154 centered at x=449 prints
