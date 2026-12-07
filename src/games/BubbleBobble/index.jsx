@@ -169,6 +169,13 @@ const Bob = () => {
             h = ((h ^ (h >>> 13)) * 1274126177) >>> 0
             return (h ^ (h >>> 16)) >>> 0
         }
+        const shade = (hex, f) => {
+            const n = parseInt(hex.slice(1), 16)
+            const r = Math.min(255, Math.round(((n >> 16) & 255) * f))
+            const g = Math.min(255, Math.round(((n >> 8) & 255) * f))
+            const b = Math.min(255, Math.round((n & 255) * f))
+            return `rgb(${r},${g},${b})`
+        }
         const drawBackdrop = (t) => {
             const sky = ctx.createLinearGradient(0, 0, 0, H)
             sky.addColorStop(0, t.sky[0]); sky.addColorStop(1, t.sky[1])
@@ -306,28 +313,72 @@ const Bob = () => {
                 return
             }
             if (p.invuln > 0 && (gs.tick >> 2) % 2 === 0) return
-            const body = i === 0 ? '#4fd24f' : '#4f9fef'
-            const belly = i === 0 ? '#c9f5a8' : '#c8ecff'
+            const hero = i === 0
+            const body = hero ? '#4fd24f' : '#4f9fef'
+            const belly = hero ? '#c9f5a8' : '#c8ecff'
+            const dark = hero ? '#1e5c22' : '#1e4a78'
+            const darkMid = hero ? '#2a7a2f' : '#2c6fb8'
+            const crest = hero ? '#b7f79a' : '#a8dcff'
             const stepF = p.moving ? Math.floor(gs.tick / 6) % 2 : 0
             const fly = !p.onGround
+            const dir = p.dir
+            const hx = p.x + dir * 2
+            const hy = p.y - 6
             // dark contour (#4705): inflate each mass 1 px in the body's own
             // darkened hue so the hero lifts off the stage and every actor
             // shares one stroke language (docs/ART.md rubric 1 + 4)
-            ctx.fillStyle = i === 0 ? '#1e5c22' : '#1e4a78'
+            ctx.fillStyle = dark
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 7.4, 8, 0, 0, Math.PI * 2); ctx.fill()
-            ctx.beginPath(); ctx.arc(p.x + p.dir * 2, p.y - 6, 5.6, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(hx, hy, 5.6, 0, Math.PI * 2); ctx.fill()
+            // folded wing rest (grounded): a dark wedge peeking from the back
+            // of the body + a feather line
+            if (!fly) {
+                const bTip = p.x - dir * 8.8
+                ctx.fillStyle = dark
+                ctx.beginPath()
+                ctx.moveTo(p.x - dir * 4.6, p.y - 5.2)
+                ctx.lineTo(bTip, p.y + 0.8)
+                ctx.lineTo(p.x - dir * 4.4, p.y + 2.6)
+                ctx.closePath(); ctx.fill()
+                ctx.strokeStyle = darkMid
+                ctx.lineWidth = 0.9
+                ctx.beginPath()
+                ctx.moveTo(p.x - dir * 5.6, p.y - 3.2)
+                ctx.lineTo(bTip + dir * 0.9, p.y + 0.5)
+                ctx.stroke()
+            }
+            // crest: three spikes on the head, bases hidden under the mass
+            ctx.fillStyle = crest
+            for (let s = -1; s <= 1; s++) {
+                const bx = hx + s * 2.7
+                ctx.beginPath()
+                ctx.moveTo(bx - 1.5, hy - 3.0)
+                ctx.lineTo(bx + 0.2, hy - 7.6)
+                ctx.lineTo(bx + 1.7, hy - 3.0)
+                ctx.closePath(); ctx.fill()
+            }
             ctx.fillStyle = body
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 6.4, 7, 0, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = belly
-            ctx.beginPath(); ctx.ellipse(p.x + p.dir * 1.5, p.y + 1.6, 3.6, 4, 0, 0, Math.PI * 2); ctx.fill()
+            // snout: facing-side muzzle extension + power-colored nose tip
+            const snoutStart = hx + dir * 2.6
+            const snoutEnd = hx + dir * 7.4
+            const sRx = Math.min(snoutStart, snoutEnd) - 0.6
+            const sRw = Math.abs(snoutEnd - snoutStart) + 1.2
+            ctx.fillStyle = dark
+            ctx.fillRect(sRx, hy + 0.4 - 0.7, sRw, 2.6 + 1.4)
             ctx.fillStyle = body
-            ctx.beginPath(); ctx.arc(p.x + p.dir * 2, p.y - 6, 4.6, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#ffffff'
-            ctx.fillRect(p.x + p.dir * 2 - 1, p.y - 8, 2, 2.4)
-            ctx.fillStyle = '#0b0b1c'
-            ctx.fillRect(p.x + p.dir * 2 + (p.dir > 0 ? 0.4 : -1.6), p.y - 7.6, 1.4, 1.6)
+            ctx.fillRect(sRx + 0.6, hy + 0.4, sRw - 1.2, 2.6)
+            ctx.fillStyle = belly
+            ctx.beginPath(); ctx.ellipse(p.x + dir * 1.5, p.y + 1.6, 3.6, 4, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = body
+            ctx.beginPath(); ctx.arc(hx, hy, 4.6, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = p.power === 'red' ? '#ff5d2f' : '#ffd23f'
-            ctx.fillRect(p.x + p.dir * 5, p.y - 6, 2.4, 1.4)
+            if (dir > 0) ctx.fillRect(snoutEnd - 2.2, hy + 0.5, 2.6, 2.2)
+            else ctx.fillRect(snoutEnd - 0.4, hy + 0.5, 2.6, 2.2)
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(hx - 1, hy - 2.4, 2, 2.4)
+            ctx.fillStyle = '#0b0b1c'
+            ctx.fillRect(hx + (dir > 0 ? 0.4 : -1.6), hy - 2.0, 1.4, 1.6)
             ctx.fillStyle = body
             if (fly) {
                 ctx.fillRect(p.x - 7, p.y - 3 - ((gs.tick >> 2) % 2), 3, 4)
@@ -435,19 +486,19 @@ const Bob = () => {
                 // body, waddling feet, and a key that keeps winding on the side
                 const stepF = Math.floor(gs.tick / 6 + e.id) % 2
                 const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
-                ctx.fillStyle = '#46612c'
+                ctx.fillStyle = '#7a4520'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 3 + bobY * 0.4, 5.6, 4.4, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.beginPath(); ctx.arc(e.x, e.y - 3.4 + bobY, 6.4, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = blinkA ? '#b8d878' : '#8fb85f'
+                ctx.fillStyle = blinkA ? '#ffc870' : '#e0954c'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 3 + bobY * 0.4, 4.6, 3.4, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = blinkA ? '#d8ee9f' : '#b8d878'
+                ctx.fillStyle = blinkA ? '#ffe3a0' : '#f2cd7a'
                 ctx.beginPath(); ctx.arc(e.x, e.y - 3.4 + bobY, 5.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#fff'
                 ctx.beginPath(); ctx.arc(e.x - 2.2, e.y - 4 + bobY, 2.4, 0, Math.PI * 2); ctx.arc(e.x + 2.2, e.y - 4 + bobY, 2.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#0b0b1c'
                 ctx.fillRect(e.x - 2.6 + (e.dir > 0 ? 0.8 : -0.4), e.y - 4.6 + bobY, 1.3, 1.6)
                 ctx.fillRect(e.x + 1.4 + (e.dir > 0 ? 0.8 : -0.4), e.y - 4.6 + bobY, 1.3, 1.6)
-                ctx.fillStyle = '#5f7d3f'
+                ctx.fillStyle = '#6b4a22'
                 ctx.fillRect(e.x - 4 + (stepF ? 0.9 : 0), e.y + 6.4 - (stepF ? 0.9 : 0), 2.4, 1.8)
                 ctx.fillRect(e.x + 1.6 - (stepF ? 0.9 : 0), e.y + 6.4 - (stepF ? 0 : 0.9), 2.4, 1.8)
                 const kx = e.x - e.dir * 5.6, ky = e.y + 2.2 + bobY * 0.4
@@ -476,10 +527,19 @@ const Bob = () => {
             if (it.kind === 'fruit') {
                 const cols = ['#ff4f4f', '#ffa03f', '#c06fff', '#ffe04f', '#8fe07f', '#ff9fd0', '#fff0d0', '#d8a060', '#f0f5ff', '#ffb0d8']
                 const c = cols[it.fruit % cols.length]
+                const fy = it.y + bob * 0.4
+                // contour ring + body + bottom shadow + lip light (flat
+                // single-tone discs read as bubbles, not produce)
+                ctx.fillStyle = shade(c, 0.5)
+                ctx.beginPath(); ctx.arc(it.x, fy, 5.2, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = c
-                ctx.beginPath(); ctx.arc(it.x, it.y + bob * 0.4, 4.4, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(it.x, fy, 4.4, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(c, 0.62)
+                ctx.beginPath(); ctx.ellipse(it.x, fy + 2.6, 3.2, 1.8, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(c, 1.35)
+                ctx.beginPath(); ctx.ellipse(it.x - 1.4, fy - 1.6, 1.6, 1.2, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#5dff8f'
-                ctx.fillRect(it.x - 1, it.y - 6 + bob * 0.4, 2, 2)
+                ctx.fillRect(it.x - 1, fy - 6, 2, 2)
                 return
             }
             if (it.kind === 'letter') {
