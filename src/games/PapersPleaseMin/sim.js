@@ -88,7 +88,7 @@ export function newRun(seed = 0) {
         admitted: 0,
         clock: dayTicks(week.days[0]),
         credits: 0,        // #1966 the purse: survives the week, not just the quota
-        paidToday: 0,
+        paidToday: 0, bountyToday: 0, // #5358 the slip itemizes the bounty apart from wages
         hungry: 0,
         cold: 0,
         slip: null,        // last deduction slip, kept through the morning
@@ -143,6 +143,11 @@ export function step(gs, inp) {
         : (d.verdict === 'deny' ? d.violations[0].rule : 'INNOCENT')
     if (action === 'detain') { if (hit) { gs.score++; gs.credits += CFG.BOUNTY; gs.paidToday += CFG.BOUNTY; gs.caught++ } }
     else if (correct) { gs.score++; gs.credits += CFG.PAY; gs.paidToday += CFG.PAY; if (action === 'deny') gs.caught++; else gs.admitted++ } else gs.strikes++
+    // #5358 the bounty rides along for the slip's itemized row (paidToday still
+    // banks it whole, so PAYFX and the purse are untouched). Placed AFTER the
+    // whole chain — m65/m66 freeze these two lines byte-for-byte, and inserting
+    // between them would re-attach the else-chain to a detain and strike the badge.
+    if (action === 'detain' && hit) gs.bountyToday += CFG.BOUNTY
     const okCall = action === 'detain' ? !!hit : correct
     gs.last = {
         ok: okCall, action, verdict: d.verdict, why: hit ? 'WANTED' : why,
@@ -182,7 +187,9 @@ export function step(gs, inp) {
 // A covered night resets its own counter. The slip is the printed paper:
 // pay earned, bills, balance. Events: pay / lose.
 export function settle(gs) {
-    const slip = { day: gs.day, pay: gs.paidToday, rent: 0, soup: 0, heat: 0, hungry: false, cold: false }
+    // #5358: the slip itemizes — pay is the stamp wages, bounty is its own
+    // row. The rows still sum to the purse: pay + bounty - bills = balance.
+    const slip = { day: gs.day, pay: gs.paidToday - gs.bountyToday, bounty: gs.bountyToday, rent: 0, soup: 0, heat: 0, hungry: false, cold: false }
     const rent = rentDue(gs.day)
     if (rent) {
         if (gs.credits >= rent) {
@@ -225,6 +232,7 @@ function advance(gs) {
     gs.idx = 0
     gs.strikes = 0
     gs.paidToday = 0
+    gs.bountyToday = 0 // #5358 the bounty row is a single night's line, like wages
     gs.clock = dayTicks(gs.week.days[gs.day - 1])
 }
 

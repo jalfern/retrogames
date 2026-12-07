@@ -798,7 +798,7 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
     // the deduction slip is painted paper on the booth — beige field, ink rows
     const slipPix = await page.evaluate(() => {
         const c = document.querySelector('canvas[data-pp-stage]')
-        const d = c.getContext('2d').getImageData(452, 304, 202, 88).data
+        const d = c.getContext('2d').getImageData(452, 302, 202, 98).data
         let paper = 0, ink = 0
         for (let i = 0; i < d.length; i += 4) {
             const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]

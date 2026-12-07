@@ -201,6 +201,7 @@ const PapersPleaseMinGame = () => {
                         sub: `NEW RULE: ${RULES[newest].text}`,
                         month: monthTurn(gs.week, gs.day),
                         crowd: crowdedDay(gs.seed, gs.day), // #2020 the denser morning says so
+                        coach: gs.day === 4, // #5358 the WANTED morning coaches the guard plate
                         ticks: 200,
                     }
                     audioController.playSweep(420, 760, 0.4, 'triangle', 0.06)
@@ -1027,7 +1028,27 @@ const PapersPleaseMinGame = () => {
             // document stays put (dy only runs while the NEXT papers come in,
             // after the hold ticks out).
             const dy = settle > 0 ? SETTLE.dy(settle) : 0
-            drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x, PORTRAIT.y + dy, 1)
+            // #5358 THE ESCORT BEAT — a detain is the one verb the guards
+            // answer in person: while the DETAINED mark holds, the taken head
+            // slides out the window's left edge and fades, the mark staying on
+            // the papers they left behind. ~20 ticks out of the 30-tick hold;
+            // the slide never crosses the NOTICE bulletin (right edge x=246)
+            // and the fade swallows the frame-bar graze before it can read.
+            // Decor only — the sim never sees it, and no probe samples the
+            // face mid-hold (papersplay reads the mark, not the mug).
+            const detaining = !!(stamp && stamp.action === 'detain' && stamp.ticks > 0)
+            const el = detaining ? 30 - stamp.ticks : 0
+            const slide = detaining ? Math.min(1, el / 20) : 0
+            const faceDx = -30 * (1 - (1 - slide) * (1 - slide))
+            const faceA = detaining ? Math.max(0, 1 - Math.max(0, (el - 6) / 16)) : 1
+            if (faceA < 1) {
+                ctx.save()
+                ctx.globalAlpha = faceA
+                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
+                ctx.restore()
+            } else {
+                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
+            }
             text(`ENTRANT ${gs.idx + (judged ? 0 : 1)}/${gs.week.days[gs.day - 1].queue.length}`, PORTRAIT.x + PORTRAIT.headCx, 168, 10, COL.text, 'center')
             // #2020 THE LINE SHOWS ITSELF — the waiting strip under the label:
             // one dim paper-mug per KNOWN face not yet ruled, plus a gold "…"
@@ -1249,6 +1270,11 @@ const PapersPleaseMinGame = () => {
                 }
                 row(0, 'PAY', `+${s.pay}`, COL.green)
                 let ri = 1
+                // #5358 the bounty is itemized, not folded into PAY — the
+                // state's arrest reward gets its own gold row, the coin color
+                // of the payday pair. Bounty days grow the stack one row; the
+                // slip geometry is constant either way (layout SLIP).
+                if (s.bounty) row(ri++, 'BOUNTY', `+${s.bounty}`, COL.gold)
                 if (s.rent) row(ri++, 'RENT', `-${s.rent}`, COL.red)
                 row(ri++, 'SOUP', s.soup ? `-${s.soup}` : 'NO SOUP', COL.red)
                 row(ri++, 'HEAT', s.heat ? `-${s.heat}` : 'NO HEAT', COL.red)
@@ -1262,11 +1288,15 @@ const PapersPleaseMinGame = () => {
                 // and the overlay grows a row to hold it. #2020 the crowded
                 // morning grows it too: days 6, 7 host two familiar faces, and
                 // the day says so; both lines ride when both beats land.
-                ctx.fillRect(0, 150, CW, (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0))
+                // #5358 the coach beat grows it once more, and its line
+                // computes under BOTH existing riders (crowdedDay is
+                // seed-dependent — never hardcode its slot).
+                ctx.fillRect(0, 150, CW, (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0) + (banner.coach ? 20 : 0))
                 text(banner.text, CW / 2, 196, 26, COL.gold, 'center')
                 text(banner.sub, CW / 2, 224, 12, '#b0b9d6', 'center')
                 if (banner.month) text(`* NEW MONTH: ${banner.month} *`, CW / 2, 248, 13, COL.gold, 'center')
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
+                if (banner.coach) text('THE STATE PAYS FOR NAMES — THE PLATE', CW / 2, (banner.month ? 268 : 248) + (banner.crowd ? 20 : 0), 13, COL.gold, 'center')
             }
         }
 
