@@ -218,7 +218,11 @@ const JoustGame = () => {
             }
             const wt = `W${s.wave + 1}`
             text5(ctx, wt, W / 2 - textWidth(wt, 1) / 2, 3, '#f8d800', 1)
-            text5(ctx, `TOP ${String(Math.max(topScore, s.total)).padStart(6, '0')}`, W / 2 - textWidth('TOP 000000', 1) / 2, 10, '#787878', 1)
+            // #5256: the cabinet's high-score call-out was #787878 on the
+            // #101038 sky — near-bg at a glance. Cool silver from the HUD's own
+            // vocabulary (lifeGlyph knight highlight): readable, still under the
+            // white scores and the bright P1/P2 labels. Paint-only.
+            text5(ctx, `TOP ${String(Math.max(topScore, s.total)).padStart(6, '0')}`, W / 2 - textWidth('TOP 000000', 1) / 2, 10, '#c8c8d8', 1)
         }
 
         const paint = () => {
