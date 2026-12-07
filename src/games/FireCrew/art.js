@@ -193,19 +193,20 @@ export function drawFire(ctx, g, t) {
         // flame toward the joists, crack the planks, blink the rim it will drop.
         const warn = c.fuel < COLLAPSE_WARN_FUEL
         const sag = warn ? Math.min(6, Math.ceil((COLLAPSE_WARN_FUEL - c.fuel) / 3)) : 0
+        // ART.md bars 2-3: the flame is a silhouette, not a sticker — three
+        // tongues of cycling height stagger sideways per frame so a burning
+        // cell flickers; charred bed under the feet, white-hot heart at the
+        // base. Starving fuel shrinks the bed toward the joists (gap 5).
+        const bh = Math.max(2, 5 - sag)
+        const hs = [7 + f, 17 - sag + ((f + 2) % 3), 6 + ((f + 1) % 3)]
+        const xs = [px + 2 + (f === 1 ? 1 : 0), px + 6, px + 10 - (f === 2 ? 1 : 0)]
+        ctx.fillStyle = pal.mid
+        for (let k = 0; k < 3; k++) ctx.fillRect(xs[k], py + 15 - Math.max(3, hs[k]), 4, Math.max(3, hs[k]))
         ctx.fillStyle = pal.base
-        ctx.fillRect(px + 1 + (f === 1 ? 1 : 0), py + 3 + sag, T - 2, T - 4 - sag)
-        // tip: a flickering tongue rising above the tile — reads as flame
-        // height, not a sticker pasted on the floor
-        const tipH = 3 + f // 3-5px of flame standing proud of the tile
-        ctx.fillStyle = pal.mid
-        ctx.fillRect(px + 5 + (f === 2 ? -1 : 0), py + 1 + sag - tipH, 5, tipH)
+        ctx.fillRect(px + 1, py + 16 - bh, T - 2, bh)
         ctx.fillStyle = pal.core
-        ctx.fillRect(px + 6, py + 2 + sag - tipH, 3, 2)
-        ctx.fillStyle = pal.mid
-        ctx.fillRect(px + 2 + (f === 2 ? -1 : 1), py + 4 - f + sag, T - 6, T - 7 - sag)
-        ctx.fillStyle = pal.core
-        ctx.fillRect(px + 4 + (f === 0 ? 2 : 0), py + 5 - (f === 2 ? 2 : 0) + sag, T - 8, Math.max(3, T - 9 - sag))
+        ctx.fillRect(px + 5, py + 10 - sag, 6, 5)
+        ctx.fillRect(xs[1] + 1, py + 15 - Math.max(3, hs[1]), 2, 3) // core tip on the tall tongue
         if (warn) {
             ctx.fillStyle = COLLAPSE_CRACK
             ctx.fillRect(px + (hash(x, y, 9) * 6 | 0), py + 9, 6 + (hash(x, y, 10) * 4 | 0), 1)
