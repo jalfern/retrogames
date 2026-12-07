@@ -418,15 +418,14 @@ function add(o){ CITY.push(o); }
   add(house(4242,4,-49,'S',16,11,{depth:8,gable:false,roof:'flat'}));
   CITY[CITY.length-1].store=1;
   add(house(9090,18,-49,'S',7,18,{depth:7,gable:false,roof:'flat',tower:true,clock:true,chimney:false}));
-  // CATHEDRAL on the north bank, west end: tower + nave
-  add(house(777,-24,94,'S',12,22,{depth:12,gable:false,roof:'flat',tower:true,cathedral:true,chimney:false}));
+  // CATHEDRAL on the west bank at the bend of the canal: tower + nave
+  add(house(777,-24,70,'S',12,22,{depth:12,gable:false,roof:'flat',tower:true,cathedral:true,chimney:false}));
   CITY[CITY.length-1].spire=10;
-  const nave=house(778,-4,94,'S',20,14,{depth:14,gable:false,roof:'flat',chimney:false});
+  const nave=house(778,-40,70,'S',20,14,{depth:14,gable:false,roof:'flat',chimney:false});
   add(nave);
-  // FAR BANK row along z=95 facing S (skip the cathedral close)
-  x=-78;
-  while(x<70){ if(x>-34&&x<-8){ x+=6.5; continue; }
-    const w=rr(sd++,9,3,4.5,8); add(house(sd,x+2,95,'S',w,rr(sd,2,5,5,9),{depth:rr(sd,6,1,5,7)})); x+=w+0.5; }
+  // FAR BANK row along z=95 facing S (east of the west bank)
+  x=-6;
+  while(x<70){ const w=rr(sd++,9,3,4.5,8); add(house(sd,x+2,95,'S',w,rr(sd,2,5,5,9),{depth:rr(sd,6,1,5,7)})); x+=w+0.5; }
 })();
 
 /* ---------- props ---------- */
@@ -562,7 +561,8 @@ function fountainAt(x,z){ PROPS.push({x:x,z:z,f:function(d){
     [-28,48.5,-1,'L'],[-6,48.5,-1,'L'],[16,48.5,-1,'L'],
     [-35.5,-30,1,'L'],[-35.5,-8,1,'L'],[-35.5,14,1,'L'],[-35.5,36,1,'L']];
   for(let i=0;i<spots.length;i++){const t=spots[i]; lampAt(t[0],t[1],t[2]);}
-  const trees=[[-36,-20,11],[-36,2,12],[-36,24,13],[36,-26,14],[36,18,15],[-20,44,16],[4,44,17],[26,44,18]];
+  const trees=[[-36,-20,11],[-36,2,12],[-36,24,13],[36,-26,14],[36,18,15],[-20,44,16],[4,44,17],[26,44,18],
+    [-32,66,21],[-14,64,22],[-30,80,23],[-13,78,24],[-38,62,25]];
   for(let i=0;i<trees.length;i++){const t=trees[i]; treeAt(t[0],t[1],t[2]);}
   benchAt(-12,46.5,false); benchAt(6,46.5,false); benchAt(35.6,2,-1);
   cafeAt(33,-2.5); cafeAt(-33,30);
@@ -593,8 +593,7 @@ function drawClouds(){
 }
 
 /* ---------- quay, canal, bridge ---------- */
-const QUAY_Z=60, WATER0=62, WATER1=92, WATERY=-1.0;
-function drawGround(){
+const QUAY_Z=60, WATER0=62, WATER1=92, WATERY=-1.0;function drawGround(){
   // big paper ground quad first
   const corners=[[-140,-120],[140,-120],[140,140],[-140,140]].map(function(p){return P(p[0],0,p[1]);}).filter(Boolean);
   if(corners.length>2){ ctx.fillStyle=PAPER; ctx.beginPath(); ctx.moveTo(corners[0][0],corners[0][1]);
@@ -629,7 +628,7 @@ function drawGround(){
 }
 function drawQuayWall(){
   // wall face z 60..? visible from street: vertical face along x
-  const x0=-60,x1=60,top=0,bot=WATERY;
+  const x0=-10,x1=60,top=0,bot=WATERY;
   ctx.fillStyle=PAPER;
   const q=[P(x0,top,QUAY_Z),P(x1,top,QUAY_Z),P(x1,bot,QUAY_Z),P(x0,bot,QUAY_Z)].filter(Boolean);
   if(q.length===4){ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);for(let i=1;i<4;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();ctx.fill();}
@@ -651,20 +650,34 @@ function drawQuayWall(){
   inkLine([P(rx0,0.55,rz),P(0,0.55,rz),P(rx1,0.55,rz)],0.75,0.34,'rr2');
 }
 function drawWater(){
-  const q=[P(-84,0,WATER0),P(84,0,WATER0),P(84,WATERY,WATER1),P(-84,WATERY,WATER1),P(-84,WATERY,WATER0+2)].filter(Boolean);
+  // canal from x=-10 east; the west bank closes the canal with a stone end-wall
+  const WX=-10;
+  const q=[P(WX,0,WATER0),P(84,0,WATER0),P(84,WATERY,WATER1),P(WX,WATERY,WATER1),P(WX,WATERY,WATER0+2)].filter(Boolean);
   if(q.length>2){ctx.fillStyle=PAPER_WTR;ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);
     for(let i=1;i<q.length;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();ctx.fill();}
   // shorelines
-  inkLine([P(-84,0,WATER0),P(84,0,WATER0)],1.1,0.5,'ws0');
-  inkLine([P(-84,WATERY,WATER1),P(84,WATERY,WATER1)],1.0,0.42,'ws1');
+  inkLine([P(WX,0,WATER0),P(84,0,WATER0)],1.1,0.5,'ws0');
+  inkLine([P(WX,WATERY,WATER1),P(84,WATERY,WATER1)],1.0,0.42,'ws1');
+  // west end wall face (x=WX plane, z 62..92)
+  const ew=[P(WX,0,WATER0),P(WX,0,WATER1),P(WX,WATERY,WATER1),P(WX,WATERY,WATER0)].filter(Boolean);
+  if(ew.length===4){ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(ew[0][0],ew[0][1]);
+    for(let i=1;i<4;i++)ctx.lineTo(ew[i][0],ew[i][1]);ctx.closePath();ctx.fill();
+    inkLoop(ew,1.1,0.55,'ew');
+    for(let k=1;k<3;k++) inkLine([P(WX,-k*0.5,WATER0+0.5),P(WX,-k*0.5,WATER1-0.5)],0.6,0.38,'ewc'+k);}
+  // far-bank retaining wall (z=92 plane, y -1..0)
+  const fb=[P(WX,0,WATER1),P(84,0,WATER1),P(84,WATERY,WATER1),P(WX,WATERY,WATER1)].filter(Boolean);
+  if(fb.length===4){ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(fb[0][0],fb[0][1]);
+    for(let i=1;i<4;i++)ctx.lineTo(fb[i][0],fb[i][1]);ctx.closePath();ctx.fill();
+    inkLoop(fb,1.0,0.45,'fbs');
+    for(let k=1;k<3;k++) inkLine([P(WX,-k*0.5,WATER1),P(84,-k*0.5,WATER1)],0.55,0.3,'fbc'+k);}
   // ripples — animated boiling wavelets
   const rt=Math.floor(state.t*3.1);
   for(let zz=WATER0+1.5;zz<WATER1-1;zz+=1.7){
     const near=Math.abs(zz-WATER0);
     const a=fog(20+near*0.6,0.30);
-    let x=-70;
+    let x=WX+2;
     while(x<70){
-      const run=rr(Math.round(zz*10),Math.round(x*10),rt,2.4,6.5);
+      const run=rr(Math.round(zz*10),Math.round(x*10),rt,1.4,3.4);
       const yy=WATERY* (zz-WATER0)/(WATER1-WATER0) - 0.06;
       const pts=[];
       const n=4;
@@ -691,8 +704,9 @@ function drawBridge(){
     for(let z=z0+1;z<z1;z+=1.6){
       inkLine([P(x,deckY(z),z),P(x,deckY(z)+0.85,z)],0.6,0.4,'bb'+Math.round(z*10)+side);
     }
-    // arch faces
-    if(side===-1||side===1){
+    // arch faces — only the side that faces the viewer
+    const outN=side; // world x normal of this deck side
+    if((cam.x-(bx+side*hw))*outN>0){
       for(const ac of[68,86]){
         const n=8,ap=[];
         for(let k=0;k<=n;k++){const an=Math.PI*k/n; ap.push(P(x,WATERY+0.0+Math.sin(an)*5.2,ac+Math.cos(an)*5.2));}
@@ -726,7 +740,7 @@ function boatAt(x,z,s){ PROPS.push({x:x,z:z,f:function(d){
   // mooring rope to quay
   inkLine([P(x-2.1,y+0.3,z),P(x-2.6,0.1,QUAY_Z-0.1)],0.6,a*0.7,'br'+s);
 }});}
-boatAt(-30,64,1); boatAt(-14,65.5,2); boatAt(34,64,3);
+boatAt(-4,64,1); boatAt(30,65,2); boatAt(46,63,3);
 
 /* ---------- clock + flag on the tower, smoke, birds, pedestrians ---------- */
 function drawClockOn(o,dep,d){
@@ -909,7 +923,7 @@ function visibleLandmarks(){
     return dot>0.25;
   }
   if(vis(18,-49,55)) out.push('clocktower');
-  if(vis(-24,94,110)) out.push('cathedral');
+  if(vis(-24,70,80)) out.push('cathedral');
   if(vis(13,77,80)) out.push('bridge');
   if(vis(-16,-36,26)) out.push('fountain');
   if(vis(33,-2.5,24)) out.push('cafe');
