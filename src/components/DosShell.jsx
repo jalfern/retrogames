@@ -606,7 +606,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             <div
               data-dos="pad"
               style={{
-                flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: padGap,
+                // #5316 — the panel row was left-packed inside a centered band:
+                // at desktop width the d-pad + verb wall + system keys hugged
+                // the left edge and stranded ~213px of dead grain on the right,
+                // while the marquee, glass and trough all sit on the center line.
+                // A cabinet's control panel is centered under the screen; the
+                // row now is too (wrapped rows center with it — #4687 law kept).
+                flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: padGap,
                 padding: bandPad, marginBottom: bandMarginBottom,
                 background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.24) 0px, rgba(0,0,0,0.24) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.05) 0px, rgba(214,171,113,0.05) 1px, transparent 1px, transparent 9px), linear-gradient(180deg, #1d150c 0%, #120d07 55%, #0b0804 100%)',
                 borderTop: '1px solid #2b2418',
