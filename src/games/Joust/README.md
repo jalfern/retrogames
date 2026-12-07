@@ -63,15 +63,18 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 73 checks — physics literals, joust
+npm run joustcheck    # Node, no browser: 81 checks — physics literals, joust
                       # rule, egg chain, wrap, hands (tip kill, sinking feet-grab,
                       # feet-clear + rising crossings, terrain credit #4206), lava,
                       # crumble, wave ledger recomputed event-by-event, the
                       # autopilot wins all five waves, the frozen wave-3 ambush
                       # world (#4182), hash-for-hash determinism, egg-blind pilot
-                      # proof that the hatch chain is live, and the SFX table
+                      # proof that the hatch chain is live, the SFX table
                       # (every event class present, no two share a recipe, the
-                      # growl / wing-flap / egg-tinkle are the pinned timbres)
+                      # growl / wing-flap / egg-tinkle are the pinned timbres),
+                      # and the carved-rock ledge gates (#5200 — chip notch,
+                      # stepped seam, broken strata, no rivet-mirror glints,
+                      # per-position variety, renderer wiring)
 npm run joustdive     # Chrome, real keys only (advisory tier, JOUST_URL to
                       # point at another port): attract alive → 1P start →
                       # wings+arrow travel → flap climbs → pixels where the
@@ -81,7 +84,9 @@ npm run lint:joust    # the scoped eslint gate (also runs in CI `static`)
 ```
 
 Fail-proven: inverting the joust sign (`diff < -CFG.joustTol`) turns
-`joustcheck` red 9 ways.
+`joustcheck` red 9 ways; the girder trio (`--mutate` straight seam /
+same-stamp-for-every-tile / zeroed cap notch) reddens the carved-rock
+gates (#5200).
 
 ## Honest gaps
 
@@ -105,6 +110,12 @@ Fail-proven: inverting the joust sign (`diff < -CFG.joustTol`) turns
   during the brake), so the autopilot still clears all five waves. Kill events
   now report the **credited** points, fixing the phantom +50 popup for terrain
   kills during a respawn.
+- ~~The floating ledges read as steel girders~~ **CLOSED by the #5200 art
+  pass**: `stoneCarve(ti)` gives every 16 px tile its own chip notch in the
+  cap, a stepped seam, a broken strata line, an asymmetric glint pair and one
+  chisel facet, so no two neighbours stamp alike and no machined straight
+  line survives. The warm ground row wears the same carve in its own palette.
+  Gaps 2 and 3 of #5200 (troll hand, TOP line) live on as #5255 and #5256.
 
 ## Joust
 
