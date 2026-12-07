@@ -570,7 +570,7 @@ const MomentumGame = () => {
         let zoneCard = 0
         let lastZoneSeen = gs.zone
         const ZONE_TAG = ['SECTOR 01 // NEON MEGACITY', 'SECTOR 02 // MOLTEN FOUNDRY', 'SECTOR 03 // ORBITAL RING']
-        const HERO_DARK = '#0c2733', HERO_EDGE = 'rgba(102,246,255,0.4)'
+        const HERO_DARK = '#14586e', HERO_EDGE = 'rgba(102,246,255,0.55)'
 
         const drawHero = (px, py) => {
             const p = gs.p
@@ -584,6 +584,12 @@ const MomentumGame = () => {
             ctx.rotate(rot)
             if (p.invuln > 0 && gs.tick % 6 < 3) { ctx.restore(); return }
             const ph = wheelAng
+            // backlight: a dark halo behind the body so the silhouette reads over
+            // ANY surface — dark sky, lit slabs or the deck's own glow
+            const bh = ctx.createRadialGradient(0, -2, 3, 0, -2, 15)
+            bh.addColorStop(0, 'rgba(3,8,16,0.55)')
+            bh.addColorStop(1, 'rgba(3,8,16,0)')
+            ctx.fillStyle = bh; circle(ctx, 0, -2, 15); ctx.fill()
             // local under-glow: keeps the neon halo but leaves the core's colour
             // exact, so the paint-check can prove the body is really here
             const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, 10)
@@ -593,7 +599,7 @@ const MomentumGame = () => {
             if (p.mode === 'air' || p.rolling) {
                 // curled into a glowing ball
                 ctx.fillStyle = HERO_DARK; circle(ctx, 0, 0, BODY_R); ctx.fill()
-                ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 1.5; circle(ctx, 0, 0, BODY_R); ctx.stroke()
+                ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 2; circle(ctx, 0, 0, BODY_R + 0.6); ctx.stroke()
                 ctx.strokeStyle = HERO; ctx.lineWidth = 2
                 for (let i = 0; i < 3; i++) {
                     const a = ph * 1.6 + i * (Math.PI * 2 / 3)
@@ -609,20 +615,22 @@ const MomentumGame = () => {
                 const swA = Math.sin(ph), swB = Math.sin(ph + Math.PI)
                 const liftA = Math.max(0, Math.cos(ph)) * 3, liftB = Math.max(0, Math.cos(ph + Math.PI)) * 3
                 const hipX = -0.5, hipY = 4
-                const leg = (fx, fy, col, shoe) => {
+                const leg = (fx, fy, col, shoe, rim) => {
                     const kx = (hipX + fx) / 2 + 1.6, ky = (hipY + fy) / 2 - 0.5
+                    if (rim) { capsule(ctx, hipX, hipY, kx, ky, 4.0, rim); capsule(ctx, kx, ky, fx, fy, 3.6, rim) }
                     capsule(ctx, hipX, hipY, kx, ky, 2.6, col)
                     capsule(ctx, kx, ky, fx, fy, 2.2, col)
                     capsule(ctx, fx, fy, fx + 2.2, fy, 1.8, shoe)
                 }
-                leg(hipX + swB * 5.2, 9 - liftB, '#081c26', 'rgba(102,246,255,0.55)')   // back leg
+                leg(hipX + swB * 5.2, 9 - liftB, '#081c26', 'rgba(102,246,255,0.55)', null)   // back leg
+                capsule(ctx, hipX, hipY, 1.5, -5, 6.0, HERO_EDGE)                      // torso rim
                 capsule(ctx, hipX, hipY, 1.5, -5, 4.6, HERO_DARK)                        // torso
                 capsule(ctx, hipX - 1, hipY - 0.5, 0.5, -4.5, 1.2, HERO_EDGE)
-                leg(hipX + swA * 5.2, 9 - liftA, HERO_DARK, HERO)                        // front leg
+                leg(hipX + swA * 5.2, 9 - liftA, HERO_DARK, HERO, HERO_EDGE)             // front leg
                 capsule(ctx, 1, -4.5, 1 + swB * 3.6, -2.2, 2, '#081c26')                 // arms
                 capsule(ctx, 1, -4.5, 1 + swA * 3.6, -2.2, 2, HERO_DARK)
                 ctx.fillStyle = HERO_DARK; circle(ctx, 3.4, -7.6, 2.8); ctx.fill()       // head
-                ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 1; circle(ctx, 3.4, -7.6, 2.8); ctx.stroke()
+                ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 1.5; circle(ctx, 3.4, -7.6, 2.8); ctx.stroke()
                 ctx.fillStyle = HERO                                                        // visor
                 ctx.beginPath(); ctx.ellipse(4.3, -7.6, 1.9, 1.3, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#eaffff'; circle(ctx, 4.8, -7.9, 0.5); ctx.fill()
