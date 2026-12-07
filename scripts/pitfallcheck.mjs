@@ -35,7 +35,7 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants forty-two load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants its load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
@@ -44,9 +44,10 @@
 // first-visit law; #4995; #5035 — farmable trip counting and the opened
 // pace cap; #5052 — the reopened grab net, the silenced near-miss and the
 // blinded reel; #5062 — the wail, the ping, the glug and the yodel, each
-// deafened in its own event; #5198 — the shaft opened from above, the pit
-// rooms double-laddered, the climb stopped short and a hash keyed to the
-// clock);
+// deafened in its own event; #5198 — the shaft opened from above, the climb
+// stopped short and a hash keyed to the clock; #5194 — the pit shaft risen on
+// the ladder side, the pits' shaft forgotten, and the ladder stripping every
+// climb);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -1852,8 +1853,6 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         const out = []
         const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
         const S = () => g.state()
-        const hasShaftRoom = (room) =>
-            room === 'tar_pit' || room === 'quicksand' || room === 'croc_pit' || room === 'ground'
         // A — sweep all 255 screens twice (the load-twice pair folds the
         // determinism pass into the same walk): presence, zero-presence and
         // legality, one aggregate verdict per law.
@@ -1868,14 +1867,24 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 const xs = s.shaftXs || []
                 ;(pass === 0 ? first : second)[n] = xs.join(',')
                 if (pass > 0) continue
-                if (n === 0 || s.room === 'pit') {
+                if (n === 0) {
                     if (xs.length !== 0) zeroBad.push(`#${n}(${s.room}) carries ${xs}`)
                     continue
                 }
-                if (!hasShaftRoom(s.room)) { absentBad.push(`#${n}(${s.room})`); continue }
-                if (xs.length !== 1) { absentBad.push(`#${n} got ${xs.length}`); continue }
+                if (xs.length !== 1) { absentBad.push(`#${n}(${s.room}) got ${xs.length}`); continue }
                 const x = xs[0]
-                if (x < 140 || x > 660) legalBad.push(`#${n} x=${x} past the edge band`)
+                if (s.room === 'pit') {
+                    // #5194 — the pit room's shaft rises in the pocket WITHOUT
+                    // the ladder: strictly pocket-side, clear of the hole
+                    // patterns ±20 and the screen edges by 40.
+                    const wallL = s.wallSide === 'left'
+                    if (wallL && (x < 40 || x > 290)) legalBad.push(`#${n} x=${x} outside the west pocket`)
+                    if (!wallL && (x < 510 || x > 760)) legalBad.push(`#${n} x=${x} outside the east pocket`)
+                    const holes = s.pitHoles === 'triple' ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
+                    for (const [a, b] of holes) if (x >= a - 20 && x <= b + 20) legalBad.push(`#${n} x=${x} over hole ${a}-${b}`)
+                } else {
+                    if (x < 140 || x > 660) legalBad.push(`#${n} x=${x} past the edge band`)
+                }
                 if (s.room === 'tar_pit' && x > 260 && x < 540) legalBad.push(`#${n} x=${x} in the tar band`)
                 if (s.room === 'quicksand' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the sands`)
                 if (s.room === 'croc_pit' && s.pool && x > s.pool.left - 40 && x < s.pool.right + 40)
@@ -1887,7 +1896,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 }
                 // the live-climb stage wants a room it can stand in: no pool,
                 // and the patrol starts far enough to allow the climb.
-                if (!pick && s.room !== 'croc_pit' && xs.length === 1 &&
+                if (!pick && s.room !== 'croc_pit' && s.room !== 'pit' && xs.length === 1 &&
                     (s.scorpSpawnXs || []).every((sp) => Math.abs(x - sp) >= 25)) {
                     pick = { n, x }
                 }
@@ -1895,9 +1904,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         }
         for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
         window.__shaftPick = pick // the real-key leg below drives this stage
-        ok('#5198 every scorpion room carries exactly one shaft (255-screen sweep)',
+        ok('#5198/#5194 every room but the screen 0 cavern carries exactly one shaft (255-screen sweep)',
             absentBad.length === 0, absentBad.slice(0, 5).join(' '))
-        ok('#5198 the screen 0 cavern and the pit rooms carry NONE (their ladders are the connection)',
+        ok('#5198 the screen 0 cavern carries NONE (the quick-climb is its way up)',
             zeroBad.length === 0, zeroBad.slice(0, 5).join(' '))
         ok('#5198 every shaft sits clear of hazards, risers and the screen edges',
             legalBad.length === 0, legalBad.slice(0, 6).join(' '))
@@ -1981,11 +1990,17 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('#5198 the shaft grabs from the cave floor only (the quick-climb\'s exit law)',
         srcShaft.includes("if (obj.type === 'shaft') {") &&
         srcShaft.includes('(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))'))
-    r.check('#5198 the climb ends at the ground line, and the hash declines screen 0 and the pit rooms',
+    r.check('#5198 the climb ends at the ground line, and the hash declines screen 0',
         srcShaft.includes('if (player.onLadder && player.y <= GROUND_Y) {') &&
         srcShaft.includes('if (i === 0) return null') &&
-        srcShaft.includes('if (sceneBits < 2) return null') &&
         srcShaft.includes("objects.push({ type: 'shaft', x: sx })"))
+    r.check('#5194 the pit shaft is keyed to the wall side and pockets, with a last-resort edge slot',
+        srcShaft.includes('if (sceneBits < 2) {') &&
+        srcShaft.includes('const wallLeft = !(roomByte & 0x80)') &&
+        srcShaft.includes('return wallLeft ? 40 : 760'))
+    r.check('#5194 a climb is owned by the ladder it grabbed; the ladder release only frees its own',
+        srcShaft.includes('player.climbOn = obj') &&
+        srcShaft.includes('else if (player.onLadder && player.climbOn === obj)'))
     r.check('#5198 the shaft is drawn as an exit ladder: cream rails, punched slot, named WAY UP',
         srcShaft.includes("ctx.fillText('WAY UP'") &&
         srcShaft.includes("if (obj.type === 'shaft') {"))
@@ -2021,6 +2036,71 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         r.check('#5198 a real ArrowUp climbs the shaft onto the surface of the same screen (human path)',
             false, 'no stage stashed')
     }
+}
+
+// ------------------------------------------------- #5194 no soft-lock ----
+// The wall band seals its pocket from both sides, so a pit room's cave floor
+// is two pockets and the ladder stands in only one; hops between pit rooms
+// could cycle (observed 246↔249) with the ladder forever behind a wall. The
+// law: every pit-room pocket without the ladder carries the shaft. Pinned by
+// driving a climb-hungry walker out of both pockets of every pit room.
+{
+    const res = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const GROUND = 450
+        const out = []
+        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
+        const escaper = (budget) => { // climb-hungry walker: attempt a climb at
+            let dir = 1, t = 0, nomove = 0 // every stop; flip after real stuck
+            const l0 = g.state().lives
+            while (t < budget) {
+                const s = g.state()
+                if (s.done || s.y < GROUND + 2 || s.lives < l0) return true
+                for (let k = 0; k < 14; k++) { g.step({ up: true }); t++ }
+                const c = g.state()
+                if (c.y < s.y - 2) {
+                    let py = c.y, stall = 0
+                    while (t < budget && g.state().y >= GROUND - 2 && !g.state().done && g.state().lives >= l0) {
+                        g.step({ up: true }); t++
+                        const cy = g.state().y
+                        if (cy >= py - 0.5) { if (++stall > 50) break } else stall = 0
+                        py = cy
+                    }
+                    const e = g.state()
+                    if (e.done || e.y < GROUND + 2 || e.lives < l0) return true
+                    for (let k = 0; k < 10; k++) { g.step(dir > 0 ? { right: true } : { left: true }); t++ } // off a shelf top
+                    continue
+                }
+                const xs = g.state().x
+                for (let k = 0; k < 2; k++) { g.step(dir > 0 ? { right: true } : { left: true }); t++ }
+                if (Math.abs(g.state().x - xs) <= 3 && g.state().screen === s.screen) { if (++nomove > 16) { dir = -dir; nomove = 0 } } else nomove = 0
+            }
+            return { stuck: `@${g.state().screen}x${g.state().x}y${g.state().y}` }
+        }
+        const trapped = []
+        let pitRooms = 0
+        for (let n = 1; n < 255; n++) {
+            g.reset(0)
+            T.warpScreen(n)
+            const s = g.state()
+            if (s.room !== 'pit') continue
+            pitRooms++
+            const wallL = s.wallSide === 'left'
+            const entries = [10, 790, wallL ? 165 : 250, wallL ? 550 : 635] // hop arrivals + pocket middles
+            for (const x of entries) {
+                T.warpTo(x, 550)
+                const r0 = escaper(4000)
+                if (r0 !== true) trapped.push(`#${n}@${x}${r0.stuck}`)
+            }
+        }
+        ok('#5194 every pit room pocket drives out — ladder side or shaft side, both hop arrivals too',
+            trapped.length === 0 && pitRooms >= 40, `${pitRooms} pit rooms, trapped: ${trapped.slice(0, 6).join(' ')}`)
+        // and the trap that started it all, replayed: the 249↔246 hop cycle
+        g.reset(0); T.warpScreen(249); T.warpTo(10, 550)
+        ok('#5194 the 249↔246 lock pair (Jon\'s playtest shape) walks out', escaper(4000) === true)
+        return out
+    })
+    for (const q of res) r.check(q.name, q.pass, q.detail)
 }
 
 // #5213 — CAVE TUNNELS (connected cave network, slice 2). The original's cave
@@ -2394,6 +2474,7 @@ if (process.argv.includes('--mutate')) {
                     if (Math.abs(player.x - obj.x) < 15 && grabbable) {
                         player.state = 'climb'
                         player.onLadder = true
+                        player.climbOn = obj // #5194 — this kind owns the climb now
                         player.onGround = false
                         player.vx = 0; player.vy = 0
                         player.x = obj.x
@@ -2402,14 +2483,23 @@ if (process.argv.includes('--mutate')) {
                     if (Math.abs(player.x - obj.x) < 15 && grabbable) {
                         player.state = 'climb'
                         player.onLadder = true
+                        player.climbOn = obj // #5194 — this kind owns the climb now
                         player.onGround = false
                         player.vx = 0; player.vy = 0
                         player.x = obj.x
                         if (keys.ArrowUp) player.y -= 2`],
-        ['#5198 pit rooms get a shaft too: the network forgets the ladder it already has',
+        ['#5194 the pit shaft rises on the ladder side: the trapped pocket gets nothing',
             GAME_FILE,
-            'if (sceneBits < 2) return null',
-            'if (sceneBits < 0) return null'],
+            'const wallLeft = !(roomByte & 0x80)',
+            'const wallLeft = !!(roomByte & 0x80)'],
+        ['#5194 the pits forget the shaft again: a pit-room pocket becomes a trap',
+            GAME_FILE,
+            'if (sceneBits < 2) {',
+            'if (sceneBits < 0) {'],
+        ['#5194 the ladder strips every climb: shafts in pit rooms fall at the band',
+            GAME_FILE,
+            'else if (player.onLadder && player.climbOn === obj) {',
+            'else if (player.onLadder) {'],
         ['#5198 the climb stops short: the shaft no longer reaches the jungle',
             GAME_FILE,
             'if (player.onLadder && player.y <= GROUND_Y) {',

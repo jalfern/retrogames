@@ -3352,6 +3352,11 @@ const PitfallGame = () => {
             // #5198 — this screen's shaft(s), so gates audit the placement law
             // (presence, bans, determinism) instead of re-deriving the hash.
             shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
+            // #5194 — the wall side, so gates audit the pocket-shaft placement
+            // law (the shaft rises in the pocket WITHOUT the ladder) off wire
+            // data instead of re-rolling the LFSR.
+            wallSide: hasUndergroundWall ? undergroundWallSide : null,
+            pitHoles: roomType === 'pit' ? holePattern : null, // #5194 — single/triple, for the pocket-shaft hole ban
             // #5213 — this screen's tunnel mouths, so gates audit the adjacency
             // law off wire data instead of re-rolling the LFSR blind.
             tunnelW: tunnelAt(currentScreen).west,
