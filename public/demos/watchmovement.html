@@ -1169,8 +1169,11 @@ function updateLight(t, tgt) {
   const el = 0.92;
   const ce = Math.cos(el), se = Math.sin(el);
   lightDir = [Math.cos(la) * ce, Math.sin(la) * ce, se];
-  const lp = [tgt[0] + lightDir[0] * 16, tgt[1] + lightDir[1] * 16, tgt[2] + lightDir[2] * 16];
-  const view = M.lookAt(lp, [tgt[0], tgt[1], 2.0], [0, 0, 1]);
+  /* tgt is the camera-fit {tx,ty,tz} object — indexing it [0..2] yields
+     undefined, NaN'd the light VP, and silently killed the whole shadow rig
+     (#5185): the depth pass clipped everything and every fragment read "lit" */
+  const lp = [tgt.tx + lightDir[0] * 16, tgt.ty + lightDir[1] * 16, tgt.tz + lightDir[2] * 16];
+  const view = M.lookAt(lp, [tgt.tx, tgt.ty, 2.0], [0, 0, 1]);
   lightVP = M.mul(M.ortho(-6.5, 6.5, -6.5, 6.5, 1, 40), view);
 }
 
