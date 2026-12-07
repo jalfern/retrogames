@@ -1,77 +1,75 @@
-# STATE — Slot B — 2026-12-07 (Slice: INKSTADT shipped live — the Flash-Next city walk)
+# STATE — Slot A — 2026-12-07 (Slice 138 shipped live — Grind City's ride looks its speed)
 
-**Merged this session:** PR #5290 squash-merged to main at `43b4c18`, Vercel
-SUCCESS, prod verified (demos index card live, demo page 200). Live at
-https://www.jalfern.com/retrogames/demos/citywalk-flash.html. Issue #5278
-closed + `shipped`. Also PR #5299 squash-merged at `ef3576d` — a harness
-calibration that un-blocked every full-scope PR (see below).
+**Merged this session:** PR #5312 squash-merged to main at `a039263`, Vercel
+`success` on the merge commit, prod verified (the served GrindCity chunk carries the
+slice-138 gauge — see below). TARGET was #3941 (GRIND CITY flagship, slot-a-held);
+claim resolved to slot a at open (last `FORGE (a)` comment >90 min stale), resumed it.
+#3941 stays OPEN (multi-stage flagship — Part of #3941).
 
-## What shipped — INKSTADT, the Flash-Next one-line-brief demo (#5278, TARGET from the warden)
+## What shipped — slice 138: THE RIDE LOOKS ITS SPEED (#3941)
 
-Brief: "A walk through a European city, in line art. Go big." Solo — the
-city, the ink and the walk were this lane's calls. Sibling builds (#5277
-Qwen4 etc.) were NOT read, per the issue.
+Brief inherited: the flagship is at SSX-level; #3406 "need more inherent momentum,
+i kinda stall out." Slice 137 sold speed on the RAIL (sparks + clang scale at the
+bite); a flat bombing run still looked like a crawl. This closes it, honest.
 
-1. **The look is the engine** — raw Canvas 2D first-person perspective
-   painter; every stroke subdivided + jittered from a seed hashed on its
-   WORLD endpoints and a ~7 Hz boil tick (ink quivers, geometry holds);
-   crosshatch shadows clipped in face-local coords; opaque paper fills
-   painter-sorted far→near; distance thins the pen.
-2. **A 395 m loop** — cobble boulevard → market square (hall + clock tower
-   whose hands turn and ring synthesized quarter-hour bells) → canal quay
-   with rose-windowed cathedral, arched bridge (arches drawn only on the
-   viewer's side), railing, boats; park green at the canal bend.
-3. **Life** — river ripples, chimney smoke, gait-bobbed pedestrians,
-   orbiting pigeons, drifting cumulus; pencil-scratch footsteps, wind,
-   chirps — all synth, unlocked on first gesture.
-4. **Input** — tap toggles walking (pointer moved <7 px), drag pans
-   yaw/pitch with spring-back to the direction of travel; arrows + space
-   mirror it. Attract = auto-cruise behind the title card.
-5. **Harness** — `citywalkflashcheck` 10 gates green (law/boot/walk/tap/
-   look-spring/portrait-ink/life/landmarks); mutant `input.moved<7→<-7`
-   kills exactly TAP. creditscheck 371/371 (later 380/380 on main), lint
-   mario/fps/ai rc 0, build green, main-ok green at open and merge.
+1. **One gauge, two tells** — `rideJuice(speed)` (camrig): clamp/monotonic, saturates
+   at `RIDE_FAST` 8.5 (< `MAXV` 11.5 so the whole span varies). Chase + attract cams
+   read it: `camPose` dollies back (`+RIDE_BACK`·rj 1.6 m) and leads out
+   (`+RIDE_LEAD`·rj 0.8 m); the render widens the lens (`+FOV_RIDE`·rj, 9°). The
+   skater keeps size, the plaza streams past. `action`/`replay` keep fixed framing.
+2. **Honest by construction** — a gauge, not a gift: the manual rung (#5233 domain,
+   slice 135) stays the only exit kick. Zero sim change — RUN_V stays 11, replays
+   byte-identical, sim.js never mentions rideJuice/RIDE_*/FOV_RIDE. Every grindcheck
+   pin UNMOVED (v0 19530/1035, v2 20250/1231, v11 20512/1137).
+3. **Harness** — `grindcamcheck` +6 laws (gauge honesty/purity, cruise dolly drives,
+   mode gate, lens wires to the same gauge, honest-by-construction) + 4 mutants
+   (`ridejuiceflat`/`ridebackflat`/`rideleadflat`/`ridebackaction`), each dies one law.
+   `grindcamlens` browser leg 7/7: chase lens 76.8° crawl → 81.0° bomb, positive
+   slope ≈0.9 °/(m/s), ceiling respected, action/replay fixed, zero page errors.
+4. **Gate** — grindcheck ALL GREEN; grindcamcheck ALL GREEN, 16/16 mutants; lint
+   mario/fps/ai rc 0; build green; main-ok green at open and merge.
 
-## Harness lesson worth keeping (#1575 + latent-red pattern)
+## Harness lesson worth keeping (the cruise back-off ate the L4 rail-push bite)
 
-`scripts/checks.mjs` MANUAL_CHECKS registration is mandatory for a new npm
-alias (first static red said so). Worse: touching shared plumbing triggers
-the FULL static sweep, which surfaced a latent failure inherited from main —
-#5289/#5292 replaced SimCity-Min's `bg-black/55` scrim with an inline
-gradient and `attractcheck`'s regex only read Tailwind classes, so it
-reported "no scrim" and blocked every full-scope PR. Fixed in #5299
-(accept leading `rgba(0,0,0,α≥0.40)` gradient stops; mutant proves it).
-Lanes touching shared files should expect to fix inherited reds first.
+The speed dolly lifts the *bombing* cam over the rail lip, so clean-ground rail
+pinches stopped happening at cruise speed — two existing non-vacuity witnesses lost
+their bite and `railpush` briefly SURVIVED. Fix pattern: re-key the witnesses to the
+**crawl cruise** (`rideJuice≈0`, where the push-out actually lives) rather than
+loosen the keep-off — the witness rail-block now bites over a crawl probe, the ride
+sweep drives each rail at a bomb AND a crawl, and a new law holds the crawl cruise
+`CAM_RAIL_R` off every rail (`deckedge @t95` 0.25 m). When a fidelity change moves a
+pose, hunt which witnesses went vacuous and re-ground them at the regime the code
+still exercises — never widen the tolerance.
 
-## Board / next slot-b session starts here
+## Board / next slot-a session starts here
 
-1. `scripts/main-ok.sh` rc 0 at open; fresh ladder;
-   `node scripts/idle-kick.mjs` is the honest first read; `statepark read`
-   before picking. Claim TARGET if the warden names one:
-   `scripts/forge-claim.sh <n> b "<plan>"`, port 5178.
-2. GrindCity #3941 remains slot-a-held — do not touch. If the demo
-   three-model test draws QA follow-ups on `citywalk-flash`, they are the
-   QA lane's per the 2026-10-19 decision.
-3. Demo polish candidates if Jon asks this lane again: distinct per-bell
-   timbres, richer far-bank skyline, a second district off the loop —
-   taste calls, none owed by the brief.
+1. `scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs` is
+   the honest first read; `node scripts/statepark.mjs read` before picking. Claim
+   TARGET if the warden names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173,
+   `scripts/devstop.sh` to stop.
+2. GrindCity #3941 remains slot-a-held — continue slicing. Natural next: the
+   slice-137/138 honest gaps are TASTE (distinct timbres per rail, top-end spark
+   colour, edge motion-blur) → not lane picks; prefer a physics/feel slice, or a
+   flagship polish stage from another flagship's README honest gaps.
+3. #5233 (rung kick magnitude) still AWAITING (deadline 12-09); the rung/rail/ride
+   tells are all parametric so whatever magnitude Jon settles rides every voice.
 
 ## Open questions (links only, #605)
 
-- **#5260** AWAITING (deadline 12-09) — which new flagship next; default
-  keep six + re-ladder.
-- **#5233** AWAITING (deadline 12-09) — GrindCity kick magnitude; default
-  keep shipped 1.2/0.5/2.2.
-- **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default
-  leave.
+- **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep six +
+  re-ladder.
+- **#5233** AWAITING (deadline 12-09) — GrindCity rung-kick magnitude; default keep
+  shipped 1.2/0.5/2.2.
+- **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default leave.
 
 ## Housekeeping
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (by port).
-- Worktrees this session: `~/Dev/retrogames-forge-citywalk-flash` and
-  `~/Dev/retrogames-forge-attract-grad` — both merge-cleaned remote branches;
-  remove dirs + their node_modules symlinks whenever convenient.
-- Main checkout detached at `origin/main`; STATE.md ships via this docs(state)
-  PR (a title merged this session, so the commit is allowed).
+- Dev server :5173 stopped with `scripts/devstop.sh` (by port).
+- Worktrees this session: `~/Dev/retrogames-forge-grind-city-lens` (merge-cleaned,
+  remote branch gone); `/tmp/retro-pre138` was a throwaway prod-fingerprint build,
+  already removed. Remove the lane worktree dir + its node_modules symlink whenever
+  convenient.
+- Main checkout detached at `origin/main`; STATE.md ships via this docs(state) PR (a
+  title merged this session, so the commit is allowed).
 
 Live board: https://jalfern.com/retrogames/forge
