@@ -175,7 +175,19 @@ r.check('the credit rides the wire — the attract never showed a refused share 
     sqAttract === 0 && (stompL >= 1 ? sqDrive > 0 : true),
     `attract max ${sqAttract}, drive-rail max ${sqDrive}, stomped latches ${stompL}`)
 
-// 4 — clean session end to end.
+// 4 — the steel on the wire (#slice 142): the rail the rider is on names itself —
+// grinding samples must present a real steel and off-rail samples must name
+// nothing. Which steels the page actually grinds is reported honestly.
+const STEELS = new Set(['coping', 'rail', 'deck'])
+const atSteel = attract.filter((s) => s.grinding)
+const drSteel = drive.filter((s) => s.grinding)
+const steelBad = [...atSteel, ...drSteel].filter((s) => !STEELS.has(s.grindSteel)).length
+const steelOff = [...attract, ...drive].filter((s) => !s.grinding && (s.grindSteel || '') !== '').length
+r.check('the steel rides the wire — every grinding sample named a real steel (coping|rail|deck) and every off-rail sample named nothing (grindSteel is steelOf over the bitten rail: identity, and an empty lie is impossible)',
+    steelBad === 0 && steelOff === 0 && atSteel.length + drSteel.length >= 1,
+    `attract steels [${[...new Set(atSteel.map((s) => s.grindSteel))].sort().join(',')}] over ${atSteel.length} samples, drive steels [${[...new Set(drSteel.map((s) => s.grindSteel))].sort().join(',')}] over ${drSteel.length}, bad ${steelBad}, off-rail noise ${steelOff}`)
+
+// 5 — clean session end to end.
 r.check('zero page errors across boot / attract / start / rail drive / release',
     errors.length === 0, errors.slice(0, 3).join(' | '))
 
