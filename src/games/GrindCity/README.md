@@ -8646,3 +8646,57 @@ so the live leg can prove the floor and the ledge crown only — deckedge 91 and
 67 stay Node-proven until a QA driver learns to climb. And the drop-in's descent
 pays its own live ladder (top ≈1.85, foot base) — continuous, per-tick, and
 unmirrored in any single pinned constant except the table it reads from.
+## High lips bite back — risk-priced bails (#3941 slice 146)
+
+Slice 145 priced the drop into the sparks, and its own honest gaps named the rest:
+every lip balanced to the same flat meter — drift was seeded ±0.25 everywhere, so
+the deckedge 3.9 m over concrete washed out exactly like plaza steel, and the
+premium taxed a danger that was visual, not mechanical. THPS (PS1, 1999) has no
+such flat rails: the high ones demand correction, and the fall is the point.
+
+1. **The bite** (`sim.js`) — both balance sites multiply their drift by the SAME
+   exported `lipPay(y)` the sparks pay, read at the tick the drift pushes: grind
+   `((grab ? drift·0.55 : drift) * lipPay(s.y) + steer·1.5)·dt`, stall
+   `(st.drift * lipPay(s.y) + steer·1.6)·dt`. One table, four spends (money ×2,
+   meters ×2): what pays 1.9× bites 1.9×. Washout time shrinks 1/lipPay with
+   height, capped at double-harsh by `LIP_PAY_MAX` — the premium never snowballs
+   and neither does the danger. The multiplier rides AFTER the seed: the seeds
+   ((rnd−0.5)×0.5 grind, ×0.9 stall), the bail thresholds (grind 1, stall
+   STALL_BAIL 1.15) and the steer authorities (1.5/1.6) are untouched, so the
+   grab's 0.55 damp rides the scaled drift — hands steady even a roof.
+2. **Plaza honest** — under the floor lipPay = 1.0: plaza and pipe wash out at
+   the pre-slice ticks EXACTLY (grind 240, stall 153 at the law-test drifts),
+   and every pinned line stands byte-exact — witness 19530/t1035, searched
+   32560/t2913, all seeds. The bite taxes only the lips the honest win never
+   rides: daredevil mechanics for daredevil money, the slice-145 doctrine made
+   physical. A dare, not a death sentence: worst-case drift tops out at
+   0.25·1.9 = 0.475/s, still dominated by steer 1.5/s — the planner's own
+   bang-bang survives a full deckedge ride with the meter inside ±0.2.
+3. **Honest by construction** — no new state (the grind/stall objects are
+   untouched), no new wire bytes (grindBal/stallBal/grindRisk already carry the
+   read), RUN_V stays 12, the attract's bytes and the hunt never felt it.
+
+Harness: `npm run grindcheck` +5 laws — S1 source & site (the table spends at
+both meters exactly once each, flat-era forms gone, `lipPay(s.y)` occurs EXACTLY
+7× — money twice, bytes twice, meters twice, wire once); S2 the ladder by value
+(bal grows at exactly drift·lipPay·dt: plaza 4.167e-3 byte-exact, roof 6.944e-3,
+deckedge 7.917e-3; grabbed deckedge = drift·0.55·lipPay·dt, order-free); S3 the
+washout ladder (plaza/pipe bail at EXACTLY 240, roof 143 ≈ 1/1.673, deckedge 125
+≈ 1/1.907, ratios ±0.02, plus the honesty clause — the ledge self-exits unpaid at
+191: the bite never fabricates a bail the rail length forbids); S4 the freeze
+sweats (pipe stall slips at exactly 153, deckedge at 80 ≈ 1/1.875, STALL_MAX_T
+untouched); S5 rideable (bang-bang at the planner's 0.12 threshold survives full
+roof+deckedge drives, grindBal ≤ 0.2 on the wire). Four mutants each proven red
+individually: `driftflat`, `driftinvert`, `driftsteer`, `stallbiteflat`. The live
+leg `grindstomp` 11/11 untouched — the hunt rides sub-floor steel, so the bite is
+Node-proven exactly where it lives.
+
+**Honest gaps left.** The bite rides the drift continuously, so a rider who
+corrects early never feels it — there is no visible tell: the spark fan, the lean,
+and the clang all still read speed and steel, not risk (a risk-keyed tell is
+taste-adjacent and stays unopened). Risk-priced bail CONSEQUENCES remain unopened
+too — a wash off the deckedge tumbles for the same time and meter as a plaza
+slip: the danger is now priced at the meter and the money, but the fall itself is
+still one size. And the searched line still never rides a premium lip, so the live
+leg proves the bite only where the hunt reaches (the roof and deckedge stay
+Node-proven until a driver learns to climb).
