@@ -1254,17 +1254,38 @@ const PinballGame = () => {
                 ctx.restore()
             }
 
-            // flippers — chrome capsules
+            // flippers — #5307: the blade wears the sling's tube body plus a
+            // neon-rope cord, not a flat capsule: dark outer edge, chrome core,
+            // shaded far side, lit near edge, glowing cord on the facing side.
+            // Same material language as the slings (#4342) — one stroke idiom
+            // across the frame. Display only; the sweep and the kick are sim.
             const f = tb.flippers
             ;['L', 'R'].forEach((side) => {
                 const px = side === 'L' ? f.L.px : f.R.px
                 const a = gs.ang[side] * Math.PI / 180
+                const tx = px + Math.cos(a) * f.len, ty = f.pivotY + Math.sin(a) * f.len
+                let ux = -Math.sin(a), uy = Math.cos(a)
+                if (uy > 0) { ux = -ux; uy = -uy }   // lit edge rides the up-facing side
                 ctx.save()
+                ctx.lineCap = 'round'
                 ctx.shadowColor = pal.glow; ctx.shadowBlur = gs.angV[side] !== 0 ? 12 : 4
-                ctx.strokeStyle = gs.tilt ? '#5a6478' : pal.chrome
-                ctx.lineWidth = f.halfW * 2; ctx.lineCap = 'round'
-                ctx.beginPath(); ctx.moveTo(px, f.pivotY); ctx.lineTo(px + Math.cos(a) * f.len, f.pivotY + Math.sin(a) * f.len); ctx.stroke()
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = f.halfW * 2 + 2
+                ctx.beginPath(); ctx.moveTo(px, f.pivotY); ctx.lineTo(tx, ty); ctx.stroke()
+                ctx.shadowBlur = 0
+                ctx.strokeStyle = gs.tilt ? '#5a6478' : pal.chrome; ctx.lineWidth = f.halfW * 2
+                ctx.beginPath(); ctx.moveTo(px, f.pivotY); ctx.lineTo(tx, ty); ctx.stroke()
+                ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = f.halfW * 0.9
+                ctx.beginPath(); ctx.moveTo(px - ux * f.halfW * 0.5, f.pivotY - uy * f.halfW * 0.5); ctx.lineTo(tx - ux * f.halfW * 0.5, ty - uy * f.halfW * 0.5); ctx.stroke()
+                ctx.strokeStyle = gs.tilt ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.6
+                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.55, f.pivotY + uy * f.halfW * 0.55); ctx.lineTo(tx + ux * f.halfW * 0.55, ty + uy * f.halfW * 0.55); ctx.stroke()
+                // neon-rope cord — the blade's own lit rubber, brighter mid-sweep
+                ctx.strokeStyle = gs.tilt ? 'rgba(90,100,120,0.5)' : pal.glow
+                ctx.globalAlpha = gs.angV[side] !== 0 ? 0.8 : 0.35; ctx.lineWidth = 1.1
+                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.9, f.pivotY + uy * f.halfW * 0.9); ctx.lineTo(tx + ux * f.halfW * 0.9, ty + uy * f.halfW * 0.9); ctx.stroke()
+                ctx.globalAlpha = 1
+                // pivot cap: steel ring over the wood boss
                 ctx.fillStyle = pal.woodHi; ctx.beginPath(); ctx.arc(px, f.pivotY, 5, 0, 7); ctx.fill()
+                ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.2; ctx.stroke()
                 ctx.restore()
             })
 
