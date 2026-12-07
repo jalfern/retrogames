@@ -5,7 +5,8 @@
 // Shown at the moment they apply and never repeated once demonstrated (slice 35
 // adds the eighth: the plant; slice 39 the ninth: the manual's spin ask; slice 43 the tenth:
 // the revert, live-only; slice 45 the eleventh + twelfth: the flip and its
-// double, live-only; slice 132 the thirteenth: the rung climb, live-only).
+// double, live-only; slice 132 the thirteenth: the rung climb, live-only —
+// slice 133 taught it from the plate: the RUNG loop (v11) now rides the beat).
 // Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
@@ -56,8 +57,10 @@ export const HINTS = [
     // target under the 720 cap) narrowed to the climb — a rung already banked-able
     // (|target| ≥ 360) — so the chip stands exactly while the held steer still
     // buys a rung and dies at the ceiling where the ask goes dead (read = commit:
-    // no chip outlives the law it names). Live-only like manspin — the attract
-    // never asks twice; the RUNG plate loop (slice 131) rides the move itself.
+    // no chip outlives the law it names). Slice 131 gave it a plate (v11 rides
+    // the move); slice 133 taught the plate — the RUNG loop is the rung's demo
+    // loop now (LOOP_EXTRA 11). It still never asks twice, and still no card
+    // word: the climb stays a chip.
     { id: 'rung', text: 'HELD STEER CLIMBS — MANUAL 720!' },
 ]
 
@@ -218,8 +221,15 @@ export function demoFloor(id) {
 // loop from the spawn crawl. Loops 1 and 3 are never taught at all (teachOn),
 // so the thinker's occasional long flat under a held pump press never gets a
 // chip — teaching stays gated to the loops that kick.
+// #3941 slice 133 — TEACH FROM THE PLATE: the RUNG loop (v11) joins teaching.
+// Its line rides v2's drain plus the WP legs (pump, pop, grab, push all real)
+// AND the ladder itself (slice 131), so `rung` is the one verb only this loop
+// can honestly promise: no other loop holds steer through a manual to a paid
+// half-turn. Keys 0/1/3 stay undefined (never taught); join-last precedent —
+// the key arrives at the end of the object, and v0/v2/v4/v5 lessons stay
+// byte-identical.
 export const DEMO_BASE = ['pump', 'ollie', 'grab', 'push']
-export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }
+export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }
 
 // Card-tally: every beat the demo set can ever reach, in lesson order — speed
 // verbs first (pump the slope, push the flat), then the air, then the rails.
@@ -232,9 +242,18 @@ export const DEMO_LABELS = { pump: 'PUMP', push: 'PUSH', ollie: 'FLY', grab: 'GR
  *  lobby lock differs (the demo speaks before the player's first line; the
  *  cabinet gates it to first-timers, so `started` is forced open here).
  *  `extra` = the ids THIS attract loop genuinely rides (LOOP_EXTRA); beats
- *  outside the loop's honest set never promise themselves into the chip. */
+ *  outside the loop's honest set never promise themselves into the chip.
+ *  #3941 slice 133 — on a loop that honestly rides `rung`, the climb stands
+ *  as manspin's demonstration for the PICK: the rung gate sits below the
+ *  manspin gate (slice-132 seat — live, the fresh ask deserves its chip
+ *  first), but manspin is live-only, so on the plate that ask can never
+ *  speak; the lesson the viewer needs while the board turns 360→720 is the
+ *  climb. Forcing manspin here touches no other loop (extra carries rung only
+ *  on v11) and no gate's law — pickHint itself is untouched. */
 export function pickDemo(st, seen, extra = []) {
-    const id = pickHint(st, { ...(seen && typeof seen === 'object' ? seen : {}), started: 1 })
+    const f = { ...(seen && typeof seen === 'object' ? seen : {}), started: 1 }
+    if (extra.includes('rung')) f.manspin = 1
+    const id = pickHint(st, f)
     return DEMO_BASE.concat(extra).includes(id) ? id : null
 }
 
