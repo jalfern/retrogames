@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f2e7d3">
+<title>CITY WALK — line art at dusk</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #ddceb0;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: max(16px, env(safe-area-inset-top));
+    z-index: 4; pointer-events: none; white-space: nowrap;
+    font: 9px/1.7 Georgia, serif; letter-spacing: .24em; text-transform: uppercase;
+    color: #4a4033; background: rgba(244, 234, 214, .8);
+    border: 1px solid rgba(74, 64, 51, .45);
+    padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(2px);
+    transition: opacity 1.4s;
+  }
+  #hud.gone { opacity: 0; }
+  @media (max-width: 640px) {
+    #hud { font-size: 8px; letter-spacing: .14em; padding: 6px 12px; top: max(10px, env(safe-area-inset-top)); }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">drag · look around &nbsp;&nbsp;·&nbsp;&nbsp; tap · wake the pigeons &nbsp;&nbsp;·&nbsp;&nbsp; M · sound</div>
+<script>
+(function () {
+  'use strict'
+  var canvas = document.getElementById('scene')
+  var ctx = canvas.getContext('2d')
+  var hudEl = document.getElementById('hud')
+
+  // ---------- view (portrait-first design space, letterboxed) ----------
+  var DW = 390, DH = 844
+  var W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight
+    DPR = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR)
+    S = Math.min(W / DW, H / DH)
+    OX = (W - DW * S) / 2; OY = (H - DH * S) / 2
+  }
+  window.addEventListener('resize', resize)
+
+  // ---------- deterministic seeded rng ----------
+  function mulberry(seed) {
+    var a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      var t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  // ---------- palette (paper, ink, amber) ----------
+  var PAPER = '#f4ead6'
+  var MARGIN = '#dccfae'
+  var INK = '#2a2018'
+  var AMBER = '#e8a55c'
+  var SKY_WASH = 'rgba(238, 214, 170, 0.34)'
+  var MOON_FILL = '#f3d9a0'
+
+  // ---------- scene state ----------
+  var t = 0, last = 0, frames = 0, ready = false
+  var camX = 0
+  var pace = 52
+  var look = 0, lookTarget = 0
+  var dusk = 0.62, duskTarget = 0.62
+  var nextThudStep = 40
+  var thudAlt = false
+  var taps = 0
+  var muted = false
+
+  // pigeons
+  var pigeons = []
+  function spawnPigeons() {
+    pigeons = []
+    var r = mulberry(Math.floor(t * 97) + 1)
+    for (var i = 0; i < 3; i++) {
+      pigeons.push({
+        x: 45 + r() * 300, y: 0, state: 'peck', peckPhase: r() * 6.28,
+        peckTimer: 1 + r() * 4, hopTimer: 2 + r() * 5, flyT: 0, goneAt: 0
+      })
+    }
+  }
+  spawnPigeons()
+
+  // gulls
+  var gullFlock = null, gullTimer = 3 + Math.random() * 4
+
+  // bell
+  var bellTimer = 4 + Math.random() * 3, bellPhase = -1
+
+  // clouds
+  var clouds = [
+    { x: 44, y: 128, s: 0.9, v: 4.4 },
+    { x: 236, y: 224, s: 0.62, v: 2.8 },
+    { x: 140, y: 78, s: 0.52, v: 3.6 },
+    { x: 330, y: 168, s: 0.72, v: 3.2 },
+    { x: 74, y: 260, s: 0.6, v: 2.5 }
+  ]
+
+  // stars
+  var stars = [
+    { x: 34, y: 64, r: 1.0 }, { x: 74, y: 118, r: 0.8 }, { x: 118, y: 40, r: 1.4 },
+    { x: 158, y: 96, r: 0.9 }, { x: 196, y: 52, r: 1.5 }, { x: 228, y: 134, r: 0.7 },
+    { x: 262, y: 82, r: 1.1 }, { x: 296, y: 40, r: 1.3 }, { x: 330, y: 110, r: 0.8 },
+    { x: 150, y: 168, r: 0.7 }, { x: 40, y: 178, r: 0.9 }, { x: 240, y: 196, r: 1.0 },
+    { x: 330, y: 200, r: 0.8 }, { x: 96, y: 232, r: 1.0 }, { x: 188, y: 250, r: 0.9 }
+  ]
+
+  function lerp(a, b, u) { return a + (b - a) * u }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v }
+  function ease(u) { return u * u * (3 - 2 * u) }
+
+  // ---------- audio (synthesized, gesture-unlocked) ----------
+  var audio = null
+  function ensureAudio() {
+    if (audio || typeof window.AudioContext === 'undefined') return
+    try { audio = new window.AudioContext() } catch (e) { audio = null }
+  }
+  function audioReady() { return audio && audio.state === 'running' }
+  function thud(pan) {
+    ensureAudio()
+    if (!audio || muted) return
+    if (audio.state === 'suspended') audio.resume().catch(function () {})
+    try {
+      var t0 = audio.currentTime
+      var buf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.09), audio.sampleRate)
+      var d = buf.getChannelData(0)
+      for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
+      var src = audio.createBufferSource(); src.buffer = buf
+      var lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170
+      var g = audio.createGain()
+      g.gain.setValueAtTime(0.14, t0)
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09)
+      var panner = audio.createStereoPanner ? audio.createStereoPanner() : null
+      src.connect(lp); lp.connect(g)
+      if (panner) { panner.pan.value = pan; g.connect(panner); panner.connect(audio.destination) }
+      else g.connect(audio.destination)
+      src.start(t0)
+    } catch (e) {}
+  }
+  function bell() {
+    ensureAudio()
+    if (!audio || muted) return
+    if (audio.state === 'suspended') audio.resume().catch(function () {})
+    try {
+      var t0 = audio.currentTime
+      var lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400
+      var master = audio.createGain(); master.gain.value = 0.16; master.connect(audio.destination)
+      lp.connect(master)
+      var partials = [
+        { f: 392.0, d: 2.4, g: 0.10 },
+        { f: 587.3, d: 1.5, g: 0.045 },
+        { f: 783.9, d: 0.9, g: 0.02 }
+      ]
+      for (var i = 0; i < partials.length; i++) {
+        var p = partials[i]
+        var o = audio.createOscillator(); o.type = 'triangle'; o.frequency.value = p.f
+        var g = audio.createGain()
+        g.gain.setValueAtTime(0, t0)
+        g.gain.linearRampToValueAtTime(p.g, t0 + 0.04)
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + p.d)
+        o.connect(g); g.connect(lp)
+        o.start(t0); o.stop(t0 + p.d + 0.05)
+      }
+    } catch (e) {}
+  }
+  function flutter() {
+    ensureAudio()
+    if (!audio || muted) return
+    if (audio.state === 'suspended') audio.resume().catch(function () {})
+    try {
+      var t0 = audio.currentTime
+      for (var i = 0; i < 5; i++) {
+        var tt = t0 + i * 0.045
+        var buf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.05), audio.sampleRate)
+        var d = buf.getChannelData(0)
+        for (var j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.sin(Math.PI * j / d.length)
+        var src = audio.createBufferSource(); src.buffer = buf
+        var bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 880; bp.Q.value = 1.4
+        var g = audio.createGain()
+        g.gain.setValueAtTime(0.07, tt)
+        g.gain.exponentialRampToValueAtTime(0.001, tt + 0.05)
+        src.connect(bp); bp.connect(g); g.connect(audio.destination)
+        src.start(tt)
+      }
+    } catch (e) {}
+  }
+
+  // ---------- pointer / look / tap ----------
+  var pdown = null
+  function onDown(e) {
+    ensureAudio()
+    hudEl.classList.remove('gone')
+    setTimeout(function () { hudEl.classList.add('gone') }, 2600)
+    pdown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }
+  }
+  function onMove(e) {
+    if (!pdown) return
+    var dx = e.clientX - pdown.x
+    var dy = e.clientY - pdown.y
+    if (Math.abs(dx) + Math.abs(dy) > 6) pdown.moved = true
+    lookTarget = clamp(lookTarget + (e.movementX || 0) * 0.55, -70, 70)
+  }
+  function onUp(e) {
+    if (!pdown) return
+    var dt = performance.now() - pdown.t
+    var moved = pdown.moved
+    pdown = null
+    if (!moved && dt < 320) startle()
+  }
+  document.addEventListener('pointerdown', onDown)
+  document.addEventListener('pointermove', onMove)
+  document.addEventListener('pointerup', onUp)
+  document.addEventListener('pointercancel', function () { pdown = null })
+  window.addEventListener('keydown', function (e) {
+    ensureAudio()
+    if (e.code === 'KeyM') { muted = !muted; hudEl.classList.remove('gone'); setTimeout(function () { hudEl.classList.add('gone') }, 1500) }
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { lookTarget = clamp(lookTarget + (e.code === 'ArrowRight' ? 12 : -12), -70, 70) }
+    else if (e.code === 'Space') { e.preventDefault(); startle() }
+  })
+
+  function startle() {
+    taps++
+    var n = 0
+    for (var i = 0; i < pigeons.length; i++) {
+      var p = pigeons[i]
+      if (p.state === 'peck') { p.state = 'fly'; p.flyT = 0; p.flyDir = Math.random() < 0.5 ? -1 : 1; n++ }
+    }
+    if (n > 0) flutter()
+    hudEl.classList.remove('gone'); setTimeout(function () { hudEl.classList.add('gone') }, 2600)
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    t += dt
+    look = lerp(look, lookTarget, Math.min(1, dt * 6))
+    camX += pace * dt
+    duskTarget = 0.60 + 0.20 * Math.sin(t * 0.05)
+    dusk = lerp(dusk, duskTarget, Math.min(1, dt * 0.9))
+
+    // footsteps
+    if (camX - nextThudStep >= 0) {
+      nextThudStep = camX + 40
+      thudAlt = !thudAlt
+      thud(thudAlt ? 0.55 : -0.55)
+    }
+
+    // pigeons
+    var anyLanded = false
+    for (var i = 0; i < pigeons.length; i++) {
+      var p = pigeons[i]
+      if (p.state === 'peck') {
+        anyLanded = true
+        p.peckTimer -= dt
+        p.peckPhase += dt * 7
+        if (p.peckTimer <= 0) { p.peckTimer = 0.9 + Math.random() * 3.4; p.peckPhase = 2.4 } // head-up startle pose
+        p.hopTimer -= dt
+        if (p.hopTimer <= 0) { p.hopTimer = 2.5 + Math.random() * 6; p.x = clamp(p.x + (Math.random() - 0.5) * 64, 30, 360) }
+      } else if (p.state === 'fly') {
+        p.flyT += dt
+        if (p.flyT > 2.4) { p.state = 'gone'; p.goneAt = t }
+      }
+    }
+    if (!anyLanded) {
+      var allGone = true
+      for (var j = 0; j < pigeons.length; j++) if (pigeons[j].state !== 'gone') allGone = false
+      if (allGone && t - (pigeons[0].goneAt || 0) > 5) spawnPigeons()
+    }
+
+    // gulls
+    gullTimer -= dt
+    if (gullFlock == null && gullTimer <= 0) {
+      var r = mulberry(Math.floor(t * 13) + 5)
+      var n = 3 + Math.floor(r() * 3)
+      gullFlock = { x: -80, y: 110 + r() * 120, vx: 34 + r() * 18, birds: [] }
+      for (var g = 0; g < n; g++) {
+        gullFlock.birds.push({ dx: -g * 16 - r() * 10, dy: (r() - 0.5) * 26, ph: r() * 6.28 })
+      }
+      gullTimer = 8 + r() * 8
+    }
+    if (gullFlock) {
+      gullFlock.x += gullFlock.vx * dt
+      if (gullFlock.x - (gullFlock.birds.length * 16) > 470) gullFlock = null
+    }
+
+    // bell
+    bellTimer -= dt
+    if (bellTimer <= 0 && bellPhase < 0) {
+      bellPhase = 0
+      bellTimer = 9 + Math.random() * 5
+      bell()
+    }
+    if (bellPhase >= 0) {
+      bellPhase += dt
+      if (bellPhase > 2.4) bellPhase = -1
+    }
+
+    // clouds drift
+    for (var c = 0; c < clouds.length; c++) {
+      clouds[c].x += clouds[c].v * dt
+      if (clouds[c].x > 470) clouds[c].x = -110
+    }
+  }
+
+  // ---------- drawing helpers ----------
+  function strokeRectD(x, y, w, h) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.stroke() }
+  function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke() }
+  function arc(x, y, r, a0, a1) { ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke() }
+  function fillCircle(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill() }
+  function fillEllipse(x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill() }
+
+  function drawMoon(mx, my, mr) {
+    // soft halo rings (quiet, no rays)
+    ctx.globalAlpha = 0.20
+    ctx.strokeStyle = AMBER
+    ctx.lineWidth = 1.6
+    ctx.beginPath(); ctx.arc(mx, my, mr + 7, 0, Math.PI * 2); ctx.stroke()
+    ctx.globalAlpha = 0.10
+    ctx.beginPath(); ctx.arc(mx, my, mr + 15, 0, Math.PI * 2); ctx.stroke()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = MOON_FILL
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2.4
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    // craters
+    ctx.lineWidth = 1.4
+    arc(mx - 8, my - 6, 4.6, 0, Math.PI * 2)
+    arc(mx + 8, my + 8, 3.6, 0, Math.PI * 2)
+    arc(mx + 4, my - 14, 2.4, 0, Math.PI * 2)
+    // thin rim line to suggest a crescent bite
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 1.1
+    ctx.beginPath(); ctx.arc(mx, my, mr - 3.5, Math.PI * 0.55, Math.PI * 0.95); ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+
+  function drawStars() {
+    var a = clamp((dusk - 0.42) * 2.9, 0, 0.78)
+    if (a <= 0.01) return
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.globalAlpha = a
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i]
+      var r = 2.6 + s.r * 1.8
+      line(s.x - r, s.y, s.x + r, s.y)
+      line(s.x, s.y - r, s.x, s.y + r)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  function drawClouds() {
+    ctx.strokeStyle = INK
+    ctx.fillStyle = PAPER
+    ctx.lineWidth = 1.6
+    for (var i = 0; i < clouds.length; i++) {
+      var c = clouds[i]
+      var s = c.s
+      ctx.beginPath()
+      ctx.arc(c.x - 24 * s, c.y + 6 * s, 13 * s, Math.PI * 0.85, Math.PI * 1.75)
+      ctx.arc(c.x - 4 * s, c.y - 7 * s, 15 * s, Math.PI * 1.05, Math.PI * 1.95)
+      ctx.arc(c.x + 22 * s, c.y + 2 * s, 12 * s, Math.PI * 1.15, Math.PI * 2.05)
+      ctx.lineTo(c.x + 32 * s, c.y + 12 * s)
+      ctx.lineTo(c.x - 34 * s, c.y + 13 * s)
+      ctx.closePath()
+      ctx.fill(); ctx.stroke()
+    }
+  }
+
+  function drawGulls() {
+    if (!gullFlock) return
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.8
+    for (var i = 0; i < gullFlock.birds.length; i++) {
+      var b = gullFlock.birds[i]
+      var x = gullFlock.x + b.dx, y = gullFlock.y + b.dy + Math.sin(t * 2.2 + b.ph) * 5
+      var flap = Math.sin(t * 7 + b.ph) * 5
+      ctx.beginPath()
+      ctx.moveTo(x - 11, y + flap * 0.6)
+      ctx.quadraticCurveTo(x - 4, y - 5 + flap, x, y)
+      ctx.quadraticCurveTo(x + 4, y - 5 + flap, x + 11, y + flap * 0.6)
+      ctx.stroke()
+    }
+  }
+
+  // --- distant ridge (very far, parallax 0.10) ---
+  var RIDGE_SEG = 520
+  function drawRidge() {
+    var scroll = camX * 0.10
+    var lookShift = -look * 0.06
+    var baseIdx = Math.floor((scroll - 520) / RIDGE_SEG)
+    ctx.strokeStyle = INK
+    for (var j = baseIdx - 1; j <= baseIdx + 2; j++) {
+      var x = j * RIDGE_SEG - scroll + lookShift
+      if (x > 470 || x + RIDGE_SEG < -80) continue
+      drawRidgeSeg(x, j)
+    }
+  }
+  function drawRidgeSeg(x0, j) {
+    var r = mulberry(j * 131 + 7)
+    ctx.globalAlpha = 0.30
+    ctx.lineWidth = 1.6
+    // rolling distant rooftops
+    for (var hx = x0 + r() * 20; hx < x0 + RIDGE_SEG - 30; hx += 55 + r() * 45) {
+      var hw = 34 + r() * 40
+      var hh = 22 + r() * 46
+      ctx.beginPath()
+      ctx.moveTo(hx, 470)
+      ctx.lineTo(hx, 470 - hh)
+      ctx.lineTo(hx + hw, 470 - hh * (0.75 + r() * 0.35))
+      ctx.lineTo(hx + hw, 470)
+      ctx.stroke()
+      if (r() < 0.35) {
+        // tiny spire
+        ctx.beginPath()
+        ctx.moveTo(hx + hw * 0.35, 470 - hh)
+        ctx.lineTo(hx + hw * 0.5, 470 - hh - 16 - r() * 8)
+        ctx.lineTo(hx + hw * 0.65, 470 - hh * 0.95)
+        ctx.stroke()
+      }
+    }
+    // a distant dome, occasionally
+    if (r() < 0.5) {
+      var dx = x0 + 60 + r() * 360
+      ctx.beginPath(); ctx.arc(dx, 470, 24 + r() * 14, Math.PI, 0); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(dx - 26, 470); ctx.lineTo(dx + 26, 470); ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // --- skyline (far, parallax 0.18) ---
+  var SKY_SEG = 960
+  function drawSkyline() {
+    var scroll = camX * 0.18
+    var lookShift = -look * 0.12
+    var baseIdx = Math.floor((scroll - 520) / SKY_SEG)
+    ctx.strokeStyle = INK
+    ctx.fillStyle = PAPER
+    for (var j = baseIdx - 1; j <= baseIdx + 2; j++) {
+      var x = j * SKY_SEG - scroll + lookShift
+      if (x > 470 || x + SKY_SEG < -80) continue
+      drawSkylineSeg(x, j)
+    }
+  }
+
+  function drawSkylineSeg(x0, j) {
+    var r = mulberry(j * 7919 + 3)
+    ctx.lineJoin = 'round'
+    ctx.globalAlpha = 0.30
+    // (no full-width baseline — mid layer melts into the skyline naturally)
+    // campanile
+    var gx = x0 + 120 + r() * 60
+    var towerW = 44, towerH = 132
+    var towerX = gx, towerY = 470 - towerH
+    ctx.lineWidth = 2.4
+    ctx.strokeRect(towerX, towerY, towerW, towerH)
+    // belfry band
+    ctx.lineWidth = 1.8
+    line(towerX - 4, towerY + 16, towerX + towerW + 4, towerY + 16)
+    // arched belfry openings
+    ctx.lineWidth = 1.6
+    for (var i = 0; i < 3; i++) {
+      var ax = towerX + 6 + i * 13
+      arc(ax + 5, towerY + 33, 5, Math.PI, 0)
+      line(ax, towerY + 33, ax, towerY + 44)
+      line(ax + 10, towerY + 33, ax + 10, towerY + 44)
+    }
+    // pyramidal cap
+    ctx.beginPath(); ctx.moveTo(towerX - 5, towerY); ctx.lineTo(towerX + towerW / 2, towerY - 26); ctx.lineTo(towerX + towerW + 5, towerY); ctx.closePath()
+    ctx.lineWidth = 2.2; ctx.stroke()
+    // flag pole + pennant
+    ctx.lineWidth = 1.6
+    line(towerX + towerW / 2, towerY - 26, towerX + towerW / 2, towerY - 46)
+    ctx.beginPath()
+    ctx.moveTo(towerX + towerW / 2, towerY - 46)
+    var wave = Math.sin(t * 2.6 + j) * 3
+    ctx.quadraticCurveTo(towerX + towerW / 2 + 11, towerY - 43 + wave, towerX + towerW / 2 + 20, towerY - 46 + wave * 0.5)
+    ctx.lineTo(towerX + towerW / 2, towerY - 40)
+    ctx.closePath()
+    ctx.fillStyle = INK; ctx.fill()
+    // clock on the tower
+    var cx = towerX + towerW / 2, cy = towerY + towerH * 0.52
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = INK
+    arc(cx, cy, 9, 0, Math.PI * 2)
+    line(cx, cy, cx, cy - 6)
+    line(cx, cy, cx + 5, cy + 2)
+    // bell inside the belfry (swings on ring)
+    if (bellPhase >= 0) {
+      var swing = Math.sin(bellPhase * 3.4) * Math.max(0, 1 - bellPhase / 2.4) * 8
+      var bx = towerX + towerW / 2 + swing, by = towerY + 20
+      ctx.lineWidth = 2.1
+      ctx.strokeStyle = INK
+      ctx.beginPath()
+      ctx.arc(bx, by, 5.2, Math.PI, 0)
+      ctx.lineTo(bx + 6.6, by + 7)
+      ctx.lineTo(bx - 6.6, by + 7)
+      ctx.closePath()
+      ctx.stroke()
+      line(bx - 7.6, by + 7, bx + 7.6, by + 7)
+      fillCircle(bx, by + 9.4, 1.6, INK)
+      line(bx, by - 5.4, bx, by - 8.6)
+      // ring lines
+      var grow = bellPhase * 10
+      ctx.globalAlpha = clamp(1.15 - bellPhase / 2.4, 0, 1) * 0.8
+      ctx.lineWidth = 1.3
+      arc(towerX + towerW / 2, towerY + 24, 13 + grow * 0.35, Math.PI * 1.15, Math.PI * 1.85)
+      arc(towerX + towerW / 2, towerY + 24, 21 + grow * 0.5, Math.PI * 1.12, Math.PI * 1.88)
+      ctx.globalAlpha = 0.30
+    }
+
+    // dome
+    var domeX = x0 + 560 + r() * 40
+    var domeY = 470 - 58
+    var domeR = 56
+    ctx.lineWidth = 2.3
+    ctx.beginPath(); ctx.arc(domeX, domeY, domeR, Math.PI, 0); ctx.stroke()
+    // drum
+    line(domeX - domeR, domeY, domeX - domeR, domeY + 18)
+    line(domeX + domeR, domeY, domeX + domeR, domeY + 18)
+    line(domeX - domeR, domeY + 18, domeX + domeR, domeY + 18)
+    // lantern
+    ctx.lineWidth = 2
+    ctx.strokeRect(domeX - 9, domeY - domeR - 20, 18, 18)
+    line(domeX - 9, domeY - domeR - 20, domeX - 9, domeY - domeR - 30)
+    line(domeX + 9, domeY - domeR - 20, domeX + 9, domeY - domeR - 30)
+    line(domeX - 11, domeY - domeR - 30, domeX + 11, domeY - domeR - 30)
+    // lantern spire + ball
+    ctx.beginPath(); ctx.moveTo(domeX - 6, domeY - domeR - 30); ctx.lineTo(domeX + 6, domeY - domeR - 30); ctx.lineTo(domeX, domeY - domeR - 52); ctx.closePath(); ctx.stroke()
+    fillCircle(domeX, domeY - domeR - 56, 3, INK)
+
+    // rooftops with chimneys
+    var roofX = x0 + 40 + r() * 60
+    while (roofX < x0 + SKY_SEG - 120) {
+      var rw = 100 + r() * 90
+      var rh = 42 + r() * 52
+      ctx.lineWidth = 2
+      line(roofX, 470, roofX, 470 - rh)
+      line(roofX + rw, 470, roofX + rw, 470 - rh * (0.8 + r() * 0.4))
+      line(roofX, 470 - rh, roofX + rw, 470 - rh * (0.9 + r() * 0.25))
+      // chimney
+      if (r() < 0.62) {
+        var chX = roofX + rw * (0.2 + r() * 0.6)
+        ctx.strokeRect(chX, 470 - rh - 20, 12, 20)
+        // smoke puff (faint wisp drifting above the ghost rooftops)
+        var smokeA = 0.24 + 0.08 * Math.sin(t * 0.7 + j + chX)
+        ctx.globalAlpha = smokeA
+        fillCircle(chX + 6 + Math.sin(t * 0.6 + chX) * 3, 470 - rh - 34, 6, INK)
+        fillCircle(chX + 8 + Math.sin(t * 0.6 + chX + 1) * 6, 470 - rh - 52, 9, INK)
+        ctx.globalAlpha = 0.30
+      }
+      roofX += rw + 60 + r() * 120
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // --- mid street (parallax 0.45) ---
+  var MID_SEG = 680
+  function drawMid() {
+    var scroll = camX * 0.45
+    var lookShift = -look * 0.35
+    var baseIdx = Math.floor((scroll - 520) / MID_SEG)
+    ctx.strokeStyle = INK
+    for (var j = baseIdx - 1; j <= baseIdx + 2; j++) {
+      var x = j * MID_SEG - scroll + lookShift
+      if (x > 470 || x + MID_SEG < -80) continue
+      drawMidSeg(x, j)
+    }
+  }
+
+  function drawMidSeg(x0, j) {
+    var r = mulberry(j * 3311 + 17)
+    ctx.lineJoin = 'round'
+    var useChurch = (j % 2 === 0)
+    var slotW = 170
+    var churchAt = useChurch ? (j % 4 === 0 ? 0 : 2) : -1
+    for (var i = 0; i < 4; i++) {
+      var sx = x0 + i * slotW
+      if (i === churchAt) drawChurch(sx, j)
+      else drawShophouse(sx, j, i, r)
+    }
+  }
+
+  function drawShophouse(sx, j, i, r) {
+    var jitter = mulberry(j * 7919 + i * 131)
+    var w = 156
+    var h = 172 + Math.floor(jitter() * 74)
+    var x = sx + 6
+    var baseY = 655
+    var topY = baseY - h
+    ctx.lineWidth = 2.2
+    ctx.strokeStyle = INK
+    // body
+    ctx.strokeRect(x, topY, w, h)
+    // parapet crenellations on the roofline
+    ctx.lineWidth = 1.5
+    for (var nx = x + 8; nx < x + w - 12; nx += 24) {
+      ctx.beginPath()
+      ctx.moveTo(nx, topY)
+      ctx.lineTo(nx, topY - 7)
+      ctx.lineTo(nx + 11, topY - 7)
+      ctx.lineTo(nx + 11, topY)
+      ctx.stroke()
+    }
+    line(x - 3, topY, x + w + 3, topY)
+    // stepped gable
+    if (jitter() < 0.55) {
+      var gableW = 44 + jitter() * 26
+      var gx = x + w / 2 - gableW / 2
+      ctx.lineWidth = 2
+      line(gx, topY, gx, topY - 16)
+      line(gx + gableW, topY, gx + gableW, topY - 16)
+      line(gx - 4, topY - 16, gx + gableW + 4, topY - 16)
+    }
+    // windows with shutters
+    var rows = 2 + Math.floor(jitter() * 2)
+    var cols = 2
+    for (var row = 0; row < rows; row++) {
+      for (var col = 0; col < cols; col++) {
+        var wx = x + 18 + col * ((w - 36) / Math.max(1, cols - 1) ) - 1
+        var wy = topY + 20 + row * 52
+        if (wy + 40 > baseY - 46) continue
+        var winW = 22, winH = 30
+        var threshold = 0.40 + jitter() * 0.42
+        var lit = dusk > threshold
+        if (lit) {
+          ctx.fillStyle = AMBER
+          ctx.fillRect(wx + 2, wy + 2, winW - 4, winH - 4)
+          // faint glow
+          ctx.globalAlpha = 0.28
+          ctx.fillStyle = AMBER
+          ctx.fillRect(wx - 5, wy - 5, winW + 10, winH + 10)
+          ctx.globalAlpha = 1
+          ctx.lineWidth = 1.6
+          ctx.strokeRect(wx, wy, winW, winH)
+          // cross mullions
+          ctx.lineWidth = 1.2
+          line(wx + winW / 2, wy + 2, wx + winW / 2, wy + winH - 2)
+          line(wx + 2, wy + winH / 2, wx + winW - 2, wy + winH / 2)
+          // panes flicker subtly
+          if (Math.sin(t * 3.1 + j * 7 + i * 3 + row * 11 + col * 5) > 0.93) {
+            ctx.globalAlpha = 0.85
+            ctx.fillStyle = '#f8e3c0'
+            ctx.fillRect(wx + 2, wy + 2, (winW - 4) * 0.5, winH - 4)
+            ctx.globalAlpha = 1
+          }
+        } else {
+          ctx.lineWidth = 1.8
+          ctx.strokeRect(wx, wy, winW, winH)
+          ctx.lineWidth = 1.1
+          line(wx + winW / 2, wy + 1, wx + winW / 2, wy + winH - 1)
+          line(wx + 1, wy + winH / 2, wx + winW - 1, wy + winH / 2)
+        }
+        // shutters
+        ctx.lineWidth = 1.4
+        if (jitter() < 0.8) {
+          ctx.strokeRect(wx - 9, wy + 1, 6, winH - 2)
+          ctx.strokeRect(wx + winW + 3, wy + 1, 6, winH - 2)
+          // slats
+          for (var sl = 0; sl < 4; sl++) {
+            line(wx - 9, wy + 5 + sl * 6, wx - 3, wy + 5 + sl * 6)
+            line(wx + winW + 3, wy + 5 + sl * 6, wx + winW + 9, wy + 5 + sl * 6)
+          }
+        }
+      }
+    }
+    // door
+    var doorX = x + w / 2 - 18
+    var doorY = baseY - 62
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(doorX, baseY)
+    ctx.lineTo(doorX, doorY + 18)
+    ctx.arc(doorX + 18, doorY + 18, 18, Math.PI, 0)
+    ctx.lineTo(doorX + 36, baseY)
+    ctx.stroke()
+    // door inset + knob
+    ctx.lineWidth = 1.4
+    line(doorX + 4, baseY, doorX + 4, doorY + 20)
+    line(doorX + 30, baseY, doorX + 30, doorY + 20)
+    fillCircle(doorX + 27, doorY + 40, 1.7, INK)
+    // step line
+    line(doorX - 4, baseY + 2, doorX + 40, baseY + 2)
+    // awning (ground-level, striped)
+    var awnY = baseY - 96
+    var awnW = 62, awnH = 22
+    var ax = x + w / 2 - awnW / 2
+    var trem = Math.sin(t * 2.2 + j * 3 + i) * 1.4
+    ctx.lineWidth = 1.9
+    ctx.beginPath()
+    ctx.moveTo(ax, awnY)
+    ctx.lineTo(ax + awnW, awnY)
+    ctx.lineTo(ax + awnW - 8, awnY + awnH + trem)
+    ctx.lineTo(ax + 8, awnY + awnH - trem)
+    ctx.closePath()
+    // stripes
+    ctx.save()
+    ctx.clip()
+    var stripeW = awnW / 7
+    for (var st = 0; st < 7; st++) {
+      if (st % 2 === 0) {
+        ctx.fillStyle = INK
+        ctx.fillRect(ax + st * stripeW, awnY, stripeW, awnH + 4)
+      }
+    }
+    ctx.restore()
+    ctx.beginPath()
+    ctx.moveTo(ax, awnY)
+    ctx.lineTo(ax + awnW, awnY)
+    ctx.lineTo(ax + awnW - 8, awnY + awnH + trem)
+    ctx.lineTo(ax + 8, awnY + awnH - trem)
+    ctx.closePath()
+    ctx.stroke()
+    line(ax, awnY, ax + awnW, awnY)
+    // shop sign (faux lettering squiggles)
+    ctx.lineWidth = 1.5
+    var signY = awnY - 12
+    line(x + 14, signY, x + 14 + w * 0.42, signY)
+    line(x + 14, signY - 6, x + 14 + w * 0.3, signY - 6)
+  }
+
+  function drawChurch(sx, j) {
+    var jitter = mulberry(j * 971 + 31)
+    var baseY = 655
+    var w = 150
+    var h = 205
+    var x = sx + (170 - w) / 2
+    var topY = baseY - h
+    ctx.lineWidth = 2.3
+    ctx.strokeStyle = INK
+    // body
+    ctx.strokeRect(x, topY, w, h)
+    // pediment (triangle)
+    ctx.beginPath()
+    ctx.moveTo(x - 6, topY)
+    ctx.lineTo(x + w / 2, topY - 34)
+    ctx.lineTo(x + w + 6, topY)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.lineWidth = 1.5
+    line(x + w / 2, topY - 34, x + w / 2, topY - 50)
+    line(x + w / 2 - 7, topY - 44, x + w / 2 + 7, topY - 44)
+    line(x + w / 2, topY - 50, x + w / 2 + 7, topY - 50)
+    // rose window
+    var rx = x + w / 2, ry = topY + 58
+    ctx.lineWidth = 2
+    arc(rx, ry, 20, 0, Math.PI * 2)
+    ctx.lineWidth = 1.2
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2
+      line(rx + Math.cos(a) * 9, ry + Math.sin(a) * 9, rx + Math.cos(a) * 19, ry + Math.sin(a) * 19)
+    }
+    arc(rx, ry, 8, 0, Math.PI * 2)
+    // arched door
+    var dW = 30, dX = x + w / 2 - dW / 2, dY = baseY - 48
+    ctx.lineWidth = 2.1
+    ctx.beginPath()
+    ctx.moveTo(dX, baseY)
+    ctx.lineTo(dX, dY + 12)
+    ctx.arc(dX + dW / 2, dY + 12, dW / 2, Math.PI, 0)
+    ctx.lineTo(dX + dW, baseY)
+    ctx.stroke()
+    // flanking buttresses
+    ctx.lineWidth = 1.8
+    line(x + 16, baseY, x + 16, topY + 58)
+    line(x + w - 16, baseY, x + w - 16, topY + 58)
+    line(x + 11, topY + 58, x + 21, topY + 58)
+    line(x + w - 21, topY + 58, x + w - 11, topY + 58)
+  }
+
+  // --- street (parallax 1.0) ---
+  function drawStreet() {
+    var scroll = camX
+    var lookShift = -look
+    // faint warm street wash — grounds the walker and pigeons
+    ctx.fillStyle = 'rgba(214, 185, 140, 0.20)'
+    ctx.fillRect(-40, 655, DW + 80, 844 - 655 + 40)
+    // curb line
+    ctx.lineWidth = 2.4
+    ctx.strokeStyle = INK
+    line(-40, 660, DW + 40, 660)
+    ctx.lineWidth = 1.4
+    ctx.globalAlpha = 0.28
+    line(-40, 664, DW + 40, 664)
+    ctx.globalAlpha = 1
+
+    // cobblestones — short staggered dashes, getting longer toward the bottom
+    ctx.lineWidth = 1.3
+    ctx.globalAlpha = 0.5
+    var rows = [
+      { y: 680, w: 20, gap: 26 },
+      { y: 704, w: 23, gap: 29 },
+      { y: 733, w: 26, gap: 32 },
+      { y: 770, w: 28, gap: 36 },
+      { y: 812, w: 30, gap: 40 }
+    ]
+    for (var row = 0; row < rows.length; row++) {
+      var rr2 = rows[row]
+      var offset = (row % 2) * (rr2.gap * 0.5)
+      var shift = -((scroll) % (rr2.gap * 2)) + offset
+      ctx.beginPath()
+      for (var cx2 = shift - rr2.gap * 2; cx2 < DW + rr2.gap * 2; cx2 += rr2.gap * 2) {
+        ctx.moveTo(cx2 + 3, rr2.y)
+        ctx.lineTo(cx2 + rr2.w, rr2.y)
+      }
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+
+    // lampposts + bunting
+    var spacing = 260
+    var startIdx = Math.floor((scroll - lookShift - 120) / spacing)
+    for (var n = startIdx; n < startIdx + 6; n++) {
+      var lx = n * spacing - scroll + lookShift
+      drawLamppost(lx)
+      drawBunting(lx, n)
+    }
+  }
+
+  function drawLamppost(lx) {
+    var baseY = 660
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2.5
+    // post
+    line(lx, baseY, lx, baseY - 128)
+    line(lx - 5, baseY, lx + 5, baseY)
+    line(lx - 4, baseY - 12, lx + 4, baseY - 12)
+    // curved top arm
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(lx, baseY - 128)
+    ctx.quadraticCurveTo(lx, baseY - 139, lx + 16, baseY - 136)
+    ctx.stroke()
+    // lamp head
+    var hx = lx + 16, hy = baseY - 133
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(hx - 7, hy)
+    ctx.lineTo(hx + 7, hy)
+    ctx.lineTo(hx + 5, hy + 10)
+    ctx.lineTo(hx - 5, hy + 10)
+    ctx.closePath()
+    ctx.stroke()
+    // cap
+    line(hx - 8, hy, hx + 8, hy)
+    line(hx - 5, hy - 6, hx + 5, hy - 6)
+    line(hx, hy - 6, hx, hy - 11)
+    // glow
+    var glowA = 0.34 + 0.14 * Math.sin(t * 1.6 + lx * 0.1)
+    ctx.globalAlpha = glowA
+    ctx.fillStyle = AMBER
+    ctx.fillRect(hx - 5, hy + 2, 10, 6)
+    ctx.globalAlpha = glowA * 0.34
+    ctx.beginPath(); ctx.arc(hx, hy + 6, 17, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
+  }
+
+  function drawBunting(lx, n) {
+    var sway = Math.sin(t * 1.5 + n * 2.3) * 3
+    var topY = 528
+    var xA = lx, xB = lx + 260
+    var yA = topY, yB = topY
+    var sag = 27 + sway
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(xA, yA)
+    ctx.quadraticCurveTo((xA + xB) / 2, yA + sag, xB, yB)
+    ctx.stroke()
+    // flags along the curve
+    var flags = 11
+    for (var i = 1; i < flags; i++) {
+      var u = i / flags
+      var fx = lerp(xA, xB, u)
+      var fy = (1 - u) * (1 - u) * yA + 2 * (1 - u) * u * (yA + sag) + u * u * yB
+      var swayF = Math.sin(t * 2.1 + n * 3 + i * 1.3) * 3.4
+      ctx.lineWidth = 1.3
+      ctx.beginPath()
+      ctx.moveTo(fx - 4.5, fy + 0.6)
+      ctx.lineTo(fx + 4.5, fy + 0.6)
+      ctx.lineTo(fx + swayF * 0.4, fy + 12.5)
+      ctx.closePath()
+      if (i % 2 === 0) { ctx.fillStyle = INK; ctx.fill() }
+      else ctx.stroke()
+    }
+  }
+
+  // --- pigeons ---
+  function drawPigeons() {
+    var scroll = camX
+    ctx.strokeStyle = INK
+    for (var i = 0; i < pigeons.length; i++) {
+      var p = pigeons[i]
+      if (p.state === 'gone') continue
+      var x = p.x - scroll * 1.0
+      // wrap position into the visible band so pigeons loop with the street
+      x = ((x % 390) + 390) % 390
+      if (p.state === 'peck') {
+        var peckAmt = 0.5 + 0.5 * Math.sin(p.peckPhase)
+        var hop = (p.peckTimer > 1.4) ? 5 : 0
+        var py = 706 - hop
+        ctx.lineWidth = 2
+        ctx.save()
+        ctx.translate(x, py)
+        ctx.scale(1.3, 1.3)
+        // body
+        ctx.beginPath(); ctx.ellipse(0, 0, 8.5, 5.6, -0.18, 0, Math.PI * 2); ctx.stroke()
+        // head
+        var headDown = 1 - peckAmt
+        ctx.beginPath(); ctx.arc(7.5, -3.5 + headDown * 3.4, 3.6, 0, Math.PI * 2); ctx.stroke()
+        line(10.8, -3.2 + headDown * 3.4, 14.4, -2.4 + headDown * 3.4)
+        // tail
+        line(-7.4, -2.2, -13, -6.5)
+        // legs
+        line(-2, 4.6, -2, 8); line(2.5, 4.6, 2.5, 8)
+        ctx.restore()
+      } else {
+        // flying
+        var u = p.flyT
+        var x2 = x + u * 88 * p.flyDir
+        var y = 706 - u * u * 150
+        var flap = Math.sin(t * 17 + i * 2) * 7
+        ctx.lineWidth = 2.2
+        ctx.beginPath(); ctx.ellipse(x2, y, 8, 4.8, 0, 0, Math.PI * 2); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(x2 - 4, y - 3); ctx.quadraticCurveTo(x2 - 9, y - 10 - flap, x2 - 3, y - 13 - flap); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(x2 + 4, y - 3); ctx.quadraticCurveTo(x2 + 9, y - 10 - flap, x2 + 3, y - 13 - flap); ctx.stroke()
+        ctx.beginPath(); ctx.arc(x2 + (p.flyDir > 0 ? 8.5 : -8.5), y - 2, 3.4, 0, Math.PI * 2); ctx.stroke()
+      }
+    }
+  }
+
+  // --- walker ---
+  function drawWalker() {
+    var phi = camX / 40 * Math.PI * 2
+    var bob = -2.6 * Math.abs(Math.sin(phi))
+    var feetY = 744
+    var hipX = 190, hipY = feetY - 68 + bob
+    var shoulderY = hipY - 41
+    var hipOff = 7
+
+    // ground shadow
+    ctx.globalAlpha = 0.26
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    for (var sh = 0; sh < 3; sh++) {
+      line(hipX - 24 + sh * 3, feetY + 7, hipX + 26 - sh * 3, feetY + 7)
+    }
+    ctx.globalAlpha = 1
+
+    // scarf trailing behind (left)
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2.4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    var sx = hipX - 10, sy = shoulderY + 5
+    ctx.moveTo(sx, sy)
+    for (var ss = 1; ss <= 5; ss++) {
+      ctx.lineTo(sx - ss * 5.6, sy + Math.sin(t * 5.4 + ss * 1.1) * 3.4 + ss * 1.3)
+    }
+    ctx.stroke()
+
+    // legs (two, alternating)
+    ctx.lineWidth = 3.2
+    for (var leg = 0; leg < 2; leg++) {
+      var lp = phi + leg * Math.PI
+      var hipX_ = hipX + (leg === 0 ? -hipOff : hipOff)
+      var footX = hipX + 13 * Math.sin(lp) + (leg === 0 ? -hipOff : hipOff)
+      var footY = feetY - Math.max(0, 6 * Math.cos(lp))
+      var kneeX = hipX_ + (footX - hipX_) * 0.45
+      var kneeY = hipY + 28
+      ctx.beginPath()
+      ctx.moveTo(hipX_, hipY)
+      ctx.lineTo(kneeX, kneeY)
+      ctx.lineTo(footX, footY)
+      ctx.stroke()
+      // boot
+      ctx.lineWidth = 4.6
+      line(footX - 6, footY, footX + 7, footY)
+      ctx.lineWidth = 3.2
+    }
+
+    // coat
+    ctx.lineWidth = 2.6
+    ctx.beginPath()
+    ctx.moveTo(hipX - 15, shoulderY + 2)
+    ctx.lineTo(hipX + 15, shoulderY + 2)
+    ctx.lineTo(hipX + 12, hipY + 10)
+    ctx.lineTo(hipX - 12, hipY + 10)
+    ctx.closePath()
+    ctx.stroke()
+    // buttons
+    fillCircle(hipX, shoulderY + 12, 1.5, INK)
+    fillCircle(hipX, shoulderY + 26, 1.5, INK)
+    fillCircle(hipX, shoulderY + 38, 1.5, INK)
+
+    // head
+    fillCircle(hipX + 1, shoulderY - 12, 10.5, INK)
+    ctx.strokeStyle = PAPER
+    ctx.lineWidth = 1.1
+    arc(hipX + 1, shoulderY - 13, 7.5, Math.PI * 1.15, Math.PI * 1.85)
+    ctx.strokeStyle = INK
+
+    // hat (brim + crown)
+    ctx.fillStyle = INK
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.6
+    line(hipX - 15, shoulderY - 19, hipX + 16, shoulderY - 19)
+    ctx.beginPath()
+    ctx.moveTo(hipX - 8, shoulderY - 19)
+    ctx.lineTo(hipX + 10, shoulderY - 19)
+    ctx.lineTo(hipX + 8, shoulderY - 30)
+    ctx.lineTo(hipX - 6, shoulderY - 30)
+    ctx.closePath()
+    ctx.fill()
+
+    // arms: free arm swings free; left arm carries the bag
+    var armSwing = 10 * Math.sin(phi + Math.PI)
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(hipX + 14, shoulderY + 4)
+    ctx.lineTo(hipX + 14 + armSwing, shoulderY + 34)
+    ctx.stroke()
+    ctx.lineWidth = 2.8
+    ctx.beginPath()
+    ctx.moveTo(hipX - 14, shoulderY + 4)
+    ctx.lineTo(hipX - 14 - armSwing * 0.7, shoulderY + 30)
+    ctx.stroke()
+    // shopping bag in left hand
+    var handX = hipX - 14 - armSwing * 0.7, handY = shoulderY + 30
+    ctx.lineWidth = 1.9
+    ctx.beginPath()
+    ctx.moveTo(handX - 8, handY + 12)
+    ctx.lineTo(handX + 8, handY + 12)
+    ctx.lineTo(handX + 6, handY + 32)
+    ctx.lineTo(handX - 6, handY + 32)
+    ctx.closePath()
+    ctx.fillStyle = PAPER
+    ctx.fill()
+    ctx.stroke()
+    line(handX - 5, handY + 12, handX - 5, handY + 3)
+    line(handX + 5, handY + 12, handX + 5, handY + 3)
+    line(handX - 5, handY + 3, handX + 5, handY + 3)
+
+    // hem line
+    ctx.globalAlpha = 0.6
+    ctx.lineWidth = 1.2
+    line(hipX - 12, hipY + 10, hipX + 12, hipY + 10)
+    ctx.globalAlpha = 1
+  }
+
+  // --- frame / vignette / margins ---
+  // ---------- render ----------
+  function drawScene() {
+    // sky band — cream at the top, warm amber at the horizon
+    var skyG = ctx.createLinearGradient(0, 0, 0, 470)
+    skyG.addColorStop(0, '#f7ecd8')
+    skyG.addColorStop(0.62, '#f3e0bc')
+    skyG.addColorStop(1, '#ecd2a4')
+    ctx.fillStyle = skyG
+    ctx.fillRect(0, 0, DW, 470)
+
+    drawStars()
+    drawMoon(305, 126, 33)
+    drawClouds()
+    drawGulls()
+    drawRidge()
+    drawSkyline()
+    drawMid()
+    drawStreet()
+    drawPigeons()
+    drawWalker()
+  }
+
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    // page margins: subtle gradient + faint diagonal hatch so the pillarbox reads as intentional
+    var mG = ctx.createLinearGradient(0, 0, 0, H)
+    mG.addColorStop(0, '#e6d7b2')
+    mG.addColorStop(1, '#d1bf95')
+    ctx.fillStyle = mG
+    ctx.fillRect(0, 0, W, H)
+    ctx.strokeStyle = 'rgba(42, 32, 24, 0.07)'
+    ctx.lineWidth = 1
+    var step = 15
+    for (var hx = -H; hx < W + H; hx += step) {
+      ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx + H, H); ctx.stroke()
+    }
+
+    // design page
+    ctx.save()
+    ctx.translate(OX, OY)
+    ctx.scale(S, S)
+    ctx.beginPath(); ctx.rect(0, 0, DW, DH); ctx.clip()
+    ctx.fillStyle = PAPER
+    ctx.fillRect(0, 0, DW, DH)
+    drawScene()
+    ctx.restore()
+
+    // vignette
+    var g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.72)
+    g.addColorStop(0, 'rgba(70, 46, 24, 0)')
+    g.addColorStop(1, 'rgba(70, 46, 24, 0.16)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+
+    // frame border (double)
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(OX + 2, OY + 2, DW * S - 4, DH * S - 4)
+    ctx.lineWidth = 0.75
+    ctx.globalAlpha = 0.75
+    ctx.strokeRect(OX + 7, OY + 7, DW * S - 14, DH * S - 14)
+    ctx.globalAlpha = 1
+  }
+
+  // ---------- main loop ----------
+  function loop(ts) {
+    var dt = last ? (ts - last) / 1000 : 1 / 60
+    last = ts
+    if (dt > 0.05) dt = 0.05
+    update(dt)
+    frames++
+    render()
+    if (frames > 24 && !ready) ready = true
+    requestAnimationFrame(loop)
+  }
+
+  // ---------- DEV hook ----------
+  window.__citywalkTest = {
+    ready: function () { return ready && frames > 24 },
+    frames: function () { return frames },
+    t: function () { return t },
+    stride: function () { return camX / 40 },
+    pace: function () { return pace },
+    look: function () { return look },
+    setLook: function (v) { lookTarget = clamp(v, -70, 70); look = lookTarget },
+    skyWash: function () { return dusk },
+    pigeons: function () { var n = 0; for (var i = 0; i < pigeons.length; i++) if (pigeons[i].state === 'peck') n++; return n },
+    flyingPigeons: function () { var n = 0; for (var i = 0; i < pigeons.length; i++) if (pigeons[i].state === 'fly') n++; return n },
+    gulls: function () { return gullFlock ? gullFlock.birds.length : 0 },
+    bellActive: function () { return bellPhase >= 0 && bellPhase < 2.3 },
+    tapCount: function () { return taps },
+    tap: function () { startle() },
+    reset: function () { t = 0; frames = 0; camX = 0; taps = 0; look = 0; lookTarget = 0; nextThudStep = 40 }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) last = 0
+  })
+
+  resize()
+  setTimeout(function () { hudEl.classList.add('gone') }, 2600)
+  requestAnimationFrame(loop)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CITY WALK', accent: '#e8a55c',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [5276], span: '~1 h', shipped: '2026-12-07',
+  assist: 'solo', note: 'Jon’s one-line brief — “a walk through a European city, in line art” — with the composition, the city, the walker and the look all left to me',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
