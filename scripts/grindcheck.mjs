@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
@@ -84,7 +84,8 @@ if (MUTI > -1 && !MUT) {
         'manshutup', 'manualmute',
         'rungmute', 'rungearly',
         'rungdeaf', 'rungwire', 'rungcap',
-        'rungteach', 'rungmask', 'rungpend', 'rungwall']
+        'rungteach', 'rungmask', 'rungpend', 'rungwall',
+        'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -14378,14 +14379,14 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1275 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost), and the ride replays byte-identical (same seed, twice)',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1137 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost; slice 135\'s rung-kick returns 138 MORE ticks on the exit — same score, fewer ticks: the banked ladder pays its speed, and speed buys time), and the ride replays byte-identical (same seed, twice)',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 461 && r.bankWords === 'Manual720'
                 && r.shouts === 'MANUAL 720!|REVERT!'
                 && !r.spinAny && !r.tierAny && !r.flipAny
-                && r.score === 20512 && r.t === 1275
+                && r.score === 20512 && r.t === 1137
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
@@ -14498,7 +14499,7 @@ const WORDS62 = {
                 && !rungWires.includes('Manual') && !retire.test('trick:Manual:420')
         })())
 
-    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11, zero sim change — the coach is a cabinet eye on the same wires the shout already reads), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231, v11 Manual720 ALONE at t461 winning 20512@t1275 (slice-134 amendment: the tighter drain-side line — the rung\'s own bank tick unmoved)',
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231 (slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick)',
         RUN_V === 11 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
@@ -14515,10 +14516,9 @@ const WORDS62 = {
                 }
                 return { sc: s.score, t, bankTick, bankWord }
             }
-            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            const r0 = drive(0), r2 = drive(2)
             return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
                 && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
-                && r11.sc === 20512 && r11.t === 1275 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
         })())
 }
 
@@ -14626,6 +14626,127 @@ const WORDS62 = {
             return openTicks > 0 && lit.rung === openTicks && lastOpen >= 0
                 && capTicks > 0 && capWhileOpen === 0 && bankTick > 0 && lastOpen < bankTick
                 && seen.rung === 1 && (secondOpen > 0) === rearm
+        })())
+}
+
+// ── RUNG PAYS IN SPEED (#3941 slice 135) — the ladder pays momentum (#3406) ──
+{
+    const simRaw135 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const KICK135 = 'if (n >= 2) s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))'
+    const simMut135 = MUT === 'rungfloweat'
+        ? simRaw135.replace(KICK135, ';')
+        : MUT === 'rungflowplain'
+            ? simRaw135.replace('if (n >= 2) s.speed = Math.min(MAXV', 'if (n >= 0) s.speed = Math.min(MAXV')
+            : MUT === 'rungflowuncap'
+                ? simRaw135.replace('Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2))', 'RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2) + 2')
+                : MUT === 'rungflowtax'
+                    ? simRaw135.replace('s.speed *= 0.96', 's.speed *= 1')
+                    : simRaw135
+    const S135 = simMut135 === simRaw135
+        ? { makeGame, step, stateOf, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut135
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // Flat-plaza rung rider (the slice-38 staging, seed 9 plaza east): ollie, land,
+    // press A in the grace, hold steer on `dir` until |rot| reaches wantRot (or to
+    // the 5 s timeout with holdAll), then release. Reports the speed the board had
+    // BEFORE the completing tick and after it — the delta IS the kick minus that
+    // tick's honest friction (~0.003 m/s on the flat), plus the paid word.
+    const flowRun = (seed, { dir = 'left', wantRot = 720, holdAll = false } = {}) => {
+        const s = S135.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+        const tick = (pad) => { S135.step(s, pad); return s.events.splice(0) }
+        let t = 0
+        tick({ a: true })
+        while (t++ < 40 && !s.air) tick({ a: true })
+        while (t++ < 200 && s.air) tick({ a: true })
+        tick({ a: false })
+        const entry = s.speed
+        tick({ a: true })                          // manual starts — the 0.96 tax
+        const taxed = s.speed
+        let preEnd = taxed, paidName = null, endRot = 0
+        let k = 0
+        while (s.manual && k++ < 420) {
+            endRot = Math.abs(s.manual.rot || 0)
+            const done = !holdAll && endRot >= wantRot - 1e-6
+            preEnd = s.speed
+            const ev = done ? tick({}) : tick({ a: true, [dir]: true })
+            if (!s.manual) {
+                const payEv = ev.find((e) => e.startsWith('trick:'))
+                if (payEv) paidName = payEv.split(':')[1]
+            }
+        }
+        return { entry, taxed, preEnd, exit: s.speed, delta: s.speed - preEnd, paidName, n: manualHalfTurns(endRot) }
+    }
+
+    ok('#3941 slice 135 source and site — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
+        RUN_V === 11
+        && (simRaw135.match(/if \(n >= 2\) s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(RUNG_FLOW_CAP/g) || []).length === 1
+        && simRaw135.includes(KICK135)
+        && /export const RUNG_FLOW_BASE = 1\.2/.test(simRaw135)
+        && /export const RUNG_FLOW_STEP = 0\.5/.test(simRaw135)
+        && /export const RUNG_FLOW_CAP = 2\.2/.test(simRaw135)
+        && RUNG_FLOW_CAP === RUNG_FLOW_BASE + 2 * RUNG_FLOW_STEP
+        && simRaw135.indexOf('function bail') > -1
+        && !/RUNG_FLOW/.test(simRaw135.slice(simRaw135.indexOf('function bail'), simRaw135.indexOf('function land')))
+        && !(simRaw135.match(/RUNG_FLOW_CAP[^;]*;/g) || []).some((m) => /s\.saveLeft/.test(m)))
+
+    ok('#3941 slice 135 driven — the rung pays its formula in m/s: seeds 3/7/42 climbing to 360/540/720 bank Manual360/Manual540/Manual720 and the completing tick lifts speed by EXACTLY BASE / BASE+STEP / CAP (tolerance 0.02 — the tick\'s own honest friction), and the payout is seed-invariant (identical delta on every seed). The 5 s timeout completes too: ride to the cap and the rung still pays CAP (completion-keyed, not button-keyed)',
+        [3, 7, 42].every((seed) => {
+            const r2 = flowRun(seed, { wantRot: 360 })
+            const r3 = flowRun(seed, { wantRot: 540 })
+            const r4 = flowRun(seed, { wantRot: 720 })
+            return r2.n === 2 && r2.paidName === 'Manual360' && Math.abs(r2.delta - RUNG_FLOW_BASE) < 0.02
+                && r3.n === 3 && r3.paidName === 'Manual540' && Math.abs(r3.delta - (RUNG_FLOW_BASE + RUNG_FLOW_STEP)) < 0.02
+                && r4.n === 4 && r4.paidName === 'Manual720' && Math.abs(r4.delta - RUNG_FLOW_CAP) < 0.02
+                && Math.abs(r4.delta - flowRun(3, { wantRot: 720 }).delta) < 1e-9
+        }) && (() => {
+            const r = flowRun(7, { holdAll: true })
+            return r.n === 4 && r.paidName === 'Manual720' && Math.abs(r.delta - RUNG_FLOW_CAP) < 0.02
+        })())
+
+    ok('#3941 slice 135 plain manuals pay no speed — no steer (Manual) and the half-rung (Manual180) complete with a delta indistinguishable from friction (|Δ| < 0.02): the kick is the RUNG\'s word, not the manual\'s',
+        (() => {
+            const r0 = flowRun(7, { wantRot: 0 })
+            const r1 = flowRun(7, { wantRot: 180 })
+            return r0.paidName === 'Manual' && Math.abs(r0.delta) < 0.02
+                && r1.n === 1 && r1.paidName === 'Manual180' && Math.abs(r1.delta) < 0.02
+        })())
+
+    ok('#3941 slice 135 net-positive against the tax (#3406) — entry still costs 4% (witnessed at manual:start); a HOP (release at 180) leaves the board slower than it arrived (the old stall, named); the FIRST rung already exits ABOVE entry speed, and the exits climb with the ladder (180 < 360 < 540 < 720 exits) — hold beats hop, rung beats idle: the anti-stall note spoken in speed',
+        (() => {
+            const hop = flowRun(7, { wantRot: 180 })
+            const r2 = flowRun(7, { wantRot: 360 })
+            const r3 = flowRun(7, { wantRot: 540 })
+            const hold = flowRun(7, { wantRot: 720 })
+            return Math.abs(hop.taxed - hop.entry * 0.96) < 0.01
+                && hop.exit < hop.entry
+                && r2.exit > r2.entry
+                && r3.exit > r2.exit && hold.exit > r3.exit
+        })())
+
+    ok('#3941 slice 135 honesty — the pinned lines carry it: v0 rides byte-exact (19530 at t=1035, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=366 winning 20250 at t=1231 UNMOVED (the plain manual never kicks — the money line proves the gate), and v11 pays the SAME score for fewer ticks: Manual720 ALONE at t=461 winning 20512 at t=1137 (slice 134 pinned 1275 — the rung\'s exit kick returns 138 ticks at zero score change: momentum bought time, not points)',
+        (() => {
+            const drive = (v) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, bankTick = -1, bankWord = null
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const m = e.match(/^trick:(Manual\d*)/)
+                        if (m && bankTick < 0) { bankTick = t; bankWord = m[1] }
+                    }
+                    t++
+                }
+                return { sc: s.score, t, bankTick, bankWord }
+            }
+            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
+                && r11.sc === 20512 && r11.t === 1137 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
         })())
 }
 
