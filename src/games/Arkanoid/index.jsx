@@ -129,22 +129,65 @@ const ArkanoidGame = () => {
         }
 
         // ---------------------------------------------------------------- paint ----
+        // Molded-tile palettes: every brick is beveled like pressed plastic —
+        // lit top/left edge, shadowed bottom/right, dimmed inner face — so the
+        // field reads as tiles with mortar, not flat color bars (ART.md bar 3).
+        // shade() blends toward white (f>0) or black (f<0); cached, deterministic.
+        const shadeCache = new Map()
+        const shade = (hex, f) => {
+            const key = hex + '|' + f
+            let c = shadeCache.get(key)
+            if (!c) {
+                const n = parseInt(hex.slice(1), 16)
+                const m = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))))
+                c = `rgb(${m((n >> 16) & 255)},${m((n >> 8) & 255)},${m(n & 255)})`
+                shadeCache.set(key, c)
+            }
+            return c
+        }
         const brickCol = (b) => {
-            if (b.kind === 'gold') return ['#ffe27a', '#c9932a']
-            if (b.kind === 'silver') return ['#e8eefc', '#7d8aa8']
-            return [ROWCOL[b.row % ROWCOL.length], '#00000030']
+            if (b.kind === 'gold') return '#ffe27a'
+            if (b.kind === 'silver') return '#c9d4e8'
+            return ROWCOL[b.row % ROWCOL.length]
         }
         const drawBrick = (b) => {
-            const [main, dark] = brickCol(b)
+            const main = brickCol(b)
+            const x = b.x, y = b.y
+            const w = CFG.colW - 1, h = CFG.rowH - 1
             ctx.fillStyle = main
-            ctx.fillRect(b.x, b.y, CFG.colW - 1, CFG.rowH - 1)
-            ctx.fillStyle = 'rgba(255,255,255,0.35)'
-            ctx.fillRect(b.x, b.y, CFG.colW - 1, 1)
-            ctx.fillStyle = 'rgba(0,0,0,0.22)'
-            ctx.fillRect(b.x, b.y + CFG.rowH - 3, CFG.colW - 1, 1)
-            ctx.fillStyle = b.kind === 'normal' ? dark : '#00000050'
-            ctx.fillRect(b.x, b.y + CFG.rowH - 2, CFG.colW - 1, 1)
-            if (b.kind === 'silver' && b.hp > 1) { ctx.fillStyle = '#4d5a78'; ctx.fillRect(b.x + 3, b.y + 3, 3, 2) }
+            ctx.fillRect(x, y, w, h)
+            // bevel: lit top + left, shadowed bottom + right
+            ctx.fillStyle = shade(main, 0.5)
+            ctx.fillRect(x, y, w, 1)
+            ctx.fillRect(x, y + 1, 1, h - 1)
+            ctx.fillStyle = shade(main, -0.42)
+            ctx.fillRect(x, y + h - 1, w, 1)
+            ctx.fillRect(x + w - 1, y + 1, 1, h - 2)
+            // inner face: lit inner row under the bevel, dimmed body below it
+            ctx.fillStyle = shade(main, 0.2)
+            ctx.fillRect(x + 1, y + 1, w - 2, 1)
+            ctx.fillStyle = shade(main, -0.16)
+            ctx.fillRect(x + 1, y + 3, w - 2, h - 4)
+            if (b.kind === 'silver') {
+                // metallic sheen band + scratches that track remaining hp
+                ctx.fillStyle = shade(main, 0.65)
+                ctx.fillRect(x + 2, y + 2, w - 4, 1)
+                ctx.fillStyle = shade(main, -0.3)
+                ctx.fillRect(x + 2, y + 4, w - 4, 1)
+                ctx.fillStyle = '#5a6884'
+                if (b.hp <= 2) { ctx.fillRect(x + 4, y + 2, 1, 2); ctx.fillRect(x + 5, y + 3, 1, 1); ctx.fillRect(x + 6, y + 2, 1, 1) }
+                if (b.hp <= 1) { ctx.fillRect(x + 9, y + 4, 1, 1); ctx.fillRect(x + 10, y + 3, 1, 2); ctx.fillRect(x + 11, y + 4, 1, 1) }
+            } else if (b.kind === 'gold') {
+                // gloss streak + corner rivets: never breaks, so it reads precious
+                ctx.fillStyle = shade(main, 0.75)
+                ctx.fillRect(x + 3, y + 1, 4, 1)
+                ctx.fillRect(x + 2, y + 2, 3, 1)
+                ctx.fillStyle = shade(main, -0.5)
+                ctx.fillRect(x + 2, y + 2, 1, 1)
+                ctx.fillRect(x + w - 3, y + 2, 1, 1)
+                ctx.fillRect(x + 2, y + h - 3, 1, 1)
+                ctx.fillRect(x + w - 3, y + h - 3, 1, 1)
+            }
         }
         const drawPaddle = (P) => {
             ctx.fillStyle = '#0e2c4a'
