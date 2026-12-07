@@ -35,6 +35,10 @@ const state = () => page.evaluate(() => window.__grindTest.state())
 // #slice 144 — the probe now SIGNS its reading with the steel (one page-side
 // call reads hue + steel from the same sim object — no cross-call race).
 const spProbe = () => page.evaluate(() => window.__grindTest.sparkProbe())
+// #3941 slice 145 — the gold chip's live text (the RISK pill's home) + samples
+// pairing the wire's percent with what the chip wears.
+const chipTxt = () => page.evaluate(() => { const el = document.querySelector('[data-q="speed-chip"]'); return el ? el.textContent : '' })
+const pills = []
 
 // helper: pair grind exits with their entries from a sampled trace. Entry is
 // the last pre-grind airborne speed (air holds speed constant), exit the first
@@ -132,7 +136,7 @@ for (const dir of [1, -1]) {
         while (Date.now() < tEnd && Date.now() - tPlay < 70000) {
             const s = await poll()
             if (!s || s.screen !== 'play') break
-            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; if (drHue.length < 12) { const p = await spProbe(); if (p.sparks.n > 0) drHue.push(p) } continue }
+            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; if (drHue.length < 12) { const p = await spProbe(); if (p.sparks.n > 0) drHue.push(p) } if (s.grindRisk > 0 && pills.length < 8) pills.push({ risk: s.grindRisk, y: s.y, steel: s.grindSteel, chip: await chipTxt() }); continue }
             if (s.air) { if (stompThis && Date.now() - ollieT > 220) await setDown(true); await setPush(false); continue }
             await setDown(false); await setSteer(null)
             if (!armed) {
@@ -363,6 +367,23 @@ const brOf = (m) => m[2] / m[0]
 r.check('every steel dyes its own sparks LIVE — the hunt rode the polished lip (copings ' + huntCop + ') and the concrete lip (decks ' + huntDeck + '): coping pool mean ' + (mCop ? mCop.map((v) => v.toFixed(3)).join(',') : 'MISSING') + ' ≈ white-hot ±0.12, deck mean ' + (mDeck ? mDeck.map((v) => v.toFixed(3)).join(',') : 'MISSING') + ' ≈ cold steel-blue ±0.12, and the blueness orders strictly rail < coping < deck (' + [mRail, mCop, mDeck].map((m) => (m ? brOf(m).toFixed(2) : '–')).join(' < ') + ') with the deck inverting b>r — the per-steel hue renders end to end on the real page, closing slice-143\'s pipe-only caveat',
     huntCop >= 1 && huntDeck >= 1 && near144(mCop, EXP144.coping) && near144(mDeck, EXP144.deck) && !!mRail && near144(mRail, EXP144.rail) && brOf(mRail) < brOf(mCop) && brOf(mCop) < brOf(mDeck) && mDeck[2] > mDeck[0],
     `coping n=${signed.filter((p) => p.steel === 'coping').length} mean ${mCop ? mCop.map((v) => v.toFixed(3)).join(',') : 'none'} vs ${EXP144.coping.map((v) => v.toFixed(3)).join(',')}; deck n=${signed.filter((p) => p.steel === 'deck').length} mean ${mDeck ? mDeck.map((v) => v.toFixed(3)).join(',') : 'none'} vs ${EXP144.deck.map((v) => v.toFixed(3)).join(',')}; latches coping ${huntCop}/deck ${huntDeck}`)
+
+// 4e — the drop pays on the page too (#slice 145): every grinding sample's
+// grindRisk must equal the floor arithmetic over the height IT REPORTS
+// (wire-vs-wire read = commit, ±1 cm rounding), and the hunt's signed probes —
+// which since this slice carry the live premium AND the gold chip's text from
+// the SAME page-side call — must catch the concrete lip paying above base
+// (ledge crown 1.85 m is over the 1.2 floor → risk ≥20) with the chip wearing
+// the matching `RISK ×N.N` pill. Off-rail silence lives in grindcheck T4
+// (stateOf can't distinguish a stall from off-steel — y there is the lip's own
+// height, and the premium is owed).
+const riskOfY145 = (y) => Math.round(Math.max(0, Math.min(1, (y - 1.2) / 3)) * 100)
+const riskBad145 = [...atSteel, ...drSteel].filter((s) => Math.abs(s.grindRisk - riskOfY145(s.y)) > 1).length
+const premiumProbes = signed.filter((p) => p.risk >= 20)
+const pillProbes = premiumProbes.filter((p) => p.chip === `RISK \u00d7${(1 + p.risk / 100).toFixed(1)}`)
+r.check('the drop pays live — every grinding sample\'s grindRisk equals round(clamp((y\u22121.2)/3)\u00b7100) over its OWN reported height (±1, the wire reports cm) (bad ' + riskBad145 + ' of ' + (atSteel.length + drSteel.length) + '), and the hunt caught the premium ATOMICALLY: ' + premiumProbes.length + ' signed probes rode steel above the floor (risk \u226520), ' + pillProbes.length + ' of them with the gold chip wearing the matching RISK pill — hue, steel, percent and HUD read in one page-side call, so the drop, the money and the chip cannot disagree by race',
+    riskBad145 === 0 && premiumProbes.length >= 1 && pillProbes.length === premiumProbes.length,
+    `grinding samples ${atSteel.length + drSteel.length} bad ${riskBad145}; premium probes ${premiumProbes.length}/${signed.length} [${premiumProbes.map((p) => `${p.steel}:${p.risk}:${p.chip}`).join('|')}], pills ${pillProbes.length}`)
 
 // 5 — clean session end to end.
 r.check('zero page errors across boot / attract / start / rail drive / release',

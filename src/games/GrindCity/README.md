@@ -8583,3 +8583,61 @@ pipe-near — deckedge and roof stay attract-only steels for the live leg (the
 deck at 3.2 m is out of a QA driver's climbing range); and probe cadence is
 wall-clock (20 ms polls), so a 0.5 s ride window is the honest floor for a
 signed reading.
+
+## High lips pay for the drop — the spark meter reads the ground (#3941 slice 145)
+
+Slice 143's honest gaps named it: the roof and its ground-floor cousins shared one
+economy. Since trickle was first cut, every spark paid the same six whether the rider
+balanced the deckedge 3.9 m above the plaza or a pipe coping 6 cm over flat ground —
+the height was only ever visual. But a bail off the deckedge is not a bail off the
+plaza: the drop is the danger, and the danger is the part worth paying for.
+
+1. **The table** (`sim.js`) — `LIP_PAY_FLOOR 1.2` m (lips a rolling ollie mounts
+   are plaza traffic), `LIP_PAY_K 3.0` m per +100 %, `LIP_PAY_MAX 1.0` (capped at
+   double — the drop sweetens, never snowballs), and `lipPay(y)` exported so the
+   harness pins the ladder the sim spends: plaza/stair/dropin-foot/pipe 1.000,
+   ledge 1.217, roof 1.667, deckedge 1.900.
+2. **The spend** — every spark (grind AND stall) multiplies its base by the board's
+   OWN height at the tick the spark flies: `round((12|6)·lipPay(s.y))` on the rail,
+   `round(8·lipPay(s.y))` in the stall. Read where the rider IS, not bolted to the
+   rail table: the drop-in pays its top and not its foot; a rail that ends at ground
+   level ends its premium with it. The byte rides it (`spark:<pct>`, slice-141
+   doctrine) and stateOf grows one additive field `grindRisk` (percent, read =
+   commit). RUN_V stays 12 — economy, no state shape (slice-142 precedent).
+3. **The cabinet** — the spark's voice thickens with the byte (duration 0.05+0.03·rp,
+   gain 0.07+0.06·rp — rp 0 is the slice-143 voice byte-exact); the spark pool's pw
+   hoists `(1.3+4·jr)·(1+0.5·rk145)` (rk145 from `vst.grindRisk`, clamped — every
+   slice-137/142/143 emit law rides through pw untouched); the idle gold chip wears
+   `RISK ×N.N` while the grind pays above base and clears its own write when it ends.
+   Plaza steel never wears the pill — the pill IS the premium.
+
+Harness: `npm run grindcheck` +4 laws (T1 source&site — one table, two spend sites,
+two byte sites, one wire field, the flat-era literals gone, the vt/toll line
+untouched; T2 the ladder by value — floors exact, monotone 0→6 m, cap exactly 2,
+the two named lips 0.233 apart; T3 driven witness — forced straight grinds bank
+6/7/10/11 per spark plaza→ledge→roof→deckedge, grabbed 12/20/23, stalls 8→15;
+T4 read = commit — grindRisk equals the reported-percent money to the point on every
+rail, spark bytes speak their rail's number, off-steel the field is silent);
+4 mutants caught (lipflat, lipinvert, lipfloorless, railsparkflat re-anchored to
+the pw line that now carries the premium). Live leg `grindstomp` grew 4e: every
+grinding sample's grindRisk matches the floor arithmetic over its own reported y
+(±1, the wire carries cm), the hunt's concrete-lip ride shows risk 22 live, and the
+gold chip wears the matching pill on the page.
+
+**The banked line pays nothing — and that's the proof.** Every searched pin
+re-grounded since slice 31 stands byte-exact (32560/t2913 unmoved, witness
+19530/t1035 unmoved, five seeds): the winning line rides plaza rails and pipe
+coping — all under the floor — so the premium taxes nobody the search already
+loves. It is daredevil money: the park pays extra only for lines the honest win
+never needed. If a future search starts routing the roof, its bank will grow and
+the pins will re-ground with the bill — the ladder is priced, not aimed.
+
+**Honest gaps left.** The premium is economy only: the 3.9 m lip still balances to
+the same flat bail window as the plaza rail (drift is seeded ±0.25 everywhere) —
+risk-priced tolls came in slice 142, risk-priced BAILS (a high lip that washes out
+sooner) remain unopened, and until they land the premium prices a danger that is
+visual, not mechanical. The searched line still never rides a premium lip (above),
+so the live leg can prove the floor and the ledge crown only — deckedge 91 and roof
+67 stay Node-proven until a QA driver learns to climb. And the drop-in's descent
+pays its own live ladder (top ≈1.85, foot base) — continuous, per-tick, and
+unmirrored in any single pinned constant except the table it reads from.

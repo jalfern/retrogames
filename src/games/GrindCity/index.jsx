@@ -3481,7 +3481,14 @@ const GrindCityGame = () => {
                     // probe names nothing, and the live leg can prove the name can't lie empty
                     // ON a rail nor speak OFF one.
                     const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : ''
-                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust) }
+                    // #3941 slice 145 — the probe also carries the LIVE PREMIUM and the
+                    // chip that wears it: the wire percent (stateOf.grindRisk, the very
+                    // field the money reads from) and the gold chip's DOM text, read in
+                    // this SAME page-side call — the live leg can pair drop, money and
+                    // HUD atomically, no cross-call race across a latch.
+                    const vsP = stateOf(sim)
+                    const chipEl = document.querySelector('[data-q="speed-chip"]')
+                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust), risk: vsP.grindRisk, chip: chipEl ? chipEl.textContent : '' }
                 },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's
