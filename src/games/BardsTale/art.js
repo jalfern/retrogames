@@ -71,6 +71,17 @@ export function drawDungeon(ctx, st, t) {
     // stair-stepping and the face between two corners reads as one slab.
     const N = 128
     const colW = VW / N
+    // #5263 pass-2 stores: mortar joints are drawn after every column, because
+    // columns overlap by 1px and per-block boundary jitter (±1px) makes a
+    // later band overwrite an earlier column's joint pixel — in one pass the
+    // courses chop into dashes. colW is constant (VW/N = 2), so w is 3.
+    const colMason = new Uint8Array(N)
+    const colX = new Int32Array(N)
+    const colTop = new Int32Array(N)
+    const colStep = new Float32Array(N)
+    const colCourses = new Int32Array(N)
+    const colMort = new Array(N)
+    const capH = 2
     const range = 8
     const rayOX = st.x + 0.5, rayOY = st.y + 0.5
     for (let s = 0; s < N; s++) {
@@ -96,22 +107,30 @@ export function drawDungeon(ctx, st, t) {
         const u = wallC - Math.floor(wallC)
         const lineH = Math.min(VH * 2, Math.floor(VH / dist))
         const top = horizon - lineH / 2 + bob
-        const grain = 0.86 + grainHash(mapX, mapY, side) * 0.28
+        // grazing test: on a wall seen edge-on the cells are a few px wide,
+        // so per-block vertical breaks degrade into hatching (the original drew
+        // such faces flat — the silhouette already shows every corner)
+        const facing = side === 0 ? Math.abs(dirX) : Math.abs(dirY)
+        // #5263: at a grazing angle each screen column is its own block, so the
+        // full per-block grain stripe-reads as corduroy beside the smooth runs.
+        // Calm the jitter there (the courses below carry the texture instead);
+        // square faces keep the full amplitude.
+        const grainAmp = facing > 0.5 ? 0.28 : 0.10
+        const grain = 1 - grainAmp / 2 + grainHash(mapX, mapY, side) * grainAmp
         const lit = Math.max(0.35, 1 - dist / range) * grain
         const base = side === 1 ? pal.wall : pal.wallLit
         const x = Math.floor(s * colW)
         const w = Math.ceil(colW) + 1
         const hI = Math.max(1, Math.round(lineH))
-        // grazing test: on a wall seen edge-on the cells are a few px wide,
-        // so per-block vertical breaks degrade into hatching (the original drew
-        // such faces flat — the silhouette already shows every corner)
-        const facing = side === 0 ? Math.abs(dirX) : Math.abs(dirY)
         // brick joints only where a block is big on screen: square to the view
         // and close — beyond that the cells alias into hatching, and the original
         // drew far faces as flat color anyway (#4279 guard unchanged)
         const brickWear = facing > 0.5 && dist < 5
-        const courses = 3 + Math.floor(grainHash(mapX, mapY, side + 10) * 2)
-        const capH = 2
+        // #5263: course count scales with the on-screen wall height so a brick
+        // stays brick-sized at every range. The old fixed 3-4 courses made a
+        // near wall (lineH clamps at VH*2) one or two giant smooth bands —
+        // the flat-fill read that dominated the corridor frame.
+        const courses = Math.max(3, Math.round((hI - capH - 3) / (26 + grainHash(mapX, mapY, side + 10) * 10)))
         const courseStep = (hI - capH - 3) / (courses + 1)
         if (courseStep >= 3) {
             // coursed masonry (#4695): the column wears mortar-dark and flat brick
@@ -121,7 +140,10 @@ export function drawDungeon(ctx, st, t) {
             // smooth plane.
             ctx.fillStyle = shade(base, lit * 0.5)
             ctx.fillRect(x, top, w, hI)
-            const blockBias = (grainHash(mapX, mapY, side) - 0.5) * 0.10
+            // #5263: on grazing faces the per-block bias and per-brick jitter
+            // stripe-read between neighbouring blocks; wear them down there too
+            const wear = facing > 0.5 ? 1 : 0.4
+            const blockBias = (grainHash(mapX, mapY, side) - 0.5) * 0.10 * wear
             for (let c = 0; c <= courses; c++) {
                 const y0 = top + capH + Math.round(c * courseStep)
                 const y1 = top + capH + Math.round((c + 1) * courseStep)
@@ -129,16 +151,19 @@ export function drawDungeon(ctx, st, t) {
                 // torch light rises across the courses — lower bricks catch more;
                 // a deterministic ±5% jitter keeps neighbouring bricks distinct
                 const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 + blockBias
-                    + (grainHash(mapX, mapY + 7 * c, side + 13) - 0.5) * 0.10)
+                    + (grainHash(mapX, mapY + 7 * c, side + 13) - 0.5) * 0.10 * wear)
                 ctx.fillStyle = shade(base, tint)
                 ctx.fillRect(x, y0, w, bh)
-                // staggered per-brick mortar joint — near square faces only
-                if (brickWear && (mapX + mapY + side + c) % 2 === 0) {
-                    const vx = x + Math.floor((grainHash(mapX + c, mapY, side) * 0.8 + 0.1) * w)
-                    ctx.fillStyle = shade(base, lit * 0.5)
-                    ctx.fillRect(vx, y0, 1, bh)
-                }
             }
+            // #5263: the per-course vertical stagger joint is gone — at colW=2
+            // a 1px vertical in a 3px column stacks into corduroy stripes on
+            // square faces; the pass-2 horizontal joints carry the masonry.
+            colMason[s] = 1
+            colX[s] = x
+            colTop[s] = top
+            colStep[s] = courseStep
+            colCourses[s] = courses
+            colMort[s] = shade(base, lit * 0.5)
         } else {
             // far face: flat colour at the block's own grain, like the original
             ctx.fillStyle = shade(base, lit)
@@ -156,6 +181,27 @@ export function drawDungeon(ctx, st, t) {
         if (brickWear && (u < 0.08 || u > 0.92)) {
             ctx.fillStyle = shade(pal.wall, lit * 0.62)
             ctx.fillRect(x, top + 2, 1, lineH - 5)
+        }
+    }
+
+    // #5263 pass 2: mortar course joints over every masonry column, drawn last
+    // so no neighbouring column's band can chop them. The ±1px per-block jitter
+    // in each column's own top/step reads as hand-laid courses converging on
+    // the horizon; square faces keep them level.
+    for (let s = 0; s < N; s++) {
+        if (!colMason[s]) continue
+        ctx.fillStyle = colMort[s]
+        const top = colTop[s], step = colStep[s], courses = colCourses[s]
+        for (let c = 1; c <= courses; c++) {
+            const row = top + capH + Math.round(c * step) - 1
+            // smear this column's joint over the neighbour's row too: the two
+            // rows zigzag by ±1-2px, and a single-row rect leaves the other
+            // row's gap pixel bare — that is what chopped courses into dashes
+            let r0 = row, r1 = row
+            if (s + 1 < N && colMason[s + 1] && colCourses[s + 1] >= c) {
+                r1 = colTop[s + 1] + capH + Math.round(c * colStep[s + 1]) - 1
+            }
+            ctx.fillRect(colX[s], Math.min(r0, r1), 3, Math.abs(r0 - r1) + 1)
         }
     }
 
