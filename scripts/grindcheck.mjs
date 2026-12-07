@@ -15754,6 +15754,89 @@ const WORDS62 = {
         })())
 }
 
+// ── #3941 slice 144 — EVERY STEEL DYES ITS OWN SPARKS, LIVE: the probe signs
+// its reading, the hunt rides the polished and the concrete lip, and the live
+// mean orders rail < coping < deck. Presentation by construction: sim.js is
+// untouched (RUN_V stays 12); the cabinet gains only a read of the byte physics
+// already named. THREE is the REAL module (the pose-stub Proxy can't decode). ──
+{
+    const cabRaw144 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const stomRaw144 = readFileSync(new URL('./grindstomp.mjs', import.meta.url), 'utf8')
+    const artRaw144 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    let cabSrc144 = cabRaw144, artSrc144 = artRaw144
+    if (MUT === 'probeblind') cabSrc144 = cabSrc144.replace("const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : ''", "const probeSteel = ''")
+    if (MUT === 'probewire') cabSrc144 = cabSrc144.replace("const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : ''", "const probeSteel = sim.grind ? steelOf(RAILS[0]) : ''")
+    if (MUT === 'copingamber') artSrc144 = artSrc144.replace('coping: 0xfff2d2,', 'coping: 0xffc850,')
+    const AA144 = artSrc144 === artRaw144
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(artSrc144
+            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
+            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+
+    // N1 — source & site: the signature is ONE read of the SAME exported steelOf
+    // the physics spends at the bite, beside the pools it labels; the live leg
+    // carries the two named hunt phases and the per-steel reading.
+    ok('#3941 slice 144 source and site — the spark probe SIGNS ITS OWN STEEL: `const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : \'\'` — the same all-lookups-the-slice-142-wire-wears expression the grind block threads to the spark site, read in the SAME page-side call as the hue means, returned as `steel: probeSteel` beside sparks and dust (count===1 each). Off a rail the guard holds the name empty — the probe cannot speak a steel it is not riding. cab stays hex-free and sim stays color-free (RUN_V 12). And the live leg grindstomp carries THE STEEL HUNT: named phases hunting the pipe coping (rd.id === \'pipe-near\') and the spot\'s concrete lip, signed probes taken AFTER >0.5 s of ride, and check 4d grouping by the probe\'s own name (steel === \'coping\'/\'deck\') with a strict blueness order rail < coping < deck',
+        (cabSrc144.match(/const probeSteel = sim\.grind && RAILS\[sim\.grind\.ri\] \? steelOf\(RAILS\[sim\.grind\.ri\]\) : ''/g) || []).length === 1
+        && (cabSrc144.match(/steel: probeSteel/g) || []).length === 1
+        && !/0xffc850|0xfff2d2|0xaec0e0|0xa8b4c4/.test(cabSrc144)
+        && !/STEEL_SPARK|steelSpark|STEEL_DUST|probeSteel/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && RUN_V === 12
+        && /rd\.id === 'pipe-near'/.test(stomRaw144)
+        && /steel === 'coping'/.test(stomRaw144) && /steel === 'deck'/.test(stomRaw144)
+        && /huntCop/.test(stomRaw144) && /huntDeck/.test(stomRaw144))
+
+    // N2 — the live-slot mean, driven through the REAL emit: the same average
+    // grindstomp reads must MOVE to each steel's table hue under birth-only
+    // painting, against a pool whose dead slots still hold the base amber.
+    ok('#3941 slice 144 the mean moves with the steel — on the real THREE module, grindstomp\'s avg-over-live-slots reads NOTHING on a fresh pool (all slots dead — the reading cannot see idle paint), reads the base amber at first birth, then 40 births at STEEL_SPARK.coping: the LIVE mean lands at coping decoded to linear ±0.06 (1.000, 0.879, 0.677 — flare j averages 1.0 across 120 births) while the still-amber base sits UNcounted in dead slots; 40 births at STEEL_SPARK.deck land the mean at (0.403, 0.502, 0.737) ±0.06 with b>r (cold); grit through the dust pool lands cold (b>r) while its own base is warm (r>b). Blueness b/r of the three live means orders strictly rail < coping < deck — the table\'s separation survives the whole emit→attribute→mean path the page rides',
+        (() => {
+            const scene = { add() {} }
+            const p = AA144.buildParticles(scene, 1)
+            const avgLive = (pool) => {
+                let n = 0, r = 0, g = 0, b = 0
+                const a = pool.cols.array
+                for (let i = 0; i < pool.pool.length; i++) if (pool.pool[i].life > 0) { n++; r += a[i * 3]; g += a[i * 3 + 1]; b += a[i * 3 + 2] }
+                return n ? [r / n, g / n, b / n] : null
+            }
+            const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
+            const near = (m, e, tol) => !!m && Math.abs(m[0] - e[0]) <= tol && Math.abs(m[1] - e[1]) <= tol && Math.abs(m[2] - e[2]) <= tol
+            const mBase = avgLive(p.sparks)   // fresh pool: nothing alive → null
+            AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1)
+            const mAmber = avgLive(p.sparks)
+            for (let k = 0; k < 40; k++) AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1, AA144.STEEL_SPARK.coping)
+            const mC = avgLive(p.sparks)
+            for (let k = 0; k < 40; k++) AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1, AA144.STEEL_SPARK.deck)
+            const mD = avgLive(p.sparks)
+            for (let k = 0; k < 40; k++) AA144.emit(p.dust, 0, 0, 0, 0, 0, 1, AA144.STEEL_DUST.deck)
+            const mG = avgLive(p.dust)
+            const A = [lin(0xffc850), lin(0xc8), lin(0x50)]
+            const C = [lin(0xff), lin(0xf2), lin(0xd2)]
+            const D = [lin(0xae), lin(0xc0), lin(0xe0)]
+            return mBase === null && near(mAmber, A, 0.25)
+                && near(mC, C, 0.06) && near(mD, D, 0.06)
+                && mD[2] > mD[0]
+                && mG[2] > mG[0] && p.dust.base.r > p.dust.base.b
+                && mAmber[2] / mAmber[0] < mC[2] / mC[0] && mC[2] / mC[0] < mD[2] / mD[0]
+                && mC[1] / mC[0] > mAmber[1] / mAmber[0]   // coping whiter than the pipe, live
+            void E
+        })())
+
+    // N3 — the hunt runs on ground truth: the two approaches the driver takes
+    // are inside the latch law the sim writes, and each names its steel through
+    // the same census export the toll spends.
+    ok('#3941 slice 144 the hunt geometry is law — pipe-near sits 0.06 m over FLAT east plaza (parkHeight at the lane, ax+0.4, and along the line, all read 0), its crown ≤ 0.42 (GRIND_DY) so a rolling ollie enters the vertical window and the hunt\'s lane at 0.4 m sits inside GRIND_LL=0.6 — a southbound fakie along the lane bites along ≥ 1.6 on every hop. The spot\'s lip: ledge crown above the deck it caps is LEDGE-reach arithmetic — ay − LEDGE_Y = 0.65: ABOVE plain GRIND_DY (0.42) so it is exactly the lip flag (true on the rail) and its +0.30 (LIP_DOWN) that carry the catch, 0.65 ≤ 0.72. And the census signs the hunt: steelOf(pipe-near) coping, steelOf(ledge) deck — the very byte the toll prices and the wire rides',
+        (() => {
+            const PN = RAILS.find((r) => r.id === 'pipe-near')
+            const LG = RAILS.find((r) => r.id === 'ledge')
+            const flatEast = parkHeight(PN.ax + 0.4, -6) === 0 && parkHeight(PN.ax + 0.4, 5) === 0
+            return PN.ay - 0 <= 0.42 && flatEast
+                && LG.lip === true && LG.deck === true
+                && Math.abs((LG.ay - LEDGE_Y) - 0.65) < 1e-9 && LG.ay - LEDGE_Y > 0.42 && LG.ay - LEDGE_Y <= 0.42 + 0.30
+                && steelOf(PN) === 'coping' && steelOf(LG) === 'deck'
+        })())
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
