@@ -467,12 +467,38 @@ const ExcitebikeGame = () => {
             const dirtGrad = ctx.createLinearGradient(0, H * 0.55, 0, H)
             dirtGrad.addColorStop(0, PAL.dirt)
             dirtGrad.addColorStop(1, '#7a4a1a')
+            // depth hash: deterministic per world x (and per 8px cell for the
+            // pebbles) so every grain, stratum wave and pebble is pinned to the
+            // ground and never swims — the #4350 law, one function
+            const dh = (v, s) => { const h = Math.sin(v * 12.9898 + s * 78.233) * 43758.5453; return h - Math.floor(h) }
             for (let sx = 0; sx < W; sx += 2) {
                 const wx = ((camX + sx) % LAP + LAP) % LAP
                 const gy = g2s(groundY(tr.ground, wx))
                 ctx.fillStyle = dirtGrad
                 ctx.fillRect(sx, gy, 2, H - gy)
-                // static sparse speckle, seeded by world x so it does not swim
+                // subsurface stratum: a wavy darker band under the lip with its
+                // own grain and the odd embedded pebble — the field reads as
+                // depth and geology, not one flat wash (ART.md #3)
+                const strY = gy + 32 + Math.sin(wx * 0.011) * 4 + Math.sin(wx * 0.0031 + 1) * 3
+                if (strY < H - 6) {
+                    ctx.fillStyle = 'rgba(96,52,16,0.42)'
+                    ctx.fillRect(sx, strY, 2, 16)
+                    ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                    ctx.fillRect(sx, strY, 2, 1)
+                    if (dh(wx, 3) < 0.3) { ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(sx, strY + 4 + (wx % 4), 2, 1) }
+                    const cell = Math.floor(wx / 8)
+                    if (dh(cell, 7) < 0.16 && (wx % 8) < 4) {
+                        ctx.fillStyle = '#8a6a40'; ctx.fillRect(sx, strY + 7, 4, 3)
+                        ctx.fillStyle = 'rgba(255,240,200,0.30)'; ctx.fillRect(sx, strY + 7, 2, 1)
+                    }
+                }
+                // shadow line under the lip: the surface has thickness
+                ctx.fillStyle = 'rgba(0,0,0,0.20)'
+                ctx.fillRect(sx, gy + 3, 2, 3)
+                // grain with depth: a sparse mid-band speckle, a rare light
+                // glint where the sun catches a clod, plus the old near-lip row
+                if (dh(wx, 1) < 0.22) { ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(sx, gy + 12 + (wx % 6), 2, 2) }
+                if (dh(wx, 5) < 0.06) { ctx.fillStyle = 'rgba(255,230,180,0.10)'; ctx.fillRect(sx, gy + 20 + (wx % 9), 2, 1) }
                 if ((Math.floor(wx / 5) % 7) < 2) {
                     ctx.fillStyle = 'rgba(0,0,0,0.16)'
                     ctx.fillRect(sx, gy + 9 + (wx % 3), 2, 2)
