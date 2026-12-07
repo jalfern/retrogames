@@ -234,6 +234,9 @@ export const MANUAL_CHECKS = [
   // server); advisory from the lane: npm run furlongcheck.
   "scripts/furlongcheck.mjs",
   "scripts/gardencheck.mjs",
+  // #5417: GOSSAMER — browser-driven demo gate (Chrome via CDP over file://,
+  // no dev server); advisory from the lane: npm run gossamercheck.
+  "scripts/gossamercheck.mjs",
   "scripts/gravelcheck.mjs",
   // #2147: STRIDELINE — browser-driven like the other demo gates (needs the
   // dev server); advisory from the lane: npm run horsecheck.
