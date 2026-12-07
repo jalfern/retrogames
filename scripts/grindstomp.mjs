@@ -35,10 +35,6 @@ const state = () => page.evaluate(() => window.__grindTest.state())
 // #slice 144 — the probe now SIGNS its reading with the steel (one page-side
 // call reads hue + steel from the same sim object — no cross-call race).
 const spProbe = () => page.evaluate(() => window.__grindTest.sparkProbe())
-// #3941 slice 145 — the gold chip's live text (the RISK pill's home) + samples
-// pairing the wire's percent with what the chip wears.
-const chipTxt = () => page.evaluate(() => { const el = document.querySelector('[data-q="speed-chip"]'); return el ? el.textContent : '' })
-const pills = []
 
 // helper: pair grind exits with their entries from a sampled trace. Entry is
 // the last pre-grind airborne speed (air holds speed constant), exit the first
@@ -136,7 +132,7 @@ for (const dir of [1, -1]) {
         while (Date.now() < tEnd && Date.now() - tPlay < 70000) {
             const s = await poll()
             if (!s || s.screen !== 'play') break
-            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; if (drHue.length < 12) { const p = await spProbe(); if (p.sparks.n > 0) drHue.push(p) } if (s.grindRisk > 0 && pills.length < 8) pills.push({ risk: s.grindRisk, y: s.y, steel: s.grindSteel, chip: await chipTxt() }); continue }
+            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; if (drHue.length < 12) { const p = await spProbe(); if (p.sparks.n > 0) drHue.push(p) } continue }
             if (s.air) { if (stompThis && Date.now() - ollieT > 220) await setDown(true); await setPush(false); continue }
             await setDown(false); await setSteer(null)
             if (!armed) {
@@ -380,8 +376,8 @@ r.check('every steel dyes its own sparks LIVE — the hunt rode the polished lip
 const riskOfY145 = (y) => Math.round(Math.max(0, Math.min(1, (y - 1.2) / 3)) * 100)
 const riskBad145 = [...atSteel, ...drSteel].filter((s) => Math.abs(s.grindRisk - riskOfY145(s.y)) > 1).length
 const premiumProbes = signed.filter((p) => p.risk >= 20)
-const pillProbes = premiumProbes.filter((p) => p.chip === `RISK \u00d7${(1 + p.risk / 100).toFixed(1)}`)
-r.check('the drop pays live — every grinding sample\'s grindRisk equals round(clamp((y\u22121.2)/3)\u00b7100) over its OWN reported height (±1, the wire reports cm) (bad ' + riskBad145 + ' of ' + (atSteel.length + drSteel.length) + '), and the hunt caught the premium ATOMICALLY: ' + premiumProbes.length + ' signed probes rode steel above the floor (risk \u226520), ' + pillProbes.length + ' of them with the gold chip wearing the matching RISK pill — hue, steel, percent and HUD read in one page-side call, so the drop, the money and the chip cannot disagree by race',
+const pillProbes = premiumProbes.filter((p) => p.chip.includes(`RISK \u00d7${(1 + p.risk / 100).toFixed(1)}`))
+r.check('the drop pays live — every grinding sample\'s grindRisk equals round(clamp((y\u22121.2)/3)\u00b7100) over its OWN reported height (±1, the wire reports cm) (bad ' + riskBad145 + ' of ' + (atSteel.length + drSteel.length) + '), and the hunt caught the premium ATOMICALLY: ' + premiumProbes.length + ' signed probes rode steel above the floor (risk \u226520), ' + pillProbes.length + ' of them with the PTS line wearing the matching RISK pill — hue, steel, percent and HUD read in one page-side call, so the drop, the money and the chip cannot disagree by race',
     riskBad145 === 0 && premiumProbes.length >= 1 && pillProbes.length === premiumProbes.length,
     `grinding samples ${atSteel.length + drSteel.length} bad ${riskBad145}; premium probes ${premiumProbes.length}/${signed.length} [${premiumProbes.map((p) => `${p.steel}:${p.risk}:${p.chip}`).join('|')}], pills ${pillProbes.length}`)
 

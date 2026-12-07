@@ -15915,7 +15915,7 @@ const WORDS62 = {
         && (cabSrc145.match(/const rk145 = Math\.max\(0, Math\.min\(100, vst\.grindRisk \|\| 0\)\) \/ 100/g) || []).length === 1
         && (cabSrc145.match(/const pw = \(1\.3 \+ 4 \* jr\) \* \(1 \+ 0\.5 \* rk145\)/g) || []).length === 1
         && /e\.startsWith\('spark'\)/.test(cabSrc145) && /0\.05 \+ 0\.03 \* rp/.test(cabSrc145) && /0\.07 \+ 0\.06 \* rp/.test(cabSrc145)
-        && /RISK \\u00d7/.test(cabSrc145) && /riskPillOn/.test(cabSrc145)
+        && /RISK \\u00d7/.test(cabSrc145) && /st\.grindRisk > 0 \? ` RISK \\u00d7/.test(cabSrc145)   // the PTS line names the multiplier while it pays (the gold chip is replay-only — the live leg found and proved that write path dead in play)
         && /risk: vsP\.grindRisk/.test(cabSrc145) && /chip: chipEl \? chipEl\.textContent : ''/.test(cabSrc145)   // the spark probe now reads wire+HUD atomically (slice 144's signature, one channel wider)
         && RUN_V === 12
         && /s\.grind\.vt = Math\.max\(1\.6, s\.grind\.vt \+ \(-\(\(r\.by - r\.ay\) \/ L\)\) \* G \* 0\.55 \* dt\)/.test(simSrc145))

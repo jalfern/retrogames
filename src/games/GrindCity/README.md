@@ -8607,9 +8607,13 @@ plaza: the drop is the danger, and the danger is the part worth paying for.
 3. **The cabinet** — the spark's voice thickens with the byte (duration 0.05+0.03·rp,
    gain 0.07+0.06·rp — rp 0 is the slice-143 voice byte-exact); the spark pool's pw
    hoists `(1.3+4·jr)·(1+0.5·rk145)` (rk145 from `vst.grindRisk`, clamped — every
-   slice-137/142/143 emit law rides through pw untouched); the idle gold chip wears
-   `RISK ×N.N` while the grind pays above base and clears its own write when it ends.
-   Plaza steel never wears the pill — the pill IS the premium.
+   slice-137/142/143 emit law rides through pw untouched); the PTS line carries
+    the premium while it pays — `438 PTS RISK ×1.9` on the deckedge, bare `N PTS` byte-exact
+    on plaza steel (the pill IS the premium). First draft wrote it to the gold speed
+    chip; the live leg proved that chip mounts on the REPLAY screen only — the write
+    path was dead in play (the slice-136 rung flash writes the same element behind a
+    play-gate and deserves a QA look for the same reason).
+    Plaza steel never wears the pill — the pill IS the premium.
 
 Harness: `npm run grindcheck` +4 laws (T1 source&site — one table, two spend sites,
 two byte sites, one wire field, the flat-era literals gone, the vt/toll line
@@ -8621,8 +8625,9 @@ rail, spark bytes speak their rail's number, off-steel the field is silent);
 4 mutants caught (lipflat, lipinvert, lipfloorless, railsparkflat re-anchored to
 the pw line that now carries the premium). Live leg `grindstomp` grew 4e: every
 grinding sample's grindRisk matches the floor arithmetic over its own reported y
-(±1, the wire carries cm), the hunt's concrete-lip ride shows risk 22 live, and the
-gold chip wears the matching pill on the page.
+(±1, the wire carries cm), and the hunt's signed probes carry the premium AND the
+ PTS-line text from the SAME page-side call — the concrete-lip ride is caught paying
+ risk 22 with `RISK ×1.2` on the chip, atomically.
 
 **The banked line pays nothing — and that's the proof.** Every searched pin
 re-grounded since slice 31 stands byte-exact (32560/t2913 unmoved, witness

@@ -1468,7 +1468,6 @@ const GrindCityGame = () => {
         // rung actually granted. Rides the same paid event as the shout suffix.
         let rungFlashT = 0
         let rungFlashTxt = ''
-        let riskPillOn = false   // #3941 slice 145 — does the speed chip currently wear the RISK pill? (so we clear only our own write)
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
@@ -3113,7 +3112,13 @@ const GrindCityGame = () => {
             // HUD (imperative — no React state churn at 60 Hz)
             if (hud.score.current) hud.score.current.textContent = st.score
             if (hud.time.current) hud.time.current.textContent = st.mode === 'run' ? fmt(st.timeLeft) : '∞'
-            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS` : ''
+            // #3941 slice 145 — RISK on the PTS line: while a grind pays above base,
+            // the money chip names the multiplier it's paying in (read = commit —
+            // st.grindRisk IS the percent per spark). Plaza steel stays bare `N PTS`
+            // byte-exact; the pill IS the premium. (The replay-only gold chip cannot
+            // carry it: hud.speed's element mounts on the replay screen alone — the
+            // first live leg proved the write path dead in play, honest re-home.)
+            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             if (hud.msg.current) hud.msg.current.textContent = st.tick && sim.msgT > 0 ? sim.msg : ''
             if (hud.flash.current) {
@@ -3129,18 +3134,6 @@ const GrindCityGame = () => {
                 if (rungFlashT > 0) {
                     rungFlashT -= pdt84
                     hud.speed.current.textContent = rungFlashT > 0 ? rungFlashTxt : ''
-                }
-                // #3941 slice 145 — RISK PILL: while the grind pays above base, the idle
-                // gold chip wears the live multiplier the sim actually spends (read = commit
-                // — st.grindRisk IS the percent per spark). Plaza steel shows nothing: the
-                // pill is the premium, not a label. The rung flash outranks it (a pop off
-                // the rail hands the chip back to SPEED the instant it fires).
-                else if (st.grindRisk > 0) {
-                    hud.speed.current.textContent = `RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}`
-                    riskPillOn = true
-                } else if (riskPillOn) {
-                    hud.speed.current.textContent = ''
-                    riskPillOn = false
                 }
             }
             // manual live tell (#3233 tail): name + honest growing value.
@@ -3487,7 +3480,7 @@ const GrindCityGame = () => {
                     // this SAME page-side call — the live leg can pair drop, money and
                     // HUD atomically, no cross-call race across a latch.
                     const vsP = stateOf(sim)
-                    const chipEl = document.querySelector('[data-q="speed-chip"]')
+                    const chipEl = document.querySelector('[data-q="pts"]')
                     return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust), risk: vsP.grindRisk, chip: chipEl ? chipEl.textContent : '' }
                 },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
@@ -3966,7 +3959,7 @@ const GrindCityGame = () => {
                         <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)]" />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
-                        <div ref={hud.combo} className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
+                        <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
                         <div ref={hud.flash} className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div ref={hud.manual} className="absolute bottom-36 left-1/2 whitespace-nowrap text-2xl font-black italic tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3941 slice 3 — switch stance chip: the single tell,
