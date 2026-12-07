@@ -475,13 +475,20 @@ const PacmanGame = () => {
             ctx.stroke()
             ctx.restore()
 
-            // Ghost house door
+            // Ghost house gate (#5415): the arcade draws ONE continuous pink
+            // band across the house opening, sitting on the house top line —
+            // not per-tile dashes floating inside the pen. Merge horizontal
+            // runs of door tiles into a single bar centered on the row's top
+            // edge, the same line the contour stroke runs along at the
+            // opening, 3px like the wall stroke so it replaces the blue there.
+            ctx.fillStyle = '#ffb8ff'
             for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    if (map[r][c] === 4) {
-                        ctx.fillStyle = '#ffb8ff'
-                        ctx.fillRect(c * S + 1, r * S + S * 0.4, S - 2, S * 0.2)
-                    }
+                let c = 0
+                while (c < COLS) {
+                    if (map[r][c] !== 4) { c++; continue }
+                    const c0 = c
+                    while (c < COLS && map[r][c] === 4) c++
+                    ctx.fillRect(c0 * S, r * S - 1.5, (c - c0) * S, 3)
                 }
             }
         }
