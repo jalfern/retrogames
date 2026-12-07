@@ -46,6 +46,8 @@ r.check('the twelfth rider rides: ?style=11 origins the rotation on RUNG — the
 // manualName is the SAME quantity the live chip prints, #3233's honest tell —
 // the chip DOM itself is not mounted in attract, so the leg reads the wire the
 // chip is built from: the rung demo is READABLE before it is banked).
+// #3941 slice 136 — the bank word now carries its payoff tail: the tick that
+// paid 2.2 m/s says MANUAL 720! +SPEED (the demo shows what it pays, #5018).
 const seen = new Set()
 const chipNames = new Set()
 let everManual = false
@@ -58,18 +60,18 @@ while (Date.now() < deadline) {
     }
     const c = await callout()
     if (c !== null) seen.add(c)
-    if (everManual && !s.manual && seen.has('MANUAL 720!') && seen.has('REVERT!')) break
+    if (everManual && !s.manual && seen.has('MANUAL 720! +SPEED') && seen.has('REVERT!')) break
     await page.waitForTimeout(50)
 }
-r.check('the rung rides the callout — the twelfth rider turns the ladder WHOLE, banks Manual720 and the callout speaks MANUAL 720! verbatim (chip vocabulary, space included), then Revert! at the far coping (#3941 slice 131)',
-    everManual && seen.has('MANUAL 720!') && seen.has('REVERT!'),
+r.check('the rung rides the callout — the twelfth rider turns the ladder WHOLE, banks Manual720 and the callout speaks MANUAL 720! +SPEED verbatim (chip vocabulary, space included, plus slice-136\'s honest payoff tail — the rung that spat the board out says so), then Revert! at the far coping (#3941 slice 131, tail #3941 slice 136)',
+    everManual && seen.has('MANUAL 720! +SPEED') && seen.has('REVERT!'),
     `manual=${everManual} seen=${[...seen].join('|') || 'nothing'}`)
-r.check('the shout is the rung it paid — the ride that says MANUAL 720! never asks for words it did not bank: no Spin 360!, no tier word (BIG/MEGA AIR!), no boardslide family on this loop (#3941 slice 131)',
-    seen.has('MANUAL 720!') && !seen.has('SPIN 360!') && !seen.has('BIG AIR!') && !seen.has('MEGA AIR!') && !seen.has('BOARDSLIDE!'),
+r.check('the shout is the rung it paid — the ride that says MANUAL 720! +SPEED never asks for words it did not bank: no Spin 360!, no tier word (BIG/MEGA AIR!), no boardslide family on this loop, and no bare +SPEED word standing without its rung (#3941 slice 131, tail discipline #3941 slice 136)',
+    seen.has('MANUAL 720! +SPEED') && !seen.has('MANUAL 720!') && !seen.has('+SPEED!') && !seen.has('SPEED!') && !seen.has('SPIN 360!') && !seen.has('BIG AIR!') && !seen.has('MEGA AIR!') && !seen.has('BOARDSLIDE!'),
     `seen=${[...seen].join('|') || 'nothing'}`)
-r.check('the name climbs while the board turns — the live manual identity stateOf publishes (the same rung readout the in-play chip prints, #3233) passes through the ladder rungs before the bank: MANUAL 180/360/540 seen mid-turn, the visible tell that the digits ARE the half-turns; the ceiling rung (720) lives one tick because read=commit releases AT the clamp, so its witness is the bank word MANUAL 720! itself (#3941 slice 131)',
-    chipNames.has('MANUAL 180') && chipNames.has('MANUAL 360') && chipNames.has('MANUAL 540') && seen.has('MANUAL 720!'),
-    `rungs=${[...chipNames].join('|') || 'nothing'} bank=${seen.has('MANUAL 720!')}`)
+r.check('the name climbs while the board turns — the live manual identity stateOf publishes (the same rung readout the in-play chip prints, #3233) passes through the ladder rungs before the bank: MANUAL 180/360/540 seen mid-turn, the visible tell that the digits ARE the half-turns; the ceiling rung (720) lives one tick because read=commit releases AT the clamp, so its witness is the bank word MANUAL 720! +SPEED itself (#3941 slice 131, tail #3941 slice 136)',
+    chipNames.has('MANUAL 180') && chipNames.has('MANUAL 360') && chipNames.has('MANUAL 540') && seen.has('MANUAL 720! +SPEED'),
+    `rungs=${[...chipNames].join('|') || 'nothing'} bank=${seen.has('MANUAL 720! +SPEED')}`)
 
 for (const e of errors) r.fail(`page error: ${e}`)
 r.exit(browser)

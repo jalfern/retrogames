@@ -1142,7 +1142,19 @@ export function step(s, input, dt = 1 / 60) {
             // #3941 slice 135 — RUNG PAYS IN SPEED: a completed rung kicks the
             // board forward on the catch (see RUNG_FLOW_* for the doctrine).
             // Plain manuals (n < 2) pay nothing extra; bails never reach here.
-            if (n >= 2) s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))
+            // #3941 slice 136 — the kick SPEAKS: `rungflow:<m/s>` rides the wire
+            // ONLY when speed was actually granted — applied is the delta AFTER
+            // the MAXV clamp, so a run already at the ceiling pays no bytes and
+            // the cabinet can never voice a speed the board never got (the same
+            // honesty the forfeit law holds for points). The value IS the gift:
+            // every voice and tell reads it, so the juice scales with whatever
+            // magnitude #5233 settles on without a re-cut.
+            if (n >= 2) {
+                const vPre = s.speed
+                s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))
+                const applied = s.speed - vPre
+                if (applied > 0) ev(s, `rungflow:${applied.toFixed(2)}`)
+            }
             s.manual = null
             s.chainClean = 0
         } else {

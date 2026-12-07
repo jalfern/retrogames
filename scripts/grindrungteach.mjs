@@ -65,9 +65,9 @@ while (Date.now() < deadline) {
     }
     if (rungSeen && s.manual && Math.abs(s.manualTarget || 0) >= 720 && hint !== 'rung') { capClosed = true; capAt = s.manualTarget }
     const c = await callout()
-    if (c === 'MANUAL 720!' && !banked) banked = true
+    if (c && /^MANUAL 720!/.test(c) && !banked) banked = true
     if (banked) {
-        if (c === 'MANUAL 720!') bankShout = c
+        if (c && /^MANUAL 720!/.test(c)) bankShout = c
         maskRung = maskRung || (s.coach && s.coach.demo ? s.coach.demo.seen.rung === 1 : false)
         if (hint === 'rung') demoHintAfterBank = false
     }
@@ -80,7 +80,7 @@ r.check('the plate teaches the climb — with no keys pressed the RUNG chip stan
     && capClosed,
     `rung=${rungSeen}@${rungTarget} text="${chipTxt}" cap=${capClosed}@${capAt}`)
 r.check('the bank signs the lesson — MANUAL 720! shouts, the visit mask carries rung (demoMark on the paid wire), the chip stays down for the rest of the loop, and the live store never hears the plate (coachFlags.started absent — the demo teaches the page, not the player)',
-    bankShout === 'MANUAL 720!' && maskRung && demoHintAfterBank
+    bankShout === 'MANUAL 720! +SPEED' && maskRung && demoHintAfterBank
     && (await st()).coach.flags.started !== 1,
     `shout=${bankShout || 'nothing'} mask.rung=${maskRung ? 1 : 0} quiet=${demoHintAfterBank}`)
 r.check('the ask stays live-only — the plate never promises manspin (the rung loop teaches exactly its own verb)',
