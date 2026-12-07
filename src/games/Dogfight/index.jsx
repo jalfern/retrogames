@@ -206,8 +206,10 @@ const drawBlob = (x, cx, cy, rx, ry, col, alpha) => {
     }
 }
 
-// The ground: soft-edged banding, organic blotches, fine grain and dirt
-// roads — no more hard-edged fillRect carpet (docs/ART.md: ground has grain).
+// The ground: an aerial patchwork — jittered field parcels with hedgerow
+// boundaries, tree clumps, a pond, dirt roads and fine grain. Everything is
+// deterministic (groundRand) and periodic at the tile edge, so the 512px tile
+// repeats seamlessly (docs/ART.md: ground has grain; MODERN: structure, not felt).
 const groundTex = () => texFrom(512, 512, (x, w) => {
     // Base — loam that reads as fields from the air, not a flat fill.
     const base = x.createLinearGradient(0, 0, 0, w)
@@ -217,29 +219,79 @@ const groundTex = () => texFrom(512, 512, (x, w) => {
     x.fillStyle = base
     x.fillRect(0, 0, w, w)
 
-    // Large bands — soft-edged ellipses of olive, meadow and dirt, wrapped so
-    // the tile repeats without seams.
-    const bands = [
-        [126, 88, 212, 86, '#6e804c', 0.55],
-        [388, 256, 222, 96, '#495b2e', 0.50],
-        [94, 418, 176, 80, '#8a7b52', 0.45],
-        [408, 96, 168, 74, '#3e4f2b', 0.42],
-        [252, 348, 196, 118, '#6f8148', 0.38],
-        [258, 168, 240, 62, '#546a38', 0.42],
-    ]
-    for (const [bx, by, brx, bry, col, a] of bands) drawBlob(x, bx, by, brx, bry, col, a)
+    // Regional variation — soft olive/meadow swells under the parcels.
+    drawBlob(x, 126, 88, 212, 86, '#6e804c', 0.34)
+    drawBlob(x, 388, 300, 222, 96, '#495b2e', 0.30)
 
-    // Medium-grain blotches — organic farm-field variation, scattered deterministically.
-    for (let i = 0; i < 46; i++) {
-        const bx = groundRand(i, 7) * w, by = groundRand(i, 17) * w
-        const brx = 24 + groundRand(i, 29) * 56
-        const bry = brx * (0.45 + groundRand(i, 41) * 0.5)
-        const palette = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148']
-        drawBlob(x, bx, by, brx, bry, palette[i % palette.length], 0.28 + groundRand(i, 53) * 0.28)
+    // Field parcels: a jittered N×N grid. Corner and edge-midpoint jitter is
+    // periodic (wrap) and shared by neighbouring cells, so parcels close with
+    // no cracks and the pattern wraps across the tile seam.
+    const N = 6, cw = w / N
+    const wrap = (v) => ((v % N) + N) % N
+    const vj = (i, j) => [
+        i * cw + (groundRand(wrap(i) * 3 + 1, wrap(j) * 7 + 2) - 0.5) * cw * 0.42,
+        j * cw + (groundRand(wrap(i) * 5 + 3, wrap(j) * 11 + 4) - 0.5) * cw * 0.42,
+    ]
+    const mh = (i, j) => { // horizontal edge (i,j)→(i+1,j) midpoint
+        const a = vj(i, j), b = vj(i + 1, j)
+        return [(a[0] + b[0]) / 2 + (groundRand(wrap(i) * 13 + 5, wrap(j) * 17 + 6) - 0.5) * cw * 0.3,
+            (a[1] + b[1]) / 2 + (groundRand(wrap(i) * 19 + 7, wrap(j) * 23 + 8) - 0.5) * cw * 0.3]
+    }
+    const mv = (i, j) => { // vertical edge (i,j)→(i,j+1) midpoint
+        const a = vj(i, j), b = vj(i, j + 1)
+        return [(a[0] + b[0]) / 2 + (groundRand(wrap(i) * 29 + 9, wrap(j) * 31 + 10) - 0.5) * cw * 0.3,
+            (a[1] + b[1]) / 2 + (groundRand(wrap(i) * 37 + 11, wrap(j) * 41 + 12) - 0.5) * cw * 0.3]
+    }
+    const parcelPath = (i, j) => {
+        const a = vj(i, j), b = vj(i + 1, j), c = vj(i + 1, j + 1), d = vj(i, j + 1)
+        const m1 = mh(i, j), m2 = mv(i + 1, j), m3 = mh(i, j + 1), m4 = mv(i, j)
+        x.beginPath()
+        x.moveTo(a[0], a[1])
+        x.quadraticCurveTo(m1[0], m1[1], b[0], b[1])
+        x.quadraticCurveTo(m2[0], m2[1], c[0], c[1])
+        x.quadraticCurveTo(m3[0], m3[1], d[0], d[1])
+        x.quadraticCurveTo(m4[0], m4[1], a[0], a[1])
+        x.closePath()
+    }
+    const parcels = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148', '#57683a', '#75804a']
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const r = groundRand(i * 43 + 13, j * 47 + 14)
+        const col = rgba(parcels[(i * 5 + j * 3 + Math.floor(r * 8)) % parcels.length], 0.26 + r * 0.3)
+        // Canvas does not wrap draws: a quad crossing the tile edge is drawn
+        // clipped on both sides, so paint every parcel at all 9 wrap offsets
+        // (like drawBlob) or the seam shows a strip of bare base.
+        for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
+            x.save()
+            x.translate(dx, dy)
+            parcelPath(i, j)
+            x.fillStyle = col
+            x.fill()
+            x.strokeStyle = 'rgba(40,52,26,0.22)' // hedgerow — doubled on shared edges
+            x.lineWidth = 1.6
+            x.stroke()
+            x.restore()
+        }
+    }
+
+    // Pond — shallow rim, deeper centre; drawBlob wraps it across the seam.
+    drawBlob(x, 396, 128, 26, 17, '#5c7d8d', 0.5)
+    drawBlob(x, 396, 128, 14, 9, '#42606f', 0.55)
+
+    // Tree clumps at a few parcel corners — dark soft dots, the mid-scale cue
+    // that sells "farmland from the air".
+    for (let t = 0; t < 10; t++) {
+        const c0 = vj(Math.floor(groundRand(t, 71) * N), Math.floor(groundRand(t, 72) * N))
+        const n = 4 + Math.floor(groundRand(t, 73) * 5)
+        for (let k = 0; k < n; k++) {
+            const tx = c0[0] + (groundRand(t * 11 + k, 74) - 0.5) * 30
+            const ty = c0[1] + (groundRand(t * 11 + k, 75) - 0.5) * 30
+            const rr = 2.5 + groundRand(t * 11 + k, 76) * 3
+            drawBlob(x, tx, ty, rr, rr * (0.65 + groundRand(t * 11 + k, 77) * 0.5), '#33421f', 0.45)
+        }
     }
 
     // Fine grain — dense stipple, wrapped, darker and lighter tones at low alpha.
-    for (let i = 0; i < 2400; i++) {
+    for (let i = 0; i < 1500; i++) {
         const px = groundRand(i, 61) * w, py = groundRand(i, 77) * w
         const s = 1 + groundRand(i, 89) * 1.4
         const light = groundRand(i, 101) > 0.5
@@ -256,9 +308,9 @@ const groundTex = () => texFrom(512, 512, (x, w) => {
             x.beginPath()
             x.moveTo(points[0][0] + dx, points[0][1])
             x.quadraticCurveTo(points[1][0] + dx, points[1][1], points[2][0] + dx, points[2][1])
-            x.strokeStyle = 'rgba(58,64,38,0.42)'; x.lineWidth = 16; x.stroke()
-            x.strokeStyle = 'rgba(122,106,72,0.88)'; x.lineWidth = 8; x.stroke()
-            x.strokeStyle = 'rgba(214,204,170,0.30)'; x.lineWidth = 2.4; x.stroke()
+            x.strokeStyle = 'rgba(58,64,38,0.40)'; x.lineWidth = 18; x.stroke()
+            x.strokeStyle = 'rgba(122,106,72,0.85)'; x.lineWidth = 9; x.stroke()
+            x.strokeStyle = 'rgba(214,204,170,0.30)'; x.lineWidth = 2.6; x.stroke()
         }
     }
     road([[30, 500], [200, 300], [180, 120]])
@@ -511,7 +563,10 @@ const DogfightGame = () => {
 
         const scene = new THREE.Scene()
         scene.background = new THREE.Color(0xaec6e0)
-        scene.fog = new THREE.FogExp2(0xcfe3ec, 0.00040)
+        // Aerial haze: dense enough that the far ground melts into the sky's
+        // horizon band (fog color = the dome's #cfe3ec stop) instead of cutting
+        // a hard seam. Engagement ranges (<500) stay under ~8% fog.
+        scene.fog = new THREE.FogExp2(0xcfe3ec, 0.00072)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.5, 2600)
         scene.add(camera)
         const sun = new THREE.DirectionalLight(0xfff2cf, 2.15)
@@ -540,6 +595,9 @@ const DogfightGame = () => {
         const gTex = keep(groundTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
         gTex.repeat.set(14, 14)
+        // Grazing-angle ground is where mipmaps blur detail to felt; max
+        // anisotropy keeps the patchwork legible out to the horizon (as Beezee).
+        gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
         const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshLambertMaterial({ map: gTex }))
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
@@ -591,7 +649,7 @@ const DogfightGame = () => {
             geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
             const pts = new THREE.Points(geo, keep(new THREE.PointsMaterial({
                 size: 2.4, map: keep(sparkTex()), transparent: true, depthWrite: false,
-                blending: THREE.AdditiveBlending, color,
+                blending: THREE.AdditiveBlending, color, fog: false, // light source: the aerial haze must not dull the streams that show where bandits are
             })))
             pts.frustumCulled = false
             scene.add(pts)
