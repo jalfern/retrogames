@@ -32,6 +32,48 @@ const SIM_MS = 1000 / 60
 const RIGHT_WALL = MW * TS - VIEW_W
 const BOTTOM = MH * TS - VIEW_H
 const speck = (x, y) => ((x * 7349 + y * 8453 + x * y * 31) % 11) / 11
+// Rock material (#5294): four pre-rendered 16×16 variants — base plus dithered
+// strata lines (Bayer 4×4, NES-era two-colour dither) plus grain clusters. Built
+// once, lazily, from a fixed-seed LCG (no Math.random: the cave stays
+// reproducible). The per-tile pick is the speck hash rotated by position, so
+// neighbouring tiles rarely repeat a variant and the mass stops reading as flat
+// graph paper while the seam/edge language below keeps it coherent.
+let rockVariants = null
+function rockTiles() {
+    if (rockVariants) return rockVariants
+    const out = []
+    let seed = 0x51ed270b
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+    const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    for (let v = 0; v < 4; v++) {
+        const cv = document.createElement('canvas')
+        cv.width = TS; cv.height = TS
+        const c2 = cv.getContext('2d')
+        c2.fillStyle = '#1e2a42'; c2.fillRect(0, 0, TS, TS)
+        // two strata lines per variant at variant-specific depths
+        for (let s = 0; s < 2; s++) {
+            const b = 3 + ((v * 5 + s * 6) % 9)
+            for (let x = 0; x < TS; x++) {
+                if (BAYER[x & 3][b & 3] < 10) { c2.fillStyle = '#243252'; c2.fillRect(x, b, 1, 1) }
+                if (BAYER[x & 3][(b + 1) & 3] < 6) { c2.fillStyle = '#19243c'; c2.fillRect(x, b + 1, 1, 1) }
+            }
+        }
+        // three grain clusters: pits + grit, clustered not scattered
+        for (let cl = 0; cl < 3; cl++) {
+            const cx = (rnd() * 12) | 0, cy = (rnd() * 12) | 0
+            const n = 3 + ((rnd() * 3) | 0)
+            for (let i = 0; i < n; i++) {
+                const gx = 1 + ((cx + ((rnd() * 3) | 0)) % 14)
+                const gy = 1 + ((cy + ((rnd() * 3) | 0)) % 14)
+                c2.fillStyle = i % 2 ? '#16203a' : '#2a3854'
+                c2.fillRect(gx, gy, i % 2 ? 2 : 1, 1)
+            }
+        }
+        out.push(cv)
+    }
+    rockVariants = out
+    return out
+}
 
 let proven = null
 const provenScript = () => {
@@ -225,26 +267,19 @@ const MetroidGame = () => {
                 if (t === EMPTY) continue
                 const px = tx * TS - c.x, py = ty * TS - c.y
                 if (t === ROCK) {
-                    // Coherent rock material: one mid base, mortar seams only
-                    // between rock tiles, a lit top edge where rock faces open
-                    // air, a dark outline on air-facing sides, sparse grain.
-                    // (was: per-tile random base -> checkerboard noise, seams
-                    // on every tile edge regardless of neighbours)
+                    // Coherent rock material: pre-rendered dithered variants
+                    // (#5294 — the flat #1e2a42 base + sub-pixel specks read as
+                    // graph paper at play scale), mortar seams only between rock
+                    // tiles, a lit top edge where rock faces open air, a dark
+                    // outline on air-facing sides.
                     const grid = gs.world.grid
                     const openTop = tileAt(grid, tx, ty - 1) !== ROCK
                     const openBot = tileAt(grid, tx, ty + 1) !== ROCK
                     const openL = tileAt(grid, tx - 1, ty) !== ROCK
                     const openR = tileAt(grid, tx + 1, ty) !== ROCK
-                    ctx.fillStyle = '#1e2a42'
-                    ctx.fillRect(px, py, TS, TS)
-                    // sparse deterministic grain: dark pits + light grit
-                    const h = speck(tx, ty) * 997
-                    for (let k = 0; k < 4; k++) {
-                        const gx = ((h * 7 + k * 37) | 0) % 14
-                        const gy = ((h * 13 + k * 53) | 0) % 13
-                        ctx.fillStyle = k % 2 ? '#16203a' : '#2a3854'
-                        ctx.fillRect(px + 1 + gx, py + 1 + gy, k % 2 ? 2 : 1, 1)
-                    }
+                    // variant pick: speck hash rotated by position so adjacent
+                    // tiles rarely repeat; deterministic, no Math.random
+                    ctx.drawImage(rockTiles()[(speck(tx + 3, ty + 5) * 4) | 0], px, py)
                     // rare hairline crack
                     if (speck(tx + 5, ty + 2) > 0.85) {
                         ctx.fillStyle = '#121a2e'
