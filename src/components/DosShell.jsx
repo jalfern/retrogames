@@ -338,7 +338,21 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const sheetItems = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map((ch) => ({ ch, pair: verbPair(ch) }))
 
   return (
-    <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
+    /* #5325 art pass — the room the cabinet stands in. The root wore flat
+       bg-black: at cabinet scale the max-w-4xl chassis floated in a cutout
+       hole with the chrome pills half-legible on the void — the #4384 lesson
+       ("void, not chassis") one level up from the bezel, and ART.md §3 (the
+       outermost surface is flat fill too). Now the page wears the cabinet's
+       own coal family: a fine vertical grain at coal alpha plus a faint warm
+       radial centered behind the chassis, so the wood reads as lit from the
+       room it stands in. Gradients only, all original; layout, palette
+       family, pills and every pinned band untouched. */
+    <div
+      className="fixed inset-0 flex flex-col items-center justify-center"
+      style={{
+        background: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.20) 0px, rgba(0,0,0,0.20) 2px, transparent 2px, transparent 9px), radial-gradient(110% 85% at 50% 40%, rgba(214,171,113,0.055) 0%, rgba(214,171,113,0.02) 34%, transparent 62%), linear-gradient(180deg, #0b0805 0%, #070503 55%, #040302 100%)',
+      }}
+    >
       <style>{`
         @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
