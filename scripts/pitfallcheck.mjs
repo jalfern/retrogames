@@ -2326,6 +2326,115 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcT.includes("if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)"), 'source')
 }
 
+{ // #5230 item 6 — the CAVE TOKEN: rare, its own ledger, the 1-in-4 rhythm.
+    // The audit recomputes the token law from the wire data (the audit above
+    // proves the mouth flags are the LFSR law), then drives the gem: collect,
+    // persist across a reload, reset for a fresh run.
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest, S = () => g.state()
+        const out = []
+        const ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail })
+
+        const XS = [140, 220, 300, 380, 460, 540, 620, 700]
+        // The game's law, recomputed from the wire: the mouth flags are proven
+        // LFSR law above; the gem adds the rhythm, the terrain bans and the
+        // first-fit pick — none of it shared with the game's finder.
+        const lawTokenX = (n, s) => {
+            if (n === 0) return null
+            if (!s.tunnelW && !s.tunnelE) return null
+            if (n % 4 !== 1) return null
+            const bans = []
+            for (const l of s.ledges) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
+            for (const sx of (s.shaftXs || [])) bans.push(sx)
+            for (const x of XS) {
+                if (bans.every((b) => Math.abs(x - b) > 30)) return x
+            }
+            return null
+        }
+
+        // A — the sweep: every screen's gem must equal the recomputed law, and
+        // the same screen must carry the same gem twice (no dice, no clock).
+        g.reset(3)
+        const pass = () => {
+            const mism = []
+            let gems = 0, firstGem = null, firstGemX = null
+            for (let i = 0; i < 255; i++) {
+                g.step({})
+                T.warpScreen(i)
+                const s = S()
+                const want = lawTokenX(i, s)
+                if (s.caveTokenX !== want) mism.push(`#${i}:${s.caveTokenX}!=${want}`)
+                if (want !== null) { gems++; if (firstGem === null) { firstGem = i; firstGemX = want } }
+            }
+            return { mism, gems, firstGem, firstGemX }
+        }
+        const p0 = pass()
+        const p1 = pass()
+        ok('#5230 every screen\'s cave token matches the recomputed law (255-screen audit)',
+            p0.mism.length === 0 && p0.gems > 0,
+            `${p0.mism.slice(0, 6).join(' ')} gems=${p0.gems}`)
+        ok('#5230 the same screen carries the same gem, twice (no dice, no clock)',
+            p1.mism.length === 0 && p1.gems === p0.gems && p1.firstGem === p0.firstGem && p1.firstGemX === p0.firstGemX,
+            p1.mism.slice(0, 4).join(' '))
+
+        if (p0.firstGem === null) {
+            ok('#5230 a gem screen exists to drive', false, 'none found — the law or the finder is broken')
+            return out
+        }
+        // B — driven: stand on the gem, one tick, the ledger and the purse answer.
+        // The scorpion on a gem screen sits at 320 (200 + 1*120) moving east;
+        // the nearest candidate (300) stays 18px+ clear for the one tick.
+        g.reset(3)
+        T.warpScreen(p0.firstGem)
+        const before = S()
+        T.warpTo(p0.firstGemX, 550)
+        g.step({})
+        const after = S()
+        ok('#5230 the gem is taken on the cave floor: gone from the screen, +1 on its ledger, +250 on the purse',
+            after.caveTokenX === null && after.caveTokens === before.caveTokens + 1 && after.score === before.score + 250,
+            JSON.stringify({ token: after.caveTokenX, cave: `${before.caveTokens}->${after.caveTokens}`, score: `${before.score}->${after.score}` }))
+        ok('#5230 the gem never joins the treasure ledger: the 32-treasure escape law is untouched',
+            after.treasures === before.treasures,
+            JSON.stringify({ treasures: `${before.treasures}->${after.treasures}` }))
+        // C — persistence: a collected gem does not respawn across a screen change.
+        T.warpScreen((p0.firstGem + 1) % 255)
+        T.warpScreen(p0.firstGem)
+        const back = S()
+        ok('#5230 a collected gem does not respawn when the screen reloads',
+            back.caveTokenX === null && back.caveTokens === after.caveTokens,
+            JSON.stringify({ token: back.caveTokenX, cave: back.caveTokens }))
+        // D — a fresh run owes every gem again.
+        g.reset(3)
+        T.warpScreen(p0.firstGem)
+        const fresh = S()
+        ok('#5230 a fresh run owes the gem again, at the law\'s x',
+            fresh.caveTokenX === p0.firstGemX && fresh.caveTokens === 0,
+            JSON.stringify({ token: fresh.caveTokenX, want: p0.firstGemX, cave: fresh.caveTokens }))
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // Source side: the clauses that ARE the law.
+    const srcT = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5230 the token law is the rhythm: not screen 0, not without a mouth, not off the 1-in-4 beat',
+        srcT.includes('if (i === 0) return null') &&
+        srcT.includes('if (!west && !east) return null') &&
+        srcT.includes('if (i % 4 !== 1) return null'))
+    r.check('#5230 the gem clears the terrain: riser columns and the shaft mouth ban, 30px margin',
+        srcT.includes("bans.push(l.riser === 'w' ? l.x : l.x + l.w)") &&
+        srcT.includes('if (sx !== null) bans.push(sx)') &&
+        srcT.includes('if (bans.every((b) => Math.abs(x - b) > 30)) return x'))
+    r.check('#5230 the gem rides its own ledger: the take adds to cave tokens, the escape law still reads treasures',
+        srcT.includes('collectedCaveTokens.add(currentScreen)') &&
+        srcT.includes('const n = collectedTreasures.size'))
+    r.check('#5230 the gem persists like treasure: the spawn asks the ledger, a fresh run clears it',
+        srcT.includes('if (tokenX !== null && !collectedCaveTokens.has(index))') &&
+        srcT.includes('collectedCaveTokens = new Set()'))
+    r.check('#5230 the wire names the gem: the finder and the ledger count both ride the state',
+        srcT.includes("const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected)") &&
+        srcT.includes('caveTokens: collectedCaveTokens.size,'))
+}
+
 { // #5213 — the human path: real ArrowLeft walks a tunnel (the driven legs ran
     // the contract; this proves the component's loop and keyboard agree). Reload
     // first: the suite's contract ticks have burned the run out (#5198 lesson).
@@ -2572,6 +2681,17 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             "if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)",
             "if (player.vy > 15) audioController.playTone(300, 0.035, 'square', 0.045)"],
+        ['#5230 the wire field forgets the gem ever existed', GAME_FILE,
+            "caveTokenX: (() => { const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected); return o ? o.x : null })(),",
+            'caveTokenX: null,'],
+        ['#5230 the gem pays nothing when taken', GAME_FILE,
+            'score += CAVE_TOKEN_VALUE', 'score += 0'],
+        ['#5230 the gem joins the treasure ledger instead of its own', GAME_FILE,
+            'collectedCaveTokens.add(currentScreen)', 'collectedTreasures.add(currentScreen)'],
+        ['#5230 the gem respawns on every screen reload', GAME_FILE,
+            'if (tokenX !== null && !collectedCaveTokens.has(index)) {', 'if (tokenX !== null) {'],
+        ['#5230 the rhythm thickens: a gem on every mouth screen', GAME_FILE,
+            'if (i % 4 !== 1) return null', 'if (false) return null'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
