@@ -18,8 +18,8 @@ import { REGULARS, crowdedDay } from './gen.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { decide, RULES, dfmt, dshow, isAdult, stampLines } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -221,10 +221,25 @@ const PapersPleaseMinGame = () => {
             step(gs, { action })
             if (gs.paidToday > paidBefore) payFx = PAYFX.ticks // #1968 payday per stamp: the purse visibly fills on the correct call
             if (!gs.end) {
-                stamp = { ok: gs.last?.ok, why: gs.last?.why, verdict: action, person: stamped, ticks: 30 }
+                // DETAIN: the guard mark rides the counter instead of the ink —
+                // a stamp was never pressed. The gold/red ok-color of the
+                // witness says whether the sheet had his name; the mark is the
+                // booth's record that the guards took him.
+                stamp = { ok: gs.last?.ok, why: gs.last?.why, verdict: action, action, person: stamped, ticks: 30 }
                 // #2021 snapshot the case the moment it stamps — the citation
                 // paints through the ink AND the pin, and a ruling without a
                 // witness (the clean admit) replaces the pin with silence.
+                if (action === 'detain') {
+                    insp = {
+                        ok: !!gs.last?.ok, ticks: QUOTE.hold,
+                        witness: gs.last?.ok ? 'DETAINED — BOUNTY PAID' : 'DETAINED — NO BOUNTY',
+                        evidence: wrapQuote(gs.last?.evidence || '', EVID.wrap),
+                    }
+                    // the guard call — a sweep pair, never a fixed tone, so the
+                    // booth's tone ladder (SEIZE 147 lowest) stays whole.
+                    audioController.playSweep(180, 70, 0.28, 'square', 0.09)
+                    if (gs.last?.ok) { audioController.playTone(880, 0.05, 'square', 0.045); audioController.playTone(1175, 0.08, 'square', 0.045) } // the bounty coin is payday's pair
+                } else {
                 const sl = stampLines(gs.last, EVID.wrap)
                 insp = sl.witness ? { ok: !!gs.last?.ok, witness: sl.witness, evidence: sl.evidence, ticks: QUOTE.hold } : null
                 // #1988 DENY AFTERSHOCK — the original lingers when a familiar
@@ -256,11 +271,13 @@ const PapersPleaseMinGame = () => {
                 if (gs.last?.ok && action === 'deny' && seamCross && seamCross[1] !== seamCross[2]) { audioController.playTone(950, 0.03, 'square', 0.05); sfxSeam++ }
                 if (gs.strikes > before) audioController.playSweep(220, 90, 0.35, 'sawtooth', 0.08)
                 else if (gs.last?.ok) audioController.playTone(action === 'deny' ? 760 : 560, 0.07, 'square', 0.05)
+                }
                 // #1982 THE RECOGNITION CUE — when the ruling takes the last
                 // face away and the NEXT applicant is a returning neighbor, the
                 // door rings its welcome as they step up. Decor: guarded by the
                 // generator's structural `recall`, never by speech, so a muted
                 // neighborhood stays fair and a chatty stranger stays silent.
+                // DETAIN shares the beat — a ruling is a ruling.
                 const nextP = current(gs).applicant.person
                 if (nextP && nextP.recall) {
                     audioController.playTone(RECOGNITION.notes[0], RECOGNITION.dur[0], RECOGNITION.wave, RECOGNITION.gain)
@@ -1151,9 +1168,25 @@ const PapersPleaseMinGame = () => {
                 text(shown.aside.tag, ASIDE.x + 4, ASIDE.y + 9, ASIDE.tag, COL.gold)
                 text(shown.aside.line, ASIDE.x + 4, ASIDE.y + 20, ASIDE.line, '#b0b9d6')
             }
+            // DETAIN — THE GUARD PLATE (#never-dry). Enamel on the wall right
+            // of the counter: riveted edge, sheen line, and its key printed on
+            // the button itself (the strip names it too). Pressed state rides
+            // the detain hold ticks — the plate visibly goes in with the call.
+            box(DETAIN.x, DETAIN.y, DETAIN.w, DETAIN.h, DETAIN.field, DETAIN.edge)
+            ctx.strokeStyle = DETAIN.hi
+            ctx.lineWidth = 1
+            ctx.strokeRect(DETAIN.x + 2.5, DETAIN.y + 2.5, DETAIN.w - 5, DETAIN.h - 5)
+            text('DETAIN', DETAIN.x + DETAIN.w / 2, DETAIN.y + 24, 13, DETAIN.ink, 'center')
+            text(`${DETAIN.key} / TAP`, DETAIN.x + DETAIN.w / 2, DETAIN.y + 40, 8, DETAIN.ink, 'center')
+            if (stamp && stamp.action === 'detain' && stamp.ticks > 0) {
+                ctx.fillStyle = DETAIN.hi
+                ctx.fillRect(DETAIN.x + 4, DETAIN.y + 4, DETAIN.w - 8, DETAIN.h - 8)
+                text('DETAIN', DETAIN.x + DETAIN.w / 2, DETAIN.y + 24, 13, '#2a0503', 'center')
+                text(`${DETAIN.key} / TAP`, DETAIN.x + DETAIN.w / 2, DETAIN.y + 40, 8, '#2a0503', 'center')
+            }
             // controls strip + last call feedback
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
-            text('A / SPACE: ADMIT        D: DENY', 12, CHS - 16, 13, COL.gold)
+            text('A: ADMIT    D: DENY    S: DETAIN', 12, CHS - 16, 13, COL.gold)
             if (gs.last) text(gs.last.ok ? 'CORRECT' : 'MISTAKE', CW - 12, CHS - 16, 13, gs.last.ok ? COL.green : COL.red, 'right')
             // the stamp: its COLOR is your call (green admit, red deny),
             // never your correctness — a wrong call gets the red/green of
@@ -1172,11 +1205,11 @@ const PapersPleaseMinGame = () => {
                 ctx.save()
                 ctx.translate(STAMP.x, STAMP.y)
                 ctx.rotate(-0.18)
-                const stampCol = stamp.verdict === 'approve' ? COL.green : COL.red
+                const stampCol = stamp.action === 'detain' ? DETAIN.field : stamp.verdict === 'approve' ? COL.green : COL.red
                 ctx.strokeStyle = stampCol
                 ctx.lineWidth = 3
                 ctx.strokeRect(-86, -22, 172, 44)
-                text(stamp.verdict === 'approve' ? 'APPROVED' : 'DENIED', 0, 6, 24, stampCol, 'center')
+                text(stamp.action === 'detain' ? 'DETAINED' : stamp.verdict === 'approve' ? 'APPROVED' : 'DENIED', 0, 6, 24, stampCol, 'center')
                 ctx.restore()
             }
             // #1891 THE STAMP SPEAKS — the booth quotes its case, and #2021
@@ -1273,6 +1306,8 @@ const PapersPleaseMinGame = () => {
             if (watchingRef.current && isTakeoverKey(e)) releaseWatch()
             if (e.code === 'KeyA' || e.code === 'Space') act('approve')
             else if (e.code === 'KeyD') act('deny')
+            // DETAIN — S or the pad's up-arrow calls the guards (never a stamp).
+            else if (e.code === 'KeyS' || e.code === 'ArrowUp') act('detain')
         }
         const onPointer = (e) => {
             const sc = screenRef.current
@@ -1285,6 +1320,13 @@ const PapersPleaseMinGame = () => {
             const sx = ((e.clientX - r.left) / r.width) * CW
             const sy = ((e.clientY - r.top) / r.height) * CHS
             const dyNow = settle > 0 ? SETTLE.dy(settle) : 0
+            // DETAIN — the wall plate is a button, not a stamp zone: a press
+            // on it calls the guards instead of ruling the papers. The rect is
+            // clear of both cards' home cells (paperscheck pins it), so this
+            // intercept never swallows a grab, a zoom, or a stamp press.
+            if (sx >= DETAIN.x && sx <= DETAIN.x + DETAIN.w && sy >= DETAIN.y && sy <= DETAIN.y + DETAIN.h) {
+                act('detain'); return
+            }
             // #2072 HOLD TO INSPECT — a press on the photo (passport on the
             // counter) is the inspector leaning in, not a stamp: it swallows
             // the tap and grows the crop while held. Since #2120 the photo
@@ -1451,6 +1493,10 @@ const PapersPleaseMinGame = () => {
                     topCard,
                 }),
                 photoRect: () => ({ x: PAPERS.x + PHOTO.x, y: PAPERS.y + PHOTO.y, w: PHOTO.w, h: PHOTO.h }),
+                // DETAIN: the live plate rect (papersplay counts its enamel ink
+                // and drives real taps into it) — and the last ruling's verb is
+                // already carried by probe().last.action.
+                detainRect: () => ({ ...DETAIN }),
                 hairShadow: () => HAIR_SHADOW,
                 // #1979 cast pixel proof — render each authored regular through
                 // the SAME drawFace and count its signature mark's own ink (all

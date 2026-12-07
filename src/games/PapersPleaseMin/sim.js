@@ -39,6 +39,10 @@ export const CFG = {
     // eviction ends the run. Two nights without soup (or heat) is the
     // original's two-night death.
     PAY: 5, SOUP: 3, HEAT: 3, RENTS: { 3: 30, 6: 45 },
+    // DETAIN — the guard button pays DOUBLE a stamped head for a real
+    // criminal (paperscheck pins BOUNTY === 2 × PAY): the gamble pays, it
+    // does not merely break even.
+    BOUNTY: 10,
 }
 
 // a day's clock, in sim ticks: the queue is the quota, the queue sizes the clock
@@ -106,27 +110,46 @@ export function current(gs) {
     return { day, applicant: a, view: viewOf(day, a) }
 }
 
-// input: {action:'approve'|'deny'} — anything else is a no-op (the booth
-// waits while you read). Events: stamp / endday / lose / win.
+// input: {action:'approve'|'deny'|'detain'} — anything else is a no-op (the
+// booth waits while you read). Events: stamp / detain / endday / lose / win.
 export function step(gs, inp) {
     if (gs.end) return
     const action = inp && inp.action
-    if (action !== 'approve' && action !== 'deny') return
+    if (action !== 'approve' && action !== 'deny' && action !== 'detain') return
     const day = gs.week.days[gs.day - 1]
     if (gs.idx >= day.queue.length) return
     const a = day.queue[gs.idx]
     const d = decide(viewOf(day, a))
     const correct = action === d.verdict
+    // DETAIN — the original booth's third verb: the guard button. Press it and
+    // the guards take whoever stands at the glass, no stamp ever lands. Three
+    // laws, each the original's:
+    // 1. NEVER A WRITE-UP. The booth is never cited for calling the guards —
+    //    strikes belong to stamps. Detaining the wrong head costs the purse
+    //    (no pay, head consumed), not the badge. That is the whole trade: a
+    //    sheet you cannot read is paid for in credits, not in demotions.
+    // 2. THE SHEET ALONE COMMANDS THE BOUNTY. The state pays BOUNTY (2× a
+    //    stamped head) for a name-and-number hit on the WANTED bulletin — the
+    //    SAME pair decide() witnesses, nothing beyond the wall is read. The
+    //    hit banks score, a catch, and the purse: reading the sheet becomes a
+    //    gamble that pays double, and a misread costs the head's whole wage.
+    // 3. A TAKEN HEAD IS A PROCESSED HEAD. Detain answers for the entrant —
+    //    the quota moves, the clock forgives — exactly like a stamp. The
+    //    finale can be bailed out by guards, but guards never pay rent: an
+    //    all-detain shift starves the purse. paperscheck pins all three.
+    const hit = action === 'detain' ? d.violations.find((x) => x.rule === 'WANTED') : null
     const why = correct
         ? (d.verdict === 'deny' ? d.violations[0].rule : null)
         : (d.verdict === 'deny' ? d.violations[0].rule : 'INNOCENT')
-    if (correct) { gs.score++; gs.credits += CFG.PAY; gs.paidToday += CFG.PAY; if (action === 'deny') gs.caught++; else gs.admitted++ } else gs.strikes++
+    if (action === 'detain') { if (hit) { gs.score++; gs.credits += CFG.BOUNTY; gs.paidToday += CFG.BOUNTY; gs.caught++ } }
+    else if (correct) { gs.score++; gs.credits += CFG.PAY; gs.paidToday += CFG.PAY; if (action === 'deny') gs.caught++; else gs.admitted++ } else gs.strikes++
+    const okCall = action === 'detain' ? !!hit : correct
     gs.last = {
-        ok: correct, action, verdict: d.verdict, why,
+        ok: okCall, action, verdict: d.verdict, why: hit ? 'WANTED' : why,
         name: a.person.passport ? a.person.passport.name : 'NO PAPERS',
         evidence: d.violations.length ? d.violations.map((x) => x.evidence).join('; ') : 'ALL PAPERS IN ORDER',
     }
-    gs.events.push({ type: 'stamp', ...gs.last })
+    gs.events.push({ type: action === 'detain' ? 'detain' : 'stamp', ...gs.last })
     gs.idx++
     if (gs.strikes >= CFG.STRIKE_MAX) {
         gs.end = 'lose'

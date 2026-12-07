@@ -1218,3 +1218,48 @@ different KIND of week:
   the dark-drop at (360,182) only gains darkness, and the EVID corridor and
   strip are untouched (baseboard ends at y400). Static paint only: no gs
   state, no randomness, no wall clock — replay frames stay byte-identical.
+
+## THE GUARD BUTTON — DETAIN (never-dry #1571 stage, POLISH #5345)
+
+The original booth has three verbs — APPROVED, DENIED, and the red button that
+calls the guards. This port shipped only the stamps; this pass ships the button.
+
+- **Sim (`sim.js`)** — `step(gs, {action:'detain'})`: the guards take whoever is
+  at the glass. Three laws, each the original's:
+  1. **Never a write-up.** Strikes belong to stamps. Detaining the wrong head
+     costs the purse, not the badge — the booth is never cited for calling the
+     guards (`ok:false`, `strikes` unmoved).
+  2. **The sheet alone commands the bounty.** A name-AND-number hit on the
+     WANTED bulletin — the same pair `decide()` witnesses, nothing beyond the
+     wall is read — pays `CFG.BOUNTY` = 10 cr (= **2× PAY**, pinned; a gamble
+     that only breaks even is decoration), and banks a point and a catch. Any
+     other detain forfeits the head's wage entirely (no score, no catch, no
+     credit).
+  3. **A taken head is a processed head.** idx advances, quota moves, the clock
+     forgives — exactly like a stamp. The finale can be bailed out by guards,
+     but guards never pay rent: the all-detain shift is `STARVED`/`EVICTED` on
+     every seed — never `THREE MISTAKES`, never `GATE CLOSED`. Detain cannot
+     cheese the economy that the economy was built to enforce.
+- **Shell** — `S` / pad **up** / tap the red plate at `DETAIN` (layout.js);
+  the mark is `DETAINED` in enamel red where APPROVED/DENIED would be, the
+  strip prints `DETAINED — BOUNTY PAID` (gold) or `DETAINED — NO BOUNTY`
+  (red) with the evidence clause quoted as always, and the guard call is a
+  low 180→70 Hz sweep so the booth's fixed-tone ladder (SEIZE 147 lowest)
+  stays whole; the bounty coin reuses payday's pair (880+1175).
+- **Attract identity** — `autopilot` never presses the button; its scripts stay
+  approve/deny-only and the pinned stamped end-state hashes (paperscheck
+  DETAIN section) equal the pre-verb sim byte-for-byte — verified against
+  `origin/main` before pinning.
+- **Harness** — `npm run paperscheck` +1181 checks: the per-head ledger
+  (bounty only on `decide`-visible WANTED rows), the clean-detain forfeit on
+  every seed, the all-detain taxonomy, the sheet-honest winning leg (premium
+  sums to exactly `hits × (BOUNTY−PAY)`), attract script purity + literal
+  hashes, and deny-vs-detain hash separation. `--mutate`: m65 pays-every-head,
+  m66 detain-strikes, m67 autopilot-learns-the-button — all caught.
+  `npm run papersplay` +6 live checks: plate ink at rest, real `s` key, real
+  tap on the plate, DETAINED red pixels, no-strike/no-credit on day 1.
+- **Honest gaps left:** the guards are never seen — the taken head simply
+  vanishes behind the DETAINED mark instead of being walked off; there is no
+  bounty line on the deduction slip (the bounty rides PAY); and the coach
+  never explains the button (no morning rule wakes for it — the plate prints
+  its own key and the registry controls carry the law).
