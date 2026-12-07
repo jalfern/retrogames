@@ -8,7 +8,10 @@
 //       channel never charges — the attract never learns ↓ (play-only verb);
 //   (2) play: the closed-loop rail driver hunts reachable rails at speed; when
 //       it latches, a stomped attempt must keep MORE than a bare one and wear
-//       the tuck on the rail. A roam that finds no rail says so honestly —
+//       the tuck on the rail. Slice 141 adds the FRESHNESS tell: the driver
+//       presses ↓ on the descent, so a stomped rail must show its refused share
+//       on the wire (`grindSq` > 0 while grinding) and the attract must never.
+//       A roam that finds no rail says so honestly —
 //       advisory: only the CI `static` job blocks merges (AGENTS.md rule 3);
 //       the full two-sided law lives in the grindcheck wall.
 //
@@ -163,7 +166,16 @@ if (latches >= 1 && dStomp.length >= 1 && dBare.length >= 1) {
         `${dE.length} play exits, air-channel max ${Math.max(0, ...drive.filter((s) => s.air).map((s) => s.crouch || 0)).toFixed(2)}, rail-channel max ${onRailCharge.toFixed(2)}`)
 }
 
-// 3 — clean session end to end.
+// 3 — the freshness byte on the wire (#slice 141): the driver presses ↓ on the
+// descent (inside the compress window), so a stomped rail must show a refused
+// share; the attract, which never touches ↓, must show zero everywhere.
+const sqAttract = Math.max(0, ...attract.map((s) => s.grindSq || 0))
+const sqDrive = Math.max(0, ...drive.filter((s) => s.grinding).map((s) => s.grindSq || 0))
+r.check('the credit rides the wire — the attract never showed a refused share (grindSq 0 across every sample, planner-level honesty), and while driving, stomped rails charged it (max grindSq on the rail ' + sqDrive + (stompL >= 1 ? ' — must be > 0 after ' + stompL + ' stomped latch' + (stompL > 1 ? 'es' : '') : ' (no stomped latch this seed: advisory, grindcheck pins the curve)') + ')',
+    sqAttract === 0 && (stompL >= 1 ? sqDrive > 0 : true),
+    `attract max ${sqAttract}, drive-rail max ${sqDrive}, stomped latches ${stompL}`)
+
+// 4 — clean session end to end.
 r.check('zero page errors across boot / attract / start / rail drive / release',
     errors.length === 0, errors.slice(0, 3).join(' | '))
 

@@ -8309,3 +8309,80 @@ the absorb has no sound of its own beyond the muted clang (no knee-compress swee
 and the tuck on the rail reuses the flat-ground pose channel rather than a rail
 pose with the grab arm visibly released. The live leg's play-mode latch hunt is
 QA-grade, not a witness — the two-sided law is grindcheck's.
+
+## The compress window — fresh legs refuse more than stale ones (#3941 slice 141)
+
+**The law.** Slice 140 named the toll and let ↓ refuse most of it — but priced the
+refusal FLAT: held at the bite bought the same 0.97 whether you tapped it that tick
+or had squatted on it since the ground. Real absorb is a *timing* verb: you bend
+the knees as the metal arrives and extend through the catch; legs already folded
+when you left the ground spent their travel on the pop. So the stomp now pays on a
+curve. One additive root field, `s.cAge`, counts held-time of ↓ every step (ground
+or air — legs fold wherever they are held) and zeroes on release; `tryLatch` spends
+it at the bite. Held no longer than `COMPRESS_HOLD` 0.30 s at the catch the refusal
+is FULL — slice 140's `STOMP_KEEP` 0.97 stands exactly, window included — it fades
+linearly across `COMPRESS_FADE` 0.20 s, and a stale hold pays the bare
+`RAIL_TOLL`: refund zero, economically identical to never pressing at all. The
+kept share spans `[RAIL_TOLL, STOMP_KEEP]` by arithmetic — credit clamped 0..1,
+still no `s.speed +=` anywhere, exit ≤ entry forever, floor 2.2 still rules at a
+crawl. A squat held from the ground into a pop-air reaches the stale floor on any
+rail (HOLD+FADE ≤ 0.6 s is inside a crouch-pop's air by law, pinned in L1);
+apex-taps keep the full window.
+
+**The forks are unchanged — freshness prices the keep, nothing else.** The
+slice-140 gate is the same `stomp` bool: a hold committed at the bite still
+forfeits the latch grab (a squat is a squat whenever it started — measured: a
+stale Indy banks the same zero as a fresh one and exactly grabPts less than
+bare) and the manual/nollie declines stand. Stale is legs committed late, not
+an uncommitted leg.
+
+**One byte, three tells.** The grind object now spreads `{ stomp: 1, sq }` on a
+hit — `sq` is the refused share above the toll in hundredths — and only on a hit,
+so bare grind objects (every attract latch) stay byte-identical. The event byte
+grew the same value (`stomp:<0..100>`, the rungflow precedent), `stateOf` carries
+it as `grindSq` (read = commit: vt recomputes from it within rounding; bare and
+stale both read 0, and that is economically TRUE — both paid the full toll), and
+the cabinet spends it: the muted thud keeps slice 140's shipped literal as its
+full-refund pitch (`560 + 420·jr`) and opens toward the clang across the fade
+(`+ 640·jr·(1 − ab/100)`) — while credit 0 never reaches the branch at all, so
+stale ≡ the bare square clang by construction, one channel, no lie. The pose
+still reads `stomp` (legs are legs) — economy and posture tell different true
+things about the same commit.
+
+**Zero attract movement, one schema bump.** planner.js still has no
+`pad.down = true`; witness v0 19530/t1035 (five seeds) and searched v3
+32560/t2913 stand byte-exact — the planners never hold ↓ at a bite, so no attract
+rail ever earns an sq. But `cAge` IS sim state: a pack resumed without the clock
+would restart a held ↓ at one tick and phantom-refund a stale hold, so RUN_V
+rides at **12** and v11 waiting lines retire (the documented schema law, the
+slice-27 pattern).
+
+**Harness.** `grindcheck` +5 laws (slice-141 block): one clock one gate
+(makeGame init, the single write site, `fresh`/`kept` single lines, the exported
+`compressFresh` pinned at its edges — 1 at 0, 1 across the window, 0 at
+HOLD+FADE, monotone — `HOLD+FADE ≤ 0.6`, RUN_V 12, honesty whitelist over
+fresh/kept/cAge/sq); the curve MEASURED — a deck squared onto a FLAT rail (the
+first calibration caught a sloped handrail falling away under the rider: ages
+drifted, the highest sample never latched) falling in from above the latch
+window at six heights, every assertion reading the RECORDED held-age at the bite
+so tick quantization can't move a pin: three fresh samples at sq 100 /
+STOMP_KEEP×8, two fade samples at sq 75 and 25 matching `compressFresh(age)`
+±0.01, one stale at sq 0 / RAIL_TOLL×8, strictly monotone, exit ≤ entry, wire ≡
+object; stale-is-committed (grab forfeited exactly, vt economically bare, fresh
+keeps +0.4 m/s more); wire-and-attract (grindSq on stateOf, both pinned attract
+lines whole); the clang interpolation with slice 140's literal as its fresh end.
+Five new mutants caught — `compresslock` (fresh ≡ 1: the curve dies),
+`compressdead` (fresh ≡ 0: slice 140 dies), `compressgift` (kept + 0.05: exit >
+entry), `compressstale` (forks keyed on fresh — the stale squat's forfeit dies),
+`compressblind` (wire gutted) — and slice 140's block re-anchored onto the named
+share (the flat ternary is now BANNED by L1; same probes, same numbers, RUN_V
+11→12). Full sweep: `node scripts/grindcheck.mjs --mutate`. Live leg
+`grindstomp` grew a freshness law: the driver's descent press must show
+`grindSq > 0` on a stomped rail, and the attract must show zero everywhere.
+
+**Honest gaps left.** Per-rail steel still charges coping and deck rails alike;
+the window is one shared curve (no kick-tighter rails, no stance asymmetry); the
+compress still borrows the flat-ground tuck channel for its pose (a rail pose
+with the grab arm released remains open); the fade is linear — a genre
+"perfect-timing" spike (sweet spot > window) is a taste call Jon has not priced;
+and the play-mode latch hunt remains QA-grade advisory, not a witness.
