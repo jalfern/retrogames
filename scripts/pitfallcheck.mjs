@@ -1890,6 +1890,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             }
         }
         for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
+        window.__shaftPick = pick // the real-key leg below drives this stage
         ok('#5198 every scorpion room carries exactly one shaft (255-screen sweep)',
             absentBad.length === 0, absentBad.slice(0, 5).join(' '))
         ok('#5198 the screen 0 cavern and the pit rooms carry NONE (their ladders are the connection)',
@@ -1984,6 +1985,38 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     r.check('#5198 the shaft is drawn as an exit ladder: cream rails, punched slot, named WAY UP',
         srcShaft.includes("ctx.fillText('WAY UP'") &&
         srcShaft.includes("if (obj.type === 'shaft') {"))
+}
+
+{ // #5198 — the human path: real keyboard events, the component's own rAF
+    // loop (the sweep above drove the same law through the contract; this leg
+    // proves a player's ArrowUp does it). The suite has burned thousands of
+    // contract ticks by now — a clocked-out run kills the rAF chain, and the
+    // reset hook restarts the SIM, not the loop. So reload: this leg runs on
+    // a freshly spawned loop, the way the game meets a real player.
+    const pick = await page.evaluate(() => window.__shaftPick)
+    if (pick) {
+        await page.bringToFront()
+        await page.goto('http://localhost:' + (process.env.DEV_PORT || 5173) + '/retrogames/pitfall?lite=1',
+            { waitUntil: 'domcontentloaded' })
+        await sleep(2500)
+        const x = await page.evaluate((p) => {
+            window.__game.reset(7)
+            window.__pitfallTest.warpScreen(p.n)
+            const sx = (window.__game.state().shaftXs || [])[0]
+            window.__pitfallTest.warpTo(sx, 550)
+            return sx
+        }, pick)
+        await page.keyboard.down('ArrowUp')
+        await sleep(1200) // grab + the 50-tick climb + arrival, in real time
+        await page.keyboard.up('ArrowUp')
+        const s = await S()
+        r.check('#5198 a real ArrowUp climbs the shaft onto the surface of the same screen (human path)',
+            x != null && s.pstate === 'idle' && s.y === 450 && s.screen === pick.n && s.lives === 3,
+            JSON.stringify({ pick, x, p: s.pstate, y: s.y, screen: s.screen, lives: s.lives }))
+    } else {
+        r.check('#5198 a real ArrowUp climbs the shaft onto the surface of the same screen (human path)',
+            false, 'no stage stashed')
+    }
 }
 
 // --------------------------------------------------------------- mutants ----

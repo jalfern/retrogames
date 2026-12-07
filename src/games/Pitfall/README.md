@@ -189,6 +189,39 @@ the ramp is a pure function of the walk, so determinism and the same-screen
 laws (#4921/#5027) hold untouched — the ramp scales clocks, never layouts. A
 rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
 
+## Cave shafts (#5198)
+
+The original's cave rooms each carried a ladder up — falling in was a toll, not
+a trap. Ours connected surface and cave only at the pit ladders (x=400, the
+rooms' own connection), so every scorpion room (sceneBits ≥ 2 — tar, quicksand,
+croc, treasure and the shifting variants, ~5/8 of the shelf) ended at its cave
+floor: the only way up was walking the ±3 shortcut to another pit screen. Each
+of those rooms now carries a **shaft** — a ladder column from the cave floor to
+the ground line, drawn cream with tight rungs, a dark slot punched in the ground
+and signed `WAY UP`: the quick-climb's exit vocabulary, a canopy shorter.
+
+- **An exit, never an entrance.** The law follows the quick-climb (#4930): the
+  shaft grabs only from the cave floor (`y ≥ UNDERGROUND_Y − 20`); on the
+  surface above its own slot, Down and Up find nothing. Getting down stays the
+  pits' job — the jungle keeps its toll.
+- **Normal climb speed** (2px/t against the quick-climb's 3): this way out is
+  earned, and the scorpion patrols the floor Harry leaves — its kill line
+  (`y ≥ 540`) sits exactly where it was, so the climb starts under threat.
+- **Placement is deterministic.** A hashed start phase walks the 140–660 grid
+  and takes the first free slot, banned clear of the tar/sands kill bands ±40,
+  the river pool ±40, the room's own log/fire/snake spawns ±35, this room's
+  shelf risers ±30 and the screen edges. Same screen, same shaft, every lap —
+  the no-dice law of `crocLayout`/`caveLedges` applied to the cave's third
+  piece of furniture.
+- **Screen 0 and the pit rooms carry none** — the Alligator Cavern keeps its
+  #4930 laws, and the pit ladder already runs both ways.
+- `state()` carries `shaftXs`, so gates audit placement instead of re-rolling
+  the hash; the near-miss invitation (#4964) covers the shaft too, as the
+  fourth ladder kind.
+
+The jungle is now a real network: down at any pit, ±3 along the shortcut,
+**up at almost every screen**.
+
 ## Driving it
 
 - Keyboard: Arrows run/climb, Space jumps / releases a vine. `?` pauses.
@@ -241,8 +274,8 @@ glug, yodel) and die on their own law.
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 161 checks in real Chrome
-npm run pitfallcheck -- --mutate       # 32 planted lies, each must die
+npm run pitfallcheck                     # 180 checks in real Chrome
+npm run pitfallcheck -- --mutate       # 36 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
 
@@ -300,10 +333,10 @@ hole-mouth hop retired, and the reel wired to the arc.
   fuse burns at the multiplier; a rising sweep rings on every pace step. Trip
   derives from screensPaid, so border ping-pong can't farm the ramp (#4995
   family). Screen fixes stay untouched — the ramp scales clocks, never layouts.
-- The underground is still a 3-screen shortcut: #4995 gave every screen cave
-  shelves and riser climbs, but the original's cave map is a connected
-  network of screens under the jungle — ours are per-screen ledges over the
-  same shortcut.
+- The cave network is connected vertically but not horizontally yet: #5198 put
+  a hashed shaft in every scorpion room (up at almost every screen), but the
+  original's cave map is a screen-by-screen walk — ours is still the ±3
+  shortcut, and a shaft reaches its own screen, never a neighbour's.
 - ~~Vine swing is our pendulum with a generous grab box; the original's grab is
   tighter. The late-release law is modelled (#4985): let go past the bottom of
   the arc and Harry slips — a ballistic spin, then a half-second stun on landing.~~
@@ -314,6 +347,16 @@ hole-mouth hop retired, and the reel wired to the arc.
   near-miss inside 64×80 throws Harry's arms up and blips once per jump, so a
   miss reads as a miss. The reel crosses by the same law: bank wait, lead
   take-off, release at the speed crest, flying ~524–560 clear of the tar.
+And the cave shafts (#5198): a 255-screen sweep says every scorpion room
+  carries exactly one shaft and screen 0 and the pit rooms carry none, every
+  shaft sits clear of pools/logs/risers/edges, and the same screen carries the
+  same shaft twice (no dice in the hash); a driven cave-floor climb stands
+  Harry on the surface of the SAME screen alive; the surface above a slot
+  refuses Down and Up alike — an exit, never an entrance; a sideways step lets
+  go mid-climb and the cave floor takes him back; and a real ArrowUp (human
+  path, real events) climbs it. Four mutants — entrance from above, pit rooms
+  double-laddered, a climb stopped short, a hash keyed to the clock — each
+  dies its own law.
   The late-release spin/stun (#4985) stands untouched.
 - ~~Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
   the 2600's actual cues.~~ CLOSED by #5062: the jungle now speaks the
