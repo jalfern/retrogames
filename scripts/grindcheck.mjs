@@ -1419,7 +1419,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // coach.js stays zero-import: the mutant re-imports itself.
     const coRaw13 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     let coMut13 = coRaw13
-    if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 })', ', started: 0 })')
+    if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 }', ', started: 0 }')   // slice 134 recal: the closing paren left this shape after a later refactor — stale plant = toothless
     if (MUT === 'teachdone') coMut13 = coRaw13.replace('DEMO_BEATS.every', 'DEMO_BEATS.some')
     // #4080 item 2 — flatten the per-lesson stretch to the base floor: the
     // readfloor laws go red (pump/grind retire early again).
