@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
@@ -90,7 +90,8 @@ if (MUTI > -1 && !MUT) {
         'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
-        'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind']
+        'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
+        'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -15346,8 +15347,8 @@ const WORDS62 = {
         (cabSrc140.match(/const stompGate = screenRef\.current === 'play' && pad\(\)\.down && !!sim\.grind && sim\.grind\.stomp === 1/g) || []).length === 1
         && /visCrouch = \(crouchGate \|\| stompGate\) \?/.test(cabSrc140)
         && (cabSrc140.match(/else if \(e\.startsWith\('stomp:'\)\) stompV = Math\.max\(0, Math\.min\(100, parseInt\(e\.slice\(6\), 10\) \|\| 0\)/g) || []).length === 1   // slice 141 re-anchor: the byte is `stomp:<0..100>` now — the parse clamps what the physics can send
-        && /railflow:'\)\) \{ railJuiceV = railJuice\(parseFloat\(e\.slice\(9\)\) \|\| 0\); stompV = 0 \}/.test(cabSrc140)
-        && /const jr = railJuiceV, ab = stompV; stompV = 0; if \(ab\)/.test(cabSrc140))
+        && /railflow:'\)\) \{ railJuiceV = railJuice\(parseFloat\(e\.slice\(9\)\) \|\| 0\); stompV = 0; steelV = 'rail' \}/.test(cabSrc140)   // slice 142 re-anchor: the flow byte now clears the steel cache too
+        && /const jr = railJuiceV, ab = stompV, ring = STEEL_RING\[steelV\] \|\| 0; stompV = 0; if \(ab\)/.test(cabSrc140))   // slice 142 re-anchor: the clang hoists the steel ring beside the juice and the credit
 }
 
 // ── #3941 slice 141 — THE COMPRESS WINDOW: fresh legs refuse more of the toll ──
@@ -15358,7 +15359,7 @@ const WORDS62 = {
     let simSrc141 = simRaw141, cabSrc141 = cabRaw141, planSrc141 = plRaw141
     if (MUT === 'compresslock') simSrc141 = simSrc141.replace('const fresh = stomp ? compressFresh(s.cAge || 0) : 0', 'const fresh = stomp ? 1 : 0')
     if (MUT === 'compressdead') simSrc141 = simSrc141.replace('const fresh = stomp ? compressFresh(s.cAge || 0) : 0', 'const fresh = 0')
-    if (MUT === 'compressgift') simSrc141 = simSrc141.replace('const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL', 'const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh + 0.05 : RAIL_TOLL')
+    if (MUT === 'compressgift') simSrc141 = simSrc141.replace('const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base', 'const kept = stomp ? base + (STOMP_KEEP - base) * fresh + 0.05 : base')   // slice 142 re-anchor: the span now starts at the steel's own base
     if (MUT === 'compressstale') simSrc141 = simSrc141.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab && !fresh) addTrick(s, at.grab, grabPts(at.grab))')
     if (MUT === 'compressblind') simSrc141 = simSrc141.replace('grindSq: s.grind ? (s.grind.sq || 0) : 0,', 'grindSq: 0,')
     // The driven rigs below run the MUTATED module when a plant fired (the
@@ -15373,11 +15374,11 @@ const WORDS62 = {
 
     // L1 — one clock, one gate. cAge: initialized in makeGame, written ONCE,
     // spent ONCE; the curve exported and pinned at its edges; nothing grants.
-    ok('#3941 slice 141 one clock, one gate — the compress is two sites: the additive root field cAge initialized in makeGame (`cAge: 0`) and written ONCE in step() (`s.cAge = input.down ? (s.cAge || 0) + dt : 0` — held-time accrues wherever ↓ holds, release zeroes it), spent ONCE in tryLatch: `const fresh = stomp ? compressFresh(s.cAge || 0) : 0` feeding `const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL`, which the single vt line spends. Curve pinned by literal and by values: compressFresh is the exported clamp 1−(age−COMPRESS_HOLD)/COMPRESS_FADE; 0 < COMPRESS_HOLD, 0 < COMPRESS_FADE, HOLD+FADE ≤ 0.6 (a squat held from the ground reaches the floor on any pop-and-latch; apex-taps keep the full window); credit 1 at 0 and across the window, 0 at HOLD+FADE and beyond, monotone between. Honest by construction: NO non-comment line naming fresh/kept/cAge/sq writes s.speed — the kept share spans [RAIL_TOLL, STOMP_KEEP] by arithmetic (credit clamped 0..1), and RUN_V rides at 12: the sim shape grew cAge, so clock-blind v11 packs retire rather than phantom-refund a held ↓ across the resume',
+    ok('#3941 slice 141 one clock, one gate — the compress is two sites: the additive root field cAge initialized in makeGame (`cAge: 0`) and written ONCE in step() (`s.cAge = input.down ? (s.cAge || 0) + dt : 0` — held-time accrues wherever ↓ holds, release zeroes it), spent ONCE in tryLatch: `const fresh = stomp ? compressFresh(s.cAge || 0) : 0` feeding the kept share (slice 142 re-anchor: `const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base` — the span starts at the steel the rail is made of, which equals RAIL_TOLL byte-exact on the standard rails every value leg here rides), which the single vt line spends. Curve pinned by literal and by values: compressFresh is the exported clamp 1−(age−COMPRESS_HOLD)/COMPRESS_FADE; 0 < COMPRESS_HOLD, 0 < COMPRESS_FADE, HOLD+FADE ≤ 0.6 (a squat held from the ground reaches the floor on any pop-and-latch; apex-taps keep the full window); credit 1 at 0 and across the window, 0 at HOLD+FADE and beyond, monotone between. Honest by construction: NO non-comment line naming fresh/kept/cAge/sq writes s.speed — the kept share spans [base, STOMP_KEEP] by arithmetic (credit clamped 0..1), and RUN_V rides at 12: the sim shape grew cAge, so clock-blind v11 packs retire rather than phantom-refund a held ↓ across the resume',
         (simSrc141.match(/s\.cAge = input\.down \? \(s\.cAge \|\| 0\) \+ dt : 0/g) || []).length === 1
         && (simSrc141.match(/cAge: 0,/g) || []).length === 1
         && (simSrc141.match(/const fresh = stomp \? compressFresh\(s\.cAge \|\| 0\) : 0/g) || []).length === 1
-        && (simSrc141.match(/const kept = stomp \? RAIL_TOLL \+ \(STOMP_KEEP - RAIL_TOLL\) \* fresh : RAIL_TOLL/g) || []).length === 1
+        && (simSrc141.match(/const kept = stomp \? base \+ \(STOMP_KEEP - base\) \* fresh : base/g) || []).length === 1   // slice 142 re-anchor: the span starts at the steel's own base (steelToll(r)) — equal to RAIL_TOLL byte-exact on standard rails, so every value this leg pins stands
         && /export const compressFresh = \(age\) => Math\.max\(0, Math\.min\(1, 1 - \(age - COMPRESS_HOLD\) \/ COMPRESS_FADE\)\)/.test(simSrc141)
         && (() => {
             const lit = (n) => { const m = simSrc141.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
@@ -15470,7 +15471,184 @@ const WORDS62 = {
     // fresh end of the interpolation; stale never reaches the muted branch.
     ok('#3941 slice 141 the clang rides the credit — the muted triangle keeps slice 140\'s shipped literal as its FULL-refund pitch (`560 + 420 * jr` is still what fresh knees ring) and opens toward the clang across the fade: the line is `560 + 420 * jr + 640 * jr * (1 - ab / 100)` — credit 100 lands exactly on slice 140, and credit 0 could not reach the branch anyway (`if (ab)` is falsy at 0, so stale ≡ the bare square clang by construction — one channel, no lie)',
         (cabSrc141.match(/560 \+ 420 \* jr \+ 640 \* jr \* \(1 - ab \/ 100\)/g) || []).length === 1
-        && /else if \(e\.startsWith\('grind:start'\)\) \{ const jr = railJuiceV, ab = stompV; stompV = 0; if \(ab\)/.test(cabSrc141))
+        && /else if \(e\.startsWith\('grind:start'\)\) \{ const jr = railJuiceV, ab = stompV, ring = STEEL_RING\[steelV\] \|\| 0; stompV = 0; if \(ab\)/.test(cabSrc141))   // slice 142 re-anchor: the ring is hoisted with the juice and the credit
+}
+
+// ── #3941 slice 142 — THE RAIL SELLS ITS OWN STEEL: per-rail tolls on the plaza's three surfaces ──
+{
+    const simRaw142 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw142 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const parkRaw142 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    let simSrc142 = simRaw142, cabSrc142 = cabRaw142, parkSrc142 = parkRaw142
+    if (MUT === 'steelflat') simSrc142 = simSrc142.replace("export const steelToll = (r) => steelOf(r) === 'coping' ? STEEL_COPING : steelOf(r) === 'deck' ? STEEL_DECK : RAIL_TOLL", 'export const steelToll = (r) => RAIL_TOLL')
+    if (MUT === 'steelinvert') simSrc142 = simSrc142.replace("steelOf(r) === 'coping' ? STEEL_COPING", "steelOf(r) === 'coping' ? STEEL_DECK")
+    if (MUT === 'steelblind') simSrc142 = simSrc142.replace('(r && r.deck === true)', '(r && r.deck === "concrete")')
+    if (MUT === 'steelwaive') simSrc142 = simSrc142.replace('export const STEEL_COPING = 0.95', 'export const STEEL_COPING = 1')
+    if (MUT === 'steelsilent') simSrc142 = simSrc142.replace("        ev(s, 'steel:' + steelOf(r))\n", '')
+    if (MUT === 'steelceiling') simSrc142 = simSrc142.replace('const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base', 'const kept = stomp ? base + (RAIL_TOLL - base) * fresh : base')
+    if (MUT === 'steelmute') cabSrc142 = cabSrc142.replace('AC.playTone(1200 + 600 * jr + ring, 0.06', 'AC.playTone(1200 + 600 * jr, 0.06')
+    // The driven rigs below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern — HARNESS.md's survivor law: economics and the
+    // wire need the child to drive, text pins alone prove nothing about the sim).
+    const S142 = simSrc142 === simRaw142 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simSrc142
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // L1 — source & site: the steel table, the two pure lookups, the one spend
+    // site inside tryLatch, the identity byte once per latch, the wire key.
+    ok('#3941 slice 142 source and site — THE RAIL SELLS ITS OWN STEEL lives in one lookup spent once: steelOf names the rail (kind coping → coping, `deck: true` → deck, else rail) and steelToll prices it (coping → STEEL_COPING, deck → STEEL_DECK, else RAIL_TOLL — the shipped 0.92 byte-exact, so every pin cut before this slice on standard rails stands). tryLatch spends it at ONE site: `const base = steelToll(r)` feeding `const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base` — the bare share IS the steel\'s toll, and ↓ refuses across the slice-141 window to the shared STOMP_KEEP ceiling (the absorb lives in the legs, not the steel). The identity rides out once per latch between railflow and grind:start (`ev(s, \'steel:\' + steelOf(r))`) and on the wire as grindSteel (read = commit: the same steelOf lookup over the grind\'s own rail index). Honest by construction: NO non-comment line naming base/steel writes s.speed; the constants sit in strict order STEEL_DECK < RAIL_TOLL < STEEL_COPING < STOMP_KEEP < 1 — every steel CHARGES, none waives, and RUN_V stays 12 (zero new persistent state: the grind object is untouched and the wire key is presentation-additive, grindSide precedent)',
+        /export const steelOf = \(r\) => \(r && r\.kind === 'coping'\) \? 'coping' : \(r && r\.deck === true\) \? 'deck' : 'rail'/.test(simSrc142)
+        && (simSrc142.match(/export const steelToll = \(r\) => steelOf\(r\) === 'coping' \? STEEL_COPING : steelOf\(r\) === 'deck' \? STEEL_DECK : RAIL_TOLL/g) || []).length === 1
+        && (simSrc142.match(/const base = steelToll\(r\)/g) || []).length === 1
+        && (simSrc142.match(/const kept = stomp \? base \+ \(STOMP_KEEP - base\) \* fresh : base/g) || []).length === 1
+        && (simSrc142.match(/ev\(s, 'steel:' \+ steelOf\(r\)\)/g) || []).length === 1
+        && (simSrc142.match(/grindSteel: s\.grind && RAILS\[s\.grind\.ri\] \? steelOf\(RAILS\[s\.grind\.ri\]\) : '',/g) || []).length === 1
+        && (() => {
+            const lit = (n) => { const m = simSrc142.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [cop, dec] = [lit('STEEL_COPING'), lit('STEEL_DECK')]
+            return STEEL_DECK < RAIL_TOLL && RAIL_TOLL < STEEL_COPING && STEEL_COPING < STOMP_KEEP && STOMP_KEEP < 1
+                && cop === STEEL_COPING && dec === STEEL_DECK && STEEL_RING.coping > 0 && STEEL_RING.rail === 0 && STEEL_RING.deck < 0
+        })()
+        && simSrc142.split('\n').filter((l) => /\b(base|steel)\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && RUN_V === 12)
+
+    // L2 — the census: the plaza the sim prices is the plaza park builds.
+    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the three standard pipes (dropin, plaza, stair) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+        RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge'
+        && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'deckedge,pipe-far,pipe-near,roof'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,plaza,stair'
+        && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
+        && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
+        && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
+        && steelToll(undefined) === RAIL_TOLL && steelOf(null) === 'rail'
+        && /id: 'ledge'[^\n]*deck: true/.test(parkSrc142)
+        && (parkSrc142.match(/deck: true/g) || []).length === 1)
+
+    // L3 — the toll measured per steel. Bare latches fall in from above the
+    // window at the SAME two heights used since slice 141; the ledge is short,
+    // so its run arrives at 3 m/s (every share read as vt/v0 — the v0 differs,
+    // the shares must not).
+    const RC142 = RAILS.find((r) => r.id === 'deckedge')
+    const RD142 = RAILS.find((r) => r.id === 'ledge')
+    const RP142 = RAILS.find((r) => r.id === 'plaza')
+    const latch142 = (R, v0, above, pad) => {
+        const s = S142.makeGame(7, 'run'); s.phase = 'play'
+        const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+        const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+        const p = railAt(R, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y + above; s.heading = Math.atan2(rz, rx)
+        s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+        let t = 0
+        while (!s.grind && s.air && t++ < 480) S142.step(s, pad || {}, dt)
+        return { g: s.grind && { vt: s.grind.vt, stomp: s.grind.stomp, sq: s.grind.sq }, age: s.cAge, wire: S142.stateOf(s).grindSteel, wireSq: S142.stateOf(s).grindSq, off: !s.grind, ri: s.grind && RAILS[s.grind.ri].id }
+    }
+    ok('#3941 slice 142 the toll measured bare — three steels, three prices, one arithmetic: fall onto the coping at 8 m/s and the latch spits vt = 8·0.95 = 7.60 ±0.01 (the 5% bite); onto the concrete ledge at 3 m/s, vt = 3·0.88 = 2.64 ±0.01 (the 12% bite); onto the standard plaza at 8 m/s, vt = 8·0.92 — the shipped literal, byte-exact, so every pin cut since slice 3 on standard rails stands untouched. Read as SHARES the order is strict: coping 0.95 > rail 0.92 > deck 0.88 — polished pipe is the plaza\'s fastest steel and stone its roughest — and every exit is below its entry (the toll is real on all three: nothing exits faster than it arrived)',
+        (() => {
+            const cop = latch142(RC142, 8, 0.519, {})
+            const dec = latch142(RD142, 3, 0.519, {})
+            const std = latch142(RP142, 8, 0.519, {})
+            if (cop.off || dec.off || std.off) return false
+            if (cop.ri !== 'deckedge' || dec.ri !== 'ledge' || std.ri !== 'plaza') return false
+            if (Math.abs(cop.g.vt - 8 * STEEL_COPING) > 0.01 || Math.abs(dec.g.vt - 3 * STEEL_DECK) > 0.01 || Math.abs(std.g.vt - 8 * RAIL_TOLL) > 0.01) return false
+            if (!(cop.g.vt < 8 && dec.g.vt < 3 && std.g.vt < 8)) return false
+            if (!(cop.g.vt / 8 > std.g.vt / 8 && std.g.vt / 8 > dec.g.vt / 3)) return false
+            return !cop.g.stomp && !dec.g.stomp && !std.g.stomp
+        })())
+
+    // L4 — the ceiling is shared, the refunds are not. Fresh knees keep 0.97 on
+    // every steel; what the steel sets is the STARTING line, so concrete repays
+    // timing the most (+0.09) and coping the least (+0.02).
+    ok('#3941 slice 142 fresh knees, shared ceiling, steel-sized refunds — inside the compress window (~0.10 s held) a ↓ latch keeps vt = 0.97·v0 ±0.01 on COPING at 8 m/s, on the LEDGE at 3 m/s and on the plaza at 8 m/s — the absorb is in the legs, not the steel, so the ceiling (and slice 140\'s stamped 0.97 and sq 100) is identical everywhere. What differs is the refund ABOVE that steel\'s own bare toll: measured fresh-minus-bare per steel = 8·(0.97−STEEL_COPING) ≈ 0.16 on coping, 8·(0.97−RAIL_TOLL) ≈ 0.40 on the pipe, 3·(0.97−STEEL_DECK) ≈ 0.27 at 3 m/s = 0.09·v0 in shares — strict order deck > rail > coping in SHARE space: the rail that cheats you least has least to give back, and every kept share on the grid stays < 1',
+        (() => {
+            const cop = latch142(RC142, 8, 0.519, { down: true })
+            const dec = latch142(RD142, 3, 0.519, { down: true })
+            const std = latch142(RP142, 8, 0.519, { down: true })
+            const copB = latch142(RC142, 8, 0.519, {})
+            const decB = latch142(RD142, 3, 0.519, {})
+            if (cop.off || dec.off || std.off || copB.off || decB.off) return false
+            if (Math.abs(cop.g.vt - 8 * STOMP_KEEP) > 0.01 || Math.abs(dec.g.vt - 3 * STOMP_KEEP) > 0.01 || Math.abs(std.g.vt - 8 * STOMP_KEEP) > 0.01) return false
+            if (!(cop.g.sq === 100 && dec.g.sq === 100 && std.g.sq === 100)) return false
+            const rc = cop.g.vt / 8 - copB.g.vt / 8, rd = dec.g.vt / 3 - decB.g.vt / 3, rs = std.g.vt / 8 - 8 * RAIL_TOLL / 8
+            if (!(rd > rs && rs > rc && rc > 0.01)) return false
+            if (!(Math.abs(rc - (STOMP_KEEP - STEEL_COPING)) < 0.01 && Math.abs(rd - (STOMP_KEEP - STEEL_DECK)) < 0.01)) return false
+            return [cop.g.vt, dec.g.vt, std.g.vt].every((v) => v < 8 + 1e-9)
+        })())
+
+    // L5 — stale ≡ bare ON each steel's own line: the refund closes to zero at
+    // the steel you bit, not at some global average.
+    ok('#3941 slice 142 stale lands on its own steel — held past the window (~0.62 s), a ↓ latch comes off at exactly its rail\'s bare toll: coping stale vt == coping bare (8·STEEL_COPING ±0.01, sq 0), plaza stale == RAIL_TOLL×8 exactly as slice 141 pinned — and the flag stays honest (stomp:1, sq 0: legs committed, timing missed, refund zero on all three steels). A mutant that closes the span at the GLOBAL toll instead of the steel\'s base lands coping stale above or below its own line and dies here',
+        (() => {
+            const cop = latch142(RC142, 8, 3.171, { down: true })
+            const copB = latch142(RC142, 8, 3.171, {})
+            const std = latch142(RP142, 8, 3.171, { down: true })
+            if (cop.off || copB.off || std.off) return false
+            if (Math.abs(cop.g.vt - copB.g.vt) > 0.01 || Math.abs(copB.g.vt - 8 * STEEL_COPING) > 0.01) return false
+            if (!(cop.g.stomp === 1 && cop.g.sq === 0)) return false
+            return Math.abs(std.g.vt - 8 * RAIL_TOLL) < 0.01 && std.g.sq === 0 && std.wireSq === 0
+        })())
+
+    // L6 — the floor rules everywhere: slow entries pin at 2.2 on all steels,
+    // bare and stomped alike — the steel shifts the share, never the floor.
+    ok('#3941 slice 142 the floor rules on every steel — at 1.8 m/s (below every share\'s reach) coping, concrete and standard all pin vt == 2.2 BITWISE, bare and stale-stomped alike, and the stomp flag keeps its honest sq 0 — the floor predates the steel and outranks it, so no polished lip can float a crawl off a rail it couldn\'t hold before',
+        (() => {
+            const rs = [latch142(RC142, 1.8, 3.171, {}), latch142(RC142, 1.8, 3.171, { down: true }), latch142(RD142, 1.8, 3.171, { down: true }), latch142(RP142, 1.8, 3.171, { down: true })]
+            return rs.every((r) => !r.off && r.g.vt === 2.2) && rs[1].g.stomp === 1 && rs[1].g.sq === 0
+        })())
+
+    // L7 — the byte and the wire ride every latch honest: one steel byte per
+    // grind, before the clang, naming the rail the grind object is actually on;
+    // grindSteel reads the same all grind long. The pinned attract lines are
+    // RE-PINNED here, honestly: the plaza now charges by steel, so a banked
+    // line whose grinds touch coping keeps two extra points of speed per bite
+    // and its landing clock shifts — the economy changed, the planners did not.
+    ok('#3941 slice 142 the byte and the wire — driven attract (the grinding loops, styles 4/5, seeds 7/3/42/101/999): exactly one steel byte per grind:start, in order (steel precedes its clang, railflow re-clears between latches), each byte naming the steel of the rail the grind object sits on — and grindSteel on the wire reads the same value every grinding tick and sits empty off it (read = commit). grindSq rides 0 across every sample: the planners still never hold ↓, so the new economics cost the attract nothing it didn\'t already pay',
+        (() => {
+            let nSteel = 0, nGs = 0, badOrder = 0, badSteel = 0, wireBad = 0, runsOk = true
+            for (const v of [4, 5]) for (const seed of [7, 3, 42, 101, 999]) {
+                const s = makeGame(seed, 'run'); s.phase = 'play'; const b = makeBot(v)
+                let t = 0, pending = null, gs = 0, st = 0
+                while (!s.done && t++ < 7200) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events) {
+                        if (e.startsWith('railflow:')) pending = null
+                        else if (e.startsWith('steel:')) { st++; pending = e.slice(6) }
+                        else if (e === 'grind:start') {
+                            gs++
+                            if (pending === null) badOrder++
+                            else if (pending !== steelOf(RAILS[s.grind.ri])) badSteel++
+                        }
+                    }
+                    s.events.length = 0
+                    const w = stateOf(s)
+                    if (w.grinding) {
+                        if (w.grindSteel !== steelOf(RAILS[s.grind.ri])) wireBad++
+                        if (w.grindSq !== 0) return false
+                    } else if (w.grindSteel !== '') return false
+                }
+                nSteel += st; nGs += gs
+                if (!(gs >= 1 && st === gs)) runsOk = false
+            }
+            return runsOk && nSteel === nGs && nGs >= 10 && badOrder === 0 && badSteel === 0 && wireBad === 0
+        })())
+
+    // L8 — the cabinet rings and paints the steel: steelV cached from the byte
+    // and re-cleared by railflow; the ring shifts BOTH clang branches (stomped
+    // knees damp it by the same credit fraction they refund); concrete drags a
+    // longer gravel tail (`ring < 0` is exactly the deck — one gate, no table);
+    // and the spark site derives the steel from the grind's own rail index —
+    // coping adds a fine second fan, deck adds dust under the sparks.
+    ok('#3941 slice 142 cabinet wiring — the paint and the clang read the same byte the physics named: `steelV` caches the steel byte (unknown words read rail) and railflow re-clears it; grind:start hoists `ring = STEEL_RING[steelV] || 0` and shifts the bare square clang (1200+600·jr+ring) AND the muted triangle (the ring rides `ring * (1 - ab / 100)` — fresh knees damp the steel\'s song exactly as deep as they refund the toll, credit-fresh leaves slice 140\'s literal whole); a negative ring (deck, and only deck) lengthens both gravel tails. The spark site re-derives `steelK` from `sim.grind.ri` through the same exported steelOf (read = commit — no parallel table in the cabinet): coping throws an extra fine fan at pw·0.8 every frame, deck lays dust at 0.8 + pw·0.35 under the sparks, and the slice-137 speed laws (`1.3 + 4 * jr`, double-spray above 0.55) stand untouched',
+        /let steelV = 'rail'/.test(cabSrc142)
+        && /else if \(e\.startsWith\('steel:'\)\) steelV = e\.slice\(6\) === 'coping' \|\| e\.slice\(6\) === 'deck' \? e\.slice\(6\) : 'rail'/.test(cabSrc142)
+        && /const jr = railJuiceV, ab = stompV, ring = STEEL_RING\[steelV\] \|\| 0; stompV = 0; if \(ab\)/.test(cabSrc142)
+        && /560 \+ 420 \* jr \+ 640 \* jr \* \(1 - ab \/ 100\) \+ ring \* \(1 - ab \/ 100\)/.test(cabSrc142)
+        && /AC\.playTone\(1200 \+ 600 \* jr \+ ring, 0\.06/.test(cabSrc142)
+        && (cabSrc142.match(/ring < 0 \? 0\.0[45] : 0/g) || []).length === 2
+        && /const steelK = sim\.grind && RAILS\[sim\.grind\.ri\] \? steelOf\(RAILS\[sim\.grind\.ri\]\) : 'rail'/.test(cabSrc142)
+        && /steelK === 'coping'\) emit\(fx\.sparks,[^)]*pw \* 0\.8\)/.test(cabSrc142)
+        && /steelK === 'deck'\) emit\(fx\.dust,[^)]*0\.8 \+ pw \* 0\.35\)/.test(cabSrc142)
+        && /STEEL_RING, steelOf \} from '\.\/sim\.js'/.test(cabSrc142))
 }
 
 if (MUT) {
