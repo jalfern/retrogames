@@ -16,6 +16,34 @@ function mat(color, opts = {}) {
     return new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.75, metalness: opts.metal ?? 0.05, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.ei ?? 1, flatShading: true, transparent: !!opts.transparent, opacity: opts.opacity ?? 1 })
 }
 
+// #5382: one shared cloth/skin texture — weave grain plus a vertical AO ramp
+// (top lit, bottom shaded) so every rig face reads as material with volume
+// instead of a flat vinyl slab. Generated in code, never an asset.
+let FABRIC = null
+function fabricTexture() {
+    if (FABRIC) return FABRIC
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 64
+    const g = cv.getContext('2d')
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 64, 64)
+    for (let y = 0; y < 64; y += 2) { g.fillStyle = `rgba(0,0,0,${y % 4 ? 0.05 : 0.09})`; g.fillRect(0, y, 64, 1) }
+    for (let x = 0; x < 64; x += 3) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x, 0, 1, 64) }
+    let s = 7
+    const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.05})`; g.fillRect((rnd() * 64) | 0, (rnd() * 64) | 0, 1, 1) }
+    const grad = g.createLinearGradient(0, 0, 0, 64)
+    grad.addColorStop(0, 'rgba(255,255,255,0)')
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.05)')
+    grad.addColorStop(1, 'rgba(0,0,0,0.28)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 64, 64)
+    FABRIC = new THREE.CanvasTexture(cv)
+    FABRIC.wrapS = FABRIC.wrapT = THREE.RepeatWrapping
+    FABRIC.colorSpace = THREE.SRGBColorSpace
+    return FABRIC
+}
+
 function box(w, h, d, mtl) {
     const mesh = new THREE.Mesh(BOX, mtl)
     mesh.scale.set(w, h, d)
@@ -25,7 +53,10 @@ function box(w, h, d, mtl) {
 // ---- fighter rig --------------------------------------------------------------------
 export function buildFighter(def) {
     const c = def.color, b = def.build
-    const skin = mat(c.skin), top = mat(c.top), pants = mat(c.pants), hair = mat(c.hair), accent = mat(c.accent, { rough: 0.4 })
+    // #5382: materials differentiate — skin takes a soft sheen, gi/pants read
+    // as matte cloth, gear (belt/fists/feet) as worn leather-metal.
+    const skin = mat(c.skin, { rough: 0.55 }), top = mat(c.top, { rough: 0.92 }), pants = mat(c.pants, { rough: 0.92 }), hair = mat(c.hair, { rough: 0.65 }), accent = mat(c.accent, { rough: 0.3, metal: 0.25 })
+    for (const m of [skin, top, pants, hair]) m.map = fabricTexture()
     const root = new THREE.Group()
     const body = new THREE.Group()
     root.add(body)
@@ -272,6 +303,9 @@ export function buildStage(scene, stage) {
     grp.add(floor)
 
     const ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.1, 48), mat(stage.accent, { emissive: stage.accent, ei: 1.15 }))
+    // #5382: the ring is the deck's own paint — keep its hue out of the ACES
+    // rolloff so the boundary stays hot red under the tone-mapped scene.
+    ring.material.toneMapped = false
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.018
     grp.add(ring)
 
@@ -416,17 +450,23 @@ export async function attachShelfProps(stageCtx) {
 export function createScene(canvas) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
     renderer.setClearColor(0x0a0a12)
+    // #5382: ACES keeps the summed light rig inside the highlight range so lit
+    // faces grade instead of clipping to flat albedo slabs.
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.12
     const scene = new THREE.Scene()
     scene.fog = new THREE.Fog(0x0a0a12, 16, 44)
     const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 120)
-    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2018, 1.0))
-    const key = new THREE.DirectionalLight(0xffffff, 2.6)
+    // #5382 rebalance: less ambient wash, warmer key, stronger cool rim so a
+    // fighter's silhouette separates from the backdrop.
+    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2018, 0.6))
+    const key = new THREE.DirectionalLight(0xfff2e0, 2.1)
     key.position.set(6, 12, 8)
     scene.add(key)
-    const rim = new THREE.DirectionalLight(0x8fb0ff, 1.55)
+    const rim = new THREE.DirectionalLight(0x8fb0ff, 2.2)
     rim.position.set(-8, 6, -6)
     scene.add(rim)
-    const fill = new THREE.DirectionalLight(0xcfd8ff, 0.9)
+    const fill = new THREE.DirectionalLight(0xcfd8ff, 0.45)
     fill.position.set(2, 4, 14)
     scene.add(fill)
 
