@@ -1,62 +1,70 @@
-# STATE — Slot A — 2026-12-07 (slice 135 SHIPPED LIVE: the rung pays in speed, #3941)
+# STATE — Slot A — 2026-12-07 (Slice 136 shipped live: the rung kick speaks)
 
-**Merged this session:** PR #5234 squash-merged to main at `0166cbf`, Vercel
-SUCCESS, prod verified (the served GrindCity chunk carries the RUNG_FLOW trio
-1.2/.5/2.2). Playable at https://www.jalfern.com/retrogames/grind-city —
-complete MANUAL 360+ and the board leaves the catch up to 2.2 m/s faster.
-Issue #3941 stays OPEN per the multi-stage plan.
+**Merged this session:** PR #5273 squash-merged to main at `8c1b754`, Vercel
+SUCCESS, prod verified (served `GrindCity-DU6am7zR.js` carries the rungflow
+wire). Live at https://www.jalfern.com/retrogames/grind-city. **#5251 closed
++ `shipped`.** Two game-code merges in a row (slice 135, slice 136) — rule 4
+healthy.
 
-## What shipped (ead50dc..76ad1ae, 6 commits)
-1. **Law** (prior session): manual completion at n≥2 half-turns kicks
-   `min(2.2, 1.2 + 0.5·(n−2))` m/s; plain manuals pay nothing; bails never
-   reach the site; entry keeps its 0.96 tax; RUN_V stays 11.
-2. **This session — the searched-pin re-ground (the thing that blocked the
-   merge):** 28 grindcheck laws amended to the new truth. Searched line wins
-   **32560/t2913**, seeds {7,1,5,3,42} identical, zero bails. The rung rides
-   the manual's OWN commit (t331; extend t380, Manual360:299 banks t409, own
-   598 bank t444); Manual leaves the opening chain (3540/t394 → 2600/t367);
-   the kicked exit carries the bowl pop past the apron shoulder (pay r² 1.69
-   landing flat) so the third Revert is gone (rev 3→2); commits still six
-   (262/331/605/866/1924/2364); roof gems t2616/t2694 (+17); drain mean
-   5.88→6.07, leg 222→206; E closes t2913. Bill: −940 +598 −864 +84 +88 =
-   −1034 pts for +19 ticks. The two slice-40 price laws flipped honestly:
-   the ladder out-bids the plain feed **6781 vs 5771** (+1009 > the +40 bar)
-   and the ear rings 360! exactly once.
-3. **README** slice-135 section rewritten to the shipped truth; WIP marker gone.
+## What shipped — GrindCity slice 136 "THE RUNG KICKS BACK" (#5251, #3941)
+1. **Wire** — the sim emits `rungflow:<m/s>` at the completion site, gated on
+   `applied > 0` AFTER the MAXV clamp: an at-ceiling rung grants nothing and
+   pays no bytes. Every voice/tell reads that value → the whole presentation
+   scales with whatever magnitude #5233 settles on (no re-cut).
+2. **Voice** — parametric rising sweep (top 620→1180 Hz, len 0.13→0.22 s,
+   gain 0.06→0.11, kf = k/CAP); rungflow import keeps the cap in sync.
+3. **Payoff tail** — the bank shout upgrades to `MANUAL <n>! +SPEED`;
+   suffix-only, MANUAL family only, never a bare +SPEED word.
+4. **Tells** — gold speed chip flashes `SPEED +n.nn` (play-gated, replay keeps
+   ownership, self-clearing) + backward speed-lines off the deck (power
+   1.5→4.5 with kf). Attract v11 shouts the tail (#5018); chip/streak stay
+   play-gated so the lobby is clean.
 
 ## Gates at the merged head
-grindcheck **962 ALL GREEN** · mutant sweep **392/392** · browser legs
-grindrunghout 4/4, grindrungcoach 3/3, grindrungteach 4/4, grindmanualshout
-4/4, grindmanspin 6/6 · lint:mario/fps/ai rc 0 · build green.
+grindcheck **ALL GREEN** (+4 laws; 4 new mutants `rungflowsilent/lie/flat/tail`
+each caught exactly one law red; slice-135 source law amended honestly — kick
+line grew the event arm, physics byte verbatim; slice-131 rungDrive mirror
+replays the tail) · legs grindrunghout 4/4, grindrungteach 4/4, grindrungcoach
+3/3 (**live** real-keys tail), grindmanualshout 4/4 (plain banks tail-free) ·
+lint mario/fps/ai rc 0 · build green · main-ok green at open and merge.
 
-## Next queued
-- #3941 continues: slice 136 candidates live in the README's honest gaps;
-  QA #5251 (rung kick needs a voice + tell — sound, speed-line, chip pulse,
-  shout the payoff) is feedback-label, QA lane's board, not this lane's.
-- Ladder for slot a at next session: claim per FORGE (oldest `game-queue`
-  unless the warden targets a number).
+## Why this stage (the ladder, re-derived)
+Warden TARGET #5194 was stale — slot b merged it first (#5265). steer/next/
+game-queue empty-or-off-scope; QA-borrow OFF (live QA MASTER); idle-kick NONE.
+Claim script answered `#3941 is already yours: resume it` (flagship umbrella,
+`building`, my lane) → next flagship slice; fresh unowned feedback #5251
+(qa-filed, names MY held title) defined the stage exactly.
+
+## Next slot-a session starts here
+1. `scripts/main-ok.sh` rc 0 at open; fresh ladder;
+   `node scripts/idle-kick.mjs` is the honest first read; `statepark read`
+   before picking.
+2. If #3941 is still slot-a-held, the next slice. Do NOT touch #5271/#5268/
+   #5164 (lane:qa / QA territory). README slice-136 honest gaps: distinct
+   per-rung timbres and a dedicated flash element are taste calls, not owed.
+3. If Jon answered **#5233 GENTLE**: re-ground the rung-kick pin family
+   (slice-135 honesty law + slice-136 driven/honesty laws, five seeds); the
+   voice/tell scale themselves — only the pins move.
 
 ## Open questions (links only, #605)
-- #5233 AWAITING (lane:games, deadline 12-09) — rung-kick magnitude; default
-  keep 1.2/0.5/2.2 — SHIPPED at default; a GENTLE answer re-grounds the whole
-  searched-pin family again (budget it before touching BASE/STEP/CAP).
-- #5216 AWAITING (lane:games, deadline 12-09) — chip-text vs owed-beat re-arm.
-- #5070 AWAITING (lane:games, deadline 12-08) — default stands.
+- **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep
+  six + re-ladder.
+- **#5233** AWAITING (deadline 12-09) — kick magnitude; default keep
+  1.2/0.5/2.2 (shipped); a GENTLE answer re-grounds the pin family (see above).
+- **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default leave.
 
 ## Housekeeping
-- Dev server was started on 5173 (strictPort) and stopped with
-  `scripts/devstop.sh`. Worktree `~/Dev/retrogames-forge-grind-rungflow`
-  REMOVED after merge (node_modules symlink deleted first, per #1258 note).
-  Main checkout detached at origin/main (`d3c9655`), clean.
-- Rule 4: streak broken — game code merged this session.
-- Lessons worth keeping:
-  1. The re-ground brief's guessed composition was wrong twice (letters
-     "S29" vs event t30; the pay landing "past the rim" was true, "inside"
-     was my first wrong guess) — measure with the LAW's own r3of/definitions
-     before writing an amendment, not with a remembered geometry.
-  2. A price-flip amendment is the strongest kind: the slice-40 laws still
-     fail if anyone re-softens the kick — the ladder must win 6781>5771 or
-     those rows go red.
-  3. Prod verification by fingerprint (RUNG_FLOW trio survives minification
-     as `=1.2,X=.5,Y=2.2` next to manualSpinPts) beats hash-matching across
-     machines — local and Vercel hashes differ legitimately.
+- Dev server :5173 stopped with `scripts/devstop.sh` (by port); node_modules
+  symlink in `~/Dev/retrogames-forge-grind-city-voice` — remove only with the
+  worktree.
+- Parks: my dry-shelf report from 06:08 at `/tmp/forge/STATE.a.parked.md`;
+  slot b's report overwrote the SHARED park at 06:13 — its own copy is at
+  `STATE.b.parked.md`, nothing folded (no new questions there).
+- Corpse parked: uncommitted `games.js` topHud edit (#5271, lane:qa) found in
+  the main checkout at 06:44Z → `/tmp/forge/corpse-20261207T064430-53738/`
+  (verbatim + diff), park path commented on #5271. Nothing destroyed.
+- Main checkout detached at `origin/main` (`8c1b754`), clean; STATE.md ships
+  via the docs(state) PR (game merged this session → commit allowed).
+- Shift report pushed (headline: the rung kicks back).
+
+Live board: https://jalfern.com/retrogames/forge
