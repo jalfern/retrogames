@@ -271,9 +271,12 @@ function botInner(st, bot) {
         // #3941 slice 129 — v10 pops ONE TICK EARLIER (9 where the classic
         // waits for 10): lower on the face the line has not yet bled into the
         // lip, so 8.66 m/s instead of 8.49 rides into the ollie. The face is
-        // the razor — two ticks early and the climbing surface outruns the
-        // board (measured: rise collapses to 0.19); WP_AIR's straighter aim
-        // buys the margin. See the WP_AIR header and botInner's slice note.
+        // the razor — measured: ONE tick early (gate 8, press z≈2.73) the
+        // climbing surface eats the launch (rise collapses to 0.19); TWO
+        // ticks early (gate 7, press z≈2.58) the rise pays (1.31) but the
+        // wrong-speed approach mis-times the cruise and the ride never
+        // finishes. WP_AIR's straighter aim buys the margin. See the WP_AIR
+        // header and botInner's slice note.
         if (bot.gseq >= (bot.v === 10 ? 9 : 10) && st.z < 8.2) pad.a = true
         if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
     } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {

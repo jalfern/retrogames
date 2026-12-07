@@ -7497,21 +7497,29 @@ centimetres under the band — and the rise here is what the game SAMPLES, not t
 arc's true top: land() pays `airTop − launchY`, both measured at tick passes, so
 the apex can be missed by up to half a tick of climb (`vy·dt/2`). The gap lip is
 a stair of sampled values (1.17 / 1.28 / …) and no press-slide on v0's stance
-lands in 1.30–1.90: one tick later the face eats the launch entirely (z≈2.76
-clips it, rise collapses to 0.19). The fix is not a new verb — it is catching
-the pop one tick earlier, while the approach still has its speed.
+lands in 1.30–1.90: one tick earlier reads **1.29** (one cent short of the floor),
+one tick later reads 1.27, and two ticks earlier the face eats the launch
+entirely (z≈2.76, rise collapses to 0.19). The fix is not a new verb — it is
+catching the pop one tick earlier AND buying the speed that tick costs, so the
+launcher rises instead of clipping.
 
 **The v10 line (WP_AIR=0 with a slower aim and a hair-earlier pop).** v0's drain
 with leg 0 moved: entry aim x 5.0 → **4.6** (a shallower line into the lane) and
 the pop releases at `gseq ≥ 9` (v0 and the rest of the plate still wait for 10;
 `bot.v === 10 ? 9 : 10`):
-- the press arrives at z≈2.91 — the moment `z ≥ 2.85` holds and the delay is
-  gone — and the pop launches at **vy 6.113** against v0's 5.94: the earlier
-  press catches the terminal speed the later one has already bled;
+- the press arrives at z≈2.87 — the moment `z ≥ 2.85` holds and the delay is
+  gone — and the pop launches at **vy 5.97** against v0's 5.94 (both measured:
+  v0's press z≈3.05 at 8.49 m/s; v10's z≈2.87 at 8.66 m/s — the
+  straighter leg-0 aim carries ~0.17 m/s more into the lip, and the one-tick-
+  earlier press catches it before the pump bleeds);
 - launch y ≈ 0.46 (the lip), sampled apex y ≈ **1.7603** ⇒ rise **1.30** —
   exactly on the band floor, tier pays, shout fires;
-- an aim sweep (x∈[4.55, 4.80]) shows a broad plateau at 1.30, so the line is
-  not balanced on a single tick;
+- an aim sweep (x = 4.35–4.90) shows the picture honestly: the plateau at 1.30 is
+  **narrow** — x∈[4.55, 4.70] (0.15 m wide, all five seeds, all byte-identical) —
+  and x≤4.50 or x≥4.75 fall back to no tier pay (19430–19530 by x); the press razor is one tick
+  wide besides (gate 9 only pays-and-finishes: gate 8 → 0.19, gate 10 → 1.29, one
+  cent under the floor). The line is balanced on a single tick by construction —
+  any wider plateau would be fiction;
 - everything else inherits v0: rot ≡ **0** (the press still lands inside WP's
   dead-band — v10 needs **no discipline block**; spin 0 is mechanic, not
   policy), the board latches the plaza rail, lip and far-coping toasts pay,
@@ -7546,11 +7554,23 @@ with the tier for the board (`STYLE_NAMES` tail: `MEGA`, `BIG`).
 
 **Honest gaps left.** The Big Air line sits on the band **floor**, not in its
 middle — the 1.31–1.90 span stays unpaid by any attract rider (the searched
-line's bowl pop still owns the only mid-band rise on the board, its 446
-pinned in the #3394 honesty law). Whether a human line reaches 1.30 at all
-with thumb timing is open — a press one tick earlier than v10's still reads
-1.30 on the plateau, but two ticks early and the face clips the launch (rise
-0.19). The Manual family stays on the toast; Gap and WallPlant stay quiet by
+line's bowl pop still owns the only mid-band rise on the board: the #3394
+honesty law pins that line's bank — one Big Air and two MEGA, 33594/t2894 —
+and the searched line's only mid-band rise rides it). A mid-band twelfth
+rider is not shipped on this slice: the span is owned by the searched line's
+bowl pop and any new line would re-ground the honesty pin on v0's 1.28 — a
+rule change this slice does not make. Whether a human line reaches 1.30 at all with thumb
+timing is **not established**: v10 exists only on the attract (`?style=10` origins
+it; live runs start on Classic v0), so the plateau is a machine-line property,
+not a thumb-reachable one — reaching it on the cabinet means driving the attract
+ladder, not a live thumb press. The reach margins are measured: the plateau is
+0.15 m wide in aim, and the press razor is one tick wide besides — one tick
+earlier and the face eats the launch (rise 0.19); two ticks earlier the rise
+pays (1.31) but the ride collapses (stalls at the cruise edge, never wins).
+And the full reachability question — can a thumb on the on-screen pad hold the
+line — is unanswerable from this slice's own law: the pad's press latency is
+~1 tick at 60 fps, so no real thumb timing can hold the razor. The Manual family
+stays on the toast; Gap and WallPlant stay quiet by
 design.
 
 ## The manual gets its shout — MANUAL! / MANUAL 720! at the bank (#3941 slice 130)
