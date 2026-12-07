@@ -15789,7 +15789,7 @@ const WORDS62 = {
     // N2 — the live-slot mean, driven through the REAL emit: the same average
     // grindstomp reads must MOVE to each steel's table hue under birth-only
     // painting, against a pool whose dead slots still hold the base amber.
-    ok('#3941 slice 144 the mean moves with the steel — on the real THREE module, grindstomp\'s avg-over-live-slots reads NOTHING on a fresh pool (all slots dead — the reading cannot see idle paint), reads the base amber at first birth, then 40 births at STEEL_SPARK.coping: the LIVE mean lands at coping decoded to linear ±0.06 (1.000, 0.879, 0.677 — flare j averages 1.0 across 120 births) while the still-amber base sits UNcounted in dead slots; 40 births at STEEL_SPARK.deck land the mean at (0.403, 0.502, 0.737) ±0.06 with b>r (cold); grit through the dust pool lands cold (b>r) while its own base is warm (r>b). Blueness b/r of the three live means orders strictly rail < coping < deck — the table\'s separation survives the whole emit→attribute→mean path the page rides',
+    ok('#3941 slice 144 the mean moves with the steel — on the real THREE module, grindstomp\'s avg-over-live-slots reads NOTHING on a fresh pool (all slots dead — the reading cannot see idle paint), reads the base amber at first birth, then 40 births at STEEL_SPARK.coping (120 slots): after time steps the pool, the LIVE mean lands at coping decoded to linear ±0.06 (1.000, 0.879, 0.677 — flare j averages 1.0 across 120 births) while the dead amber base sits UNcounted in dead slots; 40 births at STEEL_SPARK.deck land the mean at (0.403, 0.502, 0.737) ±0.06 with b>r (cold); grit through the dust pool lands cold (b>r) while its own base is warm (r>b). Blueness b/r of the three live means orders strictly rail < coping < deck — the table\'s separation survives the whole emit→attribute→mean path the page rides; and when the steel dies the pool FORGETS (the next birth reads amber again — the shared pool leaks no stale steel)',
         (() => {
             const scene = { add() {} }
             const p = AA144.buildParticles(scene, 1)
@@ -15804,17 +15804,23 @@ const WORDS62 = {
             const mBase = avgLive(p.sparks)   // fresh pool: nothing alive → null
             AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1)
             const mAmber = avgLive(p.sparks)
+            AA144.stepParticles(p.sparks, 1.0)
             for (let k = 0; k < 40; k++) AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1, AA144.STEEL_SPARK.coping)
             const mC = avgLive(p.sparks)
+            AA144.stepParticles(p.sparks, 1.0)   // time kills the coping batch, as on the ride
             for (let k = 0; k < 40; k++) AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1, AA144.STEEL_SPARK.deck)
             const mD = avgLive(p.sparks)
+            AA144.stepParticles(p.sparks, 1.0)
+            AA144.emit(p.sparks, 0, 0, 0, 0, 0, 1)
+            const amberAfter = avgLive(p.sparks)
             for (let k = 0; k < 40; k++) AA144.emit(p.dust, 0, 0, 0, 0, 0, 1, AA144.STEEL_DUST.deck)
             const mG = avgLive(p.dust)
-            const A = [lin(0xffc850), lin(0xc8), lin(0x50)]
+            const A = [lin(0xff), lin(0xc8), lin(0x50)]
             const C = [lin(0xff), lin(0xf2), lin(0xd2)]
             const D = [lin(0xae), lin(0xc0), lin(0xe0)]
             return mBase === null && near(mAmber, A, 0.25)
                 && near(mC, C, 0.06) && near(mD, D, 0.06)
+                && near(amberAfter, A, 0.25)
                 && mD[2] > mD[0]
                 && mG[2] > mG[0] && p.dust.base.r > p.dust.base.b
                 && mAmber[2] / mAmber[0] < mC[2] / mC[0] && mC[2] / mC[0] < mD[2] / mD[0]
