@@ -1947,9 +1947,9 @@ export default function CometDriftHD() {
             <canvas ref={hudRef} className="block absolute inset-0 w-full h-full pointer-events-none" />
             {/* #1637 WATCH — the certified autopilot drives the classic; any input takes over. */}
             {padOn && watching && <WatchToast className="absolute z-50" />}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. #5419: anchored below the msg band. */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: 'calc(22% - 50px)' }}>
                     <AttractWatchButton />
                 </div>
             )}
