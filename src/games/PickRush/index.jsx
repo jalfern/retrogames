@@ -604,7 +604,14 @@ const PickRushGame = () => {
                 ctx.beginPath(); ctx.moveTo(x, FLOOR_Y); ctx.lineTo(x + 6, FLOOR_Y); ctx.lineTo(x + 12, VIEW_H); ctx.lineTo(x + 6, VIEW_H); ctx.closePath()
                 ctx.fillStyle = '#c8a11c'; ctx.fill()
             }
-            ctx.fillStyle = 'rgba(10,14,20,0.55)'; ctx.fillRect(0, FLOOR_Y + 3, VIEW_W, VIEW_H - FLOOR_Y - 3)
+            // soft top-light on the slabs: a gradient shade that darkens toward
+            // the bottom edge so the flat band reads as a bevelled strip, not
+            // a flat fill (#5201 — the RETRO bar's "texture, not flat fills").
+            const floorShade = ctx.createLinearGradient(0, FLOOR_Y, 0, VIEW_H)
+            floorShade.addColorStop(0, 'rgba(10,14,20,0.30)')
+            floorShade.addColorStop(1, 'rgba(10,14,20,0.78)')
+            ctx.fillStyle = floorShade; ctx.fillRect(0, FLOOR_Y + 3, VIEW_W, VIEW_H - FLOOR_Y - 3)
+            ctx.fillStyle = 'rgba(255,222,130,0.14)'; ctx.fillRect(0, FLOOR_Y + 1, VIEW_W, 1)
             for (let x = -16; x < VIEW_W + 16; x += 12) {
                 ctx.beginPath(); ctx.moveTo(x, FLOOR_Y); ctx.lineTo(x + 6, FLOOR_Y); ctx.lineTo(x + 12, VIEW_H); ctx.lineTo(x + 6, VIEW_H); ctx.closePath()
                 ctx.strokeStyle = '#0d131b'; ctx.lineWidth = 1; ctx.stroke()
@@ -668,9 +675,23 @@ const PickRushGame = () => {
         // them and in the channels. Painter-only: sim, bins, HUD and every state
         // hash are untouched. Original detail, within the RETRO bar.
         const paintRacks = () => {
+            // belt-cast shadow: a soft band under the belt so the mid-wall
+            // reads as recessed behind the frame, not as a flat void (#5201).
+            const underShadow = ctx.createLinearGradient(0, BELT_Y + 14, 0, BELT_Y + 46)
+            underShadow.addColorStop(0, 'rgba(0,0,0,0.46)'); underShadow.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = underShadow; ctx.fillRect(0, BELT_Y + 14, VIEW_W, 32)
             // riveted-panel seams continued down the lower wall (echo of 542)
             ctx.strokeStyle = 'rgba(70,88,110,0.15)'; ctx.lineWidth = 1
-            for (let x = 21; x < VIEW_W; x += 42) { ctx.beginPath(); ctx.moveTo(x, BELT_Y + 14); ctx.lineTo(x, FLOOR_Y); ctx.stroke() }
+            // per-panel bevel: 1px lit left edge + 1px dark right edge per panel,
+            // so the wall reads as framed panels, not a flat fill (#5201).
+            for (let x = 21; x < VIEW_W; x += 42) {
+                ctx.strokeStyle = 'rgba(70,88,110,0.15)'
+                ctx.beginPath(); ctx.moveTo(x, BELT_Y + 14); ctx.lineTo(x, FLOOR_Y); ctx.stroke()
+                ctx.strokeStyle = 'rgba(150,180,205,0.10)'
+                ctx.beginPath(); ctx.moveTo(x + 1, BELT_Y + 14); ctx.lineTo(x + 1, FLOOR_Y); ctx.stroke()
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                ctx.beginPath(); ctx.moveTo(x + 42 - 1, BELT_Y + 14); ctx.lineTo(x + 42 - 1, FLOOR_Y); ctx.stroke()
+            }
             for (const hy of [132, 176]) { ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(VIEW_W, hy); ctx.stroke() }
             // faint rivets scatter the mid-wall, echoing the far wall's rivets
             ctx.fillStyle = 'rgba(160,180,205,0.10)'
@@ -729,13 +750,21 @@ const PickRushGame = () => {
             for (let i = 0; i < BINS.length; i++) {
                 const b = BINS[i]
                 const y = BIN_TOP
-                // body with bevelled rim
-                ctx.fillStyle = '#222c38'; ctx.fillRect(b.x, y, b.w, FLOOR_Y - y + 2)
+                // body — bevelled, with faint corrugation so the sides read as
+                // sheet metal rather than flat fills (#5201)
+                const bodyGrad = ctx.createLinearGradient(0, y, 0, FLOOR_Y)
+                bodyGrad.addColorStop(0, '#28333f'); bodyGrad.addColorStop(1, '#1b232d')
+                ctx.fillStyle = bodyGrad; ctx.fillRect(b.x, y, b.w, FLOOR_Y - y + 2)
                 ctx.fillStyle = '#1a222c'; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
+                ctx.strokeStyle = 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1
+                for (let cx = b.x + 8; cx < b.x + b.w - 6; cx += 8) { ctx.beginPath(); ctx.moveTo(cx, y + 7); ctx.lineTo(cx, FLOOR_Y - 3); ctx.stroke() }
                 ctx.fillStyle = '#2e3c4c'; ctx.fillRect(b.x, y, b.w, 4)
+                ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
                 ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(b.x, y, 2, FLOOR_Y - y)
-                // open mouth
-                ctx.fillStyle = '#0a0f16'; ctx.fillRect(b.x + 4, y + 1, b.w - 8, 3)
+                // open mouth — gradient depth instead of a flat dark band
+                const mouthGrad = ctx.createLinearGradient(0, y + 1, 0, y + 4)
+                mouthGrad.addColorStop(0, '#04070c'); mouthGrad.addColorStop(1, '#0b1119')
+                ctx.fillStyle = mouthGrad; ctx.fillRect(b.x + 4, y + 1, b.w - 8, 3)
                 // #2678 the bin steps its own visual counter: fills to the cap,
                 // thunks, wraps. Read-only over gs.binFill — sim/hash untouched.
                 const vis = binVis[i]
@@ -787,6 +816,8 @@ const PickRushGame = () => {
                     ctx.strokeRect(b.x + 1.5, y + 1.5, b.w - 3, FLOOR_Y - y - 2)
                     ctx.globalAlpha = 1
                 }
+                // grounded: 1px shadow line on the floor at the bin's foot (#5201)
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(b.x - 1, FLOOR_Y + 1, b.w + 2, 1)
                 // tag plate
                 ctx.fillStyle = '#0d141d'; ctx.fillRect(b.x + 8, y + 24, b.w - 16, 12)
                 ctx.strokeStyle = BIN_TAG[i]; ctx.lineWidth = 1; ctx.strokeRect(b.x + 8.5, y + 24.5, b.w - 17, 11)
