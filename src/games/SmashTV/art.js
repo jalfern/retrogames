@@ -266,8 +266,8 @@ export function buildFloor(roomIdx, seed, w = 256) {
     g.fillRect(0, 0, w, 224)
     // warm spotlight pool centered on the board, brighter toward the middle
     const pool = g.createRadialGradient(w / 2, 116, 8, w / 2, 116, Math.max(w, 224) * 0.62)
-    pool.addColorStop(0, 'rgba(255,236,190,0.20)')
-    pool.addColorStop(0.45, 'rgba(255,236,190,0.07)')
+    pool.addColorStop(0, 'rgba(255,236,190,0.30)')
+    pool.addColorStop(0.45, 'rgba(255,236,190,0.12)')
     pool.addColorStop(1, 'rgba(255,236,190,0)')
     g.fillStyle = pool
     g.fillRect(0, 0, w, 224)
@@ -298,6 +298,20 @@ export function buildFloor(roomIdx, seed, w = 256) {
     g.strokeStyle = 'rgba(255,120,110,0.42)'
     g.lineWidth = 2
     g.beginPath(); g.moveTo(mx, 70); g.lineTo(mx + 42, 112); g.lineTo(mx, 154); g.lineTo(mx - 42, 112); g.closePath(); g.stroke()
+    // cracks: seeded hairlines crawling in from two vertices toward the heart
+    g.strokeStyle = 'rgba(255,150,140,0.34)'
+    const crack = (x0, y0, x1, y1) => {
+        let x = x0, y = y0
+        g.beginPath(); g.moveTo(x, y)
+        for (let i = 0; i < 4; i++) {
+            x += (x1 - x) / (5 - i) + (rnd() - 0.5) * 7
+            y += (y1 - y) / (5 - i) + (rnd() - 0.5) * 5
+            g.lineTo(Math.round(x) + 0.5, Math.round(y) + 0.5)
+        }
+        g.stroke()
+    }
+    crack(mx - 42, 112, mx + 6, 114)
+    crack(mx, 154, mx - 8, 116)
     g.lineWidth = 1
     // crowd band at the very top edge: varied bodies, a few lit shirts/heads
     const shirts = ['#e8b04f', '#d43a3a', '#3a7dd4', '#5dcc6d', '#cfd8ff', '#8fff9f']
