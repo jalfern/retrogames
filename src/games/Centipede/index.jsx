@@ -944,6 +944,23 @@ const CentipedeGame = () => {
             ctx.beginPath(); ctx.moveTo(f.x + 10, f.y + 9); ctx.lineTo(f.x + (hop ? 13 : 11), f.y + (hop ? 13 : 11)); ctx.stroke()
         }
 
+        // #5191 — the turret: the arcade's player role in the garden's own
+        // chunky language — a lit muzzle, a stepped shoulder, a body over a
+        // dark underside and a base skirt. One glyph, two jobs: the ship on
+        // the floor and the small ships that are the remaining lives.
+        const drawShipGlyph = (x, y) => {
+            const body = '#e8e8f2', dark = '#9d9db2', lit = '#ffffff'
+            ctx.fillStyle = body; ctx.fillRect(x + 7, y + 1, 2, 5)   // barrel
+            ctx.fillStyle = dark; ctx.fillRect(x + 8, y + 1, 1, 5)   // barrel shade
+            ctx.fillStyle = lit;  ctx.fillRect(x + 7, y, 2, 1)       // muzzle glint
+            ctx.fillStyle = body; ctx.fillRect(x + 5, y + 5, 6, 2)   // shoulder step
+            ctx.fillStyle = body; ctx.fillRect(x + 3, y + 7, 10, 4)  // body
+            ctx.fillStyle = dark; ctx.fillRect(x + 3, y + 11, 10, 2) // underside
+            ctx.fillStyle = body; ctx.fillRect(x + 2, y + 13, 12, 2) // skirt
+            ctx.fillStyle = dark; ctx.fillRect(x + 2, y + 14, 12, 1)
+            ctx.fillStyle = lit;  ctx.fillRect(x + 4, y + 7, 2, 1)   // lit corner
+        }
+
         const draw = () => {
             // Bg
             ctx.fillStyle = 'black'
@@ -1032,15 +1049,7 @@ const CentipedeGame = () => {
 
             // Player (Ship) — hidden dark, blinks through the invuln grace
             const blink = tickN < invulnUntil && Math.floor(tickN / 6) % 2 === 0
-            if (playerAlive() && !blink) {
-                ctx.fillStyle = 'white'
-                // Triangle
-                ctx.beginPath()
-                ctx.moveTo(state.player.x + 8, state.player.y)
-                ctx.lineTo(state.player.x + 16, state.player.y + 16)
-                ctx.lineTo(state.player.x, state.player.y + 16)
-                ctx.fill()
-            }
+            if (playerAlive() && !blink) drawShipGlyph(state.player.x, state.player.y)
 
             // #3620 kill-pop juice — debris shards and score digits riding
             // above the garden, below the HUD. Digits fade with their life.
@@ -1111,9 +1120,7 @@ const CentipedeGame = () => {
                 ctx.fillText(`SCORE ${state.score}`, state.width - 10, 21)
                 ctx.textAlign = 'left'
                 for (let i = 0; i < Math.max(0, lives - 1); i++) {
-                    ctx.beginPath()
-                    ctx.arc(16 + i * 18, state.height - 12, 6, 0, Math.PI * 2)
-                    ctx.fill()
+                    drawShipGlyph(12 + i * 20, state.height - 18)
                 }
             }
 
