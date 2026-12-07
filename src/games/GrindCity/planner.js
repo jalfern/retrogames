@@ -228,17 +228,32 @@ function botInner(st, bot) {
     // the ladder the player asks with a thumb — steer held while the tail is
     // down — and banks the rung the chip is naming. stateOf's live manualName
     // is the release tell: when it reads MANUAL 720 the ladder has CLAMPED at
-    // the ceiling (rot === target === 720), so releasing A here pays exactly
+    // the ceiling (|rot| === |target| === 720), so releasing A here pays exactly
     // the rung demonstrated — read = commit, the page shouts no rung the
     // ladder never turned. cool=0 gates the arm exactly like v2 (slice-130's
     // showcase gate); the held A never re-edges (a single press, no ollie).
+    // #3941 slice 134 — THE TIGHTER LINE: the thumb goes LEFT. The as-built
+    // right carve drew its ~1.2 m donut INTO the north quarterpipe (exit hdg
+    // ≡ entry + ~70°): the board came off the wall dead at (5.5, 4.6), crawled
+    // at walking pace ~250 ticks and won t=1582, ~550 behind the classic
+    // drain — the honest gap slice 131 named. The drain lies WEST-SOUTHWEST
+    // (WP leg 4, the pipe mouth at −25, 4), so carve the circle toward it:
+    // the left ladder turns the SAME rung (the sim names half-turns by
+    // magnitude — Manual720 banks identically, ALONE, at the SAME tick 461),
+    // the exit heading drifts ~70° the way leg 4 needs, and the line flows
+    // off the plaza into the pipe without ever meeting the wall. Win
+    // t=1582 → t=1275 (−307): the mound-tail Manual is gone with the dead
+    // landing it rode, so the loop banks exactly the rung it promises (v2
+    // still shouts the plain MANUAL every twelfth loop). One rung, one
+    // direction, one shout — the demo tightened by turning the way the board
+    // was already leaving.
     if (bot.v === 11 && st.manual) {
         if (bot.rungDone || st.manualName === 'MANUAL 720') {
             if (st.manualName === 'MANUAL 720') bot.rungDone = true   // one rung per loop — the demo, not a sprinkler
             bot.wasAir = st.air; return pad                            // release: pays Manual720 next tick
         }
         pad.a = true
-        pad.right = true; pad.left = false
+        pad.left = true; pad.right = false
         bot.wasAir = st.air
         return pad
     }
