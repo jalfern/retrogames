@@ -14,7 +14,7 @@ import { AMB, AMB_CELL, CELL_DRIFT, ambientAt, rollOf, flockOf, flightOf, progre
 import { FACES, faceFor, walkFrame, drawAvatar, MATES } from '../src/games/Britannia/avatar.js'
 import { WARP_LEN, WARP_PEAK, warpActive, warpFlash, warpSwapAt, warpRing, warpMotes } from '../src/games/Britannia/warp.js'
 import { MOONS, PHASES, DAY_TICKS, moonPhase, moonName, phaseLit, PHASE_FLAVOR, gateFlavor, routeDest, ROUTE_OFFSET } from '../src/games/Britannia/moons.js'
-import { shadeAt, mixHex, builtPalette, cobbleBlock, TERR } from '../src/games/Britannia/tiles.js'
+import { shadeAt, mixHex, builtPalette, cobbleBlock, TERR, stoneGrain, stoneMottle, worldNoise, TILE } from '../src/games/Britannia/tiles.js'
 import { TOWN_R, FLAT as TOWN_FLAT, townScore, hasCottage, stepVoice } from '../src/games/Britannia/towns.js'
 import { decodeCon, decodeRecord, CON_TERR, FLAT } from '../src/games/Britannia/ega.js'
 import { SWELL_TILE, SWELL_PH, PH_T, crest, crestLane, foam, landSides, foamPatches, SPLAT, splatIntensity, dimples, splashStrikes, SPLAT_GAP, ROUGH_MEMORY, seaRough, crestGain, foamGain, SAIL_DRAG, shipCd, SURF_FLOOR, surfVoice, surfDue } from '../src/games/Britannia/swell.js'
@@ -72,6 +72,13 @@ const MUT = {
     '--mutate-toast-same': { target: 'src/games/Britannia/village.js', from: 'export const townToast = (gi) => TOWN_TOASTS[((gi % TOWN_TOASTS.length) + TOWN_TOASTS.length) % TOWN_TOASTS.length]', to: 'export const townToast = (gi) => TOWN_TOASTS[0]', name: 'all eight towns greet with one line' },
     '--mutate-lamp-dark': { target: 'src/games/Britannia/village.js', from: 'export const lampLit = (tx, ty) => cottageSeed(tx, ty) % 3 !== 0', to: 'export const lampLit = (tx, ty) => false', name: 'every lamp shuttered — the town dies at nightfall' },
     '--mutate-roof-flat': { target: 'src/games/Britannia/village.js', from: 'export const roofShade = (tx, ty) => cottageSeed(tx, ty) % 2', to: 'export const roofShade = (tx, ty) => 0', name: 'one shade for every roof — the shingle variance is gone' },
+    // #5242 stone grain: --mutate-stone-flat re-flattens the slabs (coverage
+    // red), --mutate-stone-stamp seeds every tile alike (variety red),
+    // --mutate-stone-relief leans the wedge uphill (slope red).
+    '--mutate-stone-flat': { target: 'src/games/Britannia/tiles.js', from: 'export function stoneGrain(tx, ty, v = 3) {', to: 'export function stoneGrain(tx, ty, v = 3) {\n    if (true) return { cracks: [], chips: [], wedge: null, crackC: "#000", chipC: "#fff", midC: "#000" }', name: 'the stone slabs go flat concrete again' },
+    '--mutate-stone-stamp': { target: 'src/games/Britannia/tiles.js', from: 'let x = hash2(tx, ty, 21 + i) * TILE\n        let y = 1 + hash2(tx, ty, 25 + i) * (TILE - 2)', to: 'let x = hash2(0, 0, 21 + i) * TILE\n        let y = 1 + hash2(0, 0, 25 + i) * (TILE - 2)', name: 'every stone tile stamps the same crack' },
+    '--mutate-stone-relief': { target: 'src/games/Britannia/tiles.js', from: 'wedge = { x: gx < 0 ? 0 : TILE / 2, y: 0, w: TILE / 2, h: TILE, a }', to: 'wedge = { x: gx < 0 ? TILE / 2 : 0, y: 0, w: TILE / 2, h: TILE, a }', name: 'the relief wedge leans uphill' },
+    '--mutate-stone-mottle': { target: 'src/games/Britannia/tiles.js', from: 'export function stoneMottle(tx, ty) {', to: 'export function stoneMottle(tx, ty) {\n    return [0, 0, 0, 0]', name: 'the stone body goes flat again' },
     // #4487 mountains: --mutate-rock-free re-opens the peaks (the gap this stage
     // closes); --mutate-rock-hill makes hills impassable too — hills must stay walk.
     '--mutate-rock-free': { target: 'src/games/Britannia/index.jsx', from: '} else if (isRock(v)) {', to: '} else if (false) {', name: 'mountains made walkable' },
@@ -754,6 +761,56 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     const src = readFileSync('src/games/Britannia/index.jsx', 'utf8')
     ok(/blockShades\(tx, ty\)/.test(src), 'index.jsx: the modern tile shades come from the world-continuous field (blockShades)')
     ok(!/sheet\[v < 9 \? v : 8\]|tiles\.modern/.test(src), 'index.jsx: no per-tile stamp cache remains for the modern land')
+}
+
+// stone grain (#5242): rock and hill are never featureless slabs — every stone
+// tile carries seeded crack polylines + chip specks drawn in its own palette
+// tones, and the relief wedge darkens the downhill half of the world-noise
+// slope. Pure derivation from hash2 + worldNoise, so the gate recomputes the
+// slope independently and holds the renderer to it.
+// Prove-it-can-fail: --mutate-stone-flat empties the grain (coverage goes
+// red), --mutate-stone-stamp seeds every tile alike (variety goes red),
+// --mutate-stone-relief flips the wedge uphill (the slope gate goes red).
+{
+    let covered = 0, tot = 0, slopeBad = 0, detBad = 0
+    const firsts = new Set()
+    for (let ty = 0; ty < 48; ty += 3) for (let tx = 0; tx < 48; tx += 3) for (const v of [3, 4]) {
+        tot++
+        const g = stoneGrain(tx, ty, v)
+        if (g.cracks.length >= 2 && g.chips.length >= 6 && g.crackC !== g.chipC && g.speckC) covered++
+        const f0 = g.cracks[0] && g.cracks[0][0]
+        firsts.add(v + ':' + (f0 ? f0[0].toFixed(2) + ',' + f0[1].toFixed(2) : 'none'))
+        const again = stoneGrain(tx, ty, v)
+        if (JSON.stringify(g) !== JSON.stringify(again)) detBad++
+        // the wedge, when the slope is steep enough, must sit downhill of it
+        const wx = tx * TILE + TILE / 2, wy = ty * TILE + TILE / 2
+        const gx = worldNoise(wx + 24, wy) - worldNoise(wx - 24, wy)
+        const gy = worldNoise(wx, wy + 24) - worldNoise(wx, wy - 24)
+        const steep = Math.max(Math.abs(gx), Math.abs(gy))
+        if (steep > 0.05) {
+            const horiz = Math.abs(gx) >= Math.abs(gy)
+            const downhill = horiz ? (gx < 0 ? 0 : TILE / 2) : (gy < 0 ? 0 : TILE / 2)
+            const got = g.wedge ? (horiz ? g.wedge.x : g.wedge.y) : null
+            if (got !== downhill) slopeBad++
+        } else if (g.wedge) slopeBad++
+    }
+    let mottBad = 0, mottFlat = 0
+    for (let ty = 0; ty < 48; ty += 3) for (let tx = 0; tx < 48; tx += 3) {
+        const m = stoneMottle(tx, ty)
+        if (JSON.stringify(m) !== JSON.stringify(stoneMottle(tx, ty))) mottBad++
+        for (const a of m) if (Math.abs(a) > 0.13 + 1e-9) mottBad++
+        if (m.every(a => Math.abs(a) < 0.02)) mottFlat++
+    }
+    ok(mottBad === 0, `stone mottle deterministic and clamped to +-0.13 (${mottBad} bad)`)
+    ok(mottFlat < tot * 0.2, `stone mottle is never all-flat (${mottFlat}/${tot} flat stone tiles)`)
+    ok(covered === tot, `every stone tile carries grain: ${covered}/${tot} with cracks+chips in palette tones`)
+    ok(firsts.size > tot * 0.9, `stone grain never repeats a stamp (${firsts.size}/${tot} distinct crack starts)`)
+    ok(detBad === 0, `stone grain is deterministic per tile (${tot - detBad}/${tot} samples hold)`)
+    ok(slopeBad === 0, `the relief wedge leans downhill of the noise slope (${tot - slopeBad}/${tot} samples hold)`)
+    const src = readFileSync('src/games/Britannia/index.jsx', 'utf8')
+    ok(/stoneGrain\(tx, ty, v\)/.test(src), 'index.jsx: the modern stone tiles paint the grain field')
+    ok(/stoneMottle\(tx, ty\)/.test(src), 'index.jsx: the modern stone tiles paint the mottle body')
+    ok(/if \(v === 3 \|\| v === 4\)/.test(src), 'index.jsx: grain rides stone only — grass, sea and town keep their surfaces')
 }
 
 // coastal swell (#1135): the sea is never flat static color — a plane of
