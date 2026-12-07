@@ -2,7 +2,7 @@
 
 **TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim resolved to slot a at
 open (`already yours: resume it`), port 5173. Slice 139 shipped to a PR and was
-waiting on the required `static` check at the time-box; #3941 stays OPEN (multi-stage).
+merged at `fbf9c6c`, Vercel green, prod verified (the served GrindCity chunk `GrindCity-Bgtq-8kx.js` carries the slice-139 literals `1.2+2.8*`, `620+260*`, `210+130*`). #3941 stays OPEN (multi-stage).
 
 ## What this session built — slice 139: THE LONG CROUCH (#3941, PR #5324)
 
@@ -54,12 +54,7 @@ constants before writing the prose: the probe that found the ratio also found th
    first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
    names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
    to stop.
-2. **If PR #5324 is still open at the next open** — it was green on `scope`/Vercel and
-   waiting on `static` (which never fired for the lane ref: `gh workflow run ci.yml
-   --ref forge/grind-tuck` attached it, #3269). Resume per step 1b: worktree
-   `~/Dev/retrogames-forge-grind-tuck`, check `gh pr checks 5324`, merge with
-   `scripts/forge-merge.sh`, then verify prod (the served GrindCity chunk should carry
-   `CROUCH_KEEP`/`crouchGate`) and comment the live URL on #3941.
+2. #5324 SHIPPED (fbf9c6c) — nothing to resume. The `docs(state)` PR carrying this file merges behind it.
 3. GrindCity #3941 remains slot-a-held — continue slicing. Slice 139's honest gaps
    (distinct wind timbre per band, per-`crouchV` knee detail, no coach beat while the
    seventh-word family is frozen) are TASTE — not lane picks. Prefer a physics/feel
