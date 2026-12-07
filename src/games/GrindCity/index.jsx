@@ -1796,7 +1796,9 @@ const GrindCityGame = () => {
             // #3941 slice 13: the demo's clocks ride WORLD time (one DT per
             // tick), never rAF frames — a catch-up frame would starve the grab
             // gate and shorten the readability floor on slow displays.
-            if (lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1) {
+            // #3941 slice 133 — the RUNG loop teaches too: its clocks must
+            // ride the same world time as the taught loops (lit/floor/mercy).
+            if (lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1) {
                 demoAirT = sim.air ? demoAirT + DT : 0
                 demoT += DT
                 if (demoId) demoLit[demoId] = (demoLit[demoId] || 0) + DT
@@ -2165,9 +2167,12 @@ const GrindCityGame = () => {
                 // wire name IS the banked rung name (read = commit — Manual180…720
                 // pay; the plain Manual carries no rung, so it teaches nothing and
                 // retires nothing; a bail nulls the manual silently and the beat
-                // re-arms at the next climb). No demoMark: live-only — the RUNG
-                // plate loop signs the move on the plate, not on the card.
-                else if (/^trick:Manual\d{3}:/.test(e)) markBeat('rung')
+                // re-arms at the next climb). Slice 133 opened the plate: the same
+                // paid wire now also demoMarks — once the RUNG loop banks its climb,
+                // the chip stays quiet for the visit (demoMark self-gates attract;
+                // markBeat stays inert there — live retire and demo retire never
+                // cross).
+                else if (/^trick:Manual\d{3}:/.test(e)) { markBeat('rung'); demoMark('rung') }
                 // #5007 item 1: the paid flick SHOUTS its name — fired from the
                 // event, never the press (read = commit; the wire name IS the
                 // paid name, legacy strings included — the callout says what the
@@ -2381,7 +2386,9 @@ const GrindCityGame = () => {
                 // (its line emits no grab — the chip must not promise one).
                 // #3941 slice 24 adds the SPOT loop — it rides the stair spot
                 // line, so the sentence itself is demonstrated (LOOP_EXTRA 5).
-                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1
+                // #3941 slice 133 adds the RUNG loop — it climbs the ladder to
+                // its ceiling (LOOP_EXTRA 11), so the climb itself is taught.
+                const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
                     // (the bot anticipates — B is already held when the slope
@@ -2424,6 +2431,13 @@ const GrindCityGame = () => {
                     // owed-mask re-opens the lesson at the next honest latch.
                     // RAW field name (see the earn above): sim.grinding is dead.
                     if (demoId === 'grind' && !sim.grind && (demoSeen.grind !== 1 || (demoLit.grind || 0) >= DEMO_MIN)) demoId = null
+                    // #3941 slice 133 — on the plate the rung chip obeys the same
+                    // mirror as its live twin above: the climb closes the tick the
+                    // ask dies (manual over, steer released or reversed, or the
+                    // ceiling the text itself names — the sim's own MANUAL_SPIN_MAX,
+                    // so chip and law can't disagree in either voice).
+                    if (demoId === 'rung' && !(st.manual && st.manualHold === true
+                        && Math.abs(st.manualTarget) >= 360 && Math.abs(st.manualTarget) < MANUAL_SPIN_MAX)) demoId = null
                     if (el) {
                         if (demoId) {
                             el.textContent = (HINTS.find((h) => h.id === demoId) || HINTS[0]).text
