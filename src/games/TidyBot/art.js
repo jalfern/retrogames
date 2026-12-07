@@ -133,8 +133,26 @@ const makeClassic = () => {
                 ctx.fillStyle = 'rgba(120,80,40,0.5)'; ctx.fillRect(p[0], p[1], 24 + (p[1] % 3) * 6, 1)
                 ctx.fillStyle = 'rgba(210,160,100,0.25)'; ctx.fillRect(p[0], p[1] + 2, 18, 1)
             }
-            ctx.strokeStyle = 'rgba(90,60,30,0.55)'; ctx.lineWidth = 1
-            ctx.beginPath(); ctx.moveTo(TABLE.x - 20, 100); ctx.lineTo(VIEW_W - WALL, 100); ctx.stroke()
+            // threshold trim: the dining nook is a built floor transition, not a
+            // pasted-on decal — a wood sill down the vertical seam and a head trim
+            // along the nook top, dark edge on the kitchen side, highlight + a soft
+            // apron shadow on the nook side so the trim sits in the room
+            const SX = TABLE.x - 20
+            const RX = VIEW_W - WALL
+            const FB = VIEW_H - WALL
+            // vertical sill: dark kitchen edge, wood body, lit nook edge, apron spill
+            ctx.fillStyle = 'rgba(40,24,10,0.45)'; ctx.fillRect(SX - 1, 100, 1, FB - 100)
+            ctx.fillStyle = '#7a4c26'; ctx.fillRect(SX, 100, 4, FB - 100)
+            ctx.fillStyle = 'rgba(220,170,110,0.30)'; ctx.fillRect(SX + 3, 100, 1, FB - 100)
+            ctx.fillStyle = 'rgba(30,18,10,0.16)'; ctx.fillRect(SX + 4, 102, 3, FB - 102)
+            // horizontal head trim along the nook top
+            ctx.fillStyle = 'rgba(40,24,10,0.45)'; ctx.fillRect(SX, 98, RX - SX, 1)
+            ctx.fillStyle = '#7a4c26'; ctx.fillRect(SX, 99, RX - SX, 3)
+            ctx.fillStyle = 'rgba(220,170,110,0.30)'; ctx.fillRect(SX, 99, RX - SX, 1)
+            ctx.fillStyle = 'rgba(30,18,10,0.16)'; ctx.fillRect(SX, 103, RX - SX, 2)
+            // corner post tying sill and head together
+            ctx.fillStyle = '#8a5a30'; ctx.fillRect(SX - 1, 97, 6, 6)
+            ctx.fillStyle = 'rgba(220,170,110,0.25)'; ctx.fillRect(SX - 1, 97, 6, 1)
             // grout glints
             ctx.fillStyle = 'rgba(255,255,255,0.10)'
             for (const g of bg('grout', 26, (r) => [WALL + Math.floor(r() * 28) * 8, WALL + Math.floor(r() * 26) * 8])) ctx.fillRect(g[0], g[1], 1, 1)
