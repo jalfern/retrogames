@@ -158,8 +158,8 @@ function DosGame({ bundleUrl, label }) {
   const CRT_VEIL = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.028) 0 1px, rgba(0,0,0,0.12) 1px 2px, rgba(0,0,0,0) 2px 4px)'
 
   const btn = {
-    flexShrink: 0, background: 'linear-gradient(180deg, #171717, #0e0e0e)', border: '1px solid #444',
-    borderRadius: 6, color: '#aaa', fontFamily: 'monospace', fontSize: 13,
+    flexShrink: 0, background: 'linear-gradient(180deg, #382d1c 0%, #221a0f 55%, #15100a 100%)', border: '1px solid #4c4231',
+    borderRadius: 6, color: '#e8dcc0', fontFamily: 'monospace', fontSize: 13,
     padding: '4px 10px', cursor: 'pointer', minWidth: 38, textAlign: 'center',
   }
 
@@ -169,9 +169,10 @@ function DosGame({ bundleUrl, label }) {
         @keyframes kq-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes kq-shimmer { 0% { left: -40% } 100% { left: 100% } }
         @keyframes kq-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(245,179,1,.38), 0 0 44px rgba(245,179,1,.16) } 50% { text-shadow: 0 0 24px rgba(245,179,1,.52), 0 0 64px rgba(245,179,1,.22) } }
-        .kqbtn:hover { border-color: #555 !important; color: #ddd !important }
+        .kqinput::placeholder { color: #8a7a5c; opacity: 1 }
+        .kqbtn:hover { border-color: #7a6a4a !important; color: #fdf3d8 !important }
         .kqbtn:active { transform: translateY(1px) }
-        .kqsend:hover { background: #1f4620 !important; border-color: #3f8a3f !important }
+        .kqsend:hover { border-color: #c0883c !important; color: #ffdf9e !important }
         .kqsend:active { transform: translateY(1px) }
       `}</style>
       <div className="relative flex flex-col w-full h-full max-w-4xl max-h-full">
@@ -251,25 +252,26 @@ function DosGame({ bundleUrl, label }) {
               { label: '↓', dir: 'down' },
               { label: '→', dir: 'right' },
             ].map(({ label: l, dir }) => (
-              <button key={l} className="kqbtn" onClick={() => pressArrow(dir)} style={{ ...btn, color: '#60a5fa', padding: '4px 8px' }}>{l}</button>
+              <button key={l} className="kqbtn" onClick={() => pressArrow(dir)} style={{ ...btn, color: '#d6ab71', fontSize: 18, fontWeight: 700, lineHeight: 1, letterSpacing: 0, padding: '2px 9px', minWidth: 42 }}>{l}</button>
             ))}
 
             <form onSubmit={handleSubmit} style={{ flex: 1, minWidth: 140, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
+              <span style={{ color: '#b8935a', fontFamily: 'monospace', fontSize: 14 }}>▶</span>
               <input
                 ref={inputRef}
+                className="kqinput"
                 value={inputVal}
                 onChange={e => setInputVal(e.target.value)}
                 placeholder="type command, tap Send…"
                 autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
                 style={{
                   flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',
-                  color: '#ccc', fontFamily: 'monospace', fontSize: 15, caretColor: '#fff',
+                  color: '#e8dcc0', fontFamily: 'monospace', fontSize: 15, caretColor: '#f5b301',
                 }}
               />
               <button type="submit" className="kqsend" style={{
-                flexShrink: 0, background: 'linear-gradient(180deg, #204c20, #163316)', border: '1px solid #2a6a2a', borderRadius: 6,
-                color: '#4ade80', fontFamily: 'monospace', fontSize: 13,
+                flexShrink: 0, background: 'linear-gradient(180deg, #7a4d1c, #4a2f0e)', border: '1px solid #c0883c', borderRadius: 6,
+                color: '#ffdf9e', fontFamily: 'monospace', fontSize: 13, fontWeight: 700,
                 padding: '5px 14px', cursor: 'pointer',
               }}>
                 Send
