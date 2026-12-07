@@ -4524,13 +4524,13 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const planRaw29 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     const PUSH_CAP29 = 6.5
     const simMut29 = MUT === 'pushoff'
-        ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (false && b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)')
+        ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)', 'if (false && b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)')
         : MUT === 'pushcap'
-            ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && !s.manual && gm < 0.18 && s.speed < MAXV)')
+            ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)', 'if (b && !s.manual && gm < 0.18 && s.speed < MAXV && !crouch)')
             : MUT === 'pushslope'
-                ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && !s.manual && gm < 1.9 && s.speed < PUSH_CAP)')
+                ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)', 'if (b && !s.manual && gm < 1.9 && s.speed < PUSH_CAP && !crouch)')
                 : MUT === 'pushmanual'
-                    ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP)', 'if (b && gm < 0.18 && s.speed < PUSH_CAP)')
+                    ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)', 'if (b && gm < 0.18 && s.speed < PUSH_CAP && !crouch)')
                     : MUT === 'pushroll'
                         ? simRaw29.replace('PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt', 'PUSH_GAIN * dt')
                         : simRaw29
@@ -15361,6 +15361,15 @@ const WORDS62 = {
     if (MUT === 'compressgift') simSrc141 = simSrc141.replace('const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL', 'const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh + 0.05 : RAIL_TOLL')
     if (MUT === 'compressstale') simSrc141 = simSrc141.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab && !fresh) addTrick(s, at.grab, grabPts(at.grab))')
     if (MUT === 'compressblind') simSrc141 = simSrc141.replace('grindSq: s.grind ? (s.grind.sq || 0) : 0,', 'grindSq: 0,')
+    // The driven rigs below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern) — text pins alone let a mutant that only
+    // shifts economics or the wire survive; compressstale and compressblind
+    // were exactly that on their first run (HARNESS.md: a survivor is a report
+    // about the test). No plant => the pristine import, byte-cheap.
+    const S141 = simSrc141 === simRaw141 ? { makeGame, step, stateOf } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simSrc141
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
 
     // L1 — one clock, one gate. cAge: initialized in makeGame, written ONCE,
     // spent ONCE; the curve exported and pinned at its edges; nothing grants.
@@ -15389,7 +15398,7 @@ const WORDS62 = {
     // never move a pin.
     const R141 = RAILS.find((r) => !r.lip && r.kind !== 'coping' && Math.abs(railAt(r, 0.8).y - railAt(r, 0.2).y) < 0.05)
     const latch141 = (v0, above, pre, pad) => {
-        const s = makeGame(7, 'run'); s.phase = 'play'
+        const s = S141.makeGame(7, 'run'); s.phase = 'play'
         const L = Math.hypot(R141.bx - R141.ax, R141.bz - R141.az)
         const rx = (R141.bx - R141.ax) / L, rz = (R141.bz - R141.az) / L
         const p = railAt(R141, 0.5)
@@ -15397,8 +15406,8 @@ const WORDS62 = {
         s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
         if (pre) pre(s)
         let t = 0
-        while (!s.grind && s.air && t++ < 480) step(s, pad || { down: true }, dt)
-        return { g: s.grind && { vt: s.grind.vt, stomp: s.grind.stomp, sq: s.grind.sq }, age: s.cAge, wire: stateOf(s).grindSq, chain: s.chainPts, off: !s.grind }
+        while (!s.grind && s.air && t++ < 480) S141.step(s, pad || { down: true }, dt)
+        return { g: s.grind && { vt: s.grind.vt, stomp: s.grind.stomp, sq: s.grind.sq }, age: s.cAge, wire: S141.stateOf(s).grindSq, chain: s.chainPts, off: !s.grind }
     }
     ok('#3941 slice 141 the curve, measured — a deck squared onto a flat real rail at 8 m/s falling in from above the latch window, six heights spanning the regimes, every pin read off the RECORDED held-age at the bite: credit 1 inside the window (ages ~0.10/0.18/0.28 s — vt = STOMP_KEEP×8 ±0.01, sq = 100, slice 140 whole), the refund falling with the age in the fade band (~0.35 s → sq 75, ~0.45 s → sq 25, vt matching 8·(RAIL_TOLL + (STOMP_KEEP−RAIL_TOLL)·compressFresh(age)) ±0.01), stale past the window (~0.62 s — vt = RAIL_TOLL×8 ±0.01, sq 0: a mistimed squat refunds NOTHING a bare latch also refuses); monotone strictly falling across the six, exit ≤ entry everywhere, sq an integer 0..100 and equal to the grindSq on the wire; and below the floor at 1.8 m/s even a stale hold is floor-pinned 2.2 with the flag honest (stomp:1, sq 0)',
         (() => {
