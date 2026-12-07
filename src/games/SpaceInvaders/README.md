@@ -5,13 +5,16 @@ world is a fixed **224×256** grid (the original's rotated-panel resolution),
 integer-scaled to the canvas with smoothing off, fixed 60 Hz timestep. The
 overlay palette is honored: red score zone + red top row + red saucer, green
 base line, cyan spare cannons, everything else white on black; the descending
-four-tone march accelerates as the fleet shrinks.
+four-tone march accelerates as the fleet shrinks. Enemy bombs draw as the
+cabinet's chunky animated squiggles (two 3×5 zigzag frames wiggling on the
+tick clock) around their untouched 1×4 sim box (#5262) — never the player's
+clean line, so a bomb can't be mistaken for a second shot.
 
 ## Modules
 
 | File | Job | Proven by |
 |------|-----|-----------|
-| `sim.js` | one `step(state, input, rand)` — **zero `Math.random`**, every dice roll (invader fire, shooter choice, UFO arrival) drawn from the injected `rand` stream; the saucer's bounty is the shot-count table, not a roll | `npm run invaderscheck` (76 checks incl. 15 mutants proven RED→GREEN) |
+| `sim.js` | one `step(state, input, rand)` — **zero `Math.random`**, every dice roll (invader fire, shooter choice, UFO arrival) drawn from the injected `rand` stream; the saucer's bounty is the shot-count table, not a roll | `npm run invaderscheck` (94 checks incl. 22 mutants proven RED→GREEN) |
 | `index.jsx` | render (pixel sprites from bit-rows, 2-frame march), input, seed lifecycle, attract autopilot, harness contract | eslint + `feedbackcheck` laws |
 | `attract.js` | attract screen frames | intact from the original port |
 

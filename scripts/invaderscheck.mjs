@@ -492,6 +492,20 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
         `#3582: Honest gaps parses to zero phantom lines (${gaps.length}: ${gaps.map((g) => g.slice(0, 42)).join(' | ')})`)
 }
 
+// ---------- 15. #5262 art: enemy bombs are animated squiggles, not ticks ----------
+{
+    // The cabinet's bombs were chunky wiggling squiggles, never the player's
+    // clean line. Art law (ART.md 1-2): the fall reads as a bomb at a glance,
+    // drawn around the untouched 1x4 sim box (the #4450 render-only law).
+    const squigBlock = (jsx.match(/squig: \[([\s\S]*?)\n    \]/) || [])[1] || ''
+    ok(/'010', '100', '010', '001', '010'/.test(squigBlock) && /'010', '001', '010', '100', '010'/.test(squigBlock),
+        '#5262: the bomb sprite ships two distinct squiggle frames (ART.md 2-4 frame law)')
+    ok(/SPR\.squig\[bombFrame\]/.test(jsx),
+        '#5262: enemy bombs draw the squiggle sprite, wiggling on the tick clock')
+    ok(!/for \(const b of world\.enemyBullets\) ctx\.fillRect/.test(jsx),
+        '#5262: the plain 1x4 bomb tick is gone (a bomb must never read as a player shot)')
+}
+
 // prove-it-can-fail: planted bugs the witness MUST die on
 if (process.argv.includes('--mutant')) {
     const S = 'src/games/SpaceInvaders/sim.js'

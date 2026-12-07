@@ -35,6 +35,13 @@ const SPR = {
     // law), drawn at the kill spot in the row's colour over the spark fan.
     boomA: ['10000000001', '01000000010', '00110001100', '00001110000', '00110001100', '01000000010', '10000000001'],
     boomB: ['00000000000', '00010001000', '00001010000', '00111111100', '00001010000', '00010001000', '00000000000'],
+    // #5262 — the cabinet's enemy bombs were chunky animated squiggles, never
+    // the player's clean line. Two phases of a 3x5 zigzag, wiggling as they
+    // fall so a bomb can never be mistaken for a second player shot.
+    squig: [
+        ['010', '100', '010', '001', '010'],
+        ['010', '001', '010', '100', '010'],
+    ],
 }
 const ROW_SPRITE = ['squid', 'crab', 'crab', 'octo', 'octo'] // #3517 five bands: squid 30 / crab 20 / octopus 10
 const ROW_COL = ['#ff3b30', '#ffffff', '#ffffff', '#9be7ff', '#9be7ff'] // squid red, crab white, octopus cyan (#3517 bands)
@@ -446,7 +453,11 @@ const SpaceInvadersGame = () => {
                 ctx.fillStyle = '#00e5ff'
                 ctx.fillRect(world.playerBullet.x, world.playerBullet.y - 1, BULLET_W, 1)
             }
-            for (const b of world.enemyBullets) ctx.fillRect(b.x, b.y, BULLET_W, BULLET_H)
+            // #5262 — enemy bombs wiggle as animated squiggles around their
+            // untouched 1x4 sim box (render-only, the #4450 tip law); the old
+            // 1x4 tick read as a second player shot.
+            const bombFrame = Math.floor(world.tick / 4) % 2
+            for (const b of world.enemyBullets) drawSprite(ctx, SPR.squig[bombFrame], b.x - 1, b.y - 1, '#ffffff')
 
             // kill bursts (deterministic decor)
             for (const p of parts) {
