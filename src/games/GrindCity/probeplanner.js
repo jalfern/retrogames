@@ -1,0 +1,513 @@
+// GRIND CITY — the autopilot. It drives the attract mode and is the witness
+// grindcheck grades: seed + this rule-set ⇒ every goal inside 2:00.
+// Rule-based over the sim's JSON state; emits one pad per tick.
+
+import { GAP_LIP, LETTERS } from './park.js'
+
+// #3941 slice 60 — the autopilot's letter anchors follow the park's letter
+// table. The waypoints aim AT or a short steering offset BEFORE a letter
+// (the pickup radius is 1.5 m, so the offset is where the line starts
+// homing); deriving them from LETTERS means re-timing a letter is a
+// one-table edit the driven lines follow automatically — the drift between
+// park fixtures and autopilot literals is structurally gone. Values are
+// byte-identical to the old literals: pins stand.
+const LIT = (k) => LETTERS.find((l) => l.k === k)
+
+export const WP = [
+    { x: 5, z: -16, r: 3.0 },      // bottom of the drop-in (speed!)
+    { x: 4, z: -4.5, r: 2.0 },     // gap-lane aim (#3941 slice 60: K rides the lip ahead, not the lane)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },  // kicker lip — launch (#3941 slice 57: one exported point; slice 60: K sits here)
+    { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
+    { x: -25, z: 4, r: 3.5 },      // halfpipe mouth
+    { x: -44, z: 0, r: 2.4 },      // far coping — air time
+    { x: -25, z: -2, r: 3.0 },     // exit the pipe east
+    { x: -9, z: -2, r: 1.9 },      // diagonal rail — boardslide
+    { x: -2, z: 12, r: 5.0 },      // cruise south
+    { x: -2, z: 16, r: 7.0 },      // coast
+]
+
+// Attract variety (#3233 item 4): the line is fixed, but its STYLE rotates per
+// attract loop so long idles don't loop one choreography. v = 0 is the classic
+// witness line — byte-identical to before (grindcheck grades exactly this bot).
+// v = 1 FLIPS the trench gap: the 57-tick gap air clears the 300° bail floor
+// with ~35 ticks spare; the press waits for a true B rising edge in the air
+// (the pump holds B up the kicker face, so a naive press never edges).
+// v = 2 rides a MANUAL after the gap landing — the classic line never arms one
+// (the gap choreography blocks it); manuals can't bail, and the chip shows it.
+// Showcase only — the graded win line, letters and every bail law are untouched.
+// v = 4 is the RAIL loop (#4080 slice 15) — see WP_RAIL: it rides the plaza
+// rail with a feeble hold, so the grind is demonstrated for real.
+// v = 7 is the HEEL loop (#5018): it pops at the plaza→pipe mound crest, where
+// the route's own climb has already bled the speed under the flip's 5 m/s
+// Heelflip law — no brake. The crest's downhill switches pump AND push off, so
+// B is free for a true rising edge on the first airborne tick; cool swallows
+// the landing manual. The showcase banks the heel flick it shows (slice 119).
+// v = 10 is the BIG loop (#3941 slice 129): v0's drain aimed straighter into
+// the gap lane (WP_AIR) with the lip pop ONE tick earlier — 8.66 m/s into the
+// ollie buys the two centimetres the apex quantization withholds from v0's
+// 1.28, so the landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED.
+// v = 11 is the RUNG loop (#3941 slice 131): the manual showcase with its
+// thumb ON the ladder — v2's drain, but steer held while the tail is down, so
+// the sim's ground ladder (slice 38) extends ask-by-ask to its 720° ceiling and
+// the release banks Manual720 — the rung voice the keys leg proved but no
+// attract loop had ever demoed.
+export function makeBot(v = 0) {
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false }
+}
+
+// #3941 slice 129 — THE BIG route: v0's drain with the drop-in aimed AT the
+// gap lane instead of at the plaza edge it later curves to. The straighter
+// line carries ~0.17 m/s more into the kicker lip (8.66 vs 8.49), and combined
+// with the one-earlier press (see botInner) that buys the ollie the two
+// centimetres the apex quantization withholds from v0's 1.28 — rise 1.30, the
+// Big Air band. Legs 1–9 are WP verbatim, so every letter, the trench, the
+// pipe and the far-coping pop ride exactly where v0 rides them; only leg 0
+// moved, and only 0.4 m inward. v0–v9 never read this table: pins hold.
+export const WP_AIR = [{ x: (globalThis.PAIM || 4.6), z: -16, r: 3.0 }].concat(WP.slice(1))
+
+// #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
+// is the last letter, and the pipe-exit letter sits ~30 ticks BEFORE the rail
+// pop gate can open — so no pinned attract line ever latched. WP_RAIL
+// keeps the same start but dives south of it to the plaza rail's line: the latch
+// corridor (±0.6 m) passes 2.4+ m clear of the letter, the feeble slide is the
+// demo, and the exit letter (E since the #3941 slice 59 relabel) becomes the
+// post-grind letter — S-K-A-T-E closes AFTER the rail
+// (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
+// as they are: the witness/searched pins and the finding itself stay untouched.
+export const WP_RAIL = WP.slice(0, 7).concat([
+    { x: -12.8, z: -4.2, r: 1.0 },   // pop zone — aims the fall at mid-rail
+    { x: LIT('E').x, z: LIT('E').z, r: 1.9 },  // letter E — the post-grind letter (slice 60: derived)
+    { x: -2, z: 12, r: 5.0 },       // cruise tail
+])
+
+// #3941 slice 24 — the SPOT route rides the stair spot line so the attract
+// teaches the sentence for real (slice 21 shipped SPOT LINE +600; its honest
+// residual was "the bot doesn't know the spot exists yet"). Three facts drive
+// the shape: (1) the drop-in is the park's only big speed source, and a rail
+// crossing wants a shallow angle to carry vt — so the Trench gap and the
+// kicker run FIRST; (2) letter E at 26 m down a 2.2 m/s flat crawl is out
+// of reach — at the speed floor the steering authority cannot correct a 2°
+// error before x gets there, and the crawl drifts ~2 m past the letter; the
+// pipe run is the park's only fast line through it, so it closes the run
+// (#3941 slice 59 relabel: the closing letter is E, the deep floor letter
+// is T — the drain order spells the word); the classic pipe exit passes
+// within 1 m of letter E, so both closing letters
+// ride it: the post-demo crawl (no precision needed — just the mouth) dives
+// in, the far-wall U-turn banks letter T off the floor, and the exit sprints
+// east through E — the win fires AFTER the sentence at whatever letter is
+// last, slice 15's ordering trick at full park scale.
+// Indices 0–6 mirror WP exactly, so the gap and kicker gates fire unchanged;
+// v0–v4 never read this table: the pins and every law hold.
+export const WP_SPOT = [
+    { x: 5, z: -16, r: 3.0 },       // bottom of the drop-in (speed!)
+    { x: 4, z: -4.5, r: 2.0 },      // gap-lane aim (slice 60: K rides the lip ahead)
+    { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the gap (~8 m/s; slice 60: K sits here)
+    { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
+    { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
+    { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza
+    { x: 20.5, z: 2.6, r: 1.3 },    // pop zone — ollie SW onto the rail's line
+    { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
+    { x: LIT('T').x, z: LIT('T').z, r: 1.2 },  // letter T — the pipe floor, off the U-turn (slice 60: derived)
+    { x: -25, z: -2, r: 3.0 },      // exit east — letter E lies on the run-out
+    // #3941 slice 33 — the exit waypoint moves ONTO the letter: with the
+    // released carve the eastbound run-out holds its line farther south and
+    // the old (-25,-2)→cruise aim sweeps past E's arm. Re-tuned for the
+    // momentum the line now keeps, so the closing letter rides the run-out
+    // again — the same route intent, re-grounded on the new physics.
+    { x: LIT('E').x - 0.5, z: LIT('E').z, r: 1.4 },  // letter E's arm — aim through the closing letter (slice 60: derived)
+    { x: -2, z: 12, r: 5.0 },       // cruise tail (the win usually fires at E first)
+]
+
+// #3941 slice 78 / #4583 stage A — the RIM route rides the one ground no
+// driven line ever touches (slice 62's measurement): the far COPING crest and
+// the exit run-out FLATS, both GROUNDED. Shape: legs 0–3 mirror WP (the drain
+// banks S/K/A on the shared crossings — K on the lip-approach ticks, A/K on
+// the gap landing); then the pipe dive is held deep with NO far-coping ollie
+// (the v0 seq gate refuses v6 — the showcase is the climb itself): the pump
+// law (B on slope > 0.18, the same line every loop rides) pays the 2.8 m wall
+// the ollie used to borrow air for, and the board rolls OVER the coping onto
+// the backside strip (x ≤ −45 — park-flat, open at both pipe ends), rides the
+// rim's length south, swings east across the open end, re-dives to the floor
+// (banking T/FLOOR on the cross) and crests the near wall onto the run-out
+// flats — E banks there like on every lease, so the word closes on the park's
+// slowest ground with the win following the drain. If the crest comes up
+// short the bot is stuck on nothing: waypoint 6 stays unreached, the board
+// rolls back to the floor and the held pump lifts the next send higher —
+// real bowl physics, self-correcting, bail-free (slide-back is not a bail).
+// v0–v5 never read this table: the pins and every prior law hold by
+// construction — this slice moves no letter, no waypoint, no constant.
+export const WP_RIM = WP.slice(0, 4).concat([
+    { x: -25, z: 4, r: 3.0 },        // halfpipe mouth — the classic dive
+    { x: -44.0, z: -4.0, r: 2.0 },   // far wall, deep — pump the climb, no ollie
+    { x: -45.7, z: -9.0, r: 1.0 },   // THE CREST — over the far coping, grounded
+    { x: -45.5, z: -16.5, r: 1.6 },  // the rim run — coping's length, backside plaza
+    { x: -41.0, z: -13.0, r: 2.2 },  // swing NE off the pipe's far end
+    { x: LIT('T').x, z: LIT('T').z + 0.5, r: 1.7 }, // floor cross — the T arm, banks T / the FLOOR letter (slice 60: derived)
+    { x: -25, z: -2, r: 3.0 },       // crest the near wall — exit to the run-out flats
+    { x: LIT('E').x, z: LIT('E').z, r: 1.6 },  // letter E on the flats — the closer
+    { x: -2, z: 12, r: 5.0 },        // cruise tail
+])
+
+// #3941 slice 126 — the SPIN route: the attract's answer to slice 37's
+// hold-to-spin hint ("HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s"), which
+// no bot had ever performed (slice 3's recorded zero — their steer always
+// pointed at the next waypoint, never down one spin). The detour slots IN the
+// classic line, not after it: the win can fire the moment the last letter
+// banks, so anything the demo owes the visitor must happen BEFORE the letters
+// finish. Legs 0–3 mirror WP (drop-in → gap → letter A); leg 4 swings west
+// across the north landing onto the quarterpipe's east-end nose — the band's
+// 2 m fade from plaza to wall top (grade ~1.3 westbound at z ≈ 11) — and the
+// sim's own WALL PLANT converts the slam into a vy the air can spend. Steer
+// held RIGHT from the press through the first half-turn extends the ask
+// 180→360 at the boundary (slice 37's law, not a new one); release at tick
+// 55 — before the second boundary — freezes Spin 360, and the board lands the
+// word whole on the wall's shoulder. Legs 6–11 are the classic pipe run, so
+// T and E bank exactly where v0 banks them and the win rides the same drain;
+// if the slam stalls short (no plant, crawl speed) the line abandons the spin
+// and resumes honest — RIM's self-correcting doctrine, never a stuck bot.
+// v0–v7 never read this table: the pins and every prior law hold.
+export const WP_SPIN = WP.slice(0, 4).concat([
+    { x: -4, z: 13.0, r: 1.6 },    // north landing — line up east of the QP nose at full height
+    { x: -11, z: 13.0, r: 1.6 },   // the slam — westbound into the QP end-wall (plant fires here)
+    { x: -25, z: 4.0, r: 3.5 },    // resume — pipe mouth (WP leg 4)
+    { x: -44, z: 0.0, r: 2.4 },    // far coping (WP leg 5)
+    { x: -25, z: -2.0, r: 3.0 },   // exit east (WP leg 6)
+    { x: -9, z: -2.0, r: 1.9 },    // diagonal rail leg (WP leg 7)
+    { x: -2, z: 12, r: 5.0 },      // cruise tail
+    { x: -2, z: 16, r: 7.0 },      // coast
+])
+
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+
+/** pad for one tick given the sim's JSON state */
+export function botPad(st, bot) {
+    const pad = botInner(st, bot)
+    bot.bWas = pad.b   // (probe) remember B edge for the flip
+    // PROBE v12 discipline: kill steer from (gate−KILL) ticks through takeoff, capped below PKILLZ
+    if (bot.v === 12 && !st.air && bot.gseq > 0 && st.z < (globalThis.PKILLZ || 6) && bot.gseq >= (globalThis.PG || 7) - (globalThis.PKILL || 0)) { pad.left = false; pad.right = false }
+    return pad
+}
+
+function botInner(st, bot) {
+    const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+    if (st.phase !== 'play') { bot.wasAir = st.air; return pad }
+
+    // grinding: counter-balance only
+    if (st.grinding) {
+        if (st.grindBal > 0.12) pad.left = true
+        if (st.grindBal < -0.12) pad.right = true
+        // #4080 slice 15 — the RAIL loop signs the feeble: hold B ~0.45 s on
+        // the latch (the sim's commit floor is 0.30 s), then release and let
+        // the slide run out. The grab damps the balance drift — steady hold.
+        // #3941 slice 25 — the SPOT loop signs its own lip verb: the stair
+        // ride travels west (travel −1), so the same hold reads CROOKED.
+        if ((bot.v === 4 || bot.v === 5) && bot.gb < 27) { pad.b = true; bot.gb++ }
+        bot.wasAir = false
+        bot.wasGrind = true
+        return pad
+    }
+    if (bot.wasGrind && !st.grinding) { bot.wasGrind = false; if (bot.v === 5) { if (bot.i === 6) bot.i = 7 } else if (bot.i === 7) bot.i = 8 }
+
+    // manual timing: arm on landing, press in the grace window, hold, release.
+    // The classic gates (gseq===0 && seq<0) put the gap landing in cooldown, so
+    // the witness line never manuals; v2 opens the gates to show the manual chip.
+    const gate = (bot.v === 2 || bot.v === 11) ? bot.cool === 0 : bot.cool === 0 && bot.gseq === 0 && bot.seq < 0
+    if (bot.wasAir && !st.air && bot.m === 0 && gate) bot.m = 90
+    bot.wasAir = st.air
+    if (bot.m > 0) {
+        bot.m--
+        if (bot.m >= 55) pad.a = true    // press at 89 (edge), hold to 55
+    }
+    // #3941 slice 33 — ride the manual out: at slice 31's carry the waypoint
+    // correction landing inside v2's gap-landing manual spun a Manual180, and
+    // the reversed heading no longer recovers before the far wall (the turn
+    // radius grows with the speed the released carve keeps). While the board
+    // is on its tail the loop holds its line — spin-free manuals; the variety
+    // law still sees its Manual, and v0/v1 keep their byte-stable choreography.
+    if (bot.v === 2 && st.manual) { bot.wasAir = st.air; return pad }
+    // #3941 slice 131 — the RUNG loop: the steer-armed manual. v2 rides the
+    // plain bank (slice-33 doctrine keeps its line spin-free); this line asks
+    // the ladder the player asks with a thumb — steer held while the tail is
+    // down — and banks the rung the chip is naming. stateOf's live manualName
+    // is the release tell: when it reads MANUAL 720 the ladder has CLAMPED at
+    // the ceiling (|rot| === |target| === 720), so releasing A here pays exactly
+    // the rung demonstrated — read = commit, the page shouts no rung the
+    // ladder never turned. cool=0 gates the arm exactly like v2 (slice-130's
+    // showcase gate); the held A never re-edges (a single press, no ollie).
+    // #3941 slice 134 — THE TIGHTER LINE: the thumb goes LEFT. The as-built
+    // right carve drew its ~1.2 m donut INTO the north quarterpipe (exit hdg
+    // ≡ entry + ~70°): the board came off the wall dead at (5.5, 4.6), crawled
+    // at walking pace ~250 ticks and won t=1582, ~550 behind the classic
+    // drain — the honest gap slice 131 named. The drain lies WEST-SOUTHWEST
+    // (WP leg 4, the pipe mouth at −25, 4), so carve the circle toward it:
+    // the left ladder turns the SAME rung (the sim names half-turns by
+    // magnitude — Manual720 banks identically, ALONE, at the SAME tick 461),
+    // the exit heading drifts ~70° the way leg 4 needs, and the line flows
+    // off the plaza into the pipe without ever meeting the wall. Win
+    // t=1582 → t=1275 (−307): the mound-tail Manual is gone with the dead
+    // landing it rode, so the loop banks exactly the rung it promises (v2
+    // still shouts the plain MANUAL every twelfth loop). One rung, one
+    // direction, one shout — the demo tightened by turning the way the board
+    // was already leaving.
+    if (bot.v === 11 && st.manual) {
+        if (bot.rungDone || st.manualName === 'MANUAL 720') {
+            if (st.manualName === 'MANUAL 720') bot.rungDone = true   // one rung per loop — the demo, not a sprinkler
+            bot.wasAir = st.air; return pad                            // release: pays Manual720 next tick
+        }
+        pad.a = true
+        pad.left = true; pad.right = false
+        bot.wasAir = st.air
+        return pad
+    }
+
+    // far-coping air: big ollie + grab (no flip — the rising wall eats airtime)
+    if (bot.seq >= 0) {
+        bot.seq++
+        if (bot.seq === 1) pad.a = true
+        if (bot.seq >= 14 && bot.seq < 28) pad.a = true
+        if (bot.seq >= 34) { bot.seq = -1; bot.cool = 40 }
+    } else if (((bot.v !== 6 && bot.i === 5 && st.x <= -41.5) || (bot.v === 5 && bot.i === 9 && st.x <= -40)
+        || ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x <= -41.5)) && st.speed > 4 && !st.air) {
+        bot.seq = 0
+    }
+
+    // gap line: pop at the lip, grab over the hole, release before landing;
+    // v1 adds the FLIP — the pump holds B up the kicker face, so the press
+    // waits for the first airborne tick that arrives with B released, giving a
+    // real rising edge; the 57-tick gap air then clears the 300° bail floor.
+    // #4307 — the FLIP loop holds B through the catch: the sim extends the
+    // flip exactly once at 360° (cap ×2, the Double Flip) and clamps flat at
+    // 720°, so the hold rides the first catch and releases at the 720 clamp
+    // (turns === 2) — one bot-side press (the flipF latch, unchanged), the
+    // landing stays un-pressed and never soft-pushed.
+    if (bot.gseq > 0) {
+        bot.gseq++
+        if (bot.gseq === 1) pad.a = true
+        if (bot.v === 1 && st.air && !bot.flipF && !bot.bWas) { pad.b = true; bot.flipF = true }
+        else if (bot.v === 1 && st.air && bot.flipF && (st.airFlipTurns || 1) < 2) pad.b = true
+        // #3941 slice 129 — v10 pops ONE TICK EARLIER (9 where the classic
+        // waits for 10): lower on the face the line has not yet bled into the
+        // lip, so 8.66 m/s instead of 8.49 rides into the ollie. The face is
+        // the razor — measured: ONE tick early (gate 8, press z≈2.73) the
+        // climbing surface eats the launch (rise collapses to 0.19); TWO
+        // ticks early (gate 7, press z≈2.58) the rise pays (1.31) but the
+        // wrong-speed approach mis-times the cruise and the ride never
+        // finishes. WP_AIR's straighter aim buys the margin. See the WP_AIR
+        // header and botInner's slice note.
+        if (bot.gseq >= (bot.v === 10 ? (globalThis.PG10 || 9) : bot.v === 12 ? (globalThis.PG || 7) : 10) && st.z < 8.2) pad.a = true
+        if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
+    } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {
+        bot.gseq = 1
+    }
+
+    // rail entry: pop before the middle so the fall lands on the rail
+    // (dead on v0–v3 since #4080's finding — the win fires ~30 ticks earlier;
+    // v4 owns its own honest pop below, this line stays byte-stable for the pins)
+    if (bot.v !== 4 && bot.i === 7 && bot.v !== 5 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
+        bot.rpulse = 2
+    }
+    // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
+    // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
+    // 5.2) is 1.2–2.6 m ahead: the ollie's descent crosses the line mid-span
+    // while falling (the sim's own latch: |d| < 0.6 m, |y − 0.72| ≤ 0.42 m,
+    // vy ≤ 0.6, along-rail speed ≥ 1.6) — measured latching, seed-invariant.
+    // The manual timer clears at the pop: A held in the landing grace eats the
+    // edge the ollie needs (the witness pop fired inside a dead window partly
+    // for this reason). Single-shot — a missed pop resumes the route honest.
+    if (bot.v === 4 && !bot.rFired && bot.i === 7 && !st.air && st.speed > 3.5 &&
+        bot.seq < 0 && bot.gseq === 0 && Math.cos(st.heading) > 0.4 &&
+        st.x < -9 && st.x > -16) {
+        const dl = (0.8 * st.x - st.z + 5.2) / 1.2806   // signed, negative = approach side
+        if (dl < -1.2 && dl > -2.6) { bot.rpulse = 2; bot.m = 0; bot.rFired = true }
+    }
+    // #3941 slice 24 — the SPOT loop's pop onto the `stair` rail. The
+    // eastbound loop turns SW at the far plaza; this fires on the last ground
+    // ticks of that turn so the ollie's descent meets the rail's line heading
+    // SW — the sim's own latch (|d| ≤ 0.6 m, |y − 0.72| ≤ 0.42 m, vy ≤ 0.6,
+    // along-rail ≥ 1.6: at ~180° off the rail that is a full-speed
+    // Boardslide) — travel −1 then rides back toward the rail's start, and
+    // the end pop at (14.8, −0.6) points at 203°: letter A dead ahead. The
+    // manual timer clears at the pop for the sentence's press off that pop.
+    // Single-shot; a missed pop just resumes the route honest.
+    if (bot.v === 5 && !bot.rFired && bot.i >= 6 && !st.air && st.speed > 2.8 &&
+        bot.seq < 0 && bot.gseq === 0 && st.x > 17.5 && st.x < 22.5 && st.z > 1.0 && st.z < 2.35 &&
+        Math.sin(st.heading) < 0.2) {
+        bot.rpulse = 2; bot.m = 0; bot.rFired = true; bot.gb2 = 0
+    }
+    if (bot.rpulse > 0) { pad.a = true; bot.rpulse-- }
+    // #3941 slice 25 — GRAB THE LATCH: the SPOT loop re-presses A in the
+    // short pop air (the pop press is only 2 ticks, so this is a real rising
+    // edge at ~0.1 s of air — past the sim's 0.05 s grab gate, well before
+    // the fall meets the rail). The grab registers, the latch pays it — the
+    // player sees the board grabbed all the way onto the stair rail.
+    // Single-shot with the pop; a missed pop never grabs out of thin air.
+    if (bot.v === 5 && bot.gb2 >= 0 && st.air && !st.grinding) {
+        if (bot.gb2 >= 5 && bot.gb2 < 14) pad.a = true
+        bot.gb2++
+    }
+
+    // entry brakes (#3941 slice 33): with slice 33's released carve the SPOT
+    // loop arrives above the speed its gates were tuned for — the stair-rail
+    // pop fires mid-turn (the run-out passes north of the rail) and the pipe
+    // U-turn radius grows past letter A. A real skater brakes by slashing
+    // across the line before the commit, and the loop now does too: bleed to
+    // the tuned approach before the plaza turn (>5.8 east leg) and before the
+    // far wall (>7.5 pipe leg). v5-scoped — v0's witness enters its own deep
+    // line and pins are untouched. Threshold band measured wide (5.4–6.2 all
+    // latch and close the sentence identically).
+    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 5.8 && st.x > 10 && st.z > 2.5) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
+    }
+    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 7.5 && st.x < -20) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
+    }
+
+    // U-turn at the far wall (v6 owns its own crest — the generic turn would
+    // steal the steering off the climb; WP_RIM's own legs drive the crest)
+    if (bot.v !== 6 && st.x <= -43.5 && Math.cos(st.heading) < -0.05) {
+        pad.right = true
+        if (st.slope > 0.18 && !st.air) pad.b = true
+        if (bot.m > 2) bot.m = 0
+        return pad
+    }
+    if (bot.i === 5 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 6
+    // #3941 slice 126 — the SPIN line's pipe-exit advance (its exit leg sits
+    // at index 8; the generic gate above is WP-shaped and never sees it).
+    // Slice 128: the MEGA loop rides the SAME table, so it shares the advance.
+    if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
+
+    // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
+    if (bot.i < ((bot.v === 10 || bot.v === 12) ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
+        const w = ((bot.v === 10 || bot.v === 12) ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
+        if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
+        const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+    }
+
+    // pump the transitions
+    if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
+
+    // #3941 slice 29 — PUSH OFF: a stalled flat crawl was the complaint itself
+    // (#3406), so the autopilot kicks too — slow, flat, grounded, not mid-
+    // grind. st.slope is the signed view along the heading; the sim gates push
+    // on gradient magnitude, so |slope| here never asks for a push the sim
+    // would grant less of (whenever the sim allows it, |slope| ≤ gm < 0.18 and
+    // this presses). Pump and push can never share a tick — disjoint gates.
+    if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
+
+    if (bot.cool > 0) bot.cool--
+
+    // #5018 — the HEEL loop: the one side no other attract line can show.
+    // Every other pop in the tour launches at ~8 m/s, and the sim's flip law
+    // (speed > 5 ⇒ kick side) means those are always kick flips — a Heelflip
+    // callout could only ever lie. The route pops at the
+    // plaza → pipe mound crest (i === 4) instead: the climb has already bled
+    // the speed under the Heelflip's 5 m/s law — no brake, the route's own
+    // geometry pays for it — and the crest's downhill switches pump AND push
+    // off, so B is free for a true rising edge on the first airborne tick.
+    // Release before the catch (the 360° target freezes mid-air) and the
+    // landing settles clean; the 90-tick cool then covers the rail just past
+    // the pipe and holds the landing Manual out of the picture, so the paid
+    // names of the loop are exactly the four the HUD tells you about. The
+    // showcase banks the heel flick it shows (slice 119 honesty). Purely
+    // additive: every other style's plan is untouched.
+    if (bot.v === 7) {
+        if (!bot.hFired && bot.i === 4 && !st.air && !st.grinding && !st.manual && bot.seq < 0 &&
+            bot.gseq === 0 && st.speed <= 4.7 && st.speed >= 3 && st.slope < -0.18 && st.slope > -0.45) {
+            bot.hFired = true; bot.hpulse = 2; bot.cool = 90
+        }
+        if (bot.hpulse > 0) { bot.hpulse--; pad.a = true }
+        if (bot.hFired && st.air && !bot.hFlip && !bot.bWas && st.speed <= 5) {
+            bot.hFlip = true; pad.b = true   // the commit edge: mid-air, slow, single press
+        }
+    }
+
+    // #3941 slice 126 — the SPIN loop (#3941): slam K2's steep south face
+    // northbound (WP_SPIN leg 8) and the sim's WALL PLANT converts the climb
+    // into a vy the air can spend. Steer is held RIGHT from the press through
+    // the first half-turn (slice 37's hold law extends the ask 180→360 at the
+    // boundary) and released at tick 55 — before the second boundary — so the
+    // target freezes at Spin 360 and the board lands the word whole
+    // (|rot| 360 ≥ 360−35−pad), shouted SPIN 360! by the slice-122 cabinet.
+    // Gate mirrors the sim's own plant law (slope ≥ 0.70) so the press is
+    // never a promise the wall won't keep; speed ≥ 4.5 buys the hang.
+    // cool=90 at the press covers the landing (slice-119 precedent) — the
+    // catch must not arm a manual into the tail of the spin.
+    if (bot.v === 8) {
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
+            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.pF = true; bot.pT = 56; bot.cool = 90
+            pad.a = true
+            pad.right = true; pad.left = false   // steer AT the takeoff tick — the plant
+            // captures spin from the press-in steer, so the ask starts with the pop
+        } else if (bot.pT > 0) {
+            bot.pT--
+            if (bot.pT > 0 && st.air) { pad.right = true; pad.left = false }
+        }
+        // stalled short of the plant: the slam is the line's only detour — if
+        // the wall was never caught at driving speed, abandon the spin and
+        // resume the classic run (RIM doctrine: never a stuck bot, never a
+        // promised word that was not banked).
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
+    }
+
+    // #3941 slice 128 — the MEGA loop (#3941): the same nose slam, ASKED WITH
+    // NOTHING. Slice 126's SPIN loop pays Spin 360 before the tier, so first-paid
+    // hands its landing to the spin and MEGA AIR! has never stood on the callout
+    // alone. v9 rides WP_SPIN byte-for-byte and presses A at the same gate, but
+    // never steers: no press-in steer, no hold through the air (slice 37's ask
+    // simply isn't made), so rot stays 0, no spin word is banked — and land()
+    // pays Gap → Mega Air → WallPlant → Revert in one tick with the TIER as the
+    // first vocabulary word. The pT window (90 ticks, longer than the ~84-tick
+    // plant air) exists only to mute the waypoint steer while the board is
+    // airborne; on the ground it is dead weight the legs never notice.
+    // cool=90 at the press keeps the manual out of the landing (slice-119
+    // doctrine), and Revert rides the toast behind its own tier word — the
+    // first-paid guard slice 127 added, exercised, not extended.
+    if (bot.v === 9) {
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && bot.seq < 0 && bot.gseq === 0 &&
+            bot.cool === 0 && st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 4) {
+            bot.pF = true; bot.pT = 90; bot.cool = 90
+            pad.a = true
+            pad.right = false; pad.left = false   // the press is steer-free — the plant captures nothing
+        } else if (bot.pT > 0) {
+            bot.pT--
+            if (st.air) { pad.right = false; pad.left = false }   // steer-free air: no rotation, no spin word
+        }
+        // stalled short of the plant: same abandon doctrine as v8 — the slam is
+        // the line's only detour; resume the classic run rather than idle.
+        if (!bot.pF && bot.i === 5 && !st.air && !st.grinding && st.speed < 2) bot.i = 6
+    }
+
+    // #3941 slice 129 — the BIG loop (#3941): the middle tier closes. The
+    // tier family jumps from no paid air straight to Mega: v0's gap pop lands
+    // rise 1.28 (two centimetres under BIG_RISE — the sim samples the apex at
+    // tick granularity, so the true parabola shaves ~vy·dt/2) and the slam
+    // lands ~4.4 m; the band in between has never stood on the callout. v10
+    // rides v0's drain and pops the SAME kicker lip ONE TICK EARLIER (the
+    // press law in the gap block answers 9 instead of 10 for v10): lower on
+    // the face the line has not yet bled, so more speed rides into the ollie
+    // (vy = 4.6 + 0.16·speed) and the sampled rise lands inside 1.30–1.90.
+    // One tick earlier presses lower on the face — two ticks clip into it (the
+    // climbing face outruns the board), so the squeeze is real: WP_AIR runs
+    // the lane STRAIGHTER (the drop-in aims at the gap lane instead of
+    // curving into it) to carry the extra ~0.06 m/s the quantization asks
+    // for. The press never steers — v0's lane arrives under the WP dead-band
+    // (that is why v0 pays no Spin word either), rot stays 0, no spin word
+    // exists to compete, and land() pays Gap → Big Air in one tick with Gap
+    // off the whitelist by design (slice 127): the TIER is the tick's first
+    // vocabulary word, so BIG AIR! stands unaccompanied exactly as the
+    // original prints it. The far-coping Melon + Revert follows behind its
+    // own burn — the loop speaks BIG AIR! first and REVERT! last, mirroring
+    // v9's MEGA cadence one tier down. Zero new bot fields and no v10-pad
+    // block: the discipline lives in the two touched lines (press delay +
+    // WP_AIR), which is exactly what the slice's laws grade.
+    return pad
+}
+
