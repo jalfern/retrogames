@@ -306,9 +306,14 @@ export default function RogueGame() {
         setMapScale(Math.min(1, window.innerWidth / 768))
         return
       }
-      const availW = window.innerWidth
+      // #5272: the rails are fixed overlays — the stage is the window minus
+      // two --rail-w boards, and the desktop grid also carries 1px of letter
+      // spacing per column (+80px across 80 columns). Fit the box a player
+      // actually sees, so no column or text line slides under the cabinet.
+      const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 0
+      const stageW = window.innerWidth - 2 * railW
       const availH = window.innerHeight - 84 // message line + status bar + breathing room
-      const fit = Math.min(availW / 768, availH / 418)
+      const fit = Math.min((stageW - 80) / 768, availH / 418)
       setMapScale(Math.max(0.5, Math.min(fit, 1.6)))
     }
     check()
@@ -763,8 +768,8 @@ export default function RogueGame() {
 
       {/* Message line */}
       <div style={{
-        padding: '1px 6px', flexShrink: 0,
-        paddingRight: 'calc(124px + var(--sar, 0px))', // clear the fixed WATCH pill (112px min + 0.75rem inset)
+        padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear the left rail
+        paddingRight: 'calc(124px + var(--sar, 0px) + var(--rail-w, 0px))', // clear the fixed WATCH pill (112px min + 0.75rem inset) + right rail
         color: '#dddd88', fontSize: isMobile ? 11 : 13, lineHeight: '18px',
         overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
       }}>
@@ -777,6 +782,9 @@ export default function RogueGame() {
         flex: isMobile ? '0 0 auto' : 1, overflow: 'hidden',
         display: 'flex', flexDirection: 'column', alignItems: 'center',
         justifyContent: isMobile ? 'flex-start' : 'center',
+        // #5272: centre the grid in the stage, not the window — the rails
+        // overlay the outer --rail-w strips of a full-bleed root.
+        paddingLeft: 'var(--rail-w, 0px)', paddingRight: 'var(--rail-w, 0px)',
       }}>
         <pre key={state.trapFlashTurn || 0}
              className={springCells ? 'rogue-map-jitter' : undefined}
@@ -803,7 +811,7 @@ export default function RogueGame() {
 
       {/* Status bar */}
       <div style={{
-        padding: '1px 6px', flexShrink: 0,
+        padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear both rails
         color: '#88ee88', fontSize: isMobile ? 10 : 12, lineHeight: '18px',
         borderTop: '1px solid #222', overflow: 'hidden', whiteSpace: 'nowrap',
       }}>
