@@ -95,13 +95,32 @@ const webTex = () => texFrom(128, 128, (x, w) => {
     }
 })
 
-const grassTex = () => texFrom(128, 128, (x, w) => {
+// ART.md #3: "ground has grain." The meadow is half of every frame, so the tile
+// carries real grain: clover mottle for mid-range breakup, then tapered blades
+// with hue/lean/width variation. Mottle stays green-only — flower-colored dots
+// here would read as fake targets and fight the real ones (target readability).
+const grassTex = () => texFrom(256, 256, (x, w) => {
     x.fillStyle = '#5d9b3f'; x.fillRect(0, 0, w, w)
-    for (let i = 0; i < 420; i++) {
-        const r = 60 + Math.random() * 60, g = 120 + Math.random() * 90
+    for (let i = 0; i < 30; i++) {
+        const px = Math.random() * w, py = Math.random() * w, r = 10 + Math.random() * 34
+        const dark = Math.random() < 0.6
+        // Wrapped copies so a blob crossing a tile edge re-enters on the far
+        // side — otherwise the repeat prints a faint grid seam across the field.
+        for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w], [w, w], [-w, -w], [w, -w], [-w, w]]) {
+            const g = x.createRadialGradient(px + ox, py + oy, 1, px + ox, py + oy, r)
+            g.addColorStop(0, dark ? 'rgba(52,98,38,0.32)' : 'rgba(128,180,76,0.26)')
+            g.addColorStop(1, 'rgba(0,0,0,0)')
+            x.fillStyle = g
+            x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2)
+        }
+    }
+    for (let i = 0; i < 1700; i++) {
+        const r = 58 + Math.random() * 64, g = 112 + Math.random() * 100
         x.strokeStyle = `rgb(${r * 0.7 | 0},${g | 0},${r * 0.5 | 0})`
+        x.lineWidth = 0.7 + Math.random()
         const px = Math.random() * w, py = Math.random() * w
-        x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.random() * 3 - 1.5, py - 4 - Math.random() * 4); x.stroke()
+        const lean = Math.random() * 2.6 - 1.3, h = 3 + Math.random() * 5.5
+        x.beginPath(); x.moveTo(px, py); x.lineTo(px + lean, py - h); x.stroke()
     }
 })
 
@@ -166,6 +185,9 @@ const BeeGame = () => {
         const gTex = keep(grassTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
         gTex.repeat.set(30, 30)
+        // The bee flies low, so the ground is seen at grazing angles — without
+        // anisotropic filtering the mip chain blits every blade into a smear.
+        gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
         const ground = new THREE.Mesh(new THREE.CircleGeometry(CFG.radius + 26, 44), new THREE.MeshLambertMaterial({ map: gTex }))
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
