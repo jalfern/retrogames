@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>INKSTADT — a walk in pen and ink</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f4eee0;
+    font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none;}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  .hud{position:fixed;left:0;right:0;text-align:center;color:#2b2118;pointer-events:none;
+       transition:opacity .9s ease;z-index:5;}
+  #attract{top:14%;opacity:1;}
+  #attract h1{margin:0;font-weight:normal;font-size:clamp(30px,8vw,64px);letter-spacing:.34em;
+       text-indent:.34em;color:#241b12;}
+  #attract .rule{width:min(58vw,320px);height:1px;background:#2b2118;opacity:.5;margin:14px auto;}
+  #attract p{margin:0;font-style:italic;font-size:clamp(12px,3.4vw,17px);letter-spacing:.08em;opacity:.78;}
+  #attract .tap{margin-top:26px;font-size:11px;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;
+       animation:pulse 2.2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.25}50%{opacity:.85}}
+  #hud{bottom:calc(9% + env(safe-area-inset-bottom));font-size:11px;letter-spacing:.26em;
+       text-transform:uppercase;opacity:0;}
+  .gone{opacity:0 !important;}
+  /* paper grain + vignette-ish deckle edges, kept subtle (#brief: not "a frame and a vignette"
+     — this is paper texture, the art pass is inside the scene itself) */
+  #grain{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.5;mix-blend-mode:multiply;}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<canvas id="grain"></canvas>
+<div class="hud" id="attract">
+  <h1>INKSTADT</h1>
+  <div class="rule"></div>
+  <p>a walk through the old town, in pen and ink</p>
+  <p class="tap">tap to walk</p>
+</div>
+<div class="hud" id="hud">drag to look&nbsp;·&nbsp;tap to stop &amp; walk</div>
+<script>
+'use strict';
+/* ================================================================================
+   INKSTADT — a first-person walk through a European old town, in line art (#5278).
+   Raw Canvas 2D, zero libraries, zero image assets, synthesized audio only.
+   A hand-written perspective painter draws the whole city as ink on paper:
+   every contour wobbles ("boiling line" re-draw ~7x/second, seeded on WORLD
+   coordinates so geometry stays steady while the ink quivers), shadows are
+   crosshatch, painter-sorted paper fills occlude near over far, distance thins
+   the line. A 380 m loop: boulevard -> bridge -> quay -> market square.
+   ================================================================================ */
+
+/* ---------- deterministic hashes ---------- */
+function h2(a,b){
+  let t=(a|0)*374761393+(b|0)*668265263; t=(t^(t>>>13))*1274126177; t^=t>>>16;
+  return ((t>>>0)%100000)/100000;
+}
+function h3(a,b,c){ return h2(a*7+b*131, c*17+(a^b)); }
+function rr(i,j,k,lo,hi){ return lo+(hi-lo)*h3(i,j,k); }
+
+/* ---------- canvas ---------- */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const gcv=document.getElementById('grain'), gctx=gcv.getContext('2d');
+let W=0,H=0,DPR=1;
+const vp={cx:0,cy:0,f:600};
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  vp.cx=W/2; vp.cy=H*0.52;
+  vp.f=Math.max(W*0.55, H*0.62);   // portrait: cap vertical fov, keep the street canyon
+  drawGrain();
+}
+function drawGrain(){
+  gcv.width=Math.max(2,Math.round(W/2)); gcv.height=Math.max(2,Math.round(H/2));
+  gcv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;opacity:.42;mix-blend-mode:multiply';
+  const g=gcv.getContext('2d'), iw=gcv.width, ih=gcv.height;
+  const img=g.createImageData(iw,ih), d=img.data;
+  for(let i=0;i<iw*ih;i++){
+    const n=(h2(i%997,Math.floor(i/997))*2-1);
+    const v=255-Math.max(0,n*n*22-Math.abs(n)*3);
+    d[i*4]=v; d[i*4+1]=v-2; d[i*4+2]=v-7; d[i*4+3]=255;
+  }
+  g.putImageData(img,0,0);
+}
+window.addEventListener('resize',resize); resize();
+
+/* ---------- colours ---------- */
+const INK=[43,33,24];
+function ink(al,w){ return 'rgba('+INK[0]+','+INK[1]+','+INK[2]+','+al.toFixed(3)+')'; }
+const PAPER='#f4eee0', PAPER_GND='#f1e9d7', PAPER_WTR='#eceadf', ROOF='#eee6d2';
+function mix(a,b){ return 'rgb('+(((INK[0]+a)>>1))+','+(((INK[1]+a)>>1))+','+(((INK[2]+b)>>1))+')'; }
+function fog(d,base){ return Math.max(0.045, base*(1-(d-12)/72)); }
+
+/* ---------- camera & projection ---------- */
+const NEAR=0.22;
+const cam={x:0,y:1.6,z:-55,yaw:Math.PI/2,pitch:0};
+function cs(x,y,z){
+  const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z;
+  const c=Math.cos(cam.yaw), s=Math.sin(cam.yaw);
+  const X=dx*c-dz*s, Z0=dx*s+dz*c;
+  const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
+  return [X, dy*cp-Z0*sp, dy*sp+Z0*cp];
+}
+function scr(q){ return [vp.cx+vp.f*q[0]/q[2], vp.cy-vp.f*q[1]/q[2], q[2]]; }
+function P(x,y,z){ const q=cs(x,y,z); if(q[2]<=NEAR)return null; return scr(q); }
+
+/* ink stroke between two screen pts, with boil wobble + pressure */
+let boil=0, segCount=0;
+function inkSeg(a,b,w,al,seed){
+  if(!a||!b) return;
+  const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy);
+  if(len<0.02) return;
+  if(a[2]>78||b[2]>78) return;
+  segCount++;
+  const px=-dy/len, py=dx/len;
+  const n=len<10?1:Math.min(6,Math.round(len/12)+1);
+  const amp=(0.35+w*0.28)*Math.min(1,len/22);
+  ctx.strokeStyle=ink(al,w<1?w*0.9:w);
+  ctx.lineWidth=w*(0.82+0.30*h2(seed,boil));
+  ctx.beginPath(); ctx.moveTo(a[0],a[1]);
+  for(let i=1;i<=n;i++){
+    const t=i/n, e=i===n?0:1;
+    const o=(h2(seed+i*7717,boil)-0.5)*2*amp*e;
+    ctx.lineTo(a[0]+dx*t+px*o, a[1]+dy*t+py*o);
+  }
+  ctx.stroke();
+}
+/* polyline through screen pts (pre-projected, may contain null -> split) */
+function inkLine(pts,w,al,seed){
+  for(let i=0;i<pts.length-1;i++) if(pts[i]&&pts[i+1]) inkSeg(pts[i],pts[i+1],w,al,seed+i*131);
+}
+/* closed polygon outline */
+function inkLoop(pts,w,al,seed){ const q=pts.concat([pts[0]]); inkLine(q,w,al,seed); }
+/* screen-space circle (billboard, r in px) */
+function circleScr(x,y,r,w,al,seed){
+  const n=Math.max(7,Math.round(r*0.9)); const pts=[];
+  for(let i=0;i<n;i++){
+    const a=i/n*Math.PI*2, jr=r*(1+(h2(seed+i,boil)-0.5)*0.14);
+    pts.push([x+Math.cos(a)*jr,y+Math.sin(a)*jr,1]);
+  }
+  inkLoop(pts,w,al,seed);
+}
+
+/* ---------- the walk path: a loop around the old town ---------- */
+const CORNERS=[[-40,-55],[40,-55],[40,52],[-40,52]];
+const CR=6; // corner radius
+const PATH={pts:[],L:0,step:0.8};
+(function buildPath(){
+  // dense samples around the rounded rectangle; arc centres sit on the
+  // interior bisector of each corner (loop interior ≈ centroid 0,-1.5)
+  function roundedRect(corners){
+    let total=0; const out=[];
+    function add(x,z){ if(out.length){const l=out[out.length-1];total+=Math.hypot(x-l[0],z-l[1]);} out.push([x,z,total]); }
+    const m=corners.length;
+    for(let i=0;i<m;i++){
+      const c=corners[i], pv=corners[(i+m-1)%m], nx=corners[(i+1)%m];
+      const d0=[c[0]-pv[0],c[1]-pv[1]], l0=Math.hypot(d0[0],d0[1]);
+      const d1=[nx[0]-c[0],nx[1]-c[1]], l1=Math.hypot(d1[0],d1[1]);
+      const u0=[d0[0]/l0,d0[1]/l0], u1=[d1[0]/l1,d1[1]/l1];
+      const eIn=[c[0]-u0[0]*CR, c[1]-u0[1]*CR];
+      const eOut=[c[0]+u1[0]*CR, c[1]+u1[1]*CR];
+      const gd=[0-c[0],-1.5-c[1]], gl=Math.hypot(gd[0],gd[1]);
+      const ccx=c[0]+gd[0]/gl*(CR-2), ccz=c[1]+gd[1]/gl*(CR-2);
+      const a0=Math.atan2(eIn[1]-ccz,eIn[0]-ccx);
+      let a1=Math.atan2(eOut[1]-ccz,eOut[0]-ccx);
+      let da=a1-a0; while(da> Math.PI)da-=2*Math.PI; while(da<-Math.PI)da+=2*Math.PI;
+      add(eIn[0],eIn[1]);
+      const n=Math.max(4,Math.round(Math.abs(da)/(Math.PI/2)*6));
+      for(let k=1;k<=n;k++) add(ccx+Math.cos(a0+da*k/n)*CR, ccz+Math.sin(a0+da*k/n)*CR);
+    }
+    return out;
+  }
+  const dense=roundedRect(CORNERS);
+  // close
+  let total=dense[dense.length-1][2];
+  total+=Math.hypot(dense[0][0]-dense[dense.length-1][0], dense[0][1]-dense[dense.length-1][1]);
+  const nS=Math.round(total/PATH.step); const pts=[];
+  let acc=0;
+  for(let i=0;i<nS;i++){
+    const sTarget=i*PATH.step;
+    while(acc<dense.length-2 && dense[acc+1][2]<sTarget) acc++;
+    const a=dense[acc], b=dense[Math.min(acc+1,dense.length-1)];
+    const segLen=(b[2]-a[2])||1, t=Math.min(1,Math.max(0,(sTarget-a[2])/segLen));
+    pts.push([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]);
+  }
+  PATH.pts=pts; PATH.L=nS*PATH.step;
+})();
+function pathAt(s){
+  s=((s%PATH.L)+PATH.L)%PATH.L;
+  const i=s/PATH.step, i0=Math.floor(i)%PATH.pts.length, i1=(i0+1)%PATH.pts.length;
+  const f=i-Math.floor(i);
+  const a=PATH.pts[i0], b=PATH.pts[i1];
+  const x=a[0]+(b[0]-a[0])*f, z=a[1]+(b[1]-a[1])*f;
+  const j0=(i0+2)%PATH.pts.length, jN=(i0+PATH.pts.length-2)%PATH.pts.length;
+  let tx=PATH.pts[j0][0]-PATH.pts[jN][0], tz=PATH.pts[j0][1]-PATH.pts[jN][1];
+  const tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl;
+  return {x:x,z:z,tx:tx,tz:tz,yaw:Math.atan2(tx,tz)};
+}
+function sNear(sA,sB){ let d=Math.abs(sA-sB)%PATH.L; return Math.min(d,PATH.L-d); }
+
+/* ---------- state ---------- */
+const state={mode:'attract', s:32, speed:1.35, bob:0, t:0, bellQueued:0, lastMinute:-1};
+
+/* ---------- city content (built once, deterministic) ---------- */
+const SUNN=[0.75,0,0.2]; // sun from east-north-east-ish
+function faceLight(nx,nz){ const d=nx*SUNN[0]+nz*SUNN[2]; return d>0.55?0:(d>0.05?1:2); }
+
+/* townhouse generator: front on a street line, normal n; returns object with draw closure data */
+function house(seed,cx,cz,dir,w,h,opt){
+  // dir: 'N'(front faces +z) 'S'(-z) 'E'(+x) 'W'(-x)
+  const depth=opt.depth||rr(seed,3,1,6,9.5);
+  const gable=opt.gable!==false && h>8;
+  const eave=h*rr(seed,5,9,0.72,0.82);
+  const cols=Math.max(2,Math.round(w/2.1)), rows=Math.max(1,Math.floor((eave-2.2)/2.0));
+  const win=[]; const wm=w/(cols+1), pad=wm*0.30;
+  for(let c=0;c<cols;c++)for(let r0=0;r0<rows;r0++){
+    if(h3(seed,c*31,r0*57)<0.12) continue; // some bricked-up
+    win.push({u:wm*(c+1)-wm*0.5+wm*0.5, v:1.15+r0*2.0, ww:wm*0.62, wh:1.35, arch:h3(seed,c,r0)<0.5});
+  }
+  const door={u:w*(h3(seed,41,7)<0.5?0.24:0.76), w:1.3};
+  const balcony=h3(seed,88,3)<0.35;
+  const chim=opt.chimney||h3(seed,120,5)<0.3;
+  return {seed:seed,cx:cx,cz:cz,dir:dir,w:w,h:h,depth:depth,gable:gable,eave:eave,win:win,door:door,balcony:balcony,chim:chim,
+    roofStyle:opt.roof||((h3(seed,9,9)<0.4&&h>10)?'stepped':(h3(seed,7,2)<0.5?'pediment':'flat')),
+    tower:!!opt.tower, clock:!!opt.clock, cathedral:!!opt.cathedral, store:opt.store||0,
+    s0:0,s1:0};
+}
+function faceBasis(dir){
+  // n = front-face outward normal [nx,nz]; o = direction INTO the building body
+  if(dir==='N') return {n:[0,1],  o:[0,0,-1], u:[1,0,0], up:[0,1,0]};
+  if(dir==='S') return {n:[0,-1], o:[0,0,1],  u:[1,0,0], up:[0,1,0]};
+  if(dir==='E') return {n:[1,0],  o:[-1,0,0], u:[0,0,-1], up:[0,1,0]};
+  return {n:[-1,0], o:[1,0,0],   u:[0,0,1], up:[0,1,0]};
+}
+function facePts(o,fu,fv,dep){
+  const b=faceBasis(o.dir);
+  const x=o.cx + b.u[0]*fu + b.o[0]*dep;
+  const z=o.cz + b.u[2]*fu + b.o[2]*dep;
+  return [x,fv,z];
+}
+function faceScr(o,fu,fv,dep){ const p=facePts(o,fu,fv,dep); return P(p[0],p[1],p[2]); }
+
+/* gable top profile heights at local u (0..w) */
+function gableH(o,u){
+  const w=o.w, h=o.h, e=o.eave;
+  if(o.roofStyle==='flat') return e+ (u>w*0.35&&u<w*0.65? 0.7:0.35);
+  if(o.roofStyle==='pediment') return e+(h-e)*Math.max(0,1-Math.abs(u-w/2)/(w/2));
+  // stepped: two steps each side
+  const st=(h-e)/3, a=w*0.16;
+  if(u<a||u>w-a) return e;
+  if(u<a*2||u>w-a*2) return e+st;
+  return e+st*2+((u>w*0.42&&u<w*0.58)?st*0.0:0)+ (u>w*0.38&&u<w*0.62? st*0.6:0);
+}
+function hatchFace(o,u0,u1,v0,vFn,spacing,al,seed){
+  // 45° hatch inside face-local region u in [u0,u1], v in [v0, vFn(u)]
+  const b=faceBasis(o.dir);
+  const span=(u1-u0); if(span<=0.2)return;
+  const tot=(u1-u0)+(vFn((u0+u1)/2)-v0)+span;
+  const s=spacing;
+  for(let c=u0+v0;c<u1+vFn(u1);c+=s){
+    // line v = c-u; sample run inside region
+    let best=null,cur=null;
+    const N=14;
+    for(let k=0;k<=N;k++){
+      const u=u0+span*k/N, v=c-u;
+      const ok=v>=v0-0.01 && v<=vFn(u)+0.01 && v<=o.h+0.01 && v>=0;
+      if(ok){ if(!cur)cur=[k,k]; else cur[1]=k; }
+      else { if(cur&&(!best||cur[1]-cur[0]>best[1]-best[0]))best=cur; cur=null; }
+    }
+    if(cur&&(!best||cur[1]-cur[0]>best[1]-best[0]))best=cur;
+    if(!best||best[1]-best[0]<1) continue;
+    const ka=best[0],kb=best[1];
+    const ua=u0+span*ka/N, ub=u0+span*kb/N;
+    const a=faceScr(o,ua,c-ua,0.02), bb=faceScr(o,ub,c-ub,0.02);
+    inkSeg(a,bb,0.75,al,seed+Math.round(c*97));
+  }
+  void b;void tot;
+}
+
+/* draw one building face + details */
+function drawFront(o,dep){
+  const w=o.w,seed=o.seed;
+  const light=faceLight(faceBasis(o.dir).n[0],faceBasis(o.dir).n[1]);
+  // paper fill under the facade (occludes what's behind)
+  const M=26;
+  const fp=[];
+  fp.push(faceScr(o,0,0,dep)); fp.push(faceScr(o,w,0,dep));
+  fp.push(faceScr(o,w,o.eave,dep));
+  if(o.roofStyle!=='flat'){ const steps=o.roofStyle==='stepped'?[0.16,0.34,0.42,0.58,0.66,0.84]:[0.5];
+    if(o.roofStyle==='stepped'){
+      fp.push(faceScr(o,w,gableH(o,w*0.995),dep));
+      fp.push(faceScr(o,w*0.84,gableH(o,w*0.84),dep));
+      fp.push(faceScr(o,w*0.66,gableH(o,w*0.66+0.01),dep));
+      fp.push(faceScr(o,w*0.62,gableH(o,w*0.57),dep));
+      fp.push(faceScr(o,w*0.38,gableH(o,w*0.43),dep));
+      fp.push(faceScr(o,w*0.34,gableH(o,w*0.34),dep));
+      fp.push(faceScr(o,w*0.16,gableH(o,w*0.16),dep));
+    } else if(o.roofStyle==='pediment'){
+      fp.push(faceScr(o,w,o.eave,dep)); fp.push(faceScr(o,w*0.5,o.h,dep)); fp.push(faceScr(o,0,o.eave,dep));
+    }
+  }
+  fp.push(faceScr(o,0,o.eave,dep));
+  const poly=fp.filter(Boolean);
+  if(poly.length>3){
+    ctx.fillStyle=PAPER; ctx.beginPath(); ctx.moveTo(poly[0][0],poly[0][1]);
+    for(let i=1;i<poly.length;i++) ctx.lineTo(poly[i][0],poly[i][1]);
+    ctx.closePath(); ctx.fill();
+  }
+  // contour
+  const d=(fp[0]?fp[0][2]:40);
+  const al=fog(d,0.85);
+  inkLoop(fp,1.8,al,seed);
+  // cornice
+  inkLine([faceScr(o,-0.15,o.eave,dep-0.15),faceScr(o,w+0.15,o.eave,dep-0.15)],1.1,fog(d,0.7),seed+7);
+  // windows
+  if(d<34){
+    for(const wn of o.win){
+      const su=wn.u, v=wn.v, ww=wn.ww, wh=wn.wh;
+      if(o.cathedral){}
+      const c0=faceScr(o,su-ww/2,v,dep), c1=faceScr(o,su+ww/2,v,dep), c2=faceScr(o,su+ww/2,v+wh,dep), c3=faceScr(o,su-ww/2,v+wh,dep);
+      if(!(c0&&c1&&c2&&c3)) continue;
+      inkLoop([c0,c1,c2,c3],0.9,fog(d,0.8),seed+Math.round(su*131));
+      if(wn.arch){ // semicircle over window
+        const n=7,ap=[];
+        for(let k=0;k<=n;k++){ const a=Math.PI*k/n;
+          ap.push(faceScr(o,su+Math.cos(a)*ww/2, v+wh+Math.sin(a)*ww/2, dep)); }
+        inkLine(ap,0.9,fog(d,0.8),seed+Math.round(v*97));
+      }
+      // sill + mullion
+      inkLine([faceScr(o,su-ww/2-0.08,v-0.07,dep),faceScr(o,su+ww/2+0.08,v-0.07,dep)],0.8,fog(d,0.65),seed+31);
+      inkLine([faceScr(o,su,v,dep),faceScr(o,su,v+wh,dep)],0.6,fog(d,0.5),seed+57);
+      if(light>0){ // dark pane hatch on shaded facades
+        for(let k=1;k<=2;k++){
+          const t=k/3;
+          inkLine([faceScr(o,su-ww/2+ww*t,v,dep),faceScr(o,su-ww/2,v+wh*Math.min(1,(1-t)*1.4),dep)],0.55,fog(d,0.4),seed+k);
+        }
+      }
+      if(o.balcony&&wn.v>2.5){
+        inkLine([faceScr(o,su-ww/2-0.1,v-0.75,dep),faceScr(o,su+ww/2+0.1,v-0.75,dep)],0.9,fog(d,0.7),seed+9);
+        const nb=4;
+        for(let k=0;k<=nb;k++) inkLine([faceScr(o,su-ww/2-0.1+(ww+0.2)*k/nb,v-0.75,dep),faceScr(o,su-ww/2-0.1+(ww+0.2)*k/nb,v-0.28,dep)],0.55,fog(d,0.6),seed+kb(k));
+      }
+    }
+    // door
+    const dn=o.door;
+    inkLine([faceScr(o,dn.u-dn.w/2,0,dep),faceScr(o,dn.u-dn.w/2,2.1,dep),faceScr(o,dn.u+dn.w/2,2.1,dep),faceScr(o,dn.u+dn.w/2,0,dep)],1.1,fog(d,0.8),seed+13);
+    const n=7,ap=[];
+    for(let k=0;k<=n;k++){const a=Math.PI*k/n; ap.push(faceScr(o,dn.u+Math.cos(a)*dn.w/2,2.1+Math.sin(a)*dn.w/2,dep));}
+    inkLine(ap,1.1,fog(d,0.8),seed+17);
+  }
+  // hatch shaded facade
+  if(light===2) hatchFace(o,0,w,0,(u)=>gTop(o,u),0.55,0.15,seed+777);
+  else if(light===1) hatchFace(o,0,w,0,(u)=>gTop(o,u),1.5,0.11,seed+778);
+  void M;
+}
+function kb(k){return k*53;}
+function gTop(o,u){
+  if(o.roofStyle==='flat') return o.eave+0.5;
+  if(o.roofStyle==='pediment') return Math.min(o.h, o.eave+(o.h-o.eave)*Math.max(0,1-Math.abs(u-o.w/2)/(o.w/2)));
+  const w=o.w,e=o.eave,st=(o.h-e)/3,a=w*0.16;
+  if(u<a||u>w-a)return e;
+  if(u<a*2||u>w-a*2)return e+st;
+  if(u>w*0.38&&u<w*0.62)return e+st*2.6;
+  return e+st*2;
+}
+function drawSides(o){
+  const b=faceBasis(o.dir);
+  // two side faces along the body direction o; each faces outward along ±u
+  for(const sgn of [0,1]){
+    const fu=sgn? o.w:0;
+    const m=[(sgn?1:-1)*b.u[0],0,(sgn?1:-1)*b.u[2]]; // outward normal of this side
+    const p1=[o.cx+b.u[0]*fu, 0, o.cz+b.u[2]*fu];
+    if((cam.x-p1[0])*m[0]+(cam.z-p1[2])*m[2]<=0) continue;
+    const n=[b.o[0],0,b.o[2]]; // into the body
+    const eH=gTop(o,fu===0?0.001:o.w-0.001);
+    const pts=[P(p1[0],0,p1[2]), P(p1[0]+n[0]*o.depth,0,p1[2]+n[2]*o.depth),
+      P(p1[0]+n[0]*o.depth, eH*0.98, p1[2]+n[2]*o.depth), P(p1[0], eH, p1[2])];
+    const pp=pts.filter(Boolean);
+    if(pp.length<3) continue;
+    ctx.fillStyle=ROOF; ctx.beginPath(); ctx.moveTo(pp[0][0],pp[0][1]);
+    for(let i=1;i<pp.length;i++) ctx.lineTo(pp[i][0],pp[i][1]);
+    ctx.closePath(); ctx.fill();
+    const d=pp[0][2]; const al=fog(d,0.7);
+    inkLoop(pp,1.2,al,o.seed+sgn*991);
+    // side windows (2 columns of ticks)
+    if(d<32){
+      for(let r0=0;r0<3;r0++){
+        const yy=1.3+r0*2.0; if(yy>o.eave-0.8)continue;
+        for(let c=0;c<2;c++){
+          const dd=o.depth*(0.3+c*0.4);
+          const a2=P(p1[0]+n[0]*dd,yy,p1[2]+n[2]*dd), b2=P(p1[0]+n[0]*dd,yy+1.2,p1[2]+n[2]*dd);
+          const c2=P(p1[0]+n[0]*(dd+0.7),yy+1.2,p1[2]+n[2]*(dd+0.7)), d2=P(p1[0]+n[0]*(dd+0.7),yy,p1[2]+n[2]*(dd+0.7));
+          if(a2&&b2&&c2&&d2) inkLoop([a2,b2,c2,d2],0.7,fog(d,0.5),o.seed+r0*7+c);
+        }
+      }
+    }
+  }
+}
+
+/* ---------- build the city ---------- */
+const CITY=[];
+function add(o){ CITY.push(o); }
+(function build(){
+  let sd=1;
+  // SOUTH LEG south side (front faces N): z=-62, x -40..40
+  let x=-43; let i=0;
+  while(x<44){ const w=rr(sd++,9,3,5.5,10.5); add(house(sd,x+2,-62,'N',w,rr(sd,2,5,9,16),{depth:rr(sd,6,1,6,9)})); x+=w+0.35; i++; }
+  // NORTH LEG inner side (front faces N toward the quay road): z=44.5
+  x=-44;
+  while(x<42){ const w=rr(sd++,9,3,5.5,10); add(house(sd,x+2,44.5,'N',w,rr(sd,2,5,9,14.5),{depth:rr(sd,6,1,6,8.5)})); x+=w+0.4; }
+  // EAST LEG east side (front faces W): x=46.5
+  let z=-52;
+  while(z<46){ const w=rr(sd++,9,3,5.5,9.5); add(house(sd,46.5,z+2,'W',w,rr(sd,2,5,9,15.5),{depth:rr(sd,6,1,6,9)})); z+=w+0.4; }
+  // WEST LEG west side (front faces E): x=-46.5
+  z=-52;
+  while(z<46){ const w=rr(sd++,9,3,5.5,9.5); add(house(sd,-46.5,z+2,'E',w,rr(sd,2,5,9,15),{depth:rr(sd,6,1,6,9)})); z+=w+0.4; }
+  // MARKET HALL on the block's south edge (faces the boulevard), with clock tower
+  add(house(4242,4,-49,'S',16,11,{depth:8,gable:false,roof:'flat'}));
+  CITY[CITY.length-1].store=1;
+  add(house(9090,18,-49,'S',7,18,{depth:7,gable:false,roof:'flat',tower:true,clock:true,chimney:false}));
+  // CATHEDRAL on the west bank at the bend of the canal: tower + nave
+  add(house(777,-24,70,'S',12,22,{depth:12,gable:false,roof:'flat',tower:true,cathedral:true,chimney:false}));
+  CITY[CITY.length-1].spire=10;
+  const nave=house(778,-40,70,'S',20,14,{depth:14,gable:false,roof:'flat',chimney:false});
+  add(nave);
+  // FAR BANK row along z=95 facing S (east of the west bank)
+  x=-6;
+  while(x<70){ const w=rr(sd++,9,3,4.5,8); add(house(sd,x+2,95,'S',w,rr(sd,2,5,5,9),{depth:rr(sd,6,1,5,7)})); x+=w+0.5; }
+})();
+
+/* ---------- props ---------- */
+const PROPS=[]; // {d:0, f:fn, x,z}
+function lampAt(x,z,armDir){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.8);
+  inkLine([P(x,0,z),P(x,3.4,z)],1.5,a,'lm'+Math.round(x)+Math.round(z));
+  const q=[P(x,3.4,z),P(x+armDir*0.55,3.7,z),P(x+armDir*1.0,3.55,z)];
+  inkLine(q,1.2,a,'lma'+Math.round(x)+Math.round(z));
+  const lx=x+armDir*1.0, base=P(lx,3.55,z), tip=P(lx,2.85,z);
+  const ml=P(lx-0.22,3.2,z), mr=P(lx+0.22,3.2,z);
+  if(base&&tip&&ml&&mr){inkLoop([base,mr,tip,ml],1.2,a,'lan'+Math.round(x));}
+  if(tip){ circleScr(tip[0],tip[1]+2,2.4,0.7,a*0.8,'g'+Math.round(x)); }
+}});}
+function treeAt(x,z,s){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.75);
+  inkLine([P(x,0,z),P(x+0.25,2.6,z-0.1),P(x+0.15,4.3,z+0.1)],1.6,a,'tr'+x);
+  inkLine([P(x+0.2,2.2,z),P(x-1.1,3.6,z+0.4)],1.0,a,'trb'+x);
+  inkLine([P(x+0.24,2.7,z),P(x+1.3,3.9,z-0.5)],1.0,a,'trc'+x);
+  const cx=x+0.2,cy=5.2,cz=z;
+  const n=9;
+  for(let k=0;k<n;k++){
+    const ang=h3(s,k,1)*Math.PI*2, rad=rr(s,k,2,1.0,2.1), ry=rad*0.72;
+    const px=x+Math.cos(ang)*rad*rr(s,k,3)*1.2, pz=z+Math.sin(ang)*rad*0.8;
+    const py=cy+Math.sin(ang)*0.6;
+    const c=P(px,py,pz); if(!c)continue;
+    const sc=Math.max(3,vp.f*rad*0.55/c[2]);
+    circleScr(c[0],c[1],sc,0.85,a*rr(s,k,4,0.5,1),'cr'+s+k);
+  }
+  const cc=P(cx,cy,cz); if(cc){ circleScr(cc[0],cc[1],vp.f*1.4/cc[2],0.7,a*0.55,'crc'+s); }
+}});}
+function benchAt(x,z,dirX){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.7), L=1.5, Wd=0.55;
+  const hx=dirX?L:L/2, hz=dirX?Wd/2:L;
+  const pts=[P(x-hx,0.45,z-hz),P(x+hx,0.45,z+hz)].filter(Boolean);
+  if(pts.length===2){
+    const off=(dirX?0.18:0.18);
+    inkLine([P(x-hx,0.45,z-hz+ (dirX?0:0)),P(x+hx,0.45,z+hz)],1.0,a,'bn1'+x);
+    inkLine([P(x-hx,0.45+0.001,z-hz+ (dirX?0.22:0)),P(x+hx,0.45+0.001,z+hz+ (dirX?0:-0.22))],0.8,a*0.8,'bn2'+x);
+    void off;
+  }
+  for(const sgn of[-1,1]){
+    const px=x+(dirX?sgn*L*0.85:sgn*Wd*0.3), pz=z+(dirX?sgn*Wd*0.3:sgn*L*0.85);
+    inkLine([P(px,0,pz),P(px,0.45,pz)],1.0,a,'bl'+x+sgn);
+  }
+  inkLine([P(x-(dirX?L:L/2)*0.9,0.95,z-(dirX?Wd:L)*0.42),P(x+(dirX?L:L/2)*0.9,0.95,z+(dirX?Wd:L)*0.42)],0.9,a*0.85,'br'+x);
+}});}
+function cafeAt(x,z){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.8);
+  const T=[[0,0],[1.7,0.9],[-0.6,1.4]];
+  for(let i=0;i<T.length;i++){
+    const tx=x+T[i][0], tz=z+T[i][1];
+    const c=P(tx,0.72,tz); if(!c)continue;
+    const rx=Math.max(3,vp.f*0.45/c[2]), ry=rx*0.42;
+    const n=9,pts=[];
+    for(let k=0;k<n;k++){const an=k/n*Math.PI*2;pts.push([c[0]+Math.cos(an)*rx,c[1]+Math.sin(an)*ry,1]);}
+    inkLoop(pts,1.0,a,'tbl'+i+Math.round(x));
+    inkLine([P(tx,0.72,tz),P(tx,0,tz)],1.1,a,'tl'+i);
+    // parasol
+    inkLine([P(tx,0.72,tz),P(tx,2.15,tz)],1.0,a,'ps'+i);
+    const pc=P(tx,2.15,tz);
+    if(pc){
+      const prx=Math.max(4,vp.f*1.15/pc[2]), prY=prx*0.36;
+      ctx.strokeStyle=ink(a,1.1);
+      ctx.beginPath(); ctx.ellipse(pc[0],pc[1],prx,prY,0,Math.PI,0); ctx.stroke();
+      for(let k=0;k<=4;k++){ const an=Math.PI*k/4;
+        inkSeg([pc[0]+Math.cos(Math.PI+an)*prx,pc[1]+Math.sin(Math.PI+an)*prY*0.99,pc[2]],[pc[0]+Math.cos(Math.PI+an)*prx,pc[1]+Math.sin(Math.PI+an)*prY*0.99+3,pc[2]],0.7,a*0.8,'sc'+i+k);
+      }
+      for(let k=1;k<4;k++){ const an=Math.PI*k/4;
+        inkSeg(pc,[pc[0]+Math.cos(Math.PI+an)*prx,pc[1]-Math.sin(an)*prY*0.99,pc[2]],0.6,a*0.6,'rib'+i+k);
+      }
+      pc[1]; 
+    }
+    // chairs
+    for(const s0 of[-1,1]){
+      const chx=tx+ (dirOf(i,s0)[0]), chz=tz+(dirOf(i,s0)[1]);
+      inkLine([P(chx,0,chz),P(chx,0.45,chz),P(chx+ (chx>x?0.3:-0.3),0.45,chz),P(chx+(chx>x?0.3:-0.3),0.9,chz)],0.8,a*0.8,'ch'+i+s0+Math.round(x));
+    }
+  }
+  function dirOf(i,s){ return [s*0.85, i%2?0.75:-0.7]; }
+}});}
+function stallAt(x,z,s){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.8), w=2.4;
+  const b=[[-1,-0.6],[1,-0.6],[1,0.6],[-1,0.6]].map(function(p){return P(x+p[0]*w/2,0.78,z+p[1]);}).filter(Boolean);
+  if(b.length===4) inkLoop(b,1.1,a,'st'+s);
+  inkLine([P(x-w/2,0,z-w*0.2),P(x-w/2,0.78,z-w*0.2)],0.9,a,'sl1'+s);
+  inkLine([P(x+w/2,0,z+w*0.2),P(x+w/2,0.78,z+w*0.2)],0.9,a,'sl2'+s);
+  // canopy
+  const y=1.9;
+  const cn=[P(x-w/2-0.3,y,z-0.9),P(x+w/2+0.3,y-0.15,z-0.9),P(x+w/2+0.3,y-0.5,z+0.9),P(x-w/2-0.3,y-0.35,z+0.9)].filter(Boolean);
+  if(cn.length===4) inkLoop(cn,1.2,a,'sc'+s);
+  // scallop hem on front edge
+  const n=5;
+  for(let k=0;k<n;k++){
+    const ux0=-w/2-0.3+(w+0.6)*k/n, ux1=-w/2-0.3+(w+0.6)*(k+0.5)/n;
+    const p0=P(x+ux0,y-0.35,z+0.9),p1=P(x+ux1,y-0.2,z+0.9),p2=P(x+(ux0+ux1)/2,y-0.52,z+0.9);
+    if(p0&&p1&&p2) inkLine([p0,p2,p1],0.8,a,'sh'+s+k);
+  }
+  inkLine([P(x-w/2-0.3,y,z-0.9),P(x-w/2-0.3,0,z-0.4)],0.8,a,'sp1'+s);
+  // goods
+  for(let k=0;k<3;k++){
+    const g=P(x-w/2+0.5+k*0.8,0.84,z+0.1);
+    if(g) circleScr(g[0],g[1],Math.max(2,vp.f*0.16/g[2]),0.7,a*0.8,'gd'+s+k);
+  }
+}});}
+function fountainAt(x,z){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.85);
+  const n=9,ro=1.8,ri=1.5,pts=[],pi=[];
+  for(let k=0;k<n;k++){const an=k/n*Math.PI*2;
+    pts.push(P(x+Math.cos(an)*ro,0.5,z+Math.sin(an)*ro*0.75));
+    pi.push(P(x+Math.cos(an)*ri,0.52,z+Math.sin(an)*ri*0.75));}
+  const pp=pts.filter(Boolean); if(pp.length>3) inkLoop(pp,1.4,a,'fb1');
+  const pq=pi.filter(Boolean); if(pq.length>3) inkLoop(pq,0.9,a*0.8,'fb2');
+  inkLine([P(x,0.5,z),P(x,1.3,z)],1.2,a,'fb3');
+  const b1=P(x,1.3,z);
+  if(b1){const rx=Math.max(3,vp.f*0.7/b1[2]);ctx.strokeStyle=ink(a,1.0);ctx.beginPath();ctx.ellipse(b1[0],b1[1],rx,rx*0.36,0,0,Math.PI*2);ctx.stroke();}
+  // jets (animated)
+  const tt=state.t*1.6;
+  for(let k=0;k<4;k++){
+    const an=Math.PI/2*k+0.4, out=0.9+0.18*Math.sin(tt+k);
+    const j0=P(x,1.45,z), j1=P(x+Math.cos(an)*out*0.55,1.75+0.1*Math.sin(tt*1.3+k),z+Math.sin(an)*out*0.42), j2=P(x+Math.cos(an)*out,0.5,z+Math.sin(an)*out*0.75);
+    if(j0&&j1&&j2) inkLine([j0,j1,j2],0.7,a*0.75,'jt'+k);
+  }
+  // basin ripple
+  const rp=0.85+0.12*Math.sin(state.t*2.2);
+  const rP=P(x,0.53,z);
+  if(rP){const rx=Math.max(2,vp.f*rp/rP[2]);ctx.strokeStyle=ink(a*0.7,0.7);ctx.beginPath();ctx.ellipse(rP[0],rP[1],rx,rx*0.35,0,0,Math.PI*2);ctx.stroke();}
+}});}
+/* lamps, trees, benches, cafe, stalls, fountain placed around the loop */
+(function placeProps(){
+  const spots=[[ -34,-51.5,1,'L'],[-14,-51.5,1,'L'],[8,-51.5,1,'L'],[30,-51.5,1,'L'],
+    [35.5,-38,-1,'L'],[35.5,-16,-1,'L'],[35.5,6,-1,'L'],[35.5,28,-1,'L'],
+    [-28,48.5,-1,'L'],[-6,48.5,-1,'L'],[16,48.5,-1,'L'],
+    [-35.5,-30,1,'L'],[-35.5,-8,1,'L'],[-35.5,14,1,'L'],[-35.5,36,1,'L']];
+  for(let i=0;i<spots.length;i++){const t=spots[i]; lampAt(t[0],t[1],t[2]);}
+  const trees=[[-36,-20,11],[-36,2,12],[-36,24,13],[36,-26,14],[36,18,15],[-20,44,16],[4,44,17],[26,44,18],
+    [-32,66,21],[-14,64,22],[-30,80,23],[-13,78,24],[-38,62,25]];
+  for(let i=0;i<trees.length;i++){const t=trees[i]; treeAt(t[0],t[1],t[2]);}
+  benchAt(-12,46.5,false); benchAt(6,46.5,false); benchAt(35.6,2,-1);
+  cafeAt(33,-2.5); cafeAt(-33,30);
+  const stalls=[[-26,-44],[-19,-44],[-12,-44]];
+  for(let i=0;i<stalls.length;i++) stallAt(stalls[i][0],stalls[i][1],i);
+  fountainAt(-16,-36);
+})();
+
+/* sky: slow drifting cumulus, scribbled as puff chains */
+const CLOUDS=(function(){const a=[];
+  for(let k=0;k<7;k++) a.push({ang:k/7*Math.PI*2+h2(k,1)*0.7, y:rr(k,2,1,26,44), puffs:3+Math.round(h2(k,5)*3)});
+  return a;})();
+function drawClouds(){
+  for(let k=0;k<CLOUDS.length;k++){
+    const cl=CLOUDS[k];
+    const ang=cl.ang+state.t*0.0045;
+    const c=P(cam.x+Math.sin(ang)*95, cl.y, cam.z+Math.cos(ang)*95);
+    if(!c) continue;
+    const sc=vp.f/c[2];
+    const a=fog(60,0.36);
+    let px=c[0]-cl.puffs*6*sc*0.16;
+    for(let j=0;j<cl.puffs;j++){
+      const pr=rr(k,j,1,2.4,4.2)*sc*0.55;
+      circleScr(px+pr*0.62, c[1]+(j%2?-pr*0.16:pr*0.14)+(h2(k,j)-0.5)*pr*0.3, pr, 0.85, a, 'cl'+k+j);
+      px+=pr*1.18;
+    }
+  }
+}
+
+/* ---------- quay, canal, bridge ---------- */
+const QUAY_Z=60, WATER0=62, WATER1=92, WATERY=-1.0;function drawGround(){
+  // big paper ground quad first
+  const corners=[[-140,-120],[140,-120],[140,140],[-140,140]].map(function(p){return P(p[0],0,p[1]);}).filter(Boolean);
+  if(corners.length>2){ ctx.fillStyle=PAPER; ctx.beginPath(); ctx.moveTo(corners[0][0],corners[0][1]);
+    for(let i=1;i<corners.length;i++)ctx.lineTo(corners[i][0],corners[i][1]); ctx.closePath(); ctx.fill(); }
+  // cobbles near the path
+  const s0=state.s-26, s1=state.s+34;
+  for(let s=s0;s<s1;s+=0.8){
+    const p=pathAt(s);
+    const nx=-p.tz, nz=p.tx; // left normal
+    for(let wcol=-7;wcol<=7;wcol++){
+      const off=wcol*0.62+rr(Math.round(s*10),wcol,7,-0.22,0.22);
+      if(h3(Math.round(s*10),wcol,3)<0.32) continue;
+      const x=p.x+nx*off+rr(Math.round(s*10),wcol,1,-0.14,0.14);
+      const z=p.z+nz*off+rr(Math.round(s*10),wcol,2,-0.14,0.14);
+      const c=P(x,0.005,z); if(!c||c[2]>24) continue;
+      const rx=vp.f*0.19/c[2]; if(rx<1||rx>140) continue;
+      const ry=rx*0.55;
+      const a=Math.min(0.62, fog(c[2],0.26)*Math.min(1,(24-c[2])/5) + (c[2]<6?(6-c[2])/6*0.30:0));
+      ctx.fillStyle=ink(a*0.85);
+      ctx.beginPath(); ctx.ellipse(c[0],c[1],rx,ry,0,0,Math.PI); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=ink(a);
+      ctx.beginPath(); ctx.ellipse(c[0],c[1],rx,ry,0,Math.PI*0.08,Math.PI*1.02); ctx.stroke();
+    }
+  }
+  // sidewalk curbs (both sides) — long guides
+  for(const side of[-1,1]){
+    const pts=[];
+    for(let s=s0;s<s1;s+=2.2){
+      const p=pathAt(s);
+      pts.push(P(p.x-p.tz*4.2*side,0.02,p.z+p.tx*4.2*side));
+    }
+    inkLine(pts,1.0,0.30,'cb'+side);
+  }
+}
+function drawQuayWall(){
+  // wall face z 60..? visible from street: vertical face along x
+  const x0=-10,x1=60,top=0,bot=WATERY;
+  ctx.fillStyle=PAPER;
+  const q=[P(x0,top,QUAY_Z),P(x1,top,QUAY_Z),P(x1,bot,QUAY_Z),P(x0,bot,QUAY_Z)].filter(Boolean);
+  if(q.length===4){ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);for(let i=1;i<4;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();ctx.fill();}
+  const al=fog(30,0.55);
+  inkLine([P(x0,top+0.02,QUAY_Z),P(x1,top+0.02,QUAY_Z)],1.2,al,'qwt');
+  // stone courses
+  if(q.length===4){
+    for(let k=1;k<3;k++){
+      const yy=-k*0.38;
+      inkLine([P(x0,yy+ (h2(k,1)-0.5)*0.04,QUAY_Z),P(x1,yy,QUAY_Z)],0.6,al*0.7,'qc'+k);
+    }
+  }
+  // railing on street edge z=56.9
+  const rx0=-38,rx1=38,rz=56.9;
+  for(let x=rx0;x<=rx1;x+=2.4){
+    inkLine([P(x,0, rz),P(x,1.02,rz)],1.0,0.42,'rp'+Math.round(x));
+  }
+  inkLine([P(rx0,1.02,rz),P(0,1.02,rz),P(rx1,1.02,rz)],1.15,0.5,'rr1');
+  inkLine([P(rx0,0.55,rz),P(0,0.55,rz),P(rx1,0.55,rz)],0.75,0.34,'rr2');
+}
+function drawWater(){
+  // canal from x=-10 east; the west bank closes the canal with a stone end-wall
+  const WX=-10;
+  const q=[P(WX,0,WATER0),P(84,0,WATER0),P(84,WATERY,WATER1),P(WX,WATERY,WATER1),P(WX,WATERY,WATER0+2)].filter(Boolean);
+  if(q.length>2){ctx.fillStyle=PAPER_WTR;ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);
+    for(let i=1;i<q.length;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();ctx.fill();}
+  // shorelines
+  inkLine([P(WX,0,WATER0),P(84,0,WATER0)],1.1,0.5,'ws0');
+  inkLine([P(WX,WATERY,WATER1),P(84,WATERY,WATER1)],1.0,0.42,'ws1');
+  // west end wall face (x=WX plane, z 62..92)
+  const ew=[P(WX,0,WATER0),P(WX,0,WATER1),P(WX,WATERY,WATER1),P(WX,WATERY,WATER0)].filter(Boolean);
+  if(ew.length===4){ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(ew[0][0],ew[0][1]);
+    for(let i=1;i<4;i++)ctx.lineTo(ew[i][0],ew[i][1]);ctx.closePath();ctx.fill();
+    inkLoop(ew,1.1,0.55,'ew');
+    for(let k=1;k<3;k++) inkLine([P(WX,-k*0.5,WATER0+0.5),P(WX,-k*0.5,WATER1-0.5)],0.6,0.38,'ewc'+k);}
+  // far-bank retaining wall (z=92 plane, y -1..0)
+  const fb=[P(WX,0,WATER1),P(84,0,WATER1),P(84,WATERY,WATER1),P(WX,WATERY,WATER1)].filter(Boolean);
+  if(fb.length===4){ctx.fillStyle=PAPER;ctx.beginPath();ctx.moveTo(fb[0][0],fb[0][1]);
+    for(let i=1;i<4;i++)ctx.lineTo(fb[i][0],fb[i][1]);ctx.closePath();ctx.fill();
+    inkLoop(fb,1.0,0.45,'fbs');
+    for(let k=1;k<3;k++) inkLine([P(WX,-k*0.5,WATER1),P(84,-k*0.5,WATER1)],0.55,0.3,'fbc'+k);}
+  // ripples — animated boiling wavelets
+  const rt=Math.floor(state.t*3.1);
+  for(let zz=WATER0+1.5;zz<WATER1-1;zz+=1.7){
+    const near=Math.abs(zz-WATER0);
+    const a=fog(20+near*0.6,0.30);
+    let x=WX+2;
+    while(x<70){
+      const run=rr(Math.round(zz*10),Math.round(x*10),rt,1.4,3.4);
+      const yy=WATERY* (zz-WATER0)/(WATER1-WATER0) - 0.06;
+      const pts=[];
+      const n=4;
+      for(let k=0;k<=n;k++){
+        const uu=x+run*k/n;
+        pts.push(P(uu, yy+0.05*Math.sin(uu*1.7+rt*1.9+zz), zz+0.12*Math.sin(uu*0.9+rt*1.3)));
+      }
+      inkLine(pts,0.7,a,'rp'+Math.round(zz*10)+Math.round(x*10));
+      x+=run+rr(Math.round(zz*7),Math.round(x*5),rt,1.4,4.2);
+    }
+  }
+}
+function drawBridge(){
+  const bx=13,hw=2.4,z0=57.5,z1=96.5;
+  function deckY(z){const t=(z-z0)/(z1-z0);return 1.35+2.0*Math.sin(Math.PI*Math.min(1,Math.max(0,t)));}
+  for(const side of[-1,1]){
+    const x=bx+side*hw;
+    const pts=[];
+    for(let z=z0;z<=z1;z+=2.4){ pts.push(P(x,deckY(z),z)); }
+    inkLine(pts,1.5,0.72,'bk'+side);
+    const pp=[];
+    for(let z=z0;z<=z1;z+=2.4){ pp.push(P(x,deckY(z)+0.85,z)); }
+    inkLine(pp,1.1,0.6,'bp'+side);
+    for(let z=z0+1;z<z1;z+=1.6){
+      inkLine([P(x,deckY(z),z),P(x,deckY(z)+0.85,z)],0.6,0.4,'bb'+Math.round(z*10)+side);
+    }
+    // arch faces — only the side that faces the viewer
+    const outN=side; // world x normal of this deck side
+    if((cam.x-(bx+side*hw))*outN>0){
+      for(const ac of[68,86]){
+        const n=8,ap=[];
+        for(let k=0;k<=n;k++){const an=Math.PI*k/n; ap.push(P(x,WATERY+0.0+Math.sin(an)*5.2,ac+Math.cos(an)*5.2));}
+        inkLine(ap,1.3,0.66,'ar'+ac+side);
+      }
+      inkLine([P(x,WATERY,z0),P(x,WATERY,z1)],1.0,0.5,'ab'+side);
+    }
+  }
+  // cross beams on deck
+  for(let z=z0+2;z<z1;z+=3.4){
+    inkLine([P(bx-hw,deckY(z),z),P(bx+hw,deckY(z),z)],0.6,0.28,'db'+Math.round(z));
+  }
+  // reflection squiggle
+  const rt=Math.floor(state.t*3.1);
+  for(let k=0;k<5;k++){
+    const x0=bx-2+k;
+    const ptsR=[P(x0,WATERY-0.02,z0+6+(rt%3)),P(x0+0.5,WATERY-0.02,z0+9+(rt%3))];
+    inkLine(ptsR.filter(Boolean),0.6,0.22,'rf'+k);
+  }
+}
+function boatAt(x,z,s){ PROPS.push({x:x,z:z,f:function(d){
+  const a=fog(d,0.72);
+  const bob=0.05*Math.sin(state.t*1.1+s);
+  const y=WATERY+0.12+bob;
+  const pts=[P(x-2.2,y+0.28,z),P(x-1.6,y,z),P(x+1.6,y,z),P(x+2.2,y+0.28,z)].filter(Boolean);
+  if(pts.length===4) inkLoop(pts,1.2,a,'bt'+s);
+  inkLine([P(x-2.2,y+0.28,z),P(x+2.2,y+0.28,z)],0.8,a*0.8,'bt2'+s);
+  inkLine([P(x-0.4,y+0.28,z),P(x-0.4,y+2.4,z)],1.1,a,'bm'+s);
+  inkLine([P(x-0.4,y+2.3,z),P(x+1.5,y+1.2,z)],0.8,a*0.8,'bbo'+s);
+  inkLine([P(x-0.4,y+1.6,z),P(x-1.6,y+1.1,z)],0.8,a*0.8,'bbo2'+s);
+  // mooring rope to quay
+  inkLine([P(x-2.1,y+0.3,z),P(x-2.6,0.1,QUAY_Z-0.1)],0.6,a*0.7,'br'+s);
+}});}
+boatAt(-4,64,1); boatAt(30,65,2); boatAt(46,63,3);
+
+/* ---------- clock + flag on the tower, smoke, birds, pedestrians ---------- */
+function drawClockOn(o,dep,d){
+  const b=faceBasis(o.dir);
+  const cxx=o.cx, cy=12.5, czz=o.cz;
+  const r=1.9,n=14,pts=[];
+  for(let k=0;k<n;k++){const an=k/n*Math.PI*2;
+    pts.push(P(o.cx+Math.cos(an)*r*0.5, cy+Math.sin(an)*r, o.cz+0.05));}
+  const pp=pts.filter(Boolean); if(pp.length<4) return;
+  const al=fog(d,0.85);
+  inkLoop(pp,1.2,al,'clk');
+  const cP=P(o.cx,cy,o.cz+0.05);
+  if(cP){
+    for(let k=0;k<12;k++){const an=k/12*Math.PI*2;
+      const q1=P(o.cx+Math.cos(an)*r*0.42,cy+Math.sin(an)*r*0.82,o.cz+0.05);
+      const q2=P(o.cx+Math.cos(an)*r*0.5,cy+Math.sin(an)*r,o.cz+0.05);
+      inkSeg(q1,q2,0.7,al*0.8,'tk'+k);}
+    const mm=(state.t/180)*Math.PI*2 - Math.PI/2, hh=(state.t/2160)*Math.PI*2 - Math.PI/2;
+    inkLine([cP,P(o.cx+Math.cos(hh)*r*0.26,cy+Math.sin(hh)*r*0.5,o.cz+0.05)],1.5,al,'hh');
+    inkLine([cP,P(o.cx+Math.cos(mm)*r*0.4,cy+Math.sin(mm)*r*0.8,o.cz+0.05)],1.1,al,'mm');
+    void b;
+  }
+}
+const birds=(function(){ const arr=[];
+  for(let i=0;i<6;i++) arr.push({cx:14, cz:-34, r:rr(i,1,1,7,16), y:rr(i,2,3,3.2,7.5), w:rr(i,3,5,0.25,0.5)*(h2(i,4)<0.5?-1:1), ph:h2(i,9)*7});
+  return arr; })();
+function drawBirds(){
+  for(let i=0;i<birds.length;i++){
+    const b=birds[i];
+    const an=b.ph+state.t*b.w;
+    const x=b.cx+Math.cos(an)*b.r, z=b.cz+Math.sin(an)*b.r*0.7, y=b.y+0.5*Math.sin(state.t*0.9+i);
+    const c=P(x,y,z); if(!c||c[2]>52) continue;
+    const a=fog(c[2],0.75), s=Math.max(2.2,vp.f*0.34/c[2]);
+    const fl=Math.sin(state.t*7+i*2.1)*0.5+0.5;
+    inkLine([[c[0]-s,c[1]-fl*s*0.8,1],[c[0],c[1]+s*0.25,1],[c[0]+s,c[1]-fl*s*0.8,1]],0.8,a,'bd'+i);
+  }
+}
+const peds=(function(){ const arr=[];
+  for(let i=0;i<9;i++){
+    arr.push({s:h2(i,11)*PATH.L, side:(h2(i,12)<0.5?-1:1), v:0.75+h2(i,13)*0.4, ph:h2(i,14)*7, dir:(h2(i,15)<0.4?-1:1)});
+  }
+  return arr; })();
+function drawPeds(){
+  for(let i=0;i<peds.length;i++){
+    const pd=peds[i];
+    const s=pd.s+(state.t*pd.v*pd.dir);
+    const p=pathAt(s);
+    const x=p.x-p.tz*2.9*pd.side, z=p.z+p.tx*2.9*pd.side;
+    const dx=x-cam.x, dz=z-cam.z; const d=Math.hypot(dx,dz);
+    if(d>44||d<0.9) continue;
+    const gait=pd.ph+state.t*pd.v*3.1;
+    const al=fog(d,0.8);
+    const hip=P(x,0.86,z), hd=P(x,1.55,z+0.03*Math.sin(gait));
+    if(!hip||!hd) continue;
+    // head
+    circleScr(hd[0],hd[1]-Math.max(1.6,vp.f*0.12/hip[2]),Math.max(1.6,vp.f*0.12/hip[2]),1.0,al,'pdh'+i);
+    inkLine([hd,hip],1.1,al,'pds'+i);
+    const sh=P(x,1.32,z);
+    // legs: feet swing along travel dir
+    const fx=p.tx*(pd.dir), fz=p.tz*(pd.dir);
+    const lat=[-p.tz*pd.side,p.tx*pd.side];
+    for(const l of[0,1]){
+      const sw=Math.sin(gait+l*Math.PI)*0.42;
+      const lift=Math.max(0,Math.cos(gait+l*Math.PI))*0.14;
+      const foot=P(x+fx*sw+lat[0]*0.13*(l?-1:1),0.06+lift,z+fz*sw+lat[1]*0.13*(l?-1:1));
+      const kneeX=x+fx*sw*0.55+Math.abs(sw)*0.06+lat[0]*0.06*(l?-1:1);
+      const kneeZ=z+fz*sw*0.55+lat[1]*0.06*(l?-1:1);
+      const knee=P(kneeX,0.45,kneeZ);
+      if(hip&&knee&&foot){ inkLine([hip,knee,foot],0.95,al,'pdl'+i+l); }
+      const hand=P(x+fx*(-sw)*0.5,0.98+l*0.02,z+fz*(-sw)*0.5);
+      if(sh&&hand) inkLine([sh,hand],0.75,al*0.85,'pda'+i+l);
+    }
+    if(sh){ const elb=P(x+fx*0.12,1.14,z+fz*0.12);
+      inkLine([hd,elb?elb:sh],0.7,al*0.5,'pdk'+i); }
+  }
+}
+function chimneySmoke(o){
+  // one chimney per marked house, world pos from roof mid
+  const b=faceBasis(o.dir);
+  const cxp=o.cx + b.o[0]*(o.depth*0.5), czp=o.cz + b.o[2]*(o.depth*0.5);
+  const d=Math.hypot(cxp-cam.x,czp-cam.z); if(d>46)return;
+  const a=fog(d,0.5);
+  // chimney box
+  const chTop=o.roofStyle==='flat'?o.h+0.8:gTop(o,o.w*0.5)+0.9;
+  const c0=P(cxp-0.3,chTop,czp), c1=P(cxp+0.3,chTop,czp);
+  if(c0&&c1) inkSeg(c0,c1,1.0,a,'chm'+Math.round(cxp));
+  const life=6.2;
+  for(let k=0;k<7;k++){
+    const tt=((state.t+k*0.89)%life)/life;
+    const y=chTop+0.2+tt*4.6, x=cxp+tt*tt*2.6+0.2*Math.sin(tt*6+k), zz=czp+0.5*Math.sin(tt*4+k*1.7);
+    const c=P(x,y,zz); if(!c)continue;
+    const r=Math.max(1.5,vp.f*(0.25+tt*0.9)/c[2]);
+    circleScr(c[0],c[1],r,0.65,a*(1-tt)*0.8,'sm'+k+Math.round(cxp));
+  }
+}
+/* cathedral spire + rose window drawn from its house object */
+function cathedralBits(o){
+  const b=faceBasis(o.dir);
+  const d=Math.hypot(o.cx-cam.x,o.cz-cam.z); if(d>80)return;
+  const al=fog(d,0.8);
+  // spire: apex above face-top centre
+  const fu=o.w/2;
+  const apex=P(o.cx+b.u[0]*fu+0.0, o.h+o.spire, o.cz+b.o[0]*0.1);
+  const cL=P(o.cx+b.u[0]*(fu-1.4)+b.o[0]*0.0, o.h, o.cz+b.o[2]*0+0.0);
+  const cR=P(o.cx+b.u[0]*(fu+1.4), o.h, o.cz);
+  if(apex&&cL&&cR){
+    const cB1=P(o.cx+b.u[0]*(fu-1.4)+b.o[0]*4,o.h,o.cz+b.o[2]*4);
+    const cB2=P(o.cx+b.u[0]*(fu+1.4)+b.o[0]*4,o.h,o.cz+b.o[2]*4);
+    ctx.fillStyle=ROOF;
+    const tris=[[apex,cL,cR]]; if(cB1)tris.push([apex,cL,cB1]); if(cB2)tris.push([apex,cR,cB2]);
+    for(const t of tris){ctx.beginPath();ctx.moveTo(t[0][0],t[0][1]);ctx.lineTo(t[1][0],t[1][1]);ctx.lineTo(t[2][0],t[2][1]);ctx.closePath();ctx.fill();}
+  }
+  if(apex&&cL) inkSeg(cL,apex,1.5,al,'sp1');
+  if(apex&&cR) inkSeg(cR,apex,1.5,al,'sp2');
+  if(apex){ inkLine([apex,[apex[0],apex[1]-0,1],[apex[0]+4,apex[1]+7,1]],1.0,al*0.8,'sp3'); }
+  // rose window on front face
+  const cy=o.h*0.62, r=1.9, n=14, rp=[];
+  for(let k=0;k<n;k++){const an=k/n*Math.PI*2;
+    rp.push(faceScr(o,fu+Math.cos(an)*r,cy+Math.sin(an)*r,0.06));}
+  const rpp=rp.filter(Boolean); if(rpp.length>3) inkLoop(rpp,1.2,al,'rose');
+  const rc=faceScr(o,fu,cy,0.06);
+  if(rc){ for(let k=0;k<8;k++){const an=k/8*Math.PI*2;
+      inkSeg(rc,faceScr(o,fu+Math.cos(an)*r,cy+Math.sin(an)*r,0.06),0.6,al*0.7,'rsp'+k);}
+    const ir=[]; for(let k=0;k<n;k++){const an=k/n*Math.PI*2; ir.push(faceScr(o,fu+Math.cos(an)*r*0.45,cy+Math.sin(an)*r*0.45,0.06));}
+    const irp=ir.filter(Boolean); if(irp.length>3) inkLoop(irp,0.8,al*0.8,'rosi');
+  }
+  // louvre arch near top
+  const av=P(o.cx+b.u[0]*fu, o.h+1.5, o.cz+0.1);
+  const aL=P(o.cx+b.u[0]*(fu-0.8), o.h-1.2, o.cz+0.1);
+  const aR=P(o.cx+b.u[0]*(fu+0.8), o.h-1.2, o.cz+0.1);
+  if(av&&aL&&aR) inkLine([aL,av,aR],1.1,al,'lv');
+  void b;
+}
+/* flag on the clock tower */
+function clockFlag(o){
+  const d=Math.hypot(o.cx-cam.x,o.cz-cam.z); if(d>60)return;
+  const al=fog(d,0.8);
+  const bx=o.cx+b2x(o)*0, by=o.h+0.4, bz=o.cz;
+  inkLine([P(o.cx,by,bz),P(o.cx,by+1.6,bz)],1.0,al,'fp');
+  const pts=[],pb=[];
+  for(let k=0;k<=5;k++){
+    const t=k/5;
+    const wv=0.10*Math.sin(t*5.5+state.t*5.5);
+    pts.push(P(o.cx+0.05+t*1.15, by+1.55+wv*0.5, bz+t*0.25*sideSign(o)));
+    pb.push(P(o.cx+0.05+t*1.15, by+1.15+wv, bz+t*0.25*sideSign(o)));
+  }
+  inkLine(pts,0.8,al,'ft'); inkLine(pb,0.8,al,'fb');
+  for(let k=0;k<=5;k+=2) inkLine([pts[k],pb[k]],0.6,al*0.8,'fs'+k);
+  void bx;
+}
+function sideSign(o){ return o.dir==='E'?1:(o.dir==='W'?-1:1); }
+function b2x(o){ return o.dir==='N'?1:-1; }
+/* spire on the flat-roofed clock tower */
+function towerSpire(o){
+  const d=Math.hypot(o.cx-cam.x,o.cz-cam.z); if(d>70)return;
+  const al=fog(d,0.8);
+  const hw=o.w/2;
+  const apex=P(o.cx,o.h+3.4,o.cz);
+  const cs2=[[-hw,-0],[hw,-0],[hw,-o.depth],[-hw,-o.depth]].map(function(p){return P(o.cx+p[0],o.h,o.cz+p[1]);});
+  // solid paper faces so the spire never reads as floating wireframe
+  if(apex){
+    ctx.fillStyle=ROOF;
+    for(let i=0;i<4;i++){
+      const a=cs2[i], b=cs2[(i+1)%4];
+      if(a&&b){ctx.beginPath();ctx.moveTo(apex[0],apex[1]);ctx.lineTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.closePath();ctx.fill();}
+    }
+  }
+  for(let i=0;i<4;i++) if(apex&&cs2[i]) inkSeg(cs2[i],apex,1.2,al*0.9,'ts'+i);
+  inkLine([cs2[0],cs2[1],cs2[2],cs2[3],cs2[0]].filter(Boolean),1.2,al,'tsb');
+}
+
+/* ---------- landmark visibility (for the harness) ---------- */
+function visibleLandmarks(){
+  const out=[];
+  const fwd=[Math.sin(cam.yaw),Math.cos(cam.yaw)];
+  function vis(x,z,needD){
+    const dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);
+    if(d>needD)return false;
+    const dot=(dx/d)*fwd[0]+(dz/d)*fwd[1];
+    return dot>0.25;
+  }
+  if(vis(18,-49,55)) out.push('clocktower');
+  if(vis(-24,70,80)) out.push('cathedral');
+  if(vis(13,77,80)) out.push('bridge');
+  if(vis(-16,-36,26)) out.push('fountain');
+  if(vis(33,-2.5,24)) out.push('cafe');
+  return out;
+}
+
+/* ---------- audio (synth only, unlock on first gesture) ---------- */
+let AC=null, windOn=false;
+function unlockAudio(){
+  if(AC) return;
+  try{ AC=new (window.AudioContext||window.webkitAudioContext)(); wind(); }catch(e){ AC=null; }
+}
+function noiseBuf(sec){
+  const n=Math.max(1,Math.floor(AC.sampleRate*sec)), b=AC.createBuffer(1,n,AC.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+  return b;
+}
+function footstep(){
+  if(!AC)return;
+  const src=AC.createBufferSource(); src.buffer=noiseBuf(0.07);
+  const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=760+Math.random()*260; f.Q.value=0.9;
+  const g=AC.createGain(); g.gain.value=0.055;
+  src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+}
+function bell(soft){
+  if(!AC)return;
+  const t0=AC.currentTime, partials=[[1,0.11],[2.01,0.05],[2.98,0.03],[4.2,0.018]];
+  for(const p of partials){
+    const o=AC.createOscillator(); o.type='sine'; o.frequency.value=294*p[0];
+    const g=AC.createGain(); g.gain.setValueAtTime(p[1]*(soft?0.45:1),t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+2.6);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0+2.7);
+  }
+}
+function chirp(){
+  if(!AC)return;
+  const t0=AC.currentTime;
+  for(let k=0;k<2;k++){
+    const o=AC.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(2100+k*180,t0+k*0.09);
+    o.frequency.exponentialRampToValueAtTime(1500,t0+k*0.09+0.07);
+    const g=AC.createGain(); g.gain.setValueAtTime(0.02,t0+k*0.09);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+k*0.09+0.08);
+    o.connect(g); g.connect(AC.destination); o.start(t0+k*0.09); o.stop(t0+k*0.09+0.1);
+  }
+}
+let windGain=null;
+function wind(){
+  if(!AC||windOn)return; windOn=true;
+  const src=AC.createBufferSource(); src.buffer=noiseBuf(2.5); src.loop=true;
+  const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380;
+  windGain=AC.createGain(); windGain.gain.value=0.012;
+  const lfo=AC.createOscillator(); lfo.frequency.value=0.13;
+  const lg=AC.createGain(); lg.gain.value=0.006;
+  lfo.connect(lg); lg.connect(windGain.gain);
+  src.connect(f); f.connect(windGain); windGain.connect(AC.destination);
+  src.start(); lfo.start();
+}
+let nextChirp=5;
+
+/* ---------- input ---------- */
+const input={drag:false,lx:0,ly:0,moved:0,yawOff:0,pitchOff:0};
+function firstGesture(){ unlockAudio();
+  if(state.mode==='attract'){ state.mode='walk'; state.speed=1.35;
+    document.getElementById('attract').classList.add('gone');
+    const hn=document.getElementById('hud'); hn.classList.remove('gone');
+    setTimeout(function(){hn.classList.add('gone');},7000);
+  }
+}
+cv.addEventListener('pointerdown',function(e){ firstGesture(); input.drag=true; input.lx=e.clientX; input.ly=e.clientY; input.moved=0; });
+window.addEventListener('pointermove',function(e){
+  if(!input.drag)return;
+  const dx=e.clientX-input.lx, dy=e.clientY-input.ly;
+  input.lx=e.clientX; input.ly=e.clientY; input.moved+=Math.abs(dx)+Math.abs(dy);
+  input.yawOff-=dx*0.0042; input.pitchOff+=dy*0.0026;
+  input.pitchOff=Math.max(-0.30,Math.min(0.30,input.pitchOff));
+});
+window.addEventListener('pointerup',function(){
+  if(input.drag&&input.moved<7&&state.mode==='walk'){ state.speed=state.speed>0?0:1.35; }
+  input.drag=false;
+});
+window.addEventListener('keydown',function(e){
+  firstGesture();
+  if(e.code==='Space'){ e.preventDefault(); if(state.mode==='walk') state.speed=state.speed>0?0:1.35; }
+  if(e.code==='ArrowLeft') input.yawOff+=0.12;
+  if(e.code==='ArrowRight') input.yawOff-=0.12;
+  if(e.code==='ArrowUp') input.pitchOff+=0.05;
+  if(e.code==='ArrowDown') input.pitchOff-=0.05;
+});
+
+/* ---------- HUD attract pan ---------- */
+let attractYaw=0;
+
+/* ---------- main loop ---------- */
+let last=0, frames=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min(0.05,(now-last)/1000)||0.016; last=now;
+  state.t+=dt; boil=Math.floor(state.t*7); segCount=0; frames++;
+
+  /* motion */
+  if(state.mode==='attract'){ state.s+=0.35*dt; attractYaw+=dt*0.05; }
+  else { state.s+=state.speed*dt; }
+  const p=pathAt(state.s);
+  // gaze: spring back toward tangent
+  if(!input.drag&&state.mode==='walk'){
+    input.yawOff*=Math.pow(0.24,dt); input.pitchOff*=Math.pow(0.2,dt);
+    if(Math.abs(input.yawOff)<0.02) input.yawOff=0;
+    if(Math.abs(input.pitchOff)<0.01) input.pitchOff=0;
+  }
+  // wrap-free yaw diff: tangent yaw chosen near current view
+  let tyaw=p.yaw, cur=cam.yaw;
+  while(tyaw-cur>Math.PI)tyaw-=Math.PI*2; while(tyaw-cur<-Math.PI)tyaw+=Math.PI*2;
+  if(state.mode==='attract'){ cam.yaw=tyaw+0.30*Math.sin(state.t*0.14); cam.pitch=0.02; }
+  else cam.yaw=tyaw+input.yawOff;
+  cam.pitch=(state.mode==='attract'?0:input.pitchOff);
+
+  /* bob & footsteps */
+  if(state.speed>0){
+    const prev=state.bob; state.bob+=dt*state.speed*2.35;
+    if(Math.floor(prev/Math.PI)!==Math.floor(state.bob/Math.PI)) footstep();
+  }
+  cam.x=p.x; cam.z=p.z;
+  cam.y=1.6+(state.speed>0?0.05*Math.sin(state.bob)+0.012:0.01*Math.sin(state.t*1.3));
+  const roll=state.speed>0?0.006*Math.sin(state.bob+1.2):0;
+
+  /* clock bell: hour hand ticks (each 2160/12=180s a full minute-hand rev = "hour") */
+  const minute=Math.floor(state.t/180);
+  if(minute!==state.lastMinute){ state.lastMinute=minute; if(minute>0&&visibleLandmarks().indexOf('clocktower')>=0) bell(false); }
+  if(state.t>nextChirp){ nextChirp=state.t+3+Math.random()*6; if(visibleLandmarks().length) chirp(); }
+
+  /* ---- render ---- */
+  ctx.save();
+  ctx.translate(vp.cx,vp.cy); ctx.rotate(roll); ctx.translate(-vp.cx,-vp.cy);
+  ctx.fillStyle=PAPER; ctx.fillRect(-40,-40,W+80,H+80);
+  ctx.lineCap='round'; ctx.lineJoin='round';
+
+  drawGround();
+  drawClouds();
+  drawWater();
+  drawQuayWall();
+  drawBridge();
+
+  /* sort faces + props far->near */
+  const items=[];
+  for(let i=0;i<CITY.length;i++){
+    const o=CITY[i];
+    const d0=Math.hypot(o.cx-cam.x,o.cz-cam.z);
+    if(d0>66) continue;
+    const b=faceBasis(o.dir);
+    // reject the whole footprint if any corner crosses the near plane (garbage quads)
+    const f0=cs(o.cx,0,o.cz), f1=cs(o.cx+b.u[0]*o.w,0,o.cz+b.u[2]*o.w);
+    const q0=cs(o.cx+b.o[0]*o.depth,0,o.cz+b.o[2]*o.depth);
+    const q1=cs(o.cx+b.u[0]*o.w+b.o[0]*o.depth,0,o.cz+b.u[2]*o.w+b.o[2]*o.depth);
+    if(f0[2]<1.5||f1[2]<1.5||q0[2]<1.5||q1[2]<1.5) continue;
+    const fdot=(cam.x-o.cx)*b.n[0]+(cam.z-o.cz)*b.n[1];
+    items.push({d:(fdot>0)?d0+0.5:d0+8, o:o, front:fdot>0, dist:d0});
+  }
+  for(let i=0;i<PROPS.length;i++){
+    const pr=PROPS[i];
+    const d=Math.hypot(pr.x-cam.x,pr.z-cam.z);
+    if(d>52||d<1.4)continue;
+    if(cs(pr.x,0,pr.z)[2]<1.2)continue;
+    items.push({d:d+1.5, pr:pr, dist:d});
+  }
+  items.sort(function(a,b){return b.d-a.d;});
+  for(const it of items){
+    if(it.pr){ it.pr.f(it.dist); continue; }
+    const o=it.o;
+    drawSides(o);
+    if(it.front) drawFront(o,0);
+    if(o.clock) drawClockOn(o,0,it.dist);
+    if(o.cathedral) cathedralBits(o);
+    if(o.tower&&!o.cathedral) towerSpire(o);
+    if(o.clock) clockFlag(o);
+    if(o.chim) chimneySmoke(o);
+  }
+  drawBirds();
+  drawPeds();
+
+  /* foreground vignette of near cobble strokes at bottom corners already via cobbles */
+  ctx.restore();
+
+  if(frames===1) hook.ready=true;
+  hook.frames=frames; hook.t=state.t;
+}
+/* ---------- DEV harness hook ---------- */
+const hook={ready:false,frames:0,t:0,
+  pose:function(){ const p=pathAt(state.s); return {s:state.s,x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,tangentYaw:p.yaw,moving:state.speed>0,speed:state.speed,mode:state.mode}; },
+  setMoving:function(b){ firstGesture(); state.mode='walk'; state.speed=b?1.35:0; return state.speed>0; },
+  setPose:function(yaw,pitch){ input.drag=true; input.yawOff=yaw-pathAt(state.s).yaw; input.pitchOff=pitch; cam.yaw=yaw; cam.pitch=pitch; },
+  setS:function(s){ state.s=((s%PATH.L)+PATH.L)%PATH.L; },
+  ringBell:function(){ bell(false); },
+  chimeCount:function(){ return Math.floor(state.t/180); },
+  pedStates:function(){ return peds.map(function(pd){ const s=pd.s+(state.t*pd.v*pd.dir); const p=pathAt(s); return {x:p.x-p.tz*2.9*pd.side,z:p.z+p.tx*2.9*pd.side}; }); },
+  landmarks:visibleLandmarks,
+  stats:function(){ return {faces:CITY.length,props:PROPS.length,segments:segCount,pathL:PATH.L,boil:boil}; },
+  reset:function(){ state.s=45; state.t=0; state.bob=0; state.speed=1.35; state.mode='walk'; input.yawOff=0; input.pitchOff=0; }
+};
+window.__citywalkTest=hook;
+
+requestAnimationFrame(tick);
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'INKSTADT', accent: '#b4622d',
+  issues: [5278], span: '~2 h', shipped: '2026-12-07',
+  assist: 'solo',
+  note: 'one-line brief — the city, the ink and the walk were all mine',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

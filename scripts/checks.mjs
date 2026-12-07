@@ -163,6 +163,9 @@ export const MANUAL_CHECKS = [
   // get system Chrome only, so the ladder's shell fallback can't be proven there.
   "scripts/chromesmokecheck.mjs",
   "scripts/citywalkcheck.mjs",
+  // #5278: INKSTADT — browser-driven demo gate (Chrome via CDP over file://,
+  // no dev server); advisory from the lane: npm run citywalkflashcheck.
+  "scripts/citywalkflashcheck.mjs",
   "scripts/civcheck.mjs",
   "scripts/cometdrifthdcheck.mjs",
   "scripts/cometdrifthdphonecheck.mjs",
