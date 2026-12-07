@@ -1282,6 +1282,12 @@ const GrindCityGame = () => {
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
             }
             else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs) }
+            // #3941 slice 147 — THE GROUND ANSWERS THE DROP: the fall byte carries the
+            // premium the tumble clock just paid (0..100, read = commit), and the crash
+            // gets a deeper, longer sub-thud layered under the bail's own crash scaled
+            // by it — a deckedge slam thumps to 44 Hz for ~0.8 s; rp 0 (plaza) adds
+            // NOTHING, the old bail voice byte-exact by construction.
+            else if (e.startsWith('fall')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(5), 10) || 0)) / 100; if (rp > 0) { AC.playNoise(0.42 * rp, 0.24 * rp * vs); AC.playSweep(120, 44, 0.4 + 0.4 * rp, 'sine', (0.1 + 0.14 * rp) * vs) } }
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
@@ -1788,7 +1794,12 @@ const GrindCityGame = () => {
             // bark (short noise) over a low knock. Attract ducks like every
             // other street voice; the replay path never reaches this line.
             const vsW = attractMode ? ATTRACT_SFX : 1
-            const CLACK1 = WRECK_T * (1 - WRECK_LAND), CLACK2 = CLACK1 - WRECK_T2
+            // #3941 slice 147 — the clacks ride the stretched flight: the concrete
+            // arrives when the STRETCHED first hop lands (WRECK_T·sc·(1−WRECK_LAND)
+            // of the sim's own countdown left), so wood-bark and knock stay locked to
+            // the visual hops on a premium fall. sc 1 (fallRk 0) is slice 118 byte-exact.
+            const wsc = 1 + (sim.fallRk || 0) / 100
+            const CLACK1 = WRECK_T * wsc * (1 - WRECK_LAND), CLACK2 = CLACK1 - WRECK_T2 * wsc
             if (visWreck > 0 && prevWreck > CLACK1 && visWreck <= CLACK1) { audioController.playNoise(0.05, 0.16 * vsW); audioController.playTone(190, 0.05, 'square', 0.1 * vsW) }
             else if (visWreck > 0 && prevWreck > CLACK2 && visWreck <= CLACK2) { audioController.playNoise(0.04, 0.09 * vsW); audioController.playTone(220, 0.04, 'square', 0.055 * vsW) }
             // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents

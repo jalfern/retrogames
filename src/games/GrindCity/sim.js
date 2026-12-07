@@ -145,6 +145,11 @@ export const RIG_POP = 0.05     // m/s of ollie lift per paid deck rung (the cro
 export const RIG_ROLL = 0.04    // pump-gain fraction per paid skate rung (top skates: +16%)
 export const RIG_LAND = 4       // degrees of landing margin per paid pad rung (full kit: +16°)
 export const RIG_SAVE_T = 0.45  // s of scramble after a lid save — vs the full tumble's 1.15
+// #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the full tumble's base, named.
+// bail() multiplies it by lipPay(s.y) at the tick of the crash — the same table
+// the sparks pay (slice 145) and the meters bite with (slice 146). The SAVE path
+// keeps the flat RIG_SAVE_T: the kit absorbs the slam at any height (slice 20).
+export const BAIL_T = 1.15
 // SAVE BANKS (#3941 slice 23): pads are protection the run can EARN — every
 // chain bank deposits a slam-save fraction per paid pad unit, and a full bank
 // buys one more save into the pocket. Full kit (land 6) fills in one bank;
@@ -405,6 +410,20 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // dare, not a death sentence. The grab's 0.55 damp rides the scaled drift
 // (both multiplicative — hands steady even a roof). No new state, no new wire:
 // grindBal/stallBal/grindRisk already carry the read. RUN_V stays 12.
+// #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: THE CLOCK PAYS THE DROP TOO.
+// Slice 146 bit the meter and its own gap named the rest: the FALL was still one
+// size — a deckedge wash tumbled for the same BAIL_T as a plaza trip. THPS (PS1,
+// 1999) is a timed game, and from up high the ground takes you longer. So the
+// SAME exported table now pays at a fifth site: bail() reads lipPay(s.y) at the
+// tick of the crash and multiplies the tumble clock by it — what pays 1.9× rides
+// the ground 1.9× longer, capped at double by the same LIP_PAY_MAX. The run
+// clock drains during tumble, so the premium fall costs daredevil TIME, closing
+// the loop money (145) → meter (146) → fall (147). Under the floor the tumble is
+// the old 1.15 s byte-exact; the rig SAVE stays flat RIG_SAVE_T — the kit
+// absorbs the slam at any height (slice 20 doctrine). s.y is frozen through the
+// tumble (the branch returns before ground physics), so one read prices the
+// crash and the byte. One additive counter — fallRk, the percent on the state
+// where the wire speaks it (old packs read undefined → 0); RUN_V stays 12.
 
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
@@ -545,6 +564,11 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         chain: [],               // trick names this chain (uniques drive mult)
         chainPts: 0, chainClean: 0,
         bailT: 0,
+        // #3941 slice 147 — the premium the LAST full tumble paid as a percent
+        // (0..100). Set at the crash by bail(), zeroed by the rig save (the kit
+        // absorbs the slam — it priced nothing); the wire only speaks it while the
+        // phase is still 'tumble'. Additive: old packs read undefined → 0.
+        fallRk: 0,
         // rig winks (#3941 slice 20): the four rung units this run rides
         // (applyRig sets them — zeros = barefoot), the save still in the
         // pocket, and how many slams the lid has eaten this run.
@@ -798,21 +822,32 @@ function bail(s, why) {
         s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
         s.chain = []; s.chainPts = 0; s.chainClean = 0
         s.spotArmed = false; s.spotOut = false   // the sentence dies with the line (#21)
-        s.phase = 'tumble'; s.bailT = RIG_SAVE_T
+        s.phase = 'tumble'; s.bailT = RIG_SAVE_T   // flat by law (#3941 slice 147): the kit absorbs the slam at any height — the save reads no table
+        s.fallRk = 0                                // …and pays nothing: the wire has no premium to name (#3941 slice 147)
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
         say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
         ev(s, 'save')
         return
     }
-    s.phase = 'tumble'; s.bailT = 1.15
+    // #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the same lipPay the sparks
+    // pay (145) and the meters bite with (146), read at the tick of the crash,
+    // pays the tumble clock. s.y here is the rail height of the bail tick (the
+    // grind/stall branches pin it before the bail fires; land() bails at ground
+    // height) — exactly what the last spark and the last drift-read spent. The
+    // run clock drains during tumble, so a deckedge wash costs 1.9× the plaza's
+    // time; under the floor rk = 1.0 and the tumble is the byte-exact old 1.15.
+    const rk = lipPay(s.y)
+    s.phase = 'tumble'; s.bailT = BAIL_T * rk
+    s.fallRk = Math.round((rk - 1) * 100)   // the percent the clock just paid, on the state where the wire can speak it (read = commit)
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
     s.camShake = 1
-    say(s, why)
+    say(s, rk > 1 ? `${why} ×${rk.toFixed(1)}` : why)   // the pill wears the premium it just paid; plaza text stays bare
     ev(s, 'bail')
+    ev(s, `fall:${s.fallRk}`)   // read = commit — the byte carries the premium the clock just paid (0..100); fall:0 is a plaza slam, priced nothing
 }
 
 const LETTER_R = 1.5
@@ -1639,6 +1674,14 @@ export function stateOf(s) {
         // additive like grindSq above — hashState hashes stateOf's JSON, so runs
         // that store hashes move with it (this slice's ECONOMY bumps RUN_V anyway).
         grindRisk: (s.grind || s.stall) ? Math.round((lipPay(s.y) - 1) * 100) : 0,
+        // #3941 slice 147 — the live FALL price as a percent (read = commit): the
+        // very premium bail() just multiplied the tumble clock by, spoken only
+        // while the rider is on the ground. A rig SAVE zeroes it — the kit
+        // absorbed the slam, there is no premium to name. Presentation-channel
+        // additive like grindRisk above — hashState hashes stateOf's JSON, so runs
+        // that store hashes move with the key — no pin compares hashes across
+        // versions; RUN_V and the replay wire stay frozen.
+        bailRisk: s.phase === 'tumble' ? (s.fallRk || 0) : 0,
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel

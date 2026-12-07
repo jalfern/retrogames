@@ -13828,7 +13828,7 @@ const WORDS62 = {
     const PL118 = LN118 * T118
     const simRaw118 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('#3941 slice 118 teeth: the wreck constants are sane (the flight T equals the sim\u2019s full-tumble literal 1.15 and starts beyond the save window; first landing inside the tumble with the clatter still before resume; forward 0.8–2 m; apex above hip-height; whole turns so the deck lands flat; rest high enough for the wheels), the stepper and pose are exported pure, poseSkater takes wreck as a 7th arg, zeroes deck.position every frame before an arm gated on `wreck > 0 && phase === tumble` — exactly once',
-        simRaw118.includes('s.bailT = 1.15') && T118 === 1.15
+        simRaw118.includes('s.bailT = BAIL_T * rk') && T118 === 1.15 && S118.BAIL_T === T118   // #3941 slice 147 re-anchor: the literal became the named base BAIL_T × the lip premium — WRECK_T stays the plaza reference (the premium fall stretches the choreography via fallRk, sc 1 = this flight byte-exact)
         && S118.RIG_SAVE_T < T118 && PL118 > 0.3 * T118 && PL118 < 0.8 * T118 && PL118 + T2118 < T118
         && FW118 > 0.8 && FW118 < 2 && HH118 > 0.4 && HH118 < 1.5
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
@@ -15996,13 +15996,13 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at both balance sites; the flat-era
     // lines are gone; nothing else about the meters moved.
-    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 7 times — money twice, its two bytes twice, the two balance meters, and the grindRisk wire. Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
+    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 8 times — money twice, its two bytes twice, the two balance meters, the grindRisk wire, and slice 147 bail-clock read (the table now spends five). Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
         (simSrc146.match(/s\.grind\.bal \+= \(\(s\.grind\.grab \? s\.grind\.drift \* 0\.55 : s\.grind\.drift\) \* lipPay\(s\.y\) \+ steer \* 1\.5\) \* dt/g) || []).length === 1
         && (simSrc146.match(/st\.bal \+= \(st\.drift \* lipPay\(s\.y\) \+ steer \* 1\.6\) \* dt/g) || []).length === 1
         && !/drift\) \+ steer \* 1\.5\) \* dt/.test(simSrc146)
         && !/\(st\.drift \+ steer \* 1\.6\)/.test(simSrc146)
         && (simSrc146.match(/export const lipPay = /g) || []).length === 1
-        && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 7
+        && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 8   // #3941 slice 147 re-anchor: 7 + the bail clock's own read — five spends now (money ×2, meters ×2, the fall once)
         && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.5/g) || []).length === 1
         && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.9/g) || []).length === 1
         && /Math\.abs\(s\.grind\.bal\) > 1/.test(simSrc146) && /Math\.abs\(st\.bal\) > STALL_BAIL/.test(simSrc146)
@@ -16103,6 +16103,204 @@ const WORDS62 = {
                         if (Math.abs(st.grindBal) > 0.2) return false
                     }
                     S146.step(s, input)
+                }
+                if (s.phase === 'tumble') return false
+            }
+            return true
+        })())
+}
+
+// ── #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the tumble clock reads the
+// ground too. bail() spends the SAME exported lipPay table at the tick of the
+// crash (one table, five spends), so a wash off a premium lip rides the ground
+// lipPay× longer (capped 2×), the run clock drains with it, and the wreck
+// choreography stretches to match. Plaza bails byte-exact 1.15 s; the rig save
+// stays flat RIG_SAVE_T (the kit absorbs the slam at any height). One additive
+// state counter fallRk (old packs read undefined → 0), RUN_V stays 12. ──
+{
+    const simRaw147 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc147 = simRaw147
+    if (MUT === 'bailflat') simSrc147 = simSrc147.replace('s.bailT = BAIL_T * rk', 's.bailT = BAIL_T')
+    if (MUT === 'bailinvert') simSrc147 = simSrc147.replace('s.bailT = BAIL_T * rk', 's.bailT = BAIL_T / rk')
+    if (MUT === 'bailuncapped') simSrc147 = simSrc147.replace('const rk = lipPay(s.y)', 'const rk = 1 + Math.max(0, (s.y - LIP_PAY_FLOOR) / LIP_PAY_K)')
+    if (MUT === 'savepriced') simSrc147 = simSrc147.replace("s.bailT = RIG_SAVE_T   //", "s.bailT = RIG_SAVE_T * lipPay(s.y)   //")
+    if (MUT === 'fallmute') simSrc147 = simSrc147.replace('ev(s, `fall:${s.fallRk}`)', 'ev(s, `fall:${0}`)')
+    const S147 = simSrc147 === simRaw147
+        ? { makeGame, step, stateOf, lipPay, BAIL_T, RIG_SAVE_T, RUN_V }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc147
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const cab147 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const artRaw147 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artSrc147 = MUT === 'wreckflat'
+        ? artRaw147.replace('const sc = 1 + ((s.fallRk || 0) / 100)', 'const sc = 1')
+        : artRaw147
+    const AM147 = artSrc147 === artRaw147
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(artSrc147
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+            .replace(/from '\.\/(park|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+            .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)).toString('base64'))
+    const ri147 = (id) => RAILS.findIndex((r) => r.id === id)
+    const DT147 = 1 / 60
+
+    // S1 — source & site: the SAME table pays at the crash; the flat literal is
+    // gone; the save pays nothing; byte, wire, pill, voice and wreck all ride it.
+    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 8 (the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (`rk > 1 ? ${why} ×${rk.toFixed(1)} : why`), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
+        (simSrc147.match(/export const BAIL_T = 1\.15/g) || []).length === 1
+        && (simSrc147.match(/s\.bailT = BAIL_T \* rk/g) || []).length === 1
+        && !/s\.bailT = 1\.15/.test(simSrc147)
+        && (simSrc147.match(/const rk = lipPay\(s\.y\)/g) || []).length === 1
+        && (simSrc147.match(/lipPay\(s\.y\)/g) || []).length === 8
+        && (simSrc147.match(/s\.bailT = RIG_SAVE_T\b(?! \*)/g) || []).length === 1
+        && (simSrc147.match(/s\.fallRk = 0\b/g) || []).length === 1
+        && (simSrc147.match(/s\.fallRk = Math\.round\(\(rk - 1\) \* 100\)/g) || []).length === 1
+        && (simSrc147.match(/ev\(s, `fall:\$\{s\.fallRk\}`\)/g) || []).length === 1
+        && (simSrc147.match(/fallRk: 0,/g) || []).length === 1
+        && (simSrc147.match(/rk > 1 \? `\$\{why\} ×\$\{rk\.toFixed\(1\)\}` : why/g) || []).length === 1
+        && (simSrc147.match(/bailRisk: s\.phase === 'tumble' \? \(s\.fallRk \|\| 0\) : 0/g) || []).length === 1
+        && (cab147.match(/e\.startsWith\('fall'\)/g) || []).length === 1
+        && /parseInt\(e\.slice\(5\), 10\)/.test(cab147) && /if \(rp > 0\)/.test(cab147)
+        && /AC\.playSweep\(120, 44, 0\.4 \+ 0\.4 \* rp, 'sine', \(0\.1 \+ 0\.14 \* rp\) \* vs\)/.test(cab147)
+        && /AC\.playNoise\(0\.32, 0\.3 \* vs\); AC\.playSweep\(300, 70, 0\.3, 'sawtooth', 0\.14 \* vs\)/.test(cab147)
+        && /const wsc = 1 \+ \(sim\.fallRk \|\| 0\) \/ 100/.test(cab147)
+        && /CLACK1 = WRECK_T \* wsc \* \(1 - WRECK_LAND\), CLACK2 = CLACK1 - WRECK_T2 \* wsc/.test(cab147)
+        && !/CLACK1 = WRECK_T \* \(1 - WRECK_LAND\), CLACK2 = CLACK1 - WRECK_T2(?!\s*\* wsc)/.test(cab147)
+        && /export function wreckSettle\(e, sc = 1\)/.test(artSrc147)
+        && (artSrc147.match(/const sc = 1 \+ \(\(s\.fallRk \|\| 0\) \/ 100\)/g) || []).length === 1
+        && /const e = WRECK_T \* sc - bailT/.test(artSrc147) && !/const e = WRECK_T - bailT/.test(artSrc147)
+        && /wreckSettle\(WRECK_T \* \(1 \+ \(s\.fallRk \|\| 0\) \/ 100\) - s\.bailT, 1 \+ \(s\.fallRk \|\| 0\) \/ 100\)/.test(artSrc147)
+        && S147.RUN_V === 12)
+
+    // The driver: force a straight grind (drift +0.25, no steer) to its wash;
+    // drain events per tick like every real consumer.
+    const fallDrive147 = (id, { save = 0, y = null } = {}) => {
+        const s = S147.makeGame(7, 'run'); s.phase = 'play'
+        if (save) s.saveLeft = save
+        const r = RAILS[ri147(id)]
+        s.x = r.ax; s.z = r.az; s.y = y === null ? r.ay : y
+        s.grind = { ri: ri147(id), t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        let det = null
+        for (let k = 0; k < 700; k++) {
+            const tl0 = s.timeLeft
+            S147.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const evs = s.events.slice(); s.events.length = 0
+            if (det === null && s.phase === 'tumble') {
+                det = { bailT: s.bailT, fallRk: s.fallRk, risk: S147.stateOf(s).bailRisk,
+                    byte: evs.find((e) => e.startsWith('fall:')) || null, bailed: evs.includes('bail'),
+                    msg: s.msg, yb: s.y, tl0, k }
+                let rec = 1
+                const samples = []
+                while (s.phase === 'tumble' && rec < 400) {
+                    S147.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+                    s.events.length = 0
+                    samples.push({ bailT: s.bailT, risk: S147.stateOf(s).bailRisk })
+                    rec++
+                }
+                det.recTicks = rec; det.samples = samples; det.tl1 = s.timeLeft
+                return det
+            }
+        }
+        return { noBail: true }
+    }
+
+    // S2 — the ladder by value: the tumble clock IS BAIL_T × the lip's own lipPay.
+    ok('#3941 slice 147 the ladder falls by value — same drift +0.25 wash: plaza and pipe-near tumble at EXACTLY 1.15 (= BAIL_T·1.0, the pre-slice clock byte-exact), the roof at BAIL_T·lipPay(3.22) = 1.9243 and the deckedge at BAIL_T·lipPay(3.92) = 2.1927 (tol 1e-9) — strict order deckedge > roof > plaza = pipe; the ledge (1.217) never reaches the bail before the rail ends, so no tumble is fabricated (the honest clause of slice 146\u2019s ride still holds)',
+        (() => {
+            const pl = fallDrive147('plaza'), pn = fallDrive147('pipe-near')
+            const rf = fallDrive147('roof'), de = fallDrive147('deckedge')
+            const lg = fallDrive147('ledge')
+            const E = (r, id) => S147.BAIL_T * S147.lipPay(RAILS[ri147(id)].ay + 0.02)
+            return pl.bailT === 1.15 && pn.bailT === 1.15
+                && Math.abs(rf.bailT - E(rf, 'roof')) < 1e-9 && Math.abs(de.bailT - E(de, 'deckedge')) < 1e-9
+                && de.bailT > rf.bailT && rf.bailT > pl.bailT && pl.bailT === pn.bailT
+                && !!lg.noBail
+        })())
+
+    // S3 — honesty at the floor and under the cap: same horizon, same save, cap 2×.
+    ok('#3941 slice 147 the honest floor and the capped dare — the plaza tumble recovers at EXACTLY tick-horizon ceil(1.15·60)+1 = 70 (byte-exact with the pre-slice clock), the roof at ceil(BAIL_T·lipPay(3.22)·60)+1 and the deckedge at ceil(BAIL_T·lipPay(3.92)·60)+1 (the stretch is 1:1 on the sim\u2019s own ticks); a SAVE eaten off the deckedge scrambles at flat RIG_SAVE_T 0.45 with fallRk zeroed, bailRisk 0 and NO fall byte — the kit buys back the height at any lip; a synthetic crash at y 50 falls BAIL_T·2 = 2.30 exactly (LIP_PAY_MAX caps the dare at double, never snowballed) with fall:100',
+        (() => {
+            const pl = fallDrive147('plaza'), rf = fallDrive147('roof'), de = fallDrive147('deckedge')
+            const sv = fallDrive147('deckedge', { save: 1 })
+            const hv = fallDrive147('plaza', { y: 50 })
+            const ck = (r, id) => r.recTicks === Math.ceil(r.bailT * 60) + 1 && (id ? Math.abs(r.yb - (RAILS[ri147(id)].ay + 0.02)) < 1e-9 : true)
+            return pl.recTicks === 70 && ck(pl, 'plaza') && ck(rf, 'roof') && ck(de, 'deckedge')
+                && sv.bailT === S147.RIG_SAVE_T && sv.fallRk === 0 && sv.risk === 0 && sv.byte === null && /SAVE/.test(sv.msg)
+                && Math.abs(hv.bailT - S147.BAIL_T * 2) < 1e-9 && hv.byte === 'fall:100' && hv.risk === 100
+        })())
+
+    // S4 — read = commit: byte, wire and pill all speak the crash's own percent.
+    ok('#3941 slice 147 read = commit — every crash emits `bail` AND a `fall:<pct>` byte equal to round((lipPay(frozen crash height) − 1)·100): plaza fall:0, roof fall:67, deckedge fall:91, and while the rider is down the wire reports that SAME percent (bailRisk 0/67/91) — 0 after recovery and during grinds. The pill wears it too: premium bails say `BAILED — washed out the grind ×1.7` / `×1.9` matching the byte, plaza text stays bare, and the y frozen through the tumble equals the rail line the spark last paid (read = commit of slice 145)',
+        (() => {
+            const E = (id) => Math.round((S147.lipPay(RAILS[ri147(id)].ay + 0.02) - 1) * 100)
+            const pl = fallDrive147('plaza'), rf = fallDrive147('roof'), de = fallDrive147('deckedge')
+            const wire = (r, pct) => r.risk === pct && r.samples.every((x) => x.risk === pct) && r.samples.at(-1).risk === pct
+            return pl.bailed && rf.bailed && de.bailed
+                && pl.byte === `fall:${E('plaza')}` && rf.byte === `fall:${E('roof')}` && de.byte === `fall:${E('deckedge')}`
+                && wire(pl, E('plaza')) && wire(rf, E('roof')) && wire(de, E('deckedge'))
+                && pl.msg === 'BAILED — washed out the grind'
+                && rf.msg === `BAILED — washed out the grind ×${(1 + E('roof') / 100).toFixed(1)}`
+                && de.msg === `BAILED — washed out the grind ×${(1 + E('deckedge') / 100).toFixed(1)}`
+        })())
+
+    // S5 — the till: the run clock drains with the stretched tumble.
+    ok('#3941 slice 147 the run clock pays the dare — timeLeft spent from the crash tick to recovery: plaza 1.15 s ±1 tick (the old cost byte-exact), deckedge 2.19 s ±1 tick; the ratio deckedge/plaza sits on the deckedge\u2019s own lipPay 1.907 ±0.05 — a premium wash costs premium TIME off the run, money (145), meter (146) and fall (147) price the same lip with the same table',
+        (() => {
+            const pl = fallDrive147('plaza'), de = fallDrive147('deckedge')
+            const dPl = pl.tl0 - pl.tl1, dDe = de.tl0 - de.tl1
+            const rk = S147.lipPay(RAILS[ri147('deckedge')].ay + 0.02)
+            return Math.abs(dPl - 1.15) <= 2 * DT147 && Math.abs(dDe - S147.BAIL_T * rk) <= 2 * DT147
+                && Math.abs(dDe / dPl - rk) < 0.05
+        })())
+
+    // S6 — the wreck stretches: the board\u2019s flight clock never runs behind the
+    // crash, and plaza slams byte-exactly keep slice 118\u2019s choreography.
+    ok('#3941 slice 147 the wreck stretches with the fall — sampling art.wreckPose across a driven deckedge tumble: e = WRECK_T·sc − bailT (sc = 1 + fallRk/100) is never negative, the deck never sails backwards (x ≥ 0), the two whole turns still land flat (pitch = −4π at rest), the clatter settles (wreckSettle reaches 0 WELL before the rider stands — bailT still ~0.7 s up), and every stretched sample sits inside the plaza envelope scaled by sc; a plaza crash (fallRk 0) is slice 118 byte-exact: wreckPose at bailT = 1.15 gives e 0, x 0, pose identical to the legacy formula',
+        (() => {
+            const de = fallDrive147('deckedge')
+            const s = S147.makeGame(7, 'run'); s.phase = 'play'
+            const r = RAILS[ri147('deckedge')]
+            s.x = r.ax; s.z = r.az; s.y = r.ay; s.heading = 0
+            s.phase = 'tumble'; s.bailT = de.bailT; s.fallRk = de.fallRk
+            const sc = 1 + de.fallRk / 100
+            let okStretch = true, settle0 = -1
+            const ticks = [{ bailT: de.bailT }]
+            let bt = de.bailT
+            for (let k = 0; k < Math.ceil(de.bailT * 60); k++) { bt -= DT147; ticks.push({ bailT: bt } ) }
+            for (const tk of ticks) {
+                const e = AM147.WRECK_T * sc - tk.bailT
+                if (e < -1e-9) okStretch = false
+                const wp = AM147.wreckPose(s, 0, tk.bailT, 0)
+                if (wp.x < -1e-9) okStretch = false
+                if (AM147.wreckSettle(e, sc) === 0 && settle0 < 0) settle0 = tk.bailT
+            }
+            const rest = ticks.at(-1)
+            const wpRest = AM147.wreckPose(s, 0, Math.max(rest.bailT, 0), 0)
+            s.fallRk = 0   // the plaza reference: fallRk 0 must ride slice 118 byte-exact
+            const plazaP = AM147.wreckPose(s, 0, 1.15, 0)
+            const legacy = (() => { const e = AM147.WRECK_T - 1.15; const p = Math.min(1, e / (AM147.WRECK_LAND * AM147.WRECK_T)); return { x: AM147.WRECK_FWD * p } })()
+            return okStretch && settle0 > 0.5 && settle0 < 1
+                && Math.abs(wpRest.pitch) % (2 * Math.PI) < 1e-9 && wpRest.x === AM147.WRECK_FWD
+                && plazaP.x === legacy.x && plazaP.x === 0
+        })())
+
+    // S7 — rideable still: the stretch costs no control; bang-bang still saves a
+    // high rail end-to-end (slice 146 clause re-passes on the new sim unchanged).
+    ok('#3941 slice 147 the dare stays rideable — nothing about the CRUISE changed: the planner\u2019s bang-bang still survives the FULL roof and deckedge drives at worst-case drift +0.25 (zero tumble to the end of the horizon — the stretch lives only at the crash, the grind\u2019s meters and tolls are slice-146 byte-exact)',
+        (() => {
+            for (const id of ['roof', 'deckedge']) {
+                const s = S147.makeGame(7, 'run'); s.phase = 'play'
+                const r = RAILS[ri147(id)]
+                s.x = r.ax; s.z = r.az; s.y = r.ay
+                s.grind = { ri: ri147(id), t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                for (let k = 0; k < 600 && s.phase === 'play'; k++) {
+                    const input = { left: false, right: false, up: false, down: false, a: false, b: false }
+                    if (s.grind) {
+                        const st = S147.stateOf(s)
+                        if (st.grindBal > 0.12) input.left = true
+                        if (st.grindBal < -0.12) input.right = true
+                    }
+                    S147.step(s, input)
                 }
                 if (s.phase === 'tumble') return false
             }

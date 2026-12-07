@@ -938,10 +938,10 @@ export function wreckBoard(cv, s) {
 // derive the same e from the same logged bailT, so the curve stays byte-
 // stable; the first hop (env 1) is byte-exact the legacy formula. Saves
 // never arm the wreck channel, so they ride the legacy full bob untouched.
-export function wreckSettle(e) {
-    const pl = WRECK_LAND * WRECK_T
+export function wreckSettle(e, sc = 1) {
+    const pl = WRECK_LAND * WRECK_T * sc
     if (e <= pl) return 1
-    const q = (e - pl) / WRECK_T2
+    const q = (e - pl) / (WRECK_T2 * sc)
     if (q >= 1) return 0
     return 0.5 * (1 + Math.cos(Math.PI * q))
 }
@@ -960,18 +960,25 @@ export function wreckSettle(e) {
 // fixed legacy sign, byte-exact. Either sign turns whole turns: both land
 // flat (≡ 0 mod 2π).
 export function wreckPose(s, t, bailT, spin = 0) {
-    const e = WRECK_T - bailT
-    const pl = WRECK_LAND * WRECK_T
+    // #3941 slice 147 — HIGH FALLS TAKE THEIR TIME, AND THE WRECK STRETCHES
+    // WITH THEM: the tumble clock is BAIL_T·lipPay (rk = 1 + fallRk/100), so the
+    // choreography rides the same stretch — e counts up to WRECK_T·sc, the hops
+    // and clatter and the two whole turns all spread across the longer ground
+    // time. A higher slam hangs and turns slower: bigger air, bigger wreck.
+    // sc = 1 (fallRk 0, every save, every legacy pack) is slice 118 byte-exact.
+    const sc = 1 + ((s.fallRk || 0) / 100)
+    const e = WRECK_T * sc - bailT
+    const pl = WRECK_LAND * WRECK_T * sc
     const p = Math.min(1, e / pl)
     const fx = WRECK_FWD * p
     let h
     if (e <= pl) h = WRECK_H * 4 * (e / pl) * (1 - e / pl)          // parabola: apex mid-hop
-    else if (e <= pl + WRECK_T2) { const q = (e - pl) / WRECK_T2; h = WRECK_HOP2 * 4 * q * (1 - q) }
+    else if (e <= pl + WRECK_T2 * sc) { const q = (e - pl) / (WRECK_T2 * sc); h = WRECK_HOP2 * 4 * q * (1 - q) }
     else h = 0
     const gy = parkHeight(s.x + fx * Math.cos(s.heading), s.z + fx * Math.sin(s.heading))
     return {
         x: fx,
-        y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * WRECK_BOUNCE * wreckSettle(e)),
+        y: gy + WRECK_REST_Y + h - (s.y + 0.3 + Math.abs(Math.sin(t * 6)) * WRECK_BOUNCE * wreckSettle(e, sc)),
         pitch: (spin > 0 ? 1 : -1) * WRECK_TURNS * 2 * Math.PI * p,   // lands exactly flat (2 turns ≡ 0); #4989 — spin>0 mirrors to the flip's sign, the rest keeps the legacy tumble
         roll: WRECK_ROLL * Math.sin(Math.PI * p),                        // chaos roll rides the FIRST hop: flat at launch, flat at the clack
         yaw: WRECK_YAW * p,
@@ -1161,7 +1168,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // rider lands ON the concrete the board settled on instead of
         // hovering. wreck 0 (every save — saves never arm the channel)
         // keeps the legacy full bounce, byte-exact.
-        const bob = wreck > 0 ? WRECK_BOUNCE * wreckSettle(WRECK_T - s.bailT) : WRECK_BOUNCE
+        const bob = wreck > 0 ? WRECK_BOUNCE * wreckSettle(WRECK_T * (1 + (s.fallRk || 0) / 100) - s.bailT, 1 + (s.fallRk || 0) / 100) : WRECK_BOUNCE   // #3941 slice 147 — the bob settles across the STRETCHED flight too (fallRk 0 = the legacy clock byte-exact)
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * bob
         armOut = 1.5
     } else g.rotation.x = 0
