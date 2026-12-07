@@ -493,7 +493,14 @@ const BlobBattleGame = () => {
             text(ctx, names[0], WELL_X0, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
             text(ctx, names[1], WELL_X1 + 8, WELL_Y + ROWS * CELL + 6, PALETTE.wall, 1)
             text(ctx, String(s.wells[0].score).padStart(6, '0'), WELL_X0 + 30, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
-            text(ctx, String(s.wells[1].score).padStart(6, '0'), WELL_X1 - textWidth(String(s.wells[1].score).padStart(6, '0'), 2) - 8, WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
+            // #5336 — mirror the left seat. The right score used to right-align to
+            // the right well's LEFT edge, which dropped the digits into the centre
+            // column's void, their right half under the shell's fixed JALFERN.COM
+            // footer band, while the CPU label sat under the well: score and seat
+            // read as two unrelated objects. Right-aligning to the well's RIGHT
+            // edge puts each score row under its own well, like the left one.
+            const s1 = String(s.wells[1].score).padStart(6, '0')
+            text(ctx, s1, WELL_X1 + COLS * CELL - textWidth(s1, 2), WELL_Y + ROWS * CELL + 4, PALETTE.ink, 2)
             // #4345: centred HUD labels at scale 1 were illegible mush when the
             // 368x240 board upscaled — the centre column (128px wide) fits scale 2.
             // #4965 — the attract DOM prompt ("PRESS ANY KEY" + the mode lines)
