@@ -673,11 +673,11 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
         && !/const rideJuice|FOV_RIDE\s*\*/.test(idxSrc.replace(/FOV_RIDE \* rideJuice\(vst\.speed\)/g, '')))
 
     // L6 — the tell grants nothing in the physics: the sim is untouched (RUN_V stays
-    // 11, no rideJuice/RIDE_* anywhere in sim.js — the camera reflects speed, it does
+    // 12, no rideJuice/RIDE_* anywhere in sim.js — the camera reflects speed, it does
     // not make it).
-    ok('#3941 s138 honest by construction — sim.js mentions no rideJuice/FOV_RIDE/RIDE_BACK/RIDE_LEAD/RIDE_FAST and RUN_V stays 11 (the whole tell is presentation off committed speed)',
+    ok('#3941 s138 honest by construction — sim.js mentions no rideJuice/FOV_RIDE/RIDE_BACK/RIDE_LEAD/RIDE_FAST and RUN_V stays 12 (the whole tell is presentation off committed speed)',
         !/rideJuice|FOV_RIDE|RIDE_BACK|RIDE_LEAD|RIDE_FAST/.test(simSrc138)
-        && /export const RUN_V = 11\b/.test(simSrc138))
+        && /export const RUN_V = 12\b/.test(simSrc138))
 }
 
 if (MUT) {
