@@ -34,6 +34,11 @@ const PitfallGame = () => {
         // a beat instead of snapping at the edge. Purely visual — the crossing's
         // law (tunnelAt, step) is untouched.
         const TUNNEL_DIP = 12
+        // #5230 — the scorpion's drama: at each patrol turnaround the scorpion
+        // freezes for SCORP_PAUSE ticks before reversing, so a tunnel crossing
+        // has a rhythm — wait for the pause, slip past — instead of a metronome
+        // ping-pong. Deterministic: the pause is a fixed tick count, never RNG.
+        const SCORP_PAUSE = 24
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
@@ -1100,7 +1105,9 @@ const PitfallGame = () => {
             if (sceneBits >= 2) {
                 // #5107 — the scorpion stamps its patrol anchor too: the
                 // death-drop restores the whole scene, not just the gang.
-                objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, spawnX: 200 + (index % 4) * 120, vx: 2, underground: true })
+                // #5230 — pauseT starts at 0: the first turnaround is earned,
+                // not pre-charged.
+                objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, spawnX: 200 + (index % 4) * 120, vx: 2, underground: true, pauseT: 0 })
             }
 
             // #4894 — screen 0 is the way home. The original's screen 1 is plain
@@ -1374,6 +1381,10 @@ const PitfallGame = () => {
                     // run afterwards") — belongs to every hazard, not crocs only.
                     activeObjects.forEach(o => {
                         if ((o.type === 'log' || o.type === 'scorpion') && o.spawnX !== undefined) o.x = o.spawnX
+                        // #5230 — a buried scorpion also loses its charged
+                        // pause: the retry's patrol starts from a full stride,
+                        // never mid-freeze at a stale edge.
+                        if (o.type === 'scorpion') o.pauseT = 0
                     })
                 }
                 gameTime++
@@ -1527,8 +1538,18 @@ const PitfallGame = () => {
                     if (obj.squash > 0) obj.squash--
                 }
                 if (obj.type === 'scorpion' && obj.underground) {
-                    obj.x += obj.vx
-                    if (obj.x > SCREEN_WIDTH - 30 || obj.x < 30) obj.vx = -obj.vx
+                    // #5230 — the turnaround drama: at an edge the scorpion
+                    // freezes for SCORP_PAUSE ticks (vx untouched, x frozen),
+                    // then reverses. The freeze is the crossing's rhythm —
+                    // pause, then slip — and it is a fixed count, so the
+                    // rhythm is the same every run.
+                    if (obj.pauseT > 0) {
+                        obj.pauseT--
+                        if (obj.pauseT === 0) obj.vx = -obj.vx
+                    } else {
+                        obj.x += obj.vx
+                        if (obj.x > SCREEN_WIDTH - 30 || obj.x < 30) obj.pauseT = SCORP_PAUSE
+                    }
                 }
             })
             if (roomType === 'tar_pit' || roomType === 'quicksand') {
@@ -3306,6 +3327,10 @@ const PitfallGame = () => {
             logRoll: activeObjects.filter(o => o.type === 'log').map(o => (o.rolling ? 1 : 0)),
             scorpXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.x),
             scorpSpawnXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.spawnX),
+            // #5230 — the turnaround countdown: >0 means frozen this tick,
+            // so gates can pin the pause's length and the reversal off wire
+            // data instead of diffing x-plateaus.
+            scorpPauseTs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.pauseT | 0),
             // #5198 — this screen's shaft(s), so gates audit the placement law
             // (presence, bans, determinism) instead of re-deriving the hash.
             shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
