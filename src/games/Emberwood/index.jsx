@@ -506,9 +506,13 @@ export default function Emberwood() {
             />
             {/* HUD — clears the #437 chrome cluster TWICE: ARCADE/PAUSE+mute sit
                 at top 0.75rem and FEEDBACK/PADS at 2.75rem, both ~1.6rem tall —
-                the strip must start below the second band (~4.4rem), not 3.4rem. */}
+                the strip must start below the second band (~4.4rem), not 3.4rem.
+                #5359: it must also clear the fixed side RAILS (z-45 boards, --rail-w
+                published at >=1200px): left-2/right-2 put the hearts and the room
+                name UNDER the boards, so the whole HUD was invisible on desktop.
+                Inset with the published var, the #5170 convention. */}
             {inGame && !paused && (
-                <div className="absolute left-2 right-2 flex justify-between pointer-events-none font-mono select-none" data-hud="strip" style={{ top: 'calc(4.9rem + var(--sat, 0px))', textShadow: '2px 2px 0 #000' }}>
+                <div className="absolute flex justify-between pointer-events-none font-mono select-none" data-hud="strip" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.5rem + var(--rail-w, 0px))', right: 'calc(0.5rem + var(--rail-w, 0px))', textShadow: '2px 2px 0 #000' }}>
                     <div data-hud="left" className="max-w-[220px]">
                         <div className="flex gap-0.5 flex-wrap">
                             {Array.from({ length: hud.max }).map((_, i) => <HeartIcon key={i} full={i < hud.hp} />)}
@@ -531,7 +535,7 @@ export default function Emberwood() {
                 <WatchToast className="absolute top-[calc(10.75rem + var(--sat, 0px))]" style={{ textShadow: 'none' }} />
             )}
             {inGame && !paused && (
-                <div className="absolute pointer-events-auto" style={{ top: 'calc(7.9rem + var(--sat, 0px))', left: 'calc(0.5rem + var(--sal, 0px))' }}>
+                <div className="absolute pointer-events-auto" style={{ top: 'calc(7.9rem + var(--sat, 0px))', left: 'calc(0.5rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

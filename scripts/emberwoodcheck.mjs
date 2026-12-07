@@ -1507,6 +1507,25 @@ if (!SKIP_BROWSER) {
         })
         cok(pwin.w >= 44 && pwin.h >= 28 && pwin.left >= 0 && pwin.right <= pwin.vw,
             `the CLIMB ASHFELL button fits 390px portrait and stays tappable (${pwin.w.toFixed(0)}x${pwin.h.toFixed(0)}, edge ${pwin.right.toFixed(0)} of ${pwin.vw})`)
+        // #5359 desktop leg: at a width where the side rails publish --rail-w, the
+        // HUD strip must clear both fixed boards — left-2/right-2 used to paint the
+        // hearts and the room name UNDER the z-45 rails, invisible on desktop.
+        await page.setViewportSize({ width: 1280, height: 720 })
+        await page.waitForTimeout(400)
+        const desk = await page.evaluate(async () => {
+            const T = window.__emberwoodTest
+            T.reset(11)
+            await new Promise(r => setTimeout(r, 400))
+            const railW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail-w')) || 0
+            const L = document.querySelector('[data-hud="left"]').getBoundingClientRect()
+            const R = document.querySelector('[data-hud="right"]').getBoundingClientRect()
+            return { railW, vw: window.innerWidth, lL: L.left, rR: R.right, lW: L.width, rW: R.width }
+        })
+        cok(desk.railW > 0, `the rails publish --rail-w at 1280px (rail-w=${desk.railW})`)
+        cok(desk.lL >= desk.railW + 2 && desk.lW > 0,
+            `the hearts column clears the left rail at desktop (left=${desk.lL.toFixed(0)} of rail ${desk.railW})`)
+        cok(desk.rR <= desk.vw - desk.railW - 2 && desk.rW > 0,
+            `the room/item column clears the right rail at desktop (right=${desk.rR.toFixed(0)} of ${desk.vw} - rail ${desk.railW})`)
         await page.setViewportSize({ width: 900, height: 760 })
         await page.waitForTimeout(400)
 
