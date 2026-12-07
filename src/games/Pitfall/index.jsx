@@ -1845,6 +1845,7 @@ const PitfallGame = () => {
                 const overCavePool = caverMode() &&
                     player.x > CAVE_POOL.left && player.x < CAVE_POOL.right
                 if (!overCavePool && player.y > UNDERGROUND_Y && player.vy >= 0) {
+                    if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045) // #5230 — the cave floor's dry landing tick, gated on impact
                     player.y = UNDERGROUND_Y; player.vy = 0; player.onGround = true
                     if (player.state === 'spin') spinLand() // #4985 — the cave floor takes the tumble too
                     else player.state = player.vx !== 0 ? 'run' : 'idle'
@@ -2292,6 +2293,7 @@ const PitfallGame = () => {
                     if (step === 1) {
                         tunnelDip = TUNNEL_DIP // #5230 — the walk-through dips the frame dark
                         audioController.playSweep(220, 130, 0.12, 'triangle', 0.06) // the tunnel's low breath
+                        audioController.playFilteredNoise(0.09, 0.05, 250, 0.02) // #5230 — the cave's muffled answer: shorter, lower, under the breath
                     }
                 }
                 payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
@@ -2306,6 +2308,7 @@ const PitfallGame = () => {
                     if (step === 1) {
                         tunnelDip = TUNNEL_DIP // #5230 — see the east branch
                         audioController.playSweep(220, 130, 0.12, 'triangle', 0.06)
+                        audioController.playFilteredNoise(0.09, 0.05, 250, 0.02) // #5230 — see the east branch
                     }
                 }
                 payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets

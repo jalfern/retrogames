@@ -2210,6 +2210,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         (srcT.match(/tunnelDip = TUNNEL_DIP/g) || []).length === 2 &&
         srcT.includes('if (tunnelDip > 0) tunnelDip--') &&
         srcT.includes('tunnelDip,'))
+    r.check('#5230 the entry speaks twice: the breath plus a muffled answer, on both branches',
+        (srcT.match(/playFilteredNoise\(0\.09, 0\.05, 250, 0\.02\)/g) || []).length === 2, 'source')
+    r.check('#5230 the cave floor ticks its landings: one dry square, gated on impact',
+        srcT.includes("if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)"), 'source')
 }
 
 { // #5213 — the human path: real ArrowLeft walks a tunnel (the driven legs ran
@@ -2450,6 +2454,14 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut',
             'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut\n                    if (step === 3) tunnelDip = TUNNEL_DIP'],
+        ['#5230 the answer turns bright: the muffled thud climbs out of the cave',
+            GAME_FILE,
+            'playFilteredNoise(0.09, 0.05, 250, 0.02)',
+            'playFilteredNoise(0.09, 0.05, 900, 0.02)'],
+        ['#5230 the landing tick stops at the gentle: only falls tick, steps do not',
+            GAME_FILE,
+            "if (player.vy > 1.5) audioController.playTone(300, 0.035, 'square', 0.045)",
+            "if (player.vy > 15) audioController.playTone(300, 0.035, 'square', 0.045)"],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
