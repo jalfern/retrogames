@@ -1288,6 +1288,13 @@ const GrindCityGame = () => {
             // by it — a deckedge slam thumps to 44 Hz for ~0.8 s; rp 0 (plaza) adds
             // NOTHING, the old bail voice byte-exact by construction.
             else if (e.startsWith('fall')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(5), 10) || 0)) / 100; if (rp > 0) { AC.playNoise(0.42 * rp, 0.24 * rp * vs); AC.playSweep(120, 44, 0.4 + 0.4 * rp, 'sine', (0.1 + 0.14 * rp) * vs) } }
+            // #3941 slice 148 — GROUND TAKES ITS CUT: the cut byte carries the post-clamp
+            // points the crash actually took off the bank (read = commit). The cabinet
+            // plays the BANK chord REVERSED — 784→660→520, the same squares that count
+            // money coming in, counting it out — money leaving wears money's own voice.
+            // n 0 (plaza slam, empty line, empty purse) adds NOTHING, silent by
+            // construction; the kit save never speaks this byte at all.
+            else if (e.startsWith('cut')) { const n = parseInt(e.slice(4), 10) || 0; if (n > 0) { AC.playTone(784, 0.07, 'square', 0.08 * vs); AC.playTone(660, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(520, 0.12, 'square', 0.08 * vs, 0.14) } }
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
@@ -3133,8 +3140,14 @@ const GrindCityGame = () => {
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             if (hud.msg.current) hud.msg.current.textContent = st.tick && sim.msgT > 0 ? sim.msg : ''
             if (hud.flash.current) {
-                hud.flash.current.textContent = sim.bankFlashT > 0 ? `+${sim.bankFlashPts}` : ''
-                hud.flash.current.style.opacity = sim.bankFlashT > 0 ? Math.min(1, sim.bankFlashT * 2) : 0
+                // #3941 slice 148 — the red mirror: the bank pays green `+N`, the ground
+                // collects red `−N` (its own self-clearing flash; bank wins a same-tick
+                // overlap, which the sim cannot produce — bail clears the line before any
+                // bank can fire). Empty color restores the docked green for the next bank.
+                const bk = sim.bankFlashT > 0, ct = !bk && sim.cutFlashT > 0
+                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : ''
+                hud.flash.current.style.opacity = bk || ct ? Math.min(1, (bk ? sim.bankFlashT : sim.cutFlashT) * 2) : 0
+                hud.flash.current.style.color = ct ? '#ff6b6b' : ''
             }
             // #3941 slice 136 — the rung kick's HUD tell (#5251): the gold speed
             // chip, idle in play since replay was its only author, flashes the m/s
@@ -3572,13 +3585,20 @@ const GrindCityGame = () => {
                 // priced tumble on the page: bailT, the fall byte, the pill and
                 // bailRisk all ride the live loop. Mirrors the grindcheck probe
                 // seed-for-seed (drift 0.25). DEV-only.
-                armFall: (id) => {
+                armFall: (id, fund = 0) => {
                     const ri = RAILS.findIndex((r) => r.id === id)
                     if (ri < 0 || sim.phase !== 'play') return false
                     const r = RAILS[ri]
                     sim.x = r.ax; sim.z = r.az; sim.y = r.ay
                     sim.air = false; sim.vy = 0; sim.airTrick = null
                     sim.grind = { ri, t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                    // #3941 slice 148 — fund the till so the priced wipe has money to
+                    // bill: wallet + a live two-name line (mult ×3) that banks during the
+                    // wash. fund 0 (the slice-147 call shape) changes NOTHING. DEV-only.
+                    if (fund > 0) {
+                        sim.score += fund
+                        if (sim.chain.length === 0) { sim.chain = ['Kickflip', 'Boardslide']; sim.chainPts += 100 }
+                    }
                     return true
                 },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still

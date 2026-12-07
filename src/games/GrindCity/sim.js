@@ -424,6 +424,24 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // tumble (the branch returns before ground physics), so one read prices the
 // crash and the byte. One additive counter — fallRk, the percent on the state
 // where the wire speaks it (old packs read undefined → 0); RUN_V stays 12.
+// #3941 slice 148 — GROUND TAKES ITS CUT: THE WIPE GETS PRICED TOO.
+// Slices 145-147 priced the spark, the meter and the clock, and 147's own gap
+// named the last one-size cost: chain loss stayed binary — a bail wiped the
+// line whole whether it died at plaza or 3.9 m over concrete. The rules are
+// the rules (THPS PS1 1999 kills the whole combo on any bail — the chain
+// still dies, anywhere, byte-exact). What the park prices is not WHETHER the
+// line dies but WHAT the fall costs beyond it: at the crash tick, BEFORE the
+// wipe, the dead line's bank-worth round(chainPts × mult) is billed by the
+// SAME table at rk − 1 — cut = min(score, round(chainPts·mult·(rk−1))),
+// spent off the banked score. Plaza (rk 1.0) pays exactly nothing: every
+// pre-slice pin, ghost and witness stands byte-exact. The roof bills 67% of
+// the killed line's worth, the deckedge 91%, the cap (rk 2.0) a full second
+// line — what pays 1.9× for its sparks costs 1.9× coming off the same lip.
+// The clamp is honest money: the ground can never take more than the wallet
+// holds (pack law: score ≥ 0), and a line worth nothing (chain empty) pays
+// nothing. The rig SAVE pays no cut — the kit absorbs the slam AND its bill
+// (slice-20 doctrine, extended to money). Additive counters fallCut and the
+// cut flash; old packs read undefined → 0; RUN_V stays 12.
 
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
@@ -569,6 +587,10 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // absorbs the slam — it priced nothing); the wire only speaks it while the
         // phase is still 'tumble'. Additive: old packs read undefined → 0.
         fallRk: 0,
+        // #3941 slice 148 — the points the LAST full tumble's ground took off
+        // the bank (post-clamp, read = commit). Set at the crash, zeroed by the
+        // kit save; the wire gates it on tumble like bailRisk. Additive.
+        fallCut: 0,
         // rig winks (#3941 slice 20): the four rung units this run rides
         // (applyRig sets them — zeros = barefoot), the save still in the
         // pocket, and how many slams the lid has eaten this run.
@@ -594,6 +616,9 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // ↓, counted at the one site in step(), spent by tryLatch at the bite.
         cAge: 0,
         bankFlashT: 0, bankFlashPts: 0,
+        // #3941 slice 148 — the red mirror of the bank flash: what the ground
+        // just took off the bank (set at a priced crash, self-clearing).
+        cutFlashT: 0, cutFlashPts: 0,
     }
     return s
 }
@@ -824,6 +849,7 @@ function bail(s, why) {
         s.spotArmed = false; s.spotOut = false   // the sentence dies with the line (#21)
         s.phase = 'tumble'; s.bailT = RIG_SAVE_T   // flat by law (#3941 slice 147): the kit absorbs the slam at any height — the save reads no table
         s.fallRk = 0                                // …and pays nothing: the wire has no premium to name (#3941 slice 147)
+        s.fallCut = 0                               // …nor the ground's bill: the kit absorbs the slam AND its cut (#3941 slice 148)
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
         say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
@@ -842,16 +868,26 @@ function bail(s, why) {
     // tumble, so a deckedge wash costs 1.9× the plaza's time; under the floor
     // rk = 1.0 and the tumble is the byte-exact old 1.15.
     const rk = lipPay(s.y)
+    // #3941 slice 148 — GROUND TAKES ITS CUT: read the bill while the line is
+    // still ALIVE — mult counts the chain and chainPts holds its raw sparks,
+    // both die two lines below. The bank pays (rk − 1)× the dead line's worth,
+    // clamped to the wallet: the ground never takes more than the till holds
+    // (pack law score ≥ 0), and plaza rk 1.0 bills exactly zero, byte-exact.
+    const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))
+    s.score -= cut
     s.phase = 'tumble'; s.bailT = BAIL_T * rk
     s.fallRk = Math.round((rk - 1) * 100)   // the percent the clock just paid, on the state where the wire can speak it (read = commit)
+    s.fallCut = cut                          // the points the ground just took, same rule (read = commit, post-clamp)
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
     s.camShake = 1
-    say(s, rk > 1 ? `${why} ×${rk.toFixed(1)}` : why)   // the pill wears the premium it just paid; plaza text stays bare
+    say(s, rk > 1 ? (cut > 0 ? `${why} ×${rk.toFixed(1)} — GROUND TAKES ${cut}` : `${why} ×${rk.toFixed(1)}`) : why)   // the pill wears the premium it just paid, and the bill when the ground collected one; plaza text stays bare
+    if (cut > 0) { s.cutFlashT = 1.2; s.cutFlashPts = cut }   // the red mirror of the bank flash — money leaving (#3941 slice 148)
     ev(s, 'bail')
     ev(s, `fall:${s.fallRk}`)   // read = commit — the byte carries the premium the clock just paid (0..100); fall:0 is a plaza slam, priced nothing
+    ev(s, `cut:${cut}`)         // read = commit — the byte carries the points the ground actually took (post-clamp); cut:0 paid nothing
 }
 
 const LETTER_R = 1.5
@@ -1130,6 +1166,7 @@ export function step(s, input, dt = 1 / 60) {
     s.tick++
     if (s.msgT > 0) s.msgT -= dt
     if (s.bankFlashT > 0) s.bankFlashT -= dt
+    if (s.cutFlashT > 0) s.cutFlashT -= dt
     if (s.grindCd > 0) s.grindCd -= dt
     if (s.camShake > 0) s.camShake = Math.max(0, s.camShake - dt * 2.2)
     // the spell burns with the world — it keeps counting through tumbles
@@ -1686,6 +1723,13 @@ export function stateOf(s) {
         // that store hashes move with the key — no pin compares hashes across
         // versions; RUN_V and the replay wire stay frozen.
         bailRisk: s.phase === 'tumble' ? (s.fallRk || 0) : 0,
+        // #3941 slice 148 — the ground's bill as points (read = commit,
+        // post-clamp): what bail() actually took off the bank at the crash,
+        // spoken only while the rider is down; 0 on plaza slams and kit saves.
+        // Presentation-channel additive like bailRisk above — hashState hashes
+        // stateOf's JSON, so runs that store hashes move with the key — no pin
+        // compares hashes across versions; RUN_V and the replay wire stay frozen.
+        bailCut: s.phase === 'tumble' ? (s.fallCut || 0) : 0,
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel
