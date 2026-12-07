@@ -199,7 +199,7 @@ function pathAt(s){
 function sNear(sA,sB){ let d=Math.abs(sA-sB)%PATH.L; return Math.min(d,PATH.L-d); }
 
 /* ---------- state ---------- */
-const state={mode:'attract', s:45, speed:1.35, bob:0, t:0, bellQueued:0, lastMinute:-1};
+const state={mode:'attract', s:32, speed:1.35, bob:0, t:0, bellQueued:0, lastMinute:-1};
 
 /* ---------- city content (built once, deterministic) ---------- */
 const SUNN=[0.75,0,0.2]; // sun from east-north-east-ish
@@ -309,7 +309,7 @@ function drawFront(o,dep){
   // contour
   const d=(fp[0]?fp[0][2]:40);
   const al=fog(d,0.85);
-  inkLoop(fp,1.6,al,seed);
+  inkLoop(fp,1.8,al,seed);
   // cornice
   inkLine([faceScr(o,-0.15,o.eave,dep-0.15),faceScr(o,w+0.15,o.eave,dep-0.15)],1.1,fog(d,0.7),seed+7);
   // windows
@@ -365,31 +365,18 @@ function gTop(o,u){
 }
 function drawSides(o){
   const b=faceBasis(o.dir);
-  // two side faces (depth along -normal), top edge slopes to roof mid
+  // two side faces along the body direction o; each faces outward along ±u
   for(const sgn of [0,1]){
     const fu=sgn? o.w:0;
-    const n=[b.o[0],0,b.o[2]];
-    const pu=[-b.u[2],0,b.u[0]]; // lateral world dir
+    const m=[(sgn?1:-1)*b.u[0],0,(sgn?1:-1)*b.u[2]]; // outward normal of this side
     const p1=[o.cx+b.u[0]*fu, 0, o.cz+b.u[2]*fu];
-    const topH=gTop(o,fu===0?0.001:o.w-0.001);
-    const q1=[p1[0],topH,p1[2]];
-    const q2=[p1[0]+(sgn?-1:1)*0+ n[0]*o.depth, 0, p1[2]+n[2]*o.depth];
-    // side quad: front-bottom, back-bottom, back-top(eave), front-top
-    const eH=(sgn?gTop(o,o.w-0.01):gTop(o,0.01));
+    if((cam.x-p1[0])*m[0]+(cam.z-p1[2])*m[2]<=0) continue;
+    const n=[b.o[0],0,b.o[2]]; // into the body
+    const eH=gTop(o,fu===0?0.001:o.w-0.001);
     const pts=[P(p1[0],0,p1[2]), P(p1[0]+n[0]*o.depth,0,p1[2]+n[2]*o.depth),
       P(p1[0]+n[0]*o.depth, eH*0.98, p1[2]+n[2]*o.depth), P(p1[0], eH, p1[2])];
     const pp=pts.filter(Boolean);
     if(pp.length<3) continue;
-    // only draw if this side faces camera
-    const mid=[p1[0]+n[0]*o.depth/2+ (sgn?b.u[0]:-b.u[0])*0, 1.5, p1[2]+n[2]*o.depth/2 -(sgn?b.u[2]:-b.u[2])*0];
-    const sd=(p1[0]+n[0]*o.depth/2-cam.x)+(sgn? -b.u[0]:b.u[0]);
-    const sdz=(p1[2]+n[2]*o.depth/2-cam.z)+(sgn? -b.u[2]:b.u[2]);
-    const latDir=sgn?1:-1;
-    const lnx=pu[0]*latDir, lnz=pu[2]*latDir;
-    if((mid[0]-cam.x)*0+(sd)*0===0){} void sd;void sdz;
-    const facing=( (mid[0]-cam.x)*lnx + (mid[2]-cam.z)*lnz )>0;
-    void q1;void q2;
-    if(!facing){ continue; }
     ctx.fillStyle=ROOF; ctx.beginPath(); ctx.moveTo(pp[0][0],pp[0][1]);
     for(let i=1;i<pp.length;i++) ctx.lineTo(pp[i][0],pp[i][1]);
     ctx.closePath(); ctx.fill();
@@ -430,15 +417,16 @@ function add(o){ CITY.push(o); }
   // MARKET HALL on the block's south edge (faces the boulevard), with clock tower
   add(house(4242,4,-49,'S',16,11,{depth:8,gable:false,roof:'flat'}));
   CITY[CITY.length-1].store=1;
-  add(house(9090,18,-49,'S',7,22,{depth:7,gable:false,roof:'flat',tower:true,clock:true,chimney:false}));
+  add(house(9090,18,-49,'S',7,18,{depth:7,gable:false,roof:'flat',tower:true,clock:true,chimney:false}));
   // CATHEDRAL on the north bank, west end: tower + nave
-  add(house(777,-24,74,'S',12,26,{depth:12,gable:false,roof:'flat',tower:true,cathedral:true,chimney:false}));
-  CITY[CITY.length-1].spire=13;
-  const nave=house(778,-4,90,'S',22,15,{depth:14,gable:false,roof:'flat',chimney:false});
+  add(house(777,-24,94,'S',12,22,{depth:12,gable:false,roof:'flat',tower:true,cathedral:true,chimney:false}));
+  CITY[CITY.length-1].spire=10;
+  const nave=house(778,-4,94,'S',20,14,{depth:14,gable:false,roof:'flat',chimney:false});
   add(nave);
-  // FAR BANK row along z=95 facing S
+  // FAR BANK row along z=95 facing S (skip the cathedral close)
   x=-78;
-  while(x<70){ const w=rr(sd++,9,3,4.5,8); add(house(sd,x+2,95,'S',w,rr(sd,2,5,5,9),{depth:rr(sd,6,1,5,7)})); x+=w+0.5; }
+  while(x<70){ if(x>-34&&x<-8){ x+=6.5; continue; }
+    const w=rr(sd++,9,3,4.5,8); add(house(sd,x+2,95,'S',w,rr(sd,2,5,5,9),{depth:rr(sd,6,1,5,7)})); x+=w+0.5; }
 })();
 
 /* ---------- props ---------- */
@@ -578,9 +566,9 @@ function fountainAt(x,z){ PROPS.push({x:x,z:z,f:function(d){
   for(let i=0;i<trees.length;i++){const t=trees[i]; treeAt(t[0],t[1],t[2]);}
   benchAt(-12,46.5,false); benchAt(6,46.5,false); benchAt(35.6,2,-1);
   cafeAt(33,-2.5); cafeAt(-33,30);
-  const stalls=[[-30,-49],[-24,-49],[-18,-49]];
+  const stalls=[[-26,-44],[-19,-44],[-12,-44]];
   for(let i=0;i<stalls.length;i++) stallAt(stalls[i][0],stalls[i][1],i);
-  fountainAt(-8,-38);
+  fountainAt(-16,-36);
 })();
 
 /* sky: slow drifting cumulus, scribbled as puff chains */
@@ -597,8 +585,8 @@ function drawClouds(){
     const a=fog(60,0.36);
     let px=c[0]-cl.puffs*6*sc*0.16;
     for(let j=0;j<cl.puffs;j++){
-      const pr=rr(k,j,1,1.6,3.0)*sc*0.55;
-      circleScr(px+pr*0.62, c[1]+(j%2?-pr*0.16:pr*0.14)+(h2(k,j)-0.5)*pr*0.3, pr, 0.8, a, 'cl'+k+j);
+      const pr=rr(k,j,1,2.4,4.2)*sc*0.55;
+      circleScr(px+pr*0.62, c[1]+(j%2?-pr*0.16:pr*0.14)+(h2(k,j)-0.5)*pr*0.3, pr, 0.85, a, 'cl'+k+j);
       px+=pr*1.18;
     }
   }
@@ -616,15 +604,15 @@ function drawGround(){
   for(let s=s0;s<s1;s+=0.8){
     const p=pathAt(s);
     const nx=-p.tz, nz=p.tx; // left normal
-    for(let wcol=-5;wcol<=5;wcol++){
+    for(let wcol=-7;wcol<=7;wcol++){
       const off=wcol*0.62+rr(Math.round(s*10),wcol,7,-0.22,0.22);
       if(h3(Math.round(s*10),wcol,3)<0.32) continue;
       const x=p.x+nx*off+rr(Math.round(s*10),wcol,1,-0.14,0.14);
       const z=p.z+nz*off+rr(Math.round(s*10),wcol,2,-0.14,0.14);
       const c=P(x,0.005,z); if(!c||c[2]>24) continue;
-      const rx=vp.f*0.19/c[2]; if(rx<1||rx>30) continue;
+      const rx=vp.f*0.19/c[2]; if(rx<1||rx>70) continue;
       const ry=rx*0.55;
-      const a=fog(c[2],0.26);
+      const a=fog(c[2],0.26)*Math.min(1,(24-c[2])/5);
       ctx.strokeStyle=ink(a,0.65);
       ctx.beginPath(); ctx.ellipse(c[0],c[1],rx,ry,0,Math.PI*0.08,Math.PI*1.02); ctx.stroke();
     }
@@ -634,7 +622,7 @@ function drawGround(){
     const pts=[];
     for(let s=s0;s<s1;s+=2.2){
       const p=pathAt(s);
-      pts.push(P(p.x-p.tz*4.6*side,0.02,p.z+p.tx*4.6*side));
+      pts.push(P(p.x-p.tz*4.2*side,0.02,p.z+p.tx*4.2*side));
     }
     inkLine(pts,1.0,0.30,'cb'+side);
   }
@@ -743,8 +731,8 @@ boatAt(-30,64,1); boatAt(-14,65.5,2); boatAt(34,64,3);
 /* ---------- clock + flag on the tower, smoke, birds, pedestrians ---------- */
 function drawClockOn(o,dep,d){
   const b=faceBasis(o.dir);
-  const cxx=o.cx, cy=17.2, czz=o.cz;
-  const r=1.35,n=14,pts=[];
+  const cxx=o.cx, cy=12.5, czz=o.cz;
+  const r=1.9,n=14,pts=[];
   for(let k=0;k<n;k++){const an=k/n*Math.PI*2;
     pts.push(P(o.cx+Math.cos(an)*r*0.5, cy+Math.sin(an)*r, o.cz+0.05));}
   const pp=pts.filter(Boolean); if(pp.length<4) return;
@@ -844,6 +832,13 @@ function cathedralBits(o){
   const apex=P(o.cx+b.u[0]*fu+0.0, o.h+o.spire, o.cz+b.o[0]*0.1);
   const cL=P(o.cx+b.u[0]*(fu-1.4)+b.o[0]*0.0, o.h, o.cz+b.o[2]*0+0.0);
   const cR=P(o.cx+b.u[0]*(fu+1.4), o.h, o.cz);
+  if(apex&&cL&&cR){
+    const cB1=P(o.cx+b.u[0]*(fu-1.4)+b.o[0]*4,o.h,o.cz+b.o[2]*4);
+    const cB2=P(o.cx+b.u[0]*(fu+1.4)+b.o[0]*4,o.h,o.cz+b.o[2]*4);
+    ctx.fillStyle=ROOF;
+    const tris=[[apex,cL,cR]]; if(cB1)tris.push([apex,cL,cB1]); if(cB2)tris.push([apex,cR,cB2]);
+    for(const t of tris){ctx.beginPath();ctx.moveTo(t[0][0],t[0][1]);ctx.lineTo(t[1][0],t[1][1]);ctx.lineTo(t[2][0],t[2][1]);ctx.closePath();ctx.fill();}
+  }
   if(apex&&cL) inkSeg(cL,apex,1.5,al,'sp1');
   if(apex&&cR) inkSeg(cR,apex,1.5,al,'sp2');
   if(apex){ inkLine([apex,[apex[0],apex[1]-0,1],[apex[0]+4,apex[1]+7,1]],1.0,al*0.8,'sp3'); }
@@ -891,6 +886,14 @@ function towerSpire(o){
   const hw=o.w/2;
   const apex=P(o.cx,o.h+3.4,o.cz);
   const cs2=[[-hw,-0],[hw,-0],[hw,-o.depth],[-hw,-o.depth]].map(function(p){return P(o.cx+p[0],o.h,o.cz+p[1]);});
+  // solid paper faces so the spire never reads as floating wireframe
+  if(apex){
+    ctx.fillStyle=ROOF;
+    for(let i=0;i<4;i++){
+      const a=cs2[i], b=cs2[(i+1)%4];
+      if(a&&b){ctx.beginPath();ctx.moveTo(apex[0],apex[1]);ctx.lineTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.closePath();ctx.fill();}
+    }
+  }
   for(let i=0;i<4;i++) if(apex&&cs2[i]) inkSeg(cs2[i],apex,1.2,al*0.9,'ts'+i);
   inkLine([cs2[0],cs2[1],cs2[2],cs2[3],cs2[0]].filter(Boolean),1.2,al,'tsb');
 }
@@ -906,9 +909,9 @@ function visibleLandmarks(){
     return dot>0.25;
   }
   if(vis(18,-49,55)) out.push('clocktower');
-  if(vis(-24,74,80)) out.push('cathedral');
+  if(vis(-24,94,110)) out.push('cathedral');
   if(vis(13,77,80)) out.push('bridge');
-  if(vis(-8,-38,26)) out.push('fountain');
+  if(vis(-16,-36,26)) out.push('fountain');
   if(vis(33,-2.5,24)) out.push('cafe');
   return out;
 }
@@ -1020,7 +1023,7 @@ function tick(now){
   // wrap-free yaw diff: tangent yaw chosen near current view
   let tyaw=p.yaw, cur=cam.yaw;
   while(tyaw-cur>Math.PI)tyaw-=Math.PI*2; while(tyaw-cur<-Math.PI)tyaw+=Math.PI*2;
-  if(state.mode==='attract'){ cam.yaw=tyaw+0.55*Math.sin(state.t*0.16); cam.pitch=0.02; }
+  if(state.mode==='attract'){ cam.yaw=tyaw+0.30*Math.sin(state.t*0.14); cam.pitch=0.02; }
   else cam.yaw=tyaw+input.yawOff;
   cam.pitch=(state.mode==='attract'?0:input.pitchOff);
 
@@ -1057,13 +1060,19 @@ function tick(now){
     const d0=Math.hypot(o.cx-cam.x,o.cz-cam.z);
     if(d0>66) continue;
     const b=faceBasis(o.dir);
-    const fdot=(cam.x-o.cx)*b.o[0]+(cam.z-o.cz)*b.o[2];
+    // reject the whole footprint if any corner crosses the near plane (garbage quads)
+    const f0=cs(o.cx,0,o.cz), f1=cs(o.cx+b.u[0]*o.w,0,o.cz+b.u[2]*o.w);
+    const q0=cs(o.cx+b.o[0]*o.depth,0,o.cz+b.o[2]*o.depth);
+    const q1=cs(o.cx+b.u[0]*o.w+b.o[0]*o.depth,0,o.cz+b.u[2]*o.w+b.o[2]*o.depth);
+    if(f0[2]<1.5||f1[2]<1.5||q0[2]<1.5||q1[2]<1.5) continue;
+    const fdot=(cam.x-o.cx)*b.n[0]+(cam.z-o.cz)*b.n[1];
     items.push({d:(fdot>0)?d0+0.5:d0+8, o:o, front:fdot>0, dist:d0});
   }
   for(let i=0;i<PROPS.length;i++){
     const pr=PROPS[i];
     const d=Math.hypot(pr.x-cam.x,pr.z-cam.z);
-    if(d>52)continue;
+    if(d>52||d<1.4)continue;
+    if(cs(pr.x,0,pr.z)[2]<1.2)continue;
     items.push({d:d+1.5, pr:pr, dist:d});
   }
   items.sort(function(a,b){return b.d-a.d;});
