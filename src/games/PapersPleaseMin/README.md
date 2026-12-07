@@ -1201,3 +1201,20 @@ different KIND of week:
   rr < 175) next to the legacy bright-red cover; `papersplay` pins the plate
   live — exact-field px in the header window (>3000) and enamel px on the
   pin heads (>12). A reverted paint goes red at the gate.
+
+## #5335 — the room behind the glass gets furniture (#5335 art pass)
+
+- The critique's #1 gap: right of the jamb (x~250..CW) the booth was one dead
+  flat void — two washes over a single fill — while the wall side was ruled
+  paper and the counter side riveted steel. The void now carries the wall's
+  own stroke language: vertical plank seams every 34px, a trim rail at y244
+  with a wainscot shadow below it, a baseboard into the strip, a valance with
+  a WINDOW 2 plate, a pigeonhole form rack with kraft slips in the left
+  pocket, and a carbon-form stack + waste basket with crumpled balls in the
+  band under the document. Every tone sits at or below the void's own value
+  (#181c28 and darker washes); the kraft paper (#8f8a70/#6f6a52) stays out of
+  the red-dominant family (r>140, r>g+50, r>b+40); every rect papersplay
+  grades stays clear — the caption plate paints opaque over the plate zone,
+  the dark-drop at (360,182) only gains darkness, and the EVID corridor and
+  strip are untouched (baseboard ends at y400). Static paint only: no gs
+  state, no randomness, no wall clock — replay frames stay byte-identical.
