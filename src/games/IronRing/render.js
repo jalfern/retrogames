@@ -291,6 +291,61 @@ function poolTexture() {
     return tex
 }
 
+// #5388 gap 2: the crowd is people, not tiles. Every spectator is a shaded
+// body — torso, head, arms — standing on its own tier of dark concrete stands,
+// and each row hazes toward the stage wall with its own emissive falloff so the
+// bank reads with depth instead of floating. Pure THREE, no canvas: the check
+// imports this in plain Node (ironringcheck part A).
+const SKINS = [0xe2b489, 0xc08a5e, 0x96603c, 0x6f4527, 0xf1cba4, 0xa9744a]
+const ROW_EI = [0.1, 0.07, 0.04]
+export function buildCrowd(parent, stage) {
+    const crowd = []
+    const stands = []
+    const cols = stage.crowdColors
+    const wall = new THREE.Color(stage.wall)
+    for (let row = 0; row < 3; row++) {
+        const foot = 1.15 + row * 0.75      // tier top = the spectator's feet
+        const z = -10.5 + row * 0.5         // the bank rises away from the ring:
+                                            // low row nearest, high row farthest,
+                                            // so no riser hides the row behind it
+        const depth = 0.1 + row * 0.16      // rows recede toward the wall
+        const ei = ROW_EI[row]
+        const step = box(26.6, foot, 0.5, mat(new THREE.Color(0x232329).lerp(wall, 0.18 + row * 0.06), { rough: 0.95 }))
+        step.position.set(0, foot / 2, z)
+        parent.add(step); stands.push(step)
+        for (let i = 0; i < 26; i++) {
+            const shirt = new THREE.Color(cols[(i * 7 + row * 3) % cols.length]).lerp(wall, depth)
+            const skin = new THREE.Color(SKINS[(i * 5 + row * 2) % SKINS.length]).lerp(wall, depth * 0.7)
+            const g = new THREE.Group()
+            g.position.set(-12 + i * 0.95 + (row % 2) * 0.4, foot, z)
+            const torso = box(0.42, 0.62, 0.28, mat(shirt, { rough: 0.85, emissive: shirt, ei }))
+            torso.position.y = 0.31
+            const head = new THREE.Mesh(SPHERE, mat(skin, { rough: 0.6 }))
+            head.scale.setScalar(0.34); head.position.y = 0.78
+            g.add(torso); g.add(head)
+            for (const side of [-1, 1]) {
+                if (side === 1 && (i + row) % 4 === 0) {
+                    // one arm up, waving: a pivot the sync swings
+                    const piv = new THREE.Group()
+                    piv.position.set(0.26, 0.6, 0)
+                    const arm = box(0.09, 0.5, 0.09, mat(skin, { rough: 0.6 }))
+                    arm.position.y = 0.25
+                    piv.add(arm); piv.rotation.z = -0.5
+                    g.add(piv); g.userData.arm = piv
+                } else {
+                    const arm = box(0.09, 0.46, 0.09, mat(skin, { rough: 0.6 }))
+                    arm.position.set(side * 0.26, 0.4, 0)
+                    g.add(arm)
+                }
+            }
+            g.userData.ph = i * 1.7 + row
+            g.userData.baseY = foot
+            parent.add(g); crowd.push(g)
+        }
+    }
+    return { crowd, stands }
+}
+
 export function buildStage(scene, stage) {
     const grp = new THREE.Group()
     scene.add(grp)
@@ -313,16 +368,7 @@ export function buildStage(scene, stage) {
     wall.position.set(0, 7, -13)
     grp.add(wall)
 
-    const crowd = []
-    const cols = stage.crowdColors
-    for (let row = 0; row < 3; row++) {
-        for (let i = 0; i < 26; i++) {
-            const m = box(0.55, 0.9, 0.4, mat(cols[(i * 7 + row * 3) % cols.length], { rough: 0.72, emissive: cols[(i * 7 + row * 3) % cols.length], ei: 0.13 }))
-            m.position.set(-12 + i * 0.95 + (row % 2) * 0.4, 1.6 + row * 0.75, -11.5 + row * 0.5)
-            m.userData.ph = i * 1.7 + row
-            grp.add(m); crowd.push(m)
-        }
-    }
+    const { crowd } = buildCrowd(grp, stage)
     const banners = []
     for (let i = 0; i < 5; i++) {
         const bnr = box(2.6, 1.6, 0.06, mat(stage.banner, { rough: 0.6, emissive: stage.banner, ei: 0.3 }))
@@ -499,8 +545,13 @@ export function createScene(canvas) {
             const cz = Math.min(12.5, 6.4 + dist * 1.15) * (16 / 9) / Math.max(1.2, cam.aspect)
             cam.position.set(mx + (shake ? (Math.random() - 0.5) * shake : 0), 1.5 + dist * 0.05 + (shake ? (Math.random() - 0.5) * shake : 0), Math.max(6, cz))
             cam.lookAt(mx, 1.0, 0)
-            // crowd life
-            for (const c of stageFx.crowd) c.position.y += Math.sin(tSec * 3 + c.userData.ph) * 0.0018
+            // crowd life — absolute bob (frame-rate independent, no += drift)
+            // plus the raised arms swinging on their pivots
+            for (const c of stageFx.crowd) {
+                c.position.y = c.userData.baseY + Math.sin(tSec * 3 + c.userData.ph) * 0.035
+                const arm = c.userData.arm
+                if (arm) arm.rotation.z = -0.5 + Math.sin(tSec * 5.5 + c.userData.ph * 1.3) * 0.45
+            }
             for (let i = 0; i < stageFx.banners.length; i++) stageFx.banners[i].rotation.z = Math.sin(tSec * 1.8 + i) * 0.06
             for (const n of stageFx.neon) {
                 if (n.glow) n.mesh.material.opacity = 0.14 + (Math.sin(tSec * 6 + n.ph) * 0.5 + 0.5) * 0.14
