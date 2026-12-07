@@ -1338,13 +1338,26 @@ function limb(ctx, x, y, ang, len, w, col) {
     ctx.stroke()
 }
 
-function leg2(ctx, hx, hy, t, k, len, w, col) {
+function leg2(ctx, hx, hy, t, k, len, w, col, boot) {
     const kx = hx + Math.sin(t) * len
     const ky = hy + Math.cos(t) * len
     limb(ctx, hx, hy, t, len, w, col)
-    limb(ctx, kx, ky, t - k, len, w - 1, col)
+    const t2 = t - k
+    const fx = kx + Math.sin(t2) * len
+    const fy = ky + Math.cos(t2) * len
+    limb(ctx, kx, ky, t2, len, w - 1, col)
     ctx.fillStyle = col
     ctx.fillRect(kx - 1.5, ky - 1.5, 3, 3)
+    if (boot) {
+        // soft boot: a darker wrap over the ankle and a sole line under the foot
+        limb(ctx, kx + Math.sin(t2) * (len - 4.5), ky + Math.cos(t2) * (len - 4.5), t2, 4.5, w + 1, boot)
+        ctx.strokeStyle = boot
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(fx - 2, fy + 1)
+        ctx.lineTo(fx + 2.5, fy + 1)
+        ctx.stroke()
+    }
 }
 
 function figure(ctx, st, p, opts) {
@@ -1354,7 +1367,7 @@ function figure(ctx, st, p, opts) {
     const pose = opts.pose || poseOf(st, opts.frame || 0)
     const wide = opts.wide || 1
     const hip = pose.hip
-    const head = hip + 24
+    const head = hip + 26
     const thigh = hip * 0.55
     const armLen = 15
     const bob = pose.bob + (opts.dieBob || 0)
@@ -1376,7 +1389,7 @@ function figure(ctx, st, p, opts) {
     ctx.rotate(lean)
 
     // far leg first (shaded), near leg after the torso
-    leg2(ctx, 0, -hip, pose.tB, pose.kB, thigh, 5, shade(cloth))
+    leg2(ctx, 0, -hip, pose.tB, pose.kB, thigh, 4, shade(cloth), '#241a12')
     if (opts.robe) {
         const sway = Math.sin(t * 0.18) * 3
         ctx.fillStyle = cloth
@@ -1393,11 +1406,11 @@ function figure(ctx, st, p, opts) {
         ctx.moveTo(-10 * wide, 2 + sway); ctx.lineTo(10 * wide, 2 - sway)
         ctx.stroke()
     }
-    leg2(ctx, 0, -hip, pose.tA, pose.kA, thigh, 5, cloth)
+    leg2(ctx, 0, -hip, pose.tA, pose.kA, thigh, 4, cloth, '#3a2a1c')
 
     // torso (the fat guard gets a belly), trim sash across it
     ctx.strokeStyle = cloth
-    ctx.lineWidth = 9 * wide
+    ctx.lineWidth = 7 * wide
     ctx.beginPath()
     ctx.moveTo(0, -hip)
     ctx.lineTo(2, -head + 10)
@@ -1419,6 +1432,24 @@ function figure(ctx, st, p, opts) {
     ctx.beginPath()
     ctx.moveTo(-3, -hip - 2)
     ctx.lineTo(5, -hip - 8)
+    ctx.stroke()
+
+    // waist: a leather belt with a brass buckle, tunic folds falling below it
+    ctx.strokeStyle = '#3a2a1c'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(-3.5, -hip + 1.5)
+    ctx.lineTo(4.5, -hip - 0.5)
+    ctx.stroke()
+    ctx.fillStyle = '#c8a038'
+    ctx.fillRect(0.5, -hip - 1.5, 2, 2)
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(-0.5, -hip - 5)
+    ctx.lineTo(-1, -hip - 13)
+    ctx.moveTo(2.5, -hip - 4)
+    ctx.lineTo(3, -hip - 12)
     ctx.stroke()
 
     // torso shading: a rim light down whichever side the nearest torch is on and a
@@ -1448,13 +1479,13 @@ function figure(ctx, st, p, opts) {
     }
 
     // back arm
-    limb(ctx, 2, -head + 12, pose.armB, armLen, 4, shade(cloth))
+    limb(ctx, 2, -head + 12, pose.armB, armLen, 3.5, shade(cloth))
 
     // head: skin + turban (wrapped, with a tail); skeletons get a bone skull
     if (opts.bone) {
         ctx.fillStyle = skin
         ctx.beginPath()
-        ctx.arc(3, -head + 4, 6.5, 0, Math.PI * 2)
+        ctx.arc(3, -head + 4, 5.5, 0, Math.PI * 2)
         ctx.fill()
         ctx.fillStyle = '#2a2a30'
         ctx.fillRect(1, -head + 2, 3, 3)
@@ -1471,28 +1502,37 @@ function figure(ctx, st, p, opts) {
     } else {
         ctx.fillStyle = skin
         ctx.beginPath()
-        ctx.arc(3, -head + 4, 6.5, 0, Math.PI * 2)
+        ctx.arc(3, -head + 4, 5, 0, Math.PI * 2)
         ctx.fill()
+        // jaw + neck shadow so the head sits on the shoulders, not floats
+        ctx.fillStyle = shade(skin)
+        ctx.fillRect(0, -head + 8.5, 5, 1.5)
         ctx.fillStyle = opts.turban || trim
-        ctx.fillRect(-4, -head + 1, 13, 4)
+        ctx.fillRect(-3.5, -head + 1, 11.5, 3.5)
         ctx.beginPath()
-        ctx.arc(3, -head + 2, 6.5, Math.PI, Math.PI * 2)
+        ctx.arc(3, -head + 2, 5, Math.PI, Math.PI * 2)
         ctx.fill()
-        ctx.fillRect(-2, -head - 2, 10, 3)
+        ctx.fillRect(-1.5, -head - 1.5, 8.5, 2.5)
         ctx.strokeStyle = opts.turban || trim
         ctx.lineWidth = 2.5
         ctx.beginPath()
-        ctx.moveTo(-4, -head + 3)
+        ctx.moveTo(-3.5, -head + 2.5)
         ctx.quadraticCurveTo(-12, -head + 6 + Math.sin(t * 0.2) * 2, -14, -head + 12)
         ctx.stroke()
         // face lighting: lit brow toward the light (amber near flame, cool in the
-        // dark), shade on the far side, an eye.
+        // dark), shade on the far side, a brow ridge and an eye.
         ctx.fillStyle = `rgba(${Math.round(180 + temp * 75)},${Math.round(190 + temp * 40)},${Math.round(240 - temp * 120)},${(0.12 + warm * 0.14).toFixed(3)})`
-        ctx.fillRect(s > 0 ? 4 : -8, -head + 1, 4, 1)
+        ctx.fillRect(s > 0 ? 3 : -4, -head + 1.5, 4, 1)
         ctx.fillStyle = `rgba(4,6,${Math.round(26 + (1 - temp) * 22)},${(0.16 + (1 - warm) * 0.12).toFixed(3)})`
-        ctx.fillRect(s > 0 ? -2 : 4, -head + 2, 2, 6)
+        ctx.fillRect(s > 0 ? -1.5 : 5, -head + 2, 2, 5)
+        ctx.strokeStyle = 'rgba(30,20,12,0.5)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(s > 0 ? 4 : -1, -head + 3.2)
+        ctx.lineTo(s > 0 ? 6.5 : 1.5, -head + 3.2)
+        ctx.stroke()
         ctx.fillStyle = '#2a2018'
-        ctx.fillRect(s > 0 ? 5 : -6.5, -head + 4, 1.5, 1.5)
+        ctx.fillRect(s > 0 ? 5 : -0.5, -head + 4, 1.5, 1.5)
     }
     if (opts.hat) {
         ctx.fillStyle = '#1a1026'
@@ -1516,7 +1556,7 @@ function figure(ctx, st, p, opts) {
             ctx.moveTo(-2, -hip + 2)
             ctx.lineTo(-12, -hip + 14)
             ctx.stroke()
-            limb(ctx, 2, shY, st === 'sheathe' ? 1.1 : pose.armB, armLen * 0.8, 4, skin)
+            limb(ctx, 2, shY, st === 'sheathe' ? 1.1 : pose.armB, armLen * 0.8, 3.5, skin)
         }
         ctx.restore()
         return
@@ -1532,7 +1572,7 @@ function figure(ctx, st, p, opts) {
     let armA = st === 'block' ? -1.3 : pose.armB
     if (st === 'draw') armA = pose.armB > 0.5 ? -0.1 : 0.9
     ctx.strokeStyle = opts.swing > 0 ? '#ffffff' : shade(cloth)
-    ctx.lineWidth = 4
+    ctx.lineWidth = 3.5
     ctx.beginPath()
     ctx.moveTo(2, shY)
     const hxp = 2 + Math.sin(armA + 0.9) * 12
