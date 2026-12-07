@@ -7917,3 +7917,43 @@ the climb; the loop demonstrates regardless). v11 no longer doubles as a plain-
 Manual demo (v2 owns that word — one rung, one shout per loop is the tighter
 promise). Human reachability of the ceiling rung and Big Air's mid-band stay
 with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
+
+## The rung pays in speed — a momentum kick on the ladder exit (#3941 slice 135, WIP)
+
+**The law.** A manual that completes at RUNG (n ≥ 2 half-turns — 360+) kicks the
+board forward on the catch: `speed += min(RUNG_FLOW_CAP, BASE + STEP·(n−2))` with
+BASE 1.2, STEP 0.5, CAP 2.2 m/s (CAP = BASE + 2·STEP — MANUAL_SPIN_MAX ends the
+ladder at n=4, so the cap IS the top rung's word). Plain manuals pay nothing
+extra; bails never reach the completion path, so a forfeited rung forfeits its
+speed too. Zero new persistent state — RUN_V stays 11. Entry keeps its honest
+0.96 tax. Measured on the flat plaza (seed 7, entry ≈6.0): hop-out at 180 exits
+5.17 (the old stall, named), 360 exits 6.06 — above entry — and the exits climb
+with the ladder: 540 → 6.29, 720 → 6.54. Hold beats hop, rung beats idle: the
+#3406 anti-stall note spoken in speed, not points.
+
+**Harness (new laws complete).** `grindcheck` +5 laws (slice-135 block): source
+and site (one kick site, double clamp, constants exported, cap pinned to the
+ladder ceiling, bail sites RUNG_FLOW-free); driven (every rung pays its formula to
+±0.02 across seeds 3/7/42, plus the 5 s timeout completes and pays — completion-
+keyed, not button-keyed); plain pays no speed; net-positive vs the tax (monotonic
+exit ladder); honesty (v0/v2 byte-exact, v11 pays the same score for fewer ticks:
+win t=1275 → **1137**, 138 ticks returned at zero score change). Four new
+mutants — `rungfloweat`, `rungflowplain`, `rungflowuncap`, `rungflowtax` — each
+caught. Slice-131's driven law and slice-132's honesty pin re-pinned to v11 at
+t=1137 (bank tick 461 unmoved).
+
+**What blocks the merge — the searched-pin re-ground.** The rung kick is the
+first momentum reward that rides a trick the SEARCHER rides (slice 40 offers it
+ladder candidates), so the searched line re-ranks honestly: seed 7 now wins
+**32560/t2913** (was 33594/t2894), all five seeds identical, zero bails — the
+thinker swaps its Manual720 for a Manual360 (+kick) and loses one late Revert;
+rung speed buys roll but desyncs the closing setups at this magnitude. 26 laws
+pinning `33594/t2894` and its bank composition (plants/sites, spell-ready ticks,
+the slice-40 rung-price comparison 6694<6713, the letters-arrive-flat witness)
+need re-grounding to the new line — an amendment pass, not a redesign.
+
+**Honest gaps left.** The kick magnitude is a FEEL call and Jon is the feel gate
+(jonq filed; default = ship the measured 1.2/0.5/2.2). After the re-ground,
+expect the searched-pin narrative laws to tell a new story — the searcher may or
+may not keep riding the ladder once the closing chains re-price. The v11 rung demo
+keeps its word at any magnitude (bank tick 461, same score, earlier win).
