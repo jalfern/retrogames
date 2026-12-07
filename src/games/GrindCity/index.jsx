@@ -92,7 +92,7 @@ const census = (raw) => {
 // crane holds the names after its last station (presentation clock, like every
 // timer here — the 2 s stare promise measures separately and is untouched).
 const WHISPER_T = 1.4
-import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN } from './camrig.js'
+import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice } from './camrig.js'
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -3012,7 +3012,11 @@ const GrindCityGame = () => {
             camera.lookAt(camLook)
             // #4369 item 6: the pin buys lens — at the pin THPS widens so the
             // skater keeps their size in frame while the geometry crowds in.
-            const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10 + (CAM_SOLID ? FOV_PIN * pinch : 0))
+            // #3941 slice 138 — and the CRUISE lens opens with SPEED: the wider the
+            // board runs, the more lens it gets (FOV_RIDE · rideJuice of live speed),
+            // so a bomb streaks and a crawl stays tight; action/replay keep framing.
+            // An honest gauge off committed speed.
+            const fov = CAM_FOV[camMode] + (orbit ? 0 : camCut * 10 + (CAM_SOLID ? FOV_PIN * pinch : 0) + (camMode === 'chase' ? FOV_RIDE * rideJuice(vst.speed) : 0))
             if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix() }
             if (hud.cut.current) hud.cut.current.style.opacity = orbit ? 0 : (camCut > 0.01 ? (camCut * 0.26).toFixed(3) : 0)
             // #3941 slice 72 — the tour chip names the station the crane is on;

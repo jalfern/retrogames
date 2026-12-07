@@ -61,6 +61,11 @@ const MUTS = {
     pinfrozen: [['Math.min(step, target - pin)', 'Math.min(step, 0)']],
     bankzero: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r\n    return c > CAM_BANK_DEAD || c < -CAM_BANK_DEAD ? c : 0', 'return 0']],
     bankcap: [['const c = r > CAM_BANK_MAX ? CAM_BANK_MAX : r < -CAM_BANK_MAX ? -CAM_BANK_MAX : r', 'const c = r']],
+    // #3941 slice 138 — THE RIDE LOOKS ITS SPEED
+    ridejuiceflat: [['speed / RIDE_FAST', '0.5']],
+    ridebackflat: [['back += RIDE_BACK * rj', 'back += 0']],
+    rideleadflat: [['lead += RIDE_LEAD * rj', 'lead += 0']],
+    ridebackaction: [["if (mode === 'chase') {", "if (mode !== 'replay') {"], ['back += RIDE_BACK * rj', 'back += (mode === \'action\' ? 3 : 1) * RIDE_BACK * rj']],
 }
 const RULES = Object.keys(MUTS)
 if (MUTI > -1 && !MUT) {
@@ -88,7 +93,7 @@ const CAM = await (async () => {
         .replace(/from '\.\/sim\.js'/g, `from '${abs('sim.js')}'`)
     return import(camUrl(src))
 })()
-const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX } = CAM
+const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
 
 // Independent physical bound for L4 (never reads CAM_RAIL_R, so a mutated
 // radius can't make its own row trivially true): bar 0.055 + near plane 0.1 +
@@ -162,6 +167,15 @@ const lineFloor = (sk, p, n = 16) => {
     let jitterBad = 0, worstJit = 0, deepDepth = 0, maxLift = 0
     let preBad = 0, railBlockFrames = 0, railSoloBad = 0
     let prev = null
+    // #3941 slice 138 amendment — the speed-scaled cruise dolly (camPose backs off
+    // with rideJuice) lifts the BOMBING cruise cam over the lip line, so a clean-
+    // ground rail pinch no longer happens at full speed. The L4 rail walk still has to
+    // bite, so the non-vacuity witness is re-keyed to the SAME cruise cam at a CRAWL
+    // (rideJuice ≈ 0 → no back-off), run through its own fresh rig so the pin state
+    // is clean. railSoloBad stays exactly as before on the real frames; only the
+    // "did the sweep find a rail to block?" half moves to where the cam still pins.
+    const rigCrawl = makeCamRig()
+    let railBlockCrawl = 0, railSoloCrawlBad = 0, minRailCrawl = Infinity, minRailCrawlWhere = ''
     for (let t = 1; t <= 1800; t++) {
         const st = stateOf(s)
         step(s, botPad(st, bot))
@@ -183,6 +197,21 @@ const lineFloor = (sk, p, n = 16) => {
             if (rI.d < CAM_RAIL_R && f.ideal.pos.y - parkHeight(f.ideal.pos.x, f.ideal.pos.z) >= CAM_MARGIN) {
                 railBlockFrames++
                 if (!f.blocked) railSoloBad++
+            }
+            // slice-138 crawl witness: same cruise cam, board at a crawl (back-off
+            // ≈ 0), so the lip-pinches the bombing cam now flies over still reach
+            // the L4 rail walk — and place() must still flag every one of them.
+            if (modeOf(q) === 'chase') {
+                const fc = frame(rigCrawl, { ...q, speed: 0.4, vy: 0, air: false }, 'chase')
+                if (fc.d > CAM_MIN_D) {
+                    const rP = railNear(fc.p)
+                    if (rP.d < minRailCrawl) { minRailCrawl = rP.d; minRailCrawlWhere = `${rP.id} @t${t}` }
+                    const rC = railNear(fc.ideal.pos)
+                    if (rC.d < CAM_RAIL_R && fc.ideal.pos.y - parkHeight(fc.ideal.pos.x, fc.ideal.pos.z) >= CAM_MARGIN) {
+                        railBlockCrawl++
+                        if (!fc.blocked) railSoloCrawlBad++
+                    }
+                }
             }
         }
         // L2b — independent rim depth: highest ground skater→IDEAL minus body.
@@ -214,6 +243,8 @@ const lineFloor = (sk, p, n = 16) => {
         bad === 0, `min clear ${minC.toFixed(2)} m @t${minAt}${worst ? ' FIRST: ' + worst : ''} letters=${Object.keys(end.letters).length}/5 bails=${end.stats ? 0 : 0}`)
     ok('#4343 L4 the witness line keeps CAM_RAIL_R off every rail axis',
         minRail >= CAM_RAIL_R - 1e-9 && minRail >= RAIL_KEEP_MIN - 1e-9, `min ${minRail.toFixed(2)} m (${railId}) @t${railAt_} — physical keep-off ${RAIL_KEEP_MIN.toFixed(3)} ≤ ${CAM_RAIL_R}`)
+    ok('#3941 s138 the CRAWL cruise keeps CAM_RAIL_R off every rail too (slice-138 amendment: the bomb cam now flies over the lip, so the rail push-out is proven to still bite at the low cruise where it lives)',
+        minRailCrawl >= CAM_RAIL_R - 1e-9, `crawl min ${minRailCrawl.toFixed(2)} m (${minRailCrawlWhere}) ≥ ${CAM_RAIL_R}`)
     ok('…and the witness line really rode the park (letters prove the transitions)',
         Object.keys(end.letters).length >= 4, `${Object.keys(end.letters).length}/5 letters`)
     ok('#4369 L2b deep-pit framing: the bowl lifts the shot PAST the flat-ground cap',
@@ -226,8 +257,8 @@ const lineFloor = (sk, p, n = 16) => {
         maxPinch > 0.05 && maxPinch <= 1, `max pinch ${maxPinch.toFixed(2)} → FOV +${(FOV_PIN * maxPinch).toFixed(1)}° at the pin`)
     ok('#4316 L1 placement law: place() output stands CAM_MARGIN over its exact column, always',
         preBad === 0, `${preBad} pre-clamp dips below ${CAM_MARGIN} m on the witness`)
-    ok('#4343 L4 a rail blocks alone: endpoint in the tube over clean ground ⇒ the rig sees the block',
-        railSoloBad === 0 && railBlockFrames > 0, `${railSoloBad} missed blocks over ${railBlockFrames} rail-alone-blocked frames`)
+    ok('#4343 L4 a rail blocks alone: endpoint in the tube over clean ground ⇒ the rig sees the block (slice-138: at a BOMB the cruise cam flies over the lip — railSoloBad stays 0 there; the non-vacuity bite rides the crawl cruise where the cam still pins)',
+        railSoloBad === 0 && railSoloCrawlBad === 0 && railBlockCrawl > 0, `${railSoloBad}+${railSoloCrawlBad} missed blocks over ${railBlockFrames} bomb / ${railBlockCrawl} crawl rail-alone-blocked frames`)
 }
 
 // ── L5 growth obligations: whenever the pin wants to travel outward, it does
@@ -496,13 +527,18 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
         const steps = Math.ceil(len / 0.12) + 1
         for (const hd of [dir, dir + Math.PI]) {
             for (const mode of ['chase', 'action', 'replay']) {
+                // slice-138: ride each rail at a BOMB (6 m/s, the cruise cam opens up
+                // and flies over the lip) AND a CRAWL (1.2 m/s, juice ≈ 0, the cam hugs
+                // the line) — so the sweep keeps proving bomb clearance AND still forces
+                // the rail push-out at the low/pinned cruise (railpush stays non-vacuous).
+                for (const spd of [6, 0]) {
                 const rig = makeCamRig()
                 let px = r.ax, pz = r.az
                 const ux = Math.cos(hd), uz = Math.sin(hd)
                 for (let t = 0; t < steps; t++) {
                     px += ux * 0.12; pz += uz * 0.12
                     const railY = railAt(r, railClosest(r, px, pz).t).y
-                    const st = { x: px, y: railY + 0.06, z: pz, heading: hd, speed: 6, phase: 'play',
+                    const st = { x: px, y: railY + 0.06, z: pz, heading: hd, speed: spd, phase: 'play',
                         air: false, vy: 0, airRise: 0, grinding: false, manual: false, stall: false,
                         railGrab: null, airBig: false, airGrab: null }
                     const ideal = camPose(st, { mode, attract: false }).pos
@@ -519,10 +555,11 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
                     if (c < -1e-9) bad++
                     if (c < minC) minC = c
                 }
+                }
             }
         }
     }
-    ok(`#4343 L4 ride sweep: ${RAILS.length} rails × both directions × chase/action/replay (${ticks} poses) — the cam body never enters a rail tube, and stays over the ground`,
+    ok(`#4343 L4 ride sweep: ${RAILS.length} rails × both directions × chase/action/replay × bomb/crawl (${ticks} poses) — the cam body never enters a rail tube, and stays over the ground`,
         bad === 0, `min rail dist ${minPost.toFixed(2)} m, min ground clear ${minC.toFixed(2)} m${bad ? ` first-bad ${minPostWhere}` : ''}`)
     ok('#4343 L4 the sweep had real bites to catch (some ideal poses sit inside a rail tube before the pass)',
         minIdeal < CAM_RAIL_R, `closest ideal ${minIdeal.toFixed(2)} m (${minIdealAt}) vs ${CAM_RAIL_R} m keep-off`)
@@ -572,6 +609,75 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
         /camera\.up\.copy\(UPV\)\.applyQuaternion\(TMPQ\.setFromAxisAngle\(/.test(idx) && /\.sub\(camera\.position\)\.normalize\(\),\s*visBank\)/.test(idx) && /visBank[\s\S]{0,400}camera\.lookAt\(camLook\)/.test(idx))
     ok('#3941 s116 bank honest in the exposed state (the browser drive sees the roll, not just the eye)',
         /bank:\s*Math\.round\(visBank \* 1000\)/.test(idx))
+}
+
+// ── #3941 slice 138 — THE RIDE LOOKS ITS SPEED (the cruise rig reads live speed) ─
+{
+    const here138 = fileURLToPath(new URL('.', import.meta.url))
+    const camSrc = readFileSync(here138 + '../src/games/GrindCity/camrig.js', 'utf8')
+    const idxSrc = readFileSync(here138 + '../src/games/GrindCity/index.jsx', 'utf8')
+    const simSrc138 = readFileSync(here138 + '../src/games/GrindCity/sim.js', 'utf8')
+    const MAXV = 11.5   // sim's ground ceiling (literal, so this law reads nothing mutable)
+
+    // L1 — the gauge: rideJuice maps speed → 0..1, clamped, monotonic, saturating
+    // BELOW MAXV so the whole playable span varies; the three tells are exported and
+    // positive. A flat gauge (ridejuiceflat) dies here.
+    ok('#3941 s138 the gauge is honest — rideJuice clamps 0..1, is monotonic in speed, saturates at RIDE_FAST, and RIDE_FAST sits below MAXV (the whole playable span varies, not just the ceiling); RIDE_BACK/RIDE_LEAD/FOV_RIDE exported positive',
+        RIDE_FAST > 0 && RIDE_FAST < MAXV && FOV_RIDE > 0 && RIDE_BACK > 0 && RIDE_LEAD > 0
+        && rideJuice(0) === 0 && rideJuice(RIDE_FAST) === 1 && rideJuice(RIDE_FAST * 3) === 1
+        && rideJuice(RIDE_FAST * 0.5) > 0 && rideJuice(RIDE_FAST * 0.5) < 1
+        && [0, 2, 4, 6, 8, RIDE_FAST].every((v, i, a) => i === 0 || rideJuice(v) > rideJuice(a[i - 1])))
+
+    // L2 — source honesty of the gauge: rideJuice reads ONLY its speed argument and
+    // the export (never the sim); it is a pure map. The cruise tell consumes nothing.
+    ok('#3941 s138 the gauge is pure — rideJuice is a one-line clamp off its argument, camrig imports nothing from sim but the parabola constant G (no speed feedback, no sim state read)',
+        /export const rideJuice = \(speed\) => Math\.max\(0, Math\.min\(1, speed \/ RIDE_FAST\)\)/.test(camSrc)
+        && !/import \{[^}]*\bstateOf\b/.test(camSrc)
+        && /import \{ G \} from '\.\/sim\.js'/.test(camSrc)
+        && !/s\.speed\s*=/.test(camSrc))
+
+    // L3 — the dolly drives (read = commit): at a fixed heading/spot the chase cam's
+    // back-off distance grows strictly with speed and saturates at RIDE_FAST, and the
+    // look leads out with it (framing holds). Mutants ridebackflat / rideleadflat die.
+    const backAt = (speed, mode) => {
+        const st = { x: 0, y: 0.9, z: 0, heading: 0, speed, phase: 'play', air: false, vy: 0, airRise: 0, grinding: false, manual: false, stall: false, railGrab: null, airBig: false, airGrab: null }
+        const p = camPose(st, { mode, attract: false }).pos   // heading 0 ⇒ pos.x = -back
+        return -p.x
+    }
+    const leadAt = (speed, mode) => {
+        const st = { x: 0, y: 0.9, z: 0, heading: 0, speed, phase: 'play', air: false, vy: 0, airRise: 0, grinding: false, manual: false, stall: false, railGrab: null, airBig: false, airGrab: null }
+        const l = camPose(st, { mode, attract: false }).look   // heading 0 ⇒ look.x = lead
+        return l.x
+    }
+    ok('#3941 s138 the cruise dolly drives with speed — chase back distance rises strictly across 0..RIDE_FAST (≈ +RIDE_BACK at full juice), saturates above it, and the look leads out so the skater keeps their place',
+        [0, 2, 4, 6, 8, RIDE_FAST].every((v, i, a) => i === 0 || backAt(v, 'chase') > backAt(a[i - 1], 'chase'))
+        && Math.abs(backAt(RIDE_FAST, 'chase') - backAt(RIDE_FAST * 3, 'chase')) < 1e-9
+        && Math.abs(backAt(RIDE_FAST, 'chase') - (backAt(0, 'chase') + RIDE_BACK)) < 1e-9
+        && Math.abs(leadAt(RIDE_FAST, 'chase') - (leadAt(0, 'chase') + RIDE_LEAD)) < 1e-9)
+
+    // L4 — mode gate: only the cruise cams open. The close trick cam (action) and the
+    // review cam (replay) keep their fixed framing at any speed. ridebackaction dies.
+    ok('#3941 s138 mode gate — action/replay keep fixed framing (back distance identical crawling vs bombing); only chase dollies out',
+        Math.abs(backAt(0, 'action') - backAt(RIDE_FAST, 'action')) < 1e-9
+        && Math.abs(backAt(0, 'replay') - backAt(RIDE_FAST, 'replay')) < 1e-9
+        && backAt(RIDE_FAST, 'chase') > backAt(0, 'chase') + 1e-6)
+
+    // L5 — the lens wires to the same gauge: index.jsx widens by FOV_RIDE × rideJuice
+    // of the LIVE speed (read = commit), gated to the chase cam, and never re-grows a
+    // private juice. Single-source pin (mirrors the #4369 item-6 pinch law — structural,
+    // no runtime mutant: the driven bite is L3, which fails if the gauge is flat).
+    ok('#3941 s138 the lens reads the same gauge — index.jsx adds FOV_RIDE · rideJuice(vst.speed) to the chase fov (never for replay/orbit) and imports it from camrig rather than recomputing juice',
+        idxSrc.includes('FOV_RIDE * rideJuice(vst.speed)')
+        && /camMode === 'chase' \? FOV_RIDE \* rideJuice\(vst\.speed\) : 0/.test(idxSrc)
+        && /import \{[^}]*FOV_RIDE[^}]*rideJuice[^}]*\} from '\.\/camrig\.js'/.test(idxSrc)
+        && !/const rideJuice|FOV_RIDE\s*\*/.test(idxSrc.replace(/FOV_RIDE \* rideJuice\(vst\.speed\)/g, '')))
+
+    // L6 — the tell grants nothing in the physics: the sim is untouched (RUN_V stays
+    // 11, no rideJuice/RIDE_* anywhere in sim.js — the camera reflects speed, it does
+    // not make it).
+    ok('#3941 s138 honest by construction — sim.js mentions no rideJuice/FOV_RIDE/RIDE_BACK/RIDE_LEAD/RIDE_FAST and RUN_V stays 11 (the whole tell is presentation off committed speed)',
+        !/rideJuice|FOV_RIDE|RIDE_BACK|RIDE_LEAD|RIDE_FAST/.test(simSrc138)
+        && /export const RUN_V = 11\b/.test(simSrc138))
 }
 
 if (MUT) {
