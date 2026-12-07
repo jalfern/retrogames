@@ -135,50 +135,46 @@ function goalCanvas(w, h) {
 // scrolls sideways as you curve, so the horizon slides when the road bends.
 export function makeBackdrop(theme) {
     const W = 512, H = 122
-    const c = cv(W * 2, H), x = c.getContext('2d')
-    const g = x.createLinearGradient(0, 0, 0, H)
-    g.addColorStop(0, theme.sky[0]); g.addColorStop(0.62, theme.sky[1]); g.addColorStop(1, theme.sky[2])
-    x.fillStyle = g; x.fillRect(0, 0, W * 2, H)
+    // STATIC sky: gradient + grain + sun, drawn once and never scrolled. The sun
+    // used to ride the parallax strip, so whenever the tile seam crossed it the
+    // renderer's two blits surfaced it as duplicated half-suns at both frame
+    // edges; the arcade cabinet keeps the sun fixed in the sky too.
+    const sky = cv(W, H), s = sky.getContext('2d')
+    const g = s.createLinearGradient(0, 0, 0, H)
+    g.addColorStop(0, theme.sky[0]); g.addColorStop(0.45, theme.sky[1]); g.addColorStop(0.78, theme.sky[2])
+    s.fillStyle = g; s.fillRect(0, 0, W, H)
 
-    // seeded grain — tiny speckles over the whole sky so it isn't one flat fill
+    // seeded grain — tiny speckles over the sky so it isn't one flat fill
     let seed = (theme.band.length * 2654435761 + 1013904223) >>> 0
     const grand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
-    for (let i = 0; i < 260; i++) {
-        const rx = grand(), ry = grand(), rw = 1 + Math.floor(grand() * 2)
-        x.fillStyle = `rgba(255,255,255,${0.05 + (i % 3 === 0 ? 0.04 : 0)})`
-        x.fillRect(Math.floor(rx * W * 2), Math.floor(ry * H), rw, 1)
+    for (let i = 0; i < 130; i++) {
+        s.fillStyle = `rgba(255,255,255,${0.05 + (i % 3 === 0 ? 0.04 : 0)})`
+        s.fillRect(Math.floor(grand() * W), Math.floor(grand() * H), 1 + Math.floor(grand() * 2), 1)
     }
-
-    // warm haze band hugging the horizon, just above the distant-band silhouette
-    const haze = x.createLinearGradient(0, H - 40, 0, H - 12)
-    haze.addColorStop(0, 'rgba(255,214,150,0)'); haze.addColorStop(1, 'rgba(255,214,150,0.30)')
-    x.fillStyle = haze; x.fillRect(0, H - 40, W * 2, 28)
 
     if (theme.sun) {
-        const sun = (ox) => {
-            const cx = ox + W * 0.7, cy = H * 0.66
-            x.fillStyle = 'rgba(255,214,150,0.18)'; x.beginPath(); x.arc(cx, cy, 46, 0, Math.PI * 2); x.fill()
-            x.fillStyle = 'rgba(255,206,130,0.35)'; x.beginPath(); x.arc(cx, cy, 34, 0, Math.PI * 2); x.fill()
-            x.strokeStyle = 'rgba(255,230,180,0.14)'; x.lineWidth = 2
-            for (let i = 0; i < 6; i++) {
-                const a = (i / 6) * Math.PI * 2 + 0.4
-                x.beginPath(); x.moveTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); x.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); x.stroke()
-            }
-            x.fillStyle = 'rgba(255,240,190,0.95)'; x.beginPath(); x.arc(cx, cy, 22, 0, Math.PI * 2); x.fill()
-        }
-        sun(0); sun(W)
+        // disc sits ON the silhouette band (band top = H - 26): it sets into the
+        // water instead of floating above it. No spoke rays — glow rings + disc.
+        const cx = Math.round(W * 0.62), cy = H - 26 - 16
+        s.fillStyle = 'rgba(255,214,150,0.18)'; s.beginPath(); s.arc(cx, cy, 46, 0, Math.PI * 2); s.fill()
+        s.fillStyle = 'rgba(255,206,130,0.35)'; s.beginPath(); s.arc(cx, cy, 34, 0, Math.PI * 2); s.fill()
+        s.fillStyle = 'rgba(255,240,190,0.95)'; s.beginPath(); s.arc(cx, cy, 22, 0, Math.PI * 2); s.fill()
     }
-    // distant band silhouette across both halves so it tiles seamlessly when wrapped
-    const band = (ox) => {
-        const bctx = x
-        bctx.save(); bctx.translate(ox, 0)
-        if (theme.band === 'ocean') { bctx.fillStyle = '#2a6fae'; bctx.fillRect(0, H - 26, W, 26); bctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) bctx.fillRect((i * 61) % W, H - 14 - (i % 3) * 4, 24, 2) }
-        else if (theme.band === 'mountain') { bctx.fillStyle = '#4a5f8a'; for (let i = 0; i < 6; i++) { const bx = i * (W / 6), bw = W / 6; bctx.beginPath(); bctx.moveTo(bx, H); bctx.lineTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); bctx.lineTo(bx + bw, H); bctx.fill(); bctx.fillStyle = '#eaf2ff'; bctx.beginPath(); bctx.moveTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); bctx.lineTo(bx + bw * 0.5 - 8, H * 0.42 + (i % 2) * 14); bctx.lineTo(bx + bw * 0.5 + 8, H * 0.42 + (i % 2) * 14); bctx.fill(); bctx.fillStyle = '#4a5f8a' } }
-        else if (theme.band === 'mesa') { bctx.fillStyle = '#b07a44'; for (let i = 0; i < 5; i++) { const bx = i * (W / 5) + 8, bw = W / 5 - 14; bctx.beginPath(); bctx.moveTo(bx, H); bctx.lineTo(bx + bw * 0.2, H * 0.58); bctx.lineTo(bx + bw * 0.8, H * 0.55); bctx.lineTo(bx + bw, H); bctx.fill() } }
-        else if (theme.band === 'skyline') { bctx.fillStyle = '#3a4a6a'; for (let i = 0; i < 16; i++) { const bx = i * (W / 16), bh = 24 + ((i * 37) % 40); bctx.fillRect(bx + 2, H - bh, W / 16 - 4, bh); bctx.fillStyle = 'rgba(255,240,160,0.5)'; for (let wy = H - bh + 4; wy < H - 4; wy += 8) bctx.fillRect(bx + 5, wy, 3, 3); bctx.fillStyle = '#3a4a6a' } }
-        else { bctx.fillStyle = '#5a8f5a'; bctx.fillRect(0, H - 16, W, 16) }
-        bctx.restore()
-    }
-    band(0); band(W)
-    return { canvas: c, w: W, h: H }
+
+    // SCROLLING strip: silhouette band + warm haze only, transparent sky above.
+    // One tile wide; the renderer blits it twice (-off, -off + w) to wrap.
+    const c = cv(W, H), x = c.getContext('2d')
+    if (theme.band === 'ocean') { x.fillStyle = '#2a6fae'; x.fillRect(0, H - 26, W, 26); x.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) x.fillRect((i * 61) % W, H - 14 - (i % 3) * 4, 24, 2) }
+    else if (theme.band === 'mountain') { x.fillStyle = '#4a5f8a'; for (let i = 0; i < 6; i++) { const bx = i * (W / 6), bw = W / 6; x.beginPath(); x.moveTo(bx, H); x.lineTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); x.lineTo(bx + bw, H); x.fill(); x.fillStyle = '#eaf2ff'; x.beginPath(); x.moveTo(bx + bw * 0.5, H * 0.30 + (i % 2) * 14); x.lineTo(bx + bw * 0.5 - 8, H * 0.42 + (i % 2) * 14); x.lineTo(bx + bw * 0.5 + 8, H * 0.42 + (i % 2) * 14); x.fill(); x.fillStyle = '#4a5f8a' } }
+    else if (theme.band === 'mesa') { x.fillStyle = '#b07a44'; for (let i = 0; i < 5; i++) { const bx = i * (W / 5) + 8, bw = W / 5 - 14; x.beginPath(); x.moveTo(bx, H); x.lineTo(bx + bw * 0.2, H * 0.58); x.lineTo(bx + bw * 0.8, H * 0.55); x.lineTo(bx + bw, H); x.fill() } }
+    else if (theme.band === 'skyline') { x.fillStyle = '#3a4a6a'; for (let i = 0; i < 16; i++) { const bx = i * (W / 16), bh = 24 + ((i * 37) % 40); x.fillRect(bx + 2, H - bh, W / 16 - 4, bh); x.fillStyle = 'rgba(255,240,160,0.5)'; for (let wy = H - bh + 4; wy < H - 4; wy += 8) x.fillRect(bx + 5, wy, 3, 3); x.fillStyle = '#3a4a6a' } }
+    else { x.fillStyle = '#5a8f5a'; x.fillRect(0, H - 16, W, 16) }
+
+    // warm haze ON TOP of the silhouette band: the sunset light lands on the water /
+    // ridge tops instead of being buried under them (the old under-band haze never
+    // reached the eye, leaving the sky flat blue to the horizon)
+    const haze = x.createLinearGradient(0, H - 44, 0, H - 10)
+    haze.addColorStop(0, 'rgba(255,206,140,0)'); haze.addColorStop(1, 'rgba(255,206,140,0.34)')
+    x.fillStyle = haze; x.fillRect(0, H - 44, W, 34)
+    return { canvas: c, w: W, h: H, sky }
 }
