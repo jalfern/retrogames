@@ -1613,9 +1613,14 @@ console.log('attract chevron buttons (#794 — the phone can pick a course):')
         }
     }
     ok(geomOk, `HD chevron buttons: thumb-sized, symmetric, flanking the name, on-screen, centre stays the start zone${geomWhy.length ? ' — ' + geomWhy.join(' | ') : ''}`)
+    // Re-pinned to the #3903/#3906 attract-column geometry (a30b963): rowY
+    // 0.47H -> 0.545H and hh 20 -> 16 were deliberate — the width-capped title
+    // block left the old row cutting through "DRIFT GP", and the fat box drew
+    // rules across the tagline/hint lanes (2*hh = 32 still clears the #534
+    // thumb minimum). off/hw untouched: the #534 byte-identity law still holds.
     const gDefaults = selectorGeom(256, 192, 1)
-    ok(gDefaults.rowY === Math.round(192 * 0.47) && gDefaults.off === 88 && gDefaults.hw === 32 && gDefaults.hh === 20,
-        'the 2D selector defaults are byte-identical after the opts extension (#534 regression)')
+    ok(gDefaults.rowY === Math.round(192 * 0.545) && gDefaults.off === 88 && gDefaults.hw === 32 && gDefaults.hh === 16,
+        'the 2D selector defaults are byte-identical after the opts extension (#534 regression, re-pinned to the #3903/#3906 attract-column geometry a30b963)')
     ok(SCENE794.includes('export function attractSelectGeom') && SCENE794.includes("from '../CometDrift/selector.js'"),
         'scene.js places the shared selector contract for HD')
     ok(SRC794.includes('selectorHit(') && SRC794.includes('attractSelectGeom(') && SRC794.includes("e.clientX"),
