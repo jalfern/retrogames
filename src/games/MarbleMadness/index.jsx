@@ -35,6 +35,21 @@ let camZoom = ZOOM_BASE
 const ANCHOR_X = W / 2
 const ANCHOR_Y = Math.round(H * 0.40)
 
+// #5375 art pass — skirts are texture, not flat fills (ART.md bar 3): each
+// skirt quad gets a vertical shade gradient (light at the top seam, dark into
+// the void) plus one 1px stratum line, so the island's underside reads as cut
+// stone under the #3895 grain. Painter-only; the sim never sees it.
+const shade = (hex, f) => {
+    const n = parseInt(hex.slice(1), 16)
+    const ch = (v) => Math.max(0, Math.min(255, Math.round(v * f)))
+    return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`
+}
+const SIDE1_HI = shade(SIDE1, 1.22)
+const SIDE1_LO = shade(SIDE1, 0.5)
+const SIDE2_HI = shade(SIDE2, 1.22)
+const SIDE2_LO = shade(SIDE2, 0.5)
+const STRATUM = 'rgba(10,12,30,0.28)'
+
 let attractPlan = null
 const attractScript = () => {
     if (!attractPlan) attractPlan = plan(0, { maxTicks: 60 * 60 * 9 }).script
@@ -286,7 +301,12 @@ const MarbleMadnessGame = () => {
                     const dS = z - (zr >= 0 ? Math.min(zr, z) : minZ)
                     const dE = z - (zc >= 0 ? Math.min(zc, z) : minZ)
                     if (dS > 0) {
-                        ctx.fillStyle = SIDE2
+                        const yT = Math.min(isoY(c, r + 1, z), isoY(c + 1, r + 1, z))
+                        const yB = Math.max(isoY(c, r + 1, z - dS), isoY(c + 1, r + 1, z - dS))
+                        const sg = ctx.createLinearGradient(0, yT, 0, yB)
+                        sg.addColorStop(0, SIDE2_HI)
+                        sg.addColorStop(1, SIDE2_LO)
+                        ctx.fillStyle = sg
                         ctx.beginPath()
                         ctx.moveTo(isoX(c, r + 1), isoY(c, r + 1, z))
                         ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, z))
@@ -294,9 +314,21 @@ const MarbleMadnessGame = () => {
                         ctx.lineTo(isoX(c, r + 1), isoY(c, r + 1, z - dS))
                         ctx.closePath()
                         ctx.fill()
+                        ctx.strokeStyle = STRATUM
+                        ctx.lineWidth = 1
+                        ctx.beginPath()
+                        const zs = z - dS * 0.55
+                        ctx.moveTo(isoX(c, r + 1), isoY(c, r + 1, zs))
+                        ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, zs))
+                        ctx.stroke()
                     }
                     if (dE > 0) {
-                        ctx.fillStyle = SIDE1
+                        const yT = Math.min(isoY(c + 1, r, z), isoY(c + 1, r + 1, z))
+                        const yB = Math.max(isoY(c + 1, r, z - dE), isoY(c + 1, r + 1, z - dE))
+                        const sg = ctx.createLinearGradient(0, yT, 0, yB)
+                        sg.addColorStop(0, SIDE1_HI)
+                        sg.addColorStop(1, SIDE1_LO)
+                        ctx.fillStyle = sg
                         ctx.beginPath()
                         ctx.moveTo(isoX(c + 1, r), isoY(c + 1, r, z))
                         ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, z))
@@ -304,6 +336,13 @@ const MarbleMadnessGame = () => {
                         ctx.lineTo(isoX(c + 1, r), isoY(c + 1, r, z - dE))
                         ctx.closePath()
                         ctx.fill()
+                        ctx.strokeStyle = STRATUM
+                        ctx.lineWidth = 1
+                        ctx.beginPath()
+                        const ze = z - dE * 0.55
+                        ctx.moveTo(isoX(c + 1, r), isoY(c + 1, r, ze))
+                        ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, ze))
+                        ctx.stroke()
                     }
                     const zt = z + (gs.waves.length && c >= gs.waves[0].x0 && c <= gs.waves[0].x1 && r >= gs.waves[0].y0 && r <= gs.waves[0].y1
                         ? Math.max(0, Math.sin((c + 0.5 - gs.tick * gs.waves[0].speed * 2) * 0.55) * gs.waves[0].amp)
