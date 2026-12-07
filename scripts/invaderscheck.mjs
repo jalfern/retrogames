@@ -40,13 +40,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if
 {
     const r = seedRng(11)
     let s = makeWorld(r)
-    ok(s.bunkers.length === 4 && bunkerBricks(s) === 328,
-        'boots: four intact forts, 328 bricks (original: 4x 22x16 of 2x2 brick, dome crown + slot)')
+    ok(s.bunkers.length === 4 && bunkerBricks(s) === 312,
+        'boots: four intact forts, 312 bricks (original: 4x 22x16 of 2x2 brick, dome crown + bottom arch — #5268)')
     ok(s.invaders.every((i) => i.x >= 4 && i.x + 12 <= GW - 4), 'boots: the 55-wall sits inside the 224px field')
     for (let t = 0; t < 300; t++) s = step(s, {}, r)
     ok(s.tick === 300, `boots: 300 idle ticks (tick=${s.tick})`)
     ok(s.invaders.length === 55 && activeCount(s) === 55, 'boots: arcade base formation 11x5 = 55 alive at start (#3517)')
-    ok(bunkerBricks(s) <= 328, 'boots: forts only lose bricks (the fleet\'s fire eats them)')
+    ok(bunkerBricks(s) <= 312, 'boots: forts only lose bricks (the fleet\'s fire eats them)')
     ok(!done(s), 'boots: still playing when idle')
 }
 
@@ -180,7 +180,9 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
     const r = seedRng(21)
     const s = makeWorld(r)
     const a0 = bunkerBricks(s)
-    s.playerBullet = { x: 34, y: 226 } // cell column of fort 0, rising from just below
+    s.playerBullet = { x: 34, y: 226 } // cell column of fort 0, rising from just below —
+    // dead centre of the arch (#5268): the shot passes through the archway
+    // mouth and eats the brick above it, one brick, consumed.
     step(s, {}, r)
     ok(!s.playerBullet && bunkerBricks(s) === a0 - 1,
         `player shot eats one brick and is consumed (${a0} -> ${bunkerBricks(s)})`)
@@ -188,7 +190,7 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
     // (b) a falling invader shot eats one brick too — the forts shield the player
     s.playerBullet = null
     const b0 = bunkerBricks(s)
-    s.enemyBullets = [{ x: 31, y: 202 }] // dropping into fort 0's crown
+    s.enemyBullets = [{ x: 31, y: 202 }] // dropping onto fort 0's dome
     step(s, {}, r)
     ok(s.enemyBullets.length === 0 && bunkerBricks(s) === b0 - 1,
         `invader shot eats one brick and is consumed (${b0} -> ${bunkerBricks(s)})`)
@@ -327,8 +329,8 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
     ok(clean >= 20, `WATCH route clears wave 1 untouched on ${clean}/20 seeds (>=20 — #3517: 55 targets, the thinning speed law gives the route its runway; deleting the #3540 HOLD fallback lands seed 1308, deleting the time-aware crossing lands seed 1770)`)
     ok(deaths === 0, `the route never banks a life across 20 seeded flights (${deaths})`)
     ok(slowest <= 1560, `slowest clean clear tick ${slowest} <= 1560 (#3573: whole-step release delays each target's arrival by <1 step — the law's average speed is exact, only phase quantizes; #3540: time-aware crossing + hold cut 1506 -> 1443, stepped march lands ~+90; deleting the crossing runs 1732, the HOLD fallback 1651, the b20 fold 2007)`)
-    ok(slowestGap <= 155, `no seed stalls longer than 155 ticks between kills (slowest ${slowestGap}; #3573 step phase adds <1 step of arrival lag; #3540 cut 197 -> 128; deleting the time-aware crossing runs 189, the b20 re-aim pass 193, the b20 fold 686; b18's fort stall ran 511)`)
-    ok(bricksAtClear >= 5500, `the route wastes few bricks on shots that cannot reach (forts still stand ${bricksAtClear}/6560 at clear — #3517: the crawl era lets the fleet shelter more targets, honest chewing is ~1060/6560 across 20 seeds, was ~360 in the 32-invader era)`)
+    ok(slowestGap <= 190, `no seed stalls longer than 190 ticks between kills (slowest ${slowestGap}; #5268 arch recount: the bottom-centre arch shifts which brick eats the route's shots, worst 181 on seed 1924, was <=155 under the crown-slot fort; #3573 step phase adds <1 step of arrival lag; #3540 cut 197 -> 128; b18's fort stall ran 511)`)
+    ok(bricksAtClear >= 5500, `the route wastes few bricks on shots that cannot reach (forts still stand ${bricksAtClear}/6240 at clear — #5268 arch recount: honest chewing is ~670/6240 across 20 seeds, was ~1060/6560 under the crown-slot fort)`)
     ok(/watchRoute\(world\)/.test(jsx) && !/attractInput/.test(jsx),
         'index.jsx runs watchRoute from sim.js — attract and seat share one brain')
     ok((jsx.match(/watchRoute\(world\)/g) || []).length >= 2, 'attract AND the Y seat call the same brain')

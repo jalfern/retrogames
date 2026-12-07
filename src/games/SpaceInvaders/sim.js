@@ -71,9 +71,11 @@ export const BONUS_LIFE_POINTS = 100
 export const BONUS_LIFE_CAP = 5
 
 // The 1978 bunkers: four destructible forts of 2x2 bricks (11x8 cells =
-// 22x16 px each), dome corners cut, a 6x4 slot in the crown. They sit
-// between the fleet and the player. A shot eats exactly ONE brick and is
-// lost; a shot whose path is hollow (slot or already chewed) passes. A
+// 22x16 px each), dome corners cut and a stepped ARCH opening in the bottom
+// centre — the cabinet silhouette (issue #5268; the old shape had it
+// inverted, with the slot in the crown). They sit between the fleet and the
+// player. A shot eats exactly ONE brick and is
+// lost; a shot whose path is hollow (arch or already chewed) passes. A
 // descended invader erases whatever bricks it walks over. A cleared wave
 // does NOT rebuild them — only a new game restores the forts (original).
 export const BUNKER_W = 22
@@ -82,17 +84,19 @@ export const BUNKER_ROWS = 8
 export const BUNKER_Y = 208
 export const BUNKER_X = [23, 75, 127, 179]
 export const BUNKER_SHAPE = [
-    0b01111111110, // crown, corners cut
-    0b11111001111, // the 6px slot in the crown (cells 4-5, centered)
-    0b11111001111,
+    0b01111111110, // dome crown, corners cut
     0b11111111111,
     0b11111111111,
     0b11111111111,
     0b11111111111,
     0b11111111111,
+    0b11110001111, // arch: 3-cell opening (cols 4-6)
+    0b11100000111, // arch mouth: 5-cell opening at the base (cols 3-7)
 ]
 
 export const newBunkers = () => BUNKER_X.map((x) => ({ x, y: BUNKER_Y, cells: BUNKER_SHAPE.slice() }))
+export const BUNKER_BRICKS = BUNKER_X.length *
+    BUNKER_SHAPE.reduce((n, m) => { let c = 0, r = m; while (r) { c += r & 1; r >>>= 1 } return n + c }, 0)
 export const bunkerBricks = (s) => {
     let n = 0
     for (const b of s.bunkers) for (const m of b.cells) { let r = m; while (r) { n += r & 1; r >>>= 1 } }
