@@ -2629,22 +2629,53 @@ const PitfallGame = () => {
             // solid rock still rides the 3-screen hop.
             const tun = tunnelAt(currentScreen)
             const ARCH_H = 58
-            if (tun.west) {
-                ctx.fillStyle = '#000000'
-                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)
+            // #5230 — mouth art: the opening is a stepped arch, not a flat box.
+            // Three ~5px steps recede as the ceiling curves, a stone lip follows
+            // each step with two nub pixels on the corners, and a two-band
+            // blocky inner gradient (rim #26190e → #120b06 → #000000 core) so
+            // the mouth reads as depth into the rock. Deterministic pixels only
+            // (no Math.random — README law). Drawn for the west mouth and
+            // mirrored for the east; the name is drawn unmirrored after.
+            const MOUTH_D = 26
+            const mouthSteps = [
+                // [yTop, yBottom, depth] — inner edge steps in toward the ceiling
+                [UNDERGROUND_Y - ARCH_H, UNDERGROUND_Y - ARCH_H + 18, MOUTH_D - 12],
+                [UNDERGROUND_Y - ARCH_H + 18, UNDERGROUND_Y - 20, MOUTH_D - 6],
+                [UNDERGROUND_Y - 20, UNDERGROUND_Y + 6, MOUTH_D],
+            ]
+            const drawTunnelMouth = (mirror) => {
+                ctx.save()
+                if (mirror) { ctx.translate(SCREEN_WIDTH, 0); ctx.scale(-1, 1) }
+                for (const [y0, y1, d] of mouthSteps) {
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(0, y0, d, y1 - y0)
+                    // Blocky gradient from the rim inward — depth cue, not
+                    // shading: dark earth at the rim, a darker band, black core.
+                    ctx.fillStyle = '#26190e'
+                    ctx.fillRect(d - 4, y0, 4, y1 - y0)
+                    ctx.fillStyle = '#120b06'
+                    ctx.fillRect(d - 8, y0, 4, y1 - y0)
+                }
+                // Stone lip along the stepped inner edge + corner nubs.
                 ctx.fillStyle = '#404040'
-                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H - 3, 30, 3) // lintel
-                ctx.fillRect(26, UNDERGROUND_Y - ARCH_H, 4, ARCH_H + 6) // lip
+                for (const [y0, y1, d] of mouthSteps) {
+                    ctx.fillRect(d, y0, 4, y1 - y0)
+                    ctx.fillRect(d - 3, y0, 3, 2)
+                    ctx.fillRect(d - 2, y0 + 5, 2, 2)
+                }
+                // Lintel beam over the opening (kept from the original mouth).
+                ctx.fillStyle = '#404040'
+                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H - 3, 30, 3)
+                ctx.restore()
+            }
+            if (tun.west) {
+                drawTunnelMouth(false)
                 ctx.fillStyle = '#FCFC68'
                 ctx.font = '10px monospace'
                 ctx.fillText('TUNNEL W', 36, UNDERGROUND_Y - ARCH_H - 8) // named at cave-ceiling height
             }
             if (tun.east) {
-                ctx.fillStyle = '#000000'
-                ctx.fillRect(SCREEN_WIDTH - 26, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)
-                ctx.fillStyle = '#404040'
-                ctx.fillRect(SCREEN_WIDTH - 30, UNDERGROUND_Y - ARCH_H - 3, 30, 3)
-                ctx.fillRect(SCREEN_WIDTH - 30, UNDERGROUND_Y - ARCH_H, 4, ARCH_H + 6)
+                drawTunnelMouth(true)
                 ctx.fillStyle = '#FCFC68'
                 ctx.font = '10px monospace'
                 ctx.textAlign = 'right'

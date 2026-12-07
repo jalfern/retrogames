@@ -2316,6 +2316,17 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcT.includes('tunnelW: tunnelAt(currentScreen).west'))
     r.check('#5213 the mouths are drawn and named: dark arch with lintel, lip and TUNNEL signs',
         srcT.includes("ctx.fillText('TUNNEL W'") && srcT.includes("ctx.fillText('TUNNEL E'"))
+    // #5230 — the mouth is a stepped arch, not a flat box: three steps recede
+    // as the ceiling curves, stone nubs sit on the step corners, and a two-band
+    // blocky gradient (dark earth → darker → black core) gives the depth cue.
+    // The flat-box fill is the mutant this pin refuses.
+    r.check('#5230 the mouth is a stepped arch with nubs and a two-band gradient, never a flat box',
+        (srcT.match(/mouthSteps/g) || []).length >= 3 &&
+        srcT.includes("ctx.fillRect(d - 4, y0, 4, y1 - y0)") &&
+        srcT.includes("ctx.fillRect(d - 8, y0, 4, y1 - y0)") &&
+        srcT.includes("ctx.fillRect(d - 3, y0, 3, 2)") &&
+        srcT.includes('drawTunnelMouth(true)') &&
+        !srcT.includes('fillRect(0, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)'))
     r.check('#5230 the dip is the law\'s shadow: both tunnel branches set it, the decay runs every frame, the wire exposes it',
         (srcT.match(/tunnelDip = TUNNEL_DIP/g) || []).length === 2 &&
         srcT.includes('if (tunnelDip > 0) tunnelDip--') &&
