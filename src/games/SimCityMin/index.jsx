@@ -525,7 +525,12 @@ const SimCityMinGame = () => {
 
             {screen === 'attract' && (
                 <>
-                    <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+                    {/* #5289 art pass: a flat 55% wash mudded the WHOLE frame — the
+                        proven-run city (the attract's whole point, ART.md #6) sat
+                        under mud and its era palette read grey. The scrim is now a
+                        top-anchored gradient: the title band keeps (more) contrast,
+                        the city below the text reads at full palette. */}
+                    <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 34%, rgba(0,0,0,0) 62%)' }} />
                     <div className="absolute inset-x-0 top-4 text-center pointer-events-none">
                         <h1 className="text-4xl font-black" style={{ color: '#8fff9f', textShadow: '3px 0 0 #39d2ff, -3px 0 0 #ff7d3d, 0 10px 24px #000' }}>SIMCITY-MIN</h1>
                         <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
