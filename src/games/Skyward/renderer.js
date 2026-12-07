@@ -1,6 +1,7 @@
 // SKYWARD — three.js world. MODERN bar, phone discipline: one 1800 m Gerstner
 // sea (the SAME wave table the sim rides, emitted by world.waterGLSL()), a
-// gradient sky with sun glitter, vertex-coloured terrain sand→grass→rock→snow,
+// gradient sky with sun glitter, vertex-coloured terrain sand→grass→rock→snow
+// with procedural grain (#5426),
 // billboard cumuli (one per thermal), a rain-shaft storm cell with lightning,
 // procedural craft, ring gates, marker beacons, and a chase-cam with FOV kick.
 // No shadow maps, pixel ratio capped at 2, single-pass forward — the frame
@@ -207,6 +208,23 @@ void main(){
     scene.add(sea)
 
     // ── terrain: the island, vertex-coloured ────────────────────────────────
+    // Surface grain (#5426): the old bake was flat fills with clean contour
+    // band edges — smooth brown cones, blurry green washes. Two layers fix it
+    // without touching the sim (world.terrainHeight stays the truth):
+    //   1. CPU value-noise mottles the vertex colours (~18 m patches, ~1.7 m
+    //      speckle) and wobbles every band threshold, so no biome edge is a
+    //      clean height contour any more;
+    //   2. a tileable fbm grain CanvasTexture multiplies the vertex colour,
+    //      giving metre-scale grain on grass, rock and sand alike.
+    const vhash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
+    function vnoise2(x, z) {
+        const i = Math.floor(x), j = Math.floor(z)
+        const fx = x - i, fz = z - j
+        const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz)
+        const a = vhash(i, j), b = vhash(i + 1, j), c = vhash(i, j + 1), d = vhash(i + 1, j + 1)
+        return lerp(lerp(a, b, sx), lerp(c, d, sx), sz)
+    }
+    const fbm2 = (x, z) => vnoise2(x, z) * 0.55 + vnoise2(x * 2.3 + 11.7, z * 2.3 + 5.1) * 0.3 + vnoise2(x * 5.1 + 3.3, z * 5.1 + 9.2) * 0.15
     const TER_N = lite ? 96 : 132
     const terGeo = new THREE.PlaneGeometry(760, 760, TER_N, TER_N)
     terGeo.rotateX(-Math.PI / 2)
@@ -214,6 +232,7 @@ void main(){
         const pos = terGeo.attributes.position
         const col = new Float32Array(pos.count * 3)
         const c = new THREE.Color()
+        const SAND = new THREE.Color(0xe9d9a6), ROCK = new THREE.Color(0x8b7f6d), SNOW = new THREE.Color(0xf1f3f5)
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i)
             const z = pos.getZ(i) - 40
@@ -224,18 +243,60 @@ void main(){
             const h = Math.max(world.terrainHeight(x, z), -8)
             pos.setY(i, h)
             pos.setZ(i, z)
-            if (h < 0.6) c.setHex(0xe9d9a6)
-            else if (h < 9) c.setHex(0x5f9a4f).lerp(new THREE.Color(0xe9d9a6), 1 - (h - 0.6) / 8.4)
-            else if (h < 52) c.setHex(0x58843f).lerp(new THREE.Color(0x8b7f6d), (h - 9) / 43)
-            else if (h < 82) c.setHex(0x8b7f6d)
-            else c.setHex(0x8b7f6d).lerp(new THREE.Color(0xf1f3f5), clamp((h - 82) / 18, 0, 1))
-            const g = 0.92 + 0.16 * ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.25 + 0.5)
+            // #5426 — band wobble: ±1.6 m of noise on every threshold turns the
+            // contour-clean biome edges into ragged ecotones (sand tongues up
+            // the gullies, rock fingers down the flanks).
+            const wob = (fbm2(x * 0.05, z * 0.05) - 0.5) * 3.2
+            const hb = h + wob * (h > -1 ? 1 : 0) // keep the sea floor band honest
+            if (hb < 0.6) c.setHex(0xe9d9a6)
+            else if (hb < 9) c.setHex(0x5f9a4f).lerp(SAND, 1 - (hb - 0.6) / 8.4)
+            else if (hb < 52) c.setHex(0x58843f).lerp(ROCK, (hb - 9) / 43)
+            else if (hb < 82) c.setHex(0x8b7f6d)
+            else c.setHex(0x8b7f6d).lerp(SNOW, clamp((hb - 82) / 18, 0, 1))
+            // #5426 — mottle: broad patches (~18 m) ±13 %, fine speckle (~1.7 m)
+            // ±7 %, on top of the old slow sine wash (kept, quieter).
+            const mottle = 0.78 + 0.44 * fbm2(x * 0.055 + 40, z * 0.055 - 17)
+            const speck = 0.9 + 0.2 * vnoise2(x * 0.6, z * 0.6)
+            const g = (0.95 + 0.1 * ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.25 + 0.5)) * mottle * speck
             col[i * 3] = c.r * g; col[i * 3 + 1] = c.g * g; col[i * 3 + 2] = c.b * g
         }
         terGeo.setAttribute('color', new THREE.BufferAttribute(col, 3))
         terGeo.computeVertexNormals()
     }
-    const terrain = new THREE.Mesh(terGeo, new THREE.MeshLambertMaterial({ vertexColors: true }))
+    // #5426 — tileable grain: 3-octave periodic value noise on an 8-lattice,
+    // neutral around 255 (±16 % luminance) so it grains every biome without
+    // shifting its hue. One 8.4 m tile × 90 repeats over the 760 m island →
+    // the finest octave is ~1 m cells: metre-scale grain, not a wash.
+    const groundTex = (() => {
+        const N = 256, P = 8
+        const c = document.createElement('canvas')
+        c.width = c.height = N
+        const ctx = c.getContext('2d')
+        const img = ctx.createImageData(N, N)
+        const th = (i, j) => { i = ((i % P) + P) % P; j = ((j % P) + P) % P; return vhash(i * 1.31 + 7.7, j * 2.17 - 3.3) }
+        const tn = (x, y) => {
+            const i = Math.floor(x), j = Math.floor(y)
+            const fx = x - i, fy = y - j
+            const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+            const a = th(i, j), b = th(i + 1, j), cc = th(i, j + 1), d = th(i + 1, j + 1)
+            return lerp(lerp(a, b, sx), lerp(cc, d, sx), sy)
+        }
+        for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+            const u = (px / N) * P, v = (py / N) * P
+            const n = tn(u * 2, v * 2) * 0.5 + tn(u * 4 + 3, v * 4 + 9) * 0.32 + tn(u * 8 + 15, v * 8 + 21) * 0.18
+            const lum = clamp(255 * (0.76 + 0.48 * n), 0, 255)
+            const o = (py * N + px) * 4
+            img.data[o] = lum; img.data[o + 1] = lum; img.data[o + 2] = lum * 0.985; img.data[o + 3] = 255
+        }
+        ctx.putImageData(img, 0, 0)
+        const t = new THREE.CanvasTexture(c)
+        t.colorSpace = THREE.SRGBColorSpace
+        t.wrapS = t.wrapT = THREE.RepeatWrapping
+        t.repeat.set(90, 90)
+        t.anisotropy = 4
+        return t
+    })()
+    const terrain = new THREE.Mesh(terGeo, new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex }))
     scene.add(terrain)
 
     // ── clouds: cumuli over the thermals + scattered fair-weather puffs ─────
