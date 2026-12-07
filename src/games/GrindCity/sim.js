@@ -389,6 +389,22 @@ export const LIP_PAY_FLOOR = 1.2   // m — up here, it's plaza traffic; a hop m
 export const LIP_PAY_K = 3.0       // m of drop above the floor per +100% spark pay
 export const LIP_PAY_MAX = 1.0     // the premium caps at 2.0× — risk-priced, never snowballed
 export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K))
+// #3941 slice 146 — HIGH LIPS BITE BACK: THE METER READS THE GROUND TOO.
+// Slice 145 priced the drop into the sparks and its own gaps named the rest:
+// the premium taxed a danger that was still only visual — drift was seeded
+// ±0.25 everywhere, so the deckedge 3.9 m over concrete balanced exactly like
+// plaza steel. THPS (PS1, 1999) has no such flat rails: the high ones demand
+// correction. So the SAME exported table now pays at TWO more sites: the grind
+// and stall balance drift multiply by lipPay(y) — the board's own height at
+// the tick the drift pushes, the same tick and variable the spark pays from.
+// What pays 1.9× bites 1.9×: washout time shrinks 1/lipPay with height, capped
+// at double-harsh by LIP_PAY_MAX (the premium never snowballs, the danger
+// never does either). Under the floor lipPay = 1.0 — plaza steel, coping and
+// every pinned line byte-exact. Steer authority (1.5 grind / 1.6 stall) is
+// untouched: drift×1.9 tops out at 0.475/s, still dominated — a high lip is a
+// dare, not a death sentence. The grab's 0.55 damp rides the scaled drift
+// (both multiplicative — hands steady even a roof). No new state, no new wire:
+// grindBal/stallBal/grindRisk already carry the read. RUN_V stays 12.
 
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
@@ -1130,7 +1146,10 @@ export function step(s, input, dt = 1 / 60) {
         st.trickle += dt
         if (st.trickle > 0.15) { st.trickle -= 0.15; s.chainPts += Math.round(8 * lipPay(s.y)); ev(s, `spark:${Math.round((lipPay(s.y) - 1) * 100)}`) }   // #3941 slice 145 — the stall pays the drop it froze on; the byte carries the premium the spark cost (0..100, read = commit)
         const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
-        st.bal += (st.drift + steer * 1.6) * dt
+        // #3941 slice 146 — the stall sweats its own height: the drift multiplies
+        // by the same lipPay the trickle above just paid (s.y set at the top of this
+        // branch — one read, two spends, same tick). A deckedge freeze bites 1.9×.
+        st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
@@ -1166,9 +1185,13 @@ export function step(s, input, dt = 1 / 60) {
         if (s.grind.grab) s.grind.grabT += dt
         if (!b && s.grind.grab) commitGrindGrab(s)
         if (s.grind.trickle > 0.15) { s.grind.trickle -= 0.15; s.chainPts += Math.round((s.grind.grab ? 12 : 6) * lipPay(s.y)); ev(s, `spark:${Math.round((lipPay(s.y) - 1) * 100)}`) }   // #3941 slice 145 — the spark pays the drop it flies from (s.y is the board's height on the rail line); the byte carries the premium (0..100) the cabinet rings it with
-        // balance: seeded drift + counter-steer; the grab damps the drift
+        // balance: seeded drift + counter-steer; the grab damps the drift.
+        // #3941 slice 146 — HIGH LIPS BITE BACK: the drift carries the SAME
+        // lipPay at the SAME tick the spark above pays — the meter reads the
+        // ground the money reads. s.y here is the rail height of the previous tick
+        // (set at the bottom of this branch), exactly what the spark line spent.
         const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
-        s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) + steer * 1.5) * dt
+        s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt
         if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; return s }
         const p = railAt(r, s.grind.t)
         s.x = p.x; s.z = p.z; s.y = p.y + 0.02
