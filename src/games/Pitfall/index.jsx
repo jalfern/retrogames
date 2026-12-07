@@ -958,6 +958,23 @@ const PitfallGame = () => {
             return null
         }
 
+        // #5213 — CAVE TUNNELS (connected cave network, slice 2). The original's
+        // cave map was a screen-by-screen walk: an edge step reached the NEXT
+        // cave, never a distant one. Ours hopped every underground edge ±3
+        // (#4930's shortcut). Now edges where BOTH neighbours are wall-free
+        // (sceneBits ≥ 2 on both sides) stand open: walking an open edge
+        // carries exactly ONE screen — the original's cave walk, signed at the
+        // floor. Edges touching a pit room (either side) keep the 3-screen hop:
+        // pit rooms carry the walls, and the hop is what carries riders over
+        // them, so the #4930 landing chain (12→9→6→3→0, screen 0 included)
+        // survives untouched. Pure LFSR derivation — same circuit, same
+        // tunnels, every lap; no hash, no dice.
+        const sceneOpen = (index) => ((getRoomByte(((index % 255) + 255) % 255) >> 3) & 0x07) >= 2
+        const tunnelAt = (index) => {
+            const i = ((index % 255) + 255) % 255
+            return { west: sceneOpen(i) && sceneOpen(i - 1), east: sceneOpen(i) && sceneOpen(i + 1) }
+        }
+
         // ENTITIES (Active per screen)
         let activeObjects = []
         let caveLedgesArr = [] // #4995 — this screen's cave shelves (empty on screen 0 and croc rooms)
@@ -1649,7 +1666,9 @@ const PitfallGame = () => {
             const inWater = player.state === 'swim' || player.state === 'ride'
             if (keys.Space && player.state !== 'climb' &&
                 player.state !== 'spin' && player.state !== 'stun' && // #4985 — not mid-tumble, not mid-dizzy
-                ((player.onGround && player.y <= GROUND_Y) || inWater)) {
+                ((player.onGround && player.y <= GROUND_Y) || // #5213 — the cave floor
+                    player.onGround && player.y >= UNDERGROUND_Y || // opens its own hop
+                    inWater)) {
                 const wasRide = player.state === 'ride'
                 player.vy = player.state === 'swim' ? JUMP_FORCE * 0.85 : JUMP_FORCE
                 player.onGround = false
@@ -2249,7 +2268,12 @@ const PitfallGame = () => {
             if (player.x > SCREEN_WIDTH) {
                 // Going Right
                 let step = 1
-                if (player.y > UNDERGROUND_Y - 20) step = 3 // Underground Shortcut
+                // #5213 — underground, an open edge (both rooms wall-free) walks ONE
+                // screen — the original's cave walk; a wall edge keeps the #4930 hop.
+                if (player.y > UNDERGROUND_Y - 20) {
+                    step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut
+                    if (step === 1) audioController.playSweep(220, 130, 0.12, 'triangle', 0.06) // the tunnel's low breath
+                }
                 payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen + step)
                 player.x = 10
@@ -2257,7 +2281,10 @@ const PitfallGame = () => {
             } else if (player.x < 0) {
                 // Going Left
                 let step = 1
-                if (player.y > UNDERGROUND_Y - 20) step = 3 // Underground Shortcut
+                if (player.y > UNDERGROUND_Y - 20) { // #5213 — see the east branch
+                    step = tunnelAt(currentScreen).west ? 1 : 3 // Underground Shortcut
+                    if (step === 1) audioController.playSweep(220, 130, 0.12, 'triangle', 0.06)
+                }
                 payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen - step)
                 player.x = SCREEN_WIDTH - 10
@@ -2487,6 +2514,37 @@ const PitfallGame = () => {
                     const wy = 478 + wi * 12
                     ctx.fillRect(wallX - 18, wy, 36, 5)
                 }
+            }
+
+            // #5213 — cave tunnels: dark passages punched in the cave side where
+            // two wall-free rooms meet. The cut-away speaks the pit-slot's
+            // vocabulary — black opening, stone lintel and lip, yellow name — and
+            // the rule is exactly what the mouth shows: walk into it and the NEXT
+            // cave answers (one screen, the original's walk), while an edge left
+            // solid rock still rides the 3-screen hop.
+            const tun = tunnelAt(currentScreen)
+            const ARCH_H = 58
+            if (tun.west) {
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)
+                ctx.fillStyle = '#404040'
+                ctx.fillRect(0, UNDERGROUND_Y - ARCH_H - 3, 30, 3) // lintel
+                ctx.fillRect(26, UNDERGROUND_Y - ARCH_H, 4, ARCH_H + 6) // lip
+                ctx.fillStyle = '#FCFC68'
+                ctx.font = '10px monospace'
+                ctx.fillText('TUNNEL W', 36, UNDERGROUND_Y - ARCH_H - 8) // named at cave-ceiling height
+            }
+            if (tun.east) {
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(SCREEN_WIDTH - 26, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)
+                ctx.fillStyle = '#404040'
+                ctx.fillRect(SCREEN_WIDTH - 30, UNDERGROUND_Y - ARCH_H - 3, 30, 3)
+                ctx.fillRect(SCREEN_WIDTH - 30, UNDERGROUND_Y - ARCH_H, 4, ARCH_H + 6)
+                ctx.fillStyle = '#FCFC68'
+                ctx.font = '10px monospace'
+                ctx.textAlign = 'right'
+                ctx.fillText('TUNNEL E', SCREEN_WIDTH - 36, UNDERGROUND_Y - ARCH_H - 8)
+                ctx.textAlign = 'left'
             }
 
             // #4995 — cave shelves and risers: one-way rock ledges with a
@@ -3217,6 +3275,10 @@ const PitfallGame = () => {
             // #5198 — this screen's shaft(s), so gates audit the placement law
             // (presence, bans, determinism) instead of re-deriving the hash.
             shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
+            // #5213 — this screen's tunnel mouths, so gates audit the adjacency
+            // law off wire data instead of re-rolling the LFSR blind.
+            tunnelW: tunnelAt(currentScreen).west,
+            tunnelE: tunnelAt(currentScreen).east,
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
