@@ -1298,21 +1298,49 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
 }
 
 // ── particles: grind sparks + carving spray ───────────────────────────────
+// #3941 slice 143 — THE STEEL DYES ITS SPARKS. Since slice 142 the steel named
+// itself in toll, ring, fan and dust — but every spark still glowed the same
+// amber, one pool one color, as if the friction were the same metal everywhere.
+// The originals say otherwise: a polished waxed coping flares WHITE-HOT (the
+// same lip the +260 Hz ring already calls hot), the standard pipe throws the
+// signature arcade AMBER, and a concrete ledge doesn't ring metal at all — it
+// kicks cold pale GRIT. One table, keyed by the steel kind physics already
+// names (steelOf), spent by the grind sites; the pool itself is BUILT from
+// STEEL_SPARK.rail so the plaza's default spark is one literal, byte-identical
+// to every frame since slice 3. Blueness runs strict rail < coping < deck:
+// hot glows sit warm (r>b), stone sits inverted (b>r).
+export const STEEL_SPARK = {
+    coping: 0xfff2d2,   // white-hot — pale gold that reads as heat on dusk
+    rail: 0xffc850,     // the shipped amber, byte-exact (buildParticles default)
+    deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
+}
+export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+export const steelSpark = (k) => STEEL_SPARK[k] || STEEL_SPARK.rail   // unknown byte lies → amber (steelV cache mirror)
+const _sparkCol = new THREE.Color()
+
 export function buildParticles(scene, k = 1) {
     const mk = (n, color, size) => {
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
-        const mat = new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.9, fog: false })
+        // #3941 slice 143 — per-particle hue: the material carries white and the
+        // COLOR attribute carries the full sRGB-decoded color, so a tinted spark
+        // renders exactly the hex emit() was handed (same decode THREE applied to
+        // the material color before — the byte-exactness of the amber survives).
+        const cols = new THREE.BufferAttribute(new Float32Array(n * 3), 3)
+        const c0 = new THREE.Color(color)
+        for (let i = 0; i < n; i++) cols.setXYZ(i, c0.r, c0.g, c0.b)
+        geo.setAttribute('color', cols)
+        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, transparent: true, opacity: 0.9, fog: false, vertexColors: true })
         const pts = new THREE.Points(geo, mat)
         pts.frustumCulled = false
         scene.add(pts)
-        return { pts, pool: Array.from({ length: n }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), head: 0, geo }
+        return { pts, pool: Array.from({ length: n }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })), head: 0, geo, cols, base: c0 }
     }
     // #4644 — `k` scales the pools for the lite/phone profile (emit() and
     // stepParticles() already read `pool.length`, so a smaller pool is honest
     // capacity, not a clipped ring): half the sparks on ?lite=1.
     const N = (n) => Math.max(24, Math.round(n * k))
-    return { sparks: mk(N(220), 0xffc850, 0.14), spray: mk(N(160), 0xe8ecf0, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), 0xbfb8ac, 0.18) }
+    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), 0xe8ecf0, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), 0xbfb8ac, 0.18) }
 }
 
 // #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a
@@ -1322,6 +1350,7 @@ export function buildParticles(scene, k = 1) {
 export function dust(p, x, y, z, dirX, dirZ, power) {
     const n = 8 + Math.min(8, Math.round(power * 2))
     for (let k = 0; k < n; k++) {
+        const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
         const a = Math.random() * Math.PI * 2
@@ -1331,7 +1360,13 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
         it.vx = dirX * power * 0.5 + Math.cos(a) * sp
         it.vy = 0.7 + Math.random() * 1.1
         it.vz = dirZ * power * 0.5 + Math.sin(a) * sp
+        // #3941 slice 143 — birth color, every writer paints its own particles:
+        // this pool is shared with the deck's cold grit (tinted emit), so landing
+        // puffs repaint their slots to the pool's warm base rather than inheriting.
+        const j = 0.9 + Math.random() * 0.2
+        p.cols.setXYZ(idx, p.base.r * j, p.base.g * j, p.base.b * j)
     }
+    p.cols.needsUpdate = true
 }
 
 // Radial pickup burst (#3233) — gems vanish, sparks fly outward in every
@@ -1351,8 +1386,15 @@ export function burst(p, x, y, z, n = 16) {
     }
 }
 
-export function emit(p, x, y, z, dirX, dirZ, power) {
+export function emit(p, x, y, z, dirX, dirZ, power, color) {
+    // #3941 slice 143 — the steel tints its own sparks: a caller that names a
+    // color (the grind sites hand over steelSpark(steelK)) paints every particle
+    // it throws with it; a silent caller keeps the pool's own base hue, exactly
+    // as before. `j` flares each spark toward bright around the hue (0.8–1.2
+    // linear) so a spray SPARKLES at its steel's color instead of sitting flat.
+    const col = color === undefined ? p.base : _sparkCol.set(color)
     for (let k = 0; k < 3; k++) {
+        const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
         it.life = 0.35 + Math.random() * 0.25
@@ -1360,7 +1402,10 @@ export function emit(p, x, y, z, dirX, dirZ, power) {
         it.vx = dirX * power + (Math.random() - 0.5) * 2
         it.vy = 1.5 + Math.random() * 2.5
         it.vz = dirZ * power + (Math.random() - 0.5) * 2
+        const j = 0.8 + Math.random() * 0.4
+        p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
+    p.cols.needsUpdate = true
 }
 
 export function stepParticles(p, dt) {

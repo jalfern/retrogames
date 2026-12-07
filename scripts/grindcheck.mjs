@@ -91,7 +91,8 @@ if (MUTI > -1 && !MUT) {
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
         'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
-        'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute']
+        'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute',
+        'sparkflat', 'sparkinvert', 'sparkblind', 'sparkhush', 'sparkgrit', 'sparkbyte']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -15646,9 +15647,111 @@ const WORDS62 = {
         && /AC\.playTone\(1200 \+ 600 \* jr \+ ring, 0\.06/.test(cabSrc142)
         && (cabSrc142.match(/ring < 0 \? 0\.0[45] : 0/g) || []).length === 2
         && /const steelK = sim\.grind && RAILS\[sim\.grind\.ri\] \? steelOf\(RAILS\[sim\.grind\.ri\]\) : 'rail'/.test(cabSrc142)
-        && /steelK === 'coping'\) emit\(fx\.sparks,[^)]*pw \* 0\.8\)/.test(cabSrc142)
-        && /steelK === 'deck'\) emit\(fx\.dust,[^)]*0\.8 \+ pw \* 0\.35\)/.test(cabSrc142)
+        && /steelK === 'coping'\) emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc142)   // slice 143 re-anchor: the fan carries its steel's hue now
+        && /steelK === 'deck'\) emit\(fx\.dust,[^)]*0\.8 \+ pw \* 0\.35, STEEL_DUST\.deck\)/.test(cabSrc142)   // slice 143 re-anchor: the grit runs cold now
         && /STEEL_RING, steelOf \} from '\.\/sim\.js'/.test(cabSrc142))
+}
+
+// ── #3941 slice 143 — THE STEEL DYES ITS SPARKS: per-steel spark hue + cold grit ──
+// Presentation by construction: the hue table lives in art.js, the sites thread
+// the steel byte, and sim.js never hears about color (no RUN_V move, no wire
+// move — grindSteel already names the rail). THREE is the REAL module here (the
+// pose-stub Proxy can't decode colors): the art re-import swaps the bare
+// specifier for the absolute file URL, everything else re-roots as usual.
+{
+    const artRaw143 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw143 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let artSrc143 = artRaw143, cabSrc143 = cabRaw143
+    if (MUT === 'sparkflat') artSrc143 = artSrc143.replace('export const steelSpark = (k) => STEEL_SPARK[k] || STEEL_SPARK.rail', 'export const steelSpark = (k) => STEEL_SPARK.rail')
+    if (MUT === 'sparkinvert') artSrc143 = artSrc143.replace('coping: 0xfff2d2,', 'coping: 0xaec0e0,').replace('deck: 0xaec0e0,     // cold', 'deck: 0xfff2d2,     // cold')
+    if (MUT === 'sparkblind') artSrc143 = artSrc143.replace('color === undefined ? p.base : _sparkCol.set(color)', 'p.base')
+    if (MUT === 'sparkgrit') artSrc143 = artSrc143.replace('export const STEEL_DUST = { deck: 0xa8b4c4 }', 'export const STEEL_DUST = { deck: 0xbfb8ac }')
+    if (MUT === 'sparkbyte') artSrc143 = artSrc143.replace('rail: 0xffc850,', 'rail: 0xffb040,')
+    if (MUT === 'sparkhush') cabSrc143 = cabSrc143.replace(/, sparkT\)/g, ')').replace(', STEEL_DUST.deck)', ')')
+    const AA143 = artSrc143 === artRaw143
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(artSrc143
+            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
+            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+    const hx = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    const bshare = (n) => { const [r, g, b] = hx(n); return b / (r + g + b) }
+
+    // L1 — source & site: one table in art.js keyed by the steel kind, a color
+    // attribute on every pool, and sites that thread the exported lookup — never
+    // a parallel hex in the cabinet.
+    ok('#3941 slice 143 source and site — THE STEEL DYES ITS SPARKS is one exported table keyed by the steel physics names: STEEL_SPARK { coping: 0xfff2d2, rail: 0xffc850 BYTE-EXACT, deck: 0xaec0e0 } + steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail (an unknown byte lies → amber, the steelV cache mirror) + STEEL_DUST { deck: 0xa8b4c4 }. The spark POOL IS BUILT from the table (`mk(N(220), STEEL_SPARK.rail, 0.14)`) and 0xffc850 appears EXACTLY ONCE in art.js — the plaza default and the standard-rail hue are one literal, so pipe sparks are byte-identical to every frame since slice 3. The vertex-color channel is wired: a color BufferAttribute, vertexColors:true, a white material, and every particle pre-filled at the pool base. emit() paints its own birth particles (`col = color === undefined ? p.base : _sparkCol.set(color)`, setXYZ with the flare `j`), dust() repaints its slots to the pool base — every writer carries its own hue into a shared pool. The cabinet threads it read=commit: steelK from steelOf(RAILS[sim.grind.ri]) (slice 142 law), `const sparkT = steelSpark(steelK)` ONCE, both speed sprays carry sparkT, the coping fan carries sparkT at pw·0.8, the deck lays grit at 0.8+pw·0.35 tinted STEEL_DUST.deck — and index.jsx contains NOT ONE raw steel hex. Honest by construction: sim.js never mentions STEEL_SPARK/steelSpark/STEEL_DUST/the amber hex, so RUN_V stays 12 and no economics moved',
+        /export const STEEL_SPARK = \{[\s\S]*?coping: 0xfff2d2,[\s\S]*?rail: 0xffc850,[\s\S]*?deck: 0xaec0e0,[\s\S]*?\}/.test(artSrc143)
+        && (artSrc143.match(/export const steelSpark = \(k\) => STEEL_SPARK\[k\] \|\| STEEL_SPARK\.rail/g) || []).length === 1
+        && /export const STEEL_DUST = \{ deck: 0xa8b4c4 \}/.test(artSrc143)
+        && /mk\(N\(220\), STEEL_SPARK\.rail, 0\.14\)/.test(artSrc143)
+        && (artSrc143.match(/0xffc850/g) || []).length === 1
+        && (artSrc143.match(/setAttribute\('color', cols\)/g) || []).length === 1
+        && /PointsMaterial\(\{ color: 0xffffff,[^}]*vertexColors: true/.test(artSrc143)   // the PARTICLE material runs white-on-vertex-colors (the concrete mesh's own vertexColors predates this slice and is not the clause)
+        && /cols\.setXYZ\(i, c0\.r, c0\.g, c0\.b\)/.test(artSrc143)
+        && /const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/.test(artSrc143)
+        && /p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/.test(artSrc143)
+        && /p\.cols\.setXYZ\(idx, p\.base\.r \* j, p\.base\.g \* j, p\.base\.b \* j\)/.test(artSrc143)
+        && /steelSpark, STEEL_DUST \} from '\.\/art\.js'/.test(cabSrc143)
+        && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
+        && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
+        && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
+        && /emit\(fx\.dust,[^)]*0\.8 \+ pw \* 0\.35, STEEL_DUST\.deck\)/.test(cabSrc143)
+        && !/0xffc850|0xfff2d2|0xaec0e0|0xa8b4c4/.test(cabSrc143)
+        && /sparkProbe: \(\) =>/.test(cabSrc143)
+        && !/STEEL_SPARK|steelSpark|STEEL_DUST|0xffc850/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && RUN_V === 12)
+
+    // L2 — the hue table measured: hot glows sit warm and pale, stone inverts.
+    ok('#3941 slice 143 the hues measured — rail is the shipped amber BYTE-EXACT (0xffc850, so every screenshot claim since slice 3 stands); coping is the SAME family one step whiter (g/r 0.949 > rail 0.784 AND b/r 0.824 > rail 0.314 — incandescence climbs toward white, and whiter reads hotter, matching the +260 Hz ring the steel already rings); deck INVERTS the warm order (b > r — cold steel-blue: stone scratches, it does not glow). Blueness is strict across the three: rail < coping < deck — a flat table, a swap, or a shifted amber all die on this ordering. And the grit runs cold too: STEEL_DUST.deck b>r (196>168) while landing dust sits warm b<r (0xbfb8ac) — the ledge\'s grey is colder than the ground\'s by design, one hex apart but on opposite sides of the diagonal. steelSpark names coping/rail/deck exactly and answers an unknown word with the amber (a lying byte defaults, never mislabels)',
+        AA143.STEEL_SPARK.rail === 0xffc850
+        && AA143.steelSpark('coping') === 0xfff2d2 && AA143.steelSpark('deck') === 0xaec0e0
+        && (() => { const [r, g, b] = hx(AA143.STEEL_SPARK.coping); const [rr, rg, rb] = hx(AA143.STEEL_SPARK.rail); return g / r > rg / rr && b / r > rb / rr })()
+        && hx(AA143.STEEL_SPARK.deck)[2] > hx(AA143.STEEL_SPARK.deck)[0]
+        && hx(AA143.STEEL_SPARK.rail)[0] > hx(AA143.STEEL_SPARK.rail)[2]
+        && hx(AA143.STEEL_SPARK.coping)[0] > hx(AA143.STEEL_SPARK.coping)[2]
+        && bshare(AA143.STEEL_SPARK.rail) < bshare(AA143.STEEL_SPARK.coping)
+        && bshare(AA143.STEEL_SPARK.coping) < bshare(AA143.STEEL_SPARK.deck)
+        && hx(AA143.STEEL_DUST.deck)[2] > hx(AA143.STEEL_DUST.deck)[0]
+        && AA143.steelSpark('bogus') === AA143.STEEL_SPARK.rail && AA143.steelSpark(undefined) === AA143.STEEL_SPARK.rail)
+
+    // L3 — the FUNCTION witness (slice-141 survivor law): the table means nothing
+    // until emit() actually MOVES the pool\'s color attribute. Drive the real
+    // art module: silent emit keeps the pool base, a named color lands on exactly
+    // the three slots that were BORN, and dust() repaints its slots warm after
+    // the cold grit painted them — hue follows birth, and the shared pool cannot
+    // leak a cold tint onto a landing puff.
+    ok('#3941 slice 143 emit paints, dust repaints — built on the real THREE module: a fresh pool\'s attribute starts at the base amber for EVERY slot; emit() without a color leaves new sparks at the base; emit(...,0xff0000) drives exactly the three slots its particles were born into to near-pure red (g,b ≈ 0, r in the flare band [0.8,1.2]) while their pool siblings stay alive (life>0 — paint follows birth, slot-for-slot); paint the dust pool cold via emit, then dust() the same slots — they come back WARM (b>r): the shared pool carries no stale cold grit into the next landing',
+        (() => {
+            const scene = { add() {} }
+            const p = AA143.buildParticles(scene, 1)
+            const sp = p.sparks, du = p.dust
+            const a = sp.cols.array
+            const base0 = Math.abs(a[0] - sp.base.r) < 1e-6 && Math.abs(a[1] - sp.base.g) < 1e-6 && Math.abs(a[2] - sp.base.b) < 1e-6
+            const warmBases = sp.base.r > sp.base.g && sp.base.g > sp.base.b && du.base.r > du.base.b   // pools born warm: amber sparks, warm landing dust
+            AA143.emit(sp, 0, 0, 0, 0, 0, 1)
+            const h0 = sp.head
+            let silentOk = true
+            for (let i = 0; i < 3; i++) {
+                const idx = (h0 - 1 - i + sp.pool.length) % sp.pool.length
+                for (let c = 0; c < 3; c++) {   // same-hue birth at the base, inside the flare band (j ∈ [0.8,1.2])
+                    if (!(Math.abs(a[idx * 3 + c] / sp.base[c === 0 ? 'r' : c === 1 ? 'g' : 'b'] - 1) <= 0.21)) silentOk = false
+                }
+            }
+            sp.head = 0
+            AA143.emit(sp, 0, 0, 0, 0, 0, 1, 0xff0000)
+            let redOk = true
+            for (let i = 0; i < 3; i++) {
+                const r_ = a[i * 3], g_ = a[i * 3 + 1], b_ = a[i * 3 + 2]
+                if (!(g_ < 1e-9 && b_ < 1e-9 && r_ >= 0.8 && r_ <= 1.2 && sp.pool[i].life > 0)) redOk = false
+            }
+            du.head = 0
+            AA143.emit(du, 0, 0, 0, 0, 0, 1, AA143.STEEL_DUST.deck)
+            const coldSlot = [du.cols.array[0], du.cols.array[1], du.cols.array[2]]
+            du.head = 0
+            AA143.dust(du, 0, 0, 0, 0, 0, 1)
+            const warmAgain = du.cols.array[0] > du.cols.array[2] && coldSlot[2] > coldSlot[0]
+            return base0 && warmBases && silentOk && redOk && warmAgain
+        })())
 }
 
 if (MUT) {

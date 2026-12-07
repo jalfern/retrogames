@@ -49,8 +49,10 @@ const mx = (a) => (a.length ? Math.max(...a) : NaN)
 
 // 1 — attract: clean boot, channel asleep, and the demo's OWN rails pay live.
 const attract = []
+const atHue = []   // #slice 143 live spark-hue probes — taken WHILE grinding (pools decay in ~0.6 s)
+const sparkProbe = () => page.evaluate(() => window.__grindTest.sparkProbe().sparks)
 const aT0 = Date.now()
-while (Date.now() - aT0 < 26000) { const s = await state(); if (s) attract.push(s); await page.waitForTimeout(25) }
+while (Date.now() - aT0 < 26000) { const s = await state(); if (s) { attract.push(s); if (s.grinding && atHue.length < 12) { const p = await sparkProbe(); if (p.n > 0) atHue.push(p) } } await page.waitForTimeout(25) }
 r.check('boots clean into attract — live samples, channel asleep while the demo skates, no page errors',
     attract.length >= 8 && errors.length === 0 && Math.max(...attract.map((s) => s.crouch || 0)) <= 0.05,
     `${attract.length} attract samples, crouch max ${Math.max(...attract.map((s) => s.crouch || 0)).toFixed(2)}; errors: ${errors.slice(0, 2).join(' | ') || 'none'}`)
@@ -70,6 +72,7 @@ await page.keyboard.press('Space')
 await page.waitForTimeout(700)
 const wrapPi = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI
 const drive = []
+const drHue = []   // #slice 143 — live hue probes on driven rails too
 const poll = async () => { const s = await state(); if (s) drive.push({ ...s, wall: Date.now() }); return s }
 let heldDown = false, heldPush = false, heldSteer = null
 const setDown = async (v) => { if (v !== heldDown) { if (v) await page.keyboard.down('ArrowDown'); else await page.keyboard.up('ArrowDown'); heldDown = v } }
@@ -123,7 +126,7 @@ for (const dir of [1, -1]) {
         while (Date.now() < tEnd && Date.now() - tPlay < 70000) {
             const s = await poll()
             if (!s || s.screen !== 'play') break
-            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; continue }
+            if (s.grinding) { latches++; if (stompThis) { stompL++; await setDown(true) } else bareL++; if (drHue.length < 12) { const p = await sparkProbe(); if (p.n > 0) drHue.push(p) } continue }
             if (s.air) { if (stompThis && Date.now() - ollieT > 220) await setDown(true); await setPush(false); continue }
             await setDown(false); await setSteer(null)
             if (!armed) {
@@ -186,6 +189,23 @@ const steelOff = [...attract, ...drive].filter((s) => !s.grinding && (s.grindSte
 r.check('the steel rides the wire — every grinding sample named a real steel (coping|rail|deck) and every off-rail sample named nothing (grindSteel is steelOf over the bitten rail: identity, and an empty lie is impossible)',
     steelBad === 0 && steelOff === 0 && atSteel.length + drSteel.length >= 1,
     `attract steels [${[...new Set(atSteel.map((s) => s.grindSteel))].sort().join(',')}] over ${atSteel.length} samples, drive steels [${[...new Set(drSteel.map((s) => s.grindSteel))].sort().join(',')}] over ${drSteel.length}, bad ${steelBad}, off-rail noise ${steelOff}`)
+
+// 4b — the hue on the real render (#slice 143): while the page grinds, live
+// spark particles must carry the steel's color. The probe reads the mean of the
+// spark pool's vertex-color attribute (linear working space). Every rail the
+// attract and the roam driver ride is standard pipe, so the honest live claim
+// is the amber: decoded sRGB 0xffc850 → linear (1.000, 0.578, 0.080). White
+// (coping's white-hot sits g/r≈0.95) and cold-blue (deck inverts b>r) are
+// numerically excluded by the bands; coping/deck live hues wait on a
+// coping-latching driver (the play-mode latch-hunt gap, reported honest).
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
+const AMBER = [lin(0xff), lin(0xc8), lin(0x50)]
+const hueAll = [...atHue, ...drHue]
+const hueMean = hueAll.length ? hueAll.reduce((acc, p) => [acc[0] + p.r / hueAll.length, acc[1] + p.g / hueAll.length, acc[2] + p.b / hueAll.length], [0, 0, 0]) : null
+const hueOk = hueMean !== null && Math.abs(hueMean[0] - AMBER[0]) <= 0.10 && Math.abs(hueMean[1] - AMBER[1]) <= 0.10 && Math.abs(hueMean[2] - AMBER[2]) <= 0.10
+r.check('the sparks wear the steel — live spark-pool mean during grinds sits at the shipped amber decoded to linear (' + AMBER.map((v) => v.toFixed(3)).join(', ') + ') ±0.10/channel across ' + hueAll.length + ' grinding probes: the vertex-color channel renders on the real page, white-hot (g/r≈0.95) and cold grit (b>r) are numerically excluded; per-steel coping/deck live hues await the play-mode latch-hunt (grindcheck L1-L3 pin the table and the paint)',
+    hueAll.length >= 1 && hueOk,
+    `mean ${hueMean ? hueMean.map((v) => v.toFixed(3)).join(',') : 'none'} vs amber ${AMBER.map((v) => v.toFixed(3)).join(',')}, n=${hueAll.length} (attract ${atHue.length}, drive ${drHue.length})`)
 
 // 5 — clean session end to end.
 r.check('zero page errors across boot / attract / start / rail drive / release',

@@ -8459,8 +8459,70 @@ closes at the global toll: coping fresh slows under a stomp), `steelmute`
 **Honest gaps left.** The steel is three tables' worth, not geometry-derived
 (a rail could be flagged wrong and the harness only proves the flag set it
 prices by); coping and deck share the same compress window (rough steel could
-ask for a tighter one — taste-adjacent, unpriced); the dust and the extra fan
+ask for a tighter one — taste-adjacent, unpriced); ~~the dust and the extra fan
 are the whole visual difference — no steel-specific spark COLOR yet (the pool
-emits one hue); and the roof's coping is polish-fast by the same constant as
+emits one hue)~~ — **closed by slice 143** (per-steel spark hues, cold grit,
+white-hot coping); and the roof's coping is polish-fast by the same constant as
 the deckedge though one is 2.5 m up and the other is the drop-in — a high-lip
 risk premium (bail height priced into the toll) remains unopened.
+
+## The steel dyes its sparks — white-hot coping, amber pipe, cold grit (#3941 slice 143)
+
+Slice 142 let the steel name itself in toll, ring, fan and dust — but every spark
+still glowed the same amber: one pool, one material color, as if the friction were
+one metal everywhere. The originals say otherwise. A polished, waxed coping flares
+WHITE-HOT (the same lip the +260 Hz ring already calls hot); the standard pipe
+throws the signature arcade AMBER; and concrete doesn't ring metal at all — it
+kicks pale, cold GRIT.
+
+Presentation by construction — sim.js never hears about color (no RUN_V move, no
+new wire key; `grindSteel` already names the rail).
+
+1. **The table** (`art.js`) — `STEEL_SPARK = { coping: 0xfff2d2, rail: 0xffc850,
+   deck: 0xaec0e0 }`, keyed by the kind `steelOf` names, plus
+   `steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail` (an unknown byte lies →
+   amber, mirroring the cabinet's steelV cache). `STEEL_DUST = { deck: 0xa8b4c4 }`
+   for the ledge's grit. The spark POOL IS BUILT from `STEEL_SPARK.rail` and the
+   amber hex appears exactly once in the module — the plaza default and the
+   standard-rail hue are ONE literal, so pipe sparks are byte-identical to every
+   frame since slice 3.
+2. **The channel** — every particle pool got a `color` BufferAttribute (material
+   white, `vertexColors: true`, particles pre-filled at the pool base). Colors
+   ride linear working space: `new THREE.Color(hex)` decodes sRGB exactly like
+   the material color did before, so the amber lands byte-exact on the GPU too.
+3. **The paint** — `emit(p, ..., power, color?)`: a named color paints the three
+   particles born into that call; a silent caller keeps the pool base. Per-particle
+   flare `j ∈ [0.8, 1.2]` makes sprays sparkle around the hue while the mean holds
+   it. `dust()` repaints its slots to the pool base — the pool is shared with the
+   deck's cold grit, so a landing puff never inherits stale grit color.
+4. **The sites** (`index.jsx`) — the grind block derives `steelK` (slice 142's
+   read = commit), hoists `sparkT = steelSpark(steelK)` once, threads it through
+   both speed sprays and the coping fan, and lays `STEEL_DUST.deck` grit on the
+   ledge. The cabinet holds not one raw steel hex; the hue lives in exactly one
+   table.
+5. **The law in color space** — rail byte-exact; coping = the same family one
+   step whiter (g/r 0.949 > rail 0.784 and b/r 0.824 > rail 0.314 —
+   incandescence climbs toward white, whiter reads hotter); deck INVERTS the
+   warm order (b > r — cold steel-blue: stone scratches, it does not glow);
+   blueness strict rail < coping < deck; grit cold (b>r) while landing dust
+   stays warm (b<r).
+
+Harness: `npm run grindcheck` (+3 slice-143 laws — source & site incl. the
+vertex-color channel and the one-literal amber; hues measured in integer color
+space incl. the fallback; a live-FUNCTION witness on the real THREE module —
+silent emit stays at base, `0xff0000` drives exactly the slots its particles
+were born into (paint follows birth), and dust repaints cold slots warm in a
+shared pool) and six mutants (`sparkflat`, `sparkinvert`, `sparkblind`,
+`sparkhush`, `sparkgrit`, `sparkbyte`). `grindstomp` grew the live hue leg:
+a DEV `sparkProbe` averages the live spark pool while grinding and the mean
+must sit at amber-decoded-linear (1.000, 0.578, 0.080) ±0.10 — on the run it
+read (1.013, 0.585, 0.081), white-hot and cold grit numerically excluded.
+
+**Honest gaps left.** The live hue leg proves PIPE amber end to end; coping's
+white-hot and deck's cold grit are pinned by table + function + site laws, but
+the roam driver still never latches coping or the ledge — the per-steel live
+witness waits on the play-mode latch-hunt. The spark pools stay one shared
+pool per kind (coping sparks mix with pipe sparks between grinds by design —
+only the mean during a grind is claimed). Spark BRIGHTNESS doesn't scale with
+the toll (a deck grind glows the same as coping's — the flare band is one
+constant) — brightness-by-steel stays unopened, taste-adjacent.
