@@ -404,19 +404,30 @@ try {
     }))
     const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
     let visible = 0, inside = 0, clear = 0, linked = 0
+    const boxes = []
     for (const el of document.querySelectorAll('.lbl')) {
       if (+getComputedStyle(el).opacity < 0.5) continue
       visible++
       const r = el.getBoundingClientRect()
+      boxes.push(r)
       if (r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1) inside++
       if (!hit(r, hint) && !hit(r, hud)) clear++
       // the dot sits at (left+2.5, top+6) of the label box; the line ends there
       if (lines.some(l => l.op > 0.05 && Math.abs(l.x2 - (r.left + 2.5)) < 4 && Math.abs(l.y2 - (r.top + 6)) < 4)) linked++
     }
-    return { visible, inside, clear, linked, lineCount: lines.filter(l => l.op > 0.05).length, hint: [hint.top, hint.bottom] }
+    // mutual overlap (#5267): the mid-screen cluster used to smear into one
+    // block of text; every pair of visible label boxes must now be disjoint
+    // (1 px tolerance for subpixel rounding)
+    let overlaps = 0
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps++
+    }
+    return { visible, inside, clear, linked, overlaps, lineCount: lines.filter(l => l.op > 0.05).length, hint: [hint.top, hint.bottom] }
   })
   ok('phone: explode labels all on-screen at 390x844', leads.visible >= 10 && leads.inside === leads.visible, JSON.stringify(leads))
   ok('phone: explode labels clear of hint/HUD', leads.clear === leads.visible, JSON.stringify(leads))
+  ok('phone: explode labels never overlap each other', leads.overlaps === 0, JSON.stringify(leads))
   ok('phone: every explode label has a leader line to its part',
     leads.linked === leads.visible && leads.lineCount >= leads.visible, JSON.stringify(leads))
   ok('phone: zero page errors', perr.length === 0, perr.join(' | '))
