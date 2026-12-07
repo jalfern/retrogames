@@ -24,7 +24,7 @@ import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } fro
 import { faceFor, walkFrame, drawAvatar, drawCompanion } from './avatar.js'
 import { PARTY, pushWake, resetWake, memberState } from './company.js'
 import { WARP_LEN, warpFlash, warpRing, warpMotes, warpSwapAt } from './warp.js'
-import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock } from './tiles.js'
+import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle } from './tiles.js'
 import { townScore, stepVoice } from './towns.js'
 import { plotVillage, villageBlockMap, villageTriples, doorFace, townToast, nearestGateIndex, lampLit, roofShade } from './village.js'
 import { plotWalls, wallBlockMap, wallTriples, openTriples } from './walls.js'
@@ -562,6 +562,39 @@ const BritanniaGame = () => {
                 if (ts > 0 && cobbleBlock(tx, ty, bx, by)) s = Math.max(0, s - 1)
                 ctx.fillStyle = s === 2 ? hi : s === 0 ? lo : mid
                 ctx.fillRect(sx + bx * bs, sy + by * bs, bs, bs)
+            }
+            // #5242 stone grain: rock and hill carry seeded cracks + chips in
+            // their own palette tones and a relief wedge on the downhill half
+            // of the noise slope — the slabs get a material, not flat concrete
+            if (v === 3 || v === 4) {
+                const g = stoneGrain(tx, ty, v)
+                // mineral mottle first: the slab's body, continuous across tiles
+                const m = stoneMottle(tx, ty)
+                for (let k = 0; k < 4; k++) {
+                    if (!m[k]) continue
+                    ctx.globalAlpha = Math.abs(m[k])
+                    ctx.fillStyle = m[k] > 0 ? '#f4f6f2' : '#0a0c10'
+                    ctx.fillRect(sx + (k % 2) * (TILE / 2), sy + Math.floor(k / 2) * (TILE / 2), TILE / 2, TILE / 2)
+                }
+                ctx.globalAlpha = 1
+                if (g.wedge) {
+                    ctx.globalAlpha = g.wedge.a
+                    ctx.fillStyle = g.wedge.c
+                    ctx.fillRect(sx + g.wedge.x, sy + g.wedge.y, g.wedge.w, g.wedge.h)
+                    ctx.globalAlpha = 1
+                }
+                ctx.strokeStyle = g.crackC
+                ctx.lineWidth = 1
+                for (const line of g.cracks) {
+                    ctx.beginPath()
+                    ctx.moveTo(sx + line[0][0], sy + line[0][1])
+                    for (let k = 1; k < line.length; k++) ctx.lineTo(sx + line[k][0], sy + line[k][1])
+                    ctx.stroke()
+                }
+                g.chips.forEach(([cx, cy], i) => {
+                    ctx.fillStyle = i % 2 ? g.chipC : g.speckC
+                    ctx.fillRect(sx + cx, sy + cy, 1, 1)
+                })
             }
             if (wallBlock.has(tx + ',' + ty)) { drawWall(sx, sy, tx, ty); return }
             if (villageBlock.has(tx + ',' + ty)) drawCottage(sx, sy, tx, ty, t)
