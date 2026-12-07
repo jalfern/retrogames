@@ -8073,3 +8073,63 @@ truth. The juice keys on speed only — grind length/duration does not further
 brighten the spray (a held slow grind stays subdued by design, which reads as
 honest). The rail's speed contribution to the SPOT sentence (#5233's feel gate) is
 unrelated physics and untouched here.
+
+## The ride looks its speed — the cruise lens and dolly read velocity (#3941 slice 138)
+
+**The law.** Slice 137 made the RAIL sing with speed (sparks + clang scale at the
+bite), but a flat bombing run looked exactly like a crawl: the camera was a fixed
+pose no matter how fast the board rolled. THPS/SSX never let that happen — the
+instant you get speed the whole frame opens up. This slice closes that gap, and it
+does so with **zero physics**: a grind, a carve or a straight run grants no free m/s
+here (the manual rung, slice 135, stays the only exit kick), so the board's live
+speed is pure committed state the cabinet may reflect. `rideJuice(speed)` maps speed
+→ 0..1, saturating at `RIDE_FAST` = 8.5 m/s (below `MAXV` 11.5, so the whole
+playable span varies rather than pinning at the ceiling). Honest gauge, not a gift.
+
+**The wire.** TWO tells, one gauge, both off the CRUISE cams (chase + attract): the
+dolly in `camPose` backs off (`back += RIDE_BACK·rj`, 1.6 m at full juice) and the
+look leads out (`lead += RIDE_LEAD·rj`, 0.8 m) so the skater keeps their size while
+the plaza streams past; and the lens at the render widens (`fov += FOV_RIDE·rj`,
+9° at full juice). The close trick cam (`action`) and the review cam (`replay`) keep
+their fixed framing — this tell sells the *run*, not the grab. Zero new persistent
+state: RUN_V stays 11, replays resume byte-identical, and sim.js never mentions any
+of it.
+
+**The player sees it.** Bomb the boulevard and the horizon recedes as the lens
+breathes open (≈ +9° across the span); a manual-speed tickle stays framed tight. The
+board's committed speed is the only input — read = commit.
+
+**Harness.** `grindcamcheck` +6 laws (slice-138 block): the gauge is honest
+(clamp/monotonic/saturates-below-MAXV/exports); the gauge is pure (rideJuice is a
+one-line clamp off its argument, camrig reads no sim state, no `s.speed =`); the
+cruise dolly drives (chase back rises strictly across 0..RIDE_FAST and saturates,
+look leads out); the mode gate (action/replay framing identical crawling vs
+bombing); the lens wires to the same gauge (index.jsx adds FOV_RIDE·rideJuice of
+live speed, chase-only, imports rather than recomputes); honest by construction
+(sim.js mentions none of it, RUN_V 11). Four new mutants — `ridejuiceflat`,
+`ridebackflat`, `rideleadflat`, `ridebackaction` — each caught exactly one law red.
+
+**The rail-push re-ground (#4343 L4).** The cruise back-off lifts the BOMBING cam
+over the rail lip, so clean-ground rail pinches no longer happen at speed: two
+existing non-vacuity witnesses lost their bite and `railpush` briefly survived. Both
+re-keyed honestly to the CRAWL cruise (rideJuice ≈ 0 → the cam hugs the line where
+the push-out lives): the witness-line rail-block law now bites over a crawl-cruise
+probe (`railBlockCrawl`, through its own fresh rig), the ride sweep drives each rail
+at a bomb AND a crawl, and a new law holds the crawl cruise CAM_RAIL_R off every
+rail (railpush dies there, `deckedge @t95` 0.25 m). Nothing loosened — the L4 rail
+walk is proven at the cruise speed where it actually matters. `grindcamcheck` 16/16
+mutants caught.
+
+**Browser.** `grindcamlens` (advisory, `DEV_PORT=5173 node scripts/grindcamlens.mjs`)
+drives the real render: across a seeded run the chase lens widens with committed
+speed (median 76.8° crawling → 81.0° bombing, positive slope ≈ 0.9 °/(m/s)), stays
+inside its derived ceiling, action/replay carry no speed term, and the session is
+clean of page errors.
+
+**Honest gaps left.** The dolly, lead and lens are one monotonic gesture keyed on
+speed (parametric, like the rung/rail voices); a distinct look per rail, a spark
+colour shift toward white at the top end, or a subtle roll/motion-blur at the frame
+edges would be taste, not truth. The tell keys on speed only — grind/manual duration
+does not further open the frame. `grindcamlens` proves the relationship live but not
+the exact per-frame value (pinch + camCut overlay the speed term, so it reads a
+trend across the ride); grindcamcheck pins the exact value in the source and math.
