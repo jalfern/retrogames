@@ -35,7 +35,7 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants thirty-six load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants forty-two load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
@@ -239,7 +239,11 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // let the demo play its opening act: the AI drops into the cavern at tick
     // 1 (#4936) and the clock burns a tick per second of world time.
     const a = await page3.evaluate(() => { for (let i = 0; i < 150; i++) window.__game.step({}); return window.__game.state() })
-    const premise = up3 && a.tick >= 140 && a.y > 530 && a.timeLeft <= 1198
+    // #5213 amendment: the cave floor answers Space now, so the demo's Harry
+    // may be mid-hop on a tunnel screen. Underground reads below the cave
+    // ceiling (y > 470), not floor-locked — the surface he must NOT be on
+    // stands at exactly 450. The premise (cave layer, clock burning) is unchanged.
+    const premise = up3 && a.tick >= 140 && a.y > 470 && a.timeLeft <= 1198
     await page3.keyboard.press('Enter')
     await sleep(50)
     const s = await page3.evaluate(() => window.__game.state())
@@ -2019,6 +2023,197 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     }
 }
 
+// #5213 — CAVE TUNNELS (connected cave network, slice 2). The original's cave
+// map was a screen-by-screen walk; our underground edges hopped ±3 (#4930's
+// shortcut). Now edges between two wall-free rooms carry the walk: one screen,
+// the NEXT cave, signed TUNNEL W/E at the floor. Edges touching a pit room keep
+// the 3-screen hop — it is what carries riders over the walls, so the #4930
+// landing chain (12→9, screen 0 included) survives. Audit the flags from the
+// LFSR independently, drive both directions, and pin the hop where it stands.
+{
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest, S = () => g.state()
+        const out = []
+        const ok = (name, pass, detail) => out.push({ name, pass: !!pass, detail })
+
+        // An independent re-derivation: same LFSR as the route check above,
+        // copied, not imported — the audit must not share code with the law.
+        const lfsr = (b) => ((b << 1) & 0xFF) | (((b >> 3) & 1) ^ ((b >> 4) & 1) ^ ((b >> 5) & 1) ^ ((b >> 7) & 1))
+        const byteAt = (n) => { let b = 0xC4; for (let i = 0; i < ((n % 255) + 255) % 255; i++) b = lfsr(b); return b }
+        const open = (n) => ((byteAt(n) >> 3) & 7) >= 2
+
+        // A — wire audit, load twice: flags match the adjacency law on every
+        // screen, and the same screen carries the same mouths twice. The clock
+        // moves between loads (a mouth keyed to time is a mutant).
+        const bad = [], detBad = []
+        let mouths = 0, pickW = null, first = [], second = []
+        for (let pass = 0; pass < 2; pass++) {
+            for (let n = 0; n < 255; n++) {
+                g.step({})
+                T.warpScreen(n)
+                const s = S()
+                const key = `${!!s.tunnelW},${!!s.tunnelE}`
+                ;(pass === 0 ? first : second)[n] = key
+                if (pass > 0) continue
+                const wantW = open(n) && open(n - 1), wantE = open(n) && open(n + 1)
+                if (!!s.tunnelW !== wantW) bad.push(`#${n} W=${!!s.tunnelW} want ${wantW}`)
+                if (!!s.tunnelE !== wantE) bad.push(`#${n} E=${!!s.tunnelE} want ${wantE}`)
+                if (wantW) mouths++
+                // a west-walk stage: open here and west, and the scorpion's
+                // patrol anchor sits east of 440 so the human path (100px to
+                // the mouth) can never meet it
+                if (!pickW && wantW && s.room !== 'croc_pit' &&
+                    (s.scorpSpawnXs || []).every((sp) => sp >= 440)) pickW = n
+            }
+        }
+        for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
+        ok('#5213 every edge carries a tunnel iff both rooms are wall-free, and the walk has road (255-screen audit)',
+            bad.length === 0 && mouths > 0, `${bad.slice(0, 6).join(' ')} count=${mouths}`)
+        ok('#5213 the same screen carries the same mouths, twice (no dice, no clock)',
+            detBad.length === 0, detBad.slice(0, 4).join(' '))
+
+        // B — the cave answers Space: the tunnels put Harry on a floor with a
+        // patroller on it, so the hop must open underground too. Stand on the
+        // cave floor and press: y lifts clear of the scorpion line (540).
+        T.warpScreen(3); T.warpTo(200, 550) // scorpion here patrols from 560 east — clear water
+        g.step({ a: true })
+        let hopped = false
+        for (let t = 0; t < 12 && !hopped; t++) { hopped = S().y < 540; if (!hopped) g.step({ a: true }) }
+        ok('#5213 the cave floor answers Space: a hop lifts Harry clear of the scorpion line',
+            hopped, `y=${S().y}`)
+
+        // C — driven west. Fall context: stand on screen 12's cave floor (its
+        // ladder foot x=400, west of its wall) and walk off the west edge:
+        // screen 12 is a pit room, its edge must still HOP — land on 9, the
+        // #4930 landing chain proven by driving, not just derived. Plain walk:
+        // no hop near a hop-edge, the step law is read at the crossing tick.
+        const walkWest = (from) => {
+            for (let t = 0; t < 600; t++) {
+                const s = S()
+                if (s.screen !== from) return s
+                if (s.pstate === 'dead') return s
+                g.step({ left: true, a: true }) // bunny-hop: the airborne ticks pass the scorpion
+            }
+            return S()
+        }
+        const walkEast = (from) => {
+            for (let t = 0; t < 600; t++) {
+                const s = S()
+                if (s.screen !== from) return s
+                if (s.pstate === 'dead') return s
+                g.step({ right: true, a: true })
+            }
+            return S()
+        }
+        const walkWestPlain = (from) => {
+            for (let t = 0; t < 600; t++) {
+                const s = S()
+                if (s.screen !== from) return s
+                if (s.pstate === 'dead') return s
+                g.step({ left: true }) // plain walk: grounded at the edge, the hop is read there
+            }
+            return S()
+        }
+        const walkEastPlain = (from) => {
+            for (let t = 0; t < 600; t++) {
+                const s = S()
+                if (s.screen !== from) return s
+                if (s.pstate === 'dead') return s
+                g.step({ right: true })
+            }
+            return S()
+        }
+        const hops = []
+        T.warpScreen(12); T.warpTo(400, 550)
+        const at9 = walkWestPlain(12)
+        hops.push(at9)
+        ok('#5213 a pit room still rides the hop: screen 12\'s west edge lands on 9, lives kept (#4930 route by driving)',
+            at9.screen === 9 && at9.lives === 3 && at9.pstate !== 'dead',
+            JSON.stringify({ screen: at9.screen, lives: at9.lives }))
+
+        // From 9, the tunnels: three consecutive one-screen crossings, each
+        // arriving at the far edge of the next cave (opposite edge — the walk
+        // is screen by screen, never a skip).
+        const seq = []
+        let cur = at9
+        for (let k = 0; k < 3; k++) {
+            cur = walkWest(cur.screen)
+            seq.push({ n: cur.screen, x: cur.x, alive: cur.lives === 3 })
+        }
+        ok('#5213 the tunnels walk the cave one screen at a time: 9→8→7→6, each arrival at the far edge',
+            seq.every((q, i) => q.n === 8 - i && q.alive), JSON.stringify(seq))
+
+        // East round-trip: back through the same mouths, arriving on the west
+        // edge — the network is two-way, the original's.
+        const back = []
+        for (let k = 0; k < 4; k++) {
+            cur = walkEast(cur.screen)
+            back.push({ n: cur.screen, x: cur.x, alive: cur.lives === 3 })
+        }
+        ok('#5213 the mouths carry east too: 6→7→8→9→10, arriving on the west edge (two-way)',
+            back.every((q, i) => q.n === 7 + i && q.alive), JSON.stringify(back))
+        ok('#5213 the arrival lands at the far edge of the cave walked into',
+            back.every((q) => q.x === 10) && hops[0] && seq.every((q) => q.x === 790),
+            JSON.stringify({ eastArrivals: back.map((q) => q.x), westArrival: seq.map((q) => q.x) }))
+
+        // The hop east too: screen 1 is a pit room (no scorpion to disturb the
+        // plain walk), its east edge faces open rooms — still hops three,
+        // landing on 4. Pit edges hop in both directions, whatever faces them.
+        T.warpScreen(1); T.warpTo(500, 550) // east of screen 1's wall, on the cave floor
+        const at4 = walkEastPlain(1)
+        ok('#5213 a pit room still hops east too: screen 1\'s east edge lands on 4',
+            at4.screen === 4 && at4.lives === 3, JSON.stringify({ screen: at4.screen, lives: at4.lives }))
+
+        window.__tunnelStage = pickW !== null && at9.screen === 9 ? pickW : null
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // Source side: the clauses that ARE the law.
+    const srcT = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5213 the crossing law asks the adjacency, hop kept on both branches; wire exposes the mouths',
+        srcT.includes('step = tunnelAt(currentScreen).east ? 1 : 3') &&
+        srcT.includes('step = tunnelAt(currentScreen).west ? 1 : 3') &&
+        srcT.includes('sceneOpen(i) && sceneOpen(i - 1)') &&
+        srcT.includes('tunnelW: tunnelAt(currentScreen).west'))
+    r.check('#5213 the mouths are drawn and named: dark arch with lintel, lip and TUNNEL signs',
+        srcT.includes("ctx.fillText('TUNNEL W'") && srcT.includes("ctx.fillText('TUNNEL E'"))
+}
+
+{ // #5213 — the human path: real ArrowLeft walks a tunnel (the driven legs ran
+    // the contract; this proves the component's loop and keyboard agree). Reload
+    // first: the suite's contract ticks have burned the run out (#5198 lesson).
+    const stage = await page.evaluate(() => window.__tunnelStage)
+    const place = () => page.evaluate((n) => {
+        const g = window.__game, T = window.__pitfallTest
+        g.reset(3)
+        T.warpScreen(n)
+        const s0 = g.state()
+        const x0 = s0.tunnelW ? 100 : s0.tunnelE ? 700 : null
+        if (x0 != null) T.warpTo(x0, 550)
+        return { n, x0, s: g.state() }
+    }, stage)
+    if (stage !== null && stage !== undefined) {
+        await page.bringToFront()
+        await page.goto('http://localhost:' + (process.env.DEV_PORT || 5173) + '/retrogames/pitfall?lite=1',
+            { waitUntil: 'domcontentloaded' })
+        await sleep(2500)
+        const w = await place() // reset + placement
+        const key = w.s.tunnelW ? 'ArrowLeft' : 'ArrowRight'
+        await page.keyboard.down(key)
+        await sleep(900) // 100px at walk pace, in real time
+        await page.keyboard.up(key)
+        const s = await S()
+        const want = w.s.tunnelW ? w.n - 1 : w.n + 1
+        r.check('#5213 a real key walks a tunnel exactly one screen (human path)',
+            w.x0 != null && s.screen === want && s.lives === 3 && s.y === 550,
+            JSON.stringify({ n: w.n, x0: w.x0, screen: s.screen, y: s.y, lives: s.lives }))
+    } else {
+        r.check('#5213 a real key walks a tunnel exactly one screen (human path)',
+            false, 'no stage stashed')
+    }
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -2187,6 +2382,30 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'const h = Math.imul(i + 1, 2654435761) >>> 0',
             'const h = Math.imul(i + 1 + gameTime, 2654435761) >>> 0'],
+        ['#5213 the wire forgets the mouths: gates audit an audit-blind network',
+            GAME_FILE,
+            'tunnelW: tunnelAt(currentScreen).west,\n            tunnelE: tunnelAt(currentScreen).east,',
+            'tunnelW: false,\n            tunnelE: false,'],
+        ['#5213 the cave floor closes its hop: the walk dies at the scorpion',
+            GAME_FILE,
+            'player.onGround && player.y >= UNDERGROUND_Y || // opens its own hop',
+            'false || // opens its own hop'],
+        ['#5213 the east branch always hops: the walk stops at the edge',
+            GAME_FILE,
+            'step = tunnelAt(currentScreen).east ? 1 : 3',
+            'step = 3'],
+        ['#5213 the west branch always hops: the cave walk dies going home',
+            GAME_FILE,
+            'step = tunnelAt(currentScreen).west ? 1 : 3',
+            'step = 3'],
+        ['#5213 the hop shortens to two: the landing chain breaks on 10',
+            GAME_FILE,
+            'step = tunnelAt(currentScreen).west ? 1 : 3',
+            'step = tunnelAt(currentScreen).west ? 1 : 2'],
+        ['#5213 the mouth loses its name: a dark gap with no reading',
+            GAME_FILE,
+            "ctx.fillText('TUNNEL W',",
+            "ctx.fillText('TUNNEL',"],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

@@ -222,6 +222,34 @@ and signed `WAY UP`: the quick-climb's exit vocabulary, a canopy shorter.
 The jungle is now a real network: down at any pit, ±3 along the shortcut,
 **up at almost every screen**.
 
+## Cave tunnels (#5213)
+
+The original's cave map was a screen-by-screen walk: an edge step reached the
+NEXT cave. Ours hopped every underground edge ±3 (#4930's shortcut) — so the
+network was vertical-only: a shaft rose to its own screen, never a neighbour's.
+Now edges where BOTH neighbours are wall-free (sceneBits ≥ 2) stand open: a
+**tunnel** — a dark arched mouth with a stone lintel and lip at the cave floor,
+signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
+
+- **One screen, the original's walk**: an open edge crosses to the adjacent
+  screen and arrives at its FAR edge (walk west, appear at the east bank of the
+  next cave). The network is two-way: walk back through the same mouth.
+- **Edges facing a pit room keep the hop**: pit rooms carry the walls, and the
+  3-screen hop is what carries riders over them. Screen 12's west edge still
+  lands on 9 (the #4930 landing chain survives by driving, not just derivation);
+  screen 1's east edge lands on 4. Pit rooms are connected by their ladders and
+  the hop — never tunnelled.
+- **The cave floor answers Space**: tunnels put Harry on the patroller's floor,
+  so the jump opens underground too. The hop's arc lifts clear of the scorpion
+  kill line (y ≥ 540) — the crossing is timed, not lucky. The cave ceiling
+  stays above the arc; a hop never leaves the cave layer.
+- **Determinism**: a tunnel exists iff both neighbours' sceneBits ≥ 2 — a pure
+  read of the fixed LFSR. Same circuit, same mouths, every lap: no hash, no
+  dice. `state().tunnelW/tunnelE` carry the wire truth for audit.
+- **Fuse and trip law unchanged**: a tunnel crossing pays the destination
+  screen like any border (#4995 first-visit-only), so the walk harvests the
+  screens the hop once skipped — the toll for going slow.
+
 ## Driving it
 
 - Keyboard: Arrows run/climb, Space jumps / releases a vine. `?` pauses.
@@ -333,10 +361,16 @@ hole-mouth hop retired, and the reel wired to the arc.
   fuse burns at the multiplier; a rising sweep rings on every pace step. Trip
   derives from screensPaid, so border ping-pong can't farm the ramp (#4995
   family). Screen fixes stay untouched — the ramp scales clocks, never layouts.
-- The cave network is connected vertically but not horizontally yet: #5198 put
+- ~~The cave network is connected vertically but not horizontally yet: #5198 put
   a hashed shaft in every scorpion room (up at almost every screen), but the
   original's cave map is a screen-by-screen walk — ours is still the ±3
-  shortcut, and a shaft reaches its own screen, never a neighbour's.
+  shortcut, and a shaft reaches its own screen, never a neighbour's.~~ CLOSED
+  by #5213: cave tunnels — edges between two wall-free rooms carry a
+  one-screen walk signed TUNNEL W/E, and the cave floor answers Space so the
+  crossing times the scorpion. Pit-facing edges keep the 3-screen hop over
+  their walls. Still short of the original: its cave passages carried treasure
+  rows and its own hazards beyond the scorpion; ours stay single-file and
+  treasure-free (the treasure lives on the surface).
 - ~~Vine swing is our pendulum with a generous grab box; the original's grab is
   tighter. The late-release law is modelled (#4985): let go past the bottom of
   the arc and Harry slips — a ballistic spin, then a half-second stun on landing.~~
