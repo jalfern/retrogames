@@ -422,7 +422,7 @@ export default function MarioKart() {
             // the band covers the top-table rows too: the world under them
             // paints gold dash panels, so the BEST row would lose its gold
             // against a live track
-            ctx.fillStyle = 'rgba(0,0,0,0.45)'
+            ctx.fillStyle = 'rgba(0,0,0,0.62)'
             ctx.fillRect(0, 30, W, 126)
             ctx.textAlign = 'center'
             ctx.fillStyle = '#e02020'
@@ -430,6 +430,8 @@ export default function MarioKart() {
             ctx.fillText('SUPER', W / 2 + 2, 56 + 2)
             ctx.fillStyle = '#f8f8f8'
             ctx.fillText('SUPER', W / 2, 56)
+            ctx.fillStyle = '#141428'
+            ctx.fillText('KART', W / 2 + 1, 84 + 2)
             ctx.fillStyle = '#f8d800'
             ctx.fillText('KART', W / 2, 84)
             // one message at a time, cycling (ART.md rule 6)
@@ -437,12 +439,16 @@ export default function MarioKart() {
             if (st.ghost) msgs.push('GHOST ON - the certified line')
             msgs.push('autopilot demo (its own proven win)')
             ctx.font = 'bold 11px monospace'
+            ctx.fillStyle = '#141428'
+            ctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2 + 1, 104 + 2)
             ctx.fillStyle = '#a8c8f8'
             ctx.fillText(msgs[Math.floor(g.tick / 120) % msgs.length], W / 2, 104)
             // the cabinet's memory: a top-3 table, best in gold
             if (st.top.length) {
                 ctx.font = 'bold 8px monospace'
                 for (let i = 0; i < st.top.length; i++) {
+                    ctx.fillStyle = '#141428'
+                    ctx.fillText(i === 0 ? `BEST  ${fmtTime(st.top[i])}` : ` #${i + 1}  ${fmtTime(st.top[i])}`, W / 2 + 1, 115 + i * 8 + 1)
                     ctx.fillStyle = i === 0 ? '#f8d800' : '#88a8d8'
                     ctx.fillText(i === 0 ? `BEST  ${fmtTime(st.top[i])}` : ` #${i + 1}  ${fmtTime(st.top[i])}`, W / 2, 115 + i * 8)
                 }
@@ -450,10 +456,14 @@ export default function MarioKart() {
             // the pill DOM (pinned bottom 24%, watchphonecheck contract) owns
             // the strip below — dock these lines INSIDE the band, above it
             ctx.font = 'bold 8px monospace'
+            ctx.fillStyle = '#141428'
+            ctx.fillText(WATCH_ATTRACT_HINT, W / 2 + 1, 141 + 1)
             ctx.fillStyle = '#88a8d8'
             ctx.fillText(WATCH_ATTRACT_HINT, W / 2, 141)
             if ((g.tick >> 5) % 2) {
                 ctx.font = 'bold 11px monospace'
+                ctx.fillStyle = '#141428'
+                ctx.fillText('PRESS ANY KEY / TAP', W / 2 + 1, 153 + 1)
                 ctx.fillStyle = '#f8f8f8'
                 ctx.fillText('PRESS ANY KEY / TAP', W / 2, 153)
             }
