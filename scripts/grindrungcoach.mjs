@@ -93,7 +93,7 @@ let shout = null
 const d2 = Date.now() + 3_000
 while (Date.now() < d2 && !shout) {
     const c = await callout()
-    if (c === 'MANUAL 720!') shout = c
+    if (c && /^MANUAL 720!/.test(c)) shout = c
     await page.waitForTimeout(40)
 }
 r.check('the chip stands on the climb — a real-key manual steered into the ladder answers RUNG between the rungs (the chip naming 360/540 while the word is up) and retires to the eye the tick the ask dies at the 720 ceiling (#3941 slice 132)',
@@ -101,8 +101,8 @@ r.check('the chip stands on the climb — a real-key manual steered into the lad
     && Math.abs(rungTargetSeen || 0) >= 360 && Math.abs(rungTargetSeen || 0) < 720
     && capClosed && Math.abs(capTarget || 0) >= 720,
     `climb=${rungSeen}/${rungTargetSeen} text="${rungText}" capClosed=${capClosed}@${capTarget}`)
-r.check('the rung lesson retires on the PAID rung — releasing at the ceiling banks Manual720, the callout shouts MANUAL 720!, and the store carries rung as demonstrated (read = commit: the word pays, the beat rests)',
-    done720 && shout === 'MANUAL 720!',
+r.check('the rung lesson retires on the PAID rung — releasing at the ceiling banks Manual720, the callout shouts MANUAL 720! +SPEED (live play, live kick — slice-136\'s tail rides the paid rung in the player\'s own run), and the store carries rung as demonstrated (read = commit: the word pays, the beat rests)',
+    done720 && shout === 'MANUAL 720! +SPEED',
     `done720=${done720} shout=${shout || 'nothing'}`)
 
 // ── 2) earned-quiet — a second, short manual (tap-steer, Manual 180 bank): the

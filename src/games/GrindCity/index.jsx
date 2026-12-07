@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, MANUAL_SPIN_MAX } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, MANUAL_SPIN_MAX, RUNG_FLOW_CAP } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -1236,6 +1236,13 @@ const GrindCityGame = () => {
             else if (e.startsWith('grind:end')) AC.playTone(900, 0.07, 'square', 0.05 * vs)
             else if (e.startsWith('manual:start')) AC.playTone(420, 0.04, 'triangle', 0.06 * vs)
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
+            // #3941 slice 136 — THE RUNG KICKS BACK: the rung's speed pays out loud.
+            // A short rising sweep — the board leaving faster than it arrived — whose
+            // TOP, length and gain all scale with the m/s the sim actually granted
+            // (`rungflow:<k>`, clamp-honest at the site). Bigger rung, bigger whoosh;
+            // the mapping reads RUNG_FLOW_CAP, so whatever magnitude #5233 settles on,
+            // the voice rides it without a re-cut.
+            else if (e.startsWith('rungflow:')) { const k = parseFloat(e.slice(9)) || 0; const kf = Math.max(0, Math.min(1, k / RUNG_FLOW_CAP)); AC.playSweep(300 + 120 * kf, 620 + 560 * kf, 0.13 + 0.09 * kf, 'triangle', (0.06 + 0.05 * kf) * vs) }
             else if (e === 'bigair') { AC.playSweep(500, 1050, 0.22, 'triangle', 0.11 * vs); AC.playTone(1046, 0.16, 'sine', 0.09 * vs, 0.14) }   // amplitude pays (#3941)
             else if (e === 'megair') { [784, 1046, 1318].forEach((f, i) => AC.playTone(f, 0.14, 'square', 0.1 * vs, i * 0.08)); AC.playSweep(600, 1400, 0.3, 'triangle', 0.1 * vs) }
             // special meter (#3941 slice 4): the spend is a rising fanfare over a
@@ -1445,6 +1452,11 @@ const GrindCityGame = () => {
         // keeps its +pts xN say — this is the trick's voice, the bank is the line's.
         let flickCalloutT = 0
         let flickCalloutName = ''
+        // #3941 slice 136 — the rung kick's HUD tell: the gold speed chip (idle
+        // in play — replay is its only author since birth) flashes the m/s the
+        // rung actually granted. Rides the same paid event as the shout suffix.
+        let rungFlashT = 0
+        let rungFlashTxt = ''
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
@@ -2269,6 +2281,31 @@ const GrindCityGame = () => {
                         }
                     }
                 }
+                if (e.startsWith('rungflow:')) {
+                    // #3941 slice 136 — THE RUNG KICKS BACK (the #5251 presentation).
+                    // The word rides the paid event on its own tick: the sim emits
+                    // rungflow immediately after the bank's trick: wire, so this runs
+                    // right after the shout above lit. The payoff suffix UPGRADES the
+                    // rung shout verbatim — never a word of its own (the cabinet
+                    // shouts points names; ` +SPEED` is the rung's tail, and the
+                    // regex admits nothing outside the MANUAL family: rails, airs and
+                    // every other word stay pure points). The chip flash and the
+                    // speed-lines print the m/s the clamp actually GRANTED (honest
+                    // gift — a run already at the ceiling pays nothing and stays
+                    // silent); chip and streak are play-gated so the lobby keeps its
+                    // clean title zone, but the attract shout takes the suffix —
+                    // v11 shows what it pays (#5018).
+                    const k = parseFloat(e.slice(9)) || 0
+                    if (k > 0) {
+                        if (flickCalloutT > 0 && /^MANUAL( \d+)!$/.test(flickCalloutName)) flickCalloutName += ' +SPEED'
+                        if (screenRef.current === 'play') {
+                            rungFlashTxt = `SPEED +${k.toFixed(2)}`
+                            rungFlashT = 1.0
+                            const hx84 = Math.cos(vst.heading), hz84 = Math.sin(vst.heading)
+                            emit(fx.sparks, vst.x - hx84 * 0.35, vst.y + 0.06, vst.z - hz84 * 0.35, -hx84, -hz84, 1.5 + 3 * Math.min(1, k / RUNG_FLOW_CAP))
+                        }
+                    }
+                }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -2709,6 +2746,10 @@ const GrindCityGame = () => {
                 hud.callout.current.style.opacity = 0
                 flickCalloutT = 0
                 roofCalloutT = 0
+                // #3941 slice 136 — the rung-chip flash retires with the screen too,
+                // so a shout seconds from the timeout can't bleed into the recap,
+                // the replay or the next run's opening.
+                rungFlashT = 0
             }
 
             // secret-bowl foreshadowing (#3233 tail): slow, faint shimmer at the
@@ -3008,6 +3049,17 @@ const GrindCityGame = () => {
             if (hud.flash.current) {
                 hud.flash.current.textContent = sim.bankFlashT > 0 ? `+${sim.bankFlashPts}` : ''
                 hud.flash.current.style.opacity = sim.bankFlashT > 0 ? Math.min(1, sim.bankFlashT * 2) : 0
+            }
+            // #3941 slice 136 — the rung kick's HUD tell (#5251): the gold speed
+            // chip, idle in play since replay was its only author, flashes the m/s
+            // the rung GRANTED (the clamp-honest number from rungflow). Play-gated:
+            // replay keeps ownership of the chip on its own screens, and an
+            // expired flash self-clears so nothing bleeds across screens.
+            if (hud.speed.current && screenRef.current === 'play') {
+                if (rungFlashT > 0) {
+                    rungFlashT -= pdt84
+                    hud.speed.current.textContent = rungFlashT > 0 ? rungFlashTxt : ''
+                }
             }
             // manual live tell (#3233 tail): name + honest growing value.
             // manualPts is the exact commit formula, so what ticks up is what pays.
@@ -3873,7 +3925,7 @@ const GrindCityGame = () => {
                         </div>
                         <div ref={hud.near} className="absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap text-[13px] font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:text-xl sm:tracking-[0.2em]" style={{ opacity: 0 }}>NEAR MISS — LETTERS COUNT</div>
                         <div ref={hud.share} className="absolute left-1/2 top-[38%] -translate-x-1/2 whitespace-nowrap text-base font-black italic tracking-[0.2em] text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:text-xl" style={{ opacity: 0 }} />
-                        <div ref={hud.speed} className="absolute right-4 top-4 rounded border border-white/40 bg-black/50 px-3 py-1 text-lg font-black italic tracking-[0.2em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" />
+                        <div ref={hud.speed} data-q="speed-chip" className="absolute right-4 top-4 rounded border border-white/40 bg-black/50 px-3 py-1 text-lg font-black italic tracking-[0.2em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" />
                         <span ref={hud.shareChip} onPointerDown={(e) => { e.stopPropagation(); if (hud.shareFn.current) hud.shareFn.current() }} className="pointer-events-auto absolute right-4 bottom-4 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.2em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SHARE — S</span>
                         {/* #3379: phones show TAP only (SPACE/F/C are physical keys) and the
                             row reserves room for the SHARE chip bottom-right — no ink collision. */}

@@ -85,7 +85,8 @@ if (MUTI > -1 && !MUT) {
         'rungmute', 'rungearly',
         'rungdeaf', 'rungwire', 'rungcap',
         'rungteach', 'rungmask', 'rungpend', 'rungwall',
-        'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax']
+        'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax',
+        'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -14324,6 +14325,7 @@ const WORDS62 = {
         const bot = mod.makeBot(11)
         let t = 0, bail = false, bankTick = -1, bankWords = ''
         const tickWords = new Map()
+        const flowTicks = new Set()   // #3941 slice 136 — ticks where the rung actually paid m/s
         let spinAny = false, tierAny = false, flipAny = false
         while (t < 7200 && !s.done) {
             const p = mod.botPad(stateOf(s), bot)
@@ -14335,6 +14337,7 @@ const WORDS62 = {
             step(s, p)
             for (const e of s.events.splice(0, s.events.length)) {
                 if (e === 'bail' || e.startsWith('bail:')) bail = true
+                if (e.startsWith('rungflow:')) flowTicks.add(t)
                 const w = e.match(/^trick:([^:]+):/)
                 if (w) {
                     if (!tickWords.has(t)) tickWords.set(t, [])
@@ -14355,11 +14358,14 @@ const WORDS62 = {
             const ws = tickWords.get(tk) || []
             for (const w of ws) {
                 const landWord = w === 'Revert' || w === 'Big Air' || w === 'Mega Air'
-                if (shoutRe131 && shoutRe131(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w }); burn = 66 }
+                // #3941 slice 136 — the payoff tail: the cabinet appends ` +SPEED`
+                // to a MANUAL-family shout on a tick the rung actually paid. The
+                // suffix rides the shout's mapped word verbatim.
+                if (shoutRe131 && shoutRe131(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w, suff: flowTicks.has(tk) && /^Manual/.test(w) ? ' +SPEED' : '' }); burn = 66 }
             }
         }
         return { win: !!s.won, bail, bankTick, bankWords, score: s.score, t,
-            shouts: shouts.map((x) => (shoutMap131 ? shoutMap131(x.w) : x.w)).join('|'),
+            shouts: shouts.map((x) => `${shoutMap131 ? shoutMap131(x.w) : x.w}${x.suff || ''}`).join('|'),
             shoutT: shouts.map((x) => x.t).join('|'),
             spinAny, tierAny, flipAny, hash: hashState(s) }
     }
@@ -14387,12 +14393,12 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1137 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost; slice 135\'s rung-kick returns 138 MORE ticks on the exit — same score, fewer ticks: the banked ladder pays its speed, and speed buys time), and the ride replays byte-identical (same seed, twice)',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! +SPEED (chip vocabulary, rebuilt from the cabinet\'s own mapping, plus slice-136\'s honest tail — the tick that paid 2.2 m/s says so) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Tier/Flip word ever banks, no bail, win at t=1137 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost; slice 135\'s rung-kick returns 138 MORE ticks on the exit — same score, fewer ticks: the banked ladder pays its speed, and speed buys time), and the ride replays byte-identical (same seed, twice)',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 461 && r.bankWords === 'Manual720'
-                && r.shouts === 'MANUAL 720!|REVERT!'
+                && r.shouts === 'MANUAL 720! +SPEED|REVERT!'
                 && !r.spinAny && !r.tierAny && !r.flipAny
                 && r.score === 20512 && r.t === 1137
         })
@@ -14640,11 +14646,16 @@ const WORDS62 = {
 // ── RUNG PAYS IN SPEED (#3941 slice 135) — the ladder pays momentum (#3406) ──
 {
     const simRaw135 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const KICK135 = 'if (n >= 2) s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))'
+    // #3941 slice 136 amendment — the kick line grew an honest EVENT arm: the
+    // physics statement survives VERBATIM inside a block gated n ≥ 2, and the
+    // arm emits `rungflow:<m/s>` only when speed was actually granted (applied
+    // > 0 after the MAXV clamp). Slice-136's own laws grade the arm; here the
+    // physics pin re-keys to the block without loosening anything.
+    const KICK135 = 's.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))'
     const simMut135 = MUT === 'rungfloweat'
         ? simRaw135.replace(KICK135, ';')
         : MUT === 'rungflowplain'
-            ? simRaw135.replace('if (n >= 2) s.speed = Math.min(MAXV', 'if (n >= 0) s.speed = Math.min(MAXV')
+            ? simRaw135.replace('if (n >= 2) {', 'if (n >= 0) {')
             : MUT === 'rungflowuncap'
                 ? simRaw135.replace('Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2))', 'RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2) + 2')
                 : MUT === 'rungflowtax'
@@ -14689,9 +14700,9 @@ const WORDS62 = {
         return { entry, taxed, preEnd, exit: s.speed, delta: s.speed - preEnd, paidName, n: manualHalfTurns(endRot) }
     }
 
-    ok('#3941 slice 135 source and site — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
+    ok('#3941 slice 135 source and site (slice 136 amendment — the kick line grew an honest event arm: the physics statement survives verbatim inside a block gated n ≥ 2 and a `rungflow:<m/s>` wire rides it, fired only when applied > 0 after the MAXV clamp — slice-136\'s own laws grade the arm; the bail-silence witness now checks the WHOLE block, whose event value still can\'t exist outside the completion path) — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
         RUN_V === 11
-        && (simRaw135.match(/if \(n >= 2\) s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(RUNG_FLOW_CAP/g) || []).length === 1
+        && (simRaw135.match(/if \(n >= 2\) \{\s*const vPre = s\.speed\s*s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(RUNG_FLOW_CAP/g) || []).length === 1
         && simRaw135.includes(KICK135)
         && /export const RUNG_FLOW_BASE = 1\.2/.test(simRaw135)
         && /export const RUNG_FLOW_STEP = 0\.5/.test(simRaw135)
@@ -14755,6 +14766,129 @@ const WORDS62 = {
             return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
                 && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
                 && r11.sc === 20512 && r11.t === 1137 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
+        })())
+}
+
+// ── THE RUNG KICKS BACK (#3941 slice 136, #5251) — the ladder speaks its speed ──
+{
+    const simRaw136 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw136 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const EMIT136 = 'if (applied > 0) ev(s, `rungflow:${applied.toFixed(2)}`)'
+    const TAIL136 = "if (flickCalloutT > 0 && /^MANUAL( \\d+)!$/.test(flickCalloutName)) flickCalloutName += ' +SPEED'"
+    const simMut136 = MUT === 'rungflowsilent'
+        ? simRaw136.replace(EMIT136, ';')
+        : MUT === 'rungflowlie'
+            ? simRaw136.replace('if (applied > 0) ev(', 'if (true) ev(')
+            : simRaw136
+    const S136 = simMut136 === simRaw136
+        ? { makeGame, step }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut136
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    // cabinet mutants kill ONE load-bearing presentation byte each (source-graded,
+    // the shout-family precedent — the leg proves the pixels, these prove the wiring).
+    const cabMut136 = MUT === 'rungflowflat'
+        ? cabRaw136.replace('AC.playSweep(300 + 120 * kf, 620 + 560 * kf, 0.13 + 0.09 * kf, ', 'AC.playSweep(300, 620, 0.13, ')
+        : MUT === 'rungflowtail'
+            ? cabRaw136.replace(TAIL136, 'flickCalloutName = \'+SPEED!\'')
+            : cabRaw136
+
+    ok('#3941 slice 136 source and site — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip, play-gated (replay keeps its ownership), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too',
+        RUN_V === 11
+        && simRaw136.includes(EMIT136)
+        && (simRaw136.match(/ev\(s, `rungflow:/g) || []).length === 1
+        && !/rungflow/.test(simRaw136.slice(simRaw136.indexOf('function bail'), simRaw136.indexOf('function land')))
+        && /else if \(e\.startsWith\('rungflow:'\)\) \{ const k = parseFloat\(e\.slice\(9\)\) \|\| 0; const kf = Math\.max\(0, Math\.min\(1, k \/ RUNG_FLOW_CAP\)\); AC\.playSweep\(300 \+ 120 \* kf, 620 \+ 560 \* kf, 0\.13 \+ 0\.09 \* kf, 'triangle', \(0\.06 \+ 0\.05 \* kf\) \* vs\)/.test(cabMut136)
+        && /import \{[^}]*\bRUNG_FLOW_CAP\b[^}]*\} from '\.\/sim\.js'/.test(cabMut136)
+        && cabMut136.includes(TAIL136)
+        && /rungFlashTxt = `SPEED \+\$\{k\.toFixed\(2\)\}`/.test(cabMut136)
+        && /if \(hud\.speed\.current && screenRef\.current === 'play'\)/.test(cabMut136)
+        && /roofCalloutT = 0\s*\n\s*\/\/ #3941 slice 136[\s\S]{0,300}?rungFlashT = 0/.test(cabMut136)
+        && /1\.5 \+ 3 \* Math\.min\(1, k \/ RUNG_FLOW_CAP\)/.test(cabMut136)
+        && (() => {
+            const top = (k) => 620 + 560 * Math.min(1, k / RUNG_FLOW_CAP)
+            const len = (k) => 0.13 + 0.09 * Math.min(1, k / RUNG_FLOW_CAP)
+            const gain = (k) => 0.06 + 0.05 * Math.min(1, k / RUNG_FLOW_CAP)
+            return top(RUNG_FLOW_BASE) < top(RUNG_FLOW_CAP) && len(RUNG_FLOW_BASE) < len(RUNG_FLOW_CAP)
+                && gain(RUNG_FLOW_BASE) < gain(RUNG_FLOW_CAP)
+        })())
+
+    // Flat-plaza rung rider (slice-135 staging, seed 9 plaza east) — now also
+    // catching the wire the completing tick carries.
+    const flowRun136 = (seed, { dir = 'left', wantRot = 720, ceiling = false } = {}) => {
+        const s = S136.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+        const tick = (pad) => { S136.step(s, pad); return s.events.splice(0) }
+        let t = 0
+        tick({ a: true })
+        while (t++ < 40 && !s.air) tick({ a: true })
+        while (t++ < 200 && s.air) tick({ a: true })
+        tick({ a: false })
+        tick({ a: true })                          // manual starts — the 0.96 tax
+        let flowVal = null, paidName = null, endRot = 0, k = 0
+        while (s.manual && k++ < 420) {
+            endRot = Math.abs(s.manual.rot || 0)
+            const done = endRot >= wantRot - 1e-6
+            if (done && ceiling) s.speed = 11.5     // synthetically at the ceiling on the completing tick
+            const evs = done ? tick({}) : tick({ a: true, [dir]: true })
+            if (!s.manual) {
+                const payEv = evs.find((e) => e.startsWith('trick:'))
+                if (payEv) paidName = payEv.split(':')[1]
+                const fEv = evs.find((e) => e.startsWith('rungflow:'))
+                if (fEv) flowVal = parseFloat(fEv.slice(9))
+            }
+        }
+        return { paidName, flowVal, n: manualHalfTurns(endRot) }
+    }
+
+    ok('#3941 slice 136 driven — the rung pays its speed OUT LOUD: seeds 3/7/42 climbing to 360/540/720 carry `rungflow:` on the completing tick with value EXACTLY BASE / BASE+STEP / CAP (±0.02 — the wire IS the grant, two decimals) beside the bank word, seed-invariant; plain manuals (no steer) and the half-rung (180) complete with NO wire at all — the kick\'s voice is the rung\'s word, the forfeit mirror holds',
+        [3, 7, 42].every((seed) => {
+            const r2 = flowRun136(seed, { wantRot: 360 })
+            const r3 = flowRun136(seed, { wantRot: 540 })
+            const r4 = flowRun136(seed, { wantRot: 720 })
+            return r2.paidName === 'Manual360' && Math.abs(r2.flowVal - RUNG_FLOW_BASE) < 0.02
+                && r3.paidName === 'Manual540' && Math.abs(r3.flowVal - (RUNG_FLOW_BASE + RUNG_FLOW_STEP)) < 0.02
+                && r4.paidName === 'Manual720' && Math.abs(r4.flowVal - RUNG_FLOW_CAP) < 0.02
+        })
+        && (() => {
+            const r0 = flowRun136(7, { wantRot: 0 })
+            const r1 = flowRun136(7, { wantRot: 180 })
+            return r0.paidName === 'Manual' && r0.flowVal === null && r1.flowVal === null
+        })())
+
+    ok('#3941 slice 136 the wire is the gift, not the promise — clamp honesty: a completing rung at the speed ceiling (speed forced to MAXV on the completing tick — synthetic staging, the slice-132 precedent) grants 0 m/s and pays NO wire: the cabinet can never voice a speed the board never got',
+        (() => {
+            const rc = flowRun136(7, { wantRot: 360, ceiling: true })
+            return rc.paidName === 'Manual360' && rc.flowVal === null && rc.n === 2
+        })())
+
+    ok('#3941 slice 136 honesty — the pinned lines carry the voice: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=461, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=366 with NO wire (the money line proves the gate); every pinned score and tick UNMOVED (19530/1035, 20250/1231, 20512/1137) — presentation rode the wire, the physics never moved',
+        (() => {
+            const drive = (v, seed = 7) => {
+                const s = makeGame(seed, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, flowAt = -1, flowVal = null, flowN = 0, bankTick = -1
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        if (e.startsWith('rungflow:')) { flowN++; if (flowAt < 0) { flowAt = t; flowVal = parseFloat(e.slice(9)) } }
+                        const m = e.match(/^trick:(Manual\d*)/)
+                        if (m && bankTick < 0) bankTick = t
+                    }
+                    t++
+                }
+                return { sc: s.score, t, flowAt, flowVal, flowN, bankTick }
+            }
+            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            return r0.sc === 19530 && r0.t === 1035 && r0.flowN === 0
+                && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.flowN === 0
+                && r11.sc === 20512 && r11.t === 1137 && r11.bankTick === 461
+                && r11.flowN === 1 && r11.flowAt === 461 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
+                && [3, 5, 11, 42].every((seed) => {
+                    const r = drive(11, seed)
+                    return r.bankTick === 461 && r.flowN === 1 && r.flowAt === 461 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
+                })
         })())
 }
 

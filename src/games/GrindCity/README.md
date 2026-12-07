@@ -7973,3 +7973,51 @@ searcher keeps riding the ladder at a smaller magnitude is an open, measurable
 question, not a hope: at 0.45/0.2/0.85 the gate margin shrinks toward the +40
 bar and the line may drop back to the plain feed. The v11 rung demo keeps its
 word at any magnitude (bank tick 461, same score, earlier win).
+
+## The rung kicks back — the ladder speaks its speed (#3941 slice 136, #5251)
+
+**The law.** Slice 135 made the rung pay in speed; this slice makes the cabinet
+say so, off ONE new byte: at the completion site the sim emits
+`rungflow:<m/s>` — `applied` is the delta AFTER the MAXV clamp, so an
+at-the-ceiling rung grants nothing and pays no bytes (honesty lives where the
+physics is; the forfeit mirror holds — bails still clear the manual silently).
+Every voice and tell reads that value, so the whole presentation scales with
+whatever magnitude #5233 settles on: no re-cut when the feel gate answers.
+
+**The player hears and sees.** (1) A short rising sweep on the catch — TOP
+620→1180 Hz, length 0.13→0.22 s, gain 0.06→0.11, all keyed to kf = k/CAP:
+the bigger rung spat you out, the bigger the whoosh. (2) The bank shout keeps
+its exact name and gains a payoff tail: `MANUAL 720! +SPEED` — a SUFFIX that
+only rides a lit MANUAL-family shout, never a word of its own; rails, airs and
+every other family stay pure points. (3) The gold speed chip, idle in play
+since replay was its only author, flashes `SPEED +1.70` for a second — the
+m/s the clamp actually granted; self-clearing on expiry and on screen-exit,
+replay keeps ownership. (4) A backward fan of speed-lines off the deck at the
+pay tick, power 1.5→4.5 with kf (the grind-spark pool, one burst). Attract
+v11 shouts the tail too — the demo shows what it pays (#5018); chip and
+streak are play-gated so the lobby keeps its clean title zone.
+
+**Harness.** `grindcheck` +4 laws (slice-136 block): source-and-site (one
+emit, clamp-gated, bail-region clean, RUN_V stays 11, parametric voice with
+proven monotonicity, suffix/HUD/lines wiring pinned, the sweep cap reads the
+sim's own RUNG_FLOW_CAP); driven (seeds 3/7/42 pay BASE/BASE+STEP/CAP in the
+wire beside the bank word; plain and half-rung manuals pay no wire); clamp
+honesty (at MAXV: no gift, no wire); pinned honesty (v11 speaks EXACTLY once
+per run, at bank t=461 with value 2.20, five seeds; v0/v2 never speak; all
+pinned scores/ticks unmoved — 19530/1035, 20250/1231, 20512/1137). Four new
+mutants — `rungflowsilent`, `rungflowlie`, `rungflowflat`, `rungflowtail` —
+each caught exactly one law red. Slice-135's source law amended honestly (the
+kick line grew the event arm; physics byte survives verbatim, its mutants
+re-keyed to the block), slice-131's rungDrive mirror replays the tail. Browser
+legs re-ground: grindrunghout 4/4 (attract tail + no bare +SPEED word),
+grindrungteach 4/4, grindrungcoach 3/3 (LIVE play tail on a real-keys climb),
+grindmanualshout 4/4 (plain banks stay MANUAL! / MANUAL 180! — no tail on a
+rung that paid no speed). Gate: grindcheck ALL GREEN, mutants 396 on the
+roster, lint mario/fps/ai clean, build green.
+
+**Honest gaps left.** The chip flash is the only tell in the HUD column that
+borrows the replay chip — if replay ever needs live speed during a ride, the
+flash moves to its own element. The sweep is one gesture for all rungs
+(parametric); distinct timbres per rung would be taste, not truth. #5251 item
+4's sequencing concern is dissolved by the parametric design (item 4's
+calibration stays with #5233); the tail rides whatever value the sim pays.
