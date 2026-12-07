@@ -32,6 +32,11 @@
 //   8. DOF     — the depth-of-field post pass renders (scene FBO healthy), its
 //                focus tracks the zoom, and the in-focus band narrows when the
 //                camera zooms in (the #4955 follow-up's "shallow when zoomed").
+//   8b. ANATOMY (#5226 stage 5) — club teeth on all four wheel types, the fork
+//                riding the post at the escape-wheel plane, a stacked hairspring
+//                spiral, the DoF band halved (range/focus ~0.15), and explode
+//                labels with leader lines that stay on-screen and clear of the
+//                hint/HUD at 390x844.
 //
 // Kinematics are analytic in t, so gates 2–5 need no real-time waiting.
 
@@ -283,6 +288,33 @@ try {
   ok('dof: post pass renders (scene FBO healthy)', dofNear.dofOK === true, JSON.stringify({ dofOK: dofNear.dofOK }))
   ok('dof: focus distance tracks the zoom', dofFar.dofFocus > dofNear.dofFocus * 1.5, `${dofFar.dofFocus.toFixed(2)} vs ${dofNear.dofFocus.toFixed(2)}`)
   ok('dof: shallow when zoomed in (in-focus band shrinks past 2x)', dofNear.dofRange * 2 < dofFar.dofRange, `${dofFar.dofRange.toFixed(2)} -> ${dofNear.dofRange.toFixed(2)}`)
+  // stage 5 (#5226): the band itself is halved — range/focus ~0.15 where stage 4
+  // ran 0.30, so the whole train stops turning to mush at desktop distance
+  const ratioFar = dofFar.dofRange / dofFar.dofFocus, ratioNear = dofNear.dofRange / dofNear.dofFocus
+  ok('dof: in-focus band halved (range/focus ~0.15, was 0.30)',
+    ratioFar > 0.14 && ratioFar < 0.16 && ratioNear > 0.14 && ratioNear < 0.16,
+    `far ${ratioFar.toFixed(3)}, near ${ratioNear.toFixed(3)}`)
+
+  // --- ANATOMY (#5226 stage 5): club teeth on all four wheel types, the fork
+  // riding the post at the escape-wheel plane, and a stacked hairspring spiral
+  const anat = await page.evaluate(() => {
+    const i = window.__watchmovementTest.info()
+    return { teeth: i.teeth, forkPlane: i.forkPlane, hairspring: i.hairspring }
+  })
+  const tinfo = anat.teeth || {}
+  const wheelOk = ['center', 'third', 'fourth', 'escape'].every(k =>
+    tinfo[k] && tinfo[k].pts === 14 && tinfo[k].root > 0.05 && tinfo[k].head > 0.05 && tinfo[k].head > tinfo[k].root)
+  ok('anatomy: club-tooth profile (14 pts, domed head wider than neck) on center/third/fourth/escape',
+    wheelOk, JSON.stringify(tinfo))
+  const [fz0, fz1] = anat.forkPlane || []
+  // escape wheel turns at z 2.62 thick 0.06 (teeth 2.59..2.65); the fork body
+  // must straddle that plane and sit above the post top (2.56), not at the plate
+  ok('anatomy: pallet fork rides the post at the escape-wheel plane (straddles 2.59..2.65)',
+    fz0 > 2.5 && fz0 <= 2.59 && fz1 >= 2.65 && fz1 < 3.0, JSON.stringify(anat.forkPlane))
+  const hs = anat.hairspring || {}
+  ok('anatomy: hairspring is a stacked spiral (>=8 turns, pitch 1.2..3x band width, inside the collet)',
+    hs.turns >= 8 && hs.pitch > hs.w * 1.2 && hs.pitch < hs.w * 3 && hs.z0 >= 3.38 && hs.z1 <= 3.52,
+    JSON.stringify(hs))
 
   // --- MUTE
   const muted = await page.evaluate(() => {
@@ -356,6 +388,37 @@ try {
   await ph.mouse.up()
   ok('phone: holding the barrel winds', held.barrelHold === true && held.reserve > hold.before + 0.06,
     `reserve ${hold.before.toFixed(3)} -> ${held.reserve.toFixed(3)}`)
+  // explode labels + leader lines (#5226 stage 5): at 390x844 every visible
+  // label sits inside the viewport, clear of the hint/HUD rects, with a leader
+  // line running from its red dot back to the part's projected anchor
+  await ph.evaluate(() => window.__watchmovementTest.setExplode(true))
+  await ph.waitForFunction('window.__watchmovementTest.state().explodeT > 0.9', null, { timeout: 8000 })
+  await ph.waitForTimeout(400)
+  const leads = await ph.evaluate(() => {
+    const hint = document.getElementById('hint').getBoundingClientRect()
+    const hud = document.getElementById('hud').getBoundingClientRect()
+    const W = innerWidth, H = innerHeight
+    const lines = [...document.querySelectorAll('#leaders line')].map(l => ({
+      x2: +l.getAttribute('x2'), y2: +l.getAttribute('y2'),
+      op: +l.getAttribute('opacity') || 0,
+    }))
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    let visible = 0, inside = 0, clear = 0, linked = 0
+    for (const el of document.querySelectorAll('.lbl')) {
+      if (+getComputedStyle(el).opacity < 0.5) continue
+      visible++
+      const r = el.getBoundingClientRect()
+      if (r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1) inside++
+      if (!hit(r, hint) && !hit(r, hud)) clear++
+      // the dot sits at (left+2.5, top+6) of the label box; the line ends there
+      if (lines.some(l => l.op > 0.05 && Math.abs(l.x2 - (r.left + 2.5)) < 4 && Math.abs(l.y2 - (r.top + 6)) < 4)) linked++
+    }
+    return { visible, inside, clear, linked, lineCount: lines.filter(l => l.op > 0.05).length, hint: [hint.top, hint.bottom] }
+  })
+  ok('phone: explode labels all on-screen at 390x844', leads.visible >= 10 && leads.inside === leads.visible, JSON.stringify(leads))
+  ok('phone: explode labels clear of hint/HUD', leads.clear === leads.visible, JSON.stringify(leads))
+  ok('phone: every explode label has a leader line to its part',
+    leads.linked === leads.visible && leads.lineCount >= leads.visible, JSON.stringify(leads))
   ok('phone: zero page errors', perr.length === 0, perr.join(' | '))
   await ph.close()
 } finally {
