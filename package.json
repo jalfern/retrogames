@@ -35,6 +35,7 @@
     "fireflymeadowcheck": "node scripts/fireflymeadowcheck.mjs",
     "murmurationcheck": "node scripts/murmurationcheck.mjs",
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
+    "citywalkflashcheck": "node scripts/citywalkflashcheck.mjs",
     "orrerycheck": "node scripts/orrerycheck.mjs",
     "tidepoolcheck": "node scripts/tidepoolcheck.mjs",
     "tidepoolqwen4check": "node scripts/tidepoolqwen4check.mjs",

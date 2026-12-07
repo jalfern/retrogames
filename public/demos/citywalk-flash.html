@@ -18,7 +18,7 @@
   #attract .tap{margin-top:26px;font-size:11px;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;
        animation:pulse 2.2s ease-in-out infinite;}
   @keyframes pulse{0%,100%{opacity:.25}50%{opacity:.85}}
-  #hint{bottom:calc(9% + env(safe-area-inset-bottom));font-size:11px;letter-spacing:.26em;
+  #hud{bottom:calc(9% + env(safe-area-inset-bottom));font-size:11px;letter-spacing:.26em;
        text-transform:uppercase;opacity:0;}
   .gone{opacity:0 !important;}
   /* paper grain + vignette-ish deckle edges, kept subtle (#brief: not "a frame and a vignette"
@@ -35,7 +35,7 @@
   <p>a walk through the old town, in pen and ink</p>
   <p class="tap">tap to walk</p>
 </div>
-<div class="hud" id="hint">drag to look&nbsp;·&nbsp;tap to stop &amp; walk</div>
+<div class="hud" id="hud">drag to look&nbsp;·&nbsp;tap to stop &amp; walk</div>
 <script>
 'use strict';
 /* ================================================================================
@@ -609,10 +609,12 @@ const QUAY_Z=60, WATER0=62, WATER1=92, WATERY=-1.0;function drawGround(){
       const x=p.x+nx*off+rr(Math.round(s*10),wcol,1,-0.14,0.14);
       const z=p.z+nz*off+rr(Math.round(s*10),wcol,2,-0.14,0.14);
       const c=P(x,0.005,z); if(!c||c[2]>24) continue;
-      const rx=vp.f*0.19/c[2]; if(rx<1||rx>70) continue;
+      const rx=vp.f*0.19/c[2]; if(rx<1||rx>140) continue;
       const ry=rx*0.55;
-      const a=fog(c[2],0.26)*Math.min(1,(24-c[2])/5);
-      ctx.strokeStyle=ink(a,0.65);
+      const a=Math.min(0.62, fog(c[2],0.26)*Math.min(1,(24-c[2])/5) + (c[2]<6?(6-c[2])/6*0.30:0));
+      ctx.fillStyle=ink(a*0.85);
+      ctx.beginPath(); ctx.ellipse(c[0],c[1],rx,ry,0,0,Math.PI); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=ink(a);
       ctx.beginPath(); ctx.ellipse(c[0],c[1],rx,ry,0,Math.PI*0.08,Math.PI*1.02); ctx.stroke();
     }
   }
@@ -989,7 +991,7 @@ const input={drag:false,lx:0,ly:0,moved:0,yawOff:0,pitchOff:0};
 function firstGesture(){ unlockAudio();
   if(state.mode==='attract'){ state.mode='walk'; state.speed=1.35;
     document.getElementById('attract').classList.add('gone');
-    const hn=document.getElementById('hint'); hn.classList.remove('gone');
+    const hn=document.getElementById('hud'); hn.classList.remove('gone');
     setTimeout(function(){hn.classList.add('gone');},7000);
   }
 }
@@ -1136,5 +1138,6 @@ window.DEMO_CREDITS = {
 };
 </script>
 <script src="credits.js"></script>
+<script src="feedback.js"></script>
 </body>
 </html>

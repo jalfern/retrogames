@@ -99,6 +99,46 @@ network assets, no games.js registration, boots with zero page errors, rAF
 advancing, dusk sweep (warm 0.05 → dark 0.92), 0 → 7 windows lit, shake impulse
 peaks then rests, flake drift.
 
+## citywalk-flash.html engine notes (#5278 — INKSTADT)
+
+A first-person walk through a European old town drawn live in pen and ink —
+raw Canvas 2D, zero libraries, zero image assets. A hand-written perspective
+painter projects the world through a yaw/pitch camera (near-plane segment
+clipping); a 395 m rounded-rectangle loop threads a boulevard, a market square,
+and a canal quay. The look is the engine: every stroke is subdivided and
+jittered from a seed hashed on its WORLD endpoints and a ~7 Hz boil tick, so
+the ink quivers while geometry stays steady; shadows are 45° crosshatch clipped
+in face-local coords (the stepped-gable region is orthogonally convex, so a
+sampled longest-run clip suffices); every face carries an opaque paper fill and
+painter-sorts far→near, so nearer houses occlude like layered sheets.
+
+Content is one seeded table: stepped-gable and pediment townhouses with arched
+windows (front faces chosen by normal·view; side faces only when outward-facing;
+the whole footprint is rejected if any corner crosses the near plane — partial
+near-plane geometry was the floating-wireframe bug), a market hall with a clock
+tower whose hands turn and ring synthesized quarter-hour bells, a cathedral
+(tower, spire with solid-filled faces, projected rose window of 14-gon circles
+and spokes) on the canal bend, an arched bridge (arch faces drawn only on the
+viewer's side), quay railing, cafe parasols, market stalls, fountain, boats,
+scribble-crown plane trees, gait-bobbed stick pedestrians, orbiting pigeons,
+chimney smoke and drifting cumulus. Cobblestones are seeded half-ellipse lenses
+that darken near the camera and fade out at 24 m with distance haze.
+Input: tap toggles walking (pointer moved < 7 px), drag pans yaw/pitch and the
+gaze springs back toward the path tangent on release; arrows + space mirror it.
+Attract mode auto-cruises the loop with a slow pan behind the title card.
+Synth audio (pencil-scratch footsteps on the bob zero-crossings, bell partials,
+wind LFO, bird chirps) unlocks on first gesture. `window.__citywalkTest`
+exposes `ready/frames/pose/setPose/setS/setMoving/landmarks/pedStates/stats/
+reset/ringBell`.
+
+`npm run citywalkflashcheck` proves it: 10 gates — law (self-contained,
+unregistered, credits block), boot, walk start/stop, tap toggle, drag + gaze
+spring-back, portrait ink coverage (paper-dominated, mid band and foreground
+carry ink), life (boil advances, a ped walks ≥0.3 m/s), landmarks (clock tower
+from the boulevard, cathedral + bridge from the quay). One by-hand mutant
+(`input.moved<7` → `<-7`, taps never register) kills exactly the TAP gate.
+Credits card `assist: 'solo'` — the brief was one line, on purpose.
+
 ## Files
 
 - `credits.js` — shared credits injector (#674), configured via
