@@ -371,6 +371,24 @@ const DashGame = () => {
             if (!am(gs.grid[y * W + x + 1])) ctx.fillRect(px + TS - 1, py, 1, TS)
         }
 
+        // #5306 art pass: ONE earth painter for every cell that reads as soil —
+        // base tone, parity dither lattice, and the smooth shaftShade depth
+        // falloff. DIAMOND cells embed with paintEarth first, so the harvest row
+        // sits IN the earth instead of glowing as a bright stripe across it.
+        const paintEarth = (px, py, x, y) => {
+            ctx.fillStyle = '#8d5024'
+            ctx.fillRect(px, py, TS, TS)
+            ctx.fillStyle = '#7c4620'
+            const m = (x + y) & 1
+            ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
+            ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+            ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
+            ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
+            const shaftShade = 0.04 + (y / H) * 0.20   // smooth darkening into the floor
+            ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
+            ctx.fillRect(px, py, TS, TS)
+        }
+
         const paint = () => {
             ctx.fillStyle = '#241a12'
             ctx.fillRect(0, 0, CW, CH)
@@ -398,17 +416,7 @@ const DashGame = () => {
                         // depth falloff, and the cliff rim over open air.
                         // Renderer only — the sim, the rules and the levels are
                         // untouched.
-                        ctx.fillStyle = '#8d5024'
-                        ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = '#7c4620'
-                        const m = (x + y) & 1
-                        ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
-                        ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
-                        ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
-                        ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
-                        const shaftShade = 0.04 + (y / H) * 0.20   // smooth darkening into the floor
-                        ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
-                        ctx.fillRect(px, py, TS, TS)
+                        paintEarth(px, py, x, y)
                         if (y + 1 < H && gs.grid[(y + 1) * W + x] === EMPTY) {
                             ctx.fillStyle = 'rgba(20,9,3,0.50)'   // cliff rim: the floor starts here
                             ctx.fillRect(px, py + TS - 2, TS, 2)
@@ -454,11 +462,9 @@ const DashGame = () => {
                         // the original — the same soil fill + dither as a dirt
                         // cell, then the stone. The twinkle phase is per-cell so
                         // a row shimmers instead of blinking in unison.
-                        ctx.fillStyle = '#8d5024'; ctx.fillRect(px, py, TS, TS)
-                        ctx.fillStyle = '#7c4620'
-                        const m = (x + y) & 1
-                        ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
-                        ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+                        // #5306: the embed is paintEarth (full dither + depth
+                        // falloff), so the row no longer reads as a bright stripe.
+                        paintEarth(px, py, x, y)
                         const g = ctx; g.fillStyle = (gs.tick + (x * 7 + y * 13) % 20) < 10 ? '#7fe7ff' : '#bff6ff'
                         g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 13, py + 8); g.lineTo(px + 8, py + 14); g.lineTo(px + 3, py + 8); g.closePath(); g.fill()
                         g.fillStyle = '#ffffff'; g.fillRect(px + 7, py + 6, 2, 2)
