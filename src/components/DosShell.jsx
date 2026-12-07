@@ -361,6 +361,36 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   //    it belongs to — never at the end of the line it stranded.
   const sheetItems = Object.keys(verbWords).filter((ch) => !keys.includes(ch)).map((ch) => ({ ch, pair: verbPair(ch) }))
 
+  // #5381 — one engraved-copper trim arm for the marquee rail (#5381 gap #2):
+  // hairline flex sibling of the nameplate, house copper (cabinet hardware,
+  // never the per-title accent), brightest at the plate end and fading
+  // outward; a rivet closes the plate-side end. flex 1 1 0 with equal bounds
+  // keeps the plate centered — zero layout shift either way.
+  const railTrim = (side) => (
+    <span
+      aria-hidden="true"
+      style={{
+        flex: '1 1 0', minWidth: 28, maxWidth: 330, height: 2, alignSelf: 'center',
+        borderRadius: 1,
+        background: side === 'left'
+          ? 'linear-gradient(90deg, rgba(165,118,62,0) 0%, rgba(165,118,62,0.30) 55%, rgba(233,205,156,0.85) 100%)'
+          : 'linear-gradient(90deg, rgba(233,205,156,0.85) 0%, rgba(165,118,62,0.30) 45%, rgba(165,118,62,0) 100%)',
+        boxShadow: '0 1px 0 rgba(0,0,0,0.72), 0 -1px 0 rgba(238,220,186,0.08)',
+        display: 'flex', alignItems: 'center',
+        flexDirection: side === 'left' ? 'row' : 'row-reverse',
+      }}
+    >
+      <span
+        style={{
+          width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
+          margin: side === 'left' ? '0 0 0 6px' : '0 6px 0 0',
+          background: 'radial-gradient(circle at 38% 32%, #e9cd9c 0%, #a5763e 45%, #4a3115 100%)',
+          boxShadow: '0 1px 1px rgba(0,0,0,0.85), inset 0 1px 0 rgba(238,220,186,0.35)',
+        }}
+      />
+    </span>
+  )
+
   return (
     /* #5325 art pass — the room the cabinet stands in. The root wore flat
        bg-black: at cabinet scale the max-w-4xl chassis floated in a cutout
@@ -443,18 +473,23 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.10), 0 3px 0 rgba(0,0,0,0.7)',
             }}
           >
+            {/* #5381 gap #2 — trim arms flank the plate: the ~15px nameplate
+                used to float in ~350px of bare grain each side (ART.md §3
+                ornament). See railTrim above. */}
+            {railTrim('left')}
             <span
               data-dos="nameplate"
               style={{
                 fontFamily: 'monospace', fontWeight: 700, fontSize: 15, lineHeight: 1,
                 letterSpacing: '0.3em', textIndent: '0.3em',
                 color: accent.plate, textShadow: `0 1px 0 rgba(0,0,0,0.95), 0 0 18px rgba(${accent.glow},0.25)`,
-                padding: '8px 20px', borderRadius: 8,
+                padding: '8px 20px', borderRadius: 8, flexShrink: 0,
                 background: 'linear-gradient(180deg, #382d1c 0%, #221a0f 55%, #15100a 100%)',
                 border: '1px solid #4c4231',
                 boxShadow: 'inset 0 2px 0 rgba(238,220,186,0.30), inset 0 -2px 0 rgba(0,0,0,0.68), 0 2px 0 rgba(0,0,0,0.90), 0 5px 12px rgba(0,0,0,0.50), 0 0 22px rgba(214,171,113,0.10)',
               }}
             >{label || 'ULTIMA'}</span>
+            {railTrim('right')}
           </div>
         )}
 
