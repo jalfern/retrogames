@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
@@ -89,7 +89,8 @@ if (MUTI > -1 && !MUT) {
         'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
         'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
-        'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind']
+        'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
+        'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1280,7 +1281,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && (cabMut11.match(/coach: \{ hint: coachId/g) || []).length === 2)
     const simSrc11 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the city or the coach; RUN_V stays 7 (schema + pins frozen)',
-        !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 11)
+        !/coach|pickHint|ambience|SKYLINE|walker|carPose/i.test(simSrc11) && RUN_V === 12)
 }
 
 // ── #3941 slice 12 — pose wind-in: cruise→pose eases, exits snap, deckFlip rides exact ──
@@ -1560,7 +1561,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && (cab13.match(/demo: \{ hint: demoId, seen: \{ \.\.\.demoSeen \}, lit: \{ \.\.\.demoLit \}, done: demoDoneV \}/g) || []).length === 2)
     const simSrc13 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never hears about the demo — schema + RUN_V 7 stay frozen (slice 13)',
-        !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS|DEMO_BEATS|LAND_PROMPT|gc-pop/.test(simSrc13) && RUN_V === 11)
+        !/pickDemo|demoDone|demoMark|demoSeen|demoId|DEMO_MIN|DEMO_LABELS|DEMO_BEATS|LAND_PROMPT|gc-pop/.test(simSrc13) && RUN_V === 12)
 }
 
 // ── #4080 slice 14 — TEACH THE SIGNATURE VERBS: manual live + in the MANUAL loop, grind live, tally juice ──
@@ -1633,7 +1634,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /Math\.min\(litN - 1, 5\)/.test(cab14) && /animate-\[gc-pop/.test(cab14)
         && /@keyframes gc-pop/.test(readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')))
     ok('presentation by construction (slice 14): the sim never hears about the coach — manualT is its own pre-existing law; RUN_V 7 frozen',
-        !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|gc-pop|pickDemo|pickHint/.test(simSrc14) && RUN_V === 11)
+        !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|gc-pop|pickDemo|pickHint/.test(simSrc14) && RUN_V === 12)
 }
 
 // ── #4080 slice 15 — RIDE THE RAIL: the v4 loop demonstrates GRIND for real ──
@@ -1803,7 +1804,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
         !/LOOP_EXTRA|pickDemo|demoMark|WP_RAIL/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
-        && RUN_V === 11)
+        && RUN_V === 12)
 }
 
 // ── baked curvature shading (#3233 tail) — visual-only math must stay real ──
@@ -2295,7 +2296,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: RUN_V is 7 (slice 7 grew the stage fields); old shapes without amplitude refuse resume',
-            RUN_V === 11 && validRun(r) &&
+            RUN_V === 12 && validRun(r) &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.sim.launchY = undefined; delete old.sim.launchY; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
@@ -2421,7 +2422,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: revert adds no state shape — no revert fields in the pack, RUN_V rides at 7',
-            RUN_V === 11 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
+            RUN_V === 12 && validRun(r) && !('revert' in r.sim) && !('lastRevert' in r.sim))
     }
 }
 
@@ -2532,7 +2533,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: sw joins the sim shape — RUN_V 7, packs without it refuse resume',
-            RUN_V === 11 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
+            RUN_V === 12 && 'sw' in r.sim && stateOf(makeGame(9, 'run')).stance === 'regular' &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.sw; return !validRun(old) })())
     }
 
@@ -2790,7 +2791,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: charge/specialT/specialCount join the sim shape — RUN_V 7, packs missing them refuse resume',
-            RUN_V === 11 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
+            RUN_V === 12 && 'charge' in r.sim && 'specialT' in r.sim && 'specialCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.charge; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 5; return !validRun(old) })())
     }
@@ -2929,7 +2930,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         for (let k = 0; k < 60; k++) step(p, {})
         const r = packRun(p, new Array(p.tick).fill(0))
         ok('#3941 schema: chal/revCount join the sim shape — RUN_V 7, v6 packs retire',
-            RUN_V === 11 && 'chal' in r.sim && 'revCount' in r.sim &&
+            RUN_V === 12 && 'chal' in r.sim && 'revCount' in r.sim &&
             (() => { const old = JSON.parse(JSON.stringify(r)); delete old.sim.chal; return !validRun(old) })() &&
             (() => { const old = JSON.parse(JSON.stringify(r)); old.v = 6; return !validRun(old) })())
     }
@@ -2993,7 +2994,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     {
         const mk = makeGame(3, 'run')
         ok('#3941 ghost isolation: sim + stateOf carry no rival field — RUN_V stays 7',
-            RUN_V === 11 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
+            RUN_V === 12 && !Object.keys(mk).some(k => /ghost|rival|verdict/i.test(k)) &&
             !Object.keys(stateOf(mk)).some(k => /ghost|rival|verdict/i.test(k)))
     }
 
@@ -3323,7 +3324,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     }
     const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     ok('presentation by construction (slices 16+17): the sim never hears about the shop — no wallet, no GEAR, no badge, no slots, no socks, no rig resolver; RUN_V 8 (slice-20 carries the wink fields as bare units)',
-        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS|keeper|rigOf/i.test(simSrc16) && RUN_V === 11)
+        !/shop|bankGems|GEAR|buyback|SHOP_KEY|validShop|packShop|wallet|socks|sellSocks|wornSet|loadShop|SOCKS_PRICE|SLOTS|keeper|rigOf/i.test(simSrc16) && RUN_V === 12)
     const artRaw16 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     ok('the paint is real: applyDeck dresses deck, grip and wheels from the style, and the rig carries the materials to wear it',
         /export function applyDeck\(rig, style\)/.test(artRaw16)
@@ -3914,7 +3915,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return landFlip(null, 297) && !landFlip({ land: 4 }, 297) && landFlip({ land: 4 }, 281)
         })())
     ok('#3941 slice 20 schema honesty: RUN_V 8 carries rig/saveLeft/saveCnt as today\'s shape — a pack missing a wink key never resumes',
-        RUN_V === 11 && ['rig', 'saveLeft', 'saveCnt'].every((k) => k in makeGame(1, 'run'))
+        RUN_V === 12 && ['rig', 'saveLeft', 'saveCnt'].every((k) => k in makeGame(1, 'run'))
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p = packRun(s, [])
@@ -4062,7 +4063,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 
     ok('#3941 slice 21 schema honesty: the spot flags ride today\'s shape (RUN_V now 11 with slice 27\'s spotPts) — v8 packs, truncations and junk booleans never resume',
-        RUN_V === 11 && ['spotArmed', 'spotOut', 'spotDone', 'spotPts'].every((k) => k in makeGame(1, 'run'))
+        RUN_V === 12 && ['spotArmed', 'spotOut', 'spotDone', 'spotPts'].every((k) => k in makeGame(1, 'run'))
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p8 = packRun(s, []); p8.v = 8
@@ -4160,7 +4161,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return startsWith && stateOf(s).saveLeft === SAVE_MAX && banks === 0 && stateOf(s).saveBank < 1
         })())
     ok('#3941 slice 23 schema honesty: RUN_V 10 carries saveBank as today\'s shape — v9 packs and truncated banks never resume, and the chip channel mirrors the law (read = commit: bank grows by land × RIG_BANK, mod 1)',
-        RUN_V === 11 && 'saveBank' in makeGame(1, 'run') && stateOf(makeGame(1, 'run')).saveBank === 0
+        RUN_V === 12 && 'saveBank' in makeGame(1, 'run') && stateOf(makeGame(1, 'run')).saveBank === 0
         && (() => {
             const s = makeGame(1, 'run'); s.phase = 'play'
             const p9 = packRun(s, []); p9.v = 9
@@ -4323,7 +4324,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // margins now end ~3824 into the function. Same probe, honest plumbing.
     // slice-140 note: 3900→5200 — the latch grew the stomp block (gate + named
     // toll) and the grab-fork note ahead of the margins; same probe, same law.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 5200)
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 6400)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -4750,7 +4751,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
     ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19530/tick 1035, searched 33594/tick 2894 (slice 53 moved with its ROUTE, not physics — the roof waypoints ride the deck and pay gems; before that: slice 49 plant-keep — PLANT_KEEP 0.45 → 0.55, the drain pays its roll back; slice 47 opened the bowl; slice 46 carried the pipe-rim feed; witness untouched) — the frozen attract still never learns a lesson it cannot show. Slice 135 amends honestly: the TEACHER still adds zero bytes to the sim, but slice 135\'s rung-kick is a physics change and it moved the searched line (32560/t2913 — it banks manuals); the witness rides no manual so it stays byte-exact at 19530/t1035 — the proof the coach itself still touches nothing',
-        RUN_V === 11
+        RUN_V === 12
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
             let t = 0, rev = 0, bail = 0
@@ -5176,7 +5177,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         RACKS34.every(({ block, paid }) => new Set(paid.map((id) => entry34(block, id))).size === paid.length
             && paid.every((id) => entry34(block, id).includes('hx(g.color)'))))
     ok('#3941 slice 34 presentation by construction: a wardrobe change touches no physics — RUN_V stays 11, the catalog fields that drive the paint (color/sole/metal/kit) are untouched constants, and the sim\'s rig units still come only from the st vectors, never from a silhouette',
-        RUN_V === 11
+        RUN_V === 12
         && SHOP.HELMS.every((g) => 'color' in g && 'metal' in g) && SHOP.PADS.every((g) => 'color' in g && 'kit' in g) && SHOP.SKATES.every((g) => 'color' in g && 'sole' in g && 'metal' in g)
         && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'swim'), 'fullkit'), 0).shop).save === 1
         && SHOP.rigOf(SHOP.bankGems(SHOP.buy(SHOP.buy(SHOP.bankGems(SHOP.freshShop(), 50).shop, 'halo'), 'fullkit'), 0).shop).land === 4)
@@ -5392,7 +5393,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /e === 'plant'\) \{ AC\.playNoise/.test(cabRaw35)
         && /e === 'plant:paid'\) \{ AC\.playSweep/.test(cabRaw35)
         && /at\.plant && at\.t < 0\.35/ .test(readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8'))
-        && S35.RUN_V === 11)
+        && S35.RUN_V === 12)
 }
 
 // ── NAMED GRABS (#3941 slice 36) — directions choose, physics stay put ─────
@@ -5465,7 +5466,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 
     ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 19530/t1035 and searched v3 33594/t2894 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal. Slice 135 amends honestly: its rung-kick is a SIM change, so v3 re-grounds to 32560/t2913 (it banks a rung); v0 rides no manual and stays byte-exact — slice 36\'s own additions are still presentation-only',
-        S36.RUN_V === 11
+        S36.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S36.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
@@ -5547,7 +5548,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !('Feeble' in S41.GRAB_PTS) && !('Crooked' in S41.GRAB_PTS))
 
     ok('#3941 slice 41 economy, not physics — RUN_V stays 11 (no sim state grew: the ladder is pay-time lookup) and the searched line, which never authors a grab, survives byte-identical at 33594/t2894 on five seeds (slice 135 re-ground: 32560/t2913 — that slice\'s kick, not this economy, moved the line; it still authors no grab)',
-        S41.RUN_V === 11
+        S41.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S41.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
@@ -5726,7 +5727,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !/addTrick\(s, 'Spin', TRICK_PTS\.Spin\)/.test(simRaw37))
 
     ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 19530/t1035 and searched 33594/t2894 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11 (slice 135 re-ground the searched pin to 32560/t2913 — the rung-kick pays the GROUND ladder, which slice 40 opened to the thinker; the AIR event count stays zero)',
-        S37.RUN_V === 11
+        S37.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S37.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
@@ -5887,7 +5888,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 
     ok('#3941 slice 38 player-only by construction — for the planner, forever: the ground waypoints prove it like the air did, homed steer reverses against the spin, so the witness never extends. Slice 40 gave the searcher schedule-steer AUTHORITY and the thinker rode the ladder (three extends, Manual720); slice 48\'s richer bowl line RE-PRICES that moment — at the manual gate the plain manual beats the best 720 rung by 19 pts on the line\'s own value law (measured: 6713 vs 6694; the rungs are all still offered): searched v3 banks zero extends on this budget, five seeds — the ladder stays proven where it fires (the burn rows) and player-only on this feed. Witness 19530/t1035 zero manual:extend; searched 33594/t2894 zero too, RUN_V stays 11. Slice 135 flips the searcher side honestly (five seeds): the rung-kick re-prices the gate — the 360 rung now BEATS the plain feed 6781 to 5771 on the line\'s own value law (margin +1009, clears the +40 bar), so v3 rides exactly ONE manual:extend and banks Manual360. Player-only stands for the homed witness; the thinker rides what it prices. Pin: searched 33594/t2894/zero-extends → 32560/t2913/one-extend',
-        S38.RUN_V === 11
+        S38.RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
@@ -6070,7 +6071,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const midArm = r.wires[0]; const midHold = r.wires.find((w) => w.hold)
             return out.manualArm === false && out.manualHold === false
                 && midArm.arm === true && midArm.hold === false && !!midHold === false   // tap never reaches hold-alive
-                && S39.RUN_V === 11 && !/manspin/.test(simRaw39)
+                && S39.RUN_V === 12 && !/manspin/.test(simRaw39)
         })()
         && (() => {
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
@@ -6151,7 +6152,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         })())
 
     ok('#3941 slice 40 the thinker decides with the whole bill in view — slice 48 re-pin: five seeds, the searched line wins at 33594/t2894 with exactly zero manual:extend and a plain Manual bank (trick:Manual:58 on seed 7) — the rungs stay offered at the gate and LOSE on price (6694 < 6713): keeping the feed pays the crest plant downstream, which out-earns the 720 several times over. Keeps all five letters, zero bails, zero spin:extend (the AIR ladder stays player-only), RUN_V stays 11. Slice 135 re-gROUNDS and the story FLIPS at the same gate (five seeds): a completed rung now pays speed, so the ladder candidate out-bids the plain feed 6781 to 5771 on the line\'s own value law (margin +1009 over the +40 bar) — the line rides exactly ONE extend and banks Manual360:299 (seed 7). Pin 33594/t2894/Manual:58/zero-ext → 32560/t2913/Manual360:299/one-extend: rungs WIN on the new bill',
-        RUN_V === 11
+        RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
             const bot = SR40.makeSearchBot()
@@ -6190,7 +6191,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 40 presentation by construction — sim.js never hears the ladder (no schedule machinery in the sim), RUN_V stays 11, the witness stays classic at 19530/t1035 with zero extends: the hold is route knowledge in the searcher, physics unchanged',
         !/ladderSched|steerMerge/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
-        && RUN_V === 11
+        && RUN_V === 12
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
@@ -6389,7 +6390,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return ollieAir > 0 && ollieBad === 0
                 && rs.every((r) => r.arcTicks > 0 && r.arcBad === 0 && r.offBad === 0)
                 && S43.stateOf(S43.makeGame(7, 'run')).airPlant === false
-                && S43.RUN_V === 11
+                && S43.RUN_V === 12
         })())
 
     ok('#3941 slice 43 read = commit on the combo — what the chip names, the board pays: the staged plant lands on the transition BELOW the roll floor and the SAME landing banks plant + revert, five seeds; and the revert lands exactly the tick the arc chip closes (named while payable, banked at close)',
@@ -14341,7 +14342,7 @@ const WORDS62 = {
         })())
 
     ok('#3941 slice 130 honesty — the manual word changes NOTHING for the loops that never manual: v0 rides byte-exact at the pinned witness (19530 at t=1035, zero manual words), v9 keeps its solo MEGA (23040, zero manual words), v10 keeps its solo BIG (20890 at t=1024, zero manual words), the sim carries no slice-130 byte (zero sim change, RUN_V stays 11), and v2\'s finish hash repeats deterministically',
-        RUN_V === 11 && !/slice 130/.test(simRaw130)
+        RUN_V === 12 && !/slice 130/.test(simRaw130)
         && (() => {
             const drive = (v) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -14493,7 +14494,7 @@ const WORDS62 = {
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
     ok('#3941 slice 131 honesty — the rider changes NOTHING for every other loop: v0 rides byte-exact at the pinned witness (19530 at t=1035, zero manual words), v9 keeps its solo MEGA (23040), v10 keeps its solo BIG (20890 at t=1024, both zero manual words), v2 still banks its plain Manual ALONE at t=366 and wins 20250 at t=1231 (the gate edit is v11-additive), the sim carries no slice-131 byte (zero sim change — RUN_V stays 11), and WP_AIR still aims the drop-in at 4.6',
-        RUN_V === 11 && !/slice 131/.test(simRaw131)
+        RUN_V === 12 && !/slice 131/.test(simRaw131)
         && /export const WP_AIR = \[\{ x: 4\.6, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw131)
         && (() => {
             const drive = (v) => {
@@ -14602,7 +14603,7 @@ const WORDS62 = {
         })())
 
     ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231 (slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick)',
-        RUN_V === 11 && !/slice 132/.test(simRaw132)
+        RUN_V === 12 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -14672,7 +14673,7 @@ const WORDS62 = {
         && COACH.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && COACH.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true
         && COACH.demoDone({ rung: 1 }) === false
-        && RUN_V === 11 && !/slice 133/.test(simRaw133)
+        && RUN_V === 12 && !/slice 133/.test(simRaw133)
         && !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|pickDemo|pickHint/.test(simRaw133)
         && !/coach|pickDemo|pickHint|LOOP_EXTRA|DEMO_|demoMark/.test(plRaw133)
         && !/^import /m.test(coRaw133))
@@ -14789,7 +14790,7 @@ const WORDS62 = {
     }
 
     ok('#3941 slice 135 source and site (slice 136 amendment — the kick line grew an honest event arm: the physics statement survives verbatim inside a block gated n ≥ 2 and a `rungflow:<m/s>` wire rides it, fired only when applied > 0 after the MAXV clamp — slice-136\'s own laws grade the arm; the bail-silence witness now checks the WHOLE block, whose event value still can\'t exist outside the completion path) — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
-        RUN_V === 11
+        RUN_V === 12
         && (simRaw135.match(/if \(n >= 2\) \{\s*const vPre = s\.speed\s*s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(RUNG_FLOW_CAP/g) || []).length === 1
         && simRaw135.includes(KICK135)
         && /export const RUNG_FLOW_BASE = 1\.2/.test(simRaw135)
@@ -14883,7 +14884,7 @@ const WORDS62 = {
             : cabRaw136
 
     ok('#3941 slice 136 source and site — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip, play-gated (replay keeps its ownership), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too',
-        RUN_V === 11
+        RUN_V === 12
         && simRaw136.includes(EMIT136)
         && (simRaw136.match(/ev\(s, `rungflow:/g) || []).length === 1
         && !/rungflow/.test(simRaw136.slice(simRaw136.indexOf('function bail'), simRaw136.indexOf('function land')))
@@ -15105,7 +15106,7 @@ const WORDS62 = {
             const [k, st, mn] = [lit('CROUCH_KEEP'), lit('CROUCH_STEER'), lit('CROUCH_MIN')]
             return k > 0 && k < 1 && st > 0 && st < 1 && mn > CRUISE_MIN && mn < 11.5 && mn < PUSH_CAP
                 && k === CROUCH_KEEP && st === CROUCH_STEER && mn === CROUCH_MIN
-        })() && RUN_V === 11)
+        })() && RUN_V === 12)
 
     // L2 — the honest gain, measured: on a 24 m flat the posture keeps speed it
     // would otherwise lose, by exactly the one factor, and never rises.
@@ -15246,7 +15247,7 @@ const WORDS62 = {
     const plRaw140 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let simSrc140 = simRaw140, cabSrc140 = cabRaw140, planSrc140 = plRaw140
     if (MUT === 'stompgreed') simSrc140 = simSrc140.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab) addTrick(s, at.grab, grabPts(at.grab))')
-    if (MUT === 'stompgift') simSrc140 = simSrc140.replace('vt: Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL)),', 'vt: Math.max(2.2, Math.abs(along) * (stomp ? 1.05 : RAIL_TOLL)),')
+    if (MUT === 'stompgift') simSrc140 = simSrc140.replace('vt: Math.max(2.2, Math.abs(along) * kept),', 'vt: Math.max(2.2, Math.abs(along) * (kept * 1.05)),')
     if (MUT === 'stomptoll') simSrc140 = simSrc140.replace('export const RAIL_TOLL = 0.92', 'export const RAIL_TOLL = 1')
     if (MUT === 'stompattract') planSrc140 = planSrc140.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
     if (MUT === 'stompblind') cabSrc140 = cabSrc140.replace('!!sim.grind && sim.grind.stomp === 1', 'false')
@@ -15255,20 +15256,21 @@ const WORDS62 = {
     // spends the toll line only, flags itself additively, and no line that names
     // the verb touches s.speed. Constants: the toll is real (<1), the refusal is
     // real (>toll) and incomplete (<1) — the trucks are still on the rail.
-    ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch, exactly one vt line `Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL))` (the old inline 0.92 is gone — the toll now has a NAME), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1 } : {})` (bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp\')`, and the one call site `tryLatch(s, input.down)`. Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V stays 11',
+    ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch, exactly one vt line (slice 141 re-anchor: the toll spends through the named kept-share — `Math.max(2.2, Math.abs(along) * kept)`; both the old inline 0.92 and the flat ternary are gone, the share has a name AND a curve), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {})` (slice 141 re-anchor: the flag travels with the refused share — bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp:\' + Math.round(fresh * 100))` (slice 141: the byte now carries the economy, rungflow precedent), and the one call site `tryLatch(s, input.down)`. Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V rides at 12 — slice 141 grew the sim shape',
         (simSrc140.match(/const stomp = !!down && !s\.manual && !\(s\.airTrick && s\.airTrick\.nollie\)/g) || []).length === 1
-        && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* \(stomp \? STOMP_KEEP : RAIL_TOLL\)\)/g) || []).length === 1
+        && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* kept\)/g) || []).length === 1
         && !/Math\.abs\(along\) \* 0\.92/.test(simSrc140)
+        && !/\(stomp \? STOMP_KEEP : RAIL_TOLL\)/.test(simSrc140)   // slice 141: the flat ternary is gone — the share is named AND curved
         && (simSrc140.match(/if \(at\.grab && !stomp\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/g) || []).length === 1
-        && (simSrc140.match(/\.\.\.\(stomp \? \{ stomp: 1 \} : \{\}\)/g) || []).length === 1
-        && (simSrc140.match(/if \(stomp\) ev\(s, 'stomp'\)/g) || []).length === 1
+        && (simSrc140.match(/\.\.\.\(stomp \? \{ stomp: 1, sq: Math\.round\(fresh \* 100\) \} : \{\}\)/g) || []).length === 1
+        && (simSrc140.match(/if \(stomp\) ev\(s, 'stomp:' \+ Math\.round\(fresh \* 100\)\)/g) || []).length === 1
         && (simSrc140.match(/tryLatch\(s, input\.down\)/g) || []).length === 1
         && simSrc140.split('\n').filter((l) => /\bstomp\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
         && (() => {
             const lit = (n) => { const m = simSrc140.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
             const [toll, keep] = [lit('RAIL_TOLL'), lit('STOMP_KEEP')]
             return toll > 0 && toll < 1 && keep > toll && keep < 1 && toll === RAIL_TOLL && keep === STOMP_KEEP
-        })() && RUN_V === 11)
+        })() && RUN_V === 12)
 
     // L2 — the toll is measured, both sides, on a rail the park actually has:
     // bare pays the named 8% skim, the stomp refuses most of it, and NOTHING
@@ -15343,9 +15345,123 @@ const WORDS62 = {
     ok('#3941 slice 140 cabinet wiring — the pose reads the SIM flag, not a re-derivation: `!!sim.grind && sim.grind.stomp === 1` (play-only gate, `screenRef.current === \'play\'`), ORed into the slice-139 eased line so the tuck holds on the rail exactly while the physics holds the absorbed share; the sound chain consumes the same byte in ORDER — railflow clears `stompV = 0`, `stomp` sets it, and `grind:start` branches on it (`if (ab)`): an absorbed latch rings a lower triangle thud under short gravel instead of the bright square clang. One quantity, three tells, read = commit',
         (cabSrc140.match(/const stompGate = screenRef\.current === 'play' && pad\(\)\.down && !!sim\.grind && sim\.grind\.stomp === 1/g) || []).length === 1
         && /visCrouch = \(crouchGate \|\| stompGate\) \?/.test(cabSrc140)
-        && (cabSrc140.match(/else if \(e === 'stomp'\) stompV = 1/g) || []).length === 1
+        && (cabSrc140.match(/else if \(e\.startsWith\('stomp:'\)\) stompV = Math\.max\(0, Math\.min\(100, parseInt\(e\.slice\(6\), 10\) \|\| 0\)/g) || []).length === 1   // slice 141 re-anchor: the byte is `stomp:<0..100>` now — the parse clamps what the physics can send
         && /railflow:'\)\) \{ railJuiceV = railJuice\(parseFloat\(e\.slice\(9\)\) \|\| 0\); stompV = 0 \}/.test(cabSrc140)
         && /const jr = railJuiceV, ab = stompV; stompV = 0; if \(ab\)/.test(cabSrc140))
+}
+
+// ── #3941 slice 141 — THE COMPRESS WINDOW: fresh legs refuse more of the toll ──
+{
+    const simRaw141 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw141 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const plRaw141 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    let simSrc141 = simRaw141, cabSrc141 = cabRaw141, planSrc141 = plRaw141
+    if (MUT === 'compresslock') simSrc141 = simSrc141.replace('const fresh = stomp ? compressFresh(s.cAge || 0) : 0', 'const fresh = stomp ? 1 : 0')
+    if (MUT === 'compressdead') simSrc141 = simSrc141.replace('const fresh = stomp ? compressFresh(s.cAge || 0) : 0', 'const fresh = 0')
+    if (MUT === 'compressgift') simSrc141 = simSrc141.replace('const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL', 'const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh + 0.05 : RAIL_TOLL')
+    if (MUT === 'compressstale') simSrc141 = simSrc141.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab && !fresh) addTrick(s, at.grab, grabPts(at.grab))')
+    if (MUT === 'compressblind') simSrc141 = simSrc141.replace('grindSq: s.grind ? (s.grind.sq || 0) : 0,', 'grindSq: 0,')
+
+    // L1 — one clock, one gate. cAge: initialized in makeGame, written ONCE,
+    // spent ONCE; the curve exported and pinned at its edges; nothing grants.
+    ok('#3941 slice 141 one clock, one gate — the compress is two sites: the additive root field cAge initialized in makeGame (`cAge: 0`) and written ONCE in step() (`s.cAge = input.down ? (s.cAge || 0) + dt : 0` — held-time accrues wherever ↓ holds, release zeroes it), spent ONCE in tryLatch: `const fresh = stomp ? compressFresh(s.cAge || 0) : 0` feeding `const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL`, which the single vt line spends. Curve pinned by literal and by values: compressFresh is the exported clamp 1−(age−COMPRESS_HOLD)/COMPRESS_FADE; 0 < COMPRESS_HOLD, 0 < COMPRESS_FADE, HOLD+FADE ≤ 0.6 (a squat held from the ground reaches the floor on any pop-and-latch; apex-taps keep the full window); credit 1 at 0 and across the window, 0 at HOLD+FADE and beyond, monotone between. Honest by construction: NO non-comment line naming fresh/kept/cAge/sq writes s.speed — the kept share spans [RAIL_TOLL, STOMP_KEEP] by arithmetic (credit clamped 0..1), and RUN_V rides at 12: the sim shape grew cAge, so clock-blind v11 packs retire rather than phantom-refund a held ↓ across the resume',
+        (simSrc141.match(/s\.cAge = input\.down \? \(s\.cAge \|\| 0\) \+ dt : 0/g) || []).length === 1
+        && (simSrc141.match(/cAge: 0,/g) || []).length === 1
+        && (simSrc141.match(/const fresh = stomp \? compressFresh\(s\.cAge \|\| 0\) : 0/g) || []).length === 1
+        && (simSrc141.match(/const kept = stomp \? RAIL_TOLL \+ \(STOMP_KEEP - RAIL_TOLL\) \* fresh : RAIL_TOLL/g) || []).length === 1
+        && /export const compressFresh = \(age\) => Math\.max\(0, Math\.min\(1, 1 - \(age - COMPRESS_HOLD\) \/ COMPRESS_FADE\)\)/.test(simSrc141)
+        && (() => {
+            const lit = (n) => { const m = simSrc141.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [h, f] = [lit('COMPRESS_HOLD'), lit('COMPRESS_FADE')]
+            return h > 0 && f > 0 && h + f <= 0.6 && h === COMPRESS_HOLD && f === COMPRESS_FADE
+        })()
+        && compressFresh(0) === 1 && compressFresh(COMPRESS_HOLD) === 1
+        && compressFresh(COMPRESS_HOLD + COMPRESS_FADE) === 0 && compressFresh(5) === 0
+        && (() => { let prev = 2; for (let a = 0; a <= COMPRESS_HOLD + COMPRESS_FADE + 1e-9; a += 0.01) { const v = compressFresh(a); if (v > prev) return false; prev = v } return true })()
+        && simSrc141.split('\n').filter((l) => /\b(fresh|kept|cAge|sq)\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && RUN_V === 12)
+
+    // L2 — the curve measured on a real rail, six samples spanning the regimes.
+    // The rig picks a FLAT rail (a sloped one outruns the ballistic model — the
+    // first calibration caught the rail falling away under the rider) and falls
+    // in from above the latch window with ↓ held from the first tick; every
+    // assertion reads the RECORDED cAge at the bite, so tick quantization can
+    // never move a pin.
+    const R141 = RAILS.find((r) => !r.lip && r.kind !== 'coping' && Math.abs(railAt(r, 0.8).y - railAt(r, 0.2).y) < 0.05)
+    const latch141 = (v0, above, pre, pad) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const L = Math.hypot(R141.bx - R141.ax, R141.bz - R141.az)
+        const rx = (R141.bx - R141.ax) / L, rz = (R141.bz - R141.az) / L
+        const p = railAt(R141, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y + above; s.heading = Math.atan2(rz, rx)
+        s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+        if (pre) pre(s)
+        let t = 0
+        while (!s.grind && s.air && t++ < 480) step(s, pad || { down: true }, dt)
+        return { g: s.grind && { vt: s.grind.vt, stomp: s.grind.stomp, sq: s.grind.sq }, age: s.cAge, wire: stateOf(s).grindSq, chain: s.chainPts, off: !s.grind }
+    }
+    ok('#3941 slice 141 the curve, measured — a deck squared onto a flat real rail at 8 m/s falling in from above the latch window, six heights spanning the regimes, every pin read off the RECORDED held-age at the bite: credit 1 inside the window (ages ~0.10/0.18/0.28 s — vt = STOMP_KEEP×8 ±0.01, sq = 100, slice 140 whole), the refund falling with the age in the fade band (~0.35 s → sq 75, ~0.45 s → sq 25, vt matching 8·(RAIL_TOLL + (STOMP_KEEP−RAIL_TOLL)·compressFresh(age)) ±0.01), stale past the window (~0.62 s — vt = RAIL_TOLL×8 ±0.01, sq 0: a mistimed squat refunds NOTHING a bare latch also refuses); monotone strictly falling across the six, exit ≤ entry everywhere, sq an integer 0..100 and equal to the grindSq on the wire; and below the floor at 1.8 m/s even a stale hold is floor-pinned 2.2 with the flag honest (stomp:1, sq 0)',
+        (() => {
+            const hs = [0.519, 0.716, 1.10, 1.404, 1.945, 3.171]
+            const rs = hs.map((h) => latch141(8, h))
+            if (rs.some((r) => r.off)) return false
+            if (!rs.every((r) => r.g.stomp === 1 && Number.isInteger(r.g.sq) && r.g.sq >= 0 && r.g.sq <= 100)) return false
+            if (!rs.every((r) => Math.abs(r.g.vt - Math.max(2.2, 8 * (RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * compressFresh(r.age)))) < 0.01)) return false
+            if (!rs.every((r) => r.g.sq === Math.round(100 * compressFresh(r.age)))) return false
+            if (!rs.every((r) => r.g.vt <= 8 + 1e-9 && r.wire === r.g.sq)) return false
+            if (!(rs[0].age <= COMPRESS_HOLD && rs[0].g.sq === 100 && Math.abs(rs[0].g.vt - 8 * STOMP_KEEP) < 0.01)) return false
+            if (!(rs[2].age <= COMPRESS_HOLD && rs[2].g.sq === 100)) return false
+            if (!(rs[3].age > COMPRESS_HOLD && rs[3].age < COMPRESS_HOLD + COMPRESS_FADE && rs[3].g.sq > 60 && rs[3].g.sq < 95)) return false
+            if (!(rs[4].age > COMPRESS_HOLD && rs[4].age < COMPRESS_HOLD + COMPRESS_FADE && rs[4].g.sq > 0 && rs[4].g.sq < rs[3].g.sq)) return false
+            if (!(rs[5].age >= COMPRESS_HOLD + COMPRESS_FADE && rs[5].g.sq === 0 && Math.abs(rs[5].g.vt - 8 * RAIL_TOLL) < 0.01)) return false
+            if (!rs.every((r, i) => i === 0 || r.g.vt < rs[i - 1].g.vt || r.g.vt === rs[i - 1].g.vt)) return false
+            if (!(rs[3].g.vt < rs[2].g.vt && rs[4].g.vt < rs[3].g.vt && rs[5].g.vt < rs[4].g.vt)) return false
+            const fl = latch141(1.8, 3.171)
+            return !fl.off && fl.g.vt === 2.2 && fl.g.stomp === 1 && fl.g.sq === 0
+        })())
+
+    // L3 — freshness prices the KEEP only. The forks are the slice-140 gate:
+    // committed is committed whenever it started.
+    const trick141 = { t: 0, grab: 'Indy', flip: 0, flipRot: 0, flipDir: 1, rot: 0, spin: 0, hold: false }
+    ok('#3941 slice 141 a stale hold is economically bare but still committed — with an Indy registered at the bite: bare pays the grab and skims the toll; a STALE stomp (held ~0.7 s) banks exactly grabPts(Indy) LESS than bare — the leg still forfeits the hand, a squat is a squat whenever it started — and comes off at exactly the bare toll (±0.01, sq 0: timing missed, refund zero); a FRESH stomp banks the SAME forfeit as stale (one gate, forks unchanged) yet keeps STOMP_KEEP×8 — so freshness prices the kept share and nothing else',
+        (() => {
+            const bare = latch141(8, 0.716, (s) => { s.airTrick = { ...trick141 } }, {})
+            const stale = latch141(8, 3.171, (s) => { s.airTrick = { ...trick141 } })
+            const fresh = latch141(8, 0.519, (s) => { s.airTrick = { ...trick141 } })
+            if (bare.off || stale.off || fresh.off) return false
+            return bare.chain - stale.chain === grabPts('Indy')
+                && stale.g.stomp === 1 && stale.g.sq === 0
+                && fresh.g.stomp === 1 && fresh.g.sq === 100
+                && stale.chain === fresh.chain
+                && Math.abs(stale.g.vt - bare.g.vt) < 0.01
+                && fresh.g.vt - stale.g.vt > 0.3
+        })())
+
+    // L4 — the wire reads the sim; the attract never learns the key. The
+    // curve re-prices every stomp, and no attract line ever earned one.
+    ok('#3941 slice 141 the wire and the attract — stateOf carries grindSq, the refused share in hundredths straight off the grind object (read = commit; bare grinds read 0), and the attract never learns the key: planner.js holds no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that re-prices every stomp — witness v0 still banks EXACTLY 19530 at tick 1035 on five seeds and the searched line still lands 32560 at tick 2913 (the planners never hold ↓ at a bite, so no attract rail ever earns an sq; bare grind objects stay byte-identical because sq spreads only on a hit)',
+        !/pad\.down\s*=\s*true/.test(planSrc141)
+        && (() => {
+            const wit = (seed) => {
+                const s = makeGame(seed, 'run'); s.phase = 'play'; const b = makeBot(0)
+                let t = 0
+                while (!s.done && t++ < 7200) { step(s, botPad(stateOf(s), b)); s.events.length = 0 }
+                return `${stateOf(s).score}/${t}/${stateOf(s).won}`
+            }
+            const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
+            const clean = latch141(8, 0.519, null, {})
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1035/true')
+                && `${stateOf(se).score}/${t}` === '32560/2913'
+                && !clean.off && clean.wire === 0
+        })())
+
+    // L5 — the clang rides the credit: slice 140's shipped literal is the
+    // fresh end of the interpolation; stale never reaches the muted branch.
+    ok('#3941 slice 141 the clang rides the credit — the muted triangle keeps slice 140\'s shipped literal as its FULL-refund pitch (`560 + 420 * jr` is still what fresh knees ring) and opens toward the clang across the fade: the line is `560 + 420 * jr + 640 * jr * (1 - ab / 100)` — credit 100 lands exactly on slice 140, and credit 0 could not reach the branch anyway (`if (ab)` is falsy at 0, so stale ≡ the bare square clang by construction — one channel, no lie)',
+        (cabSrc141.match(/560 \+ 420 \* jr \+ 640 \* jr \* \(1 - ab \/ 100\)/g) || []).length === 1
+        && /else if \(e\.startsWith\('grind:start'\)\) \{ const jr = railJuiceV, ab = stompV; stompV = 0; if \(ab\)/.test(cabSrc141))
 }
 
 if (MUT) {
