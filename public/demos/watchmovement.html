@@ -142,6 +142,11 @@ vec2 surface(vec3 w, vec3 n){
     float g = hash3(floor(w * 140.0));
     return vec2(0.97 + 0.05 * g, 1.15);
   }
+  if (uMat == 6) {                       /* bench: warm wood, grain laid along x (#5185) */
+    float band = sin(w.y * 3.2 + hash(vec2(floor(w.y * 1.1), 5.0)) * 6.283) * 0.5 + 0.5;
+    float fine = hash3(floor(w * vec3(1.5, 26.0, 1.5)));
+    return vec2(0.88 + 0.10 * band + 0.05 * fine, 0.75 + 0.12 * band + 0.1 * fine);
+  }
   return vec2(1.0, 1.0);
 }
 
@@ -221,9 +226,10 @@ void main(){
   vec3 top = vec3(0.105, 0.088, 0.074);
   vec3 bot = vec3(0.030, 0.024, 0.020);
   vec3 col = mix(bot, top, pow(p.y, 1.15));
-  /* warm pool of light behind the movement */
+  /* warm pool of light behind the movement: tight and dim, so it never reads
+     as a halo ringing the plate (#5185 grounding) */
   vec2 d = (p - vec2(0.5, 0.54)) * vec2(uRes.x / uRes.y, 1.0);
-  col += vec3(0.13, 0.105, 0.072) * exp(-dot(d, d) * 2.6);
+  col += vec3(0.085, 0.070, 0.050) * exp(-dot(d, d) * 4.2);
   float vig = 1.0 - 0.42 * dot(p - 0.5, p - 0.5) * 2.2;
   frag = vec4(col * vig, 1.0);
 }`;
@@ -577,16 +583,21 @@ function cylAxis(g, a, b, r, seg, caps) {
   }
 }
 
-/* blued screw: domed head sitting on zTop + slot bar (slot goes to `dark` geo) */
+/* blued screw: domed head sitting on zTop + slot bar (slot goes to `dark` geo).
+   The head is a revolved dome, so its normals fan radially and the shading
+   reads as a real polished screw head, not a painted dot (#5185 grounding). */
 function screwHead(g, x, y, zTop, r) {
-  cyl(g, x, y, zTop - 0.22, zTop + 0.005, r * 0.52, 10, {});          /* shank */
-  cyl(g, x, y, zTop + 0.005, zTop + 0.05, r, 14, { capTop: true, taperTop: 0.82 }); /* head */
+  cyl(g, x, y, zTop - 0.22, zTop - 0.02, r * 0.52, 10, {});           /* shank */
+  revolve(g, x, y, [
+    [0.001, zTop + 0.045], [r * 0.55, zTop + 0.045], [r * 0.75, zTop + 0.040],
+    [r * 0.95, zTop + 0.022], [r, zTop], [r, zTop - 0.02], [0.001, zTop - 0.02],
+  ], 18);
 }
 function screwSlot(dark, g2, x, y, zTop, r, ang) {
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const L = r * 0.92, W = r * 0.16, H = 0.016;
   const pt = (rr, ww) => [x + ca * rr - sa * ww, y + sa * rr + ca * ww];
-  extrudeLoop(dark, [pt(-L, -W), pt(L, -W), pt(L, W), pt(-L, W)], zTop + 0.052, zTop + 0.052 + H, true, true);
+  extrudeLoop(dark, [pt(-L, -W), pt(L, -W), pt(L, W), pt(-L, W)], zTop + 0.044, zTop + 0.044 + H, true, true);
 }
 /* ============================== layout ====================================
    Train geometry (textbook ratios, 28,800 vph). Mesh distances are exact:
@@ -628,7 +639,10 @@ const MESH_INFO = [
 
 /* ============================== materials ================================= */
 const MAT = {
-  plate:  { color: [0.56, 0.59, 0.63], spec: 0.50, shin: 30,  mat: 1 },
+  /* nickel plate, not paper: the perlage reads as german silver, and the rim
+     is its own machined band so the silhouette is a metal edge, not a glow */
+  plate:  { color: [0.37, 0.39, 0.43], spec: 0.42, shin: 34,  mat: 1 },
+  rim:    { color: [0.27, 0.29, 0.33], spec: 0.60, shin: 60,  mat: 3 },
   brass:  { color: [0.74, 0.53, 0.19], spec: 1.00, shin: 80,  mat: 0 },
   bridge: { color: [0.72, 0.51, 0.17], spec: 1.05, shin: 85,  mat: 2 },
   steel:  { color: [0.58, 0.61, 0.65], spec: 1.00, shin: 90,  mat: 3 },
@@ -637,7 +651,9 @@ const MAT = {
   ruby:   { color: [0.60, 0.05, 0.10], spec: 1.25, shin: 150, mat: 4 },
   gold:   { color: [0.80, 0.58, 0.20], spec: 1.05, shin: 90,  mat: 0 },
   dark:   { color: [0.09, 0.10, 0.11], spec: 0.30, shin: 20,  mat: 0 },
-  bench:  { color: [0.034, 0.026, 0.020], spec: 0.08, shin: 10, mat: 0 },
+  /* warm walnut slab: dark enough for the studio, light enough that the
+     movement's shadow actually reads on it (#5185 grounding) */
+  bench:  { color: [0.062, 0.046, 0.034], spec: 0.10, shin: 14, mat: 6 },
 };
 
 /* ============================== build the scene ============================ */
@@ -678,14 +694,26 @@ function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }
 
 /* ---- mainplate + posts (static) ---- */
 {
-  const g = new Geo(), post = new Geo();
-  revolve(g, L.plateC[0], L.plateC[1],   /* chamfered-edge disc: one closed profile, no duplicate wall */
-    [[L.plateR, -0.34], [L.plateR + 0.07, -0.27], [L.plateR + 0.07, -0.07],
-     [L.plateR, 0], [0.001, 0], [0.001, -0.34]], 96);
+  const g = new Geo(), rim = new Geo(), post = new Geo();
+  /* perlage top: a closed slab whose wall hides inside the rim band */
+  revolve(g, L.plateC[0], L.plateC[1],
+    [[L.plateR, 0], [0.001, 0], [0.001, -0.06], [L.plateR, -0.06]], 96);
+  /* machined rim: chamfered band sunk below the bench top (-0.36) so the plate
+     meets the slab by intersection, not by a gap line, and the silhouette is
+     real albedo instead of the old white edge-halo (#5185 grounding) */
+  revolve(rim, L.plateC[0], L.plateC[1],
+    [[L.plateR, -0.06], [L.plateR + 0.07, -0.13], [L.plateR + 0.07, -0.42],
+     [L.plateR, -0.42]], 96);
   cyl(post, L.fork[0], L.fork[1], 0.02, 2.56, 0.05, 12, { capTop: true });   /* pallet-fork post */
   cyl(post, L.crown[0], L.crown[1], 0.02, 1.40, 0.055, 12, { capTop: true });/* crown-wheel post */
+  /* feet: collars where the posts meet the plate, and a static neck boss under
+     the barrel bridge so it reads seated on the barrel stack, not hovering */
+  cyl(post, L.fork[0], L.fork[1], 0.0, 0.07, 0.10, 12, { capTop: true });
+  cyl(post, L.crown[0], L.crown[1], 0.0, 0.07, 0.11, 12, { capTop: true });
+  cyl(post, L.barrel[0], L.barrel[1], 1.44, 1.74, 0.30, 24, { capTop: true });
   addGroup('plate', 0, null, [
     { g: upload(g), mt: MAT.plate },
+    { g: upload(rim), mt: MAT.rim },
     { g: upload(post), mt: MAT.steel },
   ]);
 }
@@ -1101,7 +1129,7 @@ const shadowOK = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_CO
 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
 /* --- scene FBO for the DoF post pass; lazily (re)built on resize --- */
-const DOF_MAX_R = 11;                            /* full-CoC blur radius, device px */
+const DOF_MAX_R = 9;                             /* full-CoC blur radius, device px */
 let sceneFbo = null, sceneTex = null, sceneDepthTex = null, dofW = 0, dofH = 0;
 let dofOK = true, dofFocus = 0, dofRange = 0;
 function ensureSceneFbo(w, h) {
