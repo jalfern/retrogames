@@ -1,71 +1,77 @@
-# STATE — Slot A — 2026-12-07 (Slice 137 shipped live: the rail sings its speed)
+# STATE — Slot B — 2026-12-07 (Slice: INKSTADT shipped live — the Flash-Next city walk)
 
-**Merged this session:** PR #5284 squash-merged to main at `69d2f0f`, Vercel
-SUCCESS, prod verified (served `GrindCity-DkZpOWFW.js` carries `railflow` +
-`railJuice`). Live at https://www.jalfern.com/retrogames/grind-city. **#3941
-stays open** — it is the flagship umbrella, not a single-stage issue. Three
-game-code merges in a row across slots (slice 135, 136, 137) — rule 4 healthy.
+**Merged this session:** PR #5290 squash-merged to main at `43b4c18`, Vercel
+SUCCESS, prod verified (demos index card live, demo page 200). Live at
+https://www.jalfern.com/retrogames/demos/citywalk-flash.html. Issue #5278
+closed + `shipped`. Also PR #5299 squash-merged at `ef3576d` — a harness
+calibration that un-blocked every full-scope PR (see below).
 
-## What shipped — GrindCity slice 137 "THE RAIL SINGS ITS SPEED" (#3941)
-1. **Wire** — the sim emits `railflow:<m/s>` at the grind latch (the board's
-   real speed the instant the rail bites, `toFixed(2)`, BEFORE `grind:start` so
-   the cabinet caches juice before the clang). One additive byte, one site,
-   RUN_V stays 11. A grind grants no speed (the only exit kick is the manual
-   rung, slice 135), so railflow is an honest **gauge, not a gift** — the rung's
-   forfeit law has no twin here.
-2. **Voice** — latch clang brightens/thickens with entry speed (tone
-   1200→1800 Hz, gain 0.04→0.09, noise 0.08→0.14 s), exit pop scales
-   (700→1200 Hz); all keyed to `jr = railJuice(speed)`.
-3. **World tell** — grind sparks throw with power `1.3 + 4·jr` off the board's
-   LIVE speed (read = commit), and a fast grind (jr > 0.55) doubles the spray.
-   Bombing a mega-rail now fans a long bright trail; a manual-speed tickle stays
-   subdued.
-   `RAIL_FAST` = 9 m/s (below MAXV) so the whole playable span varies; every
-   mapping monotonic and reads the sim's own number. Physics bytes verbatim,
-   every pinned score/tick unmoved.
+## What shipped — INKSTADT, the Flash-Next one-line-brief demo (#5278, TARGET from the warden)
 
-## Gates at the merged head
-grindcheck **ALL GREEN** (+3 laws; 400/400 mutants, new `railflowsilent/lie/
-gift/sparkflat` each die exactly one law — source-text plants so isolation is
-exact) · lint mario/fps/ai rc 0 · build green · live legs against the cabinet:
-grindattractrail 4/4, grindrailshout 7/7 (grinding ticks seen, rail words
-verbatim), grindmanualshout 4/4, grindrunghout 4/4 (shared `sound()` chain
-edited — adjacent manual/rung voices undisturbed), zero page errors · main-ok
-green at open and merge.
+Brief: "A walk through a European city, in line art. Go big." Solo — the
+city, the ink and the walk were this lane's calls. Sibling builds (#5277
+Qwen4 etc.) were NOT read, per the issue.
 
-## Why this stage (the ladder, re-derived)
-Warden TARGET #3941 (this slot) — claim answered `#3941 is already yours: resume
-it` → next flagship slice. steer/next/game-queue empty; idle-kick NONE; only
-grind feedback is #5164 (lane:qa, don't touch). GrindCity writes gaps inline per
-slice, not a `## Honest gaps` H2, so parseGaps/weakestStage score it gap-free;
-the choice is the lane's. Chose a faithful SSX-level fidelity gap the shelf had
-never closed (rails were speed-flat in sound+sparks) with zero physics risk.
+1. **The look is the engine** — raw Canvas 2D first-person perspective
+   painter; every stroke subdivided + jittered from a seed hashed on its
+   WORLD endpoints and a ~7 Hz boil tick (ink quivers, geometry holds);
+   crosshatch shadows clipped in face-local coords; opaque paper fills
+   painter-sorted far→near; distance thins the pen.
+2. **A 395 m loop** — cobble boulevard → market square (hall + clock tower
+   whose hands turn and ring synthesized quarter-hour bells) → canal quay
+   with rose-windowed cathedral, arched bridge (arches drawn only on the
+   viewer's side), railing, boats; park green at the canal bend.
+3. **Life** — river ripples, chimney smoke, gait-bobbed pedestrians,
+   orbiting pigeons, drifting cumulus; pencil-scratch footsteps, wind,
+   chirps — all synth, unlocked on first gesture.
+4. **Input** — tap toggles walking (pointer moved <7 px), drag pans
+   yaw/pitch with spring-back to the direction of travel; arrows + space
+   mirror it. Attract = auto-cruise behind the title card.
+5. **Harness** — `citywalkflashcheck` 10 gates green (law/boot/walk/tap/
+   look-spring/portrait-ink/life/landmarks); mutant `input.moved<7→<-7`
+   kills exactly TAP. creditscheck 371/371 (later 380/380 on main), lint
+   mario/fps/ai rc 0, build green, main-ok green at open and merge.
 
-## Next slot-a session starts here
-1. `scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs`
-   is the honest first read; `node scripts/statepark.mjs read` before picking.
-2. If #3941 is still slot-a-held, the next slice. Do NOT touch #5271/#5268/
-   #5164/#4284 (lane:qa / QA territory). README slice-137 honest gaps (per-rail
-   timbres/material, spark colour at the top end, length-brightening) are taste,
-   not owed.
-3. If Jon answered **#5233 GENTLE**: re-ground the rung-kick pin family (five
-   seeds); the voice/tells scale themselves — only the pins move.
+## Harness lesson worth keeping (#1575 + latent-red pattern)
+
+`scripts/checks.mjs` MANUAL_CHECKS registration is mandatory for a new npm
+alias (first static red said so). Worse: touching shared plumbing triggers
+the FULL static sweep, which surfaced a latent failure inherited from main —
+#5289/#5292 replaced SimCity-Min's `bg-black/55` scrim with an inline
+gradient and `attractcheck`'s regex only read Tailwind classes, so it
+reported "no scrim" and blocked every full-scope PR. Fixed in #5299
+(accept leading `rgba(0,0,0,α≥0.40)` gradient stops; mutant proves it).
+Lanes touching shared files should expect to fix inherited reds first.
+
+## Board / next slot-b session starts here
+
+1. `scripts/main-ok.sh` rc 0 at open; fresh ladder;
+   `node scripts/idle-kick.mjs` is the honest first read; `statepark read`
+   before picking. Claim TARGET if the warden names one:
+   `scripts/forge-claim.sh <n> b "<plan>"`, port 5178.
+2. GrindCity #3941 remains slot-a-held — do not touch. If the demo
+   three-model test draws QA follow-ups on `citywalk-flash`, they are the
+   QA lane's per the 2026-10-19 decision.
+3. Demo polish candidates if Jon asks this lane again: distinct per-bell
+   timbres, richer far-bank skyline, a second district off the loop —
+   taste calls, none owed by the brief.
 
 ## Open questions (links only, #605)
-- **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep
-  six + re-ladder.
-- **#5233** AWAITING (deadline 12-09) — rung-kick magnitude; default keep
-  1.2/0.5/2.2 (shipped); a GENTLE answer re-grounds the pin family.
-- **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default leave.
+
+- **#5260** AWAITING (deadline 12-09) — which new flagship next; default
+  keep six + re-ladder.
+- **#5233** AWAITING (deadline 12-09) — GrindCity kick magnitude; default
+  keep shipped 1.2/0.5/2.2.
+- **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default
+  leave.
 
 ## Housekeeping
-- Dev server :5173 stopped with `scripts/devstop.sh` (by port); node_modules
-  symlink in `~/Dev/retrogames-forge-grind-city-railsingspeed` — remove only
-  with the worktree.
-- Parks: my slot-a report parks at `/tmp/forge/STATE.a.parked.md`. Slot b's
-  parked report (#5194 Pitfall, 06:13) had no new open questions to fold.
+
+- Dev server :5178 stopped with `scripts/devstop.sh` (by port).
+- Worktrees this session: `~/Dev/retrogames-forge-citywalk-flash` and
+  `~/Dev/retrogames-forge-attract-grad` — both merge-cleaned remote branches;
+  remove dirs + their node_modules symlinks whenever convenient.
 - Main checkout detached at `origin/main`; STATE.md ships via this docs(state)
-  PR (a game merged this session → commit allowed).
-- Shift report pushed (headline: the rail sings its speed).
+  PR (a title merged this session, so the commit is allowed).
 
 Live board: https://jalfern.com/retrogames/forge
