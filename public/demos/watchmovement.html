@@ -25,6 +25,14 @@
          text-shadow:0 1px 3px #000, 0 0 8px #000; z-index:4; opacity:0; white-space:nowrap; }
   .lbl::before { content:""; display:inline-block; width:5px; height:5px; border-radius:50%;
          background:#c22e44; margin-right:6px; vertical-align:1px; box-shadow:0 0 5px #c22e4499; }
+  /* explode leader lines (#5226 stage 5): thin cream strokes from each part's
+     projected anchor to its label's red dot, so a name never floats unclaimed —
+     and at 390x844 the clamped label boxes keep the strokes short and readable */
+  #leaders { position:fixed; inset:0; width:100vw; height:100dvh; pointer-events:none; z-index:3; }
+  #leaders line { stroke:#ecdcb4; stroke-width:1; stroke-linecap:round; }
+  /* dark halo under the cream stroke: readable on the light mainplate AND the
+     dark bench, whichever the line crosses */
+  #leaders line.halo { stroke:#0d0a06; stroke-width:3; stroke-linecap:round; }
   #fail { position:fixed; inset:0; display:none; align-items:center; justify-content:center;
           color:#c9d4de; font-size:14px; text-align:center; padding:24px; z-index:9; line-height:1.7; }
 </style>
@@ -33,6 +41,7 @@
 <canvas id="gl"></canvas>
 <div class="hud" id="hud"></div>
 <div class="hint" id="hint">drag · orbit&ensp;|&ensp;scroll / pinch · zoom&ensp;|&ensp;W or hold the barrel · wind&ensp;|&ensp;tap · explode&ensp;|&ensp;M · sound</div>
+<svg id="leaders" aria-hidden="true"></svg>
 <div id="labels"></div>
 <div id="fail">This demo needs WebGL2.<br>Please open it in a current Chrome, Safari, Edge or Firefox.</div>
 <script>
@@ -458,12 +467,38 @@ function bridgePrism(g, circles, z0, z1) {
   extrudeLoop(g, convexHull(all), z0, z1, true, true);
 }
 
-/* gear outline: 5 points per tooth (root, root, tip, tip, root), CCW.
-   fracs = tooth-land fractions of the pitch; escape wheels use narrow,
-   leaning teeth (club-tooth look) via o.fracs. */
-function gearLoop(cx, cy, rRoot, rTip, T, phase, fracs) {
+/* gear outline, CCW. Without `club`: 5 points per tooth (root, root, tip,
+   tip, root) — fracs = tooth-land fractions of the pitch (pinions, barrel).
+   With `club` (#5226 stage 5): a club/dovetail tooth — narrow root, flanks
+   leaning outward as they climb, rounded domed head wider than the neck,
+   14 points per tooth. The tooth's angular centre is preserved either way,
+   so the mesh/phase convention below still holds. */
+function gearLoop(cx, cy, rRoot, rTip, T, phase, fracs, club) {
+  const step = TAU / T;
+  const pts = [];
+  const push = (f, r) => { const a = phase + f * step; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); };
+  if (club) {
+    const h = rTip - rRoot, R = f => rRoot + f * h, d = club.dome || 0.02;
+    const [r0, r1] = club.root, [h0, h1] = club.head;
+    for (let i = 0; i < T; i++) {
+      push(r0, 0);                       /* narrow root, leading side */
+      push(r0 - 0.012, 0.25);            /* flank leaves the root near-vertical */
+      push(h0 + 0.045, 0.55);            /* neck leans out: dovetail undercut */
+      push(h0 + 0.020, 0.85);            /* head flares */
+      push(h0 + 0.035, 1.0);             /* rounded leading corner */
+      push(h0 + (h1 - h0) * 0.28, 1.0 + d);
+      push((h0 + h1) / 2, 1.0 + d);      /* domed head */
+      push(h1 - (h1 - h0) * 0.28, 1.0 + d);
+      push(h1 - 0.035, 1.0);             /* rounded trailing corner */
+      push(h1 - 0.020, 0.85);
+      push(h1 - 0.045, 0.55);
+      push(r1 + 0.012, 0.25);
+      push(r1, 0);                       /* narrow root, trailing side */
+      push((r1 + 1 + r0) / 2, 0);        /* gap arc midpoint keeps the root round */
+    }
+    return pts;
+  }
   const f = fracs || [0.18, 0.32, 0.58, 0.72];
-  const pts = [], step = TAU / T;
   for (let i = 0; i < T; i++) {
     const a = phase + i * step;
     const seq = [[a, rRoot], [a + step * f[0], rRoot], [a + step * f[1], rTip], [a + step * f[2], rTip], [a + step * f[3], rRoot]];
@@ -473,9 +508,13 @@ function gearLoop(cx, cy, rRoot, rTip, T, phase, fracs) {
 }
 /* complete wheel: toothed rim + inner rim wall + hub tube + bore + spokes.
    Built around (cx,cy) at height z; o = {rRoot,rTip,T,thick,phase,holeR,hubR,rimInner,spokes,spokeW} */
+/* per-wheel tooth profiles actually built (#5226 stage 5 gate reads this) */
+const TEETH_INFO = {};
 function buildGear(g, o) {
   const { cx, cy, z } = o;
-  const outline = gearLoop(cx, cy, o.rRoot, o.rTip, o.T, o.phase, o.fracs);
+  const outline = gearLoop(cx, cy, o.rRoot, o.rTip, o.T, o.phase, o.fracs, o.club);
+  if (o.club && o.name)
+    TEETH_INFO[o.name] = { root: o.club.root[1] - o.club.root[0], head: o.club.head[1] - o.club.head[0], pts: 14 };
   const n = outline.length;
   const rimIn = o.rimInner !== undefined ? o.rimInner : o.rRoot * 0.78;
   const inner = outline.map(([x, y]) => {
@@ -871,61 +910,88 @@ function wheelGroup(name, eZ, pos, key, wheelO, pinO, arbor, mtWheel) {
   addGroup(name, eZ, { cx: pos[0], cy: pos[1], key }, parts);
 }
 wheelGroup('center', 0.85, L.center, 'center',
-  { cx: 0, cy: 0, z: 1.45, rRoot: 1.2915, rTip: 1.386, T: 64, thick: 0.055, phase: PH.centerWheel,
+  { name: 'center', cx: 0, cy: 0, z: 1.45, rRoot: 1.2915, rTip: 1.386, T: 64, thick: 0.055, phase: PH.centerWheel,
+    club: { root: [0.31, 0.59], head: [0.25, 0.65] },
     rimInner: 1.02, hubR: 0.22, holeR: 0.09, spokes: 5, spokeW: 0.105 },
   { cx: 0, cy: 0, z: 0.85, rRoot: 0.2375, rTip: 0.35, T: 12, thick: 0.80, phase: PH.centerPinion,
     rimInner: 0.16, hubR: 0.13, holeR: 0.078, spokes: 0 },
   [0.08, 1.58, 0.075]);
 wheelGroup('third', 1.20, L.third, 'third',
-  { cx: 0, cy: 0, z: 1.90, rRoot: 1.0925, rTip: 1.178, T: 60, thick: 0.055, phase: PH.thirdWheel,
+  { name: 'third', cx: 0, cy: 0, z: 1.90, rRoot: 1.0925, rTip: 1.178, T: 60, thick: 0.055, phase: PH.thirdWheel,
+    club: { root: [0.31, 0.59], head: [0.25, 0.65] },
     rimInner: 0.86, hubR: 0.20, holeR: 0.08, spokes: 5, spokeW: 0.095 },
   { cx: 0, cy: 0, z: 1.45, rRoot: 0.1155, rTip: 0.21, T: 8, thick: 0.50, phase: PH.thirdPinion,
     rimInner: 0.075, hubR: 0.075, holeR: 0.066, spokes: 0 },
   [1.10, 2.06, 0.065]);
 wheelGroup('fourth', 1.55, L.fourth, 'fourth',
-  { cx: 0, cy: 0, z: 2.35, rRoot: 1.0425, rTip: 1.11, T: 72, thick: 0.05, phase: PH.fourthWheel,
+  { name: 'fourth', cx: 0, cy: 0, z: 2.35, rRoot: 1.0425, rTip: 1.11, T: 72, thick: 0.05, phase: PH.fourthWheel,
+    club: { root: [0.31, 0.59], head: [0.25, 0.65] },
     rimInner: 0.82, hubR: 0.18, holeR: 0.07, spokes: 5, spokeW: 0.09 },
   { cx: 0, cy: 0, z: 1.90, rRoot: 0.1045, rTip: 0.19, T: 8, thick: 0.50, phase: PH.fourthPinion,
     rimInner: 0.07, hubR: 0.07, holeR: 0.061, spokes: 0 },
   [1.72, 2.48, 0.06]);
 wheelGroup('escape', 1.90, L.escape, 'escape',
-  { cx: 0, cy: 0, z: 2.62, rRoot: 0.30, rTip: 0.42, T: 20, thick: 0.06, phase: PH.escapeWheel,
-    fracs: [0.06, 0.13, 0.36, 0.44],
+  { name: 'escape', cx: 0, cy: 0, z: 2.62, rRoot: 0.30, rTip: 0.42, T: 20, thick: 0.06, phase: PH.escapeWheel,
+    /* club teeth, same tooth-0 centre (0.245 of the pitch) so the locking
+       geometry the escapement steps through is unchanged (#5226 stage 5) */
+    club: { root: [0.17, 0.32], head: [0.10, 0.39], dome: 0.025 },
     rimInner: 0.20, hubR: 0.12, holeR: 0.052, spokes: 4, spokeW: 0.05 },
   { cx: 0, cy: 0, z: 2.35, rRoot: 0.0525, rTip: 0.12, T: 6, thick: 0.45, phase: PH.escapePinion,
     rimInner: 0.075, hubR: 0.075, holeR: 0.052, spokes: 0 },
   [2.16, 2.74, 0.05], MAT.steel);
 
-/* ---- pallet fork (steel body + ruby stones), spins about its pivot ---- */
+/* ---- pallet fork (steel body + ruby stones), spins about its pivot ----
+   Rebuilt on the fork post at the escape-wheel plane (#5226 stage 5): the old
+   fork was a flat stick at plate level while the post rose to 2.56 and the
+   escape wheel turned at 2.62. Now: tapered lever, pivot boss, butterfly horns
+   with a slot for the roller jewel, a guard pin, and two ruby pallet stones
+   that straddle the escape teeth (teeth 2.59..2.65, stones 2.585..2.655).
+   The roller table sits BELOW the fork plane (2.50..2.56) so the horns straddle
+   only the protruding jewel — real-lever anatomy, and no horn/table clash. */
+const FORK_Z0 = 2.57, FORK_Z1 = 2.67;   /* world z plane: on the post, stones straddle the escape teeth */
 {
   const body = new Geo(), ruby = new Geo();
-  const z0 = -0.05, z1 = 0.05;
-  /* lever body */
-  box(body, -0.32, 0, 0, 1.00, 0.15, 0.10);
-  /* fork prongs (slot faces the roller jewel) */
-  box(body, -0.90, 0.058, 0, 0.24, 0.055, 0.09);
-  box(body, -0.90, -0.058, 0, 0.24, 0.055, 0.09);
-  /* pivot boss */
-  cyl(body, 0, 0, z0, z1, 0.085, 16, { capTop: true, capBot: true });
-  /* pallet arms + stones */
+  /* tapered lever body: wide at the pivot, narrow toward the horns (CCW) */
+  extrudeLoop(body, [
+    [-0.14, 0.085], [-0.78, 0.055], [-0.78, -0.055], [-0.14, -0.085],
+  ], FORK_Z0, FORK_Z1, true, true);
+  /* pivot boss seated on the post (post top 2.56) */
+  cyl(body, 0, 0, FORK_Z0 - 0.02, FORK_Z1 + 0.02, 0.095, 18, { capTop: true, capBot: true });
+  /* butterfly horns: curved prongs whose slot faces the roller jewel.
+     Tip reach 0.04 from the balance staff — past the jewel's orbit (0.12)
+     but above the lowered roller table, so nothing intersects. */
   for (const s of [1, -1]) {
-    const x0 = 0.05, y0 = s * 0.045, x1 = 0.40, y1 = s * 0.245;
+    let horn = [
+      [-0.76, s * 0.085], [-0.98, s * 0.070], [-1.06, s * 0.045],
+      [-1.02, s * 0.036], [-0.80, s * 0.056],
+    ];
+    if (s < 0) horn = horn.map(p => [p[0], -p[1]]).reverse();   /* keep CCW */
+    extrudeLoop(body, horn, FORK_Z0, FORK_Z1, true, true);
+  }
+  /* guard pin: slender steel pin from between the horn roots toward the
+     roller; tip stays ~0.22 from the staff so the r 0.19 table clears it
+     through the full banking swing (0.075 rad -> 0.233 at the extreme). */
+  cylAxis(body, [-0.78, 0, (FORK_Z0 + FORK_Z1) / 2], [-0.88, 0, (FORK_Z0 + FORK_Z1) / 2], 0.016, 8);
+  /* pallet arms + stones, angled toward the escape wheel */
+  for (const s of [1, -1]) {
+    const x0 = 0.05, y0 = s * 0.045, x1 = 0.40, y1 = s * 0.26;
     const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy);
     const ux = dx / l, uy = dy / l, px = -uy, py = ux;
-    const w = 0.075;
+    const w = 0.10;
     extrudeLoop(body, [
       [x0 - px * w / 2, y0 - py * w / 2], [x1 - px * w / 2, y1 - py * w / 2],
       [x1 + px * w / 2, y1 + py * w / 2], [x0 + px * w / 2, y0 + py * w / 2],
-    ], z0, z1, true, true);
-    /* ruby pallet stone at the arm tip, angled along the arm */
-    const sw = 0.055, sl = 0.14;
+    ], FORK_Z0, FORK_Z1, true, true);
+    /* ruby pallet stone at the arm tip, angled along the arm, spanning the
+       tooth plane so entry/exit and locking read at the wheel, not the plate */
+    const sw = 0.07, sl = 0.17;
     const cx = x1 + ux * 0.03, cy = y1 + uy * 0.03;
     extrudeLoop(ruby, [
       [cx - ux * sl / 2 - px * sw / 2, cy - uy * sl / 2 - py * sw / 2],
       [cx + ux * sl / 2 - px * sw / 2, cy + uy * sl / 2 - py * sw / 2],
       [cx + ux * sl / 2 + px * sw / 2, cy + uy * sl / 2 + py * sw / 2],
       [cx - ux * sl / 2 + px * sw / 2, cy - uy * sl / 2 + py * sw / 2],
-    ], -0.045, 0.045, true, true);
+    ], FORK_Z0 + 0.015, FORK_Z1 - 0.015, true, true);
   }
   addGroup('fork', 2.25, { cx: L.fork[0], cy: L.fork[1], key: 'fork' }, [
     { g: upload(body), mt: MAT.steel },
@@ -937,8 +1003,8 @@ wheelGroup('escape', 1.90, L.escape, 'escape',
 {
   const st = new Geo(), rim = new Geo(), rb = new Geo(), gold = new Geo();
   cyl(st, 0, 0, 2.45, 3.62, 0.055, 14, { capTop: true });                       /* staff */
-  cyl(st, 0, 0, 2.575, 2.665, 0.17, 20, { capTop: true, capBot: true });        /* roller table */
-  cyl(rb, 0.12, 0, 2.56, 2.70, 0.035, 10, { capTop: true });                    /* impulse jewel */
+  cyl(st, 0, 0, 2.50, 2.56, 0.19, 24, { capTop: true, capBot: true });          /* roller table, below the fork plane */
+  cyl(rb, 0.12, 0, 2.48, 2.705, 0.035, 12, { capTop: true, taperTop: 0.8 });    /* impulse jewel: pin through the fork slot */
   revolve(rim, 0, 0, [[1.16, 3.00], [1.16, 3.14], [1.02, 3.14], [1.02, 3.00]], 72);
   box(rim, 0, 0, 3.07, 2.12, 0.10, 0.075);                                      /* crossbar */
   for (let k = 0; k < 8; k++) {                                                 /* timing screws */
@@ -956,8 +1022,11 @@ wheelGroup('escape', 1.90, L.escape, 'escape',
   ]);
 }
 
-/* ---- hairspring: dynamic mesh, coils breathe with the balance ---- */
-const HS = { turns: 6.5, r0: 0.14, r1: 0.86, w: 0.022, z0: 3.42, z1: 3.48, N: 190, phase: 0.6 };
+/* ---- hairspring: dynamic mesh, coils breathe with the balance ----
+   Stage 5 (#5226): 9 tight coils instead of 6.5 widely-spread ones — radial
+   pitch (r1-r0)/turns = 0.081 vs band width 0.030 (ratio 2.7, was 5.0), so it
+   reads as a stacked spiral, not a fan. Band z 3.40..3.50 inside the collet. */
+const HS = { turns: 9, r0: 0.13, r1: 0.86, w: 0.030, z0: 3.40, z1: 3.50, N: 240, phase: 0.6 };
 const hair = (() => {
   const { N, phase, turns, r0, r1 } = HS;
   const nv = 4 * (N + 1);
@@ -1366,12 +1435,19 @@ const LABELS = [
 const groupByName = {};
 for (const g of groups) groupByName[g.name] = g;
 const labelBox = document.getElementById('labels');
+const leaderSvg = document.getElementById('leaders');
+const SVGNS = 'http://www.w3.org/2000/svg';
 for (const lb of LABELS) {
   const el = document.createElement('div');
   el.className = 'lbl';
   el.textContent = lb.t;
   labelBox.appendChild(el);
-  lb.el = el; lb.op = -1;
+  const halo = document.createElementNS(SVGNS, 'line');
+  halo.setAttribute('class', 'halo');
+  leaderSvg.appendChild(halo);
+  const line = document.createElementNS(SVGNS, 'line');
+  leaderSvg.appendChild(line);
+  lb.el = el; lb.line = line; lb.halo = halo; lb.op = -1; lb.w = 0;
 }
 function projectPoint(x, y, z) {
   const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12];
@@ -1382,17 +1458,36 @@ function projectPoint(x, y, z) {
 }
 function updateLabels(e) {
   const op = clamp((e - 0.5) / 0.25, 0, 1);
+  const W = cv.clientWidth, H = cv.clientHeight;
+  const port = H > W;   /* portrait phone: the hint wraps above the pill row (~150 px) */
   for (const lb of LABELS) {
     if (op <= 0.01) {
-      if (lb.op !== 0) { lb.el.style.opacity = '0'; lb.op = 0; }
+      if (lb.op !== 0) { lb.el.style.opacity = '0'; lb.line.setAttribute('opacity', '0'); lb.halo.setAttribute('opacity', '0'); lb.op = 0; }
       continue;
     }
     const g = groupByName[lb.g];
     const p = projectPoint(lb.p[0], lb.p[1], lb.z + g.eZ * e);
-    if (!p) { lb.el.style.opacity = '0'; lb.op = 0; continue; }
+    if (!p) { lb.el.style.opacity = '0'; lb.line.setAttribute('opacity', '0'); lb.halo.setAttribute('opacity', '0'); lb.op = 0; continue; }
+    /* clamp the label box into the viewport — clear of the HUD (2 lines, bottom
+       ~43px) and the hint/pills (phone: hint rides above bottom:88px, up to
+       ~3 wrapped lines) — then run a leader line from the part's projected
+       anchor to the label's red dot, so the name never floats unclaimed */
+    if (!lb.w) lb.w = lb.el.offsetWidth || 90;
+    /* the label rides 34/20 px off the anchor so the leader line is a real
+       stroke, not a stub under the dot; the uniform offset keeps the label
+       layout identical to the old +10/-6 one, clamped into the viewport */
+    const lx = clamp(p[0] + 34, 8, Math.max(8, W - lb.w - 10));
+    const ly = clamp(p[1] - 20, 48, Math.max(48, H - (port ? 170 : 56)));
     lb.el.style.opacity = String(op);
-    lb.el.style.left = (p[0] + 8) + 'px';
-    lb.el.style.top = (p[1] - 6) + 'px';
+    lb.el.style.left = lx + 'px';
+    lb.el.style.top = ly + 'px';
+    for (const [ln, o] of [[lb.halo, op * 0.4], [lb.line, op * 0.55]]) {
+      ln.setAttribute('x1', p[0].toFixed(1));
+      ln.setAttribute('y1', p[1].toFixed(1));
+      ln.setAttribute('x2', (lx + 2.5).toFixed(1));
+      ln.setAttribute('y2', (ly + 6).toFixed(1));
+      ln.setAttribute('opacity', o.toFixed(2));
+    }
     lb.op = op;
   }
 }
@@ -1488,7 +1583,9 @@ function render(A, e, tgt) {
   /* --- post pass: shallow depth of field, focused on the orbit target --- */
   if (useFbo) {
     const fd = Math.hypot(eyeW[0] - tgt.tx, eyeW[1] - tgt.ty, eyeW[2] - tgt.tz);
-    const range = clamp(fd * 0.30, 0.9, 4.5);   /* zoomed in = a shallower band */
+    const range = clamp(fd * 0.15, 0.45, 2.25);   /* stage 5: halved band — the
+       old 0.30/0.9..4.5 turned the whole train to mush at desktop distance;
+       this keeps near/far parts legible while still framing the focus slice */
     dofFocus = fd; dofRange = range;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, cv.width, cv.height);
@@ -1583,6 +1680,11 @@ window.__watchmovementTest = {
       unlockS: UNLOCK_S, recoil: RECOIL, tickLag: TICK_LAG,
     },
     revPerHour: { barrel: -1 / 6, center: 1, third: -8, fourth: 60, escape: -720 },
+    /* stage-5 anatomy (#5226): tooth profiles actually built, the fork's world
+       z plane, and the hairspring coil geometry — the check gates read these */
+    teeth: TEETH_INFO,
+    forkPlane: [FORK_Z0, FORK_Z1],
+    hairspring: { turns: HS.turns, w: HS.w, pitch: (HS.r1 - HS.r0) / HS.turns, z0: HS.z0, z1: HS.z1 },
     errors: errors.length,
   }),
   state: () => ({
