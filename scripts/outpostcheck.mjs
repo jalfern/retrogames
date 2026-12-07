@@ -538,6 +538,8 @@ section('CHROME.LAW — the play HUD docks below the top band (#4393)')
     ok(row && parseFloat(row[1]) >= 6.5,
         `HUD dock is ${row ? `${row[1]}rem` : 'missing'} — chrome owns the band (ARCADE y12-38, FEEDBACK y44-70, WATCH y56-100), so the DEPTH row starts at ≥6.5rem (#3916 doctrine)`)
     ok(!/absolute top-2 left-3 right-3/.test(raw), 'nothing returns to top-2 left-3 — ARCADE lives there; the DEPTH plate superimposed it (#4393)')
+    ok(/left: 'calc\(0\.75rem \+ var\(--rail-w, 0px\)\)'/.test(raw),
+        'the HUD row insets past the cabinet rails (#5160) — at left-3 the rail painted over the DEPTH plate and the depth counter never showed in play (#5347)')
 }
 
 console.log(`\noutpostcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
