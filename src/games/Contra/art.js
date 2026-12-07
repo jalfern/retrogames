@@ -1,6 +1,6 @@
 // CONTRA — art. Every pixel generated in code, RETRO bar (docs/ART.md):
-// the arcade jungle of Konami 1987 — a deep green gradient sky, silhouetted
-// mountains, canopy layers, the grass-lipped jungle floor, and the giant
+// the arcade jungle of Konami 1987 — a deep green gradient sky, layered
+// canopy-silhouette bands, the grass-lipped jungle floor, and the giant
 // leaf fronds that framed stage 1's corners. Palette from the original's mood:
 // viridian darks, olive soldier uniforms, the hero's white tank + blue pants
 // + red bandana, hazard-orange capsules.
@@ -11,6 +11,9 @@ const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
     mtnFar: '#0a2416', mtnNear: '#0e301d',
     canopy: '#123f22', canopyLit: '#1c5c30',
+    // #5350 art pass: dapple tone for leaf speckle — one step above canopyLit
+    // so speckle reads as light on foliage without leaving the viridian family.
+    dapLit: '#1f6234',
     grass: '#2f9e44', grassLit: '#57c96a', dirt: '#3e2a18', dirtDark: '#241708', dirtLit: '#5a4026',
     trunk: '#33230f', trunkLit: '#4d3618',
     leaf: '#1e6e33', leafLit: '#2f9e44', leafDark: '#123f22',
@@ -235,17 +238,36 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     g.addColorStop(0, skyT); g.addColorStop(0.55, skyM); g.addColorStop(1, skyL)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 384, 196)
-    // two mountain bands, slow parallax
-    const m1 = -(cam * 0.22) % 192
-    ctx.fillStyle = C.mtnFar
-    for (let bx = m1 - 192; bx < 384 + 192; bx += 192) {
-        ctx.beginPath(); ctx.moveTo(bx, 150); ctx.lineTo(bx + 46, 84); ctx.lineTo(bx + 92, 128); ctx.lineTo(bx + 138, 70); ctx.lineTo(bx + 192, 140); ctx.lineTo(bx + 192, 196); ctx.lineTo(bx, 196); ctx.closePath(); ctx.fill()
+    // #5350 art pass: the midground was flat fills — a plain triangle pair and
+    // one canopy rect. The original's stage-1 backdrop is a wall of jungle at
+    // several depths, so: two parallax bands of crown silhouettes (a lit arc
+    // with the dark arc offset +2,+2 over it leaves a top-left rim — the pixel
+    // idiom for light catching foliage) plus hash dapple speckle on the rims
+    // and the near canopy. Same speeds, same palette, deterministic hashes.
+    const band = (speed, base, rMin, rVar, step, sil, lit) => {
+        const off = cam * speed
+        ctx.fillStyle = sil
+        ctx.fillRect(0, base - 2, 384, 198 - base)
+        for (let i = Math.floor(off / step) - 1; i * step - off < 410; i++) {
+            const h1 = (((i * 7919) >>> 0) % 997) / 997
+            const h2 = (((i * 104729) >>> 0) % 997) / 997
+            const r = rMin + Math.floor(h1 * rVar)
+            const x = i * step - off + Math.floor(h2 * 8)
+            const y = base - 2 - r + Math.floor(h2 * 6)
+            ctx.fillStyle = lit
+            ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill()
+            ctx.fillStyle = sil
+            ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill()
+            // dapple: two speckles riding the lit rim, hash-placed
+            if (((i * 48271) >>> 0) % 4 === 0) {
+                ctx.fillStyle = C.dapLit
+                ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 1, 1)
+                ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 1, 1)
+            }
+        }
     }
-    const m2 = -(cam * 0.45) % 160
-    ctx.fillStyle = C.mtnNear
-    for (let bx = m2 - 160; bx < 384 + 160; bx += 160) {
-        ctx.beginPath(); ctx.moveTo(bx, 168); ctx.lineTo(bx + 40, 108); ctx.lineTo(bx + 82, 150); ctx.lineTo(bx + 122, 96); ctx.lineTo(bx + 160, 158); ctx.lineTo(bx + 160, 196); ctx.lineTo(bx, 196); ctx.closePath(); ctx.fill()
-    }
+    band(0.22, 150, 10, 12, 26, C.mtnFar, C.mtnNear)
+    band(0.45, 168, 8, 9, 22, C.mtnNear, C.canopy)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
     ctx.fillRect(0, 176, 384, 20)
@@ -254,6 +276,12 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     for (let bx = m3 - 48; bx < 384 + 48; bx += 48) {
         ctx.beginPath(); ctx.arc(bx + 12, 178, 10, Math.PI, 0); ctx.fill()
         ctx.beginPath(); ctx.arc(bx + 32, 180, 7, Math.PI, 0); ctx.fill()
+    }
+    // dapple speckle across the near canopy so it reads as leaf, not band
+    ctx.fillStyle = C.dapLit
+    for (let i = Math.floor((cam * 0.7) / 6) - 1; i * 6 - cam * 0.7 < 390; i++) {
+        if (((i * 31337) >>> 0) % 5 !== 0) continue
+        ctx.fillRect(i * 6 - cam * 0.7, 180 + (((i * 7919) >>> 0) % 12), 1, 1)
     }
     for (let i = 0; i < 5; i++) {
         const fx = ((i * 97 + Math.floor(tick / 3) * 3) % 420) - 18
