@@ -1503,6 +1503,8 @@ function updateLabels(e) {
   const op = clamp((e - 0.5) / 0.25, 0, 1);
   const W = cv.clientWidth, H = cv.clientHeight;
   const port = H > W;   /* portrait phone: the hint wraps above the pill row (~150 px) */
+  const topClamp = 48, botClamp = Math.max(48, H - (port ? 170 : 56));
+  const vis = [];
   for (const lb of LABELS) {
     if (op <= 0.01) {
       if (lb.op !== 0) { lb.el.style.opacity = '0'; lb.line.setAttribute('opacity', '0'); lb.halo.setAttribute('opacity', '0'); lb.op = 0; }
@@ -1516,19 +1518,37 @@ function updateLabels(e) {
        ~3 wrapped lines) — then run a leader line from the part's projected
        anchor to the label's red dot, so the name never floats unclaimed */
     if (!lb.w) lb.w = lb.el.offsetWidth || 90;
+    if (!lb.h) lb.h = lb.el.offsetHeight || 16;
     /* the label rides 34/20 px off the anchor so the leader line is a real
        stroke, not a stub under the dot; the uniform offset keeps the label
        layout identical to the old +10/-6 one, clamped into the viewport */
-    const lx = clamp(p[0] + 34, 8, Math.max(8, W - lb.w - 10));
-    const ly = clamp(p[1] - 20, 48, Math.max(48, H - (port ? 170 : 56)));
+    lb.ax = p[0]; lb.ay = p[1];
+    lb.lx = clamp(p[0] + 34, 8, Math.max(8, W - lb.w - 10));
+    lb.ly = clamp(p[1] - 20, topClamp, botClamp);
+    vis.push(lb);
+  }
+  /* de-collide (#5267): at portrait the uniform offset stacks the mid-screen
+     cluster (mainplate, pallet fork, the wheels) into one smear of text.
+     Sweep down in y order pushing each overlapping box below the one above
+     (2 px gap), then sweep back up from the bottom clamp so nothing runs
+     under the hint. Leader lines still run from each part's anchor to its
+     own dot, so every name stays claimed. */
+  const hits = (a, b) => b.lx < a.lx + a.w && a.lx < b.lx + b.w && b.ly < a.ly + a.h + 2;
+  vis.sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < vis.length; i++) if (hits(vis[i - 1], vis[i])) vis[i].ly = vis[i - 1].ly + vis[i - 1].h + 2;
+  for (let i = vis.length - 1; i >= 0; i--) {
+    if (vis[i].ly > botClamp) vis[i].ly = botClamp;
+    if (i > 0 && hits(vis[i - 1], vis[i])) vis[i - 1].ly = vis[i].ly - vis[i - 1].h - 2;
+  }
+  for (const lb of vis) {
     lb.el.style.opacity = String(op);
-    lb.el.style.left = lx + 'px';
-    lb.el.style.top = ly + 'px';
+    lb.el.style.left = lb.lx + 'px';
+    lb.el.style.top = lb.ly + 'px';
     for (const [ln, o] of [[lb.halo, op * 0.4], [lb.line, op * 0.55]]) {
-      ln.setAttribute('x1', p[0].toFixed(1));
-      ln.setAttribute('y1', p[1].toFixed(1));
-      ln.setAttribute('x2', (lx + 2.5).toFixed(1));
-      ln.setAttribute('y2', (ly + 6).toFixed(1));
+      ln.setAttribute('x1', lb.ax.toFixed(1));
+      ln.setAttribute('y1', lb.ay.toFixed(1));
+      ln.setAttribute('x2', (lb.lx + 2.5).toFixed(1));
+      ln.setAttribute('y2', (lb.ly + 6).toFixed(1));
       ln.setAttribute('opacity', o.toFixed(2));
     }
     lb.op = op;
