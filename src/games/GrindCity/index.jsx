@@ -3455,7 +3455,15 @@ const GrindCityGame = () => {
                         }
                         return { n, r: n ? +(r / n).toFixed(4) : 0, g: n ? +(g / n).toFixed(4) : 0, b: n ? +(b / n).toFixed(4) : 0 }
                     }
-                    return { sparks: avg(fx.sparks), dust: avg(fx.dust) }
+                    // #3941 slice 144 — THE PROBE SIGNS ITS OWN STEEL: the hue mean and the
+                    // steel name are read in ONE page-side call from the same sim object, so a
+                    // harness can never pair a coping reading with a rail's name across a race.
+                    // Same exported steelOf the physics spends at the bite (slice-142 law) and
+                    // the cabinet threads at the spark site — read = commit; off a rail the
+                    // probe names nothing, and the live leg can prove the name can't lie empty
+                    // ON a rail nor speak OFF one.
+                    const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : ''
+                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust) }
                 },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's

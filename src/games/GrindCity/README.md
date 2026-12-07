@@ -8518,11 +8518,68 @@ a DEV `sparkProbe` averages the live spark pool while grinding and the mean
 must sit at amber-decoded-linear (1.000, 0.578, 0.080) ±0.10 — on the run it
 read (1.013, 0.585, 0.081), white-hot and cold grit numerically excluded.
 
-**Honest gaps left.** The live hue leg proves PIPE amber end to end; coping's
+**Honest gaps left.** ~~The live hue leg proves PIPE amber end to end; coping's
 white-hot and deck's cold grit are pinned by table + function + site laws, but
 the roam driver still never latches coping or the ledge — the per-steel live
-witness waits on the play-mode latch-hunt. The spark pools stay one shared
-pool per kind (coping sparks mix with pipe sparks between grinds by design —
-only the mean during a grind is claimed). Spark BRIGHTNESS doesn't scale with
-the toll (a deck grind glows the same as coping's — the flare band is one
-constant) — brightness-by-steel stays unopened, taste-adjacent.
+witness waits on the play-mode latch-hunt~~ — **closed by slice 144** (the hunt
+rides both lips live and every steel's hue is proved on the page). The spark
+pools stay one shared pool per kind (coping sparks mix with pipe sparks between
+grinds by design — only the mean during a grind is claimed). Spark BRIGHTNESS
+doesn't scale with the toll (a deck grind glows the same as coping's — the
+flare band is one constant) — brightness-by-steel stays unopened,
+taste-adjacent.
+
+## Every steel dyes its own sparks, live — the signed probe and the steel hunt (#3941 slice 144)
+
+Slice 143 pinned the hue table, the paint and the amber render, but its honest
+gap admitted the live leg could only ever speak PIPE: the roam driver skips lip
+rails, so the only steel the page grinds under test is standard chrome. This
+slice closes the caveat end to end: the probe signs its readings, the driver
+hunts the two missing steels, and the law reads each steel's hue off the live
+pool.
+
+1. **The probe signs its steel** (index.jsx) — `sparkProbe` now returns
+   `steel: probeSteel` beside the hue means, `probeSteel` read through the
+   same exported `steelOf(RAILS[sim.grind.ri])` the physics spends at the bite
+   (slice-142 wire law) — hue and name are read in ONE page-side call from the
+   same sim object, so a harness can never pair a coping tint with a rail's
+   name across a latch race. Off a rail the guard holds the name empty.
+2. **THE STEEL HUNT** (grindstomp) — two named approaches the park geometry
+   hands a driver for free:
+   *COPING* — pipe-near sits 0.06 m over the FLAT east plaza (`ay ≤ GRIND_DY`),
+   so a rolling ollie down the lane 0.4 m beside the line enters the catch
+   window on every hop. The first draft's stage at z=14 parked the rider mid-way
+   up the south quarterpipe — the QP wall rises exactly where the pipe's north
+   opening fades (z ≥ 8); the stage moved to flat plaza south of the opening
+   (z=-16) and N3 now pins the stage flat.
+   *DECK* — the spot's bank faces NORTH (its foot is z=-13.5, the lip looks
+   south at z=-5.5): a pre-turn waypoint pair, a locked climb (the bank grades
+   stall plain skating ~y 0.84 at 3.3 m/s) and an ollie at the lip cross z=-5.5
+   near the apex, inside the lip's extra downward reach (0.42+0.30 ≥ 0.65) with
+   along-speed on rail. 6/6 latches in a Node replay of the exact control script.
+3. **Signed probes, honest groups** — hue probes are taken >0.5 s into each
+   ride (the ~0.6 s decay kills the pipe amber from earlier rails), only pushed
+   with a non-empty steel name, and the checks group by the probe's OWN name:
+   the amber band now runs on steel-named rail readings only (stricter than the
+   slice-143 pool), and the new law demands coping ≈ white-hot ±0.12, deck ≈
+   cold steel-blue ±0.12, blueness strict rail < coping < deck, deck inverting
+   b>r — plus off-rail signatures proving empty (the name cannot speak when the
+   board is off steel).
+
+Harness: `npm run grindcheck` (+3 slice-144 laws — source & site for the
+signature; the mean-moves-with-the-steel FUNCTION witness on the real THREE
+module, which time-decays between saturations and proves the pool FORGETS when
+the steel dies; the hunt-geometry census — pipe crown ≤ GRIND_DY over flat
+plaza incl. the stage point, ledge reach = lip-flag arithmetic 0.42+0.30 ≥
+0.65) and three new mutants (`probeblind` — the signature lies silent,
+`probewire` — the name read from the wrong rail, `copingamber` — the table
+paints coping the pipe's color). First runs: coping mean (1.001, 0.889, 0.645)
+vs expected (1.000, 0.888, 0.644) — byte-near white-hot — deck mean
+(0.432, 0.538, 0.761) vs (0.423, 0.527, 0.745) — cold and 0.014 off.
+
+**Honest gaps left.** The hunt proves one latch per steel per seed, not
+distribution-wide economics (grindcheck owns those); the coping witness rides
+pipe-near — deckedge and roof stay attract-only steels for the live leg (the
+deck at 3.2 m is out of a QA driver's climbing range); and probe cadence is
+wall-clock (20 ms polls), so a 0.5 s ride window is the honest floor for a
+signed reading.
