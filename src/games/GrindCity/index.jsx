@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -2371,11 +2371,15 @@ const GrindCityGame = () => {
                 // sim already bit (read = commit, same lookup as steelToll and grindSteel)
                 // decides WHAT the friction throws — polished coping adds a finer second
                 // spray even at a crawl, concrete adds a dust plume under the sparks.
+                // #3941 slice 143 — and HOW it glows: the same steelK names the spark
+                // hue through art.js's steelSpark (coping white-hot, rail the shipped
+                // amber, deck cold steel-blue); the ledge's grit runs cold too.
                 const steelK = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : 'rail'
-                emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)
-                if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)   // a fast grind doubles the spray
-                if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8)   // waxed pipe: an extra fine fan, even crawling
-                if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35)   // stone lip: grey grit under the sparks
+                const sparkT = steelSpark(steelK)
+                emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)
+                if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)   // a fast grind doubles the spray
+                if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8, sparkT)   // waxed pipe: an extra fine fan, even crawling
+                if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35, STEEL_DUST.deck)   // stone lip: cold grit under the sparks
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
@@ -3437,6 +3441,22 @@ const GrindCityGame = () => {
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
+                // #3941 slice 143 — SPARK HUE probe: mean linear rgb of the live
+                // (life>0) spark/dust particles, so the live leg can prove the
+                // tint channel actually renders — during a pipe grind the spark
+                // mean must sit at the amber's decoded triple (per-particle flare
+                // jitters around it; the mean holds the steel's hue).
+                sparkProbe: () => {
+                    const avg = (pool) => {
+                        let n = 0, r = 0, g = 0, b = 0
+                        const a = pool.cols.array
+                        for (let i = 0; i < pool.pool.length; i++) {
+                            if (pool.pool[i].life > 0) { n++; r += a[i * 3]; g += a[i * 3 + 1]; b += a[i * 3 + 2] }
+                        }
+                        return { n, r: n ? +(r / n).toFixed(4) : 0, g: n ? +(g / n).toFixed(4) : 0, b: n ? +(b / n).toFixed(4) : 0 }
+                    }
+                    return { sparks: avg(fx.sparks), dust: avg(fx.dust) }
+                },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's
                 // half-width projected through the camera in NDC, so the
