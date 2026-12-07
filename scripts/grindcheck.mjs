@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
@@ -86,7 +86,8 @@ if (MUTI > -1 && !MUT) {
         'rungdeaf', 'rungwire', 'rungcap',
         'rungteach', 'rungmask', 'rungpend', 'rungwall',
         'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax',
-        'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail']
+        'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
+        'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -14890,6 +14891,84 @@ const WORDS62 = {
                     return r.bankTick === 461 && r.flowN === 1 && r.flowAt === 461 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
                 })
         })())
+}
+
+// ── #3941 slice 137 — THE RAIL SINGS ITS SPEED ──────────────────────────
+// A grind's look and sound ride the board's velocity: THPS/SSX (this flagship's
+// bar) throws sparks hard and clangs bright on a fast rail, tickles on a crawl.
+// Pure presentation — railflow is an honest gauge of a speed the grind never gifts.
+{
+    let simSrc137 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let cabSrc137 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    // structural mutants (source-text only — the runtime sim module is untouched, so
+    // each dies on exactly its own law): silence the byte, lie about its value, or
+    // let the latch gift speed (the honesty gate). And flat sparks on the cabinet.
+    if (MUT === 'railflowsilent') simSrc137 = simSrc137.replace('        ev(s, `railflow:${s.speed.toFixed(2)}`)\n', '')
+    if (MUT === 'railflowlie') simSrc137 = simSrc137.replace('ev(s, `railflow:${s.speed.toFixed(2)}`)', "ev(s, 'railflow:99.00')")
+    if (MUT === 'railflowgift') simSrc137 = simSrc137.replace('ev(s, `railflow:${s.speed.toFixed(2)}`)', "s.speed = Math.min(11.5, s.speed + 0.5); ev(s, `railflow:${s.speed.toFixed(2)}`)")
+    if (MUT === 'railsparkflat') cabSrc137 = cabSrc137.replace('const pw = 1.3 + 4 * jr', 'const pw = 2')
+
+    // L1 — source & site: railflow rides ONE additive byte at the latch, BEFORE grind:start
+    // (so the cabinet caches juice before the clang), carrying the board's real speed, and
+    // the latch grants nothing (no s.speed write in the segment — a rail never pays speed).
+    const latchSeg137 = (() => {
+        const c = simSrc137.indexOf('say(s, s.grind.name.toUpperCase())')
+        const e = simSrc137.indexOf("ev(s, 'grind:start')", c)
+        return c < 0 || e <= c ? '' : simSrc137.slice(c, e)
+    })()
+    ok('#3941 slice 137 source and site — THE RAIL SINGS ITS SPEED: the sim emits `railflow:<m/s>` at exactly one site, in the grind latch between the trick word and `ev(s, \'grind:start\')` (the cabinet sets its juice before the clang), carrying `s.speed.toFixed(2)` — the board\'s real speed at the bite. The latch grants NOTHING: no `s.speed` assignment in the latch segment (railflow is a gauge, not a gift — the rung\'s forfeit law has no twin because a rail never pays speed). RAIL_FAST is exported below MAXV (the playable span varies), railJuice clamps 0..1 and is monotonic, and RUN_V stays 11 (zero new persistent state)',
+        (simSrc137.match(/ev\(s, `railflow:\$\{s\.speed\.toFixed\(2\)\}`\)/g) || []).length === 1
+        && latchSeg137.includes('ev(s, `railflow:${s.speed.toFixed(2)}`)')
+        && !/s\.speed\s*[-+*/]?=[^=]/.test(latchSeg137)
+        && /export const RAIL_FAST = (\d+(?:\.\d+)?)/.test(simSrc137) && Number(RegExp.$1) < 11.5
+        && railJuice(0) === 0 && railJuice(RAIL_FAST) === 1 && railJuice(RAIL_FAST * 3) === 1
+        && railJuice(RAIL_FAST * 0.5) > 0 && railJuice(RAIL_FAST * 0.5) < 1)
+
+    // L2 — driven honesty: a REAL grinding line (attract styles 4/5 latch rails) reports its
+    // TRUE speed at the bite; railflow fires exactly once per grind, equals the board speed
+    // that tick, never inflates, and the latch gifts no speed. It reaches real travel so the
+    // juice actually engages rather than sitting at the floor.
+    const grindDrive137 = (v, seed) => {
+        const g = makeGame(seed, 'run'); g.phase = 'play'
+        const bot = makeBot(v)
+        let n = 0, gs = 0, bad = 0, gift = 0, maxv = -1, t = 0
+        while (t < 7200 && !g.done) {
+            const pre = g.speed
+            step(g, botPad(stateOf(g), bot))
+            const post = g.speed
+            for (const e of g.events) {
+                if (e === 'grind:start') gs++
+                else if (e.startsWith('railflow:')) {
+                    n++
+                    const val = parseFloat(e.slice(9))
+                    if (Math.abs(val - g.speed) > 0.005) bad++
+                    if (post - pre > 1e-9) gift++
+                    maxv = Math.max(maxv, val)
+                }
+            }
+            g.events.length = 0; t++
+        }
+        return { n, gs, bad, gift, maxv }
+    }
+    ok('#3941 slice 137 driven — a rail line reports the truth OUT LOUD: the grinding attract loops (styles 4/5) latch rails and every `railflow:` value equals the board\'s live speed at the bite (±0.005), fires exactly once per grind (railflow count == grind:start count), never inflates, and the latch gifts no speed (a grind adds no m/s — the manual rung stays the only exit kick); across seeds 7/3/42/101/999 the reported speed reaches real travel (max ≥ 3 m/s), so the juice engages rather than sitting pinned at the floor',
+        (() => {
+            const runs = []
+            for (const v of [4, 5]) for (const seed of [7, 3, 42, 101, 999]) runs.push(grindDrive137(v, seed))
+            return runs.length === 10 && runs.every((r) => r.n >= 1 && r.n === r.gs && r.bad === 0 && r.gift === 0 && r.maxv >= 3)
+        })())
+
+    // L3 — cabinet side: the byte drives the paint. sound() caches railJuice(k) into railJuiceV;
+    // grind:start scales tone (1200+600·jr) + gain (0.04+0.05·jr) + noise length (0.08+0.06·jr)
+    // off that juice; grind:end pops scaled (700+500·jr); the spark pool throws with power
+    // `1.3 + 4 * railJuice(vst.speed)` (read = commit, LIVE speed) and doubles the spray above
+    // 0.55 juice. Monotonic by construction, and the old constant-`2` spark is gone.
+    ok('#3941 slice 137 cabinet side — the grind paints and sings with speed: sound() answers `railflow:` by caching railJuice(k) into railJuiceV; grind:start drives tone (1200+600·jr), gain (0.04+0.05·jr) and noise (0.08+0.06·jr) off that juice, grind:end pops off the end scaled (700+500·jr); the grind spark pool throws with power `1.3 + 4 * railJuice(vst.speed)` (read = commit, live speed) and doubles the spray above 0.55 juice — monotonic, and the old constant-power `2` grind spark is gone',
+        /railJuice\(parseFloat\(e\.slice\(9\)\)/.test(cabSrc137)
+        && /const jr = railJuiceV/.test(cabSrc137)
+        && /playTone\(1200 \+ 600 \* jr/.test(cabSrc137) && /1\.3 \+ 4 \* jr/.test(cabSrc137)
+        && /railJuice\(vst\.speed\)/.test(cabSrc137)
+        && /jr > 0\.55/.test(cabSrc137)
+        && !/emit\(fx\.sparks, vst\.x - fx0 \* 0\.3, vst\.y \+ 0\.05, vst\.z - fz0 \* 0\.3, -fx0, -fz0, 2\)/.test(cabSrc137))
 }
 
 if (MUT) {
