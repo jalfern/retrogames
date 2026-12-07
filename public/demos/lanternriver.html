@@ -51,6 +51,12 @@
   }
   const rng = mulberry(20261127);
 
+  // deterministic 0..1 hash for static scatter (ripple streaks) — no rng stream use
+  function hash01(i) {
+    const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
   // ---------- layout ----------
   function layout() {
     W = window.innerWidth; H = window.innerHeight;
@@ -508,7 +514,7 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawRiver() {
+  function drawRiver(t) {
     const g = ctx.createLinearGradient(0, hy, 0, H);
     g.addColorStop(0, '#1a2342');
     g.addColorStop(0.55, '#111a36');
@@ -516,43 +522,68 @@
     ctx.fillStyle = g;
     ctx.fillRect(-44, hy, W + 88, H - hy);
     // subtle horizontal shimmer
-    ctx.fillStyle = 'rgba(80,100,160,0.16)';
+    ctx.fillStyle = 'rgba(80,100,160,0.20)';
     const rows = 4 + Math.floor(H / 160);
     for (let i = 0; i < rows; i++) {
       const y = hy + (H - hy) * (0.12 + 0.75 * (i / rows)) + Math.sin(G.hy + i * 3.1) * 2;
       ctx.fillRect(-44, y, W + 88, 1.4);
+    }
+    // drifting ripple streaks: short dashes of light crossing the current,
+    // deeper (nearer) streaks run wider and brighter — the river never sits flat
+    const span = W + 160;
+    const nStreaks = 20 + Math.floor(W / 56);
+    for (let i = 0; i < nStreaks; i++) {
+      const f1 = hash01(i * 3 + 1), f2 = hash01(i * 3 + 2), f3 = hash01(i * 3 + 3);
+      const depth = 0.08 + 0.86 * f1;                       // 0 = far bank, 1 = near shore
+      const y = hy + (H - hy) * depth;
+      const drift = 7 + 14 * f3;
+      const x = ((f2 * span + t * drift) % span) - 80;
+      const wdt = 16 + 52 * f3 * (0.5 + depth * 0.5);
+      const a = (0.06 + 0.11 * f2) * (0.55 + 0.45 * Math.sin(t * (0.6 + f3) + i * 1.7));
+      if (a <= 0.005) continue;
+      ctx.fillStyle = `rgba(148,168,222,${a.toFixed(3)})`;
+      ctx.fillRect(x, y, wdt, 1.2 + depth * 0.7);
     }
   }
 
   function drawMoonReflection(t) {
     const { x, y, r } = G.moon;
     if (y > hy) return;
-    const w0 = r * 0.62;
     const len = H - hy - 6;
     ctx.save();
-    const n = 26;
-    const pts = [];
+    // glitter path: a faint continuous core plus twinkling glints down a weaving
+    // column, broken up by the river's ripples — moonlight on water, not a solid
+    // pillar. Per-dash hashes keep the twinkle from reading as a regular
+    // traveling wave (a ladder).
+    const n = 36;
     for (let i = 0; i <= n; i++) {
       const f = i / n;
-      const yy = hy + 6 + len * f * 0.94;
-      const wob = Math.sin(t * 1.5 + f * 4.6 + 2.2) * (6 + f * 18)
-                + Math.sin(t * 2.3 + f * 7.6 + 0.9) * (2.5 + f * 5);
-      const ww = w0 * (1 - f * 0.55) * (1 + 0.18 * Math.sin(t * 1.9 + f * 5.5 + 1.4));
-      pts.push({ x: x + wob, y: yy, w: Math.max(2, ww) });
+      const h1 = hash01(i + 7), h2 = hash01(i + 31), h3 = hash01(i + 57);
+      const yy = hy + 5 + len * f * 0.86 + (h1 - 0.5) * 7 + (h2 - 0.5) * 6;
+      const wob = Math.sin(t * 1.5 + f * 4.6 + 2.2) * (5 + f * 16)
+                + Math.sin(t * 2.3 + f * 7.6 + 0.9) * (2 + f * 4.5);
+      const colW = r * (0.85 - 0.45 * f);              // column narrows downstream
+      const fade = 1 - f * f * 0.6;
+      // faint core: keeps the path coherent when the twinkle dips
+      const ca = 0.085 * fade;
+      if (ca > 0.008) {
+        ctx.fillStyle = `rgba(244,234,202,${ca.toFixed(3)})`;
+        ctx.fillRect(x + wob - colW * 0.4, yy, colW * 0.8, 1.5 + f * 2);
+      }
+      // bright glints on top
+      const tw = (0.5 + 0.5 * Math.sin(t * 2.3 + f * 7.1 + h1 * 6.28))
+               * (0.55 + 0.45 * Math.sin(t * 4.1 + f * 13.3 + h2 * 6.28));
+      if (tw < 0.16 + 0.22 * h3) continue;            // gaps: the column breaks up
+      // per-dash scatter inside the column: glints sit off-center and at their
+      // own widths, so the path never reads as evenly spaced rungs
+      const cx = x + wob + (h3 - 0.5) * colW * 0.9;
+      const ww = colW * (0.3 + 0.45 * tw + 0.3 * h1);
+      const a = (0.38 - 0.28 * f) * (0.35 + 0.65 * tw) * fade;
+      if (a <= 0.012 || ww <= 1) continue;
+      ctx.fillStyle = `rgba(244,234,202,${a.toFixed(3)})`;
+      ctx.fillRect(cx - ww / 2, yy, ww, 1.5 + f * 2);
     }
-    const g = ctx.createLinearGradient(0, hy, 0, hy + len);
-    g.addColorStop(0, 'rgba(244,234,202,0.62)');
-    g.addColorStop(0.5, 'rgba(244,234,202,0.30)');
-    g.addColorStop(1, 'rgba(244,234,202,0)');
-    ctx.globalAlpha = 0.14;
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x - pts[0].w / 2, pts[0].y);
-    for (let i = 1; i <= n; i++) ctx.lineTo(pts[i].x - pts[i].w / 2, pts[i].y);
-    for (let i = n; i >= 0; i--) ctx.lineTo(pts[i].x + pts[i].w / 2, pts[i].y);
-    ctx.closePath(); ctx.fill();
     ctx.restore();
-    ctx.globalAlpha = 1;
   }
 
   function drawReeds(t) {
@@ -681,11 +712,34 @@
     // faint, stretched town reflection under the far bank
     if (! town.length) return;
     ctx.save();
-    ctx.globalAlpha = 0.16;
+    // dark paper silhouette, mirrored and compressed (reads against the lighter
+    // water at the river's top edge)
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = '#0d1124';
     for (const b of town) {
       const bh = b.bh * 0.55;
-      ctx.fillStyle = '#0d1124';
       ctx.fillRect(b.x + Math.sin(t * 0.8 + b.x) * 1.2, hy + 1, b.bw, bh);
+    }
+    ctx.globalAlpha = 1;
+    // warm glints: every lit window bleeds a short streak into the water,
+    // mirroring the town's own flicker so bank and river breathe together
+    for (const b of town) {
+      for (const w of b.wins) {
+        const flick = 0.78 + 0.22 * Math.sin(t * w.f * 6.28 + w.ph);
+        if (flick < 0.64) continue;
+        const warm = w.hue < 0.7 ? '#f6c453' : (w.hue < 0.9 ? '#ffde8a' : '#f2a54a');
+        const dist = hy - (w.y + w.h);              // window height above the waterline
+        const ry = hy + 2 + dist * 0.5;             // mirrored, gently compressed
+        const sway = Math.sin(t * 1.1 + w.x * 0.35) * 1.6;
+        const depth = (ry - hy) / (H - hy);
+        const a = (0.10 + 0.13 * flick) * Math.max(0.22, 1 - depth * 0.9);
+        // wide faint bleed + narrow brighter core
+        ctx.fillStyle = warm;
+        ctx.globalAlpha = a * 0.35;
+        ctx.fillRect(w.x - w.w * 0.9 + sway, ry, w.w * 2.8, w.h * 2.6 + 5);
+        ctx.globalAlpha = a;
+        ctx.fillRect(w.x + sway, ry, w.w * 1.15, w.h * 1.9 + 3);
+      }
     }
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -753,7 +807,7 @@
       { d: 0.26, fn: () => drawHillLayer(HIL.back, '#232c50', tGlobal) },
       { d: 0.4, fn: () => drawHillLayer(HIL.front, '#1a2140', tGlobal) },
       { d: 0.52, fn: () => drawTown(tGlobal) },
-      { d: 0.1, fn: () => { drawRiver(); drawSkylineReflections(tGlobal); drawMoonReflection(tGlobal); } },
+      { d: 0.1, fn: () => { drawRiver(tGlobal); drawSkylineReflections(tGlobal); drawMoonReflection(tGlobal); } },
       { d: 0.16, fn: () => drawRipples() },
       { d: 0.2, fn: () => { for (const L of lanterns) drawLanternReflectionsOne(L, tGlobal); } },
       { d: 0.2, fn: () => { for (const L of lanterns) drawLantern(L, tGlobal); } },
