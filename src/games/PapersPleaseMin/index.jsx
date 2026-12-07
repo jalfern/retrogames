@@ -715,6 +715,40 @@ const PapersPleaseMinGame = () => {
                 ctx.fillRect(264, 0, CW - 264, 348)
                 ctx.restore()
             }
+            // #5282 e″ GROUNDING PASS — the art critique's #1 gap: the
+            // entrant's dark hat/hair/suit merged into the flat void (the
+            // lamp pool at 450,238 never reached the head ~200px away), and
+            // the right half of the frame was one dead fill. Two deterministic
+            // washes, both painted BEFORE the wall panel, the jamb and every
+            // prop, so nothing painted on top of them softens:
+            //   · a cool working halo behind the entrant — value separation
+            //     for the silhouette, the booth's own light spill. Kept off
+            //     the caption plate's shadow strip (papersplay counts
+            //     r<=0x12/g<=0x15/b<=0x1e at 360,182 — the halo's edge is
+            //     112px short of that rect);
+            //   · a cool draft spilling from the working side into the dead
+            //     half — depth for the flat fill, falling to zero well
+            //     before the rim: the caption's resting drop (papersplay
+            //     counts dark px at 360,182, and only the un-pooled right
+            //     sliver clears its 0x12/0x15/0x1e thresholds) stays under
+            //     them at any alpha here.
+            // Both stay far under every probe floor and ceiling: no channel
+            // nears the red-dominant 140, the lit probe only gains, and the
+            // caption plate paints opaque over both washes. Static — no
+            // clock key, replay frames stay byte-identical.
+            {
+                const halo = ctx.createRadialGradient(317, 78, 12, 317, 78, 96)
+                halo.addColorStop(0, 'rgba(122,136,172,0.30)')
+                halo.addColorStop(0.6, 'rgba(122,136,172,0.13)')
+                halo.addColorStop(1, 'rgba(122,136,172,0)')
+                ctx.fillStyle = halo
+                ctx.fillRect(221, 0, 196, 180)
+                const draft = ctx.createLinearGradient(440, 0, CW, 0)
+                draft.addColorStop(0, 'rgba(118,132,168,0.16)')
+                draft.addColorStop(1, 'rgba(118,132,168,0)')
+                ctx.fillStyle = draft
+                ctx.fillRect(440, 0, CW - 440, CHS)
+            }
             ctx.fillStyle = COL.wall
             ctx.fillRect(0, 0, 250, CHS)
             // the wallpaper: a rare sway. Every 150 ticks the loose paper flexes
