@@ -154,6 +154,44 @@ r.check('the stamped document is the one just judged (the name in last is on scr
     }
 }
 
+// 2b — DETAIN: the guard button is a real verb, reachable by keyboard AND tap.
+// Day 1 has no WANTED sheet, so every detain here is a clean forfeit: the head
+// is consumed, the badge never moves, the purse never moves, and DETAINED
+// paints red where APPROVED/DENIED would. The whole verb, proven live.
+{
+    // the plate is visible at rest, before any press moves it
+    const platePix = await page.evaluate(() => {
+        const q = window.__ppTest.detainRect()
+        const c = document.querySelector('canvas[data-pp-stage]')
+        const d = c.getContext('2d').getImageData(q.x, q.y, q.w, q.h).data
+        let enamel = 0
+        for (let i = 0; i < d.length; i += 4) if (((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]) === 0x8f1712) enamel++
+        return enamel
+    })
+    r.check(`the red DETAIN plate is painted on the wall (${platePix} enamel px)`, platePix > 1000, `${platePix}`)
+    const pre = await probe()
+    await page.keyboard.press('s')
+    await wait(150)
+    let post = await probe()
+    r.check(`the S key calls the guards (last.action ${post.last.action})`, post.last.action === 'detain', JSON.stringify(post.last))
+    r.check(`a day-1 detain consumes the head with no strike (idx ${pre.idx}->${post.idx}, strikes ${pre.strikes}->${post.strikes})`,
+        post.idx === pre.idx + 1 && post.strikes === pre.strikes)
+    r.check(`no sheet on day 1, so the detain banks no bounty (credits ${pre.credits}->${post.credits})`, post.credits === pre.credits)
+    px = await stampPix()
+    r.check(`DETAINED paints RED on the papers ${JSON.stringify(px)}`, px.red > 40 && px.green === 0, JSON.stringify(px))
+    // the same verb off a real tap on the plate (the phone path)
+    const tap = await page.evaluate(() => {
+        const q = window.__ppTest.detainRect()
+        const b = document.querySelector('canvas[data-pp-stage]').getBoundingClientRect()
+        return { cx: b.left + ((q.x + q.w / 2) / 680) * b.width, cy: b.top + ((q.y + q.h / 2) / 440) * b.height, iBefore: window.__ppTest.probe().idx }
+    })
+    await page.mouse.click(tap.cx, tap.cy)
+    await wait(150)
+    post = await probe()
+    r.check(`a tap on the plate calls the guards too (idx ${tap.iBefore}->${post.idx}, action ${post.last.action})`,
+        post.idx === tap.iBefore + 1 && post.last.action === 'detain', JSON.stringify(post.last))
+}
+
 // 3 — the WRONG call: real key, red stamp, a strike on the wall, a witness named
 const v1 = await page.evaluate(() => window.__ppTest.verdict())
 await page.keyboard.press(v1 === 'approve' ? 'd' : 'a')

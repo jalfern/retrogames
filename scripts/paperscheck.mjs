@@ -1406,6 +1406,156 @@ section('THE BOOTH WAITS — inputs that are not calls change nothing')
     step(g, { action: 'wait' })
     ok(stateHash(g) === h, 'a not-a-call moved the queue')
     ok(g.idx === 0, 'the first entrant vanished')
+    step(g, { action: 'deatin' }) // the near-syllable is still not a call
+    ok(stateHash(g) === h, 'a typo of the guard verb ruled anyway')
+}
+
+// ------------------------------------------------------------ DETAIN ----
+section('DETAIN — the guard button: bounty on the sheet, never the badge')
+{
+    // THE CONTRACT. The original booth's third verb: the guards take the
+    // entrant, no stamp lands. Three laws:
+    // 1 NEVER A WRITE-UP — strikes belong to stamps; any detain leaves the
+    //   badge untouched, and a week never ends by THREE MISTAKES here.
+    // 2 THE SHEET ALONE PAYS — credits move by exactly BOUNTY when decide
+    //   carries a WANTED row (the booth-provable pair), and by 0 otherwise;
+    //   score and caught ride the same flag. The fairness prover already
+    //   grades the sheet against the hidden truth, so the bounty never frames
+    //   an innocent and never frees a name the wall could see.
+    // 3 A TAKEN HEAD IS PROCESSED — idx advances (or the day rolls at the
+    //   tail); the gate never closes on a detain-drained line.
+    ok(CFG.BOUNTY === CFG.PAY * 2, `BOUNTY ${CFG.BOUNTY} must pay DOUBLE the head (${CFG.PAY}) — a gamble that only breaks even is decoration`)
+
+    // SWEEP A — SHEET-HONEST PLAY (detain a wanted head, stamp everything by
+    // verdict). Survives the full week on every seed, so it carries the
+    // exhaustive per-head ledger. Each wanted head swapped from deny→detain
+    // gains the premium (BOUNTY − PAY); nothing else moves.
+    let hitsA = 0, detainsA = 0, winsA = 0, premium = 0
+    for (const seed of SEEDS) {
+        const g = newRun(seed)
+        let hits = 0, guard = 0
+        while (!g.end && guard++ < 500) {
+            const { view } = current(g)
+            const d = decide(view)
+            const hit = d.violations.some((x) => x.rule === 'WANTED')
+            const dayLen = g.week.days[g.day - 1].queue.length
+            const isTail = g.idx === dayLen - 1
+            const before = { score: g.score, credits: g.credits, caught: g.caught, strikes: g.strikes, idx: g.idx, day: g.day }
+            const action = hit ? 'detain' : d.verdict
+            step(g, { action })
+            if (action === 'detain') { detainsA++; if (hit) hits++ }
+            if (hit) hitsA++
+            // per-head ledger (skip credit at day tails — settle moves it)
+            ok(g.strikes === before.strikes, `seed ${seed}: the badge moved on a ${action} (${before.strikes}→${g.strikes})`)
+            ok(g.idx === before.idx + 1 || (before.idx === dayLen - 1 && g.idx === 0),
+                `seed ${seed}: ${action} did not consume the head (idx ${before.idx}→${g.idx} of ${dayLen})`)
+            if (action === 'detain') {
+                ok(g.last.action === 'detain' && g.last.ok === hit, `seed ${seed}: detain disagrees with the sheet (ok ${g.last.ok}, sheet ${hit})`)
+                ok(g.caught - before.caught === 1, `seed ${seed}: a wanted detain must bank a catch`)
+                ok(g.score - before.score === 1, `seed ${seed}: a wanted detain must bank a point`)
+                if (!isTail) ok(g.credits - before.credits === CFG.BOUNTY, `seed ${seed}: wanted detain moved the purse ${g.credits - before.credits}, expected ${CFG.BOUNTY}`)
+            }
+        }
+        ok(g.end === 'win', `seed ${seed}: sheet-honest detain play did NOT survive the week (${g.end}: ${g.endWhy})`)
+        winsA++
+        ok(hits > 0, `seed ${seed}: no wanted head all week — this seed tests nothing`)
+        // the stamp-only week, same seed, for the premium comparison
+        const p = newRun(seed)
+        let guard2 = 0
+        while (!p.end && guard2++ < 500) { const { view } = current(p); step(p, { action: decide(view).verdict }) }
+        ok(p.end === 'win', `seed ${seed}: the perfect inspector broke (${p.end}: ${p.endWhy})`)
+        premium += g.credits - p.credits
+    }
+    ok(winsA === SEEDS.length, 'sheet-honest detain play must win every seed it sweeps')
+    ok(hitsA > 0, `the honest sweep met no wanted head across ${SEEDS.length} weeks — the bounty leg tested nothing`)
+    ok(premium === hitsA * (CFG.BOUNTY - CFG.PAY), `the wanted-swap premium sums to ${premium}, expected ${hitsA} × ${CFG.BOUNTY - CFG.PAY} — the guard verb pays the premium and nothing else`)
+    console.log(`  ..    ${detainsA} sheet-honest detains over ${SEEDS.length} weeks: ${hitsA} bounties (+${CFG.BOUNTY} each); every week still won, premium +${CFG.BOUNTY - CFG.PAY} per name (sum ${premium})`)
+
+    // THE FORFEIT CASE — detain a head the sheet does NOT name. It consumes
+    // the head (quota moves) and costs the badge nothing, but banks no point,
+    // no catch, and no credit: a misread guard call is the whole head's wage
+    // gone. Swept on the first approve-verdict head of every seed's day 1.
+    {
+        let forfeits = 0
+        for (const seed of SEEDS) {
+            const g = newRun(seed)
+            const day = g.week.days[0]
+            let head = 0
+            while (head < day.queue.length) {
+                const { view } = current(g)
+                const d = decide(view)
+                const hit = d.violations.some((x) => x.rule === 'WANTED')
+                if (!hit && d.verdict === 'approve') break // a clean head: detain it and prove the forfeit
+                step(g, { action: d.verdict }); head++
+            }
+            if (head >= day.queue.length) continue
+            const before = { score: g.score, credits: g.credits, caught: g.caught, admitted: g.admitted, strikes: g.strikes, idx: g.idx }
+            step(g, { action: 'detain' })
+            forfeits++
+            ok(g.last.action === 'detain' && g.last.ok === false, `seed ${seed}: a clean detain was not a forfeit (ok ${g.last.ok})`)
+            ok(g.credits === before.credits, `seed ${seed}: a clean detain moved the purse (${g.credits - before.credits}) — no-bounty means NOTHING`)
+            ok(g.score === before.score && g.caught === before.caught && g.admitted === before.admitted, `seed ${seed}: a clean detain banked a point/catch`)
+            ok(g.strikes === before.strikes, `seed ${seed}: a clean detain hit the badge (${g.strikes}) — the guard verb is never a write-up`)
+            ok(g.idx === before.idx + 1, `seed ${seed}: a clean detain did not consume the head`)
+        }
+        ok(forfeits === SEEDS.length, `only ${forfeits}/${SEEDS.length} seeds reached a clean head to forfeit — the sweep is thin`)
+        console.log(`  ..    ${forfeits} clean head(s) detained: purse, badge, score and catch all unmoved, head consumed — a misread costs the wage`)
+    }
+
+    // SWEEP B — ALL-DETECTAIN (press the button on every head). The badge and
+    // gate never bite — a guard call is neither a write-up nor a turned-away
+    // head — but the purse has teeth: with no stamps the booth cannot feed
+    // itself, so every seed dies MONEY, never BADGE or QUOTA. This is the
+    // "fidelity beats provability" guard: you cannot cheese the week by
+    // detaining everyone, the economy defeats the strategy the way rent did
+    // in the original.
+    {
+        let badgeDeaths = 0, quotaDeaths = 0, moneyDeaths = 0
+        for (const seed of SEEDS) {
+            const g = newRun(seed)
+            let guard = 0
+            while (!g.end && guard++ < 500) step(g, { action: 'detain' })
+            ok(g.strikes < CFG.STRIKE_MAX, `seed ${seed}: the badge died at an all-detain booth (strikes ${g.strikes})`)
+            ok(!/THREE MISTAKES/.test(g.endWhy || ''), `seed ${seed}: three mistakes at an all-detain booth (${g.endWhy})`)
+            ok(!/GATE CLOSED/.test(g.endWhy || ''), `seed ${seed}: the gate closed on a fully-guarded line (${g.endWhy})`)
+            if (/THREE MISTAKES/.test(g.endWhy || '')) badgeDeaths++
+            if (/GATE CLOSED/.test(g.endWhy || '')) quotaDeaths++
+            if (isMoneyDeath(g.endWhy)) moneyDeaths++
+            ok(g.end === 'lose' && isMoneyDeath(g.endWhy), `seed ${seed}: an all-detain shift must die by the purse, not escape it (${g.end}: ${g.endWhy})`)
+        }
+        ok(badgeDeaths === 0 && quotaDeaths === 0 && moneyDeaths === SEEDS.length, `all-detain taxonomy broken: ${badgeDeaths} badge, ${quotaDeaths} quota, ${moneyDeaths} money`)
+        console.log(`  ..    all-detain: ${moneyDeaths}/${SEEDS.length} weeks starved, 0 demoted, 0 run out the gate — the guard verb cannot out-run rent`)
+    }
+
+    // ATTRACT IDENTITY — the autopilot never presses the button. Its scripts
+    // approve/deny only, so the demo, WATCH and every replay ride the old
+    // paths. The end-state hashes are pinned literals: any drift in the stamped
+    // arithmetic (not just the verdicts) goes red, and they were verified equal
+    // to origin/main's own sim before this verb existed.
+    {
+        const scripts = SEEDS.map((s) => autopilot(newRun(s)).script.map((x) => x.action))
+        ok(scripts.every((a) => a.every((x) => x === 'approve' || x === 'deny')), 'the autopilot pressed the guard button — the attract changed')
+        const PINNED = { 0: 636634653, 1: 3898382232, 2: 310774455, 3: 969602362, 4: 1954167849, 5: 3257767860, 6: 3246645571, 7: 47864774 }
+        for (const seed of SEEDS.slice(0, 8)) {
+            const a = autopilot(newRun(seed))
+            const r = newRun(seed)
+            for (const s of a.script) step(r, { action: s.action })
+            ok(stateHash(r) === PINNED[seed], `seed ${seed}: the stamped end-state hash moved (${stateHash(r)} ≠ ${PINNED[seed]}) — stamp arithmetic drifted`)
+        }
+        // the hash tells the guard verb from the stamp: a wanted head denied
+        // and a wanted head detained must not hide in one bucket.
+        const ga = newRun(0), gb = newRun(0)
+        let head = 0
+        while (head++ < 300 && !ga.end && !gb.end) {
+            const { view } = current(ga)
+            const d = decide(view)
+            if (d.violations.some((x) => x.rule === 'WANTED')) break
+            step(ga, { action: d.verdict }); step(gb, { action: d.verdict })
+        }
+        step(ga, { action: 'deny' })
+        step(gb, { action: 'detain' })
+        ok(stateHash(ga) !== stateHash(gb), 'stateHash cannot tell deny from detain on a wanted head')
+    }
 }
 
 // ------------------------------------------------------------ proven weeks ----
@@ -2754,6 +2904,44 @@ if (MUT) {
                 }
             }
             return true
+        })
+
+    // DETAIN m65/m66/m67: the guard button's three laws, each a load-bearing
+    // line in sim.js. m65 pays the bounty on EVERY detain — the sheet stops
+    // mattering and the forfeit case dies (a misread cost nothing). m66 makes
+    // the guard call a write-up — the badge bites a verb the original never
+    // cites. m67 teaches the autopilot to press the button — the attract, WATCH
+    // and every pinned replay silently gain a verb they never had.
+    await tryMut('the bounty pays every head (the sheet stops mattering)',
+        mutMod('sim.js', "if (action === 'detain') { if (hit) { gs.score++; gs.credits += CFG.BOUNTY; gs.paidToday += CFG.BOUNTY; gs.caught++ } }",
+            "if (action === 'detain') { gs.score++; gs.credits += CFG.BOUNTY; gs.paidToday += CFG.BOUNTY; gs.caught++ }", 'm65'),
+        (m) => {
+            const g = m.sim.newRun(0)
+            let head = 0
+            while (head < 40 && !g.end) {
+                const d = m.rules.decide(m.sim.current(g).view)
+                if (d.verdict === 'approve') break
+                m.sim.step(g, { action: d.verdict }); head++
+            }
+            const c0 = g.credits
+            m.sim.step(g, { action: 'detain' })
+            return g.credits === c0 // bounty-for-all moves the purse on a clean detain → caught
+        })
+    await tryMut('the guard call is a write-up (detain strikes the badge)',
+        mutMod('sim.js', "if (action === 'detain') { if (hit) {",
+            "if (action === 'detain') { gs.strikes++; if (hit) {", 'm66'),
+        (m) => {
+            const g = m.sim.newRun(0)
+            const s0 = g.strikes
+            m.sim.step(g, { action: 'detain' })
+            return g.strikes === s0 // a strike on detain breaks never-a-write-up → caught
+        })
+    await tryMut('the autopilot learns the button (attract gains a new verb)',
+        mutMod('sim.js', "const action = decide(view).verdict",
+            "const action = 'detain'", 'm67'),
+        (m) => {
+            const a = m.sim.autopilot(m.sim.newRun(0), 50)
+            return a.script.length > 0 && a.script.every((x) => x.action === 'approve' || x.action === 'deny')
         })
 }
 
