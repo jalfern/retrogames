@@ -3352,6 +3352,9 @@ const PitfallGame = () => {
             // #5198 — this screen's shaft(s), so gates audit the placement law
             // (presence, bans, determinism) instead of re-deriving the hash.
             shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
+            // #5194 — the cave ladders too, so gates can see which pocket the
+            // ladder stands in without re-deriving the room.
+            ladderXs: activeObjects.filter(o => o.type === 'ladder').map(o => o.x),
             // #5194 — the wall side, so gates audit the pocket-shaft placement
             // law (the shaft rises in the pocket WITHOUT the ladder) off wire
             // data instead of re-rolling the LFSR.

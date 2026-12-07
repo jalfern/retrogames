@@ -2050,32 +2050,40 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         const GROUND = 450
         const out = []
         const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
-        const escaper = (budget) => { // climb-hungry walker: attempt a climb at
-            let dir = 1, t = 0, nomove = 0 // every stop; flip after real stuck
+        // Wire-guided walker: the law says every pocket carries its own exit
+        // (ladder or shaft), so aim at the nearest exit of the pocket Harry
+        // stands in and press Up on arrival; a pocket with no exit walks to the
+        // edge and takes the hop/tunnel. Success = back on the surface (climbed
+        // out, or a hazard's respawn — either way, not soft-locked). Screen
+        // revisits are counted on transitions: six visits to one screen with no
+        // way up IS the cycle this check exists to catch.
+        const escaper = (budget) => {
+            let t = 0
             const l0 = g.state().lives
+            const visits = {}
+            let last = g.state().screen
+            visits[last] = 1
             while (t < budget) {
                 const s = g.state()
                 if (s.done || s.y < GROUND + 2 || s.lives < l0) return true
-                for (let k = 0; k < 14; k++) { g.step({ up: true }); t++ }
-                const c = g.state()
-                if (c.y < s.y - 2) {
-                    let py = c.y, stall = 0
-                    while (t < budget && g.state().y >= GROUND - 2 && !g.state().done && g.state().lives >= l0) {
-                        g.step({ up: true }); t++
-                        const cy = g.state().y
-                        if (cy >= py - 0.5) { if (++stall > 50) break } else stall = 0
-                        py = cy
-                    }
-                    const e = g.state()
-                    if (e.done || e.y < GROUND + 2 || e.lives < l0) return true
-                    for (let k = 0; k < 10; k++) { g.step(dir > 0 ? { right: true } : { left: true }); t++ } // off a shelf top
-                    continue
+                if (s.screen !== last) {
+                    last = s.screen
+                    visits[last] = (visits[last] || 0) + 1
+                    if (visits[last] > 6) return { stuck: `cycle@${last}` }
                 }
-                const xs = g.state().x
-                for (let k = 0; k < 2; k++) { g.step(dir > 0 ? { right: true } : { left: true }); t++ }
-                if (Math.abs(g.state().x - xs) <= 3 && g.state().screen === s.screen) { if (++nomove > 16) { dir = -dir; nomove = 0 } } else nomove = 0
+                const wallX = s.wallSide === 'left' ? 350 : s.wallSide === 'right' ? 450 : null
+                const inWest = wallX === null || s.x < wallX
+                const exits = [...(s.ladderXs || []), ...(s.shaftXs || [])]
+                    .filter((x) => wallX === null || (inWest ? x < wallX : x > wallX))
+                if (exits.length) {
+                    const ex = exits.reduce((a, b) => (Math.abs(b - s.x) < Math.abs(a - s.x) ? b : a))
+                    if (Math.abs(s.x - ex) <= 12) { g.step({ up: true }); t++; continue }
+                    g.step(ex > s.x ? { right: true } : { left: true }); t++
+                } else {
+                    g.step(s.x < 400 ? { left: true } : { right: true }); t++
+                }
             }
-            return { stuck: `@${g.state().screen}x${g.state().x}y${g.state().y}` }
+            return { stuck: `@${g.state().screen}x${Math.round(g.state().x)}y${g.state().y}` }
         }
         const trapped = []
         let pitRooms = 0
