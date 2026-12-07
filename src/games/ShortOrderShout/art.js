@@ -34,6 +34,7 @@ const PAL = {
     fire1: '#f8d038', fire2: '#f07820', fire3: '#c83018',
     water: '#48a8e0', tomato: '#e03028', bun: '#d8a050', patty: '#8a4828',
     pattyC: '#5c2c14', potato: '#c89858', soup: '#e8c050', char: '#2a2228',
+    equip: '#4a555e', equipHi: '#7e929c', equipLo: '#2e373e', // stainless line cabinets (#5369)
 }
 
 function mk(w, h) {
@@ -42,6 +43,18 @@ function mk(w, h) {
     const g = c.getContext('2d')
     g.imageSmoothingEnabled = false
     return [c, g]
+}
+
+// The line cabinet every row-0 station stands on (#5369): worktop edge, door
+// seams and kick plate, so the station row reads as one run of diner equipment
+// instead of fragments on the wall. Stations and the wall gaps all draw this.
+function cabinet(g) {
+    g.fillStyle = PAL.equip; g.fillRect(0, 5, TILE, TILE - 5)
+    g.fillStyle = PAL.equipHi; g.fillRect(0, 5, TILE, 2)
+    g.fillStyle = PAL.equipLo; g.fillRect(0, 7, TILE, 1)
+    g.fillRect(3, 9, 1, 11); g.fillRect(20, 9, 1, 11) // door seams
+    g.fillStyle = PAL.equipHi; g.fillRect(5, 10, 1, 4); g.fillRect(18, 10, 1, 4) // handle glints
+    g.fillStyle = PAL.equipLo; g.fillRect(0, 21, TILE, 3) // kick plate
 }
 
 let cache = null
@@ -68,15 +81,15 @@ function build() {
         S.floor.push(c)
     }
 
-    // --- wall -----------------------------------------------------------
+    // --- wall: maroon backsplash over the line cabinet (#5369) --------------
     S.wall = mk(TILE, TILE)[0]
     {
         const g = S.wall.getContext('2d')
-        g.fillStyle = PAL.wall; g.fillRect(0, 0, TILE, TILE)
+        g.fillStyle = PAL.wall; g.fillRect(0, 0, TILE, 5)
         g.fillStyle = PAL.wallHi; g.fillRect(0, 0, TILE, 2)
-        g.fillStyle = PAL.wallLo; g.fillRect(0, TILE - 3, TILE, 3)
         g.fillStyle = 'rgba(255,255,255,0.05)'
-        g.fillRect(2, 4, TILE - 4, 1)
+        g.fillRect(2, 3, TILE - 4, 1)
+        cabinet(g)
     }
 
     // --- counter: wood top, chrome edge, sneeze guard ------------------
@@ -103,16 +116,17 @@ function build() {
         g.fillStyle = PAL.steelLo; g.fillRect(4, 6, 1, TILE - 12)
     }
 
-    // --- burners: grate + flame states -------------------------------------
+    // --- burners: cooktop inset in the line cabinet + flame states ----------
     S.burner = {}
     {
         const [c, g] = mk(TILE, TILE)
-        g.fillStyle = '#20201e'; g.fillRect(0, 4, TILE, TILE - 4)
-        g.fillStyle = '#383430'; g.fillRect(0, 4, TILE, 2)
+        g.drawImage(S.wall, 0, 0) // wall + cabinet under the cooktop: the row stays one run
+        g.fillStyle = '#20201e'; g.fillRect(3, 4, TILE - 6, 12)
+        g.fillStyle = '#383430'; g.fillRect(3, 4, TILE - 6, 1)
         g.fillStyle = '#101008'
-        g.fillRect(4, 8, TILE - 8, TILE - 12)
+        g.fillRect(5, 6, TILE - 10, 8)
         g.fillStyle = '#3c3834'
-        for (let k = 0; k < 3; k++) g.fillRect(4, 10 + k * 4, TILE - 8, 1)
+        for (let k = 0; k < 3; k++) g.fillRect(5, 7 + k * 3, TILE - 10, 1)
         S.burner.empty = c
     }
     S.flame = []
@@ -121,103 +135,123 @@ function build() {
         g.drawImage(S.burner.empty, 0, 0)
         const cols = [PAL.fire1, PAL.fire2, PAL.fire3]
         for (let k = 0; k < 5; k++) {
-            const hgt = 6 + ((k + f) % 3) * 3
-            const xx = 6 + k * 3
+            const hgt = 5 + ((k + f) % 3) * 3
+            const xx = 5 + k * 3
             g.fillStyle = cols[(k + f) % 3]
-            g.fillRect(xx, 14 - hgt + 4, 2, hgt)
+            g.fillRect(xx, 13 - hgt, 2, hgt)
             g.fillStyle = PAL.fire1
-            g.fillRect(xx, 16, 2, 2)
+            g.fillRect(xx, 12, 2, 2)
         }
         S.flame.push(c)
     }
     {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.burner.empty, 0, 0)
-        g.fillStyle = PAL.char; g.fillRect(6, 9, TILE - 12, 6) // burnt patty
-        g.fillStyle = '#484048'; g.fillRect(6, 9, TILE - 12, 1)
+        g.fillStyle = PAL.char; g.fillRect(6, 7, TILE - 12, 4) // burnt patty
+        g.fillStyle = '#484048'; g.fillRect(6, 7, TILE - 12, 1)
         S.burner.burnt = c
     }
 
     // --- pot states ---------------------------------------------------------
+    // shared stainless shell: wall + cabinet base, steel body with rim
+    // highlight, dark base and side handles — the pot reads as a vessel in
+    // every state, not a grey dash on the wall (#5369)
+    function potShell(g) {
+        g.drawImage(S.wall, 0, 0)
+        g.fillStyle = PAL.steel; g.fillRect(5, 6, 14, 12)
+        g.fillStyle = PAL.steelHi; g.fillRect(5, 6, 14, 2)
+        g.fillStyle = PAL.steelLo; g.fillRect(5, 16, 14, 2)
+        g.fillStyle = PAL.steelLo; g.fillRect(3, 8, 2, 3); g.fillRect(19, 8, 2, 3)
+        g.fillStyle = '#181416'; g.fillRect(7, 8, 10, 8) // mouth
+    }
     S.pot = {}
     {
         const [c, g] = mk(TILE, TILE)
-        g.fillStyle = '#181416'; g.fillRect(2, 8, TILE - 4, TILE - 10) // cold ring
-        g.fillStyle = PAL.steelLo; g.fillRect(2, 8, TILE - 4, 2)
+        potShell(g)
         S.pot.empty = c
     }
     S.pot.veg = (function () {
         const [c, g] = mk(TILE, TILE)
-        g.drawImage(S.pot.empty, 0, 0)
-        g.fillStyle = PAL.potato; g.fillRect(6, 12, 4, 3)
-        g.fillStyle = PAL.tomato; g.fillRect(12, 12, 4, 3)
+        potShell(g)
+        g.fillStyle = PAL.potato; g.fillRect(8, 9, 4, 3)
+        g.fillStyle = PAL.tomato; g.fillRect(12, 9, 4, 3)
         return c
     })()
     S.boil = []
     for (let f = 0; f < 4; f++) {
         const [c, g] = mk(TILE, TILE)
-        g.drawImage(S.pot.empty, 0, 0)
-        g.fillStyle = PAL.soup; g.fillRect(4, 10, TILE - 8, TILE - 14)
-        g.fillStyle = '#f8ecd0'
-        g.fillRect(6 + (f * 3) % 8, 8 - (f % 2), 2, 2)
-        g.fillRect(12 + (f * 5) % 4, 7 - ((f + 1) % 2), 2, 2)
+        potShell(g)
+        g.fillStyle = PAL.soup; g.fillRect(7, 8, 10, 8)
+        g.fillStyle = '#f8ecd0'; g.fillRect(7, 8, 10, 1) // surface
+        g.fillStyle = '#fff8e0'
+        g.fillRect(8 + (f * 3) % 5, 12 - (f % 2), 2, 2)
+        g.fillRect(12 + (f * 5) % 4, 13 - ((f + 1) % 2), 2, 2)
         S.boil.push(c)
     }
     S.pot.ready = (function () {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.boil[0], 0, 0)
         g.fillStyle = '#fff8e0'
-        g.fillRect(7, 5, 2, 3); g.fillRect(14, 4, 2, 3)
+        g.fillRect(8, 1, 2, 3); g.fillRect(13, 0, 2, 3) // steam
         return c
     })()
     S.pot.ruined = (function () {
         const [c, g] = mk(TILE, TILE)
-        g.drawImage(S.pot.empty, 0, 0)
-        g.fillStyle = '#7c5820'; g.fillRect(4, 12, TILE - 8, 4)
-        g.fillStyle = '#5c4010'; g.fillRect(3, 16, TILE - 6, 3) // boil-over mess
+        potShell(g)
+        g.fillStyle = '#7c5820'; g.fillRect(7, 8, 10, 4)
+        g.fillStyle = '#5c4010'; g.fillRect(4, 6, 16, 2) // slop on the rim
+        g.fillStyle = '#5c4010'; g.fillRect(15, 8, 2, 3) // drip
         return c
     })()
 
-    // --- tap ------------------------------------------------------------
+    // --- tap ----------------------------------------------------------------
+    // seated on the same wall + cabinet run: valve on the backsplash, spout
+    // over the cabinet face, stream into the cup well (#5369)
     S.tap = mk(TILE, TILE)[0]
     {
         const g = S.tap.getContext('2d')
-        g.fillStyle = PAL.steelLo; g.fillRect(6, 2, 4, 8)
-        g.fillStyle = PAL.steel; g.fillRect(4, 2, 10, 3)
-        g.fillStyle = PAL.water; g.fillRect(7, 10, 2, 4)
+        g.drawImage(S.wall, 0, 0)
+        g.fillStyle = PAL.chromeLo; g.fillRect(10, 4, 3, 1) // valve handle
+        g.fillStyle = PAL.steelLo; g.fillRect(10, 5, 3, 5) // riser
+        g.fillStyle = PAL.steel; g.fillRect(4, 7, 10, 3) // spout head
+        g.fillStyle = PAL.steelHi; g.fillRect(4, 7, 10, 1)
+        g.fillStyle = PAL.water; g.fillRect(7, 10, 2, 6) // stream
         g.fillStyle = PAL.steelHi; g.fillRect(3, 16, 8, 6) // cup well
-        g.fillStyle = PAL.steelLo; g.fillRect(3, 16, 8, 1)
+        g.fillStyle = PAL.steelLo; g.fillRect(3, 16, 8, 1) // lip
     }
 
     // --- board with build states -------------------------------------------
+    // cutting board seated in the cabinet run; the burger tower rises off the
+    // plank into the backsplash so build progress reads at a glance (#5369)
     S.board = {}
     S.boardBase = mk(TILE, TILE)[0]
     {
         const g = S.boardBase.getContext('2d')
-        g.fillStyle = '#7a4c20'; g.fillRect(0, 4, TILE, TILE - 4)
-        g.fillStyle = PAL.woodHi; g.fillRect(0, 4, TILE, 2)
-        g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(0, 10, TILE, 1); g.fillRect(0, 16, TILE, 1)
+        g.drawImage(S.wall, 0, 0)
+        g.fillStyle = '#7a4c20'; g.fillRect(2, 5, TILE - 4, 9)
+        g.fillStyle = PAL.woodHi; g.fillRect(2, 5, TILE - 4, 2)
+        g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(2, 9, TILE - 4, 1); g.fillRect(2, 11, TILE - 4, 1)
         S.board.none = S.boardBase
     }
     S.board.bun = (function () {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.boardBase, 0, 0)
-        g.fillStyle = PAL.bun; g.fillRect(6, 9, 12, 6)
-        g.fillStyle = '#eec070'; g.fillRect(6, 9, 12, 2)
+        g.fillStyle = PAL.bun; g.fillRect(6, 7, 12, 5)
+        g.fillStyle = '#eec070'; g.fillRect(6, 7, 12, 2)
         return c
     })()
     S.board.buntom = (function () {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.board.bun, 0, 0)
-        g.fillStyle = PAL.tomato; g.fillRect(7, 7, 10, 3)
-        g.fillStyle = '#f05848'; g.fillRect(7, 7, 10, 1)
+        g.fillStyle = PAL.tomato; g.fillRect(7, 5, 10, 3)
+        g.fillStyle = '#f05848'; g.fillRect(7, 5, 10, 1)
         return c
     })()
     S.board.melt = (function () {
         const [c, g] = mk(TILE, TILE)
         g.drawImage(S.board.buntom, 0, 0)
-        g.fillStyle = PAL.pattyC; g.fillRect(6, 5, 12, 3)
-        g.fillStyle = '#f8d860'; g.fillRect(6, 5, 12, 1) // cheese shine
+        g.fillStyle = PAL.pattyC; g.fillRect(6, 3, 12, 3)
+        g.fillStyle = '#f8d860'; g.fillRect(6, 3, 12, 1) // cheese shine
         return c
     })()
 
