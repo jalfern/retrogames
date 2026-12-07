@@ -434,10 +434,16 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     // real attract veil goes bright (mutant survivor found on LodeRunnerLite,
     // whose VAULT badge sits in the block with /40 ahead of the veil).
     const scrimRe = /(?:bg|from)-black\/(\d+)/
+    // #5289/#5292-era scrims are inline top-anchored gradients ("not a mud
+    // wash") — accept a leading rgba(0,0,0,α) stop >= 0.40 as dimming too.
+    const gradRe = /linear-gradient\([^)]*rgba\(0\s*,\s*0\s*,\s*0\s*,\s*(0?\.\d+)/
+    const scrimHit = block.match(scrimRe)
+    const gradHit = block.match(gradRe)
     const dimOk = dimFrom
         ? block.includes(dimFrom) && +dimFrom.split('/').pop() >= 40
-        : (() => { const m = block.match(scrimRe); return !!m && +m[1] >= 40 })()
-    ok(dimOk, `${label}: the demo dims behind the attract text`, dimFrom || (block.match(scrimRe) || ['no scrim'])[0])
+        : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
+    ok(dimOk, `${label}: the demo dims behind the attract text`,
+        dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))
 
     if (process.argv.includes('--mutate')) {
         const mutants = [
