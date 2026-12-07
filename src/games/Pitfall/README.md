@@ -256,6 +256,15 @@ signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
   The dip decays one frame per update, death included (a dead player never
   loses a life to it); hop crossings at pit-room edges never dip.
   `state().tunnelDip` carries the frames left (0 = off) for the pin.
+- **Cave voices (#5230)**: a tunnel entry speaks in two voices — the low
+  breath (`playSweep(220→130, triangle)`) plus a shorter, lower muffled
+  answer under it (`playFilteredNoise`, 90 ms lowpassed at 250 Hz, 20 ms
+  delay), so entry no longer reads like the near-miss blip family (880 Hz
+  triangle) or the jump (200 Hz square). The cave floor answers landings
+  with a dry tick (`playTone(300, square, 35 ms)`), gated on impact
+  (`vy > 1.5`): falls and hops tick, standing and walking do not. Both
+  laws are source-pinned in `pitfallcheck` (audio has no runtime spy —
+  the suite's audio law is source + mutants, like every other cue).
 
 ## Driving it
 
