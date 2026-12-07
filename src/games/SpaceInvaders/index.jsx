@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { attractFrame, DIM, INFO_MSGS, estWidth } from './attract.js'
-import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_Y, BUNKER_ROWS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
+import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_Y, BUNKER_ROWS, BUNKER_BRICKS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -636,7 +636,7 @@ const SpaceInvadersGame = () => {
             title: 'SPACE INVADERS',
             getState: () => [
                 `wave ${world.wave}  score ${world.score}  lives ${world.lives}  phase ${world.phase}`,
-                `player ${Math.round(world.playerX)}  fleet ${activeCount(world)}/${waveRows(world.wave) * COLS}  fort bricks ${bunkerBricks(world)}/328`,
+                `player ${Math.round(world.playerX)}  fleet ${activeCount(world)}/${waveRows(world.wave) * COLS}  fort bricks ${bunkerBricks(world)}/${BUNKER_BRICKS}`,
                 `seed ${seed}  tick ${world.tick}  hash ${hash(world)}`,
             ],
             actions: [

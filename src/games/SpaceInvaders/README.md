@@ -62,12 +62,14 @@ batch rebuilt the original's honest end-of-run model:
 The original's four destructible bunkers, restored to the sim:
 
 - Four forts of **2x2 bricks** (11x8 cells = 22x16 px each), dome corners
-  cut, a 6x4 slot in the crown, at x = 23/75/127/179 on the line y = 208 —
+  cut and a stepped **arch** opening in the bottom centre (the cabinet
+  silhouette, #5268 — the old shape had the slot in the crown), at
+  x = 23/75/127/179 on the line y = 208 —
   between the fleet and the player. Green, like the original's overlay.
 - **A shot eats exactly one brick and is lost.** The 1px column is swept
   from the previous to the current position (a 5px shot skips brick rows),
   scanned from the leading edge; a pixel on a brick boundary tries the
-  right-hand neighbour. A hollow path (slot or chewed gap) lets the shot
+  right-hand neighbour. A hollow path (arch or chewed gap) lets the shot
   through to what is behind the fort.
 - **The forts shield the player:** a falling invader shot that meets a brick
   is consumed by the fort. The fleet's fire chews the forts down for free.
@@ -77,7 +79,7 @@ The original's four destructible bunkers, restored to the sim:
 - **A cleared wave does NOT rebuild the forts** — only a new game restores
   them (original behavior).
 
-The contract state reports `bunkerBricks` (0–328); DebugKit gains a
+The contract state reports `bunkerBricks` (0–312); DebugKit gains a
 "Wipe forts" action and the brick count on the status line.
 
 ## Seed pinning (#1473)
