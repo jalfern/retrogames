@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
@@ -2917,7 +2917,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         let k = 0
         while (k++ < 60 && t.s.phase !== 'tumble') { step(t.s, {}); if (MUT === 'chal') t.s.chal = 0; t.drain() }
         k = 0
-        while (k++ < 120 && t.s.phase !== 'play') { step(t.s, {}); if (MUT === 'chal') t.s.chal = 0; t.drain() }
+        // #3941 slice 147 re-anchor: this forced wash rides deckedge steel (rail 0,
+        // s.y pinned by the prior flow tick) — its tumble is priced 1.907×, 132
+        // ticks. The budget rides the stretch; the law's claim is unchanged.
+        while (k++ < 240 && t.s.phase !== 'play') { step(t.s, {}); if (MUT === 'chal') t.s.chal = 0; t.drain() }
         const before = t.evs.length
         const tumbledBack = t.s.phase === 'play'
         t.flow()                                        // revCount 2 — the objective closes after the wreck
@@ -3862,7 +3865,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const bare = climb(null), rolled = climb({ roll: 4 })
             return bare.phase === 'play' && rolled.phase === 'play' && rolled.speed - bare.speed > 0.06 && rolled.speed - bare.speed < 1.5
         })())
-    ok('#3941 slice 20 SAVE: a lid eats the FIRST slam — chain dies (rules), rider keeps feet (0.45 s up not 1.15), `save` clacks its own event — and the second slam is a full tumble',
+    ok('#3941 slice 20 SAVE: a lid eats the FIRST slam — chain dies (rules), rider keeps feet (0.45 s scramble, not the priced full tumble — #3941 slice 147 re-anchor: the full tumble is now 1.15 × the crash height\u2019s lipPay, always beyond the save), `save` clacks its own event — and the second slam is a full tumble',
         (() => {
             const slam = (s) => { s.airTrick = { t: 0, grab: null, flip: 1, flipDir: 1, flipRot: 90, spin: 0, rot: 0, spinDir: 0 }; s.air = true; s.vy = -14 }
             const run = (rig) => {
@@ -3870,17 +3873,17 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 if (rig) S20.applyRig(s, rig)
                 slam(s); let t = 0
                 while (t < 120 && s.phase !== 'tumble') { S20.step(s, IN()); t++ }
-                const one = { bailT: s.bailT, msg: s.msg, ev: s.events.includes('save'), cnt: stateOf(s).saveCnt, left: stateOf(s).saveLeft }
+                const one = { bailT: s.bailT, yb: s.y, msg: s.msg, ev: s.events.includes('save'), cnt: stateOf(s).saveCnt, left: stateOf(s).saveLeft }
                 while (t < 240 && s.phase === 'tumble') { S20.step(s, IN()); t++ }
                 slam(s); t = 0
                 while (t < 120 && s.phase !== 'tumble') { S20.step(s, IN()); t++ }
-                return { one, twoBailT: s.bailT, twoMsg: s.msg }
+                return { one, twoBailT: s.bailT, twoY: s.y, twoMsg: s.msg }
             }
             const r = run({ save: 1, pop: 0, roll: 0, land: 0 })
             const b = run(null)
             return r.one.cnt === 1 && r.one.left === 0 && Math.abs(r.one.bailT - RIG_SAVE_T) < 0.011
-                && /SAVE/.test(r.one.msg) && r.one.ev && Math.abs(r.twoBailT - 1.15) < 0.011 && /BAILED/.test(r.twoMsg)
-                && Math.abs(b.one.bailT - 1.15) < 0.011 && /BAILED/.test(b.one.msg) && b.one.cnt === 0 && !b.one.ev
+                && /SAVE/.test(r.one.msg) && r.one.ev && Math.abs(r.twoBailT - 1.15 * lipPay(r.twoY)) < 1e-9 && r.twoBailT > RIG_SAVE_T && /BAILED/.test(r.twoMsg)
+                && Math.abs(b.one.bailT - 1.15 * lipPay(b.one.yb)) < 1e-9 && b.one.bailT > RIG_SAVE_T && /BAILED/.test(b.one.msg) && b.one.cnt === 0 && !b.one.ev
         })())
     ok('#3941 slice 20 LANDINGS: pads catch near-landed spins (140° of a 180 bails barefoot, rides clean on 8°) and survive ≠ complete — the switch still demands its 145°',
         (() => {
@@ -4138,13 +4141,13 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 slam(s)
                 let t = 0
                 while (t < 120 && s.phase !== 'tumble') { S23.step(s, IN()); t++ }
-                seq.push({ phase: s.phase, left: stateOf(s).saveLeft, msg: s.msg, bailT: s.bailT, cnt: stateOf(s).saveCnt })
+                seq.push({ phase: s.phase, left: stateOf(s).saveLeft, msg: s.msg, bailT: s.bailT, yb: s.y, cnt: stateOf(s).saveCnt })
                 t = 0
                 while (t < 240 && s.phase === 'tumble') { S23.step(s, IN()); t++ }
             }
             return seq[0].phase === 'tumble' && Math.abs(seq[0].bailT - RIG_SAVE_T) < 0.011 && seq[0].left === 1 && /1 MORE/.test(seq[0].msg)
                 && seq[1].phase === 'tumble' && Math.abs(seq[1].bailT - RIG_SAVE_T) < 0.011 && seq[1].left === 0 && /KIT TOOK IT/.test(seq[1].msg) && seq[1].cnt === 2
-                && seq[2].phase === 'tumble' && Math.abs(seq[2].bailT - 1.15) < 0.011 && /BAILED/.test(seq[2].msg)
+                && seq[2].phase === 'tumble' && Math.abs(seq[2].bailT - 1.15 * lipPay(seq[2].yb)) < 1e-9 && seq[2].bailT > RIG_SAVE_T && /BAILED/.test(seq[2].msg)
         })())
     ok('#3941 slice 23 the pocket caps at SAVE_MAX: full kit banks its way to exactly three saves and then the funding stops — protection, not immortality',
         (() => {
@@ -16139,7 +16142,7 @@ const WORDS62 = {
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(artSrc147
             .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
             .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)).toString('base64'))
     const ri147 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT147 = 1 / 60
@@ -16174,12 +16177,12 @@ const WORDS62 = {
 
     // The driver: force a straight grind (drift +0.25, no steer) to its wash;
     // drain events per tick like every real consumer.
-    const fallDrive147 = (id, { save = 0, y = null } = {}) => {
+    const fallDrive147 = (id, { save = 0, y = null, bal = 0 } = {}) => {
         const s = S147.makeGame(7, 'run'); s.phase = 'play'
         if (save) s.saveLeft = save
         const r = RAILS[ri147(id)]
         s.x = r.ax; s.z = r.az; s.y = y === null ? r.ay : y
-        s.grind = { ri: ri147(id), t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        s.grind = { ri: ri147(id), t: 0.001, vt: 1.6, bal, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
         let det = null
         for (let k = 0; k < 700; k++) {
             const tl0 = s.timeLeft
@@ -16222,7 +16225,7 @@ const WORDS62 = {
         (() => {
             const pl = fallDrive147('plaza'), rf = fallDrive147('roof'), de = fallDrive147('deckedge')
             const sv = fallDrive147('deckedge', { save: 1 })
-            const hv = fallDrive147('plaza', { y: 50 })
+            const hv = fallDrive147('plaza', { y: 50, bal: 0.999 })   // crash while still at y 50 — the rail pin only lands at the tick's end, so force the overflow
             const ck = (r, id) => r.recTicks === Math.ceil(r.bailT * 60) + 1 && (id ? Math.abs(r.yb - (RAILS[ri147(id)].ay + 0.02)) < 1e-9 : true)
             return pl.recTicks === 70 && ck(pl, 'plaza') && ck(rf, 'roof') && ck(de, 'deckedge')
                 && sv.bailT === S147.RIG_SAVE_T && sv.fallRk === 0 && sv.risk === 0 && sv.byte === null && /SAVE/.test(sv.msg)
@@ -16234,7 +16237,7 @@ const WORDS62 = {
         (() => {
             const E = (id) => Math.round((S147.lipPay(RAILS[ri147(id)].ay + 0.02) - 1) * 100)
             const pl = fallDrive147('plaza'), rf = fallDrive147('roof'), de = fallDrive147('deckedge')
-            const wire = (r, pct) => r.risk === pct && r.samples.every((x) => x.risk === pct) && r.samples.at(-1).risk === pct
+            const wire = (r, pct) => r.risk === pct && r.samples.length > 10 && r.samples.slice(0, -1).every((x) => x.risk === pct) && r.samples.at(-1).risk === 0   // the recovery tick zeroes honestly (phase left tumble)
             return pl.bailed && rf.bailed && de.bailed
                 && pl.byte === `fall:${E('plaza')}` && rf.byte === `fall:${E('roof')}` && de.byte === `fall:${E('deckedge')}`
                 && wire(pl, E('plaza')) && wire(rf, E('roof')) && wire(de, E('deckedge'))

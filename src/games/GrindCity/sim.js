@@ -146,7 +146,7 @@ export const RIG_ROLL = 0.04    // pump-gain fraction per paid skate rung (top s
 export const RIG_LAND = 4       // degrees of landing margin per paid pad rung (full kit: +16°)
 export const RIG_SAVE_T = 0.45  // s of scramble after a lid save — vs the full tumble's 1.15
 // #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the full tumble's base, named.
-// bail() multiplies it by lipPay(s.y) at the tick of the crash — the same table
+// bail() multiplies it by the lip table at the tick of the crash — the same table
 // the sparks pay (slice 145) and the meters bite with (slice 146). The SAVE path
 // keeps the flat RIG_SAVE_T: the kit absorbs the slam at any height (slice 20).
 export const BAIL_T = 1.15
@@ -414,7 +414,7 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // Slice 146 bit the meter and its own gap named the rest: the FALL was still one
 // size — a deckedge wash tumbled for the same BAIL_T as a plaza trip. THPS (PS1,
 // 1999) is a timed game, and from up high the ground takes you longer. So the
-// SAME exported table now pays at a fifth site: bail() reads lipPay(s.y) at the
+// SAME exported table now pays at a fifth site: bail() reads the table at the
 // tick of the crash and multiplies the tumble clock by it — what pays 1.9× rides
 // the ground 1.9× longer, capped at double by the same LIP_PAY_MAX. The run
 // clock drains during tumble, so the premium fall costs daredevil TIME, closing
@@ -830,13 +830,17 @@ function bail(s, why) {
         ev(s, 'save')
         return
     }
-    // #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the same lipPay the sparks
-    // pay (145) and the meters bite with (146), read at the tick of the crash,
-    // pays the tumble clock. s.y here is the rail height of the bail tick (the
-    // grind/stall branches pin it before the bail fires; land() bails at ground
-    // height) — exactly what the last spark and the last drift-read spent. The
-    // run clock drains during tumble, so a deckedge wash costs 1.9× the plaza's
-    // time; under the floor rk = 1.0 and the tumble is the byte-exact old 1.15.
+    // #3941 slice 147 — HIGH FALLS TAKE THEIR TIME: the same table the sparks
+    // pay (145) and the meters bite with (146), read the same way — the board's
+    // own height — at the tick of the crash, pays the tumble clock. One table,
+    // one currency, five spends: what pays 1.9× falls 1.9× longer, and the roof
+    // that pays 67 falls 1.667×. (The park's currency is height above plaza —
+    // slice 145 canonized the roof's 67; a slam that lands on raised concrete at
+    // 3.2 m pays that altitude too, honest in the same money.) s.y here is the
+    // rail height of the bail tick (the grind/stall branches pin it before the
+    // bail fires; land() bails at ground height). The run clock drains during
+    // tumble, so a deckedge wash costs 1.9× the plaza's time; under the floor
+    // rk = 1.0 and the tumble is the byte-exact old 1.15.
     const rk = lipPay(s.y)
     s.phase = 'tumble'; s.bailT = BAIL_T * rk
     s.fallRk = Math.round((rk - 1) * 100)   // the percent the clock just paid, on the state where the wire can speak it (read = commit)
